@@ -41,9 +41,9 @@ func TestR_VSX_032_APublishThroughAVirtualGoesToItsDeployTarget(t *testing.T) {
 		}
 	})
 
-	t.Run("the version and the size limit answer for the target", func(t *testing.T) {
+	t.Run("the version is the constant and the size limit answers for the target", func(t *testing.T) {
 		e := e.at(t)
-		if a := e.get(all, "api/version", e.dev); a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"maxExtensionSize"`) {
+		if a := e.get(all, "api/version", ""); a.Status != http.StatusOK || string(a.Body) != `{"version":"1.5.0"}` {
 			t.Errorf("api/version: %d %s", a.Status, a.Body)
 		}
 		if a := e.get(all, "api/-/size-limit?namespace=acme&extension=hello", e.dev); a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"maxSize"`) {
@@ -87,7 +87,7 @@ func TestR_VSX_032_APublishThroughAVirtualGoesToItsDeployTarget(t *testing.T) {
 				t.Errorf("Allow %q", allow)
 			}
 		}
-		if a := e.get(bare, "api/version", e.dev); a.Status != http.StatusOK || strings.Contains(string(a.Body), "maxExtensionSize") {
+		if a := e.get(bare, "api/version", e.dev); a.Status != http.StatusOK || string(a.Body) != `{"version":"1.5.0"}` {
 			t.Errorf("api/version: %d %s", a.Status, a.Body)
 		}
 	})

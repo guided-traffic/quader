@@ -217,12 +217,16 @@ The write path of Valkey is therefore a denial-of-service boundary. Its exposure
 [H-49](../spec/architecture.md#h-49--write-access-to-valkey-denies-service). The credential side of the boundary is on
 [privilege-footprint.md](privilege-footprint.md).
 
-## The one path answered without a credential
+## The paths answered without a credential
 
 A format route may carry a constant answer ([Q-ARCH-1500](../spec/architecture.md#q-arch-1500--a-format-declares-a-constant-answer-on-its-route),
-[ADR-907](../decisions.md#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up)). Hex alone
-declares one: `GET` and `HEAD` of `/api/hex/<repository>/installs/hex-1.x.csv`, an empty `text/csv`
-([Q-REPO-725](../spec/repositories-and-proxy.md#q-repo-725--hex-alone-declares-a-constant-answer)).
+[ADR-907](../decisions.md#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up)). Two routes
+declare one:
+
+| Route | Answer | Why the client needs it |
+|---|---|---|
+| `GET`, `HEAD` `/api/hex/<repository>/installs/hex-1.x.csv` | an empty `text/csv` ([Q-REPO-725](../spec/repositories-and-proxy.md#q-repo-725--hex-alone-declares-a-constant-answer)) | Mix's daily check fails without it |
+| `GET`, `HEAD` `/api/vsx/<repository>/api/version` | `{"version":"1.5.0"}` ([Q-VSX-110](../spec/formats/vsx.md#q-vsx-110--apiversion-is-one-constant-answer-for-every-repository-and-every-caller)) | ovsx reads it without a credential and, unless it names 1.3.0 or later, puts its token into the URL |
 
 ```mermaid
 flowchart LR
@@ -252,6 +256,7 @@ The gaps of these boundaries that the spec pages record:
 - [H-41](../spec/operations-and-observability.md#h-41--ingress-enforcement-is-verified-on-one-cni-only): the ops listener is fenced by the ingress NetworkPolicy alone, and its enforcement is verified on one CNI.
 - [H-49](../spec/architecture.md#h-49--write-access-to-valkey-denies-service): write access to Valkey denies service.
 - [H-4673](#h-4673--behind-a-bastion-the-constant-answer-is-the-repositorys-read): behind a Bastion the constant answer is decided as a read of the repository.
+- [H-4685](../spec/formats/vsx.md#h-4685--behind-a-bastion-and-on-a-closed-endpoint-ovsx-still-puts-its-token-into-the-url): behind a Bastion and on an endpoint without anonymous requests ovsx still puts its token into the URL.
 
 The gaps of the scanner's boundary are on [image-scanning.md](image-scanning.md#what-this-does-not-cover): its egress
 ([H-1036](image-scanning.md#h-1036--the-chart-restricts-no-egress-of-the-scanner)), the scanner's own pair in its pod
@@ -293,13 +298,17 @@ refuses it.
 ### H-4673 · Behind a Bastion the constant answer is the repository's read
 
 Stage: a Bastion in front of the main installation ([bastion.md](../spec/bastion.md)); subject: Mix's daily `installs/hex-1.x.csv` check
-of a private or internal Hex repository read through it.
+of a private or internal Hex repository read through it, and ovsx's `api/version` of a VS Code extension repository published to through
+it.
 
-Live wherever a Bastion serves Hex. The Bastion's interface carries no constant routes, so the Bastion decides the path as a read:
+Live wherever a Bastion serves Hex or VS Code extensions. The Bastion's interface carries no constant routes, so the Bastion decides the
+path as a read:
 it answers an anonymous caller `401` itself while the main installation has no public repository (`anonymousReads`,
 [R-BAS-019](../spec/bastion.md#r-bas-019--credentials-at-the-bastion)) and, once it has learned that the anonymous caller is refused,
 answers the challenge from then on ([Q-BAS-560](../spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)).
-Mix then prints its warning as before. No name leaks: an existing private and a missing repository get the same `401`.
+Mix then prints its warning as before; ovsx puts its token into the URL of its publish
+([H-4685](../spec/formats/vsx.md#h-4685--behind-a-bastion-and-on-a-closed-endpoint-ovsx-still-puts-its-token-into-the-url)). No name
+leaks: an existing private and a missing repository get the same `401`.
 
 What ends it: the constant routes in the format facts of the Bastion's interface, so the Bastion answers them as the main installation
 does.

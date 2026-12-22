@@ -42,7 +42,10 @@ cookie rule makes a cross-site `POST` relist from a signed-in browser unauthenti
 `X-NuGet-ApiKey` across sites either: the header needs a CORS preflight, and Quader answers preflights only under `/api/v1/` and
 never allows that header ([cors.go](../../internal/api/v1/cors.go)); a page would also need the token itself.
 
-The GitLab job-token extension point is not evaluated; no token is read from a query parameter, and only a link from a path. An exchange
+The GitLab job-token extension point is not evaluated; no token is read from a query parameter, and only a link from a path. Below
+`/api/vsx/`, where ovsx puts its token as `?token=` when it cannot read the registry's version, such a request is refused with `401`
+before any credential is read, on an endpoint with anonymous requests
+([Q-VSX-112](../spec/formats/vsx.md#q-vsx-112--a-token-in-the-query-of-a-vs-code-extension-request-is-refused)). An exchange
 route (`POST` of the CI exchange and the two npm exchanges) receives the ID token in `Authorization` and the stage does not
 read it.
 

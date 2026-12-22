@@ -26,7 +26,7 @@ const (
 )
 
 // TestR_VSX_027_OvsxPublishesByTrustedPublishing: ovsx 1.5.0's trusted publishing as its source sends it (formats/vsx.md R-VSX-027,
-// Q-VSX-105, Q-VSX-106): api/version names the audience, the job's ID token of the CI federation tests' issuer double posted to
+// Q-VSX-105, Q-VSX-111): api/version names no audience and the job names server.base_url, the job's ID token of the CI federation tests' issuer double posted to
 // api/-/trusted-publishing/token below the repository becomes a token that publishes the one extension its mapping grants there, and
 // nothing else; another extension, another repository and a repository that does not exist are refused alike, an ID token for another
 // audience is a 401. One installation, one replica of the role all, .vsix files of under a kilobyte.
@@ -110,13 +110,13 @@ func TestR_VSX_027_OvsxPublishesByTrustedPublishing(t *testing.T) {
 		                  AND details->'package'->>'name' = 'acme.hello' AND details->'package'->>'repository' = $1`, project+"/"+repo)
 	}
 
-	t.Run("api/version names the audience ovsx asks its ID token for", func(t *testing.T) {
-		st := st.For(t)
-		var v struct {
-			Audience string `json:"trustedPublishingAudience"`
-		}
-		if a := st.Do(r, http.MethodGet, at(repo, "api/version"), admin, nil); a.Status != http.StatusOK || json.Unmarshal(a.Body, &v) != nil || v.Audience != quaderAudience {
+	t.Run("api/version names no audience, so the job names it, and the publish takes the token in the header alone", func(t *testing.T) {
+		e := e.at(t)
+		if a := e.get(repo, "api/version", ""); a.Status != http.StatusOK || strings.Contains(string(a.Body), "trustedPublishingAudience") {
 			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+		if q := e.ovsxTokenQuery(repo); q != "" {
+			t.Fatalf("ovsx would add %q to the publish", q)
 		}
 	})
 

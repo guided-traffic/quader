@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/session"
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -313,6 +314,7 @@ func (a *App) credentialRules(rt *endpointRuntime) auth.EndpointRules {
 	rules.DownloadGrantRoute = a.downloadGrantRoute()
 	rules.XetTokenRoute = a.xetTokenRoute()
 	rules.UploadGrantRoute = a.uploadGrantRoute()
+	rules.QueryCredentialRefused = a.queryCredentialRefused()
 	rules.Refused = a.credentialRefused(rt)
 	if isScanListener(rt) {
 		rules.MalwareScanner = a.malwareScannerPeer()   // the blob route admits the malware scanner's name (Q-MAL-61)
@@ -406,6 +408,25 @@ func (a *App) credentialsIgnoredRoute(rt *endpointRuntime) func(*http.Request) b
 			return false
 		}
 		return a.authStage().ignoredOps[rt.router.Pattern(r)]
+	}
+}
+
+// queryCredentialRefused tells the stage which requests carry, in their query below a format's prefix, the parameter in which that
+// format's clients have carried a credential (formats.Descriptor.QueryCredential, formats/vsx.md Q-VSX-112): the dispatcher's reading of
+// the request line. A request a Bastion forwards is left out: a Bastion answers an anonymous caller's api/version of a VS Code extension
+// repository itself while the main installation has no public repository (H-4673), so ovsx behind it still adds its token to the query
+// beside the header, and the forward is decided by the header as before (H-4685). A replica without the format host serves no format
+// route, so no request is one.
+func (a *App) queryCredentialRefused() func(*http.Request) bool {
+	disp := part[formatHostArea](a.parts).disp
+	if disp == nil {
+		return nil
+	}
+	return func(r *http.Request) bool {
+		if _, forwarded := bastionmain.RecognitionFrom(r.Context()); forwarded {
+			return false
+		}
+		return disp.QueryCredentialRefused(r)
 	}
 }
 

@@ -1611,9 +1611,10 @@ package formats
 // replaces the flag TokenScheme and names the form a route reads besides Bearer and Basic. Version 28 is the next index a miss names
 // (ADR-760, remote-curation.md Q-CUR-301): discover.PackageInfo.NextIndex replaces FirstIndex. Version 29 is the tags page read at a
 // person's lookup alone (ADR-816, formats/ollama.md Q-OLL-75): the optional ShadowLister and its ListPage go, and
-// discover.VersionsRequest.Lookup says which call is a person's lookup.
+// discover.VersionsRequest.Lookup says which call is a person's lookup. Version 30 is the query credential (ADR-912, Q-ARCH-1505):
+// TrustedPublishing.Audience goes, and Descriptor.QueryCredential names the parameter the authentication stage refuses.
 // A format declares the literal it was written against.
-const ContractVersion = 29
+const ContractVersion = 30
 
 // The types of other packages under the names a format spells them: one type each, no mirrors
 // (Q-ARCH-188, Q-ARCH-189). A format imports this package and nothing else of the core.
@@ -1744,6 +1745,10 @@ type Descriptor struct {
 	// for a format that signs no index. Register refuses an unknown kind or rotation, Remotes without the class remote, and a
 	// declaration none of whose repositories would hold a key.
 	SigningKeys *SigningKeys
+	// QueryCredential is the query parameter a client of the format has carried its credential in (ovsx's token, formats/vsx.md
+	// Q-VSX-112); "". The authentication stage refuses a request below /api/<id>/ whose query names it with 401 before it reads any
+	// credential, a Bastion's forward and an endpoint without anonymous requests excepted (H-4685); Register refuses it of a format served elsewhere (Q-ARCH-1505).
+	QueryCredential string
 }
 
 // SigningKeys is what a format declares of its repositories' signing keys (R-REPO-080, ADR-692).
@@ -3151,7 +3156,6 @@ func NoXetTokens() XetTokens
 // the CI exchange (ci-federation.md R-CI-007): the format owns the route and the shapes, the core the validation, the mappings, the
 // token and the audit. Every refusal is an *errs.Error that names no token and no claim and is the same whether the repository exists.
 type TrustedPublishing interface {
-	Audience() string                                // server.base_url while the CI exchange is on, the audience a client asks its ID token for; "" otherwise
 	Admit(ctx context.Context, r *http.Request) error // the exchange's limiter per client address, before the request's body is read
 	Exchange(ctx context.Context, r *http.Request, x TrustedExchange) (TrustedToken, error)
 }
@@ -3173,8 +3177,7 @@ type TrustedToken struct {
 	ExpiresIn time.Duration
 }
 
-// NoTrustedPublishing returns the trusted publishing of a host that has not wired it: no audience, every address admitted, every
-// exchange not found.
+// NoTrustedPublishing returns the trusted publishing of a host that has not wired it: every address admitted, every exchange not found.
 func NoTrustedPublishing() TrustedPublishing
 
 // CleanPath canonicalises an escaped repository path with the rules of a request's own path (R-ARCH-005): a format that builds a
@@ -3998,7 +4001,7 @@ type Host interface {
 	UploadGrants() UploadGrants // the upload grant of the request's token on a URL of a route that declares it (ADR-486, R-HF-028); NoUploadGrants until wired
 	Files() FileHandover // a request handed to another repository's routes at /files/, decided for the caller there (formats/npm.md R-NPM-034, ADR-525); NoFileHandover until wired
 	XetTokens() XetTokens // the Xet access token of the request's caller on one package (formats/huggingface.md R-HF-029, ADR-535); NoXetTokens until wired
-	TrustedPublishing() TrustedPublishing // the CI exchange of a client's trusted publishing, whose audience a format's answer may name (formats/vsx.md R-VSX-027, Q-ARCH-1502); NoTrustedPublishing until wired
+	TrustedPublishing() TrustedPublishing // the CI exchange of a client's trusted publishing (formats/vsx.md R-VSX-027, Q-ARCH-1502); NoTrustedPublishing until wired
 }
 
 // MemberRules is the delivery rule set of a remote member of the request's virtual repository, which a format's merge filters that
@@ -4190,6 +4193,8 @@ type UploadSession struct {
 // Host also gains TrustedPublishing, with the interface TrustedPublishing, the types TrustedExchange and TrustedToken and
 // NoTrustedPublishing, lifted from npm's own port so that ovsx's exchange uses the same one; SetupData gains CIAudience (ADR-909,
 // Q-ARCH-1502, formats/vsx.md R-VSX-027, R-VSX-034). It is an addition: ContractVersion stays 29.
+// TrustedPublishing loses Audience, which no format names since ovsx's api/version is a constant answer, and Descriptor gains
+// QueryCredential (ADR-912, Q-ARCH-1505, formats/vsx.md Q-VSX-110, Q-VSX-112): a removal, so ContractVersion rises to 30.
 
 type PackageStore interface {
 	Package(ctx context.Context, repo RepoRef, name string) (PackageRow, bool, error)
@@ -18767,7 +18772,35 @@ CI exchange (R-NPM-022). ovsx's exchange needs the same port, and its `api/versi
 | (c) The audience as a field of `EndpointFacts` | No Host method | The exchange's switch and the base URL are not an endpoint's facts; the port is still needed for the route |
 
 **Choice:** (a). **Applied in the spec:** R-ARCH-008, [formats/npm.md](formats/npm.md) R-NPM-022, [formats/vsx.md](formats/vsx.md)
-R-VSX-027.
+R-VSX-027. **Changed in part** on 2026-12-22 by [Q-ARCH-1505](#q-arch-1505--the-contract-names-a-formats-query-credential-and-the-port-of-trusted-publishing-loses-its-audience):
+the port has no `Audience` any more.
+
+### Q-ARCH-1505 · The contract names a format's query credential, and the port of trusted publishing loses its audience
+
+Status: **Decided by the development agent** on 2026-12-22 in building package VSX-TOKENURL — selected from the options below; it stands
+until the owner objects. Built: `Descriptor.QueryCredential` and its check in `Validate` of [formats.go](../../internal/formats/formats.go),
+`Dispatcher.QueryCredentialRefused` of [dispatcher.go](../../internal/api/dispatch/dispatcher.go), `EndpointRules.QueryCredentialRefused`
+of [auth.go](../../internal/auth/auth.go) and its rule in [stage.go](../../internal/auth/stage.go), `queryCredentialRefused` of
+[wire_identity.go](../../internal/app/wire_identity.go), `TrustedPublishing` without `Audience` of
+[trusted_publishing.go](../../internal/formats/trusted_publishing.go), the regenerated
+[contract.txt](../../internal/formats/testdata/contract.txt)
+([ADR-912](../decisions.md#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused)).
+Tests: `TestR_AUTH_001_AQueryCredentialIsNamedBelowThePrefixOfTheFormatThatDeclaresIt`,
+`TestR_ARCH_008_RegisterRefusesAQueryCredentialOutsideTheFormatsPrefix`, `TestR_AUTH_001_ACredentialInTheQueryIsRefusedBeforeAnyIsRead`,
+`TestR_VSX_027_TheStageRefusesOvsxsQueryTokenExceptOnABastionsForward`.
+
+Context: ovsx adds its token to the query where it cannot read `api/version` ([formats/vsx.md](formats/vsx.md) Q-VSX-112). Quader read
+no credential there, so such a request passed by its header and the token stood in every log of the URL in front of Quader. Once
+`api/version` is a constant answer (Q-VSX-110) no format names the audience of `TrustedPublishing` any more.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A field of the descriptor that names the parameter; the dispatcher reads the request line, the stage refuses before any credential (chosen) | One rule for every path below the prefix, before a route or a repository is known; a format that needs it states one word | One field more in the frozen contract |
+| (b) A check in the format's handlers | No contract change | Runs after the stage read the header and after the decision: a private, a missing and a public name answer differently, and the header's token was looked up |
+| (c) A rule of the stage for `/api/vsx/` written into the stage | No contract change | The stage would know a format |
+
+**Choice:** (a). `Audience` leaves the port, a removal: `ContractVersion` rises to 30. **Applied in the spec:** R-ARCH-008's contract
+block; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-001; [formats/vsx.md](formats/vsx.md) R-VSX-027.
 
 ## What this does not cover
 

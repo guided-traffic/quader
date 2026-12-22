@@ -1,4 +1,4 @@
-contract version 29
+contract version 30
 formats.AWSKey: field ID string
 formats.AWSKey: field Secret string
 formats.AWSKey: field Token string
@@ -229,6 +229,7 @@ formats.Descriptor: field NoProbe string
 formats.Descriptor: field NotifyAreas []string
 formats.Descriptor: field Probes []ProbeRoute
 formats.Descriptor: field PropertyPrefix string
+formats.Descriptor: field QueryCredential string
 formats.Descriptor: field RemovalJournal string
 formats.Descriptor: field SigningKeys *SigningKeys
 formats.Descriptor: field VerifyAnnouncedDigests bool
@@ -922,7 +923,6 @@ formats.TrustedExchange: field Package string
 formats.TrustedExchange: field Repository qname.Repo
 formats.TrustedExchange: field TTL time.Duration
 formats.TrustedPublishing: method Admit(context.Context, *http.Request) error
-formats.TrustedPublishing: method Audience() string
 formats.TrustedPublishing: method Exchange(context.Context, *http.Request, TrustedExchange) (TrustedToken, error)
 formats.TrustedToken: field ExpiresIn time.Duration
 formats.TrustedToken: field Token string
@@ -1118,7 +1118,7 @@ formats.AuthSchemeNone: value AuthScheme = ""
 formats.AuthSchemeToken: value AuthScheme = "token"
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 29
+formats.ContractVersion: value = 30
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"

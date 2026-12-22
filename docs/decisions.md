@@ -16609,7 +16609,8 @@ R-REPO-003, Q-REPO-723, Q-REPO-724, Q-REPO-725; [formats/hex.md](spec/formats/he
 ([Q-VSX-105](spec/formats/vsx.md#q-vsx-105--ovsxs-exchange-is-the-ci-exchange-bound-to-the-extension-in-the-repository-of-its-path),
 [Q-CI-149](spec/ci-federation.md#q-ci-149--a-package-binding-may-name-the-repository-the-client-publishes-to),
 [Q-ARCH-1502](spec/architecture.md#q-arch-1502--the-contract-gains-the-hosts-trusted-publishing-lifted-from-npms-port)); it stands until the
-owner objects. An addition: `ContractVersion` stays 29.
+owner objects. An addition: `ContractVersion` stays 29. **Changed in part** on 2026-12-22 by ADR-912: `api/version` is a constant answer
+and names no audience, and the port has no `Audience`.
 
 **Context.** ovsx 1.5.0 publishes from a CI job without a stored token: it posts the job's ID token to `api/-/trusted-publishing/token`
 below the registry URL and publishes with the token it gets. npm's trusted publishing already trades an ID token through the CI exchange,
@@ -16720,6 +16721,56 @@ rebar3 takes the first).
 
 **Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1504; [formats/hex.md](spec/formats/hex.md) R-HEX-006, R-HEX-022, Q-HEX-122,
 Q-HEX-124.
+
+### ADR-912 · ovsx sends its token in the header alone, and a token in the query of a VS Code extension request is refused
+
+**Status:** Decided by the development agent on 2026-12-22, building package VSX-TOKENURL
+([Q-VSX-110](spec/formats/vsx.md#q-vsx-110--apiversion-is-one-constant-answer-for-every-repository-and-every-caller),
+[Q-VSX-111](spec/formats/vsx.md#q-vsx-111--the-setup-names-the-audience-and-apiversion-names-none),
+[Q-VSX-112](spec/formats/vsx.md#q-vsx-112--a-token-in-the-query-of-a-vs-code-extension-request-is-refused),
+[Q-ARCH-1505](spec/architecture.md#q-arch-1505--the-contract-names-a-formats-query-credential-and-the-port-of-trusted-publishing-loses-its-audience));
+it stands until the owner objects. A removal from the contract: `ContractVersion` rises to 30.
+
+**Context.** ovsx 1.5.0 reads `api/version` with no credential and, when the answer fails or names a version below 1.3.0, adds its token as
+`?token=` beside the header on every request that carries one, the exchanged token included (`registry.ts` `tokenQuery`). Since VSX-11
+the route was a read decided like every read, so a `private` or `internal` repository answered it `401` and every publish to one put the
+token into its URL. Quader never read it and its log redacts `token`; a proxy in front of Quader logged it.
+
+**Decision.**
+
+- `api/version` is a constant answer (ADR-907): `{"version":"1.5.0"}`, the same bytes for every repository name and every caller, before
+  any lookup and with no credential read. It names no `maxExtensionSize` (ovsx 1.5.0 reads the bound from `api/-/size-limit` with its
+  token) and no `trustedPublishingAudience` (a constant answer holds no configuration).
+- The setup keeps naming the audience, `server.base_url`, in `OVSX_OIDC_AUDIENCE` and in GitLab's `id_tokens`.
+- `formats.Descriptor.QueryCredential` names the parameter a client of the format has carried its credential in; vsx names `token`.
+  `Dispatcher.QueryCredentialRefused` reads the request line alone, and the authentication stage answers such a request below
+  `/api/vsx/` with `401 credentials_required` and the challenge before it reads any credential, on an endpoint that admits anonymous
+  requests. A Bastion's forward and a closed endpoint, where `api/version` is still `401`, are decided by their header.
+- `formats.TrustedPublishing` loses `Audience`, which no format reads any more.
+
+```mermaid
+flowchart LR
+  O[ovsx] -->|GET api/version, no credential| K["constant: {version: 1.5.0}"]
+  K -->|1.3.0 or later| H[publish with Bearer alone]
+  O -->|"?token= (version unreadable)"| S{stage}
+  S -->|endpoint with anonymous requests| R[401 credentials_required, no lookup]
+  S -->|Bastion forward, closed endpoint| D[decided by the header]
+```
+
+**Consequences.** ovsx keeps its token out of the URL on every repository of an endpoint with anonymous requests, and a token that still
+arrives in a URL fails the publish where its user sees it. `api/version` tells nobody which repositories exist. A remote's connection test
+of a Quader upstream passes its **Registry** stage whatever the repository. ovsx still puts the token into the URL where it cannot read
+`api/version` (H-4684), behind a Bastion and on a closed endpoint (H-4685).
+
+**Alternatives considered.** The constant to an anonymous caller and the read with the size bound to one with a credential (ovsx sends
+none there). The audience from the configuration in the constant (opens archtest's rule for every format). `AnswersAnonymous` of ADR-550
+(`200` against `404` names the existing keys). The exchange taking the registry URL as audience (overrides the issuer's
+`allowed_audiences`). The query ignored as before (the leak stays silent). The query refused everywhere (no publish behind a Bastion or on
+a closed endpoint).
+
+**Spec:** [formats/vsx.md](spec/formats/vsx.md) R-VSX-010, R-VSX-027, R-VSX-032, R-VSX-034, Q-VSX-110 to Q-VSX-112;
+[identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-001; [architecture.md](spec/architecture.md) R-ARCH-008,
+Q-ARCH-1505; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-003, Q-REPO-725.
 
 ## Decisions by the development agent
 
@@ -17290,10 +17341,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-413 questions on [spec/architecture.md](spec/architecture.md).
+414 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 413 questions</summary>
+<summary>Q-ARCH: 414 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17710,6 +17761,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1502](spec/architecture.md#q-arch-1502--the-contract-gains-the-hosts-trusted-publishing-lifted-from-npms-port) | The contract gains the host's trusted publishing, lifted from npm's port | Decided by the development agent on 2026-12-21 in building package VSX-TRUST | (a) The port moves into `formats` with a repository field and a token with its lifetime; `Host.TrustedPublishing()` serves the audience to a format's routes; npm's handlers take the same port, its behaviour unchanged | [ADR-909](#adr-909--ovsxs-trusted-publishing-runs-through-the-ci-exchange-npms-port-lifted-into-the-format-contract) |
 | [Q-ARCH-1503](spec/architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key) | A format's code asks its data port for a signature and never holds an opened key | Decided by the development agent on 2026-12-21 | (a) A port method per format that signs (Hex's `SignRegistry` beside RPM's `SignRepoMD`, Terraform's `Sign`, Ollama's `SignTokenRequest`); where the format's own writer takes a `crypto.Signer` and signs several files with one set of keys (apk's merge and cut), the port hands out `repokeys.Opaque` signers | [ADR-910](#adr-910--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key) |
 | [Q-ARCH-1504](spec/architecture.md#q-arch-1504--a-setup-template-reads-the-repositorys-primary-public-key-from-the-setup-data) | A setup template reads the repository's primary public key from the setup data | Decided by the development agent on 2026-12-22 in building package HEX-12 | (a) A field `PublicKey` of `SetupData`, filled from the custody where a template or the guide names it | [ADR-911](#adr-911--a-setup-template-may-name-the-repositorys-primary-public-key) |
+| [Q-ARCH-1505](spec/architecture.md#q-arch-1505--the-contract-names-a-formats-query-credential-and-the-port-of-trusted-publishing-loses-its-audience) | The contract names a format's query credential, and the port of trusted publishing loses its audience | Decided by the development agent on 2026-12-22 in building package VSX-TOKENURL | (a) A field of the descriptor that names the parameter; the dispatcher reads the request line, the stage refuses before any credential | [ADR-912](#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused) |
 
 </details>
 
@@ -22059,7 +22111,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-722](spec/repositories-and-proxy.md#q-repo-722--the-fill-of-such-a-format-takes-the-repositorys-row-before-the-entry) | The fill of such a format takes the repository's row before the entry | Decided by the development agent on 2026-12-21 | (a) The fill of a format that declares `UpstreamEvidence` takes the row `FOR KEY SHARE` before it locks the entry | [ADR-905](#adr-905--a-format-declares-the-settings-its-remotes-documents-are-checked-with-and-a-fill-may-remove-files-the-upstream-replaced) |
 | [Q-REPO-723](spec/repositories-and-proxy.md#q-repo-723--a-constant-answer-reads-no-credential) | A constant answer reads no credential | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) The stage reads no `Authorization`, cookie or certificate of the request, as of a status badge ([api-and-ui.md](spec/api-and-ui.md) R-API-087) | [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
 | [Q-REPO-724](spec/repositories-and-proxy.md#q-repo-724--an-endpoint-that-admits-no-anonymous-request-refuses-the-constant-answer-too) | An endpoint that admits no anonymous request refuses the constant answer too | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) The endpoint's switch holds: `401 credentials_required` | [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
-| [Q-REPO-725](spec/repositories-and-proxy.md#q-repo-725--hex-alone-declares-a-constant-answer) | Hex alone declares a constant answer | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) Hex alone | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login), [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
+| [Q-REPO-725](spec/repositories-and-proxy.md#q-repo-725--hex-alone-declares-a-constant-answer) | Hex alone declares a constant answer | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) Hex alone | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login), [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up), [ADR-912](#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused) |
 
 </details>
 
@@ -24253,10 +24305,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-97 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+100 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 97 questions</summary>
+<summary>Q-VSX: 100 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24354,9 +24406,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-103](spec/formats/vsx.md#q-vsx-103--the-versions-block-names-the-uploader-and-the-member-from-the-signature-report) | The version's block names the uploader and the member from the signature report | Decided by the development agent on 2026-12-21 in building package VSX-13 | (a) The block of the extension reads the report where a local or a virtual holds the version: **Origin** "Uploaded by …", **Member** "`p/own` of `p/all`" | — |
 | [Q-VSX-104](spec/formats/vsx.md#q-vsx-104--a-refused-upload-says-what-to-do-and-the-servers-sentence-names-what) | A refused upload says what to do, and the server's sentence names what | Decided by the development agent on 2026-12-21 in building package VSX-13 | (a) The upload's API turns the answer into the screens' problem; each code has a sentence in the reader's language that ends in what helps; the server's own stands under it | — |
 | [Q-VSX-105](spec/formats/vsx.md#q-vsx-105--ovsxs-exchange-is-the-ci-exchange-bound-to-the-extension-in-the-repository-of-its-path) | ovsx's exchange is the CI exchange, bound to the extension in the repository of its path | Decided by the development agent on 2026-12-21 in building package VSX-TRUST | (a) The composition root mounts the route beside npm's exchange below a registry URL; it validates the request's shape and hands the ID token, the extension and the repository of the path to the CI exchange through the format contract's port, which binds the token to the extension there (Q-CI-149) and refuses a repository it does not know as one the mappings do not grant | [ADR-334](#adr-334--the-format-contract-gains-identity-routes-and-the-hosts-command-line-login), [ADR-909](#adr-909--ovsxs-trusted-publishing-runs-through-the-ci-exchange-npms-port-lifted-into-the-format-contract) |
-| [Q-VSX-106](spec/formats/vsx.md#q-vsx-106--apiversion-names-the-audience-to-whoever-may-read-the-repository) | `api/version` names the audience to whoever may read the repository | Decided by the development agent on 2026-12-21 in building package VSX-TRUST | (a) `api/version` of a repository that takes a publish names `server.base_url` while the exchange is on; the route stays a read decided like every read, and the setup names the audience in `OVSX_OIDC_AUDIENCE` and GitLab's `id_tokens` | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login) |
+| [Q-VSX-106](spec/formats/vsx.md#q-vsx-106--apiversion-names-the-audience-to-whoever-may-read-the-repository) | `api/version` names the audience to whoever may read the repository | Superseded on 2026-12-22 by [Q-VSX-110](spec/formats/vsx.md#q-vsx-110--apiversion-is-one-constant-answer-for-every-repository-and-every-caller) and [Q-VSX-111](spec/formats/vsx.md#q-vsx-111--the-setup-names-the-audience-and-apiversion-names-none) | (a), until Q-VSX-110. | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login) |
 | [Q-VSX-107](spec/formats/vsx.md#q-vsx-107--no-setting-of-the-formats-own-for-trusted-publishing) | No setting of the format's own for trusted publishing | Decided by the development agent on 2026-12-21 in building package VSX-TRUST | (a) None: `ci.exchange.enabled` and an endpoint's surface without `ci_exchange` switch it off; the lifetime is `ci.token.default_ttl` cut by R-CI-016, and a mapping's `max_ttl_seconds` shortens it per job | — |
 | [Q-VSX-108](spec/formats/vsx.md#q-vsx-108--the-setup-names-the-pipelines-publish-without-a-token-as-a-second-way-with-the-audience) | The setup names the pipeline's publish without a token as a second way, with the audience | Decided by the development agent on 2026-12-21 in building package VSX-TRUST | (a) Two snippets under the token's publish, each in a closed fold: a GitHub Actions job and a GitLab CI job, each with the audience `server.base_url` named, rendered only while the exchange is on | [ADR-909](#adr-909--ovsxs-trusted-publishing-runs-through-the-ci-exchange-npms-port-lifted-into-the-format-contract) |
+| [Q-VSX-110](spec/formats/vsx.md#q-vsx-110--apiversion-is-one-constant-answer-for-every-repository-and-every-caller) | `api/version` is one constant answer for every repository and every caller | Decided by the development agent on 2026-12-22 in building package VSX-TOKENURL | (a) A constant answer (`Route.Constant`), `{"version": "1.5.0"}`, without `maxExtensionSize` and `trustedPublishingAudience` | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login), [ADR-912](#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused) |
+| [Q-VSX-111](spec/formats/vsx.md#q-vsx-111--the-setup-names-the-audience-and-apiversion-names-none) | The setup names the audience, and `api/version` names none | Decided by the development agent on 2026-12-22 in building package VSX-TOKENURL | (a) The setup keeps `OVSX_OIDC_AUDIENCE: <server.base_url>` and GitLab's `id_tokens` `aud` | [ADR-912](#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused) |
+| [Q-VSX-112](spec/formats/vsx.md#q-vsx-112--a-token-in-the-query-of-a-vs-code-extension-request-is-refused) | A token in the query of a VS Code extension request is refused | Decided by the development agent on 2026-12-22 in building package VSX-TOKENURL | (a) `401 credentials_required` with the challenge before any credential is read, on an endpoint that admits anonymous requests; a Bastion's forward and a closed endpoint are decided by their header | [ADR-912](#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused) |
 
 </details>
 

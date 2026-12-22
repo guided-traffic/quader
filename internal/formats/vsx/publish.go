@@ -19,7 +19,7 @@ import (
 
 // The publish of a local repository (R-VSX-027, R-VSX-028), as `ovsx publish` sends it:
 //
-//	GET  api/version         ─▶ {"version", "maxExtensionSize"} (restquery.go)
+//	GET  api/version         ─▶ {"version":"1.5.0"}, the route's constant answer (Q-VSX-110): the token travels in the header alone
 //	GET  api/-/size-limit    ─▶ {"maxSize"}, for a caller who may deploy
 //	POST api/-/publish       ─▶ the body spooled, at most maxVSIXBytes ─▶ the archive and its identity (checks.go) ─▶ deploy on the name
 //	                            ─▶ once per version and platform ─▶ ownership ─▶ shadowing of a first publish
@@ -68,7 +68,7 @@ func (f *Format) handleSizeLimit(ctx context.Context, rq *formats.Request, w htt
 }
 
 // handlePublish is POST api/-/publish with the .vsix as the body, chunked or with a length (R-VSX-027): 201 with the version's URL and
-// document. A token in the query is not read. A virtual stores in its deploy target and answers with its own addresses (R-VSX-032).
+// document. A token in the query never reaches it: the authentication stage refuses it (Q-VSX-112). A virtual stores in its deploy target and answers with its own addresses (R-VSX-032).
 func (f *Format) handlePublish(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	st, err := portOf(rq.Host.FormatData(ID))
 	if err != nil {

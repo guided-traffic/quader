@@ -148,7 +148,7 @@ func TestR_VSX_026_VSXClients(t *testing.T) {
 	})
 	t.Run("R-VSX-006 R-VSX-026 code-server's Node reaches the edge with its certificate verified", func(t *testing.T) {
 		// A private repository without a token: Quader answers 401, which only comes after a verified handshake.
-		u := "https://localhost:" + edgePort(t) + "/api/vsx/" + repoRef("vsx-none") + "/api/version"
+		u := "https://localhost:" + edgePort(t) + "/api/vsx/" + repoRef("vsx-none") + "/api/-/search"
 		out := vsxMust(t, "", vsxNode(`require("https").get("`+u+`", r => { console.log("status " + r.statusCode); process.exit(0); }).on("error", e => console.log("error " + e.code))`))
 		if strings.TrimSpace(out) != "status 401" {
 			t.Errorf("Node's read of %s printed %q, want Quader's 401 after a verified handshake", u, tailLines(out, 10))

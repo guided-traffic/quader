@@ -131,8 +131,8 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 		},
 		{
 			// ovsx asks GitHub for an ID token of OVSX_OIDC_AUDIENCE, posts it to the repository's exchange and publishes with the token
-			// it gets [V-doc] trusted-publishing.ts, oidc.ts; the audience is named, because ovsx's anonymous api/version of a repository
-			// it may not read falls back to the registry URL, which no issuer's default allows.
+			// it gets [V-doc] trusted-publishing.ts, oidc.ts; the audience is named, because the constant api/version names none (Q-VSX-111)
+			// and ovsx then asks for the registry URL, which no issuer's default allows.
 			ID: "ovsx.github-actions.publish", Client: ClientOVSX, Section: "publish", Lang: "yaml", File: ".github/workflows/publish.yml",
 			Classes: []formats.Class{formats.Local, formats.Virtual},
 			Template: "{{if .CIAudience}}" + `jobs:

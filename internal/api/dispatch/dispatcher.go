@@ -97,6 +97,9 @@ type Dispatcher struct {
 	uploadGranted map[string]bool
 	// constant holds the IDs of the formats with a route that declares a constant answer ([Dispatcher.ConstantRoute]).
 	constant map[string]bool
+	// queryCredential maps the ID of each format that declares the query parameter of a credential to it
+	// ([Dispatcher.QueryCredentialRefused]).
+	queryCredential map[string]string
 	// grantedBelowV2 says that a format that declares BoundRegistry has a route below v2/ that declares the download grant
 	// (R-EP-023): only then does [Dispatcher.DownloadGrantRoute] read the match below /v2/.
 	grantedBelowV2 bool
@@ -131,6 +134,7 @@ func New(o Options) (*Dispatcher, error) {
 		o: o, formats: map[string]formats.Format{}, keyed: map[string]bool{}, schemed: map[string]bool{}, hubbed: map[string]bool{},
 		bound: map[string]formats.Format{}, granted: map[string]bool{}, xetted: map[string]bool{}, uploadGranted: map[string]bool{},
 		registries: map[string]formats.Format{}, files: map[string]formats.Format{}, matrixed: map[string]bool{}, constant: map[string]bool{},
+		queryCredential: map[string]string{},
 	}
 	for _, f := range o.Formats() {
 		for _, p := range f.Descriptor().BoundPaths {
@@ -162,6 +166,9 @@ func New(o Options) (*Dispatcher, error) {
 		d.uploadGranted[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.UploadGrant })
 		d.constant[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.Constant != nil })
 		d.matrixed[id] = f.Descriptor().MatrixParameters
+		if p := f.Descriptor().QueryCredential; p != "" {
+			d.queryCredential[id] = p
+		}
 	}
 	return d, nil
 }
@@ -272,6 +279,16 @@ func (d *Dispatcher) UploadGrantRoute(r *http.Request) bool {
 func (d *Dispatcher) ConstantRoute(r *http.Request) bool {
 	route := d.matchedRoute(r, d.constant)
 	return route != nil && route.Constant != nil
+}
+
+// QueryCredentialRefused reports whether the request's query names, below /api/<id>/ of its format, the parameter in which that
+// format's clients have carried a credential ([formats.Descriptor.QueryCredential], formats/vsx.md Q-VSX-112): the authentication stage
+// refuses it before it reads any credential. It reads the request line only and matches no route, so the refusal is the same for every
+// path below the prefix, whatever repository or route it names. A format without the declaration costs a map lookup.
+func (d *Dispatcher) QueryCredentialRefused(r *http.Request) bool {
+	id, _, _ := splitPath(r.URL.EscapedPath())
+	param := d.queryCredential[id]
+	return param != "" && servedHere(r) && r.URL.Query().Has(param)
 }
 
 // servedHere reports whether the request's endpoint serves packages and the route family of its path (R-EP-005); without an endpoint

@@ -12,9 +12,10 @@ import (
 )
 
 // Trusted publishing (R-VSX-027, Q-VSX-105). ovsx 1.5.0 run with --trusted-publishing, or in a GitHub Actions job that may request an ID
-// token, or with OVSX_ID_TOKEN set, and without OVSX_PAT, asks api/version for trustedPublishingAudience (the registry URL without it),
-// takes an ID token for that audience from its CI system and posts {"namespace", "extension", "token", "registrationCode"} as JSON,
-// without a credential, to api/-/trusted-publishing/token below the registry URL [V-doc] trusted-publishing.ts, registry.ts. It reads
+// token, or with OVSX_ID_TOKEN set, and without OVSX_PAT, takes the audience from OVSX_OIDC_AUDIENCE, else from trustedPublishingAudience
+// of api/version, which Quader's constant answer does not name (Q-VSX-111), else the registry URL; takes an ID token for it from its CI
+// system and posts {"namespace", "extension", "token", "registrationCode"} as JSON, without a credential, to api/-/trusted-publishing/token
+// below the registry URL [V-doc] trusted-publishing.ts, registry.ts. It reads
 // value and expiresTimestamp of the answer, prints the error of a refusal, retries a 502, 503 or 504 twice, and publishes with value as
 // its Bearer token; a 401 of the publish exchanges once more [V-doc] publish.ts.
 //

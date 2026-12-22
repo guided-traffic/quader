@@ -94,7 +94,7 @@ container against a stand-in gallery that logged every request: code-server 4.15
 | An answer whose status is not `200` ends the install with the editor's own words: a `401` to the query is "Extension '<id>' not found." in code-server's CLI, with no prompt for a credential | [V-run] code-server | R-VSX-006, R-VSX-011 |
 | VS Code checks a `.vsix`'s signature when the version lists `Microsoft.VisualStudio.Services.VsixSignature`, with Microsoft's chain (`vsce-sign`); an Open VSX signature fails it and the editor asks to "Install Anyway"; VSCodium and code-server switch the check off; Kiro ships no `vsce-sign` | [V-doc]; [VS Code's page](https://code.visualstudio.com/docs/editor/extension-marketplace#_the-extension-signature-cannot-be-verified-by-vs-code) [V-live] | R-VSX-015 |
 | The control manifest at `controlUrl` (`malicious`, `deprecated`, `search`, `migrateToPreRelease`): the editor refuses to install a listed ID ("Can't install '<id>' extension since it was reported to be problematic.") and removes an installed one; an entry without a `.` names a publisher | [V-doc] `extensionGalleryService.ts`, `abstractExtensionManagementService.ts`, `extensionsViewlet.ts` | R-VSX-023 |
-| ovsx 1.5.0: `ovsx get <id>` asks `GET api/<ns>/<ext>` and the file `files.download` without a credential; `ovsx publish` asks `GET api/version` first (a registry of 1.3.0 or later gets the token as `Bearer`, an older one as `?token=`), then `api/-/size-limit` and `POST api/-/publish` with a chunked body; an error body's `error` is printed | [V-doc] `registry.ts`; [V-run] | R-VSX-010, R-VSX-011 |
+| ovsx 1.5.0: `ovsx get <id>` asks `GET api/<ns>/<ext>` and the file `files.download` without a credential; `ovsx publish` asks `GET api/version` first, with no credential (a Basic login to a proxy alone, where `OVSX_USERNAME` and `OVSX_PASSWORD` are set); a registry that answers 1.3.0 or later gets the token as `Bearer` alone, one whose version is older or cannot be read gets it as `?token=` beside the header on `api/-/namespace/create`, `verify-pat`, `size-limit`, `publish` and `delete`, the exchange's token included; then `api/-/size-limit` and `POST api/-/publish` with a chunked body; an error body's `error` is printed | [V-doc] `registry.ts`; [V-run] | R-VSX-010, R-VSX-011 |
 | ovsx 1.5.0's publish in detail: with `OVSX_PAT` set it prompts for nothing and asks no `verify-pat`; it reads `{"maxSize"}` of `api/-/size-limit?namespace=&extension=` and refuses a larger file before sending it, and publishes anyway with a warning when that answer fails; any status outside `2xx` with a JSON body ends the command with the body's `message` or `error`; `--skip-duplicate` takes an error that ends in "is already published." as done; a `201`'s `namespace`, `name`, `version` and `targetPlatform` are printed ("Published acme.hello v1.0.0"). `ovsx unpublish` sends `POST api/<ns>/<ext>/delete` with `allVersions=true` or a JSON list of `{"version", "targetPlatform"}` and prints `success`; `ovsx create-namespace` sends `POST api/-/namespace/create` with `{"name"}` and prints "Created namespace <name>" on any success; `ovsx verify` fetches `files.signature` and `files.publicKey` and checks Ed25519 over the whole `.vsix`, and says "is not signed by the registry - there is nothing to verify." without them | [V-doc] `publish.ts`, `http.ts`, `unpublish.ts`, `create-namespace.ts`, `verify.ts` | R-VSX-027 to R-VSX-029 |
 | ovsx 1.5.0's trusted publishing: without `OVSX_PAT` it exchanges when `--trusted-publishing` or `OVSX_TRUSTED_PUBLISHING` says so, or by itself where an ID token is at hand (`--idToken`/`OVSX_ID_TOKEN`, or GitHub Actions' `ACTIONS_ID_TOKEN_REQUEST_URL` and `_TOKEN`); the audience is `--oidcAudience`/`OVSX_OIDC_AUDIENCE`, else `trustedPublishingAudience` of an anonymous `api/version`, else the registry URL; it posts `{"namespace", "extension", "token", "registrationCode"}` to `api/-/trusted-publishing/token` with no credential, reads `value` and `expiresTimestamp` of the answer, retries a `502`, `503` or `504` twice, prints the body's `error` of a refusal with a hint to `<registry>/user-settings/trusted-publishers`, takes a token per extension, and exchanges once more on a `401` of the publish; it refuses a registry that is neither `https` nor loopback | [V-doc] `trusted-publishing.ts`, `oidc.ts`, `registry.ts`, `publish.ts`, `util.ts` | R-VSX-027, R-VSX-034 |
 | Open VSX's server reads a published `.vsix`'s platform from the manifest's `Identity` `TargetPlatform` (`universal` without it) and its pre-release flag from the property `Microsoft.VisualStudio.Code.PreRelease`; it refuses a version that exists with "Extension <id> … is already published." (`400`) and keeps a removed version's number reserved; `api/<ns>/<ext>` of an extension it does not hold is `404`; its publish runs the checks of `scanning/`: secrets by gitleaks rules, similar names, namespace ownership, blocklists, malicious zips | [V-doc] `ExtensionProcessor.java`, `PublishExtensionVersionHandler.java`, `RegistryAPI.java`, `scanning/` | R-VSX-028, R-VSX-032, H-4448 |
@@ -153,7 +153,7 @@ The routes are Open VSX's own paths below the repository URL (Q-VSX-3), so every
 | `api/{ns}/{ext}/{v}/file/{name}`, `api/{ns}/{ext}/{tp}/{v}/file/{name}` | `GET` | Download or Metadata | A file of the version (R-VSX-010) |
 | `api/-/search`, `api/-/query`, `api/v2/-/query` | `GET` | Volatile or Metadata | Open VSX's search and query (R-VSX-010) |
 | `api/-/public-key/{id}` | `GET` | Metadata | The upstream's public key, as stored (R-VSX-015) |
-| `api/version` | `GET` | Computed | `{"version": "1.5.0"}`, in a local and in a virtual with a deploy target with `maxExtensionSize` (R-VSX-010, R-VSX-027) |
+| `api/version` | `GET` | Computed | `{"version": "1.5.0"}`, one constant answer for every repository and every caller (R-VSX-010, R-VSX-027, Q-VSX-110) |
 | `api/-/size-limit` | `GET` | Admin, the action `deploy` | `{"maxSize": …}` of a local, of a virtual for its deploy target (R-VSX-027, Q-VSX-98) |
 | `api/-/publish` | `POST` | Upload | A publish to a local; through a virtual to its deploy target (R-VSX-027, R-VSX-032) |
 | `api/{ns}/{ext}/delete` | `POST` | Delete | `ovsx unpublish` in a local; through a virtual in its deploy target (R-VSX-029) |
@@ -446,8 +446,9 @@ flowchart LR
 - The files below `api/{ns}/{ext}/[{tp}/]{v}/file/{name}`: the `.vsix`, its `.sha256` and `.sigzip` (R-VSX-012, R-VSX-015), and the
   version's documents as R-VSX-008 serves them.
 - `api/version` answers `{"version": "1.5.0"}`, the Open VSX server version whose API this page follows (open-vsx.org answers
-  `v1.5.0-ef.1` with its size bounds and its trusted-publishing audience [V-live]); a repository that takes a publish (a local, a virtual
-  with a deploy target) adds `maxExtensionSize` (R-VSX-027), and none carries a trusted-publishing audience (H-4448).
+  `v1.5.0-ef.1` with its size bounds and its trusted-publishing audience [V-live]). It is a constant answer (`Route.Constant`,
+  [repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-723): the same bytes for every repository name and every caller,
+  before any lookup and with no credential read, so it names no size bound and no audience (Q-VSX-110).
 - Not served: `api/{ns}/{ext}/versions`, `api/{ns}/{ext}/version-references`, `api/{ns}` and the other routes of Open VSX's API outside
   R-VSX-002's table (H-4547).
 
@@ -717,8 +718,12 @@ flowchart LR
 Priority: **P2** · Covers: quader-only
 
 Status: **Built** (2026-12-21, package VSX-11): `handleSizeLimit` and `handlePublish` of
-[publish.go](../../../internal/formats/vsx/publish.go), `maxExtensionSize` of [restquery.go](../../../internal/formats/vsx/restquery.go);
-unit `TestR_VSX_027_*`, kit `TestR_VSX_001_Conformance`, integration `vsxlocal` (`publish_test.go`). Trusted publishing (2026-12-21,
+[publish.go](../../../internal/formats/vsx/publish.go); unit `TestR_VSX_027_*`, kit `TestR_VSX_001_Conformance`, integration `vsxlocal`
+(`publish_test.go`). The token in the header alone (2026-12-22, package VSX-TOKENURL): `versionAnswer` of
+[restquery.go](../../../internal/formats/vsx/restquery.go) on `routeVersion` of [routes.go](../../../internal/formats/vsx/routes.go),
+`QueryCredential` of [format.go](../../../internal/formats/vsx/format.go), refused by the authentication stage (R-AUTH-001); unit
+`TestR_VSX_027_TheVersionIsOneConstantAnswerThatTakesTheTokenInTheHeader`,
+`TestR_VSX_027_TheStageRefusesOvsxsQueryTokenExceptOnABastionsForward`, integration `vsxlocal`. Trusted publishing (2026-12-21,
 package VSX-TRUST): `ExchangeHandler` of [trusted_publishing.go](../../../internal/formats/vsx/trusted_publishing.go), mounted by
 [wire_trusted_publishing.go](../../../internal/app/wire_trusted_publishing.go), the binding of `bindPackageIn` of
 [exchange_scope.go](../../../internal/ci/exchange_scope.go) and `CIScope.PublishesPackageIn` of
@@ -731,12 +736,9 @@ export OVSX_PAT="$QUADER_TOKEN"                                                 
 npx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl https://quader.example.com/api/vsx/acme/vsx-own   # example
 ```
 
-- **`GET api/version`** answers `{"version": "1.5.0", "maxExtensionSize": 268435456, "trustedPublishingAudience": "<server.base_url>"}`
-  (the audience while `ci.exchange.enabled` is on, Q-VSX-106): ovsx then sends the token as `Authorization: Bearer` alone [V-doc]. ovsx
-  asks `api/version` without a credential [V-doc] `registry.ts`, so a repository an anonymous caller may not read answers it `401`; ovsx
-  then adds the token as `?token=` beside the header [V-doc], which Quader does not read and its logs redact (`token` of
-  `log.request.redact_query_params`). With `OVSX_PAT` set ovsx prompts for nothing and asks no `verify-pat` [V-doc], which Quader does not
-  serve (Q-VSX-25).
+- **`GET api/version`** answers `{"version": "1.5.0"}` to every caller of every repository name, a `private` one included (Q-VSX-110):
+  ovsx reads it without a credential [V-doc] `registry.ts` and then sends its token as `Authorization: Bearer` alone, never in the URL.
+  With `OVSX_PAT` set ovsx prompts for nothing and asks no `verify-pat` [V-doc], which Quader does not serve (Q-VSX-25).
 - **`GET api/-/size-limit?namespace=<ns>&extension=<ext>`** answers `{"maxSize": 268435456}` to a caller who may deploy to the repository,
   `401` or `403` in the shape of R-VSX-011 to anyone else; ovsx refuses a larger file before it sends it [V-doc]. The bound is 256 MiB,
   open-vsx.org's `maxExtensionSize` [V-live] (Q-VSX-28). The query's extension, where it names one, is what the caller must be allowed to
@@ -748,8 +750,11 @@ npx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl https://quader.exampl
   gets the document of the version published and learns of no other. A refusal is `{"error": <text>, "code":
   <code>}`, whose text ovsx prints whatever the status [V-doc].
 - A version built for several target platforms is several publishes, one `.vsix` each, as ovsx sends them [V-doc].
-- A token in the query is not read (R-AUTH-001); ovsx's `X-OpenVSX-Token`, which it sends only beside a Basic login to a proxy in front of
-  the registry [V-doc], is not read either: the setup names `OVSX_PAT` alone (R-VSX-034).
+- **A token in the query** (`?token=`) is refused: on an endpoint that admits anonymous requests any request below `/api/vsx/` that
+  carries one answers `401 credentials_required` with the challenge and "A credential in the query of the address is not accepted: send it
+  in the Authorization header.", which ovsx prints, before any credential is read, the header's included (Q-VSX-112, R-AUTH-001). The
+  token is not looked up and the request log redacts it (`token` of `log.request.redact_query_params`). ovsx's `X-OpenVSX-Token`, which it
+  sends only beside a Basic login to a proxy in front of the registry [V-doc], is not read: the setup names `OVSX_PAT` alone (R-VSX-034).
 
 **Trusted publishing.** ovsx 1.5.0 without `OVSX_PAT`, run with `--trusted-publishing`, in a GitHub Actions job that may request an ID
 token, or with `OVSX_ID_TOKEN` set, exchanges the CI job's ID token for a token of the registry and publishes with it [V-doc]
@@ -759,13 +764,13 @@ of [ci-federation.md](../ci-federation.md) R-CI-007, the one npm's trusted publi
 ```mermaid
 sequenceDiagram
   accTitle: ovsx's trusted publishing to a Quader repository
-  accDescr: ovsx reads the audience from api/version, takes an ID token for it from the CI system, posts it to the repository's exchange and publishes with the short-lived token it gets.
+  accDescr: ovsx takes an ID token for the audience the job names from the CI system, posts it to the repository's exchange and publishes with the short-lived token it gets in the header.
   participant J as ovsx in a CI job
   participant C as CI system
   participant Q as Quader
   J->>Q: GET api/version
-  Q-->>J: trustedPublishingAudience (server.base_url)
-  J->>C: ID token for the audience
+  Q-->>J: {"version": "1.5.0"}: the token goes in the header
+  J->>C: ID token for OVSX_OIDC_AUDIENCE (server.base_url)
   J->>Q: POST api/-/trusted-publishing/token {namespace, extension, token}
   Q->>Q: CI exchange: issuer, signature, audience, claims, mappings;<br/>deploy of the extension in this repository?
   Q-->>J: 201 {value: qdr_cit_…, expiresTimestamp}
@@ -790,20 +795,21 @@ sequenceDiagram
   address runs before the body is read, the one per subject after the token's validation (R-CI-021).
 - **The route** is the family `ci_exchange` (R-EP-005), answered by the role `packages` where the endpoint's surface holds `ci_exchange`, as
   npm's below a registry URL (ha-and-helm.md Q-HA-72 (b)); the authentication stage reads no credential on it (R-AUTH-001), and it stays
-  open in the read-only mode (R-OPS-024). With `ci.exchange.enabled` off it answers `404` and `api/version` names no audience; Quader has no
-  setting of the format's own for it (Q-VSX-107).
-- **The audience** ovsx asks for is `trustedPublishingAudience` of `api/version`, or `OVSX_OIDC_AUDIENCE`, or the registry URL when neither
-  answers [V-doc]. `server.base_url` is the first default audience of a CI issuer (R-CI-001), so an issuer with its defaults takes it; the
-  setup names it in `OVSX_OIDC_AUDIENCE` and in GitLab's `id_tokens`, because ovsx's anonymous `api/version` of a repository it may not read
-  is a `401` (R-VSX-034, Q-VSX-108).
+  open in the read-only mode (R-OPS-024). With `ci.exchange.enabled` off it answers `404`; Quader has no setting of the format's own for it
+  (Q-VSX-107).
+- **The audience** ovsx asks for is `OVSX_OIDC_AUDIENCE`, else `trustedPublishingAudience` of `api/version`, else the registry URL
+  [V-doc]. Quader's `api/version` names none (Q-VSX-110), so the setup names `server.base_url`, the first default audience of a CI issuer
+  (R-CI-001), in `OVSX_OIDC_AUDIENCE` and in GitLab's `id_tokens` (R-VSX-034, Q-VSX-108, Q-VSX-111). A job that names none asks for the
+  registry URL, which an issuer with its defaults refuses: `401`.
 
 Acceptance criteria:
 
 - Integration `vsxlocal` (`publish_test.go`), the requests as ovsx 1.5.0 sent them on 2026-12-20 [V-run]: `api/version`, `size-limit`, a
-  chunked publish of a `.vsix` of under 2 KB, the `201` and its `Location`; `413` by a declared length; a caller without `deploy` `403`;
-  a token in the query not read.
+  chunked publish of a `.vsix` of under 2 KB with the token in the header alone, the `201` and its `Location`; `413` by a declared length;
+  a caller without `deploy` `403`; `api/version` the same bytes for a `private` and a `public` repository, one that does not exist and every
+  caller; a request with `?token=` `401` with or without the header.
 - Integration `vsxlocal` (`trusted_test.go`), the exchange as ovsx 1.5.0's source sends it [V-doc], with the CI federation tests' issuer
-  double: `api/version` names the audience; the exchange's token publishes the mapped extension in the local repository and through the
+  double: `api/version` names no audience and takes the token in the header; the exchange's token publishes the mapped extension in the local repository and through the
   virtual one over it, and not another extension; another extension, another repository and one that does not exist answer the same
   `403` and issue no token; an ID token for another audience `401`. Unit: the handler's refusals before the exchange and its answer, the
   binding to the repository (`internal/ci`), the decision of the deploy target (`internal/authz`), the route's family and the
@@ -968,10 +974,9 @@ Status: **Built** (2026-12-21, package VSX-12): `writeTarget` of [virtual.go](..
 [errors.go](../../../internal/formats/vsx/errors.go); integration `vsxvirtual` (`publish_test.go`).
 
 - `api/-/publish`, `api/<ns>/<ext>/delete` and `api/-/namespace/create` through the virtual act on its deploy target (R-REPO-021)
-  and need the action there (R-AUTHZ-009); `api/-/size-limit` (Q-VSX-98) and `api/version` answer for the target. The `Location` and the document of a publish's answer are the virtual's own addresses, so ovsx stays at the URL it was given. A
+  and need the action there (R-AUTHZ-009); `api/-/size-limit` answers for the target (Q-VSX-98), `api/version` is the constant of every repository (Q-VSX-110). The `Location` and the document of a publish's answer are the virtual's own addresses, so ovsx stays at the URL it was given. A
   virtual without a deploy target answers the three writes `405` `no_deploy_target` with `Allow: GET, HEAD` and "<p>/<r> has no deploy
-  target; publish to a local repository.", which ovsx prints; its `api/version` then carries no `maxExtensionSize` and its
-  `api/-/size-limit` answers the same `405`.
+  target; publish to a local repository.", which ovsx prints; its `api/-/size-limit` answers the same `405`.
 - **The shadowing check** of a name's first publish (R-REPO-048) asks each remote member the virtual would ask for the name for the
   format's package document `api/<ns>/<ext>` (`PackageDocumentPath`), which Open VSX answers `404` for an extension it does not hold
   [V-doc]. A name that open-vsx.org serves, such as a fork published under the public extension's own ID, needs `manage` or
@@ -2884,21 +2889,20 @@ Q-HA-72. Built: [trusted_publishing.go](../../../internal/formats/vsx/trusted_pu
 
 ### Q-VSX-106 · `api/version` names the audience to whoever may read the repository
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-TRUST — selected from the options below; it stands
-until the owner objects.
+Status: **Superseded** on 2026-12-22 by [Q-VSX-110](#q-vsx-110--apiversion-is-one-constant-answer-for-every-repository-and-every-caller) and
+[Q-VSX-111](#q-vsx-111--the-setup-names-the-audience-and-apiversion-names-none): `api/version` is one constant answer and names no
+audience. Was: **Decided by the development agent** on 2026-12-21 in building package VSX-TRUST.
 
 Context: ovsx asks its ID token for `trustedPublishingAudience` of `api/version`, which it reads without a credential, else for the
 registry URL [V-doc]. A CI issuer allows `server.base_url` and `npm:<host>` by default (R-CI-001); the registry URL is neither.
 
 | Option | For | Against |
 |---|---|---|
-| (a) `api/version` of a repository that takes a publish names `server.base_url` while the exchange is on; the route stays a read decided like every read, and the setup names the audience in `OVSX_OIDC_AUDIENCE` and GitLab's `id_tokens` (chosen) | An issuer with its defaults takes the audience; a `public` repository needs no setting in the job; an anonymous caller learns nothing new of a repository it may not read | On a repository an anonymous caller may not read, ovsx falls back to the registry URL unless the job names the audience, and adds its token to the query (H-4677) |
+| (a) `api/version` of a repository that takes a publish names `server.base_url` while the exchange is on; the route stays a read decided like every read, and the setup names the audience in `OVSX_OIDC_AUDIENCE` and GitLab's `id_tokens` (chosen) | An issuer with its defaults takes the audience; a `public` repository needs no setting in the job; an anonymous caller learns nothing new of a repository it may not read | On a repository an anonymous caller may not read, ovsx falls back to the registry URL unless the job names the audience, and adds its token to the query (ended by Q-VSX-110 and Q-VSX-112) |
 | (b) As (a), and `api/version` answers an anonymous caller who may not read the repository (`Route.AnswersAnonymous`, ADR-550) | ovsx finds the audience on every repository and sends no token in the query | An anonymous caller learns which keys name an existing repository: one answers `200`, another `404`, where today both answer `401` |
 | (c) No audience in `api/version`; the issuer allows each repository's URL | Nothing to answer | An issuer setting per repository; a job that publishes to two repositories needs two |
 
-**Choice:** (a). **Applied in the spec:** R-VSX-027, R-VSX-034, H-4677. Built: `handleVersion` of
-[restquery.go](../../../internal/formats/vsx/restquery.go), `Host.TrustedPublishing().Audience()`; unit
-`TestR_VSX_027_TheVersionNamesTheAudienceOfARepositoryThatTakesAPublish`.
+**Choice:** (a), until Q-VSX-110. Its `handleVersion` and `Host.TrustedPublishing().Audience()` are gone.
 
 ### Q-VSX-107 · No setting of the format's own for trusted publishing
 
@@ -2932,6 +2936,68 @@ Context: R-UI-067: the plain path first, details on demand. ovsx's tab has the s
 [setup.go](../../../internal/formats/vsx/setup.go), `SetupData.CIAudience`, the folds of
 [clients.ts](../../../web/src/app/features/setup/clients.ts); unit `TestR_VSX_034_APipelinePublishesWithoutAToken`, web unit
 `client-setup.spec.ts`.
+
+### Q-VSX-110 · `api/version` is one constant answer for every repository and every caller
+
+Status: **Decided by the development agent** on 2026-12-22 in building package VSX-TOKENURL — selected from the options below; it stands
+until the owner objects. Built: `routeVersion` of [routes.go](../../../internal/formats/vsx/routes.go) with `versionAnswer` of
+[restquery.go](../../../internal/formats/vsx/restquery.go); unit `TestR_VSX_027_TheVersionIsOneConstantAnswerThatTakesTheTokenInTheHeader`,
+integration `vsxlocal` and `vsxvirtual` (`publish_test.go`). [ADR-912](../../decisions.md#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused).
+
+Context: ovsx 1.5.0 reads `api/version` with no credential and adds its token as `?token=` to every request that carries one when the
+answer fails or names a version below 1.3.0 [V-doc] `registry.ts` `tokenQuery`. From VSX-11 (2026-12-21) the route was a read decided
+like every read, so a `private` or `internal` repository answered it `401` and every publish to one put the token into its URL, a PAT and
+the exchange's token alike. Quader never read it, and its log redacts `token`; a proxy in front of Quader logs the URL as it came.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A constant answer (`Route.Constant`), `{"version": "1.5.0"}`, without `maxExtensionSize` and `trustedPublishingAudience` (chosen) | ovsx sends its token in the header to every repository; every name gets the same bytes before any lookup, so an anonymous caller learns nothing of any repository; the mechanism and its checks exist | No size bound in it: ovsx 1.5.0 reads one there only from a registry below 1.3.0 and asks `api/-/size-limit` with its token; no audience (Q-VSX-111); a remote's connection test of a Quader upstream passes its **Registry** stage whatever the repository |
+| (b) The constant to an anonymous caller, the read with the size bound to one with a credential | A reader gets the size bound | The stage reads a credential on a constant route; ovsx sends none there, so no client gets the field |
+| (c) As (a), with the audience from the configuration | A job needs no `OVSX_OIDC_AUDIENCE` | A constant answer is made of constant expressions alone (archtest `CheckConstantAnswers`); a configuration value opens that rule for every format |
+| (d) The read, answered to an anonymous caller (`Route.AnswersAnonymous`, ADR-550) | The per-repository fields stay | `200` against `404` tells which keys name a repository (Q-VSX-106 (b)) |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-010, R-VSX-027, R-VSX-032; [repositories-and-proxy.md](../repositories-and-proxy.md)
+R-REPO-003, Q-REPO-725. Supersedes Q-VSX-106 with Q-VSX-111.
+
+### Q-VSX-111 · The setup names the audience, and `api/version` names none
+
+Status: **Decided by the development agent** on 2026-12-22 in building package VSX-TOKENURL — selected from the options below; it stands
+until the owner objects. Built: `SetupData.CIAudience` and the snippets of [setup.go](../../../internal/formats/vsx/setup.go), unchanged;
+integration `vsxlocal` (`trusted_test.go`). [ADR-912](../../decisions.md#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused).
+
+Context: ovsx asks its ID token for `--oidcAudience`/`OVSX_OIDC_AUDIENCE`, else `trustedPublishingAudience` of `api/version`, else the
+registry URL [V-doc] `trusted-publishing.ts`. A CI issuer allows `server.base_url` and `npm:<host>` by default (R-CI-001); the registry
+URL is neither. The constant `api/version` (Q-VSX-110) can name no audience.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The setup keeps `OVSX_OIDC_AUDIENCE: <server.base_url>` and GitLab's `id_tokens` `aud` (chosen) | An issuer with its defaults takes it; nothing of the configuration in a constant | A job written by hand without it asks for the registry URL and gets `401` |
+| (b) The exchange also takes the registry URL of its path as audience | No variable in the job | Overrides the issuer's `allowed_audiences`, which an administrator set |
+| (c) The setup drops the variable | One line less | ovsx then asks for the registry URL, which the exchange refuses |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-027, R-VSX-034.
+
+### Q-VSX-112 · A token in the query of a VS Code extension request is refused
+
+Status: **Decided by the development agent** on 2026-12-22 in building package VSX-TOKENURL — selected from the options below; it stands
+until the owner objects. Built: `QueryCredential` of [format.go](../../../internal/formats/vsx/format.go), read by
+`Dispatcher.QueryCredentialRefused` of [dispatcher.go](../../../internal/api/dispatch/dispatcher.go) and refused in
+[stage.go](../../../internal/auth/stage.go); unit `TestR_AUTH_001_ACredentialInTheQueryIsRefusedBeforeAnyIsRead`,
+`TestR_AUTH_001_AQueryCredentialIsNamedBelowThePrefixOfTheFormatThatDeclaresIt`,
+`TestR_VSX_027_TheStageRefusesOvsxsQueryTokenExceptOnABastionsForward`, integration `vsxlocal`. [ADR-912](../../decisions.md#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused).
+
+Context: ovsx still adds `?token=` where it cannot read `api/version` (H-4684). No other client of the format sends a credential in the
+query: code-server sends a header, VSCodium, Kiro, Theia and `ovsx get` none (R-AUTH-001's table). Ignored, a token in the URL fails
+nothing, so nobody learns it leaked.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `401 credentials_required` with the challenge before any credential is read, on an endpoint that admits anonymous requests; a Bastion's forward and a closed endpoint are decided by their header (chosen) | The token in the URL never authenticates and is not looked up; the publish fails where its user sees it, with the sentence that says what to do | The request has reached a proxy's log already (H-4684); the two exceptions leave ovsx's query there (H-4685) |
+| (b) Ignored, as before | Nothing fails | The leak stays silent |
+| (c) Refused everywhere | One rule | Behind a Bastion and on a closed endpoint `api/version` is `401` (H-4673, Q-REPO-724), so ovsx always adds the query there: no publish would pass |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-027; [identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-001;
+[architecture.md](../architecture.md) Q-ARCH-1505.
 
 ## What this does not cover
 
@@ -3035,13 +3101,21 @@ blocklists, malicious zips, the classes of `scanning/` [V-doc]). **Live** since 
 identity's checks and, after the commit, the malware gate and OSV's records alone, so a `.vsix` with a leaked secret in it, or a name made
 to look like another's, is stored. ovsx's trusted publishing is served since VSX-TRUST (R-VSX-027).
 
-### H-4677 · ovsx sends its token in the query to a repository it cannot read anonymously
+### H-4684 · ovsx puts its token into the URL where it cannot read `api/version`
 
-Component: R-VSX-027. Subject: ovsx 1.5.0 asks `api/version` without a credential and, when that fails, adds `?token=<token>` to its
-publish beside the `Bearer` header [V-doc] `registry.ts`. On a repository an anonymous caller may not read (`private`, or `internal`) the
-`401` makes it do so, with a PAT and with the exchange's token alike. **Live**: Quader reads no token in a query and its request log
-redacts `token`, but a proxy in front of Quader logs the URL as it came, with a credential in it for as long as the token lives: a PAT
-until it expires, the exchange's token minutes (Q-VSX-106).
+Component: R-VSX-027. Subject: ovsx 1.5.0 adds `?token=<token>` beside the header when its read of `api/version` fails [V-doc]
+`registry.ts`: a network error, a timeout, a proxy that refuses the path. **Live**, narrowed by Q-VSX-112: Quader refuses that request with
+`401` and looks the token up nowhere, but a proxy in front of Quader has logged the URL with it. What helps: rotate a PAT that was sent so;
+the exchange's token lives minutes.
+
+### H-4685 · Behind a Bastion and on a closed endpoint ovsx still puts its token into the URL
+
+Component: R-VSX-027, Q-VSX-112. Subject: a Bastion answers `api/version` as a read, `401` while the main installation has no public
+repository (H-4673 of [roles-and-trust-boundaries.md](../../security/roles-and-trust-boundaries.md#h-4673--behind-a-bastion-the-constant-answer-is-the-repositorys-read)),
+and an endpoint with `auth.anonymous: false` answers it `401` (Q-REPO-724); ovsx then adds `?token=` to its publish. **Live**: the
+stage does not refuse such a request, so the publish works and is decided by its header; the token reaches the Bastion's and a proxy's
+URL as before, and Quader's request log redacts it. What ends it: the constant routes in the Bastion's interface (H-4673); on a closed
+endpoint, nothing short of a header ovsx sends before it knows the version.
 
 ### H-4678 · ovsx's hint after a refused exchange names a page Quader does not have
 

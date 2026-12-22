@@ -98,6 +98,7 @@ var notShown = map[string]map[string]string{
 		"VersionCanon":           "the canonical version, an inner detail of the rules",
 		"DownloadUnit":           "what a download link names, an inner detail of the links",
 		"DocumentRows":           "rows a fill parses from a document, an inner detail of the cache",
+		"QueryCredential":        "a query parameter the authentication stage refuses, named in the format's page and R-AUTH-001",
 	},
 }
 

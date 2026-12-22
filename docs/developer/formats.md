@@ -41,7 +41,7 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
   (`tiers.filesRoute`, [Q-GENERIC-46](../spec/formats/generic.md#q-generic-46--a-remote-member-of-the-files-protocol-is-filled-by-its-formats-route)).
 - **The contract is frozen** ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)): every change of its
   exported surface, an addition included, is an ADR, and [testdata/contract.txt](../../internal/formats/testdata/contract.txt) is
-  regenerated in the same change ([Changing the contract](#changing-the-contract)). `formats.ContractVersion` is 29; its comment in
+  regenerated in the same change ([Changing the contract](#changing-the-contract)). `formats.ContractVersion` is 30; its comment in
   [formats.go](../../internal/formats/formats.go) names each version with its ADR.
 - **Unbound seams fail closed.** `Claim` and `AutoClaim` refuse until the composition root binds the ownership rule and the namespace auto
   claim ([Q-ARCH-215](../spec/architecture.md#decisions)); it binds both ([wire_formats.go](../../internal/app/wire_formats.go)), so a format with package
@@ -223,7 +223,8 @@ returned at `Register` is the one recorded. What the engine does with them is in
 ```text
 chain 1-7 (recovery, trace, log, in-flight, address and host, authentication, rate limit)
      authentication asks Dispatcher.APIKeyRoute (steps 1-4 below, then Route.APIKey) where the API-key header decides (Q-AUTH-186),
-     and Dispatcher.ConstantRoute where it reads no credential at all (Q-ARCH-1500)
+     and Dispatcher.ConstantRoute where it reads no credential at all (Q-ARCH-1500); Dispatcher.QueryCredentialRefused, a request
+     whose query names the format's Descriptor.QueryCredential, is 401 before any credential is read (Q-ARCH-1505)
   -> dispatch.Dispatcher.ServeHTTP
      1  qname.ParseAddress: /api/<id>/<project>/<key>[~cache]/<rest>; one segment, a "%" in a named segment or a project or key of the wrong shape is no address
         (404 repository_not_found in the format's shape, nothing asked); rest stays escaped
@@ -550,8 +551,18 @@ the same bytes, and the authentication stage reads no credential of it.
 | `200`, the body's strong SHA-256 `ETag`, `Cache-Control: no-cache`, `304` to `If-None-Match`, the headers of R-ARCH-007 | `formats.ServeConstant` ([serve.go](../../internal/formats/serve.go)) |
 | The stage reads no `Authorization`, cookie or certificate there: a wrong one changes nothing | `Dispatcher.ConstantRoute` → `EndpointRules.CredentialsIgnored` ([wire_identity.go](../../internal/app/wire_identity.go)) |
 
-Declaring today: `hex.installs.get`. Declare only an answer that names nothing of a repository; a client that needs the challenge to send
-its credential (Cargo's `config.json`, Conan's `v1/ping`) must not get one.
+Declaring today: `hex.installs.get` and `vsx.version.get`, ovsx's `api/version`, without which ovsx puts its token into the URL
+([Q-VSX-110](../spec/formats/vsx.md#q-vsx-110--apiversion-is-one-constant-answer-for-every-repository-and-every-caller)). Declare only an
+answer that names nothing of a repository; a client that needs the challenge to send its credential (Cargo's `config.json`, Conan's
+`v1/ping`) must not get one.
+
+### A credential a client puts into the query
+
+`Descriptor.QueryCredential` names the query parameter a client of the format has carried its credential in (vsx: `token`, ovsx's
+fallback). On an endpoint with anonymous requests the authentication stage answers a request below `/api/<id>/` whose query names it
+`401 credentials_required` before it reads any credential, its header included, so the value never authenticates and is never looked up;
+a Bastion's forward is decided by its header ([Q-ARCH-1505](../spec/architecture.md#q-arch-1505--the-contract-names-a-formats-query-credential-and-the-port-of-trusted-publishing-loses-its-audience)).
+`Register` refuses it of a format served at the root or at `/files/`. Declare it only where no client of the format needs the query.
 
 ## What a signed link needs of a format
 
@@ -684,7 +695,7 @@ cannot hold the host when it is created (Q-ARCH-210).
 |---|---|
 | [formats_test.go](../../internal/formats/formats_test.go), [serve_test.go](../../internal/formats/serve_test.go) | `Register`'s start-up checks (R-ARCH-010), `MatchRoutes`, `Template`, `ServeRoute` (R-ARCH-007, R-ARCH-023, R-ARCH-028) |
 | [internal/httpserver/content](../../internal/httpserver/content/content_test.go) | The header sets of the three kinds and that the handler cannot weaken them |
-| [dispatcher_test.go](../../internal/api/dispatch/dispatcher_test.go), [apikey_test.go](../../internal/api/dispatch/apikey_test.go), [constant_test.go](../../internal/api/dispatch/constant_test.go) | Routing, the order of the checks, the class rules, the chain's refusals in the format's shape; `APIKeyRoute` names exactly the routes the dispatcher then serves that declare `APIKey`; a constant answer is the same for every name and refused by `Register` where it could vary (fakes, no database) |
+| [dispatcher_test.go](../../internal/api/dispatch/dispatcher_test.go), [apikey_test.go](../../internal/api/dispatch/apikey_test.go), [constant_test.go](../../internal/api/dispatch/constant_test.go) | Routing, the order of the checks, the class rules, the chain's refusals in the format's shape; `APIKeyRoute` names exactly the routes the dispatcher then serves that declare `APIKey`; a constant answer is the same for every name and refused by `Register` where it could vary; a query credential is named below its format's prefix alone ([query_credential_test.go](../../internal/api/dispatch/query_credential_test.go)) (fakes, no database) |
 | [formathost_test.go](../../internal/formathost/formathost_test.go) | Data-port bindings (Q-ARCH-193), `Authorize`, the fail-closed `Claim`, links, renditions |
 | [format_enums_test.go](../../internal/api/v1/format_enums_test.go) | `TestR_ARCH_010_PerClassFormatEnums`: the OpenAPI enums equal the registry |
 | [checklist_test.go](../../internal/formats/all/checklist_test.go) | What a format's own package owes of [How to add a format](#how-to-add-a-format), read from its Go files: its registration, the unit tests of its probes and of its `CleanupProtector` (R-ARCH-010, R-REPO-065, R-STOR-038) |

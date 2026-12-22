@@ -28,6 +28,11 @@ import (
 // registryVersion is the release of Open VSX whose read API the repository answers as (R-VSX-010).
 const registryVersion = "1.5.0"
 
+// versionAnswer is api/version, the constant answer of routeVersion (Q-VSX-110): the release of Open VSX whose API the repository answers
+// as, which ovsx reads without a credential to know that a registry of 1.3.0 or later takes its token in the Authorization header alone.
+// It names nothing of a repository: the same bytes for a local, a remote, a virtual and a name that does not exist.
+const versionAnswer = `{"version":"` + registryVersion + `"}`
+
 // The bounds of a query's page: Open VSX's default size and the largest size it takes, and the most a page holds here (Q-VSX-58), which
 // a larger size is cut to, as one page of the upstream's versions holds (pageSize).
 const (
@@ -35,24 +40,6 @@ const (
 	maxQuerySize = 1000
 	queryPage    = pageSize
 )
-
-// handleVersion is GET api/version: the release of Open VSX whose API the repository answers as, which a client reads to know what it
-// may ask; on a repository that takes a publish (a local, a virtual with a deploy target) the largest .vsix it stores (R-VSX-027) and the
-// audience ovsx asks its CI system's ID token for, trustedPublishingAudience (Q-VSX-106). It is a read of the repository like every
-// other: ovsx asks it without a credential, so where an anonymous caller may not read the repository ovsx gets the 401 and takes the
-// registry URL as its audience, which the setup's snippet overrides with OVSX_OIDC_AUDIENCE.
-func (f *Format) handleVersion(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	a := struct {
-		Version          string `json:"version"`
-		MaxExtensionSize int64  `json:"maxExtensionSize,omitempty"`
-		Audience         string `json:"trustedPublishingAudience,omitempty"`
-	}{Version: registryVersion}
-	if target, err := writeTarget(ctx, rq); err == nil && target.RepoRef().Class == formats.Local {
-		a.MaxExtensionSize = maxVSIXBytes
-		a.Audience = rq.Host.TrustedPublishing().Audience()
-	}
-	return writeJSON(rq, w, a)
-}
 
 // handleExtension is GET api/<ns>/<ext>[/<tp>][/<v>]: one version of the extension as Open VSX's ExtensionJson, rendered from the rows
 // through the caller's view (R-VSX-010): of the platform named, of any where none is; the newest where no version or latest is named,

@@ -179,6 +179,11 @@ Normative rules:
 - Tokens in query parameters (`?access_token=`) MUST NOT be accepted
   ([RFC 6750](https://www.rfc-editor.org/rfc/rfc6750) §2.3 discourages them; they leak into logs). A download grant is no token: it
   carries a MAC and the token's ID, never its secret, lives minutes, and is read only where a route declares it (R-EP-021).
+  Below the prefix of a format that names the parameter its clients have carried a credential in (`Descriptor.QueryCredential`:
+  ovsx's `token`, [formats/vsx.md](formats/vsx.md) Q-VSX-112), a request whose query names it is refused with 401
+  `credentials_required` and the challenge before any credential is read, its header included, on an endpoint that admits anonymous
+  requests. A Bastion's forward and a request to an endpoint without anonymous requests are decided by their header: there the client
+  could not learn that the header suffices (H-4685).
 - **Exchange endpoints.** These routes take a GitLab ID token as request input:
   - the CI exchange `POST /api/v1/auth/oidc/token` (INV-10);
   - from P1, the npm trusted-publishing exchange, both at the host root,
@@ -3315,7 +3320,7 @@ endpoint routes themselves belong to the format pages.
 | R, renv, remotes, pak; curl for an upload | the token in the netrc file (`machine <host> login <any user> password <token>`), read by R 4.6's `options(netrc)` and `curl --netrc`; or `install.packages(…, headers = c(Authorization = "Bearer <token>"))` ([formats/cran.md](formats/cran.md) R-CRAN-006) | Basic, or Bearer | yes; the username is ignored |
 | Mix with Hex, rebar3 | `HEX_REPOS_KEY` for the registry and `HEX_API_KEY` for the API, with `--no-oauth-exchange` and `oauth_exchange => false` ([formats/hex.md](formats/hex.md) R-HEX-007, R-HEX-022) | `Authorization: <token>` without a scheme, on the routes that declare it only; method `bare_token` | yes |
 | code-server | `EXTENSIONS_GALLERY` with `authorizationHeaderToken` taken from `QUADER_TOKEN` of the environment ([formats/vsx.md](formats/vsx.md) R-VSX-006, R-VSX-024) | `Authorization: Bearer <token>` on every request | yes |
-| `ovsx publish`, `ovsx unpublish`, `ovsx create-namespace` | `OVSX_PAT`, with the repository URL as `--registryUrl` ([formats/vsx.md](formats/vsx.md) R-VSX-027) | `Authorization: Bearer <token>`, since `api/version` names 1.3.0 or later | yes; the token as `?token=` and in `X-OpenVSX-Token` is not read |
+| `ovsx publish`, `ovsx unpublish`, `ovsx create-namespace` | `OVSX_PAT`, with the repository URL as `--registryUrl` ([formats/vsx.md](formats/vsx.md) R-VSX-027) | `Authorization: Bearer <token>`, since the constant `api/version` names 1.3.0 or later (Q-VSX-110) | yes; a request with `?token=` is refused with 401 on an endpoint with `auth.anonymous` (Q-VSX-112); `X-OpenVSX-Token` is not read |
 | VSCodium, Kiro, Theia, `ovsx get` | the gallery's or the registry's URL alone ([formats/vsx.md](formats/vsx.md) R-VSX-004, R-VSX-006) | no credential: the anonymous subject (R-AUTH-037) reads a `public` repository on an endpoint with `auth.anonymous` | no credential is sent; a token in the URL is not read |
 | Generic (curl, CI scripts, other formats) | — | Bearer or Basic | yes |
 | Browser UI | — | `__Host-qdr_session` cookie | `/api/v1` all methods; `/files` `GET` and `HEAD`, and `PUT` and `DELETE` with CSRF (R-AUTH-012); package-protocol endpoints `GET` and `HEAD` only |

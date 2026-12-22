@@ -84,8 +84,11 @@ import (
 // FirstIndex and is named after a read too, the next level of the remote whose index Quader has not read.
 // Version 29 is the tags page read at a person's lookup alone (formats/ollama.md Q-OLL-75, ADR-816): the optional ShadowLister and its
 // ListPage go, and discover.VersionsRequest.Lookup says which call of a catalogue is a person's lookup.
+// Version 30 is the query credential (formats/vsx.md Q-VSX-112, ADR-912): TrustedPublishing.Audience goes, since api/version of the VS Code
+// extension format is a constant answer and no format names the audience any more, and Descriptor.QueryCredential, an addition, names the
+// query parameter the authentication stage refuses below a format's prefix.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 29
+const ContractVersion = 30
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and
@@ -319,6 +322,12 @@ type Descriptor struct {
 	// signs no index. Every local and virtual repository of a declaring format gets its primary key in the transaction that creates it,
 	// and a remote too where SigningKeys.Remotes says so.
 	SigningKeys *SigningKeys
+	// QueryCredential is the query parameter in which a client of the format has carried its credential where it could not tell the
+	// registry takes a header (ovsx's token, formats/vsx.md Q-VSX-112, ADR-912); "" for none. The authentication stage refuses a request
+	// below /api/<id>/ whose query names it with 401, before it reads any credential and before the route or the repository is known, so a
+	// credential in a URL never authenticates and the client fails where its user sees it. A request a Bastion forwards and one on an
+	// endpoint without anonymous requests are not refused (H-4685). Register refuses it of a format that is not served below /api/<id>/.
+	QueryCredential string
 }
 
 // SigningKeys is what a format declares of its repositories' signing keys (R-REPO-080).
@@ -894,6 +903,9 @@ func Validate(f Format) error {
 	}
 	if err := validateEcosystems(id, CapabilitiesOf(f)); err != nil {
 		return err
+	}
+	if d.QueryCredential != "" && (d.RegistryRoot || d.ServedAtFiles()) {
+		return fmt.Errorf("%q declares the query credential %q but is not served below /api/%s/, where the authentication stage refuses it", id, d.QueryCredential, id)
 	}
 	if d.VerifyAnnouncedDigests != d.ChecksumAlwaysVerified {
 		return fmt.Errorf("%q: VerifyAnnouncedDigests (%t) and Facts.ChecksumAlwaysVerified (%t) must agree", id, d.VerifyAnnouncedDigests, d.ChecksumAlwaysVerified)

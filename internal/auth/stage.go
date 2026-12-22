@@ -140,6 +140,14 @@ func (s *Stage) Authenticate(r *http.Request, ep EndpointRules) (Result, error) 
 		return s.byScanToken(r, ep)
 	}
 	p, raw := rulePaths(r, ep)
+	if p != "" && ep.Anonymous && ep.QueryCredentialRefused != nil && ep.QueryCredentialRefused(r) {
+		// A credential in the query (ovsx's ?token=, Q-VSX-112) is refused before anything is read: the 401 of a missing credential,
+		// whatever the header holds, so it never authenticates and a client that sends one fails where its user sees it. Only where the
+		// endpoint admits anonymous requests: on a closed one the constant answer that tells ovsx to use the header is a 401 too
+		// (Q-REPO-724), so ovsx adds the parameter there whatever it is told, and the request is decided by its header (H-4685).
+		return s.fail(MethodNone, "query_credential", s.unauthenticated(r, p, errs.CodeCredentialsRequired,
+			"A credential in the query of the address is not accepted: send it in the Authorization header.", false))
+	}
 	if isExchangeRoute(r.Method, raw) || raw == registrytoken.TokenPath {
 		// The ID token in the Authorization header of an exchange is not a
 		// credential for this stage (R-AUTH-001). Neither is the credential of a

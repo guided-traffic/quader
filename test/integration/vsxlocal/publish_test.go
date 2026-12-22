@@ -10,12 +10,12 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/vsx/vsxtest"
-	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // TestR_VSX_027_R_VSX_028_ALocalRepositoryTakesOvsxPublish: ovsx's three requests of a publish, the last one chunked, the 201 with the
 // version's address and document, the rows, the event and the auto claim of the name's first publish; the same bytes again; the refusals
-// ovsx prints: other bytes in the sentence --skip-duplicate takes as done, no .vsix, a caller without deploy, a token in the query; the
+// ovsx prints: other bytes in the sentence --skip-duplicate takes as done, no .vsix, a caller without deploy, a token in the query
+// refused with or without the header (Q-VSX-112); api/version as one constant answer of every name (Q-VSX-110); the
 // page's upload with its short-lived token; a PUT below /files/ (R-VSX-029); create-namespace (Q-VSX-27). One installation, about twenty requests.
 func TestR_VSX_027_R_VSX_028_ALocalRepositoryTakesOvsxPublish(t *testing.T) {
 	e := newEnv(t)
@@ -25,16 +25,19 @@ func TestR_VSX_027_R_VSX_028_ALocalRepositoryTakesOvsxPublish(t *testing.T) {
 
 	t.Run("the requests of ovsx publish", func(t *testing.T) {
 		e := e.at(t)
-		if a := e.get(repo, "api/version", e.alice); a.Status != http.StatusOK || string(a.Body) != `{"version":"1.5.0","maxExtensionSize":268435456,"trustedPublishingAudience":"`+testenv.BrowserOrigin+`"}` {
-			t.Fatalf("api/version: %d %s", a.Status, a.Body)
+		// ovsx reads api/version without a credential and adds ?token= to every request that carries its token unless the answer names
+		// 1.3.0 or later (Q-VSX-110): the repository is internal, so before the constant answer an anonymous caller got 401.
+		query := e.ovsxTokenQuery(repo)
+		if query != "" {
+			t.Fatalf("ovsx would add %q to its requests", query)
 		}
 		limit := "api/-/size-limit?namespace=acme&extension=hello"
-		if a := e.get(repo, limit, e.alice); a.Status != http.StatusOK || string(a.Body) != `{"maxSize":268435456}` {
+		if a := e.get(repo, limit+query, e.alice); a.Status != http.StatusOK || string(a.Body) != `{"maxSize":268435456}` {
 			t.Fatalf("the size limit: %d %s", a.Status, a.Body)
 		}
 		e.refused(e.get(repo, limit, e.carol), "the size limit for a reader", http.StatusForbidden, "forbidden", "")
 		e.refused(e.get(repo, limit, ""), "the size limit without a token", http.StatusUnauthorized, "unauthenticated", "")
-		a := e.chunked(path, e.alice, file)
+		a := e.chunked(path+query, e.alice, file)
 		var doc struct {
 			Namespace, Name, Version, TargetPlatform string
 			Files                                    map[string]string
@@ -51,6 +54,23 @@ func TestR_VSX_027_R_VSX_028_ALocalRepositoryTakesOvsxPublish(t *testing.T) {
 		}
 		if got := e.get(repo, first.VSIXPath(), e.carol); got.Status != http.StatusOK || !bytes.Equal(got.Body, file) {
 			t.Errorf("the published .vsix: %d, %d bytes", got.Status, len(got.Body))
+		}
+	})
+
+	t.Run("R-VSX-027 api/version is one answer for every repository name and every caller", func(t *testing.T) {
+		e := e.at(t)
+		want := e.get(repo, "api/version", "")
+		if want.Status != http.StatusOK || string(want.Body) != `{"version":"1.5.0"}` || want.Header.Get("ETag") == "" {
+			t.Fatalf("api/version of an internal repository without a credential: %d %s", want.Status, want.Body)
+		}
+		for _, c := range []struct{ key, token string }{
+			{closedWiki, ""}, {"vsx-none", ""}, {repo, e.alice}, {repo, e.carol}, {"vsx-none", "qdr_pat_" + "notatoken"},
+		} {
+			a := e.get(c.key, "api/version", c.token)
+			if a.Status != want.Status || !bytes.Equal(a.Body, want.Body) || a.Header.Get("ETag") != want.Header.Get("ETag") ||
+				a.Header.Get("Content-Type") != want.Header.Get("Content-Type") {
+				t.Errorf("%s with %q: %d %s %v, want the constant", c.key, c.token, a.Status, a.Body, a.Header)
+			}
 		}
 	})
 
@@ -79,7 +99,11 @@ func TestR_VSX_027_R_VSX_028_ALocalRepositoryTakesOvsxPublish(t *testing.T) {
 			"vsx_version_exists", "Extension acme.hello 1.0.0 is already published.")
 		e.refused(e.chunked(path, e.alice, []byte("no zip")), "no .vsix", http.StatusBadRequest, "vsx_invalid_package", "")
 		e.refused(e.chunked(path, e.carol, vsxtest.VSIX(hello("2.0.0", ""))), "a caller without deploy", http.StatusForbidden, "forbidden", "")
-		e.refused(e.chunked(path+"?token="+e.alice, "", vsxtest.VSIX(hello("2.0.0", ""))), "a token in the query", http.StatusUnauthorized, "unauthenticated", "")
+		// A token in the query is the 401 of a missing credential, with a valid token in the header too (Q-VSX-112).
+		for _, header := range []string{"", e.alice} {
+			e.refused(e.chunked(path+"?token="+e.alice, header, vsxtest.VSIX(hello("2.0.0", ""))), "a token in the query", http.StatusUnauthorized,
+				"credentials_required", "A credential in the query of the address is not accepted")
+		}
 		if n := e.st.Number(`SELECT count(*) FROM vsx_files`); n != 1 {
 			t.Errorf("%d files after the refusals, want the first alone", n)
 		}

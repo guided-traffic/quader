@@ -63,9 +63,6 @@ type hostTrustedPublishing struct{ a *App }
 
 var _ formats.TrustedPublishing = hostTrustedPublishing{}
 
-// Audience implements formats.TrustedPublishing.
-func (h hostTrustedPublishing) Audience() string { return h.a.trustedPublishing().Audience() }
-
 // Admit implements formats.TrustedPublishing.
 func (h hostTrustedPublishing) Admit(ctx context.Context, r *http.Request) error {
 	return h.a.trustedPublishing().Admit(ctx, r)
@@ -87,8 +84,8 @@ type trustedPublishing struct {
 
 var _ formats.TrustedPublishing = trustedPublishing{}
 
-// Audience implements formats.TrustedPublishing: server.base_url, the first default audience of a CI issuer (R-CI-001), while the
-// exchange is switched on.
+// Audience is the audience a client asks its CI system's ID token for, which the setup names (SetupData.CIAudience, formats/vsx.md
+// Q-VSX-111): server.base_url, the first default audience of a CI issuer (R-CI-001), while the exchange is switched on.
 func (t trustedPublishing) Audience() string {
 	if !t.cfg.Enabled {
 		return ""

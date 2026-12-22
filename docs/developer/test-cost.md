@@ -4370,3 +4370,18 @@ Q-VSX-105 to Q-VSX-108, ci-federation.md Q-CI-149). Measured on the development 
 
 No e2e case: ovsx's requests are the ones its source sends (`registry.ts`, `trusted-publishing.ts` of ovsx 1.5.0), and the exchange is the
 one npm's e2e case runs. With 25 formats the cost stays the format's own.
+
+## 149. What keeping ovsx's token out of the URL adds (VSX-TOKENURL, 2026-12-22)
+
+`api/version` of a VS Code extension repository is one constant answer, and a token in the query of a request below `/api/vsx/` is refused
+(formats/vsx.md Q-VSX-110 to Q-VSX-112). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/vsx` | `TestR_VSX_027_TheVersionIsOneConstantAnswerThatTakesTheTokenInTheHeader`, in place of the audience's case | 0.01 s [V] | the constant's 18 bytes | none measurable |
+| Unit, `internal/auth`, `internal/api/dispatch`, `internal/app` | `TestR_AUTH_001_ACredentialInTheQueryIsRefusedBeforeAnyIsRead`, `TestR_AUTH_001_AQueryCredentialIsNamedBelowThePrefixOfTheFormatThatDeclaresIt`, `TestR_ARCH_008_RegisterRefusesAQueryCredentialOutsideTheFormatsPrefix`, `TestR_VSX_027_TheStageRefusesOvsxsQueryTokenExceptOnABastionsForward` | under 0.01 s each [V] | requests in memory | none measurable |
+| Integration in process, `vsxlocal` | one subtest more of `TestR_VSX_027_R_VSX_028_ALocalRepositoryTakesOvsxPublish` (six reads of `api/version`); the query's refusal with and without the header; the audience's subtest of `trusted_test.go` replaced | 0.01 s the new subtest, 0.02 s the refusals' subtest [V] | the constant; one `.vsix` of under 2 KB, refused before its body is read | none measurable: the stack is the area's own |
+| Integration in process, `vsxvirtual` | the assertion of `api/version` changed to the constant | unchanged [V] | none | none |
+
+No e2e case: ovsx is not in the client image, and the constant and the refusal are the same for every client. Nothing grows with the
+number of formats: a format that declares a query credential adds one unit case.

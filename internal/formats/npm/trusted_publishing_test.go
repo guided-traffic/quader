@@ -28,8 +28,6 @@ func (x *fakeExchange) Admit(context.Context, *http.Request) error {
 	return nil
 }
 
-func (x *fakeExchange) Audience() string { return "" }
-
 func (x *fakeExchange) Exchange(_ context.Context, _ *http.Request, p formats.TrustedExchange) (formats.TrustedToken, error) {
 	x.seen = append(x.seen, p)
 	if p.IDToken != x.idToken {

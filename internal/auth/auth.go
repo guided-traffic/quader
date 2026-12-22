@@ -170,6 +170,13 @@ type EndpointRules struct {
 	// the stage reads none of its credentials and decides it as a request without one, so a presented token, cookie or certificate
 	// changes neither its answer nor its rate-limit class, and an invalid one is no 401. Nil: none is.
 	CredentialsIgnored func(*http.Request) bool
+	// QueryCredentialRefused reports whether the request names, in its query below the prefix of a format, the parameter in which that
+	// format's clients have carried a credential (formats.Descriptor.QueryCredential: ovsx's token, formats/vsx.md Q-VSX-112). The stage
+	// refuses such a request with the 401 of a missing credential before it reads any credential, a presented header included, so the
+	// value in the URL never authenticates and no token is looked up; only on an endpoint that admits anonymous requests, since on any
+	// other the client cannot learn that the header suffices (H-4685). The composition root hands the dispatcher's own reading of the
+	// request line and leaves out a request a Bastion forwards (H-4685). Nil: none is.
+	QueryCredentialRefused func(*http.Request) bool
 	// APIKeyRoute reports whether the request matches a package-protocol route that
 	// declares the API-key header (formats.Route.APIKey: NuGet's push, delete, relist
 	// and symbol push, R-NUGET-012). Only there is [HeaderAPIKey] examined, before

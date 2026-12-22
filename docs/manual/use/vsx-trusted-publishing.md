@@ -58,7 +58,7 @@ publish-extension:
     - if: $CI_COMMIT_TAG && $CI_COMMIT_REF_PROTECTED == "true"
 ```
 
-- Name the audience: ovsx reads it from the repository without a token, which a private repository refuses.
+- Name the audience: without it ovsx asks for the repository's URL, which the issuer does not accept.
 - Configure no `OVSX_PAT`: with it ovsx publishes with that token and does not exchange.
 - The audit log shows `ci.exchange.succeeded` with the extension and the repository, then the publish under the job's CI identity.
 

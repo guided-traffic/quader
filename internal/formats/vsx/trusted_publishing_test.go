@@ -13,7 +13,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
 // fakeTrusted is a formats.TrustedPublishing that records the exchanges and answers with one token or one refusal.
@@ -23,7 +22,6 @@ type fakeTrusted struct {
 	seen  []formats.TrustedExchange
 }
 
-func (t *fakeTrusted) Audience() string                           { return "https://quader.example.com" }
 func (t *fakeTrusted) Admit(context.Context, *http.Request) error { return t.admit }
 func (t *fakeTrusted) Exchange(_ context.Context, _ *http.Request, x formats.TrustedExchange) (formats.TrustedToken, error) {
 	t.seen = append(t.seen, x)
@@ -145,30 +143,4 @@ func TestR_VSX_027_TheExchangeRefusesAlikeWhateverTheRepositoryHolds(t *testing.
 			t.Fatalf("%d", rec.Code)
 		}
 	})
-}
-
-// TestR_VSX_027_TheVersionNamesTheAudienceOfARepositoryThatTakesAPublish: api/version names trustedPublishingAudience on a local
-// repository, where the host's trusted publishing has one, and on no remote (Q-VSX-106).
-func TestR_VSX_027_TheVersionNamesTheAudienceOfARepositoryThatTakesAPublish(t *testing.T) {
-	version := func(o formattest.HostOptions) string {
-		t.Helper()
-		resp, err := formattest.NewHost(New(), o).Serve(context.Background(), http.MethodGet, "api/version", nil, false)
-		if err != nil || resp.Code != http.StatusOK {
-			t.Fatalf("%v %v", resp, err)
-		}
-		return resp.Body.String()
-	}
-	o := localOptions()
-	o.TrustedPublishing = &fakeTrusted{}
-	if got := version(o); got != `{"version":"1.5.0","maxExtensionSize":268435456,"trustedPublishingAudience":"https://quader.example.com"}` {
-		t.Errorf("local: %s", got)
-	}
-	if got := version(localOptions()); got != `{"version":"1.5.0","maxExtensionSize":268435456}` {
-		t.Errorf("local without trusted publishing: %s", got)
-	}
-	r := remoteOptions()
-	r.TrustedPublishing = &fakeTrusted{}
-	if got := version(r); got != `{"version":"1.5.0"}` {
-		t.Errorf("remote: %s", got)
-	}
 }

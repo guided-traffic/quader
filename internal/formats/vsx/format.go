@@ -35,6 +35,10 @@ const ID formats.ID = "vsx"
 // Layout is the name of the format's one layout (R-VSX-012).
 const Layout = "vsx"
 
+// queryToken is the query parameter ovsx 1.5.0 adds its token in, beside the Authorization header, to a registry whose api/version it
+// could not read or that names a release below 1.3.0 [V-doc] registry.ts tokenQuery (Q-VSX-112).
+const queryToken = "token"
+
 // The media types of the stored files and the answers.
 const (
 	mediaJSON = "application/json"
@@ -93,6 +97,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// A download of any platform's .vsix is a fetch of the version: each is the whole version for its platform (R-VSX-001).
 		VersionFetch: formats.FetchAnyFile,
 		DataPort:     reflect.TypeFor[Store](),
+		// ovsx adds its token to the query beside the header where it could not read api/version (Q-VSX-112): refused, never read.
+		QueryCredential: queryToken,
 	}
 	remoteFacts(&d)
 	virtualFacts(&d)

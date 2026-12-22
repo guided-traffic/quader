@@ -12,6 +12,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -126,6 +127,22 @@ func (e *env) publish(key string, specs ...vsxtest.Spec) {
 func (e *env) get(key, p, token string) testenv.Answer {
 	e.t.Helper()
 	return e.st.Do(e.r, http.MethodGet, at(key, p), token, nil)
+}
+
+// ovsxTokenQuery is the query ovsx 1.5.0 adds to every request that carries its token, as its Registry.tokenQuery decides it [V-doc]
+// registry.ts: api/version read without a credential; "" where it answers a version of 1.3.0 or later, "?token=<token>" where the read
+// fails or names an older one. The test sends what it returns, so a publish here takes the path ovsx takes (Q-VSX-110).
+func (e *env) ovsxTokenQuery(key string) string {
+	e.t.Helper()
+	a := e.get(key, "api/version", "")
+	var v struct{ Version string }
+	if a.Status == http.StatusOK && json.Unmarshal(a.Body, &v) == nil {
+		var major, minor int
+		if _, err := fmt.Sscanf(v.Version, "%d.%d", &major, &minor); err == nil && (major > 1 || major == 1 && minor >= 3) {
+			return ""
+		}
+	}
+	return "?token=" + e.alice
 }
 
 // refused checks a refusal in Open VSX's shape, whose text ovsx prints.

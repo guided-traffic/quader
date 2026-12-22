@@ -364,7 +364,12 @@ func (f *Format) buildRoutes() []formats.Route {
 		route(routeQueryV2, http.MethodGet, "/"+pathQueryV2, formats.Metadata, resQueryV2, f.handleQueryV2, pathQueryV2),
 		route(routePublicKey, http.MethodGet, "/"+pathKeyPrefix+"{key}", formats.Metadata, resPublicKey, f.handlePublicKey,
 			pathKeyPrefix+exKey),
-		route(routeVersion, http.MethodGet, "/"+pathVersion, formats.Computed, resVersion, f.handleVersion, pathVersion),
+		{
+			// ovsx reads api/version without a credential and sends its token in the query beside the header to a registry that does not
+			// answer it with 1.3.0 or later: the same bytes for every caller of every repository name, before any lookup (Q-VSX-110).
+			Name: routeVersion, Method: http.MethodGet, Template: "/" + pathVersion, Action: read, Kind: formats.Computed,
+			Examples: []string{pathVersion}, Constant: &formats.ConstantAnswer{ContentType: mediaJSON, Body: versionAnswer},
+		},
 	}
 	return append(routes, f.writeRoutes()...)
 }

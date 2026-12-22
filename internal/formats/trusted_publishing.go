@@ -15,10 +15,6 @@ import (
 // protocol (the route, the request's and the answer's shapes); the core owns the validation, the mappings, the token and the audit
 // (Q-ARCH-1502).
 type TrustedPublishing interface {
-	// Audience is the audience a client asks its CI system's ID token for when the format's protocol lets the registry name it (ovsx's
-	// trustedPublishingAudience of api/version): server.base_url, the first default audience of a CI issuer (ci-federation.md R-CI-001).
-	// "" where the exchange is switched off or the installation has no base URL.
-	Audience() string
 	// Admit is the CI exchange's limiter per client address (R-CI-021), which runs before anything of the request is read. Its refusal is
 	// an *errs.Error of the kind RateLimited with a Retry-After.
 	Admit(ctx context.Context, r *http.Request) error
@@ -55,16 +51,13 @@ type TrustedToken struct {
 	ExpiresIn time.Duration
 }
 
-// NoTrustedPublishing returns the trusted publishing of a host that has not wired it: no audience, every address admitted and every
+// NoTrustedPublishing returns the trusted publishing of a host that has not wired it: every address admitted and every
 // exchange answered as with the CI exchange switched off. It is what Host.TrustedPublishing returns before the composition root wires it.
 func NoTrustedPublishing() TrustedPublishing { return noTrustedPublishing{} }
 
 type noTrustedPublishing struct{}
 
 var _ TrustedPublishing = noTrustedPublishing{}
-
-// Audience implements [TrustedPublishing]: none.
-func (noTrustedPublishing) Audience() string { return "" }
 
 // Admit implements [TrustedPublishing]: every address.
 func (noTrustedPublishing) Admit(context.Context, *http.Request) error { return nil }
