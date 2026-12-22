@@ -18895,6 +18895,37 @@ no credential there, so such a request passed by its header and the token stood 
 **Choice:** (a). `Audience` leaves the port, a removal: `ContractVersion` rises to 30. **Applied in the spec:** R-ARCH-008's contract
 block; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-001; [formats/vsx.md](formats/vsx.md) R-VSX-027.
 
+### Q-ARCH-1506 · A docs shot's picture is not compared; its snapshot stays the check
+
+Status: **Decided by the development agent on 2026-12-22** (package RENDER-TOOLS) — selected from the options below; it stands until
+the owner objects. R-UI-276, [Q-UI-1674](api-and-ui.md#q-ui-1674--screenshots-come-from-the-render-seed-are-committed-in-both-schemes-and-a-fingerprint-finds-a-stale-one).
+Nothing built; the gap is [H-4681](api-and-ui.md#h-4681--a-docs-shots-picture-can-change-while-its-snapshot-stays-the-same).
+
+Context: the renders compare a docs shot's `.aria` alone. A change that added a column's help above a list of cards
+(2bcd8d136) changed ten pictures and none of their snapshots, and the ten were taken again by hand. Can a picture change be caught
+cheaply, without failing a shot that did not change? Measured on 2026-12-22 on this Mac: all 104 shots taken by `make docs-shots`
+(3.3 min) against the committed ones, and the ten pictures of 2bcd8d136 before and after. "Blocks" is the share of the 16 px blocks
+with a pixel off by more than 24 of 255 in a channel; "dHash" the bits of 64 that differ.
+
+| Pictures (light) | Blocks | dHash | Size changed |
+|---|---:|---:|---|
+| 97 shots whose snapshot stayed, taken again: 52 differ | up to 0.283 (`terraform-key-rotation`), then 0.112, 0.092 | up to 14 (`audit-log`) | none |
+| the ten of 2bcd8d136, a real change | 0.207 (`cleanup-tab`) to 1.0 | 4 to 12 | 2 of 10 |
+
+What differs in an unchanged shot is what the snapshot masks: times, ages, keys and token hints made per run, figures. Real and
+unchanged overlap on both measures, so no bound tells them apart.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Keep the snapshot as the check; the gap stands as H-4681 (chosen)** | No false failure; nothing to run | A change of the picture alone is found by a person, as before |
+| (b) Blocks or a perceptual hash with one bound, on macOS only | A few lines; 0.2 s a shot | Measured overlap: a bound of 0.15 fails `terraform-key-rotation` in every run, one above 0.29 misses `cleanup-tab`'s real change |
+| (c) Paint over what the snapshot masks before comparing | Removes most of the noise | Every mask needs a twin in the page; a time of another width moves the rest of its line; not cheap, and it drifts with the date |
+| (d) A bound on the file's size | Free | Caught 2 of the 10 |
+| (e) Compare on the Linux runners | Runs on every push | Text is drawn differently on macOS, where the shots are taken (Q-UI-1674 option d) |
+
+**Choice:** (a). The shots a change reaches are listed by the render selection already; a change of a style or of a component that a
+shot shows takes them again with `make docs-shots GREP=<id>`.
+
 ### Q-ARCH-1507 · A format declares a pre-release of its data once, and every place reads the stored flag
 
 Status: **Decided by the development agent** on 2026-12-22 in building package PRE-MARK — selected from the options below; it stands

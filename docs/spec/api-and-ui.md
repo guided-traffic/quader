@@ -39222,7 +39222,9 @@ content; the review renders of rule 11 stay uncommitted.
 | (d) A pixel comparison (`toHaveScreenshot`) | Catches colour too | Text is drawn differently on macOS and the Linux runners |
 
 **Choice:** (a). A shot is a region of a screen the renders already show, so its check costs the renders no picture: the snapshot of the
-region at 1,024 px, milliseconds. The picture shows the region from its top, at most 560 px high, with the window grown so the region
+region at 1,024 px, milliseconds. *Reviewed on 2026-12-22 (package RENDER-TOOLS):* a comparison of the pictures on macOS alone was measured and not built
+([Q-ARCH-1506](architecture.md#q-arch-1506--a-docs-shots-picture-is-not-compared-its-snapshot-stays-the-check), the gap
+[H-4681](#h-4681--a-docs-shots-picture-can-change-while-its-snapshot-stays-the-same)). The picture shows the region from its top, at most 560 px high, with the window grown so the region
 stands whole in it.
 
 The format: PNG, recompressed losslessly, until the 6 MiB bound was reached (6,078 of 6,144 KiB on 2026-12-21); since then lossless WebP,
@@ -39255,8 +39257,12 @@ On five typical shots in both schemes, in KiB of both pictures together:
 sharpness costs nothing. `make docs-shots` encodes each capture so ([webp.ts](../../web/e2e/renders/webp.ts)), and
 [illustrations.go](../../internal/manual/illustrations.go) takes no other format: a PNG or a lossy picture under `shots/` stops the docs
 test. A fixture of [docs-shots-mask.spec.ts](../../web/e2e/renders/docs-shots-mask.spec.ts) fails when a new Playwright no longer
-carries the function; (b) is then the way on. The bound of one picture fell from 120 to 64 KiB (the largest has 40). **Applied in the
-spec:** R-UI-276.
+carries the function; (b) is then the way on. The bound of one picture fell from 120 to 64 KiB (the largest has 40). *Reviewed on
+2026-12-22 (package RENDER-TOOLS), kept:* the fixture is enough. It runs in `make ui-layout-test`, first in every `make ui-renders`, and
+in the job `ui-layout-fixtures` of every push, so the pull request that moves `@playwright/test` (Renovate merges no npm package of `web/`
+by itself) turns red before a shot is taken with it; it holds the three functions, the lossless header and the pixels, so a codec that
+moved, vanished or turned lossy fails there, and `recompress` throws rather than write another picture. A `cwebp` now would be a second
+encoder to pin for two systems and two architectures, kept for a break that has not happened. **Applied in the spec:** R-UI-276.
 
 ### Q-UI-1678 · Length and illustration rules are held by the docs test
 
@@ -46644,6 +46650,16 @@ account, a user and a group, a CI job's grants, the settings General, Authentica
 upstream and mirror settings, a virtual's members, a role's bindings, a Bastion's egress, a registry preset and the delivery and
 exposure rules. Live where such a form also stops a submit by a check of its own; those were not counted. What would end it: each of
 those forms given its fields' pointers.
+
+### H-4681 · A docs shot's picture can change while its snapshot stays the same
+
+Stage: R-UI-276, [Q-UI-1674](#q-ui-1674--screenshots-come-from-the-render-seed-are-committed-in-both-schemes-and-a-fingerprint-finds-a-stale-one),
+[Q-ARCH-1506](architecture.md#q-arch-1506--a-docs-shots-picture-is-not-compared-its-snapshot-stays-the-check). The renders compare a
+shot's `.aria`; a change of colour, of spacing or of an element without text (a column's help row above a list of cards, ten shots in
+2bcd8d136) leaves the snapshot and turns the picture stale unseen. Live with every change of a style or a shared component that a shot
+shows. A comparison of the pictures was measured and not built: the noise of an unchanged shot (up to 0.28 of its blocks) reaches past
+the smallest real change (0.21). What would end it: a picture comparison that leaves out what the snapshot masks, built and measured
+over several days of runs without a false failure.
 
 ### Q-UI-2566 · field-apart holds the form's rhythm of 12 px
 

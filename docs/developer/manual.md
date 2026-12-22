@@ -141,7 +141,11 @@ encodes each capture's pixels with the libwebp that the pinned Playwright carrie
 bytes on macOS and Linux. The docs test refuses any other file under `shots/`, a PNG among them, and names it. A PNG another branch
 still brings is taken again with `make docs-shots GREP=<id>`, and its page names the `.webp`.
 
-The renders compare only the `.aria`, never the bytes. A change of a screen that
+The renders compare only the `.aria`, never the bytes: an unchanged shot's picture differs from run to run by what the snapshot masks
+as much as a real change does, so a change of colour or spacing alone is caught by no check
+([Q-ARCH-1506](../spec/architecture.md#q-arch-1506--a-docs-shots-picture-is-not-compared-its-snapshot-stays-the-check),
+[H-4681](../spec/api-and-ui.md#h-4681--a-docs-shots-picture-can-change-while-its-snapshot-stays-the-same)): a change of a style or a
+shared component takes the shots it reaches again. A change of a screen that
 moves its region's text or structure fails the leg of `ui-layout` that renders it ("docs shot `<id>` is stale", with the first line
 that differs): take the shot again in the same change. A rendering of the shot's screen and kind that never shows its state at
 1,024 px fails as well (Q-UI-2128), so a walk names the screen as it opens `''`. A change of `_tokens.scss` takes them all again
