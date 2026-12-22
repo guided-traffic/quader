@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastionmain/servedknown"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/layersweep"
 	"github.com/guided-traffic/quader/internal/formats/maven/rows"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/jobs"
@@ -120,6 +121,8 @@ type SweepResult struct {
 	Bounded bool `json:"bounded"`
 	// Held are the repositories the run left, because a Bastion's downloads of the window are not known.
 	Held []HeldRepository `json:"held,omitempty"`
+	// Paused is set when the deletion pause ended the run (ha-and-helm.md R-HA-025); the run after the pause does the rest.
+	Paused bool `json:"paused,omitempty"`
 }
 
 // HeldRepository is a repository the run left, with the reason.
@@ -153,8 +156,8 @@ func Window(days int) time.Duration {
 	return time.Duration(days) * 24 * time.Hour
 }
 
-// Sweep runs the sweep in every local repository that turned it on. A repository that fails does not keep the others from being swept;
-// the run fails at its end with every error.
+// Sweep runs the sweep in every local repository that turned it on. While deletions are paused the run removes nothing and ends
+// (ha-and-helm.md R-HA-025). A repository that fails does not keep the others from being swept; the run fails at its end with every error.
 func (s *Sweeper) Sweep(ctx context.Context, args SweepArgs) (SweepResult, error) {
 	total := SweepResult{DryRun: args.DryRun}
 	rm := s.o.Items()
@@ -172,7 +175,7 @@ func (s *Sweeper) Sweep(ctx context.Context, args SweepArgs) (SweepResult, error
 	now := s.o.Now()
 	var failed []error
 	for _, r := range repos {
-		if total.Bounded {
+		if total.Bounded || total.Paused {
 			break
 		}
 		ref := items.RepoRef{ID: r.ID, Name: qname.Repo{Project: r.ProjectKey, Key: r.RepoKey}, Class: "local", Format: "maven"}
@@ -192,6 +195,9 @@ func (s *Sweeper) Sweep(ctx context.Context, args SweepArgs) (SweepResult, error
 			}
 			failed = append(failed, fmt.Errorf("repository %s: %w", ref.Name, err))
 		}
+	}
+	if total.Paused {
+		s.o.Log.Info("maven-sweep paused: deletions are paused")
 	}
 	if total.FilesRemoved > 0 {
 		s.o.Log.Info("maven-sweep", "dryRun", args.DryRun, "superseded", total.Superseded, "buildsRemoved", total.BuildsRemoved,
@@ -216,7 +222,7 @@ func (s *Sweeper) sweepRepo(ctx context.Context, rm Remover, ref items.RepoRef, 
 			return err
 		}
 		for _, v := range vs {
-			if err := s.sweepVersion(ctx, rm, ref, v, before, dry, total); err != nil || total.Bounded {
+			if err := s.sweepVersion(ctx, rm, ref, v, before, dry, total); err != nil || total.Bounded || total.Paused {
 				return err
 			}
 			cursor.AfterGroup, cursor.AfterArtifact, cursor.AfterVersion = v.GroupID, v.ArtifactID, v.Version
@@ -239,6 +245,9 @@ func (s *Sweeper) sweepVersion(ctx context.Context, rm Remover, ref items.RepoRe
 			return err
 		}
 		if !dry {
+			if got.Paused, err = layersweep.Paused(ctx, tx); err != nil || got.Paused {
+				return err
+			}
 			if _, err := qs.LockPackage(ctx, q.LockPackageParams{RepoID: ref.ID, Name: v.GroupID + ":" + v.ArtifactID}); err != nil {
 				return err
 			}
@@ -281,6 +290,7 @@ func (s *Sweeper) sweepVersion(ctx context.Context, rm Remover, ref items.RepoRe
 	}
 	total.FilesRemoved += got.FilesRemoved
 	total.Bounded = total.Bounded || got.Bounded
+	total.Paused = got.Paused
 	return nil
 }
 

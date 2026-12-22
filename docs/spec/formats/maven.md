@@ -431,7 +431,8 @@ flowchart LR
   (default `{enabled: true, schedule: "30 * * * *"}`) moves or stops the task ([operations-and-observability.md](../operations-and-observability.md) R-OPS-019).
 - A download a Bastion served from its cache counts once its report arrives ([bastion.md](../bastion.md) R-BAS-140): while a registration
   that distributes the repository is overdue or lost a download within the window, the run removes nothing there and names the repository
-  under `held` with the reason, as oci-sweep does (oci.md R-OCI-018).
+  under `held` with the reason, as oci-sweep does (oci.md R-OCI-018). While deletions are paused (R-HA-025) a run removes nothing and ends
+  with `paused`.
 
 ## Metadata
 

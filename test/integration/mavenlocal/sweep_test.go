@@ -113,6 +113,12 @@ func supersededBuildsAreSwept(t *testing.T, e *env) {
 	if e.counted != 0 {
 		t.Fatalf("the counter took %d builds before a run removed one", e.counted)
 	}
+	e.st.Exec(`INSERT INTO system_state (key, value) VALUES ('deletions_paused_at', '"2026-12-22T00:00:00Z"') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`)
+	paused := e.sweepAt(t, later, false)
+	e.st.Exec(`DELETE FROM system_state WHERE key = 'deletions_paused_at'`)
+	if !paused.Paused || paused.FilesRemoved != 0 || e.counted != 0 {
+		t.Errorf("the run while deletions are paused %+v: want nothing removed", paused)
+	}
 	res := e.sweepAt(t, later, false)
 	if res.BuildsRemoved != 2 || res.FilesRemoved != 4 || res.Bounded {
 		t.Fatalf("the run %+v: want builds 1 and 3 of 1.0-SNAPSHOT removed with their 4 files", res)
