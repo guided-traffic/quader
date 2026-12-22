@@ -57,7 +57,9 @@ export function formatDisplayName(name: string, served: string | null | undefine
  * A format's name where it stands before a noun in a title or a sentence ("New npm repository", "npm settings", "The npm packages of
  * the name"): the name itself, but for the formats whose name is a plural, which name the thing in the singular there (formats/vsx.md
  * R-VSX-025, Q-UI-2513): "New VS Code extension repository", "Neues VS Code-Erweiterungs-Repository", and never "VS Code
- * extensions-Einstellungen". `label` is the name a screen already shows (`formatDisplayName`), kept for every other format.
+ * extensions-Einstellungen". `label` is the name a screen already shows (`formatDisplayName`), kept for every other format. Generic's
+ * name is an adjective, which no title puts before a noun this way: its titles are units of their own (`newRepositoryHeading` and the
+ * others below, Q-UI-2573).
  */
 export function formatModifier(name: string, label: string): string {
   switch (name) {
@@ -68,6 +70,40 @@ export function formatModifier(name: string, label: string): string {
     default:
       return label;
   }
+}
+
+/*
+ * The titles that name a format (Q-UI-2513, Q-UI-2573), in one place so that format-titles.spec.ts reads every format's in English and
+ * German: a format's name stands before the noun (`formatModifier`), Generic's as the adjective it is ("New generic repository",
+ * "Neues generisches Repository", never "Neues Generisch-Repository"). `label` is the name the screen shows, `formatDisplayName`'s.
+ */
+
+/** "New npm repository": the title of the creation form. */
+export function newRepositoryHeading(name: string, label: string): string {
+  return name === 'generic'
+    ? $localize`:@@repo.create.heading.generic:New generic repository`
+    : $localize`:@@repo.create.heading:New ${formatModifier(name, label)}:format: repository`;
+}
+
+/** "New npm repository set" (R-UI-023): the title of a repository set's form. */
+export function newSetHeading(name: string, label: string): string {
+  return name === 'generic'
+    ? $localize`:@@repo.set.heading.generic:New generic repository set`
+    : $localize`:@@repo.set.heading:New ${formatModifier(name, label)}:format: repository set`;
+}
+
+/** "npm settings": the heading of the format's own settings, in the creation form and on a repository's page. */
+export function formatSettingsHeading(name: string, label: string): string {
+  return name === 'generic'
+    ? $localize`:@@repo.settings.format-heading.generic:Generic repository settings`
+    : $localize`:@@repo.settings.format-heading:${formatModifier(name, label)}:format: settings`;
+}
+
+/** "npm repositories": the title of a format's guide page. */
+export function formatRepositoriesHeading(name: string, label: string): string {
+  return name === 'generic'
+    ? $localize`:@@guides.format.heading.generic:Generic repositories`
+    : $localize`:@@guides.format.heading:${formatModifier(name, label)}:format: repositories`;
 }
 
 /**

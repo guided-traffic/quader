@@ -82,9 +82,11 @@ export class NamespacePage {
   protected readonly list = new PagedResource<PackageSummary>((p) => p.id);
 
   protected readonly heading = computed(() => namespaceHeading(valueOf(this.facts)?.kind ?? this.rule()?.kind ?? 'namespace', this.name()));
+  /** The format's name before a noun, "VS Code extension" (formatModifier, Q-UI-2513): the description and the sentence of who may publish. */
+  protected readonly formatModifierLabel = computed(() => formatModifier(this.format(), this.formatLabel()));
   protected readonly description = computed(() => {
     const where = this.project();
-    const format = formatModifier(this.format(), this.formatLabel());
+    const format = this.formatModifierLabel();
     return where
       ? $localize`:@@ns.description.project:The ${format}:format: packages of the name in ${where}:project: that you may read.`
       : $localize`:@@ns.description.all:The ${format}:format: packages of the name in every project that you may read.`;

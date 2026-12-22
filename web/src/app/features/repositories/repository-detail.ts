@@ -109,7 +109,7 @@ import { DeliveryRulesApi } from '../../api/delivery-rules-api';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
 import { RepositoryPropertySets } from '../property-sets/repository-property-sets';
-import { formatModifier } from '../../core/format-names';
+import { formatSettingsHeading } from '../../core/format-names';
 // <<< T-24 delivery
 
 /** The closed sections whose content loads when it is first opened (a list read from the server). */
@@ -1080,7 +1080,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
   }
 
   protected readonly formatHeading = computed(
-    () => $localize`:@@repo.settings.format-heading:${formatModifier(this.format()?.name ?? this.stored()?.format ?? '', this.formatLabel())}:format: settings`,
+    () => formatSettingsHeading(this.format()?.name ?? this.stored()?.format ?? '', this.formatLabel()),
   );
 
   /** How the conflict dialog names and shows the page's fields (R-UI-042, Q-UI-1210). */

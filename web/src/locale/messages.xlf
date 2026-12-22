@@ -610,7 +610,7 @@
     </unit>
     <unit id="format.modifier.vsx">
       <notes>
-        <note category="location">src/app/core/format-names.ts:65</note>
+        <note category="location">src/app/core/format-names.ts:67</note>
       </notes>
       <segment>
         <source>VS Code extension</source>
@@ -618,10 +618,74 @@
     </unit>
     <unit id="format.modifier.clamav">
       <notes>
-        <note category="location">src/app/core/format-names.ts:67</note>
+        <note category="location">src/app/core/format-names.ts:69</note>
       </notes>
       <segment>
         <source>ClamAV definition</source>
+      </segment>
+    </unit>
+    <unit id="repo.create.heading.generic">
+      <notes>
+        <note category="location">src/app/core/format-names.ts:84</note>
+      </notes>
+      <segment>
+        <source>New generic repository</source>
+      </segment>
+    </unit>
+    <unit id="repo.create.heading">
+      <notes>
+        <note category="location">src/app/core/format-names.ts:85</note>
+      </notes>
+      <segment>
+        <source>New <ph id="0" equiv="format" disp="formatModifier(name, label)"/> repository</source>
+      </segment>
+    </unit>
+    <unit id="repo.set.heading.generic">
+      <notes>
+        <note category="location">src/app/core/format-names.ts:91</note>
+      </notes>
+      <segment>
+        <source>New generic repository set</source>
+      </segment>
+    </unit>
+    <unit id="repo.set.heading">
+      <notes>
+        <note category="location">src/app/core/format-names.ts:92</note>
+      </notes>
+      <segment>
+        <source>New <ph id="0" equiv="format" disp="formatModifier(name, label)"/> repository set</source>
+      </segment>
+    </unit>
+    <unit id="repo.settings.format-heading.generic">
+      <notes>
+        <note category="location">src/app/core/format-names.ts:98</note>
+      </notes>
+      <segment>
+        <source>Generic repository settings</source>
+      </segment>
+    </unit>
+    <unit id="repo.settings.format-heading">
+      <notes>
+        <note category="location">src/app/core/format-names.ts:99</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="format" disp="formatModifier(name, label)"/> settings</source>
+      </segment>
+    </unit>
+    <unit id="guides.format.heading.generic">
+      <notes>
+        <note category="location">src/app/core/format-names.ts:105</note>
+      </notes>
+      <segment>
+        <source>Generic repositories</source>
+      </segment>
+    </unit>
+    <unit id="guides.format.heading">
+      <notes>
+        <note category="location">src/app/core/format-names.ts:106</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="format" disp="formatModifier(name, label)"/> repositories</source>
       </segment>
     </unit>
     <unit id="nav.failed">
@@ -22602,17 +22666,9 @@
         <source>Loading the guide.</source>
       </segment>
     </unit>
-    <unit id="guides.format.heading">
-      <notes>
-        <note category="location">src/app/features/guides/guide-format.ts:153</note>
-      </notes>
-      <segment>
-        <source><ph id="0" equiv="format" disp="name"/> repositories</source>
-      </segment>
-    </unit>
     <unit id="guides.format.empty">
       <notes>
-        <note category="location">src/app/features/guides/guide-format.ts:193</note>
+        <note category="location">src/app/features/guides/guide-format.ts:190</note>
       </notes>
       <segment>
         <source>You can use no repository of this package type. The guides below explain each kind.</source>
@@ -22620,7 +22676,7 @@
     </unit>
     <unit id="guides.format.class.system">
       <notes>
-        <note category="location">src/app/features/guides/guide-format.ts:215</note>
+        <note category="location">src/app/features/guides/guide-format.ts:212</note>
       </notes>
       <segment>
         <source>The system repository: filled by this installation itself</source>
@@ -22628,7 +22684,7 @@
     </unit>
     <unit id="guides.format.class.local">
       <notes>
-        <note category="location">src/app/features/guides/guide-format.ts:217</note>
+        <note category="location">src/app/features/guides/guide-format.ts:214</note>
       </notes>
       <segment>
         <source>A local repository: what you publish to</source>
@@ -22636,7 +22692,7 @@
     </unit>
     <unit id="guides.format.class.remote">
       <notes>
-        <note category="location">src/app/features/guides/guide-format.ts:219</note>
+        <note category="location">src/app/features/guides/guide-format.ts:216</note>
       </notes>
       <segment>
         <source>A remote repository: a cache of another registry</source>
@@ -22644,7 +22700,7 @@
     </unit>
     <unit id="guides.format.class.virtual">
       <notes>
-        <note category="location">src/app/features/guides/guide-format.ts:221</note>
+        <note category="location">src/app/features/guides/guide-format.ts:218</note>
       </notes>
       <segment>
         <source>A virtual repository: several repositories behind one address</source>
@@ -28406,7 +28462,7 @@
         <note category="location">src/app/features/packages/namespace-page.html:113,116</note>
       </notes>
       <segment>
-        <source> Whoever may publish into a local <ph id="0" equiv="INTERPOLATION" disp="{{ formatLabel() }}"/> repository may publish a package whose name starts with <pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION_1" disp="{{ prefix() }}"/></pc> there. Claims decide which repository a virtual repository serves such a name from. </source>
+        <source> Whoever may publish into a local <ph id="0" equiv="INTERPOLATION" disp="{{ formatModifierLabel() }}"/> repository may publish a package whose name starts with <pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION_1" disp="{{ prefix() }}"/></pc> there. Claims decide which repository a virtual repository serves such a name from. </source>
       </segment>
     </unit>
     <unit id="ns.publishing.none">
@@ -28499,7 +28555,7 @@
     </unit>
     <unit id="ns.description.project">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:89</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:91</note>
       </notes>
       <segment>
         <source>The <ph id="0" equiv="format" disp="format"/> packages of the name in <ph id="1" equiv="project" disp="where"/> that you may read.</source>
@@ -28507,7 +28563,7 @@
     </unit>
     <unit id="ns.description.all">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:90</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:92</note>
       </notes>
       <segment>
         <source>The <ph id="0" equiv="format" disp="format"/> packages of the name in every project that you may read.</source>
@@ -28515,7 +28571,7 @@
     </unit>
     <unit id="pkg.col.package">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:109</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:111</note>
         <note category="location">src/app/features/search/search-results.ts:524</note>
         <note category="location">src/app/views/packages/package-table.ts:168</note>
       </notes>
@@ -28525,7 +28581,7 @@
     </unit>
     <unit id="projects.col.project">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:110</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:112</note>
         <note category="location">src/app/features/projects/projects-home.ts:248</note>
         <note category="location">src/app/features/search/search-results.ts:538</note>
       </notes>
@@ -28535,7 +28591,7 @@
     </unit>
     <unit id="ns.list.empty">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:116</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:118</note>
       </notes>
       <segment>
         <source>No package of this name that you may read.</source>
@@ -28543,7 +28599,7 @@
     </unit>
     <unit id="ns.claim.global">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:178</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:180</note>
       </notes>
       <segment>
         <source>in every virtual repository of the format</source>
@@ -28551,7 +28607,7 @@
     </unit>
     <unit id="ns.claim.members">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:179</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:181</note>
       </notes>
       <segment>
         <source>in the virtual repositories that contain this repository</source>
@@ -28559,7 +28615,7 @@
     </unit>
     <unit id="ns.claim.all">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:184</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:186</note>
       </notes>
       <segment>
         <source>every name of it</source>
@@ -28567,7 +28623,7 @@
     </unit>
     <unit id="ns.claim.some">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:185</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:187</note>
       </notes>
       <segment>
         <source>some names of it</source>
@@ -28575,7 +28631,7 @@
     </unit>
     <unit id="ns.claim.manual">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:212</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:214</note>
       </notes>
       <segment>
         <source>set by hand</source>
@@ -28583,7 +28639,7 @@
     </unit>
     <unit id="ns.claim.auto">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:212</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:214</note>
       </notes>
       <segment>
         <source>claimed by a first publish</source>
@@ -47372,7 +47428,7 @@
     <unit id="repo.create.change-format">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:18,22</note>
-        <note category="location">src/app/features/repositories/repository-set-create.html:17,20</note>
+        <note category="location">src/app/features/repositories/repository-set-create.html:18,21</note>
       </notes>
       <segment>
         <source>Change format</source>
@@ -47432,7 +47488,7 @@
     <unit id="repo.create.visibility">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:123,125</note>
-        <note category="location">src/app/features/repositories/repository-set-create.html:53,55</note>
+        <note category="location">src/app/features/repositories/repository-set-create.html:54,56</note>
         <note category="location">src/app/features/repositories/repository-set-create.ts:430</note>
       </notes>
       <segment>
@@ -47492,7 +47548,7 @@
     <unit id="repo.create.advanced">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:210,212</note>
-        <note category="location">src/app/features/repositories/repository-set-create.html:69,70</note>
+        <note category="location">src/app/features/repositories/repository-set-create.html:70,71</note>
       </notes>
       <segment>
         <source>Advanced settings</source>
@@ -47516,18 +47572,10 @@
         <source>Access details</source>
       </segment>
     </unit>
-    <unit id="repo.format.heading-plain">
-      <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:253,254</note>
-      </notes>
-      <segment>
-        <source><pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ formatModifierLabel() }}"/></pc> settings</source>
-      </segment>
-    </unit>
     <unit id="repo.review.api">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:268,269</note>
-        <note category="location">src/app/features/repositories/repository-set-create.html:97,98</note>
+        <note category="location">src/app/features/repositories/repository-set-create.html:98,99</note>
       </notes>
       <segment>
         <source>Show as API request</source>
@@ -47536,7 +47584,7 @@
     <unit id="repo.review.api.json">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:269,270</note>
-        <note category="location">src/app/features/repositories/repository-set-create.html:98,99</note>
+        <note category="location">src/app/features/repositories/repository-set-create.html:99,100</note>
       </notes>
       <segment>
         <source>Request body</source>
@@ -47545,7 +47593,7 @@
     <unit id="repo.review.api.curl">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:271,272</note>
-        <note category="location">src/app/features/repositories/repository-set-create.html:100,101</note>
+        <note category="location">src/app/features/repositories/repository-set-create.html:101,102</note>
       </notes>
       <segment>
         <source>The same request with curl</source>
@@ -47571,7 +47619,7 @@
     <unit id="repo.wizard.cancel">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:281,284</note>
-        <note category="location">src/app/features/repositories/repository-set-create.html:108,111</note>
+        <note category="location">src/app/features/repositories/repository-set-create.html:109,112</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -47580,18 +47628,10 @@
     <unit id="repo.create.loading">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:285,287</note>
-        <note category="location">src/app/features/repositories/repository-set-create.html:112,114</note>
+        <note category="location">src/app/features/repositories/repository-set-create.html:113,115</note>
       </notes>
       <segment>
         <source>Loading the format&apos;s settings.</source>
-      </segment>
-    </unit>
-    <unit id="repo.create.heading">
-      <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:94</note>
-      </notes>
-      <segment>
-        <source>New <ph id="0" equiv="format" disp="formatModifier(format.name, format.displayName ?? format.name)"/> repository</source>
       </segment>
     </unit>
     <unit id="repo.create.in-project">
@@ -48428,14 +48468,6 @@
         <source>Copy the stored document</source>
       </segment>
     </unit>
-    <unit id="repo.settings.format-heading">
-      <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1083</note>
-      </notes>
-      <segment>
-        <source><ph id="0" equiv="format" disp="formatModifier(this.format()?.name ?? this.stored()?.format ?? &apos;&apos;, this.formatLabel())"/> settings</source>
-      </segment>
-    </unit>
     <unit id="repo.edit.saved">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1191</note>
@@ -48882,7 +48914,7 @@
         <note category="location">src/app/features/repositories/repository-download-links.ts:59,61</note>
       </notes>
       <segment>
-        <source> Not every <ph id="0" equiv="INTERPOLATION" disp="{{ formatLabel() }}"/> client checks the bytes it downloads against a digest, so Quader delivers every download of this repository itself. </source>
+        <source> Not every client of the format <ph id="0" equiv="INTERPOLATION" disp="{{ formatLabel() }}"/> checks the bytes it downloads against a digest, so Quader delivers every download of this repository itself. </source>
       </segment>
     </unit>
     <unit id="repo.links.installation-on">
@@ -50105,15 +50137,15 @@
     </unit>
     <unit id="repo.set.none">
       <notes>
-        <note category="location">src/app/features/repositories/repository-set-create.html:11,14</note>
+        <note category="location">src/app/features/repositories/repository-set-create.html:12,15</note>
       </notes>
       <segment>
-        <source><pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ formatLabel() }}"/></pc> has no repository set. <pc id="2" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;singleLink()&quot;&gt;" dispEnd="&lt;/a&gt;">Create one <pc id="3" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="4" equiv="INTERPOLATION" disp="{{ formatLabel() }}"/></pc> repository</pc>.</source>
+        <source>The format <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ formatLabel() }}"/></pc> has no repository set. <pc id="2" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;singleLink()&quot;&gt;" dispEnd="&lt;/a&gt;">Create one repository of the format</pc>.</source>
       </segment>
     </unit>
     <unit id="repo.set.intro">
       <notes>
-        <note category="location">src/app/features/repositories/repository-set-create.html:29,32</note>
+        <note category="location">src/app/features/repositories/repository-set-create.html:30,33</note>
       </notes>
       <segment>
         <source> A local repository for your own packages, a remote repository of the registry below, and a virtual repository over both. Your clients install from the virtual repository&apos;s address and publish to it. </source>
@@ -50121,15 +50153,15 @@
     </unit>
     <unit id="repo.set.single">
       <notes>
-        <note category="location">src/app/features/repositories/repository-set-create.html:33,36</note>
+        <note category="location">src/app/features/repositories/repository-set-create.html:34,37</note>
       </notes>
       <segment>
-        <source> Only one repository? <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;singleLink()&quot;&gt;" dispEnd="&lt;/a&gt;">Create one <pc id="1" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ formatLabel() }}"/></pc> repository</pc>. </source>
+        <source> Only one repository? <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;singleLink()&quot;&gt;" dispEnd="&lt;/a&gt;">Create a single repository</pc>. </source>
       </segment>
     </unit>
     <unit id="repo.set.visibility-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-set-create.html:63,67</note>
+        <note category="location">src/app/features/repositories/repository-set-create.html:64,68</note>
       </notes>
       <segment>
         <source>The three repositories start at this level.</source>
@@ -50137,7 +50169,7 @@
     </unit>
     <unit id="repo.set.advanced-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-set-create.html:71,73</note>
+        <note category="location">src/app/features/repositories/repository-set-create.html:72,74</note>
       </notes>
       <segment>
         <source>The keys of the three repositories. The suggested ones suit most sets.</source>
@@ -50145,7 +50177,7 @@
     </unit>
     <unit id="repo.set.key-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-set-create.html:94,97</note>
+        <note category="location">src/app/features/repositories/repository-set-create.html:95,98</note>
       </notes>
       <segment>
         <source>Part of each repository&apos;s address. They cannot be changed later.</source>
@@ -50153,7 +50185,7 @@
     </unit>
     <unit id="repo.set.create">
       <notes>
-        <note category="location">src/app/features/repositories/repository-set-create.html:106,108</note>
+        <note category="location">src/app/features/repositories/repository-set-create.html:107,109</note>
       </notes>
       <segment>
         <source>Create repository set</source>
@@ -50173,14 +50205,6 @@
       </notes>
       <segment>
         <source>Format</source>
-      </segment>
-    </unit>
-    <unit id="repo.set.heading">
-      <notes>
-        <note category="location">src/app/features/repositories/repository-set-model.ts:23</note>
-      </notes>
-      <segment>
-        <source>New <ph id="0" equiv="format" disp="formatModifier(format.name, format.displayName ?? format.name)"/> repository set</source>
       </segment>
     </unit>
     <unit id="repo.set.key.local">

@@ -607,7 +607,7 @@ describe('The creation form of a repository', () => {
     const r = await openForm('generic');
     stayOnPage();
     await chooseClass(r, 'remote');
-    expect(text($(r, 'h1'))).toBe('New Generic repository');
+    expect(text($(r, 'h1'))).toBe('New generic repository');
     expect($(r, '#f-remote-url').value).toBe('https://github.com/');
     const presets = [...r.root.querySelectorAll<HTMLButtonElement>('[aria-pressed]')];
     expect(presets.map((b) => [text(b), b.getAttribute('aria-pressed')])).toEqual([['GitHub releases', 'true']]);

@@ -61,7 +61,7 @@ describe("The repository's section Download links (R-UI-201)", () => {
     expect(box(r.root)?.checked).toBe(false);
     expect(box(r.root)?.disabled).toBe(true);
     expect(note(r.root)).toBe(
-      'Not every npm client checks the bytes it downloads against a digest, so Quader delivers every download of this repository itself.',
+      'Not every client of the format npm checks the bytes it downloads against a digest, so Quader delivers every download of this repository itself.',
     );
     expect(r.root.querySelector('button[type="submit"]')).toBeNull();
   });
@@ -110,6 +110,6 @@ describe("The repository's section Download links (R-UI-201)", () => {
     await openSection(nuget.fixture, nuget.root, 'Download links');
     const disabled = box(nuget.root.querySelector('quader-repository-download-links')!)!;
     expect(disabled.disabled).toBe(true);
-    expect(text(nuget.root.querySelector('[data-testid="repo-links-not-applicable"]')!)).toContain('Not every NuGet client checks');
+    expect(text(nuget.root.querySelector('[data-testid="repo-links-not-applicable"]')!)).toContain('Not every client of the format NuGet checks');
   });
 });

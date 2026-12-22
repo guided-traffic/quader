@@ -105,7 +105,7 @@ describe('The form of a repository set (R-UI-023)', () => {
   it('R-UI-023 a format without virtual repositories forms no set and leads to the form of one repository', async () => {
     const r = await openSet('nuget');
     expect(text($(r, 'h1'))).toBe('New repository');
-    expect(text($(r, '[role="note"]'))).toContain('NuGet has no repository set.');
+    expect(text($(r, '[role="note"]'))).toContain('The format NuGet has no repository set.');
     expect($(r, '[role="note"] a').getAttribute('href')).toBe('/projects/web/repositories/new/nuget');
   });
 

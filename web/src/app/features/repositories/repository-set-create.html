@@ -7,9 +7,10 @@
   <!-- A format without remote or virtual repositories forms no set: one sentence and the way to one repository of it. -->
   <quader-page-header i18n-heading="@@repo.new.heading" heading="New repository" />
   <p class="banner-warning" role="note">
+    <!-- The format in apposition, whatever its name: "VS Code extensions has", "Generisch-Repository" read wrong (Q-UI-2573). -->
     <span i18n="@@repo.set.none"
-      ><span translate="no">{{ formatLabel() }}</span> has no repository set. <a [routerLink]="singleLink()">Create one
-      <span translate="no">{{ formatLabel() }}</span> repository</a>.</span
+      >The format <span translate="no">{{ formatLabel() }}</span> has no repository set.
+      <a [routerLink]="singleLink()">Create one repository of the format</a>.</span
     >
   </p>
 } @else if (setFormat(); as fmt) {
@@ -30,7 +31,7 @@
       clients install from the virtual repository's address and publish to it.
     </p>
     <p class="hint single" i18n="@@repo.set.single">
-      Only one repository? <a [routerLink]="singleLink()">Create one <span translate="no">{{ formatLabel() }}</span> repository</a>.
+      Only one repository? <a [routerLink]="singleLink()">Create a single repository</a>.
     </p>
 
     <div class="group">

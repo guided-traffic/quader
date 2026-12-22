@@ -32,7 +32,7 @@ test('R-UI-010 R-UI-011 R-UI-012 R-UI-080 create, upload on the repository page,
     await page.getByRole('searchbox', { name: 'Search by package type' }).press('Enter');
 
     // One form named after the format; generic has all three classes, and local is chosen.
-    await expect(page.getByRole('heading', { name: 'New Generic repository', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'New generic repository', level: 1 })).toBeVisible();
     await expect(page.getByRole('radio', { name: /^Local/ })).toBeChecked();
     await expect(page.getByRole('radio', { name: /^Remote/ })).toBeEnabled();
     await expect(page.getByRole('radio', { name: /^Virtual/ })).toBeEnabled();

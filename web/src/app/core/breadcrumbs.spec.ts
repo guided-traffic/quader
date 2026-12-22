@@ -134,7 +134,7 @@ describe('Breadcrumbs', () => {
 
   it('R-UI-002 R-UI-080 the creation form of a format adds its resolved title after the chooser', async () => {
     const trail = await trailAt('/projects/web/repositories/new/generic');
-    expect(trail.map((c) => c.label)).toEqual(['Projects', 'web', 'Repositories', 'New repository', 'New Generic repository']);
+    expect(trail.map((c) => c.label)).toEqual(['Projects', 'web', 'Repositories', 'New repository', 'New generic repository']);
     expect(trail[3]?.link).toBe('//projects/web/repositories/new');
   });
 

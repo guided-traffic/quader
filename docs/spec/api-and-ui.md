@@ -46597,3 +46597,24 @@ server's refusals, the guides, the spec and the screens. "Default" says that som
 **Choice:** (a). R-REPO-021's heading is **Deployment target**. **Applied in the spec:** R-REPO-021
 ([repositories-and-proxy.md](repositories-and-proxy.md)), the formats' quoted refusals.
 
+### Q-UI-2573 · A title or sentence that names a format takes a form made for its place
+
+Status: **Decided by the development agent on 2026-12-22** in building package POLISH-1 — selected from the options below; it stands
+until the owner objects. Built: `newRepositoryHeading`, `newSetHeading`, `formatSettingsHeading` and `formatRepositoriesHeading` of
+[format-names.ts](../../web/src/app/core/format-names.ts); the sentences of `repository-set-create.html`,
+[repository-download-links.ts](../../web/src/app/features/repositories/repository-download-links.ts) and `namespace-page.html`. Tests:
+`format-titles.spec.ts` (web unit, every format's four titles in English and German, about 0.6 s) over `format-names.fixture.ts`, which
+`TestR_UI_272_EveryFormatOfTheServerIsInTheUIFixture` of [format_names_fixture_test.go](../../internal/formats/all/format_names_fixture_test.go)
+keeps equal to the server's formats.
+
+Context: [Q-UI-2513](#q-ui-2513--a-format-whose-name-is-a-plural-stands-before-a-noun-in-the-singular) fixed the plural names in the
+titles it knew; sentences still pasted a display name before a noun ("VS Code extensions-Einstellungen"), and the generic format read
+"Neues Generisch-Repository".
+
+| Option | For | Against |
+|---|---|---|
+| (a) One function per title, each a unit of its own for the generic format's adjective; a sentence that names a format says "the format X" (chosen) | Every format's titles are tested in both languages; a new format is checked by the fixture | Four functions |
+| (b) A unit per format and title | Each title free | 25 formats × 4 titles × 2 languages to keep |
+
+**Choice:** (a). **Applied in the spec:** none beyond this block; R-UI-272 and Q-UI-353 stand as written.
+

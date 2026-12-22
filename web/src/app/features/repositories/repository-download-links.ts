@@ -56,7 +56,7 @@ import { Busy } from '../../shared/ui/busy';
         <div id="repo-links-note" class="notes">
           @if (!applicable()) {
             <p class="hint" data-testid="repo-links-not-applicable" i18n="@@repo.links.not-applicable">
-              Not every {{ formatLabel() }} client checks the bytes it downloads against a digest, so Quader delivers every download of
+              Not every client of the format {{ formatLabel() }} checks the bytes it downloads against a digest, so Quader delivers every download of
               this repository itself.
             </p>
           } @else if (known()) {

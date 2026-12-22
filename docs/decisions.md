@@ -23180,10 +23180,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1225 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1226 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1225 questions</summary>
+<summary>Q-UI: 1226 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24412,6 +24412,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2557](spec/api-and-ui.md#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do) | A refused field says in the page's language what to do | Decided by the development agent on 2026-12-21 | (a). | [ADR-906](#adr-906--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it) |
 | [Q-UI-2558](spec/api-and-ui.md#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes) | The error of a field leaves once its value changes | Decided by the development agent on 2026-12-21 | (a). | [ADR-906](#adr-906--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it) |
 | [Q-UI-2572](spec/api-and-ui.md#q-ui-2572--the-setting-is-the-deployment-target-in-every-text-a-reader-meets) | The setting is the deployment target in every text a reader meets | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) **Deployment target** in every text a reader meets (refusals, explanations, guides, manual, screens, the spec's quoted texts and field names); the error code `no_deploy_target` and the API member `deployTarget` stay | — |
+| [Q-UI-2573](spec/api-and-ui.md#q-ui-2573--a-title-or-sentence-that-names-a-format-takes-a-form-made-for-its-place) | A title or sentence that names a format takes a form made for its place | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) One function per title, each a unit of its own for the generic format's adjective; a sentence that names a format says "the format X" | — |
 
 </details>
 
