@@ -191,6 +191,10 @@ type Engine struct {
 
 	draining atomic.Bool
 	stagingState
+	// settling is what this replica learned of the time from a file's last byte to its commit, and after starts the timer of a client's
+	// wait for a background fetch (takeover.go); time.AfterFunc unless a test sets another.
+	settling settling
+	after    func(d time.Duration, f func()) (stop func() bool)
 	// readOnly is the engine of a [View]: it asks no store, the object store included.
 	readOnly bool
 
@@ -281,6 +285,7 @@ func newEngine(o Options, readOnly bool) (*Engine, error) {
 		throttled: map[string]time.Time{}, qcalls: map[queryKey]*queryCall{}, acalls: map[tokenKey]*tokenCall{}, afailed: map[tokenKey]heldTokenFailure{}, unrepaired: map[string]time.Time{},
 	}
 	e.slots.now = o.Now
+	e.after = func(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop }
 	e.slots.share = o.BackgroundShare
 	e.readOnly = readOnly
 	e.uses = newUses(o.Runner)

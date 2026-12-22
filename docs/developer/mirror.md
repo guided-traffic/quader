@@ -478,7 +478,7 @@ behind it. Specified in R-REPO-054, R-REPO-055 and R-REPO-057; the decisions are
 - **What ends a background fetch.** The flight runs detached from the context of the request that leads it (`Engine.detached`), so the
   fetch is not cancelled by the caller's context directly. The background slot links it to the pass instead (`bgSlot.link` in
   [background.go](../../internal/proxy/background.go)): the fetch runs under a context that the slot's context ends. A pre-emption (a client
-  fetch or the yield, or a client's request for the same item while its exchange runs, R-REPO-078 rule 1) ends it always, with the cause `ErrPreempted`. The end of the pass's context ends it too, unless a follower of this
+  fetch or the yield, or a client's request for the same item while its exchange runs and is not almost done, R-REPO-078 rule 1) ends it always, with the cause `ErrPreempted`. The end of the pass's context ends it too, unless a follower of this
   replica joined the flight by then; a client waits for such a fetch, so it finishes (R-REPO-055); a client joins without pre-empting only a fetch past its exchange. The shutdown ends every fetch
   (R-ARCH-024). When the pass's context ends, `Fill` returns at once (`ctx.Err()`, or `ErrPreempted` after a pre-emption) and its deferred
   release gives the slot back then, so a joined fetch that finishes afterwards no longer counts in the slot counters.

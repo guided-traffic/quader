@@ -287,7 +287,7 @@ func (l *flightLock) acquire(ctx context.Context, f FlightKey, mark string) (*Fl
 	// The extension outlives ctx: the fetch is detached from its client
 	// (R-REPO-026). Closing the Valkey client ends it.
 	extCtx, stop := context.WithCancel(l.v.ctx)
-	h := &FlightHold{l: l, key: k, ch: ch, token: token, stop: stop, done: make(chan struct{})}
+	h := &FlightHold{l: l, key: k, ch: ch, token: token, stop: stop, done: make(chan struct{}), short: make(chan time.Duration, 1)}
 	go h.extend(extCtx)
 	return h, true, nil
 }
@@ -306,9 +306,12 @@ type FlightHold struct {
 	token string
 	stop  context.CancelFunc
 	done  chan struct{}
+	// short carries the expiry [FlightHold.Shorten] asks for to the extension.
+	short chan time.Duration
 
 	lost atomic.Bool
 
+	shorten    sync.Once
 	once       sync.Once
 	releaseErr error
 }
@@ -320,15 +323,19 @@ type FlightHold struct {
 // fetch carries on, and the hold never deletes the other holder's key.
 func (h *FlightHold) extend(ctx context.Context) {
 	defer close(h.done)
+	k := h.key
 	t := h.l.clock.newTicker(h.l.ttl / 3)
 	defer t.stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case ttl := <-h.short:
+			k.ttl = ttl
+			t.reset(ttl / 3)
 		case <-t.ch():
 		}
-		ok, err := h.l.v.setIfEq(ctx, h.key, h.token, h.token)
+		ok, err := h.l.v.setIfEq(ctx, k, h.token, h.token)
 		if err != nil || ctx.Err() != nil {
 			continue
 		}
@@ -338,6 +345,16 @@ func (h *FlightHold) extend(ctx context.Context) {
 			return
 		}
 	}
+}
+
+// Shorten gives the lock the expiry ttl from now on, renewed every third of it like the one it was taken with: a client waits for the
+// end of this hold, and must not wait cluster.flight_lock_ttl for a holder that died (R-REPO-078 rule 1). It neither blocks nor
+// lengthens the expiry; only its first call counts.
+func (h *FlightHold) Shorten(ttl time.Duration) {
+	if ttl <= 0 || ttl >= h.l.ttl {
+		return
+	}
+	h.shorten.Do(func() { h.short <- ttl })
 }
 
 // Lost reports whether an extension found the lock gone or owned by another

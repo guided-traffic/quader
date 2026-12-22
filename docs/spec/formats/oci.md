@@ -1025,7 +1025,8 @@ Priority: **P1** · Covers: PKG-DOCKER-017, PKG-DOCKER-019
 - A blob is content `<name>/_blobs/<digest>`, filled through the remote request path (R-REPO-025) with the cross-replica
   flight of R-REPO-026: concurrent pulls of one layer on several replicas cause one upstream request. The fill verifies the
   SHA-256 against the digest (R-REPO-041, `VerifyAnnouncedDigests`). A pull that asks for a layer while the background download of its own
-  probe (R-REPO-065) transfers it takes that fetch over (R-REPO-078 rule 1): the upstream then sees a cut request and the client's
+  probe (R-REPO-065) transfers it takes that fetch over, unless it is almost done (R-REPO-078 rule 1): the upstream then sees a cut
+  request and the client's
   ([Q-OCI-361](#q-oci-361--the-layers-of-a-pull-are-counted-at-a-remote-without-the-probes-download)).
 - A blob is fetched once per remote, not once per image name: when a manifest recorded for the name names the digest and another name
   of the same remote holds it, the stored blob is linked to `<name>/_blobs/<digest>` without an upstream request or a copy

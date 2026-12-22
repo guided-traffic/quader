@@ -104,8 +104,12 @@ type fetcher struct {
 	// cut is the epoch of the global offline switch the fetch's upstream exchanges run under, taken when it sends its first request;
 	// nil before (Q-REPO-606).
 	cut context.Context
-	// res is what the fetch does with the stage of a cut fill of its item (resume.go).
-	res resumption
+	// res is what the fetch does with the stage of a cut fill of its item (resume.go); kept are the bytes of the file its own cut left
+	// staged.
+	res  resumption
+	kept int64
+	// transfer is the progress of a background fetch's artifact (takeover.go); nil before the answer and for every other fetch.
+	transfer *transfer
 }
 
 // epoch is the epoch of the global offline switch the fetch runs under ([Options.OfflineCut]), taken at its first call: an exchange
@@ -236,6 +240,7 @@ func (f *fetcher) run(ctx context.Context) flightResult {
 		// A client fetch (or the yield of another process) took the slot: the upstream request was cancelled with ctx, the
 		// partial body is gone with the spool, and no entry of any kind was written. The flight is released with failed, so
 		// whoever waits for it fetches for itself at once (R-REPO-055).
+		f.cutShort(ctx)
 		return flightResult{own: ErrPreempted}
 	}
 	return res

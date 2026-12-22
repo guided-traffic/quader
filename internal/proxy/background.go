@@ -194,30 +194,30 @@ func (e *Engine) preemptFlight(rq Request, fl *flight) {
 	if rq.background() || fl.bg == nil {
 		return
 	}
-	e.slots.preemptRun(fl.bg.hold.run)
+	e.takeOver(fl)
 }
 
 // onTakeover is the handler of flight_takeover: a payload is a flight's key, and the background fetch that leads that flight on this
-// process is pre-empted while its exchange runs; a key of no such flight does nothing. A coarse batch, whose keys did not fit into one
-// message, pre-empts every background fetch of this process that leads a flight in its exchange: a client waits for one of them.
+// process is taken over ([Engine.takeOver]); a key of no such flight does nothing. A coarse batch, whose keys did not fit into one
+// message, takes over every background fetch of this process that leads a flight in its exchange: a client waits for one of them.
 func (e *Engine) onTakeover(payloads []string, coarse bool) {
-	var runs []*bgRun
+	var taken []*flight
 	e.fmu.Lock()
 	if coarse {
 		for _, fl := range e.flights {
 			if fl.bg != nil {
-				runs = append(runs, fl.bg.hold.run)
+				taken = append(taken, fl)
 			}
 		}
 	}
 	for _, key := range payloads {
 		if fl, ok := e.flights[key]; ok && fl.bg != nil {
-			runs = append(runs, fl.bg.hold.run)
+			taken = append(taken, fl)
 		}
 	}
 	e.fmu.Unlock()
-	for _, r := range runs {
-		e.slots.preemptRun(r)
+	for _, fl := range taken {
+		e.takeOver(fl)
 	}
 }
 

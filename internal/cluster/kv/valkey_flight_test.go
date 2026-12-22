@@ -310,6 +310,48 @@ func TestFlightLockLost(t *testing.T) {
 	})
 }
 
+// A holder a client waits for shortens its lock's expiry (R-REPO-078 rule 1, Q-REPO-732): while it lives it renews the lock every third of
+// the new expiry, and a waiter of one that died acquires after that expiry and a poll, not after cluster.flight_lock_ttl. On the
+// fixture's manual clock; the holder's death is its extension's end without a release.
+func TestR_REPO_078_AShortenedLockFreesItsWaiterSoonAfterTheHoldersDeath(t *testing.T) {
+	const ttl, short = 30 * time.Second, 900 * time.Millisecond
+	fx := newFlightFixture(t, ttl, fixturePoll)
+	expiries := func() (out []string) {
+		for _, c := range fx.srv.commands("SET") {
+			if c[1] == lockKeyName(testFlight) {
+				out = append(out, c[len(c)-1])
+			}
+		}
+		return out
+	}
+	h, ok, err := fx.lock.AcquireBackground(t.Context(), testFlight)
+	if err != nil || !ok {
+		t.Fatalf("AcquireBackground = %v, %v", ok, err)
+	}
+	h.Shorten(time.Minute) // longer than it is: nothing
+	h.Shorten(short)
+	h.Shorten(short / 2) // a second client's: nothing
+	eventually(t, "the short expiry", waitGuard, func() bool { return len(expiries()) == 2 })
+	fx.clk.Advance(short / 3)
+	eventually(t, "the renewal after a third of it", waitGuard, func() bool { return len(expiries()) == 3 })
+	if got := expiries(); got[0] != "30000" || got[1] != "900" || got[2] != "900" {
+		t.Fatalf("the lock's expiries: %v, want 30000 and then 900 twice", got)
+	}
+	res := startWait(t.Context(), fx.lock, testFlight)
+	eventually(t, "the first look at the key", waitGuard, func() bool { return fx.srv.count("GET") == 1 })
+	h.stop() // the holder dies: no renewal, no release
+	<-h.done
+	fx.clk.Advance(short + fixturePoll)
+	if r := expect(t, res, "after the short expiry"); r.err != nil || r.o != OutcomeGone {
+		t.Fatalf("Wait = %+v, want gone", r)
+	}
+	if h, ok, err := fx.lock.Acquire(t.Context(), testFlight); err != nil || !ok {
+		t.Fatalf("the waiter's Acquire = %v, %v", ok, err)
+	} else {
+		_ = h.Release(t.Context(), OutcomeFailed, "")
+	}
+}
+
 // closedWithin fails the case when ch is not closed within the guard, which is no bound of the case.
 func closedWithin(t *testing.T, what string, ch <-chan struct{}) {
 	t.Helper()

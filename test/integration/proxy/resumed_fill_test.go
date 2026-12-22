@@ -162,7 +162,8 @@ func TestR_STOR_118_AFillADrainCutIsContinuedByAnotherReplica(t *testing.T) {
 }
 
 // TestR_STOR_118_APreemptedBackgroundFillIsContinuedByTheClient: a client that asks for the file a worker downloads in the background takes
-// the download over (R-REPO-055) and fetches only what the worker had not staged.
+// the download over (R-REPO-055) and fetches only what the worker had not staged. The download holds just before its end, so the client
+// first waits the two seconds of R-REPO-078 rule 1 for it.
 func TestR_STOR_118_APreemptedBackgroundFillIsContinuedByTheClient(t *testing.T) {
 	e := newEnv(t)
 	up := e.upstream()

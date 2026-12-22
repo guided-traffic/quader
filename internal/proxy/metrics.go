@@ -28,6 +28,9 @@ type metrics struct {
 	stagedContinued    prometheus.Counter
 	stagedRestarted    *prometheus.CounterVec
 	stagedResumedBytes prometheus.Counter
+	// The take-overs of background fetches by clients (takeover.go).
+	takeovers    *prometheus.CounterVec
+	takeoverLost prometheus.Counter
 }
 
 func newMetrics(reg prometheus.Registerer) *metrics {
@@ -102,9 +105,17 @@ func newMetrics(reg prometheus.Registerer) *metrics {
 			Name: "quader_remote_staged_fill_resumed_bytes_total",
 			Help: "Bytes continued remote fills found staged and did not fetch again (R-STOR-118).",
 		}),
+		takeovers: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "quader_remote_takeovers_total",
+			Help: "Background fetches whose file a client asked for while it arrived, on the replica that ran them: cut at once (cut), almost done and waited for (finished), waited for in vain and cut (overdue), or waited for and ended without the file for another reason (failed) (R-REPO-078).",
+		}, []string{"outcome"}),
+		takeoverLost: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "quader_remote_takeover_discarded_bytes_total",
+			Help: "Bytes background fetches had received and lost when a client took their file over (R-REPO-078).",
+		}),
 	}
 	if reg != nil {
-		reg.MustRegister(m.stagedContinued, m.stagedRestarted, m.stagedResumedBytes, m.lookups, m.upstreamReqs, m.upstreamDur, m.upstreamUp, m.collapsed, m.sourceNet,
+		reg.MustRegister(m.takeovers, m.takeoverLost, m.stagedContinued, m.stagedRestarted, m.stagedResumedBytes, m.lookups, m.upstreamReqs, m.upstreamDur, m.upstreamUp, m.collapsed, m.sourceNet,
 			m.bypass, m.queueWait, m.integrity, m.egressDenied, m.fillRefused, m.tokens, m.stagedBytes, m.stagedRefuse)
 	}
 	for _, r := range []string{bypassValkey, bypassWaitTimeout, bypassDraining} {
@@ -112,6 +123,9 @@ func newMetrics(reg prometheus.Registerer) *metrics {
 	}
 	for _, r := range []string{stagedFullReplica, stagedFullCaller, stagedTooLarge} {
 		m.stagedRefuse.WithLabelValues(r)
+	}
+	for _, o := range []string{takeoverCut, takeoverFinished, takeoverOverdue, takeoverFailed} {
+		m.takeovers.WithLabelValues(o)
 	}
 	for _, r := range RestartReasons() {
 		m.stagedRestarted.WithLabelValues(r)

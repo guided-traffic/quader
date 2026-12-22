@@ -250,8 +250,13 @@ func (f *fetcher) ingestStaged(ctx context.Context, body io.Reader, resp *http.R
 	}
 	var cut *uploads.CutError
 	if errors.As(err, &cut) {
+		f.kept = cut.Kept
+		reason := cut.Err
+		if cause := context.Cause(ctx); cause != nil {
+			reason = cause // who cut it, not that it was cut
+		}
 		f.e.log.Info("a remote fill was cut; the next fill of the file continues it", "repo", f.rq.Remote.Repo.Name, "path", f.rq.Path, "offset", cut.Kept,
-			"size", resp.ContentLength, "reason", cut.Err)
+			"size", resp.ContentLength, "reason", reason)
 	}
 	if errors.Is(err, uploads.ErrStopped) {
 		return nil, errShuttingDown

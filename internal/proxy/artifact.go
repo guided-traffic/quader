@@ -468,6 +468,7 @@ func (f *fetcher) artifact(ctx context.Context, resp *http.Response, idle *atomi
 		if passesThrough(f.rq) {
 			res = f.passBody(ctx, resp, idle)
 		} else {
+			resp.Body = f.measure(resp.Body, resp.ContentLength)
 			res = f.artifactBody(ctx, resp, idle)
 		}
 		endDownload(ctx, dl, res)
@@ -555,6 +556,7 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 		}
 		return flightResult{err: err}
 	}
+	f.settled()
 	if f.finishTail(tee, early) { // the leader's client has the whole body: a download of the stored item (Q-REPO-331)
 		f.st.streamed = &Delivered{Item: committed.Item, Stored: true}
 	}

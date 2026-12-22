@@ -81,8 +81,9 @@ type flight struct {
 	joined atomic.Int64
 	res    flightResult
 	// bg is the background slot of the request that leads the flight, nil for a client's: a client's request that finds the flight
-	// pre-empts it while its upstream exchange runs (R-REPO-078 rule 1). Set when the flight is made, never changed.
+	// takes it over while its upstream exchange runs (R-REPO-078 rule 1). Set when the flight is made, never changed.
 	bg *bgSlot
+	flightTakeover
 
 	// The fetch's place while it waits (R-REPO-026): until the fetch holds its slot, it is cancelled with errAbandoned when the
 	// last request that waits for it has lost its client, so that a fetch nobody waits for does not queue outside
@@ -209,6 +210,7 @@ func (e *Engine) endFlight(key string, fl *flight) {
 		delete(e.flights, key)
 	}
 	e.fmu.Unlock()
+	e.endTakeover(fl)
 	close(fl.done)
 }
 
@@ -438,6 +440,7 @@ loop:
 			break loop
 		case ok:
 			hold = h
+			fl.lock.Store(h)
 			break loop
 		}
 		st.role = roleWaiter // another replica holds the flight: whatever follows, we waited

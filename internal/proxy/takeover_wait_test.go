@@ -1,0 +1,310 @@
+package proxy
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+	dto "github.com/prometheus/client_model/go"
+
+	"github.com/guided-traffic/quader/internal/cluster/kv"
+)
+
+// A client that asks for a file whose background fetch is almost done waits for it, at most two seconds (R-REPO-078 rule 1, Q-REPO-731),
+// at the unit tier: the large-file world's loopback upstream, whose first request of a file sends as much as the case says when the case
+// says so and the rest at its word, on a clock and a timer the test moves. Bodies of 80 KiB; no case waits for a time to pass.
+
+const waitSize = 80 << 10
+
+// timers takes the place of the engine's timer: a case fires it itself.
+type timers struct {
+	mu    sync.Mutex
+	limit []time.Duration
+	fire  []func()
+	ended int
+}
+
+func (c *timers) after(d time.Duration, f func()) func() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.limit, c.fire = append(c.limit, d), append(c.fire, f)
+	return func() bool { c.mu.Lock(); defer c.mu.Unlock(); c.ended++; return true }
+}
+
+func (c *timers) started() []time.Duration {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]time.Duration(nil), c.limit...)
+}
+
+func (c *timers) run(i int) {
+	c.mu.Lock()
+	f := c.fire[i]
+	c.mu.Unlock()
+	f()
+}
+
+// logBuffer is a log several goroutines write.
+type logBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *logBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+// record returns the one record with the message, nil for none.
+func (l *logBuffer) record(t *testing.T, msg string) map[string]any {
+	t.Helper()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var out map[string]any
+	for _, line := range bytes.Split(bytes.TrimSpace(l.b.Bytes()), []byte("\n")) {
+		var rec map[string]any
+		if json.Unmarshal(line, &rec) == nil && rec["msg"] == msg {
+			if out != nil {
+				t.Errorf("%q is logged twice", msg)
+			}
+			out = rec
+		}
+	}
+	return out
+}
+
+func counter(t *testing.T, c prometheus.Metric) float64 {
+	t.Helper()
+	var m dto.Metric
+	if err := c.Write(&m); err != nil {
+		t.Fatal(err)
+	}
+	return m.GetCounter().GetValue()
+}
+
+// waitWorld is a large-file world with one background fetch of "file" that received `first` bytes within a second and holds.
+type waitWorld struct {
+	*largeWorld
+	clk    *fakeClock
+	timers *timers
+	log    *logBuffer
+	gets   atomic.Int64
+	bg     <-chan flightResult
+	fl     *flight
+	rest   func() // lets the upstream send the rest
+}
+
+func newWaitWorld(t *testing.T, first int, length bool) *waitWorld {
+	t.Helper()
+	w := &waitWorld{clk: newFakeClock(), timers: &timers{}, log: &logBuffer{}}
+	begin, rest := make(chan struct{}), make(chan struct{})
+	w.rest = sync.OnceFunc(func() { close(rest) })
+	w.largeWorld = newLargeWorld(t, func(rw http.ResponseWriter, r *http.Request) {
+		n := w.gets.Add(1)
+		if length || n > 1 {
+			rw.Header().Set("Content-Length", strconv.Itoa(waitSize))
+		}
+		if n > 1 {
+			_, _ = rw.Write(bodyOf(waitSize))
+			return
+		}
+		<-begin
+		_, _ = rw.Write(bodyOf(first))
+		rw.(http.Flusher).Flush()
+		select {
+		case <-rest:
+			_, _ = rw.Write(bodyOf(waitSize - first))
+		case <-r.Context().Done():
+		}
+	})
+	t.Cleanup(w.rest)
+	w.e.o.Now, w.e.after, w.e.log = w.clk.now, w.timers.after, slog.New(slog.NewJSONHandler(w.log, nil))
+	_, w.bg = w.background(t, "file")
+	waitFor(t, func() bool { return w.gets.Load() == 1 })
+	w.clk.advance(time.Second)
+	close(begin)
+	w.e.fmu.Lock()
+	w.fl = w.e.flights[flightKeyOf(w.artifact("file"))]
+	w.e.fmu.Unlock()
+	waitFor(t, func() bool { n, _ := w.fl.transfer.Load().received(); return n == int64(first) })
+	return w
+}
+
+// asks starts a client's request of the file and returns once it has joined the background fetch as its n-th follower.
+func (w *waitWorld) asks(t *testing.T, n int64) (*clientWriter, <-chan flightResult) {
+	t.Helper()
+	cw, results := w.client(w.artifact("file"))
+	waitFor(t, func() bool { return w.fl.joined.Load() == n })
+	return cw, results
+}
+
+// ends checks what the take-over came to: the upstream's requests, the outcome counted once and the bytes counted as lost.
+func (w *waitWorld) ends(t *testing.T, gets int64, outcome string, lost float64) {
+	t.Helper()
+	if n := w.gets.Load(); n != gets {
+		t.Errorf("the upstream was asked %d times, want %d", n, gets)
+	}
+	for _, o := range []string{takeoverCut, takeoverFinished, takeoverOverdue, takeoverFailed} {
+		want := 0.0
+		if o == outcome {
+			want = 1
+		}
+		if got := counter(t, w.e.m.takeovers.WithLabelValues(o)); got != want {
+			t.Errorf("quader_remote_takeovers_total{outcome=%s} = %v, want %v", o, got, want)
+		}
+	}
+	if got := counter(t, w.e.m.takeoverLost); got != lost {
+		t.Errorf("quader_remote_takeover_discarded_bytes_total = %v, want %v", got, lost)
+	}
+}
+
+func TestR_REPO_078_AClientWaitsForABackgroundFetchThatIsAlmostDone(t *testing.T) {
+	const almost, begun = waitSize - 2<<10, 8 << 10
+
+	t.Run("R-REPO-078 two clients wait for one that is almost done, and the upstream is asked once", func(t *testing.T) {
+		w := newWaitWorld(t, almost, true)
+		_, first := w.asks(t, 1)
+		waitFor(t, func() bool { return len(w.timers.started()) == 1 })
+		_, second := w.asks(t, 2)
+		w.rest()
+		for _, results := range []<-chan flightResult{first, second} {
+			if res := within(t, "a client's answer", 5*time.Second, results); !res.stored {
+				t.Fatalf("a client's answer: %+v", res)
+			}
+		}
+		if res := within(t, "the background fetch's end", 5*time.Second, w.bg); !res.stored {
+			t.Fatalf("the background fetch: %+v", res)
+		}
+		if d := w.timers.started(); len(d) != 1 || d[0] > takeoverGrace || d[0] < takeoverGrace-10*time.Millisecond {
+			t.Errorf("the clients' waits are bounded by %v, want one bound just below %v", d, takeoverGrace)
+		}
+		w.ends(t, 1, takeoverFinished, 0)
+	})
+
+	for _, c := range []struct {
+		name   string
+		first  int
+		length bool
+		before func(*waitWorld)
+	}{
+		{"R-REPO-078 one that is not almost done is cut at once", begun, true, nil},
+		{"R-REPO-078 one whose upstream announced no length is cut at once", almost, false, nil},
+		{"R-REPO-078 one that stands still when the client asks is cut at once", almost, true, func(w *waitWorld) { w.clk.advance(time.Hour) }},
+		{"R-REPO-078 one whose file takes longer to store than the client waits is cut at once", almost, true, func(w *waitWorld) {
+			w.e.settling.perByte = map[string]float64{"": takeoverGrace.Seconds() / waitSize}
+		}},
+		{"R-REPO-078 one of a replica that shuts down is cut at once", almost, true, func(w *waitWorld) { w.e.Drain(context.Background()) }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := newWaitWorld(t, c.first, c.length)
+			if c.before != nil {
+				c.before(w)
+			}
+			cw, results := w.asks(t, 1)
+			if res := within(t, "the client's answer", 5*time.Second, results); !res.stored {
+				t.Fatalf("the client's fetch: %+v", res)
+			}
+			if n, _ := cw.got(); n != waitSize {
+				t.Errorf("the client got %d bytes of its own fetch, want %d", n, waitSize)
+			}
+			if d := w.timers.started(); len(d) != 0 {
+				t.Errorf("the client waited, bounded by %v", d)
+			}
+			w.ends(t, 2, takeoverCut, float64(c.first))
+			rec := w.log.record(t, "a background fetch was cut")
+			if rec == nil || rec["reason"] != errTakenOver.Error() || rec["received"] != float64(c.first) || rec["discarded"] != float64(c.first) {
+				t.Errorf("the log says %v, want that a client took the fetch over and %d bytes are lost", rec, c.first)
+			}
+		})
+	}
+
+	t.Run("R-REPO-078 one that stalls while the client waits is cut when the wait is over", func(t *testing.T) {
+		w := newWaitWorld(t, almost, true)
+		cw, results := w.asks(t, 1)
+		waitFor(t, func() bool { return len(w.timers.started()) == 1 })
+		if n := w.gets.Load(); n != 1 {
+			t.Fatalf("the upstream was asked %d times while the client waited, want once", n)
+		}
+		w.timers.run(0)
+		if res := within(t, "the client's answer", 5*time.Second, results); !res.stored {
+			t.Fatalf("the client's fetch: %+v", res)
+		}
+		if n, _ := cw.got(); n != waitSize {
+			t.Errorf("the client got %d bytes of its own fetch, want %d", n, waitSize)
+		}
+		w.ends(t, 2, takeoverOverdue, almost)
+		if rec := w.log.record(t, "a background fetch was cut"); rec == nil || rec["reason"] != errOverdue.Error() {
+			t.Errorf("the log says %v, want that the fetch did not end in time", rec)
+		}
+	})
+
+	t.Run("R-REPO-078 a client of another replica waits as one of its own does", func(t *testing.T) {
+		w := newWaitWorld(t, almost, true)
+		w.e.onTakeover([]string{kv.NewFlightKey(w.rem.id, "file", "").String()}, false)
+		if d := w.timers.started(); len(d) != 1 {
+			t.Fatalf("%d waits began, want one", len(d))
+		}
+		w.rest()
+		if res := within(t, "the background fetch's end", 5*time.Second, w.bg); !res.stored {
+			t.Fatalf("the background fetch: %+v", res)
+		}
+		w.ends(t, 1, takeoverFinished, 0)
+	})
+}
+
+// The pace of a transfer (Q-REPO-731) on a clock of the test: over the last window, never over less than a quarter of a second, so that
+// neither the burst an answer begins with nor the average of a transfer that slowed down makes it almost done. Microseconds.
+func TestR_REPO_078_WhatIsLeftIsReadAtThePaceOfTheLastSecond(t *testing.T) {
+	type step struct {
+		after time.Duration
+		bytes int
+	}
+	for _, c := range []struct {
+		name  string
+		steps []step
+		at    time.Duration // after the last step
+		left  time.Duration
+		ok    bool
+	}{
+		{"a burst at the start counts as a quarter of a second's", []step{{time.Millisecond, 500}}, 0, 250 * time.Millisecond, true},
+		{"a burst too small for the rest is not almost done", []step{{time.Millisecond, 10}}, 0, 0, false},
+		{"a steady transfer", []step{{500 * time.Millisecond, 250}, {500 * time.Millisecond, 250}}, 0, time.Second, true},
+		{"one that slowed down is read at its new pace", []step{{500 * time.Millisecond, 900}, {500 * time.Millisecond, 10}, {500 * time.Millisecond, 10}}, 0, 0, false},
+		{"one that stands still", []step{{500 * time.Millisecond, 990}}, time.Hour, 0, false},
+		{"one that has every byte", []step{{500 * time.Millisecond, 1000}}, time.Hour, 0, true},
+		{"one without a byte", nil, time.Second, 0, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			clk := newFakeClock()
+			tr := newTransfer(clk.now, clk.now(), 1000, 1000, "")
+			for _, s := range c.steps {
+				clk.advance(s.after)
+				tr.add(s.bytes)
+			}
+			clk.advance(c.at)
+			left, ok := tr.left()
+			if ok != c.ok || (left-c.left).Abs() > time.Microsecond {
+				t.Fatalf("left = %v, %v; want %v, %v", left, ok, c.left, c.ok)
+			}
+		})
+	}
+}
+
+// The cause a take-over gives the cut fetch is a pre-emption to everything that asks for one.
+func TestR_REPO_078_ATakeOverIsAPreEmption(t *testing.T) {
+	for _, err := range []error{errTakenOver, errOverdue} {
+		if !errors.Is(err, ErrPreempted) || !backgroundOutcome(err) {
+			t.Errorf("%v is no pre-emption", err)
+		}
+	}
+}

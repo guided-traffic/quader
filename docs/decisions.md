@@ -22022,10 +22022,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-365 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+367 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 365 questions</summary>
+<summary>Q-REPO: 367 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22394,6 +22394,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-728](spec/repositories-and-proxy.md#q-repo-728--the-bounds-count-a-plans-flag-only-where-the-format-declares-one) | The bounds count a plan's flag only where the format declares one | Decided by the development agent on 2026-12-22 in building package CAT-PRE | (a) `Bounds.Prerelease` is the format's `discover.PrereleaseRule`, and `LeavesOut` asks its `Of` | [ADR-913](#adr-913--both-engines-read-one-rule-of-a-pre-release-and-a-flag-counts-only-where-the-format-declares-one) |
 | [Q-REPO-729](spec/repositories-and-proxy.md#q-repo-729--a-plans-own-pre-release-flag-counts-only-where-the-format-declares-one) | A plan's own pre-release flag counts only where the format declares one | Decided by the development agent on 2026-12-22 in building package MIRROR-PRE | (a) The engine keeps a plan's flag only for a format that declares `PrereleaseFlag`, and drops it otherwise | [ADR-916](#adr-916--the-mirror-engine-marks-a-plans-pre-releases-and-a-plan-leaves-out-by-the-bounds-answer) |
 | [Q-REPO-730](spec/repositories-and-proxy.md#q-repo-730--a-plan-that-leaves-versions-out-asks-the-bounds-which-is-a-pre-release) | A plan that leaves versions out asks the bounds which is a pre-release | Decided by the development agent on 2026-12-22 in building package MIRROR-PRE | (a) `discover.Bounded` returns `discover.Bounds` with the view adapter's answer; a plan asks `LeavesOut(version, flagged)` | [ADR-916](#adr-916--the-mirror-engine-marks-a-plans-pre-releases-and-a-plan-leaves-out-by-the-bounds-answer) |
+| [Q-REPO-731](spec/repositories-and-proxy.md#q-repo-731--a-client-waits-at-most-two-seconds-for-a-background-fetch-that-is-almost-done) | A client waits at most two seconds for a background fetch that is almost done | Decided by the development agent on 2026-12-22 (package TAKEOVER) | (a) A fetch that will be received **and stored** within a fixed bound is waited for (chosen, 2 s) | — |
+| [Q-REPO-732](spec/repositories-and-proxy.md#q-repo-732--the-process-that-runs-the-fetch-decides-and-its-lock-expires-soon) | The process that runs the fetch decides, and its lock expires soon | Decided by the development agent on 2026-12-22 (package TAKEOVER) | (a) The worker decides on `flight_takeover`: it cuts, or goes on with a timer of its own, and lets its lock expire 1 s after each renewal | — |
 
 </details>
 

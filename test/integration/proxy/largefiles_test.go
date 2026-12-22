@@ -7,14 +7,18 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/proxy/proxytest"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 )
 
 // What a remote of large files needs of the engine (R-REPO-078), across two replicas that meet through PostgreSQL and Valkey.
@@ -129,5 +133,65 @@ func TestR_REPO_078_AClientTakesALargeArtifactFromTheWorkersBackgroundDownload(t
 	}
 	if n := e.number("SELECT count(*) FROM items WHERE path = '" + path + "'"); n != 1 {
 		t.Fatalf("items = %d", n)
+	}
+}
+
+// receivedBytes counts what a replica's downloads received.
+type receivedBytes struct{ n atomic.Int64 }
+
+func (r *receivedBytes) Begin(proxy.DownloadStart) proxy.Download { return r }
+func (r *receivedBytes) Hold(string) proxy.DownloadHold           { return nil }
+func (r *receivedBytes) End(string, *remotecuration.Failure)      {}
+func (r *receivedBytes) Reader(rd io.Reader) io.Reader            { return io.TeeReader(rd, r) }
+func (r *receivedBytes) Write(p []byte) (int, error)              { r.n.Add(int64(len(p))); return len(p), nil }
+
+// A client that waits for a worker's almost finished download is not held by the worker's death (Q-REPO-732): the worker shortened its
+// lock's expiry when it let the client wait, so the client fetches for itself a second and a poll after the last renewal, and not after
+// cluster.flight_lock_ttl (30 s). The worker dies by losing its Valkey client, which ends the renewals and releases nothing. 96 KiB.
+func TestR_REPO_078_AWorkerThatDiesWhileAClientWaitsHoldsItNoLonger(t *testing.T) {
+	e := newEnv(t)
+	up := e.upstream()
+	const path = "pkg/wheel/-/wheel-1.tgz"
+	body := bytes.Repeat([]byte("0123456789abcdef"), 6*1024)
+	const almost = 94 << 10
+	up.Set("/"+path, proxytest.Route{Handler: func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+		if up.Count("GET", "/"+path) > 1 {
+			_, _ = w.Write(body)
+			return
+		}
+		_, _ = w.Write(body[:almost])
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}})
+	rem := e.remote("dying", up)
+	got := &receivedBytes{}
+	clients := e.newReplica("clients", replicaOpts{signals: true})
+	worker := e.newReplica("worker", replicaOpts{signals: true, downloads: got})
+	background := make(chan error, 1)
+	go func() { _, err := worker.fill(rem, path, 1); background <- err }()
+	waitFor(t, "the worker's download to be almost done", 5*time.Second, func() bool { return got.n.Load() == almost })
+
+	answer := make(chan served, 1)
+	go func() { answer <- clients.artifact(rem, path) }()
+	admin, key := e.valkeyAdmin(clients), e.lockKey(rem, path, "")
+	waitFor(t, "the worker to let the client wait", 5*time.Second, func() bool {
+		ttl, err := admin.Do(t.Context(), admin.B().Pttl().Key(key).Build()).AsInt64()
+		return err == nil && ttl > 0 && ttl <= 1000
+	})
+	if n := up.Count("GET", "/"+path); n != 1 {
+		t.Fatalf("the upstream saw %d downloads while the client waits, want the worker's alone", n)
+	}
+	worker.vk.Close()
+	select {
+	case s := <-answer:
+		if s.err != nil || s.status != http.StatusOK || !bytes.Equal(s.body, body) {
+			t.Fatalf("the client: %v, %d, %d bytes", s.err, s.status, len(s.body))
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("the client waited for the dead worker's lock")
+	}
+	if err := <-background; !errors.Is(err, proxy.ErrPreempted) {
+		t.Fatalf("the worker's download returned %v, want that it was cut when the wait was over", err)
 	}
 }

@@ -267,7 +267,7 @@ func (s *slots) acquireAs(ctx context.Context, repoID int64, budget int, timeout
 // repository. A fetch that a follower joined is left. It reports whether it pre-empted one. The caller holds mu.
 func (s *slots) preempt(repoID int64, budget int) bool {
 	if v := youngest(s.runs[repoID]); v != nil {
-		s.take(v)
+		s.take(v, ErrPreempted)
 		return true
 	}
 	if s.repo[repoID] < s.repoLimit(budget) && s.inUse >= s.max {
@@ -278,7 +278,7 @@ func (s *slots) preempt(repoID int64, budget int) bool {
 			}
 		}
 		if victim != nil {
-			s.take(victim)
+			s.take(victim, ErrPreempted)
 			return true
 		}
 	}
@@ -295,11 +295,11 @@ func youngest(rs []*bgRun) *bgRun {
 	return nil
 }
 
-// take pre-empts a background fetch: its context ends with the cause ErrPreempted and its slot is given up at once, so that
+// take pre-empts a background fetch: its context ends with the cause why, an ErrPreempted, and its slot is given up at once, so that
 // the client fetch that asked takes it without waiting for the cancelled request to unwind. The caller holds mu.
-func (s *slots) take(r *bgRun) {
+func (s *slots) take(r *bgRun, why error) {
 	r.gone = true
-	r.cancel(ErrPreempted)
+	r.cancel(why)
 	s.forget(r)
 	s.inUse--
 	if s.repo[r.repo]--; s.repo[r.repo] <= 0 {
@@ -310,16 +310,23 @@ func (s *slots) take(r *bgRun) {
 	}
 }
 
-// preemptRun pre-empts the background fetch r for a client's request of the item it fetches (R-REPO-078 rule 1): whoever else joined its
-// flight. It reports false, and does nothing, when r has ended its upstream exchange (it left the running fetches then) or was pre-empted
-// already.
-func (s *slots) preemptRun(r *bgRun) bool {
+// exchanging says that the background fetch r holds its share of the upstream: it was neither pre-empted nor has it ended its exchange.
+func (s *slots) exchanging(r *bgRun) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !r.gone && slices.Contains(s.runs[r.repo], r)
+}
+
+// preemptRun pre-empts the background fetch r with the cause why for a client's request of the item it fetches (R-REPO-078 rule 1):
+// whoever else joined its flight. It reports false, and does nothing, when r has ended its upstream exchange (it left the running
+// fetches then) or was pre-empted already.
+func (s *slots) preemptRun(r *bgRun, why error) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if r.gone || !slices.Contains(s.runs[r.repo], r) {
 		return false
 	}
-	s.take(r)
+	s.take(r, why)
 	s.broadcast()
 	return true
 }
@@ -386,7 +393,7 @@ func (s *slots) yieldRuns(repoID int64) int {
 	n := 0
 	for _, r := range append([]*bgRun(nil), s.runs[repoID]...) {
 		if !r.ignoresYield && (r.joined == nil || !r.joined()) {
-			s.take(r)
+			s.take(r, ErrPreempted)
 			n++
 		}
 	}
