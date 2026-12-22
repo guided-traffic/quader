@@ -8005,6 +8005,7 @@ specific criteria:
 | 2.1.4 Character key shortcuts | Single-key shortcuts (`/`, R-UI-095) are on by default and turned off in the profile (`keyboardShortcuts`, R-API-021); they never act while the focus is in a text field ([Q-UI-401](#q-ui-401--slash-focuses-the-field-and-is-on-by-default-the-preference-turns-it-off)) |
 | 2.2.1 Timing adjustable; 2.2.2 Pause | Session expiry warning (R-UI-002); auto-refresh can be paused (R-UI-038) |
 | 2.4.2 Page titled; 2.4.3 Focus order | Title per route; focus moves to the new `h1` on navigation to another screen and into dialogs on open, and returns to the trigger on close; a navigation that changes only the query or the fragment (a list's filter writing `?q=` while one types, a tab) leaves it where it is |
+| 2.4.7 Focus visible | One ring, 2 px of the accent, on every control and on every mark or code block that takes the focus (`[tabindex='0']` of [main.scss](../../web/src/styles/main.scss)), never the browser's own |
 | 2.4.11 Focus not obscured | A list's head scrolls with the page and sticks over no row (R-UI-215); a side column that sticks stands beside the page's content; an editor's save bar sticks at the panel's lower edge |
 | 2.5.7 Dragging movements | Every drag interaction has a button alternative (R-UI-022) |
 | 2.5.8 Target size | Interactive targets at least 24 × 24 CSS px |
@@ -47683,6 +47684,10 @@ of the project had two words for it. No render had shown the mark.
 
 **Choice:** (a). An empty **Repositories** or **Actions** cell is the value for none (Q-UI-561), where it was an empty cell. **Applied in the
 spec:** R-UI-027.
+
+Looked at open on 2026-12-22 (package POLISH-7), in Chromium, Firefox and WebKit, by the pointer, the focus and a tap. Two faults, both of
+every tooltip: a mark with the focus had the browser's blue ring, now the product's (R-UI-044, 2.4.7), and the sentence's last word stood
+alone on its line, now the bubble's lines are of like length (`text-wrap: balance`).
 
 ### Q-UI-2604 · A list of every project's policies or accounts is in the order of the names it shows
 

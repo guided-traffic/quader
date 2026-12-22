@@ -77,6 +77,14 @@ time {
   white-space: nowrap;
 }
 
+// What is no control but takes the keyboard's focus (a badge or a number with a tooltip, a code block that scrolls) shows the same ring as
+// the controls (R-UI-044, Q-UI-2602): without this rule the browser's own stood there, blue and thinner. It has no
+// specificity, so an element's own rule stands.
+:where([tabindex='0']:focus-visible) {
+  outline: var(--quader-focus-ring);
+  outline-offset: 2px;
+}
+
 // A group's heading starts where the group's content does: the browser gives a legend 2 px of padding at either side (Q-UI-2605). One that
 // stands in its group's frame takes the padding that parts the line from its words itself.
 legend {

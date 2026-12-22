@@ -43,6 +43,8 @@ import {
       box-shadow: var(--quader-elevation-2);
       font: var(--quader-type-body-small);
       text-align: center;
+      // Lines of like length: a sentence's last word stood alone on its line.
+      text-wrap: balance;
       overflow-wrap: break-word;
     }
     .arrow {
