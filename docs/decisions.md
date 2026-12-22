@@ -17497,10 +17497,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-418 questions on [spec/architecture.md](spec/architecture.md).
+419 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 418 questions</summary>
+<summary>Q-ARCH: 419 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|

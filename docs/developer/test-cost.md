@@ -4435,3 +4435,19 @@ sessions' runs) [V].
 
 No new test elsewhere: the mirror engine's two tests take the rule as they took its parts, and kit check 22 already failed a catalogue that
 flags without the declaration (`testformat.CatalogueFlagsPrereleases`). No integration case and no e2e leg; nothing grows with formats.
+
+## 153. What six small test and documentation fixes add (TIDY-1, 2026-12-22)
+
+A requirement ID under one heading (architecture.md Q-ARCH-1496), a preset's keys changed by a release (formats/hex.md Q-HEX-110), the
+slots' test held by the event, the screen's upload set held to `formats.ScreenPublisher`, and Hex's bound of the entry names reached.
+Measured on the development machine (`darwin/arm64`, beside other sessions' runs), one run each [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/coverage` | two subtests of `TestRuleViolations` over the fixture `req-two-headings`; the rule in every `-check` | milliseconds; `-check` on the real docs 0.54 to 0.78 s, as before (0.53 to 0.76 s) | four pages of a few lines | none measurable |
+| Unit, `internal/tools/refdocs` | `TestR_ANS_061_TheScreensUploadIsOfferedForEveryFormatThatPublishesByTheScreen` | under 0.01 s | the UI's source file | none measurable |
+| Unit, `internal/formats/hex/tarball` | the case "contents.tar.gz past 16 MiB of entry names" of `TestR_HEX_005_BoundsAreMarked` | 0.14 s; 1.8 s under `-race` | 4,097 empty files of 4,096-byte names, 23 MB of tar in 0.14 MB of gzip | about 1.8 s on the race unit job [I] |
+| Integration, `upstream` | the subtest "R-HEX-016 a release that changes the preset's keys …" of `TestR_REPO_067_Reconcile` | 0.66 s (two runs of the reconcile) | two key list rows of a byte | its shard: about 0.7 s [I] |
+| Integration, `mirror` | `TestR_ARCH_016_AnAdministratorChoosesTheSlotsOfRunningWorkers`, its two holds of 600 ms and 2 s replaced by the stub's gate | 5.8 s, 8.8 s before | as before | its shard: about 3 s less [I] |
+
+No e2e leg and no client image; none of these grows with the number of formats.
