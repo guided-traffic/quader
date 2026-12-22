@@ -364,7 +364,8 @@ func (s localStore) leaveRow(ctx context.Context, tx meta.Tx, qs *q.Queries, rep
 		return out, false, err
 	}
 	out.Suites = suitesOf(toCoords(cs))
-	s.raise(tx, repoID, out.Suites, len(out.Suites) > 0, s.withhold(repoID, out.Suites))
+	s.raise(tx, repoID, out.Suites, len(out.Suites) > 0, nil)
+	s.raiser().Left(tx, repoID, out.Suites)
 	if purge {
 		if _, err := qs.DebDeleteBinary(ctx, itemID); err != nil {
 			return out, false, err

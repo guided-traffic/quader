@@ -30,10 +30,9 @@ const (
 	// a manifest of it that the journal replay did not withhold references the blob (R-OCI-033, Q-OCI-278). The format names it only
 	// for a name its replica knows to carry a mark, or before the replica read which do, so every other blob read reads nothing here.
 	OCILocalBlob Kind = "oci_local_blob"
-	// DebSuite is whether the index files of a suite of a local or virtual Debian repository are withheld until the suite's next build,
-	// because a restore's replay took a file out that they name (deb_suites.serve_from, R-DEB-032, Q-ARCH-1526). The key's Package is
-	// the suite.
-	DebSuite Kind = "deb_suite"
+	// IndexUnit is whether an index a job builds is withheld until its next build, because a restore's replay took a file out that it
+	// names (index_holds, R-REPO-081, Q-ARCH-1534). The key's Package is the format's unit: a Debian suite, an apk directory, an rpm root.
+	IndexUnit Kind = "index_unit"
 	// DebRemote is the SHA-256 and the size that the newest parsed index of a remote Debian repository lists for the item's path
 	// (deb_remote_entries, R-DEB-022, Q-ARCH-381).
 	DebRemote Kind = "deb_remote"
@@ -79,8 +78,7 @@ type DebRemoteFacts struct {
 // Facts are the rows read for a key. Key is zero when nothing was read.
 type Facts struct {
 	Key Key
-	// Tombstoned: the version has a tombstone (NPMLocal, NuGetLocal), the manifest of the item is withheld (OCILocal), or the index files of the suite are withheld
-	// (DebSuite).
+	// Tombstoned: the version has a tombstone (NPMLocal, NuGetLocal), the manifest of the item is withheld (OCILocal), or the index is withheld (IndexUnit).
 	Tombstoned bool
 	// OCIManifest: the repository holds the row of the manifest the item's blob is, under the key's image name (OCILocal).
 	OCIManifest bool

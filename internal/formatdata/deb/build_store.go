@@ -83,6 +83,10 @@ func (s buildStore) GenerationInputs(ctx context.Context, tx meta.Tx, repoID int
 		return out, err
 	}
 	out.Now = time.UnixMicro(now).UTC()
+	holds, err := indexjob.ReadHolds(ctx, tx, repoID)
+	if err != nil {
+		return out, err
+	}
 	due, err := qs.DebDueSuites(ctx, q.DebDueSuitesParams{RepoID: repoID, Every: full})
 	if err != nil || len(due) == 0 {
 		return out, err
@@ -103,7 +107,7 @@ func (s buildStore) GenerationInputs(ctx context.Context, tx meta.Tx, repoID int
 		bs := rows.BuildSuite{
 			Suite: rows.Suite{
 				RepoID: repoID, Suite: d.Suite, ChangeSeq: d.ChangeSeq, BuiltSeq: d.BuiltSeq, Generation: d.Generation,
-				ReleaseDate: indexjob.MicrosTime(d.ReleaseUs), DirtySince: indexjob.MicrosTime(d.DirtyUs),
+				ReleaseDate: indexjob.MicrosTime(d.ReleaseUs), DirtySince: indexjob.MicrosTime(d.DirtyUs), Hold: holds[d.Suite],
 			},
 			Now: out.Now,
 		}
@@ -171,16 +175,6 @@ func (s buildStore) RecordGeneration(ctx context.Context, tx meta.Tx, in rows.Ge
 	return true, nil
 }
 
-// IndexWithheld reports whether the index files of a suite wait for its next build after a restore's replay (Q-ARCH-1526).
-func (s buildStore) IndexWithheld(ctx context.Context, repoID int64, suite string) (bool, error) {
-	var out bool
-	err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
-		out, err = qs.DebIndexWithheld(ctx, q.DebIndexWithheldParams{RepoID: repoID, Suite: suite})
-		return err
-	})
-	return out, err
-}
-
 // FailBuild records that a build published nothing for a suite: the generation stays, the state says why (R-DEB-010).
 func (s buildStore) FailBuild(ctx context.Context, in rows.BuildFailure) error {
 	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
@@ -188,6 +182,9 @@ func (s buildStore) FailBuild(ctx context.Context, in rows.BuildFailure) error {
 		if err != nil {
 			return err
 		}
-		return qs.DebFailSuite(ctx, q.DebFailSuiteParams{RepoID: in.RepoID, Suite: in.Suite, ReadSeq: in.ReadSeq, Reason: in.Reason})
+		if err := qs.DebFailSuite(ctx, q.DebFailSuiteParams{RepoID: in.RepoID, Suite: in.Suite, ReadSeq: in.ReadSeq, Reason: in.Reason}); err != nil {
+			return err
+		}
+		return indexjob.Failed(ctx, tx, in.RepoID, in.Suite, in.Reason)
 	})
 }

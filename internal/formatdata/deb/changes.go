@@ -49,18 +49,6 @@ func (g *group) raise(tx meta.Tx, repoID int64, suites []string, changed bool, a
 	g.raiser().Add(tx, repoID, suites, changed, fn)
 }
 
-// withhold is, in a restore's replay, the pre-commit step that withholds the index files of the suites a file left, here and in the
-// virtual repositories above, until the next build published (R-DEB-032, Q-ARCH-1526): their generation is the backup's and names the
-// file. Outside a replay it is nil: a deletion of the running system reaches the indexes with its build, after deb.index_delay.
-func (g *group) withhold(repoID int64, suites []string) afterRaise {
-	if !g.o.Replay || len(suites) == 0 {
-		return nil
-	}
-	return func(ctx context.Context, qs *q.Queries, _ map[string]rows.SuiteSeq) error {
-		return qs.DebWithholdIndexes(ctx, q.DebWithholdIndexesParams{RepoID: repoID, Suites: suites})
-	}
-}
-
 // raiser is the frame's raiser of the Debian suites.
 func (g *group) raiser() indexjob.Raiser[rows.SuiteSeq] {
 	return indexjob.Raiser[rows.SuiteSeq]{
@@ -73,6 +61,14 @@ func (g *group) raiser() indexjob.Raiser[rows.SuiteSeq] {
 			return raise(ctx, qs, repoID, suites)
 		},
 		Enqueue: g.enqueueDefault,
+		Replay:  g.o.Replay,
+		RaiseAbove: func(ctx context.Context, tx meta.Tx, virtuals []int64, suites []string) error {
+			qs, err := txQueries(tx)
+			if err != nil {
+				return err
+			}
+			return qs.DebRaiseVirtualSuites(ctx, q.DebRaiseVirtualSuitesParams{RepoIds: virtuals, Suites: suites})
+		},
 	}
 }
 

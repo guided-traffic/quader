@@ -10,6 +10,7 @@ A build that cannot merge a member keeps the previous index and says why in `rea
 | `member_expired: <member>` | The member's release has a `Valid-Until` that has passed. The archive must publish a new release. |
 | `member_rollback: <member>` | The upstream served a release older than the one the last build merged. Taking the member out of the virtual repository and adding it back accepts the older release deliberately. |
 | `member_unavailable: <member>` | The member could not be asked and Quader has no stored copy of its release. |
+| `member_withheld: <member>` | After a restore the member's index is being built again. If it stays, the member's own index state says why. |
 | `no_signing_key` | The virtual repository has no primary signing key. |
 
 ### Uploads

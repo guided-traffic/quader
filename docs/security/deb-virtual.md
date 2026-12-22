@@ -69,7 +69,7 @@ It is the same signature over a subset of the same paragraphs. A file brought in
 (`virtual.mergedMetadataTtlSeconds`), not at once.
 
 **A build that cannot merge a member publishes nothing.** The suite keeps its previous signed generation and its state says `failed` with the
-reason (`member_unverified`, `member_expired`, `member_rollback`, `member_unavailable`), because a signed index without a member's packages would
+reason (`member_unverified`, `member_expired`, `member_rollback`, `member_unavailable`, after a restore `member_withheld`), because a signed index without a member's packages would
 remove them from every client. [H-722](../spec/formats/debian.md#h-722--a-repository-whose-builds-fail-keeps-serving-its-last-generation) is the
 cost of that choice.
 

@@ -32,6 +32,9 @@ type twin struct {
 	remote remoteTwin
 	// exposed is the part an endpoint with exposure rules reads (exposed_mem_test.go).
 	exposed exposedTwin
+	// left are the files a removal named as left; held the roots whose metadata are withheld after a restore.
+	left []string
+	held map[string]bool
 }
 
 var (
@@ -120,6 +123,19 @@ func (t *twin) Drop(_ context.Context, _ formats.Tx, repoID int64, itemIDs []int
 		}
 	}
 	return nil
+}
+
+func (t *twin) Left(_ context.Context, _ formats.Tx, _ int64, paths []string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.left = append(t.left, paths...)
+	return nil
+}
+
+func (t *twin) IndexHold(_ context.Context, _ int64, root string) (bool, string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.held[root], "", nil
 }
 
 func (t *twin) Trashed(_ context.Context, _ formats.Tx, repoID, itemID int64) (rows.Package, bool, error) {

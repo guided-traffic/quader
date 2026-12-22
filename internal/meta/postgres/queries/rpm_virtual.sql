@@ -23,6 +23,12 @@ UPDATE rpm_roots SET change_seq = change_seq + 1, dirty_since = COALESCE(dirty_s
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text
 RETURNING change_seq;
 
+-- name: RpmRaiseVirtualRoots :exec
+-- Raises change_seq of the roots the virtual repositories have: a restore's replay withholds their merged metadata with the member's, and
+-- their next build merges them again whatever its inputs are (Q-ARCH-1534).
+UPDATE rpm_roots SET change_seq = change_seq + 1, dirty_since = COALESCE(dirty_since, now())
+ WHERE repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND root = ANY(sqlc.arg(roots)::text[]);
+
 -- name: RpmRecordInputs :exec
 -- Records what a virtual repository's build of a root merged, in the transaction of its publication or of its check.
 UPDATE rpm_roots SET inputs = sqlc.arg(inputs)::text, checked_at = now()

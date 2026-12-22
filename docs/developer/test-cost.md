@@ -4602,6 +4602,22 @@ development machine (`darwin/arm64`, beside other sessions' runs) [V] unless mar
 The 82 sequences of the measurement (129.5 s before the change, 164.9 s after it) are no test. No e2e leg and no client image. With 25
 formats nothing grows: the case is Debian's own, and another format whose index a job builds adds one check to its own case.
 
+## 162. What an index withheld after a restore adds (INDEX-WAIT, 2026-12-22)
+
+RPM and Alpine refuse an index that names a file a restore's replay took out, on Debian's mechanism (architecture.md Q-ARCH-1534). Measured
+on the development machine (`darwin/arm64`, beside other sessions' runs at a load of about 40) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/indexhold`, `rpm`, `apk` | `TestR_REPO_081_AWithheldIndexAnswers503AndSaysWhy`, `TestR_RPM_012_AWithheldRootServesNoMetadata`, `TestR_RPM_012_TheMetadataOfARootAreItsUnit`, `TestR_APK_009_AWithheldDirectoryServesNoIndex`, `TestR_APK_009_TheIndexesOfALocalDirectoryAreItsUnit` | 0.00 s each | none | none measurable |
+| Unit, `internal/archtest` | `TestR_REPO_081_AFormatThatBuildsAnIndexWithholdsIt`, on the tests' one typed load of the tree | 0.1 s | a fixture of three small packages | none measurable |
+| Integration, `rpmvirtual` | `TestR_RPM_012_AfterARestoreNoIndexNamesAFileThatIsNotServed`: one run of `quader admin post-restore` on a copy of the database, both repositories read before and after the builds | 20.2 s, of which the command 7.4 s; 40.6 s with a build of the binary | seven packages of a few hundred bytes | its shard: about 18 s [I] |
+| Integration, `apkvirtual` | `TestR_APK_009_AfterARestoreNoIndexNamesAFileThatIsNotServed`: the same, and the repository without a signing key | 19.2 s | seven packages of about 600 bytes, four keys of 2,048 bits | its shard: about 17 s [I] |
+| Integration, `postgres`, `querybudget` | the serve-facts kind `index_unit` in place of `deb_suite` | as before | rows only | none measurable |
+
+What the clients do on the 503 (Q-RPM-203, Q-APK-79) was run once by hand and is no test. No e2e leg and no client image. With 25 formats
+nothing grows by itself: the check is tested once, and a new format that builds its index in a job adds a restore to a case of its own.
+
 ## 159. What a key per set of client images adds (CLIENT-KEYS, 2026-12-22)
 
 A set's key takes the set's own rows, and a leg builds a set the cache has lost (architecture.md Q-ARCH-1528, Q-ARCH-1529). Measured on

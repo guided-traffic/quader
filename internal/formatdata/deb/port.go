@@ -21,6 +21,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -45,7 +46,7 @@ type Options struct {
 	// IndexDelay is deb.index_delay: the time a change waits before its build starts. Zero means DefaultIndexDelay.
 	IndexDelay time.Duration
 	// Replay says that the store works in a restore's replay: a file that leaves a suite then withholds the suite's index files until the
-	// next build, because the published generation is the backup's and names the file (Q-ARCH-1526).
+	// next build (indexjob.Raiser.Left, Q-ARCH-1534).
 	Replay bool
 	// Log receives what a mirror pass's index step logs (a release no key verifies); nil discards it. The replica's logger, so the
 	// line carries the replica's fields.
@@ -55,6 +56,7 @@ type Options struct {
 // Store implements the data port of the format: the groups, each embedded from the file of the package that builds it.
 type Store struct {
 	o Options
+	indexjob.Holds
 	localStore
 	keysStore
 	buildStore
@@ -76,7 +78,7 @@ func New(o Options) (*Store, error) {
 	st := &Store{}
 	g := &group{o: o}
 	*st = Store{
-		o: o, localStore: localStore{g}, keysStore: keysStore{g}, buildStore: buildStore{g}, remoteStore: remoteStore{g},
+		o: o, Holds: indexjob.Holds{DB: o.DB}, localStore: localStore{g}, keysStore: keysStore{g}, buildStore: buildStore{g}, remoteStore: remoteStore{g},
 		mirrorStore: mirrorStore{g}, virtualStore: virtualStore{g}, viewStore: viewStore{g}, eventStore: eventStore{g},
 	}
 	return st, nil

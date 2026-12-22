@@ -7,6 +7,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
+	"github.com/guided-traffic/quader/internal/formats/indexhold"
 )
 
 // Store is the format's data port (Q-ARCH-193): the table apk_packages and the remote's tables (RemoteStore), implemented by
@@ -38,6 +39,11 @@ type Store interface {
 	// build that publishes their indexes is enqueued after apk.index_delay, both when tx commits (R-APK-009). raised, when not nil, is
 	// told each directory's change sequence after the raise, before the commit.
 	DirsChanged(ctx context.Context, tx formats.Tx, repoID int64, dirs []string, raised func(dir string, changeSeq int64)) error
+	// DirsLeft names the directories a package file left in tx: a restore's replay withholds their indexes until the next build published
+	// them (Q-ARCH-1534), the running system does nothing.
+	DirsLeft(ctx context.Context, tx formats.Tx, repoID int64, dirs []string) error
+	// IndexHold reports whether a directory's indexes are withheld.
+	indexhold.Port
 	// Keys returns the key files of a repository's signing keys a client fetches, the primary first and the next key during a rotation
 	// (R-APK-011); none when the repository has neither.
 	Keys(ctx context.Context, repoID int64) ([]rows.KeyFile, error)

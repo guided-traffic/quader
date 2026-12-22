@@ -2,6 +2,7 @@ package testenv
 
 import (
 	"context"
+	"os/exec"
 	"testing"
 	"time"
 
@@ -52,4 +53,19 @@ func (s *Stack) RestorePoint(tb testing.TB) (database string, at time.Time) {
 	}
 	s.admin = conn
 	return database, at.UTC()
+}
+
+// PostRestore runs `quader admin post-restore` of the binary of this tree on a restore point's database, as an operator does after a
+// platform's point-in-time restore: the replay of the shipped journal and the fix-ups (backup-and-restore.md R-BAK-022). It waits first
+// until the source shipped its journal, and returns what the command printed.
+func (s *Stack) PostRestore(tb testing.TB, database string, at time.Time) string {
+	tb.Helper()
+	WaitFor(tb, "the journal's shipping", 30*time.Second, func() bool { return s.Number(`SELECT count(*) FROM revocation_outbox`) == 0 })
+	cmd := exec.CommandContext(tb.Context(), QuaderBinary(tb), "admin", "post-restore", "--restored-to", at.Format(time.RFC3339)) //nolint:gosec // G204: the binary of this tree
+	cmd.Env = ChildEnv(append(s.Environ(), "QUADER_DATABASE_NAME="+database, "QUADER_POD_NAME=post-restore")...)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		tb.Fatalf("quader admin post-restore: %v\n%s", err, out)
+	}
+	return string(out)
 }

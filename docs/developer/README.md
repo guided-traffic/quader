@@ -265,7 +265,8 @@ quader/
 │   ├── items/                # the item store: spool, the one commit, stat, open, listing, subtree delete, statistics; no authz
 │   ├── formats/              # format contract and registry; one directory per format (<id>/, generic/ the raw files); all/ registers
 │   │                         # every format; shared leaves catalog/ (the facts of every format), untrusted/ (limits of untrusted
-│   │                         # content), versionkey/, indexbuild/, formattest/ (the kit)
+│   │                         # content), versionkey/, indexbuild/, indexhold/ (the 503 of an index withheld after a
+│   │                         # restore), formattest/ (the kit)
 │   ├── formatdata/           # the data port of each format with side tables (<id>/, no generic/), sqlc-backed tables and the
 │   │                         # format's jobs such as oci-sweep; indexjob/ the shared frame of index builds
 │   ├── uploads/              # the upload-session service of multi-request blob uploads (R-STOR-011): sessions, parts, tails, finalize

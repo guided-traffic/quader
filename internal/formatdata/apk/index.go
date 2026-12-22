@@ -59,9 +59,16 @@ func (s *Store) DirsChanged(_ context.Context, tx meta.Tx, repoID int64, dirs []
 	return nil
 }
 
+// DirsLeft names the directories a package file left in tx: a restore's replay withholds their indexes until the next build (Q-ARCH-1534).
+// A virtual repository stores no index and asks its members' holds, so nothing above is written.
+func (s *Store) DirsLeft(_ context.Context, tx meta.Tx, repoID int64, dirs []string) error {
+	s.raiser().Left(tx, repoID, dirs)
+	return nil
+}
+
 func (s *Store) raiser() indexjob.Raiser[dirSeq] {
 	return indexjob.Raiser[dirSeq]{
-		Slot: "apk",
+		Slot: "apk", Replay: s.o.Replay,
 		Raise: func(ctx context.Context, tx meta.Tx, repoID int64, dirs []string) (map[string]dirSeq, error) {
 			qs, err := txQueries(tx)
 			if err != nil {
@@ -252,8 +259,13 @@ func (s *Store) WaitDir(ctx context.Context, repoID int64, dir string, seq int64
 
 // failDir records a failed build of a directory: its published pair stays, its state says why (R-REPO-081).
 func (s *Store) failDir(ctx context.Context, repoID int64, dir string, readSeq int64, reason string) error {
-	return s.run(ctx, nil, func(qs *q.Queries) error {
-		return qs.ApkFailDir(ctx, q.ApkFailDirParams{Reason: reason, RepoID: repoID, Dir: dir, ReadSeq: readSeq})
+	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		if err := s.run(ctx, tx, func(qs *q.Queries) error {
+			return qs.ApkFailDir(ctx, q.ApkFailDirParams{Reason: reason, RepoID: repoID, Dir: dir, ReadSeq: readSeq})
+		}); err != nil {
+			return err
+		}
+		return indexjob.Failed(ctx, tx, repoID, dir, reason)
 	})
 }
 

@@ -12641,7 +12641,8 @@ download reads in the one statement R-ARCH-027 allows.
   ([Q-REPO-270](spec/repositories-and-proxy.md#q-repo-270--a-format-without-a-package-document-answers-the-shadowing-check-from-its-index-rows-in-the-scope-of-the-virtual-repository));
   the shadowing check takes it when `PackageDocumentPath` reports no document, once per pair of a virtual repository and a remote member.
 - The serve-facts kinds `deb_local` (the withheld mark of a package file; since
-  [Q-ARCH-1526](spec/architecture.md#q-arch-1526--an-index-a-replay-left-behind-answers-503-until-its-build) `deb_suite`, whether a suite's index files are withheld) and `deb_remote` (the SHA-256 and size the newest parsed index lists
+  [Q-ARCH-1526](spec/architecture.md#q-arch-1526--an-index-a-replay-left-behind-answers-503-until-its-build) an index's files instead, as the kind `index_unit` of every format since
+  [Q-ARCH-1534](spec/architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index)) and `deb_remote` (the SHA-256 and size the newest parsed index lists
   for a path, `ServeDebRemoteFacts`) are read in the item lookup ([Q-ARCH-381](spec/architecture.md#q-arch-381--the-item-lookup-reads-the-withheld-mark-of-a-debian-package-file-and-the-digest-a-debian-remotes-parsed-index-announces)).
 - `ContractVersion` stays 3 (R-ARCH-025: an addition); the surface file `internal/formats/testdata/contract.txt` changes in the same change.
 
@@ -17454,10 +17455,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-67 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+69 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 67 questions</summary>
+<summary>Q-APK: 69 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17528,15 +17529,17 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-76](spec/formats/alpine.md#q-apk-76--rules-narrow-versions-and-ranges-in-apks-order) | Rules narrow versions and ranges in apk's order | Decided by the development agent on 2026-12-18 (package APK-EP) | (a) Versions and ranges of apk's order on every class the cut serves | — |
 | [Q-APK-77](spec/formats/alpine.md#q-apk-77--the-catalogue-lists-directories-as-its-levels) | The catalogue lists directories as its levels | Decided by the development agent on 2026-12-19 (package LOOKUP-ROOTS) | (a) The directories the remote names (`apk.mirror.directories`, else the preset's: Alpine `latest-stable/{main,community}/x86_64`; OpenWrt 25.12.6's feeds `base`, `luci`, `packages`, `routing`, `telephony`, `video` of `x86_64` and the target's `x86/64/packages`), then those it stored an index of | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
 | [Q-APK-78](spec/formats/alpine.md#q-apk-78--a-remote-holds-every-package-to-its-index-whatever-the-checksum-policy) | A remote holds every package to its index whatever the checksum policy | Decided by the development agent on 2026-12-19 (package ANNOUNCE-DIGESTS) | (a) `ChecksumAlwaysVerified` and `ChecksumRequireUnsupported`: only `verify-if-available` is accepted, as Hugging Face's [Q-HF-34](spec/formats/huggingface.md#q-hf-34--checksumpolicy-require-is-not-applicable-to-the-format) | — |
+| [Q-APK-79](spec/formats/alpine.md#q-apk-79--indexes-withheld-after-a-restore-answer-503-on-which-apk-keeps-its-copy) | Indexes withheld after a restore answer 503, on which apk keeps its copy | Decided by the development agent on 2026-12-22 | (a) `503` | — |
+| [Q-APK-80](spec/formats/alpine.md#q-apk-80--a-virtual-repository-refuses-the-merge-of-a-directory-a-local-member-has-withheld) | A virtual repository refuses the merge of a directory a local member has withheld | Decided by the development agent on 2026-12-22 | (a) The merge answers the member's `503` | — |
 
 </details>
 
 ### Q-ARCH
 
-440 questions on [spec/architecture.md](spec/architecture.md).
+441 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 440 questions</summary>
+<summary>Q-ARCH: 441 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17980,6 +17983,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1529](spec/architecture.md#q-arch-1529--a-leg-builds-a-set-the-cache-has-lost-since-the-runs-job-found-or-built-it) | A leg builds a set the cache has lost since the run's job found or built it | Decided by the development agent on 2026-12-22 | (b) A leg builds the set when it finds neither the entry nor a failure of the builder; it saves nothing | — |
 | [Q-ARCH-1530](spec/architecture.md#q-arch-1530--what-a-format-does-not-have-is-not_applicable-what-its-upstream-does-not-answer-catalogue_not_offered) | What a format does not have is not_applicable, what its upstream does not answer catalogue_not_offered | Decided by the development agent on 2026-12-22 in building package POLISH-5 | (a) The format's three cases are `422 not_applicable`; the code stays for the upstream's own | — |
 | [Q-ARCH-1531](spec/architecture.md#q-arch-1531--a-refused-lifetime-or-scope-of-a-token-is-422-in-the-management-api) | A refused lifetime or scope of a token is 422 in the management API | Decided by the development agent on 2026-12-22 in building package POLISH-5 | (a) 422 at every site of the management API | — |
+| [Q-ARCH-1534](spec/architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index) | One table of withheld indexes serves every format that builds an index | Decided by the development agent on 2026-12-22 | (a) One table with a row per withheld unit, written by the frame every index build uses, deleted by the publication of the build that read it | [ADR-172](#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote) |
 
 </details>
 
@@ -22370,10 +22374,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-97 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+98 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 97 questions</summary>
+<summary>Q-RPM: 98 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22474,6 +22478,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-200](spec/formats/rpm.md#q-rpm-200--an-offline-remotes-root-is-settled-by-the-index-it-stores) | An offline remote's root is settled by the index it stores | Decided by the development agent on 2026-12-21 (package OFFLINE-NAMES) | (a) A root is not served when its snapshot is missing or none of the `primary` files the snapshot names is stored; a stored one waits for its parse | [ADR-881](#adr-881--a-name-servers-question-says-whether-the-remote-is-offline) |
 | [Q-RPM-201](spec/formats/rpm.md#q-rpm-201--an-offline-remote-serves-the-names-of-the-package-files-it-holds) | An offline remote serves the names of the package files it holds | Decided by the development agent on 2026-12-21 (package OFFLINE-NAMES) | (a) A live package file of the name below a root of `rpm.paths` serves the name | — |
 | [Q-RPM-202](spec/formats/rpm.md#q-rpm-202--an-offline-remotes-miss-is-no-answer-of-its-upstream) | An offline remote's miss is no answer of its upstream | Decided by the development agent on 2026-12-21 (package OFFLINE-NAMES) | (a) Only an upstream's own `404` or `410` records a root as absent; an offline miss records nothing | — |
+| [Q-RPM-203](spec/formats/rpm.md#q-rpm-203--metadata-withheld-after-a-restore-answer-503-which-every-client-names-and-none-installs-from) | Metadata withheld after a restore answer 503, which every client names and none installs from | Decided by the development agent on 2026-12-22 | (a) `503` for every file of `repodata/` but the key | — |
 
 </details>
 

@@ -381,7 +381,7 @@ func (x *Indexer) publishBuilt(ctx context.Context, pub items.Publisher, repo In
 			return indexbuild.OutcomeFailed, err
 		}
 	}
-	outcome, err := indexjob.Publish(ctx, pub, repo.Ref, files, remove, func(ctx context.Context, tx meta.Tx) (bool, error) {
+	outcome, err := indexjob.Publish(ctx, pub, repo.Ref, files, remove, indexjob.Hold{Unit: suite, Token: row.Hold}, func(ctx context.Context, tx meta.Tx) (bool, error) {
 		published, err := x.Store.RecordGeneration(ctx, tx, rec)
 		if err != nil || !published || repo.Ref.Class != classLocal {
 			return published, err
@@ -467,7 +467,10 @@ func (x *Indexer) dropSuite(ctx context.Context, pub items.Publisher, repo Index
 	slices.SortFunc(remove, func(a, b repository.Cleaned) int { return strings.Compare(a.Path, b.Path) })
 	rec := rows.GenerationRecord{RepoID: row.RepoID, Suite: suite, ReadSeq: row.ChangeSeq, Drop: true}
 	err := pub.Publish(ctx, repo.Ref, nil, remove, func(ctx context.Context, tx meta.Tx) error {
-		if _, err := x.Store.RecordGeneration(ctx, tx, rec); err != nil || repo.Ref.Class != classLocal {
+		if _, err := x.Store.RecordGeneration(ctx, tx, rec); err != nil {
+			return err
+		}
+		if err := (indexjob.Hold{Unit: suite, Token: row.Hold}).Lift(ctx, tx, repo.Ref.ID); err != nil || repo.Ref.Class != classLocal {
 			return err
 		}
 		// What the member lost leaves the virtual repositories above it, as a generation it published reaches them (Q-DEB-174).

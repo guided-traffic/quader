@@ -147,21 +147,21 @@ func TestDebMigrations(t *testing.T) {
 			}
 			return rows[0]
 		}
-		index := "dists/hello/InRelease" // the facts' package is the suite
+		index := "dists/hello/InRelease" // the facts' package is the unit
 		f.item(local, index, f.blob())
-		if r := lookup(local, "deb_suite", index); r.FactKind != "deb_suite" || r.FactTombstoned {
-			t.Errorf("without a suite: kind %q, withheld %v", r.FactKind, r.FactTombstoned)
+		if r := lookup(local, "index_unit", index); r.FactKind != "index_unit" || r.FactTombstoned {
+			t.Errorf("without a hold: kind %q, withheld %v", r.FactKind, r.FactTombstoned)
 		}
-		mustExec(t, admin, `INSERT INTO quader.deb_suites (repo_id, suite, change_seq, built_seq, serve_from) VALUES ($1, 'hello', 5, 4, 5)`, local)
-		if r := lookup(local, "deb_suite", index); !r.FactTombstoned {
-			t.Error("a suite whose build after a restore is missing is not withheld")
+		mustExec(t, admin, `INSERT INTO quader.index_holds (repo_id, unit) VALUES ($1, 'hello')`, local)
+		if r := lookup(local, "index_unit", index); !r.FactTombstoned {
+			t.Error("a withheld unit is not read")
 		}
 		if r := lookup(local, "npm_local", index); r.FactTombstoned {
-			t.Error("another kind read the Debian suite")
+			t.Error("another kind read the hold")
 		}
-		mustExec(t, admin, `UPDATE quader.deb_suites SET built_seq = 5, change_seq = 6 WHERE repo_id = $1`, local)
-		if r := lookup(local, "deb_suite", index); r.FactTombstoned {
-			t.Error("a suite whose build published the number is withheld by a later change")
+		mustExec(t, admin, `UPDATE quader.index_holds SET unit = 'other' WHERE repo_id = $1`, local)
+		if r := lookup(local, "index_unit", index); r.FactTombstoned {
+			t.Error("the hold of another unit is read")
 		}
 
 		remote := f.repo("deb-facts-remote", "deb", "remote")

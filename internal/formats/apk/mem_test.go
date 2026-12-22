@@ -31,6 +31,9 @@ type twin struct {
 	entries map[string][]rows.RemoteEntry
 	// onSign, when set, runs at every call of Signers: a test counts the cuts and holds one while another request comes.
 	onSign func()
+	// left are the directories a removal named as left; held the directories whose indexes are withheld after a restore.
+	left []string
+	held map[string]bool
 }
 
 var _ Store = (*twin)(nil)
@@ -135,6 +138,19 @@ func (t *twin) StoredVersions(_ context.Context, repoID int64, name string, limi
 		}
 	}
 	return out, nil
+}
+
+func (t *twin) DirsLeft(_ context.Context, _ formats.Tx, _ int64, dirs []string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.left = append(t.left, dirs...)
+	return nil
+}
+
+func (t *twin) IndexHold(_ context.Context, _ int64, dir string) (bool, string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.held[dir], "", nil
 }
 
 func (t *twin) DirsChanged(_ context.Context, _ formats.Tx, _ int64, dirs []string, raised func(string, int64)) error {

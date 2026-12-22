@@ -360,7 +360,9 @@ Built (2026-12-17, package APK-3) for the local class, on the shared frame of th
 R-REPO-081): the job `apk-index` ([build.go](../../../internal/formatdata/apk/build.go), [index.go](../../../internal/formatdata/apk/index.go)),
 the table `apk_index_dirs` (migration 00300, Q-APK-30), the hooks that mark a directory ([hooks.go](../../../internal/formats/apk/hooks.go)),
 `apk.index_delay` and `apk.index_wait_max` ([configuration.md](../../developer/configuration.md)), the index state (R-API-090) whose unit is a
-directory, and the restore's fix-up `apk-index`.
+directory, and the restore's fix-up `apk-index`. The withheld indexes after a restore (2026-12-22, package INDEX-WAIT):
+[servecheck.go](../../../internal/formats/apk/servecheck.go), unit `TestR_APK_009_AWithheldDirectoryServesNoIndex`, integration
+`TestR_APK_009_AfterARestoreNoIndexNamesAFileThatIsNotServed` (`apkvirtual`).
 
 The indexes are built by the platform's index job of signed operating-system repositories, which the RPM plan specifies after Debian's
 `deb-index` ([debian.md](debian.md) R-DEB-010): coalesced per repository, enqueued in the transaction of every upload, delete and key
@@ -374,6 +376,10 @@ directory's previous pair of indexes or its new pair, never one of each. What ap
   [V-doc] (Q-APK-33).
 - **A directory without a live package** loses both indexes and its row in the build after its last package left (R-APK-006).
 - **A build never reads a package file**: everything it lists comes from the data port's rows.
+- **After a restore** both indexes of a directory the replay took a package out of answer `503` until its build published
+  ([Q-ARCH-1534](../architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index), Q-APK-79), and so does
+  their merge in a virtual repository (Q-APK-80). Package files, `-/keys/` and every other directory are served. Without a usable signing key
+  the directory stays refused, with `Retry-After: 60` and a sentence that says so; the index state reads `failed`, `no_signing_key`.
 - **Delay bound**: from the answer of an upload to the commit of the generation that lists it, the platform's bound (Debian's, p99 at most
   the delay setting + 5 s while Valkey is available).
 - **Recalculation** (PKG-APK-004): the platform's reindex (R-REPO-016) enqueues a full build of every directory without delay; its answer is
@@ -385,6 +391,8 @@ Acceptance criteria:
   indexes within the bound; a delete removes it; a reindex rebuilds a directory whose generated items were removed; two uploads in one second
   yield one build.
 - Unit (`internal/formats/apk`, milliseconds): an upload, a move to the trash and a restore each mark the file's directory and no other.
+- Integration (`apkvirtual`): after a restore whose replay deletes, brings back and moves packages and withholds the key, no index lists a
+  package that answers `404`, before and after the builds, in the local and the virtual repository.
 
 ### R-APK-010 · The repository's signing key
 Priority: **P2** · Covers: PKG-APK-006, PKG-APK-008
@@ -2092,6 +2100,45 @@ engine refuses a file without an announced SHA-256 or stronger before the fetch,
 when it is older than the package (another identity) the fill is refused with `502 apk_identity_mismatch` and nothing is stored until a
 read of the index after its period stores the new one. **Applied in the spec:** R-APK-015;
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-041.
+
+### Q-APK-79 · Indexes withheld after a restore answer 503, on which apk keeps its copy
+
+Status: **Decided by the development agent on 2026-12-22** (package INDEX-WAIT) — selected from the options below; it stands until the
+owner objects. **Built:** `ServeCheck` of [servecheck.go](../../../internal/formats/apk/servecheck.go) over
+[Q-ARCH-1534](../architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index). R-APK-009.
+
+Context: what apk does when a directory's index is withheld. Run on 2026-12-22 in the images of Alpine 3.25 (apk 3.0.12) and 3.22
+(apk 2.14.13) against a stub that serves a signed directory and then answers `503` with `Retry-After: 5` for both indexes [V-docker]. apk
+asks once, ignores `Retry-After` and prints no body.
+
+| Command | No copy of the index | A copy in its cache |
+|---|---|---|
+| `apk update` | "HTTP 503: Service Unavailable" (3.0) or "temporary error (try again later)" (2.14), "unavailable" counted, exit 1 (3.0) or 2 (2.14) | 3.0: the same line, "1 stale", exit 1; 2.14 did not ask again so soon after |
+| `apk upgrade`, asking for the index | exit 99, "Not continuing due to stale/unavailable repositories" | the same |
+| `apk add` | the warning, then "unable to select packages: … (no such package)", exit 1; installs nothing | the warning, then installs from its copy |
+
+| Option | For | Against |
+|---|---|---|
+| (a) `503` (chosen) | apk says "try again later", keeps its copy, and never upgrades against a directory half gone | A host without a copy waits for the build, which starts with the first worker |
+| (b) `404` | — | Says the directory does not exist; a virtual repository would merge it as a member without a file |
+| (c) An empty index | apk goes on | Says that the packages are gone, which apk cannot tell from a deletion |
+
+**Choice:** (a). OpenWrt's apk 3.0.5 was not run on it: a local repository serves it the same `Packages.adb`.
+
+### Q-APK-80 · A virtual repository refuses the merge of a directory a local member has withheld
+
+Status: **Decided by the development agent on 2026-12-22** (package INDEX-WAIT) — selected from the options below; it stands until the
+owner objects. **Built:** `handleVirtualIndex` of [virtual.go](../../../internal/formats/apk/virtual.go). R-APK-009, R-APK-018.
+
+Context: a virtual repository stores no index and merges its members' files on the request, so nothing of its own can be withheld.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The merge answers the member's `503` (chosen) | apk behaves as on the local repository (Q-APK-79); ends with the member's build | The other members' packages wait too, for a host without a copy |
+| (b) The member is left out, as a remote whose upstream fails (R-APK-018) | The others stay | The merge lists none of the member's packages, or another member's package of the same name, which apk would install |
+| (c) The withheld index is merged | Nothing waits | Names files that are gone |
+
+**Choice:** (a). A package file is still served through the virtual repository.
 
 ## What this does not cover
 

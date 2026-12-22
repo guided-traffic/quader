@@ -36,7 +36,14 @@ type rootSeq struct{ change, built int64 }
 // step of the repository's rows.
 func (s *Store) raiser() indexjob.Raiser[rootSeq] {
 	return indexjob.Raiser[rootSeq]{
-		Slot: "rpm",
+		Slot: "rpm", Replay: s.o.Replay,
+		RaiseAbove: func(ctx context.Context, tx meta.Tx, virtuals []int64, roots []string) error {
+			qs, err := txQueries(tx)
+			if err != nil {
+				return err
+			}
+			return qs.RpmRaiseVirtualRoots(ctx, q.RpmRaiseVirtualRootsParams{RepoIds: virtuals, Roots: roots})
+		},
 		Raise: func(ctx context.Context, tx meta.Tx, repoID int64, roots []string) (map[string]rootSeq, error) {
 			qs, err := txQueries(tx)
 			if err != nil {
@@ -157,8 +164,11 @@ func (s *Store) WaitRoot(ctx context.Context, repoID int64, root string, seq int
 
 // failRoot records a failed build of a root: its published generation stays, its state says why (R-REPO-081).
 func (s *Store) failRoot(ctx context.Context, repoID int64, root string, readSeq int64, reason string) error {
-	return s.run(ctx, nil, func(qs *q.Queries) error {
-		return qs.RpmFailRoot(ctx, q.RpmFailRootParams{Reason: reason, RepoID: repoID, Root: root, ReadSeq: readSeq})
+	return s.runTx(ctx, nil, func(tx meta.Tx, qs *q.Queries) error {
+		if err := qs.RpmFailRoot(ctx, q.RpmFailRootParams{Reason: reason, RepoID: repoID, Root: root, ReadSeq: readSeq}); err != nil {
+			return err
+		}
+		return indexjob.Failed(ctx, tx, repoID, root, reason)
 	})
 }
 

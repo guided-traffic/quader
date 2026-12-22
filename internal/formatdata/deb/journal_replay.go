@@ -114,7 +114,8 @@ func replayCoordinatesChanged(ctx context.Context, tx meta.Tx, _ journal.Env, o 
 		return res, err
 	}
 	g := &group{o: Options{Jobs: jobs.DeclaredQueue{}, Replay: true}}
-	g.raise(tx, e.Repository, raised, true, g.withhold(e.Repository, suitesOf(out.Removed)))
+	g.raise(tx, e.Repository, raised, true, nil)
+	g.raiser().Left(tx, e.Repository, suitesOf(out.Removed))
 	// The properties of the file, and with them the revision of its package.
 	w, err := packages.NewWriter(tx, "deb.")
 	if err != nil {

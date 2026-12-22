@@ -181,6 +181,23 @@ func (q *Queries) RpmPublishedRoots(ctx context.Context, repoIds []int64) ([]Rpm
 	return items, nil
 }
 
+const rpmRaiseVirtualRoots = `-- name: RpmRaiseVirtualRoots :exec
+UPDATE rpm_roots SET change_seq = change_seq + 1, dirty_since = COALESCE(dirty_since, now())
+ WHERE repo_id = ANY($1::bigint[]) AND root = ANY($2::text[])
+`
+
+type RpmRaiseVirtualRootsParams struct {
+	RepoIds []int64
+	Roots   []string
+}
+
+// Raises change_seq of the roots the virtual repositories have: a restore's replay withholds their merged metadata with the member's, and
+// their next build merges them again whatever its inputs are (Q-ARCH-1534).
+func (q *Queries) RpmRaiseVirtualRoots(ctx context.Context, arg RpmRaiseVirtualRootsParams) error {
+	_, err := q.db.Exec(ctx, rpmRaiseVirtualRoots, arg.RepoIds, arg.Roots)
+	return err
+}
+
 const rpmRecordInputs = `-- name: RpmRecordInputs :exec
 UPDATE rpm_roots SET inputs = $1::text, checked_at = now()
  WHERE repo_id = $2::bigint AND root = $3::text

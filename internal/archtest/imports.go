@@ -246,6 +246,9 @@ func formatAllowed() []string {
 		// The rules every format that builds its index shares, a leaf: a format's index renderer dates and retains its generations
 		// with them (repositories-and-proxy.md R-REPO-081).
 		"internal/formats/indexbuild",
+		// The answer of an index a job builds while it is withheld after a restore, over the contract alone: every such format refuses it
+		// with one check and one text (repositories-and-proxy.md R-REPO-081, Q-ARCH-1534).
+		"internal/formats/indexhold",
 		// The scan that bounds a YAML document's node tree before it is built, a leaf: a format's reader of YAML refuses and charges by
 		// its count (formats/rubygems.md Q-GEMS-34).
 		"internal/formats/yamlscan",

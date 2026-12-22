@@ -32,6 +32,10 @@ func (s virtualStore) VirtualInputs(ctx context.Context, tx meta.Tx, repoID int6
 		return out, err
 	}
 	out.Now = time.UnixMicro(now).UTC()
+	holds, err := indexjob.ReadHolds(ctx, tx, repoID)
+	if err != nil {
+		return out, err
+	}
 	suites, err := qs.DebVirtualSuiteRows(ctx, repoID)
 	if err != nil {
 		return out, err
@@ -47,7 +51,7 @@ func (s virtualStore) VirtualInputs(ctx context.Context, tx meta.Tx, repoID int6
 	for _, r := range suites {
 		vs := rows.VirtualSuite{Suite: rows.Suite{
 			RepoID: repoID, Suite: r.Suite, ChangeSeq: r.ChangeSeq, BuiltSeq: r.BuiltSeq, Generation: r.Generation,
-			ReleaseDate: indexjob.MicrosTime(r.ReleaseUs), CheckedAt: indexjob.MicrosTime(r.CheckedUs), Inputs: r.Inputs, Withheld: r.Withheld,
+			ReleaseDate: indexjob.MicrosTime(r.ReleaseUs), CheckedAt: indexjob.MicrosTime(r.CheckedUs), Inputs: r.Inputs, Hold: holds[r.Suite],
 		}}
 		for _, g := range gens {
 			if g.Suite != r.Suite {

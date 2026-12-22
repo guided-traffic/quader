@@ -67,7 +67,9 @@ else deletes an index item; the periodic task only enqueues.
 A restore enqueues a full build of every local and virtual repository (the fix-up of R-BAK-022, R-DEB-032), and the journal's replay
 queues one for each repository whose files, suites or keys it changed. Until that build published, no index that names a file the replay took out
 is served: the index files of the suites the file left answer 503, by-hash included, here and in every virtual repository above
-([Q-ARCH-1526](../spec/architecture.md#q-arch-1526--an-index-a-replay-left-behind-answers-503-until-its-build)). A suite whose build fails, for want of a
+([Q-ARCH-1526](../spec/architecture.md#q-arch-1526--an-index-a-replay-left-behind-answers-503-until-its-build),
+[Q-ARCH-1534](../spec/architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index)).
+A suite whose build fails, for want of a
 usable key for example, stays at 503 rather than show the backup's list. A forged entry can change the suites a stored file is listed in
 ([H-4709](../spec/formats/debian.md#h-4709--a-forged-journal-entry-can-list-a-stored-package-file-in-another-suite)).
 
@@ -76,6 +78,7 @@ usable key for example, stays at 503 rather than show the backup's list. A forge
 - [H-624](../spec/formats/debian.md#h-624--quaders-own-release-files-carry-no-valid-until): Quader's own Release files carry no Valid-Until.
 - [H-721](../spec/formats/debian.md#h-721--the-index-of-a-deleted-package-stays-fetchable-by-hash-for-the-keep-time): the index of a deleted package stays fetchable by hash for the keep time.
 - [H-4709](../spec/formats/debian.md#h-4709--a-forged-journal-entry-can-list-a-stored-package-file-in-another-suite): a forged journal entry can list a stored package file in another suite.
+- [H-4716](../spec/architecture.md#h-4716--an-index-restored-from-a-backup-can-name-a-file-that-was-deleted-just-before-the-backup): an index restored from a backup can name a file that was deleted just before the backup.
 - [H-722](../spec/formats/debian.md#h-722--a-repository-whose-builds-fail-keeps-serving-its-last-generation): a repository whose builds fail keeps serving its last generation.
 
 The gaps of the signing keys and of their restore (H-620, H-621, H-622, H-627, H-629, H-735) are on [repository-signing-keys.md](repository-signing-keys.md#what-this-does-not-cover).

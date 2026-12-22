@@ -55,7 +55,8 @@ type env struct {
 	localKey, virtualKey *rsa.PrivateKey
 }
 
-func newEnv(t *testing.T) *env {
+// newEnv is the installation; settings are further environment variables of its processes.
+func newEnv(t *testing.T, settings ...string) *env {
 	t.Helper()
 	stub, err := apkstub.New()
 	if err != nil {
@@ -64,11 +65,11 @@ func newEnv(t *testing.T) *env {
 	srv := httptest.NewServer(stub)
 	t.Cleanup(srv.Close)
 	e := &env{t: t, stub: stub}
-	e.st = testenv.NewStack(t, testenv.StackOptions{Name: "apkvirtual", Env: []string{
+	e.st = testenv.NewStack(t, testenv.StackOptions{Name: "apkvirtual", Env: append([]string{
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
-	}})
+	}, settings...)})
 	e.st.Repository(local, "local", "apk", `{"local":{"autoClaim":false}}`)
 	e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, 'libbar', 'manual', 'members'
 		FROM repositories WHERE key = $1`, local)

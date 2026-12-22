@@ -102,6 +102,8 @@ var (
 		"cran_directories", "cran_names",
 		"authz_policy_selector", "cleanup_rules",
 		"endpoint_exposure_rule", "limit_assignment", "limit_ceiling",
+		// The withheld indexes of a restore, of local and virtual repositories only (Q-ARCH-1534, migration 00343).
+		"index_holds",
 		"lock_names", "managed_marker", "namespace_claims", "ollama_remote_keys", "property_set_repositories",
 		"remote_delivery_requests", "remote_delivery_rules", "remote_download_syncs", "repo_signing_keys", "repository_bastion", "repository_secrets", "service_account",
 		// The roots of a local or virtual RPM repository and their attached documents, which no retired well-known upstream (a remote)

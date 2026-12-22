@@ -195,9 +195,9 @@ type Suite struct {
 	// Components are the components the current generation lists, in order (the index state read, Q-DEB-152); none before the first
 	// build.
 	Components []string
-	// Withheld says that the index files of a virtual suite are not served until its next build: a restore's replay took a file out that
-	// they name (Q-ARCH-1526).
-	Withheld bool
+	// Hold is the token of the suite's hold as the build's snapshot read it, "" for none: a restore's replay took a file out that its
+	// index files name, and they are not served before this build published (Q-ARCH-1534).
+	Hold string
 	// DirtySince is the time of the first change no build has published yet (R-DEB-010); nil when there is none.
 	DirtySince *time.Time
 	// MergedDates is, for a virtual suite, the Date of each remote member's release its last build merged, by the member's full name
@@ -451,7 +451,7 @@ type LocalSuite struct {
 	Date       *time.Time
 	Files      map[string]string
 	// Withheld says that a restore's replay took a file out that this generation names: no virtual repository merges it before the next
-	// build (Q-ARCH-1526).
+	// build (Q-ARCH-1534).
 	Withheld bool
 }
 

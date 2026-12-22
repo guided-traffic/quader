@@ -46,7 +46,7 @@ func uploadDeb(t *testing.T, e *env) debLocal {
 
 // debRoutes waits for the suite's published index and returns the Debian routes that serve a stored file: a package file, InRelease,
 // a plain index path (a generated item) and a by-hash path. The item lookup of an index file carries whether the suite's
-// files are withheld (the serve-facts kind deb_suite), so each costs one statement.
+// files are withheld (the serve-facts kind index_unit), so each costs one statement.
 func (d debLocal) debRoutes(t *testing.T, e *env) []budgetRoute {
 	t.Helper()
 	deadline := time.Now().Add(60 * time.Second)

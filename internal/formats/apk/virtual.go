@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
 	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
+	"github.com/guided-traffic/quader/internal/formats/indexhold"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
@@ -33,7 +34,7 @@ import (
 // dispatcher redirects it to (R-REPO-021).
 //
 //	GET <dir>/APKINDEX.tar.gz, Packages.adb ─▶ plan (members the caller reads, fill right) ─▶ per member its two files of <dir>:
-//	                 a local's generated items, a remote's stored indexes (fresh 600 s for a caller who may fill it, held to its keys)
+//	                 a local's generated items (503 while one is withheld after a restore), a remote's stored indexes (fresh 600 s for a caller who may fill it, held to its keys)
 //	                 ─▶ key: the members, their files' sums, settings, delivery rules, stored rows; the virtual's keys
 //	                 ─▶ kept and its claim decisions unchanged: served; else merged, signed, kept unless a member was left out
 //	GET <dir>/<name>-<version>.apk ─▶ the same merge ─▶ the member that won the name and version, if the package's plan admits it
@@ -119,6 +120,9 @@ type vmerge struct {
 	decisions []decision
 	asked     map[decisionKey]bool
 	askErr    error
+	// withheld is the refusal of a local member whose pair a restore's replay withholds (Q-ARCH-1534): the merge names what that pair names,
+	// so no index is served from it. A package file still is: the merge names the member that serves it, and one that is gone is a 404 there.
+	withheld error
 }
 
 // decision is one answer of Resolver.KeepsAway about a name in a member (R-REPO-023): a kept merge is served only while every answer it
@@ -156,6 +160,9 @@ func (f *Format) handleVirtualIndex(ctx context.Context, rq *formats.Request, w 
 	res, err := f.virtualMerge(ctx, rq, ap.dir, family)
 	if err != nil {
 		return err
+	}
+	if res.m.withheld != nil {
+		return res.m.withheld
 	}
 	body := res.files[slices.Index(family, ap.file)]
 	if body == nil {
@@ -364,6 +371,12 @@ func (vm *vmerge) file(ctx context.Context, m *vmember, path string) (vfile, err
 		it, found, err := h.Items().Stat(ctx, m.pm.Member, p)
 		if err != nil || !found || it.Folder {
 			return vf, err
+		}
+		if err := indexhold.Check(ctx, h, ID, it.Ref, vm.dir); err != nil {
+			if errs.KindOf(err) != errs.Unavailable {
+				return vf, err
+			}
+			vm.withheld = err
 		}
 		vf.found = true
 		vf.read = func(ctx context.Context) ([]byte, error) {

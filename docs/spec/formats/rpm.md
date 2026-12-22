@@ -70,6 +70,7 @@ with librepo 1.21.2 and rpm 6.1.0 with rpm-sequoia (Fedora 45), and zypper 1.14.
 | openSUSE Leap 16 has no `/etc/pki/rpm-gpg/`: a `curl -o` into it fails | [V-run] | R-RPM-025, Q-RPM-78 |
 | A `401` prints "Status code: 401 for <url>" (dnf 4: "Failed to download metadata for repo"); dnf5 skips an unreachable repository silently unless `skip_if_unavailable=0` (its default is `1`; dnf 4.14's is `False`) | [V-run] | R-RPM-024, R-RPM-025 |
 | dnf's `metadata_expire` defaults to 172800 s on dnf 4.14 and dnf5 | [V-run] | R-RPM-025 |
+| A `repomd.xml` answered `503` with `Retry-After: 5`: dnf 4.20 and dnf5 5.4.6 ask four times and zypper 1.14.102 twice within a second or two, without the wait; none prints the body ([Q-RPM-203](#q-rpm-203--metadata-withheld-after-a-restore-answer-503-which-every-client-names-and-none-installs-from)) | [V-run] against a stub | R-RPM-012 |
 | The RPM signature header holds the header's digests (`SHA256HEADER` 273, `SHA3_256HEADER` 279) and its signatures (`DSAHEADER` 267, `RSAHEADER` 268, rpm 6's `OPENPGP` 278); `MODULARITYLABEL` is 5096; the header names the payload's digests in `PAYLOADSHA256` 5092 (rpm 4.14's `PAYLOADDIGEST`, its algorithm in 5093), `PAYLOADSHA512` 5121 and `PAYLOADSHA3_256` 5123 | [V-doc] rpm 6.1 `rpmtag.h` | R-RPM-003, R-RPM-030 |
 | `rpmsign --addsign` of rpm 6.1 writes the one signature of a package of format 4 into `RSAHEADER` and refuses a second ("already contains a legacy signature"); it writes every signature of a package of format 6 into `OPENPGP`, a base64 packet per value, and none into `RSAHEADER`; `rpm -qp --qf '%{OPENPGP}'` shows a format 4 package's `RSAHEADER` as `OPENPGP` although the file holds no such tag | [V-run] | R-RPM-030, Q-RPM-51 |
 | `createrepo_c` 1.2.6 writes zstd and no SQLite databases by default; `primary` lists a package's files only below `/etc/`, in a `bin/` directory and `/usr/lib/sendmail` | [V-run] | R-RPM-005 |
@@ -305,7 +306,8 @@ clients check the signature with `repo_gpgcheck=1` in the e2e set `rpm` ([rpm_te
   made by `internal/openpgp`'s `DetachSign` with that key alone (Q-RPM-8). It is created at the build's time (R-RPM-012), never later
   than the database's time minus 59 s, as Debian's `Date` (Q-DEB-30).
 - **No key, no metadata.** A repository with no primary key (every key withheld by a restore's replay, R-REPO-080) publishes nothing
-  new: its state reads `no_signing_key` (R-API-090) and clients keep the last signed generation.
+  new: its state reads `no_signing_key` (R-API-090) and clients keep the last signed generation, save for a root a restore's replay took a
+  package out of, whose metadata are withheld (R-RPM-012).
 - **The public key** is served at `<repo>/signing-key.asc` and at `<root>/repodata/repomd.xml.key` of every root, the same bytes: the
   primary key and, while one exists, the next key (R-RPM-008), armoured, `application/pgp-keys`, an `ETag` of its SHA-256 and
   `Cache-Control: private, max-age=0, must-revalidate`. A reader of the repository reads it; it is no secret, but it shows that the
@@ -494,7 +496,9 @@ Built (2026-12-17, package RPM-2 the platform's parts, package RPM-5 the format'
 [build](../../../internal/formats/rpm/build/build.go), the table `rpm_root_generations` (migration `00302_rpm_index.sql`), the index
 state's service `rpmIndex` of [wire_rpm_index.go](../../../internal/app/wire_rpm_index.go), the rebuild after a restore (the fixup
 `rpm-index` of [fixup/rpm.go](../../../internal/backup/fixup/rpm.go)); unit `TestR_RPM_012_*`, integration
-`TestR_RPM_012_BuildsUnderLoadAndAStoppedBuild`. `rpm.virtual_index_interval` and the virtual's build (2026-12-17, package RPM-8,
+`TestR_RPM_012_BuildsUnderLoadAndAStoppedBuild`. The withheld metadata after a restore (2026-12-22, package INDEX-WAIT):
+[servecheck.go](../../../internal/formats/rpm/servecheck.go), unit `TestR_RPM_012_AWithheldRootServesNoMetadata`, integration
+`TestR_RPM_012_AfterARestoreNoIndexNamesAFileThatIsNotServed` (`rpmvirtual`). `rpm.virtual_index_interval` and the virtual's build (2026-12-17, package RPM-8,
 R-RPM-021); the delay bound is not measured (H-4008).
 
 A local repository's metadata are built by the platform's index builds of R-REPO-081, as Debian's (R-DEB-010):
@@ -532,7 +536,9 @@ sequenceDiagram
   that read an older `repomd.xml` still fetches what it names; removals run only inside the job. A root without packages and documents
   publishes an empty generation; a root that a change of the depth left is retired (Q-RPM-46).
 - **A restore** raises every root's sequences (R-ARCH-009), and the fixup `rpm-index` builds every root of every local and virtual
-  repository once the restore is done.
+  repository once the restore is done. Until a root's build published, its `repodata/` answers `503` when the replay took a package out of
+  it, here and in every virtual repository above ([Q-ARCH-1534](../architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index),
+  Q-RPM-203): every file but `repomd.xml.key`, which no build writes. The package files and every other root are served.
 - **Recalculation** is the platform's `POST /api/v1/projects/{p}/repositories/{r}/reindex` (R-REPO-016), which rebuilds every root of
   the repository from its rows, and a virtual repository's from its members (R-RPM-021); a build never reads a package file (PKG-RPM-006).
 - **Cost** [I]: a root of 10,000 packages writes about 25 MB of `primary`, 110 MB of `filelists` and 20 MB of `other` uncompressed,
@@ -561,6 +567,8 @@ Acceptance criteria:
   or more generations, fewer builds than uploads; a build stopped before its commit leaves the previous generation served byte for byte;
   every `revision` is at least 30 s before the database's time and later than the previous one; a superseded `primary` answers `200`
   within `rpm.metadata_keep`.
+- Integration `rpmvirtual`: after a restore whose replay deletes, brings back and moves packages, no `primary` lists a package that answers
+  `404`, before and after the builds, in the local and the virtual repository; the roots no package left are served throughout.
 
 ### R-RPM-013 · Deleting a package
 Priority: **P2** · Covers: quader-only
@@ -958,7 +966,8 @@ repository (package RPM-REINDEX): `KeepsIndex` of [index.go](../../../internal/f
   `Everything`, 1.2 GB uncompressed, takes seconds of CPU [I]).
 - **A member that fails** with a stored copy contributes it; one without fails the build, which keeps the previous generation (Q-DEB-21's
   rule): the root reads `failed` with the reason `member_unavailable` (an upstream that could not be asked, retried) or `member_invalid`
-  (metadata that do not read or do not hold to their checksums, rebuilt by the member's next change).
+  (metadata that do not read or do not hold to their checksums, rebuilt by the member's next change). `member_withheld` is a local member
+  whose metadata are withheld after a restore (Q-ARCH-1534): the member's build queues this one again.
 - **Inputs.** A root records the fingerprint of what its merge read: the virtual's configuration and its members', the claims, the
   signing keys and each member's `repomd.xml`. A build whose inputs did not change publishes nothing and records the check (Q-RPM-68), so
   the refresh does not make clients download new metadata every interval. Besides the triggers above, a change of the virtual or of a
@@ -3021,6 +3030,30 @@ remote's period of a missing file, at least 60 s, and for that time the check le
 
 **Choice:** (a). A virtual's build takes nothing from an offline member that stores no snapshot of a root, and a stored snapshot whose
 signature file was never stored is served as it is. **Applied in the spec:** R-RPM-018.
+
+### Q-RPM-203 · Metadata withheld after a restore answer 503, which every client names and none installs from
+
+Status: **Decided by the development agent on 2026-12-22** (package INDEX-WAIT) — selected from the options below; it stands until the
+owner objects. **Built:** `ServeCheck` of [servecheck.go](../../../internal/formats/rpm/servecheck.go) over
+[Q-ARCH-1534](../architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index). R-RPM-012.
+
+Context: what a client does when `repodata/repomd.xml` is withheld. Run on 2026-12-22 against a stub that serves a signed root and then
+answers `503` with `Retry-After: 5` for all of `repodata/` [V-run]:
+
+| Client | No copy of the metadata | An expired copy, or a forced refresh | A copy still fresh |
+|---|---|---|---|
+| dnf 4.20 | exit 1, "Status code: 503 for …/repomd.xml", "Failed to download metadata for repo"; installs nothing | the same | installs from its copy, asks for no metadata |
+| dnf5 5.4.6 | the same status, then goes on without the repository; the install of its package: exit 1, "No match for argument" | the same | the same |
+| zypper 1.14.102 | "Location '…/repomd.xml' is temporarily unaccessible"; `refresh` exit 4, `install` skips the repository, exit 104 | `refresh -f` exit 4; the next `install` goes on with the copy | not run |
+
+| Option | For | Against |
+|---|---|---|
+| (a) `503` for every file of `repodata/` but the key (chosen) | No client installs from metadata half gone; each names the file and the status; no client drops the copy it has; the next run after the build works | A host without a copy cannot install from the root until the build, which starts with the first worker |
+| (b) `404` | — | Says that the root does not exist; a virtual repository and the shadowing check read it as a root without packages |
+| (c) `503` for `repomd.xml` alone | One path | A client that read `repomd.xml` before the restore still fetches the backup's `primary` |
+| (d) An empty root | Every client goes on | Says that the packages are gone, which no client can tell from a deletion |
+
+**Choice:** (a). A client's own copy may name a package the replay took out, as before every refresh; its download answers `404`.
 
 ## What this does not cover
 

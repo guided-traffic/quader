@@ -758,6 +758,36 @@ func (q *Queries) RpmRootStates(ctx context.Context, arg RpmRootStatesParams) ([
 	return items, nil
 }
 
+const rpmRootsAmong = `-- name: RpmRootsAmong :many
+SELECT root FROM rpm_roots WHERE repo_id = $1::bigint AND root = ANY($2::text[]) ORDER BY root
+`
+
+type RpmRootsAmongParams struct {
+	RepoID int64
+	Dirs   []string
+}
+
+// The roots a repository has among the directories named: those whose metadata may name a file below them, a retired root included.
+func (q *Queries) RpmRootsAmong(ctx context.Context, arg RpmRootsAmongParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, rpmRootsAmong, arg.RepoID, arg.Dirs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var root string
+		if err := rows.Scan(&root); err != nil {
+			return nil, err
+		}
+		items = append(items, root)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const rpmSupersedeGenerations = `-- name: RpmSupersedeGenerations :exec
 UPDATE rpm_root_generations SET superseded_at = now()
  WHERE repo_id = $1::bigint AND root = $2::text AND generation < $3::bigint

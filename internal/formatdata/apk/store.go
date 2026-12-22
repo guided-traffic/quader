@@ -51,17 +51,23 @@ type Options struct {
 	// Keys is the custody of the repositories' signing keys (R-APK-010); IndexDelay is apk.index_delay, DefaultIndexDelay when zero.
 	Keys       KeyCustody
 	IndexDelay time.Duration
+	// Replay says that the store works in a restore's replay: the indexes of a directory a file left are withheld until the next build
+	// (indexjob.Raiser.Left, Q-ARCH-1534).
+	Replay bool
 }
 
 // Store implements the data port of the format.
-type Store struct{ o Options }
+type Store struct {
+	o Options
+	indexjob.Holds
+}
 
 // New creates the store.
 func New(o Options) (*Store, error) {
 	if o.DB == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "apk: the data port needs a database")
 	}
-	return &Store{o: o}, nil
+	return &Store{o: o, Holds: indexjob.Holds{DB: o.DB}}, nil
 }
 
 var errForeignTx = errors.New("apk: the transaction is not one of internal/meta/postgres")

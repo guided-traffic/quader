@@ -576,7 +576,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	// An uploaded package is recorded as package.published in its transaction (formats/alpine.md R-APK-013); the keys of the custody sign
 	// the indexes the job apk-index builds (R-APK-009, R-APK-010).
 	apkOpts := apkdata.Options{
-		DB: db, Recorder: rec, Source: caller.SourceFrom, Keys: custody, IndexDelay: cfg.Apk.IndexDelay,
+		DB: db, Recorder: rec, Source: caller.SourceFrom, Keys: custody, IndexDelay: cfg.Apk.IndexDelay, Replay: cfg.Replay,
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	}
 	// The index build's queue: a replica's, the replay's (jobs.DeclaredQueue, Q-ARCH-1512), or the removal of cached files', which refuses.
@@ -596,7 +596,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: conda data port: %w", err)
 	}
-	keyed, err := keyedPorts(db, rec, queue, custody, cfg.RPM)
+	keyed, err := keyedPorts(db, rec, queue, custody, cfg.RPM, cfg.Replay)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -613,8 +613,8 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 // keyedPorts are the data ports that read the repository's signing keys from the custody: RPM's, and Hex's, whose primary key signs every
 // registry resource the format renders (formats/hex.md R-HEX-006) and whose publish is recorded as package.published in its transaction
 // (R-HEX-010).
-func keyedPorts(db meta.Runner, rec audit.Recorder, queue nugetdata.Jobs, custody *repokeys.Custody, cfg config.RPM) (map[formats.ID]any, error) {
-	rpm, err := rpmPort(db, rec, queue, custody, cfg)
+func keyedPorts(db meta.Runner, rec audit.Recorder, queue nugetdata.Jobs, custody *repokeys.Custody, cfg config.RPM, replay bool) (map[formats.ID]any, error) {
+	rpm, err := rpmPort(db, rec, queue, custody, cfg, replay)
 	if err != nil {
 		return nil, err
 	}

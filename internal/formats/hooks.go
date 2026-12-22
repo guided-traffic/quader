@@ -51,9 +51,9 @@ const (
 	ServeOCILocal   = servefacts.OCILocal
 	// ServeOCILocalBlob is whether a manifest of the image name that is not withheld references a blob (R-OCI-033).
 	ServeOCILocalBlob = servefacts.OCILocalBlob
-	// ServeDebSuite is whether the index files of a Debian suite wait for a build after a restore (R-DEB-032); ServeDebRemote the digest and
+	// ServeIndexUnit is whether an index a job builds waits for a build after a restore (internal/formats/indexhold); ServeDebRemote the digest and
 	// size a parsed index announces for a remote path (R-DEB-022).
-	ServeDebSuite  = servefacts.DebSuite
+	ServeIndexUnit = servefacts.IndexUnit
 	ServeDebRemote = servefacts.DebRemote
 )
 

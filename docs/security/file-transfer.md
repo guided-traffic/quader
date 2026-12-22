@@ -366,7 +366,7 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-3742](../spec/storage.md#h-3742--a-copy-jobs-fetches-through-a-remote-are-charged-to-nobody): a copy job's fetches through a remote are charged to no budget key.
 - [H-4704](../spec/storage.md#h-4704--a-file-stored-again-after-its-deletion-stays-in-the-trash-can-after-a-restore): a file stored again after its deletion stays in the trash can after a restore.
 - [H-4705](../spec/storage.md#h-4705--a-version-the-backup-held-in-the-trash-can-stays-there-in-a-format-with-a-journal-of-its-own): a version the backup held in the trash can stays there in a format with a journal of its own.
-- [H-4710](../spec/architecture.md#h-4710--the-index-of-an-rpm-or-alpine-repository-names-withheld-files-after-a-restore-until-its-build): the index of an RPM or Alpine repository names withheld files after a restore until its build.
+- [H-4716](../spec/architecture.md#h-4716--an-index-restored-from-a-backup-can-name-a-file-that-was-deleted-just-before-the-backup): an index restored from a backup can name a file that was deleted just before the backup, until the restore's build.
 
 ### H-659 · A delete job outlives the expiry of the credential that queued it
 

@@ -125,12 +125,14 @@ up to about 150 MiB of heap while it runs. Several at once for different endpoin
 
 A remote of **Rocky Linux** (`dl.rockylinux.org`) is checked against Rocky Linux's advisories, one of **AlmaLinux**
 (`repo.almalinux.org`) against AlmaLinux's, each package in the major release its release names: `kernel-core` `5.14.0-503.el9` is
-checked in release 9. Every other repository reads **Not scanned**: the other distributions publish no advisories Quader reads, and a
-local repository's packages are your own. Findings, grades and the download block work as for every format
+checked in release 9. Every other repository reads **Not scanned**: other distributions publish no advisories Quader reads, and a
+local repository's packages are your own. Findings, grades and the download block work as everywhere
 ([Vulnerabilities](../security/vulnerabilities.md)).
 
 A cleanup rule by release line reads a version's epoch as its line and the first three numbers of its version: `1:2.4.1-3.el9` is 2.4.1
 in line 1.
+
+[`503` after a restore](../operate/troubleshooting.md#requests-answered-503): retry.
 
 Quader answers a refusal with one line `<code>: <message>`, which `curl` prints; dnf and zypper print only the status.
 

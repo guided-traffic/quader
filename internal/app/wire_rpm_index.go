@@ -209,9 +209,9 @@ func (rpmRepositoryHook) OnDelete(context.Context, meta.Tx, repository.Caller, r
 // rpmPort builds RPM's data port: an uploaded package is recorded as package.published in its transaction; the key files serve the
 // custody's keys, whose primary signs the metadata the job rpm-index builds (formats/rpm.md R-RPM-006, R-RPM-009, R-RPM-012). The
 // repository hook of a change of the folder depth reaches the port through rpmHook (bindProcessHooks).
-func rpmPort(db meta.Runner, rec audit.Recorder, queue nugetdata.Jobs, custody *repokeys.Custody, cfg config.RPM) (*rpmdata.Store, error) {
+func rpmPort(db meta.Runner, rec audit.Recorder, queue nugetdata.Jobs, custody *repokeys.Custody, cfg config.RPM, replay bool) (*rpmdata.Store, error) {
 	opts := rpmdata.Options{
-		DB: db, Keys: custody, Recorder: rec, Source: caller.SourceFrom, IndexDelay: cfg.IndexDelay,
+		DB: db, Keys: custody, Recorder: rec, Source: caller.SourceFrom, IndexDelay: cfg.IndexDelay, Replay: replay,
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	}
 	if jq, ok := queue.(indexjob.Queue); ok {

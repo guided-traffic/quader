@@ -25,8 +25,6 @@ type twinStore struct {
 	mu       sync.Mutex
 	binaries map[int64]*rows.Binary
 	seqs     map[string]int64 // "<repo>/<suite>" -> change_seq
-	// withheld are the suites whose index files wait for a build after a restore ("<repo>/<suite>").
-	withheld map[string]bool
 	arrival  []int64
 	// rewritten are the versions whose dependency rows were written again.
 	rewritten []int64
@@ -134,7 +132,7 @@ func (t *twinStore) FileParses(context.Context, rows.FileScope) ([]rows.IndexPar
 func (t *twinStore) QueueParses(context.Context, int64, []rows.IndexParse) error { return nil }
 
 func newTwin() *twinStore {
-	return &twinStore{binaries: map[int64]*rows.Binary{}, seqs: map[string]int64{}, withheld: map[string]bool{}, entries: map[string]rows.Entry{}}
+	return &twinStore{binaries: map[int64]*rows.Binary{}, seqs: map[string]int64{}, entries: map[string]rows.Entry{}}
 }
 
 type twinPort struct {
@@ -336,11 +334,9 @@ func (t *twinStore) RecordCoordinatesChanged(_ context.Context, _ formats.Tx, in
 	return nil
 }
 
-// IndexWithheld says whether the suite's index files wait for a build after a restore (R-DEB-032).
-func (t *twinStore) IndexWithheld(_ context.Context, repoID int64, suite string) (bool, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.withheld[key(repoID, suite)], nil
+// IndexHold says that no suite waits for a build after a restore: what a withheld index answers is indexhold.Check's test.
+func (t *twinStore) IndexHold(context.Context, int64, string) (bool, string, error) {
+	return false, "", nil
 }
 
 func (t *twinStore) Stored(_ context.Context, repoID int64, pkg string, limit int) ([]string, error) {

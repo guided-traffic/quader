@@ -162,10 +162,14 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 		return err
 	}
 	trash := e.Reason == "trash"
+	var left []string
 	for _, n := range sortedNames(groups) {
 		pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, n, n)
 		if err != nil {
 			return err
+		}
+		for _, it := range groups[n] {
+			left = append(left, it.Item.Path)
 		}
 		if err := dropRows(ctx, tx, st, e.Repo.ID, groups[n], trash); err != nil {
 			return err
@@ -177,7 +181,7 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 			return err
 		}
 	}
-	return nil
+	return st.Left(ctx, tx, e.Repo.ID, left)
 }
 
 // dropRows moves the rows of removed files to the trash with them, or drops the rows of files removed for good.

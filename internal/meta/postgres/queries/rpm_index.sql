@@ -9,6 +9,10 @@ SELECT root, change_seq, built_seq
   FROM rpm_roots
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = ANY(sqlc.arg(roots)::text[]);
 
+-- name: RpmRootsAmong :many
+-- The roots a repository has among the directories named: those whose metadata may name a file below them, a retired root included.
+SELECT root FROM rpm_roots WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = ANY(sqlc.arg(dirs)::text[]) ORDER BY root;
+
 -- name: RpmDatabaseNow :one
 SELECT (extract(epoch FROM now()) * 1000000)::bigint;
 

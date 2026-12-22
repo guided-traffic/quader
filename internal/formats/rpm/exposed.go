@@ -17,6 +17,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/indexhold"
 	"github.com/guided-traffic/quader/internal/formats/rpm/build"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -278,6 +279,10 @@ func (x *exposer) current(ctx context.Context) ([]build.File, time.Time, error) 
 	if !found || it.Folder || len(it.Digests.SHA256) == 0 {
 		return nil, time.Time{}, errs.NotFoundBecause("no build has published " + x.rq.Path.Path)
 	}
+	// The cut is made of the published generation, which no serve check guards here (Q-ARCH-1534).
+	if err := indexhold.Check(ctx, x.rq.Host, ID, it.Ref, x.root); err != nil {
+		return nil, time.Time{}, err
+	}
 	key := x.key("tree/" + hex.EncodeToString(it.Digests.SHA256) + x.state)
 	b, err := x.rq.Host.Renditions().Load(ctx, key, func(ctx context.Context) ([]byte, error) { return x.sign(ctx, it) })
 	if err != nil {
@@ -350,6 +355,9 @@ func (x *exposer) attached(md *repodata.UpstreamRepoMD) []repodata.Data {
 // older one for a client that read the endpoint's repomd.xml before the last build.
 func (x *exposer) retained(ctx context.Context, path string) ([]byte, bool, error) {
 	if err := x.observe(ctx); err != nil {
+		return nil, false, err
+	}
+	if err := indexhold.Check(ctx, x.rq.Host, ID, formats.ItemRef{Repo: x.rq.RepoRef()}, x.root); err != nil {
 		return nil, false, err
 	}
 	gens, err := x.xs.Generations(ctx, x.rq.RepoRef().ID, x.root)

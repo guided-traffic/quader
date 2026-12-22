@@ -82,6 +82,9 @@ fingerprint and the key id, which `apk adbdump` prints of an index's signature, 
 architecture directories with their package counts and the state of their indexes; **Rebuild all indexes** builds them again. A
 virtual repository merges at each request and has no section **Indexes**.
 
+After a restore, a directory that lost a package since answers `503` until its indexes are built again. `apk` says so, keeps the index it has
+and upgrades nothing; repeat the command ([Requests answered 503](../operate/troubleshooting.md#requests-answered-503)).
+
 ## A version's page
 
 | Tab | What it shows |

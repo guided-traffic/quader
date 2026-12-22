@@ -6656,6 +6656,8 @@ with its screen R-UI-291, and the shared metrics ([wire_index.go](../../internal
 [indexbuild_test.go](../../internal/formats/indexbuild/indexbuild_test.go) and the raise's cases of
 [indexjob_test.go](../../internal/formatdata/indexjob/indexjob_test.go) (unit, milliseconds); Debian's build cases of the integration areas
 `deblocal` and `debvirtual`, unchanged, on the frame; Alpine's of `apklocal`; RPM's of `rpmlocal`. Debian's builds of R-DEB-010, R-DEB-012 and R-DEB-014 are what it generalizes.
+Built (2026-12-22, package INDEX-WAIT): the withheld index after a restore ([architecture.md](architecture.md) Q-ARCH-1534), for Debian, RPM
+and Alpine; `TestR_REPO_081_AWithheldIndexAnswers503AndSaysWhy`, `TestR_REPO_081_AFormatThatBuildsAnIndexWithholdsIt` (unit).
 
 ```mermaid
 flowchart LR
@@ -6683,13 +6685,17 @@ flowchart LR
     removals run only inside the job.
   - **The publication** through the item store's port (Q-STOR-182), one transaction per build; RPM publishes each root in a transaction
     of its own ([formats/rpm.md](formats/rpm.md) Q-RPM-47).
+  - **The withheld index after a restore** ([Q-ARCH-1534](architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index)): where a restore's replay
+    took a file out, the unit's index answers `503` with `Retry-After` until its next build published, in the repository and in every
+    virtual one above it. No index names a file the replay took out.
   - **The index state** of R-API-090 and its screen R-UI-291, and the metrics `quader_index_delay_seconds{format,class}`,
     `quader_index_build_seconds{format,class}` and `quader_index_builds_total{format,class,outcome}`, which replace Debian's
     `quader_deb_index_*` ([Q-REPO-646](#q-repo-646--the-shared-index-metrics-keep-the-class-beside-the-format)).
 
 Acceptance criteria:
 
-- Unit (the shared leaf): the time rule against a clock and a key's earliest signature; the retention rule over generations.
+- Unit (the shared leaf): the time rule against a clock and a key's earliest signature; the retention rule over generations; the answer of a
+  withheld index, with and without a failed build. An architecture test fails a format that raises units and withholds none.
 - Integration: Debian's existing build cases pass unchanged on the shared parts; RPM's `rpmlocal` cases use them.
 
 ## Deferred

@@ -1723,9 +1723,9 @@ Every table is export class `data`, registered in [tables_deb.go](../../internal
 
 | Table | Migration | What it holds |
 |---|---|---|
-| `deb_suites`, `deb_binaries`, `deb_coordinates`, `deb_generations` | [00060_deb](../../internal/meta/postgres/migrations/00060_deb.sql) | The suites of a local or virtual repository with `change_seq`, `built_seq` and, since [00342](#debian-indexes-after-a-replay-00342), `serve_from` (revision columns), a row per stored package file with its normalized control paragraph, the suites and components a file is listed in, the published and retained generations (R-DEB-008). No blob column: the items hold the blobs |
+| `deb_suites`, `deb_binaries`, `deb_coordinates`, `deb_generations` | [00060_deb](../../internal/meta/postgres/migrations/00060_deb.sql) | The suites of a local or virtual repository with `change_seq` and `built_seq` (revision columns), a row per stored package file with its normalized control paragraph, the suites and components a file is listed in, the published and retained generations (R-DEB-008). No blob column: the items hold the blobs |
 | `repo_signing_keys` | [00296_repo_signing_keys](../../internal/meta/postgres/migrations/00296_repo_signing_keys.sql) (replaces `deb_signing_keys` of 00061, whose keys it took as retired) | The signing keys of a repository whose format declares them (R-REPO-080): its `format` and `kind`, one `primary` and one `next` at most (partial unique indexes), the fingerprint unique in every state and format, one check per kind (`repo_signing_keys_kind`: `openpgp` has a v4 fingerprint, algorithm 1 or 22, a binding time and no `key_name`), `private_key` sealed with the stored-secret key ring (the sealed column `repokeys.SealedColumn`, row key `id`) and NULL exactly in state `retired` |
-| `deb_remote_releases`, `deb_remote_indexes`, `deb_remote_entries` | [00062_deb_remote](../../internal/meta/postgres/migrations/00062_deb_remote.sql) | A remote's stored release documents with the verdict of their verification, its parsed indexes and their entries; cache rows (R-DEB-023). `GetLiveItem` reads the digest of `deb_remote_entries` for the kind `deb_remote` and, for `deb_suite`, whether `deb_suites` withholds the suite's index files ([files.sql](../../internal/meta/postgres/queries/files.sql)) |
+| `deb_remote_releases`, `deb_remote_indexes`, `deb_remote_entries` | [00062_deb_remote](../../internal/meta/postgres/migrations/00062_deb_remote.sql) | A remote's stored release documents with the verdict of their verification, its parsed indexes and their entries; cache rows (R-DEB-023). `GetLiveItem` reads the digest of `deb_remote_entries` for the kind `deb_remote` ([files.sql](../../internal/meta/postgres/queries/files.sql)) |
 | `deb_remote_files` | [00064_deb_remote_files](../../internal/meta/postgres/migrations/00064_deb_remote_files.sql) | The files each stored release of a remote lists, `current` for the release stored now and kept for `deb.by_hash_keep` after it is replaced; cache rows (R-DEB-021, Q-DEB-79) |
 | `deb_binaries` (constraint) | [00063_deb_binaries_detached](../../internal/meta/postgres/migrations/00063_deb_binaries_detached.sql) | Drops the foreign key from `deb_binaries.item_id` to `items`: the item store deletes the item rows of a permanent removal before the format's hook runs, and the hook needs the file's row to raise the suites and record the deletion; it deletes the row itself |
 | `deb_remote_coordinates` | [00192_deb_remote_coordinates](../../internal/meta/postgres/migrations/00192_deb_remote_coordinates.sql) | The suites and components a parsed index listed a cached package file in, with the digest it was stored with: written by the fill and by the parse (`DebRecordCachedCoordinates`, `DebRecordParsedCoordinates`, ordered by the lock of category 6, `cluster.LockDebRemoteCoordinates`), read by a virtual repository's build (R-DEB-025, Q-DEB-13) |
@@ -2054,6 +2054,20 @@ the source `journal`: a restore's replay sets a tombstone as the unpublish or th
 ## Debian indexes after a replay (00342)
 
 [00342_deb_replay_index](../../internal/meta/postgres/migrations/00342_deb_replay_index.sql) drops `deb_tombstones` (Debian's files follow the
-platform's journal, Q-DEB-302) and adds `deb_suites.serve_from`, the `change_seq` a build must have published before the suite's index
-files are served; 0 withholds nothing. Only a restore's replay sets it (Q-ARCH-1526). `live_item` reads it for the serve-facts kind
-`deb_suite`, and `upstream_repository_purge` is replaced without the dropped table.
+platform's journal, Q-DEB-302); `upstream_repository_purge` is replaced without it. Its column `deb_suites.serve_from` is gone with
+[00343](#withheld-indexes-00343).
+
+## Withheld indexes (00343)
+
+[00343_index_holds](../../internal/meta/postgres/migrations/00343_index_holds.sql) adds `index_holds` for every format whose index a job builds
+([Q-ARCH-1534](../spec/architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index),
+[index-builds.md](index-builds.md#after-a-restore-the-withheld-index)) and drops `deb_suites.serve_from`. Export class `data`: a backup of a
+repository whose index is withheld brings the hold back. A row goes with its repository. A purge leaves it alone, because no remote has one.
+
+| Column | Meaning |
+|---|---|
+| `repo_id`, `unit` | The repository and the format's unit: a suite, a metadata root, an architecture directory, `''` for the root at the top |
+| `token` | New with every hold; a build deletes only the one it read |
+| `reason` | Why the unit's last build failed, `''` while none has |
+
+`live_item` reads it for the serve-facts kind `index_unit`, in place of `deb_suite`.

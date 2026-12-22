@@ -174,7 +174,8 @@ entry is a claim checked against the restored database:
 | retired or promoted | no such key, a key of another repository, a remote without keys, a repository of a format that declares no keys | nothing | subject unknown |
 
 A repository without a primary key publishes nothing new (the build fails with `no_signing_key`) while the generation published before
-stays served. An administrator then confirms the retirement (`DELETE …/signing-keys/{fingerprint}`, which erases the private key) or
+stays served, except where the replay took a file out: that index answers 503 and says that the repository has no usable signing key
+([Q-ARCH-1534](../spec/architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index)). An administrator then confirms the retirement (`DELETE …/signing-keys/{fingerprint}`, which erases the private key) or
 reinstates the key (`POST …/reinstate`). A forged entry therefore costs availability until an administrator acts, never a key; the
 common case (a key created before the snapshot and promoted after it) is repaired by the replay itself. The entry's transaction raises
 the format's index sequence and queues the build (Debian, RPM, Alpine), which the first replica runs, so no generation signed by the

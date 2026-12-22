@@ -28,6 +28,28 @@ Shared: the rules without a database in the leaf `indexbuild` (time, retention, 
 columns (`change_seq`, `built_seq`, `dirty_since`, `generation`, `state`, `reason`, `published_at`) and the statements on it, the
 rendering and the signing.
 
+## After a restore: the withheld index
+
+A restore's replay takes files out of an index the backup still holds. Until the unit's next build published, the index answers 503
+([Q-ARCH-1534](../spec/architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index)).
+`index_holds` has a row per withheld unit and is empty in a running installation.
+
+```mermaid
+flowchart LR
+  L["replay: a file leaves a unit"] -->|"Raiser.Left<br/>(Raiser.Replay set)"| T[("index_holds<br/>repo, unit, token, reason")]
+  L -->|"RaiseAbove:<br/>virtual repositories above"| T
+  T -->|"live_item, kind index_unit"| C["indexhold.Check: 503"]
+  T -->|"ReadHolds in the build's snapshot"| B["build"]
+  B -->|"Publish: Hold.Lift deletes<br/>the token it read"| T
+  B -->|"Failed: the reason"| T
+```
+
+| Format | Unit | A virtual repository above |
+|---|---|---|
+| Debian | suite | its stored suite is withheld too; its build refuses the member (`member_withheld`) |
+| RPM | metadata root | as Debian |
+| Alpine | architecture directory | stores no index: the merge answers the member's 503 |
+
 ## Files
 
 | File | Responsibility |
@@ -38,8 +60,10 @@ rendering and the signing.
 | [waitfor.go](../../internal/formats/indexbuild/waitfor.go) | `ParseWaitFor`: `<unit>:<changeSeq>[,…]`, cut at the last `:` (a unit may hold `/` or be empty), at most `MaxWaitFor` (64) |
 | [indexjob/frame.go](../../internal/formatdata/indexjob/frame.go) | `DedupKey` (`index:<repository id>`), `Args` (`full`, `reindex`), `DeclareKind` (queue `index`, coalesced, 5 attempts, 30 min; every format's index job, Q-ARCH-1513), `Spec`, `Enqueue`, `Reindex` (upgrades a waiting build, meets a waiting or running reindex as a conflict), `Target` (a run's repository and arguments) |
 | [indexjob/raise.go](../../internal/formatdata/indexjob/raise.go) | `Raiser`: a change adds its units in its transaction; the pre-commit step (`meta.StageRepositoryRows`) raises them per repository in id order, enqueues the build and runs the readers of the numbers; rewound with a savepoint |
-| [indexjob/units.go](../../internal/formatdata/indexjob/units.go) | `StateOf` (pending, current, failed), `Wait` (the `waitFor` poll, every 250 ms), `Snapshot` (the build's `REPEATABLE READ`), `MicrosTime`, `ReasonNoSigningKey` |
-| [indexjob/publish.go](../../internal/formatdata/indexjob/publish.go) | `Observer`, `Built`, `Generated`, `Publish` (one transaction per unit; a newer build's commit is `unchanged`), `Sleep`, `Reason` |
+| [indexjob/units.go](../../internal/formatdata/indexjob/units.go) | `StateOf` (pending, current, failed), `Wait` (the `waitFor` poll, every 250 ms), `Snapshot` (the build's `REPEATABLE READ`), `MicrosTime`, `ReasonNoSigningKey`, `ReasonMemberWithheld` |
+| [indexjob/hold.go](../../internal/formatdata/indexjob/hold.go) | `Holds` (`IndexHold`, embedded by the data port), `ReadHolds`, `Hold.Lift`, `Failed`: the statements of [index_holds.sql](../../internal/meta/postgres/queries/index_holds.sql) |
+| [formats/indexhold](../../internal/formats/indexhold/indexhold.go) | `Key` (the serve-facts key of a unit) and `Check` (the 503 and its sentence), called from a format's `ServeCheck` |
+| [indexjob/publish.go](../../internal/formatdata/indexjob/publish.go) | `Observer`, `Built`, `Generated`, `Publish` (one transaction per unit; a newer build's commit is `unchanged`; it lifts the unit's hold), `Sleep`, `Reason` |
 | [api/v1/index_state.go](../../internal/api/v1/index_state.go) | `GetIndexState`, `IndexStateService`, `IndexUnitState` with the format's member (`Deb *DebUnitFacts`); `422 not_applicable` for a remote and a format without a service; the wait's end (`indexWaitEnd`) |
 | [app/wire_index.go](../../internal/app/wire_index.go) | `indexObserver`: the three metrics, registered once per replica, labelled with the format |
 | [app/wire_deb_api.go](../../internal/app/wire_deb_api.go) | `indexStates`: the map from format to service handed to the API (`Options.IndexStates`); Debian's `debIndex`; Alpine's `apkIndex` is in [wire_apk_index.go](../../internal/app/wire_apk_index.go), RPM's `rpmIndex` in [wire_rpm_index.go](../../internal/app/wire_rpm_index.go) |
@@ -56,14 +80,18 @@ rendering and the signing.
    replay queues a build only of a declared kind, Q-ARCH-1513), raise its units through an `indexjob.Raiser` in every change, build each unit in
    the job (`indexjob.Target`, `Snapshot`, `Publish`; `PickDate` and `Retain` where its index is dated or keeps generations), and report
    each build to an `Observer` made by `app.indexObserver(<format ID>)`.
-2. Implement `v1.IndexStateService` over the format's unit rows (`State`, `Wait` without a transaction, `MaxWait` from the format's
+2. Withhold its index after a restore: set the raiser's `Replay` from the data port's options, call `Raiser.Left` where the hook of a removal
+   raises a unit, embed `indexjob.Holds` in the data port, hand `ReadHolds`' token to `Publish`, treat a held unit as changed, and call
+   `indexhold.Check` from `ServeCheck` with `indexhold.Key` in `ServeFactsKey`. `CheckIndexesWithheld`
+   ([indexholds.go](../../internal/archtest/indexholds.go)) fails a format that raises units and leaves a part out.
+3. Implement `v1.IndexStateService` over the format's unit rows (`State`, `Wait` without a transaction, `MaxWait` from the format's
    `index_wait_max`) and add it to the map `indexStates` returns. The catalog then says `indexState: true` and the screen shows the panel.
    Its rebuild is offered where the reindex answers: implement `v1.OwnIndexer` on the data port when a class other than local keeps a
    job-built index (Q-REPO-681).
-3. If a unit carries facts of the format, add a member named after the format to `IndexUnitState` and to the schema `IndexUnit` of
+4. If a unit carries facts of the format, add a member named after the format to `IndexUnitState` and to the schema `IndexUnit` of
    [openapi.yaml](../../api/openapi.yaml), with its own schema (as `DebIndexUnit`); give the panel the format's words in `unitWords` and its
    columns where it needs them.
-4. Add the format's state cases to its own integration area (one small case per thing it does differently); the shared parser and the
+5. Add the format's state cases to its own integration area (one small case per thing it does differently); the shared parser and the
    route's refusals are tested once in the unit tier.
 
 ## Tests
@@ -73,5 +101,7 @@ rendering and the signing.
 | unit | [indexbuild_test.go](../../internal/formats/indexbuild/indexbuild_test.go) | the time rule against a clock and a key's earliest signature, the retention rule, the `waitFor` parser | milliseconds, no I/O |
 | unit | [indexjob_test.go](../../internal/formatdata/indexjob/indexjob_test.go) | the raise's order, its slot per format, its rewind with a savepoint; the unit states | milliseconds, no I/O |
 | unit | [index_state_test.go](../../internal/api/v1/index_state_test.go), [index_state_deb_test.go](../../internal/api/v1/index_state_deb_test.go) | the wait under the handler's bound, a remote and a format without an index, Debian's member releases | under 2 s |
+| unit | [indexhold_test.go](../../internal/formats/indexhold/indexhold_test.go), [indexholds_test.go](../../internal/archtest/indexholds_test.go) | the answer of a withheld index; a format that withholds none | under 0.1 s |
+| integration | [rpmvirtual](../../test/integration/rpmvirtual/replay_test.go), [apkvirtual](../../test/integration/apkvirtual/replay_test.go), [deblocal](../../test/integration/deblocal/replay_test.go) | a restore through the command: no index names a file that is not served | [test-cost.md](test-cost.md) |
 | integration | [deblocal](../../test/integration/deblocal), [debvirtual](../../test/integration/debvirtual) | Debian's state, wait and metric cases on the shared route and metrics | unchanged |
 | web unit | `repository-index-state.spec.ts` | the panel for Debian and for another format, the reasons, the reread, the rebuild and where it is offered | about 0.4 s |

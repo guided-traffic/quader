@@ -476,25 +476,6 @@ func (q *Queries) DebFindVersions(ctx context.Context, arg DebFindVersionsParams
 	return items, nil
 }
 
-const debIndexWithheld = `-- name: DebIndexWithheld :one
-SELECT EXISTS (
-  SELECT 1 FROM deb_suites
-   WHERE repo_id = $1::bigint AND suite = $2::text AND built_seq < serve_from)::boolean
-`
-
-type DebIndexWithheldParams struct {
-	RepoID int64
-	Suite  string
-}
-
-// Whether the index files of a suite wait for the build after a restore's replay; false for a suite the repository does not have.
-func (q *Queries) DebIndexWithheld(ctx context.Context, arg DebIndexWithheldParams) (bool, error) {
-	row := q.db.QueryRow(ctx, debIndexWithheld, arg.RepoID, arg.Suite)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const debInsertBinary = `-- name: DebInsertBinary :execrows
 INSERT INTO deb_binaries (item_id, repo_id, package, version, architecture, source, control)
 VALUES ($1::bigint, $2::bigint, $3::text, $4::text,
@@ -642,6 +623,23 @@ func (q *Queries) DebRaiseSuites(ctx context.Context, arg DebRaiseSuitesParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const debRaiseVirtualSuites = `-- name: DebRaiseVirtualSuites :exec
+UPDATE deb_suites SET change_seq = change_seq + 1
+ WHERE repo_id = ANY($1::bigint[]) AND suite = ANY($2::text[])
+`
+
+type DebRaiseVirtualSuitesParams struct {
+	RepoIds []int64
+	Suites  []string
+}
+
+// Raises change_seq of the suites the virtual repositories have: a restore's replay withholds their merged index with the member's, and
+// the state reads pending until their next build published (Q-ARCH-1534).
+func (q *Queries) DebRaiseVirtualSuites(ctx context.Context, arg DebRaiseVirtualSuitesParams) error {
+	_, err := q.db.Exec(ctx, debRaiseVirtualSuites, arg.RepoIds, arg.Suites)
+	return err
 }
 
 const debReplayFile = `-- name: DebReplayFile :many
@@ -998,29 +996,4 @@ func (q *Queries) DebViewRows(ctx context.Context, versionIds []int64) ([]DebVie
 		return nil, err
 	}
 	return items, nil
-}
-
-const debWithholdIndexes = `-- name: DebWithholdIndexes :exec
-WITH RECURSIVE up(id) AS (
-    SELECT vm.virtual_id FROM virtual_members vm WHERE vm.member_id = $1::bigint
-  UNION
-    SELECT vm.virtual_id FROM virtual_members vm JOIN up ON up.id = vm.member_id
-)
-UPDATE deb_suites s
-   SET change_seq = s.change_seq + CASE WHEN s.repo_id = $1::bigint THEN 0 ELSE 1 END,
-       serve_from = s.change_seq + CASE WHEN s.repo_id = $1::bigint THEN 0 ELSE 1 END
- WHERE s.suite = ANY($2::text[]) AND (s.repo_id = $1::bigint OR s.repo_id IN (SELECT up.id FROM up))
-`
-
-type DebWithholdIndexesParams struct {
-	RepoID int64
-	Suites []string
-}
-
-// Withholds the index files of the suites in a local repository and in the virtual repositories above it until a build has published the
-// number each is given (Q-ARCH-1526): the replay took a file the published generation names out of the suite. The local suites were raised
-// in the same step; the virtual ones are raised here.
-func (q *Queries) DebWithholdIndexes(ctx context.Context, arg DebWithholdIndexesParams) error {
-	_, err := q.db.Exec(ctx, debWithholdIndexes, arg.RepoID, arg.Suites)
-	return err
 }

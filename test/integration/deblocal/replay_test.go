@@ -4,7 +4,6 @@ package deblocal
 
 import (
 	"fmt"
-	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -32,7 +31,7 @@ type history struct{ name, before, after, want string }
 // is back, also where the backup held it in the trash, a file is listed in the suites it was given last, and what the backup holds inside
 // the replay margin is not repeated (Q-DEB-302, Q-DEB-303, Q-ARCH-1524). Between the replay and the builds it queued, the index files of a
 // suite that lost a file answer 503 in both repositories, those of a suite that lost none are served, and no index ever names a file
-// that is not served (Q-ARCH-1526). The restore point is a copy of the installation's database, the command the binary, the view a
+// that is not served (Q-ARCH-1534). The restore point is a copy of the installation's database, the command the binary, the view a
 // replica's on the copy. One installation, 13 packages of a few hundred bytes.
 func TestR_DEB_032_APostRestoreListsEveryPackageFileAsTheSourceDid(t *testing.T) {
 	e := newEnvOpts(t, envOpts{env: []string{"QUADER_BACKUP_REVOCATION_JOURNAL_SHIP_INTERVAL=1s", "QUADER_JOBS_POLL_INTERVAL=200ms"}, seed: func(e *env) {
@@ -73,16 +72,9 @@ func TestR_DEB_032_APostRestoreListsEveryPackageFileAsTheSourceDid(t *testing.T)
 	if got := e.shown(repo, packages); !slices.Equal(got, want) {
 		t.Fatalf("the source shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	e.wait("the journal's shipping", func() bool { return e.st.Number(`SELECT count(*) FROM revocation_outbox`) == 0 })
+	out := e.st.PostRestore(t, database, at)
 	if err := e.r.Stop(); err != nil {
 		t.Fatal(err)
-	}
-
-	cmd := exec.Command(testenv.QuaderBinary(t), "admin", "post-restore", "--restored-to", at.Format(time.RFC3339)) //nolint:gosec // G204: the binary of this tree
-	cmd.Env = testenv.ChildEnv(append(e.st.Environ(), "QUADER_DATABASE_NAME="+database, "QUADER_POD_NAME=post-restore")...)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("quader admin post-restore: %v\n%s", err, out)
 	}
 
 	// A replica that runs no job shows the window before the builds.

@@ -110,25 +110,11 @@ SELECT DISTINCT suite, component FROM deb_coordinates
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND suite = ANY(sqlc.arg(suites)::text[])
  ORDER BY suite, component;
 
--- name: DebWithholdIndexes :exec
--- Withholds the index files of the suites in a local repository and in the virtual repositories above it until a build has published the
--- number each is given (Q-ARCH-1526): the replay took a file the published generation names out of the suite. The local suites were raised
--- in the same step; the virtual ones are raised here.
-WITH RECURSIVE up(id) AS (
-    SELECT vm.virtual_id FROM virtual_members vm WHERE vm.member_id = sqlc.arg(repo_id)::bigint
-  UNION
-    SELECT vm.virtual_id FROM virtual_members vm JOIN up ON up.id = vm.member_id
-)
-UPDATE deb_suites s
-   SET change_seq = s.change_seq + CASE WHEN s.repo_id = sqlc.arg(repo_id)::bigint THEN 0 ELSE 1 END,
-       serve_from = s.change_seq + CASE WHEN s.repo_id = sqlc.arg(repo_id)::bigint THEN 0 ELSE 1 END
- WHERE s.suite = ANY(sqlc.arg(suites)::text[]) AND (s.repo_id = sqlc.arg(repo_id)::bigint OR s.repo_id IN (SELECT up.id FROM up));
-
--- name: DebIndexWithheld :one
--- Whether the index files of a suite wait for the build after a restore's replay; false for a suite the repository does not have.
-SELECT EXISTS (
-  SELECT 1 FROM deb_suites
-   WHERE repo_id = sqlc.arg(repo_id)::bigint AND suite = sqlc.arg(suite)::text AND built_seq < serve_from)::boolean;
+-- name: DebRaiseVirtualSuites :exec
+-- Raises change_seq of the suites the virtual repositories have: a restore's replay withholds their merged index with the member's, and
+-- the state reads pending until their next build published (Q-ARCH-1534).
+UPDATE deb_suites SET change_seq = change_seq + 1
+ WHERE repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND suite = ANY(sqlc.arg(suites)::text[]);
 
 -- name: DebViewRows :many
 -- What the package screens show of versions: the files of each, with their control paragraph and the licences of the copyright file the

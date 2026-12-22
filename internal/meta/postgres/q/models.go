@@ -1260,7 +1260,6 @@ type DebSuite struct {
 	Inputs      json.RawMessage
 	CheckedAt   pgtype.Timestamptz
 	DirtySince  pgtype.Timestamptz
-	ServeFrom   int64
 }
 
 type DownloadLinkSetting struct {
@@ -1443,6 +1442,13 @@ type HuggingfaceRef struct {
 	VersionID int64
 	Message   string
 	CreatedAt pgtype.Timestamptz
+}
+
+type IndexHold struct {
+	RepoID int64
+	Unit   string
+	Token  pgtype.UUID
+	Reason string
 }
 
 type Item struct {

@@ -22,6 +22,10 @@ const (
 // ReasonNoSigningKey is the reason of a unit whose build found no usable primary key (R-REPO-080).
 const ReasonNoSigningKey = "no_signing_key"
 
+// ReasonMemberWithheld is the reason of a virtual repository's unit whose local member's index is withheld after a restore: the member's
+// next build publishes it and queues the virtual's (Q-ARCH-1534).
+const ReasonMemberWithheld = "member_withheld"
+
 // StateOf is the state a unit's row reads as: failed as stored, else pending while change exceeds built, else current.
 func StateOf(stored string, change, built int64) string {
 	switch {

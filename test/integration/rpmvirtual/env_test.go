@@ -76,7 +76,8 @@ func (e *env) at(t *testing.T) *env {
 	return &c
 }
 
-func newEnv(t *testing.T) *env {
+// newEnv is the installation; settings are further environment variables of its processes.
+func newEnv(t *testing.T, settings ...string) *env {
 	t.Helper()
 	stub, err := rpmstub.New()
 	if err != nil {
@@ -85,14 +86,14 @@ func newEnv(t *testing.T) *env {
 	srv := httptest.NewServer(stub)
 	t.Cleanup(srv.Close)
 	e := &env{t: t, stub: stub, srv: srv}
-	e.st = testenv.NewStack(t, testenv.StackOptions{Name: "rpmvirtual", Env: []string{
+	e.st = testenv.NewStack(t, testenv.StackOptions{Name: "rpmvirtual", Env: append([]string{
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
 		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
 		"QUADER_RPM_INDEX_DELAY=1s",
 		"QUADER_JOBS_POLL_INTERVAL=200ms",
-	}})
+	}, settings...)})
 	e.st.Repository(rLocal, "local", "rpm", `{"local":{"packageOwnership":"off"},"rpm":{"depth":4}}`)
 	e.st.Repository(rRemote, "remote", "rpm", e.remoteDoc())
 	// A period of a second: a cut that follows the remote member's cache looks at it again after a second (Q-RPM-99).

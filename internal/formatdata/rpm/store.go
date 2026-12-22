@@ -10,6 +10,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -61,17 +64,23 @@ type Options struct {
 	Jobs indexjob.Queue
 	// IndexDelay is rpm.index_delay; 0 is DefaultIndexDelay.
 	IndexDelay time.Duration
+	// Replay says that the store works in a restore's replay: the metadata of a root a file left are withheld until the next build
+	// (indexjob.Raiser.Left, Q-ARCH-1534).
+	Replay bool
 }
 
 // Store implements the data port of the format.
-type Store struct{ o Options }
+type Store struct {
+	o Options
+	indexjob.Holds
+}
 
 // New creates the store.
 func New(o Options) (*Store, error) {
 	if o.DB == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "rpm: the data port needs a database")
 	}
-	return &Store{o: o}, nil
+	return &Store{o: o, Holds: indexjob.Holds{DB: o.DB}}, nil
 }
 
 var errForeignTx = errors.New("rpm: the transaction is not one of internal/meta/postgres")
@@ -192,6 +201,30 @@ func (s *Store) Trash(ctx context.Context, tx meta.Tx, repoID, itemID int64) (bo
 func (s *Store) Restore(ctx context.Context, tx meta.Tx, repoID, itemID int64) error {
 	_, err := s.setState(ctx, tx, repoID, itemID, rows.StateLive)
 	return err
+}
+
+// Left implements the port: in a restore's replay it withholds the metadata of the roots above the files that left, a retired root's
+// included, whose published generation may name them (Q-ARCH-1534). A file's row may be gone with its item, so the roots are found by its
+// path.
+func (s *Store) Left(ctx context.Context, tx meta.Tx, repoID int64, paths []string) error {
+	if !s.o.Replay || len(paths) == 0 {
+		return nil
+	}
+	dirs := map[string]bool{}
+	for _, p := range paths {
+		for p != "" {
+			i := max(strings.LastIndexByte(p, '/'), 0)
+			p = p[:i]
+			dirs[p] = true
+		}
+	}
+	return s.run(ctx, tx, func(qs *q.Queries) error {
+		roots, err := qs.RpmRootsAmong(ctx, q.RpmRootsAmongParams{RepoID: repoID, Dirs: slices.Sorted(maps.Keys(dirs))})
+		if err == nil {
+			s.raiser().Left(tx, repoID, roots)
+		}
+		return err
+	})
 }
 
 // Trashed implements the port.

@@ -39,9 +39,12 @@ func Generated(path string, body []byte, media string, at time.Time) items.Gener
 type Record func(ctx context.Context, tx meta.Tx) (applied bool, err error)
 
 // Publish publishes one generation of a unit through the item store's port (Q-STOR-182): the blobs of files are written before its
-// transaction, which upserts the generated items, removes those at remove and runs record, in one transaction per build (R-REPO-081). A
-// newer build that published first is the outcome unchanged, not an error.
-func Publish(ctx context.Context, pub items.Publisher, repo items.RepoRef, files []items.GeneratedFile, remove []repository.Cleaned, record Record) (string, error) {
+// transaction, which upserts the generated items, removes those at remove, runs record and lifts hold, the unit's as the
+// build's snapshot read it, in one transaction per build (R-REPO-081). A newer build that published first is the outcome unchanged, not an
+// error.
+func Publish(
+	ctx context.Context, pub items.Publisher, repo items.RepoRef, files []items.GeneratedFile, remove []repository.Cleaned, hold Hold, record Record,
+) (string, error) {
 	if pub == nil {
 		return indexbuild.OutcomeFailed, errors.New("indexjob: the publication port is not available on this replica")
 	}
@@ -53,7 +56,7 @@ func Publish(ctx context.Context, pub items.Publisher, repo items.RepoRef, files
 		if !applied {
 			return items.ErrSuperseded
 		}
-		return nil
+		return hold.Lift(ctx, tx, repo.ID)
 	})
 	switch {
 	case errors.Is(err, items.ErrSuperseded):

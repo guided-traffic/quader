@@ -6,6 +6,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/indexhold"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 )
 
@@ -29,6 +30,11 @@ type Store interface {
 	// Drop drops the rows of items whose files were removed for good in tx. In PostgreSQL the item's foreign key has taken them already;
 	// the call states it for every store.
 	Drop(ctx context.Context, tx formats.Tx, repoID int64, itemIDs []int64) error
+	// Left names the package files that left in tx: a restore's replay withholds the metadata of their roots until the next build published
+	// them (Q-ARCH-1534), the running system does nothing.
+	Left(ctx context.Context, tx formats.Tx, repoID int64, paths []string) error
+	// IndexHold reports whether a root's metadata are withheld.
+	indexhold.Port
 	// Trashed reads the row of an item in the trash, without its frames, in tx; Restore makes it live again.
 	Trashed(ctx context.Context, tx formats.Tx, repoID, itemID int64) (p rows.Package, found bool, err error)
 	Restore(ctx context.Context, tx formats.Tx, repoID, itemID int64) error

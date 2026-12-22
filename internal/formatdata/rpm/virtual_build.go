@@ -172,7 +172,7 @@ func (x *Indexer) buildVirtual(ctx context.Context, repo buildRepo, args indexjo
 		}
 		var me *memberError
 		if !errors.As(err, &me) || me.reason == ReasonMemberUnavailable {
-			// A member whose metadata do not read is a state its next change fixes; an upstream that could not be asked is retried.
+			// A member whose metadata do not read or are withheld is a state its next build fixes; an upstream that could not be asked is retried.
 			first = cmpOr(first, err)
 		}
 	}
@@ -237,7 +237,7 @@ func (vb *virtualBuild) root(ctx context.Context, repo buildRepo, d q.RpmDueRoot
 	if err != nil {
 		return indexbuild.OutcomeFailed, err
 	}
-	if inputsUnchanged(in.row, fp, full) {
+	if in.hold.Token == "" && inputsUnchanged(in.row, fp, full) {
 		return indexbuild.OutcomeUnchanged, x.Store.recordInputs(ctx, nil, repo.ref.ID, d.Root, fp)
 	}
 	readSeq := in.row.ChangeSeq
@@ -302,6 +302,14 @@ func (vb *virtualBuild) repoMD(ctx context.Context, m VirtualMember, root string
 	case "local":
 		if !slices.Contains(vb.published[m.ID], root) {
 			return nil, nil, false, nil
+		}
+		// A member's metadata a restore's replay withholds name a file that is gone: they are merged once the member's next build published,
+		// which queues this build again (Q-ARCH-1534).
+		if held, _, err := x.Store.IndexHold(ctx, m.ID, root); err != nil || held {
+			if held {
+				err = &memberError{reason: indexjob.ReasonMemberWithheld, member: m.Name, err: errors.New("its metadata are built again after a restore")}
+			}
+			return nil, nil, false, err
 		}
 		b, found, err := vb.readLocal(ctx, m, build.Under(root, build.RepoMD), maxRepoMDBytes)
 		return b, nil, found, err

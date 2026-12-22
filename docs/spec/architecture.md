@@ -3029,8 +3029,8 @@ func (v RangeVerdict) String() string
 // leaf package internal/servefacts: ServeKey{Kind, Package, Version} with the kinds ServeNPMLocal (the tombstone of a local
 // npm version), ServeNPMRemote (the facts of a remote npm tarball, ServeNPMRemoteFacts), ServeNuGetLocal (the version row
 // and the tombstone of a local NuGet version), ServeOCILocal (the manifest row and the withheld mark of a local OCI manifest,
-// Q-OCI-33), ServeOCILocalBlob (whether a local OCI blob is served, Q-OCI-278), ServeDebSuite (whether the index files of a
-// Debian suite wait for a build after a restore, Q-ARCH-1526) and ServeDebRemote (the SHA-256 and size the newest parsed index of a remote Debian
+// Q-OCI-33), ServeOCILocalBlob (whether a local OCI blob is served, Q-OCI-278), ServeIndexUnit (whether an index a job
+// builds waits for a build after a restore, Q-ARCH-1534) and ServeDebRemote (the SHA-256 and size the newest parsed index of a remote Debian
 // repository lists for a path, ServeDebRemoteFacts, Q-ARCH-381); ServeKind is the type of a kind. Every kind is the rows of one
 // statement the check ran before (NPMTombstoned, NPMRemoteTarballFacts, NuGetServeState). d hands out the format's data port: a key
 // may depend on what the port keeps in memory, never on a statement (OCI names a blob's rows only for an image name with a withheld
@@ -13009,13 +13009,14 @@ would add a statement to the hottest route.
 
 **Choice:** (a).
 
-Since [Q-ARCH-1526](#q-arch-1526--an-index-a-replay-left-behind-answers-503-until-its-build) `deb_local` is `deb_suite`: a replay withholds a suite's index files
-and no package file, and the key carries the suite.
+`deb_local` is gone: a replay withholds a suite's index files and no package file, and since
+[Q-ARCH-1534](#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index) the key of every format's index is
+`index_unit`, which carries the format's unit.
 
 **Rationale:** the key is the item's own path for both kinds, so the statement needs no parameter besides the kind; the mark and the
 entry are as current as the item. The development agent would revisit it if a third kind of the Debian format needed rows in the lookup.
 
-**Applied in the spec:** R-ARCH-008 (`ServeDebSuite`, `ServeDebRemote`, `ServeDebRemoteFacts`), R-ARCH-027. Code: `internal/servefacts`,
+**Applied in the spec:** R-ARCH-008 (`ServeIndexUnit`, `ServeDebRemote`, `ServeDebRemoteFacts`), R-ARCH-027. Code: `internal/servefacts`,
 `internal/meta/postgres/queries/files.sql` (`GetLiveItem`), `internal/items/item.go`, `internal/formats/hooks.go`,
 `internal/formats/deb/servecheck.go`.
 
@@ -19458,10 +19459,9 @@ with `Allow`. **Applied in the spec:** R-API-009, R-API-024, R-REPO-016 and the 
 ### Q-ARCH-1526 · An index a replay left behind answers 503 until its build
 
 Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-DEB) — selected from the options below; it stands until the
-owner objects. **Built** for Debian: `deb_suites.serve_from`
-([00342_deb_replay_index.sql](../../internal/meta/postgres/migrations/00342_deb_replay_index.sql)), `withhold` of
-[changes.go](../../internal/formatdata/deb/changes.go), `ServeCheck` of [servecheck.go](../../internal/formats/deb/servecheck.go).
-R-ARCH-012, [formats/debian.md](formats/debian.md) R-DEB-032.
+owner objects. Amended by [Q-ARCH-1534](#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index), which keeps the answer and moves the mark: a row of
+`index_holds` for the unit of every format whose index a job builds, in place of `deb_suites.serve_from`. R-ARCH-012,
+[formats/debian.md](formats/debian.md) R-DEB-032.
 
 Context: a job builds the index. After a replay moved files, the index a client gets is the backup's until a worker ran, and it names
 files the repository answers 404 for (18 to 21 in the measurement of
@@ -19470,25 +19470,69 @@ window lasts `deb.index_delay`; after a restore it lasts until the first worker 
 
 ```mermaid
 flowchart LR
-  R["replay takes a file<br/>out of a suite"] --> S["change_seq + 1<br/>serve_from = change_seq<br/>here and in every virtual repository above"]
-  S --> J["declared job deb-index,<br/>same transaction"]
-  S --> Q{"built_seq < serve_from?"}
-  Q -- yes --> U["index files of the suite: 503, Retry-After 5"]
-  Q -- "no: a build published" --> O["served"]
+  R["replay takes a file<br/>out of a suite"] --> S["row of index_holds<br/>here and in every virtual repository above"]
+  R --> J["declared job deb-index,<br/>same transaction"]
+  S --> Q{"row there?"}
+  J -- "the build that published<br/>deletes the row" --> Q
+  Q -- yes --> U["index files of the suite: 503"]
+  Q -- no --> O["served"]
 ```
 
 | Option | For | Against |
 |---|---|---|
-| (a) The suite names the change its index must hold before it is served (chosen) | Only the suites a file left; ends by itself with the build; one column, read with the item in the download's one statement; apt keeps its lists on a 503 and installs from the pool meanwhile | A suite that cannot be built (no usable key, H-622) is not served until an administrator acts |
+| (a) The suite names the change its index must hold before it is served (chosen) | Only the suites a file left; ends by itself with the build; one mark, read with the item in the download's one statement; apt keeps its lists on a 503 and installs from the pool meanwhile | A suite that cannot be built (no usable key, H-622) is not served until an administrator acts |
 | (b) The replay deletes the index items | No column | A 404 says that the suite does not exist, not that it comes back in a moment; the generation's rows disagree with the store |
 | (c) No index is served while a build is waiting | No column | Every upload of the running system would interrupt the service |
 | (d) The replay builds the indexes itself | No window | The command would need the signing keys and a build's memory and minutes |
 | (e) The window stays | Nothing to build | A client reads an index whose files are gone |
 
-**Choice:** (a). A virtual repository does not merge a member whose suite waits: its build ends with `member_unavailable`, and the member's
+**Choice:** (a). A virtual repository does not merge a member whose suite waits: its build ends with `member_withheld`, and the member's
 publication queues it again at once, not after `deb.virtual_index_interval`. A file that came back or changed only into a suite sets
-nothing: the old index is short of it, but names nothing that is gone. The other job-built indexes are
-[H-4710](#h-4710--the-index-of-an-rpm-or-alpine-repository-names-withheld-files-after-a-restore-until-its-build).
+nothing: the old index is short of it, but names nothing that is gone.
+
+### Q-ARCH-1534 · One table of withheld indexes serves every format that builds an index
+
+Status: **Decided by the development agent on 2026-12-22** (package INDEX-WAIT) — selected from the options below; it stands until the
+owner objects. Amends [Q-ARCH-1526](#q-arch-1526--an-index-a-replay-left-behind-answers-503-until-its-build) and the kinds of
+[Q-ARCH-381](#q-arch-381--the-item-lookup-reads-the-withheld-mark-of-a-debian-package-file-and-the-digest-a-debian-remotes-parsed-index-announces).
+**Built:** the table `index_holds` ([00343_index_holds.sql](../../internal/meta/postgres/migrations/00343_index_holds.sql)),
+`Raiser.Left` and `Publish` of [internal/formatdata/indexjob](../../internal/formatdata/indexjob/hold.go), `Check` of
+[internal/formats/indexhold](../../internal/formats/indexhold/indexhold.go), the archtest `CheckIndexesWithheld`
+([indexholds.go](../../internal/archtest/indexholds.go)). R-REPO-081, R-DEB-032, R-RPM-012, R-APK-009. Tests:
+`TestR_REPO_081_AWithheldIndexAnswers503AndSaysWhy`, `TestR_REPO_081_AFormatThatBuildsAnIndexWithholdsIt` (unit);
+`TestR_RPM_012_AfterARestoreNoIndexNamesAFileThatIsNotServed` (`rpmvirtual`),
+`TestR_APK_009_AfterARestoreNoIndexNamesAFileThatIsNotServed` (`apkvirtual`).
+
+Context: an RPM and an Alpine repository had the window Q-ARCH-1526 closed for Debian. Measured through `quader admin post-restore` on a
+copy of the database, a replay that deletes one package, brings one back and moves one to another folder, before a worker ran:
+
+| Packages an index lists and the repository answers 404 for | Local | Virtual above it |
+|---|---|---|
+| RPM, before / after | 2 / 0 | 2 / 0 |
+| Alpine, both indexes, before / after | 2 / 0 | 2 / 0 |
+
+No other format has the window, read from the code: every other index is rendered from rows on the request (Helm, CRAN, Hex, Maven,
+Composer, Cargo, pub, PyPI, NuGet, npm, Terraform, Ansible, Go, VS Code, Conan), written in the transaction of the change (a local Conda
+repository's shards), or built into a table a restore leaves empty (`conda_builds`, `rubygems_builds`), which the next request fills.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One table with a row per withheld unit, written by the frame every index build uses, deleted by the publication of the build that read it (chosen) | A format names its unit twice, where a file leaves and where a path is served; one branch in the item lookup for every format; empty in a running installation; the row holds why the build failed, so the answer can say it | A table more |
+| (b) Debian's column `serve_from` in each format's unit table | No new table | A column, two statements and a branch of the item lookup per format; a virtual repository's units need the same again |
+| (c) A check in each format against its own rows, whether every listed file is live | No mark at all | A statement that grows with the repository on every index request |
+| (d) The restore withholds every index of every repository | One line | Every client waits for every build after every restore, also where nothing left |
+
+**Choice:** (a). The parts:
+
+| Step | Rule |
+|---|---|
+| Withhold | Only a restore's replay, only for a unit a file **left**, in the entry's transaction: the local repository's unit and, for a format that stores the merged index of a virtual repository (Debian, RPM), the same unit of each virtual one above |
+| Refuse | `503` on every route that serves the stored index, `/files/` included; `Retry-After: 5`, or `60` while the repository has no usable signing key, which waits for a person. The message says which |
+| Lift | The build deletes the row whose token it read in its snapshot. A file that leaves later writes a new token, so that unit waits for the next build |
+| A virtual repository's build | does not merge a withheld member: the unit reads `member_withheld`, and the member's publication queues it again |
+| A new format | gets it with `indexjob.Raiser`; the archtest fails a format that raises units and withholds none |
+
+A new unit in the same replay is served as soon as it is built: it names nothing that is gone.
 
 ### Q-ARCH-1528 · A clients image's key takes its set's own rows and the code of the tar, and nothing of another set
 
@@ -19600,14 +19644,14 @@ account refuse the same value (H-4702).
 
 ## What this does not cover
 
-### H-4710 · The index of an RPM or Alpine repository names withheld files after a restore until its build
+### H-4716 · An index restored from a backup can name a file that was deleted just before the backup
 
-Component: the replay of a removal ([storage.md](storage.md) Q-STOR-792) and the index builds `rpm-index` and `apk-index`. Subject: the
-clients of an RPM or Alpine repository after a restore. The replay moves a package into the trash can and queues the build; until a worker
-has run it, the index of the backup names the package, whose file answers 404. **Live**, read from the code on 2026-12-22 (neither format
-has a check like [Q-ARCH-1526](#q-arch-1526--an-index-a-replay-left-behind-answers-503-until-its-build)), not measured. What makes it real: a restore
-and a client that reads between the start of the first `packages` replica and the first build. The client's install of that package fails;
-no withheld byte is served. It closes with the same column and check in both formats.
+Component: the index builds `deb-index`, `rpm-index` and `apk-index` and the hold of [Q-ARCH-1534](#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index).
+Subject: the clients of a Debian, RPM or Alpine repository after a restore. A backup taken after a file's deletion and before the build that
+followed it holds an index that still names the file. The journal's replay changes nothing there, because the file is already in the trash
+can, so nothing withholds the index. **Live**, read from the code on 2026-12-22, not measured. What makes it real: a deletion within
+`*.index_delay` (2 s by default) and the build before the snapshot, or a build that had been failing at the time. It ends with the full build
+every restore queues. The client's install of that package fails with 404; no withheld byte is served.
 
 ### H-1 · Format code runs in-process without isolation
 

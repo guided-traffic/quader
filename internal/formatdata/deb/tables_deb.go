@@ -41,6 +41,4 @@ func init() {
 	// repeats with different content (R-ARCH-009, R-BAK-022, R-DEB-032).
 	meta.RegisterRevisionColumn("deb_suites", "change_seq")
 	meta.RegisterRevisionColumn("deb_suites", "built_seq")
-	// The number a suite's generation must reach before its index files are served moves with the two it is compared with (Q-ARCH-1526).
-	meta.RegisterRevisionColumn("deb_suites", "serve_from")
 }

@@ -39,6 +39,7 @@ type buildRepo struct {
 type dirInput struct {
 	row  q.ApkDueDirsRow
 	pkgs []rows.Package
+	hold indexjob.Hold
 }
 
 // snapshot is what a build reads in one REPEATABLE READ transaction (R-APK-009): the directories due, their live rows and the database's
@@ -132,6 +133,10 @@ func (x *Indexer) snapshot(ctx context.Context, repoID int64, full bool) (snapsh
 		if err != nil {
 			return err
 		}
+		holds, err := indexjob.ReadHolds(ctx, tx, repoID)
+		if err != nil {
+			return err
+		}
 		due, err := qs.ApkDueDirs(ctx, q.ApkDueDirsParams{RepoID: repoID, Every: full})
 		if err != nil || len(due) == 0 {
 			return err
@@ -149,7 +154,7 @@ func (x *Indexer) snapshot(ctx context.Context, repoID int64, full bool) (snapsh
 			byDir[p.Dir] = append(byDir[p.Dir], packageOf(p))
 		}
 		for _, d := range due {
-			out.dirs = append(out.dirs, dirInput{row: d, pkgs: byDir[d.Dir]})
+			out.dirs = append(out.dirs, dirInput{row: d, pkgs: byDir[d.Dir], hold: indexjob.Hold{Unit: d.Dir, Token: holds[d.Dir]}})
 		}
 		now, err := qs.ApkDatabaseNow(ctx)
 		out.now = time.UnixMicro(now).UTC()
@@ -183,7 +188,7 @@ func (x *Indexer) buildDir(ctx context.Context, repo buildRepo, d dirInput, now 
 	pub := x.publisher()
 	v2, v3 := indexPaths(d.row.Dir)
 	if len(d.pkgs) == 0 {
-		return indexjob.Publish(ctx, pub, repo.ref, nil, []repository.Cleaned{{Path: v2}, {Path: v3}}, func(ctx context.Context, tx meta.Tx) (bool, error) {
+		return indexjob.Publish(ctx, pub, repo.ref, nil, []repository.Cleaned{{Path: v2}, {Path: v3}}, d.hold, func(ctx context.Context, tx meta.Tx) (bool, error) {
 			qs, err := txQueries(tx)
 			if err != nil {
 				return false, err
@@ -201,7 +206,7 @@ func (x *Indexer) buildDir(ctx context.Context, repo buildRepo, d dirInput, now 
 		indexjob.Generated(v2, ix.V2, dirindex.MediaV2, at),
 		indexjob.Generated(v3, ix.V3, dirindex.MediaV3, at),
 	}
-	outcome, err := indexjob.Publish(ctx, pub, repo.ref, files, nil, func(ctx context.Context, tx meta.Tx) (bool, error) {
+	outcome, err := indexjob.Publish(ctx, pub, repo.ref, files, nil, d.hold, func(ctx context.Context, tx meta.Tx) (bool, error) {
 		qs, err := txQueries(tx)
 		if err != nil {
 			return false, err

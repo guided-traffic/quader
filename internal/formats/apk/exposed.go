@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
 	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
+	"github.com/guided-traffic/quader/internal/formats/indexhold"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -27,7 +28,7 @@ import (
 // the endpoint's exposure fingerprint, so a build, a key change and a change of the rules each make a new one, and cut once per key in
 // flight on a replica (Q-ARCH-1360); nothing is stored and no job runs. A virtual repository's merge reads the view itself (vmerge.keep).
 //
-//	GET <dir>/APKINDEX.tar.gz, Packages.adb ─▶ read check ─▶ the published pair's items ─▶ kept cut, or: read, cut by the view, signed
+//	GET <dir>/APKINDEX.tar.gz, Packages.adb ─▶ read check ─▶ the published pair's items, 503 while withheld ─▶ kept cut, or: read, cut by the view, signed
 //	                                          ─▶ the asked file of the cut, its SHA-256 as ETag, dated as a merge (Q-APK-47)
 
 // exposedRenderVersion is part of a kept cut's key: a change of what the cut writes or of how it is kept raises it.
@@ -60,6 +61,10 @@ func (f *Format) serveExposedIndex(ctx context.Context, rq *formats.Request, w h
 			return err
 		}
 		if found && !it.Folder {
+			// The cut is made of the published pair, which no serve check guards here (Q-ARCH-1534).
+			if err := indexhold.Check(ctx, rq.Host, ID, it.Ref, ap.dir); err != nil {
+				return err
+			}
 			src[j] = &it
 		}
 	}

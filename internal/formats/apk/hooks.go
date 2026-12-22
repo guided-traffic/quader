@@ -199,7 +199,13 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 			return err
 		}
 	}
-	return markDirs(ctx, tx, st, e.Repo, dirsOf(groups))
+	dirs := dirsOf(groups)
+	if e.Repo.Class == formats.Local {
+		if err := st.DirsLeft(ctx, tx, e.Repo.ID, dirs); err != nil {
+			return err
+		}
+	}
+	return markDirs(ctx, tx, st, e.Repo, dirs)
 }
 
 // dropRows moves the rows of removed files to the trash with them, or drops the rows of files removed for good.

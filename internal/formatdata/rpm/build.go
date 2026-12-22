@@ -70,6 +70,7 @@ type rootInput struct {
 	docs  []build.Attached
 	gens  []indexbuild.Generation
 	now   time.Time
+	hold  indexjob.Hold
 	found bool
 }
 
@@ -312,6 +313,11 @@ func (x *Indexer) readRoot(ctx context.Context, repoID int64, root string, withR
 			return err
 		}
 		in.row, in.found = rs[0], true
+		holds, err := indexjob.ReadHolds(ctx, tx, repoID)
+		if err != nil {
+			return err
+		}
+		in.hold = indexjob.Hold{Unit: root, Token: holds[root]}
 		if withRows {
 			frames, err := qs.RpmRootFrames(ctx, q.RpmRootFramesParams{RepoID: repoID, Root: root})
 			if err != nil {
@@ -464,7 +470,7 @@ func (x *Indexer) publishRoot(
 	for _, k := range keys {
 		fps = append(fps, k.Fingerprint)
 	}
-	outcome, err := indexjob.Publish(ctx, pub, repo.ref, files, remove, func(ctx context.Context, tx meta.Tx) (bool, error) {
+	outcome, err := indexjob.Publish(ctx, pub, repo.ref, files, remove, in.hold, func(ctx context.Context, tx meta.Tx) (bool, error) {
 		qs, err := txQueries(tx)
 		if err != nil {
 			return false, err
@@ -534,7 +540,7 @@ func (x *Indexer) retireRoot(ctx context.Context, repo buildRepo, d q.RpmDueRoot
 	for i, p := range paths {
 		remove[i] = repository.Cleaned{Path: build.Under(d.Root, p)}
 	}
-	outcome, err = indexjob.Publish(ctx, pub, repo.ref, nil, remove, func(ctx context.Context, tx meta.Tx) (bool, error) {
+	outcome, err = indexjob.Publish(ctx, pub, repo.ref, nil, remove, in.hold, func(ctx context.Context, tx meta.Tx) (bool, error) {
 		qs, err := txQueries(tx)
 		if err != nil {
 			return false, err
