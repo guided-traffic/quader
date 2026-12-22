@@ -62,6 +62,25 @@ fi
 
 deploy/ui-dev/up.sh
 
+# Every screen and docs shot is of a quader without scanners (Q-ARCH-1064, Q-UI-2570): its files read "Malware unchecked", the dashboard
+# "Degraded", and the malware settings name no updater. A quader of the instance that runs with its scanners (`make ui-dev-backend`
+# starts them) scans the seed while the pass runs, so whether a picture or a snapshot shows the scan is a matter of when it was taken:
+# such a quader is refused, by its scan listener or a scanner that answers. UI_SCANNERS=1 accepts it for a pass of the renders, never
+# for the docs shots.
+scanners_asked="${UI_SCANNERS:-0}"
+if [ "$docs_shots" = 1 ] && [ "$scanners_asked" = 1 ]; then
+  echo "make docs-shots takes the shots of a quader without scanners: unset UI_SCANNERS" >&2
+  exit 1
+fi
+if [ "$scanners_asked" != 1 ] && curl -skf -o /dev/null "https://127.0.0.1:$UI_OPS_PORT/readyz"; then
+  for port in "$UI_SCAN_PORT" "$UI_VULN_PORT" "$UI_CLAMAV_PORT"; do
+    if (exec 3<> "/dev/tcp/127.0.0.1/$port") 2> /dev/null; then
+      echo "ui-renders: the quader of instance $UI_INSTANCE runs with its scanners (port $port answers); the renders and the docs shots are of a quader without them. Stop it (Ctrl-C where make ui-dev-backend runs), and this pass starts one, or start it with UI_SCANNERS=0 make ui-dev-backend" >&2
+      exit 1
+    fi
+  done
+fi
+
 started=()
 # A failed pass keeps the log of the quader it started, which the next pass would overwrite: compressed, named by the pass's end in UTC,
 # in .out/ui-renders-failed (outside .out/ui-renders, which a whole pass empties), the newest five kept. A request that waited is found in

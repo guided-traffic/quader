@@ -154,7 +154,9 @@ ages, a day beside a clock time one `<time>` so a shot does not change with the 
 have a letter among their hex digits, unlike a size in bytes, token hints, the instance's ports; with `maskNumbers` every number, and
 `comparable` leaves a finding's "EPSS n%" out of the comparison, because findings of one severity stand in the order their scans wrote
 them, another on each machine, and only the advisories with a CVE have a probability); what a shot shows must not depend on
-the screens rendered before it or on the instance's age, so a state it needs is the seed's own, written by the global setup (the
+the screens rendered before it, on the instance's scanners (a quader that runs them is refused,
+[Q-UI-2570](../spec/api-and-ui.md#q-ui-2570--the-renders-and-the-docs-shots-are-of-a-quader-without-scanners-one-with-them-is-refused))
+or on the instance's age, so a state it needs is the seed's own, written by the global setup (the
 backup runs of `backups.ts`, for example) and written again when a reused instance drifted from it (the cleanup rules of
 `cleanup.ts`, Q-UI-2129), never left by another screen's walk. Nor may it depend on the run's pace:
 the snapshot is read once the screen stands still (`settle`: the app's first navigation ended, no call open), and a region that shows

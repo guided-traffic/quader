@@ -674,6 +674,12 @@ server it finds running keeps its own watch). Then Playwright with
    (`file-details-remembered`). A screen whose lists keep the form of a table from 1,024 px on whatever they hold names them in
    `tables` (a selector inside `main`; the signatures' screens, Q-UI-969; the audit log, the findings, the malware finds, the rules of the download limits and a version's files, Q-UI-997 to Q-UI-1002): one that stands as blocks there is the finding `stacked` (every format's table of versions, `versionList`; `package-nuget-widest-row` with the widest German row; every list of packages, `packageList`, `repositoryItems` of [descriptions.ts](../../web/e2e/renders/descriptions.ts) and the search's `searchHits`, Q-UI-1702). An allowed finding may carry a bound (`atMost`, the most px its measurement may say): the exemption of a code block ends at 4,000 px, so a block of a value no page should print whole fails its screen (Q-UI-995).
 
+   **A quader without scanners.** Every screen and docs shot is of a quader that runs no scanner (`UI_SCANNERS=0`, the one
+   `renders.sh` starts): the seed's files read "Malware unchecked", the dashboard **Degraded**. A quader of the instance found running
+   with its scanners (`make ui-dev-backend`) scans the seed during the pass, so `renders.sh` refuses it when its scan listener or a
+   scanner answers on the instance's port; `UI_SCANNERS=1` accepts it for the renders, never for `make docs-shots`
+   ([Q-UI-2570](../spec/api-and-ui.md#q-ui-2570--the-renders-and-the-docs-shots-are-of-a-quader-without-scanners-one-with-them-is-refused)).
+
    **No render reaches the internet** ([Q-UI-2149](../spec/api-and-ui.md#q-ui-2149--no-render-reaches-the-internet-and-a-pass-whose-quader-asked-a-host-outside-the-machine-fails)).
    A public remote is online after the seed, so a call of its tab Upstream that no walk answers went to the public registry, and the
    screen failed only when that registry was slow (`repository-ansible-upstream-readme`, a 504 after 36 s). Once the screens are rendered,

@@ -46819,6 +46819,27 @@ was no break. A plain user, without the select column, needed 662 and kept the t
 
 **Choice:** (a). **Applied in the spec:** R-UI-174.
 
+### Q-UI-2570 · The renders and the docs shots are of a quader without scanners; one with them is refused
+
+Status: **Decided by the development agent on 2026-12-22** (package RENDER-FIX) — selected from the options below; it stands until the
+owner objects. Built: [renders.sh](../../deploy/ui-dev/renders.sh). No test added; the rule is in [manual.md](../developer/manual.md#illustrations) and [web-ui.md](../developer/web-ui.md).
+
+Context: a render pass and `make docs-shots` start a quader without scanners (`UI_SCANNERS=0`,
+[Q-ARCH-1064](architecture.md#q-arch-1064--the-ui-development-profile-runs-the-image-scanner-beside-the-backend)), and the committed shots
+show what it shows: "Malware unchecked" on the seed's npm files, **Degraded** on the dashboard, no malware updater. A pass that finds a quader
+of its instance running uses it, and `make ui-dev-backend` starts one with every scanner. Against such a quader RENDER-TOOLS' pass found ten
+docs shots stale (a file "No malware, under …'s signatures", "All roles ready", eight scanner replicas for six) and `admin-settings-malware`
+stopped where it expects no updater; how many files a shot shows scanned depends on when the scanner reached them.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `renders.sh` refuses a running quader of its instance whose scan listener, image scanner or malware scanner answers on the instance's port, and says how to start one without them; `UI_SCANNERS=1` accepts it for the renders, never for the docs shots (chosen)** | One state for every screen and shot, as CI's; nothing masked, so a real change of those texts still fails its shot; three port checks | A developer stops the quader that runs with scanners before a pass |
+| (b) Mask the malware marks, the health words and the scanners' counts in `ariaOf` | No stop | Masks over at least ten shots hide real changes of those texts; the pictures still show the scan; `admin-settings-malware` still stops |
+| (c) The seed writes a verdict for each file | The files agree | The dashboard, the system status and the advisory sources still differ |
+| (d) `renders.sh` stops the quader it found and starts its own | No stop by hand | It stops a process it did not start, someone's foreground `serve.sh` |
+
+**Choice:** (a). The committed shots are of that state already: none is taken again.
+
 ### Q-UI-2572 · The setting is the deployment target in every text a reader meets
 
 Status: **Decided by the development agent on 2026-12-22** in building package POLISH-1 — selected from the options below; it stands
