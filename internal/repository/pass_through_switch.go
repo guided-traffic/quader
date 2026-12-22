@@ -54,7 +54,7 @@ func passesThrough(d *Document) bool {
 // passThroughUnderSwitch is the refusal under the installation's switch, in the words of the repository's own gate (Q-REPO-595).
 func passThroughUnderSwitch(v *validation, onlyChecked bool) {
 	if onlyChecked {
-		v.add("/remote/cache/storeArtifacts", errs.CodeNotApplicable,
+		v.add("/remote/cache/storeArtifacts", errs.ReasonNotForKind,
 			"the installation lets only checked artifacts be downloaded, and an artifact that is passed through is never stored to be checked")
 	}
 }

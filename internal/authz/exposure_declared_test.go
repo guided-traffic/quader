@@ -38,13 +38,13 @@ func TestR_EP_012_ARuleExposesAClassTheFormatExposesWholeWithoutNarrowing(t *tes
 	pointers := func(ps []ProblemField) []string {
 		var out []string
 		for _, p := range ps {
-			out = append(out, p.Pointer+" "+p.Code)
+			out = append(out, p.Pointer+" "+p.Rule())
 		}
 		return out
 	}
 	t.Run("a remote's rule that narrows is refused, every narrowing dimension named with the reason", func(t *testing.T) {
 		ps := s.validateWhole(narrowing, "rpmish", repository.Remote, "/rule")
-		if got, want := pointers(ps), []string{"/rule/packages dimension_not_supported", "/rule/versions dimension_not_supported"}; !slices.Equal(got, want) {
+		if got, want := pointers(ps), []string{"/rule/packages not_for_kind", "/rule/versions not_for_kind"}; !slices.Equal(got, want) {
 			t.Fatalf("%v, want %v", got, want)
 		}
 		for _, p := range ps {
@@ -55,7 +55,7 @@ func TestR_EP_012_ARuleExposesAClassTheFormatExposesWholeWithoutNarrowing(t *tes
 	})
 	t.Run("a range alone narrows too", func(t *testing.T) {
 		in := ExposureRuleInput{Name: "r", Versions: VersionLists{Range: ptr(">=1.0.0")}}
-		if got := pointers(s.validateWhole(in, "rpmish", repository.Remote, "")); !slices.Equal(got, []string{"/versions " + errs.CodeDimensionNotSupported}) {
+		if got := pointers(s.validateWhole(in, "rpmish", repository.Remote, "")); !slices.Equal(got, []string{"/versions " + errs.ReasonNotForKind.String()}) {
 			t.Fatalf("%v", got)
 		}
 	})

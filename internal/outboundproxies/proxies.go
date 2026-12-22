@@ -111,8 +111,9 @@ type passwordWrite struct {
 // fields collects the field errors of one write.
 type fields []errs.FieldError
 
-func (f *fields) add(ptr, code, detail string) {
-	*f = append(*f, errs.FieldError{Pointer: ptr, Code: code, Detail: detail})
+// add collects an entry of invalid_value: the value breaks the rule reason names, detail says how in English.
+func (f *fields) add(ptr string, reason errs.Reason, detail string) {
+	*f = append(*f, errs.InvalidValue(ptr, reason, detail))
 }
 
 // put adds an entry a constructor of errs made, with the parameters a screen words it with (R-API-009).
@@ -169,7 +170,7 @@ func resolve(name, rawURL, username string, pw passwordWrite, bypass, defaults [
 	}
 	switch {
 	case len(username) > maxUsername:
-		f.add("/username", "too_long", "is at most "+strconv.Itoa(maxUsername)+" characters")
+		f.put(errs.AtMost("/username", maxUsername, errs.UnitCharacters))
 	case strings.ContainsAny(username, ":\r\n\x00"):
 		f.put(errs.InvalidValue("/username", errs.ReasonHeaderValue, "holds no colon, line break or NUL: it travels in a Basic Proxy-Authorization header"))
 	}
@@ -187,31 +188,31 @@ func resolve(name, rawURL, username string, pw passwordWrite, bypass, defaults [
 func checkPassword(f *fields, pw passwordWrite, u *url.URL, cur *Proxy) {
 	switch {
 	case pw.value != nil && pw.ref != nil:
-		f.add("/password", "invalid_secret", "give either value or secretRef, not both")
+		f.add("/password", errs.ReasonSecret, "give either value or secretRef, not both")
 	case pw.value != nil:
 		v := pw.value.Reveal()
 		switch {
 		case v == "":
-			f.add("/password/value", "invalid_secret", "must not be empty")
+			f.put(errs.Required("/password/value", "must not be empty"))
 		case len(v) > maxPassword:
 			f.put(errs.AtMost("/password/value", maxPassword, errs.UnitBytes))
 		case strings.ContainsAny(v, "\r\n\x00"):
-			f.add("/password/value", "invalid_secret", "must not contain line breaks or NUL: it travels in a request header")
+			f.add("/password/value", errs.ReasonHeaderValue, "must not contain line breaks or NUL: it travels in a request header")
 		}
 	case pw.ref != nil:
 		if why := pw.ref.Valid(); why != "" {
-			f.add("/password/secretRef", "invalid_secret", why)
+			f.add("/password/secretRef", errs.ReasonSecret, why)
 		} else if u != nil && !pw.ref.BindsHost(u.Hostname()) {
-			f.add("/password/secretRef", "invalid_secret", "the reference "+pw.ref.File+" is bound to the domain "+pw.ref.Domain()+
+			f.add("/password/secretRef", errs.ReasonCredentialHost, "the reference "+pw.ref.File+" is bound to the domain "+pw.ref.Domain()+
 				" by its folder and goes only to that host or one below it; the proxy host "+u.Hostname()+" is neither")
 		}
 	case pw.keep && cur != nil && u != nil && cur.Password.Set:
 		if old, why := ParseURL(cur.URL); why == "" && !strings.EqualFold(old.Hostname(), u.Hostname()) {
-			f.add("/password", errs.CodeSecretValueRequired, "the stored password was given for the host "+old.Hostname()+
+			f.add("/password", errs.ReasonValueNeeded, "the stored password was given for the host "+old.Hostname()+
 				"; give it again for "+u.Hostname()+", or remove it")
 		}
 	case pw.keep && cur != nil && u != nil && cur.Password.Ref != nil && !cur.Password.Ref.BindsHost(u.Hostname()):
-		f.add("/password/secretRef", "invalid_secret", "the stored reference "+cur.Password.Ref.File+" is bound to the domain "+
+		f.add("/password/secretRef", errs.ReasonCredentialHost, "the stored reference "+cur.Password.Ref.File+" is bound to the domain "+
 			cur.Password.Ref.Domain()+" by its folder; the proxy host "+u.Hostname()+" is outside it")
 	}
 }
@@ -219,14 +220,14 @@ func checkPassword(f *fields, pw passwordWrite, u *url.URL, cur *Proxy) {
 // checkBypass returns the patterns in lower case, once each, in the order given.
 func checkBypass(f *fields, in []string) []string {
 	if len(in) > MaxBypassHosts {
-		f.add("/bypassHosts", "too_many", "at most "+strconv.Itoa(MaxBypassHosts)+" patterns")
+		f.put(errs.AtMost("/bypassHosts", MaxBypassHosts, errs.UnitEntries))
 	}
 	out := make([]string, 0, len(in))
 	for i, raw := range in {
 		p := strings.ToLower(strings.TrimSpace(raw))
 		_, err := path.Match(p, "")
 		if !bypassPattern.MatchString(p) || err != nil {
-			f.add("/bypassHosts/"+strconv.Itoa(i), "invalid_pattern",
+			f.add("/bypassHosts/"+strconv.Itoa(i), errs.ReasonHost,
 				"is a host name or address, with * and ? as wildcards (*.corp.example), at most 253 characters")
 			continue
 		}

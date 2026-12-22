@@ -43,7 +43,7 @@ func (r *ExplainResolver) Principal(ctx context.Context, ref authz.Ref) (authz.W
 	switch {
 	case errors.Is(err, principal.ErrNotFound):
 		return authz.Who{}, errs.E(errs.Invalid, errs.CodeValidation, "The principal does not exist.",
-			errs.WithFields(errs.FieldError{Pointer: "/principal", Code: errs.CodeUnknownPrincipal, Detail: fmt.Sprintf("no principal %s exists", ref)}))
+			errs.WithFields(errs.InvalidValue("/principal", errs.ReasonUnknown, fmt.Sprintf("no principal %s exists", ref))))
 	case err != nil:
 		return authz.Who{}, unavailable(err)
 	}

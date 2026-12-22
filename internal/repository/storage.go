@@ -14,7 +14,7 @@ import (
 
 // The member storage of a document (storage.md R-STOR-014, Q-STOR-283): a closed object with maxUploadSize (R-STOR-004),
 // quota (R-STOR-029) and downloadLinks, the repository's opt-out of the delivery by signed links of the object store. Any other
-// member is invalid_document at its pointer, so no setting is accepted and ignored. quota is taken where quota.TakesQuota says (a
+// member is refused as unknown_member at its pointer, so no setting is accepted and ignored. quota is taken where quota.TakesQuota says (a
 // local repository) and is not_applicable on any other class; it is at least quota.MinBytes. downloadLinks is taken on every class of a format with a
 // route whose clients all check a digest (catalog.Entry.ClientDigest, R-STOR-071) and is not_applicable on any other; an absent
 // member is the default true, and false only takes away (Q-STOR-282).
@@ -53,7 +53,7 @@ func validateStorage(v *validation, info catalog.Entry, d *Document) {
 			n, err := strconv.ParseInt(string(raw), 10, 64)
 			switch {
 			case !quota.TakesQuota(string(d.Class)):
-				v.add("/storage/quota", errs.CodeNotApplicable, fmt.Sprintf(
+				v.add("/storage/quota", errs.ReasonNotForKind, fmt.Sprintf(
 					"a %s repository takes no storage quota of its own: the quota of its project bounds what it holds (R-STOR-029)", d.Class))
 			case err != nil:
 				v.put(errs.InvalidValue("/storage/quota", errs.ReasonNumber, "is a whole number of bytes"))
@@ -65,14 +65,14 @@ func validateStorage(v *validation, info catalog.Entry, d *Document) {
 			case !bytes.Equal(raw, []byte("true")) && !bytes.Equal(raw, []byte("false")):
 				v.put(errs.NotOneOf("/storage/downloadLinks", "true", "false"))
 			case !info.ClientDigest:
-				v.add("/storage/downloadLinks", errs.CodeNotApplicable, fmt.Sprintf(
+				v.add("/storage/downloadLinks", errs.ReasonNotForKind, fmt.Sprintf(
 					"not every client of the %s format checks the bytes it downloads against a digest, so none of its downloads is ever handed to a signed link (R-STOR-071)", info.ID))
 			}
 		case "presignedDownloads":
-			v.add("/storage/presignedDownloads", errs.CodeInvalidDocument,
+			v.add("/storage/presignedDownloads", errs.ReasonUnknownMember,
 				"is no member of storage: the delivery by signed links is the installation's switch, and a repository opts out with storage.downloadLinks: false (R-STOR-014)")
 		default:
-			v.add("/storage/"+k, errs.CodeInvalidDocument, "is no member of storage, which holds maxUploadSize, quota and downloadLinks (R-STOR-014)")
+			v.add("/storage/"+k, errs.ReasonUnknownMember, "is no member of storage, which holds maxUploadSize, quota and downloadLinks (R-STOR-014)")
 		}
 	}
 }

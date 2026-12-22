@@ -862,7 +862,7 @@ Priority: **MVP** · Covers: BEYOND-030
     `anonymous`;
   - `every` kind: the instance's `every` rule of that kind.
 - **At write time** a capped rule whose figures exceed the cap answers 422 `limit_above_maximum` with the figures, their requested
-  values and their caps in `errors[]` (each entry carries the cap as the member `cap`, in the figure's unit, [api-and-ui.md](api-and-ui.md)
+  values and their caps in `errors[]` (each entry is `out_of_range` and carries the cap as its `max`, in the figure's unit, [api-and-ui.md](api-and-ui.md)
   Q-API-352), and is not stored.
 - **At evaluation time** the clamp is applied again with the current instance rules and maximum
   ([Q-LIM-17](#q-lim-17--an-owners-rule-is-clamped-per-figure-when-it-is-evaluated-not-rewritten)). When an instance administrator
@@ -1777,7 +1777,7 @@ a Bastion reports its usage and its state on the channel of its download events.
   are [Q-LIM-308](#q-lim-308--a-bastions-usage-report-is-bounded-per-batch-and-folds-the-rest-into-an-overflow-row). *Added on
   2026-11-30 (the security pass's D1):* a count of a row or an overflow row above what one Bastion can count in one bucket, 2^32
   requests, refusals, upstream requests, limit events or subjects and 2^44 bytes (14 million requests and about 470 Gbit/s for five
-  minutes), refuses the batch whole, `422` `too_large` at the member, and nothing of it is stored
+  minutes), refuses the batch whole, `422` `out_of_range` at the member, and nothing of it is stored
   (`TestR_LIM_045_AUsageCountNoBucketCanHoldRefusesTheBatch`).
 - **Whose address** (*added on 2026-11-30*, the security pass's D2): an anonymous row's address counts only when the batch came from
   the registration's networks; from any other address every anonymous row is the usage of the address the batch came from, as the

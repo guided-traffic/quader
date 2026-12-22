@@ -10397,7 +10397,7 @@ import the format contract (edge). The management API refused a member named aft
 `additionalProperties: false` (a misspelt setting would be dropped silently, R-REPO-008). A property may carry `x-quader-classes`, the classes it applies to, at any depth of the
 schema (npm's `audit.providerURL` applies to remote and virtual repositories only): the service reports a setting of another class as `not_applicable`, the way R-REPO-004 treats the
 class sections. A property with an `enum` may carry `x-quader-enum-classes`, the classes a value applies to (npm's `audit.mode` `forward`, which needs an upstream): the service reports
-that value for another class as `not_applicable`, and the settings form does not offer it ([api-and-ui.md](api-and-ui.md) Q-UI-970). A violation is a field error at `/<format>/<json pointer>`, `invalid_value`; the list answers 422 `validation_failed`.
+that value for another class as `invalid_value` with the reason `not_for_kind`, and the settings form does not offer it ([api-and-ui.md](api-and-ui.md) Q-UI-970). A violation is a field error at `/<format>/<json pointer>`, `invalid_value` with the reason of the rule; the list answers 422 `validation_failed`.
 `GET /api/v1/formats` serves the schema as `settingsSchema` (null for a format without settings). A property with an `enum` carries `x-quader-enum-titles`, the label of each value
 that the settings form shows; validation ignores it ([api-and-ui.md](api-and-ui.md) R-UI-088, Q-UI-79).
 
@@ -11534,7 +11534,7 @@ holds the details and the test plan.
 
 The contract wave's shared pieces change only with a note to the other packages: the leaf `internal/mirror/discover` (part of the
 frozen format contract, ADR-152), the typed rate-limit outcome, the fetch priority, the members `remote.mode` and `remote.mirror`
-with their validation and the error codes `mirror_unbounded` and `mirror_restricted`, the OpenAPI schemas `RemoteSettings` and
+with their validation and the error codes `mirror_unbounded` and `admin_only`, the OpenAPI schemas `RemoteSettings` and
 `MirrorSettings`, and the names of the kinds and the queue `mirror`.
 
 **Rationale:** the layers already separate the four concerns, and the contract wave puts every type two packages share in one
@@ -18573,10 +18573,11 @@ Hex's search finds a package by a part of its name in the upstream's signed list
 
 Status: **Decided by the development agent on 2026-12-21** (package SETTING-WORDS) — selected from the options below; it stands until the
 owner objects. Built: [fields.go](../../internal/errs/fields.go) (`Required`, `NotOneOf`, `Between`, `AtMost`, `AtLeast`, `Duplicate`,
-`InvalidValue`, the closed lists `Units` and `Reasons`); the enums `FieldCode`, `FieldUnit`, `FieldReason` of `api/openapi.yaml`
+`InvalidValue`, `Refused`, the closed lists `Units` and `Reasons`); the enums `FieldCode`, `FieldUnit`, `FieldReason` of `api/openapi.yaml`
 ([ADR-906](../decisions.md#adr-906--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it)). Tests:
 `TestR_API_009_AFieldErrorCarriesWhatAScreenWordsIt`, `TestR_API_009_TheReasonsAndUnitsAreListedOnce`,
-`TestR_API_009_EveryFieldRefusalIsMadeByItsConstructor` (the census), `TestR_API_009_TheFieldWordsOfTheAPIAreTheCodes`.
+`TestR_API_009_EveryFieldRefusalIsMadeByItsConstructor` (the census), `TestR_API_009_EveryRefusalHasTheScreensWords` (the census of
+the refusals' own codes against the screens' sentences), `TestR_API_009_TheFieldWordsOfTheAPIAreTheCodes`.
 
 Context: about 300 sites answered `invalid_value`, `required`, `out_of_range` or `duplicate` with an English `detail` only, which the
 screen had to show as it was ([Q-UI-2557](api-and-ui.md#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do)).
@@ -18588,7 +18589,11 @@ screen had to show as it was ([Q-UI-2557](api-and-ui.md#q-ui-2557--a-refused-fie
 | (c) One code per setting and rule | Exact words | Hundreds of codes |
 
 **Choice:** (a). A format's settings schema answers through `catalog.SettingRule`, which the repository model turns into these entries;
-an unknown member is `invalid_document`. Codes of their own (`invalid_pattern`, `too_long`, …) stay as they are.
+an unknown member is the reason `unknown_member`. Every field code of its own became one of the five (2026-12-22): `too_long` and
+`invalid_limit` are `out_of_range`, `invalid_key` and `immutable` the reasons `key` and `fixed_value`, `not_applicable` the reason
+`not_for_kind`, and so on. A rule the contract names by its own code (`principal_not_allowed`, `invalid_certificate`, a CI mapping's
+named rules) is `invalid_value` with the reason `refused` and the code in the member `problem`, which the screen words as that problem
+and which a test holds to a sentence of the screens; the code also stands at the top where it is the one violation.
 **Applied in the spec:** R-API-009.
 
 ### Q-ARCH-1475 · An internal error may show a sentence its caller wrote for the client

@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/ci/reason"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
@@ -43,8 +44,8 @@ func mappingViolation(fields []errs.FieldError) error {
 		detail = fmt.Sprintf("%d fields are invalid.", len(fields))
 	}
 	for _, f := range fields {
-		if slices.Contains(namedMappingCodes(), f.Code) {
-			code, detail = f.Code, f.Detail
+		if f.Answers() != "" {
+			code, detail = f.Answers(), f.Detail
 			break
 		}
 	}
@@ -55,9 +56,25 @@ func mappingViolation(fields []errs.FieldError) error {
 func fieldOfCheck(err error) []errs.FieldError {
 	var ce *claims.Error
 	if errors.As(err, &ce) {
-		return []errs.FieldError{{Pointer: ce.Pointer, Code: string(ce.Reason), Detail: ce.Detail}}
+		return []errs.FieldError{FieldOfClaims(ce)}
 	}
 	return nil
+}
+
+// FieldOfClaims is the entry of the claim engine's refusal: a pattern or a value that does not read is the entry of its rule; a rule that the
+// specification names by its code (namedMappingCodes) answers with it at the top; any other refusal of the engine is the member
+// refused with the engine's code, which a screen words as that problem.
+func FieldOfClaims(ce *claims.Error) errs.FieldError {
+	switch ce.Reason {
+	case reason.InvalidPattern:
+		return errs.InvalidValue(ce.Pointer, errs.ReasonPattern, ce.Detail)
+	case reason.InvalidValue:
+		return errs.InvalidValue(ce.Pointer, errs.ReasonSyntax, ce.Detail)
+	}
+	if slices.Contains(namedMappingCodes(), string(ce.Reason)) {
+		return named(ce.Pointer, ce.Reason, ce.Detail)
+	}
+	return errs.Refused(ce.Pointer, string(ce.Reason), ce.Detail)
 }
 
 // maxMappingPriority is the largest priority (R-CI-009).
@@ -69,13 +86,13 @@ const maxMappingPriority = 1000000
 func (s *MappingService) shapeFields(in MappingInput) []errs.FieldError {
 	var fe []errs.FieldError
 	if !issuerNamePattern.MatchString(in.Name) {
-		fe = append(fe, field("/name", "invalid_name", "The name matches ^[a-z0-9][a-z0-9._-]{1,63}$."))
+		fe = append(fe, field("/name", errs.ReasonName, "The name matches ^[a-z0-9][a-z0-9._-]{1,63}$."))
 	}
 	if in.Priority < 1 || in.Priority > maxMappingPriority {
 		fe = append(fe, errs.Between("/priority", 1, maxMappingPriority, errs.UnitNumber))
 	}
 	if utf8.RuneCountInString(in.Description) > maxDescription {
-		fe = append(fe, field("/description", "invalid_description", "The description has at most 1024 characters."))
+		fe = append(fe, errs.AtMost("/description", 1024, errs.UnitCharacters))
 	}
 	fe = append(fe, labelFields(in.Labels)...)
 	if in.MaxTTLSeconds != nil {
@@ -100,11 +117,11 @@ const (
 // labelFields refuses labels beyond their bounds: at most 16 entries, each key and text 1 to 256 characters.
 func labelFields(labels map[string]string) []errs.FieldError {
 	if len(labels) > maxLabels {
-		return []errs.FieldError{field("/labels", "invalid_labels", fmt.Sprintf("A mapping has at most %d labels.", maxLabels))}
+		return []errs.FieldError{errs.AtMost("/labels", maxLabels, errs.UnitEntries)}
 	}
 	for k, v := range labels {
 		if n, m := utf8.RuneCountInString(k), utf8.RuneCountInString(v); n < 1 || n > maxLabelLength || m < 1 || m > maxLabelLength {
-			return []errs.FieldError{field("/labels", "invalid_labels",
+			return []errs.FieldError{errs.Between("/labels", 1, maxLabelLength, errs.UnitCharacters).Saying(
 				fmt.Sprintf("A label's value and text have 1 to %d characters each.", maxLabelLength))}
 		}
 	}

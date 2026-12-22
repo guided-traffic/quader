@@ -244,7 +244,7 @@ describe('Virtual repository member editor (R-UI-022)', () => {
   it('R-UI-022 a cycle or any refusal the server points at a member is shown on that member', async () => {
     const failure = new ApiError(
       422,
-      { code: 'validation_failed', errors: [{ pointer: '/virtual/members/1', code: 'invalid_member', detail: 'npm-team would create a cycle.' }] },
+      { code: 'validation_failed', errors: [{ pointer: '/virtual/members/1', code: 'invalid_value', reason: 'nesting', detail: 'npm-team would create a cycle.' }] },
       null,
     );
     const { root } = await render({ members: ['npm-local', 'npm-team'], failure });

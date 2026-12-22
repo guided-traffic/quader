@@ -100,18 +100,22 @@ MoveRepository(ctx context.Context, actor authz.Subject, from qname.Repo, toProj
 
 All in [codes.go](../../internal/errs/codes.go).
 
-| Code | Status | Where |
+A refusal of one field is `422 validation_failed` with an `invalid_value` (or `not_one_of`) entry whose `reason` names the rule
+([R-API-009](../spec/api-and-ui.md#r-api-009--errors-as-problem-details)); the problem codes stand at the top.
+
+| Code or reason | Status | Where |
 |---|---|---|
-| `principal_not_allowed` | 422 field at `/principalRef` | a member that is not a user or a group, an auto-join group, a Bastion registration |
+| reason `not_a_member` | 422 field at `/principalRef` | a member that is not a user or a group: a service account, a CI mapping, a Bastion registration, `anonymous`, `authenticated` |
+| reason `auto_join` | 422 field at `/principalRef`, or at `/entries/<i>/principal` of a project policy | an auto-join group, which every user is in |
 | `repository_in_use` | 409, member `references: [{kind, name}]` | a move while something of the source project names the repository, or a virtual repository with members or a deployment target; a restricted move while a key selector of a global policy names it (`global_policy`) |
 | `already_exists` | 409 | a project key that exists; a move into a project that holds the key (also by a repository being deleted); a policy name that exists in its project or instance-wide |
 | `project_not_empty` | 409 | delete of a project with repositories (any lifecycle), service accounts or CI mappings of its tier |
-| `unknown_repository` | 422 field | a key selector that names no repository (in a project policy: of the project) |
-| `invalid_pattern` | 422 field | a selector of the wrong context (a bare key in a global policy or an exposure rule, a `/` in a project policy) or of no grammar |
-| `unknown_project` | 422 field | a policy of a project that does not exist (also one deleted between the lookup and the insert) |
-| `principal_outside_project` | 422 field | a project service account in a global policy or another project's policy; `anonymous`, `authenticated` or an auto-join group in a project policy |
-| `invalid_principal` | 422 field at `/principalRef` | a member reference that does not parse |
-| `invalid_role` | 422 field at `/role` | a role that is none of the four |
+| reason `unknown` | 422 field | a key selector that names no repository (in a project policy: of the project) |
+| reason `pattern` | 422 field | a selector of the wrong context (a bare key in a global policy or an exposure rule, a `/` in a project policy) or of no grammar |
+| reason `unknown` | 422 field at `/project` | a policy of a project that does not exist (also one deleted between the lookup and the insert) |
+| reason `outside_project` | 422 field | a project service account in a global policy or another project's policy |
+| reason `principal` | 422 field at `/principalRef` | a member reference that does not parse |
+| `not_one_of` | 422 field at `/role` | a role that is none of the four |
 
 ### Audit events
 

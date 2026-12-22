@@ -91,8 +91,8 @@ func TestR_REPO_075_TheSwitchOfClamAVDefinitionUpdates(t *testing.T) {
 	t.Run("R-CLAMAV-001 no repository of the format clamav is created", func(t *testing.T) {
 		f := f.at(t)
 		r := f.do(f.admin, "POST", "/api/v1/projects/web/repositories", map[string]any{"key": "defs", "class": "local", "format": "clamav"})
-		wantStatus(t, r, 422, "format_system_only")
-		if !hasField(t, r, "/format", "format_system_only") {
+		wantStatus(t, r, 422, "system_only")
+		if !hasField(t, r, "/format", "system_only") {
 			t.Fatalf("%s", r.Body)
 		}
 		f2 := f.do(f.admin, "GET", "/api/v1/formats", nil)

@@ -87,7 +87,7 @@ func TestR_BAS_114_AForwardReadsATextOfTheInstallationOnlyWhereTheErrorVouchesFo
 		{"500", E(Internal, CodeInternal, "the replica r-7 lost its database"), DetailInternal, ""},
 		{"500 whose sentence its own callers read", E(Internal, CodeBlobUnreadable, "Every stored copy of this file is damaged in Quader's storage.", WithShownDetail()), DetailInternal, ""},
 		{"501", E(NotImplemented, CodeNotImplemented, "web/npm-remote forwards no audit"), DetailNotServedHere, ""},
-		{"502 with field errors", E(UpstreamFailed, "deb_upstream_signature_invalid", "not signed", WithFields(FieldError{Pointer: "/key", Code: "revoked", Detail: "the key ABCD is revoked"})), DetailBadGateway, ""},
+		{"502 with field errors", E(UpstreamFailed, "deb_upstream_signature_invalid", "not signed", WithFields(InvalidValue("/key", ReasonRefused, "the key ABCD is revoked"))), DetailBadGateway, ""},
 		{"503", E(Unavailable, CodeUnavailable, "The files service is not available on this replica."), DetailUnavailable, ""},
 		{"504", E(UpstreamTimeout, CodeDatabaseTimeout, "The database did not answer."), DetailGatewayTimeout, ""},
 		{"a 503 that vouches for its text", E(Unavailable, CodeMalwareCheckPending, "Quader is checking a.tgz for malware.", WithForwardDetail("Quader is checking a.tgz for malware.")), "Quader is checking a.tgz for malware.", ""},

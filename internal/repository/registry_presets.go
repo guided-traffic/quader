@@ -75,9 +75,9 @@ func checkRegistryPreset(cat *catalog.Registry, v *validation, at string, p Regi
 	info, known := cat.Lookup(p.Format)
 	switch {
 	case !known:
-		v.add(at+"/format", errs.CodeUnknownFormat, fmt.Sprintf("format %q is not in the format catalog", p.Format))
+		v.add(at+"/format", errs.ReasonUnknown, fmt.Sprintf("format %q is not in the format catalog", p.Format))
 	case !info.Supports(catalog.Remote):
-		v.add(at+"/format", errs.CodeUnsupportedClass, "the "+p.Format+" format has no remote repositories")
+		v.add(at+"/format", errs.ReasonUnsupportedClass, "the "+p.Format+" format has no remote repositories")
 	}
 	p.DisplayName = strings.TrimSpace(p.DisplayName)
 	if n := utf8.RuneCountInString(p.DisplayName); n == 0 {
@@ -87,8 +87,8 @@ func checkRegistryPreset(cat *catalog.Registry, v *validation, at string, p Regi
 	} else if bidi.Contains(p.DisplayName) {
 		v.put(errs.InvalidValue(at+"/displayName", errs.ReasonPlainText, "no bidirectional control, which would show the label in another order than its characters have"))
 	}
-	if norm, why := NormalizeUpstreamURL(strings.TrimSpace(p.URL)); why != "" {
-		v.add(at+"/url", codeInvalidUpstreamURL, why)
+	if norm, f := upstreamURLField(at+"/url", strings.TrimSpace(p.URL)); f != nil {
+		v.put(*f)
 	} else {
 		p.URL = norm
 		if known {
@@ -122,7 +122,7 @@ func checkPresetHosts(v *validation, at string, in []ExtraHost) []ExtraHost {
 	for i, h := range in {
 		h.Pattern = hostpattern.Normalize(h.Pattern)
 		if why := hostpattern.Check(h.Pattern); why != "" {
-			v.add(at+"/"+strconv.Itoa(i)+"/pattern", codeInvalidPattern, why)
+			v.add(at+"/"+strconv.Itoa(i)+"/pattern", errs.ReasonHost, why)
 		} else if seen[h.Pattern] {
 			v.put(errs.Duplicate(at+"/"+strconv.Itoa(i)+"/pattern", "the host is named twice"))
 		}

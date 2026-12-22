@@ -179,7 +179,7 @@ describe('The sections of the repository settings page (R-UI-087)', () => {
       r.fake.patch = async () => {
         throw new ApiError(
           422,
-          { code: 'validation_failed', errors: [{ pointer: '/includePatterns/0', code: 'invalid_pattern', detail: 'bad' }] },
+          { code: 'validation_failed', errors: [{ pointer: '/includePatterns/0', code: 'invalid_value', reason: 'pattern', detail: 'bad' }] },
           null,
         );
       };

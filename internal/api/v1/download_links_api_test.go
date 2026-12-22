@@ -193,7 +193,7 @@ func TestR_STOR_014_TheOperations(t *testing.T) {
 	t.Run("R-STOR-014 values outside their ranges are 422 at their pointers, another member 400", func(t *testing.T) {
 		w := linkCall(h, http.MethodPatch, "/api/v1/download-links/settings", `{"minSize":-1,"linkLifeSeconds":5,"publicAddresses":{"nope":"https://objects.example.com"}}`, `"1"`)
 		got := linkPointers(t, w.Body.Bytes())
-		if w.Code != http.StatusUnprocessableEntity || got["/minSize"] != errs.FieldOutOfRange || got["/linkLifeSeconds"] != errs.FieldOutOfRange || got["/publicAddresses/nope"] != "invalid_value" {
+		if w.Code != http.StatusUnprocessableEntity || got["/minSize"] != errs.FieldOutOfRange.String() || got["/linkLifeSeconds"] != errs.FieldOutOfRange.String() || got["/publicAddresses/nope"] != "invalid_value" {
 			t.Fatalf("%d %v", w.Code, got)
 		}
 		if w := linkCall(h, http.MethodPatch, "/api/v1/download-links/settings", `{"routes":[]}`, `"1"`); w.Code != http.StatusBadRequest {

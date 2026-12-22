@@ -27,7 +27,7 @@ func restrictedFields(t *testing.T, stored, next string) map[string]string {
 	remoteWriteRules(v, Caller{Restricted: true}, cur, &nd)
 	out := map[string]string{}
 	for _, f := range v.fields {
-		out[f.Pointer] = f.Code
+		out[f.Pointer] = f.Rule()
 	}
 	return out
 }
@@ -44,21 +44,21 @@ func TestR_AUTHZ_026_RestrictedRemoteRules(t *testing.T) {
 		want               map[string]string
 	}{
 		{"R-REPO-033 a value of its own is always allowed", "", `{"url":"https://evil.example.test/","authMode":"bearer","password":{"value":"mine"}}`, nil},
-		{"R-REPO-033 a create names no reference", "", ref, map[string]string{"/remote/password/secretRef": "secret_value_required"}},
+		{"R-REPO-033 a create names no reference", "", ref, map[string]string{"/remote/password/secretRef": "value_needed"}},
 		{"R-REPO-033 the stored reference sent back is kept", ref, ref, nil},
 		{
 			"R-REPO-033 another reference is refused", ref, `{"url":"https://partner.example.test/","authMode":"bearer","password":{"secretRef":{"file":"example.test/other"}}}`,
-			map[string]string{"/remote/password/secretRef": "secret_value_required"},
+			map[string]string{"/remote/password/secretRef": "value_needed"},
 		},
-		{"R-REPO-033 a kept value with another url", sealed, `{` + elsewhr + `,"authMode":"bearer","password":{"set":true}}`, map[string]string{"/remote/password": "secret_value_required"}},
-		{"R-REPO-033 the kept reference with another url", ref, `{` + elsewhr + `,"authMode":"bearer","password":{"secretRef":{"file":"example.test/partner"}}}`, map[string]string{"/remote/password": "secret_value_required"}},
-		{"R-REPO-033 a kept value whatever the auth mode says", sealed, `{` + elsewhr + `,"authMode":"none","password":{"set":true}}`, map[string]string{"/remote/password": "secret_value_required"}},
+		{"R-REPO-033 a kept value with another url", sealed, `{` + elsewhr + `,"authMode":"bearer","password":{"set":true}}`, map[string]string{"/remote/password": "value_needed"}},
+		{"R-REPO-033 the kept reference with another url", ref, `{` + elsewhr + `,"authMode":"bearer","password":{"secretRef":{"file":"example.test/partner"}}}`, map[string]string{"/remote/password": "value_needed"}},
+		{"R-REPO-033 a kept value whatever the auth mode says", sealed, `{` + elsewhr + `,"authMode":"none","password":{"set":true}}`, map[string]string{"/remote/password": "value_needed"}},
 		{"R-REPO-033 a new value with another url", sealed, `{` + elsewhr + `,"authMode":"bearer","password":{"value":"new"}}`, nil},
 		{"R-REPO-033 no credential with another url", sealed, `{` + elsewhr + `}`, nil},
 		{
 			"R-REPO-033 a new host that receives credentials", sealed,
 			`{"url":"https://partner.example.test/","authMode":"bearer","password":{"set":true},"extraHosts":[{"pattern":"*.example.test","sendCredentials":true}]}`,
-			map[string]string{"/remote/password": "secret_value_required"},
+			map[string]string{"/remote/password": "value_needed"},
 		},
 		{
 			"R-REPO-033 a new host without credentials", sealed,
@@ -66,31 +66,31 @@ func TestR_AUTHZ_026_RestrictedRemoteRules(t *testing.T) {
 		},
 		{
 			"R-REPO-033 forwarding on redirects", sealed, `{"url":"https://partner.example.test/","authMode":"bearer","password":{"set":true},"forwardAuthOnRedirect":true}`,
-			map[string]string{"/remote/password": "secret_value_required"},
+			map[string]string{"/remote/password": "value_needed"},
 		},
 		{
 			"R-REPO-024 R-REPO-037 a create chooses no outbound path", "", routed,
-			map[string]string{"/remote/sourceNetwork": "outbound_path_restricted", "/remote/outboundProxy/mode": "outbound_path_restricted"},
+			map[string]string{"/remote/sourceNetwork": "admin_only", "/remote/outboundProxy/mode": "admin_only"},
 		},
 		{"R-REPO-024 R-REPO-037 the stored path stays with url and hosts", routed, routed, nil},
 		{
 			"R-REPO-024 R-REPO-037 the stored path does not follow a new url", routed,
 			`{` + elsewhr + `,"sourceNetwork":"10.99.0.0/24","outboundProxy":{"mode":"direct"},"extraHosts":[{"pattern":"cdn.example.test"}]}`,
-			map[string]string{"/remote/sourceNetwork": "outbound_path_restricted", "/remote/outboundProxy/mode": "outbound_path_restricted"},
+			map[string]string{"/remote/sourceNetwork": "admin_only", "/remote/outboundProxy/mode": "admin_only"},
 		},
 		{
 			"R-REPO-024 R-REPO-037 nor a new extra host", routed,
 			`{"url":"https://partner.example.test/","sourceNetwork":"10.99.0.0/24","outboundProxy":{"mode":"direct"},"extraHosts":[{"pattern":"cdn.example.test"},{"pattern":"*"}]}`,
-			map[string]string{"/remote/sourceNetwork": "outbound_path_restricted", "/remote/outboundProxy/mode": "outbound_path_restricted"},
+			map[string]string{"/remote/sourceNetwork": "admin_only", "/remote/outboundProxy/mode": "admin_only"},
 		},
 		{
 			"R-REPO-024 R-REPO-037 another source network", routed,
 			`{"url":"https://partner.example.test/","sourceNetwork":"10.98.0.0/24","outboundProxy":{"mode":"direct"},"extraHosts":[{"pattern":"cdn.example.test"}]}`,
-			map[string]string{"/remote/sourceNetwork": "outbound_path_restricted"},
+			map[string]string{"/remote/sourceNetwork": "admin_only"},
 		},
 		{
 			"R-REPO-037 nor a named proxy, which stays an administrator's choice", "", `{` + elsewhr + `,"outboundProxy":{"mode":"named","name":"corp"}}`,
-			map[string]string{"/remote/outboundProxy/mode": "outbound_path_restricted"},
+			map[string]string{"/remote/outboundProxy/mode": "admin_only"},
 		},
 		{
 			"R-REPO-037 the named proxy an administrator set stays with url and hosts",
@@ -101,7 +101,7 @@ func TestR_AUTHZ_026_RestrictedRemoteRules(t *testing.T) {
 			"R-REPO-037 but is not exchanged for another proxy",
 			`{"url":"https://partner.example.test/","outboundProxy":{"mode":"named","name":"corp"}}`,
 			`{"url":"https://partner.example.test/","outboundProxy":{"mode":"named","name":"partner"}}`,
-			map[string]string{"/remote/outboundProxy/mode": "outbound_path_restricted"},
+			map[string]string{"/remote/outboundProxy/mode": "admin_only"},
 		},
 		{"R-REPO-024 R-REPO-037 the defaults are always allowed", routed, `{` + elsewhr + `,"sourceNetwork":null,"outboundProxy":{"mode":"default"}}`, nil},
 	}
@@ -155,7 +155,7 @@ func writeFields(t *testing.T, c Caller, stored, next, storedAuthURL, nextAuthUR
 	remoteWriteRules(v, c, &cur, &nd)
 	out := map[string]string{}
 	for _, f := range v.fields {
-		out[f.Pointer] = f.Code
+		out[f.Pointer] = f.Rule()
 	}
 	return out
 }
@@ -167,7 +167,7 @@ func TestR_REPO_033_EveryWriterGivesTheSecretAgainWhereItWouldGoSomewhereNew(t *
 		stored = `{"url":"https://partner.example.test/npm/",` + kept + `}`
 		realm  = "https://partner.example.test/realm/token"
 	)
-	refused := map[string]string{"/remote/password": "secret_value_required"}
+	refused := map[string]string{"/remote/password": "value_needed"}
 	admin, owner := Caller{}, Caller{Restricted: true}
 	cases := []struct {
 		name                 string

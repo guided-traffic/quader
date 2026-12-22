@@ -127,16 +127,16 @@ func (s *Server) checkHeld(ctx context.Context, subject iface.Subject, p httpcal
 
 // checkRequest validates the semantics of a check body (R-BAS-011) and returns the client address.
 func (s *Server) checkRequest(req iface.CheckRequest) (netip.Addr, error) {
-	invalid := func(pointer, code, detail string) error {
-		return errs.E(errs.Invalid, errs.CodeInvalid, "The check request is not valid.", errs.WithFields(errs.FieldError{Pointer: pointer, Code: code, Detail: detail}))
+	invalid := func(f errs.FieldError) error {
+		return errs.E(errs.Invalid, errs.CodeInvalid, "The check request is not valid.", errs.WithFields(f))
 	}
 	addr, err := netip.ParseAddr(req.ClientAddress)
 	if err != nil {
-		return netip.Addr{}, invalid("/clientAddress", "invalid_address", "must be an IPv4 or IPv6 address")
+		return netip.Addr{}, invalid(errs.InvalidValue("/clientAddress", errs.ReasonNetwork, "must be an IPv4 or IPv6 address"))
 	}
 	addr = addr.Unmap().WithZone("")
 	if n := len(req.Repositories); n == 0 || n > s.o.Bastion.Config.Check.MaxRepositories {
-		return netip.Addr{}, invalid("/repositories", "count", "must name between 1 and "+strconv.Itoa(s.o.Bastion.Config.Check.MaxRepositories)+" repositories")
+		return netip.Addr{}, invalid(errs.Between("/repositories", 1, int64(s.o.Bastion.Config.Check.MaxRepositories), errs.UnitEntries))
 	}
 	for i, key := range req.Repositories {
 		if _, perr := qname.ParseRepo(key); perr != nil || len(key) > 255 {
@@ -144,7 +144,7 @@ func (s *Server) checkRequest(req iface.CheckRequest) (netip.Addr, error) {
 		}
 	}
 	if req.Credential != nil && len(*req.Credential) > maxCredentialLen {
-		return netip.Addr{}, invalid("/credential", "too_long", "is longer than any credential")
+		return netip.Addr{}, invalid(errs.AtMost("/credential", maxCredentialLen, errs.UnitBytes).Saying("is longer than any credential"))
 	}
 	return addr, nil
 }

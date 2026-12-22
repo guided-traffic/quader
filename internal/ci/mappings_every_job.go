@@ -52,10 +52,10 @@ func (s *MappingService) PutEveryJob(ctx context.Context, caller Actor, issuer s
 	}
 	fields := s.shapeFields(in)
 	if in.Name != EveryJobName {
-		fields = append(fields, field("/name", "invalid_name", "The every-job mapping is named every-job."))
+		fields = append(fields, field("/name", errs.ReasonFixedValue, "The every-job mapping is named every-job."))
 	}
 	if in.Issuer != "" && in.Issuer != issuer {
-		fields = append(fields, field("/issuer", "immutable", "The every-job mapping belongs to the issuer of the path."))
+		fields = append(fields, field("/issuer", errs.ReasonFixedValue, "The every-job mapping belongs to the issuer of the path."))
 	}
 	if err := mappingViolation(uniqueFields(fields)); err != nil {
 		return MappingResult{}, false, err

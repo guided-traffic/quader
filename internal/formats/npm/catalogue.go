@@ -76,7 +76,7 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 	text := strings.TrimSpace(q.Text)
 	if n := utf8.RuneCountInString(text); n < searchMinRunes || n > searchMaxRunes {
 		return discover.SearchPage{}, errs.E(errs.Invalid, errs.CodeValidation, "npm's search takes 2 to 64 characters.",
-			errs.WithFields(errs.FieldError{Pointer: "/q", Code: errs.CodeValidation, Detail: "2 to 64 characters"}))
+			errs.WithFields(errs.Between("/q", searchMinRunes, searchMaxRunes, errs.UnitCharacters)))
 	}
 	limit := q.Limit
 	if limit <= 0 || limit > discover.MaxSearchHits {

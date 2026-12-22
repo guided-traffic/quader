@@ -147,7 +147,7 @@ func (s *Service) CreateIn(ctx context.Context, tx meta.Tx, actor Subject, in Po
 		if rp.project != "" && (postgres.IsState(err, pgForeignKeyViolation) || postgres.IsState(err, stateNameOfProject)) {
 			// The project was deleted between the lookup and the insert: the guard of the stored name
 			// finds no project key (AI003), or the foreign key no project.
-			return Policy{}, problemError([]ProblemField{field("/project", errs.CodeUnknownProject, fmt.Sprintf("No project %q exists.", *in.Project))})
+			return Policy{}, problemError([]ProblemField{field("/project", errs.ReasonUnknown, fmt.Sprintf("No project %q exists.", *in.Project))})
 		}
 		return Policy{}, err
 	}
@@ -211,7 +211,7 @@ func (s *Service) Update(ctx context.Context, actor Subject, name string, expect
 		// Before the rules of the new project: the project is fixed, so a change is
 		// the error, not whatever the other project would say (Q-AUTHZ-186).
 		if !sameProject(current.Project, in.Project) {
-			return problemError([]ProblemField{field("/project", "immutable", "The project of a policy is fixed when it is created.")})
+			return problemError([]ProblemField{field("/project", errs.ReasonFixedValue, "The project of a policy is fixed when it is created.")})
 		}
 		// A delegated manager's write is judged on the state under the lock (R-AUTHZ-025): whether it still manages the
 		// policy, that it changes the entries only, and below the difference of the entries.
@@ -581,7 +581,7 @@ func bindKeySelectors(ctx context.Context, qs *q.Queries, rp *resolvedPolicy) ([
 			return nil, err
 		}
 		if len(rows) == 0 {
-			ps = append(ps, field("/resources/repositories/"+strconv.Itoa(i), errs.CodeUnknownRepository,
+			ps = append(ps, field("/resources/repositories/"+strconv.Itoa(i), errs.ReasonUnknown,
 				fmt.Sprintf("No repository %q exists.", rp.in.Resources.Repositories[i])))
 			continue
 		}
@@ -641,7 +641,7 @@ func writeChildren(ctx context.Context, qs *q.Queries, id string, rp *resolvedPo
 			if postgres.IsState(err, stateAccountOutsideProject) {
 				// The trigger the validation precedes: a project service account in a
 				// global policy (Q-AUTHZ-175, Q-AUTHZ-198).
-				return problemError([]ProblemField{field(e.pointer+"/principal", errs.CodePrincipalOutsideProject,
+				return problemError([]ProblemField{field(e.pointer+"/principal", errs.ReasonOutsideProject,
 					fmt.Sprintf("%s belongs to a project and is granted by its policies only.", e.ref))})
 			}
 			return err

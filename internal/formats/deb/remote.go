@@ -305,7 +305,7 @@ func releaseError(err error, keyed bool) error {
 	if errors.As(err, &ve) && keyed {
 		return errs.E(errs.UpstreamFailed, errs.CodeDebUpstreamSignatureInvalid,
 			"The upstream's release document is not signed by a key of deb.upstreamKeys that was valid then and now ("+ve.Reason+").",
-			errs.WithFields(errs.FieldError{Pointer: release.SignatureReasonPointer, Code: ve.Reason, Detail: ve.Detail}), errs.WithCause(err))
+			errs.WithCause(err))
 	}
 	var re *release.Error
 	if errors.As(err, &re) {

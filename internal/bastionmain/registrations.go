@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/netip"
 	"regexp"
 	"slices"
@@ -197,13 +198,13 @@ func NewRegistrations(o RegistrationOptions) *Registrations {
 	return &Registrations{o: o}
 }
 
-func invalid(pointer, code, detail string) error {
-	return errs.E(errs.Invalid, errs.CodeValidation, detail, errs.WithFields(errs.FieldError{Pointer: pointer, Code: code, Detail: detail}))
+func invalid(f errs.FieldError) error {
+	return errs.E(errs.Invalid, errs.CodeValidation, f.Detail, errs.WithFields(f))
 }
 
 func checkDescription(pointer, d string) error {
 	if utf8.RuneCountInString(d) > maxDescription {
-		return invalid(pointer, "too_long", fmt.Sprintf("The description has at most %d characters.", maxDescription))
+		return invalid(errs.AtMost(pointer, maxDescription, errs.UnitCharacters).Saying(fmt.Sprintf("The description has at most %d characters.", maxDescription)))
 	}
 	return nil
 }
@@ -212,7 +213,7 @@ func checkDescription(pointer, d string) error {
 // registrations, event bastion.created.
 func (r *Registrations) Create(ctx context.Context, c principal.Caller, in NewRegistration) (Registration, error) {
 	if !ValidName(in.Name) {
-		return Registration{}, invalid("/name", "invalid_name", "The name must match ^[a-z][a-z0-9-]{0,19}$ and must not be "+reservedName+".")
+		return Registration{}, invalid(errs.InvalidValue("/name", errs.ReasonBastionName, "The name must match ^[a-z][a-z0-9-]{0,19}$ and must not be "+reservedName+"."))
 	}
 	if err := checkDescription("/description", in.Description); err != nil {
 		return Registration{}, err
@@ -530,11 +531,11 @@ func (r *Registrations) Update(ctx context.Context, c principal.Caller, name str
 		}
 	}
 	if p.Disable != nil && *p.Disable != "" && !p.Disable.Valid() {
-		return Registration{}, invalid("/disabled", "enum", "The way of a disable is soft or hard; null enables the Bastion.")
+		return Registration{}, invalid(errs.NotOneOf("/disabled", iface.DisableSoft, iface.DisableHard).Saying("The way of a disable is soft or hard; null enables the Bastion."))
 	}
 	if p.Preset != nil {
 		if _, ok := Presets()[*p.Preset]; !ok {
-			return Registration{}, invalid("/limits/preset", "enum", "The preset is internet, partnerNetwork or internal; custom is what a registration reads once its figures differ from its preset's.")
+			return Registration{}, invalid(errs.NotOneOf("/limits/preset", slices.Sorted(maps.Keys(Presets()))...).Saying("The preset is internet, partnerNetwork or internal; custom is what a registration reads once its figures differ from its preset's."))
 		}
 	}
 	var egress []netip.Prefix
@@ -653,7 +654,7 @@ func (r *Registrations) setConfiguration(ctx context.Context, tx meta.Tx, c prin
 		}
 	}
 	if err := ValidateLimits(next); err != nil {
-		return invalid("/limits", "invalid", err.Error())
+		return invalid(errs.InvalidValue("/limits", errs.ReasonSyntax, err.Error()))
 	}
 	if next.Mode != cur.Limits.Mode && p.ModeChange != nil {
 		if err := p.ModeChange(); err != nil {
@@ -866,7 +867,7 @@ type TokenRequest struct {
 // secret is in the result only. A registration the configuration declares gets no token here: 409 managed_by_config (R-BAS-133).
 func (r *Registrations) CreateTokenTx(ctx context.Context, tx meta.Tx, c principal.Caller, name string, in TokenRequest) (token.Created, error) {
 	if utf8.RuneCountInString(in.Description) > maxDescription {
-		return token.Created{}, invalid("/description", "too_long", fmt.Sprintf("The description has at most %d characters.", maxDescription))
+		return token.Created{}, invalid(errs.AtMost("/description", maxDescription, errs.UnitCharacters).Saying(fmt.Sprintf("The description has at most %d characters.", maxDescription)))
 	}
 	qs := principal.Queries(tx)
 	rows, err := qs.BastionGet(ctx, name)

@@ -98,45 +98,45 @@ func TestR_TF_017_TheSourcesOfARemote(t *testing.T) {
 		{"pinned host keys without a key", "tflike", `{"ssh":{"knownHosts":` + strconv.Quote(k.knownHost) + `}}`, nil},
 		{
 			"an SSH key without host keys", "tflike", `{"ssh":{"privateKey":` + value(k.ssh) + `}}`,
-			map[string]string{"/remote/sources/ssh/knownHosts": errs.FieldRequired},
+			map[string]string{"/remote/sources/ssh/knownHosts": errs.FieldRequired.String()},
 		},
 		{
 			"an SSH key with a passphrase", "tflike", `{"ssh":{"privateKey":` + value(k.sshLocked) + `,"knownHosts":` + strconv.Quote(k.knownHost) + `}}`,
-			map[string]string{FieldSourcesSSHKey + "/value": codeInvalidSecret},
+			map[string]string{FieldSourcesSSHKey + "/value": errs.ReasonSecret.String()},
 		},
 		{
 			"a secretRef", "tflike", `{"ssh":{"privateKey":{"secretRef":{"file":"example.org/ssh-key"}},"knownHosts":` + strconv.Quote(k.knownHost) + `}}`,
-			map[string]string{FieldSourcesSSHKey + "/secretRef": codeInvalidSecret},
+			map[string]string{FieldSourcesSSHKey + "/secretRef": errs.ReasonValueNeeded.String()},
 		},
 		{
 			"a hashed host", "tflike", `{"ssh":{"knownHosts":"|1|c2FsdA==|aGFzaA== ` + hostKey + `"}}`,
-			map[string]string{"/remote/sources/ssh/knownHosts": errs.FieldInvalid},
+			map[string]string{"/remote/sources/ssh/knownHosts": errs.ReasonSyntax.String()},
 		},
 		{
 			"a wildcard host", "tflike", `{"ssh":{"knownHosts":"*.example.org ` + hostKey + `"}}`,
-			map[string]string{"/remote/sources/ssh/knownHosts": errs.FieldInvalid},
+			map[string]string{"/remote/sources/ssh/knownHosts": errs.ReasonSyntax.String()},
 		},
 		{
 			"a certificate authority", "tflike", `{"ssh":{"knownHosts":"@cert-authority git.example.org ` + hostKey + `"}}`,
-			map[string]string{"/remote/sources/ssh/knownHosts": errs.FieldInvalid},
+			map[string]string{"/remote/sources/ssh/knownHosts": errs.ReasonSyntax.String()},
 		},
 		{
 			"a secret access key without its ID", "tflike", `{"s3":{"secretAccessKey":` + value("c2VjcmV0") + `}}`,
-			map[string]string{"/remote/sources/s3/accessKeyId": errs.FieldRequired},
+			map[string]string{"/remote/sources/s3/accessKeyId": errs.FieldRequired.String()},
 		},
 		{
 			"an access key ID without its secret", "tflike", `{"s3":{"accessKeyId":"AKID` + `EXAMPLE"}}`,
-			map[string]string{FieldSourcesS3Secret: codeInvalidSecret},
+			map[string]string{FieldSourcesS3Secret: errs.ReasonNeedsOther.String()},
 		},
 		{
 			"a service account of another token endpoint", "tflike", `{"gcs":{"serviceAccountKey":` + value(badEndpoint) + `}}`,
-			map[string]string{FieldSourcesGCSKey + "/value": codeInvalidSecret},
+			map[string]string{FieldSourcesGCSKey + "/value": errs.ReasonSecret.String()},
 		},
 		{
 			"a service account without an RSA key", "tflike", `{"gcs":{"serviceAccountKey":` + value(k.accountEd) + `}}`,
-			map[string]string{FieldSourcesGCSKey + "/value": codeInvalidSecret},
+			map[string]string{FieldSourcesGCSKey + "/value": errs.ReasonSecret.String()},
 		},
-		{"a format without sources", "npmlike", `{}`, map[string]string{"/remote/sources": errs.CodeNotApplicable}},
+		{"a format without sources", "npmlike", `{}`, map[string]string{"/remote/sources": errs.ReasonNotForKind.String()}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d, v := sourcesDoc(t, tc.format, tc.sources)

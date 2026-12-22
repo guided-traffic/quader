@@ -64,7 +64,7 @@ Priority: **P1** · Covers: quader-only
 
 - **System only.** `catalog.Facts.SystemOnly` is a fact of the catalog that every layer reads (a contract addition,
   [ADR-225](../../decisions.md#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format)):
-  `POST /api/v1/projects/{project}/repositories` with `"format": "clamav"` answers `422 validation_failed` with `format_system_only` at
+  `POST /api/v1/projects/{project}/repositories` with `"format": "clamav"` answers `422 validation_failed` with `system_only` at
   `/format` in every project; `GET /api/v1/formats` lists the format with `systemOnly: true`, and the creation form does not offer it;
   `Register` refuses a format that is system only and declares the class `remote` or `virtual`, or a route of the kind `Upload`. The per-class
   enums of the OpenAPI document (`TestR_ARCH_010_PerClassFormatEnums`) leave a system-only format out of the create schemas.
@@ -80,11 +80,11 @@ Priority: **P1** · Covers: quader-only
   repository's class is shown, `upstream/clamav` is **System**, not **Local**, with "Filled by this installation itself, on a schedule;
   nobody publishes to it."; its class stays `local` in the API, the catalog and the database. A list's filter by class has System as
   a value of its own (Q-UI-1202).
-- **The writes a person could aim at it**, audited on 2026-11-25: a create answers `format_system_only`; key, class and format are
-  immutable (`immutable`); the document of a repository of the project `upstream` is replaced by nobody (`managed_by_product`) and patched
+- **The writes a person could aim at it**, audited on 2026-11-25: a create answers `system_only`; key, class and format are
+  immutable (the reason `fixed_value`); the document of a repository of the project `upstream` is replaced by nobody (`managed_by_product`) and patched
   in `adminNotes` and `excludePatterns` alone (R-REPO-069); a move from or into `upstream` and a deploy or delete of its files are
   refused (`managed_by_product`, `/files/` 409 `conflict`); a virtual repository of another format refuses it as a member
-  (`invalid_member`); a registry preset of the format answers `unsupported_class`; claims, signature releases, delivery rules and
+  (the reason `other_format`); a registry preset of the format answers `unsupported_class`; claims, signature releases, delivery rules and
   requests, a rescan, a reindex, a cache invalidation, a mirror pass and an upstream test answer `not_applicable`; an owner change answers
   404 (Q-CLAMAV-19). A limit rule on it is stored: it caps reads and writes nothing into the repository.
 - The format declares no signatures ([signatures.md](../signatures.md) R-SIG-002,
@@ -94,7 +94,7 @@ Priority: **P1** · Covers: quader-only
 Acceptance criteria: unit (`internal/formats/clamav`, under a second): the descriptor; `Register` refuses a system-only test format with a
 remote class or an `Upload` route; unit (`internal/authz`, under a millisecond): an owner change of a name of a system-only format's
 repository is 404 for an administrator (`TestR_CLAMAV_001_ASystemOnlyFormatHasNoOwnership`); integration (area `upstream`, about 1 s): a
-create of a `clamav` repository in `web` answers 422 with `format_system_only`; web unit (milliseconds): the chooser and the form's address
+create of a `clamav` repository in `web` answers 422 with `system_only`; web unit (milliseconds): the chooser and the form's address
 of Q-UI-1200 and Q-UI-1201, the class **System** of Q-UI-1203 (`repository-class.spec.ts`).
 
 ### R-CLAMAV-002 · Packages, versions and the layout

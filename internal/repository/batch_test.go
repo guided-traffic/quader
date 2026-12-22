@@ -31,7 +31,7 @@ func TestR_REPO_014_BatchRules(t *testing.T) {
 
 	t.Run("R-REPO-014 R-API-023 the refusal of a batch has the first refused entry's status and points into every refused entry", func(t *testing.T) {
 		f := batchFailure{member: "repositories", total: 3, verb: "created"}
-		invalid := errs.E(errs.Invalid, errs.CodeValidation, "invalid", errs.WithFields(errs.FieldError{Pointer: "/format", Code: "unknown"}))
+		invalid := errs.E(errs.Invalid, errs.CodeValidation, "invalid", errs.WithFields(errs.InvalidValue("/format", errs.ReasonUnknown, "unknown")))
 		taken := errs.E(errs.Conflict, errs.CodeAlreadyExists, "the key is taken")
 		for i, err := range []error{nil, taken, invalid} {
 			if err := f.add(i, err); err != nil {
@@ -43,7 +43,7 @@ func TestR_REPO_014_BatchRules(t *testing.T) {
 			t.Fatalf("answer %v", e)
 		}
 		got := []string{e.Fields[0].Pointer, e.Fields[1].Pointer}
-		if !slices.Equal(got, []string{"/repositories/1", "/repositories/2/format"}) || e.Fields[0].Code != errs.CodeAlreadyExists {
+		if !slices.Equal(got, []string{"/repositories/1", "/repositories/2/format"}) || e.Fields[0].Rule() != errs.CodeAlreadyExists {
 			t.Fatalf("fields %+v", e.Fields)
 		}
 		if !f.failed(2) || f.failed(0) {

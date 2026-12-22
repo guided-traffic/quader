@@ -177,9 +177,9 @@ func TestR_AUTHZ_033_TheLevelsOfARepository(t *testing.T) {
 	})
 	t.Run("R-AUTHZ-033 the artifacts level above the project and the wiki above the artifacts are 422 at their members", func(t *testing.T) {
 		f := f.at(t)
-		wantStatus(t, f.repo("mobile", "npm-c", "internal", ""), 422, "visibility_above_project")
+		wantStatus(t, f.repo("mobile", "npm-c", "internal", ""), 422, "above_project")
 		wantStatus(t, f.repo("web", "npm-d", "internal", ""), 201, "")
-		wantStatus(t, f.repo("web", "npm-e", "private", "internal"), 422, "visibility_wiki_above_artifacts")
+		wantStatus(t, f.repo("web", "npm-e", "private", "internal"), 422, "above_artifacts")
 		wantStatus(t, f.repo("web", "npm-e", "secret", ""), 422, "")
 	})
 	t.Run("R-API-057 a merge patch of one part leaves the other", func(t *testing.T) {
@@ -199,7 +199,7 @@ func TestR_AUTHZ_033_TheLevelsOfARepository(t *testing.T) {
 		// the artifacts level lowered below the wiki is 422 until the wiki goes down with it
 		r = f.do(f.admin, "GET", base+"/web/repositories/npm-f", nil)
 		bad := f.do(f.admin, "PATCH", base+"/web/repositories/npm-f", map[string]any{"visibility": map[string]any{"artifacts": "private"}}, "If-Match", r.Header.Get("ETag"), "Content-Type", "application/merge-patch+json")
-		wantStatus(t, bad, 422, "visibility_wiki_above_artifacts")
+		wantStatus(t, bad, 422, "above_artifacts")
 		ok := f.do(f.admin, "PATCH", base+"/web/repositories/npm-f", map[string]any{"visibility": map[string]any{"artifacts": "private", "wiki": "private"}}, "If-Match", r.Header.Get("ETag"), "Content-Type", "application/merge-patch+json")
 		wantStatus(t, ok, 200, "")
 		if got := f.levels("web", "npm-f"); got != "private/private" {
@@ -410,8 +410,8 @@ func TestR_AUTHZ_037_RestrictedLevels(t *testing.T) {
 	})
 	t.Run("the default is never restricted, and a restricted level never becomes the default", func(t *testing.T) {
 		f := f.at(t)
-		wantStatus(t, patchSettings(map[string]any{"restrictedLevels": []string{"private"}}), 422, "default_level_restricted")
-		wantStatus(t, patchSettings(map[string]any{"defaultLevel": "public"}), 422, "default_level_restricted")
+		wantStatus(t, patchSettings(map[string]any{"restrictedLevels": []string{"private"}}), 422, "restricted_default")
+		wantStatus(t, patchSettings(map[string]any{"defaultLevel": "public"}), 422, "restricted_default")
 		if err := f.e.TryExec("UPDATE visibility_settings SET restricted_levels = '{private}'"); err == nil {
 			t.Error("the database stored a restricted default")
 		}

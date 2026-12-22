@@ -294,8 +294,8 @@ describe('Format settings rendered from the schema', () => {
 
     it('R-DEB-020 R-DEB-024 R-UI-083 a remote repository edits the upstream keys in an area; its mirror object is the mirror part, with server refusals at the member', async () => {
       const keys = new Map<string, FieldProblem>([
-        ['/deb/mirror/suites', { pointer: '/deb/mirror/suites', code: 'deb_mirror_suites_required', detail: 'a mirror needs suites' }],
-        ['/deb/upstreamKeys', { pointer: '/deb/upstreamKeys', code: 'invalid_value', detail: 'no certificate' }],
+        ['/deb/mirror/suites', { pointer: '/deb/mirror/suites', code: 'required', detail: 'a mirror needs suites' }],
+        ['/deb/upstreamKeys', { pointer: '/deb/upstreamKeys', code: 'invalid_value', reason: 'public_key', detail: 'no certificate' }],
       ]);
       const value = { upstreamKeys: 'BLOCK', mirror: { suites: ['stable'], sources: true } };
       const r = await render('remote', value, keys);

@@ -306,7 +306,7 @@ func checkRevokeFilter(f RevokeFilter) error {
 		fields = append(fields, errs.Required("/issuer", "issuer is required"))
 	}
 	if f.RepositoryID == "" && f.RunID == "" && f.JobID == "" && f.Mapping == "" {
-		fields = append(fields, errs.FieldError{Pointer: "", Code: "filter_required", Detail: "name at least one of repositoryId, runId, jobId, mapping"})
+		fields = append(fields, errs.InvalidValue("", errs.ReasonAtLeastOne, "name at least one of repositoryId, runId, jobId, mapping"))
 	}
 	if len(fields) == 0 {
 		return nil

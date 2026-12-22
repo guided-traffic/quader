@@ -196,16 +196,16 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
   it('Limit versions of an image: latest lies outside every range', async () => {
     await expectState('version-range-image', () => rangeDialog('oci', 'library/nginx'));
   });
-  for (const [state, ptr, code, detail] of [
-    ['version-range-not-a-version', '/range/fromVersion', 'invalid_version', 'fromVersion "latest" is no version the format npm orders: a range is bounded by versions, not by a tag such as latest or by a range expression.'],
-    ['version-range-empty', '/range/toVersion', 'out_of_range', 'toVersion 2.0.0 lies below fromVersion 2.10.0-canary.bfb9accdc: the range holds no version.'],
+  for (const [state, ptr, code, reason, detail] of [
+    ['version-range-not-a-version', '/range/fromVersion', 'invalid_version', 'version', 'fromVersion "latest" is no version the format npm orders: a range is bounded by versions, not by a tag such as latest or by a range expression.'],
+    ['version-range-empty', '/range/toVersion', 'validation_failed', 'no_version_in_range', 'toVersion 2.0.0 lies below fromVersion 2.10.0-canary.bfb9accdc: the range holds no version.'],
   ] as const) {
-    it(`Limit versions, refused (${code}): the sentence under the field and the whole answer in the notice`, async () => {
+    it(`Limit versions, refused (${reason}): the sentence under the field and the whole answer in the notice`, async () => {
       await expectState(state, async () => {
         const { panel } = await rangeDialog('npm', PKG, (get) => {
           (get(DeliveryRulesApi) as FakeDeliveryRulesApi).switchError = new ApiError(
             422,
-            { code: code === 'invalid_version' ? code : 'validation_failed', status: 422, detail, requestId: REQUEST_ID, errors: [{ pointer: ptr, code, detail }] },
+            { code, status: 422, detail, requestId: REQUEST_ID, errors: [{ pointer: ptr, code: 'invalid_value', reason, detail }] },
             REQUEST_ID,
           );
         });

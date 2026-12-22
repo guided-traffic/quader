@@ -189,7 +189,7 @@ func TestR_APK_025_AnEndpointWithRulesServesTheIndexesCutToWhatItExposes(t *test
 		err := h.SetEndpoint(formats.EndpointFacts{Name: "customers", Rules: true}, authz.ExposureRuleInput{
 			Name: "libfoo", Enabled: true, Packages: authz.PatternLists{Include: []string{"libfoo"}},
 		})
-		if err == nil || !strings.Contains(err.Error(), "dimension_not_supported") || !strings.Contains(err.Error(), wholeRemote) {
+		if err == nil || !strings.Contains(err.Error(), "not_for_kind") || !strings.Contains(err.Error(), wholeRemote) {
 			t.Fatalf("a rule that narrows a remote is taken or refused for another reason: %v", err)
 		}
 		h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true}, authz.ExposureRuleInput{Name: "the-mirror", Enabled: true})

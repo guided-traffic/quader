@@ -3852,37 +3852,80 @@ func (e FieldCode) Valid() bool {
 
 // Defines values for FieldReason.
 const (
+	FieldReasonAboveArtifacts           FieldReason = "above_artifacts"
+	FieldReasonAboveProject             FieldReason = "above_project"
+	FieldReasonActionNotAllowed         FieldReason = "action_not_allowed"
+	FieldReasonAdminOnly                FieldReason = "admin_only"
+	FieldReasonAnimatedImage            FieldReason = "animated_image"
+	FieldReasonAtLeastOne               FieldReason = "at_least_one"
+	FieldReasonAutoJoin                 FieldReason = "auto_join"
+	FieldReasonBastionName              FieldReason = "bastion_name"
+	FieldReasonBastionNotAllowed        FieldReason = "bastion_not_allowed"
 	FieldReasonCertificate              FieldReason = "certificate"
+	FieldReasonCertificateHost          FieldReason = "certificate_host"
 	FieldReasonCountry                  FieldReason = "country"
 	FieldReasonCredentialHost           FieldReason = "credential_host"
 	FieldReasonCron                     FieldReason = "cron"
+	FieldReasonDeployTarget             FieldReason = "deploy_target"
 	FieldReasonDuration                 FieldReason = "duration"
 	FieldReasonEmail                    FieldReason = "email"
+	FieldReasonEncryptedKey             FieldReason = "encrypted_key"
+	FieldReasonEveryAddress             FieldReason = "every_address"
+	FieldReasonExactlyOne               FieldReason = "exactly_one"
 	FieldReasonExpired                  FieldReason = "expired"
 	FieldReasonFixedValue               FieldReason = "fixed_value"
+	FieldReasonFuture                   FieldReason = "future"
 	FieldReasonHeaderValue              FieldReason = "header_value"
 	FieldReasonHost                     FieldReason = "host"
+	FieldReasonHostBits                 FieldReason = "host_bits"
 	FieldReasonHttpsOrigin              FieldReason = "https_origin"
 	FieldReasonHttpsRequired            FieldReason = "https_required"
+	FieldReasonImageComplex             FieldReason = "image_complex"
+	FieldReasonImageDamaged             FieldReason = "image_damaged"
+	FieldReasonImageDimensions          FieldReason = "image_dimensions"
+	FieldReasonInUse                    FieldReason = "in_use"
 	FieldReasonJsonObject               FieldReason = "json_object"
 	FieldReasonKey                      FieldReason = "key"
+	FieldReasonManaged                  FieldReason = "managed"
 	FieldReasonMediaType                FieldReason = "media_type"
+	FieldReasonMirrorBound              FieldReason = "mirror_bound"
+	FieldReasonMustInclude              FieldReason = "must_include"
 	FieldReasonName                     FieldReason = "name"
 	FieldReasonNeedsOther               FieldReason = "needs_other"
+	FieldReasonNesting                  FieldReason = "nesting"
+	FieldReasonNetwork                  FieldReason = "network"
+	FieldReasonNoAnonymous              FieldReason = "no_anonymous"
+	FieldReasonNoStoredValue            FieldReason = "no_stored_value"
 	FieldReasonNoVersionInRange         FieldReason = "no_version_in_range"
 	FieldReasonNoWorker                 FieldReason = "no_worker"
+	FieldReasonNotAMember               FieldReason = "not_a_member"
 	FieldReasonNotForKind               FieldReason = "not_for_kind"
 	FieldReasonNumber                   FieldReason = "number"
 	FieldReasonOneOfTwo                 FieldReason = "one_of_two"
+	FieldReasonOrder                    FieldReason = "order"
+	FieldReasonOtherFormat              FieldReason = "other_format"
+	FieldReasonOutsideProject           FieldReason = "outside_project"
+	FieldReasonOutsideRepository        FieldReason = "outside_repository"
 	FieldReasonOwnProject               FieldReason = "own_project"
+	FieldReasonPackageName              FieldReason = "package_name"
 	FieldReasonPath                     FieldReason = "path"
 	FieldReasonPattern                  FieldReason = "pattern"
 	FieldReasonPlainText                FieldReason = "plain_text"
 	FieldReasonPrincipal                FieldReason = "principal"
+	FieldReasonProjectAccount           FieldReason = "project_account"
 	FieldReasonProxyUrl                 FieldReason = "proxy_url"
 	FieldReasonPublicKey                FieldReason = "public_key"
 	FieldReasonQuaderHost               FieldReason = "quader_host"
+	FieldReasonRefused                  FieldReason = "refused"
 	FieldReasonRegexp                   FieldReason = "regexp"
+	FieldReasonReserved                 FieldReason = "reserved"
+	FieldReasonRestrictedDefault        FieldReason = "restricted_default"
+	FieldReasonRestrictedLevel          FieldReason = "restricted_level"
+	FieldReasonRoleNotAllowed           FieldReason = "role_not_allowed"
+	FieldReasonRuleKey                  FieldReason = "rule_key"
+	FieldReasonSecret                   FieldReason = "secret"
+	FieldReasonSecretMaterial           FieldReason = "secret_material"
+	FieldReasonSha256                   FieldReason = "sha256"
 	FieldReasonSigningAlternativeName   FieldReason = "signing_alternative_name"
 	FieldReasonSigningChainBounds       FieldReason = "signing_chain_bounds"
 	FieldReasonSigningChainBuild        FieldReason = "signing_chain_build"
@@ -3896,14 +3939,25 @@ const (
 	FieldReasonSigningRemainingValidity FieldReason = "signing_remaining_validity"
 	FieldReasonSigningValidity          FieldReason = "signing_validity"
 	FieldReasonSyntax                   FieldReason = "syntax"
+	FieldReasonSystemOnly               FieldReason = "system_only"
+	FieldReasonTaken                    FieldReason = "taken"
 	FieldReasonTime                     FieldReason = "time"
+	FieldReasonTooFar                   FieldReason = "too_far"
+	FieldReasonTooFrequent              FieldReason = "too_frequent"
 	FieldReasonTrustedRoot              FieldReason = "trusted_root"
+	FieldReasonType                     FieldReason = "type"
 	FieldReasonUnknown                  FieldReason = "unknown"
+	FieldReasonUnknownMember            FieldReason = "unknown_member"
 	FieldReasonUnreadable               FieldReason = "unreadable"
+	FieldReasonUnsupportedClass         FieldReason = "unsupported_class"
 	FieldReasonUri                      FieldReason = "uri"
 	FieldReasonUrl                      FieldReason = "url"
 	FieldReasonUrlNoUserinfo            FieldReason = "url_no_userinfo"
 	FieldReasonUuid                     FieldReason = "uuid"
+	FieldReasonValueNeeded              FieldReason = "value_needed"
+	FieldReasonVersion                  FieldReason = "version"
+	FieldReasonVersionRange             FieldReason = "version_range"
+	FieldReasonVirtual                  FieldReason = "virtual"
 	FieldReasonWeakKey                  FieldReason = "weak_key"
 	FieldReasonWellKnown                FieldReason = "well_known"
 )
@@ -3911,7 +3965,27 @@ const (
 // Valid indicates whether the value is a known member of the FieldReason enum.
 func (e FieldReason) Valid() bool {
 	switch e {
+	case FieldReasonAboveArtifacts:
+		return true
+	case FieldReasonAboveProject:
+		return true
+	case FieldReasonActionNotAllowed:
+		return true
+	case FieldReasonAdminOnly:
+		return true
+	case FieldReasonAnimatedImage:
+		return true
+	case FieldReasonAtLeastOne:
+		return true
+	case FieldReasonAutoJoin:
+		return true
+	case FieldReasonBastionName:
+		return true
+	case FieldReasonBastionNotAllowed:
+		return true
 	case FieldReasonCertificate:
+		return true
+	case FieldReasonCertificateHost:
 		return true
 	case FieldReasonCountry:
 		return true
@@ -3919,35 +3993,71 @@ func (e FieldReason) Valid() bool {
 		return true
 	case FieldReasonCron:
 		return true
+	case FieldReasonDeployTarget:
+		return true
 	case FieldReasonDuration:
 		return true
 	case FieldReasonEmail:
+		return true
+	case FieldReasonEncryptedKey:
+		return true
+	case FieldReasonEveryAddress:
+		return true
+	case FieldReasonExactlyOne:
 		return true
 	case FieldReasonExpired:
 		return true
 	case FieldReasonFixedValue:
 		return true
+	case FieldReasonFuture:
+		return true
 	case FieldReasonHeaderValue:
 		return true
 	case FieldReasonHost:
+		return true
+	case FieldReasonHostBits:
 		return true
 	case FieldReasonHttpsOrigin:
 		return true
 	case FieldReasonHttpsRequired:
 		return true
+	case FieldReasonImageComplex:
+		return true
+	case FieldReasonImageDamaged:
+		return true
+	case FieldReasonImageDimensions:
+		return true
+	case FieldReasonInUse:
+		return true
 	case FieldReasonJsonObject:
 		return true
 	case FieldReasonKey:
 		return true
+	case FieldReasonManaged:
+		return true
 	case FieldReasonMediaType:
+		return true
+	case FieldReasonMirrorBound:
+		return true
+	case FieldReasonMustInclude:
 		return true
 	case FieldReasonName:
 		return true
 	case FieldReasonNeedsOther:
 		return true
+	case FieldReasonNesting:
+		return true
+	case FieldReasonNetwork:
+		return true
+	case FieldReasonNoAnonymous:
+		return true
+	case FieldReasonNoStoredValue:
+		return true
 	case FieldReasonNoVersionInRange:
 		return true
 	case FieldReasonNoWorker:
+		return true
+	case FieldReasonNotAMember:
 		return true
 	case FieldReasonNotForKind:
 		return true
@@ -3955,7 +4065,17 @@ func (e FieldReason) Valid() bool {
 		return true
 	case FieldReasonOneOfTwo:
 		return true
+	case FieldReasonOrder:
+		return true
+	case FieldReasonOtherFormat:
+		return true
+	case FieldReasonOutsideProject:
+		return true
+	case FieldReasonOutsideRepository:
+		return true
 	case FieldReasonOwnProject:
+		return true
+	case FieldReasonPackageName:
 		return true
 	case FieldReasonPath:
 		return true
@@ -3965,13 +4085,33 @@ func (e FieldReason) Valid() bool {
 		return true
 	case FieldReasonPrincipal:
 		return true
+	case FieldReasonProjectAccount:
+		return true
 	case FieldReasonProxyUrl:
 		return true
 	case FieldReasonPublicKey:
 		return true
 	case FieldReasonQuaderHost:
 		return true
+	case FieldReasonRefused:
+		return true
 	case FieldReasonRegexp:
+		return true
+	case FieldReasonReserved:
+		return true
+	case FieldReasonRestrictedDefault:
+		return true
+	case FieldReasonRestrictedLevel:
+		return true
+	case FieldReasonRoleNotAllowed:
+		return true
+	case FieldReasonRuleKey:
+		return true
+	case FieldReasonSecret:
+		return true
+	case FieldReasonSecretMaterial:
+		return true
+	case FieldReasonSha256:
 		return true
 	case FieldReasonSigningAlternativeName:
 		return true
@@ -3999,13 +4139,27 @@ func (e FieldReason) Valid() bool {
 		return true
 	case FieldReasonSyntax:
 		return true
+	case FieldReasonSystemOnly:
+		return true
+	case FieldReasonTaken:
+		return true
 	case FieldReasonTime:
+		return true
+	case FieldReasonTooFar:
+		return true
+	case FieldReasonTooFrequent:
 		return true
 	case FieldReasonTrustedRoot:
 		return true
+	case FieldReasonType:
+		return true
 	case FieldReasonUnknown:
 		return true
+	case FieldReasonUnknownMember:
+		return true
 	case FieldReasonUnreadable:
+		return true
+	case FieldReasonUnsupportedClass:
 		return true
 	case FieldReasonUri:
 		return true
@@ -4014,6 +4168,14 @@ func (e FieldReason) Valid() bool {
 	case FieldReasonUrlNoUserinfo:
 		return true
 	case FieldReasonUuid:
+		return true
+	case FieldReasonValueNeeded:
+		return true
+	case FieldReasonVersion:
+		return true
+	case FieldReasonVersionRange:
+		return true
+	case FieldReasonVirtual:
 		return true
 	case FieldReasonWeakKey:
 		return true
@@ -6648,22 +6810,22 @@ func (e PackageVersionSummaryModelPackaging) Valid() bool {
 
 // Defines values for PendingChecksumAlgorithm.
 const (
-	Md5    PendingChecksumAlgorithm = "md5"
-	Sha1   PendingChecksumAlgorithm = "sha1"
-	Sha256 PendingChecksumAlgorithm = "sha256"
-	Sha512 PendingChecksumAlgorithm = "sha512"
+	PendingChecksumAlgorithmMd5    PendingChecksumAlgorithm = "md5"
+	PendingChecksumAlgorithmSha1   PendingChecksumAlgorithm = "sha1"
+	PendingChecksumAlgorithmSha256 PendingChecksumAlgorithm = "sha256"
+	PendingChecksumAlgorithmSha512 PendingChecksumAlgorithm = "sha512"
 )
 
 // Valid indicates whether the value is a known member of the PendingChecksumAlgorithm enum.
 func (e PendingChecksumAlgorithm) Valid() bool {
 	switch e {
-	case Md5:
+	case PendingChecksumAlgorithmMd5:
 		return true
-	case Sha1:
+	case PendingChecksumAlgorithmSha1:
 		return true
-	case Sha256:
+	case PendingChecksumAlgorithmSha256:
 		return true
-	case Sha512:
+	case PendingChecksumAlgorithmSha512:
 		return true
 	default:
 		return false
@@ -14903,7 +15065,7 @@ type AgentEndpointTestRequest struct {
 	// `secretRef` together, an empty value, a reference outside the rules of R-OPS-029 (a file
 	// `<domain>/<name>` under `config_as_code.secrets_dir`), a reference whose domain does not hold the
 	// upstream's host or an `extraHosts` pattern with `sendCredentials` (Q-REPO-493), and `set: false` are
-	// `422 invalid_secret`.
+	// `422 secret`.
 	ApiKey      *SecretField `json:"apiKey,omitempty"`
 	EndpointUrl string       `json:"endpointUrl"`
 
@@ -19361,7 +19523,7 @@ type DebSettings struct {
 	Label *string `json:"label,omitempty"`
 
 	// Mirror Remote (R-DEB-024, Q-DEB-17). What a mirror of an APT archive keeps; present in both modes and effective in mode `mirror`.
-	// A caller without `repositories:write-config` on the project cannot change it on a mirror (R-REPO-050, `422 mirror_restricted`).
+	// A caller without `repositories:write-config` on the project cannot change it on a mirror (R-REPO-050, `422 admin_only`).
 	Mirror *struct {
 		// Architectures Architectures whose `Packages` indexes and package files are kept; `all` is always kept and not listed.
 		Architectures *[]string `json:"architectures,omitempty"`
@@ -19372,7 +19534,7 @@ type DebSettings struct {
 		// Sources Whether `Sources` indexes and source package files are kept.
 		Sources *bool `json:"sources,omitempty"`
 
-		// Suites Suites (below `dists/`) to mirror; required in mode `mirror` (`422 deb_mirror_suites_required`).
+		// Suites Suites (below `dists/`) to mirror; required in mode `mirror` (`422 required`).
 		Suites *[]string `json:"suites,omitempty"`
 
 		// Translations Languages of `i18n/Translation-<language>` kept.
@@ -20708,9 +20870,9 @@ type ExposureVersions struct {
 	Range *string `json:"range,omitempty"`
 }
 
-// FieldCode The codes of a field error that a screen words in its reader's language from the entry's own members (R-API-009,
-// Q-ARCH-1499): `required` (no member), `not_one_of` (`allowed`), `out_of_range` (`min`, `max`, `unit`), `duplicate` (no
-// member) and `invalid_value` (`reason`). Any other code of a field error is named in the operation that answers it.
+// FieldCode The code of a field error, one of five, each of which a screen words in its reader's language from the entry's own members
+// (R-API-009, Q-ARCH-1499): `required` (no member), `not_one_of` (`allowed`), `out_of_range` (`min`, `max`, `unit`), `duplicate`
+// (no member) and `invalid_value` (`reason`, and `problem` with the reason `refused`). No field error has another code.
 type FieldCode string
 
 // FieldError defines model for FieldError.
@@ -20718,9 +20880,12 @@ type FieldError struct {
 	// Allowed On an entry of `not_one_of`, the values the member takes (R-API-009, Q-ARCH-1499). Absent on every other entry.
 	Allowed *[]string `json:"allowed,omitempty"`
 
-	// Cap On an entry of `limit_above_maximum`: the most the figure may be, in its own unit (R-LIM-016, Q-API-352).
-	Cap    *int64 `json:"cap,omitempty"`
-	Code   string `json:"code"`
+	// Code The code of a field error, one of five, each of which a screen words in its reader's language from the entry's own members
+	// (R-API-009, Q-ARCH-1499): `required` (no member), `not_one_of` (`allowed`), `out_of_range` (`min`, `max`, `unit`), `duplicate`
+	// (no member) and `invalid_value` (`reason`, and `problem` with the reason `refused`). No field error has another code.
+	Code FieldCode `json:"code"`
+
+	// Detail The English sentence for a client and a script; a screen words the entry from its other members instead.
 	Detail string `json:"detail"`
 
 	// Max On an entry of `out_of_range`, the most the figure may be, counted in `unit`; absent when there is no upper bound.
@@ -20732,12 +20897,18 @@ type FieldError struct {
 	// Pointer RFC 6901 JSON pointer into the request body.
 	Pointer string `json:"pointer"`
 
+	// Problem On an entry of `invalid_value` with the reason `refused`: the problem code the member was refused with as a whole (an entry of
+	// a batch answered `already_exists`, an owner the directory does not know), which a screen words as it words that problem
+	// (R-API-009, Q-ARCH-1499). Absent on every other entry.
+	Problem *string `json:"problem,omitempty"`
+
 	// Reason The rule an entry of `invalid_value` names (R-API-009, Q-ARCH-1499): one key per rule in the code, which the screens word in
-	// their reader's language; the entry's English `detail` says it for a client and a script.
+	// their reader's language; the entry's English `detail` says it for a client and a script. `refused` names a member refused as a
+	// whole with the problem code of the entry's `problem`.
 	Reason *FieldReason `json:"reason,omitempty"`
 
-	// Repository On an entry of `invalid_pattern` that refuses a path pattern because the packages of a repository it covers have no path
-	// (R-AUTHZ-005, Q-AUTHZ-343): that repository, `<projectKey>/<repoKey>`. Absent on every other entry.
+	// Repository On an entry of `invalid_value` with the reason `pattern` that refuses a path pattern because the packages of a repository it
+	// covers have no path (R-AUTHZ-005, Q-AUTHZ-343): that repository, `<projectKey>/<repoKey>`. Absent on every other entry.
 	Repository *string `json:"repository,omitempty"`
 
 	// Unit What the bounds of an entry of `out_of_range` count (R-API-009, Q-ARCH-1499); `number` is a plain figure.
@@ -20745,7 +20916,8 @@ type FieldError struct {
 }
 
 // FieldReason The rule an entry of `invalid_value` names (R-API-009, Q-ARCH-1499): one key per rule in the code, which the screens word in
-// their reader's language; the entry's English `detail` says it for a client and a script.
+// their reader's language; the entry's English `detail` says it for a client and a script. `refused` names a member refused as a
+// whole with the problem code of the entry's `problem`.
 type FieldReason string
 
 // FieldUnit What the bounds of an entry of `out_of_range` count (R-API-009, Q-ARCH-1499); `number` is a plain figure.
@@ -21006,7 +21178,7 @@ type FormatDescriptor struct {
 	SourceAccess bool `json:"sourceAccess"`
 
 	// SystemOnly Whether the format's only repository is one Quader declares in the project `upstream` (`clamav`, R-CLAMAV-001, ADR-225): no
-	// repository of it is created (`422 validation_failed` with `format_system_only` at `/format`), and the create form does
+	// repository of it is created (`422 validation_failed` with `system_only` at `/format`), and the create form does
 	// not offer it.
 	SystemOnly bool `json:"systemOnly"`
 
@@ -23290,7 +23462,7 @@ type MirrorRunRequest struct {
 
 // MirrorSettings The settings of the mirror mode (`remote.mirror`, R-REPO-050). Every member is returned, with its default where a
 // request omitted it; they take effect in `mode: mirror` only. An Owner without `repositories:write-config` keeps them as stored and may
-// change `paused` only (Q-REPO-142, `422 mirror_restricted`).
+// change `paused` only (Q-REPO-142, `422 admin_only`).
 type MirrorSettings struct {
 	// Concurrency Ceiling of the pass's concurrent background fetches, held below the background share of the fetch budget (R-REPO-054, R-REPO-055).
 	Concurrency *int `json:"concurrency,omitempty"`
@@ -23586,7 +23758,7 @@ type NpmSettings struct {
 	// ExternalDependencies Virtual repositories (R-NPM-034, Q-NPM-111). The keys of generic remote repositories of the same project. An `http` or
 	// `https` tarball URL in `dependencies`, `optionalDependencies` or `peerDependencies` of a served version that one of them
 	// fetches exactly as written becomes `<registry URL>-/external/<key>/<rest>`, served by that remote for the caller; every
-	// other spec stays. A write that names a key of no generic remote of the project answers 422 `unknown_reference` at the
+	// other spec stays. A write that names a key of no generic remote of the project answers 422 `unknown` at the
 	// key's pointer; a key whose remote is deleted or disabled later is skipped (Q-NPM-112).
 	ExternalDependencies *[]string `json:"externalDependencies,omitempty"`
 
@@ -23835,7 +24007,7 @@ type OutboundProxyInput struct {
 	// `secretRef` together, an empty value, a reference outside the rules of R-OPS-029 (a file
 	// `<domain>/<name>` under `config_as_code.secrets_dir`), a reference whose domain does not hold the
 	// upstream's host or an `extraHosts` pattern with `sendCredentials` (Q-REPO-493), and `set: false` are
-	// `422 invalid_secret`.
+	// `422 secret`.
 	Password *SecretField `json:"password,omitempty"`
 	ProxyUrl string       `json:"proxyUrl"`
 	Username *string      `json:"username,omitempty"`
@@ -25253,7 +25425,7 @@ type PermissionPolicyInput struct {
 	ManagedBy *ManagedBy `json:"managedBy,omitempty"`
 	Name      *string    `json:"name,omitempty"`
 
-	// Project The key of the project the policy belongs to, `null` for an instance-wide policy; the route decides, and a different value in a body answers `422`. A project policy selects repositories of its project only, by bare key (`422 repository_outside_project`), and grants to users, groups, instance-wide service accounts, CI mappings and the project's own service accounts (`422 principal_outside_project` for another's).
+	// Project The key of the project the policy belongs to, `null` for an instance-wide policy; the route decides, and a different value in a body answers `422`. A project policy selects repositories of its project only, by bare key (`422 repository_outside_project`), and grants to users, groups, instance-wide service accounts, CI mappings and the project's own service accounts (`422 outside_project` for another's).
 	Project      *string                            `json:"project,omitempty"`
 	ResourceType *PermissionPolicyInputResourceType `json:"resourceType,omitempty"`
 
@@ -25294,18 +25466,8 @@ type PolicyEntry struct {
 	Principal string `json:"principal"`
 }
 
-// PolicyProblem defines model for PolicyProblem.
-type PolicyProblem struct {
-	Code   string `json:"code"`
-	Detail string `json:"detail"`
-
-	// Pointer A JSON pointer into the policy.
-	Pointer string `json:"pointer"`
-
-	// Repository On a problem `invalid_pattern` that refuses a path pattern because the packages of a repository the policy covers have no
-	// path (R-AUTHZ-005, Q-AUTHZ-343): that repository, `<projectKey>/<repoKey>`. Absent on every other problem.
-	Repository *string `json:"repository,omitempty"`
-}
+// PolicyProblem A problem of the policy at its JSON pointer into the policy, an entry of the field errors (R-API-009).
+type PolicyProblem = FieldError
 
 // PolicyRef defines model for PolicyRef.
 type PolicyRef struct {
@@ -25337,7 +25499,7 @@ type PolicyValidation struct {
 	// Valid True when `errors` is empty.
 	Valid bool `json:"valid"`
 
-	// VirtualOnly True when every selector names only virtual repositories (a key of a virtual repository, or `@any-virtual`). Their content is decided on their members, so the policy takes no package or path pattern (`virtual_patterns_not_applicable`, Q-AUTHZ-452). Known while the policy has other problems too; false while no selector names a repository.
+	// VirtualOnly True when every selector names only virtual repositories (a key of a virtual repository, or `@any-virtual`). Their content is decided on their members, so the policy takes no package or path pattern (`not_for_kind`, Q-AUTHZ-452). Known while the policy has other problems too; false while no selector names a repository.
 	VirtualOnly bool `json:"virtualOnly"`
 
 	// Warnings The warnings of R-AUTHZ-021, as on a stored policy (`PermissionPolicy`); they do not block saving.
@@ -25664,7 +25826,7 @@ type ProjectVisibilityResult struct {
 		// Before The levels of a repository's two parts (R-AUTHZ-033, R-AUTHZ-034): `artifacts`, what package clients resolve, install and
 		// download, and `wiki`, the documentation of its packages that Quader serves or shows apart from the files. The artifacts
 		// level is at most the project's level and the wiki level at most the artifacts level (`422 validation_failed` with
-		// `visibility_above_project` or `visibility_wiki_above_artifacts`). A merge patch may name one part. A caller without
+		// `above_project` or `above_artifacts`). A merge patch may name one part. A caller without
 		// `security-settings:write` cannot choose a level the installation restricts (`403 visibility_level_restricted`); a level
 		// the repository has stays, and an absent part of a create takes the highest level it may choose (R-AUTHZ-037).
 		Before RepositoryVisibility `json:"before"`
@@ -26560,7 +26722,7 @@ type RemoteSettings struct {
 	CacheFillAction *RemoteSettingsCacheFillAction `json:"cacheFillAction,omitempty"`
 
 	// ClientCertificate A client certificate of Settings › Client certificates (R-REPO-034), presented on the TLS connections to the upstream's
-	// origin and the hosts that receive the credentials, and only to the certificate's `hosts`; `422 unknown_reference` for a name
+	// origin and the hosts that receive the credentials, and only to the certificate's `hosts`; `422 unknown` for a name
 	// no certificate has, `422 certificate_host_refused` for an upstream host outside its `hosts`, also in the unsaved upstream
 	// test (Q-REPO-593). An Owner without
 	// `repositories:write-config` names none and keeps the one an administrator chose while `url`, the `sendCredentials` hosts
@@ -26614,18 +26776,18 @@ type RemoteSettings struct {
 
 	// Mirror The settings of the mirror mode (`remote.mirror`, R-REPO-050). Every member is returned, with its default where a
 	// request omitted it; they take effect in `mode: mirror` only. An Owner without `repositories:write-config` keeps them as stored and may
-	// change `paused` only (Q-REPO-142, `422 mirror_restricted`).
+	// change `paused` only (Q-REPO-142, `422 admin_only`).
 	Mirror *MirrorSettings `json:"mirror,omitempty"`
 
 	// Mode `pullThrough` fetches what clients ask for; `mirror` also stores, in background passes on `worker`, what the
 	// upstream offers within the patterns and bounds (R-REPO-050). A format whose upstream cannot be discovered answers
 	// `422 not_applicable`; a mirror of the format's well-known upstream without a bound `422 mirror_unbounded`, of
-	// another upstream the warning `mirror_unbounded`; an Owner without `repositories:write-config` `422 mirror_restricted` (Q-REPO-142).
+	// another upstream the warning `mirror_unbounded`; an Owner without `repositories:write-config` `422 admin_only` (Q-REPO-142).
 	Mode *RemoteSettingsMode `json:"mode,omitempty"`
 
 	// OutboundProxy The outbound proxy of the upstream requests, resolved per request (R-REPO-037): `default` takes the proxy that is the
 	// default for `repositories`, else the environment's proxy with `proxy.outbound.proxy_from_environment`, else none; `direct`
-	// takes none; `named` takes the proxy `name` (`422 unknown_reference` for a name no proxy has). An Owner without
+	// takes none; `named` takes the proxy `name` (`422 unknown` for a name no proxy has). An Owner without
 	// `repositories:write-config` chooses `default` only and keeps another mode or proxy an administrator set while `url` and
 	// `extraHosts` stay, otherwise `422 outbound_path_restricted` (Q-REPO-128).
 	OutboundProxy *struct {
@@ -26652,14 +26814,14 @@ type RemoteSettings struct {
 	// SourceNetwork An IPv4 or IPv6 CIDR prefix; each replica binds its upstream connections to the first of its
 	// own interface addresses inside it (Q-REPO-9). Stored as the network. A prefix that holds a
 	// single address is saved with the warning `source_network_single_address`; a value that is not
-	// a prefix is `422 invalid_source_network`.
+	// a prefix is `422 network`.
 	SourceNetwork *string `json:"sourceNetwork,omitempty"`
 
 	// Sources The remote's access to the sources its upstream's documents name on other hosts (Terraform's module locations,
 	// formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107). Every member is returned for a format whose catalog entry fetches
 	// such sources (Terraform); `null` for every other format, where a value is 422 `not_applicable`. Each
 	// credential is a secret field given as `{"value": …}`, sealed at once and read back as `{"set": true}`; a `secretRef` is
-	// refused (422 `invalid_secret`). Without a member a source is fetched anonymous; an SSH host without a pinned key is not
+	// refused (422 `secret`). Without a member a source is fetched anonymous; an SSH host without a pinned key is not
 	// fetched. `{"set": true}` keeps the SSH key only while `knownHosts` names no new host, and the S3 key only while no extra host
 	// with `sendCredentials` is added (422 `secret_value_required`, Q-REPO-503).
 	Sources *struct {
@@ -26696,7 +26858,7 @@ type RemoteSettings struct {
 	Syncs *SyncSettings `json:"syncs,omitempty"`
 
 	// Url The upstream base URL (NuGet: the service index URL): absolute `http` or `https`, without user
-	// information, a query (a lone `?` included) or a fragment (422 `invalid_upstream_url`, Q-REPO-195). Stored normalized:
+	// information, a query (a lone `?` included) or a fragment (422 `url_no_userinfo`, Q-REPO-195). Stored normalized:
 	// scheme and host in lower case, the default port removed, an empty path as `/`. Required unless the format proposes an
 	// upstream.
 	// A plain `http` URL is saved with the warning `plain_http_upstream`.
@@ -26721,7 +26883,7 @@ type RemoteSettingsIntegrityChecksumPolicy string
 // RemoteSettingsMode `pullThrough` fetches what clients ask for; `mirror` also stores, in background passes on `worker`, what the
 // upstream offers within the patterns and bounds (R-REPO-050). A format whose upstream cannot be discovered answers
 // `422 not_applicable`; a mirror of the format's well-known upstream without a bound `422 mirror_unbounded`, of
-// another upstream the warning `mirror_unbounded`; an Owner without `repositories:write-config` `422 mirror_restricted` (Q-REPO-142).
+// another upstream the warning `mirror_unbounded`; an Owner without `repositories:write-config` `422 admin_only` (Q-REPO-142).
 type RemoteSettingsMode string
 
 // RemoteSettingsOutboundProxyMode defines model for RemoteSettings.OutboundProxy.Mode.
@@ -27026,7 +27188,7 @@ type Repository struct {
 	// Visibility The levels of a repository's two parts (R-AUTHZ-033, R-AUTHZ-034): `artifacts`, what package clients resolve, install and
 	// download, and `wiki`, the documentation of its packages that Quader serves or shows apart from the files. The artifacts
 	// level is at most the project's level and the wiki level at most the artifacts level (`422 validation_failed` with
-	// `visibility_above_project` or `visibility_wiki_above_artifacts`). A merge patch may name one part. A caller without
+	// `above_project` or `above_artifacts`). A merge patch may name one part. A caller without
 	// `security-settings:write` cannot choose a level the installation restricts (`403 visibility_level_restricted`); a level
 	// the repository has stays, and an absent part of a create takes the highest level it may choose (R-AUTHZ-037).
 	Visibility *RepositoryVisibility `json:"visibility,omitempty"`
@@ -27256,7 +27418,7 @@ type RepositoryConsumerView struct {
 	// Visibility The levels of a repository's two parts (R-AUTHZ-033, R-AUTHZ-034): `artifacts`, what package clients resolve, install and
 	// download, and `wiki`, the documentation of its packages that Quader serves or shows apart from the files. The artifacts
 	// level is at most the project's level and the wiki level at most the artifacts level (`422 validation_failed` with
-	// `visibility_above_project` or `visibility_wiki_above_artifacts`). A merge patch may name one part. A caller without
+	// `above_project` or `above_artifacts`). A merge patch may name one part. A caller without
 	// `security-settings:write` cannot choose a level the installation restricts (`403 visibility_level_restricted`); a level
 	// the repository has stays, and an absent part of a create takes the highest level it may choose (R-AUTHZ-037).
 	Visibility RepositoryVisibility `json:"visibility"`
@@ -27600,7 +27762,7 @@ type RepositorySummary struct {
 	// Visibility The levels of a repository's two parts (R-AUTHZ-033, R-AUTHZ-034): `artifacts`, what package clients resolve, install and
 	// download, and `wiki`, the documentation of its packages that Quader serves or shows apart from the files. The artifacts
 	// level is at most the project's level and the wiki level at most the artifacts level (`422 validation_failed` with
-	// `visibility_above_project` or `visibility_wiki_above_artifacts`). A merge patch may name one part. A caller without
+	// `above_project` or `above_artifacts`). A merge patch may name one part. A caller without
 	// `security-settings:write` cannot choose a level the installation restricts (`403 visibility_level_restricted`); a level
 	// the repository has stays, and an absent part of a create takes the highest level it may choose (R-AUTHZ-037).
 	Visibility RepositoryVisibility `json:"visibility"`
@@ -27615,7 +27777,7 @@ type RepositorySummaryLifecycle string
 // RepositoryVisibility The levels of a repository's two parts (R-AUTHZ-033, R-AUTHZ-034): `artifacts`, what package clients resolve, install and
 // download, and `wiki`, the documentation of its packages that Quader serves or shows apart from the files. The artifacts
 // level is at most the project's level and the wiki level at most the artifacts level (`422 validation_failed` with
-// `visibility_above_project` or `visibility_wiki_above_artifacts`). A merge patch may name one part. A caller without
+// `above_project` or `above_artifacts`). A merge patch may name one part. A caller without
 // `security-settings:write` cannot choose a level the installation restricts (`403 visibility_level_restricted`); a level
 // the repository has stays, and an absent part of a create takes the highest level it may choose (R-AUTHZ-037).
 type RepositoryVisibility struct {
@@ -28028,7 +28190,7 @@ type SearchSuggestions struct {
 // `secretRef` together, an empty value, a reference outside the rules of R-OPS-029 (a file
 // `<domain>/<name>` under `config_as_code.secrets_dir`), a reference whose domain does not hold the
 // upstream's host or an `extraHosts` pattern with `sendCredentials` (Q-REPO-493), and `set: false` are
-// `422 invalid_secret`.
+// `422 secret`.
 type SecretField struct {
 	// SecretRef A file under `config_as_code.secrets_dir`, written `<domain>/<name>`: the folder is a host name in lower case or an
 	// IP address, and the value goes only to that host and the hosts below it on a label boundary, at every hop (Q-REPO-493).
@@ -31939,7 +32101,7 @@ type UpstreamRepositoryAccount struct {
 	// `secretRef` together, an empty value, a reference outside the rules of R-OPS-029 (a file
 	// `<domain>/<name>` under `config_as_code.secrets_dir`), a reference whose domain does not hold the
 	// upstream's host or an `extraHosts` pattern with `sendCredentials` (Q-REPO-493), and `set: false` are
-	// `422 invalid_secret`.
+	// `422 secret`.
 	Password *SecretField `json:"password,omitempty"`
 
 	// Username Sent with `basic`; it must not contain a colon.

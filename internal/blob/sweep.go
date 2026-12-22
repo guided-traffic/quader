@@ -147,16 +147,14 @@ func (a *SweepJobArgs) Validate() error {
 		d, err := time.ParseDuration(a.MinAge)
 		switch {
 		case err != nil || d <= 0:
-			fields = append(fields, errs.FieldError{Pointer: "/minAge", Code: "invalid", Detail: "a duration such as 24h"})
+			fields = append(fields, errs.InvalidValue("/minAge", errs.ReasonDuration, "a duration such as 24h"))
 		case a.limits != nil && d <= a.limits.floor:
-			fields = append(fields, errs.FieldError{
-				Pointer: "/minAge", Code: "too_short",
-				Detail: "must be greater than twice storage.upload.commit_deadline (" + a.limits.floor.String() + "): a shorter age could reach objects whose upload has not inserted their row yet",
-			})
+			fields = append(fields, errs.AtLeast("/minAge", int64(a.limits.floor/time.Second)+1, errs.UnitSeconds).Saying(
+				"must be greater than twice storage.upload.commit_deadline ("+a.limits.floor.String()+"): a shorter age could reach objects whose upload has not inserted their row yet"))
 		}
 	}
 	if a.Connection != "" && a.limits != nil && !slices.Contains(a.limits.ids, a.Connection) {
-		fields = append(fields, errs.FieldError{Pointer: "/connection", Code: "unknown", Detail: "no connection of storage.connections has this id"})
+		fields = append(fields, errs.NotOneOf("/connection", a.limits.ids...).Saying("no connection of storage.connections has this id"))
 	}
 	if len(fields) == 0 {
 		return nil

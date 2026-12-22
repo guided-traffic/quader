@@ -32,7 +32,7 @@ func ReadMergePatch(w http.ResponseWriter, r *http.Request, limit int64) ([]byte
 	// the whole resource.
 	var probe map[string]json.RawMessage
 	if err := json.Unmarshal(body, &probe); err != nil || probe == nil {
-		return nil, malformed("", "type", "a merge patch must be a JSON object", err)
+		return nil, malformed("", errs.ReasonType, "a merge patch must be a JSON object", err)
 	}
 	return body, nil
 }
@@ -50,7 +50,7 @@ func MergePatch(original, patch []byte) ([]byte, error) {
 	}
 	p, err := decodeNumbers(patch)
 	if err != nil {
-		return nil, malformed("", "syntax", "the patch is not valid JSON", err)
+		return nil, malformed("", errs.ReasonSyntax, "the patch is not valid JSON", err)
 	}
 	var o any
 	if len(original) > 0 {
@@ -127,7 +127,7 @@ func ApplyMergePatch[T any](current T, patch []byte) (T, error) {
 	var patchDoc any
 	if err := json.Unmarshal(patch, &patchDoc); err == nil {
 		if p, ok := unknownMember(patchDoc, reflect.TypeFor[T](), ""); ok {
-			return zero, malformed(p, "unknown", "the member is not part of the resource", nil)
+			return zero, malformed(p, errs.ReasonUnknownMember, "the member is not part of the resource", nil)
 		}
 	}
 	var out T
@@ -153,7 +153,7 @@ func CheckImmutable(before, after any, names ...string) error {
 	var fields []errs.FieldError
 	for _, n := range names {
 		if !reflect.DeepEqual(b[n], a[n]) {
-			fields = append(fields, errs.FieldError{Pointer: "/" + pointerEscape(n), Code: "immutable", Detail: "the member cannot be changed after the resource was created"})
+			fields = append(fields, errs.InvalidValue("/"+pointerEscape(n), errs.ReasonFixedValue, "the member cannot be changed after the resource was created"))
 		}
 	}
 	if len(fields) == 0 {

@@ -309,7 +309,7 @@ describe('The creation form of a repository', () => {
         fake.create = async () => {
           throw new ApiError(
             422,
-            { code: 'validation_failed', errors: [{ pointer: '/includePatterns/0', code: 'invalid_pattern', detail: 'bad pattern' }] },
+            { code: 'validation_failed', errors: [{ pointer: '/includePatterns/0', code: 'invalid_value', reason: 'pattern', detail: 'bad pattern' }] },
             null,
           );
         };

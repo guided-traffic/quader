@@ -274,7 +274,7 @@ APT shows the status line of a failed request and does not read bodies; other to
 | 409 | `deb_version_exists`, `deb_filename_conflict`, `deb_withheld`, `generated_item`, `reindex_running` | R-DEB-006, R-DEB-013, R-DEB-014, R-DEB-015, R-DEB-017, R-DEB-032 |
 | 413 | `payload_too_large` | a bound of R-DEB-034 (the code of the bounded readers, `untrusted.TooLarge`, Q-DEB-44) |
 | 507 | `quota_exceeded` | an upload to a repository or project at its storage quota, refused before the body ([storage.md](../storage.md) R-STOR-029) |
-| 422 | `deb_invalid_archive`, `deb_invalid_control`, `deb_unsupported_compression`, `deb_upstream_keys_required`, `deb_member_unverified`, `deb_mirror_suites_required` | R-DEB-007, R-DEB-015, R-DEB-020, R-DEB-024 |
+| 422 | `deb_invalid_archive`, `deb_invalid_control`, `deb_unsupported_compression`, `deb_upstream_keys_required` | R-DEB-007, R-DEB-015, R-DEB-020, R-DEB-024 |
 | 501 | `deb_not_implemented` | a route whose work package is not built yet (the skeleton of WP0) |
 | 502 | `deb_upstream_signature_invalid`, `deb_release_invalid`, `deb_index_mismatch`, `upstream_integrity_mismatch`, `upstream_digest_missing` | R-DEB-019 to R-DEB-022 |
 | 503 | `shadow_check_unavailable` | a first upload whose shadowing check is undetermined (R-DEB-023, R-REPO-048) |
@@ -1036,7 +1036,7 @@ Priority: **P2** · Covers: PKG-DEB-021
   `repository.narrowed` (`debUpstreamKeysRemoved`, R-REPO-061, Q-REPO-274), so a restore removes them again (R-DEB-032).
 - **Without keys** release documents are stored unverified and clients verify with their own keyrings (the bytes are the
   upstream's, R-DEB-019; [H-623](#h-623--a-pull-through-remote-without-upstream-keys-stores-what-its-upstream-sends)). Such a remote cannot be a mirror (422 `deb_upstream_keys_required` at `/deb/upstreamKeys` for
-  `remote.mode: mirror`) and cannot be a member of a virtual repository (422 `deb_member_unverified` at the member's pointer),
+  `remote.mode: mirror`) and cannot be a member of a virtual repository (422 `needs_other` at the member's pointer),
   because both would hand on content nobody checked: a virtual repository signs it with Quader's key (R-DEB-025). Its document
   carries the warning `deb_upstream_unverified`. Removing the keys of a mirror or of a virtual member answers the same 422.
 - Failures are counted in `quader_deb_upstream_signature_failures_total{repo, reason}` wherever a request or a job meets them, and
@@ -1052,7 +1052,7 @@ Acceptance criteria:
   502 and nothing is stored; with the stub signing with A and an unknown key C and `upstreamKeys` [A] it succeeds; with the stub
   signing with SHA-1 only it answers 502.
 - Creating a mirror without `upstreamKeys` answers 422 `deb_upstream_keys_required`; adding a remote without keys as a member of
-  `apt` answers 422 `deb_member_unverified`. `deb.upstreamKeys: null` on the role `api` leaves a pull-through remote without keys, with
+  `apt` answers 422 `needs_other`. `deb.upstreamKeys: null` on the role `api` leaves a pull-through remote without keys, with
   the warning `deb_upstream_unverified`, its release no longer verified by the removed key and the removal journaled; on a mirror and on a
   virtual repository's member it answers the same two 422s at `/deb/upstreamKeys` and the keys stay
   (`TestR_DEB_020_ThePatchOfNullRemovesTheKeysUnlessTheRemoteIsAMirrorOrAVirtualMember`, integration `debremote`).
@@ -1382,14 +1382,14 @@ A remote repository of the format runs in either mode of R-REPO-050. What a mirr
 - The generic members keep their meaning: `maxVersionsPerPackage` counts the newest versions of a package name across the
   mirrored suites by dpkg order; `includePrereleases` has no effect (R-DEB-002); `maxBytes` bounds the repository's bytes
   (R-REPO-052).
-- `remote.mode: mirror` with an empty `suites` answers 422 `deb_mirror_suites_required`; without `deb.upstreamKeys` 422
+- `remote.mode: mirror` with an empty `suites` answers 422 `required`; without `deb.upstreamKeys` 422
   `deb_upstream_keys_required` (R-DEB-020).
 - A pass uses a release document only while it is verified by a key of the current set and its `Valid-Until` has not passed;
   otherwise the suite is noted (`release_unverified`, `release_expired`) and plans nothing (Q-DEB-32). A release older than the
   directory's `floor_date` is never stored while keys are set (R-DEB-019); after a restore without remote caches, which deletes the
   floor with the rows, the first release stored is taken as it is ([H-630](#h-630--a-restore-without-remote-caches-forgets-the-newest-upstream-release-a-remote-had-seen)).
 - `deb.mirror` decides what the mirror covers, as the patterns do, so an Owner without `repositories:write-config` keeps it as
-  stored (R-REPO-050, 422 `mirror_restricted`).
+  stored (R-REPO-050, 422 `admin_only`).
 - The well-known upstream (`https://deb.debian.org/debian/`) needs R-REPO-052's bound (`remote.mirror.include` with a literal part or
   `maxBytes`) besides `suites`.
 
@@ -1397,10 +1397,10 @@ Acceptance criteria:
 
 - A remote created without `deb` reads back `"mirror": {"suites": [], "components": ["main"], "architectures": ["amd64"],
   "translations": ["en"], "sources": false}`.
-- `"mode": "mirror"` with `suites: []` answers 422 `deb_mirror_suites_required`; `"architectures": ["all"]` answers 422
+- `"mode": "mirror"` with `suites: []` answers 422 `required`; `"architectures": ["all"]` answers 422
   `invalid_value` at `/deb/mirror/architectures/0`.
 - An Owner of project `web` without `repositories:write-config` changing `deb.mirror.suites` of `debian-mirror` gets 422
-  `mirror_restricted`.
+  `admin_only`.
 
 ### R-DEB-025 · Virtual repository: what it serves and how it merges
 Priority: **P2** · Covers: PKG-DEB-023
@@ -1432,7 +1432,7 @@ Priority: **P2** · Covers: PKG-DEB-023
   merged, when any has one, so a frozen upstream suite expires for the virtual repository's clients as it would for the
   upstream's: Quader re-signs no staleness into a fresh signature.
 - **Members** are local and remote Debian repositories of the project (R-REPO-017); a remote member without `deb.upstreamKeys` is
-  refused (422 `deb_member_unverified`, R-DEB-020). A nested Debian virtual repository's members are merged in its place
+  refused (422 `needs_other`, R-DEB-020). A nested Debian virtual repository's members are merged in its place
   ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-018), and the index of every virtual repository above a member
   is built again when the member or a nested repository on the way changes (`debRepositoryHook` of
   [wire_deb_virtual.go](../../../internal/app/wire_deb_virtual.go)).

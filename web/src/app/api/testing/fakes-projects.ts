@@ -161,13 +161,13 @@ export class FakeProjectsApi extends ProjectsApi {
   private createNew(input: ProjectInput): Versioned<Project> {
     const key = input.key ?? '';
     if (!PROJECT_KEY_PATTERN.test(key)) {
-      throw problem(422, 'invalid_request', {
-        errors: [{ pointer: '/key', code: 'invalid_key', detail: 'The key does not match the pattern.' }],
+      throw problem(422, 'validation_failed', {
+        errors: [{ pointer: '/key', code: 'invalid_value', reason: 'key', detail: 'The key does not match the pattern.' }],
       });
     }
     if (!(input.displayName ?? '').trim() || (input.displayName ?? '').length > 128) {
       throw problem(422, 'validation_failed', {
-        errors: [{ pointer: '/displayName', code: 'invalid_length', detail: 'The display name is required, 1 to 128 characters.' }],
+        errors: [{ pointer: '/displayName', code: 'out_of_range', min: 1, max: 128, unit: 'characters', detail: 'The display name is required, 1 to 128 characters.' }],
       });
     }
     if (this.projects.some((p) => p.key === key)) throw problem(409, 'already_exists');
@@ -352,7 +352,7 @@ export class FakeVisibilityApi extends VisibilityApi {
     const restricted = patch.restrictedLevels ?? this.stored.settings.restrictedLevels;
     if (restricted.includes(level)) {
       throw problem(422, 'validation_failed', {
-        errors: [{ pointer: patch.restrictedLevels ? '/restrictedLevels' : '/defaultLevel', code: 'default_level_restricted', detail: 'The default level cannot be restricted.' }],
+        errors: [{ pointer: patch.restrictedLevels ? '/restrictedLevels' : '/defaultLevel', code: 'invalid_value', reason: 'restricted_default', detail: 'The default level cannot be restricted.' }],
       });
     }
     if (level !== this.stored.settings.defaultLevel && level === 'public' && !this.stored.settings.publicAvailable) {

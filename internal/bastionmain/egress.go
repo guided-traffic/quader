@@ -26,14 +26,14 @@ const MaxEgress = 32
 // (/egress) and the index of the entry.
 func ParseEgress(pointer string, in []string) ([]netip.Prefix, error) {
 	if len(in) > MaxEgress {
-		return nil, invalid(pointer, "too_many", fmt.Sprintf("A Bastion lists at most %d networks.", MaxEgress))
+		return nil, invalid(errs.AtMost(pointer, MaxEgress, errs.UnitEntries).Saying(fmt.Sprintf("A Bastion lists at most %d networks.", MaxEgress)))
 	}
 	out := make([]netip.Prefix, 0, len(in))
 	for i, s := range in {
 		at := pointer + "/" + strconv.Itoa(i)
-		p, err := parseEgressEntry(s)
+		p, err := parseEgressEntry(at, s)
 		if err != nil {
-			return nil, invalid(at, "invalid_network", err.Error())
+			return nil, err
 		}
 		if slices.Contains(out, p) {
 			f := errs.Duplicate(at, fmt.Sprintf("%s is listed twice.", p))
@@ -44,23 +44,23 @@ func ParseEgress(pointer string, in []string) ([]netip.Prefix, error) {
 	return out, nil
 }
 
-// parseEgressEntry is one entry of [ParseEgress].
-func parseEgressEntry(s string) (netip.Prefix, error) {
+// parseEgressEntry is one entry of [ParseEgress], at the pointer at; a refusal names the rule it breaks.
+func parseEgressEntry(at, s string) (netip.Prefix, error) {
 	if p, err := netip.ParsePrefix(s); err == nil {
 		if p.Addr().Is4In6() && p.Bits() >= 96 {
 			p = netip.PrefixFrom(p.Addr().Unmap(), p.Bits()-96)
 		}
 		switch {
 		case p.Bits() == 0:
-			return netip.Prefix{}, fmt.Errorf("%s covers every address: anyone holding this Bastion's token could choose the caller's address it forwards; list the addresses the Bastion connects from", s)
+			return netip.Prefix{}, invalid(errs.InvalidValue(at, errs.ReasonEveryAddress, fmt.Sprintf("%s covers every address: anyone holding this Bastion's token could choose the caller's address it forwards; list the addresses the Bastion connects from", s)))
 		case p.Masked() != p:
-			return netip.Prefix{}, fmt.Errorf("%s has bits set beyond its prefix; the network is %s", s, p.Masked())
+			return netip.Prefix{}, invalid(errs.InvalidValue(at, errs.ReasonHostBits, fmt.Sprintf("%s has bits set beyond its prefix; the network is %s", s, p.Masked())))
 		}
 		return p, nil
 	}
 	a, err := netip.ParseAddr(s)
 	if err != nil || a.Zone() != "" {
-		return netip.Prefix{}, fmt.Errorf("%q is neither an IP address nor a network in CIDR form (198.51.100.20, 198.51.100.0/28, 2001:db8::/64)", s)
+		return netip.Prefix{}, invalid(errs.InvalidValue(at, errs.ReasonNetwork, fmt.Sprintf("%q is neither an IP address nor a network in CIDR form (198.51.100.20, 198.51.100.0/28, 2001:db8::/64)", s)))
 	}
 	a = a.Unmap()
 	return netip.PrefixFrom(a, a.BitLen()), nil

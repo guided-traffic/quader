@@ -57,19 +57,19 @@ const EXAMPLES: Readonly<Record<FormatName, string | null>> = {
 
 /** The sentence of a refused owner or reservation, in the screen's language (R-UI-214); else the field's message. */
 export function ownerProblemText(problem: FieldProblem): string {
-  switch (problem.code) {
-    case 'not_applicable':
+  if (problem.code === 'required') return $localize`:@@repo.names.problem.no-owner:A new reservation needs an owner.`;
+  if (problem.reason === 'refused' && problem.problem === 'principal_not_allowed') {
+    return $localize`:@@repo.names.problem.not-allowed:This kind of principal cannot own names.`;
+  }
+  switch (problem.reason) {
+    case 'not_for_kind':
       return $localize`:@@repo.names.problem.ownership-off:A reservation needs package ownership, and it is off in this repository.`;
-    case 'unknown_principal':
+    case 'unknown':
       return $localize`:@@repo.names.problem.unknown:This owner does not exist.`;
-    case 'principal_outside_project':
+    case 'outside_project':
       return $localize`:@@repo.names.problem.outside-project:A service account of another project cannot own names here.`;
-    case 'principal_outside_repository':
+    case 'outside_repository':
       return $localize`:@@repo.names.problem.outside-repository:A service account of another repository cannot own names here.`;
-    case 'principal_not_allowed':
-      return $localize`:@@repo.names.problem.not-allowed:This kind of principal cannot own names.`;
-    case 'out_of_range':
-      return $localize`:@@repo.names.problem.no-owner:A new reservation needs an owner.`;
     default:
       return fieldMessage(problem);
   }

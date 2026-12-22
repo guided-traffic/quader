@@ -1005,7 +1005,7 @@ func checkInput(sub Subject, items []CheckItem) error {
 	}
 	if len(items) > MaxChecks {
 		return errs.E(errs.Invalid, errs.CodeValidation, fmt.Sprintf("A call holds at most %d checks.", MaxChecks),
-			errs.WithFields(errs.FieldError{Pointer: "/checks", Code: "too_many", Detail: fmt.Sprintf("at most %d", MaxChecks)}))
+			errs.WithFields(errs.AtMost("/checks", MaxChecks, errs.UnitEntries)))
 	}
 	return nil
 }
@@ -1021,7 +1021,7 @@ func (e *Engine) CheckOn(idx *Index, sub Subject, items []CheckItem) ([]bool, er
 	for i, it := range items {
 		if !it.Action.Valid() {
 			return nil, errs.E(errs.Invalid, errs.CodeValidation, fmt.Sprintf("%q is not a repository action.", it.Action),
-				errs.WithFields(errs.FieldError{Pointer: fmt.Sprintf("/checks/%d/action", i), Code: errs.CodeInvalidAction, Detail: "not one of the six actions"}))
+				errs.WithFields(errs.NotOneOf(fmt.Sprintf("/checks/%d/action", i), Actions()...)))
 		}
 		kind := KindMetadata
 		if it.Action != Read {

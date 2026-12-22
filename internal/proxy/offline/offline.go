@@ -309,9 +309,7 @@ type Input struct {
 // (409 offline_by_configuration).
 func (s *Switch) Check(in Input) error {
 	if n := utf8.RuneCountInString(strings.TrimSpace(in.Reason)); n > MaxReasonRunes {
-		return errs.E(errs.Invalid, errs.CodeValidation, "The request is invalid.", errs.WithFields(errs.FieldError{
-			Pointer: "/reason", Code: "too_long", Detail: fmt.Sprintf("The reason has at most %d characters.", MaxReasonRunes),
-		}))
+		return errs.E(errs.Invalid, errs.CodeValidation, "The request is invalid.", errs.WithFields(errs.AtMost("/reason", MaxReasonRunes, errs.UnitCharacters)))
 	}
 	if !in.Enabled && s.o.Configured {
 		return errs.E(errs.Conflict, errs.CodeOfflineByConfiguration,

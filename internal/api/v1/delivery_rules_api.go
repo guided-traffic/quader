@@ -267,7 +267,7 @@ func (s *Server) CheckDeliveryRules(w http.ResponseWriter, r *http.Request, proj
 		// A format without package names decides a path; name is the path, and a version names nothing (R-CUR-001, Q-REPO-545).
 		httpserver.Problem(w, r, errs.E(errs.Unprocessable, errs.CodeNotApplicable, "The format "+strconv.Quote(repo.Format)+
 			" has no package names: name is a file's path, and the rules decide it without a version.",
-			errs.WithFields(errs.FieldError{Pointer: "/version", Code: errs.CodeNotApplicable, Detail: "the format has no versions"})))
+			errs.WithFields(errs.InvalidValue("/version", errs.ReasonNotForKind, "the format has no versions"))))
 		return
 	case set.ByPath():
 		d = set.Path(in.Name)

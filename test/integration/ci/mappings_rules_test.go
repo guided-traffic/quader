@@ -71,7 +71,7 @@ func TestR_CI_010_TheSaveTimeRulesOverHTTP(t *testing.T) {
 			"gitlab-main", mapping("mm", 1, pinned, map[string]any{"groups": []string{"nobody"}}), "unknown_group", "/grants/groups/0 unknown_group",
 		},
 		"R-CI-009 a name outside the pattern": {
-			"gitlab-main", mapping("Bad Name", 1, pinned, read), "", "/name invalid_name",
+			"gitlab-main", mapping("Bad Name", 1, pinned, read), "", "/name name",
 		},
 		"R-CI-009 a priority outside 1 to 1000000": {
 			"gitlab-main", mapping("mm", 0, pinned, read), "", "/priority out_of_range",
@@ -135,7 +135,7 @@ func TestR_AUTHZ_005_AnInlineGrantsUpperCasePathPatternOnNuGetIsRefused(t *testi
 	wantStatus(t, r, 422, "invalid_pattern")
 	found := false
 	for _, f := range problemFields(t, r) {
-		found = found || f == "/grants/inline/0/paths/exclude/0 invalid_pattern"
+		found = found || f == "/grants/inline/0/paths/exclude/0 pattern"
 	}
 	if !found {
 		t.Errorf("errors[] = %v, want the pattern's pointer", problemFields(t, r))

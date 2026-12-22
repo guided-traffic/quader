@@ -16,15 +16,15 @@ import (
 // code is also the problem's code; the others answer validation_failed.
 func TestR_CI_002_AMappingViolationIsShapedLikeTheRestOfTheAPI(t *testing.T) {
 	err := mappingViolation([]errs.FieldError{
-		field("/name", "invalid_name", "bad name"),
-		field("/match", errs.CodePinRequired, "a pin"),
-		field("/grants", errs.CodeEmptyGrant, "nothing"),
+		field("/name", errs.ReasonName, "bad name"),
+		named("/match", errs.CodePinRequired, "a pin"),
+		named("/grants", errs.CodeEmptyGrant, "nothing"),
 	})
 	var e *errs.Error
 	if !errorsAs(err, &e) || e.Code != errs.CodePinRequired || len(e.Fields) != 3 || e.Kind != errs.Invalid {
 		t.Fatalf("code %v, fields %d: the first named rule decides the code, every violation stays in errors[]", e, len(e.Fields))
 	}
-	err = mappingViolation([]errs.FieldError{field("/name", "invalid_name", "bad name")})
+	err = mappingViolation([]errs.FieldError{field("/name", errs.ReasonName, "bad name")})
 	if !errorsAs(err, &e) || e.Code != errs.CodeValidation || e.Detail != "bad name" {
 		t.Errorf("an unnamed violation: %v", e)
 	}

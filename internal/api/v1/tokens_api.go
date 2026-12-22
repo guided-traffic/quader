@@ -848,7 +848,7 @@ func (s *Server) RevokeTokenByValue(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := s.o.Auth.Tokens.RevokeByValue(ctx, s.caller(r), value)
 	if errors.Is(err, token.ErrMalformed) {
-		httpserver.Problem(w, r, malformed("/token", "syntax", "the value is not a Quader token", nil))
+		httpserver.Problem(w, r, malformed("/token", errs.ReasonSyntax, "the value is not a Quader token", nil))
 		return
 	}
 	if err != nil {

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/archivekeys"
 	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/signatures/shipped/tuftest"
@@ -152,7 +153,7 @@ func TestR_SIG_015_OpenPGPAnchor(t *testing.T) {
 		{"33 certificates", thirtyThree.String(), refused},
 		{"more than 256 KiB", one + strings.Repeat("\n", maxOpenPGPBytes), refused},
 		{"not yet valid at save", future, refused},
-		{"a secret key", secret, CodeSecretMaterial},
+		{"a secret key", secret, errs.ReasonSecretMaterial.String()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p, err := Validate(KindOpenPGP, Material{OpenPGP: &OpenPGPMaterial{Keys: tc.keys}}, now)
@@ -399,7 +400,7 @@ func TestR_SIG_015_APrivateKeyAnywhereIsSecretMaterial(t *testing.T) {
 	} {
 		t.Run(fmt.Sprintf("%s at %s", tc.kind, tc.pointer), func(t *testing.T) {
 			_, err := Validate(tc.kind, tc.m, now)
-			wantInvalid(t, err, CodeSecretMaterial, tc.pointer)
+			wantInvalid(t, err, errs.ReasonSecretMaterial.String(), tc.pointer)
 		})
 	}
 }

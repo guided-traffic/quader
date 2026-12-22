@@ -161,7 +161,7 @@ func (s *Store) SwitchTx(ctx context.Context, tx meta.Tx, t Target, c Caller, in
 		kind = rc.KindVersion
 		if in.ResetVersions {
 			return Switched{}, errs.E(errs.Unprocessable, errs.CodeValidation, "resetVersions is for a package's switch; a version has no version rules.",
-				errs.WithFields(errs.FieldError{Pointer: "/resetVersions", Code: errs.CodeNotApplicable, Detail: "a version has no version rules"}))
+				errs.WithFields(errs.InvalidValue("/resetVersions", errs.ReasonNotForKind, "a version has no version rules")))
 		}
 	}
 	if in.Delivered {
@@ -169,7 +169,7 @@ func (s *Store) SwitchTx(ctx context.Context, tx meta.Tx, t Target, c Caller, in
 	}
 	if in.Range != nil && (kind != rc.KindPackage || !in.Delivered) {
 		return Switched{}, errs.E(errs.Unprocessable, errs.CodeValidation, "A range of versions is part of a package turned on; a version and a package turned off have none.",
-			errs.WithFields(errs.FieldError{Pointer: "/range", Code: errs.CodeNotApplicable, Detail: "a version and a package turned off have no range"}))
+			errs.WithFields(errs.InvalidValue("/range", errs.ReasonNotForKind, "a version and a package turned off have no range")))
 	}
 	asked := Input{Kind: kind, Name: in.Name, Version: in.Version, Effect: effect, Note: in.Note}
 	if in.Range != nil {

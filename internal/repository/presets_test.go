@@ -95,8 +95,8 @@ func TestR_REPO_052_EveryPresetNeedsABound(t *testing.T) {
 	for _, url := range []string{"https://registry.hub.example/", "https://registry.lab.example/", "https://registry.lab.example"} {
 		t.Run("unbounded "+url, func(t *testing.T) {
 			_, v := validatePresetDoc(t, "", `{"url":"`+url+`","mode":"mirror"}`)
-			if got := fieldCodes(v)["/remote/mode"]; got != errs.CodeMirrorUnbounded {
-				t.Fatalf("code at /remote/mode = %q, want %s", got, errs.CodeMirrorUnbounded)
+			if got := fieldCodes(v)["/remote/mode"]; got != errs.ReasonMirrorBound.String() {
+				t.Fatalf("code at /remote/mode = %q, want %s", got, errs.ReasonMirrorBound)
 			}
 		})
 	}

@@ -478,7 +478,7 @@ device token endpoint `POST /api/v1/auth/device/token` and Terraform's login, `G
 | `instance` | The request path |
 | `code` | Extension: stable lowercase `snake_case` identifier from the code registry; clients match on it |
 | `requestId` | Extension: equals the `X-Request-Id` response header (R-API-019); absent from a problem the main installation renders for a forward of a Bastion (R-BAS-099) |
-| `errors` | Extension, optional: `[{"pointer": "/key", "code": "pattern", "detail": "…"}]` with [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901) JSON pointers into the request body, for field-level problems; five codes carry the members a screen words them from (below) |
+| `errors` | Extension, optional: `[{"pointer": "/key", "code": "invalid_value", "reason": "key", "detail": "…"}]` with [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901) JSON pointers into the request body, for field-level problems; five codes carry the members a screen words them from (below) |
 
 `detail` MUST NOT contain stack traces, SQL, internal host names, file-system paths, object keys,
 secret values or an upstream's raw error body (R-ARCH-023). 5xx answers carry a generic `detail`;
@@ -490,6 +490,11 @@ from them ([Q-ARCH-1499](architecture.md#q-arch-1499--a-refused-field-names-its-
 entry's `detail` stays the English sentence for a client and a script. The closed lists are the API's enums `FieldCode`, `FieldUnit`
 and `FieldReason`; the code makes these entries only through the constructors of
 [fields.go](../../internal/errs/fields.go), and a census test refuses any other site.
+
+A refusal that a page names by a problem code of its own (`principal_not_allowed`, `invalid_certificate`, …) is an `invalid_value`
+whose `reason` is `refused` and whose member `problem` holds that code; the answer carries the code at the top as well when it is the
+one violation. The pages name an entry by its rule: the `reason` of an `invalid_value` (its `problem` for a refusal), else its `code`.
+"422 with `key` at `/key`" is the entry `{"pointer": "/key", "code": "invalid_value", "reason": "key"}`.
 
 | `code` | Members | Example |
 |---|---|---|
@@ -509,7 +514,7 @@ and `FieldReason`; the code makes these entries only through the constructors of
   "code": "validation_failed",
   "requestId": "4bf92f3577b34da6a3ce929d0e0e4736",
   "errors": [
-    {"pointer": "/key", "code": "pattern", "detail": "must match ^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"},
+    {"pointer": "/key", "code": "invalid_value", "reason": "key", "detail": "must match ^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"},
     {"pointer": "/description", "code": "out_of_range", "max": 2000, "unit": "characters", "detail": "must be at most 2000 characters"}
   ]
 }
@@ -524,7 +529,6 @@ and `FieldReason`; the code makes these entries only through the constructors of
 | 400 | `invalid_path` | Item path violates R-API-004 |
 | 400 | `invalid_cursor` | Cursor not issued by the server, or issued for other filters or sort (R-API-010) |
 | 400 | `invalid_header` | A Quader request header with an invalid value, today `Quader-Authz-Min-Epoch` that is not a decimal integer between 1 and 2^63 − 1 (R-API-052, [authorization.md](authorization.md) R-AUTHZ-032); the `detail` names the header |
-| 400 | `filter_required` | A search without any selective filter (R-API-028) |
 | 401 | `unauthenticated` | Missing, invalid, expired or revoked credential |
 | 401 | `reauthentication_required` | R-API-007 |
 | 403 | `forbidden` | Permission missing |
@@ -1041,8 +1045,8 @@ Priority: **MVP** · Covers: quader-only
 
   | Where | What it refuses | Answer |
   |---|---|---|
-  | The handler's validation | a value over the bound, beside every other violation of the request (R-REPO-009) | its own code (`invalid_display_name`, `out_of_range`, `invalid_key`) |
-  | The body reader, for every operation before its handler decodes, from the table the document loads into at start-up (JSON, JSON Merge Patch, the CI exchange's form) | a value of more than twice its bound, at least 256 characters | 422 `validation_failed`, one entry per member at its pointer, code `too_long`, detail "at most <bound> characters" (at most 20); the CI exchange's OAuth error (R-API-009) |
+  | The handler's validation | a value over the bound, beside every other violation of the request (R-REPO-009) | its own code (`out_of_range`, `out_of_range`, `key`) |
+  | The body reader, for every operation before its handler decodes, from the table the document loads into at start-up (JSON, JSON Merge Patch, the CI exchange's form) | a value of more than twice its bound, at least 256 characters | 422 `validation_failed`, one entry per member at its pointer, code `out_of_range` with the bound as `max` and the unit `characters`, detail "at most <bound> characters" (at most 20); the CI exchange's OAuth error (R-API-009) |
 
   The reader is the backstop: no member is bounded by the size of the body alone, whatever a handler leaves unchecked.
 
@@ -1113,7 +1117,7 @@ Acceptance criteria:
   shows the four security headers and `X-Request-Id`.
 - A 2 MiB JSON body answers 413 `payload_too_large`.
 - A trust anchor whose `ca.subject.CN` has 513 characters (twice its bound of 256, and one) is refused by the body reader: 422
-  `validation_failed` with `errors[0]` at `/ca/subject/CN`, code `too_long`
+  `validation_failed` with `errors[0]` at `/ca/subject/CN`, code `out_of_range`, `max` 256
   (`TestR_API_017_a_string_over_its_bound_answers_422_at_its_pointer`).
 - A 2 KiB JSON answer is gzip-compressed for `Accept-Encoding: gzip` and carries `Vary: Accept-Encoding`; one below 1 KiB, a file and
   an export are not (`TestR_API_017_AJSONAnswerIsCompressedWhenTheClientAcceptsIt`). The creation of a token is never compressed,
@@ -1727,7 +1731,7 @@ stored copy, in the repository that holds it. A remote repository's files are fo
 
 - **Selective filter.** One of `name`, `checksum`, `property` or a selective `pathGlob` is required: a glob whose literal start holds a whole
   segment, with `repository`, or whose last segment holds 3 literal characters or more (`**/*.msi`). Otherwise the answer is
-  `400 malformed_request` with the field error `filter_required` (pointer `name`). Dates, `repository`, `project`, `format` and `class`
+  `400 malformed_request` with the field error `invalid_value`, reason `at_least_one` (pointer `name`). Dates, `repository`, `project`, `format` and `class`
   only narrow: a date range alone is no index walk every write should pay for
   ([Q-API-503](#q-api-503--the-file-search-needs-a-name-a-checksum-or-a-selective-glob-and-sorts-by-the-ladder-the-name-or-the-last-change)).
 - **Read rule.** A row is decided as the Files listing decides an entry: a repository the caller reads whole (read shape `ReadAll`)
@@ -2673,7 +2677,7 @@ Owned by [authorization.md](authorization.md) R-AUTHZ-033 and R-AUTHZ-035:
   R-AUTHZ-037); 412 for a stale `If-Match`; 403 for an Owner without `projects:write`.
 - **The repository's member.** `visibility` is `{"artifacts": "<level>", "wiki": "<level>"}` in every view of the document,
   the reduced consumer view of R-REPO-010 included, so every reader sees how open a repository is. A merge patch may name one
-  part. The answers are 422 `validation_failed` with `visibility_above_project` or `visibility_wiki_above_artifacts` at
+  part. The answers are 422 `validation_failed` with `above_project` or `above_artifacts` at
   `/visibility/artifacts` or `/visibility/wiki`, 409 `public_not_allowed`, and 403 `visibility_level_restricted` with the part
   in `errors[]` for a restricted level the caller may not choose (R-AUTHZ-037; the order of
   [R-AUTHZ-038](authorization.md#r-authz-038--the-order-in-which-a-level-is-refused)); a write that opens a remote repository with
@@ -2711,8 +2715,8 @@ Owned by [authorization.md](authorization.md) [R-AUTHZ-037](authorization.md#r-a
   `defaultLevel`.
 - **Write** ([Q-API-331](#q-api-331--restrictedlevels-is-a-set-that-a-merge-patch-replaces-whole)). A merge patch that names `restrictedLevels` replaces the whole
   set, as RFC 7396 replaces an array; a level named twice counts once. A value that is no level answers 422 `validation_failed`
-  with `invalid_value` at `/restrictedLevels/<index>`. A result whose set holds the default answers 422 `validation_failed` with
-  `default_level_restricted`, at `/restrictedLevels` when the patch names the set and at `/defaultLevel` otherwise
+  with `not_one_of` at `/restrictedLevels/<index>`. A result whose set holds the default answers 422 `validation_failed` with
+  `invalid_value`, reason `restricted_default`, at `/restrictedLevels` when the patch names the set and at `/defaultLevel` otherwise
   ([Q-AUTHZ-284](authorization.md#q-authz-284--the-default-level-is-never-restricted-and-a-restricted-level-never-becomes-the-default)). A patch may change both members at once; the result is checked.
 - **Audit.** `settings.visibility.changed` with `{"before": {"defaultLevel": …, "restrictedLevels": […]}, "after": {…}}`
   ([Q-API-332](#q-api-332--one-audit-event-carries-both-settings-before-and-after)); a patch that changes nothing records nothing.
@@ -2769,9 +2773,9 @@ callers, its minimum of 2 characters, its limit of 20 and the rate limit of its 
 
 | Parameter | Meaning |
 |---|---|
-| `q` | Required. 2 to 128 characters after trimming; folded ([ha-and-helm.md](ha-and-helm.md) Q-HA-511) and compared as the start of the name or of one of its words in any case, never as an operator (`422 prefix_too_short`, `prefix_too_long`) |
+| `q` | Required. 2 to 128 characters after trimming; folded ([ha-and-helm.md](ha-and-helm.md) Q-HA-511) and compared as the start of the name or of one of its words in any case, never as an operator (`422 out_of_range`) |
 | `kind` | `user`, `group`, `service_account`; repeated or comma-separated; every kind when absent (`422 invalid_kind` for another) |
-| `limit` | 1 to 20, default 20 (`422 invalid_limit`) |
+| `limit` | 1 to 20, default 20 (`422 out_of_range`) |
 
 ```json
 {"items": [
@@ -2789,7 +2793,7 @@ callers, its minimum of 2 characters, its limit of 20 and the rate limit of its 
   auto-join group, which a project neither takes as a member nor names in a policy (R-AUTHZ-026, Q-AUTHZ-200).
 - **Service accounts** are the project's own, which its Owner lists anyway (`GET /api/v1/projects/{projectKey}/service-accounts`),
   and for a holder of `identities:read` also the instance-wide ones, which that capability lists anyway. Another project's accounts
-  are never offered: a project policy cannot name them (`422 principal_outside_project`).
+  are never offered: a project policy cannot name them (`422 outside_project`).
 - **What an item holds.** The kind, the reference to write, the name; a user's display name, its ID (the seed of the generated
   avatar, R-UI-002) and the path of its uploaded avatar (R-API-055); a service account's project. Never the e-mail address, a status,
   an origin, a sign-in time or a membership.
@@ -3935,8 +3939,8 @@ through Helm keep control.
 
 Acceptance criteria:
 
-- `PATCH /api/v1/settings/auth` with a PAT maximum above the YAML ceiling answers 400
-  `exceeds_ceiling`.
+- `PATCH /api/v1/settings/auth` with a PAT maximum above the YAML ceiling answers 422
+  `exceeds_ceiling` with `out_of_range` at `/tokens/pat/maxTTLSeconds`.
 - With `server.base_url` set, `GET /api/v1/system/info` reports `baseUrlSource` `config`.
 
 ### R-API-038 · System information, version and jobs
@@ -7618,7 +7622,7 @@ Priority: **MVP** · Covers: quader-only
     level's own level for the wiki and saving makes it follow again.
 - **The server's answer at its level**
   ([Q-UI-773](#q-ui-773--the-servers-answer-for-a-level-stands-under-that-levels-group)). A field problem at
-  `/visibility/artifacts` or `/visibility/wiki` (422 with `visibility_above_project` or `visibility_wiki_above_artifacts`, 403
+  `/visibility/artifacts` or `/visibility/wiki` (422 with the reason `above_project` or `above_artifacts`, 403
   `visibility_level_restricted`, R-API-057) stands under that level's group, in the error colour, as an alert that describes the
   group; the wiki's opens its fold. An answer that names no level (409 `public_not_allowed`) is the block's notice. The block
   sends only the parts that changed.
@@ -18402,7 +18406,7 @@ member or nesting deeper than 64 levels (Q-API-75). That the patch is an object 
 (`ReadMergePatch`), not in the merge: the merge is RFC 7396 as written, and a non-object patch replaces the target, which the
 appendix-A examples of the RFC require and the conventions test keeps. `CheckImmutable` compares numbers by literal for the same
 reason. The 400 of a patch that cannot be read is `malformed_request` with the pointer of the member (`duplicate`, `syntax`,
-`type`); `invalid_document` stays the field code of a stored-document problem without a pointer (Q-REPO-84).
+`type`); a stored-document problem without a pointer is `invalid_value` with the reason `syntax` (Q-REPO-84, [ADR-906](../decisions.md#adr-906--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it)).
 
 **Rationale:** the merge is part of how the API reads a request, so the API owns it; the transaction is part of how the domain
 writes, so the domain owns that. The development agent would revisit this if a second area outside the management API needs to
@@ -19474,7 +19478,7 @@ Status: **Decided by the development agent** — selected from the options below
 | What shows | Always every member; the members in mode `mirror` only | The mode always; the members in mode `mirror` only, so the default view is two cards |
 | What a create writes | Every member; what differs from the default | Nothing in mode `pullThrough`; in mode `mirror` the mode and the members that differ from their defaults (R-REPO-050) |
 | What an edit patches | A diff that may drop `remote`; a structural diff | The mode and the mirror object are always part of the compared document, so a merge patch carries only the changed members and a member set back to its default is cleared with `null`; the rest of `remote` (the URL, the credentials) is never part of the patch |
-| Project administrator | Hide; read-only | The caller without `repositories:write-config` sees the section read-only except **Paused** and **Turn off** (the mode back to `pullThrough`), and cannot choose mode `mirror` (Q-REPO-142; the server answers `422 mirror_restricted` for anything else) |
+| Project administrator | Hide; read-only | The caller without `repositories:write-config` sees the section read-only except **Paused** and **Turn off** (the mode back to `pullThrough`), and cannot choose mode `mirror` (Q-REPO-142; the server answers `422 admin_only` for anything else) |
 
 **Choice:** the Mirror section in the remote's class step and edit form (moved since by Q-UI-344), its members shown in mode `mirror` only, a create that writes what differs from the defaults, an edit that patches the mode and the mirror object structurally, and a section read-only but for **Paused** and **Turn off** to a caller without `repositories:write-config`.
 
@@ -19539,7 +19543,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (a). The status needs `repositories:read-config`, `manage` or the administration of the project, and the edit form shows the document to exactly those callers, so a
 caller who sees the tab may read the status; a 403 or 400 of the status is shown in the panel as the error it is.
-A project administrator pauses and resumes (the server's `mirror_restricted` lets `paused` through, Q-REPO-142), and the Mirror section stays read-only for them except **Paused** and **Turn off** (Q-UI-117).
+A project administrator pauses and resumes (the server's `admin_only` lets `paused` through, Q-REPO-142), and the Mirror section stays read-only for them except **Paused** and **Turn off** (Q-UI-117).
 
 **Rationale:** the same rule as every other write on the form keeps the screen consistent. The development agent would revisit it when the session
 carries the per-repository grants of the caller (R-AUTHZ-010), which would let (a) see a `manage` grant.
@@ -19605,7 +19609,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (a). A stored `secretRef` reads as a reference: the hint says so and the field replaces it only when a password is typed. The request body and the `curl` of the review and of the **API** tab show
 `<the password>` instead of the value; the drafts kept across a sign-in (R-UI-042) never hold it; and **Test connection** uses only a typed password, because an unsaved test cannot refer to a stored one
-(`{"set": true}` is `422 invalid_secret` there), which the page says. While the URL differs from the stored one, the hint of a sealed
+(`{"set": true}` is `422 secret` there), which the page says. While the URL differs from the stored one, the hint of a sealed
 password says that it is not kept for the new address (`passwordAskedAgain` of `upstream-model.ts`), before the save would be refused
 with `secret_value_required` (Q-REPO-503); the hint of a reference stays, because a reference is bound to its domain instead.
 
@@ -20831,7 +20835,7 @@ Status: **Decided by the development agent** — selected from the options below
 [Q-UI-2101](#q-ui-2101--the-picker-offers-the-virtual-repositories-of-the-format-that-do-not-contain-this-one) on 2026-12-14: the editor offers virtual repositories of the own format, and the
 effective order is `effectiveMembers`; the rest stands.
 
-Context: R-UI-022 asks for two listboxes, five buttons, an effective resolution order that flattens nested virtual repositories, a default deployment target, a live region and the member of a 422 marked. The repository screen saves one document with one button; nested virtual repositories (R-REPO-018) and an `effectiveMembers` member do not exist (a virtual member answers `invalid_member`).
+Context: R-UI-022 asks for two listboxes, five buttons, an effective resolution order that flattens nested virtual repositories, a default deployment target, a live region and the member of a 422 marked. The repository screen saves one document with one button; nested virtual repositories (R-REPO-018) and an `effectiveMembers` member do not exist (a virtual member answers `other_format`).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -24113,7 +24117,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** A field error gains the optional member `cap` (an integer in the figure's unit), set on every entry of `422 limit_above_maximum` and on
 no other, so the rule dialog names the most the figure may be. **Applied in the spec:** [usage-and-limits.md](usage-and-limits.md)
-R-LIM-016; the schema `FieldError` of `api/openapi.yaml`.
+R-LIM-016; the schema `FieldError` of `api/openapi.yaml`. [ADR-906](../decisions.md#adr-906--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it) replaces the member: the entry is `out_of_range` and its `max` is the cap.
 
 ### Q-API-353 · The instance's usage list narrows to a project by a parameter
 
@@ -25174,7 +25178,7 @@ objects. Built: `asksNothing` of [reindex.go](../../internal/api/v1/reindex.go).
 
 Context: the reindex takes no body (R-REPO-016 dropped the path, the mode and the dry run of R-OPS-022). It read a body and ignored it, so
 `{"dryRun": true}` ran a full reindex. A task trigger of a task without parameters answers a member with `400 malformed_request` at its
-pointer and the field code `unknown` (`decodeTaskParams`), the code of every unknown member of a body (R-REPO-008).
+pointer, `invalid_value` with the reason `unknown_member` (`decodeTaskParams`), the answer to every unknown member of a body (R-REPO-008).
 
 | Option | For | Against |
 |---|---|---|
@@ -26057,7 +26061,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Context: the group was **Artifacts** for a format with a wiki and **Visibility** for one without, under the section heading
 **Visibility**; the reason under a wiki option read "The wiki cannot be more open than the artifacts.", which is also the text of
-the server's `visibility_wiki_above_artifacts`. With one group in view, "Artifacts" names a part the screen no longer shows
+the server's `above_artifacts`. With one group in view, "Artifacts" names a part the screen no longer shows
 beside another.
 
 | Option | What it means | For | Against |
@@ -26082,7 +26086,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Context: a refused save of the levels showed the block's notice with the problem's text; for a 422 that was "Some entries are not
 valid.", whatever the field problem said. The server names the level in `errors[]` (`/visibility/artifacts`, `/visibility/wiki`:
-422 `visibility_above_project` and `visibility_wiki_above_artifacts`, 403 `visibility_level_restricted`); 409 `public_not_allowed`
+422 `above_project` and `above_artifacts`, 403 `visibility_level_restricted`); 409 `public_not_allowed`
 names none. With the wiki's group behind a fold, a problem at the wiki's level could be answered behind a closed fold.
 
 | Option | What it means | For | Against |
@@ -32373,7 +32377,7 @@ filter of a choice; no code compares a format's name, so a future system-only fo
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `/projects/{project}/repositories/new/clamav` is an address a person can type or keep; the form behind it led into
-`422 format_system_only`.
+`422 system_only`.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -39872,7 +39876,7 @@ default, details on demand"; it stands until the owner objects. R-UI-087.
 | Package ownership off | A sentence, and **Reserved for** only on rows that hold a reservation: a new one is refused there |
 | The automatic claims | One line with their number; they are not edited here (`removeAuto` stays an API matter) |
 | A 412 | The claims are read again; where the manual claims are those the person began with, a publish's automatic claim moved the tag and the write goes again; otherwise the conflict dialog lists both sets |
-| A refused owner | The screen's sentence per code (`principal_outside_project`, `unknown_principal`, `not_applicable` …) at its row, and in the summary |
+| A refused owner | The screen's sentence per code (`outside_project`, `unknown_principal`, `not_applicable` …) at its row, and in the summary |
 
 ### Q-UI-1731 · The person field searches the members a Maintainer reads, and names a project's CI mapping
 
@@ -46545,16 +46549,18 @@ Context: a field error stood after the person corrected the field, until the nex
 **Choice:** (a). A refused member of a list (`/includePatterns/3`) leaves only when its line changes: the answer keeps the request's lists
 of text, and no single value of the body (`ApiError.sentLists`). **Applied in the spec:** R-UI-044.
 
-### H-4671 · A field code beyond the five that no screen words reads "This value is not accepted."
+### H-4671 · A refusal another check hands on is worded only if that check's code has a sentence
 
-Stage: R-API-009, R-UI-044, `fieldMessage` of [field-errors.ts](../../web/src/app/shared/field-errors.ts). The five codes of R-API-009
-are worded from their members, and a test fails for a reason without words; about 60 further field codes stand in the Go code
-(`invalid_ttl`, `too_long`, `invalid_secret`, `prefix_too_short` …; counted by a scan of `FieldError` literals on 2026-12-21, read, not
-exact). Each the screens know (`describeProblem`) has its sentence; one they do not know shows "This value is not accepted. Check it
-and try again." under the field, and its English detail only under **Technical details**. Live wherever such a code is answered: the
-person sees that the value is refused, not why, without opening the details. Nothing checks that a new code of this kind has words.
-What would end it: each such code made one of the five with a reason, or given a sentence, and the census of
-[fields_test.go](../../internal/errs/fields_test.go) widened to every field code.
+Stage: R-API-009, R-UI-044, `fieldMessage` of [field-errors.ts](../../web/src/app/shared/field-errors.ts). Every field refusal is one of
+the five codes, and the screens word each from its members, a reason by the typed table of
+[field-words.ts](../../web/src/app/shared/field-words.ts); a member refused with a problem code of its own (the reason `refused`) is
+worded by that code's sentence in `describeProblem`, and the census `TestR_API_009_EveryRefusalHasTheScreensWords` of
+[fields_test.go](../../internal/errs/fields_test.go) holds every code it can read at an `errs.Refused` to a sentence (36 codes on
+2026-12-22). Three sites hand on a code they are given and the census reads no list of: an entry of a batch refused without a member
+(`batch.go`), an owner refused by the resolution of R-AUTHZ-019 (`reservations.go`), and a refusal of the claim engine beyond the named
+mapping rules (`FieldOfClaims`). Live only if one of those checks gains a code without a sentence: the screen then says the status's
+general sentence under the field and the English detail under **Technical details**. What would end it: the codes of those three checks
+written as lists the census reads.
 
 ### H-4672 · An error a form draws itself stays until the next save where no summary settles it
 

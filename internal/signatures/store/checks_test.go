@@ -52,9 +52,9 @@ func TestR_SIG_015_TheChecksOnSaveAnswerAtTheMember(t *testing.T) {
 	_, err := s.CreateAnchor(ctx, audit.Actor{}, signatures.AnchorInput{Scope: anchors.ScopeShipped, Key: "Bad Key", Title: "", Kind: "x"})
 	got := map[string]string{}
 	for _, f := range fields(t, err) {
-		got[f.Pointer] = f.Code
+		got[f.Pointer] = f.Rule()
 	}
-	for p, want := range map[string]string{"/scope": errs.FieldNotOneOf, "/key": errs.FieldInvalid, "/title": errs.FieldRequired, "/kind": errs.FieldNotOneOf} {
+	for p, want := range map[string]string{"/scope": errs.FieldNotOneOf.String(), "/key": errs.ReasonKey.String(), "/title": errs.FieldRequired.String(), "/kind": errs.FieldNotOneOf.String()} {
 		if got[p] != want {
 			t.Errorf("%s: %q, want %s (all: %v)", p, got[p], want, got)
 		}
@@ -64,7 +64,7 @@ func TestR_SIG_015_TheChecksOnSaveAnswerAtTheMember(t *testing.T) {
 		Scope: anchors.ScopeInstallation, Key: "k", Title: "K", Kind: anchors.KindPublicKey, Material: json.RawMessage(secret),
 	})
 	fe := fields(t, err)
-	if len(fe) != 1 || fe[0].Code != anchors.CodeSecretMaterial || fe[0].Pointer != "/publicKey/keys/0/pem" {
+	if len(fe) != 1 || fe[0].Rule() != errs.ReasonSecretMaterial.String() || fe[0].Pointer != "/publicKey/keys/0/pem" {
 		t.Fatalf("secret material answered %+v", fe)
 	}
 	_, err = s.CreateAnchor(ctx, audit.Actor{}, signatures.AnchorInput{

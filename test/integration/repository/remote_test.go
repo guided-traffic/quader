@@ -227,7 +227,7 @@ func fieldCodes(t *testing.T, err error) map[string]string {
 	}
 	out := map[string]string{}
 	for _, f := range e.Fields {
-		out[f.Pointer] = f.Code
+		out[f.Pointer] = f.Rule()
 	}
 	return out
 }
@@ -326,10 +326,10 @@ func TestRemoteSettings(t *testing.T) {
 		}
 	})
 
-	t.Run("R-REPO-008 R-REPO-024 a url with user info answers 422 invalid_upstream_url", func(t *testing.T) {
+	t.Run("R-REPO-008 R-REPO-024 a url with user info answers 422 with the reason url_no_userinfo", func(t *testing.T) {
 		_, err := r.svc.Create(ctx, caller, "it", []byte(`{"key":"npm-userinfo","class":"remote","format":"npmlike","remote":{"url":"https://user:pw@registry.example.com/"}}`))
 		wantCode(t, err, 422, errs.CodeValidation)
-		if got := fieldCodes(t, err); got["/remote/url"] != "invalid_upstream_url" {
+		if got := fieldCodes(t, err); got["/remote/url"] != errs.ReasonURLNoUserinfo.String() {
 			t.Fatalf("fields = %v", got)
 		}
 	})
@@ -344,7 +344,7 @@ func TestRemoteSettings(t *testing.T) {
 		named := `{"key":"npm-named","class":"remote","format":"npmlike","remote":{"url":"https://r.example/","outboundProxy":{"mode":"named","name":"corp"}}}`
 		_, err := r.svc.Create(ctx, caller, "it", []byte(named))
 		wantCode(t, err, 422, errs.CodeValidation)
-		if got := fieldCodes(t, err); got["/remote/outboundProxy/name"] != "unknown_reference" {
+		if got := fieldCodes(t, err); got["/remote/outboundProxy/name"] != errs.ReasonUnknown.String() {
 			t.Fatalf("fields = %v", got)
 		}
 		e.exec(`INSERT INTO outbound_proxies (name, proxy_url) VALUES ('corp', 'http://egress.corp.example:3128')`)
@@ -359,7 +359,7 @@ func TestRemoteSettings(t *testing.T) {
 			`"headers":[{"name":"X-Tenant","value":"team-a"},{"name":"X-Api-Key","value":{"value":"k-` + "123" + `"},"sensitive":true}]}}`
 		_, err := r.svc.Create(ctx, caller, "it", []byte(doc))
 		wantCode(t, err, 422, errs.CodeValidation)
-		if got := fieldCodes(t, err); got["/remote/clientCertificate"] != "unknown_reference" {
+		if got := fieldCodes(t, err); got["/remote/clientCertificate"] != errs.ReasonUnknown.String() {
 			t.Fatalf("fields = %v", got)
 		}
 		e.exec(`INSERT INTO client_certificates (name, certificate_pem, private_key, subject, issuer, not_before, not_after, sha256_fingerprint, hosts)
@@ -385,7 +385,7 @@ func TestRemoteSettings(t *testing.T) {
 		outside := `{"url":"https://registry.other.example/","clientCertificate":"partner"}`
 		_, err := r.svc.Create(ctx, caller, "it", []byte(`{"key":"npm-elsewhere","class":"remote","format":"npmlike","remote":`+outside+`}`))
 		wantCode(t, err, 422, errs.CodeCertificateHostRefused)
-		if got := fieldCodes(t, err); got["/remote/clientCertificate"] != errs.CodeCertificateHostRefused {
+		if got := fieldCodes(t, err); got["/remote/clientCertificate"] != errs.ReasonCertificateHost.String() {
 			t.Fatalf("fields = %v", got)
 		}
 		_, err = r.svc.UpstreamTestUnsaved(ctx, caller, []byte(`{"format":"npmlike","remote":`+outside+`}`))
@@ -573,11 +573,14 @@ func TestRemoteSecrets(t *testing.T) {
 		}
 	})
 
-	t.Run("R-REPO-033 a reference outside a domain folder, or to a domain the upstream is not in, is refused with 422 invalid_secret", func(t *testing.T) {
-		for _, ref := range []string{`{"file":"../db-password"}`, `{"file":"/etc/quader/database-password"}`, `{"file":"partner-token"}`, `{"file":"partner.example/token"}`} {
+	t.Run("R-REPO-033 a reference outside a domain folder is refused with the reason secret, one to a domain the upstream is not in with credential_host", func(t *testing.T) {
+		for ref, want := range map[string]errs.Reason{
+			`{"file":"../db-password"}`: errs.ReasonSecret, `{"file":"/etc/quader/database-password"}`: errs.ReasonSecret,
+			`{"file":"partner-token"}`: errs.ReasonSecret, `{"file":"partner.example/token"}`: errs.ReasonCredentialHost,
+		} {
 			_, err := r.svc.Create(ctx, caller, "it", []byte(fmt.Sprintf(`{"key":"npm-ref","class":"remote","format":"npmlike","remote":{"url":%q,"authMode":"bearer","password":{"secretRef":%s}}}`, stub.srv.URL, ref)))
 			wantCode(t, err, 422, errs.CodeValidation)
-			if got := fieldCodes(t, err); got["/remote/password/secretRef"] != "invalid_secret" {
+			if got := fieldCodes(t, err); got["/remote/password/secretRef"] != want.String() {
 				t.Fatalf("%s: fields = %v", ref, got)
 			}
 		}
@@ -611,11 +614,11 @@ func TestRemoteSecrets(t *testing.T) {
 		}
 	})
 
-	t.Run("R-REPO-033 the marker of a value that does not exist is 422 invalid_secret", func(t *testing.T) {
+	t.Run("R-REPO-033 the marker of a value that does not exist is 422 with the reason no_stored_value", func(t *testing.T) {
 		e := e.at(t)
 		_, err := r.svc.Create(ctx, caller, "it", []byte(fmt.Sprintf(`{"key":"npm-marker","class":"remote","format":"npmlike","remote":{"url":%q,"authMode":"bearer","password":{"set":true}}}`, stub.srv.URL)))
 		wantCode(t, err, 422, errs.CodeValidation)
-		if got := fieldCodes(t, err); got["/remote/password"] != "invalid_secret" {
+		if got := fieldCodes(t, err); got["/remote/password"] != errs.ReasonNoStoredValue.String() {
 			t.Fatalf("fields = %v", got)
 		}
 		if e.scalar(`SELECT count(*) FROM repositories WHERE key = 'npm-marker'`) != 0 {

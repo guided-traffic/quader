@@ -1362,7 +1362,7 @@ The creation form shows it as the group **Mirror** of **Advanced settings**, wit
   the edit form (the mode and the mirror object are always present on both sides of the merge patch, so a patch carries only the changed members, clears a member set
   back to its default with `null` and never touches the rest of `remote`).
 - *Who.* `restricted` is `!SessionStore.has('repositories:write-config')`: an Owner of a project without the capability sees every member disabled except **Paused**, cannot choose
-  mode `mirror`, and has a **Turn off** button (Q-REPO-142; the server's `422 mirror_restricted` is the check).
+  mode `mirror`, and has a **Turn off** button (Q-REPO-142; the server's `422 admin_only` is the check).
 - *The bound notice* (`unbounded`, `boundsMirror`) repeats the rule of `discover.Bounding` in `internal/mirror/discover/discover.go` and the sentences of
   `checkMirrorBound` in `internal/repository/validate_mirror.go`; the server decides ([Q-UI-118](../spec/api-and-ui.md#q-ui-118--the-unbounded-mirror-notice-is-an-early-warning-with-the-servers-rule)).
   The notice follows the URL of the upstream form (`upstreamUrl` input, Q-UI-122): the URL entered, or the format's default preset (`defaultPreset(format)` of

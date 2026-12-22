@@ -15,8 +15,6 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
-
-	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // The codes of a [SettingViolation]: the repository model answers SettingNotApplicable as the code of its 422 field error, and
@@ -24,7 +22,7 @@ import (
 const (
 	// SettingInvalid is a value the schema refuses: a wrong type, an unknown member,
 	// a value outside an enum or a range.
-	SettingInvalid = errs.FieldInvalid
+	SettingInvalid = "invalid_value"
 	// SettingNotApplicable is a member of the settings that the class of the
 	// repository does not use (the schema's x-quader-classes).
 	SettingNotApplicable = "not_applicable"

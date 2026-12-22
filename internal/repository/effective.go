@@ -195,10 +195,10 @@ func (s *Service) checkNesting(ctx context.Context, qs *q.Queries, v *validation
 		m := members[f.index]
 		ptr := "/virtual/members/" + strconv.Itoa(f.index)
 		if f.code == errs.CodeVirtualCycle {
-			v.add(ptr, f.code, m.key+" contains this virtual repository, directly or through its own virtual members, so it cannot be its member")
+			v.named(f.code, ptr, errs.ReasonNesting, m.key+" contains this virtual repository, directly or through its own virtual members, so it cannot be its member")
 			continue
 		}
-		v.add(ptr, f.code, "through "+m.key+" more than "+strconv.Itoa(s.maxDepth)+" virtual repositories would stand inside each other (repositories.max_virtual_depth)")
+		v.named(f.code, ptr, errs.ReasonNesting, "through "+m.key+" more than "+strconv.Itoa(s.maxDepth)+" virtual repositories would stand inside each other (repositories.max_virtual_depth)")
 	}
 	return nil
 }

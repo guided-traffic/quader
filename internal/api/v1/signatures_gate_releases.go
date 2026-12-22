@@ -420,11 +420,11 @@ func (s *Server) blockWithdrawals(ctx context.Context, sv SignatureServices, bod
 		at := "/withdrawReleases/" + strconv.Itoa(i)
 		key, err := qname.ParseRepo(w.Repository)
 		if err != nil {
-			return nil, anchorInvalid(at+"/repository", "pattern", "repository must be a repository name <project>/<key>.")
+			return nil, anchorRefused(errs.InvalidValue(at+"/repository", errs.ReasonPattern, "repository must be a repository name <project>/<key>."))
 		}
 		d, ok := blob.ParseDigest(w.Sha256)
 		if !ok {
-			return nil, anchorInvalid(at+"/sha256", "pattern", "sha256 must be 64 lower-case hexadecimal digits.")
+			return nil, anchorRefused(errs.InvalidValue(at+"/sha256", errs.ReasonSHA256, "sha256 must be 64 lower-case hexadecimal digits."))
 		}
 		repo, err := sv.Repos.ByName(ctx, key)
 		if err == nil {

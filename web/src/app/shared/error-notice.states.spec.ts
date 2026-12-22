@@ -89,8 +89,8 @@ const states: Readonly<Record<string, () => readonly ApiError[]>> = {
         detail: 'The request has invalid fields.',
         requestId: REQUEST_ID,
         errors: [
-          { pointer: '/remote/url', code: 'invalid_url', detail: 'must be an absolute https URL without user information' },
-          { pointer: '/includePatterns/3', code: 'invalid_pattern', detail: 'the pattern @platform-engineering/kubernetes-infrastructure-** has an unclosed class' },
+          { pointer: '/remote/url', code: 'invalid_value', reason: 'url', detail: 'must be an absolute https URL without user information' },
+          { pointer: '/includePatterns/3', code: 'invalid_value', reason: 'pattern', detail: 'the pattern @platform-engineering/kubernetes-infrastructure-** has an unclosed class' },
         ],
       },
       REQUEST_ID,

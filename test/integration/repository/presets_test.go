@@ -81,7 +81,7 @@ func TestR_REPO_062_TheOCIPresetsBringTheirHosts(t *testing.T) {
 		ferr := wantCode(t, err, 422, errs.CodeValidation)
 		found := false
 		for _, f := range ferr.Fields {
-			found = found || (f.Pointer == "/remote/mode" && f.Code == errs.CodeMirrorUnbounded)
+			found = found || (f.Pointer == "/remote/mode" && f.Rule() == errs.ReasonMirrorBound.String())
 		}
 		if !found {
 			t.Fatalf("fields = %+v", ferr.Fields)

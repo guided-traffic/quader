@@ -73,7 +73,7 @@ func validateDeb(v *validation, info catalog.Entry, d *Document) {
 	}
 	validateDebMirror(v, d)
 	if keys == "" && remoteMode(d) == ModeMirror {
-		v.add(debKeysPointer, errs.CodeDebUpstreamKeysRequired, "a mirror hands the upstream's content on to its clients and needs deb.upstreamKeys to verify it")
+		v.put(errs.Required(debKeysPointer, "a mirror hands the upstream's content on to its clients and needs deb.upstreamKeys to verify it"))
 	}
 }
 
@@ -217,7 +217,7 @@ func (s *Service) checkDebKeysKept(ctx context.Context, qs *q.Queries, v *valida
 		return err
 	}
 	if refs = debSigners(refs); len(refs) > 0 {
-		v.add(debKeysPointer, errs.CodeDebMemberUnverified,
+		v.add(debKeysPointer, errs.ReasonInUse,
 			"the remote is a member of the virtual repository "+refs[0].Key+", which signs what it merges with its own key; it keeps deb.upstreamKeys while it is a member")
 	}
 	return nil

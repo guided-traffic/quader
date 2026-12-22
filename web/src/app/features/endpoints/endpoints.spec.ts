@@ -450,7 +450,7 @@ describe('Exposure rule editor', () => {
           422,
           {
             code: 'validation_failed',
-            errors: [{ pointer: '/paths/exclude/0', code: 'invalid_pattern', detail: 'The path pattern "daily/**" cannot narrow ops/definitions.', repository: 'ops/definitions' }],
+            errors: [{ pointer: '/paths/exclude/0', code: 'invalid_value', reason: 'pattern', detail: 'The path pattern "daily/**" cannot narrow ops/definitions.', repository: 'ops/definitions' }],
           },
           null,
         );
@@ -482,7 +482,7 @@ describe('Exposure rule editor', () => {
           422,
           {
             code: 'invalid_version_range',
-            errors: [{ pointer: '/versions/range', code: 'invalid_version_range', detail: 'bad' }],
+            errors: [{ pointer: '/versions/range', code: 'invalid_value', reason: 'version_range', detail: 'bad' }],
           },
           null,
         );
@@ -499,7 +499,7 @@ describe('Exposure rule editor', () => {
       'Some entries are not valid',
     );
     expect(r.root.querySelector('#f-versions-range')?.getAttribute('aria-invalid')).toBe('true');
-    expect(text(r.root)).toContain('version range is not valid');
+    expect(text(r.root)).toContain("Correct the version range: it does not follow the format's syntax.");
     await expectAccessible(r.root);
   });
 

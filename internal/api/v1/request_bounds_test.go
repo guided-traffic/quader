@@ -53,9 +53,9 @@ func TestR_API_017_a_string_over_its_bound_answers_422_at_its_pointer(t *testing
 		}
 		var got []string
 		for _, f := range e.Fields {
-			got = append(got, f.Pointer+" "+f.Code+" "+f.Detail)
+			got = append(got, f.Pointer+" "+f.Rule()+" "+f.Detail)
 		}
-		want := []string{"/ca/subject/CN too_long at most 256 characters", "/ca/subjectAltNames/1 too_long at most 512 characters"}
+		want := []string{"/ca/subject/CN out_of_range at most 256 characters", "/ca/subjectAltNames/1 out_of_range at most 512 characters"}
 		if strings.Join(got, "|") != strings.Join(want, "|") {
 			t.Fatalf("fields %q, want %q", got, want)
 		}

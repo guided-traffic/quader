@@ -136,7 +136,7 @@ func pickFields(p Pick) []errs.FieldError {
 	text := func(pointer, v string, need bool) {
 		n := utf8.RuneCountInString(v)
 		if (need && n == 0) || n > maxLabelLength || strings.ContainsAny(v, "\x00\r\n") {
-			fe = append(fe, field(pointer, "invalid_request", "1 to 256 characters on one line."))
+			fe = append(fe, field(pointer, errs.ReasonPlainText, "1 to 256 characters on one line."))
 		}
 	}
 	switch {

@@ -166,7 +166,7 @@ func (r *remoteResolver) checkMirrorBound(s *RemoteSettings) {
 		return
 	}
 	if known, ok := presetUpstream(r.info, s.URL); ok {
-		r.v.add("/remote/mode", errs.CodeMirrorUnbounded,
+		r.v.add("/remote/mode", errs.ReasonMirrorBound,
 			"a mirror of "+known+" needs a bound: remote.mirror.include with patterns that each have a literal prefix (such as @types/* or Microsoft.Extensions.*), or remote.mirror.maxBytes")
 		return
 	}
@@ -233,11 +233,11 @@ func checkDelegatedMirror(v *validation, stored, next *RemoteSettings) {
 		base = *stored
 	}
 	if next.Mode != base.Mode && next.Mode != ModePullThrough {
-		v.add("/remote/mode", errs.CodeMirrorRestricted,
+		v.add("/remote/mode", errs.ReasonAdminOnly,
 			"only a holder of repositories:write-config makes a remote repository a mirror; a project Owner may turn it back to pullThrough")
 	}
 	if !sameMirrorButPause(base.Mirror, next.Mirror) {
-		v.add("/remote/mirror", errs.CodeMirrorRestricted,
+		v.add("/remote/mirror", errs.ReasonAdminOnly,
 			"a project Owner keeps the mirror settings an administrator of Quader chose; it may change paused only")
 	}
 }
@@ -252,10 +252,10 @@ func checkDelegatedMirrorScope(v *validation, stored, next *RemoteSettings) {
 	}
 	const why = "a project Owner keeps what an administrator of Quader chose for a mirror; turn the mode back to pullThrough to change it"
 	if stored.URL != next.URL {
-		v.add("/remote/url", errs.CodeMirrorRestricted, why)
+		v.add("/remote/url", errs.ReasonAdminOnly, why)
 	}
 	if !reflect.DeepEqual(stored.ExtraHosts, next.ExtraHosts) {
-		v.add("/remote/extraHosts", errs.CodeMirrorRestricted, why)
+		v.add("/remote/extraHosts", errs.ReasonAdminOnly, why)
 	}
 }
 
@@ -269,7 +269,7 @@ func checkDelegatedFormatMirror(v *validation, cur, nd *Document) {
 		curMirror = mirrorMemberOfFormat(cur)
 	}
 	if !bytes.Equal(curMirror, mirrorMemberOfFormat(nd)) {
-		v.add("/"+nd.Format+"/mirror", errs.CodeMirrorRestricted,
+		v.add("/"+nd.Format+"/mirror", errs.ReasonAdminOnly,
 			"a project Owner keeps the mirror settings an administrator of Quader chose; the format's mirror member is not its to change")
 	}
 }

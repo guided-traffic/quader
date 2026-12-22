@@ -149,7 +149,7 @@ describe('the error notice (R-UI-216)', () => {
   it('R-UI-216 a validation answer lists its field problems under Technical details', async () => {
     const e = new ApiError(
       422,
-      { code: 'validation_failed', errors: [{ pointer: '/key', code: 'pattern', detail: 'must match ^[a-z]+$' }] },
+      { code: 'validation_failed', errors: [{ pointer: '/key', code: 'invalid_value', reason: 'pattern', detail: 'must match ^[a-z]+$' }] },
       'rid-422',
       null,
       { call: { method: 'POST', path: '/api/v1/projects/p/repositories' } },

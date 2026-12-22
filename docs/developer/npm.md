@@ -831,7 +831,7 @@ A virtual repository rewrites the tarball URL dependencies its listed generic re
 
 | Step | Where |
 |---|---|
-| A write refuses a key that names no generic remote of the project (422 `unknown_reference`) | `checkNPMExternal` ([repository/validate_npm.go](../../internal/repository/validate_npm.go)) |
+| A write refuses a key that names no generic remote of the project (422 `unknown`) | `checkNPMExternal` ([repository/validate_npm.go](../../internal/repository/validate_npm.go)) |
 | The list's keys, read against the snapshot: generic remotes of the project that serve today; a key that stopped serving is logged once per process | `(*Format).externalRemotes`, `externalSkipped`, `Host.Files().Remote` |
 | Their keys and upstream URLs join the merged document's content, so its ETag and rendition follow them | `virtualSource` ([handlers_virtual.go](../../internal/formats/npm/handlers_virtual.go)), `externalFingerprint` |
 | The rewrite of `dependencies`, `optionalDependencies`, `peerDependencies` of every version, after the merged-metadata cache | `rewriteExternal` in `serveFull` ([handlers_remote.go](../../internal/formats/npm/handlers_remote.go)) |

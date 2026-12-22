@@ -56,7 +56,7 @@ func NewRepositoryExposure(reg *catalog.Registry, repo ExposedRepository, rules 
 		if ps := svc.validateOn(in, repo.Format, repo.Class); len(ps) > 0 {
 			msgs := make([]string, len(ps))
 			for j, p := range ps {
-				msgs[j] = p.Pointer + " " + p.Code + ": " + p.Detail
+				msgs[j] = p.Pointer + " " + p.Rule() + ": " + p.Detail
 			}
 			return nil, fmt.Errorf("the exposure rule %q is refused: %s", in.Name, strings.Join(msgs, "; "))
 		}

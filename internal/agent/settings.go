@@ -8,7 +8,6 @@ import (
 	"net/netip"
 	"net/url"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
@@ -318,9 +317,7 @@ func (s *Store) apply(f *fields, cur stored, p Patch) (stored, []string, error) 
 	if next.anonymous && !cur.anonymous && !s.publicAvailable() {
 		return stored{}, nil, errs.E(errs.Conflict, errs.CodeAgentAnonymousUnavailable,
 			"Visitors who are not signed in can use the assistant only while the default endpoint admits requests without a credential: "+
-				"endpoints.default.auth.anonymous in the Helm configuration.", errs.WithFields(errs.FieldError{
-				Pointer: "/access/anonymous", Code: errs.CodeAgentAnonymousUnavailable, Detail: "the default endpoint admits no anonymous request",
-			}))
+				"endpoints.default.auth.anonymous in the Helm configuration.", errs.WithFields(errs.InvalidValue("/access/anonymous", errs.ReasonNoAnonymous, "the default endpoint admits no anonymous request")))
 	}
 	endpoint, err := checkEndpoint(f, "/endpointUrl", next.endpoint)
 	if err != nil {
@@ -356,7 +353,7 @@ func (s *Store) applyKey(f *fields, cur stored, next *stored, endpoint *url.URL,
 	case endpoint == nil:
 		next.sealed, next.ref = "", ""
 		if p.Key != nil {
-			f.add("/apiKey", "invalid_secret", "a key goes with an endpoint: give endpointUrl")
+			f.add("/apiKey", errs.ReasonNeedsOther, "a key goes with an endpoint: give endpointUrl")
 		}
 		return nil
 	case p.ClearKey:
@@ -370,14 +367,14 @@ func (s *Store) applyKey(f *fields, cur stored, next *stored, endpoint *url.URL,
 	}
 	old, _ := url.Parse(cur.endpoint)
 	if old == nil || !strings.EqualFold(old.Hostname(), endpoint.Hostname()) {
-		f.add("/apiKey", errs.CodeSecretValueRequired, "the stored key was given for the host "+hostOf(old)+"; give it again for "+
+		f.add("/apiKey", errs.ReasonValueNeeded, "the stored key was given for the host "+hostOf(old)+"; give it again for "+
 			endpoint.Hostname()+", or remove it")
 		return nil
 	}
 	if cur.ref != "" {
 		k, err := keyOf("", cur.ref)
 		if err == nil && !k.Ref.BindsHost(endpoint.Hostname()) {
-			f.add("/apiKey/secretRef", "invalid_secret", "the stored reference "+k.Ref.File+" is bound to the domain "+k.Ref.Domain()+
+			f.add("/apiKey/secretRef", errs.ReasonCredentialHost, "the stored reference "+k.Ref.File+" is bound to the domain "+k.Ref.Domain()+
 				" by its folder; the endpoint's host "+endpoint.Hostname()+" is outside it")
 		}
 	}
@@ -395,16 +392,16 @@ func hostOf(u *url.URL) string {
 func (s *Store) newKey(f *fields, next *stored, endpoint *url.URL, in SecretInput) error {
 	switch {
 	case in.Value != nil && in.Ref != nil:
-		f.add("/apiKey", "invalid_secret", "give either value or secretRef, not both")
+		f.add("/apiKey", errs.ReasonSecret, "give either value or secretRef, not both")
 	case in.Value != nil:
 		v := in.Value.Reveal()
 		switch {
 		case v == "":
-			f.add("/apiKey/value", "invalid_secret", "must not be empty")
+			f.put(errs.Required("/apiKey/value", "must not be empty"))
 		case len(v) > maxKey:
 			f.put(errs.AtMost("/apiKey/value", maxKey, errs.UnitBytes))
 		case strings.ContainsAny(v, "\r\n\x00"):
-			f.add("/apiKey/value", "invalid_secret", "must not contain line breaks or NUL: it travels in a request header")
+			f.add("/apiKey/value", errs.ReasonHeaderValue, "must not contain line breaks or NUL: it travels in a request header")
 		default:
 			if s.o.Ring == nil {
 				return errors.New("agent: no key ring to seal the key")
@@ -417,11 +414,11 @@ func (s *Store) newKey(f *fields, next *stored, endpoint *url.URL, in SecretInpu
 		}
 	case in.Ref != nil:
 		if why := in.Ref.Valid(); why != "" {
-			f.add("/apiKey/secretRef", "invalid_secret", why)
+			f.add("/apiKey/secretRef", errs.ReasonSecret, why)
 			return nil
 		}
 		if !in.Ref.BindsHost(endpoint.Hostname()) {
-			f.add("/apiKey/secretRef", "invalid_secret", "the reference "+in.Ref.File+" is bound to the domain "+in.Ref.Domain()+
+			f.add("/apiKey/secretRef", errs.ReasonCredentialHost, "the reference "+in.Ref.File+" is bound to the domain "+in.Ref.Domain()+
 				" by its folder and goes only to that host or one below it; the endpoint's host "+endpoint.Hostname()+" is neither")
 			return nil
 		}
@@ -464,8 +461,9 @@ func changesOf(cur, next stored, p Patch) []string {
 // fields collects the field errors of one write.
 type fields []errs.FieldError
 
-func (f *fields) add(ptr, code, detail string) {
-	*f = append(*f, errs.FieldError{Pointer: ptr, Code: code, Detail: detail})
+// add collects an entry of invalid_value: the value breaks the rule reason names, detail says how in English.
+func (f *fields) add(ptr string, reason errs.Reason, detail string) {
+	*f = append(*f, errs.InvalidValue(ptr, reason, detail))
 }
 
 // put collects a field error of a code the screens word from its members (R-API-009).
@@ -498,7 +496,7 @@ func checkEndpoint(f *fields, pointer, raw string) (*url.URL, error) {
 		return nil, nil
 	}
 	if len(raw) > maxURL {
-		f.add(pointer, "too_long", "is at most "+strconv.Itoa(maxURL)+" characters")
+		f.put(errs.AtMost(pointer, maxURL, errs.UnitCharacters))
 		return nil, nil
 	}
 	u, err := url.Parse(raw)
@@ -521,7 +519,7 @@ func checkEndpoint(f *fields, pointer, raw string) (*url.URL, error) {
 	case u.Scheme == "http" && !Loopback(u.Hostname()):
 		return nil, errs.E(errs.Invalid, errs.CodeAgentEndpointInsecure,
 			"The address "+raw+" is plain http to a host that is not a loopback address; use https, or http to a loopback address.",
-			errs.WithFields(errs.FieldError{Pointer: pointer, Code: errs.CodeAgentEndpointInsecure, Detail: "is https, or http to a loopback address"}),
+			errs.WithFields(errs.InvalidValue(pointer, errs.ReasonHTTPS, "is https, or http to a loopback address")),
 			errs.WithBadRequest())
 	}
 	return u, nil
@@ -539,7 +537,7 @@ func Loopback(host string) bool {
 func checkModel(f *fields, model string) {
 	switch {
 	case len(model) > maxModel:
-		f.add("/model", "too_long", "is at most "+strconv.Itoa(maxModel)+" characters")
+		f.put(errs.AtMost("/model", maxModel, errs.UnitCharacters))
 	case strings.IndexFunc(model, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0:
 		f.put(errs.InvalidValue("/model", errs.ReasonPlainText, "holds no control characters"))
 	}
@@ -609,7 +607,7 @@ func (s *Store) Connection(ctx context.Context) (Connection, error) {
 }
 
 // StoredKey is the key a test of the stored endpoint sends: the value when the tested endpoint's host is the stored one's, else the
-// 422 secret_value_required of Q-REPO-503. No stored key is none.
+// 422 with the reason value_needed at /apiKey, as Q-REPO-503 refuses a remote's. No stored key is none.
 func (s *Store) StoredKey(ctx context.Context, endpoint *url.URL) (observability.Secret, error) {
 	var row q.AgentSettingsRow
 	err := s.o.DB.Read(ctx, func(db q.DBTX) (err error) {
@@ -622,7 +620,7 @@ func (s *Store) StoredKey(ctx context.Context, endpoint *url.URL) (observability
 	old, _ := url.Parse(row.EndpointUrl)
 	if old == nil || endpoint == nil || !strings.EqualFold(old.Hostname(), endpoint.Hostname()) {
 		var f fields
-		f.add("/apiKey", errs.CodeSecretValueRequired, "the stored key was given for the host "+hostOf(old)+"; give it for "+hostOf(endpoint))
+		f.add("/apiKey", errs.ReasonValueNeeded, "the stored key was given for the host "+hostOf(old)+"; give it for "+hostOf(endpoint))
 		return "", f.err()
 	}
 	return s.keyValue(row)
@@ -678,18 +676,18 @@ func (s *Store) TestKey(ctx context.Context, endpoint *url.URL, in *SecretInput,
 	case in == nil:
 		return "", nil
 	case in.Value != nil && in.Ref != nil:
-		f.add("/apiKey", "invalid_secret", "give either value or secretRef, not both")
+		f.add("/apiKey", errs.ReasonSecret, "give either value or secretRef, not both")
 	case in.Value != nil:
 		v := in.Value.Reveal()
 		if v == "" || len(v) > maxKey || strings.ContainsAny(v, "\r\n\x00") {
-			f.add("/apiKey/value", "invalid_secret", "is 1 byte to 8 KiB without line breaks or NUL")
+			f.add("/apiKey/value", errs.ReasonHeaderValue, "is 1 byte to 8 KiB without line breaks or NUL")
 			break
 		}
 		return *in.Value, nil
 	case in.Ref != nil:
 		v, err := s.refValue(in.Ref, endpoint)
 		if err != nil {
-			f.add("/apiKey/secretRef", "invalid_secret", err.Error())
+			f.add("/apiKey/secretRef", errs.ReasonSecret, err.Error())
 			break
 		}
 		return v, nil

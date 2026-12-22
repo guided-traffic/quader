@@ -439,7 +439,7 @@ func parseClaimInput(cat *catalog.Registry, format string, in ClaimInput, v *val
 		ptr := "/claims/" + strconv.Itoa(i)
 		pat, err := parseFolded(cat, format, e.Pattern)
 		if err != nil {
-			v.add(ptr+"/pattern", codeInvalidPattern, err.Error())
+			v.add(ptr+"/pattern", errs.ReasonPattern, err.Error())
 			continue
 		}
 		scope := e.Scope
@@ -470,7 +470,7 @@ func parseClaimInput(cat *catalog.Registry, format string, in ClaimInput, v *val
 	for i, raw := range in.RemoveAuto {
 		pat, err := parseFolded(cat, format, raw)
 		if err != nil {
-			v.add("/removeAuto/"+strconv.Itoa(i), codeInvalidPattern, err.Error())
+			v.add("/removeAuto/"+strconv.Itoa(i), errs.ReasonPattern, err.Error())
 			continue
 		}
 		w.removeAuto = append(w.removeAuto, pat.String())
@@ -540,7 +540,7 @@ func (s *Service) putClaims(ctx context.Context, tx meta.Tx, qs *q.Queries, c Ca
 	v := &validation{}
 	info, known := s.cat.Lookup(row.Format)
 	if Class(row.Class) != Local || !known || !info.PinsAndClaims {
-		v.add("/claims", errs.CodeNotApplicable,
+		v.add("/claims", errs.ReasonNotForKind,
 			"claims belong to local repositories of a format with package names that supports them")
 		return ClaimSet{}, v.err()
 	}

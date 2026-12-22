@@ -22,7 +22,7 @@ func TestR_SIG_040_TheFetchSwitchIsAMemberOfARemoteRepository(t *testing.T) {
 		"virtual": `{"key":"npm-all","class":"virtual","format":"npm","signatures":{"fetch":true}}`,
 	} {
 		_, err := vulnValidate(t, body)
-		if got := fieldsOf(err)["/signatures/fetch"]; got != errs.CodeNotApplicable {
+		if got := fieldsOf(err)["/signatures/fetch"]; got != errs.ReasonNotForKind.String() {
 			t.Errorf("%s: fields = %v (%v), want not_applicable at /signatures/fetch", class, fieldsOf(err), err)
 		}
 	}

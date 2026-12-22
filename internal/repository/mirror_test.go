@@ -65,7 +65,7 @@ func withMirrorInclude(t *testing.T, remote, include string) string {
 func fieldCodes(v *validation) map[string]string {
 	out := map[string]string{}
 	for _, f := range v.fields {
-		out[f.Pointer] = f.Code
+		out[f.Pointer] = f.Rule()
 	}
 	return out
 }
@@ -149,7 +149,7 @@ func TestMirrorSettings(t *testing.T) {
 			_, v := validateMirrorDoc(t, "mirrorable", "", full)
 			want := "out_of_range"
 			if strings.Contains(remote, "crawl") || strings.Contains(remote, "replica") {
-				want = errs.FieldNotOneOf
+				want = errs.FieldNotOneOf.String()
 			}
 			if got := fieldCodes(v)[pointer]; got != want {
 				t.Errorf("%s: %s = %q, want %q (%v)", remote, pointer, got, want, fieldCodes(v))
@@ -162,7 +162,7 @@ func TestMirrorSettings(t *testing.T) {
 	})
 	t.Run("a format that cannot discover refuses mode mirror with not_applicable", func(t *testing.T) {
 		_, v := validateMirrorDoc(t, "npmlike", `["@acme/*"]`, `{"url":"https://partner.example.test/","mode":"mirror"}`)
-		if got := fieldCodes(v)["/remote/mode"]; got != "not_applicable" {
+		if got := fieldCodes(v)["/remote/mode"]; got != "not_for_kind" {
 			t.Fatalf("/remote/mode = %q (%v)", got, fieldCodes(v))
 		}
 	})
@@ -187,7 +187,7 @@ func TestMirrorBound(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, v := validateMirrorDoc(t, "mirrorable", tc.include, tc.remote)
-			if got := fieldCodes(v)["/remote/mode"] == "mirror_unbounded"; got != tc.refused {
+			if got := fieldCodes(v)["/remote/mode"] == "mirror_bound"; got != tc.refused {
 				t.Fatalf("refused = %v (%v)", got, fieldCodes(v))
 			}
 			if got := warningCodes(v)["/remote/mode"] == WarnMirrorUnbounded; got != tc.warned {
@@ -272,13 +272,13 @@ func TestR_AUTHZ_026_DelegatedMirrorRules(t *testing.T) {
 		want               map[string]string
 	}{
 		{"R-REPO-050 a create in mode pullThrough is allowed", "", pull, map[string]string{}},
-		{"R-REPO-050 a create in mode mirror is refused", "", mirror, map[string]string{"/remote/mode": "mirror_restricted", "/remote/mirror": "mirror_restricted"}},
-		{"R-REPO-050 switching a stored pullThrough remote to mirror is refused", pull, `{"url":"https://partner.example.test/","mode":"mirror"}`, map[string]string{"/remote/mode": "mirror_restricted"}},
+		{"R-REPO-050 a create in mode mirror is refused", "", mirror, map[string]string{"/remote/mode": "admin_only", "/remote/mirror": "admin_only"}},
+		{"R-REPO-050 switching a stored pullThrough remote to mirror is refused", pull, `{"url":"https://partner.example.test/","mode":"mirror"}`, map[string]string{"/remote/mode": "admin_only"}},
 		{"R-REPO-050 the stored mirror sent back is kept", mirror, mirror, map[string]string{}},
 		{"R-REPO-050 pausing is allowed", mirror, `{"url":"https://partner.example.test/","mode":"mirror","mirror":{"paused":true,"concurrency":8,"maxBytes":10737418240}}`, map[string]string{}},
 		{"R-REPO-050 turning the mode back to pullThrough is allowed", mirror, `{"url":"https://partner.example.test/","mode":"pullThrough","mirror":{"concurrency":8,"maxBytes":10737418240}}`, map[string]string{}},
-		{"R-REPO-050 raising the byte bound is refused", mirror, `{"url":"https://partner.example.test/","mode":"mirror","mirror":{"concurrency":8,"maxBytes":21474836480}}`, map[string]string{"/remote/mirror": "mirror_restricted"}},
-		{"R-REPO-050 raising the concurrency is refused", mirror, `{"url":"https://partner.example.test/","mode":"mirror","mirror":{"concurrency":16,"maxBytes":10737418240}}`, map[string]string{"/remote/mirror": "mirror_restricted"}},
+		{"R-REPO-050 raising the byte bound is refused", mirror, `{"url":"https://partner.example.test/","mode":"mirror","mirror":{"concurrency":8,"maxBytes":21474836480}}`, map[string]string{"/remote/mirror": "admin_only"}},
+		{"R-REPO-050 raising the concurrency is refused", mirror, `{"url":"https://partner.example.test/","mode":"mirror","mirror":{"concurrency":16,"maxBytes":10737418240}}`, map[string]string{"/remote/mirror": "admin_only"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := fields(t, tc.stored, tc.next)

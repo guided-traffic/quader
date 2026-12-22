@@ -33,10 +33,10 @@ type ListFilter struct {
 }
 
 // unprocessable is the 422 of a filter value that names nothing: validation_failed
-// with the code of the problem in errors[] at the query parameter's name
+// with an entry of invalid_value in errors[] at the query parameter's name
 // (R-API-009).
-func unprocessable(param, code, detail string) error {
-	return problemError([]ProblemField{field("/"+param, code, detail)})
+func unprocessable(param string, reason errs.Reason, detail string) error {
+	return problemError([]ProblemField{field("/"+param, reason, detail)})
 }
 
 // Select keeps the policies of all that match the filter. A principal or a
@@ -59,7 +59,7 @@ func (s *Service) Select(ctx context.Context, all []Policy, f ListFilter) ([]Pol
 			if f.ProjectOwner {
 				return []Policy{}, nil
 			}
-			return nil, unprocessable("repository", errs.CodeUnknownRepository, fmt.Sprintf("No repository %q exists.", f.Repository))
+			return nil, unprocessable("repository", errs.ReasonUnknown, fmt.Sprintf("No repository %q exists.", f.Repository))
 		}
 		r, err := s.o.Repositories.ByName(ctx, name)
 		if err != nil {
@@ -68,7 +68,7 @@ func (s *Service) Select(ctx context.Context, all []Policy, f ListFilter) ([]Pol
 				if f.ProjectOwner {
 					return []Policy{}, nil
 				}
-				return nil, unprocessable("repository", errs.CodeUnknownRepository, fmt.Sprintf("No repository %q exists.", f.Repository))
+				return nil, unprocessable("repository", errs.ReasonUnknown, fmt.Sprintf("No repository %q exists.", f.Repository))
 			}
 			return nil, err
 		}
@@ -83,7 +83,7 @@ func (s *Service) Select(ctx context.Context, all []Policy, f ListFilter) ([]Pol
 			return nil, err
 		}
 		if id == "" {
-			return nil, unprocessable("project", errs.CodeUnknownProject, fmt.Sprintf("No project %q exists.", f.Project))
+			return nil, unprocessable("project", errs.ReasonUnknown, fmt.Sprintf("No project %q exists.", f.Project))
 		}
 	}
 	out := make([]Policy, 0, len(all))
@@ -126,7 +126,7 @@ func (s *Service) principalFilter(ctx context.Context, f ListFilter) (refs map[s
 	}
 	ref, err := ParseRef(f.Principal)
 	if err != nil {
-		return nil, false, unprocessable("principal", errs.CodeUnknownPrincipal, err.Error())
+		return nil, false, unprocessable("principal", errs.ReasonUnknown, err.Error())
 	}
 	if ref.Kind == principal.KindBastion {
 		return nil, true, nil
@@ -137,7 +137,7 @@ func (s *Service) principalFilter(ctx context.Context, f ListFilter) (refs map[s
 			if f.ProjectOwner {
 				return nil, true, nil
 			}
-			return nil, false, unprocessable("principal", errs.CodeUnknownPrincipal, fmt.Sprintf("No principal %s exists.", f.Principal))
+			return nil, false, unprocessable("principal", errs.ReasonUnknown, fmt.Sprintf("No principal %s exists.", f.Principal))
 		}
 		return nil, false, err
 	}

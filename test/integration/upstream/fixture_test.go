@@ -188,7 +188,7 @@ func wantStatus(t *testing.T, r stack.Response, status int, code string) {
 func hasFieldCode(t *testing.T, r stack.Response, code string) bool {
 	list, _ := r.JSON(t)["errors"].([]any)
 	for _, e := range list {
-		if e.(map[string]any)["code"] == code {
+		if testenv.FieldRule(e.(map[string]any)) == code {
 			return true
 		}
 	}
@@ -201,7 +201,7 @@ func hasField(t *testing.T, r stack.Response, pointer, code string) bool {
 	list, _ := r.JSON(t)["errors"].([]any)
 	for _, e := range list {
 		m := e.(map[string]any)
-		if m["pointer"] == pointer && m["code"] == code {
+		if m["pointer"] == pointer && testenv.FieldRule(m) == code {
 			return true
 		}
 	}

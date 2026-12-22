@@ -1124,7 +1124,7 @@ function shapeRefusal(route: Route, detail: string): Promise<void> {
     title: 'Validation failed',
     status: 422,
     detail,
-    errors: [{ pointer: '/name', code: 'validation_failed', detail }],
+    errors: [{ pointer: '/name', code: 'invalid_value', reason: 'package_name', detail }],
   });
 }
 

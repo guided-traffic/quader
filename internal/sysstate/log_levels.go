@@ -153,7 +153,7 @@ func overrideFaults(levels map[string]string, d, max time.Duration) error {
 		case f.Component != "":
 			at := "/levels/" + pointerToken(f.Component)
 			if !observability.RegisteredComponent(f.Component) {
-				fields = append(fields, errs.FieldError{Pointer: at, Code: "unknown_component", Detail: f.Detail})
+				fields = append(fields, errs.InvalidValue(at, errs.ReasonUnknown, f.Detail))
 				continue
 			}
 			fields = append(fields, errs.NotOneOf(at, observability.Levels()...).Saying(f.Detail))

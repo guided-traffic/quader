@@ -93,16 +93,16 @@ func TestR_REPO_002_AKeyIsUniqueWithinItsProject(t *testing.T) {
 		}
 	})
 
-	t.Run("R-REPO-001 R-REPO-009 a body that names another project is refused as immutable at /project", func(t *testing.T) {
+	t.Run("R-REPO-001 R-REPO-009 a body that names another project is refused as a fixed value at /project", func(t *testing.T) {
 		_, err := a.svc.Create(ctx, caller, "it", doc("npm-moved", "local", "pkgfmt", `"project":"other"`))
 		ee := wantCode(t, err, 422, errs.CodeValidation)
-		if got := fieldPointers(t, ee); got["/project"] != "immutable" {
+		if got := fieldPointers(t, ee); got["/project"] != errs.ReasonFixedValue.String() {
 			t.Fatalf("fields %v", got)
 		}
 		_, err = a.svc.Replace(ctx, caller, qname.Repo{Project: "it", Key: "npm-remote"}, repository.MatchAny(),
 			doc("npm-remote", "remote", "pkgfmt", `"project":"other","remote":{"url":"https://upstream.example.test/"}`))
 		ee = wantCode(t, err, 422, errs.CodeValidation)
-		if got := fieldPointers(t, ee); got["/project"] != "immutable" {
+		if got := fieldPointers(t, ee); got["/project"] != errs.ReasonFixedValue.String() {
 			t.Fatalf("fields %v", got)
 		}
 		// The document that was read can be sent back: it carries its own project.
@@ -148,7 +148,7 @@ func TestR_REPO_017_AVirtualRepositoryListsRepositoriesOfItsOwnProject(t *testin
 		before := e.scalar(`SELECT count(*) FROM repositories`)
 		_, err := a.svc.Create(ctx, caller, "it", doc("all", "virtual", "pkgfmt", `"virtual":{"members":["team-local","other-local"]}`))
 		ee := wantCode(t, err, 422, errs.CodeValidation)
-		if got := fieldPointers(t, ee); got["/virtual/members/1"] != errs.CodeInvalidMember || len(got) != 1 {
+		if got := fieldPointers(t, ee); got["/virtual/members/1"] != errs.ReasonUnknown.String() || len(got) != 1 {
 			t.Fatalf("fields %v", got)
 		}
 		if e.scalar(`SELECT count(*) FROM repositories`) != before {
@@ -156,25 +156,25 @@ func TestR_REPO_017_AVirtualRepositoryListsRepositoriesOfItsOwnProject(t *testin
 		}
 	})
 
-	t.Run("R-REPO-017 a qualified name is no member: invalid_member, whatever the project", func(t *testing.T) {
+	t.Run("R-REPO-017 a qualified name is no member key, whatever the project", func(t *testing.T) {
 		for _, m := range []string{"it/team-local", "other/other-local"} {
 			_, err := a.svc.Create(ctx, caller, "it", doc("all", "virtual", "pkgfmt", `"virtual":{"members":["`+m+`"]}`))
 			ee := wantCode(t, err, 422, errs.CodeValidation)
-			if got := fieldPointers(t, ee); got["/virtual/members/0"] != errs.CodeInvalidMember {
+			if got := fieldPointers(t, ee); got["/virtual/members/0"] != errs.ReasonKey.String() {
 				t.Fatalf("%s: fields %v", m, got)
 			}
 		}
 	})
 
-	t.Run("R-REPO-021 a deploy target of another project, or written with a slash, is invalid_deploy_target", func(t *testing.T) {
+	t.Run("R-REPO-021 a deploy target of another project, or written with a slash, is refused at it", func(t *testing.T) {
 		_, err := a.svc.Create(ctx, caller, "it", doc("all", "virtual", "pkgfmt", `"virtual":{"members":["team-local"],"deployTarget":"other-local"}`))
 		ee := wantCode(t, err, 422, errs.CodeValidation)
-		if got := fieldPointers(t, ee); got["/virtual/deployTarget"] != "invalid_deploy_target" {
+		if got := fieldPointers(t, ee); got["/virtual/deployTarget"] != errs.ReasonDeployTarget.String() {
 			t.Fatalf("fields %v", got)
 		}
 		_, err = a.svc.Create(ctx, caller, "it", doc("all", "virtual", "pkgfmt", `"virtual":{"members":["team-local"],"deployTarget":"it/team-local"}`))
 		ee = wantCode(t, err, 422, errs.CodeValidation)
-		if got := fieldPointers(t, ee); got["/virtual/deployTarget"] != "invalid_deploy_target" {
+		if got := fieldPointers(t, ee); got["/virtual/deployTarget"] != errs.ReasonDeployTarget.String() {
 			t.Fatalf("fields %v", got)
 		}
 	})

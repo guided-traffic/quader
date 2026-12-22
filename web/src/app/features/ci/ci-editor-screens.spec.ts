@@ -266,7 +266,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     await fillMinimalNewMapping(root, fixture, false);
     ci(get).failure = new ApiError(
       422,
-      { code: 'validation_failed', errors: [{ pointer: '/grants/inline/0/actions', code: 'action_not_allowed' }] },
+      { code: 'validation_failed', errors: [{ pointer: '/grants/inline/0/actions', code: 'invalid_value', reason: 'refused', problem: 'action_not_allowed' }] },
       'r',
     );
     buttonByText(root, 'Add inline grant').click();
@@ -283,7 +283,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
       {
         code: 'invalid_pattern',
         errors: [
-          { pointer: '/grants/inline/0/paths/exclude/0', code: 'invalid_pattern', detail: 'The path pattern "pool/**" cannot narrow web/apt.', repository: 'web/apt' },
+          { pointer: '/grants/inline/0/paths/exclude/0', code: 'invalid_value', reason: 'pattern', detail: 'The path pattern "pool/**" cannot narrow web/apt.', repository: 'web/apt' },
         ],
       },
       'r',
@@ -303,7 +303,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
   it('R-CI-010 an invalid condition reports its leaf where the server points', async () => {
     const { root, fixture, get } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com' } });
     await fillMinimalNewMapping(root, fixture, false);
-    ci(get).failure = new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/match/all/0', code: 'condition_invalid' }] }, 'r');
+    ci(get).failure = new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/match/all/0', code: 'invalid_value', reason: 'refused', problem: 'condition_invalid' }] }, 'r');
     await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     const leaf = root.querySelector('[data-pointer="/match/all/0"]')!;
     expect(text(leaf)).toContain('The condition is not valid');
@@ -314,7 +314,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     await fillMinimalNewMapping(root, fixture, false);
     ci(get).failure = new ApiError(
       422,
-      { code: 'validation_failed', errors: [{ pointer: '/priority', code: 'conflict' }, { pointer: '/match/all/0', code: 'condition_invalid' }] },
+      { code: 'validation_failed', errors: [{ pointer: '/priority', code: 'invalid_value', reason: 'refused', problem: 'priority_taken' }, { pointer: '/match/all/0', code: 'invalid_value', reason: 'refused', problem: 'condition_invalid' }] },
       'r',
     );
     await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
@@ -517,10 +517,10 @@ describe('The mapping editor of a project (R-CI-019)', () => {
     type(root.querySelector('textarea[name="repositories-0"]') as HTMLTextAreaElement, 'npm-internal');
     await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     expect(text(root.querySelector('.inline-grant')!)).toContain('does not belong to this project');
-    ci(get).failure = new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/grants/policies/0', code: 'policy_outside_project' }] }, 'r');
+    ci(get).failure = new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/grants/policies/0', code: 'invalid_value', reason: 'refused', problem: 'policy_outside_project' }] }, 'r');
     await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     expect(text(root)).toContain("can carry only the project's own policies");
-    ci(get).failure = new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/grants/groups', code: 'groups_not_allowed_in_project' }] }, 'r');
+    ci(get).failure = new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/grants/groups', code: 'invalid_value', reason: 'refused', problem: 'groups_not_allowed_in_project' }] }, 'r');
     await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
     expect(text(root)).toContain('cannot carry groups');
   });
@@ -606,8 +606,8 @@ describe("A Maintainer's editor of the project's mappings (R-CI-019)", () => {
       {
         code: 'outside_own_rights',
         errors: [
-          { pointer: '/grants/inline/0/repositories/0', code: 'outside_own_rights', detail: 'a pattern, a class or a template may reach a repository you do not hold deploy on' },
-          { pointer: '/grants/inline/0/actions/1', code: 'outside_own_rights', detail: 'you do not hold "deploy" on releases' },
+          { pointer: '/grants/inline/0/repositories/0', code: 'invalid_value', reason: 'refused', problem: 'outside_own_rights', detail: 'a pattern, a class or a template may reach a repository you do not hold deploy on' },
+          { pointer: '/grants/inline/0/actions/1', code: 'invalid_value', reason: 'refused', problem: 'outside_own_rights', detail: 'you do not hold "deploy" on releases' },
         ],
       },
       'r',

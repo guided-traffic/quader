@@ -97,7 +97,7 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 		problemOf(t, patch("reader", "?path=a/one.bin", `{"x":"1"}`), 403, "forbidden")
 		problemOf(t, patch("writer", "?path=a/one.bin", `{"npm.deprecated":"no"}`), 422, "reserved_property")
 		problemOf(t, r.do("writer", "DELETE", props+"?path=a/one.bin&keys=quader.x", nil), 422, "reserved_property")
-		violation(t, patch("writer", "?path=a/one.bin", `{"a=b":"1"}`), "invalid_key")
+		violation(t, patch("writer", "?path=a/one.bin", `{"a=b":"1"}`), "key")
 		problemOf(t, patch("writer", "?path=", `{"x":"1"}`), 400, "invalid_path")
 		problemOf(t, patch("writer", "?path=a/none.bin", `{"x":"1"}`), 404, "not_found")
 	})
@@ -215,10 +215,10 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 		violation(t, r.postJSON("admin", sets, map[string]any{
 			"name":       "bad",
 			"properties": []map[string]any{{"property": "npm.x", "valueType": "any", "defaultValue": nil, "allowedValues": []string{}}},
-		}), "reserved_property")
+		}), "reserved")
 		res = r.postJSON("admin", sets, map[string]any{"name": "bad", "properties": []map[string]any{}, "repositories": []string{"it/nope", "it/npm-virtual"}})
-		violation(t, res, "unknown_repository")
-		violation(t, res, "virtual_repository")
+		violation(t, res, "unknown")
+		violation(t, res, "virtual")
 		var list struct{ Items []struct{ Name string } }
 		_ = json.Unmarshal(r.get("reader", "/api/v1/projects/it/repositories/gen/property-sets").body, &list)
 		if len(list.Items) != 1 || list.Items[0].Name != "build" {
@@ -233,7 +233,7 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 			return r.do(user, "PUT", "/api/v1/projects/it/repositories/gen/property-sets", strings.NewReader(string(b)), "Content-Type", "application/json")
 		}
 		problemOf(t, put("reader", nil), 403, "forbidden")
-		violation(t, put("admin", []string{"nope"}), "unknown_set")
+		violation(t, put("admin", []string{"nope"}), "unknown")
 		if res := put("admin", []string{}); res.status != 200 {
 			t.Fatalf("%d %s", res.status, res.body)
 		}

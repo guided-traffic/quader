@@ -48,7 +48,7 @@ func fieldsOf(err error) map[string]string {
 	out := map[string]string{}
 	if e, ok := errs.As(err); ok {
 		for _, f := range e.Fields {
-			out[f.Pointer] = f.Code
+			out[f.Pointer] = f.Rule()
 		}
 	}
 	return out
@@ -58,8 +58,8 @@ func TestValidateKeys(t *testing.T) {
 	for _, key := range []string{"Npm", "a", "-x", "a..b", "x.", "npm~cache", "a b", strings.Repeat("a", 65), ""} {
 		t.Run("R-REPO-002 refuses "+key, func(t *testing.T) {
 			_, _, err := decodeValidate(t, `{"key":`+quote(key)+`,"class":"local","format":"generic"}`, true)
-			if got := fieldsOf(err)["/key"]; got != errs.CodeInvalidKey {
-				t.Fatalf("code = %q (%v), want invalid_key", got, err)
+			if got := fieldsOf(err)["/key"]; got != errs.ReasonKey.String() {
+				t.Fatalf("code = %q (%v), want key", got, err)
 			}
 			if e, _ := errs.As(err); e.Status() != 422 || e.Code != errs.CodeValidation {
 				t.Fatalf("status %d code %q, want 422 validation_failed", e.Status(), e.Code)
@@ -76,8 +76,8 @@ func TestValidateKeys(t *testing.T) {
 	for _, key := range ReservedKeys() {
 		t.Run("R-REPO-002 reserved name "+key, func(t *testing.T) {
 			_, _, err := decodeValidate(t, `{"key":`+quote(key)+`,"class":"local","format":"generic"}`, true)
-			if got := fieldsOf(err)["/key"]; got != "reserved_name" {
-				t.Fatalf("code = %q, want reserved_name", got)
+			if got := fieldsOf(err)["/key"]; got != errs.ReasonReserved.String() {
+				t.Fatalf("code = %q, want reserved", got)
 			}
 		})
 	}
@@ -95,7 +95,7 @@ func quote(s string) string { b, _ := json.Marshal(s); return string(b) }
 func TestR_REPO_002_AKeyItsFormatRefusesIsNotCreated(t *testing.T) {
 	_, _, err := decodeValidate(t, `{"key":"linux-64","class":"local","format":"pkgfmt"}`, true)
 	e, _ := errs.As(err)
-	if fieldsOf(err)["/key"] != "reserved_name" || e.Status() != 422 || !strings.Contains(e.Fields[0].Detail, "its clients read it as a subdir") {
+	if fieldsOf(err)["/key"] != errs.ReasonReserved.String() || e.Status() != 422 || !strings.Contains(e.Fields[0].Detail, "its clients read it as a subdir") {
 		t.Fatalf("a refused key: %v %+v", err, e)
 	}
 	for _, body := range []string{
@@ -109,22 +109,22 @@ func TestR_REPO_002_AKeyItsFormatRefusesIsNotCreated(t *testing.T) {
 }
 
 func TestValidateClassAndFormat(t *testing.T) {
-	t.Run("R-REPO-001 a create with class federated is unsupported_class", func(t *testing.T) {
+	t.Run("R-REPO-001 a create with class federated is not one of the classes", func(t *testing.T) {
 		_, _, err := decodeValidate(t, `{"key":"x1","class":"federated","format":"generic"}`, true)
-		if e, _ := errs.As(err); e == nil || e.Code != errs.CodeValidation || fieldsOf(err)["/class"] != errs.CodeUnsupportedClass || e.Status() != 422 {
+		if e, _ := errs.As(err); e == nil || e.Code != errs.CodeValidation || fieldsOf(err)["/class"] != errs.FieldNotOneOf.String() || e.Status() != 422 {
 			t.Fatalf("err = %v", err)
 		}
 	})
-	t.Run("R-REPO-003 an unknown format is unknown_format", func(t *testing.T) {
+	t.Run("R-REPO-003 an unknown format is refused as unknown", func(t *testing.T) {
 		_, _, err := decodeValidate(t, `{"key":"x1","class":"local","format":"cobol"}`, true)
-		if e, _ := errs.As(err); e == nil || e.Code != errs.CodeValidation || fieldsOf(err)["/format"] != errs.CodeUnknownFormat || e.Status() != 422 {
+		if e, _ := errs.As(err); e == nil || e.Code != errs.CodeValidation || fieldsOf(err)["/format"] != errs.ReasonUnknown.String() || e.Status() != 422 {
 			t.Fatalf("err = %v", err)
 		}
 	})
 	t.Run("R-REPO-003 R-GENERIC-001 the generic format supports the local class only", func(t *testing.T) {
 		for _, class := range []string{"remote", "virtual"} {
 			_, _, err := decodeValidate(t, `{"key":"x1","class":"`+class+`","format":"generic"}`, true)
-			if got := fieldsOf(err)["/class"]; got != errs.CodeUnsupportedClass {
+			if got := fieldsOf(err)["/class"]; got != errs.ReasonUnsupportedClass.String() {
 				t.Fatalf("%s: code %q, err %v", class, got, err)
 			}
 		}
@@ -139,7 +139,7 @@ func TestValidateClassAndFormat(t *testing.T) {
 			t.Fatalf("err = %#v", e)
 		}
 		got := fieldsOf(err)
-		if got["/key"] != errs.CodeInvalidKey || got["/format"] != errs.CodeUnknownFormat {
+		if got["/key"] != errs.ReasonKey.String() || got["/format"] != errs.ReasonUnknown.String() {
 			t.Fatalf("fields = %v", got)
 		}
 	})
@@ -149,7 +149,7 @@ func TestValidateClassAndFormat(t *testing.T) {
 			t.Fatalf("layout %q, err %v", d.Layout, err)
 		}
 		_, _, err = decodeValidate(t, `{"key":"x1","class":"local","format":"generic","layout":"maven-2"}`, true)
-		if got := fieldsOf(err)["/layout"]; got != errs.CodeUnsupportedLayout {
+		if got := fieldsOf(err)["/layout"]; got != errs.FieldNotOneOf.String() {
 			t.Fatalf("code %q, err %v", got, err)
 		}
 		d, _, _ = decodeValidate(t, `{"key":"x1","class":"local","format":"generic"}`, true)
@@ -203,25 +203,25 @@ func TestDocumentMembers(t *testing.T) {
 		_, _, err := decodeValidate(t, `{"key":"x1","class":"local","format":"generic","description":"`+strings.Repeat("d", 2001)+
 			`","adminNotes":"`+strings.Repeat("n", 8001)+`","hideExistence":"maybe"}`, true)
 		got := fieldsOf(err)
-		if got["/description"] != errs.FieldOutOfRange || got["/adminNotes"] != errs.FieldOutOfRange || got["/hideExistence"] != errs.FieldNotOneOf {
+		if got["/description"] != errs.FieldOutOfRange.String() || got["/adminNotes"] != errs.FieldOutOfRange.String() || got["/hideExistence"] != errs.FieldNotOneOf.String() {
 			t.Fatalf("fields = %v", got)
 		}
 		if _, _, err := decodeValidate(t, `{"key":"x1","class":"local","format":"generic","description":"`+strings.Repeat("d", 2000)+`"}`, true); err != nil {
 			t.Fatal(err)
 		}
 	})
-	t.Run("R-REPO-005 pattern limits and syntax answer invalid_pattern", func(t *testing.T) {
+	t.Run("R-REPO-005 pattern limits and syntax are refused at the list or the pattern", func(t *testing.T) {
 		many := make([]string, MaxPatterns+1)
 		for i := range many {
 			many[i] = "a"
 		}
 		list, _ := json.Marshal(many)
 		_, _, err := decodeValidate(t, `{"key":"x1","class":"local","format":"generic","includePatterns":`+string(list)+`}`, true)
-		if fieldsOf(err)["/includePatterns"] != "invalid_pattern" {
+		if fieldsOf(err)["/includePatterns"] != errs.FieldOutOfRange.String() {
 			t.Fatalf("err = %v", err)
 		}
 		_, _, err = decodeValidate(t, `{"key":"x1","class":"local","format":"generic","excludePatterns":["ok","a**b"]}`, true)
-		if fieldsOf(err)["/excludePatterns/1"] != "invalid_pattern" {
+		if fieldsOf(err)["/excludePatterns/1"] != errs.ReasonPattern.String() {
 			t.Fatalf("err = %v", err)
 		}
 		if _, _, err := decodeValidate(t, `{"key":"x1","class":"local","format":"generic","includePatterns":["releases/**"],"excludePatterns":["**/*.pdb"]}`, true); err != nil {
@@ -231,7 +231,7 @@ func TestDocumentMembers(t *testing.T) {
 	t.Run("R-REPO-004 a class section that does not match the class is not_applicable", func(t *testing.T) {
 		_, _, err := decodeValidate(t, `{"key":"x1","class":"local","format":"generic","virtual":{"members":[]},"remote":{"url":"https://example.org/"}}`, true)
 		got := fieldsOf(err)
-		if got["/virtual"] != errs.CodeNotApplicable || got["/remote"] != errs.CodeNotApplicable {
+		if got["/virtual"] != errs.ReasonNotForKind.String() || got["/remote"] != errs.ReasonNotForKind.String() {
 			t.Fatalf("fields = %v", got)
 		}
 	})
@@ -251,7 +251,7 @@ func TestGenericSettings(t *testing.T) {
 	for name, member := range na {
 		t.Run("R-GENERIC-008 "+name+" is not applicable to a generic repository", func(t *testing.T) {
 			_, _, err := decodeValidate(t, `{"key":"x1","class":"local","format":"generic",`+member+`}`, true)
-			if got := fieldsOf(err)[pointers[name]]; got != errs.CodeNotApplicable {
+			if got := fieldsOf(err)[pointers[name]]; got != errs.ReasonNotForKind.String() {
 				t.Fatalf("code %q, err %v", got, err)
 			}
 		})
@@ -292,11 +292,11 @@ func TestGenericSettings(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, _, err = decodeValidate(t, `{"key":"x1","class":"local","format":"pkgfmt","local":{"packageOwnership":"sometimes"}}`, true)
-		if fieldsOf(err)["/local/packageOwnership"] != errs.FieldNotOneOf {
+		if fieldsOf(err)["/local/packageOwnership"] != errs.FieldNotOneOf.String() {
 			t.Fatalf("err = %v", err)
 		}
 		_, _, err = decodeValidate(t, `{"key":"x1","class":"remote","format":"pkgfmt","local":{"packageOwnership":"off"}}`, true)
-		if fieldsOf(err)["/local"] != errs.CodeNotApplicable {
+		if fieldsOf(err)["/local"] != errs.ReasonNotForKind.String() {
 			t.Fatalf("err = %v", err)
 		}
 	})
@@ -319,7 +319,7 @@ func TestR_GENERIC_018_OnlyAnUnlistableFormatIsUnlisted(t *testing.T) {
 	}
 	_, _, err = decodeValidate(t, `{"key":"x1","class":"local","format":"pkgfmt","unlisted":true}`, true)
 	e, _ := errs.As(err)
-	if fieldsOf(err)["/unlisted"] != errs.CodeNotApplicable || e == nil || !strings.Contains(e.Fields[0].Detail, "read the repository's listings") {
+	if fieldsOf(err)["/unlisted"] != errs.ReasonNotForKind.String() || e == nil || !strings.Contains(e.Fields[0].Detail, "read the repository's listings") {
 		t.Fatalf("pkgfmt: %v", err)
 	}
 	d, _, err = decodeValidate(t, `{"key":"x1","class":"local","format":"pkgfmt","unlisted":false}`, true)

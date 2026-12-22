@@ -70,7 +70,7 @@ func ParsePatch(body []byte, reserved Reserved) (Change, error) {
 		}
 		ptr := "/" + pointerEscape(key)
 		if why := CheckKey(key); why != "" {
-			fields = append(fields, errs.FieldError{Pointer: ptr, Code: "invalid_key", Detail: "the key " + why})
+			fields = append(fields, errs.InvalidValue(ptr, errs.ReasonKey, "the key "+why))
 			continue
 		}
 		values, isNull, why := patchValues(raw)

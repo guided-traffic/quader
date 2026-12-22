@@ -143,7 +143,7 @@ func TestR_CI_038_TheBrowseProviderOfAnIssuer(t *testing.T) {
 			t.Errorf("%s %s: %q, want %q", c.kind, c.issuer, got, c.want)
 		}
 	}
-	if f := browseProviderField("gitlab-corp", KindGitHub, "", providers); f == nil || f.Code != "browse_provider_invalid" {
+	if f := browseProviderField("gitlab-corp", KindGitHub, "", providers); f == nil || f.Rule() != "browse_provider_invalid" {
 		t.Errorf("a connection of another kind: %v", f)
 	}
 	if f := browseProviderField("nope", KindGitHub, "", providers); f == nil {
@@ -168,7 +168,7 @@ func TestR_CI_038_LabelsAreBounded(t *testing.T) {
 		many[strings.Repeat("x", i+1)] = "t"
 	}
 	for _, l := range []map[string]string{many, {"": "t"}, {"k": ""}, {"k": strings.Repeat("t", 257)}} {
-		if fe := labelFields(l); len(fe) != 1 || fe[0].Code != "invalid_labels" {
+		if fe := labelFields(l); len(fe) != 1 || fe[0].Rule() != errs.FieldOutOfRange.String() {
 			t.Errorf("%d labels: %v", len(l), fe)
 		}
 	}

@@ -55,6 +55,18 @@ func TestR_AUTH_016_ADisplayNameHoldsNoBidirectionalControl(t *testing.T) {
 	}
 }
 
+// R-AUTH-007 R-API-009: a malformed user name is refused at /username with the code a screen words, so the reason stands at the
+// field. Microseconds, no data.
+func TestR_AUTH_007_AMalformedUserNameIsRefusedAtItsField(t *testing.T) {
+	e, ok := errs.As((&Manager{}).checkNewUser(NewUser{Name: "Bad Name"}))
+	if !ok || e.Code != errs.CodeUsernameInvalid || len(e.Fields) != 1 {
+		t.Fatalf("err = %+v", e)
+	}
+	if f := e.Fields[0]; f.Pointer != "/username" || f.Rule() != errs.CodeUsernameInvalid {
+		t.Errorf("field = %+v", f)
+	}
+}
+
 func TestR_AUTH_018_AndR_AUTH_020_Names(t *testing.T) {
 	for n, want := range map[string]bool{"team-web": true, "a.b_c-d": true, "Team": false, "": false, "-x": false} {
 		if ValidGroupName(n) != want {

@@ -54,7 +54,7 @@ func fieldCodes(err error) string {
 	}
 	var out []string
 	for _, f := range e.Fields {
-		out = append(out, f.Pointer+"="+f.Code)
+		out = append(out, f.Pointer+"="+f.Rule())
 	}
 	if len(out) == 0 {
 		return e.Code
@@ -82,32 +82,32 @@ func TestR_STOR_037_ARuleIsValidatedInItsScope(t *testing.T) {
 			"a schedule more often than the minimum",
 			Target{Repo: repo(repository.Local, "npm")},
 			Input{Key: "old", Lifetime: Permanent, Schedule: "0 * * * *", Spec: cond},
-			"schedule_too_frequent",
+			"/schedule=too_frequent",
 		},
 		{
 			"a schedule of another dialect",
 			Target{Repo: repo(repository.Local, "npm")},
 			Input{Key: "old", Lifetime: Permanent, Schedule: "0 3 * * 7", Spec: cond},
-			"invalid_schedule",
+			"/schedule=cron",
 		},
 		{"every six hours", Target{Repo: repo(repository.Local, "npm")}, Input{Key: "old", Lifetime: Permanent, Schedule: "0 */6 * * *", Spec: cond}, ""},
 		{
 			"days after marking belong to a permanent rule",
 			Target{Repo: repo(repository.Local, "npm")},
 			Input{Key: "old", Lifetime: Once, Spec: cond, Execute: Execute{Mode: ExecuteAfterDays, AfterDays: 7}},
-			"/execute/mode=not_applicable",
+			"/execute/mode=not_for_kind",
 		},
 		{
 			"a time belongs to a one-time rule",
 			Target{Repo: repo(repository.Local, "npm")},
 			Input{Key: "old", Lifetime: Permanent, Schedule: "30 2 * * *", Spec: cond, Execute: Execute{Mode: ExecuteAt, At: &at}},
-			"/execute/mode=not_applicable",
+			"/execute/mode=not_for_kind",
 		},
 		{
 			"release lines on a format without them",
 			Target{Repo: repo(repository.Local, "deb")},
 			Input{Key: "old", Lifetime: Once, Spec: Spec{Conditions: Conditions{NotInCurrentMajor: true}}},
-			"/spec/conditions=not_applicable",
+			"/spec/conditions=not_for_kind",
 		},
 		{
 			"release lines on a format with them",
@@ -119,7 +119,7 @@ func TestR_STOR_037_ARuleIsValidatedInItsScope(t *testing.T) {
 			"keep the newest on files",
 			Target{Repo: repo(repository.Local, "generic")},
 			Input{Key: "old", Lifetime: Once, Spec: Spec{Conditions: Conditions{KeepNewest: 3}}},
-			"/spec/conditions/keepNewest=not_applicable",
+			"/spec/conditions/keepNewest=not_for_kind",
 		},
 		{
 			"keep the newest, release lines and versions in a repository read as modules (R-GENERIC-012)",
@@ -136,7 +136,7 @@ func TestR_STOR_037_ARuleIsValidatedInItsScope(t *testing.T) {
 			Input{Key: "everywhere", Lifetime: Once, Spec: Spec{
 				Conditions: Conditions{KeepNewest: 3}, Formats: []string{"generic"}, Repositories: &Repositories{Include: []string{"*/*"}},
 			}},
-			"/spec/conditions/keepNewest=not_applicable",
+			"/spec/conditions/keepNewest=not_for_kind",
 		},
 		{"a remote's cache (the owner's O2 b)", Target{Repo: repo(repository.Remote, "npm")}, Input{Key: "old", Lifetime: Once, Spec: cond}, ""},
 		{"a virtual repository", Target{Repo: repo(repository.Virtual, "npm")}, Input{Key: "old", Lifetime: Once, Spec: cond}, "not_applicable"},
@@ -150,7 +150,7 @@ func TestR_STOR_037_ARuleIsValidatedInItsScope(t *testing.T) {
 		{"a bare key in an instance context", Target{}, Input{Key: "everywhere", Lifetime: Once, Spec: Spec{
 			Conditions: cond.Conditions,
 			Formats:    []string{"npm"}, Repositories: &Repositories{Include: []string{"npm-ci"}},
-		}}, "invalid_pattern"},
+		}}, "=pattern"},
 		{"the reserved key", Target{}, Input{Key: ReservedKey, Lifetime: Once, Spec: instance}, "reserved_name"},
 		{"the key of the unsaved rule's preview, instance-wide", Target{}, Input{Key: PreviewKey, Lifetime: Once, Spec: instance}, "reserved_name"},
 		{"the key of the unsaved rule's preview, a repository's", Target{Repo: repo(repository.Local, "npm")}, Input{Key: PreviewKey, Lifetime: Once, Spec: cond}, "reserved_name"},

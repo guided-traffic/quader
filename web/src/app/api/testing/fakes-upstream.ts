@@ -359,7 +359,7 @@ export class FakeUpstreamApi extends UpstreamApi {
           code: 'validation_failed',
           detail: 'The account goes to the old host only.',
           requestId: 'rid-422',
-          errors: [{ pointer: '/account/password', code: 'secret_value_required', detail: 'Enter the account again or remove it.' }],
+          errors: [{ pointer: '/account/password', code: 'invalid_value', reason: 'value_needed', detail: 'Enter the account again or remove it.' }],
         },
         'rid-422',
       );

@@ -63,7 +63,7 @@ func violation(t testing.TB, res response, code string) {
 	m := problemOf(t, res, 422, "validation_failed")
 	list, _ := m["errors"].([]any)
 	for _, e := range list {
-		if e.(map[string]any)["code"] == code {
+		if testenv.FieldRule(e.(map[string]any)) == code {
 			return
 		}
 	}
@@ -243,11 +243,11 @@ func TestR_REPO_009_to_013_RepositoryLifecycle(t *testing.T) {
 		// A generic repository has settings since R-GENERIC-012, checked against the format's schema: a member that is no object is
 		// a violation of it.
 		problemOf(t, post(base(map[string]any{"generic": "maven"})), 422, "validation_failed")
-		violation(t, post(base(map[string]any{"format": "cobol"})), "unknown_format")
-		violation(t, post(base(map[string]any{"layout": "maven-2"})), "unsupported_layout")
+		violation(t, post(base(map[string]any{"format": "cobol"})), "unknown")
+		violation(t, post(base(map[string]any{"layout": "maven-2"})), "not_one_of")
 		problemOf(t, post(base(map[string]any{"key": "batch-create"})), 422, "reserved_name")
-		violation(t, post(base(map[string]any{"key": "Bad_Key"})), "invalid_key")
-		violation(t, post(base(map[string]any{"local": map[string]any{"packageOwnership": "enforce"}})), "not_applicable")
+		violation(t, post(base(map[string]any{"key": "Bad_Key"})), "key")
+		violation(t, post(base(map[string]any{"local": map[string]any{"packageOwnership": "enforce"}})), "not_for_kind")
 		multi := problemOf(t, post(base(map[string]any{"key": "NOPE", "format": "cobol", "description": strings.Repeat("x", 2001)})), 422, "validation_failed")
 		if errs, _ := multi["errors"].([]any); len(errs) < 3 {
 			t.Errorf("one response must report every violation: %v", multi["errors"])

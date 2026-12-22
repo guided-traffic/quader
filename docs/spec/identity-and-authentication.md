@@ -2033,7 +2033,7 @@ Owner of the project ([Q-AUTHZ-208](authorization.md#q-authz-208--four-project-r
 and by `identities:write`, and its tokens are issued and revoked by them; a token an Owner issues has the bounds of
 R-AUTH-027 ([Q-AUTHZ-177](authorization.md#q-authz-177--what-a-project-administrator-may-do-with-service-accounts-and-their-tokens),
 [R-AUTHZ-026](authorization.md)). It is no group member (422 `project_account_not_groupable`), holds no system role
-(422 `role_not_allowed`), and is granted only through policies of its project (422 `principal_outside_project`
+(422 `role_not_allowed`), and is granted only through policies of its project (422 `outside_project`
 elsewhere). A project with a service account is not empty. Disabling and deleting follow the rules above for every
 service account.
 
@@ -2115,7 +2115,7 @@ therefore has service accounts of its own.
 - **Rights**: a set of the repository actions of [authorization.md](authorization.md) R-AUTHZ-006 (`read`, `annotate`, `deploy`,
   `overwrite`, `delete`, `manage`) on its own repository, stored at the account ([authorization.md](authorization.md) R-AUTHZ-039);
   at least one; `read` by default. It is no policy principal, no group member, no project member and holds no role (422
-  `principal_outside_repository`, `project_account_not_groupable`, `principal_not_allowed`, `role_not_allowed`).
+  `outside_repository`, `project_account_not_groupable`, `principal_not_allowed`, `role_not_allowed`).
 - **Technical tokens** below it as for every account (R-AUTH-045).
 - **Disable and delete** as R-AUTH-020.
 - **When its repository is deleted**, its accounts are deleted with the repository's row (`ON DELETE CASCADE` of
@@ -2177,7 +2177,7 @@ project's.
 Acceptance criteria:
 
 - An Owner of `web` creates `ci` on `web/npm-local` with `read` and `deploy` (201, `sa:web/npm-local/ci`); a token of it publishes to
-  `web/npm-local` and gets 404 from `web/npm-remote`; naming it in a policy answers 422 `principal_outside_repository`.
+  `web/npm-local` and gets 404 from `web/npm-remote`; naming it in a policy answers 422 `outside_repository`.
 - Moving `web/npm-local` to `mobile` renames the account `sa:mobile/npm-local/ci`; its token keeps working on the moved repository;
   its technical token's usage history is unchanged.
 - Deleting `web/npm-local` deletes the account; a token of it answers 401 afterwards.
@@ -4326,8 +4326,9 @@ token with `admin: true`; `If-Match` with the `ETag` of the `GET`, Q-AUTH-50) ac
 
 **Validation:**
 
-- Each value must be at most its YAML ceiling, and each default at most its maximum. Otherwise
-  400 `exceeds_ceiling` or 400 `default_above_maximum`.
+- Each value must be at least a minute and at most its YAML ceiling, and each default at most its maximum. Otherwise
+  422 `invalid_ttl`, 422 `exceeds_ceiling` or 422 `default_above_maximum`, each with an `out_of_range` entry at the member that
+  names its bounds in seconds (`min`, `max`), so that the screen says them at the field (R-API-009).
 - Every change writes `settings.auth.changed` with the before and after values, and records
   itself in the change area `auth` in the same transaction, so every replica applies it within
   the revocation bound of R-AUTH-023. Its journal entry carries the two runtime maxima
@@ -4354,7 +4355,7 @@ CREATE TABLE auth_settings (
 
 Acceptance criteria:
 
-- `PATCH` with `maxTTLSeconds` above the YAML ceiling gets 400 `exceeds_ceiling`.
+- `PATCH` with `maxTTLSeconds` above the YAML ceiling gets 422 `exceeds_ceiling` with `out_of_range` at the member.
 - `PATCH` with `{"anonymousAccess": true}` answers 400: the member does not exist (R-API-003).
 - `PATCH` with `{"newUsersExternal": true}` answers 400: the member does not exist; who is external is R-AUTH-044.
 
@@ -7898,7 +7899,7 @@ registration), R-AUTH-016.
 
 **As built:** the domain of the two addresses is compared without regard to case and the local part exactly (RFC 5321 §2.4), in Go,
 since Quader folds case and the database does not (Q-HA-511). A login that may not claim the link fails with `pending_link_unverified`
-(Q-AUTH-671). The 422 is `subject_or_email_required` and points at `/email`; a patch that leaves such a link on a user without an
+(Q-AUTH-671). The 422 is `subject_or_email_required`, its entry at `/email` with the reason `one_of_two`; a patch that leaves such a link on a user without an
 address answers it too. A patch links a pending user by its subject (Q-AUTH-671). Code:
 [pending.go](../../internal/auth/principal/pending.go), [users_api.go](../../internal/api/v1/users_api.go).
 

@@ -177,7 +177,7 @@ func repositoryFields() []field {
 					name:        "mirror",
 					json:        "mirror",
 					kind:        kindObject,
-					description: "Remote (R-DEB-024, Q-DEB-17). What a mirror of an APT archive keeps; present in both modes and effective in mode `mirror`. A caller without `repositories:write-config` on the project cannot change it on a mirror (R-REPO-050, `422 mirror_restricted`).",
+					description: "Remote (R-DEB-024, Q-DEB-17). What a mirror of an APT archive keeps; present in both modes and effective in mode `mirror`. A caller without `repositories:write-config` on the project cannot change it on a mirror (R-REPO-050, `422 admin_only`).",
 					fields: []field{
 						{
 							name:        "architectures",
@@ -217,7 +217,7 @@ func repositoryFields() []field {
 							name:        "suites",
 							json:        "suites",
 							kind:        kindStrings,
-							description: "Suites (below `dists/`) to mirror; required in mode `mirror` (`422 deb_mirror_suites_required`).",
+							description: "Suites (below `dists/`) to mirror; required in mode `mirror` (`422 required`).",
 							maxItems:    32,
 							unique:      true,
 							item: &field{
@@ -542,7 +542,7 @@ func repositoryFields() []field {
 					name:        "external_dependencies",
 					json:        "externalDependencies",
 					kind:        kindStrings,
-					description: "Virtual repositories (R-NPM-034, Q-NPM-111). The keys of generic remote repositories of the same project. An `http` or `https` tarball URL in `dependencies`, `optionalDependencies` or `peerDependencies` of a served version that one of them fetches exactly as written becomes `<registry URL>-/external/<key>/<rest>`, served by that remote for the caller; every other spec stays. A write that names a key of no generic remote of the project answers 422 `unknown_reference` at the key's pointer; a key whose remote is deleted or disabled later is skipped (Q-NPM-112).",
+					description: "Virtual repositories (R-NPM-034, Q-NPM-111). The keys of generic remote repositories of the same project. An `http` or `https` tarball URL in `dependencies`, `optionalDependencies` or `peerDependencies` of a served version that one of them fetches exactly as written becomes `<registry URL>-/external/<key>/<rest>`, served by that remote for the caller; every other spec stays. A write that names a key of no generic remote of the project answers 422 `unknown` at the key's pointer; a key whose remote is deleted or disabled later is skipped (Q-NPM-112).",
 					maxItems:    32,
 					unique:      true,
 					item: &field{
@@ -793,7 +793,7 @@ func repositoryFields() []field {
 					name:        "client_certificate",
 					json:        "clientCertificate",
 					kind:        kindString,
-					description: "A client certificate of Settings › Client certificates (R-REPO-034), presented on the TLS connections to the upstream's origin and the hosts that receive the credentials, and only to the certificate's `hosts`; `422 unknown_reference` for a name no certificate has, `422 certificate_host_refused` for an upstream host outside its `hosts`, also in the unsaved upstream test (Q-REPO-593). An Owner without `repositories:write-config` names none and keeps the one an administrator chose while `url`, the `sendCredentials` hosts and `forwardAuthOnRedirect` stay, otherwise `422 outbound_path_restricted` (Q-REPO-586).",
+					description: "A client certificate of Settings › Client certificates (R-REPO-034), presented on the TLS connections to the upstream's origin and the hosts that receive the credentials, and only to the certificate's `hosts`; `422 unknown` for a name no certificate has, `422 certificate_host_refused` for an upstream host outside its `hosts`, also in the unsaved upstream test (Q-REPO-593). An Owner without `repositories:write-config` names none and keeps the one an administrator chose while `url`, the `sendCredentials` hosts and `forwardAuthOnRedirect` stay, otherwise `422 outbound_path_restricted` (Q-REPO-586).",
 					pattern:     "^[a-z0-9][a-z0-9._-]{0,63}$",
 				},
 				{
@@ -969,7 +969,7 @@ func repositoryFields() []field {
 					name:        "mirror",
 					json:        "mirror",
 					kind:        kindObject,
-					description: "The settings of the mirror mode (`remote.mirror`, R-REPO-050). Every member is returned, with its default where a request omitted it; they take effect in `mode: mirror` only. An Owner without `repositories:write-config` keeps them as stored and may change `paused` only (Q-REPO-142, `422 mirror_restricted`).",
+					description: "The settings of the mirror mode (`remote.mirror`, R-REPO-050). Every member is returned, with its default where a request omitted it; they take effect in `mode: mirror` only. An Owner without `repositories:write-config` keeps them as stored and may change `paused` only (Q-REPO-142, `422 admin_only`).",
 					fields: []field{
 						{
 							name:        "concurrency",
@@ -1053,7 +1053,7 @@ func repositoryFields() []field {
 					name:        "mode",
 					json:        "mode",
 					kind:        kindString,
-					description: "`pullThrough` fetches what clients ask for; `mirror` also stores, in background passes on `worker`, what the upstream offers within the patterns and bounds (R-REPO-050). A format whose upstream cannot be discovered answers `422 not_applicable`; a mirror of the format's well-known upstream without a bound `422 mirror_unbounded`, of another upstream the warning `mirror_unbounded`; an Owner without `repositories:write-config` `422 mirror_restricted` (Q-REPO-142).",
+					description: "`pullThrough` fetches what clients ask for; `mirror` also stores, in background passes on `worker`, what the upstream offers within the patterns and bounds (R-REPO-050). A format whose upstream cannot be discovered answers `422 not_applicable`; a mirror of the format's well-known upstream without a bound `422 mirror_unbounded`, of another upstream the warning `mirror_unbounded`; an Owner without `repositories:write-config` `422 admin_only` (Q-REPO-142).",
 					def:         "\"pullThrough\"",
 					enum:        []string{"pullThrough", "mirror"},
 				},
@@ -1061,7 +1061,7 @@ func repositoryFields() []field {
 					name:        "outbound_proxy",
 					json:        "outboundProxy",
 					kind:        kindObject,
-					description: "The outbound proxy of the upstream requests, resolved per request (R-REPO-037): `default` takes the proxy that is the default for `repositories`, else the environment's proxy with `proxy.outbound.proxy_from_environment`, else none; `direct` takes none; `named` takes the proxy `name` (`422 unknown_reference` for a name no proxy has). An Owner without `repositories:write-config` chooses `default` only and keeps another mode or proxy an administrator set while `url` and `extraHosts` stay, otherwise `422 outbound_path_restricted` (Q-REPO-128).",
+					description: "The outbound proxy of the upstream requests, resolved per request (R-REPO-037): `default` takes the proxy that is the default for `repositories`, else the environment's proxy with `proxy.outbound.proxy_from_environment`, else none; `direct` takes none; `named` takes the proxy `name` (`422 unknown` for a name no proxy has). An Owner without `repositories:write-config` chooses `default` only and keeps another mode or proxy an administrator set while `url` and `extraHosts` stay, otherwise `422 outbound_path_restricted` (Q-REPO-128).",
 					fields: []field{
 						{
 							name: "mode",
@@ -1105,14 +1105,14 @@ func repositoryFields() []field {
 					name:        "source_network",
 					json:        "sourceNetwork",
 					kind:        kindString,
-					description: "An IPv4 or IPv6 CIDR prefix; each replica binds its upstream connections to the first of its own interface addresses inside it (Q-REPO-9). Stored as the network. A prefix that holds a single address is saved with the warning `source_network_single_address`; a value that is not a prefix is `422 invalid_source_network`.",
+					description: "An IPv4 or IPv6 CIDR prefix; each replica binds its upstream connections to the first of its own interface addresses inside it (Q-REPO-9). Stored as the network. A prefix that holds a single address is saved with the warning `source_network_single_address`; a value that is not a prefix is `422 network`.",
 					maxLength:   49,
 				},
 				{
 					name:        "sources",
 					json:        "sources",
 					kind:        kindObject,
-					description: "The remote's access to the sources its upstream's documents name on other hosts (Terraform's module locations, formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107). Every member is returned for a format whose catalog entry fetches such sources (Terraform); `null` for every other format, where a value is 422 `not_applicable`. Each credential is a secret field given as `{\"value\": …}`, sealed at once and read back as `{\"set\": true}`; a `secretRef` is refused (422 `invalid_secret`). Without a member a source is fetched anonymous; an SSH host without a pinned key is not fetched. `{\"set\": true}` keeps the SSH key only while `knownHosts` names no new host, and the S3 key only while no extra host with `sendCredentials` is added (422 `secret_value_required`, Q-REPO-503).",
+					description: "The remote's access to the sources its upstream's documents name on other hosts (Terraform's module locations, formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107). Every member is returned for a format whose catalog entry fetches such sources (Terraform); `null` for every other format, where a value is 422 `not_applicable`. Each credential is a secret field given as `{\"value\": …}`, sealed at once and read back as `{\"set\": true}`; a `secretRef` is refused (422 `secret`). Without a member a source is fetched anonymous; an SSH host without a pinned key is not fetched. `{\"set\": true}` keeps the SSH key only while `knownHosts` names no new host, and the S3 key only while no extra host with `sendCredentials` is added (422 `secret_value_required`, Q-REPO-503).",
 					fields: []field{
 						{
 							name: "gcs",
@@ -1211,7 +1211,7 @@ func repositoryFields() []field {
 					name:        "url",
 					json:        "url",
 					kind:        kindString,
-					description: "The upstream base URL (NuGet: the service index URL): absolute `http` or `https`, without user information, a query (a lone `?` included) or a fragment (422 `invalid_upstream_url`, Q-REPO-195). Stored normalized: scheme and host in lower case, the default port removed, an empty path as `/`. Required unless the format proposes an upstream. A plain `http` URL is saved with the warning `plain_http_upstream`.",
+					description: "The upstream base URL (NuGet: the service index URL): absolute `http` or `https`, without user information, a query (a lone `?` included) or a fragment (422 `url_no_userinfo`, Q-REPO-195). Stored normalized: scheme and host in lower case, the default port removed, an empty path as `/`. Required unless the format proposes an upstream. A plain `http` URL is saved with the warning `plain_http_upstream`.",
 					maxLength:   2048,
 				},
 				{
@@ -1403,7 +1403,7 @@ func repositoryFields() []field {
 			name:        "visibility",
 			json:        "visibility",
 			kind:        kindObject,
-			description: "The levels of a repository's two parts (R-AUTHZ-033, R-AUTHZ-034): `artifacts`, what package clients resolve, install and download, and `wiki`, the documentation of its packages that Quader serves or shows apart from the files. The artifacts level is at most the project's level and the wiki level at most the artifacts level (`422 validation_failed` with `visibility_above_project` or `visibility_wiki_above_artifacts`). A merge patch may name one part. A caller without `security-settings:write` cannot choose a level the installation restricts (`403 visibility_level_restricted`); a level the repository has stays, and an absent part of a create takes the highest level it may choose (R-AUTHZ-037).",
+			description: "The levels of a repository's two parts (R-AUTHZ-033, R-AUTHZ-034): `artifacts`, what package clients resolve, install and download, and `wiki`, the documentation of its packages that Quader serves or shows apart from the files. The artifacts level is at most the project's level and the wiki level at most the artifacts level (`422 validation_failed` with `above_project` or `above_artifacts`). A merge patch may name one part. A caller without `security-settings:write` cannot choose a level the installation restricts (`403 visibility_level_restricted`); a level the repository has stays, and an absent part of a create takes the highest level it may choose (R-AUTHZ-037).",
 			fields: []field{
 				{
 					name:        "artifacts",

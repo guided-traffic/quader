@@ -197,8 +197,20 @@ func (b newAnchorBody) members() map[string]json.RawMessage {
 	}
 }
 
-func anchorInvalid(pointer, code, detail string) error {
-	return anchorRefused(errs.FieldError{Pointer: pointer, Code: code, Detail: detail})
+// textRefusal is the entry of a text member refused for its length or for a character that is no plain text (a control character, a
+// line break where none is taken, invalid UTF-8): out_of_range of lo to hi characters for the first, invalid_value plain_text for
+// the second. lo 0 is no lower bound.
+func textRefusal(pointer, v string, lo, hi int, detail string) errs.FieldError {
+	n := utf8.RuneCountInString(v)
+	switch {
+	case lo > 0 && (n < lo || strings.TrimSpace(v) == ""):
+		return errs.Between(pointer, int64(lo), int64(hi), errs.UnitCharacters).Saying(detail)
+	case n > hi && lo > 0:
+		return errs.Between(pointer, int64(lo), int64(hi), errs.UnitCharacters).Saying(detail)
+	case n > hi:
+		return errs.AtMost(pointer, int64(hi), errs.UnitCharacters).Saying(detail)
+	}
+	return errs.InvalidValue(pointer, errs.ReasonPlainText, detail)
 }
 
 // anchorRefused is the 400 of one refused member of an anchor's or a block's body.
@@ -214,17 +226,17 @@ func anchorInput(b newAnchorBody, scope, projectID string) (signatures.AnchorInp
 		in.Note = *b.Note
 	}
 	if !validAnchorKey(b.Key) {
-		return in, anchorInvalid("/key", "pattern", "key must be 1 to 64 lower-case letters and digits in groups joined by single hyphens.")
+		return in, anchorRefused(errs.InvalidValue("/key", errs.ReasonKey, "key must be 1 to 64 lower-case letters and digits in groups joined by single hyphens."))
 	}
 	if n := utf8.RuneCountInString(b.Title); n < 1 || n > 128 || strings.TrimSpace(b.Title) == "" || !plainText(b.Title, false) {
-		return in, anchorInvalid("/title", "length", "title must be 1 to 128 characters of text.")
+		return in, anchorRefused(textRefusal("/title", b.Title, 1, 128, "title must be 1 to 128 characters of text."))
 	}
 	if utf8.RuneCountInString(in.Note) > 1000 || !plainText(in.Note, true) {
-		return in, anchorInvalid("/note", "length", "note must be at most 1000 characters of text.")
+		return in, anchorRefused(textRefusal("/note", in.Note, 0, 1000, "note must be at most 1000 characters of text."))
 	}
 	member := anchorMember(b.Kind)
 	if member == "" {
-		return in, anchorInvalid("/kind", "enum", "kind must be ca, openpgp, public-key or sigstore.")
+		return in, anchorRefused(errs.NotOneOf("/kind", "ca", "openpgp", "public-key", "sigstore"))
 	}
 	// The kind's own member first, then the others in a fixed order, so that the same body always answers the same pointer.
 	members := b.members()
@@ -299,7 +311,7 @@ func (d anchorPatchDoc) member(name string) json.RawMessage {
 func anchorPatch(cur signatures.AnchorRecord, body []byte) (signatures.AnchorPatch, error) {
 	var named map[string]json.RawMessage
 	if err := json.Unmarshal(body, &named); err != nil {
-		return signatures.AnchorPatch{}, malformed("", "type", "a merge patch must be a JSON object", err)
+		return signatures.AnchorPatch{}, malformed("", errs.ReasonType, "a merge patch must be a JSON object", err)
 	}
 	doc := anchorPatchDoc{Title: cur.Title, Note: optionalText(cur.Note), Enabled: cur.Enabled}
 	var stored map[string]json.RawMessage
@@ -332,7 +344,7 @@ func anchorPatch(cur signatures.AnchorRecord, body []byte) (signatures.AnchorPat
 	var p signatures.AnchorPatch
 	if _, has := named["title"]; has {
 		if n := utf8.RuneCountInString(next.Title); n < 1 || n > 128 || strings.TrimSpace(next.Title) == "" || !plainText(next.Title, false) {
-			return p, anchorInvalid("/title", "length", "title must be 1 to 128 characters of text.")
+			return p, anchorRefused(textRefusal("/title", next.Title, 1, 128, "title must be 1 to 128 characters of text."))
 		}
 		p.Title = &next.Title
 	}
@@ -342,7 +354,7 @@ func anchorPatch(cur signatures.AnchorRecord, body []byte) (signatures.AnchorPat
 			note = *next.Note
 		}
 		if utf8.RuneCountInString(note) > 1000 || !plainText(note, true) {
-			return p, anchorInvalid("/note", "length", "note must be at most 1000 characters of text.")
+			return p, anchorRefused(textRefusal("/note", note, 0, 1000, "note must be at most 1000 characters of text."))
 		}
 		p.Note = &note
 	}
@@ -708,13 +720,13 @@ func blockInput(b gen.NewSignatureBlock) (signatures.BlockInput, error) {
 	switch b.Kind {
 	case gen.Fingerprint, gen.Serial, gen.Keyid, gen.Identity:
 	default:
-		return in, anchorInvalid("/kind", "enum", "kind must be fingerprint, serial, keyid or identity.")
+		return in, anchorRefused(errs.NotOneOf("/kind", gen.Fingerprint, gen.Serial, gen.Keyid, gen.Identity))
 	}
 	if n := utf8.RuneCountInString(in.Value); n < 1 || n > 1024 || strings.TrimSpace(in.Value) == "" || !plainText(in.Value, false) {
-		return in, anchorInvalid("/value", "length", "value must be 1 to 1024 characters of text.")
+		return in, anchorRefused(textRefusal("/value", in.Value, 1, 1024, "value must be 1 to 1024 characters of text."))
 	}
 	if utf8.RuneCountInString(in.Issuer) > 512 || !plainText(in.Issuer, false) {
-		return in, anchorInvalid("/issuer", "length", "issuer must be at most 512 characters of text.")
+		return in, anchorRefused(textRefusal("/issuer", in.Issuer, 0, 512, "issuer must be at most 512 characters of text."))
 	}
 	if b.Kind == gen.Identity && strings.TrimSpace(in.Issuer) == "" {
 		return in, anchorRefused(errs.Required("/issuer", "A block of an identity names its OIDC issuer."))
@@ -723,7 +735,7 @@ func blockInput(b gen.NewSignatureBlock) (signatures.BlockInput, error) {
 		return in, anchorRefused(errs.InvalidValue("/issuer", errs.ReasonNotForKind, "Only a block of an identity names an issuer."))
 	}
 	if !validReleaseReason(in.Reason) {
-		return in, anchorInvalid("/reason", "length", "reason must be 1 to 1000 characters of text.")
+		return in, anchorRefused(textRefusal("/reason", in.Reason, 1, 1000, "reason must be 1 to 1000 characters of text."))
 	}
 	return in, nil
 }

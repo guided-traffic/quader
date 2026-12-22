@@ -117,7 +117,7 @@ func TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules(t *testing.T)
 	t.Run("R-REPO-050 an Owner does not make a remote a mirror", func(t *testing.T) {
 		f := f.at(t)
 		wantStatus(t, f.do(f.alice, "POST", repos,
-			remote("owner-mirror", map[string]any{"url": upstream, "mode": "mirror"}, nil)), 422, "mirror_restricted")
+			remote("owner-mirror", map[string]any{"url": upstream, "mode": "mirror"}, nil)), 422, "admin_only")
 	})
 	t.Run("R-REPO-033 the unsaved upstream test of an Owner has the rules of a create", func(t *testing.T) {
 		f := f.at(t)
@@ -137,8 +137,8 @@ func TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules(t *testing.T)
 			map[string]any{"url": upstream, "mode": "mirror", "mirror": map[string]any{"include": []string{"@acme/*"}}}, nil)), 201, "")
 	})
 	t.Run("R-CUR-017 an Owner does not widen the scope of a mirror or move its source, and may pause it", func(t *testing.T) {
-		wantStatus(t, patch(f.alice, "admin-mirror", map[string]any{"remote": map[string]any{"mirror": map[string]any{"include": []string{"*"}}}}), 422, "mirror_restricted")
-		wantStatus(t, patch(f.alice, "admin-mirror", map[string]any{"remote": map[string]any{"url": "https://evil.example.test/"}}), 422, "mirror_restricted")
+		wantStatus(t, patch(f.alice, "admin-mirror", map[string]any{"remote": map[string]any{"mirror": map[string]any{"include": []string{"*"}}}}), 422, "admin_only")
+		wantStatus(t, patch(f.alice, "admin-mirror", map[string]any{"remote": map[string]any{"url": "https://evil.example.test/"}}), 422, "admin_only")
 		wantStatus(t, patch(f.alice, "admin-mirror", map[string]any{"remote": map[string]any{"mirror": map[string]any{"paused": true}}}), 200, "")
 	})
 	t.Run("R-REPO-033 an Owner's change does not send a stored credential or path to another url", func(t *testing.T) {

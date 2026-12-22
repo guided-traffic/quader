@@ -90,20 +90,20 @@ func DefaultBrowseProvider(kind, recipe, issuer string, providers []config.CIPro
 func browseProviderField(name, kind, recipe string, providers []config.CIProvider) *errs.FieldError {
 	want := BrowseKind(kind, recipe)
 	if want == "" {
-		f := field("/browseProvider", string(reason.BrowseProviderInvalid),
+		f := named("/browseProvider", reason.BrowseProviderInvalid,
 			"This CI system has no pipeline picker: its tokens name nothing a user could pick at a provider (R-CI-038).")
 		return &f
 	}
 	for _, p := range providers {
 		if p.Name == name {
 			if p.Kind != want {
-				f := field("/browseProvider", string(reason.BrowseProviderInvalid), "The provider connection "+name+" is of kind "+p.Kind+", not "+want+".")
+				f := named("/browseProvider", reason.BrowseProviderInvalid, "The provider connection "+name+" is of kind "+p.Kind+", not "+want+".")
 				return &f
 			}
 			return nil
 		}
 	}
-	f := field("/browseProvider", string(reason.BrowseProviderInvalid), "No provider connection of that name is declared in ci.providers.")
+	f := named("/browseProvider", reason.BrowseProviderInvalid, "No provider connection of that name is declared in ci.providers.")
 	return &f
 }
 

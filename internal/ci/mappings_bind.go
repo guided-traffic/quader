@@ -117,11 +117,11 @@ func (s *MappingService) resolveGrants(ctx context.Context, qs *q.Queries, tr ti
 		case !ok && project != "":
 			// A project's administrator learns nothing about the policies of others: a name that does not exist
 			// answers as one that is not the project's (Q-CI-37, Q-AUTHZ-197).
-			fields = append(fields, field(ptr, errs.CodePolicyOutsideProject, fmt.Sprintf("The project %q has no policy named %q; a project's mapping names the project's own policies.", project, name)))
+			fields = append(fields, named(ptr, errs.CodePolicyOutsideProject, fmt.Sprintf("The project %q has no policy named %q; a project's mapping names the project's own policies.", project, name)))
 		case !ok:
-			fields = append(fields, field(ptr, errs.CodeUnknownPolicy, fmt.Sprintf("No permission policy %q exists.", name)))
+			fields = append(fields, named(ptr, errs.CodeUnknownPolicy, fmt.Sprintf("No permission policy %q exists.", name)))
 		case project != "" && p.Project != project:
-			fields = append(fields, field(ptr, errs.CodePolicyOutsideProject, fmt.Sprintf("The project %q has no policy named %q; a project's mapping names the project's own policies.", project, name)))
+			fields = append(fields, named(ptr, errs.CodePolicyOutsideProject, fmt.Sprintf("The project %q has no policy named %q; a project's mapping names the project's own policies.", project, name)))
 		}
 	}
 	if project == "" && len(spec.Groups) > 0 {
@@ -181,7 +181,7 @@ func resolveGroups(ctx context.Context, qs *q.Queries, names []string) ([]string
 	for i, name := range names {
 		id, ok := byName[name]
 		if !ok {
-			fields = append(fields, field("/grants/groups/"+strconv.Itoa(i), errs.CodeUnknownGroup, fmt.Sprintf("No group %q exists.", name)))
+			fields = append(fields, named("/grants/groups/"+strconv.Itoa(i), errs.CodeUnknownGroup, fmt.Sprintf("No group %q exists.", name)))
 			continue
 		}
 		ids = append(ids, id)
@@ -206,7 +206,7 @@ func resolveServiceAccounts(ctx context.Context, qs *q.Queries, names []string) 
 	for i, name := range names {
 		id, ok := byName[name]
 		if !ok {
-			fields = append(fields, field("/grants/serviceAccounts/"+strconv.Itoa(i), errs.CodeUnknownServiceAccount,
+			fields = append(fields, named("/grants/serviceAccounts/"+strconv.Itoa(i), errs.CodeUnknownServiceAccount,
 				fmt.Sprintf("No service account %q exists; name it without the sa: prefix.", name)))
 			continue
 		}
@@ -364,7 +364,7 @@ func outsideFields(ctx context.Context, qs *q.Queries, project, projectID string
 	var fields []errs.FieldError
 	for _, u := range uses {
 		if !slices.Contains(own, u.key) {
-			fields = append(fields, field(u.ptr, errs.CodeRepositoryOutsideProject, fmt.Sprintf("The repository %q is not a repository of the project %q.", u.key, project)))
+			fields = append(fields, named(u.ptr, errs.CodeRepositoryOutsideProject, fmt.Sprintf("The repository %q is not a repository of the project %q.", u.key, project)))
 		}
 	}
 	return fields, nil

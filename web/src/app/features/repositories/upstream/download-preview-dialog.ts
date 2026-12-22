@@ -17,6 +17,7 @@ import { Busy } from '../../../shared/ui/busy';
 import { Checkbox } from '../../../shared/ui/checkbox';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
 import { ErrorNotice } from '../../../shared/error-notice';
+import { fieldMessage } from '../../../shared/field-errors';
 import { asApiError, failureOf, valueOf } from '../../../shared/paged-resource';
 import { formatApproxSize, formatSize } from '../../packages/format-size';
 import { problemFailure, requestStageRows, stageReportLines, syncIntervalSentence, syncRunning, failureSentence } from '../downloads/download-words';
@@ -54,15 +55,14 @@ export type RangePointer = '/fromVersion' | '/toVersion';
 export function rangeErrorText(error: ApiError | null, pointer: RangePointer, at = ''): string | null {
   const problem = error?.fieldErrors.get(at + pointer);
   if (!problem) return null;
-  switch (problem.code) {
-    case 'invalid_version':
+  if (problem.code === 'out_of_range') return $localize`:@@upstream.preview.range.too-long:A version has at most 256\u00a0characters.`;
+  switch (problem.reason) {
+    case 'version':
       return $localize`:@@upstream.preview.range.not-a-version:This is no version of the format. Type a version as the format's clients name it; a tag such as latest has no place in the order of versions.`;
-    case 'out_of_range':
-      return pointer === '/toVersion'
-        ? $localize`:@@upstream.preview.range.empty:No version lies between the two versions. Type an upper version above the lower one.`
-        : $localize`:@@upstream.preview.range.too-long:A version has at most 256\u00a0characters.`;
+    case 'no_version_in_range':
+      return $localize`:@@upstream.preview.range.empty:No version lies between the two versions. Type an upper version above the lower one.`;
     default:
-      return problem.detail ?? problem.code;
+      return fieldMessage(problem);
   }
 }
 

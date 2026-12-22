@@ -23,12 +23,12 @@ func (s *Store) canonicalRange(format string, in Input, at string, add func(errs
 		first = toAt
 	}
 	if in.Kind != rc.KindPackage || in.Effect != rc.Allow {
-		add(errs.FieldError{Pointer: first, Code: errs.CodeNotApplicable, Detail: "a range of versions is part of a package's allow; a block, a section and a version have none"})
+		add(errs.InvalidValue(first, errs.ReasonNotForKind, "a range of versions is part of a package's allow; a block, a section and a version have none"))
 		return rc.Range{}
 	}
 	view, ok := s.o.Catalog.VersionOrderOf(format)
 	if !ok {
-		add(errs.FieldError{Pointer: first, Code: errs.CodeNotApplicable, Detail: "the format " + format + " has no order of versions to bound an allow by"})
+		add(errs.InvalidValue(first, errs.ReasonNotForKind, "the format "+format+" has no order of versions to bound an allow by"))
 		return rc.Range{}
 	}
 	o := rc.Order{View: view, Canon: canonOf{s, format}}
@@ -45,8 +45,8 @@ func (s *Store) canonicalRange(format string, in Input, at string, add func(errs
 		}
 		c, ranked := o.Rank(v)
 		if !ranked || len(c) > rules.MaxVersionLength || hasControl(c) {
-			add(errs.FieldError{Pointer: b.ptr, Code: errs.CodeInvalidVersion, Detail: b.name + " " + strconv.Quote(v) + " is no version the format " + format +
-				" orders: a range is bounded by versions, not by a tag such as latest or by a range expression"})
+			add(errs.InvalidValue(b.ptr, errs.ReasonVersion, b.name+" "+strconv.Quote(v)+" is no version the format "+format+
+				" orders: a range is bounded by versions, not by a tag such as latest or by a range expression"))
 			bad = true
 			continue
 		}

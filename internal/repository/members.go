@@ -72,8 +72,8 @@ func (s *Service) resolveVirtual(ctx context.Context, tx meta.Tx, qs *q.Queries,
 		}
 		row, found := byRef[k]
 		c := s.checkMember(memberCheck{format: d.Format, anyFormat: anyFormat, ref: k, row: row, found: found, listed: slices.Contains(listed, k)})
-		if c.code != "" {
-			v.add(ptr, c.code, c.detail)
+		if c.reason != (errs.Reason{}) {
+			v.add(ptr, c.reason, c.detail)
 			continue
 		}
 		if c.warning != "" {
@@ -88,7 +88,7 @@ func (s *Service) resolveVirtual(ctx context.Context, tx meta.Tx, qs *q.Queries,
 	if vs.DeployTarget != nil {
 		if row, found := byRef[*vs.DeployTarget]; found && !row.Upstream && slices.Contains(vs.Members, *vs.DeployTarget) {
 			if Class(row.Class) != Local {
-				v.add("/virtual/deployTarget", codeInvalidDeployTarget, "the deploy target must be a local repository")
+				v.add("/virtual/deployTarget", errs.ReasonDeployTarget, "the deploy target must be a local repository")
 			} else {
 				t := ref(*vs.DeployTarget)
 				rel.target = &t
@@ -240,11 +240,12 @@ type memberCheck struct {
 	listed    bool
 }
 
-// memberVerdict is the outcome of checkMember: a violation (code and detail), or the detail of the warning member_inactive of
+// memberVerdict is the outcome of checkMember: a violation (reason and detail), or the detail of the warning member_inactive of
 // an accepted member of upstream that is not active, or neither.
 type memberVerdict struct {
-	code, detail string
-	warning      string
+	reason  errs.Reason
+	detail  string
+	warning string
 }
 
 // checkMember applies the rules of R-REPO-008 and R-REPO-071 that need the member's row. A member of the project upstream is a
@@ -261,15 +262,15 @@ func (s *Service) checkMember(c memberCheck) memberVerdict {
 		facts := s.memberFacts(row)
 		switch {
 		case !c.found:
-			return memberVerdict{code: errs.CodeInvalidMember, detail: c.ref + " is no repository of the project upstream"}
+			return memberVerdict{reason: errs.ReasonUnknown, detail: c.ref + " is no repository of the project upstream"}
 		case facts.System():
-			return memberVerdict{code: errs.CodeInvalidMember, detail: c.ref + " is used by Quader only and is never a member of a virtual repository"}
+			return memberVerdict{reason: errs.ReasonSystemOnly, detail: c.ref + " is used by Quader only and is never a member of a virtual repository"}
 		case otherFormat:
-			return memberVerdict{code: errs.CodeInvalidMember, detail: c.ref + " is of another format: " + row.Format + ", not " + c.format}
+			return memberVerdict{reason: errs.ReasonOtherFormat, detail: c.ref + " is of another format: " + row.Format + ", not " + c.format}
 		case facts.Retired() && !c.listed:
-			return memberVerdict{code: errs.CodeInvalidMember, detail: c.ref + " is no longer offered by Quader"}
+			return memberVerdict{reason: errs.ReasonUnknown, detail: c.ref + " is no longer offered by Quader"}
 		case unverified:
-			return memberVerdict{code: errs.CodeDebMemberUnverified, detail: c.ref + " carries no deb.upstreamKeys, so it cannot be a member: the virtual repository signs what it merges with its own key and would hand on content nobody checked"}
+			return memberVerdict{reason: errs.ReasonNeedsOther, detail: c.ref + " carries no deb.upstreamKeys, so it cannot be a member: the virtual repository signs what it merges with its own key and would hand on content nobody checked"}
 		}
 		if facts.State != wellknown.StateActive {
 			return memberVerdict{warning: inactiveDetail(c.ref, facts.State)}
@@ -278,16 +279,16 @@ func (s *Service) checkMember(c memberCheck) memberVerdict {
 	}
 	switch {
 	case !c.found:
-		return memberVerdict{code: errs.CodeInvalidMember, detail: "the project has no repository with the key " + strconv.Quote(c.ref)}
+		return memberVerdict{reason: errs.ReasonUnknown, detail: "the project has no repository with the key " + strconv.Quote(c.ref)}
 	case Lifecycle(row.Lifecycle) == Deleting:
-		return memberVerdict{code: errs.CodeInvalidMember, detail: "the repository is being deleted"}
+		return memberVerdict{reason: errs.ReasonUnknown, detail: "the repository is being deleted"}
 	case otherFormat:
-		return memberVerdict{code: errs.CodeInvalidMember, detail: "the repository has the format " + row.Format + ", not " + c.format}
+		return memberVerdict{reason: errs.ReasonOtherFormat, detail: "the repository has the format " + row.Format + ", not " + c.format}
 	case Class(row.Class) == Virtual && row.Format != c.format:
 		// A virtual repository that takes members of every format nests only virtual repositories of its own format (R-REPO-018).
-		return memberVerdict{code: errs.CodeInvalidMember, detail: "a virtual member is of the virtual repository's own format: " + row.Format + ", not " + c.format}
+		return memberVerdict{reason: errs.ReasonOtherFormat, detail: "a virtual member is of the virtual repository's own format: " + row.Format + ", not " + c.format}
 	case unverified:
-		return memberVerdict{code: errs.CodeDebMemberUnverified, detail: "a remote Debian repository without deb.upstreamKeys cannot be a member: the virtual repository signs what it merges with its own key and would hand on content nobody checked"}
+		return memberVerdict{reason: errs.ReasonNeedsOther, detail: "a remote Debian repository without deb.upstreamKeys cannot be a member: the virtual repository signs what it merges with its own key and would hand on content nobody checked"}
 	}
 	return memberVerdict{}
 }

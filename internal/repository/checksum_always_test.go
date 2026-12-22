@@ -35,7 +35,7 @@ func TestR_REPO_041_IgnoreAndPassThroughAreRefusedForAFormatThatAlwaysVerifies(t
 				if !ok || e.Status() != 422 || e.Code != errs.CodeValidation {
 					t.Fatalf("err = %v", err)
 				}
-				if got := fieldsOf(err)["/remote/integrity/checksumPolicy"]; got != errs.CodeNotApplicable {
+				if got := fieldsOf(err)["/remote/integrity/checksumPolicy"]; got != errs.ReasonNotForKind.String() {
 					t.Fatalf("fields = %v", fieldsOf(err))
 				}
 			})

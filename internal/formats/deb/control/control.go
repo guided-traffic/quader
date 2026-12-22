@@ -109,7 +109,7 @@ func Refusal(err error) error {
 		if e.Field != "" {
 			msg = "The control field " + e.Field + " is not accepted: " + e.Reason + "."
 		}
-		return errs.E(errs.Unprocessable, errs.CodeDebInvalidControl, msg, errs.WithFields(errs.FieldError{Pointer: "/control/" + e.Field, Code: errs.CodeDebInvalidControl, Detail: e.Reason}))
+		return errs.E(errs.Unprocessable, errs.CodeDebInvalidControl, msg, errs.WithFields(errs.InvalidValue("/control/"+e.Field, errs.ReasonSyntax, e.Reason)))
 	}
 	return err
 }

@@ -52,9 +52,9 @@ func TestR_STOR_014_TheRepositorysOptOut(t *testing.T) {
 	for _, tc := range []struct {
 		name, storage, pointer, code string
 	}{
-		{"R-STOR-014 the member presignedDownloads is refused at its pointer", `{"presignedDownloads":true}`, "/storage/presignedDownloads", errs.CodeInvalidDocument},
-		{"R-STOR-014 a member storage does not hold is refused", `{"trash":true}`, "/storage/trash", errs.CodeInvalidDocument},
-		{"R-STOR-014 downloadLinks is a boolean", `{"downloadLinks":"no"}`, "/storage/downloadLinks", errs.FieldNotOneOf},
+		{"R-STOR-014 the member presignedDownloads is refused at its pointer", `{"presignedDownloads":true}`, "/storage/presignedDownloads", errs.ReasonUnknownMember.String()},
+		{"R-STOR-014 a member storage does not hold is refused", `{"trash":true}`, "/storage/trash", errs.ReasonUnknownMember.String()},
+		{"R-STOR-014 downloadLinks is a boolean", `{"downloadLinks":"no"}`, "/storage/downloadLinks", errs.FieldNotOneOf.String()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := fieldsOf(validateWith(`{"key":"oci-x","class":"local","format":"oci","storage":` + tc.storage + `}`))
@@ -64,7 +64,7 @@ func TestR_STOR_014_TheRepositorysOptOut(t *testing.T) {
 		})
 	}
 	t.Run("R-STOR-014 downloadLinks on a NuGet repository answers not_applicable", func(t *testing.T) {
-		if got := fieldsOf(validateWith(`{"key":"nuget-x","class":"local","format":"nuget","storage":{"downloadLinks":true}}`)); got["/storage/downloadLinks"] != errs.CodeNotApplicable {
+		if got := fieldsOf(validateWith(`{"key":"nuget-x","class":"local","format":"nuget","storage":{"downloadLinks":true}}`)); got["/storage/downloadLinks"] != errs.ReasonNotForKind.String() {
 			t.Fatalf("%v", got)
 		}
 	})
@@ -147,10 +147,10 @@ func TestR_STOR_029_TheRepositorysQuota(t *testing.T) {
 		name, body, code string
 	}{
 		{"local, 1 MiB", `{"key":"oci-x","class":"local","format":"oci","storage":{"quota":1048576}}`, ""},
-		{"local, below 1 MiB", `{"key":"oci-x","class":"local","format":"oci","storage":{"quota":1048575}}`, errs.FieldOutOfRange},
-		{"local, a string", `{"key":"oci-x","class":"local","format":"oci","storage":{"quota":"1TiB"}}`, errs.FieldInvalid},
-		{"remote", `{"key":"oci-x","class":"remote","format":"oci","remote":{"url":"https://registry-1.docker.io"},"storage":{"quota":1073741824}}`, errs.CodeNotApplicable},
-		{"virtual", `{"key":"oci-x","class":"virtual","format":"oci","storage":{"quota":1073741824}}`, errs.CodeNotApplicable},
+		{"local, below 1 MiB", `{"key":"oci-x","class":"local","format":"oci","storage":{"quota":1048575}}`, errs.FieldOutOfRange.String()},
+		{"local, a string", `{"key":"oci-x","class":"local","format":"oci","storage":{"quota":"1TiB"}}`, errs.ReasonNumber.String()},
+		{"remote", `{"key":"oci-x","class":"remote","format":"oci","remote":{"url":"https://registry-1.docker.io"},"storage":{"quota":1073741824}}`, errs.ReasonNotForKind.String()},
+		{"virtual", `{"key":"oci-x","class":"virtual","format":"oci","storage":{"quota":1073741824}}`, errs.ReasonNotForKind.String()},
 	} {
 		if got := validateWith(c.body)["/storage/quota"]; got != c.code {
 			t.Errorf("%s: %q, want %q", c.name, got, c.code)

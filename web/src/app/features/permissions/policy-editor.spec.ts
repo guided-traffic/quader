@@ -106,7 +106,7 @@ describe('Policy editor (R-UI-027)', () => {
       setup: (api) => {
         (api(PolicyApi) as FakePolicyApi).validation = () => ({
           valid: false,
-          errors: [{ pointer: '/name', code: 'invalid_name', detail: 'The name matches ^[a-z0-9][a-z0-9._-]{0,127}$.' }],
+          errors: [{ pointer: '/name', code: 'invalid_value', reason: 'name', detail: 'The name matches ^[a-z0-9][a-z0-9._-]{0,127}$.' }],
           warnings: [],
           covers: [],
           virtualOnly: false,
@@ -145,7 +145,7 @@ describe('Policy editor (R-UI-027)', () => {
           errors: [
             {
               pointer: '/resources/paths/exclude/0',
-              code: 'invalid_pattern',
+              code: 'invalid_value', reason: 'pattern',
               detail: 'The path pattern "pool/main/s/**" cannot narrow web/apt-internal.',
               repository: 'web/apt-internal',
             },
@@ -185,7 +185,7 @@ describe('Policy editor (R-UI-027)', () => {
           return {
             valid: !refused,
             errors: refused
-              ? [{ pointer: '/resources/packages/include', code: 'virtual_patterns_not_applicable', detail: 'The policy names only virtual repositories.' }]
+              ? [{ pointer: '/resources/packages/include', code: 'invalid_value', reason: 'not_for_kind', detail: 'The policy names only virtual repositories.' }]
               : [],
             warnings: [],
             covers: refused ? [] : ['npm-all'],
@@ -249,7 +249,7 @@ describe('Policy editor (R-UI-027)', () => {
       setup: (api) => {
         (api(PolicyApi) as FakePolicyApi).validation = () => ({
           valid: false,
-          errors: [{ pointer: '/entries/0/principal', code: 'unknown_principal', detail: 'no such group' }],
+          errors: [{ pointer: '/entries/0/principal', code: 'invalid_value', reason: 'unknown', detail: 'no such group' }],
           warnings: ['selector_matches_nothing'],
           covers: [],
           virtualOnly: false,
@@ -266,7 +266,7 @@ describe('Policy editor (R-UI-027)', () => {
       },
       PREVIEW_DEBOUNCE_MS,
     );
-    expect(text(root.querySelector('fieldset.entry .field-error')!)).toContain('A principal does not exist');
+    expect(text(root.querySelector('fieldset.entry .field-error')!)).toContain('This does not exist. Choose one that does.');
     expect(text(root)).toContain('A repository selector matches no repository yet');
     expect(await seriousViolations(root)).toEqual([]);
 

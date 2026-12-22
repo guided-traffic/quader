@@ -111,7 +111,7 @@ func checkClaimGroupsTx(ctx context.Context, qs *q.Queries, before, next Issuer)
 	detail := fmt.Sprintf("The mappings %s of the issuer %q take groups from a claim, which a public issuer cannot prove: remove groupsFromClaim from them, or delete them, first.",
 		strings.Join(names, ", "), next.Name)
 	return errs.E(errs.Invalid, errs.CodeClaimGroupsOnPublicIssuer, detail,
-		errs.WithFields(errs.FieldError{Pointer: "/publicIssuer", Code: errs.CodeClaimGroupsOnPublicIssuer, Detail: detail}),
+		errs.WithFields(errs.Refused("/publicIssuer", errs.CodeClaimGroupsOnPublicIssuer, detail)),
 		errs.WithExtension("mappings", names))
 }
 

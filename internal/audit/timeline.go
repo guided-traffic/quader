@@ -124,13 +124,13 @@ func tokenAndAddress(f Filter) (token, address string, err error) {
 	token = nilUUID
 	if f.Token != "" {
 		if token = uuidOrEmpty(f.Token); token == "" {
-			return "", "", fieldError("token", "uuid", "must be a token's ID, a UUID")
+			return "", "", fieldError(errs.InvalidValue("token", errs.ReasonUUID, "must be a token's ID, a UUID"))
 		}
 	}
 	if f.Address != "" {
 		net, ok := ParseAddress(f.Address)
 		if !ok {
-			return "", "", fieldError("address", "cidr", "must be an IPv4 or IPv6 address or a network in CIDR notation, such as 10.40.0.0/24")
+			return "", "", fieldError(errs.InvalidValue("address", errs.ReasonNetwork, "must be an IPv4 or IPv6 address or a network in CIDR notation, such as 10.40.0.0/24"))
 		}
 		address = net.String()
 	}
@@ -161,7 +161,7 @@ func ParseAddress(v string) (netip.Prefix, bool) {
 }
 
 // fieldError is the 400 of one query parameter, the parameter its pointer.
-func fieldError(name, code, detail string) error {
-	return errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \""+name+"\" "+detail+".", errs.WithBadRequest(),
-		errs.WithFields(errs.FieldError{Pointer: name, Code: code, Detail: detail}))
+func fieldError(f errs.FieldError) error {
+	return errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \""+f.Pointer+"\" "+f.Detail+".", errs.WithBadRequest(),
+		errs.WithFields(f))
 }

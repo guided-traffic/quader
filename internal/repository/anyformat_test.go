@@ -29,16 +29,16 @@ func TestR_REPO_017_AVirtualRepositoryOfTheFilesProtocolTakesMembersOfEveryForma
 		{"a remote member of another format", files, row("npmlike", Remote), ""},
 		{"a member of the project upstream of another format", memberCheck{format: "pathfmt", anyFormat: true, ref: "upstream/npmjs", found: true}, upstreamRow("npmlike", "preset", false, true, false), ""},
 		{"a remote Debian repository without upstream keys: only a Debian virtual repository signs what it merges", files, row(debFormat, Remote), ""},
-		{"a virtual member of another format is refused: a virtual member is of the virtual repository's own format (R-REPO-018)", files, row("npmlike", Virtual), errs.CodeInvalidMember},
+		{"a virtual member of another format is refused: a virtual member is of the virtual repository's own format (R-REPO-018)", files, row("npmlike", Virtual), errs.ReasonOtherFormat.String()},
 		{"a virtual member of the own format is taken (R-REPO-018)", files, row("pathfmt", Virtual), ""},
 		{"a virtual repository of a format with a protocol of its own takes a virtual member of its format (R-REPO-018)", memberCheck{format: "npmlike", ref: "m", found: true}, row("npmlike", Virtual), ""},
-		{"a system repository of the project upstream stays refused", memberCheck{format: "pathfmt", anyFormat: true, ref: "upstream/scanner", found: true}, upstreamRow("npmlike", "system", false, false, false), errs.CodeInvalidMember},
-		{"a virtual repository of a format with a protocol of its own refuses another format", memberCheck{format: "npmlike", ref: "m", found: true}, row("pathfmt", Local), errs.CodeInvalidMember},
-		{"a Debian virtual repository refuses a remote Debian repository without upstream keys", memberCheck{format: debFormat, ref: "m", found: true}, row(debFormat, Remote), errs.CodeDebMemberUnverified},
+		{"a system repository of the project upstream stays refused", memberCheck{format: "pathfmt", anyFormat: true, ref: "upstream/scanner", found: true}, upstreamRow("npmlike", "system", false, false, false), errs.ReasonSystemOnly.String()},
+		{"a virtual repository of a format with a protocol of its own refuses another format", memberCheck{format: "npmlike", ref: "m", found: true}, row("pathfmt", Local), errs.ReasonOtherFormat.String()},
+		{"a Debian virtual repository refuses a remote Debian repository without upstream keys", memberCheck{format: debFormat, ref: "m", found: true}, row(debFormat, Remote), errs.ReasonNeedsOther.String()},
 	} {
 		t.Run("R-REPO-017 "+c.name, func(t *testing.T) {
 			c.check.row = c.row
-			if got := s.checkMember(c.check); got.code != c.code {
+			if got := s.checkMember(c.check); got.reason.String() != c.code {
 				t.Fatalf("verdict %+v, want code %q", got, c.code)
 			}
 		})
@@ -61,12 +61,12 @@ func TestR_GENERIC_010_AVirtualRepositoryOfTheFilesProtocolHasNoPinRules(t *test
 		validateVirtual(v, npmCatalog(), d)
 		out := map[string]string{}
 		for _, f := range v.fields {
-			out[f.Pointer] = f.Code
+			out[f.Pointer] = f.Rule()
 		}
 		return out
 	}
 	rule := []PinRule{{Packages: []string{"tools/**"}, Members: []string{"a"}}}
-	if got := check("pathfmt", rule); got["/virtual/pinning"] != errs.CodeNotApplicable || len(got) != 1 {
+	if got := check("pathfmt", rule); got["/virtual/pinning"] != errs.ReasonNotForKind.String() || len(got) != 1 {
 		t.Fatalf("a pin rule: %v, want not_applicable at /virtual/pinning", got)
 	}
 	if got := check("pathfmt", nil); len(got) != 0 {

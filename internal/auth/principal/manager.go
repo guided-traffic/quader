@@ -286,10 +286,11 @@ func (m *Manager) CreateUserTx(ctx context.Context, tx meta.Tx, c Caller, in New
 func (m *Manager) checkNewUser(in NewUser) error {
 	if ReservedUserName(in.Name, m.reserved...) {
 		return errs.E(errs.Invalid, "reserved_name", "The username is reserved.",
-			errs.WithFields(errs.FieldError{Pointer: "/username", Code: "reserved_name", Detail: "reserved"}))
+			errs.WithFields(errs.InvalidValue("/username", errs.ReasonReserved, "reserved")))
 	}
 	if !ValidUserName(in.Name, m.reserved...) {
-		return errs.E(errs.Invalid, errs.CodeUsernameInvalid, "The username does not match ^[a-z0-9][a-z0-9._@+-]{0,127}$.")
+		const detail = "The username does not match ^[a-z0-9][a-z0-9._@+-]{0,127}$."
+		return errs.E(errs.Invalid, errs.CodeUsernameInvalid, detail, errs.WithFields(errs.Refused("/username", errs.CodeUsernameInvalid, detail)))
 	}
 	if err := checkDisplayName(in.DisplayName); err != nil {
 		return err
@@ -323,7 +324,7 @@ func checkPublicLinks(email string, ids []PendingIdentity) error {
 		if pi.PublicIssuer && pi.Subject == "" {
 			return errs.E(errs.Invalid, errs.CodeSubjectOrEmailRequired,
 				"The provider "+pi.Provider+" has a public issuer: its first sign-in claims the link only by the subject or by a verified address equal to the user's.",
-				errs.WithFields(errs.FieldError{Pointer: "/email", Code: errs.CodeSubjectOrEmailRequired, Detail: "give the address, or the subject of the identity"}))
+				errs.WithFields(errs.InvalidValue("/email", errs.ReasonOneOfTwo, "give the address, or the subject of the identity")))
 		}
 	}
 	return nil
@@ -367,7 +368,7 @@ func (m *Manager) createUser(ctx context.Context, tx meta.Tx, c Caller, in NewUs
 		}
 		if len(rows) == 0 && pi.Subject != "" {
 			return User{}, errs.E(errs.Conflict, errs.CodeIdentityAlreadyLinked, "The subject is linked to another user at the provider's issuer.",
-				errs.WithFields(errs.FieldError{Pointer: "/identities/" + strconv.Itoa(i) + "/subject", Code: errs.CodeIdentityAlreadyLinked, Detail: "linked to another user"}))
+				errs.WithFields(errs.Refused("/identities/"+strconv.Itoa(i)+"/subject", errs.CodeIdentityAlreadyLinked, "linked to another user")))
 		}
 	}
 	if err := m.applyAutoJoin(ctx, qs, id); err != nil {
@@ -785,7 +786,7 @@ func patchIdentity(ctx context.Context, qs *q.Queries, userID string, i int, pi 
 		detail = "the user's identity at this provider is linked to another subject"
 	}
 	return nil, errs.E(errs.Conflict, errs.CodeIdentityAlreadyLinked, "The identity is linked already.",
-		errs.WithFields(errs.FieldError{Pointer: "/identities/" + strconv.Itoa(i) + "/subject", Code: errs.CodeIdentityAlreadyLinked, Detail: detail}))
+		errs.WithFields(errs.Refused("/identities/"+strconv.Itoa(i)+"/subject", errs.CodeIdentityAlreadyLinked, detail)))
 }
 
 // setExternal sets the external flag of the user (R-AUTH-044) and records user.external_changed, journaled with the user by ID and

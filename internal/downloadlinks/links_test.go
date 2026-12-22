@@ -71,9 +71,9 @@ func TestR_STOR_014_TheSettings(t *testing.T) {
 	next.PublicAddresses["secondary"] = bad
 	got := map[string]string{}
 	for _, v := range Validate(next, []string{"default", "secondary"}, rule) {
-		got[v.Pointer] = v.Code
+		got[v.Pointer] = v.Rule()
 	}
-	want := map[string]string{"/linkLifeSeconds": errs.FieldOutOfRange, "/publicAddresses/other": errs.FieldInvalid, "/publicAddresses/secondary": errs.FieldInvalid}
+	want := map[string]string{"/linkLifeSeconds": errs.FieldOutOfRange.String(), "/publicAddresses/other": errs.ReasonUnknown.String(), "/publicAddresses/secondary": errs.ReasonQuaderHost.String()}
 	if len(got) != len(want) {
 		t.Fatalf("violations %v", got)
 	}

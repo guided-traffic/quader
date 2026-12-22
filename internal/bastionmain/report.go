@@ -54,7 +54,7 @@ func boundedUsage(u iface.UsageReport) error {
 		for _, c := range cs {
 			if c.v > c.limit {
 				return errs.E(errs.Invalid, errs.CodeInvalid, "The batch's usage counts more than one bucket of a Bastion can hold.",
-					errs.WithFields(errs.FieldError{Pointer: at + c.member, Code: "too_large", Detail: "at most " + strconv.FormatInt(c.limit, 10)}))
+					errs.WithFields(errs.AtMost(at+c.member, c.limit, unitOf(c.member))))
 			}
 		}
 		return nil
@@ -252,4 +252,12 @@ func stateOf(replica string, at time.Time, raw []byte) ReplicaState {
 	s.Status.Replica = replica
 	s.Status.Blocks = activeBlocks(s.Status.Blocks, time.Now())
 	return s
+}
+
+// unitOf is the unit of a usage count by its member: the bytes of cachedBytes and uncachedBytes, a plain number otherwise.
+func unitOf(member string) errs.Unit {
+	if strings.HasSuffix(member, "Bytes") {
+		return errs.UnitBytes
+	}
+	return errs.UnitNumber
 }

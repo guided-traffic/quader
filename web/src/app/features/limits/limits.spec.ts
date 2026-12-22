@@ -168,7 +168,7 @@ describe('Download limits in the admin area (R-UI-177 to R-UI-182)', () => {
         ownerOf(get, 'web');
         (get(LimitsApi) as FakeLimitsApi).failures.set(
           'createRule',
-          new ApiError(422, { code: 'limit_above_maximum', errors: [{ pointer: '/overrides/cachedBytesPerHour', code: 'limit_above_maximum', cap: 30_000_000_000 } as never] }, null),
+          new ApiError(422, { code: 'limit_above_maximum', errors: [{ pointer: '/figures/cachedBytesPerHour', code: 'out_of_range', max: 30_000_000_000, unit: 'bytes' }] }, null),
         );
       },
     });

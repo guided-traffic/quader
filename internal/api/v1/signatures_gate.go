@@ -430,12 +430,12 @@ func (s *Server) CreateSignatureRelease(w http.ResponseWriter, r *http.Request, 
 		var ok bool
 		if d, ok = blob.ParseDigest(body.Sha256); !ok {
 			err = errs.E(errs.Invalid, errs.CodeValidation, "sha256 must be 64 lower-case hexadecimal digits.",
-				errs.WithFields(errs.FieldError{Pointer: "/sha256", Code: "pattern", Detail: "64 lower-case hexadecimal digits"}))
+				errs.WithFields(errs.InvalidValue("/sha256", errs.ReasonSHA256, "64 lower-case hexadecimal digits")))
 		}
 	}
 	if err == nil && !validReleaseReason(body.Reason) {
 		err = errs.E(errs.Invalid, errs.CodeValidation, "reason must be 1 to 1000 characters of text.",
-			errs.WithFields(errs.FieldError{Pointer: "/reason", Code: "length", Detail: "1 to 1000 characters, no control characters"}))
+			errs.WithFields(releaseReasonField(body.Reason)))
 	}
 	var refused string
 	if err == nil {

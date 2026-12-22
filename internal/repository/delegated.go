@@ -96,7 +96,7 @@ func (m credentialMoves) of(field string) bool {
 func checkKeptCredential(v *validation, pending []pendingSecret, m credentialMoves) {
 	for _, p := range pending {
 		if p.op == secretKeep && m.of(p.field) {
-			v.add(p.at(), errs.CodeSecretValueRequired, credentialMovesDetail)
+			v.named(errs.CodeSecretValueRequired, p.at(), errs.ReasonValueNeeded, credentialMovesDetail)
 		}
 	}
 }
@@ -135,27 +135,27 @@ func checkDelegatedRemote(v *validation, stored, next *RemoteSettings, pending [
 	for _, p := range pending {
 		switch {
 		case p.op == secretReference && !holdsReference(stored, p.ref):
-			v.add(p.at()+"/secretRef", errs.CodeSecretValueRequired,
+			v.named(errs.CodeSecretValueRequired, p.at()+"/secretRef", errs.ReasonValueNeeded,
 				"an Owner gives the secret as a value: a secretRef names a secret of the installation, and only the reference the repository holds may be sent back unchanged")
 		case p.op != secretSeal && m.of(p.field):
-			v.add(p.at(), errs.CodeSecretValueRequired, credentialMovesDetail)
+			v.named(errs.CodeSecretValueRequired, p.at(), errs.ReasonValueNeeded, credentialMovesDetail)
 		}
 	}
 	pathMoves := stored == nil || pathHostsWiden(*stored, *next)
 	if m := next.OutboundProxy.Mode; m != ProxyDefault && (pathMoves || stored.OutboundProxy.Mode != m || !sameProxyName(stored.OutboundProxy, next.OutboundProxy)) {
-		v.add("/remote/outboundProxy/mode", errs.CodeOutboundPathRestricted,
+		v.named(errs.CodeOutboundPathRestricted, "/remote/outboundProxy/mode", errs.ReasonAdminOnly,
 			"a repository of a project takes the installation's outbound proxy (mode default); a mode or a named proxy an administrator of Quader set stays only while url and extraHosts stay")
 	}
 	if cc := next.ClientCertificate; cc != nil && (moves || stored == nil || stored.ClientCertificate == nil || *stored.ClientCertificate != *cc) {
-		v.add("/remote/clientCertificate", errs.CodeOutboundPathRestricted,
+		v.named(errs.CodeOutboundPathRestricted, "/remote/clientCertificate", errs.ReasonAdminOnly,
 			"a repository of a project presents no client certificate (null): a certificate is the installation's credential; one an administrator of Quader chose stays only while the hosts its credentials go to stay (Q-REPO-586)")
 	}
 	if sn := next.SourceNetwork; sn != nil && (pathMoves || stored.SourceNetwork == nil || *stored.SourceNetwork != *sn) {
-		v.add("/remote/sourceNetwork", errs.CodeOutboundPathRestricted,
+		v.named(errs.CodeOutboundPathRestricted, "/remote/sourceNetwork", errs.ReasonAdminOnly,
 			"a repository of a project takes no source network of its own (null); one an administrator of Quader set stays only while url and extraHosts stay")
 	}
 	if on := next.PrivateAddresses; on != nil && *on && (pathMoves || stored.PrivateAddresses == nil || !*stored.PrivateAddresses) {
-		v.add("/remote/privateAddresses", errs.CodeOutboundPathRestricted,
+		v.named(errs.CodeOutboundPathRestricted, "/remote/privateAddresses", errs.ReasonAdminOnly,
 			"a repository of a project reaches no private address (false); true, set by an administrator of Quader, stays only while url and extraHosts stay")
 	}
 }

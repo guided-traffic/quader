@@ -157,7 +157,7 @@ func described(err error) error {
 	}
 	parts := make([]string, 0, len(e.Fields))
 	for _, f := range e.Fields {
-		parts = append(parts, f.Pointer+": "+f.Code+" ("+f.Detail+")")
+		parts = append(parts, f.Pointer+": "+f.Code.String()+" ("+f.Detail+")")
 	}
 	return fmt.Errorf("%w: %s", err, strings.Join(parts, "; "))
 }

@@ -382,7 +382,7 @@ Where a level is set and who sets it ([Q-AUTHZ-264](#q-authz-264--a-level-is-sto
 2. **Never more open than the container** ([Q-AUTHZ-265](#q-authz-265--a-repository-is-never-more-open-than-its-project-and-lowering-a-project-lowers-its-repositories),
    [Q-AUTHZ-266](#q-authz-266--the-wiki-of-a-repository-is-never-more-open-than-its-artifacts)). A repository's artifacts level
    is never above its project's level, and its wiki level never above its artifacts level. A write that would break either
-   answers 422 `validation_failed` with `visibility_above_project` or `visibility_wiki_above_artifacts` at the member in
+   answers 422 `validation_failed` with `invalid_value` and the reason `above_project` or `above_artifacts` at the member in
    `errors[]`; the database refuses the state as well (SQLSTATE `AI008`, a check constraint for the wiki).
 3. **Lowering cascades, raising does not.** Lowering a project's level lowers, in the same transaction, every repository of the
    project whose artifacts or wiki level lies above the new level to it; each lowered repository raises its configuration
@@ -441,8 +441,8 @@ Acceptance criteria:
 
 - With `defaultLevel: internal`, an administrator creates project `team-a`, which reads back `"visibility": "internal"`; its
   Owner creates the local repository `npm-local`, which reads back `{"artifacts": "internal", "wiki": "internal"}`.
-- In `team-a`, a merge patch `{"visibility": {"artifacts": "public"}}` answers 422 with `visibility_above_project`, and
-  `{"visibility": {"artifacts": "internal", "wiki": "public"}}` 422 with `visibility_wiki_above_artifacts`.
+- In `team-a`, a merge patch `{"visibility": {"artifacts": "public"}}` answers 422 with `above_project`, and
+  `{"visibility": {"artifacts": "internal", "wiki": "public"}}` 422 with `above_artifacts`.
 - `web` is `public` and so are both levels of `npm-public`. `PUT /api/v1/projects/web/visibility` with `{"level":
   "internal"}` answers 200; `npm-public` then reads back `{"artifacts": "internal", "wiki": "internal"}`, the audit trail holds
   one `authz.project.visibility_changed` and one `authz.settings.changed` for each lowered repository, and an anonymous `npm
@@ -684,7 +684,7 @@ Rules:
 
 1. **The default is never restricted** ([Q-AUTHZ-284](#q-authz-284--the-default-level-is-never-restricted-and-a-restricted-level-never-becomes-the-default)). A settings
    write whose result would hold the default level among the restricted levels answers 422 `validation_failed` with
-   `default_level_restricted` at the member that makes it so; the database refuses the state as well (a check constraint).
+   `invalid_value`, reason `restricted_default`, at the member that makes it so; the database refuses the state as well (a check constraint).
 2. **An object keeps a restricted level** ([Q-AUTHZ-285](#q-authz-285--an-object-keeps-a-restricted-level-and-only-an-administrator-chooses-one-anew)). Restricting a
    level changes no stored level. A write that names the level a part already has chooses nothing, so the Owner of a public
    repository edits its description or sends its whole document back while `public` is restricted. Changing a part to another
@@ -739,7 +739,7 @@ that cannot be chosen in the same order, so that the UI never names a rule the A
 | # | Rule | Answer | The form's reason under the option |
 |---|---|---|---|
 | 1 | The value is a level | 422 `validation_failed`, `invalid_value` | — (the form offers only levels) |
-| 2 | The container: a repository's artifacts at most its project's level, its wiki at most its artifacts (R-AUTHZ-033 rule 2) | 422 `validation_failed` with `visibility_above_project` or `visibility_wiki_above_artifacts` | "The project is internal, so this repository cannot be public." / "The wiki cannot be more open than the artifacts." |
+| 2 | The container: a repository's artifacts at most its project's level, its wiki at most its artifacts (R-AUTHZ-033 rule 2) | 422 `validation_failed` with `above_project` or `above_artifacts` | "The project is internal, so this repository cannot be public." / "The wiki cannot be more open than the artifacts." |
 | 3 | `public` needs an anonymous door (R-AUTHZ-033 rule 5) | 409 `public_not_allowed` | "The Helm configuration admits no request without a credential (endpoints.default.auth.anonymous)." |
 | 4 | A restricted level, for a caller who is not an administrator (R-AUTHZ-037) | 403 `visibility_level_restricted` | "Only an administrator of Quader can choose this level." |
 | 5 | A raised level needs a recent authentication (R-AUTHZ-033 rule 4) | 401 `reauthentication_required` | — (the UI asks to sign in again) |
@@ -789,7 +789,7 @@ of CI mappings (R-CI-013), the members and the deployment target of a virtual re
   422 `invalid_pattern` in a policy, a CI mapping and an exposure rule, 400 `invalid_scope` in a token scope
   ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-024), `scope_malformed` in the
   exchange's `scope` (R-CI-007). A selector with a `/` in a project context is refused with 422
-  `invalid_pattern` (a virtual repository's member with 422 `invalid_member`): a project's objects name no
+  `invalid_pattern` (a virtual repository's member with 422 `key`): a project's objects name no
   repository of another project.
 - Pattern and class selectors are dynamic: a repository created later is covered as soon as the
   replicas have picked up the change (R-AUTHZ-028), without touching the policy.
@@ -804,13 +804,13 @@ of CI mappings (R-CI-013), the members and the deployment target of a virtual re
   R-REPO-060) and reads back with the new project. Deleting a repository removes its key selectors (audited). A
   policy left without selectors stays stored, matches nothing and is reported with `"inert": true`. A repository
   created later under the same project and key is not covered.
-- A format filter MUST name a format the server knows (422 `unknown_format`).
+- A format filter MUST name a format the server knows (422 `unknown`).
 - Virtual repositories can be selected; R-AUTHZ-009 defines what a grant on one means. A key
   selector that names a virtual repository accepts only `read` and `manage`; other actions are
-  rejected with 422 `virtual_action_not_applicable`. When a pattern or class selector covers
+  rejected with 422 `action_not_allowed`. When a pattern or class selector covers
   virtual repositories, actions other than `read` and `manage` have no effect on them. A policy whose every selector names
   only virtual repositories (a key of one, or `@any-virtual`) takes no package or path pattern: each list that holds one is
-  rejected with 422 `virtual_patterns_not_applicable`, because the content of a virtual repository is decided on its members
+  rejected with 422 `not_for_kind`, because the content of a virtual repository is decided on its members
   (R-AUTHZ-009, [Q-AUTHZ-452](#q-authz-452--a-policy-of-virtual-repositories-alone-takes-no-package-or-path-pattern)). A policy
   that names another repository as well keeps its patterns: they narrow that one.
 - The same selector strings are used in token scopes (R-AUTHZ-013) and CI inline grants (R-CI-013),
@@ -2352,7 +2352,7 @@ an encoded `/` in that segment.
 - The owner identities that can be added are those of R-AUTHZ-018's table: `user:`, `group:`,
   `sa:` (with or without a project), `ci:<issuer>/<mapping>` and `ci:<issuer>/<projectKey>/<mapping>`, and from M4
   `ci:<issuer>:repo:<id>` (R-CI-015); a service account of another project than the repository's is 422
-  `principal_outside_project` (R-AUTHZ-026); every other
+  `outside_project` (R-AUTHZ-026); every other
   reference is 422 `unknown_principal` (Q-AUTHZ-157), and `anonymous` or `authenticated` is 422 `principal_not_allowed`
   (Q-AUTHZ-279).
   The permission is decided before the reference is looked up.
@@ -2479,15 +2479,15 @@ Representation:
   (R-AUTHZ-029). The response carries the new epoch in the header `Quader-Authz-Epoch`. A later
   request names that epoch in `Quader-Authz-Min-Epoch` to see the change on whichever replica
   answers it (R-AUTHZ-032).
-- Malformed JSON answers 400. Semantic validation answers 422 with one of: `unknown_principal`,
-  `unknown_repository`, `unknown_format`, `invalid_pattern`, `invalid_action`,
-  `duplicate_principal`, `principal_not_allowed` (an entry for `anonymous` or `authenticated`, Q-AUTHZ-279),
-  `virtual_action_not_applicable`, `virtual_patterns_not_applicable` (Q-AUTHZ-452), `action_not_allowed`; `invalid_pattern` also for a
+- Malformed JSON answers 400. Semantic validation answers 422 `validation_failed` with each problem named by its rule
+  (R-API-009): `unknown` (a principal, a repository, a format, an action), `pattern`, `duplicate`, `action_not_allowed`,
+  `not_for_kind` (Q-AUTHZ-452); an entry for `anonymous` or `authenticated` answers 422 `principal_not_allowed`
+  (Q-AUTHZ-279). `pattern` also for a
   bare key in a global policy and for a selector with a `/` in a project policy (R-AUTHZ-004), and for a path pattern
   with an upper-case letter in a policy that covers a repository of a format with lower-case paths (NuGet, Q-AUTHZ-253),
   and for a path pattern the format of a covered repository places inside a package (Q-AUTHZ-255), and for every path pattern
   that restricts a covered repository whose packages have no path, with the repository named on the problem (Q-AUTHZ-343);
-  for a project policy also `principal_outside_project` (R-AUTHZ-026). Warnings do not block saving:
+  for a project policy also `outside_project` and `auto_join` (R-AUTHZ-026). Warnings do not block saving:
   `path_patterns_on_package_format` (any path pattern, include or exclude, over a repository of a format with package
   names, R-AUTHZ-005), `selector_matches_nothing` and `package_patterns_hide_index` (R-AUTHZ-045).
 - The declarative bootstrap file (configuration as code, P1,
@@ -2892,7 +2892,7 @@ What the Owner may do, within its project and nowhere else:
 | Area | What it allows |
 |---|---|
 | Members | Add users and groups, change their roles, remove them; look up users, groups and the project's service accounts by the start of a name or of a word of it, with what a member's row shows ([Q-AUTHZ-182](#q-authz-182--how-a-project-administrator-finds-the-users-and-groups-it-names), [api-and-ui.md](api-and-ui.md) R-API-077) |
-| Repositories | Create, change and delete the project's repositories of every class: local, remote and virtual ([Q-AUTHZ-173](#q-authz-173--a-project-administrator-creates-remote-repositories)); read their full configuration (as `repositories:read-config` does, never a secret value); test the saved and the unsaved upstream of a remote; request a pass of a mirror (R-REPO-056); move a repository to another project of which it is Owner too (R-REPO-060). A remote's upstream stays subject to the outbound address rules of the installation ([security/egress.md](../security/egress.md)). An Owner without `repositories:write-config` gives an upstream secret as a value, never as a reference of the installation, and a stored one does not follow a new address ([Q-REPO-127](repositories-and-proxy.md#q-repo-127--a-project-administrator-gives-an-upstream-secret-as-a-value-and-a-stored-one-stays-with-its-hosts), 422 `secret_value_required`); it takes the installation's outbound path ([Q-REPO-128](repositories-and-proxy.md#q-repo-128--a-project-administrators-remote-repository-takes-the-installations-outbound-path), 422 `outbound_path_restricted`); and it keeps `remote.mode`, `remote.mirror`, the include and exclude lists, `remote.url` and `remote.extraHosts` of a mirror as stored (Q-REPO-193), pauses and resumes it, or turns the mode back to `pullThrough` ([Q-REPO-142](repositories-and-proxy.md#q-repo-142--who-may-switch-a-remote-to-mirror), 422 `mirror_restricted`) |
+| Repositories | Create, change and delete the project's repositories of every class: local, remote and virtual ([Q-AUTHZ-173](#q-authz-173--a-project-administrator-creates-remote-repositories)); read their full configuration (as `repositories:read-config` does, never a secret value); test the saved and the unsaved upstream of a remote; request a pass of a mirror (R-REPO-056); move a repository to another project of which it is Owner too (R-REPO-060). A remote's upstream stays subject to the outbound address rules of the installation ([security/egress.md](../security/egress.md)). An Owner without `repositories:write-config` gives an upstream secret as a value, never as a reference of the installation, and a stored one does not follow a new address ([Q-REPO-127](repositories-and-proxy.md#q-repo-127--a-project-administrator-gives-an-upstream-secret-as-a-value-and-a-stored-one-stays-with-its-hosts), 422 `secret_value_required`); it takes the installation's outbound path ([Q-REPO-128](repositories-and-proxy.md#q-repo-128--a-project-administrators-remote-repository-takes-the-installations-outbound-path), 422 `outbound_path_restricted`); and it keeps `remote.mode`, `remote.mirror`, the include and exclude lists, `remote.url` and `remote.extraHosts` of a mirror as stored (Q-REPO-193), pauses and resumes it, or turns the mode back to `pullThrough` ([Q-REPO-142](repositories-and-proxy.md#q-repo-142--who-may-switch-a-remote-to-mirror), 422 `admin_only`) |
 | Policies | Create, change and delete the project's policies, granting any action (`manage` included, except to CI mappings) to users, groups, the project's service accounts, service accounts of no project and CI mappings, never to an auto-join group; validate a policy of the project |
 | Visibility | Set the levels of the project's repositories, artifacts and wiki, up to the project's level (R-AUTHZ-033); the project's own level is the administrator's |
 | Service accounts | Create, change, disable, enable and delete the project's service accounts and the service accounts of its repositories with their actions (R-AUTHZ-039); issue, renew and revoke their technical tokens within the bounds below, unless the Owner is external ([Q-AUTHZ-428](#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)) ([Q-AUTHZ-177](#q-authz-177--what-a-project-administrator-may-do-with-service-accounts-and-their-tokens), [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-045, R-AUTH-046) |
@@ -2916,10 +2916,10 @@ outside projects is R-CI-023's, an administrator's grant on a CI issuer; a proje
   with a `/` 422 `invalid_pattern`. Global policies keep applying to the project's repositories; the effect is the union
   of global policies, project policies and roles.
 - Entries of a project policy may name users, groups, service accounts of no project, CI mappings and the service accounts
-  of the same project. A service account of another project is refused (422 `principal_outside_project`; to an Owner
+  of the same project. A service account of another project is refused (422 `outside_project`; to an Owner
   without `policies:read` it answers `unknown_principal` as a name that does not exist,
   [Q-AUTHZ-197](#q-authz-197--what-a-project-administrators-policy-list-and-validation-tell-about-other-objects)).
-  An auto-join group is refused (422 `principal_outside_project`): every user is a member, so it would stand in for
+  An auto-join group is refused (422 `auto_join`): every user is a member, so it would stand in for
   the level `internal` ([Q-AUTHZ-200](#q-authz-200--a-global-policy-never-takes-a-projects-prefix-and-a-project-policy-names-no-auto-join-group)).
 - The grants of a project policy are stored in their own table, `authz_project_policy_entry`
   ([Q-AUTHZ-174](#q-authz-174--the-grants-of-a-project-policy-live-where-the-previous-release-does-not-read-them),
@@ -2935,7 +2935,7 @@ outside projects is R-CI-023's, an administrator's grant on a CI issuer; a proje
   of `identities:write`, with its tokens.
 - It is granted only through the policies of its project (and, where R-AUTHZ-018 asks for an owner, owns packages only in
   its project's repositories): it is refused as an entry of a global policy or of another project's policy, as a package
-  owner outside its project (422 `principal_outside_project`), as a role binding (422 `role_not_allowed`), as a group
+  owner outside its project (422 `outside_project`), as a role binding (422 `role_not_allowed`), as a group
   member (422 `project_account_not_groupable`) and as a project member (422 `principal_not_allowed`), so no grant of a
   global group, no role and no system role ever reaches it
   ([Q-AUTHZ-175](#q-authz-175--a-project-service-account-is-granted-by-its-projects-policies-only)).
@@ -3080,7 +3080,7 @@ Acceptance criteria:
 - The Owner creates service account `partner` in `web` (201, `sa:web/partner`), and an administrator creates the service
   account `partner` of no project (201, `sa:partner`): two accounts. `sa:web/partner` as a member of a group (422
   `project_account_not_groupable`), as a role binding (422 `role_not_allowed`) and as an entry of a global policy (422
-  `principal_outside_project`) is refused; as an entry of `npm-read` of `web` it is accepted, and a token of it reads
+  `outside_project`) is refused; as an entry of `npm-read` of `web` it is accepted, and a token of it reads
   `web/npm` and nothing else.
 - The Owner issues a token for `sa:web/partner` with a lifetime of 30 days bound to the endpoint `partners` (201). A
   non-expiring token, and a token whose scope names `system: ["settings:read"]` or has `admin: true`, are refused. It
@@ -3103,7 +3103,7 @@ later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-glo
   selectors and path patterns do not apply to build policies.
 - Actions: `read` (view build records and their files), `annotate` (properties on build records),
   `deploy` (upload and promote build records), `delete`, and `manage` (delegated management of the
-  policy, R-AUTHZ-025). `overwrite` is not applicable (422 `invalid_action`).
+  policy, R-AUTHZ-025). `overwrite` is not applicable (422 `unknown`).
 - Build records, their API, retention and storage are specified on a dedicated spec page
   `builds.md` (requirement prefix `R-BLD`), written before P1 work on builds starts (Q-AUTHZ-8).
   CI grants, the evaluation algorithm and audit apply unchanged, with the coordinate (build name,
@@ -3772,9 +3772,9 @@ rights as a set of actions on its own repository, stored at the account
   an action when the subject's service account is an account of the coordinate's repository and its set holds the action, after the
   token's scope and before the policies. The explanation (R-AUTHZ-024) names the source as the account
   (`{"kind": "account", "name": "web/npm-local/ci"}`), the decision's sources as `account:sa:web/npm-local/ci`.
-- **Where it cannot be named** (422): as an entry of any policy, global or of a project (`principal_outside_repository`), as a group
+- **Where it cannot be named** (422): as an entry of any policy, global or of a project (`outside_repository`), as a group
   member (`project_account_not_groupable`), as a project member (`principal_not_allowed`), as a role binding (`role_not_allowed`), as a
-  package owner outside its repository (`principal_outside_repository`).
+  package owner outside its repository (`outside_repository`).
 - **Who changes the set**: an Owner of the repository's project and `identities:write` (R-AUTH-046); every change is
   `serviceaccount.updated` with `actions`, and a narrowing is journaled as a narrowing (R-AUTHZ-031).
 - **The repository's lifecycle**: the set reads the repository by its ID; a move keeps it (the account moves with the repository,
@@ -4966,7 +4966,7 @@ Status: **Decided by the development agent** — selected from the options below
 | The body of `PUT /role-bindings/{role}/{principalRef}` | None. The answer is the binding (`role`, `principal`, `grantedAt`, `grantedBy`); `201` new, `200` existing |
 | How the lists are paged | Policies by name and bindings by role and principal, in memory over a read of PostgreSQL per call; the cursor holds the sort key of the last item. A page assembles the warnings of its policies only. The cost grows with the number of policies (a few hundred are expected); a keyset query joins the list if an installation outgrows it |
 | `GET /authz/me` | `roles`, `capabilities`, `principals`, `scope` (`null` for a credential without a ceiling, else `inherit`, `admin`, `system`, `grants`), `projects` (the projects the caller administers, `[]` otherwise; Q-AUTHZ-181) and `epoch`; the members the shell reads (`capabilities`, `principals`) keep their names |
-| `POST /authz/check` | At most 100 checks (`422 validation_failed` beyond), an unknown action `422 invalid_action`, no credential `401`; the answer carries the epoch of the index that decided all of them |
+| `POST /authz/check` | At most 100 checks (`422 validation_failed` beyond), an unknown action `422 not_one_of`, no credential `401`; the answer carries the epoch of the index that decided all of them |
 | Which operations carry `Quader-Authz-Epoch` | Policy create, replace, patch and delete, role bind and unbind (an existing binding answers the current epoch). A replay of an idempotent create answers the epoch of the first answer |
 
 **Choice:** the shapes the table lists, each the representation the requirement shows: `already_exists` for a policy name that exists, `200` with `valid: false` from the validation, the fixed roles in one page, a binding without a body, lists paged in memory, at most 100 checks, and the epoch header on every write of a policy or a binding.
@@ -5825,7 +5825,7 @@ identities:write is required."), while a caller that also administered another p
 `project_switch_off` for the same request: the answer depended on projects the request did not address. Now the step
 for `managePolicies` and `manageRepositories` admits every caller that administers at least one project (any right), as
 `any` always did. The handler narrows: a project the caller does not administer answers 404 (a policy body naming one,
-422 `unknown_project`, as before), the addressed project's switch off 403 `project_switch_off`, and every delegated
+422 `unknown`, as before), the addressed project's switch off 403 `project_switch_off`, and every delegated
 operation answers it from its narrowing helper. A caller that administers no project is still refused by the step with
 the capability's 403 and its audit event. Revisit when an operation needs the right known before the handler runs.
 
@@ -8301,7 +8301,7 @@ For generic repositories the owner chose (a) of #32-D2: they stay out (H-21).
 | Several reservations over a name | The most specific reserved claim; an unreserved claim does not take part |
 | Last owner deleted | `reserved` is a column, so the reservation stays closed; it may be written back with `[]` |
 | `packageOwnership: off` | A new reservation is refused there (422 `not_applicable`); switching ownership off warns `reservations_inert`, the reservations stay and may be written with the other claims |
-| The owners | Those of R-AUTHZ-018's table, resolved as R-AUTHZ-019 resolves an owner (`unknown_principal`, `principal_not_allowed`, `principal_outside_project`, `principal_outside_repository`); at most 100 per reservation, a team being a group |
+| The owners | Those of R-AUTHZ-018's table, resolved as R-AUTHZ-019 resolves an owner (`unknown_principal`, `principal_not_allowed`, `outside_project`, `outside_repository`); at most 100 per reservation, a team being a group |
 | A restore | A reservation created and an owner removed are journaled with `repository.claims_changed` and re-applied (R-AUTHZ-031); a replay adds owners only to a claim that is no reservation in the restored database, and only owners whose principal or CI issuer it holds |
 | NuGet | A search result's `verified` is `true` for an ID claimed under a reservation that still covers it, the protocol's meaning ([formats/nuget.md](formats/nuget.md) R-NUGET-010) |
 | `GET …/owners` | Names the reservation that covers the name now |

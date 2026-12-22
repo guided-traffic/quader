@@ -18,15 +18,11 @@ func IsReservedKey(key string) bool {
 func checkKey(key string) *errs.FieldError {
 	switch {
 	case !qname.ValidKey(key):
-		return &errs.FieldError{
-			Pointer: "/key", Code: errs.CodeInvalidKey,
-			Detail: "must be " + qname.KeyRule,
-		}
+		f := errs.InvalidValue("/key", errs.ReasonKey, "must be "+qname.KeyRule)
+		return &f
 	case IsReservedKey(key):
-		return &errs.FieldError{
-			Pointer: "/key", Code: codeReservedName,
-			Detail: "this name is a sub-path of /api/v1/repositories and cannot be a key",
-		}
+		f := errs.InvalidValue("/key", errs.ReasonReserved, "this name is a sub-path of /api/v1/repositories and cannot be a key").Answering(codeReservedName)
+		return &f
 	}
 	return nil
 }
@@ -35,7 +31,8 @@ func checkKey(key string) *errs.FieldError {
 // part of the protocol (catalog.Facts.RefusedKeys, R-REPO-002): reserved_name with the format's reason, or nil.
 func checkFormatKey(f catalog.Facts, key string) *errs.FieldError {
 	if reason, refused := f.RefusesKey(key); refused {
-		return &errs.FieldError{Pointer: "/key", Code: codeReservedName, Detail: "the " + f.DisplayName + " format cannot use this key: " + reason}
+		fe := errs.InvalidValue("/key", errs.ReasonReserved, "the "+f.DisplayName+" format cannot use this key: "+reason).Answering(codeReservedName)
+		return &fe
 	}
 	return nil
 }

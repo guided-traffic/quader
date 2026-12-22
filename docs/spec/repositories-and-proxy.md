@@ -62,7 +62,7 @@ pulled forward by the mirror mode, Q-REPO-143), BEYOND-028 of
 | Upstream origin | Scheme, host and port of the remote repository's upstream URL ([RFC 6454](https://www.rfc-editor.org/rfc/rfc6454)). |
 | Secret field | A configuration field holding a credential. It takes `{"value": "…"}` or `{"secretRef": {…}}` and is never returned (R-REPO-033). |
 
-Error codes on this page (`invalid_key`, `upstream_unavailable`, …) are carried in the error
+Error codes on this page (`key`, `upstream_unavailable`, …) are carried in the error
 envelope of [api-and-ui.md](api-and-ui.md) on `/api/v1` endpoints and in the error body the format
 page prescribes on package-protocol endpoints. Denials (401, 403, 404 for hidden resources) follow
 [R-AUTHZ-016](authorization.md). Examples use `https://quader.example.com` as the public base URL
@@ -75,7 +75,7 @@ Priority: **MVP** · Covers: REPO-001, REPO-002, REPO-016
 
 - Every repository MUST have exactly one class, `local`, `remote` or `virtual` (INV-5), and exactly
   one format from the format catalog (R-REPO-003). Class, format and key are fixed at creation, and the
-  project changes only through a move (R-REPO-060). An update that changes any of them MUST be refused with 422 `validation_failed` with `immutable` in `errors[]`; there is no class
+  project changes only through a move (R-REPO-060). An update that changes any of them MUST be refused with 422 `validation_failed` with `invalid_value`, reason `fixed_value`, in `errors[]`; there is no class
   conversion and no rename (rename is create, copy per [storage.md](storage.md), delete).
 - A local repository stores what clients deploy. A remote repository stores what it fetched from its
   single upstream (R-REPO-024). A virtual repository stores no content and answers through its
@@ -121,7 +121,7 @@ included, that its author never saw (R-REPO-023).
 Acceptance criteria:
 
 - `POST /api/v1/projects/web/repositories` with `{"key":"npm-local","class":"local","format":"npm"}` returns
-  201; a following `PATCH` with `{"format":"nuget"}` returns 422 `validation_failed` with `immutable` in `errors[]` at `/format`.
+  201; a following `PATCH` with `{"format":"nuget"}` returns 422 `validation_failed` with `invalid_value`, reason `fixed_value`, in `errors[]` at `/format`.
 - A create with `"class":"federated"` returns 422 `validation_failed` with `unsupported_class` in `errors[]`.
 - `curl -X PUT --data-binary @notes.txt -H "Authorization: Bearer $QUADER_TOKEN"
   https://quader.example.com/files/web/npm-local/notes.txt` returns 422 `not_a_package`.
@@ -138,7 +138,7 @@ Priority: **MVP** · Covers: REPO-004, REPO-005
   A key therefore starts and ends with a letter or digit and holds no `..`, no trailing `.` (trailing dots are
   stripped by some reverse proxies and Windows clients) and no mixed separator such as `.-`, `._` or `___`. Keys are unique within the project across
   all classes; two projects can each have a repository of the same key (`web/npm-remote`, `mobile/npm-remote`).
-  Violations answer 422 `validation_failed` with `invalid_key` in `errors[]`; a key taken in the project answers 409
+  Violations answer 422 `validation_failed` with `invalid_value`, reason `key`, in `errors[]`, or `out_of_range` for the length; a key taken in the project answers 409
   `already_exists`.
 - A key carries no project prefix: the project is part of the address, and no key or key prefix is reserved for a
   project. The keys of the built-in project `upstream` are the product's: the `id` of each upstream preset and the key of each
@@ -185,7 +185,7 @@ Priority: **MVP** · Covers: REPO-004, REPO-005
 Acceptance criteria:
 
 - Creating repositories with the keys `Npm`, `a`, `-x`, `a..b`, `x.` and `npm~cache` each returns
-  422 `validation_failed` with `invalid_key` in `errors[]`; `npm-local` and `a1` are accepted.
+  422 `validation_failed` with the reason `key` or `out_of_range` in `errors[]`; `npm-local` and `a1` are accepted.
 - With `web/npm-remote` in place, creating `npm-remote` in project `mobile` returns 201, and creating it again in `web`
   returns 409 `already_exists`.
 - Creating a repository with the key `batch-create` or `quick-setup` returns 422 `reserved_name`.
@@ -271,7 +271,7 @@ Acceptance criteria:
 
 - `curl -s https://quader.example.com/api/v1/formats` lists `npm` and `nuget`, each with the
   classes `local`, `remote` and `virtual`.
-- Creating a repository with `"format":"cobol"` returns 422 `validation_failed` with `unknown_format` in `errors[]`.
+- Creating a repository with `"format":"cobol"` returns 422 `validation_failed` with `unknown` in `errors[]`.
 
 ### R-REPO-004 · Configuration document and common settings
 Priority: **MVP** · Covers: REPO-010, REPO-016, REPO-017, REPO-028, RMT-030
@@ -301,10 +301,10 @@ read (R-REPO-010) and the object body of configuration as code
 | `vulnerabilities` | From M4b: scanning and download blocking of a local or remote repository of a format with the vulnerability adapter (`enabled`, `matchPublicAdvisories`, `blockMalicious`, `onMissingData`; no severity threshold, Q-VULN-20); `not_applicable` on virtual repositories and other formats | see owner | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-002 |
 | `malware` | `onlyChecked`: only checked artifacts are served from this repository, also while the installation's switch is off; on every class of every format; it only adds strictness ([malware-scanning.md](malware-scanning.md) R-MAL-020) | `{"onlyChecked": false}` | [malware-scanning.md](malware-scanning.md) |
 | `signatures` | `fetch`: a remote repository fetches the signatures of what it stores in the background ([signatures.md](signatures.md) R-SIG-026); `not_applicable` on local and virtual repositories. `onlyVerified` and `anchors`: only artifacts with a verified signature, optionally of the anchors named as `<scope>/<key>`, are served from this repository, on every class of every format but Debian (`not_applicable` there); switching it off and accepting more anchors are weakenings ([signatures.md](signatures.md) R-SIG-061) | `{"fetch": true, "onlyVerified": false, "anchors": []}` | [signatures.md](signatures.md) R-SIG-040, R-SIG-061 |
-| `npm`, `nuget`, … | Format settings, under a member named after the format. The service validates it against the JSON Schema the format registers (`GET /api/v1/formats` serves it as `settingsSchema`), reports a violation as 422 `validation_failed` at `/<format>/<member>` (`invalid_value`), and answers `not_applicable` for a setting of another class and for the member of another format (Q-ARCH-229, Q-REPO-122). Built: `npm`; `nuget` joins with its format | see owner | format page |
+| `npm`, `nuget`, … | Format settings, under a member named after the format. The service validates it against the JSON Schema the format registers (`GET /api/v1/formats` serves it as `settingsSchema`), reports a violation as 422 `validation_failed` at `/<format>/<member>` (`invalid_value` with the reason of the rule), and answers `invalid_value` with the reason `not_for_kind` for a setting of another class and for the member of another format (Q-ARCH-229, Q-REPO-122). Built: `npm`; `nuget` joins with its format | see owner | format page |
 
 - A class section that does not match the class (for example `virtual` on a local repository)
-  answers 422 `validation_failed` with `not_applicable` in `errors[]`.
+  answers 422 `validation_failed` with `invalid_value` with the reason `not_for_kind` in `errors[]`.
 - Pin rules, namespace claims, extra hosts and upstream credentials are generic members of this
   page (`virtual.pinning`, the claims API, `remote.extraHosts`, `remote.authMode`,
   `remote.username`, `remote.password`) for every format (Q-REPO-5). A format section MUST NOT
@@ -404,7 +404,7 @@ Priority: **MVP** · Covers: REPO-012, REPO-046, REPO-047
   code in the format plug-in, not configuration: it defines the canonical path scheme and derives
   module information (package name, version, file role) from a canonical path.
 - The `layout` member is read-only and equals the format's layout. A create that names another
-  layout answers 422 `validation_failed` with `unsupported_layout` in `errors[]`.
+  layout answers 422 `validation_failed` with `not_one_of` in `errors[]`.
 - Module information MUST be recorded on items (the package and version rows of
   [storage.md](storage.md)), because the package view, cleanup and latest-version resolution need
   it.
@@ -416,7 +416,7 @@ Priority: **MVP** · Covers: REPO-012, REPO-046, REPO-047
 Acceptance criteria:
 
 - `GET /api/v1/projects/web/repositories/nuget-local` returns `"layout":"nuget"`; a create with
-  `"layout":"maven-2"` for an npm repository returns 422 `validation_failed` with `unsupported_layout` in `errors[]`.
+  `"layout":"maven-2"` for an npm repository returns 422 `validation_failed` with `not_one_of` in `errors[]`.
 - After `npm publish` of `@acme/util@1.4.0`, the tarball item belongs to package `@acme/util`,
   version `1.4.0`.
 
@@ -471,28 +471,28 @@ every violation (JSON pointer, code, message) in one 422 response. Malformed JSO
 members answer 400 `malformed_request`: a configuration API that silently drops a misspelt setting
 leaves the operator believing it is in effect.
 
-| Rule | Code |
+| Rule | Rule in `errors[]` (R-API-009) |
 |---|---|
-| Key syntax (R-REPO-002) | `invalid_key` |
-| An Owner's `secretRef` other than the stored one (an Owner without `repositories:write-config`), or a stored credential kept while where it goes changes, for every writer (R-REPO-033, Q-REPO-127, Q-REPO-503) | `secret_value_required`, also the top-level code |
-| An Owner's `outboundProxy.mode` (an Owner without `repositories:write-config`) other than `default` or `sourceNetwork`, unless stored and kept with the url and the extra hosts (Q-REPO-128) | `outbound_path_restricted`, also the top-level code |
-| Key is a reserved name (R-REPO-002) | `reserved_name` |
+| Key syntax (R-REPO-002) | `invalid_value`, reason `key`; `out_of_range` for the length |
+| An Owner's `secretRef` other than the stored one (an Owner without `repositories:write-config`), or a stored credential kept while where it goes changes, for every writer (R-REPO-033, Q-REPO-127, Q-REPO-503) | reason `value_needed`, `secret_value_required` at the top |
+| An Owner's `outboundProxy.mode` (an Owner without `repositories:write-config`) other than `default` or `sourceNetwork`, unless stored and kept with the url and the extra hosts (Q-REPO-128) | reason `admin_only`, `outbound_path_restricted` at the top |
+| Key is a reserved name (R-REPO-002) | reason `reserved`, `reserved_name` at the top |
 | Key taken in the project, also by a repository being deleted | `already_exists` (409) |
-| Class or format unknown, or the format does not support the class | `unsupported_class`, `unknown_format` |
-| Class, format or key changed on update | `immutable` |
-| Pattern syntax or limits (R-REPO-005); claim or pin-rule pattern outside the forms R-REPO-023 admits | `invalid_pattern` |
-| Member missing from the virtual repository's project, written with a `/` other than `upstream/<key>` of a preset repository of the project `upstream` that is not retired (R-REPO-071), being deleted, of another format, duplicated, a key of the own project beside `upstream/<the same key>` (Q-REPO-401), or the virtual repository itself | `invalid_member` |
-| A member of a repository of the project `upstream` that the product manages or a dedicated operation owns (R-REPO-069) | `managed_by_product` |
-| Nesting cycle or depth over the limit (R-REPO-018) | `virtual_cycle`, `virtual_too_deep` |
-| Deploy target not a local repository in the effective member list (R-REPO-021), or written with a `/` | `invalid_deploy_target` |
-| Pin rule member not in the effective member list (R-REPO-023) | `invalid_pin_member` |
-| Upstream URL not absolute `http`/`https`, or carrying user info, a query or a fragment (R-REPO-024, Q-REPO-195) | `invalid_upstream_url` |
+| Class or format unknown, or the format does not support the class | reason `unsupported_class`; `unknown` at `/format` |
+| Class, format or key changed on update | reason `fixed_value` |
+| Pattern syntax or limits (R-REPO-005); claim or pin-rule pattern outside the forms R-REPO-023 admits | reason `pattern` |
+| Member missing from the virtual repository's project, written with a `/` other than `upstream/<key>` of a preset repository of the project `upstream` that is not retired (R-REPO-071), being deleted, of another format, duplicated, a key of the own project beside `upstream/<the same key>` (Q-REPO-401), or the virtual repository itself | reason `unknown`, `other_format`, `system_only`, `key` (a qualified name), `needs_other` (a Debian remote without keys); `duplicate` |
+| A member of a repository of the project `upstream` that the product manages or a dedicated operation owns (R-REPO-069) | reason `managed` |
+| Nesting cycle or depth over the limit (R-REPO-018) | reason `nesting`, `virtual_cycle` or `virtual_too_deep` at the top |
+| Deploy target not a local repository in the effective member list (R-REPO-021), or written with a `/` | reason `deploy_target` |
+| Pin rule member not in the effective member list (R-REPO-023) | reason `unknown` |
+| Upstream URL not absolute `http`/`https`, or carrying user info, a query or a fragment (R-REPO-024, Q-REPO-195) | reason `url`, `url_no_userinfo` for user info, a query or a fragment; `out_of_range` for the length |
 | Numeric setting outside its range (R-REPO-024 and others) | `out_of_range` |
-| `remote.sourceNetwork` not a CIDR prefix (R-REPO-024) | `invalid_source_network` |
-| Referenced client certificate or outbound proxy missing, or a key of `npm.externalDependencies` that names no generic remote of the project ([Q-NPM-112](formats/npm.md#q-npm-112--a-key-is-checked-when-it-is-written-and-again-when-a-document-is-served)) | `unknown_reference` |
-| Secret field with both `value` and `secretRef`, or a `secretRef` outside the rules of R-OPS-029 | `invalid_secret` |
-| Custom header name or value invalid (R-REPO-036) | `invalid_header` |
-| Member not applicable to class or format | `not_applicable` |
+| `remote.sourceNetwork` not a CIDR prefix (R-REPO-024) | reason `network` |
+| Referenced client certificate or outbound proxy missing, or a key of `npm.externalDependencies` that names no generic remote of the project ([Q-NPM-112](formats/npm.md#q-npm-112--a-key-is-checked-when-it-is-written-and-again-when-a-document-is-served)) | reason `unknown` |
+| Secret field with both `value` and `secretRef`, or a `secretRef` outside the rules of R-OPS-029 | reason `secret` |
+| Custom header name or value invalid (R-REPO-036) | reasons `syntax`, `header_value`, `reserved`; `duplicate` |
+| Member not applicable to class or format | reason `not_for_kind` |
 
 Warnings do not block a save; they are returned in a `warnings` list, for example
 `dependency_confusion_unprotected` (R-REPO-023), `claim_overlaps` (R-REPO-023),
@@ -502,9 +502,9 @@ Warnings do not block a save; they are returned in a `warnings` list, for exampl
 Acceptance criteria:
 
 - A create of a virtual npm repository whose members are a NuGet repository and a missing key
-  returns one 422 response with two `invalid_member` entries.
+  returns one 422 response with two entries, the reasons `other_format` and `unknown`.
 - A create with `"remote":{"url":"https://user:pw@registry.example.com/"}` returns 422
-  `invalid_upstream_url`.
+  with the reason `url_no_userinfo` at `/remote/url`.
 - A create with the misspelt member `"excludePattern"` returns 400 `malformed_request`.
 
 ### R-REPO-009 · Create a repository
@@ -527,7 +527,7 @@ Priority: **MVP** · Covers: REPO-053, RMT-002, API-052
   local repository, [formats/terraform.md](formats/terraform.md) R-TF-008,
   [Q-REPO-520](#q-repo-520--a-local-terraform-repository-gets-its-signing-key-from-the-creation-hook-and-only-a-local-one)).
 - The repository belongs to the project of the path from the transaction that creates it; a `project` member in the
-  body that names another project answers 422 `validation_failed` with `immutable` at `/project`. A virtual repository's
+  body that names another project answers 422 `validation_failed` with the reason `fixed_value` at `/project`. A virtual repository's
   members are bare keys of the same project or `upstream/<key>` (R-REPO-017, R-REPO-071), its deploy target a bare key of the
   same project (R-REPO-021).
 - A create in the project `upstream` answers 409 `managed_by_product`: its repositories are the product's (R-REPO-066,
@@ -578,7 +578,7 @@ Priority: **MVP** · Covers: UI-031, REPO-010
   - `registryPresets` is, for the class `remote`, the installation's registry presets of the format in the administrator's order, each
     `{"displayName", "url", "extraHosts"}` (R-REPO-076); `[]` for another class or a format without any.
 - Permission: that of a create (`repositories:write-config`, or Owner of the project); `404` for an unknown project; the `422
-  validation_failed` of a create for an unknown format (`unknown_format` at `/format`) or a class the format lacks
+  validation_failed` of a create for an unknown format (`unknown` at `/format`) or a class the format lacks
   (`unsupported_class` at `/class`). It writes nothing and records no audit event, and it answers during maintenance.
 - Built by `repository.Service.Defaults` ([defaults.go](../../internal/repository/defaults.go)): the create's validation and
   level resolution on the bare document, rendered through the read path of a stored row, without the insert, the secrets, the
@@ -1205,8 +1205,8 @@ Priority: **MVP** · Covers: REPO-033
   [authorization.md](authorization.md) R-AUTHZ-004), and repositories of the built-in project `upstream`, named `upstream/<key>`
   (owner, 2026-11-20, [Q-REPO-371](#q-repo-371--a-virtual-repository-lists-repositories-of-its-own-project-and-of-upstream));
   the deploy target is a repository of the own project. A key that names no repository of the project, or a value with a `/`
-  other than `upstream/<key>` of a preset repository that is not retired, answers 422 `validation_failed` with `invalid_member`
-  (`invalid_deploy_target` for any `/` in the deploy target). No other repository is shared across projects
+  other than `upstream/<key>` of a preset repository that is not retired, answers 422 `validation_failed` with `unknown` (a qualified name: `key`)
+  (`deploy_target` for any `/` in the deploy target). No other repository is shared across projects
   ([Q-AUTHZ-206](authorization.md#q-authz-206--every-repository-belongs-to-exactly-one-project), amended on 2026-11-20,
   [Q-REPO-212](#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)): a project that needs a
   public registry lists the central repository of `upstream`, or keeps a remote repository of its own, and the blob store keeps a
@@ -1217,10 +1217,10 @@ Priority: **MVP** · Covers: REPO-033
   `/files/{project}/{key}/` (generic), which takes local and remote members of every format, each decided by its own format
   ([Q-REPO-543](#q-repo-543--a-virtual-repository-of-a-format-whose-protocol-is-files-takes-members-of-every-format-each-decided-by-its-own);
   built: `AnyFormatMembers` and `checkMember` of [members.go](../../internal/repository/members.go)). Such a virtual repository has no pin
-  rules: `virtual.pinning` with a rule answers 422 `validation_failed` with `not_applicable` at `/virtual/pinning`. The Debian check of a
+  rules: `virtual.pinning` with a rule answers 422 `validation_failed` with `invalid_value` with the reason `not_for_kind` at `/virtual/pinning`. The Debian check of a
   remote member's upstream keys applies to the members of a Debian virtual repository alone. A virtual member is of the virtual
   repository's own format in every format, the generic one included (R-REPO-018); one of another format answers 422
-  `validation_failed` with `invalid_member` in `errors[]`.
+  `validation_failed` with `other_format` in `errors[]`.
 - Members and their order can change without touching client configuration; a change takes effect
   on all replicas within 2 seconds and drops the repository's merged-metadata cache (R-REPO-020).
   A member taken out records `repository.narrowed`, and a restore takes it out again or, where its claims would leave effect
@@ -1576,7 +1576,7 @@ Priority: **MVP** · Covers: REPO-038
   marks; a registry token carries `push` for such a caller, so the push reaches the 405 (`Grantor.allowed` of
   [grantor.go](../../internal/api/registry/grantor.go)).
 - An update that removes the target from the members without changing the target answers 422
-  `invalid_deploy_target`.
+  `deploy_target`.
 
 Acceptance criteria:
 
@@ -1606,7 +1606,7 @@ Priority: **P1** · Covers: REPO-018, RMT-037
   container format page MUST define how priority interacts with tag resolution before it declares
   the capability.
 - `priorityMember: true` on a virtual repository, or on a repository whose format lacks the
-  capability, answers 422 `validation_failed` with `not_applicable` in `errors[]`.
+  capability, answers 422 `validation_failed` with `invalid_value` with the reason `not_for_kind` in `errors[]`.
 
 Acceptance criteria:
 
@@ -1688,7 +1688,7 @@ patterns.
   the name is claimed for them. The claim keeps everything it does for resolution. The owners are
   those of R-AUTHZ-018's table, at most 100; a new reservation needs one, a stored one may be written
   with `[]` and stays closed, as one whose last owner was deleted does. A new reservation needs
-  `packageOwnership: enforce` (422 `not_applicable` at `/claims/<i>/reservation` otherwise); switching
+  `packageOwnership: enforce` (422 with the reason `not_for_kind` at `/claims/<i>/reservation` otherwise); switching
   ownership off answers the warning `reservations_inert` and keeps them, decided by nothing until it is
   switched on again, and they may still be written with the other claims. A new reservation over names
   that already have other owners answers the warning `reservation_names_owned` with their count; they
@@ -1821,8 +1821,8 @@ API:
   ([api-and-ui.md](api-and-ui.md) R-API-012, Q-API-2), with `If-Match: *` as the deliberate blind
   write. A 412 after an automatic claim was added means: read again, then write. The claims are listed sorted
   by pattern in byte order; a write that changes nothing keeps `claims_version`. A pattern outside the two
-  forms is 422 `validation_failed` with `invalid_pattern` at `/claims/<i>/pattern`; a repository that cannot
-  hold claims (not local, or a format without them) answers 422 with `not_applicable` at `/claims`.
+  forms is 422 `validation_failed` with the reason `pattern` at `/claims/<i>/pattern`; a repository that cannot
+  hold claims (not local, or a format without them) answers 422 with the reason `not_for_kind` at `/claims`.
 
 Configuration:
 
@@ -1868,7 +1868,7 @@ Acceptance criteria (counting stub upstream behind `npm-remote` and `nuget-remot
   `team-mobile` with `deploy` gets `E403` `name_reserved` on `npm publish` of `@acme/new`, a member of
   `team-web` publishes it, and its owners read back `group:team-web` with the reason `reserved`
   ([authorization.md](authorization.md) R-AUTHZ-018). `PUT …/claims` with the owner `user:ghost` answers
-  422 `unknown_principal` at `/claims/0/reservation/owners/0`.
+  422 `validation_failed` with the reason `unknown` at `/claims/0/reservation/owners/0`.
 
 ### R-REPO-048 · Shadowing check on the first publish of a name
 Priority: **MVP** · Covers: BEYOND-028
@@ -2407,7 +2407,7 @@ on and off, sets its level, may set its address and an account (owner), and may 
   `/account/password` unless the body carries `account` (a new one, or `null` to remove it); the rule binds every caller here,
   holders of `repositories:write-config` included, because the account was entered for the product's hosts.
 - **The account**: `authMode`, `username` and `password` of R-REPO-033, the password as a value only: a `secretRef` is refused with 422
-  `secret_value_required` at `/password/secretRef` (`/account/password/secretRef` in the address's body), since an account read from
+  `secret_value_required`, the reason `value_needed` at `/password/secretRef` (`/account/password/secretRef` in the address's body), since an account read from
   files is the configuration's (R-REPO-077, [Q-REPO-487](#q-repo-487--the-account-operation-of-a-well-known-repository-takes-a-value-only)); never returned (`{"set": true}`). While the configuration declares
   the account, the account's operations and an address that moves its hosts answer 409 `managed_by_config` (R-REPO-077).
 - **Every address and account write** raises `config_version`, records `repository.updated` (secrets as fingerprints), invalidates
@@ -2418,8 +2418,8 @@ on and off, sets its level, may set its address and an account (owner), and may 
 Acceptance criteria (integration area `upstream`, about 4 s):
 
 - `PATCH /api/v1/projects/upstream/repositories/npmjs` with `{"excludePatterns": ["@evil/*"]}` answers 200 and records
-  `repository.narrowed`; with `{"remote": {"url": "https://registry.example.com/"}}` it answers 422 with `managed_by_product` at
-  `/remote/url`; with `{"remote": {"mode": "mirror"}}` 422 with `managed_by_product` at `/remote/mode`; `PUT` of the document answers
+  `repository.narrowed`; with `{"remote": {"url": "https://registry.example.com/"}}` it answers 422 with the reason `managed` at
+  `/remote/url`; with `{"remote": {"mode": "mirror"}}` 422 with the reason `managed` at `/remote/mode`; `PUT` of the document answers
   409 `managed_by_product`.
 - `DELETE /api/v1/projects/upstream/repositories/npmjs`, `POST …/npmjs/move` with `{"project": "web"}` and `POST
   /api/v1/projects/upstream/repositories` each answer 409 `managed_by_product` and change nothing.
@@ -2453,7 +2453,7 @@ off unless an administrator wants it; there is no second way that falls back to 
 - **Only for the scanner** ([Q-REPO-380](#q-repo-380--scanner-trivy-answers-no-client-and-is-in-use-while-the-image-scanning-reads-through-it)):
   every protocol request addressed to it (`/v2/upstream/scanner-trivy/…`, `/files/upstream/scanner-trivy/…`, a host bound to it)
   answers 404 as for a repository that does not exist, for every caller, administrators included; it is never a member of a virtual
-  repository (422 `invalid_member`, R-REPO-071). The management API reads its document, its state and its cached items as for any
+  repository (422 `other_format`, R-REPO-071). The management API reads its document, its state and its cached items as for any
   repository (`repositories:read-config`, `content:metadata-read`).
 - **The contract the image scanning relies on** ([vulnerability-scanning.md](vulnerability-scanning.md) specifies the reading): a
   repository `upstream/scanner-trivy` of the format `oci` and the class `remote` exists in every installation, and system work
@@ -2576,12 +2576,12 @@ a virtual repository may list repositories of its own project and of `upstream`,
   `upstream/<key>`; a document reads them back as written, `effectiveMembers` included. A deploy target stays a bare key of the own
   project (a well-known repository is a remote, R-REPO-021).
 - **Validation** (R-REPO-008): `upstream/<key>` names a preset repository of the virtual repository's format that is not `retired`;
-  otherwise 422 `invalid_member` with a message that says which rule failed ("no repository of the project upstream", "another
+  otherwise 422 with the reason of the rule that failed (`unknown`, `other_format`, `system_only`) and a message that says it ("no repository of the project upstream", "another
   format", "no longer offered by Quader", "used by Quader only" for a system repository). `<project>/<key>` of any other project, the
-  own project written qualified, and a bare key that names no repository of the own project answer 422 `invalid_member` as before. A
+  own project written qualified, and a bare key that names no repository of the own project answer 422 `key` (a qualified name) or `unknown` (a bare key). A
   member that is not `active` is accepted with the warning `member_inactive`, which names it and its state, so a team lists
   `upstream/npmjs` before an administrator switches it on. A key of the own project and `upstream/<the same key>` in one member list
-  answer 422 `invalid_member` at the later one: the formats name a member by its key in what they hand to a client
+  answer 422 `duplicate` at the later one: the formats name a member by its key in what they hand to a client
   ([Q-REPO-401](#q-repo-401--a-key-of-the-own-project-and-the-same-key-in-upstream-are-not-both-members)).
 - **Storage**: the rows of `virtual_members` and `virtual_pin_members` hold the member's ID, as for a member of the own project; the
   same-project guard admits the built-in project's repositories in those two tables (R-REPO-066). A write locks a member of
@@ -2607,7 +2607,7 @@ Acceptance criteria (unit, `internal/repository`, table tests under 1 s; integra
 - In project `web`, a create of the virtual npm repository `npm-all` with `members: ["npm-local", "upstream/npmjs"]` answers 201
   with the warning `member_inactive` naming `upstream/npmjs` and `not-switched-on`, and reads back the same list.
 - `upstream/docker-hub` (another format), `upstream/nope`, `upstream/scanner-trivy`, `mobile/npm-local` and `web/npm-local` each
-  answer 422 `invalid_member` at their pointer; a retired `upstream/galaxy` in a new Ansible virtual repository answers 422, and an
+  answer 422 `unknown` at their pointer; a retired `upstream/galaxy` in a new Ansible virtual repository answers 422, and an
   existing member that became retired stays.
 - A direct `INSERT` into `virtual_members` of a member of project `mobile` fails with AI006; one of `upstream/npmjs` passes; one
   into `virtual_deploy_targets` naming `upstream/npmjs` fails with AI006.
@@ -2683,7 +2683,7 @@ in the OpenAPI document under the tag `upstream`, listed in [api-and-ui.md](api-
 | `setAllUpstreamRepositoriesVisibility` | `POST /api/v1/upstream-repositories/set-visibility` | `{"level": …}` | 200 `{"items": [...], "bulkId"}`: of the preset repositories that are not retired, the ones whose level it changed (Q-API-361) | the refusals of R-AUTHZ-038 |
 | `setUpstreamRepositoryAddress` | `PUT /api/v1/upstream-repositories/{key}/address` | `{"url", "extraHosts", "upstreamKeys", "account"}`, `If-Match`; `?termsAccepted=<version>` | 200 the item | 404; 409 `managed_by_config` (a declared account: a body with `account`, or an address that moves its hosts, R-REPO-077); 412; 422 (R-REPO-008, `secret_value_required`, `not_applicable` for `upstreamKeys` of another format, `upstream_terms_required` for a switched-on repository moved onto a host with terms, R-REPO-062); 428 |
 | `resetUpstreamRepositoryAddress` | `DELETE /api/v1/upstream-repositories/{key}/address` | `If-Match`; `?termsAccepted=<version>` | 200 the item | 404; 409 `managed_by_config` (a declared account: `removeAccount=true`, or a reset that moves its hosts); 412; 422 `secret_value_required` (the product's hosts differ from the override's while an account is stored: the reset carries `?removeAccount=true`), `upstream_terms_required` (R-REPO-062); 428 |
-| `setUpstreamRepositoryAccount` | `PUT /api/v1/upstream-repositories/{key}/account` | `{"authMode", "username", "password"}`, `If-Match`; the password a value | 200 the item | 404; 409 `managed_by_config` (a declared account); 412; 422 (`invalid_secret`, R-REPO-033; `secret_value_required` at `/password/secretRef`, Q-REPO-487); 428 |
+| `setUpstreamRepositoryAccount` | `PUT /api/v1/upstream-repositories/{key}/account` | `{"authMode", "username", "password"}`, `If-Match`; the password a value | 200 the item | 404; 409 `managed_by_config` (a declared account); 412; 422 (`secret`, R-REPO-033; `secret_value_required` at `/password/secretRef`, Q-REPO-487); 428 |
 | `removeUpstreamRepositoryAccount` | `DELETE /api/v1/upstream-repositories/{key}/account` | `If-Match` | 200 the item | 404; 409 `managed_by_config` (a declared account); 412; 428 |
 | `setUpstreamRepositoryClients` | `PUT /api/v1/upstream-repositories/{key}/clients` | `{"enabled": true \| false, "level": "public" \| "internal" \| "private"}` (`level` only with `enabled: true`, default `public`) | 200 the item, with `warnings` (`public_not_allowed_lowered`) | 404; 409 `managed_by_product` (a repository whose declaration lets no client in); the refusals of R-AUTHZ-038 for the level; 401 `reauthentication_required` when switching on without a recent sign-in |
 
@@ -2885,7 +2885,7 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
   settings page's closed section **Download limits** ([api-and-ui.md](api-and-ui.md) R-UI-180).
 - `url` is stored normalized (scheme and host lower case, default port removed, an empty path as
   `/`). An omitted `url` takes the format's default preset (R-REPO-062); a format without presets makes it required
-  (422 `invalid_upstream_url`). The upstream request for a canonical path is derived from it by the
+  (422 `url_no_userinfo`). The upstream request for a canonical path is derived from it by the
   format plug-in. A plain `http` URL is accepted with the warning `plain_http_upstream`. A URL that
   points at a denied address is accepted too: the refusal is `egress_denied` at the first request
   (R-REPO-038).
@@ -2893,7 +2893,7 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
   request omitted it, and a read returns exactly that. `password` reads `null`, `{"set": true}` or its
   reference (R-REPO-033); `sourceNetwork` reads as the network (`10.99.0.77/24` is stored as
   `10.99.0.0/24`).
-- `cache.storeArtifacts: false` (R-REPO-044) is refused with 422 `not_applicable` at `/remote/cache/storeArtifacts` for a format
+- `cache.storeArtifacts: false` (R-REPO-044) is refused with 422 and the reason `not_for_kind` at `/remote/cache/storeArtifacts` for a format
   that does not declare pass-through, a mirror, and a repository whose own malware or signature gate needs the stored copy
   ([Q-REPO-595](#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)) or whose images
   `vulnerabilities.onMissingData: block` holds until they are scanned
@@ -2912,7 +2912,7 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
     share (R-REPO-029); it is logged at most once per minute and repository and counted in
     `quader_remote_source_network_unavailable_total{repo}` (R-REPO-047). There is no fallback to the
     kernel's choice, which could leave through an interface the upstream's firewall rejects.
-  - A value that is not a CIDR prefix answers 422 `invalid_source_network`. A prefix that holds a
+  - A value that is not a CIDR prefix answers 422 `network`. A prefix that holds a
     single address (`/32`, `/128`) is stored with the warning `source_network_single_address`,
     because it can fit one pod only.
   - The enumeration happens when the client is built and on the first dial after the last one is 60 s old;
@@ -3033,7 +3033,7 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   missing project or key and 400 `not_applicable` for a local or virtual repository. `POST
   /api/v1/projects/{projectKey}/upstream-tests` checks
   the section like a create (422 with every violation, 400 for a misspelt member); a secret value in
-  it is used for the probe and stored nowhere; `{"set": true}` is 422 `invalid_secret`, because it
+  it is used for the probe and stored nowhere; `{"set": true}` is 422 `secret`, because it
   refers to a stored value.
 - An Owner's saved test reads the repository by project and key from PostgreSQL again: a repository that moved out of
   the project after the step decided answers 404 and is not contacted, as a replace, a patch and a delete do. The
@@ -3055,7 +3055,7 @@ Acceptance criteria:
   the remote has `"sourceNetwork": "10.99.0.0/24"`: the stub records requests from both addresses
   and from no other. A third replica without such an interface answers 502
   `source_network_unavailable`, and the circuit stays closed on all three.
-- `"sourceNetwork": "10.99.0.11"` returns 422 `invalid_source_network`; `"10.99.0.11/32"` is stored
+- `"sourceNetwork": "10.99.0.11"` returns 422 `network`; `"10.99.0.11/32"` is stored
   with the warning `source_network_single_address`.
 - A create with `"url": "http://registry.internal.example/"` is saved with the warning
   `plain_http_upstream`; `"clientCertificate": "mtls"` returns 422 `not_applicable`.
@@ -3285,11 +3285,11 @@ token service again.
 
 - **A preset** is `format`, `displayName`, `url` and `extraHosts`, and nothing else
   ([Q-REPO-417](#q-repo-417--a-registry-preset-holds-a-name-an-address-and-its-hosts-and-no-credential)):
-  - `format`: a registered format with the remote class (`unknown_format`, `unsupported_class` otherwise). A format without the remote
+  - `format`: a registered format with the remote class (`unknown`, `unsupported_class` otherwise). A format without the remote
     class has no presets.
   - `displayName`: the button's label, shown as typed and not translated; 1 to 64 characters after trimming, no bidirectional
     control ([architecture.md](architecture.md) R-ARCH-005), unique among the format's presets compared without case (`invalid_value`).
-  - `url`: an upstream URL of R-REPO-024, checked and stored as R-REPO-024 normalizes it (`invalid_upstream_url` with its reason);
+  - `url`: an upstream URL of R-REPO-024, checked and stored as R-REPO-024 normalizes it (`url_no_userinfo` with its reason);
     unique among the format's presets, and none of the format's upstream presets of R-REPO-062 (`invalid_value`: that registry has
     its button already).
   - `extraHosts`: the further hosts of R-REPO-024 (`pattern`, `sendCredentials`), at most 20, each pattern once, stored in lower case
@@ -4290,7 +4290,7 @@ Priority: **MVP** · Covers: RMT-005, RMT-006, IAM-045
     it goes only to a host equal to `<domain>` or below it on a label boundary (`partner.example` holds
     `registry.partner.example`, never `evilpartner.example`; an IP address as the folder holds only
     itself). The save and the unsaved test refuse a reference whose domain does not hold the upstream's
-    host or every host an `extraHosts` pattern with `sendCredentials` can match (422 `invalid_secret` at
+    host or every host an `extraHosts` pattern with `sendCredentials` can match (422 `secret` at
     `/remote/password/secretRef`, naming the reference, the host and the rule); every hop that would carry
     it to another host, a redirect included, is not sent (502 `upstream_secret_unavailable`, naming the
     host). A sensitive header value and a client certificate's key go where the password goes and are bound
@@ -4325,7 +4325,7 @@ Priority: **MVP** · Covers: RMT-005, RMT-006, IAM-045
   `{"set": true}` for sealed values and the reference itself for references. Clients that re-submit a
   document they read therefore cannot blank or leak a secret: `{"set": true}` keeps the stored value,
   an omitted or `null` secret removes it, and `{"set": true}` for a repository that has no stored
-  value is 422 `invalid_secret` (Q-REPO-88). A new value reads like the old one, so a write that
+  value is 422 `secret` (Q-REPO-88). A new value reads like the old one, so a write that
   carries one moves `config_version` all the same: the clients built with the old value are replaced
   and the `ETag` changes.
 - **Sealing** (Q-REPO-1). Inline values MUST be sealed with the one stored-secret mechanism of
@@ -4376,9 +4376,9 @@ Acceptance criteria:
 - A `pg_dump` of the database contains no plaintext of the configured token.
 - Copying the `sealed` value of `npm-partner`'s `/remote/password` row into the row of another
   repository makes that repository's fetches fail with 502 `upstream_secret_unavailable`.
-- `{"secretRef": {"file": "../db-password"}}` and `{"secretRef": {"file": "partner-token"}}` are refused with 422 `invalid_secret`.
+- `{"secretRef": {"file": "../db-password"}}` and `{"secretRef": {"file": "partner-token"}}` are refused with 422 `secret`.
 - With the upstream `https://evilpartner.example/`, `{"secretRef": {"file": "partner.example/token"}}` is refused with 422
-  `invalid_secret` naming the reference, the host and the rule; with `https://registry.partner.example/` it is saved, and a redirect
+  `secret` naming the reference, the host and the rule; with `https://registry.partner.example/` it is saved, and a redirect
   with `forwardAuthOnRedirect` to a host outside `partner.example` fails with 502 `upstream_secret_unavailable` and that host receives
   nothing.
 - With `authMode: bearer`, the stub records `Authorization: Bearer <token>` and no Basic header.
@@ -4583,7 +4583,7 @@ Built: the table, the API, the per-request choice in the outbound factory and th
   request directly. Because the default is resolved per request, changing it affects every repository in `default` mode at once
   and never rewrites stored configurations; every replica reads the table again within the 2 s of a change area
   (`outbound_proxies`).
-- A remote's `named` proxy must exist: the repository's write answers `422 unknown_reference` at `/remote/outboundProxy/name`
+- A remote's `named` proxy must exist: the repository's write answers `422 unknown` at `/remote/outboundProxy/name`
   otherwise, and holds the proxy's row until it commits. The upstream test answers the proxy it went through (`outboundProxy`).
 - The target is checked by the address rules of R-REPO-038 before the request goes to the proxy, and the proxy's own address
   is checked like every other; a remote that refuses private addresses still reaches a proxy an administrator set on one.
@@ -4884,7 +4884,7 @@ Priority: **MVP** · Covers: RMT-022
 | `integrity.checksumPolicy` | Behavior |
 |---|---|
 | `verify-if-available` (default) | A mismatch refuses the artifact. Without an announced digest the computed digests are recorded and the artifact is accepted. |
-| `require` | Also refuses an artifact without an announced SHA-256 or stronger digest. A format whose upstream announces none for some of its artifacts (NuGet before R-NUGET-029; Hugging Face, whose files in git carry a SHA-1 alone, [Q-HF-34](formats/huggingface.md#q-hf-34--checksumpolicy-require-is-not-applicable-to-the-format); Maven, whose upstreams announce a `.sha1`, [Q-MVN-32](formats/maven.md#q-mvn-32--checksumpolicy-require-is-not-applicable-to-the-format); Alpine, whose index names a package's identity, [Q-APK-78](formats/alpine.md#q-apk-78--a-remote-holds-every-package-to-its-index-whatever-the-checksum-policy); CRAN, whose index names an `MD5sum` alone, [R-CRAN-017](formats/cran.md#r-cran-017--remote-every-file-is-checked-against-its-entry)) declares the policy unsupported in the catalog (`ChecksumRequireUnsupported`); creating or updating a remote repository of it with `require` answers 422 `not_applicable` at `/remote/integrity/checksumPolicy` (Q-ARCH-269). A format whose own fill check binds every artifact to digests it records from a source other than the upstream's answers (Go: the `h1:` hashes of its checksum database, [Q-GO-32](formats/go.md#q-go-32--require-is-the-go-formats-own-the-engine-leaves-it-to-the-checksum-database)) declares `ChecksumFormatChecked`: the engine leaves `require` to that check, which refuses what its source does not announce. Kit check 28 fails a format with neither fact whose gate announces a planned file no SHA-256 or stronger ([Q-ARCH-1389](architecture.md#q-arch-1389--check-28-holds-a-format-that-admits-require-to-a-sha-256-for-each-planned-file)). |
+| `require` | Also refuses an artifact without an announced SHA-256 or stronger digest. A format whose upstream announces none for some of its artifacts (NuGet before R-NUGET-029; Hugging Face, whose files in git carry a SHA-1 alone, [Q-HF-34](formats/huggingface.md#q-hf-34--checksumpolicy-require-is-not-applicable-to-the-format); Maven, whose upstreams announce a `.sha1`, [Q-MVN-32](formats/maven.md#q-mvn-32--checksumpolicy-require-is-not-applicable-to-the-format); Alpine, whose index names a package's identity, [Q-APK-78](formats/alpine.md#q-apk-78--a-remote-holds-every-package-to-its-index-whatever-the-checksum-policy); CRAN, whose index names an `MD5sum` alone, [R-CRAN-017](formats/cran.md#r-cran-017--remote-every-file-is-checked-against-its-entry)) declares the policy unsupported in the catalog (`ChecksumRequireUnsupported`); creating or updating a remote repository of it with `require` answers 422 with the reason `not_for_kind` at `/remote/integrity/checksumPolicy` (Q-ARCH-269). A format whose own fill check binds every artifact to digests it records from a source other than the upstream's answers (Go: the `h1:` hashes of its checksum database, [Q-GO-32](formats/go.md#q-go-32--require-is-the-go-formats-own-the-engine-leaves-it-to-the-checksum-database)) declares `ChecksumFormatChecked`: the engine leaves `require` to that check, which refuses what its source does not announce. Kit check 28 fails a format with neither fact whose gate announces a planned file no SHA-256 or stronger ([Q-ARCH-1389](architecture.md#q-arch-1389--check-28-holds-a-format-that-admits-require-to-a-sha-256-for-each-planned-file)). |
 | `ignore` | Announced digests are not compared. |
 | `pass-through` | As `ignore`; for formats with separate checksum files, the upstream's checksum files are served unchanged. |
 
@@ -5143,7 +5143,7 @@ in the section **Cache** of a remote's settings ([api-and-ui.md](api-and-ui.md) 
   offline modes apply; uncached artifacts are unavailable while the upstream cannot be asked.
 - Artifact requests are not collapsed across clients (nothing is shared afterwards), and no items are
   created, so browsing, properties, copy and cleanup do not apply to them.
-- A format whose plug-in requires stored artifacts refuses the setting with 422 `validation_failed` with `not_applicable` in `errors[]`;
+- A format whose plug-in requires stored artifacts refuses the setting with 422 `validation_failed` with `invalid_value` with the reason `not_for_kind` in `errors[]`;
   so do a mirror and a repository whose own malware or signature gate needs the stored copy
   ([Q-REPO-595](#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)), a remote of images
   whose `vulnerabilities.onMissingData` is `block`
@@ -5640,7 +5640,7 @@ Priority: **MVP** · Covers: API-082, API-083
 - A stored section written before these members existed reads back with them at their defaults: the read fills them, and
   no migration rewrites stored documents (Q-REPO-130). A document read and sent back therefore saves unchanged.
 - `mode: mirror` on a format whose remote adapter cannot discover packages (the catalog fact `Mirror`,
-  [architecture.md](architecture.md) R-ARCH-008) answers 422 `not_applicable` at `/remote/mode`, as R-REPO-024 refuses every
+  [architecture.md](architecture.md) R-ARCH-008) answers 422 with the reason `not_for_kind` at `/remote/mode`, as R-REPO-024 refuses every
   setting that would be accepted and not enforced. Which formats can is that fact; a format's page names its discovery. A
   `discovery` that the upstream does not offer is not refused at save, because only the upstream can answer it (as for
   NuGet's resources, [formats/nuget.md](formats/nuget.md) Q-NUGET-14): the pass reports `discovery_unavailable`
@@ -5651,14 +5651,14 @@ Priority: **MVP** · Covers: API-082, API-083
 - The members of `remote.mirror` and `remote.mode` are not part of the upstream identity of R-REPO-011: changing them
   invalidates nothing.
 - Who may set them: a holder of `repositories:write-config`; an Owner without `repositories:write-config` only keeps what is stored, pauses,
-  resumes or turns the mode back to `pullThrough` (Q-REPO-142; 422 `mirror_restricted` otherwise). While a mirror stays a
+  resumes or turns the mode back to `pullThrough` (Q-REPO-142; 422 `admin_only` otherwise). While a mirror stays a
   mirror it also keeps `remote.url` and `remote.extraHosts` as stored, as it keeps `remote.mirror.include` with the rest of
   `remote.mirror`: they decide what the mirror covers and where it reads from (a remote has no include and exclude patterns; its
-  delivery rules, which the holders of `manage` set, widen a mirror only within that scope, [remote-curation.md](remote-curation.md) Q-CUR-5), so a write that changes one answers 422 `mirror_restricted` at its pointer
+  delivery rules, which the holders of `manage` set, widen a mirror only within that scope, [remote-curation.md](remote-curation.md) Q-CUR-5), so a write that changes one answers 422 `admin_only` at its pointer
   (Q-REPO-193); a write that turns the mode back to `pullThrough` may change them. What a format's mirror keeps beyond the
   generic members is the format's member `<format>.mirror` (`oci.mirror`, [formats/oci.md](formats/oci.md) R-OCI-026; `deb.mirror`, [formats/debian.md](formats/debian.md) R-DEB-024): an
   Owner keeps it as stored, in either mode, like `remote.mirror` (the format's defaults on a create), and a write that changes
-  it answers 422 `mirror_restricted` at `/<format>/mirror` (Q-OCI-22, Q-REPO-295).
+  it answers 422 `admin_only` at `/<format>/mirror` (Q-OCI-22, Q-REPO-295).
 - A path a pass takes from the upstream's index keeps the rules of a client's path ([architecture.md](architecture.md) R-ARCH-005)
   before anything is fetched; one that breaks them is refused as `invalid_path`, the code a client meets for it, and stored nowhere
   ([Q-REPO-602](#q-repo-602--a-background-fill-refuses-a-path-that-breaks-the-rules-of-a-clients-path-as-invalid_path)).
@@ -7584,7 +7584,7 @@ Context: R-REPO-033 stores a secret field's sealed value or reference in `reposi
 | (b) The document carries nothing; reads join the rows | The stored section has no `password`; every read adds it from `repository_secrets` | One place per reference | Every read, the snapshot and the diff need a second query; a re-submitted document without `password` would delete the secret, the leak-proof round trip the page asks for is lost |
 | (c) A revision number of the secret in the document | `password: {"set": true, "revision": 3}` | The change is visible in the document | A member the spec does not name; a re-submitted document must carry the number or reset it |
 
-**Choice:** (a). A write that carries a new value or a reference counts as a change even when the stored section reads the same, adds `remote` to the recorded changes and moves `config_version` (so the `ETag` changes and the clients are rebuilt). A `{"set": true}` next to a `value` or `secretRef`, which is what a merge patch of a read document produces, is the marker overridden by the new form; `value` and `secretRef` together are 422 `invalid_secret`.
+**Choice:** (a). A write that carries a new value or a reference counts as a change even when the stored section reads the same, adds `remote` to the recorded changes and moves `config_version` (so the `ETag` changes and the clients are rebuilt). A `{"set": true}` next to a `value` or `secretRef`, which is what a merge patch of a read document produces, is the marker overridden by the new form; `value` and `secretRef` together are 422 `secret`.
 
 **Rationale:** The page asks that a document which was read can be sent back, and that works only if the read form is a complete, stable form of the stored one. The development agent would revisit this when a second secret field is built (the sensitive header values of R-REPO-036, the client-certificate key): the same shape then applies per field pointer, and a revision member becomes worth it only if clients need to see a rotation in the document.
 
@@ -13387,7 +13387,7 @@ read back with `{"set": true}` for every sensitive value and sent again, perhaps
 | (b) `/remote/headers/<index>/value` | A plain JSON pointer | Removing the first header hands its value to the next one: a credential sent under another name |
 
 **Choice:** (a). A name given twice answers `422 invalid_header`; a renamed header has no stored value to keep, and `{"set": true}` under the new
-name answers `422 invalid_secret`.
+name answers `422 secret`.
 **Applied in the spec:** R-REPO-036.
 
 ### Q-REPO-585 · A handshake the upstream ends is `upstream_tls_failed` and does not count toward the circuit

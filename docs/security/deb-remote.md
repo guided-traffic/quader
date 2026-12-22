@@ -101,7 +101,7 @@ engine could not store the document because the object store is unavailable: an 
   `TestR_DEB_020_AReleaseNoKeyOfTheNewSetVerifiesIsFetchedAgainWithoutValidators` (with the step "a fetch that spans the change").
 - **Without keys** the release documents are stored unverified and the client verifies them
   ([H-623](../spec/formats/debian.md#h-623--a-pull-through-remote-without-upstream-keys-stores-what-its-upstream-sends)). Such a repository
-  cannot be a mirror (422 `deb_upstream_keys_required`) or a member of a virtual repository (422 `deb_member_unverified`, also when an
+  cannot be a mirror (422 `deb_upstream_keys_required`) or a member of a virtual repository (422 `needs_other`, also when an
   update would take the last key from a member), because both would hand on content nobody checked; its document carries the warning
   `deb_upstream_unverified`.
 

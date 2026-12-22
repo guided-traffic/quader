@@ -76,7 +76,7 @@ func TestR_AUTHZ_004_FormatSelectorComesFromTheFormatRegistry(t *testing.T) {
 	// npm is a registered format since M2; a name the registry does not hold is the case.
 	_, _, err := svc.Create(t.Context(), admin, in("@any-local:nosuchformat"))
 	ee, ok := errs.As(err)
-	if !ok || ee.Status() != 422 || ee.Code != errs.CodeValidation || len(ee.Fields) != 1 || ee.Fields[0].Code != errs.CodeUnknownFormat {
+	if !ok || ee.Status() != 422 || ee.Code != errs.CodeValidation || len(ee.Fields) != 1 || ee.Fields[0].Rule() != errs.ReasonUnknown.String() {
 		t.Fatalf("err = %v", err)
 	}
 }

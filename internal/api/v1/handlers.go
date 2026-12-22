@@ -474,7 +474,7 @@ func bindError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.As(err, &required):
 		opts = append(opts, errs.WithBadRequest(), errs.WithFields(errs.Required(required.ParamName, "The parameter is required.")))
 	case errors.As(err, &format):
-		opts = append(opts, errs.WithBadRequest(), errs.WithFields(errs.FieldError{Pointer: format.ParamName, Code: "format", Detail: "The parameter cannot be read."}))
+		opts = append(opts, errs.WithBadRequest(), errs.WithFields(errs.InvalidValue(format.ParamName, errs.ReasonSyntax, "The parameter cannot be read.")))
 	}
 	httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "A request parameter is malformed.", opts...))
 }

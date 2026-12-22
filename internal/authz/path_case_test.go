@@ -36,7 +36,7 @@ func TestR_AUTHZ_005_AnUpperCasePathPatternOnALowerCaseFormatIsRefused(t *testin
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(r.Errors) != 1 || r.Errors[0].Code != errs.CodeInvalidPattern || r.Errors[0].Pointer != "/resources/paths/exclude/1" {
+		if len(r.Errors) != 1 || r.Errors[0].Rule() != errs.ReasonPattern.String() || r.Errors[0].Pointer != "/resources/paths/exclude/1" {
 			t.Fatalf("errors %+v", r.Errors)
 		}
 	})
@@ -74,7 +74,7 @@ func TestR_AUTHZ_005_AnUpperCasePathPatternOnALowerCaseFormatIsRefused(t *testin
 		})
 		es := NewExposureService(ExposureServiceOptions{Ceiling: NewExposureCeiling(map[string]string{"customers": ExposureModeRules}, reg)})
 		ps := es.validateForFormat(ExposureRuleInput{Name: "r", Paths: PatternLists{Include: []string{"open/**"}, Exclude: []string{"Secret/**"}}}, "lowfmt", "")
-		if len(ps) != 1 || ps[0].Pointer != "/paths/exclude/0" || ps[0].Code != errs.CodeInvalidPattern {
+		if len(ps) != 1 || ps[0].Pointer != "/paths/exclude/0" || ps[0].Rule() != errs.ReasonPattern.String() {
 			t.Fatalf("%+v", ps)
 		}
 	})
@@ -195,7 +195,7 @@ func TestR_EP_012_AVersionEntryNotInTheCanonicalFormIsRefused(t *testing.T) {
 		t.Fatalf("%+v", ps)
 	}
 	for _, p := range ps {
-		if w, ok := want[p.Pointer]; !ok || p.Code != errs.CodeInvalidPattern || !strings.Contains(p.Detail, w) {
+		if w, ok := want[p.Pointer]; !ok || p.Rule() != errs.ReasonPattern.String() || !strings.Contains(p.Detail, w) {
 			t.Errorf("%+v", p)
 		}
 	}

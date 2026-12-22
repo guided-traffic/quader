@@ -9,6 +9,7 @@ package release
 
 import (
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -50,21 +51,16 @@ func (e *Error) Error() string { return "release: " + e.Reason }
 
 func refuse(format string, args ...any) error { return &Error{Reason: fmt.Sprintf(format, args...)} }
 
-// SignatureReasonPointer is the pointer of the field error that carries the label of a failed verification (openpgp.Reason) in the
-// error deb_upstream_signature_invalid of a fill: the request's handler and the remote's jobs read it to count the failure and write
-// the security event (R-DEB-020).
-const SignatureReasonPointer = "/signature/reason"
-
-// SignatureReason reads the label of a failed verification from the error of a fill ("" for another error).
+// SignatureReason reads the label of a failed verification (openpgp.Reason) from the error deb_upstream_signature_invalid of a fill,
+// whose cause is the *openpgp.VerifyError: the request's handler and the remote's jobs read it to count the failure and write the
+// security event (R-DEB-020). It is "" for another error.
 func SignatureReason(err error) string {
 	e, ok := errs.As(err)
 	if !ok || e.Code != errs.CodeDebUpstreamSignatureInvalid {
 		return ""
 	}
-	for _, f := range e.Fields {
-		if f.Pointer == SignatureReasonPointer {
-			return f.Code
-		}
+	if ve := (*openpgp.VerifyError)(nil); errors.As(err, &ve) {
+		return ve.Reason
 	}
 	return openpgp.ReasonBadSignature
 }

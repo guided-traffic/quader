@@ -156,7 +156,7 @@ func refuseField(f errs.FieldError) *Invalid {
 
 // secretMaterial is the refusal of material that holds secret key material.
 func secretMaterial(pointer, detail string) *Invalid {
-	return &Invalid{Field: errs.FieldError{Pointer: pointer, Code: CodeSecretMaterial, Detail: detail}}
+	return refuse(pointer, errs.ReasonSecretMaterial, detail)
 }
 
 // anchored compiles an RE2 pattern so that it matches the whole value.

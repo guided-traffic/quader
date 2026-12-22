@@ -73,7 +73,7 @@ func TestR_BAS_134_TheDistributionIsStoredAndNarrowsInOneTransaction(t *testing.
 		}
 		_, err := choose(`["partners"]`)
 		var ee *errs.Error
-		if !errors.As(err, &ee) || len(ee.Fields) != 1 || ee.Fields[0].Code != errs.CodeBastionNotAllowed || ee.Fields[0].Pointer != "/bastions/0" {
+		if !errors.As(err, &ee) || len(ee.Fields) != 1 || ee.Fields[0].Rule() != errs.ReasonBastionNotAllowed.String() || ee.Fields[0].Pointer != "/bastions/0" {
 			t.Fatalf("%v", err)
 		}
 	})

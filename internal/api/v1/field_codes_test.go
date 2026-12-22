@@ -12,14 +12,17 @@ import (
 // no other, so that the screen, whose words are typed over the enums, has words for each (Q-ARCH-1499). Microseconds on the shared
 // parse.
 func TestR_API_009_TheFieldWordsOfTheAPIAreTheCodes(t *testing.T) {
-	var units, reasons []string
+	var codes, units, reasons []string
+	for _, c := range errs.FieldCodes() {
+		codes = append(codes, c.String())
+	}
 	for _, u := range errs.Units() {
 		units = append(units, u.String())
 	}
 	for _, r := range errs.Reasons() {
 		reasons = append(reasons, r.String())
 	}
-	for name, want := range map[string][]string{"FieldCode": errs.FieldCodes(), "FieldUnit": units, "FieldReason": reasons} {
+	for name, want := range map[string][]string{"FieldCode": codes, "FieldUnit": units, "FieldReason": reasons} {
 		s := specDocument(t).Components.Schemas[name]
 		if s == nil {
 			t.Fatalf("R-API-009 api/openapi.yaml has no %s", name)

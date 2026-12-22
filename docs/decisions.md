@@ -16421,17 +16421,20 @@ R-REPO-011, Q-REPO-720 to Q-REPO-722; [formats/hex.md](spec/formats/hex.md) Q-HE
 - Five field codes carry members: `required`, `not_one_of` (`allowed`), `out_of_range` (`min`, `max`, `unit`), `duplicate`, and
   `invalid_value` with a `reason` of a closed list. Only the constructors of `internal/errs/fields.go` make them; a census test refuses
   any other site, and a test holds the lists to the API's enums.
-- The web words each code from its members, typed over the enums; an unknown code is a translated generic sentence. The English detail
-  stands under the technical details.
+- The web words each code from its members, typed over the enums. A member refused by a rule the contract names by its own code is
+  `invalid_value` with the reason `refused` and the member `problem`, worded by that code's sentence; a second census holds every such
+  code to a sentence of the screens. The English detail stands under the technical details.
 - The answer forgets a problem once its control changes (`ApiError.settle`), and a shared field hides its error after an edit until the
   next submit.
 
-**Consequences.** A new refusal needs a reason of the list or a code the web words. The format contract gains `SettingRule` on
+**Consequences.** A new refusal needs a reason of the list or a code the web words. The field codes of their own (about 60 before,
+`invalid_key`, `immutable`, `not_applicable`, `invalid_member` …) became these five; the problem codes that only they used left the
+registry. The format contract gains `SettingRule` on
 `catalog.SettingViolation`, its kinds and units, and a finding names the member it refuses (an unknown member, the second of two equal
 entries), an addition under [ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1); the contract's version does not change. A
 form needs no wiring for the clearing. Open:
-the field codes beyond the five that no screen words
-([H-4671](spec/api-and-ui.md#h-4671--a-field-code-beyond-the-five-that-no-screen-words-reads-this-value-is-not-accepted)), and an error
+a refusal another check hands on with a code the census reads no list of
+([H-4671](spec/api-and-ui.md#h-4671--a-refusal-another-check-hands-on-is-worded-only-if-that-checks-code-has-a-sentence)), and an error
 a form draws itself where no summary settles it
 ([H-4672](spec/api-and-ui.md#h-4672--an-error-a-form-draws-itself-stays-until-the-next-save-where-no-summary-settles-it)).
 
@@ -17114,7 +17117,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-137](spec/api-and-ui.md#q-api-137--a-refused-idempotent-request-is-stored-in-the-transaction-that-claimed-the-key) | A refused idempotent request is stored in the transaction that claimed the key | Decided by the development agent | (b) A savepoint around the operation | — |
 | [Q-API-138](spec/api-and-ui.md#q-api-138--a-cors-preflight-is-answered-before-authentication) | A CORS preflight is answered before authentication | Decided by the development agent | (b) A preflight stage between stage 5 and 6 | — |
 | [Q-API-156](spec/api-and-ui.md#q-api-156--the-tag-of-a-repository-read-follows-lastactivityat) | The tag of a repository read follows `lastActivityAt` | Decided by the development agent | (d), in `repositoryETag` and `repositoryPrecondition`. | — |
-| [Q-API-157](spec/api-and-ui.md#q-api-157--the-api-conventions-own-the-merge-patch-the-domain-receives-it-as-a-function) | The API conventions own the merge patch, the domain receives it as a function | Decided by the development agent | (a) The API owns it, the domain receives a function | — |
+| [Q-API-157](spec/api-and-ui.md#q-api-157--the-api-conventions-own-the-merge-patch-the-domain-receives-it-as-a-function) | The API conventions own the merge patch, the domain receives it as a function | Decided by the development agent | (a) The API owns it, the domain receives a function | [ADR-906](#adr-906--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it) |
 | [Q-API-158](spec/api-and-ui.md#q-api-158--the-shared-step-begins-the-index-only-for-an-operation-that-decides-a-handler-that-decides-begins-it-itself) | The shared step begins the index only for an operation that decides; a handler that decides begins it itself | Decided by the development agent | (b) Begin for the forms that decide; a handler that decides begins itself | — |
 | [Q-API-159](spec/api-and-ui.md#q-api-159--what-the-package-list-the-version-list-and-the-version-details-carry) | What the package list, the version list and the version details carry | Decided by the development agent | (b) One summary shape for list, lookup and read; a version summary for the list and a version for the details; the format-specific part in `metadata` | — |
 | [Q-API-160](spec/api-and-ui.md#q-api-160--the-client-setup-answer-credential-modes-tabs-and-snippet-ids) | The client setup answer: credential modes, tabs and snippet ids | Decided by the development agent | (a) `credentials` takes `placeholder`, `env` or `none`; each snippet names its tab, file and language; the answer carries `tokenTtlSeconds` | — |
@@ -17204,7 +17207,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-345](spec/api-and-ui.md#q-api-345--the-usage-list-is-one-operation-per-scope-with-the-period-the-kind-the-state-and-the-sort-as-parameters) | The usage list is one operation per scope, with the period, the kind, the state and the sort as parameters | Decided by the development agent | (a) `GET /api/v1/usage` and `GET /api/v1/projects/{projectKey}/usage` with parameters; the views "close to the limit" and "limit reached" are values of `state` | [ADR-206](#adr-206--download-limits-budgets-per-caller-and-repository-technical-tokens-on-three-levels-audit-and-enforce) |
 | [Q-API-350](spec/api-and-ui.md#q-api-350--the-settings-of-the-download-limits-need-recent-authentication-as-one-operation) | The settings of the download limits need recent authentication as one operation | Decided by the development agent | (a) `updateLimitSettings` declares `x-quader-recent-auth: true` | — |
 | [Q-API-351](spec/api-and-ui.md#q-api-351--one-operation-lists-every-projects-maximum-and-rule-counts) | One operation lists every project's maximum and rule counts | Decided by the development agent | the operation; | — |
-| [Q-API-352](spec/api-and-ui.md#q-api-352--an-entry-of-limit_above_maximum-carries-the-cap) | An entry of limit_above_maximum carries the cap | Decided by the development agent | A field error gains the optional member `cap` (an integer in the figure's unit), set on every entry of `422 limit_above_maximum` and on no other, so the rule dialog names the most the figure may be. | — |
+| [Q-API-352](spec/api-and-ui.md#q-api-352--an-entry-of-limit_above_maximum-carries-the-cap) | An entry of limit_above_maximum carries the cap | Decided by the development agent | A field error gains the optional member `cap` (an integer in the figure's unit), set on every entry of `422 limit_above_maximum` and on no other, so the rule dialog names the most the figure may be. | [ADR-906](#adr-906--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it) |
 | [Q-API-353](spec/api-and-ui.md#q-api-353--the-instances-usage-list-narrows-to-a-project-by-a-parameter) | The instance's usage list narrows to a project by a parameter | Decided by the development agent | `GET /api/v1/usage` and its export take `project=<key>`, which narrows the rows to the project's repositories, as the project's operation does; it costs the same statement with a list of repositories. | — |
 | [Q-API-354](spec/api-and-ui.md#q-api-354--a-put-that-creates-takes-no-if-match-and-requires-it-when-it-replaces) | A PUT that creates takes no If-Match, and requires it when it replaces | Decided by the development agent | (a) The create takes no `If-Match`; a replace requires it (428 without, 412 for a stale one); an `If-Match` sent where nothing exists answers 412 | — |
 | [Q-API-355](spec/api-and-ui.md#q-api-355--projectrole-owner-without-a-project-admits-an-owner-of-any-project) | projectRole owner without a project admits an Owner of any project | Decided by the development agent | (a) Without `project`, `projectRole: owner` admits a caller that may administer at least one project it is an Owner of; the handler decides on the project the request names | — |

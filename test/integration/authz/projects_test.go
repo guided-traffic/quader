@@ -123,8 +123,8 @@ func TestR_AUTHZ_026_AnOwnerWritesThePoliciesOfItsProject(t *testing.T) {
 	})
 	t.Run("R-AUTHZ-004 a key of no repository of the project is unknown_repository, a selector with a slash invalid_pattern", func(t *testing.T) {
 		f := f.at(t)
-		wantStatus(t, f.cl.Do(alice, "POST", web, projectPolicyBody("x", []string{"npm-internal"})), 422, "unknown_repository")
-		wantStatus(t, f.cl.Do(alice, "POST", web, projectPolicyBody("x", []string{"mobile/npm-internal"})), 422, "invalid_pattern")
+		wantStatus(t, f.cl.Do(alice, "POST", web, projectPolicyBody("x", []string{"npm-internal"})), 422, "unknown")
+		wantStatus(t, f.cl.Do(alice, "POST", web, projectPolicyBody("x", []string{"mobile/npm-internal"})), 422, "pattern")
 	})
 	t.Run("R-API-033 npm-read of mobile and a global npm-read exist beside it, a bare key being accepted in a project policy", func(t *testing.T) {
 		f := f.at(t)
@@ -140,7 +140,7 @@ func TestR_AUTHZ_026_AnOwnerWritesThePoliciesOfItsProject(t *testing.T) {
 		f := f.at(t)
 		bare := policyBody("bare")
 		bare["resources"] = map[string]any{"repositories": []string{"npm-internal"}}
-		wantStatus(t, f.cl.Do(admin, "POST", policies, bare), 422, "invalid_pattern")
+		wantStatus(t, f.cl.Do(admin, "POST", policies, bare), 422, "pattern")
 	})
 	t.Run("R-AUTHZ-026 a Developer is refused with 403, a caller that is no member with 404", func(t *testing.T) {
 		f := f.at(t)
@@ -504,13 +504,13 @@ func TestR_AUTHZ_026_ProjectServiceAccountIsGrantedByItsProjectOnly(t *testing.T
 			Name: "g", Resources: authz.Resources{Repositories: []string{"it/npm-internal"}},
 			Entries: []authz.Entry{{Principal: "sa:web/bot", Actions: []string{"read"}}},
 		})
-		problem(t, err, 422, errs.CodePrincipalOutsideProject)
+		problem(t, err, 422, errs.ReasonOutsideProject.String())
 	})
 	t.Run("another project's policy naming it is refused", func(t *testing.T) {
 		_, _, err := p.a.svc.Create(ctx, p.root, authz.PolicyInput{
 			Name: "shop/g", Project: &shop, Entries: []authz.Entry{{Principal: "sa:web/bot", Actions: []string{"read"}}},
 		})
-		problem(t, err, 422, errs.CodePrincipalOutsideProject)
+		problem(t, err, 422, errs.ReasonOutsideProject.String())
 	})
 	t.Run("its own project's policy may name it, and its token reads that repository and nothing else", func(t *testing.T) {
 		pol, _, err := p.a.svc.Create(ctx, p.root, authz.PolicyInput{
@@ -528,7 +528,7 @@ func TestR_AUTHZ_026_ProjectServiceAccountIsGrantedByItsProjectOnly(t *testing.T
 	})
 	t.Run("a system role is not bound to it", func(t *testing.T) {
 		_, _, err := p.a.svc.BindRole(ctx, p.root, authz.RoleAuditor, "sa:web/bot")
-		problem(t, err, 422, errs.CodeRoleNotAllowed)
+		problem(t, err, 422, errs.ReasonRoleNotAllowed.String())
 	})
 }
 
@@ -600,7 +600,7 @@ func TestR_AUTHZ_026_ACreateRacingAProjectDeleteIsUnknownProject(t *testing.T) {
 		Formats: integrationFormats(), Projects: ghostProjects{},
 	})
 	_, _, err := svc.Create(context.Background(), p.root, authz.PolicyInput{Name: "gone/readers", Project: &ghost})
-	problem(t, err, 422, errs.CodeUnknownProject)
+	problem(t, err, 422, errs.ReasonUnknown.String())
 }
 
 // An auto-join group is refused in a project policy, and a group that becomes one afterwards grants nothing through a
@@ -614,9 +614,9 @@ func TestR_AUTHZ_026_AnAutoJoinGroupGrantsNothingInAProject(t *testing.T) {
 		Name: "web/everyone", Project: &web, Resources: authz.Resources{Repositories: []string{"web-npm"}},
 		Entries: []authz.Entry{{Principal: "group:everyone", Actions: []string{"read"}}},
 	})
-	problem(t, err, 422, errs.CodePrincipalOutsideProject)
+	problem(t, err, 422, errs.ReasonAutoJoin.String())
 	_, _, _, err = p.projects.AddMember(ctx, p.root, "web", "group:everyone", project.RoleReader)
-	problem(t, err, 422, errs.CodePrincipalNotAllowed)
+	problem(t, err, 422, errs.ReasonAutoJoin.String())
 	if _, _, err := p.a.svc.Create(ctx, p.root, authz.PolicyInput{
 		Name: "web/devs", Project: &web, Resources: authz.Resources{Repositories: []string{"web-npm"}},
 		Entries: []authz.Entry{{Principal: "group:developers", Actions: []string{"read"}}},
@@ -674,15 +674,15 @@ func TestR_AUTHZ_004_AKeySelectorIsBoundInTheTransactionOfTheWrite(t *testing.T)
 	web := "web"
 	carol := []authz.Entry{{Principal: "user:carol", Actions: []string{"read"}}}
 	_, _, err = svc.Create(ctx, p.root, authz.PolicyInput{Name: "web/files", Project: &web, Resources: authz.Resources{Repositories: []string{"web-files"}}, Entries: carol})
-	problem(t, err, 422, errs.CodeUnknownRepository)
+	problem(t, err, 422, errs.ReasonUnknown.String())
 	_, _, err = svc.Create(ctx, p.root, authz.PolicyInput{Name: "files-global", Resources: authz.Resources{Repositories: []string{"web/web-files"}}, Entries: carol})
-	problem(t, err, 422, errs.CodeUnknownRepository)
+	problem(t, err, 422, errs.ReasonUnknown.String())
 	// An update binds in its transaction too.
 	if _, _, err := svc.Create(ctx, p.root, authz.PolicyInput{Name: "web/files", Project: &web, Resources: authz.Resources{Repositories: []string{"web-npm"}}, Entries: carol}); err != nil {
 		t.Fatal(err)
 	}
 	_, _, err = svc.Update(ctx, p.root, "web/files", errs.AnyRevision, authz.PolicyInput{Project: &web, Resources: authz.Resources{Repositories: []string{"web-files"}}, Entries: carol})
-	problem(t, err, 422, errs.CodeUnknownRepository)
+	problem(t, err, 422, errs.ReasonUnknown.String())
 	if n := p.number("SELECT count(*) FROM authz_policy_selector WHERE repository_id = $1::bigint", before.ID); n != 0 {
 		t.Fatalf("%d selectors hold the moved repository", n)
 	}

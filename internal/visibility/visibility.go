@@ -33,10 +33,6 @@ var levels = [...]string{Private, Internal, Public}
 // MaxPublicObjects is the most projects, and the most repositories, that publicObjects lists (R-API-056).
 const MaxPublicObjects = 100
 
-// CodeDefaultRestricted is the field code of a settings write whose default level would be one of its restricted levels
-// (Q-AUTHZ-284).
-const CodeDefaultRestricted = "default_level_restricted"
-
 // Rank orders the levels: private 0, internal 1, public 2; -1 for a string that is no level.
 func Rank(level string) int {
 	switch level {
@@ -87,7 +83,7 @@ func PublicNotAllowed() error {
 func LevelRestricted(level, pointer string) error {
 	return errs.E(errs.Forbidden, errs.CodeVisibilityLevelRestricted,
 		"The installation restricts the level "+level+" to administrators. An object that has it keeps it and may be lowered; choosing it anew needs security-settings:write.",
-		errs.WithFields(errs.FieldError{Pointer: pointer, Code: errs.CodeVisibilityLevelRestricted, Detail: "Only an administrator chooses the level " + level + "."}))
+		errs.WithFields(errs.InvalidValue(pointer, errs.ReasonRestrictedLevel, "Only an administrator chooses the level "+level+".")))
 }
 
 // InvalidLevel is the 422 field error of a member that names no level.
@@ -311,10 +307,8 @@ func Apply(before Rules, p Patch) (Rules, error) {
 	if p.RestrictedLevels != nil {
 		pointer = "/restrictedLevels"
 	}
-	return Rules{}, errs.E(errs.Invalid, errs.CodeValidation, "The default level cannot be restricted.", errs.WithFields(errs.FieldError{
-		Pointer: pointer, Code: CodeDefaultRestricted,
-		Detail: "The level " + after.Default + " is the default; a restricted level must differ from the default.",
-	}))
+	return Rules{}, errs.E(errs.Invalid, errs.CodeValidation, "The default level cannot be restricted.", errs.WithFields(errs.InvalidValue(pointer, errs.ReasonRestrictedDefault,
+		"The level "+after.Default+" is the default; a restricted level must differ from the default.")))
 }
 
 // Update applies a merge patch of the settings (R-API-056, R-API-075) under the version check: expected is the version the

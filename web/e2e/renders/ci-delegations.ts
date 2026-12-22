@@ -157,10 +157,10 @@ export async function* delegateEditor(page: Page): AsyncGenerator<string> {
           code: 'outside_delegation',
           detail: 'The mapping is outside the bounds of its delegation.',
           errors: [
-            { pointer: '/match', code: 'outside_delegation', detail: "the condition pins none of the delegation's IDs" },
-            { pointer: '/grants/inline/0/repositories/0', code: 'outside_delegation', detail: 'the delegation grants on web-frontend/npm-*, web-frontend/assets' },
-            { pointer: '/grants/inline/0/actions/1', code: 'outside_delegation', detail: 'the delegation allows the actions read, deploy' },
-            { pointer: '/maxTtlSeconds', code: 'outside_delegation', detail: "the delegation bounds a token's lifetime to 900 seconds" },
+            { pointer: '/match', code: 'invalid_value', reason: 'refused', problem: 'outside_delegation', detail: "the condition pins none of the delegation's IDs" },
+            { pointer: '/grants/inline/0/repositories/0', code: 'invalid_value', reason: 'refused', problem: 'outside_delegation', detail: 'the delegation grants on web-frontend/npm-*, web-frontend/assets' },
+            { pointer: '/grants/inline/0/actions/1', code: 'invalid_value', reason: 'refused', problem: 'outside_delegation', detail: 'the delegation allows the actions read, deploy' },
+            { pointer: '/maxTtlSeconds', code: 'invalid_value', reason: 'refused', problem: 'outside_delegation', detail: "the delegation bounds a token's lifetime to 900 seconds" },
           ],
         })
       : route.fallback(),

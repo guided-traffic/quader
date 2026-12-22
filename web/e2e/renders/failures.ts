@@ -100,7 +100,7 @@ export async function* failureStates(page: Page): AsyncGenerator<string> {
     page,
     isRepository,
     problem(400, 'Bad Request', 'validation_failed', 'The request has invalid fields.', {
-      errors: [{ pointer: '/fields/2', code: 'unknown_field', detail: 'the field upstreamCredentials is not readable by this caller' }],
+      errors: [{ pointer: '/fields/2', code: 'invalid_value', reason: 'refused', problem: 'unknown_field', detail: 'the field upstreamCredentials is not readable by this caller' }],
     }),
   );
   await shown(page, true);

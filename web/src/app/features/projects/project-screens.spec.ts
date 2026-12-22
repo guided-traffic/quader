@@ -251,8 +251,6 @@ describe('Session helpers and messages of the project screens (R-UI-041, R-UI-04
   it('R-UI-042 every problem code of the project areas has a translated message', () => {
     for (const code of [
       'repository_outside_project',
-      'unknown_project',
-      'principal_outside_project',
       'principal_not_allowed',
       'project_account_not_groupable',
       'project_not_empty',

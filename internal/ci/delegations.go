@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/ci/reason"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -211,7 +212,7 @@ func (s *MappingService) delegationFields(in DelegationInput) []errs.FieldError 
 	}
 	for i, sel := range in.AllowedRepositories {
 		if _, err := qname.ParseSelector(sel, qname.Context{}); err != nil {
-			fe = append(fe, field(fmt.Sprintf("/allowedRepositories/%d", i), errs.CodeInvalidPattern, "invalid repository selector: "+err.Error()))
+			fe = append(fe, field(fmt.Sprintf("/allowedRepositories/%d", i), errs.ReasonPattern, "invalid repository selector: "+err.Error()))
 		}
 	}
 	if len(in.AllowedActions) == 0 {
@@ -219,7 +220,7 @@ func (s *MappingService) delegationFields(in DelegationInput) []errs.FieldError 
 	}
 	for i, a := range in.AllowedActions {
 		if !a.Valid() {
-			fe = append(fe, field(fmt.Sprintf("/allowedActions/%d", i), errs.CodeActionNotAllowed,
+			fe = append(fe, named(fmt.Sprintf("/allowedActions/%d", i), reason.ActionNotAllowed,
 				"The actions are read, annotate, deploy, overwrite and delete; a CI token never holds manage."))
 		}
 	}
@@ -232,7 +233,7 @@ func (s *MappingService) delegationFields(in DelegationInput) []errs.FieldError 
 		}
 	}
 	if utf8.RuneCountInString(in.Description) > maxDescription {
-		fe = append(fe, field("/description", "invalid_description", "The description has at most 1024 characters."))
+		fe = append(fe, errs.AtMost("/description", 1024, errs.UnitCharacters))
 	}
 	return fe
 }
@@ -250,7 +251,7 @@ func delegateOf(ctx context.Context, qs *q.Queries, ref string) (kind, id string
 		return "", "", err
 	}
 	if len(ids) == 0 {
-		return "", "", mappingViolation([]errs.FieldError{field("/delegate", errs.CodeUnknownPrincipal, fmt.Sprintf("The %s %q does not exist.", kind, r.Name))})
+		return "", "", mappingViolation([]errs.FieldError{field("/delegate", errs.ReasonUnknown, fmt.Sprintf("The %s %q does not exist.", kind, r.Name))})
 	}
 	return kind, ids[0], nil
 }

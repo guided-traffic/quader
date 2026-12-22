@@ -572,7 +572,7 @@ var uuidText = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}
 func findingPatch(raw []byte) (triage.Request, error) {
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &m); err != nil {
-		return triage.Request{}, malformed("", "invalid_json", "The patch is a JSON object.", err)
+		return triage.Request{}, malformed("", errs.ReasonType, "The patch is a JSON object.", err)
 	}
 	var req triage.Request
 	for k, v := range m {
@@ -581,18 +581,18 @@ func findingPatch(raw []byte) (triage.Request, error) {
 		case "status":
 			var st string
 			if isNull || json.Unmarshal(v, &st) != nil {
-				return req, malformed("/status", "invalid_type", "The status is a string.", nil)
+				return req, malformed("/status", errs.ReasonType, "The status is a string.", nil)
 			}
 			req.Status = vuln.Status(st)
 		case "dismissalReason":
 			req.HasReason = true
 			if !isNull && json.Unmarshal(v, &req.DismissalReason) != nil {
-				return req, malformed("/dismissalReason", "invalid_type", "The dismissal reason is a string.", nil)
+				return req, malformed("/dismissalReason", errs.ReasonType, "The dismissal reason is a string.", nil)
 			}
 		case "comment":
 			req.HasComment = true
 			if !isNull && json.Unmarshal(v, &req.Comment) != nil {
-				return req, malformed("/comment", "invalid_type", "The comment is a string.", nil)
+				return req, malformed("/comment", errs.ReasonType, "The comment is a string.", nil)
 			}
 		case "dismissedUntil":
 			req.HasUntil = true
@@ -605,7 +605,7 @@ func findingPatch(raw []byte) (triage.Request, error) {
 			}
 			req.DismissedUntil = &at
 		default:
-			return req, malformed("/"+pointerEscape(k), "unknown", "The member is not known.", nil)
+			return req, malformed("/"+pointerEscape(k), errs.ReasonUnknownMember, "The member is not known.", nil)
 		}
 	}
 	return req, nil
@@ -615,7 +615,7 @@ func findingPatch(raw []byte) (triage.Request, error) {
 func dismissalEnd(v json.RawMessage) (time.Time, error) {
 	var text string
 	if json.Unmarshal(v, &text) != nil {
-		return time.Time{}, malformed("/dismissedUntil", "invalid_type", "The end of a dismissal is an RFC 3339 time.", nil)
+		return time.Time{}, malformed("/dismissedUntil", errs.ReasonType, "The end of a dismissal is an RFC 3339 time.", nil)
 	}
 	at, err := time.Parse(time.RFC3339, text)
 	if err != nil {
@@ -765,9 +765,7 @@ func (s *Server) SetVulnerabilityFindingsStatus(w http.ResponseWriter, r *http.R
 
 func bulkRequest(in setStatusBody) (triage.Request, error) {
 	if len(in.IDs) == 0 || len(in.IDs) > triage.MaxBulk {
-		return triage.Request{}, errs.E(errs.Invalid, errs.CodeValidation, "1 field is invalid.", errs.WithFields(errs.FieldError{
-			Pointer: "/ids", Code: "invalid_count", Detail: "A change takes 1 to 500 finding ids.",
-		}))
+		return triage.Request{}, errs.E(errs.Invalid, errs.CodeValidation, "1 field is invalid.", errs.WithFields(errs.Between("/ids", 1, triage.MaxBulk, errs.UnitEntries)))
 	}
 	for i, id := range in.IDs {
 		if !uuidText.MatchString(id) {

@@ -46,10 +46,6 @@ export function describeAccessProblem(code: string | null): string | null {
       return $localize`:@@problem.role_binding_managed_by_configuration:This role binding is declared in config.authz.role_bindings of the Helm configuration and can only be removed there.`;
     case 'role_not_allowed':
       return $localize`:@@problem.role_not_allowed:This role cannot be bound to this kind of principal.`;
-    case 'unknown_role':
-      return $localize`:@@problem.unknown_role:This role does not exist.`;
-    case 'invalid_member':
-      return $localize`:@@problem.invalid_member:A member does not exist or cannot be added.`;
     case 'invalid_ttl':
       return $localize`:@@problem.invalid_ttl:The lifetime is not valid.`;
     case 'ttl_exceeds_maximum':
@@ -76,28 +72,14 @@ export function describeAccessProblem(code: string | null): string | null {
       return $localize`:@@problem.ci_token_restricted:A token issued to a pipeline cannot do this.`;
     case 'not_a_token':
       return $localize`:@@problem.not_a_token:The current credential is not a token.`;
-    case 'invalid_action':
-      return $localize`:@@problem.invalid_action:An action is not valid.`;
     case 'unknown_principal':
       return $localize`:@@problem.unknown_principal:A principal does not exist.`;
     case 'unknown_repository':
       return $localize`:@@problem.unknown_repository:A repository selector names a repository that does not exist.`;
-    case 'unknown_format':
-      return $localize`:@@problem.unknown_format:A selector names a format that does not exist.`;
-    case 'duplicate_principal':
-      return $localize`:@@problem.duplicate_principal:A principal appears twice in the policy.`;
     case 'action_not_allowed':
       return $localize`:@@problem.action_not_allowed:This principal cannot hold this action.`;
-    case 'virtual_action_not_applicable':
-      return $localize`:@@problem.virtual_action_not_applicable:A virtual repository accepts only read and manage.`;
-    case 'virtual_patterns_not_applicable':
-      return $localize`:@@problem.virtual_patterns_not_applicable:A virtual repository's content is decided on its members, so these patterns narrow nothing. Put them on a policy of the members.`;
     case 'repository_outside_project':
       return $localize`:@@problem.repository_outside_project:A repository named here does not belong to this project, or does not exist.`;
-    case 'unknown_project':
-      return $localize`:@@problem.unknown_project:The project does not exist, or you do not administer it.`;
-    case 'principal_outside_project':
-      return $localize`:@@problem.principal_outside_project:A service account of a project can only be granted by the policies of its own project.`;
     case 'project_account_not_groupable':
       return $localize`:@@problem.project_account_not_groupable:A service account of a project cannot be a member of a group.`;
     case 'project_not_empty':
@@ -106,12 +88,6 @@ export function describeAccessProblem(code: string | null): string | null {
       return $localize`:@@problem.public_not_allowed:The Helm configuration admits no request without a credential (endpoints.default.auth.anonymous), so nothing can be public.`;
     case 'visibility_level_restricted':
       return $localize`:@@problem.visibility_level_restricted:Only an administrator of Quader can choose this visibility level. A level that is already set may be kept or lowered.`;
-    case 'default_level_restricted':
-      return $localize`:@@problem.default_level_restricted:A restricted level cannot be the default project visibility.`;
-    case 'visibility_above_project':
-      return $localize`:@@problem.visibility_above_project:A repository cannot be more open than its project.`;
-    case 'visibility_wiki_above_artifacts':
-      return $localize`:@@problem.visibility_wiki_above_artifacts:The wiki cannot be more open than the repository.`;
     case 'principal_not_allowed':
       return $localize`:@@problem.principal_not_allowed:Only users and groups can be members of a project. A service account, a CI mapping and the principals anonymous and authenticated cannot: a visibility level opens content to everyone instead.`;
     case 'secret_value_required':

@@ -84,10 +84,10 @@ func (s *MappingService) PutProvisioning(ctx context.Context, caller Actor, issu
 	}
 	fields := s.shapeFields(in)
 	if in.Name != name {
-		fields = append(fields, field("/name", "immutable", "A provisioning choice is named by its path."))
+		fields = append(fields, field("/name", errs.ReasonFixedValue, "A provisioning choice is named by its path."))
 	}
 	if in.Issuer != "" && in.Issuer != issuer {
-		fields = append(fields, field("/issuer", "immutable", "A provisioning choice belongs to the issuer of the path."))
+		fields = append(fields, field("/issuer", errs.ReasonFixedValue, "A provisioning choice belongs to the issuer of the path."))
 	}
 	if err := mappingViolation(uniqueFields(fields)); err != nil {
 		return MappingResult{}, false, err

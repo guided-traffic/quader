@@ -60,7 +60,7 @@ func TestR_GENERIC_026_TheUpstreamTestTriesAFileBelowTheURL(t *testing.T) {
 	}
 	_, err := r.svc.UpstreamTestUnsaved(ctx, caller, []byte(unsaved("npm", "v1.2/tool.tar.gz")))
 	wantCode(t, err, 422, errs.CodeValidation)
-	if got := fieldCodes(t, err)["/path"]; got != errs.CodeNotApplicable {
+	if got := fieldCodes(t, err)["/path"]; got != errs.ReasonNotForKind.String() {
 		t.Fatalf("the npm remote's test with path: /path = %q (%v)", got, err)
 	}
 }

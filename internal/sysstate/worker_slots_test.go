@@ -19,10 +19,10 @@ func TestR_ARCH_016_AChoiceOfSlotsIsRefusedAtItsPointer(t *testing.T) {
 	}{
 		{"every number within its maximum", map[string]int{"downloads": 1, "mirror": 2}, "", ""},
 		{"no choice at all", nil, "", ""},
-		{"nought", map[string]int{"downloads": 0}, "/slots/downloads", errs.FieldOutOfRange},
-		{"above the maximum", map[string]int{"mirror": 3}, "/slots/mirror", errs.FieldOutOfRange},
-		{"a queue no worker runs", map[string]int{"contents": 1}, "/slots/contents", errs.FieldInvalid},
-		{"a short queue", map[string]int{"default": 2}, "/slots/default", "unknown_queue"},
+		{"nought", map[string]int{"downloads": 0}, "/slots/downloads", errs.FieldOutOfRange.String()},
+		{"above the maximum", map[string]int{"mirror": 3}, "/slots/mirror", errs.FieldOutOfRange.String()},
+		{"a queue no worker runs", map[string]int{"contents": 1}, "/slots/contents", errs.ReasonNoWorker.String()},
+		{"a short queue", map[string]int{"default": 2}, "/slots/default", errs.FieldNotOneOf.String()},
 	} {
 		err := workerSlotFaults(tc.in, most)
 		if tc.code == "" {
@@ -32,7 +32,7 @@ func TestR_ARCH_016_AChoiceOfSlotsIsRefusedAtItsPointer(t *testing.T) {
 			continue
 		}
 		var e *errs.Error
-		if !errors.As(err, &e) || len(e.Fields) != 1 || e.Fields[0].Pointer != tc.pointer || e.Fields[0].Code != tc.code {
+		if !errors.As(err, &e) || len(e.Fields) != 1 || e.Fields[0].Pointer != tc.pointer || e.Fields[0].Rule() != tc.code {
 			t.Errorf("%s: %v", tc.name, err)
 		}
 	}

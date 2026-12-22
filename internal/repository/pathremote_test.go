@@ -32,7 +32,7 @@ func TestR_GENERIC_009_AMirrorAndASyncOfARemoteWithoutPackageNamesAreNotApplicab
 		`{"url":"https://files.example.test/","syncs":{"paused":true}}`:          "/remote/syncs",
 		`{"url":"https://files.example.test/","syncs":{"maxBytes":1048576}}`:     "/remote/syncs",
 	} {
-		if got := check(remote); got[pointer] != "not_applicable" {
+		if got := check(remote); got[pointer] != "not_for_kind" {
 			t.Errorf("%s: %s = %q, want not_applicable (%v)", remote, pointer, got[pointer], got)
 		}
 	}
@@ -68,7 +68,7 @@ func TestR_GENERIC_009_AnExaminationAndAMirrorScopeOfARemoteWithoutPackageNamesA
 		`{` + url + `,"delivery":{"examinedRetentionDays":7}}`: "/remote/delivery/examinedRetentionDays",
 		`{` + url + `,"mirror":{"include":["releases/**"]}}`:   "/remote/mirror/include",
 	} {
-		if _, got := check("fileslike", remote); got[pointer] != "not_applicable" || len(got) != 1 {
+		if _, got := check("fileslike", remote); got[pointer] != "not_for_kind" || len(got) != 1 {
 			t.Errorf("%s: %s = %q, want not_applicable alone (%v)", remote, pointer, got[pointer], got)
 		}
 	}

@@ -153,19 +153,19 @@ func TestR_EP_013_ARepositorysExposureDecidesAsTheDecisionPoint(t *testing.T) {
 				"a narrowing rule on a class the format exposes whole",
 				ExposedRepository{Name: qr("rpm-remote"), Class: repository.Remote, Format: "rpmish"},
 				[]ExposureRuleInput{{Name: "r", Enabled: true, Packages: PatternLists{Include: []string{"quader-*"}}}},
-				"/packages dimension_not_supported",
+				"/packages not_for_kind",
 			},
 			{
 				"pre-releases of a format without versions",
 				ExposedRepository{Name: qr("files"), Class: repository.Local, Format: "generic"},
 				[]ExposureRuleInput{{Name: "r", Enabled: true, Prereleases: true}},
-				"/prereleases dimension_not_supported",
+				"/prereleases not_for_kind",
 			},
 			{
 				"a name the API does not take",
 				ExposedRepository{Name: qr("files"), Class: repository.Local, Format: "generic"},
 				[]ExposureRuleInput{{Name: "Rule One", Enabled: true}},
-				"/name pattern",
+				"/name name",
 			},
 			{
 				"another repository",

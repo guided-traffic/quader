@@ -137,7 +137,7 @@ export class FakeAgentSettingsApi extends AgentSettingsApi {
         {
           code: 'agent_endpoint_insecure',
           detail: 'The address is plain http to a host that is not a loopback address.',
-          errors: [{ pointer: '/endpointUrl', code: 'agent_endpoint_insecure', detail: 'is https, or http to a loopback address' }],
+          errors: [{ pointer: '/endpointUrl', code: 'invalid_value', reason: 'https_required', detail: 'is https, or http to a loopback address' }],
         },
         null,
       );

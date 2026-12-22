@@ -89,16 +89,16 @@ func (sr suggestRequest) wantsIdentities() bool {
 }
 
 // suggestParamError is the 400 of a parameter, with the parameter as the pointer.
-func suggestParamError(name, code, detail string) error {
-	return errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter "+strconv.Quote(name)+" "+detail+".", errs.WithBadRequest(),
-		errs.WithFields(errs.FieldError{Pointer: name, Code: code, Detail: detail}))
+func suggestParamError(f errs.FieldError) error {
+	return errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter "+strconv.Quote(f.Pointer)+" "+f.Detail+".", errs.WithBadRequest(),
+		errs.WithFields(f))
 }
 
 // parseSuggest checks the parameters of a request (R-API-060).
 func parseSuggest(params gen.GetSearchSuggestionsParams) (suggestRequest, error) {
 	text := strings.TrimSpace(params.Q)
 	if n := utf8.RuneCountInString(text); n < suggestMinText || n > suggestMaxText {
-		return suggestRequest{}, suggestParamError("q", "length", "must hold 2 to 100 characters after trimming")
+		return suggestRequest{}, suggestParamError(errs.Between("q", suggestMinText, suggestMaxText, errs.UnitCharacters).Saying("must hold 2 to 100 characters after trimming"))
 	}
 	text = textfold.Fold(text)
 	sr := suggestRequest{text: text, typed: strings.TrimSpace(params.Q), terms: suggestTerms(text), kinds: map[string]bool{}, limit: suggestDefaultLimit}
@@ -110,18 +110,18 @@ func parseSuggest(params gen.GetSearchSuggestionsParams) (suggestRequest, error)
 		}
 		asked = splitValues(raw)
 		if len(asked) == 0 {
-			return suggestRequest{}, suggestParamError("kind", "empty", "names no kind")
+			return suggestRequest{}, suggestParamError(errs.Required("kind", "names no kind"))
 		}
 	}
 	for _, k := range asked {
 		if !slices.Contains(suggestKinds(), k) {
-			return suggestRequest{}, suggestParamError("kind", "enum", "has the unknown value "+strconv.Quote(k))
+			return suggestRequest{}, suggestParamError(errs.NotOneOf("kind", suggestKinds()...).Saying("has the unknown value " + strconv.Quote(k)))
 		}
 		sr.kinds[k] = true
 	}
 	if params.Limit != nil {
 		if *params.Limit < 1 || *params.Limit > suggestMaxLimit {
-			return suggestRequest{}, suggestParamError("limit", "range", "must be 1 to 10")
+			return suggestRequest{}, suggestParamError(errs.Between("limit", 1, suggestMaxLimit, errs.UnitNumber).Saying("must be 1 to 10"))
 		}
 		sr.limit = *params.Limit
 	}

@@ -18,25 +18,30 @@ import (
 // role-binding rules answer with; the identity area registers it.
 const codeAutoJoinAdminConflict = "auto_join_admin_conflict"
 
-func roleProblem(pointer, code, detail string) error {
-	return problemError([]ProblemField{field(pointer, code, detail)})
+func roleProblem(pointer string, reason errs.Reason, detail string) error {
+	return problemError([]ProblemField{field(pointer, reason, detail)})
+}
+
+// unknownRole refuses a role that is no system role with the roles there are, so that a screen offers them (R-API-009).
+func unknownRole(role Role) error {
+	return problemError([]ProblemField{errs.NotOneOf("/role", Roles()...).Saying(fmt.Sprintf("%q is not a system role.", role))})
 }
 
 // bindable resolves the principal of a role binding and applies the rules of
 // R-AUTHZ-010: a role is bound to users, groups and service accounts only.
 func (s *Service) bindable(ctx context.Context, role Role, ref string) (Ref, string, error) {
 	if !role.Valid() {
-		return Ref{}, "", roleProblem("/role", errs.CodeUnknownRole, fmt.Sprintf("%q is not a system role.", role))
+		return Ref{}, "", unknownRole(role)
 	}
 	r, err := ParseRef(ref)
 	if err != nil {
-		return Ref{}, "", roleProblem("/principal", errs.CodeUnknownPrincipal, err.Error())
+		return Ref{}, "", roleProblem("/principal", errs.ReasonUnknown, err.Error())
 	}
 	switch r.Kind {
 	case principal.KindBastion:
 		return Ref{}, "", principal.BastionNotAllowed("bound to a role")
 	case principal.KindCI:
-		return Ref{}, "", roleProblem("/principal", errs.CodeRoleNotAllowed,
+		return Ref{}, "", roleProblem("/principal", errs.ReasonRoleNotAllowed,
 			"System roles are bound to users, groups and service accounts only.")
 	}
 	if r.IsLevelPrincipal() {
@@ -45,7 +50,7 @@ func (s *Service) bindable(ctx context.Context, role Role, ref string) (Ref, str
 	id, err := s.principalID(ctx, r)
 	if err != nil {
 		if errors.Is(err, principal.ErrNotFound) {
-			return Ref{}, "", roleProblem("/principal", errs.CodeUnknownPrincipal, fmt.Sprintf("No principal %s exists.", ref))
+			return Ref{}, "", roleProblem("/principal", errs.ReasonUnknown, fmt.Sprintf("No principal %s exists.", ref))
 		}
 		return Ref{}, "", err
 	}
@@ -57,7 +62,7 @@ func (s *Service) bindable(ctx context.Context, role Role, ref string) (Ref, str
 			return Ref{}, "", perr
 		}
 		if project != "" {
-			return Ref{}, "", roleProblem("/principal", errs.CodeRoleNotAllowed,
+			return Ref{}, "", roleProblem("/principal", errs.ReasonRoleNotAllowed,
 				"The service account belongs to a project and takes no system role.")
 		}
 	}
@@ -119,7 +124,7 @@ func (s *Service) BindRole(ctx context.Context, actor Subject, role Role, ref st
 // account into the answer of the validation: role_not_allowed (Q-AUTHZ-175).
 func bindingWriteError(err error) error {
 	if postgres.IsState(err, stateAccountOutsideProject) {
-		return roleProblem("/principal", errs.CodeRoleNotAllowed, "The service account belongs to a project and takes no system role.")
+		return roleProblem("/principal", errs.ReasonRoleNotAllowed, "The service account belongs to a project and takes no system role.")
 	}
 	return err
 }
@@ -140,7 +145,7 @@ func (s *Service) BindAdmin(ctx context.Context, tx meta.Tx, principalID, grante
 		return err
 	}
 	if len(rows) == 0 {
-		return roleProblem("/principal", errs.CodeUnknownPrincipal, "The principal does not exist.")
+		return roleProblem("/principal", errs.ReasonUnknown, "The principal does not exist.")
 	}
 	ref, err := ParseRef(refOfRow(rows[0].Kind, rows[0].Name))
 	if err != nil {
@@ -231,7 +236,7 @@ func (s *Service) ListBindings(ctx context.Context, role Role, ref string) ([]Bi
 	if ref != "" {
 		r, err := ParseRef(ref)
 		if err != nil {
-			return nil, roleProblem("/principal", errs.CodeUnknownPrincipal, err.Error())
+			return nil, roleProblem("/principal", errs.ReasonUnknown, err.Error())
 		}
 		if r.Kind == principal.KindBastion {
 			return []Binding{}, nil // a Bastion registration holds no binding (R-BAS-004)
@@ -244,7 +249,7 @@ func (s *Service) ListBindings(ctx context.Context, role Role, ref string) ([]Bi
 		}
 	}
 	if role != "" && !role.Valid() {
-		return nil, roleProblem("/role", errs.CodeUnknownRole, fmt.Sprintf("%q is not a system role.", role))
+		return nil, unknownRole(role)
 	}
 	var out []Binding
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {

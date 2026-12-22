@@ -75,8 +75,8 @@ describe('The form of a repository set (R-UI-023)', () => {
           code: 'already_exists',
           detail: 'Nothing was created.',
           errors: [
-            { pointer: '/local/key', code: 'already_exists', detail: 'a repository of the project has this key' },
-            { pointer: '/remote/remote/url', code: 'invalid', detail: 'not an https URL' },
+            { pointer: '/local/key', code: 'invalid_value', reason: 'taken', detail: 'a repository of the project has this key' },
+            { pointer: '/remote/remote/url', code: 'invalid_value', reason: 'url', detail: 'not an https URL' },
           ],
         },
         null,

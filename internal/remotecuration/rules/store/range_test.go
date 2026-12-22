@@ -106,13 +106,13 @@ func TestR_CUR_026_TheStoreChecksARangeAndWritesItCanonical(t *testing.T) {
 		at                 string
 		code, ptr, ptrCode string
 	}{
-		{"a tag that is no version", ordered, allow(rc.Range{From: "latest"}), "", errs.CodeInvalidVersion, "/fromVersion", errs.CodeInvalidVersion},
-		{"a range of none", ordered, allow(rc.Range{From: "2.0.0", To: "1.0.0", ToInclusive: true}), "", errs.CodeValidation, "/toVersion", errs.FieldInvalid},
-		{"below its own lower bound", ordered, allow(rc.Range{From: "2.0", To: "2.0.0"}), "", errs.CodeValidation, "/toVersion", errs.FieldInvalid},
-		{"on a block", ordered, Input{Kind: rc.KindPackage, Name: "a", Effect: rc.Block, Range: rc.Range{To: "1.0.0"}}, "", errs.CodeValidation, "/toVersion", errs.CodeNotApplicable},
-		{"on a version", ordered, Input{Kind: rc.KindVersion, Name: "a", Version: "1.0.0", Effect: rc.Allow, Range: rc.Range{From: "1.0.0"}}, "", errs.CodeValidation, "/fromVersion", errs.CodeNotApplicable},
-		{"a format without an order", Target{Format: "unordered"}, allow(rc.Range{From: "1.0.0"}), "", errs.CodeValidation, "/fromVersion", errs.CodeNotApplicable},
-		{"below the switch's range", ordered, allow(rc.Range{To: "main"}), "/range", errs.CodeInvalidVersion, "/range/toVersion", errs.CodeInvalidVersion},
+		{"a tag that is no version", ordered, allow(rc.Range{From: "latest"}), "", errs.CodeInvalidVersion, "/fromVersion", errs.ReasonVersion.String()},
+		{"a range of none", ordered, allow(rc.Range{From: "2.0.0", To: "1.0.0", ToInclusive: true}), "", errs.CodeValidation, "/toVersion", errs.ReasonNoVersionInRange.String()},
+		{"below its own lower bound", ordered, allow(rc.Range{From: "2.0", To: "2.0.0"}), "", errs.CodeValidation, "/toVersion", errs.ReasonNoVersionInRange.String()},
+		{"on a block", ordered, Input{Kind: rc.KindPackage, Name: "a", Effect: rc.Block, Range: rc.Range{To: "1.0.0"}}, "", errs.CodeValidation, "/toVersion", errs.ReasonNotForKind.String()},
+		{"on a version", ordered, Input{Kind: rc.KindVersion, Name: "a", Version: "1.0.0", Effect: rc.Allow, Range: rc.Range{From: "1.0.0"}}, "", errs.CodeValidation, "/fromVersion", errs.ReasonNotForKind.String()},
+		{"a format without an order", Target{Format: "unordered"}, allow(rc.Range{From: "1.0.0"}), "", errs.CodeValidation, "/fromVersion", errs.ReasonNotForKind.String()},
+		{"below the switch's range", ordered, allow(rc.Range{To: "main"}), "/range", errs.CodeInvalidVersion, "/range/toVersion", errs.ReasonVersion.String()},
 	} {
 		_, err := s.canonical(c.t, c.in, c.at)
 		var e *errs.Error
@@ -120,7 +120,7 @@ func TestR_CUR_026_TheStoreChecksARangeAndWritesItCanonical(t *testing.T) {
 			t.Errorf("%s: %v, want a refusal", c.name, err)
 			continue
 		}
-		if e.Kind != errs.Unprocessable || e.Code != c.code || len(e.Fields) != 1 || e.Fields[0].Pointer != c.ptr || e.Fields[0].Code != c.ptrCode {
+		if e.Kind != errs.Unprocessable || e.Code != c.code || len(e.Fields) != 1 || e.Fields[0].Pointer != c.ptr || e.Fields[0].Rule() != c.ptrCode {
 			t.Errorf("%s: %s %s %+v, want 422 %s at %s (%s)", c.name, e.Kind, e.Code, e.Fields, c.code, c.ptr, c.ptrCode)
 		}
 	}

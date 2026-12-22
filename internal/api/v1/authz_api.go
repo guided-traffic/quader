@@ -373,12 +373,7 @@ type policyValidation struct {
 	VirtualOnly bool `json:"virtualOnly"`
 }
 
-type policyProblem struct {
-	Pointer    string `json:"pointer"`
-	Code       string `json:"code"`
-	Detail     string `json:"detail"`
-	Repository string `json:"repository,omitempty"`
-}
+type policyProblem = errs.FieldError
 
 // ValidatePermissionPolicy implements POST /api/v1/authz/validate-policy.
 func (s *Server) ValidatePermissionPolicy(w http.ResponseWriter, r *http.Request) {
@@ -412,9 +407,7 @@ func (s *Server) ValidatePermissionPolicy(w http.ResponseWriter, r *http.Request
 		return
 	}
 	out := policyValidation{Valid: len(rep.Errors) == 0, Errors: []policyProblem{}, Warnings: nonNil(rep.Warnings), Covers: nonNil(rep.Covers), VirtualOnly: rep.VirtualOnly}
-	for _, p := range rep.Errors {
-		out.Errors = append(out.Errors, policyProblem{Pointer: p.Pointer, Code: p.Code, Detail: p.Detail, Repository: p.Repository})
-	}
+	out.Errors = append(out.Errors, rep.Errors...)
 	writeJSON(w, r, http.StatusOK, out)
 }
 

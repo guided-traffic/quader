@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>155 codes</summary>
+<summary>136 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -19,7 +19,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `ansible_sha256_mismatch` | **Collection digest mismatch.** The sha256 part of the publish is not the SHA-256 of the archive that was sent. Nothing was stored. |
 | `attestation_invalid` | **Attestation invalid.** An attestation of the upload is not a PEP 740 attestation object, names another file or digest, was not made by the CI job that uploads, or does not verify against the Sigstore trust roots of the repository's scope; attestations are taken only from the upload of a GitHub or GitLab CI job. The detail names the attestation and what failed. Nothing was stored. |
 | `bastion_interface_mismatch` | **Bastion interface mismatch.** The request names another version of the Bastion interface than this installation speaks, or none; the member interfaceVersion is this installation's. Upgrade the Bastion or the installation so that they speak the same version. |
-| `bastion_not_allowed` | **Bastion not allowed.** The Bastion named in the repository's member bastions does not allow the repository's project; an administrator allows the project for that Bastion first. |
 | `batch_too_large` | **Batch too large.** A batch operation names more repositories than repositories.batch\_limit. |
 | `browse_provider_invalid` | **Pipeline picker of another CI system.** browse\_provider names a connection of ci.providers of the issuer's own CI system: a GitLab issuer a gitlab connection, a GitHub issuer a github one, a Bitbucket issuer a bitbucket one, a Forgejo recipe a forgejo one; a CI system without a picker names none. |
 | `browser_mismatch` | **Browser mismatch.** The login callback arrived in a browser other than the one that started the login. Start the login again in one browser. |
@@ -57,7 +56,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `digest_required` | **Digest required.** The upload announces neither sha256\_digest nor md5\_digest, so the bytes cannot be checked against what the client built. Send sha256\_digest, the hexadecimal SHA-256 of the file, with it. |
 | `dimension_not_supported` | **Dimension not supported.** The repository's format has no package names, versions or tags for this exposure rule dimension; generic repositories are exposed through paths. |
 | `discovery_unreachable` | **Discovery unreachable.** The discovery document or the key set of the issuer could not be fetched; the detail names the failure class, never a response body. |
-| `duplicate_principal` | **Duplicate principal.** A policy holds at most one entry per principal. |
 | `empty_grant` | **Empty grant.** A mapping needs at least one policy, group, inline grant, service account or claim group. |
 | `every_job_on_public_issuer` | **Every job on a public issuer.** On a public issuer "every job" would be every job of every account at the CI service: an every-job mapping exists only on an issuer with public\_issuer false. On a public issuer the broadest mapping pins one group, organisation or workspace by its ID. |
 | `every_job_read_only` | **Every job reads only.** An every-job mapping grants read and nothing else, inline, through its policies or through its groups. |
@@ -65,19 +63,14 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `exceeds_ceiling` | **Exceeds the configured ceiling.** A runtime value must not exceed the ceiling set in the Helm configuration. |
 | `flow_expired` | **Login expired.** The login flow is unknown, used or older than ten minutes. Start the login again. |
 | `format_not_exposable` | **Format not exposable.** The repository's format cannot be served on an endpoint with exposure rules yet. |
-| `format_system_only` | **Format is system only.** The format has one repository, which Quader declares in the project upstream (systemOnly in GET /api/v1/formats); no repository of it is created. |
 | `groups_not_allowed_in_project` | **Groups not allowed in a project mapping.** A project Owner's mapping grants through the project's own policies and inline grants over its repositories; groups are global grants. |
 | `hex_upstream_key_required` | **Hex upstream key required.** A Hex remote reads only what a key of its upstream signed. Set hex.upstreamPublicKey to the upstream's public key as PEM, the file it serves at public\_key, or hex.upstreamRootKeys for an upstream that signs with key lists. A create from the preset's URL has hex.pm's root keys. |
-| `invalid_action` | **Invalid action.** The name is neither one of the six repository actions nor a preset (read, write, maintain, full). |
 | `invalid_audit_range` | **Invalid audit range.** The time range of the audit query or export is missing, ends before it starts, or exceeds the 400 days an export may cover. Send from and to as RFC 3339 times, with to after from. |
 | `invalid_chart` | **Invalid chart.** The archive is not a chart Quader stores: not a gzip-compressed tar with one top directory, no Chart.yaml at the chart's root, an entry beyond its bound or outside the archive, a Chart.yaml or requirements.yaml that Helm's validation refuses, or a file name other than \<name\>-\<version\>.tgz of its Chart.yaml. The detail names the file and the field. Nothing was stored. |
 | `invalid_cursor` | **Invalid cursor.** The cursor was not issued by this server, is of an unsupported version, or was issued for other filters or another sort order. Restart the traversal without a cursor. |
 | `invalid_distribution` | **Invalid distribution.** The archive is not one Quader reads: not a valid zip or gzip-compressed tar, an entry beyond its bound or outside the archive, no metadata file or two at the top, or a metadata file without its Name, Version or Metadata-Version. The detail names the first. Nothing was stored. |
-| `invalid_document` | **Invalid document.** The configuration document is not valid JSON of the expected shape, or it names a member that does not exist. |
 | `invalid_filename` | **Invalid distribution file name.** The file name is not a wheel's ({name}-{version}(-{build})?-{python}-{abi}-{platform}.whl) nor a source distribution's ({name}-{version}.tar.gz or .zip), is longer than 255 bytes, or names another project or version than the upload's form or the file's own metadata. Nothing was stored. |
 | `invalid_header` | **Invalid header.** A Quader request header has an invalid value; the detail names the header. |
-| `invalid_key` | **Invalid repository key.** A key is 2 to 64 characters matching the OCI component grammar ^\[a-z0-9\]+(?:(?:\[.\_\]\|\_\_\|-+)\[a-z0-9\]+)\*$: lower-case letters and digits separated by a dot, an underscore, a double underscore or hyphens, starting and ending with a letter or digit. |
-| `invalid_member` | **Invalid member.** A virtual repository member is missing, being deleted, of another format, duplicated or the repository itself. |
 | `invalid_module` | **Invalid module.** The module path, the version, the zip or its go.mod is not one the go command takes: a path or a version it refuses or that is not canonical, a file outside \<module\>@\<version\>/, two names equal under case folding, a link, a file beyond its bound, or a go.mod that does not name the module. The detail names the file and the rule. Nothing was stored. |
 | `invalid_path` | **Invalid path.** The path has an empty, "." or ".." segment, a NUL, a backslash, a control character or a bidirectional control, is not valid UTF-8, or exceeds the length limits. |
 | `invalid_pattern` | **Invalid pattern or selector.** A package-name pattern, path pattern or repository selector has invalid syntax or exceeds the limits of R-AUTHZ-005. |
@@ -93,7 +86,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `login_provider_issuer_mismatch` | **Login provider of another issuer.** The login provider of the triggering user has another issuer than the CI issuer: the user IDs of two instances are unrelated numbers and would bind the job to a stranger's account. |
 | `malformed_request` | **Malformed request.** The request cannot be parsed: unparsable JSON, wrong types, an unknown or duplicate field, or an unknown query parameter. |
 | `mapping_limit_reached` | **Mapping limit reached.** The issuer holds ci.mappings.max\_per\_issuer mappings, or the project's tier holds ci.mappings.max\_per\_project mappings of the issuer. |
-| `mirror_restricted` | **Mirror restricted.** Only a holder of repositories:write-config sets remote.mode mirror or changes remote.mirror; a project Owner keeps the stored settings, pauses, resumes or turns the mode back to pullThrough. |
 | `mirror_unbounded` | **Mirror unbounded.** A mirror of the format's well-known upstream needs a bound: a scope (remote.mirror.include) whose patterns each have a literal prefix, or remote.mirror.maxBytes. Until it has one it is neither saved nor run. |
 | `no_usable_keys` | **No usable keys.** The key set of the issuer holds no key that meets the key rules (use, key\_ops, key type, 2048-bit RSA). |
 | `non_expiring_not_allowed` | **Non-expiring token not allowed.** Only a service-account token can be non-expiring, and only while the configuration allows it. |
@@ -124,8 +116,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `pin_claim_not_immutable` | **Pin claim not immutable.** pin\_claims may name only the immutable ID claims of the issuer kind; a path or name claim changes on rename and transfer. |
 | `pin_required` | **Pin required.** A mapping of a public CI issuer needs an equals or in leaf on an immutable ID claim (project\_id, namespace\_id) at the top level of its all. |
 | `policy_outside_project` | **Policy outside the project.** A project Owner's mapping may name only policies of its own project. |
-| `principal_outside_project` | **Principal outside the project.** A service account of a project is granted only through the policies of its project and owns packages only in its project's repositories. |
-| `principal_outside_repository` | **Principal outside the repository.** A service account of a repository holds its rights on its repository at the account: no policy names it, and it owns packages only in its repository. |
 | `project_account_not_groupable` | **Project service account cannot join a group.** A service account of a project is no group member: a group's grants would reach the project's account. |
 | `pub_invalid_constraint` | **Invalid pub version constraint.** The version constraint is not one pub reads (any, ^1.2.3, 1.2.3, \>=1.0.0 \<2.0.0), or is longer than 1,024 bytes. The detail names the part pub does not read. |
 | `pub_invalid_name` | **Invalid pub package name.** A package name has ASCII letters, digits and \_ only, starts with a letter or \_, is no reserved word of Dart in any case (async, base, dynamic, extension, factory, get, show, static, sync, typedef and when are allowed, as dart pub allows them) and has at most 64 characters. Nothing was stored. |
@@ -134,33 +124,24 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `public_issuer_required` | **Public issuer required.** An issuer whose URL is public by construction (gitlab.com) is a public issuer. |
 | `repository_outside_project` | **Repository outside the project.** A project policy, a CI mapping of a project or a virtual repository of a project names a repository that is not in the project; a key that does not exist answers the same. |
 | `role_not_allowed` | **Role not allowed.** System roles are bound to users, groups and service accounts only; never to anonymous, authenticated or CI identity mappings. |
-| `schedule_too_frequent` | **Schedule too frequent.** Two consecutive runs of the schedule lie closer than cleanup.min\_schedule\_interval; choose a schedule that runs less often. |
 | `secret_value_required` | **Secret value required.** A project Owner gives an upstream secret as a value: a secret reference is the installation's, and a stored credential does not follow a change of url, of an extra host that receives credentials or of forwardAuthOnRedirect. |
 | `template_invalid` | **Template invalid.** The template has a syntax error, an unknown filter or source, or a bad argument. |
 | `template_unanchored` | **Template unanchored.** A template in repositories needs literal text next to every substitution, so a claim value alone cannot select a repository. |
 | `ttl_exceeds_maximum` | **Lifetime exceeds the maximum.** The requested lifetime is above the maximum for the token type; Quader does not clamp it. |
 | `unconfirmed_write_unpinned` | **Unconfirmed write unpinned.** The CI system confirms no branch protection: a write mapping pins the repository and the exact branch (and the environment where the system has one), or, where the token names no repository or branch, its identity, each with equals. |
-| `unknown_format` | **Unknown format.** The format is not in the format catalog; GET /api/v1/formats lists the formats. |
 | `unknown_group` | **Unknown group.** A mapping names a group that does not exist. |
 | `unknown_login_provider` | **Unknown login provider.** The triggering user of a mapping names a login provider that auth.oidc.providers does not configure. |
 | `unknown_policy` | **Unknown policy.** A mapping names a permission policy that does not exist. |
 | `unknown_principal` | **Unknown principal.** No principal of this reference exists. |
-| `unknown_project` | **Unknown project.** The project does not exist, or the caller does not administer it; the answer does not tell which. |
 | `unknown_repository` | **Unknown repository.** A key selector names a repository that does not exist. |
-| `unknown_role` | **Unknown role.** The role is not one of admin, security-admin, auditor, repository-admin, webhook-admin. |
 | `unknown_service_account` | **Unknown service account.** A mapping names a service account that does not exist. |
 | `unpinned_write` | **Unpinned write.** A write granted through a policy or a group needs a pin on an immutable ID claim; an inline grant with ownership bind\_project is the exception on a private issuer. |
 | `unprotected_write` | **Unprotected write.** A mapping that grants deploy, overwrite or delete needs the issuer's protection claim (ref\_protected for GitLab and GitHub) equals true in its top-level all, or options.allowUnprotectedRefs. |
 | `unsupported_class` | **Unsupported class.** The class is unknown, or the format does not support it. |
-| `unsupported_layout` | **Unsupported layout.** A repository has the one layout of its format; it cannot be set to another. |
 | `upload_digest_invalid` | **Upload digest invalid.** The received bytes do not hash to the digest the closing request names. The session stays open. |
 | `username_invalid` | **Invalid username.** The username does not match the name rule or is reserved. |
 | `validation_failed` | **Validation failed.** The request parsed but one or more fields are invalid; see errors. |
 | `version_policy` | **Version kind not taken.** The repository takes releases only or snapshots only, and the file is of the other kind. Deploy it to a repository that takes it. |
-| `virtual_action_not_applicable` | **Action not applicable to a virtual repository.** A key selector that names a virtual repository accepts only read and manage. |
-| `virtual_patterns_not_applicable` | **Patterns not applicable to a virtual repository.** A virtual repository's content is decided on its members, so package and path patterns narrow nothing on a policy that names only virtual repositories; put them on a policy of the members. |
-| `visibility_above_project` | **Level above the project.** The artifacts level of a repository is never above its project's level. |
-| `visibility_wiki_above_artifacts` | **Wiki above the artifacts.** The wiki level of a repository is never above its artifacts level. |
 | `vsx_invalid_name` | **Invalid extension ID.** An extension ID is \<namespace\>.\<name\>, each part 1 to 255 characters of ASCII letters, digits, \_, -, +, $ and ~, the namespace not - alone, as Open VSX accepts them; case does not matter. Nothing was asked of the upstream. |
 | `vsx_invalid_package` | **Invalid extension package.** The body is not a .vsix Quader reads: no zip with extension/package.json and extension.vsixmanifest, a member that does not read, a package.json and a manifest that name another publisher, name or version, or more dependencies than an extension may name. The detail names what is wrong. Nothing was stored. |
 | `vsx_invalid_platform` | **Invalid target platform.** A target platform is one Open VSX knows: universal, web, win32-x64, win32-ia32, win32-arm64, linux-x64, linux-arm64, linux-armhf, alpine-x64, alpine-arm64, darwin-x64 or darwin-arm64. |
@@ -500,7 +481,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>72 codes</summary>
+<summary>70 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -523,8 +504,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `cran_wrong_path` | **R package at the wrong path.** The path is not the file's: R reads a package at \<dir\>/\<Package\>\_\<Version\> with the extension of its kind, a source package below src/contrib/ and a binary below the directory of the R version, OS type and platform its Built names. The detail names the path it belongs at. Nothing was stored. |
 | `deb_invalid_archive` | **Invalid Debian package archive.** The upload is not an ar archive in the layout of deb(5), or a bound of the archive is crossed. |
 | `deb_invalid_control` | **Invalid Debian control file.** The control file breaks the strict syntax Quader copies into its indexes, or a required field is missing or outside its grammar. The detail names the field. |
-| `deb_member_unverified` | **Debian member unverified.** A remote Debian repository without deb.upstreamKeys cannot be a member of a virtual repository. |
-| `deb_mirror_suites_required` | **Mirror suites required.** A remote Debian repository in mode mirror names the suites to mirror in deb.mirror.suites. |
 | `deb_unsupported_compression` | **Unsupported control archive compression.** The control archive is compressed with a method other than none, gzip, xz or zstd. |
 | `deb_upstream_keys_required` | **Upstream keys required.** A mirror, and a remote that is a member of a virtual repository, needs deb.upstreamKeys. |
 | `encrypted_key_unsupported` | **Encrypted key not supported.** The private key of the client certificate is protected by a password; upload it unencrypted (PKCS #8, PKCS #1 or SEC 1). Quader seals it at once. |

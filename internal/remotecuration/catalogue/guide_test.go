@@ -22,7 +22,7 @@ func (c *guideCatalogue) CatalogueCaps(context.Context, discover.Upstream) (disc
 
 func (*guideCatalogue) Package(context.Context, discover.Upstream, string, discover.VersionsRequest) (discover.PackageInfo, error) {
 	return discover.PackageInfo{}, errs.E(errs.Invalid, errs.CodeValidation, "A lookup takes <namespace>/<name>.",
-		errs.WithFields(errs.FieldError{Pointer: "/name", Code: errs.CodeValidation, Detail: "A lookup takes <namespace>/<name>."}))
+		errs.WithFields(errs.InvalidValue("/name", errs.ReasonSyntax, "A lookup takes <namespace>/<name>.")))
 }
 
 // TestR_CUR_029_TheEngineOffersASiteOnlyWhereThereIsNoSearchAndPassesAShapeError: the capabilities keep a guide of the list and the

@@ -21,7 +21,7 @@ func TestKindStatus(t *testing.T) {
 	}{
 		{Internal, nil, 500},
 		{Invalid, nil, 400},
-		{Invalid, []FieldError{{Pointer: "/a", Code: "x"}}, 422},
+		{Invalid, []FieldError{Required("/a", "a value")}, 422},
 		{Unauthenticated, nil, 401},
 		{Forbidden, nil, 403},
 		{NotFound, nil, 404},
@@ -177,7 +177,7 @@ func TestWriteProblem(t *testing.T) {
 	})
 	t.Run("R-ARCH-023 validation errors are listed with 422", func(t *testing.T) {
 		rec, p, _ := render(E(Invalid, CodeValidation, "invalid body",
-			WithFields(FieldError{Pointer: "/key", Code: "pattern", Detail: "must match ^[a-z]+$"})))
+			WithFields(InvalidValue("/key", ReasonPattern, "must match ^[a-z]+$"))))
 		if rec.Code != 422 || len(p.Errors) != 1 || p.Errors[0].Pointer != "/key" {
 			t.Fatalf("status %d problem %+v", rec.Code, p)
 		}

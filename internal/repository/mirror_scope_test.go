@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // scopeDoc validates a remote document of the format "mirrorable" with its mirror's scope, remote.mirror.include ("" for none,
@@ -73,7 +75,7 @@ func TestR_REPO_050_RestrictedWriteKeepsTheScopeOfAMirror(t *testing.T) {
 	restricted := func(pointers ...string) map[string]string {
 		m := map[string]string{}
 		for _, p := range pointers {
-			m[p] = "mirror_restricted"
+			m[p] = "admin_only"
 		}
 		return m
 	}
@@ -107,7 +109,7 @@ func TestR_REPO_024_NoRemoteURLCarriesAQuery(t *testing.T) {
 		for _, mode := range []string{ModePullThrough, ModeMirror} {
 			t.Run(mode+" "+u, func(t *testing.T) {
 				_, v := scopeDoc(t, `["@acme/*"]`, `{"url":"`+u+`","mode":"`+mode+`"}`)
-				if got := fieldCodes(v)["/remote/url"]; got != codeInvalidUpstreamURL {
+				if got := fieldCodes(v)["/remote/url"]; got != errs.ReasonURLNoUserinfo.String() {
 					t.Fatalf("/remote/url = %q (%v)", got, fieldCodes(v))
 				}
 			})
@@ -119,7 +121,7 @@ func TestR_REPO_024_NoRemoteURLCarriesAQuery(t *testing.T) {
 func TestR_REPO_052_TheWellKnownUpstreamInAnotherSpellingNeedsItsBound(t *testing.T) {
 	for _, u := range []string{"HTTPS://Registry.Example.org:443", "https://registry.example.org"} {
 		_, v := scopeDoc(t, "", `{"url":"`+u+`","mode":"mirror"}`)
-		if got := fieldCodes(v)["/remote/mode"]; got != "mirror_unbounded" {
+		if got := fieldCodes(v)["/remote/mode"]; got != "mirror_bound" {
 			t.Errorf("%s: /remote/mode = %q", u, got)
 		}
 	}

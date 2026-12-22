@@ -759,7 +759,7 @@ describe('Repository edit form', () => {
       fake.patch = async () => {
         throw new ApiError(
           422,
-          { code: 'validation_failed', errors: [{ pointer: '/deb/upstreamKeys', code: 'deb_upstream_keys_required', detail: 'A mirror needs upstream keys.' }] },
+          { code: 'validation_failed', errors: [{ pointer: '/deb/upstreamKeys', code: 'required', detail: 'A mirror needs upstream keys.' }] },
           null,
         );
       };

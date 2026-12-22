@@ -22,7 +22,7 @@ import (
 // transactions with their journal entry, and the propagation to a second replica. Data: rule rows, no artifact.
 
 // TestR_CUR_002_ARemoteHasNoIncludeOrExcludePatterns: a write that sets excludePatterns or includePatterns on a remote answers 422
-// not_applicable at its pointer and a remote's document reads back without them; on a local repository the list is stored.
+// not_for_kind at its pointer and a remote's document reads back without them; on a local repository the list is stored.
 func TestR_CUR_002_ARemoteHasNoIncludeOrExcludePatterns(t *testing.T) {
 	e := newEnv(t)
 	a := e.newReplica("cur-002", replicaOpts{})
@@ -32,8 +32,8 @@ func TestR_CUR_002_ARemoteHasNoIncludeOrExcludePatterns(t *testing.T) {
 	for _, member := range []string{"excludePatterns", "includePatterns"} {
 		_, err := a.svc.Patch(ctx, caller, qr("npm-remote"), repository.MatchAny(), mergePatch(`{"`+member+`":["@acme/*"]}`))
 		wantCode(t, err, 422, errs.CodeValidation)
-		if got := fieldPointers(t, err)["/"+member]; got != errs.CodeNotApplicable {
-			t.Errorf("%s on a remote: %v, want not_applicable at /%s", member, err, member)
+		if got := fieldPointers(t, err)["/"+member]; got != errs.ReasonNotForKind.String() {
+			t.Errorf("%s on a remote: %v, want not_for_kind at /%s", member, err, member)
 		}
 	}
 	st, err := a.svc.Get(ctx, qr("npm-remote"))

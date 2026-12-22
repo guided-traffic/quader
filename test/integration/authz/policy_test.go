@@ -32,7 +32,7 @@ func problem(t *testing.T, err error, status int, code string) {
 	if ok && status == 422 && code != errs.CodeValidation {
 		found := false
 		for _, f := range ee.Fields {
-			found = found || f.Code == code
+			found = found || f.Rule() == code
 		}
 		if ee.Status() != 422 || ee.Code != errs.CodeValidation || !found {
 			t.Fatalf("err = %v, want 422 validation_failed with %s in errors[]", err, code)
@@ -128,14 +128,14 @@ func TestR_AUTHZ_021_PolicyLifecycle(t *testing.T) {
 		bad.Name = "bad"
 		bad.Entries = []authz.Entry{{Principal: "user:lead-web", Actions: []string{"publish"}}}
 		_, _, err := a.svc.Create(ctx, admin, bad)
-		problem(t, err, 422, errs.CodeInvalidAction)
+		problem(t, err, 422, errs.ReasonUnknown.String())
 		bad.Entries = []authz.Entry{{Principal: "user:ghost", Actions: []string{"read"}}}
 		_, _, err = a.svc.Create(ctx, admin, bad)
-		problem(t, err, 422, errs.CodeUnknownPrincipal)
+		problem(t, err, 422, errs.ReasonUnknown.String())
 		bad.Entries = nil
 		bad.Resources.Repositories = []string{"it/no-such-repo"}
 		_, _, err = a.svc.Create(ctx, admin, bad)
-		problem(t, err, 422, errs.CodeUnknownRepository)
+		problem(t, err, 422, errs.ReasonUnknown.String())
 		if e.authzEpoch() != n || e.number("SELECT count(*) FROM authz_policy WHERE name = 'bad'") != 0 {
 			t.Error("a refused create left traces")
 		}
@@ -307,9 +307,9 @@ func TestR_AUTHZ_022_RoleBindings(t *testing.T) {
 			ref  string
 			code string
 		}{
-			{authz.RoleAuditor, "ci:gitlab-internal/acme-publish", errs.CodeRoleNotAllowed},
-			{authz.RoleAuditor, "user:ghost", errs.CodeUnknownPrincipal},
-			{authz.Role("owner"), "user:carol", errs.CodeUnknownRole},
+			{authz.RoleAuditor, "ci:gitlab-internal/acme-publish", errs.ReasonRoleNotAllowed.String()},
+			{authz.RoleAuditor, "user:ghost", errs.ReasonUnknown.String()},
+			{authz.Role("owner"), "user:carol", errs.ReasonUnknown.String()},
 		} {
 			_, _, err := a.svc.BindRole(ctx, actor, tc.role, tc.ref)
 			problem(t, err, 422, tc.code)

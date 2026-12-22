@@ -146,13 +146,13 @@ func createRefusesUnknownExternalKeys(t *testing.T, st *testenv.Stack, admin str
 	a := create("ext-tarballs", "ext-tarbals", "npm-local")
 	var problem struct {
 		Code   string `json:"code"`
-		Errors []struct{ Pointer, Code string }
+		Errors []map[string]any
 	}
 	if a.Status != http.StatusUnprocessableEntity || json.Unmarshal(a.Body, &problem) != nil {
 		t.Fatalf("a create with unknown keys: %d %.300s", a.Status, a.Body)
 	}
-	if len(problem.Errors) != 2 || problem.Errors[0].Pointer != "/npm/externalDependencies/1" || problem.Errors[1].Pointer != "/npm/externalDependencies/2" ||
-		problem.Errors[0].Code != "unknown_reference" || problem.Errors[1].Code != "unknown_reference" {
+	if len(problem.Errors) != 2 || problem.Errors[0]["pointer"] != "/npm/externalDependencies/1" || problem.Errors[1]["pointer"] != "/npm/externalDependencies/2" ||
+		testenv.FieldRule(problem.Errors[0]) != "unknown" || testenv.FieldRule(problem.Errors[1]) != "unknown" {
 		t.Errorf("the refusal: %s", a.Body)
 	}
 	if a := create("ext-tarballs"); a.Status != http.StatusCreated {

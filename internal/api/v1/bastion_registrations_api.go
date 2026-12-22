@@ -302,13 +302,13 @@ func bastionLimitsPatch(raw json.RawMessage) (preset *iface.LimitsPreset, merge 
 	}
 	var members map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &members); err != nil {
-		return nil, nil, malformed("/limits", "type", "the value must be an object", err)
+		return nil, nil, malformed("/limits", errs.ReasonType, "the value must be an object", err)
 	}
 	if p, ok := members["preset"]; ok {
 		delete(members, "preset")
 		var name iface.LimitsPreset
 		if err := json.Unmarshal(p, &name); err != nil {
-			return nil, nil, malformed("/limits/preset", "type", "the value must be a preset's name", err)
+			return nil, nil, malformed("/limits/preset", errs.ReasonType, "the value must be a preset's name", err)
 		}
 		if name != iface.PresetCustom {
 			preset = &name
@@ -433,7 +433,7 @@ func patchEnabled(raw json.RawMessage, pointer string) (*bool, error) {
 	}
 	var v bool
 	if err := json.Unmarshal(raw, &v); err != nil {
-		return nil, malformed(pointer, "type", "the value must be true or false", err)
+		return nil, malformed(pointer, errs.ReasonType, "the value must be true or false", err)
 	}
 	return &v, nil
 }
@@ -450,7 +450,7 @@ func patchDisable(raw json.RawMessage) (*iface.DisableMode, error) {
 	}
 	var v iface.DisableMode
 	if err := json.Unmarshal(raw, &v); err != nil || !v.Valid() {
-		return nil, malformed("/disabled", "enum", "the value must be soft, hard or null", err)
+		return nil, malformedField(errs.NotOneOf("/disabled", iface.DisableSoft, iface.DisableHard).Saying("the value must be soft, hard or null"), err)
 	}
 	return &v, nil
 }
@@ -462,7 +462,7 @@ func patchStrings(raw json.RawMessage, pointer string) (*[]string, error) {
 	}
 	var v []string
 	if err := json.Unmarshal(raw, &v); err != nil {
-		return nil, malformed(pointer, "type", "the value must be a list of strings", err)
+		return nil, malformed(pointer, errs.ReasonType, "the value must be a list of strings", err)
 	}
 	if v == nil {
 		v = []string{}

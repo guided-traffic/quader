@@ -46,7 +46,7 @@ func TestR_REPO_044_ARemoteOfImagesPassesThroughOnlyBesideNoMissingDataBlock(t *
 	}
 	refused := func(t *testing.T, a testenv.Answer) {
 		t.Helper()
-		if a.Status != http.StatusUnprocessableEntity || !fieldError(t, a, "/remote/cache/storeArtifacts", "not_applicable") {
+		if a.Status != http.StatusUnprocessableEntity || !fieldError(t, a, "/remote/cache/storeArtifacts", "not_for_kind") {
 			t.Fatalf("%d %s, want 422 not_applicable at /remote/cache/storeArtifacts", a.Status, a.Body)
 		}
 	}
@@ -78,7 +78,7 @@ func fieldError(t *testing.T, a testenv.Answer, pointer, code string) bool {
 	t.Helper()
 	list, _ := a.JSON(t)["errors"].([]any)
 	for _, x := range list {
-		if m, _ := x.(map[string]any); m["pointer"] == pointer && m["code"] == code {
+		if m, _ := x.(map[string]any); m["pointer"] == pointer && testenv.FieldRule(m) == code {
 			return true
 		}
 	}

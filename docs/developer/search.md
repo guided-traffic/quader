@@ -73,7 +73,7 @@ The top bar's field and the results page are the web UI's ([R-UI-095 to R-UI-099
 | [folder-view.ts](../../web/src/app/views/files/folder-view.ts) | `searchFiles`: the filter's note links to the tab Files for this repository and folder (the main application only) |
 
 - **Checksum or name.** The tab sends the top bar's text as `checksum` when `isChecksum` says it is one, else as `name` (from 2
-  characters); with neither and no path it sends nothing and says what to type. A `400` with the field error `filter_required` (an
+  characters); with neither and no path it sends nothing and says what to type. A `400` with the field error `invalid_value` and the reason `at_least_one` (an
   unselective glob) is that same state, not an error notice (`filterRequired`).
 - **What matched.** A row's name is bold where it holds the text (`highlight`, the suggestions' function), except a row whose `match` is
   `similar`, which carries **Similar name** instead. The field's file entries do the same (`SearchEntry.similar`).

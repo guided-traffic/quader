@@ -39,8 +39,8 @@ func validateHex(v *validation, info catalog.Entry, d *Document) {
 	root, public := strings.TrimSpace(m.RootKeys), strings.TrimSpace(m.PublicKey)
 	if root == "" && public == "" {
 		if !d.probeOnly {
-			v.add(hexPublicKeyPointer, errs.CodeHexUpstreamKeyRequired, "is required: a Hex remote reads only what a key of the upstream signed; paste the "+
-				"upstream's public key as PEM, the file it serves at public_key")
+			v.put(errs.Refused(hexPublicKeyPointer, errs.CodeHexUpstreamKeyRequired, "is required: a Hex remote reads only what a key of the upstream signed; paste the "+
+				"upstream's public key as PEM, the file it serves at public_key"))
 		}
 		return
 	}

@@ -287,7 +287,7 @@ describe('Mirror settings of a remote repository', () => {
               {
                 code: 'validation_failed',
                 errors: [
-                  { pointer: '/remote/mode', code: 'mirror_unbounded', detail: 'needs a bound' },
+                  { pointer: '/remote/mode', code: 'invalid_value', reason: 'mirror_bound', detail: 'needs a bound' },
                   { pointer: '/remote/mirror/intervalSeconds', code: 'out_of_range', detail: 'too small' },
                 ],
               },

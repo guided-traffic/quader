@@ -2,6 +2,7 @@ import { formatNumber } from '@angular/common';
 import { Component, DestroyRef, LOCALE_ID, computed, inject, input, linkedSignal, resource, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ApiError } from '../../api/problem';
+import { describeProblem } from '../../core/http/problem-messages';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { UpstreamApi, UpstreamRepository, UpstreamVisibilityLevel } from '../../api/upstream-api';
 import { SessionStore } from '../../core/session-store';
@@ -651,7 +652,7 @@ export class UpstreamRegistries {
         select.value = r.visibility;
         const error = asApiError(e);
         if (error.code === 'public_not_allowed' || error.code === 'visibility_level_restricted') {
-          this.levelErrors.update((m) => new Map(m).set(r.key, error.problem?.detail ?? error.message));
+          this.levelErrors.update((m) => new Map(m).set(r.key, describeProblem(error).text));
         } else {
           throw e;
         }

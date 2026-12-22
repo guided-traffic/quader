@@ -48,24 +48,24 @@ func TestR_REPO_076_TheListIsRefusedAtThePointerOfEachProblem(t *testing.T) {
 		pointer string
 		code    string
 	}{
-		"an unknown format": {[]RegistryPreset{{Format: "nope", DisplayName: "x", URL: "https://x.example/"}}, "/presets/0/format", errs.CodeUnknownFormat},
+		"an unknown format": {[]RegistryPreset{{Format: "nope", DisplayName: "x", URL: "https://x.example/"}}, "/presets/0/format", errs.ReasonUnknown.String()},
 		"a format without remote repositories": {
 			[]RegistryPreset{{Format: "generic", DisplayName: "x", URL: "https://x.example/"}}, "/presets/0/format", errs.CodeUnsupportedClass,
 		},
-		"an empty name":      {[]RegistryPreset{{Format: "twopreset", DisplayName: "  ", URL: "https://x.example/"}}, "/presets/0/displayName", errs.FieldRequired},
-		"a reordered name":   {[]RegistryPreset{{Format: "twopreset", DisplayName: "Mirror \u202erorrim", URL: "https://x.example/"}}, "/presets/0/displayName", errs.FieldInvalid},
-		"a name too long":    {[]RegistryPreset{{Format: "twopreset", DisplayName: strings.Repeat("n", 65), URL: "https://x.example/"}}, "/presets/0/displayName", errs.FieldOutOfRange},
-		"a URL with a user":  {[]RegistryPreset{{Format: "twopreset", DisplayName: "x", URL: "https://u:p@x.example/"}}, "/presets/0/url", codeInvalidUpstreamURL},
-		"a relative URL":     {[]RegistryPreset{{Format: "twopreset", DisplayName: "x", URL: "registry.example"}}, "/presets/0/url", codeInvalidUpstreamURL},
-		"a well-known URL":   {[]RegistryPreset{{Format: "twopreset", DisplayName: "x", URL: "https://Registry.Lab.Example"}}, "/presets/0/url", errs.FieldInvalid},
-		"a name twice":       {[]RegistryPreset{harbor, {Format: "twopreset", DisplayName: "HARBOR", URL: "https://h2.example/"}}, "/presets/1/displayName", errs.FieldDuplicate},
-		"a URL twice":        {[]RegistryPreset{harbor, {Format: "twopreset", DisplayName: "Harbor 2", URL: "https://harbor.example.com"}}, "/presets/1/url", errs.FieldDuplicate},
-		"an invalid pattern": {[]RegistryPreset{{Format: "twopreset", DisplayName: "x", URL: "https://x.example/", ExtraHosts: []ExtraHost{{Pattern: "x.example:443"}}}}, "/presets/0/extraHosts/0/pattern", codeInvalidPattern},
+		"an empty name":      {[]RegistryPreset{{Format: "twopreset", DisplayName: "  ", URL: "https://x.example/"}}, "/presets/0/displayName", errs.FieldRequired.String()},
+		"a reordered name":   {[]RegistryPreset{{Format: "twopreset", DisplayName: "Mirror \u202erorrim", URL: "https://x.example/"}}, "/presets/0/displayName", errs.ReasonPlainText.String()},
+		"a name too long":    {[]RegistryPreset{{Format: "twopreset", DisplayName: strings.Repeat("n", 65), URL: "https://x.example/"}}, "/presets/0/displayName", errs.FieldOutOfRange.String()},
+		"a URL with a user":  {[]RegistryPreset{{Format: "twopreset", DisplayName: "x", URL: "https://u:p@x.example/"}}, "/presets/0/url", errs.ReasonURLNoUserinfo.String()},
+		"a relative URL":     {[]RegistryPreset{{Format: "twopreset", DisplayName: "x", URL: "registry.example"}}, "/presets/0/url", errs.ReasonURL.String()},
+		"a well-known URL":   {[]RegistryPreset{{Format: "twopreset", DisplayName: "x", URL: "https://Registry.Lab.Example"}}, "/presets/0/url", errs.ReasonWellKnown.String()},
+		"a name twice":       {[]RegistryPreset{harbor, {Format: "twopreset", DisplayName: "HARBOR", URL: "https://h2.example/"}}, "/presets/1/displayName", errs.FieldDuplicate.String()},
+		"a URL twice":        {[]RegistryPreset{harbor, {Format: "twopreset", DisplayName: "Harbor 2", URL: "https://harbor.example.com"}}, "/presets/1/url", errs.FieldDuplicate.String()},
+		"an invalid pattern": {[]RegistryPreset{{Format: "twopreset", DisplayName: "x", URL: "https://x.example/", ExtraHosts: []ExtraHost{{Pattern: "x.example:443"}}}}, "/presets/0/extraHosts/0/pattern", errs.ReasonHost.String()},
 		"a pattern twice": {
 			[]RegistryPreset{{Format: "twopreset", DisplayName: "x", URL: "https://x.example/", ExtraHosts: []ExtraHost{{Pattern: "a.example"}, {Pattern: "A.example"}}}},
-			"/presets/0/extraHosts/1/pattern", errs.FieldDuplicate,
+			"/presets/0/extraHosts/1/pattern", errs.FieldDuplicate.String(),
 		},
-		"eleven presets of one format": {eleven, "/presets", errs.FieldOutOfRange},
+		"eleven presets of one format": {eleven, "/presets", errs.FieldOutOfRange.String()},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := CheckRegistryPresets(presetCatalog(), c.in)

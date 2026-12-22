@@ -84,10 +84,10 @@ func StrictUnmarshal(data []byte, dst any) error {
 	if err := dec.Decode(dst); err != nil {
 		var te *json.UnmarshalTypeError
 		if errors.As(err, &te) {
-			return malformed("/"+strings.ReplaceAll(te.Field, ".", "/"), "type",
+			return malformed("/"+strings.ReplaceAll(te.Field, ".", "/"), errs.ReasonType,
 				"the value must be "+jsonKind(te.Type), nil)
 		}
-		return malformed("", "syntax", "the body is not valid JSON", err)
+		return malformed("", errs.ReasonSyntax, "the body is not valid JSON", err)
 	}
 	return nil
 }
@@ -117,14 +117,20 @@ func refusedMember(f errs.FieldError) *errs.Error {
 	return errs.E(errs.Invalid, errs.CodeInvalid, "The request body is malformed at "+f.Pointer+".", errs.WithBadRequest(), errs.WithFields(f))
 }
 
-func malformed(pointer, code, detail string, cause error) *errs.Error {
-	opts := []errs.Option{errs.WithBadRequest(), errs.WithFields(errs.FieldError{Pointer: pointer, Code: code, Detail: detail})}
+// malformed is the 400 of a body member that breaks the rule reason names; detail says how in English.
+func malformed(pointer string, reason errs.Reason, detail string, cause error) *errs.Error {
+	return malformedField(errs.InvalidValue(pointer, reason, detail), cause)
+}
+
+// malformedField is the 400 of a body member, with the entry a constructor of errs made.
+func malformedField(f errs.FieldError, cause error) *errs.Error {
+	opts := []errs.Option{errs.WithBadRequest(), errs.WithFields(f)}
 	if cause != nil {
 		opts = append(opts, errs.WithCause(cause))
 	}
 	msg := "The request body is malformed."
-	if pointer != "" {
-		msg = "The request body is malformed at " + pointer + "."
+	if f.Pointer != "" {
+		msg = "The request body is malformed at " + f.Pointer + "."
 	}
 	return errs.E(errs.Invalid, errs.CodeInvalid, msg, opts...)
 }
@@ -173,7 +179,7 @@ func checkSyntax(data []byte) error {
 		return err
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		return malformed("", "syntax", "the body holds more than one JSON document", nil)
+		return malformed("", errs.ReasonSyntax, "the body holds more than one JSON document", nil)
 	}
 	return nil
 }
@@ -193,7 +199,7 @@ func scanDocument(dec *json.Decoder) error {
 	for {
 		tok, err := dec.Token()
 		if err != nil {
-			return malformed(path.pointer(), "syntax", "the body is not valid JSON", err)
+			return malformed(path.pointer(), errs.ReasonSyntax, "the body is not valid JSON", err)
 		}
 		if n := len(frames); n > 0 && frames[n-1].seen != nil && !frames[n-1].inValue {
 			// The name of the next member, or the end of the object.
@@ -207,7 +213,7 @@ func scanDocument(dec *json.Decoder) error {
 			key, _ := tok.(string)
 			path = append(path, pathToken{key: key})
 			if frames[n-1].seen[key] {
-				return malformed(path.pointer(), errs.FieldDuplicate, "the member appears twice", nil)
+				return malformedField(errs.Duplicate(path.pointer(), "the member appears twice"), nil)
 			}
 			frames[n-1].seen[key] = true
 			frames[n-1].inValue = true
@@ -216,7 +222,7 @@ func scanDocument(dec *json.Decoder) error {
 		switch tok {
 		case json.Delim('{'), json.Delim('['):
 			if len(frames) == maxBodyDepth {
-				return malformed(path.pointer(), "depth",
+				return malformed(path.pointer(), errs.ReasonSyntax,
 					"objects and arrays nest deeper than "+strconv.Itoa(maxBodyDepth)+" levels", nil)
 			}
 			if tok == json.Delim('{') {
@@ -264,10 +270,10 @@ func checkUnknown(data []byte, t reflect.Type) error {
 	}
 	var doc any
 	if err := json.Unmarshal(data, &doc); err != nil {
-		return malformed("", "syntax", "the body is not valid JSON", err)
+		return malformed("", errs.ReasonSyntax, "the body is not valid JSON", err)
 	}
 	if p, ok := unknownMember(doc, t, ""); ok {
-		return malformed(p, "unknown", "the member is not part of the resource", nil)
+		return malformed(p, errs.ReasonUnknownMember, "the member is not part of the resource", nil)
 	}
 	return nil
 }

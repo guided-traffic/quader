@@ -77,7 +77,7 @@ func fieldPointers(t *testing.T, err error) map[string]string {
 	}
 	out := map[string]string{}
 	for _, f := range e.Fields {
-		out[f.Pointer] = f.Code
+		out[f.Pointer] = f.Rule()
 	}
 	return out
 }
@@ -112,7 +112,7 @@ func TestVirtualMembers(t *testing.T) {
 			t.Fatalf("fields = %+v", ee.Fields)
 		}
 		f := fieldPointers(t, err)
-		if f["/virtual/members/0"] != errs.CodeInvalidMember || f["/virtual/members/1"] != errs.CodeInvalidMember {
+		if f["/virtual/members/0"] != errs.ReasonOtherFormat.String() || f["/virtual/members/1"] != errs.ReasonUnknown.String() {
 			t.Fatalf("fields = %v", f)
 		}
 		if n := e.scalar(`SELECT count(*) FROM repositories WHERE key = 'bad-all'`); n != 0 {
@@ -214,16 +214,16 @@ func TestVirtualMembers(t *testing.T) {
 		}
 	})
 
-	t.Run("R-REPO-021 R-REPO-008 a member list without the deploy target is invalid_deploy_target", func(t *testing.T) {
+	t.Run("R-REPO-021 R-REPO-008 a member list without the deploy target is refused at it", func(t *testing.T) {
 		_, err := a.svc.Patch(ctx, caller, qr("pkg-all"), repository.MatchAny(), mergePatch(`{"virtual":{"members":["pkg-remote"]}}`))
 		wantCode(t, err, 422, errs.CodeValidation)
-		if f := fieldPointers(t, err); f["/virtual/deployTarget"] != "invalid_deploy_target" {
+		if f := fieldPointers(t, err); f["/virtual/deployTarget"] != errs.ReasonDeployTarget.String() {
 			t.Fatalf("fields = %v", f)
 		}
 	})
 	t.Run("R-REPO-021 a remote repository cannot be the deploy target", func(t *testing.T) {
 		_, err := a.svc.Patch(ctx, caller, qr("pkg-all"), repository.MatchAny(), mergePatch(`{"virtual":{"deployTarget":"pkg-remote"}}`))
-		if f := fieldPointers(t, err); f["/virtual/deployTarget"] != "invalid_deploy_target" {
+		if f := fieldPointers(t, err); f["/virtual/deployTarget"] != errs.ReasonDeployTarget.String() {
 			t.Fatalf("fields = %v", f)
 		}
 	})
@@ -292,7 +292,7 @@ func TestVirtualMembers(t *testing.T) {
 		a.mustCreate("pkg-dying", "local", "pkgfmt", "")
 		e.exec(`UPDATE repositories SET lifecycle = 'deleting' WHERE key = 'pkg-dying'`)
 		_, err := a.svc.Patch(ctx, caller, qr("pkg-all"), repository.MatchAny(), mergePatch(`{"virtual":{"members":["pkg-remote","pkg-dying"]}}`))
-		if f := fieldPointers(t, err); f["/virtual/members/1"] != errs.CodeInvalidMember {
+		if f := fieldPointers(t, err); f["/virtual/members/1"] != errs.ReasonUnknown.String() {
 			t.Fatalf("fields = %v", f)
 		}
 	})

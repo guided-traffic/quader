@@ -142,7 +142,7 @@ func (s *MappingService) check(ctx context.Context, qs *q.Queries, is Issuer, tr
 func outsideDelegation(v []*claims.Error) error {
 	fields := make([]errs.FieldError, 0, len(v))
 	for _, e := range v {
-		fields = append(fields, errs.FieldError{Pointer: e.Pointer, Code: string(e.Reason), Detail: e.Detail})
+		fields = append(fields, FieldOfClaims(e))
 	}
 	return errs.E(errs.Forbidden, errs.CodeOutsideDelegation, fields[0].Detail, errs.WithFields(fields...))
 }
@@ -162,7 +162,7 @@ func withinOwnRights(r claims.Rights, grants claims.Spec, policyActions []claims
 		if as != "" {
 			detail = as + ": " + detail
 		}
-		fields = append(fields, errs.FieldError{Pointer: e.Pointer, Code: string(e.Reason), Detail: detail})
+		fields = append(fields, FieldOfClaims(&claims.Error{Reason: e.Reason, Pointer: e.Pointer, Detail: detail}))
 	}
 	lead := "The mapping grants beyond your own rights in the project: " + v[0].Detail + "."
 	if as != "" {
@@ -290,7 +290,7 @@ func (s *MappingService) createIn(ctx context.Context, tx meta.Tx, caller Actor,
 	fields := s.shapeFields(in)
 	if tr.tier == TierSystem && in.Name == EveryJobName {
 		// R-CI-039: the every-job mapping's principal is "<issuer>/every-job", the one a system mapping of the name would have.
-		fields = append(fields, field("/name", "invalid_name", "The name every-job is the issuer's every-job mapping's (PUT /api/v1/ci/issuers/{issuer}/every-job)."))
+		fields = append(fields, field("/name", errs.ReasonReserved, "The name every-job is the issuer's every-job mapping's (PUT /api/v1/ci/issuers/{issuer}/every-job)."))
 	}
 	if err := mappingViolation(fields); err != nil {
 		return MappingResult{}, err
@@ -348,7 +348,7 @@ func (s *MappingService) createTx(ctx context.Context, tx meta.Tx, qs *q.Queries
 			return err
 		}
 		if limit := s.o.Config.Mappings.MaxPerIssuer; limit > 0 && int(n) >= limit {
-			return mappingViolation([]errs.FieldError{field("", errs.CodeMappingLimitReached, fmt.Sprintf("The issuer holds %d mappings, the limit ci.mappings.max_per_issuer.", limit))})
+			return mappingViolation([]errs.FieldError{named("", errs.CodeMappingLimitReached, fmt.Sprintf("The issuer holds %d mappings, the limit ci.mappings.max_per_issuer.", limit))})
 		}
 		if err := s.checkProjectQuota(ctx, qs, is.ID, tr); err != nil {
 			return err
@@ -420,7 +420,7 @@ func availableTo(is Issuer, tr tierRef) error {
 	if tr.project == "" || is.AvailableToProjects {
 		return nil
 	}
-	return mappingViolation([]errs.FieldError{field("/issuer", errs.CodeIssuerNotAvailable,
+	return mappingViolation([]errs.FieldError{named("/issuer", errs.CodeIssuerNotAvailable,
 		fmt.Sprintf("The CI issuer %q is not available to projects; an administrator makes it available.", is.Name))})
 }
 
@@ -450,7 +450,7 @@ func (s *MappingService) checkProjectQuota(ctx context.Context, qs *q.Queries, i
 		if tr.delegation != "" {
 			holder = fmt.Sprintf("The delegation %s", tr.delegation)
 		}
-		return mappingViolation([]errs.FieldError{field("", errs.CodeMappingLimitReached,
+		return mappingViolation([]errs.FieldError{named("", errs.CodeMappingLimitReached,
 			fmt.Sprintf("%s holds %d mappings of this issuer, the limit ci.mappings.max_per_project.", holder, limit))})
 	}
 	return nil
@@ -568,10 +568,10 @@ func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name
 	}
 	fields := s.shapeFields(in)
 	if in.Name != name {
-		fields = append(fields, field("/name", "immutable", "The member cannot be changed after the resource was created."))
+		fields = append(fields, field("/name", errs.ReasonFixedValue, "The member cannot be changed after the resource was created."))
 	}
 	if in.Issuer != "" && in.Issuer != issuer {
-		fields = append(fields, field("/issuer", "immutable", "The member cannot be changed after the resource was created."))
+		fields = append(fields, field("/issuer", errs.ReasonFixedValue, "The member cannot be changed after the resource was created."))
 	}
 	if err := mappingViolation(uniqueFields(fields)); err != nil {
 		return MappingResult{}, err

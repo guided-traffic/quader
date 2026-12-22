@@ -199,14 +199,14 @@ describe('Authentication settings (R-UI-031)', () => {
 
   it('R-UI-042 a field problem of the answer shows next to the field', async () => {
     const { fixture, root, get } = await renderScreen(AuthSettings);
-    (get(AuthSettingsApi) as FakeAuthSettingsApi).failure = problem(422, 'validation_failed', {
-      errors: [{ pointer: '/tokens/pat/maxTTLSeconds', code: 'exceeds_ceiling' }],
+    (get(AuthSettingsApi) as FakeAuthSettingsApi).failure = problem(400, 'exceeds_ceiling', {
+      errors: [{ pointer: '/tokens/pat/maxTTLSeconds', code: 'out_of_range', min: 60, max: 31_536_000, unit: 'seconds' }],
     });
     typeInto(root, 'Maximum lifetime (days)', '9999');
     await settle(fixture);
     saveTokens(root).click();
     await settle(fixture);
-    expect(text(root.querySelector('.field-error')!)).toContain('above the ceiling');
+    expect(text(root.querySelector('.field-error')!)).toContain('Enter a lifetime from 1 minute to 365 days.');
   });
 
   it('R-UI-042 recent authentication keeps the entries as a draft and restores them after sign-in', async () => {

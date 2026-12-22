@@ -181,7 +181,7 @@ func TestR_AUTHZ_026_KeyValidationAndImmutability(t *testing.T) {
 	f := newFixture(t)
 	f.create(t, "web")
 	for _, key := range []string{"Web", "w", "1ab", "web_app", "web.app", "-web", "web/app", "a" + strings.Repeat("b", 32)} {
-		wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"key": key, "displayName": "X"}), 422, "invalid_key")
+		wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"key": key, "displayName": "X"}), 422, "key")
 	}
 	t.Run("R-AUTHZ-026 the longest key of 32 characters and the shortest of 2 are accepted", func(t *testing.T) {
 		f := f.at(t)
@@ -191,10 +191,10 @@ func TestR_AUTHZ_026_KeyValidationAndImmutability(t *testing.T) {
 	t.Run("R-AUTHZ-026 the fields are checked", func(t *testing.T) {
 		f := f.at(t)
 		wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"displayName": "No key"}), 422, "required")
-		wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"key": "ok", "displayName": ""}), 422, "invalid_display_name")
-		wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"key": "ok"}), 422, "invalid_display_name")
-		wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"key": "ok", "displayName": strings.Repeat("x", 129)}), 422, "invalid_display_name")
-		wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"key": "ok", "displayName": "X", "description": strings.Repeat("x", 1025)}), 422, "invalid_description")
+		wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"key": "ok", "displayName": ""}), 422, "out_of_range")
+		wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"key": "ok"}), 422, "out_of_range")
+		wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"key": "ok", "displayName": strings.Repeat("x", 129)}), 422, "out_of_range")
+		wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"key": "ok", "displayName": "X", "description": strings.Repeat("x", 1025)}), 422, "out_of_range")
 		wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"key": "ok", "displayName": "X", "surprise": 1}), 400, "")
 		if f.e.Number("SELECT count(*) FROM project WHERE key = 'ok'") != 0 {
 			t.Error("a refused create stored a project")
@@ -203,7 +203,7 @@ func TestR_AUTHZ_026_KeyValidationAndImmutability(t *testing.T) {
 	t.Run("R-AUTHZ-026 the key cannot change: a different key in a replace is 422", func(t *testing.T) {
 		f := f.at(t)
 		put := map[string]any{"key": "other", "displayName": "X"}
-		wantStatus(t, f.do(f.admin, "PUT", base+"/web", put, "If-Match", `"1"`), 422, "immutable")
+		wantStatus(t, f.do(f.admin, "PUT", base+"/web", put, "If-Match", `"1"`), 422, "fixed_value")
 		put["key"] = "web" // the body of a GET goes back unchanged
 		wantStatus(t, f.do(f.admin, "PUT", base+"/web", put, "If-Match", `"1"`), 200, "")
 		wantStatus(t, f.do(f.admin, "PUT", base+"/nothing", map[string]any{"displayName": "X"}, "If-Match", "*"), 404, "")

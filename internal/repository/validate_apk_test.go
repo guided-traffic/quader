@@ -24,14 +24,14 @@ func TestR_APK_016_ARemotesKeysAreRequiredCheckedAndListed(t *testing.T) {
 	keys, _ := json.Marshal(key)
 	entry := catalog.Entry{ID: apkFormat}
 	for name, c := range map[string]struct{ member, code string }{
-		"no member":     {"", errs.FieldRequired},
-		"no keys":       {`{"upstreamKeys":""}`, errs.FieldRequired},
-		"no key":        {`{"upstreamKeys":"not a key"}`, errs.FieldInvalid},
-		"a private key": {`{"upstreamKeys":"-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"}`, errs.FieldInvalid},
+		"no member":     {"", errs.FieldRequired.String()},
+		"no keys":       {`{"upstreamKeys":""}`, errs.FieldRequired.String()},
+		"no key":        {`{"upstreamKeys":"not a key"}`, errs.ReasonPublicKey.String()},
+		"a private key": {`{"upstreamKeys":"-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"}`, errs.ReasonPublicKey.String()},
 	} {
 		v := &validation{}
 		validateAPK(v, entry, apkDoc(Remote, c.member))
-		if len(v.fields) != 1 || v.fields[0].Pointer != apkKeysPointer || v.fields[0].Code != c.code {
+		if len(v.fields) != 1 || v.fields[0].Pointer != apkKeysPointer || v.fields[0].Rule() != c.code {
 			t.Errorf("%s: %+v", name, v.fields)
 		}
 	}

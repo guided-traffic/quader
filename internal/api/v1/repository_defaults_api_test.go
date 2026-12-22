@@ -17,7 +17,7 @@ func TestR_REPO_063_TheDefaultsRefuseAnUnknownFormatAndAMissingClassLikeACreate(
 	for _, c := range []struct {
 		format, class, pointer, code string
 	}{
-		{"nope", "local", "/format", "unknown_format"},
+		{"nope", "local", "/format", "unknown"},
 		{"npmlike", "virtual", "/class", "unsupported_class"},
 	} {
 		w := httptest.NewRecorder()
@@ -27,15 +27,15 @@ func TestR_REPO_063_TheDefaultsRefuseAnUnknownFormatAndAMissingClassLikeACreate(
 			t.Fatalf("%s/%s: %d %s", c.format, c.class, w.Code, w.Body)
 		}
 		var problem struct {
-			Code   string                           `json:"code"`
-			Errors []struct{ Pointer, Code string } `json:"errors"`
+			Code   string                                   `json:"code"`
+			Errors []struct{ Pointer, Code, Reason string } `json:"errors"`
 		}
 		if err := json.Unmarshal(w.Body.Bytes(), &problem); err != nil {
 			t.Fatal(err)
 		}
 		found := false
 		for _, e := range problem.Errors {
-			found = found || (e.Pointer == c.pointer && e.Code == c.code)
+			found = found || (e.Pointer == c.pointer && e.Reason == c.code)
 		}
 		if problem.Code != "validation_failed" || !found {
 			t.Errorf("%s/%s: %s", c.format, c.class, w.Body)

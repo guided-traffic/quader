@@ -115,7 +115,7 @@ func TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting(t *testing.T) {
 			"endpointUrl": strings.Replace(e.stub.URL(), "127.0.0.1", "localhost", 1), "apiKey": map[string]any{"set": true},
 		})
 		e.want(a, 422, "validation_failed")
-		if !strings.Contains(string(a.Body), "secret_value_required") {
+		if !strings.Contains(string(a.Body), `"reason":"value_needed"`) {
 			t.Fatalf("%s", a.Body)
 		}
 	})

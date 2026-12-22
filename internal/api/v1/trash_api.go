@@ -243,19 +243,19 @@ func (s *Server) trashSelection(r *http.Request, svc *files.Service, op string, 
 		}
 	}
 	if n != 1 {
-		return items.TrashSelection{}, malformed(at, "one_of", "Name exactly one of operationId, ids, or a repository and a path.", nil)
+		return items.TrashSelection{}, malformed(at, errs.ReasonExactlyOne, "Name exactly one of operationId, ids, or a repository and a path.", nil)
 	}
 	switch {
 	case op != "":
 		return items.TrashSelection{Operation: op}, nil
 	case ids != nil:
 		if len(ids) == 0 || len(ids) > maxTrashIDs {
-			return items.TrashSelection{}, malformed(at, "ids", "Name between 1 and 10000 entry ids.", nil)
+			return items.TrashSelection{}, malformedField(errs.Between(at, 1, maxTrashIDs, errs.UnitEntries).Saying("Name between 1 and 10000 entry ids."), nil)
 		}
 		return items.TrashSelection{IDs: ids}, nil
 	}
 	if repo == "" || path == "" {
-		return items.TrashSelection{}, malformed(at, "source", "A repository and a path are named together.", nil)
+		return items.TrashSelection{}, malformed(at, errs.ReasonNeedsOther, "A repository and a path are named together.", nil)
 	}
 	id, path, err := s.trashScope(r, svc, repo, path)
 	if err != nil {

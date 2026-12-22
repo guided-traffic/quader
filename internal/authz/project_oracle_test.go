@@ -58,11 +58,11 @@ func TestR_AUTHZ_026_AnotherProjectsAccountAnswersAsAnUnknownPrincipalToAnOwner(
 	if err != nil || len(u.Errors) != 1 {
 		t.Fatal(err, u.Errors)
 	}
-	if r.Errors[0].Code != errs.CodeUnknownPrincipal || r.Errors[0].Code != u.Errors[0].Code || r.Errors[0].Pointer != u.Errors[0].Pointer {
+	if r.Errors[0].Rule() != errs.ReasonUnknown.String() || r.Errors[0].Rule() != u.Errors[0].Rule() || r.Errors[0].Pointer != u.Errors[0].Pointer {
 		t.Fatalf("foreign %+v, unknown %+v", r.Errors[0], u.Errors[0])
 	}
 	t.Run("the holder of the capability still hears which project it belongs to", func(t *testing.T) {
-		if p, _ := firstProblem(t, s, in); p.Code != errs.CodePrincipalOutsideProject {
+		if p, _ := firstProblem(t, s, in); p.Rule() != errs.ReasonOutsideProject.String() {
 			t.Fatalf("%+v", p)
 		}
 	})
@@ -73,20 +73,20 @@ func TestR_AUTHZ_026_AProjectPolicyNamesNoAutoJoinGroup(t *testing.T) {
 	t.Run("an auto-join group is refused in a project policy, whatever the action", func(t *testing.T) {
 		for _, act := range []string{"read", "deploy", "manage"} {
 			in := projectPolicy("web-all", "web", "web-npm", Entry{"group:everyone", []string{act}})
-			if p, _ := firstProblem(t, s, in); p.Code != errs.CodePrincipalOutsideProject || p.Pointer != "/entries/0/principal" {
+			if p, _ := firstProblem(t, s, in); p.Rule() != errs.ReasonAutoJoin.String() || p.Pointer != "/entries/0/principal" {
 				t.Fatalf("%s: %+v", act, p)
 			}
 		}
 	})
 	t.Run("another group is fine", func(t *testing.T) {
-		if p, _ := firstProblem(t, s, projectPolicy("web-all", "web", "web-npm", Entry{"group:web-leads", []string{"deploy"}})); p.Code != "" {
+		if p, _ := firstProblem(t, s, projectPolicy("web-all", "web", "web-npm", Entry{"group:web-leads", []string{"deploy"}})); p.Rule() != "" {
 			t.Fatalf("%+v", p)
 		}
 	})
 	t.Run("a global policy may name it", func(t *testing.T) {
 		in := projectPolicy("p", "web", "it/npm-internal", Entry{"group:everyone", []string{"read"}})
 		in.Name, in.Project = "p", nil
-		if p, _ := firstProblem(t, s, in); p.Code != "" {
+		if p, _ := firstProblem(t, s, in); p.Rule() != "" {
 			t.Fatalf("%+v", p)
 		}
 	})

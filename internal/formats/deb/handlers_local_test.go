@@ -212,7 +212,7 @@ func TestR_DEB_009_CoordinateList(t *testing.T) {
 		}
 		_, err := CoordinateList(many)
 		e, _ := errs.As(err)
-		if e == nil || len(e.Fields) != 1 || e.Fields[0].Code != "out_of_range" {
+		if e == nil || len(e.Fields) != 1 || e.Fields[0].Rule() != "out_of_range" {
 			t.Errorf("33 coordinates: %v", err)
 		}
 		many = many[:0]

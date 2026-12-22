@@ -300,7 +300,7 @@ func stripReadOnly(body []byte) ([]byte, error) {
 	}
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal(body, &m); err != nil {
-		return nil, malformed("", "type", "the body must be a JSON object", err)
+		return nil, malformed("", errs.ReasonType, "the body must be a JSON object", err)
 	}
 	for _, k := range readOnlyMembers() {
 		delete(m, k)
@@ -315,7 +315,7 @@ func stripReadOnly(body []byte) ([]byte, error) {
 func takeProject(doc []byte) ([]byte, *string, error) {
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal(doc, &m); err != nil {
-		return nil, nil, malformed("", "type", "the body must be a JSON object", err)
+		return nil, nil, malformed("", errs.ReasonType, "the body must be a JSON object", err)
 	}
 	raw, ok := m["project"]
 	if !ok {
@@ -324,7 +324,7 @@ func takeProject(doc []byte) ([]byte, *string, error) {
 	delete(m, "project")
 	var key *string
 	if err := json.Unmarshal(raw, &key); err != nil {
-		return nil, nil, malformed("/project", "type", "the project is a key or null", err)
+		return nil, nil, malformed("/project", errs.ReasonType, "the project is a key or null", err)
 	}
 	project := derefString(key)
 	rest, err := json.Marshal(m)
@@ -369,7 +369,7 @@ func (s *Server) patchBody(w http.ResponseWriter, r *http.Request) (doc []byte, 
 	var probe any
 	if json.Unmarshal(doc, &probe) == nil {
 		if p, ok := unknownMember(probe, reflect.TypeFor[repository.Document](), ""); ok {
-			return nil, nil, malformed(p, "unknown", "the member is not part of the resource", nil)
+			return nil, nil, malformed(p, errs.ReasonUnknownMember, "the member is not part of the resource", nil)
 		}
 	}
 	return doc, project, nil
@@ -382,7 +382,7 @@ func sameProject(body *string, path string) error {
 		return nil
 	}
 	return errs.E(errs.Invalid, errs.CodeValidation, "The project of a repository is the one of the path; the move operation changes it.",
-		errs.WithFields(errs.FieldError{Pointer: "/project", Code: "immutable", Detail: "the project is the one of the path"}))
+		errs.WithFields(errs.InvalidValue("/project", errs.ReasonFixedValue, "the project is the one of the path")))
 }
 
 // repositoryPrecondition turns the parsed If-Match into the service's input. A tag
@@ -1321,7 +1321,7 @@ func (s *Server) MoveRepository(w http.ResponseWriter, r *http.Request, projectK
 	}
 	if err == nil && !qname.ValidProjectKey(in.Project) {
 		err = errs.E(errs.Invalid, errs.CodeValidation, "The target project is not a project key.",
-			errs.WithFields(errs.FieldError{Pointer: "/project", Code: "invalid_key", Detail: "must be a project key"}))
+			errs.WithFields(errs.InvalidValue("/project", errs.ReasonKey, "must be a project key")))
 	}
 	if err == nil {
 		// A provisioning token whose choice is narrowed to projects moves only into one of them (Q-AUTHZ-445).

@@ -553,8 +553,8 @@ export class MappingEditor implements HasUnsavedChanges {
    */
   private problemText(problem: FieldProblem): string {
     const b = this.bounds();
-    if (problem.code === 'outside_own_rights') return outsideOwnRightsText(problem);
-    return problem.code === 'outside_delegation' && b ? outsideDelegationText(problem.pointer, b, this.pins(), this.locale) : fieldMessage(problem);
+    if (problem.problem === 'outside_own_rights') return outsideOwnRightsText(problem);
+    return problem.problem === 'outside_delegation' && b ? outsideDelegationText(problem.pointer, b, this.pins(), this.locale) : fieldMessage(problem);
   }
 
   /**
@@ -591,7 +591,7 @@ export class MappingEditor implements HasUnsavedChanges {
   }
   protected priorityError(): string | null {
     const e = this.saveError();
-    return this.fieldError('/priority') ?? (e?.code === 'priority_taken' ? fieldMessage({ pointer: '/priority', code: 'priority_taken' }) : null);
+    return this.fieldError('/priority') ?? (e?.code === 'priority_taken' ? fieldMessage({ pointer: '/priority', code: 'invalid_value', reason: 'refused', problem: 'priority_taken' }) : null);
   }
   /** The row's problems that belong to none of its fields, which show theirs at the field (R-UI-044). */
   protected rowProblems(i: number): readonly string[] {
@@ -1029,7 +1029,7 @@ export class MappingEditor implements HasUnsavedChanges {
     const delegation = this.delegation();
     const issuer = this.issuerName();
     if (!issuer) {
-      this.saveError.set(new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/issuer', code: 'invalid_request', detail: 'Choose an issuer.' }] }, null));
+      this.saveError.set(new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/issuer', code: 'required', detail: 'Choose an issuer.' }] }, null));
       return;
     }
     const body = inputFromForm(this.form(), project);

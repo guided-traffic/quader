@@ -129,7 +129,7 @@ Priority: **MVP** · Covers: PKG-GENERIC-001, PKG-GENERIC-005
 
 - The layout of the format is named `generic` and is flat: it defines no module information. The
   `layout` member of a repository reads `"generic"` and cannot be set otherwise (R-REPO-006); a
-  create that names another layout answers 422 `unsupported_layout`. Modules read by a layout are the setting of R-GENERIC-012.
+  create that names another layout answers 422 `not_one_of`. Modules read by a layout are the setting of R-GENERIC-012.
 - For every `/files/` request on a generic repository the format produces the request descriptor of
   R-REPO-003 from the method and the canonical path:
 
@@ -153,7 +153,7 @@ Acceptance criteria:
 - A unit test of the format classifies `GET a/b.bin` as `artifact`, `GET a/` and `GET` of the root
   as `other`, and `PUT a/b.bin` and `DELETE a/b.bin` as `write`, each without a package name.
 - `GET /api/v1/projects/web/repositories/generic-local` returns `"layout":"generic"`; a create with
-  `"layout":"maven-2"` returns 422 `unsupported_layout`.
+  `"layout":"maven-2"` returns 422 `not_one_of`.
 
 ### R-GENERIC-004 · Deploy any file
 Priority: **MVP** · Covers: PKG-GENERIC-001, PKG-GENERIC-004
@@ -300,7 +300,7 @@ member that does not apply.
 Acceptance criteria:
 
 - A create of a generic local repository with `"local":{"packageOwnership":"enforce"}` returns 422
-  `not_applicable` at `/local/packageOwnership`.
+  `validation_failed` with the reason `not_for_kind` at `/local/packageOwnership`.
 - `GET /api/v1/projects/web/repositories/generic-local` of a repository created with only key, class and format
   returns no `local`, `remote` or `virtual` member.
 

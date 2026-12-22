@@ -16,8 +16,6 @@ export function describeCiProblem(code: string | null): string | null {
       return $localize`:@@problem.ci.no-usable-keys:The issuer publishes no signing key that Quader can use. Keys that are too weak or of an unknown type are ignored.`;
     case 'algorithms_not_offered':
       return $localize`:@@problem.ci.algorithms-not-offered:The issuer does not offer any of the allowed signing algorithms.`;
-    case 'audience_required':
-      return $localize`:@@problem.ci.audience-required:Enter at least one audience.`;
     case 'pin_claim_not_immutable':
       return $localize`:@@problem.ci.pin-claim-immutable:A pin claim must be an immutable ID of the CI system, such as GitLab's project_id or GitHub's repository_id, never a name or a path.`;
     case 'public_issuer_required':
@@ -94,8 +92,6 @@ export function describeCiProblem(code: string | null): string | null {
       return $localize`:@@problem.ci.unknown-login-provider:This installation has no login provider of this name. Choose one of the list.`;
     case 'login_provider_issuer_mismatch':
       return $localize`:@@problem.ci.login-provider-mismatch:This login provider belongs to another server than the CI system. A person is found only through the login provider of the same server, such as the same GitLab.`;
-    case 'invalid_labels':
-      return $localize`:@@problem.ci.invalid-labels:A mapping keeps at most 16\u00a0labels of the picker, each of 1 to 256\u00a0characters.`;
     case 'invalid_snippet':
       return $localize`:@@problem.ci.invalid-snippet:No snippet can be made for this mapping and client.`;
     default:

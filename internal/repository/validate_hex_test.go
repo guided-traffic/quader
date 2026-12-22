@@ -21,7 +21,7 @@ func TestR_HEX_016_ARemotesKeysAreRequiredAndRead(t *testing.T) {
 		if member == "" || member == blank {
 			return errs.CodeHexUpstreamKeyRequired
 		}
-		return errs.FieldInvalid
+		return errs.ReasonPublicKey.String()
 	}
 	check := func(class Class, member string, probe bool) []string {
 		d := &Document{Class: class, Format: hexFormat, probeOnly: probe}
@@ -32,7 +32,7 @@ func TestR_HEX_016_ARemotesKeysAreRequiredAndRead(t *testing.T) {
 		validateHex(v, catalog.Entry{ID: hexFormat}, d)
 		var at []string
 		for _, f := range v.fields {
-			if want := codeOf(member); f.Code != want {
+			if want := codeOf(member); f.Rule() != want {
 				t.Errorf("%s: the code %s", member, f.Code)
 			}
 			at = append(at, f.Pointer)

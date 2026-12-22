@@ -49,14 +49,14 @@ func TestR_BAS_134_TheMemberBastions(t *testing.T) {
 }
 
 // TestR_BAS_134_AChoiceTheDatabaseRefusesIsTheOwnersError: an administrator who takes the project off a Bastion's list between the
-// service's check and the write makes the trigger refuse the row (AI011); the Owner gets the 422 bastion_not_allowed at the entry the
+// service's check and the write makes the trigger refuse the row (AI011); the Owner gets the 422 with the reason bastion_not_allowed at the entry the
 // check gives, not a 500. Any other error of the write passes unchanged.
 func TestR_BAS_134_AChoiceTheDatabaseRefusesIsTheOwnersError(t *testing.T) {
 	refs := []BastionRef{{Name: "artifacts"}, {Name: "partners"}}
 	err := notAllowedRace(fmt.Errorf("insert: %w", &pgconn.PgError{Code: "AI011"}), refs, "partners")
 	e, ok := errs.As(err)
 	if !ok || e.Kind != errs.Invalid || e.Code != errs.CodeValidation || len(e.Fields) != 1 ||
-		e.Fields[0].Pointer != "/bastions/1" || e.Fields[0].Code != errs.CodeBastionNotAllowed {
+		e.Fields[0].Pointer != "/bastions/1" || e.Fields[0].Rule() != errs.ReasonBastionNotAllowed.String() {
 		t.Fatalf("%#v", err)
 	}
 	other := &pgconn.PgError{Code: "23505"}

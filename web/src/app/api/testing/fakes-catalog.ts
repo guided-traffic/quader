@@ -1030,9 +1030,9 @@ export class FakeRepositoriesApi extends RepositoriesApi {
       throw new ApiError(
         422,
         {
-          code: 'invalid_key',
+          code: 'validation_failed',
           detail: 'invalid key',
-          errors: [{ pointer: '/key', code: 'invalid_key', detail: 'must match the key pattern' }],
+          errors: [{ pointer: '/key', code: 'invalid_value', reason: 'key', detail: 'must match the key pattern' }],
         },
         null,
       );

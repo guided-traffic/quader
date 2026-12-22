@@ -6,7 +6,6 @@ import (
 	"errors"
 	"regexp"
 	"slices"
-	"strconv"
 	"sync"
 	"time"
 
@@ -135,14 +134,14 @@ type Outcome struct {
 func (in *Intake) Accept(ctx context.Context, rec Recognition, req iface.DownloadsRequest) (Outcome, error) {
 	if err := req.Usage.Validate(); err != nil {
 		return Outcome{}, errs.E(errs.Invalid, errs.CodeInvalid, "The batch's usage breaks a rule of the interface.",
-			errs.WithFields(errs.FieldError{Pointer: "/usage", Code: "invalid", Detail: err.Error()}))
+			errs.WithFields(errs.InvalidValue("/usage", errs.ReasonSyntax, err.Error())))
 	}
 	if err := boundedUsage(req.Usage); err != nil {
 		return Outcome{}, err
 	}
 	if err := req.Status.Validate(); err != nil {
 		return Outcome{}, errs.E(errs.Invalid, errs.CodeInvalid, "The batch's status breaks a rule of the interface.",
-			errs.WithFields(errs.FieldError{Pointer: "/status", Code: "invalid", Detail: err.Error()}))
+			errs.WithFields(errs.InvalidValue("/status", errs.ReasonSyntax, err.Error())))
 	}
 	if err := validServed(req.Served); err != nil {
 		return Outcome{}, err
@@ -237,11 +236,11 @@ func keepUntil(at, now time.Time, maxAge time.Duration) time.Time {
 func (in *Intake) admit(ctx context.Context, rec Recognition, req iface.DownloadsRequest) error {
 	if len(req.Events) > in.o.MaxBatch {
 		return errs.E(errs.Invalid, errs.CodeInvalid, "The batch holds more events than bastions.downloads.max_batch allows.",
-			errs.WithFields(errs.FieldError{Pointer: "/events", Code: "too_many", Detail: "at most " + strconv.Itoa(in.o.MaxBatch) + " events per request"}))
+			errs.WithFields(errs.AtMost("/events", int64(in.o.MaxBatch), errs.UnitEntries)))
 	}
 	if req.Dropped < 0 {
 		return errs.E(errs.Invalid, errs.CodeInvalid, "The count of dropped events is negative.",
-			errs.WithFields(errs.FieldError{Pointer: "/dropped", Code: "negative", Detail: "must not be negative"}))
+			errs.WithFields(errs.AtLeast("/dropped", 0, errs.UnitNumber)))
 	}
 	if charge := len(req.Events) + servedCharge(req.Served); in.o.Events != nil && charge > 0 {
 		if ok, retry := in.o.Events(ctx, rec.BastionID, charge); !ok {

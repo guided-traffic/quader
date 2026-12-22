@@ -136,7 +136,7 @@ descriptor; `GET /api/v1/formats` returns it:
 | `name`, display name | `maven`, `Maven` | the name the ecosystem's users know; Gradle reads the same repositories (R-MVN-019) |
 | `classes` | `["local","remote","virtual"]` | FULL.md F7 |
 | `protocolBasePath` | `/api/maven/{project}/{key}/` | the URL a POM, a `settings.xml` and a Gradle build take (Q-MVN-1) |
-| layouts | `maven`, the one built-in layout (R-REPO-006) | Maven 2 only; another answers `422 unsupported_layout` (Q-MVN-1) |
+| layouts | `maven`, the one built-in layout (R-REPO-006) | Maven 2 only; another answers `422 not_one_of` (Q-MVN-1) |
 | `upstreamPresets` | `maven-central` (the default), `google` with a probe of its own, `gradle-plugins` | R-MVN-015, Q-MVN-15, Q-MVN-33 |
 | `probePath` | `org/apache/maven/apache-maven/maven-metadata.xml` | R-MVN-015 |
 | `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds` | `600`, `300` | Q-MVN-15 |

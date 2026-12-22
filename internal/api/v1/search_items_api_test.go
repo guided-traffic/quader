@@ -104,13 +104,13 @@ func TestR_API_028_TheFileSearchNeedsASelectiveFilter(t *testing.T) {
 		if !errors.As(err, &e) || len(e.Fields) != 1 {
 			return ""
 		}
-		return e.Fields[0].Pointer + ":" + e.Fields[0].Code
+		return e.Fields[0].Pointer + ":" + e.Fields[0].Rule()
 	}
 	for query, want := range map[string]string{
-		"":                                    "name:filter_required",
-		"repository=web/x&format=generic":     "name:filter_required",
-		"pathGlob=app/**":                     "name:filter_required",
-		"pathGlob=**/*.x&project=web":         "name:filter_required",
+		"":                                    "name:at_least_one",
+		"repository=web/x&format=generic":     "name:at_least_one",
+		"pathGlob=app/**":                     "name:at_least_one",
+		"pathGlob=**/*.x&project=web":         "name:at_least_one",
 		"name=a":                              "name:invalid",
 		"name=%20a%20":                        "name:invalid",
 		"checksum=abc":                        "checksum:invalid",
@@ -133,7 +133,7 @@ func TestR_API_028_TheFileSearchNeedsASelectiveFilter(t *testing.T) {
 		switch {
 		case want == "" && err != nil:
 			t.Errorf("%q: %v", query, err)
-		case code == "filter_required" && pointer(err) != want:
+		case code == "at_least_one" && pointer(err) != want:
 			t.Errorf("%q: %v, want %s", query, err, want)
 		case code == "invalid" && (err == nil || !strings.Contains(err.Error(), `"`+param+`"`)):
 			t.Errorf("%q: %v, want a refusal of %s", query, err, param)

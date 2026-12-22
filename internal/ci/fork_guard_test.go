@@ -121,7 +121,7 @@ func TestR_CI_012_AGitLabTokenWithoutJobProjectIDIsRefused(t *testing.T) {
 	}
 	in := base()
 	in.RequiredClaims = []string{"iss", "aud", "exp", "sub", "project_id"}
-	if _, fields := buildIssuer(in, limits()); !slices.Contains(codes(fields), "/requiredClaims invalid_claims") {
+	if _, fields := buildIssuer(in, limits()); !slices.Contains(codes(fields), "/requiredClaims must_include") {
 		t.Errorf("an issuer that does not require job_project_id is saved: %v", codes(fields))
 	}
 }

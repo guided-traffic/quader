@@ -301,9 +301,7 @@ func (s *Service) Delete(ctx context.Context, actor audit.Actor, name string, re
 func (s *Service) AssignRepository(ctx context.Context, actor audit.Actor, repoID int64, repoName string, names []string) ([]Set, error) {
 	names = uniqueSorted(names)
 	if len(names) > MaxRepositories {
-		return nil, errs.E(errs.Invalid, errs.CodeValidation, "Too many property sets.", errs.WithFields(errs.FieldError{
-			Pointer: "/sets", Code: "too_many", Detail: "a repository takes at most " + strconv.Itoa(MaxRepositories) + " sets",
-		}))
+		return nil, errs.E(errs.Invalid, errs.CodeValidation, "Too many property sets.", errs.WithFields(errs.AtMost("/sets", MaxRepositories, errs.UnitEntries)))
 	}
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queries(tx)
@@ -321,7 +319,7 @@ func (s *Service) AssignRepository(ctx context.Context, actor audit.Actor, repoI
 		var fields []errs.FieldError
 		for i, n := range names {
 			if !slices.Contains(found, n) {
-				fields = append(fields, errs.FieldError{Pointer: "/sets/" + strconv.Itoa(i), Code: "unknown_set", Detail: fmt.Sprintf("no property set is named %q", n)})
+				fields = append(fields, errs.InvalidValue("/sets/"+strconv.Itoa(i), errs.ReasonUnknown, fmt.Sprintf("no property set is named %q", n)))
 			}
 		}
 		if len(fields) > 0 {
@@ -371,18 +369,14 @@ func (s *Service) assignSet(ctx context.Context, tx meta.Tx, qs *q.Queries, acto
 	for _, r := range rows {
 		ids[r.Repository] = r.ID
 		if r.Class == "virtual" {
-			fields = append(fields, errs.FieldError{
-				Pointer: "/repositories", Code: "virtual_repository",
-				Detail: r.Repository + " is a virtual repository, whose properties are read only; assign the set to its members",
-			})
+			fields = append(fields, errs.InvalidValue("/repositories", errs.ReasonVirtual,
+				r.Repository+" is a virtual repository, whose properties are read only; assign the set to its members"))
 		}
 	}
 	for i, n := range repos {
 		if _, ok := ids[n]; !ok {
-			fields = append(fields, errs.FieldError{
-				Pointer: "/repositories/" + strconv.Itoa(i), Code: "unknown_repository",
-				Detail: "no repository is named " + strconv.Quote(n) + " (<projectKey>/<repoKey>)",
-			})
+			fields = append(fields, errs.InvalidValue("/repositories/"+strconv.Itoa(i), errs.ReasonUnknown,
+				"no repository is named "+strconv.Quote(n)+" (<projectKey>/<repoKey>)"))
 		}
 	}
 	if len(fields) > 0 {
@@ -448,21 +442,18 @@ func writeEntries(ctx context.Context, qs *q.Queries, name string, defs []Defini
 // valid value, once; a default that is a valid value and, where there is a choice, one of it), and the bounds.
 func (s *Service) validate(in Set, create bool) error {
 	var fields []errs.FieldError
-	add := func(ptr, code, detail string) {
-		fields = append(fields, errs.FieldError{Pointer: ptr, Code: code, Detail: detail})
-	}
 	put := func(f errs.FieldError) { fields = append(fields, f) }
 	if create && !nameRE.MatchString(in.Name) {
 		put(errs.InvalidValue("/name", errs.ReasonName, "is 1 to 64 letters, digits, dots, hyphens and underscores"))
 	}
 	if utf8.RuneCountInString(in.Description) > MaxDescription {
-		add("/description", "too_long", "is at most "+strconv.Itoa(MaxDescription)+" characters")
+		put(errs.AtMost("/description", MaxDescription, errs.UnitCharacters))
 	}
 	if len(in.Properties) > MaxDefinitions {
-		add("/properties", "too_many", "a set defines at most "+strconv.Itoa(MaxDefinitions)+" properties")
+		put(errs.AtMost("/properties", MaxDefinitions, errs.UnitEntries))
 	}
 	if len(in.Repositories) > MaxRepositories {
-		add("/repositories", "too_many", "a set is assigned to at most "+strconv.Itoa(MaxRepositories)+" repositories in one write")
+		put(errs.AtMost("/repositories", MaxRepositories, errs.UnitEntries).Saying("a set is assigned to at most " + strconv.Itoa(MaxRepositories) + " repositories in one write"))
 	}
 	reserved := s.o.Reserved()
 	seen := map[string]bool{}
@@ -470,12 +461,12 @@ func (s *Service) validate(in Set, create bool) error {
 		ptr := "/properties/" + strconv.Itoa(i)
 		switch why := properties.CheckKey(d.Property); {
 		case why != "":
-			add(ptr+"/property", "invalid_key", "the key "+why)
+			put(errs.InvalidValue(ptr+"/property", errs.ReasonKey, "the key "+why))
 		case seen[d.Property]:
 			put(errs.Duplicate(ptr+"/property", "the set defines "+strconv.Quote(d.Property)+" twice"))
 		default:
 			if _, owner, ok := reserved.Owner(d.Property); ok {
-				add(ptr+"/property", errs.CodeReservedProperty, "the key is below a namespace "+owner+" writes; no client sets it")
+				put(errs.InvalidValue(ptr+"/property", errs.ReasonReserved, "the key is below a namespace "+owner+" writes; no client sets it"))
 			}
 		}
 		seen[d.Property] = true
@@ -492,7 +483,7 @@ func (s *Service) validate(in Set, create bool) error {
 			put(errs.NotOneOf(ptr+"/valueType", TypeAny, TypeSingle, TypeMulti))
 		}
 		if len(d.Allowed) > MaxAllowedValues {
-			add(ptr+"/allowedValues", "too_many", "at most "+strconv.Itoa(MaxAllowedValues)+" allowed values")
+			put(errs.AtMost(ptr+"/allowedValues", MaxAllowedValues, errs.UnitEntries))
 		}
 		vals := map[string]bool{}
 		for j, v := range d.Allowed {

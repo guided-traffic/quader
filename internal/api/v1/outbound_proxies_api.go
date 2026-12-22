@@ -73,7 +73,7 @@ func secretInputOf(f gen.SecretField) (in *outboundproxies.SecretInput, keep boo
 
 func invalidSecret(pointer, detail string) error {
 	return errs.E(errs.Invalid, errs.CodeValidation, "The outbound proxy breaks one or more rules.",
-		errs.WithFields(errs.FieldError{Pointer: pointer, Code: "invalid_secret", Detail: detail}))
+		errs.WithFields(errs.InvalidValue(pointer, errs.ReasonSecret, detail)))
 }
 
 func scopesOf[T ~string](in []T) []string {
@@ -201,7 +201,7 @@ func outboundProxyPatch(in outboundProxyPatchBody) (outboundproxies.Patch, error
 			}
 			var f gen.SecretField
 			if err := StrictUnmarshal(in.Password, &f); err != nil {
-				return malformed("/password", "type", `the value must be null or an object of "value", "secretRef" or "set"`, err)
+				return malformed("/password", errs.ReasonType, `the value must be null or an object of "value", "secretRef" or "set"`, err)
 			}
 			pw, keep, err := secretInputOf(f)
 			if err == nil && !keep {

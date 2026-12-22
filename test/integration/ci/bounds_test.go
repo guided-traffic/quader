@@ -68,7 +68,7 @@ func TestR_CI_016_ABoundBelowTheFloorIsRefusedAtTheSave(t *testing.T) {
 	wantStatus(t, b.bob("POST", projectMappings("web"), webReader("web-floor", 10, map[string]any{"maxTtlSeconds": 30})), 201, "")
 	r = b.do(b.a, "POST", issuersPath, map[string]any{"name": "gitlab-short", "kind": "gitlab", "issuer": "https://gitlab.short.test", "publicIssuer": false, "maxTtlSeconds": 29})
 	wantStatus(t, r, 422, "validation_failed")
-	wantField(t, r, "/maxTtlSeconds invalid_max_ttl")
+	wantField(t, r, "/maxTtlSeconds out_of_range")
 }
 
 // R-CI-009, Q-CI-49: a project's tier holds at most ci.mappings.max_per_project mappings of an issuer, so one project

@@ -323,10 +323,10 @@ func TestR_API_032_AccessTokens(t *testing.T) {
 func TestR_API_037_SettingsSurface(t *testing.T) {
 	e, c := newTwoReplicas(t)
 
-	t.Run("R-API-037 PATCH /api/v1/settings/auth with a PAT maximum above the YAML ceiling answers 400 exceeds_ceiling", func(t *testing.T) {
+	t.Run("R-API-037 PATCH /api/v1/settings/auth with a PAT maximum above the YAML ceiling answers 422 exceeds_ceiling with the bounds at the member", func(t *testing.T) {
 		a := send(t, c, "PATCH", "/api/v1/settings/auth", map[string]any{"tokens": map[string]any{"pat": map[string]any{"maxTTLSeconds": 99999999999}}},
 			append(e.admin.header(), "If-Match", "*", "Content-Type", mergePatch)...)
-		if a.Status != http.StatusBadRequest || a.Code(t) != "exceeds_ceiling" {
+		if a.Status != http.StatusUnprocessableEntity || a.Code(t) != "exceeds_ceiling" || !strings.Contains(string(a.Body), `"pointer":"/tokens/pat/maxTTLSeconds","code":"out_of_range"`) {
 			t.Fatalf("%d %s", a.Status, a.Body)
 		}
 	})

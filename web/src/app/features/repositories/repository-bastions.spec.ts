@@ -131,7 +131,7 @@ describe('the group Bastions of a repository\'s Visibility (R-UI-271, R-UI-055)'
       r.fake.beforePatch = null;
       throw new ApiError(
         422,
-        { code: 'validation_failed', errors: [{ pointer: '/bastions/0', code: 'bastion_not_allowed', detail: 'the Bastion does not allow' }] },
+        { code: 'validation_failed', errors: [{ pointer: '/bastions/0', code: 'invalid_value', reason: 'bastion_not_allowed', detail: 'the Bastion does not allow' }] },
         null,
       );
     };

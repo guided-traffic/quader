@@ -137,7 +137,7 @@ describe('The file search in the browser (R-UI-015)', () => {
     const refused = await open({ q: '', pathGlob: '**' }, (get) => {
       (get(SearchApi) as FakeSearchApi).filesFailure = new ApiError(
         400,
-        { code: 'malformed_request', errors: [{ pointer: 'name', code: 'filter_required', detail: 'name, checksum or a selective pathGlob is required' }] },
+        { code: 'malformed_request', errors: [{ pointer: 'name', code: 'invalid_value', reason: 'at_least_one', detail: 'name, checksum or a selective pathGlob is required' }] },
         'req-1',
       );
     });

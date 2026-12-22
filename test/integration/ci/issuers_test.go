@@ -161,7 +161,7 @@ func TestR_CI_002_TheIssuerLifecycle(t *testing.T) {
 		changed["issuer"] = "https://other.example.com"
 		r := e.do(a, "PUT", issuersPath+"/gitlab-main", changed, "If-Match", "*")
 		wantStatus(t, r, 422, "")
-		if f := problemFields(t, r); len(f) != 1 || f[0] != "/issuer immutable" {
+		if f := problemFields(t, r); len(f) != 1 || f[0] != "/issuer fixed_value" {
 			t.Errorf("fields = %v", f)
 		}
 		changed["issuer"], changed["name"] = body["issuer"], "renamed"
@@ -276,17 +276,17 @@ func TestR_CI_002_TheCreateRefusals(t *testing.T) {
 		code   string
 		field  string
 	}{
-		"R-CI-001 HS256 is no algorithm":        {map[string]any{"allowedAlgorithms": []string{"HS256"}}, 422, "", "/allowedAlgorithms algorithm_not_allowed"},
-		"R-CI-001 none is no algorithm":         {map[string]any{"allowedAlgorithms": []string{"none"}}, 422, "", "/allowedAlgorithms algorithm_not_allowed"},
-		"R-CI-001 an http issuer is refused":    {map[string]any{"issuer": "http://gitlab.example.com"}, 422, "", "/issuer invalid_issuer"},
+		"R-CI-001 HS256 is no algorithm":        {map[string]any{"allowedAlgorithms": []string{"HS256"}}, 422, "", "/allowedAlgorithms not_one_of"},
+		"R-CI-001 none is no algorithm":         {map[string]any{"allowedAlgorithms": []string{"none"}}, 422, "", "/allowedAlgorithms not_one_of"},
+		"R-CI-001 an http issuer is refused":    {map[string]any{"issuer": "http://gitlab.example.com"}, 422, "", "/issuer https_required"},
 		"R-CI-001 a path claim cannot be a pin": {map[string]any{"pinClaims": []string{"project_path"}}, 422, "pin_claim_not_immutable", "/pinClaims pin_claim_not_immutable"},
 		"R-CI-001 gitlab.com is a public issuer": {
 			map[string]any{"issuer": "https://gitlab.com", "publicIssuer": false}, 422, "public_issuer_required", "/publicIssuer public_issuer_required",
 		},
-		"R-CI-002 the kind is a closed enum":            {map[string]any{"kind": "GitHub"}, 422, "", "/kind invalid_kind"},
-		"R-CI-031 a named kind takes no recipe":         {map[string]any{"recipe": "jenkins"}, 422, "", "/recipe invalid_recipe"},
+		"R-CI-002 the kind is a closed enum":            {map[string]any{"kind": "GitHub"}, 422, "", "/kind not_one_of"},
+		"R-CI-031 a named kind takes no recipe":         {map[string]any{"recipe": "jenkins"}, 422, "", "/recipe not_for_kind"},
 		"R-CI-031 the withdrawn fallback is unknown":    {map[string]any{"jobTokenFallback": map[string]any{"enabled": true}}, 400, "", ""},
-		"R-CI-001 a bundle variable outside the prefix": {map[string]any{"caBundleRef": "env:GITLAB_CA"}, 422, "", "/caBundleRef invalid_ca_bundle_ref"},
+		"R-CI-001 a bundle variable outside the prefix": {map[string]any{"caBundleRef": "env:GITLAB_CA"}, 422, "", "/caBundleRef syntax"},
 		"R-CI-001 an unknown member":                    {map[string]any{"colour": "red"}, 400, "", ""},
 	} {
 		t.Run(name, func(t *testing.T) {

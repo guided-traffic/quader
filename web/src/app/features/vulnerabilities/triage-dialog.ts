@@ -313,8 +313,8 @@ export class TriageDialog {
       }
     }
     const problem = this.error()?.fieldErrors.get('/dismissedUntil');
-    if (problem?.code === 'in_past') return $localize`:@@vuln.triage.until-past:The end of a dismissal lies in the future.`;
-    if (problem?.code === 'too_far') return $localize`:@@vuln.triage.until-far:The end of a dismissal lies at most 365\u00a0days ahead.`;
+    if (problem?.reason === 'future') return $localize`:@@vuln.triage.until-past:The end of a dismissal lies in the future.`;
+    if (problem?.reason === 'too_far') return $localize`:@@vuln.triage.until-far:The end of a dismissal lies at most 365\u00a0days ahead.`;
     return fieldErrorAt(this.error(), '/dismissedUntil');
   });
 

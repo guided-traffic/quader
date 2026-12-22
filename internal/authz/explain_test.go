@@ -93,7 +93,7 @@ func (f *fakeWho) Principal(_ context.Context, ref Ref) (Who, error) {
 	}
 	w, ok := f.principals[ref.String()]
 	if !ok {
-		return Who{}, problemError([]ProblemField{field("/principal", errs.CodeUnknownPrincipal, "no such principal")})
+		return Who{}, problemError([]ProblemField{field("/principal", errs.ReasonUnknown, "no such principal")})
 	}
 	return w, nil
 }

@@ -9,7 +9,7 @@ product declares and the malware scanning's database task writes in process. The
 ## What has to be in your head first
 
 - **System only.** `catalog.Facts.SystemOnly` is a fact of the catalog: no caller creates a repository of the format (`422
-  validation_failed` with `format_system_only` at `/format`, `createTx` in [service.go](../../internal/repository/service.go)), `GET
+  validation_failed` with `system_only` at `/format`, `createTx` in [service.go](../../internal/repository/service.go)), `GET
   /api/v1/formats` says `systemOnly: true`, and the per-class enums of the create schemas leave it out. The catalog refuses a system-only
   format with the class `remote` or `virtual`, `formats.Validate` one with a route of the kind `Upload`. Its names have no ownership
   (`nameIn` of [ownership.go](../../internal/authz/ownership.go), Q-CLAMAV-19). The UI reads the fact in one place,

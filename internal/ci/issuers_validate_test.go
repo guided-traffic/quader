@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/ci/reason"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
@@ -22,7 +23,7 @@ func base() IssuerInput {
 func codes(fields []errs.FieldError) []string {
 	out := make([]string, 0, len(fields))
 	for _, f := range fields {
-		out = append(out, f.Pointer+" "+f.Code)
+		out = append(out, f.Pointer+" "+f.Rule())
 	}
 	return out
 }
@@ -84,40 +85,40 @@ func TestR_CI_001_RefusalsOfTheSettings(t *testing.T) {
 		edit func(*IssuerInput)
 		want string
 	}{
-		{"HS256 is no algorithm", func(in *IssuerInput) { in.AllowedAlgorithms = []string{"HS256"} }, "/allowedAlgorithms algorithm_not_allowed"},
-		{"none is no algorithm", func(in *IssuerInput) { in.AllowedAlgorithms = []string{"RS256", "none"} }, "/allowedAlgorithms algorithm_not_allowed"},
-		{"an empty algorithm list", func(in *IssuerInput) { in.AllowedAlgorithms = []string{} }, "/allowedAlgorithms invalid_algorithms"},
-		{"http issuer", func(in *IssuerInput) { in.Issuer = "http://gitlab.example.com" }, "/issuer invalid_issuer"},
-		{"an issuer with a credential", func(in *IssuerInput) { in.Issuer = "https://user:pw@gitlab.example.com" }, "/issuer invalid_issuer"},
-		{"an issuer with a fragment", func(in *IssuerInput) { in.Issuer = "https://gitlab.example.com/#x" }, "/issuer invalid_issuer"},
-		{"an http discovery URL", func(in *IssuerInput) { in.DiscoveryURL = str("http://gitlab.example.com/d") }, "/discoveryUrl invalid_url"},
-		{"an http key URL", func(in *IssuerInput) { in.JWKSURI = str("http://gitlab.example.com/k") }, "/jwksUri invalid_url"},
+		{"HS256 is no algorithm", func(in *IssuerInput) { in.AllowedAlgorithms = []string{"HS256"} }, "/allowedAlgorithms not_one_of"},
+		{"none is no algorithm", func(in *IssuerInput) { in.AllowedAlgorithms = []string{"RS256", "none"} }, "/allowedAlgorithms not_one_of"},
+		{"an empty algorithm list", func(in *IssuerInput) { in.AllowedAlgorithms = []string{} }, "/allowedAlgorithms required"},
+		{"http issuer", func(in *IssuerInput) { in.Issuer = "http://gitlab.example.com" }, "/issuer https_required"},
+		{"an issuer with a credential", func(in *IssuerInput) { in.Issuer = "https://user:pw@gitlab.example.com" }, "/issuer url_no_userinfo"},
+		{"an issuer with a fragment", func(in *IssuerInput) { in.Issuer = "https://gitlab.example.com/#x" }, "/issuer url_no_userinfo"},
+		{"an http discovery URL", func(in *IssuerInput) { in.DiscoveryURL = str("http://gitlab.example.com/d") }, "/discoveryUrl https_required"},
+		{"an http key URL", func(in *IssuerInput) { in.JWKSURI = str("http://gitlab.example.com/k") }, "/jwksUri https_required"},
 		{"a path claim in pin_claims", func(in *IssuerInput) { in.PinClaims = []string{"project_path"} }, "/pinClaims pin_claim_not_immutable"},
 		{"gitlab.com as a private issuer", func(in *IssuerInput) { in.Issuer = "https://gitlab.com"; in.PublicIssuer = &off }, "/publicIssuer public_issuer_required"},
 		// R-CI-031: a named kind's profile fixes the recipe and the role claims; a generic issuer names a known recipe.
-		{"a recipe on a named kind", func(in *IssuerInput) { in.Recipe = "jenkins" }, "/recipe invalid_recipe"},
-		{"a role claim on a named kind", func(in *IssuerInput) { in.ProtectionClaim = claims.ClaimRef{"protected"} }, "/protectionClaim role_claim_fixed"},
-		{"an unknown recipe", func(in *IssuerInput) { in.Kind, in.Recipe = KindGeneric, "drone" }, "/recipe invalid_recipe"},
+		{"a recipe on a named kind", func(in *IssuerInput) { in.Recipe = "jenkins" }, "/recipe not_for_kind"},
+		{"a role claim on a named kind", func(in *IssuerInput) { in.ProtectionClaim = claims.ClaimRef{"protected"} }, "/protectionClaim fixed_value"},
+		{"an unknown recipe", func(in *IssuerInput) { in.Kind, in.Recipe = KindGeneric, "drone" }, "/recipe not_one_of"},
 		// R-CI-026: a public generic issuer pins on something, and requires at least iss, aud, exp and sub.
-		{"R-CI-026 a public generic issuer without pin claims", func(in *IssuerInput) { in.Kind = KindGeneric }, "/pinClaims invalid_claims"},
+		{"R-CI-026 a public generic issuer without pin claims", func(in *IssuerInput) { in.Kind = KindGeneric }, "/pinClaims required"},
 		{"R-CI-026 a generic issuer that does not require sub", func(in *IssuerInput) {
 			in.Kind, in.Recipe, in.RequiredClaims = KindGeneric, "buildkite", []string{"iss", "aud", "exp"}
-		}, "/requiredClaims invalid_claims"},
-		{"a role claim path with an empty member", func(in *IssuerInput) { in.Kind, in.RefClaim = KindGeneric, claims.ClaimRef{"a", ""} }, "/refClaim invalid_claims"},
+		}, "/requiredClaims must_include"},
+		{"a role claim path with an empty member", func(in *IssuerInput) { in.Kind, in.RefClaim = KindGeneric, claims.ClaimRef{"a", ""} }, "/refClaim syntax"},
 		// R-CI-031: a tolerated audience is a glob of the condition syntax.
-		{"a tolerated audience that is no glob", func(in *IssuerInput) { in.ToleratedAudiences = []string{"a**"} }, "/toleratedAudiences invalid_audiences"},
-		{"a display name as the kind", func(in *IssuerInput) { in.Kind = "GitHub" }, "/kind invalid_kind"},
-		{"an invalid name", func(in *IssuerInput) { in.Name = "Gitlab Main" }, "/name invalid_name"},
-		{"the name of the page of a new issuer", func(in *IssuerInput) { in.Name = "new" }, "/name invalid_name"},
-		{"the name of the page of the provisioning pipelines", func(in *IssuerInput) { in.Name = "provisioning" }, "/name invalid_name"},
-		{"a clock skew above 300", func(in *IssuerInput) { in.ClockSkewSeconds = &five }, "/clockSkewSeconds invalid_clock_skew"},
-		{"a max TTL above the ceiling", func(in *IssuerInput) { in.MaxTTLSeconds = &long }, "/maxTtlSeconds invalid_max_ttl"},
-		{"a max TTL of zero", func(in *IssuerInput) { in.MaxTTLSeconds = &zero }, "/maxTtlSeconds invalid_max_ttl"},
+		{"a tolerated audience that is no glob", func(in *IssuerInput) { in.ToleratedAudiences = []string{"a**"} }, "/toleratedAudiences pattern"},
+		{"a display name as the kind", func(in *IssuerInput) { in.Kind = "GitHub" }, "/kind not_one_of"},
+		{"an invalid name", func(in *IssuerInput) { in.Name = "Gitlab Main" }, "/name name"},
+		{"the name of the page of a new issuer", func(in *IssuerInput) { in.Name = "new" }, "/name reserved"},
+		{"the name of the page of the provisioning pipelines", func(in *IssuerInput) { in.Name = "provisioning" }, "/name reserved"},
+		{"a clock skew above 300", func(in *IssuerInput) { in.ClockSkewSeconds = &five }, "/clockSkewSeconds out_of_range"},
+		{"a max TTL above the ceiling", func(in *IssuerInput) { in.MaxTTLSeconds = &long }, "/maxTtlSeconds out_of_range"},
+		{"a max TTL of zero", func(in *IssuerInput) { in.MaxTTLSeconds = &zero }, "/maxTtlSeconds out_of_range"},
 		// R-CI-016, Q-CI-47: a bound below ci.token.min_ttl would refuse every exchange of the issuer.
-		{"a max TTL below ci.token.min_ttl", func(in *IssuerInput) { in.MaxTTLSeconds = &belowFloor }, "/maxTtlSeconds invalid_max_ttl"},
-		{"a bundle variable outside the prefix", func(in *IssuerInput) { in.CABundleRef = str("env:GITLAB_CA") }, "/caBundleRef invalid_ca_bundle_ref"},
-		{"a relative bundle path", func(in *IssuerInput) { in.CABundleRef = str("file:ca.crt") }, "/caBundleRef invalid_ca_bundle_ref"},
-		{"an empty audience", func(in *IssuerInput) { in.AllowedAudiences = []string{""} }, "/allowedAudiences invalid_audiences"},
+		{"a max TTL below ci.token.min_ttl", func(in *IssuerInput) { in.MaxTTLSeconds = &belowFloor }, "/maxTtlSeconds out_of_range"},
+		{"a bundle variable outside the prefix", func(in *IssuerInput) { in.CABundleRef = str("env:GITLAB_CA") }, "/caBundleRef syntax"},
+		{"a relative bundle path", func(in *IssuerInput) { in.CABundleRef = str("file:ca.crt") }, "/caBundleRef syntax"},
+		{"an empty audience", func(in *IssuerInput) { in.AllowedAudiences = []string{""} }, "/allowedAudiences required"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			in := base()
@@ -149,20 +150,20 @@ func TestR_CI_001_AllowedPinClaimsAndBundles(t *testing.T) {
 }
 
 func TestR_CI_002_AValidationErrorCarriesANamedRuleAsItsCode(t *testing.T) {
-	err := validationError([]errs.FieldError{field("/pinClaims", "pin_claim_not_immutable", "x")})
+	err := validationError([]errs.FieldError{named("/pinClaims", reason.PinClaimNotImmutable, "x")})
 	e, ok := errs.As(err)
 	if !ok || e.Code != "pin_claim_not_immutable" || e.Status() != 422 || len(e.Fields) != 1 {
 		t.Fatalf("one field with a management code: %+v", e)
 	}
-	err = validationError([]errs.FieldError{field("/kind", "invalid_kind", "x")})
+	err = validationError([]errs.FieldError{field("/kind", errs.ReasonUnknown, "x")})
 	if e, _ := errs.As(err); e.Code != errs.CodeValidation || e.Status() != 422 {
 		t.Errorf("a field code that is no management code: %+v", e)
 	}
-	err = validationError([]errs.FieldError{field("/name", "invalid_name", "y"), field("/pinClaims", "pin_claim_not_immutable", "x")})
+	err = validationError([]errs.FieldError{field("/name", errs.ReasonName, "y"), named("/pinClaims", reason.PinClaimNotImmutable, "x")})
 	if e, _ := errs.As(err); e.Code != "pin_claim_not_immutable" || len(e.Fields) != 2 {
 		t.Errorf("a named rule among several fields is the code, all stay in errors[]: %+v", e)
 	}
-	err = validationError([]errs.FieldError{field("/name", "invalid_name", "y"), field("/kind", "invalid_kind", "x")})
+	err = validationError([]errs.FieldError{field("/name", errs.ReasonName, "y"), field("/kind", errs.ReasonUnknown, "x")})
 	if e, _ := errs.As(err); e.Code != errs.CodeValidation || !strings.Contains(e.Detail, "2 fields") {
 		t.Errorf("several fields without a named rule: %+v", e)
 	}
@@ -330,7 +331,7 @@ func TestR_CI_031_AnIssuerTakesItsProfilesDefaults(t *testing.T) {
 // base URL that no token would carry; with the client ID it is created and the fixture's token is of that audience.
 func TestR_CI_034_AnEntraIssuerNamesItsAudience(t *testing.T) {
 	in := IssuerInput{Name: "ado", Kind: KindGeneric, Recipe: "entra", Issuer: "https://login.microsoftonline.com/72f988bf-86f1-41af-91ab-2d7cd011db47/v2.0"}
-	if _, fields := buildIssuer(in, limits()); !slices.Contains(codes(fields), "/allowedAudiences audience_required") {
+	if _, fields := buildIssuer(in, limits()); !slices.Contains(codes(fields), "/allowedAudiences required") {
 		t.Fatalf("without audiences: %v", codes(fields))
 	}
 	in.AllowedAudiences = []string{"8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"}

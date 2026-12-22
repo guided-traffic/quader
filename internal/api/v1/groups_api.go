@@ -68,7 +68,7 @@ func (s *Server) CreateGroup(w http.ResponseWriter, r *http.Request, _ gen.Creat
 	}
 	if err == nil && len(deref(in.Members)) > 1000 {
 		err = errs.E(errs.Invalid, errs.CodeValidation, "A group is created with at most 1000 members; add more with a member change.",
-			errs.WithFields(errs.FieldError{Pointer: "/members", Code: "too_many", Detail: "at most 1000"}))
+			errs.WithFields(errs.AtMost("/members", 1000, errs.UnitEntries)))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

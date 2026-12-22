@@ -393,10 +393,10 @@ func validateBanner(b Banner) error {
 		fields = append(fields, errs.NotOneOf("/severity", SeverityInfo, SeverityWarning, SeverityCritical))
 	}
 	if utf8.RuneCountInString(b.Title) > MaxTitleRunes {
-		fields = append(fields, errs.FieldError{Pointer: "/title", Code: "too_long", Detail: fmt.Sprintf("The title has at most %d characters.", MaxTitleRunes)})
+		fields = append(fields, errs.AtMost("/title", MaxTitleRunes, errs.UnitCharacters))
 	}
 	if utf8.RuneCountInString(b.Message) > MaxMessageRunes {
-		fields = append(fields, errs.FieldError{Pointer: "/message", Code: "too_long", Detail: fmt.Sprintf("The message has at most %d characters.", MaxMessageRunes)})
+		fields = append(fields, errs.AtMost("/message", MaxMessageRunes, errs.UnitCharacters))
 	}
 	if b.Enabled && b.Message == "" {
 		fields = append(fields, errs.Required("/message", "An enabled banner needs a message."))
@@ -476,7 +476,7 @@ func validateMaintenance(m Maintenance) error {
 		fields = append(fields, errs.NotOneOf("/mode", ModeNormal, ModeReadOnly))
 	}
 	if utf8.RuneCountInString(m.Message) > MaxMaintenanceMessageRunes {
-		fields = append(fields, errs.FieldError{Pointer: "/message", Code: "too_long", Detail: fmt.Sprintf("The message has at most %d characters.", MaxMaintenanceMessageRunes)})
+		fields = append(fields, errs.AtMost("/message", MaxMaintenanceMessageRunes, errs.UnitCharacters))
 	}
 	if m.RetryAfterSeconds < 1 || m.RetryAfterSeconds > MaxRetryAfterSeconds {
 		fields = append(fields, errs.Between("/retryAfterSeconds", 1, MaxRetryAfterSeconds, errs.UnitSeconds))

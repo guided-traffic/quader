@@ -61,7 +61,7 @@ func patched(t *testing.T, cur Document, patch string) Document {
 func pointersOf(fs []errs.FieldError) []string {
 	out := make([]string, 0, len(fs))
 	for _, f := range fs {
-		if f.Code != errs.CodeManagedByProduct {
+		if f.Rule() != errs.ReasonManaged.String() {
 			continue
 		}
 		out = append(out, f.Pointer)

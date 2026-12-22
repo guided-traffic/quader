@@ -30,9 +30,7 @@ import (
 func parseMemberRef(ref string) (PrincipalKind, string, error) {
 	r, err := authz.ParseRef(ref)
 	if err != nil {
-		return "", "", errs.E(errs.Invalid, errs.CodeValidation, err.Error(), errs.WithFields(errs.FieldError{
-			Pointer: "/principalRef", Code: "invalid_principal", Detail: err.Error(),
-		}))
+		return "", "", errs.E(errs.Invalid, errs.CodeValidation, err.Error(), errs.WithFields(errs.InvalidValue("/principalRef", errs.ReasonPrincipal, err.Error())))
 	}
 	switch r.Kind {
 	case principal.KindUser:
@@ -40,19 +38,17 @@ func parseMemberRef(ref string) (PrincipalKind, string, error) {
 	case principal.KindGroup:
 		return KindGroup, r.Name, nil
 	case principal.KindBastion:
-		return "", "", principalNotAllowed(ref, "a Bastion registration holds no grant, role, ownership or membership") // R-BAS-004
+		return "", "", principalNotAllowed(ref, errs.ReasonNotAMember, "a Bastion registration holds no grant, role, ownership or membership") // R-BAS-004
 	}
 	if r.IsLevelPrincipal() {
-		return "", "", principalNotAllowed(ref, "a visibility level opens content to everyone or to every internal user; a membership does not")
+		return "", "", principalNotAllowed(ref, errs.ReasonNotAMember, "a visibility level opens content to everyone or to every internal user; a membership does not")
 	}
-	return "", "", principalNotAllowed(ref, "only users and groups are members of a project; a service account or a CI mapping reaches it through its policies")
+	return "", "", principalNotAllowed(ref, errs.ReasonNotAMember, "only users and groups are members of a project; a service account or a CI mapping reaches it through its policies")
 }
 
-func principalNotAllowed(ref, why string) error {
+func principalNotAllowed(ref string, reason errs.Reason, why string) error {
 	detail := fmt.Sprintf("%s cannot be a member of a project: %s.", ref, why)
-	return errs.E(errs.Invalid, errs.CodeValidation, detail, errs.WithFields(errs.FieldError{
-		Pointer: "/principalRef", Code: errs.CodePrincipalNotAllowed, Detail: detail,
-	}))
+	return errs.E(errs.Invalid, errs.CodeValidation, detail, errs.WithFields(errs.InvalidValue("/principalRef", reason, detail)))
 }
 
 // memberPrincipal reads the user or group a member reference names, in the writer's transaction: 404 for a
@@ -81,7 +77,7 @@ func memberPrincipal(ctx context.Context, qs *q.Queries, ref string) (PrincipalR
 		autoJoin = len(flags) > 0 && flags[0]
 	}
 	if autoJoin {
-		return PrincipalRef{}, principalNotAllowed(ref, "it is an auto-join group, which every user is in")
+		return PrincipalRef{}, principalNotAllowed(ref, errs.ReasonAutoJoin, "it is an auto-join group, which every user is in")
 	}
 	return PrincipalRef{Kind: kind, Name: rows[0].Name, ID: rows[0].ID}, nil
 }
@@ -113,7 +109,7 @@ func validRole(role Role) error {
 		return nil
 	}
 	return errs.E(errs.Invalid, errs.CodeValidation, "The role is reader, developer, maintainer or owner.",
-		errs.WithFields(errs.FieldError{Pointer: "/role", Code: "invalid_role", Detail: "not one of reader, developer, maintainer, owner"}))
+		errs.WithFields(errs.NotOneOf("/role", RoleReader.String(), RoleDeveloper.String(), RoleMaintainer.String(), RoleOwner.String())))
 }
 
 // Members implements [Service].

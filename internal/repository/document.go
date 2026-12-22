@@ -440,14 +440,14 @@ func (s Settings) marshalFull() ([]byte, error) {
 }
 
 // invalidDocument is the 400 of a document that cannot be read: malformed_request
-// with the resource code invalid_document in errors[] (R-API-003, R-API-009,
+// with invalid_value and the reason syntax in errors[] (R-API-003, R-API-009,
 // Q-REPO-84). The management API reads the body before the domain does and
 // names the member by its pointer; this is the answer for a caller that hands the
 // domain a raw document.
 func invalidDocument(format string, a ...any) *errs.Error {
 	detail := fmt.Sprintf(format, a...)
 	return errs.E(errs.Invalid, errs.CodeInvalid, detail, errs.WithBadRequest(),
-		errs.WithFields(errs.FieldError{Pointer: "", Code: errs.CodeInvalidDocument, Detail: detail}))
+		errs.WithFields(errs.InvalidValue("", errs.ReasonSyntax, detail)))
 }
 
 // DecodeDocument reads a configuration document strictly: it must be one JSON

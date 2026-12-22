@@ -112,10 +112,8 @@ func noPackagePathFields(p PatternLists, covered []repository.Repository, reg *c
 		}
 		ps := make([]ProblemField, len(restricting))
 		for i, pp := range restricting {
-			ps[i] = ProblemField{
-				Pointer: "/resources/paths/" + pp.list + "/" + strconv.Itoa(pp.index), Code: errs.CodeInvalidPattern,
-				Detail: noPackagePathDetail(pp.pattern, r.Name.String(), reason, true), Repository: r.Name.String(),
-			}
+			ps[i] = errs.InvalidValue("/resources/paths/"+pp.list+"/"+strconv.Itoa(pp.index), errs.ReasonPattern,
+				noPackagePathDetail(pp.pattern, r.Name.String(), reason, true)).OfRepository(r.Name.String())
 		}
 		return ps
 	}

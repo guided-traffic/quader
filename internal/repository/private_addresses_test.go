@@ -41,7 +41,7 @@ func TestR_GENERIC_033_PrivateAddressesIsAMemberOfAFormatWithoutPackageNames(t *
 		{"R-GENERIC-033 omitted, it is stored false", "pathfmt", `{` + url + `}`, new(false), ""},
 		{"R-GENERIC-033 an administrator's true is stored", "pathfmt", `{` + url + `,"privateAddresses":true}`, new(true), ""},
 		{"R-GENERIC-033 a format with package names stores null", "npmlike", `{` + url + `}`, nil, ""},
-		{"R-GENERIC-033 a format with package names refuses the member", "npmlike", `{` + url + `,"privateAddresses":false}`, nil, errs.CodeNotApplicable},
+		{"R-GENERIC-033 a format with package names refuses the member", "npmlike", `{` + url + `,"privateAddresses":false}`, nil, errs.ReasonNotForKind.String()},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			d, v := privateDoc(t, c.format, c.remote)
@@ -112,7 +112,7 @@ func TestR_GENERIC_033_OnlyAnAdministratorSetsPrivateAddresses(t *testing.T) {
 			got := restricted(t, c.caller, c.stored, c.next)
 			want := map[string]string{}
 			if c.refused {
-				want["/remote/privateAddresses"] = errs.CodeOutboundPathRestricted
+				want["/remote/privateAddresses"] = errs.ReasonAdminOnly.String()
 			}
 			if len(got) != len(want) || got["/remote/privateAddresses"] != want["/remote/privateAddresses"] {
 				t.Fatalf("fields %v, want %v", got, want)

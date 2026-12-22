@@ -96,14 +96,11 @@ func (k Kind) String() string {
 
 // FieldError names one invalid input by JSON pointer.
 type FieldError struct {
-	Pointer string `json:"pointer"`
-	Code    string `json:"code"`
-	Detail  string `json:"detail"`
-	// Cap is the most a figure may be, in the figure's own unit, on an entry of limit_above_maximum (usage-and-limits.md
-	// R-LIM-016, Q-API-352); absent on every other entry.
-	Cap *int64 `json:"cap,omitempty"`
-	// Repository is the repository whose packages have no path, `<projectKey>/<repoKey>`, on an entry of invalid_pattern that
-	// refuses a path pattern for that reason (authorization.md Q-AUTHZ-343); absent on every other entry. The screens say the
+	Pointer string    `json:"pointer"`
+	Code    FieldCode `json:"code"`
+	Detail  string    `json:"detail"`
+	// Repository is the repository whose packages have no path, `<projectKey>/<repoKey>`, on an entry of invalid_value with the reason pattern
+	// that refuses a path pattern for that reason (authorization.md Q-AUTHZ-343); absent on every other entry. The screens say the
 	// refusal in their own language with it.
 	Repository string `json:"repository,omitempty"`
 	// Allowed are the values the member takes, on an entry of not_one_of ([NotOneOf]); absent on every other entry.
@@ -111,9 +108,14 @@ type FieldError struct {
 	// Min and Max are the bounds of an entry of out_of_range ([Between], [AtMost], [AtLeast]), in Unit; either may be absent.
 	Min  *int64 `json:"min,omitempty"`
 	Max  *int64 `json:"max,omitempty"`
-	Unit string `json:"unit,omitempty"`
+	Unit Unit   `json:"unit,omitzero"`
 	// Reason is the rule an entry of invalid_value names, a key of [Reasons] ([InvalidValue]); absent on every other entry.
-	Reason string `json:"reason,omitempty"`
+	Reason Reason `json:"reason,omitzero"`
+	// Problem is the problem code of a member refused as a whole, on an entry of invalid_value with the reason refused ([Refused]);
+	// absent on every other entry.
+	Problem string `json:"problem,omitempty"`
+	// answers is the problem code a validator answers with when this entry is among its refusals ([FieldError.Answering]).
+	answers string
 }
 
 // Error is the one error type that is rendered to clients.

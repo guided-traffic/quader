@@ -247,7 +247,7 @@ func (s *Service) canonical(format, name, version string) (string, string, error
 	n, ok := s.o.Catalog.NormalizeName(format, name)
 	if !ok || name == "" || strings.ContainsAny(n, "*?[]{}") || len(n) > rules.MaxNameLength {
 		return "", "", errs.E(errs.Unprocessable, errs.CodeInvalidName, "The name is no package name of the format.",
-			errs.WithFields(errs.FieldError{Pointer: "/name", Code: errs.CodeInvalidName, Detail: "the name is no package name of the format"}))
+			errs.WithFields(errs.InvalidValue("/name", errs.ReasonPackageName, "the name is no package name of the format")))
 	}
 	if version == "" {
 		return n, "", nil
@@ -255,7 +255,7 @@ func (s *Service) canonical(format, name, version string) (string, string, error
 	v, ok := s.o.Catalog.CanonicalVersion(format, version)
 	if !ok || len(v) > rules.MaxVersionLength {
 		return "", "", errs.E(errs.Unprocessable, errs.CodeInvalidVersion, "The version is not one the format can read; a range is not a version.",
-			errs.WithFields(errs.FieldError{Pointer: "/version", Code: errs.CodeInvalidVersion, Detail: "the version is not one the format can read"}))
+			errs.WithFields(errs.InvalidValue("/version", errs.ReasonVersion, "the version is not one the format can read")))
 	}
 	return n, v, nil
 }

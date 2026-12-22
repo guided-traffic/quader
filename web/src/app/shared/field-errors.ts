@@ -23,18 +23,26 @@ export interface SummaryItem {
  * Q-AUTHZ-343): the server names the repository on the problem, and the screen says why and what narrows instead in its own
  * language. Null for any other problem.
  */
-export function noPackagePathsMessage(problem: { readonly code: string; readonly repository?: string }): string | null {
+export function noPackagePathsMessage(problem: {
+  readonly code: string;
+  readonly reason?: string;
+  readonly repository?: string;
+}): string | null {
   const repository = problem.repository;
-  if (problem.code !== 'invalid_pattern' || !repository) return null;
+  if (problem.code !== 'invalid_value' || problem.reason !== 'pattern' || !repository) return null;
   return $localize`:@@problem.no-package-paths:A path pattern cannot narrow ${repository}:repository:: its packages have no path of their own. Narrow it by package names instead, or leave the paths empty.`;
 }
 
 /**
- * The translated message of one field problem (R-UI-044, Q-UI-2557): the code's words from the problem's members (`fieldWords`), else
- * the words of a code the screens know, else a translated sentence that the value is not accepted. The server's English `detail` is
- * never the message: it stands under the technical details of the summary (R-UI-216).
+ * The translated message of one field problem (R-UI-044, Q-UI-2557): a member refused as a whole in the words of its problem code, else
+ * the code's words from the problem's members (`fieldWords`), else the words of a code a screen made up itself, else a translated
+ * sentence that the value is not accepted. The server's English `detail` is never the message: it stands under the technical details
+ * of the summary (R-UI-216); a refused member whose problem code the screen does not know reads the status's general sentence.
  */
 export function fieldMessage(problem: FieldProblem): string {
+  if (problem.code === 'invalid_value' && problem.reason === 'refused' && problem.problem) {
+    return describeProblem(new ApiError(422, { code: problem.problem, detail: problem.detail }, null)).text;
+  }
   const own = noPackagePathsMessage(problem) ?? fieldWords(problem);
   if (own) return own;
   const text = describeProblem(new ApiError(422, { code: problem.code, detail: problem.detail }, null));

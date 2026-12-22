@@ -29,19 +29,23 @@ func TestR_BAS_017_TheNetworksABastionConnectsFromAreValidated(t *testing.T) {
 	if got, err := ParseEgress("/egress", nil); err != nil || len(got) != 0 {
 		t.Fatalf("an empty list: %v %v", got, err)
 	}
-	refused := map[string][]string{
-		"/egress/0": {"0.0.0.0/0"},
-		"/egress/1": {"10.0.0.0/8", "::/0"},
-		"/egress/2": {"10.0.0.0/8", "192.0.2.0/24", "10.1.2.3/8"},
-		"/egress/3": {"10.0.0.0/8", "192.0.2.0/24", "198.51.100.1", "198.51.100.1/32"},
-		"/egress/4": {"10.0.0.0/8", "192.0.2.0/24", "198.51.100.1", "2001:db8::/32", "fe80::1%eth0"},
-		"/egress/5": {"10.0.0.0/8", "192.0.2.0/24", "198.51.100.1", "2001:db8::/32", "10.9.0.0/16", "bastion.example.com"},
+	// Each refusal names the rule its entry breaks, which a screen says in its own words (R-API-009).
+	refused := map[string]struct {
+		in   []string
+		rule string
+	}{
+		"/egress/0": {[]string{"0.0.0.0/0"}, errs.ReasonEveryAddress.String()},
+		"/egress/1": {[]string{"10.0.0.0/8", "::/0"}, errs.ReasonEveryAddress.String()},
+		"/egress/2": {[]string{"10.0.0.0/8", "192.0.2.0/24", "10.1.2.3/8"}, errs.ReasonHostBits.String()},
+		"/egress/3": {[]string{"10.0.0.0/8", "192.0.2.0/24", "198.51.100.1", "198.51.100.1/32"}, errs.FieldDuplicate.String()},
+		"/egress/4": {[]string{"10.0.0.0/8", "192.0.2.0/24", "198.51.100.1", "2001:db8::/32", "fe80::1%eth0"}, errs.ReasonNetwork.String()},
+		"/egress/5": {[]string{"10.0.0.0/8", "192.0.2.0/24", "198.51.100.1", "2001:db8::/32", "10.9.0.0/16", "bastion.example.com"}, errs.ReasonNetwork.String()},
 	}
-	for at, in := range refused {
-		_, err := ParseEgress("/egress", in)
+	for at, c := range refused {
+		_, err := ParseEgress("/egress", c.in)
 		e, ok := errs.As(err)
-		if !ok || e.Kind != errs.Invalid || len(e.Fields) != 1 || e.Fields[0].Pointer != at {
-			t.Errorf("%v: %v, want a field error at %s", in, err, at)
+		if !ok || e.Kind != errs.Invalid || len(e.Fields) != 1 || e.Fields[0].Pointer != at || e.Fields[0].Rule() != c.rule {
+			t.Errorf("%v: %v, want a field error %s at %s", c.in, err, c.rule, at)
 		}
 	}
 	if _, err := ParseEgress("/egress", []string{"10.1.2.3/8"}); err == nil || !strings.Contains(err.Error()+fieldDetails(err), "10.0.0.0/8") {

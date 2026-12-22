@@ -194,7 +194,7 @@ func fetchFailure(ctx context.Context, err error) error {
 	code := string(fe.code())
 	return errs.E(errs.Invalid, code,
 		"The discovery document or the key set of the issuer cannot be used: "+fe.Error()+".",
-		errs.WithFields(errs.FieldError{Pointer: "/issuer", Code: code, Detail: fe.Error()}))
+		errs.WithFields(errs.Refused("/issuer", code, fe.Error())))
 }
 
 // createConflict names what exists: the name or the issuer URL.
@@ -240,7 +240,7 @@ func (s *Service) Replace(ctx context.Context, caller Actor, name string, expect
 	}
 	next, fields := buildIssuer(in, s.limits())
 	if in.Name != name {
-		fields = append(fields, field("/name", "immutable", "The member cannot be changed after the resource was created."))
+		fields = append(fields, field("/name", errs.ReasonFixedValue, "The member cannot be changed after the resource was created."))
 	}
 	var out Issuer
 	moved := false
@@ -263,10 +263,10 @@ func (s *Service) Replace(ctx context.Context, caller Actor, name string, expect
 		moved = keyLocationChanged(before, next)
 		all := append([]errs.FieldError(nil), fields...)
 		if in.Kind != before.Kind {
-			all = append(all, field("/kind", "immutable", "The member cannot be changed after the resource was created."))
+			all = append(all, field("/kind", errs.ReasonFixedValue, "The member cannot be changed after the resource was created."))
 		}
 		if in.Issuer != before.Issuer {
-			all = append(all, field("/issuer", "immutable", "The member cannot be changed after the resource was created."))
+			all = append(all, field("/issuer", errs.ReasonFixedValue, "The member cannot be changed after the resource was created."))
 		}
 		if err := validationError(uniqueFields(all)); err != nil {
 			return err

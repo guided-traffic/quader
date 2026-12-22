@@ -503,7 +503,7 @@ engine, the pass, the bounds and the throttling are the core's ([mirror.md](mirr
 | The names: the distinct package names of the rows of the suites whose stored release a key verifies, in the indexes of the components and architectures (and `all`), in pages with the cursor `{"last": name}` | `MirrorNames`, [mirror_store.go](../../internal/formatdata/deb/mirror_store.go), [deb_mirror.sql](../../internal/meta/postgres/queries/deb_mirror.sql) |
 | The plan of a name: its files, one item per file, newest version first by dpkg order; the engine counts versions, so the files of one version are kept or dropped together | `MirrorPlan` |
 | The digests every stored file is verified against | the gate of R-DEB-022, from the same rows |
-| `deb.mirror.suites` required in mode mirror (422 `deb_mirror_suites_required`); keys required (`deb_upstream_keys_required`) | [validate_deb_mirror.go](../../internal/repository/validate_deb_mirror.go), [validate_deb.go](../../internal/repository/validate_deb.go) |
+| `deb.mirror.suites` required in mode mirror (422 `required`); keys required (`deb_upstream_keys_required`) | [validate_deb_mirror.go](../../internal/repository/validate_deb_mirror.go), [validate_deb.go](../../internal/repository/validate_deb.go) |
 | An Owner keeps `deb.mirror` as stored | the generic rule of the format's mirror member (`checkDelegatedFormatMirror`) |
 
 The lister is stateless: the rows are the state, and a pass that moves to another worker finds them. The lister learns its repository from the optional

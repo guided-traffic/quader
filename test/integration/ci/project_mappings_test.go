@@ -101,11 +101,11 @@ func TestR_CI_019_AProjectOwnerManagesTheMappingsOfItsProject(t *testing.T) {
 		}{
 			"a qualified selector names another project, a project's mapping names bare keys": {
 				mapping("web-qualified", 200, pinned, grants(inline("web/web-npm", []string{"*"}, "read")), map[string]any{"issuer": "gitlab-main"}),
-				"", "/grants/inline/0/repositories/0 invalid_pattern",
+				"", "/grants/inline/0/repositories/0 pattern",
 			},
 			"a pattern of projects is no pattern of a project": {
 				mapping("web-allprojects", 200, pinned, grants(inline("*/web-*", []string{"*"}, "read")), map[string]any{"issuer": "gitlab-main"}),
-				"", "/grants/inline/0/repositories/0 invalid_pattern",
+				"", "/grants/inline/0/repositories/0 pattern",
 			},
 			"groups are global grants": {
 				mapping("web-groups", 200, pinned, map[string]any{"groups": []string{"ci-publishers"}}, map[string]any{"issuer": "gitlab-main"}),

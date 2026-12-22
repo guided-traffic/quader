@@ -81,7 +81,7 @@ An Owner without `repositories:write-config` sets up remote repositories, but se
 |---|---|
 | `secret_value_required` | A reference to a file or variable of the installation, or a stored password kept while the URL or a credential host changes |
 | `outbound_path_restricted` | Another outbound path than the installation's proxy |
-| `mirror_restricted` | A change of the mirror settings; pausing, resuming and back to pull-through stay allowed |
+| `admin_only` | A change of the mirror settings; pausing, resuming and back to pull-through stay allowed |
 | `vulnerability_weakening_refused` | Scanning made less strict; stricter is allowed |
 
 ## Move a repository to another project

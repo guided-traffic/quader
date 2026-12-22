@@ -149,14 +149,14 @@ func (s *Store) NamesNoPackage(format, pointer string) error {
 	}
 	detail := "The format " + strconv.Quote(format) + " has no package names: its delivery rules are path sections, and nothing names a package or a version."
 	return errs.E(errs.Unprocessable, errs.CodeNotApplicable, detail,
-		errs.WithFields(errs.FieldError{Pointer: pointer, Code: errs.CodeNotApplicable, Detail: "the format has no package names"}))
+		errs.WithFields(errs.InvalidValue(pointer, errs.ReasonNotForKind, "the format has no package names")))
 }
 
 // canonical is Canonical with the pointers of a range below rangeAt (the switch's /range).
 func (s *Store) canonical(t Target, in Input, rangeAt string) (rules.Rule, error) {
 	var fields []errs.FieldError
 	put := func(f errs.FieldError) { fields = append(fields, f) }
-	add := func(ptr, code, detail string) { put(errs.FieldError{Pointer: ptr, Code: code, Detail: detail}) }
+	add := func(ptr string, reason errs.Reason, detail string) { put(errs.InvalidValue(ptr, reason, detail)) }
 	r := rules.Rule{Kind: in.Kind, Effect: in.Effect}
 	if in.Range.Set() {
 		r.Range = s.canonicalRange(t.Format, in, rangeAt, put)
@@ -177,25 +177,25 @@ func (s *Store) canonical(t Target, in Input, rangeAt string) (rules.Rule, error
 	switch in.Kind {
 	case rc.KindSection:
 		if in.Name != "" || in.Version != "" {
-			add("/name", "not_applicable", "a section rule holds a pattern, no name or version")
+			add("/name", errs.ReasonNotForKind, "a section rule holds a pattern, no name or version")
 		}
 		p, ok := s.o.Catalog.NormalizeName(t.Format, in.Pattern)
 		if !ok || in.Pattern == "" {
-			add("/pattern", "invalid_pattern", "the pattern is no name pattern of the format")
+			add("/pattern", errs.ReasonPattern, "the pattern is no name pattern of the format")
 			break
 		}
 		if _, err := s.o.Compile(p, paths); err != nil {
-			add("/pattern", "invalid_pattern", err.Error())
+			add("/pattern", errs.ReasonPattern, err.Error())
 			break
 		}
 		r.Pattern = p
 	case rc.KindPackage, rc.KindVersion:
 		if in.Pattern != "" {
-			add("/pattern", "not_applicable", "a package or version rule names a package, no pattern")
+			add("/pattern", errs.ReasonNotForKind, "a package or version rule names a package, no pattern")
 		}
 		n, ok := s.o.Catalog.NormalizeName(t.Format, in.Name)
 		if !ok || in.Name == "" || strings.ContainsAny(n, "*?[]{}") || len(n) > rules.MaxNameLength || hasControl(n) {
-			add("/name", errs.CodeInvalidName, "the name is no package name of the format")
+			add("/name", errs.ReasonPackageName, "the name is no package name of the format")
 		} else {
 			r.Name = n
 			if t.Spelling != nil {
@@ -204,13 +204,13 @@ func (s *Store) canonical(t Target, in Input, rangeAt string) (rules.Rule, error
 		}
 		if in.Kind == rc.KindPackage {
 			if in.Version != "" {
-				add("/version", "not_applicable", "a package rule holds every version; a version rule names one")
+				add("/version", errs.ReasonNotForKind, "a package rule holds every version; a version rule names one")
 			}
 			break
 		}
 		v, ok := s.o.Catalog.CanonicalVersion(t.Format, in.Version)
 		if !ok || in.Version == "" || len(v) > rules.MaxVersionLength || hasControl(v) {
-			add("/version", errs.CodeInvalidVersion, "the version is not one the format can read; a range is not a version")
+			add("/version", errs.ReasonVersion, "the version is not one the format can read; a range is not a version")
 		} else {
 			r.Version = v
 		}
@@ -220,13 +220,15 @@ func (s *Store) canonical(t Target, in Input, rangeAt string) (rules.Rule, error
 	if len(fields) == 0 {
 		return r, nil
 	}
-	// One finding of its own code is answered by that code (R-CUR-006: invalid_name, invalid_version, invalid_pattern); several are
-	// validation_failed, each at its pointer.
+	// One finding of a name, a version or a pattern is answered by its own code (R-CUR-006: invalid_name, invalid_version,
+	// invalid_pattern); several are validation_failed, each at its pointer.
 	code := errs.CodeValidation
-	if len(fields) == 1 {
-		switch fields[0].Code {
-		case errs.CodeInvalidName, errs.CodeInvalidVersion, errs.CodeInvalidPattern:
-			code = fields[0].Code
+	if len(fields) == 1 && fields[0].Code == errs.FieldInvalid {
+		code = map[errs.Reason]string{
+			errs.ReasonPackageName: errs.CodeInvalidName, errs.ReasonVersion: errs.CodeInvalidVersion, errs.ReasonPattern: errs.CodeInvalidPattern,
+		}[fields[0].Reason]
+		if code == "" {
+			code = errs.CodeValidation
 		}
 	}
 	return rules.Rule{}, errs.E(errs.Unprocessable, code, fields[0].Detail+".", errs.WithFields(fields...))

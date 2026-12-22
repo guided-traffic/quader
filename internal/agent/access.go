@@ -126,7 +126,7 @@ func resolveLists(ctx context.Context, qs *q.Queries, f *fields, p Patch) ([]pat
 func resolveList(ctx context.Context, qs *q.Queries, f *fields, list string, refs []string) ([]string, error) {
 	base := "/access/" + list
 	if len(refs) > MaxListed {
-		f.add(base, "too_many", "holds at most "+strconv.Itoa(MaxListed)+" users and groups")
+		f.put(errs.AtMost(base, MaxListed, errs.UnitEntries).Saying("holds at most " + strconv.Itoa(MaxListed) + " users and groups"))
 		return nil, nil
 	}
 	var users, groups []string
@@ -138,7 +138,7 @@ func resolveList(ctx context.Context, qs *q.Queries, f *fields, list string, ref
 		case ok && kind == "group" && name != "":
 			groups = append(groups, name)
 		default:
-			f.add(base+"/"+strconv.Itoa(i), errs.CodePrincipalNotAllowed, "is user:<name> or group:<name>")
+			f.add(base+"/"+strconv.Itoa(i), errs.ReasonPrincipal, "is user:<name> or group:<name>")
 		}
 	}
 	rows, err := qs.AgentAccessResolve(ctx, q.AgentAccessResolveParams{Users: users, Groups: groups})
@@ -157,7 +157,7 @@ func resolveList(ctx context.Context, qs *q.Queries, f *fields, list string, ref
 		}
 		id, ok := byRef[ref]
 		if !ok {
-			f.add(base+"/"+strconv.Itoa(i), errs.CodeUnknownPrincipal, ref+" does not exist")
+			f.add(base+"/"+strconv.Itoa(i), errs.ReasonUnknown, ref+" does not exist")
 			continue
 		}
 		if !slices.Contains(ids, id) {

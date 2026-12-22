@@ -115,10 +115,7 @@ func workerSlotFaults(in, most map[string]int) error {
 		at := "/slots/" + pointerToken(name)
 		switch m := most[name]; {
 		case !slices.Contains(config.LongQueues(), name):
-			fields = append(fields, errs.FieldError{
-				Pointer: at, Code: "unknown_queue",
-				Detail: "The slots are chosen for " + strings.Join(config.LongQueues(), ", ") + ".",
-			})
+			fields = append(fields, errs.NotOneOf(at, config.LongQueues()...).Saying("The slots are chosen for "+strings.Join(config.LongQueues(), ", ")+"."))
 		case m < 1:
 			fields = append(fields, errs.InvalidValue(at, errs.ReasonNoWorker, "No worker runs this queue, so there is nothing to choose."))
 		case in[name] < 1 || in[name] > m:

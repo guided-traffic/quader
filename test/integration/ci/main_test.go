@@ -290,7 +290,7 @@ func problemFields(t *testing.T, a testenv.Answer) []string {
 	list, _ := a.JSON(t)["errors"].([]any)
 	for _, e := range list {
 		m := e.(map[string]any)
-		out = append(out, fmt.Sprintf("%v %v", m["pointer"], m["code"]))
+		out = append(out, fmt.Sprintf("%v %v", m["pointer"], testenv.FieldRule(m)))
 	}
 	return out
 }

@@ -197,8 +197,8 @@ func TestR_CARGO_015_To_R_CARGO_017_ARemoteReadsASparseIndex(t *testing.T) {
 			map[string]any{"remote": map[string]any{"integrity": map[string]any{"checksumPolicy": "ignore"}}},
 			"Content-Type", "application/merge-patch+json", "If-Match", "*")
 		if a.Status != http.StatusUnprocessableEntity || !strings.Contains(string(a.Body), "/remote/integrity/checksumPolicy") ||
-			!strings.Contains(string(a.Body), "not_applicable") {
-			t.Errorf("%d %.300s, want 422 not_applicable at /remote/integrity/checksumPolicy", a.Status, a.Body)
+			!strings.Contains(string(a.Body), `"reason":"not_for_kind"`) {
+			t.Errorf("%d %.300s, want 422 not_for_kind at /remote/integrity/checksumPolicy", a.Status, a.Body)
 		}
 	})
 

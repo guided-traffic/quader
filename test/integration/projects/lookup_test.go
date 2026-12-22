@@ -72,8 +72,8 @@ func TestR_AUTHZ_026_PrincipalLookupBounds(t *testing.T) {
 	})
 	t.Run("R-AUTHZ-026 a prefix of one character answers 422", func(t *testing.T) {
 		f := f.at(t)
-		wantStatus(t, f.do(f.admin, "GET", base+"/web/principals?q=a", nil), 422, "prefix_too_short")
-		wantStatus(t, f.do(f.admin, "GET", base+"/web/principals?q=", nil), 422, "prefix_too_short")
+		wantStatus(t, f.do(f.admin, "GET", base+"/web/principals?q=a", nil), 422, "out_of_range")
+		wantStatus(t, f.do(f.admin, "GET", base+"/web/principals?q=", nil), 422, "out_of_range")
 		wantStatus(t, f.do(f.admin, "GET", base+"/web/principals", nil), 400, "")
 	})
 	t.Run("R-AUTHZ-026 limit and kind narrow the answer, a limit above 20 is refused", func(t *testing.T) {
@@ -87,9 +87,9 @@ func TestR_AUTHZ_026_PrincipalLookupBounds(t *testing.T) {
 		if got := lookup("q=al&kind=user"); len(got) != 20 || got[0]["kind"] != "user" {
 			t.Errorf("kind=user: %d", len(got))
 		}
-		wantStatus(t, f.do(f.admin, "GET", base+"/web/principals?q=al&limit=21", nil), 422, "invalid_limit")
-		wantStatus(t, f.do(f.admin, "GET", base+"/web/principals?q=al&limit=0", nil), 422, "invalid_limit")
-		wantStatus(t, f.do(f.admin, "GET", base+"/web/principals?q=al&kind=ci_mapping", nil), 422, "invalid_kind")
+		wantStatus(t, f.do(f.admin, "GET", base+"/web/principals?q=al&limit=21", nil), 422, "out_of_range")
+		wantStatus(t, f.do(f.admin, "GET", base+"/web/principals?q=al&limit=0", nil), 422, "out_of_range")
+		wantStatus(t, f.do(f.admin, "GET", base+"/web/principals?q=al&kind=ci_mapping", nil), 422, "not_one_of")
 	})
 	t.Run("R-AUTHZ-026 service accounts: the project's own, and the instance's for identities:read", func(t *testing.T) {
 		if got := lookup("q=al&kind=service_account"); names(got) != "sa:al-bot sa:web/al-deploy" {

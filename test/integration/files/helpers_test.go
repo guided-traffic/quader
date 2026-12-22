@@ -4,6 +4,8 @@ package files
 
 import (
 	"testing"
+
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // content returns n deterministic bytes that differ by seed.
@@ -38,7 +40,7 @@ func violation(t testing.TB, res response, code string) {
 	m := problemOf(t, res, 422, "validation_failed")
 	list, _ := m["errors"].([]any)
 	for _, e := range list {
-		if e.(map[string]any)["code"] == code {
+		if testenv.FieldRule(e.(map[string]any)) == code {
 			return
 		}
 	}

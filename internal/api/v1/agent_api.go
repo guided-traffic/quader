@@ -100,7 +100,7 @@ func agentKeyOf(f gen.SecretField) (in *agent.SecretInput, keep bool, err error)
 
 func agentInvalidKey(detail string) error {
 	return errs.E(errs.Invalid, errs.CodeValidation, "The assistant's setting breaks one or more rules.",
-		errs.WithFields(errs.FieldError{Pointer: "/apiKey", Code: "invalid_secret", Detail: detail}))
+		errs.WithFields(errs.InvalidValue("/apiKey", errs.ReasonSecret, detail)))
 }
 
 // GetAgentSettings implements GET /api/v1/settings/agent.
@@ -142,7 +142,7 @@ func agentPatch(in agentPatchBody) (agent.Patch, error) {
 			}
 			var l gen.AgentLimitsPatch
 			if string(in.Limits) == "null" {
-				return malformed("/limits", "type", "the value must be an object of the limits", nil)
+				return malformed("/limits", errs.ReasonType, "the value must be an object of the limits", nil)
 			}
 			if err := StrictUnmarshal(in.Limits, &l); err != nil {
 				return err
@@ -159,7 +159,7 @@ func agentPatch(in agentPatchBody) (agent.Patch, error) {
 			}
 			var a gen.AgentAccessPatch
 			if string(in.Access) == "null" {
-				return malformed("/access", "type", "the value must be an object of signedIn, anonymous, allow and deny", nil)
+				return malformed("/access", errs.ReasonType, "the value must be an object of signedIn, anonymous, allow and deny", nil)
 			}
 			if err := StrictUnmarshal(in.Access, &a); err != nil {
 				return err
@@ -177,7 +177,7 @@ func agentPatch(in agentPatchBody) (agent.Patch, error) {
 			}
 			var f gen.SecretField
 			if err := StrictUnmarshal(in.APIKey, &f); err != nil {
-				return malformed("/apiKey", "type", `the value must be null or an object of "value", "secretRef" or "set"`, err)
+				return malformed("/apiKey", errs.ReasonType, `the value must be null or an object of "value", "secretRef" or "set"`, err)
 			}
 			k, keep, err := agentKeyOf(f)
 			if err == nil && !keep {
@@ -372,7 +372,7 @@ func (s *Server) CreateAgentTurn(w http.ResponseWriter, r *http.Request) {
 		err = DecodeJSON(w, r, &body, agent.MaxBody)
 	}
 	if err == nil && len(body.View) > 0 && string(body.View) != "null" && !bytes.HasPrefix(bytes.TrimSpace(body.View), []byte("{")) {
-		err = malformed("/view", "type", "the value must be an object", nil)
+		err = malformed("/view", errs.ReasonType, "the value must be an object", nil)
 	}
 	if err == nil {
 		err = agent.CheckHistory(body.Messages)

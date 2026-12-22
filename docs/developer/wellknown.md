@@ -130,7 +130,7 @@ The operations of R-API-083 are methods of the repository service in [upstream_o
 of the product (`Caller.product`): the managed-member check does not apply, the levels' rules, the secrets, the narrowing and the events do. The
 reason (`switched_on`, `switched_off`) and a bulk ID go into `repository.updated` and `repository.disabled`; switching off adds `listedBy` and its
 count. The bulk operations run in the transaction of their `Idempotency-Key` (Q-API-361). The address and the account keep the account to its hosts
-for every caller (`secret_value_required` at `/account/password`), set `address_overridden` by comparing the stored address with the
+for every caller (`invalid_value` with the reason `value_needed` at `/account/password`), set `address_overridden` by comparing the stored address with the
 declaration's, and clear `account_removed_at` when an account is set; `UpstreamPointers` maps the refusals to the members of the body. The
 account takes a value only (`valueOnly`, Q-REPO-487).
 

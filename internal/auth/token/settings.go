@@ -267,14 +267,16 @@ func (s *SettingsStore) validate(after Settings, p SettingsPatch) error {
 		{"/tokens/sat/maxTTLSeconds", p.SATMaxTTL, t.SAT.MaxTTL},
 		{"/tokens/expiryNoticeSeconds", p.ExpiryNotice, t.ExpiryNotice},
 	} {
+		// The member names its bounds, so that a screen says them at the field in its own words (R-API-009).
+		bounds := errs.WithFields(errs.Between(c.key, int64(time.Minute/time.Second), int64(min(c.ceiling, config.MaxTokenLifetime)/time.Second), errs.UnitSeconds))
 		switch {
 		case c.v == nil:
 		case *c.v < time.Minute:
-			return errs.E(errs.Invalid, errs.CodeInvalidTTL, "A lifetime must be at least 60 seconds.")
+			return errs.E(errs.Invalid, errs.CodeInvalidTTL, "A lifetime must be at least 60 seconds.", bounds)
 		case *c.v > config.MaxTokenLifetime:
-			return errs.E(errs.Invalid, errs.CodeExceedsCeiling, "A lifetime is at most "+config.MaxTokenLifetime.String()+" (100 years).")
+			return errs.E(errs.Invalid, errs.CodeExceedsCeiling, "A lifetime is at most "+config.MaxTokenLifetime.String()+" (100 years).", bounds)
 		case *c.v > c.ceiling:
-			return errs.E(errs.Invalid, errs.CodeExceedsCeiling, "The value exceeds the ceiling of the Helm configuration ("+c.ceiling.String()+").")
+			return errs.E(errs.Invalid, errs.CodeExceedsCeiling, "The value exceeds the ceiling of the Helm configuration ("+c.ceiling.String()+").", bounds)
 		}
 	}
 	e := s.effective(after)
@@ -284,7 +286,9 @@ func (s *SettingsStore) validate(after Settings, p SettingsPatch) error {
 		kind string
 	}{{after.PATDefaultTTL, e.PATMaxTTL, "pat"}, {after.SATDefaultTTL, e.SATMaxTTL, "sat"}} {
 		if pr.def != nil && *pr.def > pr.max {
-			return errs.E(errs.Invalid, errs.CodeDefaultAboveMaximum, "The default lifetime exceeds the maximum ("+pr.max.String()+").")
+			// The default names the maximum it may reach, as a lifetime names its bounds above (R-API-009).
+			return errs.E(errs.Invalid, errs.CodeDefaultAboveMaximum, "The default lifetime exceeds the maximum ("+pr.max.String()+").",
+				errs.WithFields(errs.Between("/tokens/"+pr.kind+"/defaultTTLSeconds", int64(time.Minute/time.Second), int64(pr.max/time.Second), errs.UnitSeconds)))
 		}
 	}
 	return nil

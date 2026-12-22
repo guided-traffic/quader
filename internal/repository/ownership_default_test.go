@@ -84,7 +84,7 @@ func TestR_AUTHZ_018_OwnershipDefault(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, v := validate(ownershipCatalog(), &d, true)
-		if got := fieldsOf(v.err())["/local/ownershipDomain"]; got != errs.CodeNotApplicable {
+		if got := fieldsOf(v.err())["/local/ownershipDomain"]; got != errs.ReasonNotForKind.String() {
 			t.Fatalf("code %q", got)
 		}
 	})

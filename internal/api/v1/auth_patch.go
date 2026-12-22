@@ -26,7 +26,7 @@ func patchString(raw json.RawMessage, pointer string) (*string, error) {
 	}
 	var v string
 	if err := json.Unmarshal(raw, &v); err != nil {
-		return nil, malformed(pointer, "type", "the value must be a string or null", err)
+		return nil, malformed(pointer, errs.ReasonType, "the value must be a string or null", err)
 	}
 	return &v, nil
 }
@@ -41,7 +41,7 @@ func patchBool(raw json.RawMessage, pointer string) (*bool, error) {
 	}
 	var v bool
 	if err := json.Unmarshal(raw, &v); err != nil {
-		return nil, malformed(pointer, "type", "the value must be a boolean or null", err)
+		return nil, malformed(pointer, errs.ReasonType, "the value must be a boolean or null", err)
 	}
 	return &v, nil
 }
@@ -64,7 +64,7 @@ func immutableString(raw json.RawMessage, pointer, current string) error {
 	var v string
 	if err := json.Unmarshal(raw, &v); err != nil || v != current {
 		return errs.E(errs.Invalid, errs.CodeValidation, "An immutable member was changed.",
-			errs.WithFields(errs.FieldError{Pointer: pointer, Code: "immutable", Detail: "the member cannot be changed after the resource was created"}))
+			errs.WithFields(errs.InvalidValue(pointer, errs.ReasonFixedValue, "the member cannot be changed after the resource was created")))
 	}
 	return nil
 }

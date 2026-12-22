@@ -753,7 +753,7 @@ func parseLevelParam(s string) (discover.LevelRef, error) {
 	l, err := discover.ParseLevel(s)
 	if err != nil {
 		return discover.LevelRef{}, errs.E(errs.Invalid, errs.CodeValidation, "A level is its path joined by /, each part URL-encoded and not empty.",
-			errs.WithFields(errs.FieldError{Pointer: "/level", Code: errs.CodeValidation, Detail: "a level path"}))
+			errs.WithFields(errs.InvalidValue("/level", errs.ReasonPath, "a level path")))
 	}
 	return l, nil
 }
@@ -766,7 +766,7 @@ func parseCatalogueCursor(p *string) (discover.Cursor, error) {
 	raw, err := base64.RawURLEncoding.DecodeString(*p)
 	if err != nil || len(raw) > discover.MaxCursorBytes {
 		return nil, errs.E(errs.Invalid, errs.CodeValidation, "The cursor is not one this call answered.",
-			errs.WithFields(errs.FieldError{Pointer: "/cursor", Code: errs.CodeValidation, Detail: "a nextCursor"}))
+			errs.WithFields(errs.InvalidValue("/cursor", errs.ReasonSyntax, "a nextCursor")))
 	}
 	return raw, nil
 }

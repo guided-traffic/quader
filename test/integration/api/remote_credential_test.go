@@ -24,7 +24,7 @@ func TestR_REPO_033_AnAdministratorGivesTheSecretAgainWhereTheURLMoves(t *testin
 		t.Helper()
 		list, _ := a.JSON(t)["errors"].([]any)
 		for _, x := range list {
-			if f, _ := x.(map[string]any); f["pointer"] == pointer && f["code"] == code {
+			if f, _ := x.(map[string]any); f["pointer"] == pointer && testenv.FieldRule(f) == code {
 				return true
 			}
 		}
@@ -43,7 +43,7 @@ func TestR_REPO_033_AnAdministratorGivesTheSecretAgainWhereTheURLMoves(t *testin
 
 	t.Run("R-REPO-033 an administrator's new path keeps no sealed credential", func(t *testing.T) {
 		moved := patch(map[string]any{"url": "https://registry.example.test/other/"})
-		if moved.Status != http.StatusUnprocessableEntity || moved.Code(t) != "secret_value_required" || !field(moved, "/remote/password", "secret_value_required") {
+		if moved.Status != http.StatusUnprocessableEntity || moved.Code(t) != "secret_value_required" || !field(moved, "/remote/password", "value_needed") {
 			t.Fatalf("%d %s", moved.Status, moved.Body)
 		}
 		if got := patch(map[string]any{"url": "https://registry.example.test/other/", "password": map[string]any{"value": "n3w"}}); got.Status != http.StatusOK {
@@ -53,12 +53,12 @@ func TestR_REPO_033_AnAdministratorGivesTheSecretAgainWhereTheURLMoves(t *testin
 
 	t.Run("R-REPO-024 no remote's url carries a query, saved or tested unsaved", func(t *testing.T) {
 		for _, u := range []string{"https://registry.example.test/npm?token=t", "https://registry.example.test/?"} {
-			if a := patch(map[string]any{"url": u}); a.Status != http.StatusUnprocessableEntity || !field(a, "/remote/url", "invalid_upstream_url") {
+			if a := patch(map[string]any{"url": u}); a.Status != http.StatusUnprocessableEntity || !field(a, "/remote/url", "url_no_userinfo") {
 				t.Errorf("save %s: %d %s", u, a.Status, a.Body)
 			}
 			probe := do(http.MethodPost, "/api/v1/projects/"+testenv.DefaultProject+"/upstream-tests",
 				map[string]any{"format": "npm", "remote": map[string]any{"url": u}})
-			if probe.Status != http.StatusUnprocessableEntity || !field(probe, "/remote/url", "invalid_upstream_url") {
+			if probe.Status != http.StatusUnprocessableEntity || !field(probe, "/remote/url", "url_no_userinfo") {
 				t.Errorf("unsaved test %s: %d %s", u, probe.Status, probe.Body)
 			}
 		}

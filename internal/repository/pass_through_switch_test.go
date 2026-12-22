@@ -41,10 +41,8 @@ func TestR_REPO_044_PassThroughIsRefusedUnderTheInstallationsSwitch(t *testing.T
 		t.Fatalf("the switch off refuses: %v", v.fields)
 	}
 	passThroughUnderSwitch(&v, true)
-	want := errs.FieldError{
-		Pointer: "/remote/cache/storeArtifacts", Code: errs.CodeNotApplicable,
-		Detail: "the installation lets only checked artifacts be downloaded, and an artifact that is passed through is never stored to be checked",
-	}
+	want := errs.InvalidValue("/remote/cache/storeArtifacts", errs.ReasonNotForKind,
+		"the installation lets only checked artifacts be downloaded, and an artifact that is passed through is never stored to be checked")
 	if len(v.fields) != 1 || !reflect.DeepEqual(v.fields[0], want) {
 		t.Errorf("the refusal under the switch = %v, want %v", v.fields, want)
 	}

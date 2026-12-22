@@ -86,11 +86,11 @@ func TestR_CUR_026_ARangeIsWrittenThroughTheSwitchAndThePut(t *testing.T) {
 			body       map[string]any
 			ptr, code  string
 		}{
-			{"latest", "/switch", switchBody("lodash", "", true, "range", map[string]any{"fromVersion": "latest"}), "/range/fromVersion", "invalid_version"},
-			{"none", "/switch", switchBody("lodash", "", true, "range", map[string]any{"fromVersion": "5.0.0", "toVersion": "4.0.0"}), "/range/toVersion", "invalid_value"},
-			{"off", "/switch", switchBody("lodash", "", false, "range", map[string]any{"fromVersion": "4.0.0"}), "/range", "not_applicable"},
-			{"version", "", map[string]any{"kind": "version", "name": "lodash", "version": "4.0.0", "effect": "allow", "fromVersion": "4.0.0"}, "/fromVersion", "not_applicable"},
-			{"block", "", map[string]any{"kind": "package", "name": "lodash", "effect": "block", "toVersion": "4.0.0"}, "/toVersion", "not_applicable"},
+			{"latest", "/switch", switchBody("lodash", "", true, "range", map[string]any{"fromVersion": "latest"}), "/range/fromVersion", "version"},
+			{"none", "/switch", switchBody("lodash", "", true, "range", map[string]any{"fromVersion": "5.0.0", "toVersion": "4.0.0"}), "/range/toVersion", "no_version_in_range"},
+			{"off", "/switch", switchBody("lodash", "", false, "range", map[string]any{"fromVersion": "4.0.0"}), "/range", "not_for_kind"},
+			{"version", "", map[string]any{"kind": "version", "name": "lodash", "version": "4.0.0", "effect": "allow", "fromVersion": "4.0.0"}, "/fromVersion", "not_for_kind"},
+			{"block", "", map[string]any{"kind": "package", "name": "lodash", "effect": "block", "toVersion": "4.0.0"}, "/toVersion", "not_for_kind"},
 		} {
 			a := e.st.Do(r, http.MethodPost, rulesPath(rulesRemote)+c.path, maintainer, c.body)
 			if a.Status != http.StatusUnprocessableEntity || !hasFieldError(t, a, c.ptr, c.code) {
@@ -128,7 +128,7 @@ func hasFieldError(t *testing.T, a testenv.Answer, ptr, code string) bool {
 	t.Helper()
 	errs, _ := a.JSON(t)["errors"].([]any)
 	for _, x := range errs {
-		if m, _ := x.(map[string]any); m["pointer"] == ptr && m["code"] == code {
+		if m, _ := x.(map[string]any); m["pointer"] == ptr && testenv.FieldRule(m) == code {
 			return true
 		}
 	}

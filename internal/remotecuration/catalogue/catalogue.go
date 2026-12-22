@@ -224,7 +224,7 @@ func (e *Engine) Search(ctx context.Context, t Target, q discover.SearchQuery) (
 	q.Text = strings.TrimSpace(q.Text)
 	if n := utf8.RuneCountInString(q.Text); n < 1 || n > MaxQueryRunes {
 		return SearchPage{}, errs.E(errs.Invalid, errs.CodeValidation, fmt.Sprintf("A search's text is 1 to %d characters.", MaxQueryRunes),
-			errs.WithFields(errs.FieldError{Pointer: "/q", Code: errs.CodeValidation, Detail: "1 to 128 characters"}))
+			errs.WithFields(errs.Between("/q", 1, MaxQueryRunes, errs.UnitCharacters)))
 	}
 	q.Limit = clamp(q.Limit, discover.MaxSearchHits)
 	caps, err := e.Caps(ctx, t)
@@ -492,12 +492,20 @@ func (e *Engine) Versions(ctx context.Context, t Target, name string, rq discove
 // partialRetry is the Retry-After of a call that needs a list whole and found a part of it (Q-CUR-299).
 const partialRetry = 10 * time.Second
 
+// lookupName is the refusal of a lookup's name, empty or longer than 512 bytes.
+func lookupName(name string) errs.FieldError {
+	if name == "" {
+		return errs.Required("/name", "a package name")
+	}
+	return errs.AtMost("/name", 512, errs.UnitBytes)
+}
+
 // CheckName reads the name of a lookup: trimmed, not empty and at most 512 bytes; 422 validation_failed on /name otherwise.
 func CheckName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 512 {
 		return "", errs.E(errs.Invalid, errs.CodeValidation, "A lookup names a package of at most 512 bytes.",
-			errs.WithFields(errs.FieldError{Pointer: "/name", Code: errs.CodeValidation, Detail: "a package name"}))
+			errs.WithFields(lookupName(name)))
 	}
 	return name, nil
 }
@@ -658,8 +666,12 @@ const MaxReadmeVersionBytes = 256
 func (e *Engine) Readme(ctx context.Context, t Target, name, version string) (discover.Readme, error) {
 	name, version = strings.TrimSpace(name), strings.TrimSpace(version)
 	if name == "" || len(name) > 512 || len(version) > MaxReadmeVersionBytes {
+		f := lookupName(name)
+		if name != "" && len(name) <= 512 {
+			f = errs.AtMost("/version", MaxReadmeVersionBytes, errs.UnitBytes)
+		}
 		return discover.Readme{}, errs.E(errs.Invalid, errs.CodeValidation, "A README names a package of at most 512 bytes and a version of at most 256.",
-			errs.WithFields(errs.FieldError{Pointer: "/name", Code: errs.CodeValidation, Detail: "a package name"}))
+			errs.WithFields(f))
 	}
 	cat, err := e.catalogue(t)
 	if err != nil {

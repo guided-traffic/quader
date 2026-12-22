@@ -332,26 +332,26 @@ func normInput(in ExposureRuleInput) ExposureRuleInput {
 // the rule in the request body ("" or "/rule").
 func validateSyntax(in ExposureRuleInput, prefix string) []ProblemField {
 	var ps []ProblemField
-	add := func(ptr, code, detail string) {
-		ps = append(ps, ProblemField{Pointer: prefix + ptr, Code: code, Detail: detail})
+	add := func(ptr string, reason errs.Reason, detail string) {
+		ps = append(ps, errs.InvalidValue(prefix+ptr, reason, detail))
 	}
 	if !exposureNameRE.MatchString(in.Name) {
-		add("/name", "pattern", "must match "+exposureNameRE.String())
+		add("/name", errs.ReasonName, "must match "+exposureNameRE.String())
 	}
 	if utf8.RuneCountInString(in.Description) > maxExposureDescription {
-		add("/description", "max_length", fmt.Sprintf("at most %d characters", maxExposureDescription))
+		ps = append(ps, errs.AtMost(prefix+"/description", maxExposureDescription, errs.UnitCharacters))
 	}
 	if in.Repository == "" {
 		ps = append(ps, errs.Required(prefix+"/repository", "names the repository the rule exposes"))
 	}
 	checkList := func(ptr string, list []string, compile func(string) error) {
 		if len(list) > maxPatternCount {
-			add(ptr, errs.CodeInvalidPattern, fmt.Sprintf("a pattern list holds at most %d patterns", maxPatternCount))
+			ps = append(ps, errs.AtMost(prefix+ptr, maxPatternCount, errs.UnitEntries))
 			return
 		}
 		for i, p := range list {
 			if err := compile(p); err != nil {
-				add(fmt.Sprintf("%s/%d", ptr, i), errs.CodeInvalidPattern, err.Error())
+				add(fmt.Sprintf("%s/%d", ptr, i), errs.ReasonPattern, err.Error())
 			}
 		}
 	}
@@ -366,7 +366,7 @@ func validateSyntax(in ExposureRuleInput, prefix string) []ProblemField {
 	checkList("/distTags/include", in.Tags.Include, name)
 	checkList("/distTags/exclude", in.Tags.Exclude, name)
 	if r := in.Versions.Range; r != nil && utf8.RuneCountInString(*r) > maxExposureRange {
-		add("/versions/range", errs.CodeInvalidVersionRange, fmt.Sprintf("a range has at most %d characters", maxExposureRange))
+		ps = append(ps, errs.AtMost(prefix+"/versions/range", maxExposureRange, errs.UnitCharacters))
 	}
 	return ps
 }
@@ -375,26 +375,26 @@ func validateSyntax(in ExposureRuleInput, prefix string) []ProblemField {
 // supports and lets the format check the range (R-EP-012, R-EP-014, R-EP-018).
 func (s *ExposureService) validateForFormat(in ExposureRuleInput, format, prefix string) []ProblemField {
 	var ps []ProblemField
-	add := func(ptr, code, detail string) {
-		ps = append(ps, ProblemField{Pointer: prefix + ptr, Code: code, Detail: detail})
+	add := func(ptr string, reason errs.Reason, detail string) {
+		ps = append(ps, errs.InvalidValue(prefix+ptr, reason, detail))
 	}
 	f := s.o.Ceiling.exposure(format)
 	if !f.Exposable {
-		add("/repository", errs.CodeFormatNotExposable, fmt.Sprintf("the format %q cannot be served on an endpoint with exposure rules", format))
+		add("/repository", errs.ReasonNotForKind, fmt.Sprintf("the format %q cannot be served on an endpoint with exposure rules", format))
 		return ps
 	}
 	if !f.Packages && len(in.Packages.Include)+len(in.Packages.Exclude) > 0 {
-		add("/packages", errs.CodeDimensionNotSupported, fmt.Sprintf("%s repositories have no package names; narrow them with paths", format))
+		add("/packages", errs.ReasonNotForKind, fmt.Sprintf("%s repositories have no package names; narrow them with paths", format))
 	}
 	versions := len(in.Versions.Include)+len(in.Versions.Exclude) > 0 || in.Versions.Range != nil
 	if !f.Versions && versions {
-		add("/versions", errs.CodeDimensionNotSupported, fmt.Sprintf("%s repositories have no versions", format))
+		add("/versions", errs.ReasonNotForKind, fmt.Sprintf("%s repositories have no versions", format))
 	}
 	if !f.Versions && in.Prereleases {
-		add("/prereleases", errs.CodeDimensionNotSupported, fmt.Sprintf("%s repositories have no versions", format))
+		add("/prereleases", errs.ReasonNotForKind, fmt.Sprintf("%s repositories have no versions", format))
 	}
 	if !f.Tags && len(in.Tags.Include)+len(in.Tags.Exclude) > 0 {
-		add("/distTags", errs.CodeDimensionNotSupported, fmt.Sprintf("%s repositories have no tags", format))
+		add("/distTags", errs.ReasonNotForKind, fmt.Sprintf("%s repositories have no tags", format))
 	}
 	en, known := s.o.Ceiling.reg.Lookup(format)
 	// A format whose packages have no path takes no path pattern that restricts (Q-AUTHZ-343): the view would decide its packages
@@ -403,10 +403,8 @@ func (s *ExposureService) validateForFormat(in ExposureRuleInput, format, prefix
 	if reason := noPackagePaths(s.o.Ceiling.reg, format); reason != "" {
 		for _, pp := range restrictingPaths(in.Paths.Include, in.Paths.Exclude) {
 			pathless = true
-			ps = append(ps, ProblemField{
-				Pointer: fmt.Sprintf("%s/paths/%s/%d", prefix, pp.list, pp.index), Code: errs.CodeInvalidPattern,
-				Detail: noPackagePathDetail(pp.pattern, in.Repository, reason, f.Packages), Repository: in.Repository,
-			})
+			ps = append(ps, errs.InvalidValue(fmt.Sprintf("%s/paths/%s/%d", prefix, pp.list, pp.index), errs.ReasonPattern,
+				noPackagePathDetail(pp.pattern, in.Repository, reason, f.Packages)).OfRepository(in.Repository))
 		}
 	}
 	if known && f.Versions && en.VersionCanon != nil {
@@ -421,7 +419,7 @@ func (s *ExposureService) validateForFormat(in ExposureRuleInput, format, prefix
 		}{{"/paths/include", in.Paths.Include}, {"/paths/exclude", in.Paths.Exclude}} {
 			for i, p := range l.list {
 				if HasUpperCase(p) {
-					add(fmt.Sprintf("%s/%d", l.ptr, i), errs.CodeInvalidPattern, fmt.Sprintf("%s repositories store lower-case paths and compare path patterns in lower case; write %q in lower case, as it is applied", format, p))
+					add(fmt.Sprintf("%s/%d", l.ptr, i), errs.ReasonPattern, fmt.Sprintf("%s repositories store lower-case paths and compare path patterns in lower case; write %q in lower case, as it is applied", format, p))
 				}
 			}
 		}
@@ -437,15 +435,15 @@ func (s *ExposureService) validateForFormat(in ExposureRuleInput, format, prefix
 				break
 			}
 			if d := inPackageDetailFor(s.o.Ceiling.reg, format, p, in.Repository); d != "" {
-				add(fmt.Sprintf("%s/%d", l.ptr, i), errs.CodeInvalidPattern, d)
+				add(fmt.Sprintf("%s/%d", l.ptr, i), errs.ReasonPattern, d)
 			}
 		}
 	}
 	if f.Versions && in.Versions.Range != nil {
 		if f.Versioning == nil {
-			add("/versions/range", errs.CodeInvalidVersionRange, "the format cannot check a range")
+			add("/versions/range", errs.ReasonVersionRange, "the format cannot check a range")
 		} else if err := f.Versioning.ValidateRange(*in.Versions.Range); err != nil {
-			add("/versions/range", errs.CodeInvalidVersionRange, err.Error())
+			add("/versions/range", errs.ReasonVersionRange, err.Error())
 		}
 	}
 	return ps
@@ -463,10 +461,8 @@ func (s *ExposureService) validateWhole(in ExposureRuleInput, format string, cla
 	}
 	var ps []ProblemField
 	add := func(ptr string) {
-		ps = append(ps, ProblemField{
-			Pointer: prefix + ptr, Code: errs.CodeDimensionNotSupported,
-			Detail: fmt.Sprintf("an endpoint exposes a %s repository of the class %s whole or not at all: %s", format, class, reason),
-		})
+		ps = append(ps, errs.InvalidValue(prefix+ptr, errs.ReasonNotForKind,
+			fmt.Sprintf("an endpoint exposes a %s repository of the class %s whole or not at all: %s", format, class, reason)))
 	}
 	if f.Packages && len(in.Packages.Include)+len(in.Packages.Exclude) > 0 {
 		add("/packages")
@@ -503,13 +499,13 @@ func versionSpellings(in ExposureRuleInput, canon catalog.VersionCanon, format, 
 			if lit, ok := pat.Literal(); ok {
 				if c, ok := canon.Canonical(lit); ok && c != lit {
 					detail := fmt.Sprintf("%s compares versions in their canonical form; write %q as %q", format, v, c)
-					ps = append(ps, ProblemField{Pointer: ptr, Code: errs.CodeInvalidPattern, Detail: detail})
+					ps = append(ps, errs.InvalidValue(ptr, errs.ReasonPattern, detail))
 				}
 				continue
 			}
 			if lower && HasUpperCase(v) {
 				detail := fmt.Sprintf("%s compares versions in lower case; write %q in lower case, as it is applied", format, v)
-				ps = append(ps, ProblemField{Pointer: ptr, Code: errs.CodeInvalidPattern, Detail: detail})
+				ps = append(ps, errs.InvalidValue(ptr, errs.ReasonPattern, detail))
 			}
 		}
 	}
@@ -546,9 +542,9 @@ func (s *ExposureService) resolve(ctx context.Context, qs *q.Queries, in Exposur
 		if _, ok := repoName(in.Repository); !ok {
 			// A rule names its repository in an instance context: a bare key is refused, never
 			// read as a name that matches nothing (R-AUTHZ-004, Q-AUTHZ-216).
-			ps = append(ps, ProblemField{Pointer: prefix + "/repository", Code: SelectorProblemCode, Detail: fmt.Sprintf("%q is no repository name <project>/<key>", in.Repository)})
+			ps = append(ps, errs.InvalidValue(prefix+"/repository", errs.ReasonPattern, fmt.Sprintf("%q is no repository name <project>/<key>", in.Repository)))
 		} else if len(rows) == 0 {
-			ps = append(ps, ProblemField{Pointer: prefix + "/repository", Code: errs.CodeUnknownRepository, Detail: fmt.Sprintf("no repository %q exists", in.Repository)})
+			ps = append(ps, errs.InvalidValue(prefix+"/repository", errs.ReasonUnknown, fmt.Sprintf("no repository %q exists", in.Repository)))
 		} else {
 			rr.repoID, rr.format = rows[0].ID, rows[0].Format
 			ps = append(ps, s.validateFor(in, rr.format, repository.Class(rows[0].Class), prefix)...)
@@ -760,9 +756,8 @@ func (s *ExposureService) Replace(ctx context.Context, actor Subject, endpoint, 
 			return err
 		}
 		if in.Repository != current.Repository {
-			return errs.E(errs.Invalid, errs.CodeValidation, "An immutable member was changed.", errs.WithFields(errs.FieldError{
-				Pointer: "/repository", Code: "immutable", Detail: "a rule belongs to its repository; create a new rule instead",
-			}))
+			return errs.E(errs.Invalid, errs.CodeValidation, "An immutable member was changed.", errs.WithFields(errs.InvalidValue("/repository", errs.ReasonFixedValue,
+				"a rule belongs to its repository; create a new rule instead")))
 		}
 		rr, err := s.resolve(ctx, qs, in, "")
 		if err != nil {
@@ -938,11 +933,11 @@ func (s *ExposureService) Check(ctx context.Context, endpoint string, in Exposur
 		var ps []ProblemField
 		switch {
 		case !f.Exposable:
-			ps = append(ps, ProblemField{Pointer: "/repository", Code: errs.CodeFormatNotExposable, Detail: fmt.Sprintf("the format %q cannot be served on an endpoint with exposure rules", repo.Format)})
+			ps = append(ps, errs.InvalidValue("/repository", errs.ReasonNotForKind, fmt.Sprintf("the format %q cannot be served on an endpoint with exposure rules", repo.Format)))
 		case !f.Packages && in.Package != "":
-			ps = append(ps, ProblemField{Pointer: "/package", Code: errs.CodeDimensionNotSupported, Detail: fmt.Sprintf("%s repositories have no package names", repo.Format)})
+			ps = append(ps, errs.InvalidValue("/package", errs.ReasonNotForKind, fmt.Sprintf("%s repositories have no package names", repo.Format)))
 		case !f.Versions && len(in.Versions) > 0:
-			ps = append(ps, ProblemField{Pointer: "/versions", Code: errs.CodeDimensionNotSupported, Detail: fmt.Sprintf("%s repositories have no versions", repo.Format)})
+			ps = append(ps, errs.InvalidValue("/versions", errs.ReasonNotForKind, fmt.Sprintf("%s repositories have no versions", repo.Format)))
 		}
 		if err := problemError(ps); err != nil {
 			return err
@@ -1165,7 +1160,7 @@ func (s *ExposureService) withDraft(ctx context.Context, qs *q.Queries, stored [
 		return nil, err
 	}
 	if rr.in.Repository != repoKey {
-		return nil, problemError([]ProblemField{{Pointer: "/rule/repository", Code: errs.CodeValidation, Detail: "the draft rule must belong to the repository of the check"}})
+		return nil, problemError([]ProblemField{errs.InvalidValue("/rule/repository", errs.ReasonFixedValue, "the draft rule must belong to the repository of the check")})
 	}
 	cr, err := compileRule("draft", rr.in.Name, 0, rr.in.Enabled, rr.dims, ruleFormatIn(s.o.Ceiling.reg, rr.format))
 	if err != nil {

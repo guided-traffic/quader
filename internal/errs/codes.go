@@ -191,26 +191,10 @@ const (
 	CodeAuthzStale        = "authz_stale"
 	CodeAuthzEpochUnknown = "authz_epoch_unknown"
 	CodeRoleNotAllowed    = "role_not_allowed"
-	CodeUnknownRole       = "unknown_role"
-	// CodeVisibilityAboveProject and CodeVisibilityWikiAboveArtifacts are the field codes of a level that breaks the
-	// container rules (422 validation_failed, R-AUTHZ-033 rule 2).
-	CodeVisibilityAboveProject       = "visibility_above_project"
-	CodeVisibilityWikiAboveArtifacts = "visibility_wiki_above_artifacts"
-	CodeActionNotAllowed             = "action_not_allowed"
-	CodeInvalidAction                = "invalid_action"
-	CodeInvalidPattern               = "invalid_pattern"
-	CodeUnknownPrincipal             = "unknown_principal"
-	CodeUnknownRepository            = "unknown_repository"
-	CodeUnknownFormat                = "unknown_format"
-	// CodeFormatSystemOnly is the field code at /format of a create of a repository of a system-only format (ClamAV's definitions,
-	// formats/clamav.md R-CLAMAV-001): only the product declares its repository.
-	CodeFormatSystemOnly           = "format_system_only"
-	CodeDuplicatePrincipal         = "duplicate_principal"
-	CodeVirtualActionNotApplicable = "virtual_action_not_applicable"
-	// CodeVirtualPatternsNotApplicable is the field code at /resources/packages or /resources/paths of a policy whose every selector
-	// names only virtual repositories (authorization.md Q-AUTHZ-452): their read is a gate and their content is decided on the members,
-	// so the patterns would narrow nothing.
-	CodeVirtualPatternsNotApplicable = "virtual_patterns_not_applicable"
+	CodeActionNotAllowed  = "action_not_allowed"
+	CodeInvalidPattern    = "invalid_pattern"
+	CodeUnknownPrincipal  = "unknown_principal"
+	CodeUnknownRepository = "unknown_repository"
 )
 
 // CodeRoleBindingManagedByConfiguration refuses to remove a role binding that
@@ -234,23 +218,14 @@ const (
 	// that is not in the project. An unknown key answers the same, so the answer never
 	// tells whether a repository outside the project exists.
 	CodeRepositoryOutsideProject = "repository_outside_project"
-	// CodePrincipalOutsideProject: a project service account named in a global
-	// policy, in another project's policy, or as a package owner outside its project.
-	CodePrincipalOutsideProject = "principal_outside_project"
 	// CodeProjectAccountNotGroupable: a project service account as a group member.
 	CodeProjectAccountNotGroupable = "project_account_not_groupable"
-	// CodePrincipalOutsideRepository: a repository's service account named in a policy, global or of a project, or as a package
-	// owner outside its repository (R-AUTHZ-039): its rights are the actions at the account.
-	CodePrincipalOutsideRepository = "principal_outside_repository"
 	// CodeProjectNotEmpty: a delete of a project that still has repositories (also
 	// those being deleted), service accounts or CI mappings.
 	CodeProjectNotEmpty = "project_not_empty"
 	// CodeRepositoryInUse: a move of a repository that an object of its project still references (a virtual
 	// repository's member list or pin rule, a project policy entry, a CI mapping grant, a deployment target).
 	CodeRepositoryInUse = "repository_in_use"
-	// CodeUnknownProject: a policy names a project that does not exist, or one the
-	// caller does not administer; the answer does not tell them apart.
-	CodeUnknownProject = "unknown_project"
 	// CodeSecretValueRequired: a project Owner's remote section, or its
 	// unsaved upstream test, names a secret reference other than the stored one, or
 	// keeps a stored credential while it changes where credentials go (url, an extra
@@ -535,8 +510,6 @@ const (
 	//
 	// CodeInvalidSchedule: a schedule that is no five-field expression of R-STOR-025 (422).
 	CodeInvalidSchedule = "invalid_schedule"
-	// CodeScheduleTooFrequent: two fire times of a cleanup rule's schedule lie closer than cleanup.min_schedule_interval (422, R-STOR-040).
-	CodeScheduleTooFrequent = "schedule_too_frequent"
 	// CodeCleanupRunActive: a run of the rule is queued or running; the answer names it (409, R-STOR-040).
 	CodeCleanupRunActive = "cleanup_run_active"
 	// CodeCleanupQueueFull: cleanup.queue_size runs wait already (429, R-STOR-040).
@@ -557,9 +530,6 @@ const (
 	// remote.mirror.maxBytes (R-REPO-052, Q-REPO-132); elsewhere the same code is a warning. The run operation answers it for a stored
 	// mirror that lacks the bound (Q-CUR-43).
 	CodeMirrorUnbounded = "mirror_unbounded"
-	// CodeMirrorRestricted: a project Owner's write changes remote.mode or remote.mirror other than pausing,
-	// resuming or turning the mode back to pullThrough (Q-REPO-142).
-	CodeMirrorRestricted = "mirror_restricted"
 )
 
 // Codes of the deletion of a disabled remote repository's cache (R-REPO-045, Q-REPO-505); each answers 409.
@@ -630,11 +600,6 @@ const (
 	CodeNotReady = "not_ready"
 )
 
-// CodeBastionNotAllowed is the field code of a repository's member bastions that names a Bastion which does not allow the
-// repository's project (422 validation_failed at /bastions/<i>, bastion.md R-BAS-134, Q-REPO-491): an administrator allows the
-// project for the Bastion first.
-const CodeBastionNotAllowed = "bastion_not_allowed"
-
 // CodeRepositoryNotDistributed answers client-setup with bastion=<name> for a repository the Bastion does not distribute (409,
 // bastion.md R-BAS-007, authorization.md R-AUTHZ-043): through it every read of the repository would be refused.
 const CodeRepositoryNotDistributed = "repository_not_distributed"
@@ -660,12 +625,8 @@ const (
 const (
 	CodeRepositoryDisabled   = "repository_disabled"
 	CodeRepositoryReferenced = "repository_referenced"
-	CodeInvalidKey           = "invalid_key"
-	CodeInvalidMember        = "invalid_member"
-	CodeInvalidDocument      = "invalid_document"
 	CodeNotApplicable        = "not_applicable"
 	CodeUnsupportedClass     = "unsupported_class"
-	CodeUnsupportedLayout    = "unsupported_layout"
 	CodeBatchTooLarge        = "batch_too_large"
 	CodeNotAPackage          = "not_a_package"
 	CodeNoDeployTarget       = "no_deploy_target"
@@ -1016,10 +977,6 @@ const (
 	CodeDebUnsupportedCompression = "deb_unsupported_compression"
 	// CodeDebUpstreamKeysRequired: deb_upstream_keys_required (Unprocessable).
 	CodeDebUpstreamKeysRequired = "deb_upstream_keys_required"
-	// CodeDebMemberUnverified: deb_member_unverified (Unprocessable).
-	CodeDebMemberUnverified = "deb_member_unverified"
-	// CodeDebMirrorSuitesRequired: deb_mirror_suites_required (Unprocessable).
-	CodeDebMirrorSuitesRequired = "deb_mirror_suites_required"
 	// CodeDebNotImplemented: deb_not_implemented (NotImplemented).
 	CodeDebNotImplemented = "deb_not_implemented"
 	// CodeDebUpstreamSignatureInvalid: deb_upstream_signature_invalid (UpstreamFailed).
@@ -1417,8 +1374,9 @@ const (
 	// CodeHexUpstreamUnverified: hex_upstream_unverified (UpstreamFailed), a file of a remote's upstream that failed a check before it was
 	// stored: its signature, a key list, the freshness, the package or the repository it names (R-HEX-016, Q-HEX-75).
 	CodeHexUpstreamUnverified = "hex_upstream_unverified"
-	// CodeHexUpstreamKeyRequired: hex_upstream_key_required (Invalid), the field code of a remote saved without a key of its upstream
-	// (R-HEX-016, Q-HEX-72). It has a code of its own so that the form can say it in the reader's language.
+	// CodeHexUpstreamKeyRequired: hex_upstream_key_required (Invalid), the problem of a remote's field refused without a key of its
+	// upstream (R-HEX-016, Q-HEX-72): the field's entry is invalid_value with the reason refused and this problem, so that the form says
+	// it in the reader's language.
 	CodeHexUpstreamKeyRequired = "hex_upstream_key_required"
 )
 
@@ -1612,29 +1570,19 @@ var registry = []CodeInfo{
 	{CodeAuthzStale, Unavailable, "Authorization state not confirmed", "The replica could not confirm that its grant index is current within the wait of R-AUTHZ-028; retry after the Retry-After period, the request can succeed on another replica."},
 	{CodeAuthzEpochUnknown, PreconditionFailed, "Authorization epoch unknown", "Quader-Authz-Min-Epoch names an epoch the database has not reached. Stop sending that epoch and read the changed object again."},
 	{CodeRoleNotAllowed, Invalid, "Role not allowed", "System roles are bound to users, groups and service accounts only; never to anonymous, authenticated or CI identity mappings."},
-	{CodeUnknownRole, Invalid, "Unknown role", "The role is not one of admin, security-admin, auditor, repository-admin, webhook-admin."},
-	{CodeVisibilityAboveProject, Invalid, "Level above the project", "The artifacts level of a repository is never above its project's level."},
-	{CodeVisibilityWikiAboveArtifacts, Invalid, "Wiki above the artifacts", "The wiki level of a repository is never above its artifacts level."},
 	{CodeActionNotAllowed, Invalid, "Action not allowed for this principal", "The principal kind cannot hold the action, for example manage for a CI identity mapping."},
-	{CodeInvalidAction, Invalid, "Invalid action", "The name is neither one of the six repository actions nor a preset (read, write, maintain, full)."},
 	{CodeInvalidPattern, Invalid, "Invalid pattern or selector", "A package-name pattern, path pattern or repository selector has invalid syntax or exceeds the limits of R-AUTHZ-005."},
 	{CodeUnknownPrincipal, Invalid, "Unknown principal", "No principal of this reference exists."},
 	{CodeUnknownRepository, Invalid, "Unknown repository", "A key selector names a repository that does not exist."},
-	{CodeDuplicatePrincipal, Invalid, "Duplicate principal", "A policy holds at most one entry per principal."},
-	{CodeVirtualActionNotApplicable, Invalid, "Action not applicable to a virtual repository", "A key selector that names a virtual repository accepts only read and manage."},
-	{CodeVirtualPatternsNotApplicable, Invalid, "Patterns not applicable to a virtual repository", "A virtual repository's content is decided on its members, so package and path patterns narrow nothing on a policy that names only virtual repositories; put them on a policy of the members."},
 	{CodeRoleBindingManagedByConfiguration, Conflict, "Role binding managed by the Helm configuration", "The binding is declared in config.authz.role_bindings of the Helm configuration and is applied by quader migrate; remove it there."},
 	{CodeExternalCannotIssue, Forbidden, "External users issue no credentials", "An external user issues no technical token, no new secret of one and no CI mapping: what it issued could read every internal repository, which the user does not read. An Owner or an administrator who is not external issues it."},
 	// <<< M1 authz
 	//
 	// >>> M5a projects
 	{CodeRepositoryOutsideProject, Invalid, "Repository outside the project", "A project policy, a CI mapping of a project or a virtual repository of a project names a repository that is not in the project; a key that does not exist answers the same."},
-	{CodePrincipalOutsideProject, Invalid, "Principal outside the project", "A service account of a project is granted only through the policies of its project and owns packages only in its project's repositories."},
 	{CodeProjectAccountNotGroupable, Invalid, "Project service account cannot join a group", "A service account of a project is no group member: a group's grants would reach the project's account."},
-	{CodePrincipalOutsideRepository, Invalid, "Principal outside the repository", "A service account of a repository holds its rights on its repository at the account: no policy names it, and it owns packages only in its repository."},
 	{CodeProjectNotEmpty, Conflict, "Project not empty", "The project still has repositories (also ones being deleted), service accounts or CI mappings; unassign the repositories and delete the accounts and the CI mappings first."},
 	{CodeRepositoryInUse, Conflict, "Repository in use", "An object of the project still references the repository: a virtual repository's members, pin rules or deployment target, a project policy, or a CI mapping. Remove the references, then move it."},
-	{CodeUnknownProject, Invalid, "Unknown project", "The project does not exist, or the caller does not administer it; the answer does not tell which."},
 	{CodeSecretValueRequired, Invalid, "Secret value required", "A project Owner gives an upstream secret as a value: a secret reference is the installation's, and a stored credential does not follow a change of url, of an extra host that receives credentials or of forwardAuthOnRedirect."},
 	{CodeOutboundPathRestricted, Invalid, "Outbound path restricted", "A project Owner's remote repository takes the installation's outbound path: outboundProxy.mode direct, a sourceNetwork and privateAddresses true are an administrator's, and stay only while the url and the extra hosts do."},
 	// <<< M5a projects
@@ -1761,7 +1709,6 @@ var registry = []CodeInfo{
 	{CodeTooManyRequests, RateLimited, "Too many open requests", "You hold the most open requests you may in this repository (proxy.delivery.open_requests_per_person). Withdraw one, or wait for a decision."},
 	{CodeDelivered, Conflict, "Delivered", "The repository's delivery rules deliver the version, so it is not held for examination and is not discarded. Remove it as any cached item, or block it first."},
 	{CodeInvalidSchedule, Invalid, "Invalid schedule", "The schedule is not an expression of five fields in UTC (minute, hour, day of month, month, day of week 0-6 or SUN-SAT); seconds, `?` and `7` are not accepted."},
-	{CodeScheduleTooFrequent, Invalid, "Schedule too frequent", "Two consecutive runs of the schedule lie closer than cleanup.min_schedule_interval; choose a schedule that runs less often."},
 	{CodeCleanupRunActive, Conflict, "Cleanup run active", "A run of this cleanup rule is queued or running; the answer names it. Wait for it to end, or stop it."},
 	{CodeCleanupQueueFull, RateLimited, "Cleanup queue full", "As many cleanup runs wait as the installation allows (cleanup.queue_size). Try again once runs have ended."},
 	{CodeRuleDisabled, Conflict, "Rule disabled", "The cleanup rule is disabled: it can be previewed, edited and deleted, but a run that changes content needs it enabled."},
@@ -1769,7 +1716,6 @@ var registry = []CodeInfo{
 	//
 	// >>> M6b mirror
 	{CodeMirrorUnbounded, Invalid, "Mirror unbounded", "A mirror of the format's well-known upstream needs a bound: a scope (remote.mirror.include) whose patterns each have a literal prefix, or remote.mirror.maxBytes. Until it has one it is neither saved nor run."},
-	{CodeMirrorRestricted, Invalid, "Mirror restricted", "Only a holder of repositories:write-config sets remote.mode mirror or changes remote.mirror; a project Owner keeps the stored settings, pauses, resumes or turns the mode back to pullThrough."},
 	{CodePredecessorRunning, Conflict, "Replaced installation still runs", "An installation that a restore replaced still writes its sign of life on this installation's object store, and once deletions resume the orphan sweep would delete what it uploads. Stop it, then resume deletions once its last sign is 10 minutes old."},
 	{CodeCacheDeleteRunning, Conflict, "Cache deletion running", "A deletion of the repository's cache is queued or running; the extension job names it. Wait for it to end, or read its job."},
 	{CodeRepositoryEnabled, Conflict, "Repository enabled", "The cache of a remote repository is deleted only while the repository is disabled, a well-known registry while it is switched off: a repository that serves fetches what a client asks for again. Disable it first."},
@@ -1794,7 +1740,6 @@ var registry = []CodeInfo{
 	{CodeAuthTimeout, RateLimited, "Authentication timeout", "Too many failed authentications came from this address; unverified credentials are refused until the Retry-After has passed."},
 	{CodeAddressBlocked, RateLimited, "Address blocked", "The address was blocked for sending too many refused requests; retry after the Retry-After."},
 	{CodeNotReady, Unavailable, "Not ready", "A Bastion's web interface has nothing to show yet: the replica started without a kept state and has not read one. Retry after the Retry-After (R-BAS-117)."},
-	{CodeBastionNotAllowed, Invalid, "Bastion not allowed", "The Bastion named in the repository's member bastions does not allow the repository's project; an administrator allows the project for that Bastion first (R-BAS-134)."},
 	{CodeRepositoryNotDistributed, Conflict, "Repository not distributed", "The Bastion named for the client setup does not distribute the repository, so it would refuse every read of it; the project's Owner chooses the Bastion in the repository's settings first (R-BAS-007, R-BAS-134)."},
 	// <<< M13 bastion
 	//
@@ -1805,19 +1750,13 @@ var registry = []CodeInfo{
 	// >>> M1 repository
 	{CodeRepositoryDisabled, NotFound, "Repository disabled", "The repository is disabled and takes no part in resolution, download or deploy; the management API still works."},
 	{CodeRepositoryReferenced, Conflict, "Repository referenced", "Virtual repositories list this repository as a member or deploy target; delete with detach=true or remove the references first."},
-	{CodeInvalidKey, Invalid, "Invalid repository key", "A key is 2 to 64 characters matching the OCI component grammar ^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$: lower-case letters and digits separated by a dot, an underscore, a double underscore or hyphens, starting and ending with a letter or digit."},
-	{CodeInvalidMember, Invalid, "Invalid member", "A virtual repository member is missing, being deleted, of another format, duplicated or the repository itself."},
 	{CodeVirtualCycle, Unprocessable, "Virtual repository cycle", "The virtual repository at the pointer contains, directly or through its own virtual members, the virtual repository being saved; a virtual repository never contains itself."},
 	{CodeVirtualTooDeep, Unprocessable, "Virtual repositories nested too deep", "Through the virtual member at the pointer, more virtual repositories would stand inside each other than repositories.max_virtual_depth allows."},
-	{CodeInvalidDocument, Invalid, "Invalid document", "The configuration document is not valid JSON of the expected shape, or it names a member that does not exist."},
 	{CodeNotApplicable, Invalid, "Not applicable", "The setting does not apply to the repository's class or format."},
 	{CodeSigningKeyUnsupported, Unprocessable, "Unsupported signing key", "The key kind's import rules refuse the key: for an OpenPGP key, it is not an unprotected or passphrase-protected EdDSALegacy (Ed25519) or RSA key of at least 3072 bits that can sign, has no expiry, was not created in the future and has no signing subkeys."},
 	{CodeSigningKeyState, Conflict, "Signing key state", "The operation does not apply to the repository's keys in their state: a next key exists already, there is no next key to promote, or the key is not next or withheld."},
 	{CodeSigningKeyKnown, Conflict, "Signing key known", "The fingerprint is known to a repository in some state; a key is never imported twice."},
-	{CodeUnknownFormat, Invalid, "Unknown format", "The format is not in the format catalog; GET /api/v1/formats lists the formats."},
-	{CodeFormatSystemOnly, Invalid, "Format is system only", "The format has one repository, which Quader declares in the project upstream (systemOnly in GET /api/v1/formats); no repository of it is created."},
 	{CodeUnsupportedClass, Invalid, "Unsupported class", "The class is unknown, or the format does not support it."},
-	{CodeUnsupportedLayout, Invalid, "Unsupported layout", "A repository has the one layout of its format; it cannot be set to another."},
 	{CodeBatchTooLarge, Invalid, "Batch too large", "A batch operation names more repositories than repositories.batch_limit."},
 	{CodeNotAPackage, Unprocessable, "Not a package", "The format refuses content that is not one of its packages: a deploy of another file than a package, or a copy from a repository of another format than the generic one or the target's own."},
 	{CodeCopyNotSupported, Unprocessable, "Copy not supported", "The target repository's format keeps rows of its own beside its files and has no copier yet, so nothing is copied or moved into it; the detail says what the copy would have to write. Publish the package there with the format's client, or copy it into a generic repository."},
@@ -1938,8 +1877,6 @@ var registry = []CodeInfo{
 	{CodeDebInvalidControl, Unprocessable, "Invalid Debian control file", "The control file breaks the strict syntax Quader copies into its indexes, or a required field is missing or outside its grammar. The detail names the field."},
 	{CodeDebUnsupportedCompression, Unprocessable, "Unsupported control archive compression", "The control archive is compressed with a method other than none, gzip, xz or zstd."},
 	{CodeDebUpstreamKeysRequired, Unprocessable, "Upstream keys required", "A mirror, and a remote that is a member of a virtual repository, needs deb.upstreamKeys."},
-	{CodeDebMemberUnverified, Unprocessable, "Debian member unverified", "A remote Debian repository without deb.upstreamKeys cannot be a member of a virtual repository."},
-	{CodeDebMirrorSuitesRequired, Unprocessable, "Mirror suites required", "A remote Debian repository in mode mirror names the suites to mirror in deb.mirror.suites."},
 	{CodeDebNotImplemented, NotImplemented, "Debian operation not implemented", "The operation is part of the Debian repository protocol and is not served by this build of Quader yet."},
 	{CodeAPKPackageInvalid, Unprocessable, "Invalid apk package", "The file is not an apk package Quader reads: a v2 package of gzip members (at most eight signatures, then the control part with a .PKGINFO naming pkgname, pkgver, arch and datahash, then the data part whose SHA-256 is datahash) or a v3 package (an ADB file of the schema pckg). The detail names what failed."},
 	{CodeAPKNotFound, NotFound, "Not an apk path", "The path is not one of an apk repository: <path>/<arch>/<name>-<version>.apk with zero to six directories above the architecture directory, an index of an architecture directory (APKINDEX.tar.gz, Packages.adb), or -/keys/."},

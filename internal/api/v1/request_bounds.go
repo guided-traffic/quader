@@ -359,7 +359,7 @@ func (n *stringBounds) check(v any, path *jsonPath, out *[]errs.FieldError) {
 	case string:
 		if n.str && n.max > 0 && utf8.RuneCountInString(val) > backstop(n.max) {
 			detail := "at most " + strconv.Itoa(n.max) + " characters"
-			*out = append(*out, errs.FieldError{Pointer: path.pointer(), Code: "too_long", Detail: detail})
+			*out = append(*out, errs.AtMost(path.pointer(), int64(n.max), errs.UnitCharacters).Saying(detail))
 		}
 	case map[string]any:
 		keys := make([]string, 0, len(val))

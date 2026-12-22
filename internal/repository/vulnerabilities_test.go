@@ -39,7 +39,7 @@ func TestR_VULN_002_AVirtualRepositoryHasNoVulnerabilitiesMember(t *testing.T) {
 	if !ok || e.Status() != 422 {
 		t.Fatalf("err = %v", err)
 	}
-	if got := fieldsOf(err)["/vulnerabilities"]; got != errs.CodeNotApplicable {
+	if got := fieldsOf(err)["/vulnerabilities"]; got != errs.ReasonNotForKind.String() {
 		t.Fatalf("fields = %v, want not_applicable at /vulnerabilities", fieldsOf(err))
 	}
 }
@@ -51,7 +51,7 @@ func TestR_VULN_002_AFormatWithoutTheAdapterHasNoVulnerabilitiesMember(t *testin
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := vulnValidate(t, body)
-			if got := fieldsOf(err)["/vulnerabilities"]; got != errs.CodeNotApplicable {
+			if got := fieldsOf(err)["/vulnerabilities"]; got != errs.ReasonNotForKind.String() {
 				t.Fatalf("fields = %v (%v), want not_applicable at /vulnerabilities", fieldsOf(err), err)
 			}
 		})
@@ -75,7 +75,7 @@ func TestR_VULN_002_TheMemberOnLocalAndRemoteRepositoriesOfAScannedFormat(t *tes
 	t.Run("a value that is not one of the choices answers 422 at the member's field", func(t *testing.T) {
 		_, err := vulnValidate(t, `{"key":"npm-x","class":"local","format":"npm","vulnerabilities":{"onMissingData":"maybe","matchPublicAdvisories":"sometimes"}}`)
 		f := fieldsOf(err)
-		if f["/vulnerabilities/onMissingData"] != errs.FieldNotOneOf || f["/vulnerabilities/matchPublicAdvisories"] != errs.FieldNotOneOf {
+		if f["/vulnerabilities/onMissingData"] != errs.FieldNotOneOf.String() || f["/vulnerabilities/matchPublicAdvisories"] != errs.FieldNotOneOf.String() {
 			t.Fatalf("fields = %v (%v)", f, err)
 		}
 	})

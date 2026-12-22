@@ -164,7 +164,7 @@ describe('The form of a delegation (R-UI-035, R-CI-023)', () => {
 
   it('R-CI-023 a refused field says why at the field and in the summary', async () => {
     const { root, fixture, get } = await renderScreen(DelegationForm, { inputs: { issuer: 'gitlab-com', delegation: TEAM_A.id }, setup: delegations });
-    ci(get).failure = new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/allowedActions/0', code: 'action_not_allowed' }] }, 'r');
+    ci(get).failure = new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/allowedActions/0', code: 'invalid_value', reason: 'refused', problem: 'action_not_allowed' }] }, 'r');
     typeInto(root, 'Description', 'Changed');
     await settle(fixture);
     await answerOf(fixture, () => buttonByText(root, 'Save delegation').click());
@@ -238,10 +238,10 @@ describe("The delegate's CI mappings (R-UI-035, R-CI-023)", () => {
       {
         code: 'outside_delegation',
         errors: [
-          { pointer: '/match', code: 'outside_delegation', detail: 'x' },
-          { pointer: '/grants/inline/0/repositories/0', code: 'outside_delegation', detail: 'x' },
-          { pointer: '/grants/inline/0/actions/1', code: 'outside_delegation', detail: 'x' },
-          { pointer: '/maxTtlSeconds', code: 'outside_delegation', detail: 'x' },
+          { pointer: '/match', code: 'invalid_value', reason: 'refused', problem: 'outside_delegation', detail: 'x' },
+          { pointer: '/grants/inline/0/repositories/0', code: 'invalid_value', reason: 'refused', problem: 'outside_delegation', detail: 'x' },
+          { pointer: '/grants/inline/0/actions/1', code: 'invalid_value', reason: 'refused', problem: 'outside_delegation', detail: 'x' },
+          { pointer: '/maxTtlSeconds', code: 'invalid_value', reason: 'refused', problem: 'outside_delegation', detail: 'x' },
         ],
       },
       'r',

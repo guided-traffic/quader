@@ -12,9 +12,9 @@ func TestR_REPO_015_QuickSetupRules(t *testing.T) {
 		if err := s.checkSetFormat("pkgfmt"); err != nil {
 			t.Fatal(err)
 		}
-		for format, code := range map[string]string{"generic": errs.CodeUnsupportedClass, "nope": errs.CodeUnknownFormat} {
+		for format, code := range map[string]string{"generic": errs.CodeUnsupportedClass, "nope": errs.ReasonUnknown.String()} {
 			e, _ := errs.As(s.checkSetFormat(format))
-			if e == nil || e.Status() != 422 || len(e.Fields) != 1 || e.Fields[0].Pointer != "/format" || e.Fields[0].Code != code {
+			if e == nil || e.Status() != 422 || len(e.Fields) != 1 || e.Fields[0].Pointer != "/format" || e.Fields[0].Rule() != code {
 				t.Errorf("%s: %v", format, e)
 			}
 		}
@@ -41,7 +41,7 @@ func TestR_REPO_015_QuickSetupRules(t *testing.T) {
 
 	t.Run("R-REPO-015 R-API-023 a refused set points into each refused part and names it", func(t *testing.T) {
 		f := batchFailure{total: 3, verb: "created", bases: []string{"/local", "/remote", "/virtual"}}
-		_ = f.add(1, errs.E(errs.Invalid, errs.CodeValidation, "invalid", errs.WithFields(errs.FieldError{Pointer: "/remote/url", Code: "invalid"})))
+		_ = f.add(1, errs.E(errs.Invalid, errs.CodeValidation, "invalid", errs.WithFields(errs.InvalidValue("/remote/url", errs.ReasonURL, "invalid"))))
 		_ = f.add(0, keyTaken(errs.E(errs.Conflict, errs.CodeAlreadyExists, "taken")))
 		e, _ := errs.As(f.err())
 		if e == nil || e.Status() != 409 || len(e.Fields) != 2 {

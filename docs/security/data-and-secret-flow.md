@@ -95,7 +95,7 @@ A remote repository's password (the token with `authMode: bearer`) is a secret f
 |---|---|---|---|
 | inline value | `{"value": "…"}`, through the API only | `{"set": true}` | `sealed`: AES-256-GCM under the active key, associated data `(table, column, repo_id, field)` |
 | reference | `{"secretRef": {"file": "<domain>/<name>"}}` | the reference | `secret_ref` |
-| keep | `{"set": true}` | `{"set": true}` | unchanged; 422 `invalid_secret` when there is no sealed value |
+| keep | `{"set": true}` | `{"set": true}` | unchanged; 422 `secret` when there is no sealed value |
 
 The plaintext of a request exists in `Settings.pending` between the validation and the write, in an `observability.Secret`, and is
 sealed in the transaction that writes the row ([secrets_store.go](../../internal/repository/secrets_store.go), `writeSecrets`). No JSON form
@@ -129,7 +129,7 @@ reference other than the one the repository holds, and that reference does not f
 ([Q-REPO-127](../spec/repositories-and-proxy.md#q-repo-127--a-project-administrator-gives-an-upstream-secret-as-a-value-and-a-stored-one-stays-with-its-hosts),
 [delegated-administration.md](delegated-administration.md#remote-repositories-of-a-project)).
 
-A remote's `url` carries no query, not even a lone `?` (422 `invalid_upstream_url`,
+A remote's `url` carries no query, not even a lone `?` (422 `url_no_userinfo`,
 [Q-REPO-195](../spec/repositories-and-proxy.md#q-repo-195--no-remotes-url-carries-a-query)): the url is returned as written to every
 reader of the configuration, so a token belongs in the secret field, never in the address.
 
@@ -147,7 +147,7 @@ may go:
 
 | Recipient | Inside the domain | Outside it |
 |---|---|---|
-| the upstream's host | sent | 422 `invalid_secret` at the save and the unsaved test, naming the reference, the host and the rule; 502 `upstream_secret_unavailable` for a row written around the API |
+| the upstream's host | sent | 422 `secret` at the save and the unsaved test, naming the reference, the host and the rule; 502 `upstream_secret_unavailable` for a row written around the API |
 | an `extraHosts` pattern with `sendCredentials` | sent | 422 at the save unless every host the pattern can match is inside (`*.partner.example` is, `*partner.example` is not); 502 at the hop |
 | a redirect with `forwardAuthOnRedirect` | sent | 502, nothing is sent to that host |
 | a redirect the policy gives no credential | sent without it | sent without it, as for any secret |

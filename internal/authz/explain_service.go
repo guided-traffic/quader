@@ -140,12 +140,12 @@ func (e *Engine) validateExplain(eq ExplainQuery) error {
 	case len(eq.Actions) == 0:
 		ps = append(ps, errs.Required("/actions", "name at least one action"))
 	case len(eq.Actions) > MaxExplainActions:
-		ps = append(ps, field("/actions", "too_many", fmt.Sprintf("at most %d actions", MaxExplainActions)))
+		ps = append(ps, errs.AtMost("/actions", MaxExplainActions, errs.UnitEntries))
 	}
 	for i, a := range eq.Actions {
 		switch {
 		case !a.Valid():
-			ps = append(ps, field(fmt.Sprintf("/actions/%d", i), errs.CodeInvalidAction, fmt.Sprintf("%q is not one of the six actions", a)))
+			ps = append(ps, errs.NotOneOf(fmt.Sprintf("/actions/%d", i), Actions()...).Saying(fmt.Sprintf("%q is not one of the six actions", a)))
 		case slices.Contains(eq.Actions[:i], a):
 			ps = append(ps, errs.Duplicate(fmt.Sprintf("/actions/%d", i), fmt.Sprintf("%s is named twice", a)))
 		}
@@ -153,7 +153,7 @@ func (e *Engine) validateExplain(eq ExplainQuery) error {
 	if eq.Endpoint != "" {
 		ec, ok := e.o.Ceiling.(*ExposureCeiling)
 		if !ok || !slices.Contains(ec.Endpoints(), eq.Endpoint) {
-			ps = append(ps, field("/endpoint", "unknown_endpoint", fmt.Sprintf("no endpoint %q is configured", eq.Endpoint)))
+			ps = append(ps, field("/endpoint", errs.ReasonUnknown, fmt.Sprintf("no endpoint %q is configured", eq.Endpoint)))
 		}
 	}
 	return problemError(ps)
@@ -183,7 +183,7 @@ func (o *Ownership) explainSubject(ctx context.Context, idx *Index, caller Subje
 func (o *Ownership) principalSubject(ctx context.Context, eq ExplainQuery, who WhoResolver, in *asked) (Subject, error) {
 	ref, err := ParseRef(eq.Principal)
 	if err != nil {
-		return Subject{}, problemError([]ProblemField{field("/principal", errs.CodeUnknownPrincipal, err.Error())})
+		return Subject{}, problemError([]ProblemField{field("/principal", errs.ReasonUnknown, err.Error())})
 	}
 	switch ref.Kind {
 	case principal.KindAnonymous:

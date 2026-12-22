@@ -44,7 +44,7 @@ func field(t *testing.T, err error) (int, string, string) {
 	if !ok || len(e.Fields) == 0 {
 		t.Fatalf("not a field error: %v", err)
 	}
-	return e.Status(), e.Fields[0].Pointer, e.Fields[0].Code
+	return e.Status(), e.Fields[0].Pointer, e.Fields[0].Rule()
 }
 
 func ptr[T any](v T) *T { return &v }
@@ -74,7 +74,7 @@ func TestR_AGENT_001_TheEndpointIsHTTPSOrHTTPToLoopback(t *testing.T) {
 		}
 	}
 	_, err := CheckEndpoint("/endpointUrl", "http://10.0.0.5:8000/v1")
-	if st, p, code := field(t, err); st != http.StatusBadRequest || p != "/endpointUrl" || code != errs.CodeAgentEndpointInsecure {
+	if st, p, code := field(t, err); st != http.StatusBadRequest || p != "/endpointUrl" || code != errs.ReasonHTTPS.String() {
 		t.Errorf("http to 10.0.0.5: %d %s %s", st, p, code)
 	}
 	for _, bad := range []string{"ftp://x/v1", "https://user:pw@x/v1", "https://x/v1?k=1", "/v1", "https://x/v1#f"} {
@@ -101,7 +101,7 @@ func TestR_AGENT_001_TheKeyIsSealedAndKeptOnlyForItsHost(t *testing.T) {
 	}
 	// Another host does not (Q-REPO-503).
 	_, _, err = applied(s, next, Patch{EndpointURL: ptr("https://other.example.com/v1")})
-	if st, p, code := field(t, err); st != http.StatusUnprocessableEntity || p != "/apiKey" || code != errs.CodeSecretValueRequired {
+	if st, p, code := field(t, err); st != http.StatusUnprocessableEntity || p != "/apiKey" || code != errs.ReasonValueNeeded.String() {
 		t.Errorf("another host: %d %s %s", st, p, code)
 	}
 	// An endpoint removed takes the key with it.
@@ -115,7 +115,7 @@ func TestR_AGENT_001_TheKeyIsSealedAndKeptOnlyForItsHost(t *testing.T) {
 	}
 	// A reference binds the endpoint's host by its folder.
 	_, _, err = applied(s, cur, Patch{EndpointURL: ptr("https://models.example.com/v1"), Key: &SecretInput{Ref: &repository.SecretRef{File: "other.example/key"}}})
-	if _, p, code := field(t, err); p != "/apiKey/secretRef" || code != "invalid_secret" {
+	if _, p, code := field(t, err); p != "/apiKey/secretRef" || code != errs.ReasonCredentialHost.String() {
 		t.Errorf("a reference of another domain: %s %s", p, code)
 	}
 	if _, _, err := applied(s, cur, Patch{EndpointURL: ptr("https://models.example.com/v1"), Key: &SecretInput{Ref: &repository.SecretRef{File: "example.com/key"}}}); err != nil {

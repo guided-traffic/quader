@@ -188,11 +188,11 @@ func asksNothing(body []byte) error {
 		return err
 	}
 	if members == nil {
-		return malformed("", "type", "the value must be an object", nil)
+		return malformed("", errs.ReasonType, "the value must be an object", nil)
 	}
 	if len(members) > 0 {
 		first := slices.Min(slices.Collect(maps.Keys(members)))
-		return malformed("/"+pointerEscape(first), "unknown", "a reindex runs over the whole repository and takes no parameters", nil)
+		return malformed("/"+pointerEscape(first), errs.ReasonUnknownMember, "a reindex runs over the whole repository and takes no parameters", nil)
 	}
 	return nil
 }

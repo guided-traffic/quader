@@ -30,6 +30,7 @@ import { byShownName, profileName } from './builtin-profiles';
 import { AgentMark } from '../../shared/agent-fill';
 import { agentFill, text } from '../../shared/agent-fill-map';
 import { figureFills, profileFill } from './figure-fill';
+import { fieldMessage } from '../../shared/field-errors';
 
 /** What "Applies to" offers (R-UI-179). */
 export type WhoChoice = 'user' | 'group' | 'technicalToken' | 'ciProject' | 'address' | 'every';
@@ -578,11 +579,11 @@ export class LimitRuleDialog {
     for (const problem of failure.problem?.errors ?? []) {
       const figure = problem.pointer.split('/').pop() as Figure;
       if (!FIGURES.includes(figure)) continue;
-      const cap = (problem as unknown as { cap?: number | null }).cap;
+      // The cap is the bound of the figure's out_of_range (R-API-009); another refusal of a figure is said in the field's words.
       caps[figure] =
-        cap === undefined
-          ? (problem.detail ?? $localize`:@@limits.rule.above-cap:Above what you may set here.`)
-          : $localize`:@@limits.rule.at-most:At most ${limitText(figure, cap, this.locale)}:limit: here.`;
+        problem.code === 'out_of_range' && problem.max !== undefined
+          ? $localize`:@@limits.rule.at-most:At most ${limitText(figure, problem.max, this.locale)}:limit: here.`
+          : fieldMessage(problem);
     }
     this.caps.set(caps);
     // The fields that carry a cap are the profile's too: they are marked where the person can change them.

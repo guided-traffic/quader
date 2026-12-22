@@ -120,40 +120,40 @@ func TestR_AUTHZ_021_PolicyValidation(t *testing.T) {
 		{"a policy without entries is valid", input("npm-internal"), "", ""},
 		{"R-AUTHZ-014 a CI mapping never holds manage", input("npm-internal", Entry{"ci:gitlab-internal/acme-publish", []string{"read", "manage"}}), errs.CodeActionNotAllowed, "/entries/0/actions"},
 		{"R-AUTHZ-014 a CI mapping may hold deploy", input("npm-internal", Entry{"ci:gitlab-internal/acme-publish", []string{"read", "deploy"}}), "", ""},
-		{"R-AUTHZ-004 a key selector on a virtual repository accepts only read and manage", input("npm-all", Entry{"group:team-web", []string{"read", "deploy"}}), errs.CodeVirtualActionNotApplicable, "/entries/0/actions"},
+		{"R-AUTHZ-004 a key selector on a virtual repository accepts only read and manage", input("npm-all", Entry{"group:team-web", []string{"read", "deploy"}}), errs.ReasonActionNotAllowed.String(), "/entries/0/actions"},
 		{"R-AUTHZ-004 read and manage on a virtual repository", input("npm-all", Entry{"group:team-web", []string{"read", "manage"}}), "", ""},
 		{"R-AUTHZ-004 a class selector may cover virtual repositories with any action", input("@any:npm", Entry{"group:team-web", []string{"write"}}), "", ""},
-		{"R-AUTHZ-004 an unknown key selector", input("no-such-repo", Entry{"group:team-web", []string{"read"}}), errs.CodeUnknownRepository, "/resources/repositories/0"},
-		{"R-AUTHZ-004 an unknown format filter", input("@any-local:rubygems", Entry{"group:team-web", []string{"read"}}), errs.CodeUnknownFormat, "/resources/repositories/0"},
-		{"R-AUTHZ-004 a malformed selector", input("@any-everything", Entry{"group:team-web", []string{"read"}}), errs.CodeInvalidPattern, "/resources/repositories/0"},
-		{"R-AUTHZ-004 a bare key in a global policy is refused, never a selector that matches nothing", bare("npm-internal"), errs.CodeInvalidPattern, "/resources/repositories/0"},
-		{"R-AUTHZ-004 a bare key pattern in a global policy is refused", bare("npm-*"), errs.CodeInvalidPattern, "/resources/repositories/0"},
+		{"R-AUTHZ-004 an unknown key selector", input("no-such-repo", Entry{"group:team-web", []string{"read"}}), errs.ReasonUnknown.String(), "/resources/repositories/0"},
+		{"R-AUTHZ-004 an unknown format filter", input("@any-local:rubygems", Entry{"group:team-web", []string{"read"}}), errs.ReasonUnknown.String(), "/resources/repositories/0"},
+		{"R-AUTHZ-004 a malformed selector", input("@any-everything", Entry{"group:team-web", []string{"read"}}), errs.ReasonPattern.String(), "/resources/repositories/0"},
+		{"R-AUTHZ-004 a bare key in a global policy is refused, never a selector that matches nothing", bare("npm-internal"), errs.ReasonPattern.String(), "/resources/repositories/0"},
+		{"R-AUTHZ-004 a bare key pattern in a global policy is refused", bare("npm-*"), errs.ReasonPattern.String(), "/resources/repositories/0"},
 		{"R-AUTHZ-004 a key names its project", bare("it/npm-internal"), "", ""},
-		{"R-AUTHZ-004 a key of another project is no repository", bare("web/npm-internal"), errs.CodeUnknownRepository, "/resources/repositories/0"},
+		{"R-AUTHZ-004 a key of another project is no repository", bare("web/npm-internal"), errs.ReasonUnknown.String(), "/resources/repositories/0"},
 		{"R-AUTHZ-004 a pattern across projects", bare("*/npm-*"), "", ""},
 		{"R-AUTHZ-004 a pattern of project and key", bare("i?/npm-*:npm"), "", ""},
-		{"R-AUTHZ-004 a glob never crosses the slash", bare("*npm-internal"), errs.CodeInvalidPattern, "/resources/repositories/0"},
-		{"R-AUTHZ-005 an invalid package pattern", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{inst("npm-internal")}, Packages: PatternLists{Include: []string{`x\`}}}}, errs.CodeInvalidPattern, "/resources/packages/include/0"},
-		{"R-AUTHZ-005 an invalid path pattern", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{inst("npm-internal")}, Paths: PatternLists{Exclude: []string{"a//b"}}}}, errs.CodeInvalidPattern, "/resources/paths/exclude/0"},
-		{"R-AUTHZ-004 package patterns on a policy of a virtual repository alone narrow nothing", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{inst("npm-all")}, Packages: PatternLists{Include: []string{"@acme/*"}}}}, errs.CodeVirtualPatternsNotApplicable, "/resources/packages/include"},
-		{"R-AUTHZ-004 path patterns on a policy of the class virtual alone narrow nothing", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{"@any-virtual:npm"}, Paths: PatternLists{Exclude: []string{"private/**"}}}}, errs.CodeVirtualPatternsNotApplicable, "/resources/paths/exclude"},
+		{"R-AUTHZ-004 a glob never crosses the slash", bare("*npm-internal"), errs.ReasonPattern.String(), "/resources/repositories/0"},
+		{"R-AUTHZ-005 an invalid package pattern", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{inst("npm-internal")}, Packages: PatternLists{Include: []string{`x\`}}}}, errs.ReasonPattern.String(), "/resources/packages/include/0"},
+		{"R-AUTHZ-005 an invalid path pattern", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{inst("npm-internal")}, Paths: PatternLists{Exclude: []string{"a//b"}}}}, errs.ReasonPattern.String(), "/resources/paths/exclude/0"},
+		{"R-AUTHZ-004 package patterns on a policy of a virtual repository alone narrow nothing", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{inst("npm-all")}, Packages: PatternLists{Include: []string{"@acme/*"}}}}, errs.ReasonNotForKind.String(), "/resources/packages/include"},
+		{"R-AUTHZ-004 path patterns on a policy of the class virtual alone narrow nothing", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{"@any-virtual:npm"}, Paths: PatternLists{Exclude: []string{"private/**"}}}}, errs.ReasonNotForKind.String(), "/resources/paths/exclude"},
 		{"R-AUTHZ-004 patterns on a policy of a virtual repository and its member narrow the member", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{inst("npm-all"), inst("npm-internal")}, Packages: PatternLists{Include: []string{"@acme/*"}}}}, "", ""},
-		{"R-AUTHZ-005 too many patterns", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{inst("npm-internal")}, Packages: PatternLists{Include: make([]string, 257)}}}, errs.CodeInvalidPattern, "/resources/packages/include"},
-		{"R-AUTHZ-002 an unknown principal", input("npm-internal", Entry{"user:nobody", []string{"read"}}), errs.CodeUnknownPrincipal, "/entries/0/principal"},
-		{"R-AUTHZ-002 a malformed reference", input("npm-internal", Entry{"alice", []string{"read"}}), errs.CodeUnknownPrincipal, "/entries/0/principal"},
-		{"R-AUTHZ-002 a reference of an unknown kind", input("npm-internal", Entry{"team:web", []string{"read"}}), errs.CodeUnknownPrincipal, "/entries/0/principal"},
-		{"R-AUTHZ-021 a principal twice", input("npm-internal", Entry{"group:team-web", []string{"read"}}, Entry{"group:team-web", []string{"deploy"}}), errs.CodeDuplicatePrincipal, "/entries/1/principal"},
-		{"R-AUTHZ-021 an unknown action", input("npm-internal", Entry{"group:team-web", []string{"publish"}}), errs.CodeInvalidAction, "/entries/0/actions"},
-		{"R-AUTHZ-021 an entry without actions", input("npm-internal", Entry{"group:team-web", nil}), errs.CodeInvalidAction, "/entries/0/actions"},
-		{"R-AUTHZ-021 an invalid name", PolicyInput{Name: "Not Valid", Resources: Resources{Repositories: []string{inst("npm-internal")}}}, "invalid_name", "/name"},
-		{"R-AUTHZ-021 a name never carries a project", PolicyInput{Name: "it/p", Resources: Resources{Repositories: []string{inst("npm-internal")}}}, "invalid_name", "/name"},
-		{"R-AUTHZ-021 a build policy is not available in M1", PolicyInput{Name: "b", ResourceType: "build"}, "unsupported_resource_type", "/resourceType"},
-		{"R-AUTHZ-021 a description over 1024 characters", PolicyInput{Name: "p", Description: strings.Repeat("x", 1025), Resources: Resources{Repositories: []string{inst("npm-internal")}}}, "invalid_description", "/description"},
+		{"R-AUTHZ-005 too many patterns", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{inst("npm-internal")}, Packages: PatternLists{Include: make([]string, 257)}}}, errs.ReasonPattern.String(), "/resources/packages/include"},
+		{"R-AUTHZ-002 an unknown principal", input("npm-internal", Entry{"user:nobody", []string{"read"}}), errs.ReasonUnknown.String(), "/entries/0/principal"},
+		{"R-AUTHZ-002 a malformed reference", input("npm-internal", Entry{"alice", []string{"read"}}), errs.ReasonUnknown.String(), "/entries/0/principal"},
+		{"R-AUTHZ-002 a reference of an unknown kind", input("npm-internal", Entry{"team:web", []string{"read"}}), errs.ReasonUnknown.String(), "/entries/0/principal"},
+		{"R-AUTHZ-021 a principal twice", input("npm-internal", Entry{"group:team-web", []string{"read"}}, Entry{"group:team-web", []string{"deploy"}}), errs.FieldDuplicate.String(), "/entries/1/principal"},
+		{"R-AUTHZ-021 an unknown action", input("npm-internal", Entry{"group:team-web", []string{"publish"}}), errs.ReasonUnknown.String(), "/entries/0/actions"},
+		{"R-AUTHZ-021 an entry without actions", input("npm-internal", Entry{"group:team-web", nil}), errs.FieldRequired.String(), "/entries/0/actions"},
+		{"R-AUTHZ-021 an invalid name", PolicyInput{Name: "Not Valid", Resources: Resources{Repositories: []string{inst("npm-internal")}}}, errs.ReasonName.String(), "/name"},
+		{"R-AUTHZ-021 a name never carries a project", PolicyInput{Name: "it/p", Resources: Resources{Repositories: []string{inst("npm-internal")}}}, errs.ReasonName.String(), "/name"},
+		{"R-AUTHZ-021 a build policy is not available in M1", PolicyInput{Name: "b", ResourceType: "build"}, errs.FieldNotOneOf.String(), "/resourceType"},
+		{"R-AUTHZ-021 a description over 1024 characters", PolicyInput{Name: "p", Description: strings.Repeat("x", 1025), Resources: Resources{Repositories: []string{inst("npm-internal")}}}, errs.FieldOutOfRange.String(), "/description"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			p, _ := firstProblem(t, s, tc.in)
-			if p.Code != tc.code || (tc.ptr != "" && p.Pointer != tc.ptr) {
+			if p.Rule() != tc.code || (tc.ptr != "" && p.Pointer != tc.ptr) {
 				t.Fatalf("problem = %+v, want %s at %s", p, tc.code, tc.ptr)
 			}
 		})
@@ -180,9 +180,9 @@ func TestR_AUTHZ_021_PolicyValidation(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-021 R-API-009 the answer is 422 validation_failed and every problem keeps its code in errors[]", func(t *testing.T) {
-		err := problemError([]ProblemField{field("/entries/0/actions", errs.CodeInvalidAction, "x"), field("/name", "invalid_name", "y")})
+		err := problemError([]ProblemField{field("/entries/0/actions", errs.ReasonUnknown, "x"), field("/name", errs.ReasonName, "y")})
 		ee, _ := errs.As(err)
-		if ee == nil || ee.Status() != 422 || ee.Code != errs.CodeValidation || len(ee.Fields) != 2 || ee.Fields[0].Code != errs.CodeInvalidAction {
+		if ee == nil || ee.Status() != 422 || ee.Code != errs.CodeValidation || len(ee.Fields) != 2 || ee.Fields[0].Rule() != errs.ReasonUnknown.String() {
 			t.Fatalf("%#v", ee)
 		}
 	})
@@ -258,9 +258,9 @@ func TestR_AUTHZ_010_RoleBindingRules(t *testing.T) {
 		{"a role to a group", RoleAdmin, "group:team-web", ""},
 		{"a role to a service account", RoleSecurityAdmin, "sa:ci-bot", ""},
 		{"a CI identity mapping holds no role", RoleAuditor, "ci:gitlab-internal/acme-publish", errs.CodeRoleNotAllowed},
-		{"an unknown role", Role("owner"), "user:alice", errs.CodeUnknownRole},
-		{"an unknown principal", RoleAuditor, "user:nobody", errs.CodeUnknownPrincipal},
-		{"a malformed reference", RoleAuditor, "nobody", errs.CodeUnknownPrincipal},
+		{"an unknown role", Role("owner"), "user:alice", errs.FieldNotOneOf.String()},
+		{"an unknown principal", RoleAuditor, "user:nobody", errs.ReasonUnknown.String()},
+		{"a malformed reference", RoleAuditor, "nobody", errs.ReasonUnknown.String()},
 	}
 	for _, tc := range cases {
 		t.Run("R-AUTHZ-022 "+tc.name, func(t *testing.T) {
@@ -272,7 +272,7 @@ func TestR_AUTHZ_010_RoleBindingRules(t *testing.T) {
 				return
 			}
 			ee, ok := errs.As(err)
-			if !ok || ee.Code != errs.CodeValidation || len(ee.Fields) == 0 || ee.Fields[0].Code != tc.code || ee.Status() != 422 {
+			if !ok || ee.Code != errs.CodeValidation || len(ee.Fields) == 0 || ee.Fields[0].Rule() != tc.code || ee.Status() != 422 {
 				t.Fatalf("err = %v", err)
 			}
 		})

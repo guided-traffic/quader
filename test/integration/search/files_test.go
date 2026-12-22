@@ -324,11 +324,11 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 			t.Fatalf("%v", got)
 		}
 	})
-	t.Run("R-API-028 a search without a selective filter answers 400 filter_required", func(t *testing.T) {
+	t.Run("R-API-028 a search without a selective filter answers 400 at_least_one at name", func(t *testing.T) {
 		f := f.at(t)
 		for _, q := range []string{"", "repository=web/generic-local", "pathGlob=" + url.QueryEscape("**/*.x"), "name=a"} {
 			_, body := f.search(f.tokFrank, q, 400)
-			if q != "name=a" && !strings.Contains(body, "filter_required") {
+			if q != "name=a" && !strings.Contains(body, `"reason":"at_least_one"`) {
 				t.Fatalf("%s: %s", q, body)
 			}
 		}

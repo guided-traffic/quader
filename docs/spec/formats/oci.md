@@ -134,8 +134,8 @@ Priority: **P1** · Covers: PKG-DOCKER-002, PKG-DOCKER-026, PKG-OCI-001
 
 Acceptance criteria:
 
-- Creating repositories with the keys `docker-`, `a.-b`, `a._b` and `a___b` answers 422 `invalid_key`; `docker-local`,
-  `docker.hub` and `a__b` are accepted; a project key `web-` answers 422 `invalid_key` (unit tests of both grammars against
+- Creating repositories with the keys `docker-`, `a.-b`, `a._b` and `a___b` answers 422 `key`; `docker-local`,
+  `docker.hub` and `a__b` are accepted; a project key `web-` answers 422 `key` (unit tests of both grammars against
   the distribution specification's regular expression).
 - `PUT /v2/web/docker-local/App/manifests/1` answers 400 `NAME_INVALID`; a name that makes the whole name 256 bytes long
   answers 400 `NAME_INVALID`; `PUT …/app/manifests/-x` answers 400 `TAG_INVALID`.
@@ -1132,7 +1132,7 @@ Acceptance criteria:
   the format reads the defaults of a member the document leaves out (the stored document stays without it, Q-OCI-184).
 - `"platforms": ["linux"]` answers 422 `invalid_value` at `/oci/platforms/0`; `oci.mirror.platforms` is no member (422 at `/oci/mirror`).
 - An Owner of project `web` without `repositories:write-config` patching `oci.mirror.tags` of the mirror `docker-hub-mirror`
-  gets 422 `mirror_restricted`.
+  gets 422 `admin_only`.
 
 ### R-OCI-027 · Virtual repository: resolution
 Priority: **P1** · Covers: PKG-DOCKER-039, PKG-OCI-004

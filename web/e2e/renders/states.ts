@@ -823,8 +823,8 @@ export async function* policyStates(page: Page): AsyncGenerator<string> {
   await page.route('**/api/v1/projects/*/policies/*', (route) =>
     route.request().method() === 'PUT'
       ? refused(route, [
-          { pointer: '/description', code: 'invalid_description', detail: 'The description has at most 1024 characters.' },
-          { pointer: '/entries/2/principal', code: 'unknown_principal', detail: 'No principal sa:web-frontend/release-pipeline exists.' },
+          { pointer: '/description', code: 'out_of_range', max: 1024, unit: 'characters', detail: 'The description has at most 1024 characters.' },
+          { pointer: '/entries/2/principal', code: 'invalid_value', reason: 'unknown', detail: 'No principal sa:web-frontend/release-pipeline exists.' },
           debPathRefused('/resources/paths/exclude/0'),
         ])
       : route.fallback(),
@@ -915,11 +915,12 @@ export async function* managerNamed(page: Page): AsyncGenerator<string> {
 }
 
 /** The refusal of a path pattern over the main project's Debian repository, whose packages have no path (Q-AUTHZ-343). */
-function debPathRefused(pointer: string): { pointer: string; code: string; detail: string; repository: string } {
+function debPathRefused(pointer: string): { pointer: string; code: 'invalid_value'; reason: 'pattern'; detail: string; repository: string } {
   const repository = `${mainProject}/${cachedSources.debCache}`;
   return {
     pointer,
-    code: 'invalid_pattern',
+    code: 'invalid_value',
+    reason: 'pattern',
     detail: `The path pattern "pool/main/s/**" cannot narrow ${repository}: an APT archive has no document per package, so its packages have no path to match; narrow it by package names instead, or leave the paths empty.`,
     repository,
   };
@@ -946,10 +947,10 @@ export async function* mappingStates(page: Page): AsyncGenerator<string> {
     route.request().method() === 'PUT' || route.request().method() === 'PATCH'
       ? refused(route, [
           { pointer: '/priority', code: 'out_of_range', min: 1, max: 1000000, unit: 'number', detail: 'The priority is between 1 and 1000000.' },
-          { pointer: '/match/all/1', code: 'condition_invalid', detail: 'ref_type: equals takes one of branch and tag.' },
+          { pointer: '/match/all/1', code: 'invalid_value', reason: 'refused', problem: 'condition_invalid', detail: 'ref_type: equals takes one of branch and tag.' },
           {
             pointer: '/grants/policies/0',
-            code: 'policy_outside_project',
+            code: 'invalid_value', reason: 'refused', problem: 'policy_outside_project',
             detail: `The project "${mainProject}" has no policy named "${projectPolicy}"; a project's mapping names the project's own policies.`,
           },
           debPathRefused('/grants/inline/0/paths/exclude/0'),
@@ -1069,8 +1070,8 @@ export async function* ruleRefused(page: Page): AsyncGenerator<string> {
   await page.route('**/api/v1/endpoints/*/exposure-rules/*', (route) =>
     route.request().method() === 'PUT' || route.request().method() === 'PATCH'
       ? refused(route, [
-          { pointer: '/repository', code: 'not_found', detail: 'repository web-frontend/assets-archive: not found' },
-          { pointer: '/paths/include/1', code: 'invalid_pattern', detail: 'releases/**/[: unterminated character class' },
+          { pointer: '/repository', code: 'invalid_value', reason: 'unknown', detail: 'repository web-frontend/assets-archive: not found' },
+          { pointer: '/paths/include/1', code: 'invalid_value', reason: 'pattern', detail: 'releases/**/[: unterminated character class' },
         ])
       : route.fallback(),
   );

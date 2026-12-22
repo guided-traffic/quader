@@ -2060,7 +2060,7 @@ A dependency on a tarball URL makes a client fetch from the internet directly. A
 client fetches it through a generic remote of its project.
 
 - `npm.externalDependencies` of a virtual repository lists generic remote repositories of its project by key. A write whose key names no
-  generic remote of the project (missing, another format or class, being deleted) answers `422 unknown_reference` at
+  generic remote of the project (missing, another format or class, being deleted) answers `422 unknown` at
   `/npm/externalDependencies/<i>`, on every write (Q-NPM-121). A key whose remote stops serving later (deleted, disabled, changed) is
   skipped and logged once (Q-NPM-122).
 - An `http` or `https` URL in `dependencies`, `optionalDependencies` and `peerDependencies` of every version of a served document (full,

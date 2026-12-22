@@ -382,7 +382,7 @@ export class ExposureRuleEditor implements HasUnsavedChanges, OnInit {
 
   protected message(problem: FieldProblem): string {
     const repository = problem.repository;
-    if (problem.code === 'invalid_pattern' && repository) {
+    if (problem.code === 'invalid_value' && problem.reason === 'pattern' && repository) {
       // A rule narrows such a repository by nothing else (R-EP-012): the shared sentence's way out is the grants'.
       return $localize`:@@ep.paths.refused:A path pattern cannot narrow ${repository}:repository:: its packages have no path of their own. A rule exposes it whole, so leave the paths empty.`;
     }

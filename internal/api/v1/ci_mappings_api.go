@@ -102,7 +102,7 @@ func mappingInputOf(raw []byte) (ci.MappingInput, error) {
 	// never writes it.
 	if body.Options != nil && body.Options.Provisioning != nil {
 		return ci.MappingInput{}, errs.E(errs.Invalid, errs.CodeValidation, "The options take no member provisioning; send provisioning beside them.",
-			errs.WithFields(errs.FieldError{Pointer: "/options/provisioning", Code: "unknown_member", Detail: "provisioning is a member of the mapping."}))
+			errs.WithFields(errs.InvalidValue("/options/provisioning", errs.ReasonUnknownMember, "provisioning is a member of the mapping.")))
 	}
 	if body.Provisioning != nil {
 		opts := claims.Options{}
@@ -121,7 +121,7 @@ func mappingInputOf(raw []byte) (ci.MappingInput, error) {
 		var ce *claims.Error
 		if asClaimsError(err, &ce) {
 			return ci.MappingInput{}, errs.E(errs.Invalid, string(ce.Reason), ce.Detail,
-				errs.WithFields(errs.FieldError{Pointer: "/match" + ce.Pointer, Code: string(ce.Reason), Detail: ce.Detail}))
+				errs.WithFields(ci.FieldOfClaims(ce).WithPointer("/match"+ce.Pointer)))
 		}
 		return ci.MappingInput{}, err
 	}
@@ -149,10 +149,8 @@ func (s *Server) refuseInlinePaths(in ci.MappingInput, project string) error {
 		}
 		if bad := s.o.Authz.Engine.NoPackagePaths(ctx, g.Repositories, g.Paths.Include, g.Paths.Exclude); len(bad) > 0 {
 			for _, b := range bad {
-				fields = append(fields, errs.FieldError{
-					Pointer: "/grants/inline/" + strconv.Itoa(i) + "/paths/" + b.List + "/" + strconv.Itoa(b.Index),
-					Code:    errs.CodeInvalidPattern, Detail: b.Detail, Repository: b.Repo.String(),
-				})
+				fields = append(fields, errs.InvalidValue("/grants/inline/"+strconv.Itoa(i)+"/paths/"+b.List+"/"+strconv.Itoa(b.Index),
+					errs.ReasonPattern, b.Detail).OfRepository(b.Repo.String()))
 			}
 			continue
 		}
@@ -163,9 +161,9 @@ func (s *Server) refuseInlinePaths(in ci.MappingInput, project string) error {
 			for j, p := range l.list {
 				ptr := "/grants/inline/" + strconv.Itoa(i) + "/paths/" + l.name + "/" + strconv.Itoa(j)
 				if _, repo, bad := s.o.Authz.Engine.UpperCasePath(ctx, g.Repositories, []string{p}); bad {
-					fields = append(fields, errs.FieldError{Pointer: ptr, Code: errs.CodeInvalidPattern, Detail: authz.UpperCaseDetail(p, repo)})
+					fields = append(fields, errs.InvalidValue(ptr, errs.ReasonPattern, authz.UpperCaseDetail(p, repo)))
 				} else if _, _, detail, bad := s.o.Authz.Engine.InPackagePath(ctx, g.Repositories, []string{p}); bad {
-					fields = append(fields, errs.FieldError{Pointer: ptr, Code: errs.CodeInvalidPattern, Detail: detail})
+					fields = append(fields, errs.InvalidValue(ptr, errs.ReasonPattern, detail))
 				}
 			}
 		}

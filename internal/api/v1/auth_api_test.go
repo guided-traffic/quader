@@ -58,7 +58,7 @@ func TestMergePatchMembersOfTheIdentityResources(t *testing.T) {
 		if err := immutableString(json.RawMessage(`"a"`), "/name", "a"); err != nil {
 			t.Fatal(err)
 		}
-		if e := asProblem(t, immutableString(json.RawMessage(`"b"`), "/name", "a")); e.Status() != 422 || e.Fields[0].Code != "immutable" {
+		if e := asProblem(t, immutableString(json.RawMessage(`"b"`), "/name", "a")); e.Status() != 422 || e.Fields[0].Rule() != errs.ReasonFixedValue.String() {
 			t.Fatalf("%+v", e)
 		}
 	})

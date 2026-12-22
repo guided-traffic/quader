@@ -75,7 +75,7 @@ func TestR_AUTHZ_037_TheLevelsAWriteStores(t *testing.T) {
 		{
 			"the container rule comes first",
 			levelChoice{rules: restricted("public"), projectLevel: "internal", named: Visibility{Artifacts: "public"}},
-			"visibility_above_project", "/visibility/artifacts",
+			errs.ReasonAboveProject.String(), "/visibility/artifacts",
 		},
 		{
 			"R-REPO-068 the reconcile creates a preset internal, whatever the installation's default",
@@ -116,7 +116,7 @@ func TestR_AUTHZ_037_TheLevelsAWriteStores(t *testing.T) {
 					t.Errorf("refused with %v, want %s at %s", err, c.want, c.pointer)
 				}
 			case len(o.fields) > 0:
-				if o.fields[0].Code != c.want || o.fields[0].Pointer != c.pointer {
+				if o.fields[0].Rule() != c.want || o.fields[0].Pointer != c.pointer {
 					t.Errorf("field errors %+v, want %s", o.fields, c.want)
 				}
 			default:

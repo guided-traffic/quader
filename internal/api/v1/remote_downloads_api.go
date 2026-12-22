@@ -150,7 +150,7 @@ func indexSubject(format, section string) (string, error) {
 		detail := "The level " + strconv.Quote(section) + " has no index Quader reads: name a Debian suite, its component or an architecture of it, " +
 			"an RPM repository's root or an apk directory of an architecture."
 		return "", errs.E(errs.Invalid, errs.CodeValidation, detail,
-			errs.WithFields(errs.FieldError{Pointer: "/section", Code: errs.CodeValidation, Detail: detail}))
+			errs.WithFields(errs.InvalidValue("/section", errs.ReasonNotForKind, detail)))
 	}
 	return subject, nil
 }
@@ -321,38 +321,36 @@ func (s *Server) parseDownloadRequest(w http.ResponseWriter, r *http.Request) (d
 		return in, downloadBounds{}, nil, err
 	}
 	b := s.bulkLimits()
-	field := func(ptr, detail string) error {
-		return rangeField(errs.Invalid, errs.CodeValidation, ptr, errs.CodeValidation, detail)
-	}
+	field := func(f errs.FieldError) error { return rangeRefused(errs.Invalid, errs.CodeValidation, f) }
 	switch in.Level {
 	case string(queue.LevelVersion):
 		if in.Name == "" || in.Version == "" {
-			return in, b, nil, field("/version", "A download of one version names the package and the version.")
+			return in, b, nil, field(errs.Required("/version", "A download of one version names the package and the version."))
 		}
 	case string(queue.LevelPackage):
 		if in.Name == "" {
-			return in, b, nil, field("/name", "A download of every version names the package.")
+			return in, b, nil, field(errs.Required("/name", "A download of every version names the package."))
 		}
 	case string(queue.LevelSection):
 		if in.Section == "" {
-			return in, b, nil, field("/section", "A download of a sub-section names the section.")
+			return in, b, nil, field(errs.Required("/section", "A download of a sub-section names the section."))
 		}
 	case levelIndex:
 		if in.Section == "" {
-			return in, b, nil, field("/section", "A read of the index names the level whose index it reads.")
+			return in, b, nil, field(errs.Required("/section", "A read of the index names the level whose index it reads."))
 		}
 		if in.Name != "" || in.Version != "" || in.MaxVersions != nil || in.MaxBytes != nil || in.IncludePrereleases != nil ||
 			in.FromVersion != nil || in.ToVersion != nil || in.ToInclusive != nil {
-			return in, b, nil, field("/level", "A read of the index takes the level as its section and nothing else.")
+			return in, b, nil, field(errs.InvalidValue("/level", errs.ReasonNotForKind, "A read of the index takes the level as its section and nothing else."))
 		}
 	default:
-		return in, b, nil, field("/level", "The level is version, package, section or index.")
+		return in, b, nil, field(errs.NotOneOf("/level", "version", "package", "section", "index"))
 	}
 	if in.Again && in.Level != levelIndex {
-		return in, b, nil, field("/again", "again belongs to a read of the index: it starts one though the level's read failed within the hour.")
+		return in, b, nil, field(errs.InvalidValue("/again", errs.ReasonNotForKind, "again belongs to a read of the index: it starts one though the level's read failed within the hour."))
 	}
 	if in.Sync != "" && in.Level != string(queue.LevelPackage) && in.Level != string(queue.LevelSection) {
-		return in, b, nil, field("/sync", "sync belongs to the preview of a package or a sub-section that is kept in sync.")
+		return in, b, nil, field(errs.InvalidValue("/sync", errs.ReasonNotForKind, "sync belongs to the preview of a package or a sub-section that is kept in sync."))
 	}
 	if err := lowerBounds(in, &b); err != nil {
 		return in, b, nil, err
@@ -370,15 +368,15 @@ func (s *Server) bulkLimits() downloadBounds {
 func lowerBounds(in downloadRequest, b *downloadBounds) error {
 	if in.MaxVersions != nil {
 		if *in.MaxVersions < 1 || *in.MaxVersions > b.MaxVersions {
-			return rangeField(errs.Invalid, errs.CodeValidation, "/maxVersions", errs.CodeValidation,
-				"maxVersions is 1 to "+strconv.Itoa(b.MaxVersions)+" (proxy.downloads.max_versions_per_bulk).")
+			return rangeRefused(errs.Invalid, errs.CodeValidation, errs.Between("/maxVersions", 1, int64(b.MaxVersions), errs.UnitNumber).Saying(
+				"maxVersions is 1 to "+strconv.Itoa(b.MaxVersions)+" (proxy.downloads.max_versions_per_bulk)."))
 		}
 		b.MaxVersions = *in.MaxVersions
 	}
 	if in.MaxBytes != nil {
 		if *in.MaxBytes < 1 || *in.MaxBytes > b.MaxBytes {
-			return rangeField(errs.Invalid, errs.CodeValidation, "/maxBytes", errs.CodeValidation,
-				"maxBytes is 1 to "+strconv.FormatInt(b.MaxBytes, 10)+" (proxy.downloads.max_bytes_per_bulk).")
+			return rangeRefused(errs.Invalid, errs.CodeValidation, errs.Between("/maxBytes", 1, b.MaxBytes, errs.UnitBytes).Saying(
+				"maxBytes is 1 to "+strconv.FormatInt(b.MaxBytes, 10)+" (proxy.downloads.max_bytes_per_bulk)."))
 		}
 		b.MaxBytes = *in.MaxBytes
 	}
@@ -393,7 +391,7 @@ func startRefusesSync(in downloadRequest) error {
 	if in.Sync == "" {
 		return nil
 	}
-	return rangeField(errs.Invalid, errs.CodeValidation, "/sync", errs.CodeValidation, "Only a preview names a sync: a sync's bounds change with PUT download-syncs/{syncId}.")
+	return rangeRefused(errs.Invalid, errs.CodeValidation, errs.InvalidValue("/sync", errs.ReasonNotForKind, "Only a preview names a sync: a sync's bounds change with PUT download-syncs/{syncId}."))
 }
 
 // maxVersionBound is the longest bound of a range, the longest version a row of the queue holds (R-CUR-011).
@@ -410,8 +408,8 @@ func rangeSyntax(in downloadRequest, b *downloadBounds) error {
 			continue
 		}
 		if in.Level != string(queue.LevelPackage) {
-			return rangeField(errs.Invalid, errs.CodeValidation, f.ptr, errs.CodeValidation,
-				"A range of versions bounds a download of every version of one package; a version or a sub-section has none.")
+			return rangeRefused(errs.Invalid, errs.CodeValidation, errs.InvalidValue(f.ptr, errs.ReasonNotForKind,
+				"A range of versions bounds a download of every version of one package; a version or a sub-section has none."))
 		}
 		if v := strings.TrimSpace(*f.v); v == "" || len(v) > maxVersionBound {
 			return rangeRefused(errs.Invalid, errs.CodeValidation, errs.Between(f.ptr, 1, maxVersionBound, errs.UnitBytes))
@@ -429,10 +427,6 @@ func rangeSyntax(in downloadRequest, b *downloadBounds) error {
 		b.ToInclusive = *in.ToInclusive
 	}
 	return nil
-}
-
-func rangeField(kind errs.Kind, code, ptr, fieldCode, detail string) error {
-	return rangeRefused(kind, code, errs.FieldError{Pointer: ptr, Code: fieldCode, Detail: detail})
 }
 
 // rangeRefused is the answer of one refused member of a range of versions.
@@ -466,8 +460,8 @@ func downloadRange(format string, b *downloadBounds) error {
 	}
 	o, ok := versionOrder(format)
 	if !ok {
-		return rangeField(errs.Invalid, errs.CodeValidation, "/fromVersion", errs.CodeValidation,
-			"The format "+format+" has no order of versions to bound a download by.")
+		return rangeRefused(errs.Invalid, errs.CodeValidation, errs.InvalidValue("/fromVersion", errs.ReasonNotForKind,
+			"The format "+format+" has no order of versions to bound a download by."))
 	}
 	for _, f := range []struct {
 		ptr, name string
@@ -478,9 +472,9 @@ func downloadRange(format string, b *downloadBounds) error {
 		}
 		c, ok := o.Rank(**f.v)
 		if !ok {
-			return rangeField(errs.Unprocessable, errs.CodeInvalidVersion, f.ptr, errs.CodeInvalidVersion,
+			return rangeRefused(errs.Unprocessable, errs.CodeInvalidVersion, errs.InvalidValue(f.ptr, errs.ReasonVersion,
 				f.name+" "+strconv.Quote(**f.v)+" is no version the format "+format+
-					" orders: a range is bounded by versions, not by a tag such as latest or by a range expression.")
+					" orders: a range is bounded by versions, not by a tag such as latest or by a range expression."))
 		}
 		*f.v = &c
 	}
@@ -542,7 +536,7 @@ func (s *Server) PreviewRemoteDownload(w http.ResponseWriter, r *http.Request, p
 	}
 	if err == nil && in.Level == levelIndex {
 		err = errs.E(errs.Invalid, errs.CodeValidation, "A read of the index has nothing to preview: it reads the level's index and stores no version.",
-			errs.WithFields(errs.FieldError{Pointer: "/level", Code: errs.CodeValidation, Detail: "version, package or section"}))
+			errs.WithFields(errs.NotOneOf("/level", "version", "package", "section")))
 	}
 	var out map[string]any
 	if err == nil {

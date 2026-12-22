@@ -170,7 +170,7 @@ func parseProperties(raw []string) ([]items.PropertyMatch, error) {
 func filterRequired() error {
 	detail := "name, checksum, property or a selective pathGlob is required"
 	return errs.E(errs.Invalid, errs.CodeInvalid, "The file search needs a name of 2 characters or more, a checksum, a property, or a path glob with a literal part.",
-		errs.WithBadRequest(), errs.WithFields(errs.FieldError{Pointer: "name", Code: "filter_required", Detail: detail}))
+		errs.WithBadRequest(), errs.WithFields(errs.InvalidValue("name", errs.ReasonAtLeastOne, detail)))
 }
 
 func firstOf(v []string) string {

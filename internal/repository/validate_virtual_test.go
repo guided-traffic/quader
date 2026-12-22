@@ -32,21 +32,23 @@ func TestValidateVirtual(t *testing.T) {
 			t.Fatalf("%v %+v", err, v.warnings)
 		}
 	})
-	t.Run("R-REPO-008 R-REPO-017 a member listed twice, empty or the repository itself is invalid_member", func(t *testing.T) {
+	t.Run("R-REPO-008 R-REPO-017 a member listed twice, empty or the repository itself is refused, each for its reason", func(t *testing.T) {
 		_, _, err := decodeValidate(t, virtualDoc(`{"members":["a","a","","all"]}`), true)
 		f := fieldsOf(err)
-		for _, p := range []string{"/virtual/members/1", "/virtual/members/2", "/virtual/members/3"} {
-			if f[p] != errs.CodeInvalidMember {
-				t.Errorf("%s = %q (%v)", p, f[p], f)
+		for p, want := range map[string]string{
+			"/virtual/members/1": errs.FieldDuplicate.String(), "/virtual/members/2": errs.ReasonKey.String(), "/virtual/members/3": errs.ReasonNesting.String(),
+		} {
+			if f[p] != want {
+				t.Errorf("%s = %q, want %s (%v)", p, f[p], want, f)
 			}
 		}
 		if _, ok := f["/virtual/members/0"]; ok {
 			t.Error("the first occurrence of a member was reported")
 		}
 	})
-	t.Run("R-REPO-021 R-REPO-008 a deploy target outside the members is invalid_deploy_target", func(t *testing.T) {
+	t.Run("R-REPO-021 R-REPO-008 a deploy target outside the members is refused", func(t *testing.T) {
 		_, _, err := decodeValidate(t, virtualDoc(`{"members":["a"],"deployTarget":"b"}`), true)
-		if f := fieldsOf(err); f["/virtual/deployTarget"] != "invalid_deploy_target" {
+		if f := fieldsOf(err); f["/virtual/deployTarget"] != errs.ReasonDeployTarget.String() {
 			t.Fatalf("fields = %v", f)
 		}
 	})
@@ -68,10 +70,10 @@ func TestValidateVirtual(t *testing.T) {
 			{"packages":[],"members":[]}]}}`), true)
 		f := fieldsOf(err)
 		want := map[string]string{
-			"/virtual/pinning/rules/0/packages/1": "invalid_pattern",
-			"/virtual/pinning/rules/0/members/1":  "invalid_pin_member",
-			"/virtual/pinning/rules/0/members/2":  "invalid_pin_member",
-			"/virtual/pinning/rules/1/packages/0": "invalid_pattern",
+			"/virtual/pinning/rules/0/packages/1": "pattern",
+			"/virtual/pinning/rules/0/members/1":  "unknown",
+			"/virtual/pinning/rules/0/members/2":  "duplicate",
+			"/virtual/pinning/rules/1/packages/0": "pattern",
 			"/virtual/pinning/rules/2/packages":   "out_of_range",
 		}
 		for p, code := range want {
@@ -108,13 +110,13 @@ func TestValidateVirtual(t *testing.T) {
 	})
 	t.Run("R-REPO-008 the virtual section applies to virtual repositories", func(t *testing.T) {
 		_, _, err := decodeValidate(t, `{"key":"x","class":"local","format":"pkgfmt","virtual":{"members":[]}}`, true)
-		if f := fieldsOf(err); f["/virtual"] != errs.CodeNotApplicable {
+		if f := fieldsOf(err); f["/virtual"] != errs.ReasonNotForKind.String() {
 			t.Fatalf("fields = %v", f)
 		}
 	})
 	t.Run("R-REPO-022 priorityMember on a virtual repository is not applicable", func(t *testing.T) {
 		_, _, err := decodeValidate(t, `{"key":"all","class":"virtual","format":"pkgfmt","priorityMember":true}`, true)
-		if f := fieldsOf(err); f["/priorityMember"] != errs.CodeNotApplicable {
+		if f := fieldsOf(err); f["/priorityMember"] != errs.ReasonNotForKind.String() {
 			t.Fatalf("fields = %v", f)
 		}
 	})

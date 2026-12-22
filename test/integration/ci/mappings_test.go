@@ -102,7 +102,7 @@ func TestR_CI_009_TheMappingLifecycle(t *testing.T) {
 		renamed["name"] = "renamed"
 		rr := e.do(a, "PUT", path+"/publish", renamed, "If-Match", `"1"`)
 		wantStatus(t, rr, 422, "")
-		if f := problemFields(t, rr); len(f) != 1 || f[0] != "/name immutable" {
+		if f := problemFields(t, rr); len(f) != 1 || f[0] != "/name fixed_value" {
 			t.Errorf("fields = %v", f)
 		}
 		ok := e.do(b, "PUT", path+"/publish", body, "If-Match", `"1"`)

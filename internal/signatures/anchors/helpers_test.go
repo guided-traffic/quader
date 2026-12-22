@@ -11,7 +11,6 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"math/big"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -128,7 +127,7 @@ func privPEM(t *testing.T, k crypto.Signer) string {
 
 // refused stands for any field code of R-API-009 in [wantInvalid]: the test is of the refusal and its member, the field's shape
 // is the errs package's.
-const refused = "refused"
+const refused = "any refusal"
 
 // wantInvalid checks that err is an *Invalid with the code (or any field code, for refused) and pointer.
 func wantInvalid(t *testing.T, err error, code, pointer string) {
@@ -138,11 +137,11 @@ func wantInvalid(t *testing.T, err error, code, pointer string) {
 		t.Fatalf("err = %v, want a refusal %s at %s", err, code, pointer)
 	}
 	f := inv.Field
-	codeOK := f.Code == code || (code == refused && slices.Contains(errs.FieldCodes(), f.Code))
+	codeOK := f.Rule() == code || (code == refused && f.Rule() != "")
 	if !codeOK || f.Pointer != pointer || strings.TrimSpace(f.Detail) == "" {
 		t.Fatalf("refusal %s at %s (%q), want %s at %s", f.Code, f.Pointer, f.Detail, code, pointer)
 	}
-	if f.Code == errs.FieldInvalid && f.Reason == "" {
+	if f.Code == errs.FieldInvalid && f.Reason == (errs.Reason{}) {
 		t.Fatalf("refusal invalid_value at %s carries no reason", f.Pointer)
 	}
 }

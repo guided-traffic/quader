@@ -273,7 +273,7 @@ func (a *widgetAPI) create(w http.ResponseWriter, r *http.Request) {
 func validateWidget(in Widget) error {
 	if !widgetName().MatchString(in.Name) {
 		return errs.E(errs.Invalid, errs.CodeValidation, "1 field is invalid.", errs.WithFields(
-			errs.FieldError{Pointer: "/name", Code: "pattern", Detail: "must match " + widgetName().String()}))
+			errs.InvalidValue("/name", errs.ReasonPattern, "must match "+widgetName().String())))
 	}
 	return nil
 }

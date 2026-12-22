@@ -167,13 +167,13 @@ func TestClaims(t *testing.T) {
 		}
 	})
 
-	t.Run("R-REPO-023 R-NPM-033 a pattern outside the two forms is invalid_pattern; so is a duplicate scope value", func(t *testing.T) {
+	t.Run("R-REPO-023 R-NPM-033 a pattern outside the two forms is refused as a pattern; so is a duplicate scope value", func(t *testing.T) {
 		in := repository.ClaimInput{Claims: []repository.ClaimEntry{claim("a*b", ""), claim("@acme/*x", ""), claim("ok", "everywhere"), claim("dup", ""), claim("dup", "")}}
 		_, err := put(a, "team-b", repository.MatchVersion(1), in, allowGlobal)
 		wantCode(t, err, 422, errs.CodeValidation)
 		f := fieldPointers(t, err)
 		want := map[string]string{
-			"/claims/0/pattern": "invalid_pattern", "/claims/1/pattern": "invalid_pattern",
+			"/claims/0/pattern": "pattern", "/claims/1/pattern": "pattern",
 			"/claims/2/scope": "not_one_of", "/claims/4/pattern": "duplicate",
 		}
 		for p, c := range want {
@@ -183,11 +183,11 @@ func TestClaims(t *testing.T) {
 		}
 	})
 
-	t.Run("R-REPO-023 a repository that cannot hold claims answers not_applicable", func(t *testing.T) {
+	t.Run("R-REPO-023 a repository that cannot hold claims is refused at /claims", func(t *testing.T) {
 		for _, key := range []string{"remote", "all", "generic-local"} {
 			_, err := put(a, key, repository.MatchAny(), repository.ClaimInput{Claims: []repository.ClaimEntry{claim("x", "")}}, allowGlobal)
 			wantCode(t, err, 422, errs.CodeValidation)
-			if f := fieldPointers(t, err); f["/claims"] != errs.CodeNotApplicable {
+			if f := fieldPointers(t, err); f["/claims"] != errs.ReasonNotForKind.String() {
 				t.Errorf("%s: fields = %v", key, f)
 			}
 		}

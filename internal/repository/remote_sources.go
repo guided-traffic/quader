@@ -105,7 +105,7 @@ func (r *remoteResolver) sources(s *RemoteSettings, in remoteInput) {
 			case out.S3.AccessKeyID == "" && out.S3.SecretAccessKey != nil:
 				r.v.put(errs.Required("/remote/sources/s3/accessKeyId", "a secret access key needs its access key ID"))
 			case out.S3.AccessKeyID != "" && out.S3.SecretAccessKey == nil:
-				r.v.add(FieldSourcesS3Secret, codeInvalidSecret, "an access key ID needs its secret access key")
+				r.v.add(FieldSourcesS3Secret, errs.ReasonNeedsOther, "an access key ID needs its secret access key")
 			}
 		}
 		if x := in.Sources.GCS; x != nil {
@@ -122,12 +122,12 @@ func (r *remoteResolver) sourceSecret(field string, f *SecretField, check func(s
 	case f == nil:
 		return nil
 	case f.badSet:
-		r.v.add(field, codeInvalidSecret, `"set" is the marker of a stored value and is only ever true`)
+		r.v.add(field, errs.ReasonSecret, `"set" is the marker of a stored value and is only ever true`)
 	case f.Ref != nil:
-		r.v.add(field+"/secretRef", codeInvalidSecret, "a source credential is given as a value")
+		r.v.add(field+"/secretRef", errs.ReasonValueNeeded, "a source credential is given as a value")
 	case f.Value != nil:
 		if why := check(f.Value.Reveal()); why != "" {
-			r.v.add(field+"/value", codeInvalidSecret, why)
+			r.v.add(field+"/value", errs.ReasonSecret, why)
 			return nil
 		}
 		r.pending = append(r.pending, pendingSecret{field: field, op: secretSeal, value: *f.Value})
@@ -136,7 +136,7 @@ func (r *remoteResolver) sourceSecret(field string, f *SecretField, check func(s
 		r.pending = append(r.pending, pendingSecret{field: field, op: secretKeep})
 		return &SecretField{Set: true}
 	default:
-		r.v.add(field, codeInvalidSecret, `must hold "value"`)
+		r.v.add(field, errs.ReasonSecret, `must hold "value"`)
 	}
 	return nil
 }

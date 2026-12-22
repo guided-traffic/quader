@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -18,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/packages/view"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // classic is what a test reads of a classic index.
@@ -268,10 +270,10 @@ func TestR_CONDA_002_R_CONDA_008_To_R_CONDA_011_AChannelOfOneRepository(t *testi
 		c := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories", e.admin,
 			map[string]any{"key": "linux-64", "class": "local", "format": "conda"})
 		var refusal struct {
-			Errors []struct{ Pointer, Code, Detail string }
+			Errors []map[string]any
 		}
 		if c.Status != http.StatusUnprocessableEntity || json.Unmarshal(c.Body, &refusal) != nil || len(refusal.Errors) != 1 ||
-			refusal.Errors[0].Pointer != "/key" || refusal.Errors[0].Code != "reserved_name" || !strings.HasSuffix(refusal.Errors[0].Detail, reason) {
+			refusal.Errors[0]["pointer"] != "/key" || testenv.FieldRule(refusal.Errors[0]) != "reserved" || !strings.HasSuffix(fmt.Sprint(refusal.Errors[0]["detail"]), reason) {
 			t.Errorf("the create of linux-64: %d %s, want 422 reserved_name at /key with the list's reason", c.Status, c.Body)
 		}
 		if n := e.st.Number(`SELECT count(*) FROM repositories WHERE key = 'linux-64'`); n != 0 {

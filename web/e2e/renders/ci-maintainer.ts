@@ -102,13 +102,13 @@ async function asMaintainer(page: Page): Promise<void> {
             errors: [
               {
                 pointer: '/grants/inline/0/repositories/1',
-                code: 'outside_own_rights',
+                code: 'invalid_value', reason: 'refused', problem: 'outside_own_rights',
                 detail:
                   'a pattern, a class or a template may reach a repository you do not hold deploy, overwrite on',
               },
               {
                 pointer: '/grants/inline/0/actions/2',
-                code: 'outside_own_rights',
+                code: 'invalid_value', reason: 'refused', problem: 'outside_own_rights',
                 detail: 'you do not hold "overwrite" on npm-internal',
               },
             ],

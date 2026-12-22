@@ -2235,8 +2235,8 @@ bestimmten Version […] Oder blockieren aller Versionen unterhalb einer bestimt
   `Compare` and sort key (R-API-029) that every list of the format and the range of a bulk (R-CUR-010) read, never a range syntax
   ([Q-CUR-221](#q-cur-221--the-bounds-are-compared-in-the-formats-order-the-catalog-hands-it-to-the-rules)). The refusals are the bulk's ([Q-CUR-229](#q-cur-229--a-bound-is-the-canonical-text-and-the-refusals-are-the-bulks)): a bound the format does not rank (an OCI tag `latest`)
   answers `422 invalid_version` at its pointer; a range that holds no version (`fromVersion` above `toVersion`, or equal with
-  `toInclusive` false) `422 validation_failed` at `toVersion` with the field code `out_of_range`; a range on another rule, and on a
-  format without an order of versions, `422 validation_failed` with the field code `not_applicable`. A version that differs from a bound
+  `toInclusive` false) `422 validation_failed` at `toVersion` with `invalid_value`, reason `no_version_in_range`; a range on another rule, and on a
+  format without an order of versions, `422 validation_failed` with `invalid_value`, reason `not_for_kind`. A version that differs from a bound
   by build metadata only lies after it.
 - **A string that is no version** of the format (an OCI tag `latest`, a branch name `main`) lies outside every range: it is not
   delivered, and is switched on alone by a `version` rule of its own ([Q-CUR-223](#q-cur-223--a-string-that-is-no-version-is-outside-every-range), the owner's d5 = a). An image's `docker

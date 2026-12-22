@@ -139,14 +139,14 @@ caller there reads nothing it could not list before.
   ([Q-AUTHZ-209](../spec/authorization.md#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones)).
   No prefix rule and no overlap check exist between keys and names.
 - **Principals of a project policy.** Users, groups, service accounts of no project or of the same project, CI mappings; never
-  an auto-join group or another project's service account (422 `principal_outside_project`; to an Owner
+  an auto-join group or another project's service account (422 `auto_join` or `outside_project`; to an Owner
   without a policies capability another project's account answers as an unknown one, `AsProjectOwner`). The database refuses a project
   service account in a role binding, a global entry or another project's entry (SQLSTATE `AI005`), and the grants of a project policy
   in the table of global grants (`AI004`).
 - **A repository's service accounts.** An Owner creates, changes, disables and deletes them under the repository's settings
   (`/projects/{projectKey}/repositories/{key}/service-accounts`, R-AUTH-046) and chooses their actions on that repository
   (`read`, `annotate`, `deploy`, `overwrite`, `delete`, `manage`). No policy, no role binding and no other repository's owner record
-  takes one (422 `principal_outside_repository`, SQLSTATE `AI005`); the name is stored `<projectKey>/<repositoryKey>/<name>` and the
+  takes one (422 `outside_repository`, SQLSTATE `AI005`); the name is stored `<projectKey>/<repositoryKey>/<name>` and the
   database holds the prefix to the account's repository and its project (`service_account_project_guard`, `AI005`)
   ([permissions.md](permissions.md#account-grants)).
 
@@ -198,7 +198,7 @@ to them ([repositories_api.go](../../internal/api/v1/repositories_api.go), `writ
 who holds the capability, is bound by none of them but the one every writer has: a kept sealed credential does not follow a change of
 where it goes ([Q-REPO-503](../spec/repositories-and-proxy.md#q-repo-503--every-writer-gives-an-upstream-secret-again-where-it-would-go-somewhere-new)).
 The Owner's answers are 422 `secret_value_required`,
-`outbound_path_restricted` and `mirror_restricted`, and 403 `vulnerability_weakening_refused`. The integration test
+`outbound_path_restricted` and `admin_only`, and 403 `vulnerability_weakening_refused`. The integration test
 `TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules` ([owner_repositories_test.go](../../test/integration/projects/owner_repositories_test.go))
 drives every rule over HTTP as an Owner and as an administrator.
 

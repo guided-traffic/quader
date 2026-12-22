@@ -44,7 +44,7 @@ func (r *remoteResolver) clientCertificate(s *RemoteSettings, in remoteInput) {
 	}
 	name := *in.ClientCertificate
 	if !proxyName.MatchString(name) {
-		r.v.add("/remote/clientCertificate", codeUnknownReference, "no client certificate is named "+quoteName(name))
+		r.v.add("/remote/clientCertificate", errs.ReasonUnknown, "no client certificate is named "+quoteName(name))
 		return
 	}
 	s.ClientCertificate = &name
@@ -88,20 +88,22 @@ func (r *remoteResolver) headers(s *RemoteSettings, in remoteInput) {
 func (r *remoteResolver) headerName(at, name string, sensitive bool, authMode string, twice bool) bool {
 	lower := strings.ToLower(name)
 	var why string
+	reason := errs.ReasonNeedsOther
 	switch {
 	case name == "" || len(name) > maxHeaderName || !headerToken.MatchString(name):
-		why = "is an RFC 9110 field name: 1 to " + strconv.Itoa(maxHeaderName) + " letters, digits and !#$%&'*+-.^_`|~"
+		why, reason = "is an RFC 9110 field name: 1 to "+strconv.Itoa(maxHeaderName)+" letters, digits and !#$%&'*+-.^_`|~", errs.ReasonSyntax
 	case refusedHeader(lower):
-		why = "the header " + name + " belongs to the connection or the proxy and is never sent from a repository's settings"
+		why, reason = "the header "+name+" belongs to the connection or the proxy and is never sent from a repository's settings", errs.ReasonReserved
 	case twice:
-		why = "names the header " + name + " a second time; give its values in one entry"
+		r.v.put(errs.Duplicate(at, "names the header "+name+" a second time; give its values in one entry"))
+		return false
 	case lower == "authorization" && authMode != AuthNone:
 		why = "Authorization is sent by authMode " + authMode + "; a custom Authorization header takes authMode none"
 	case lower == "authorization" && !sensitive:
 		why = "an Authorization header carries a credential and is always sensitive"
 	}
 	if why != "" {
-		r.v.add(at, errs.CodeInvalidHeader, why)
+		r.v.add(at, reason, why)
 		return false
 	}
 	return true
@@ -111,11 +113,11 @@ func (r *remoteResolver) headerName(at, name string, sensitive bool, authMode st
 func (r *remoteResolver) headerValue(out *Header, raw json.RawMessage, at string) bool {
 	var v string
 	if err := json.Unmarshal(raw, &v); err != nil {
-		r.v.add(at, errs.CodeInvalidHeader, `the value of a header that is not sensitive is a string; a sensitive one is {"value": …} or {"secretRef": …}`)
+		r.v.add(at, errs.ReasonHeaderValue, `the value of a header that is not sensitive is a string; a sensitive one is {"value": …} or {"secretRef": …}`)
 		return false
 	}
 	if why := headerValueRule(v); why != "" {
-		r.v.add(at, errs.CodeInvalidHeader, why)
+		r.v.add(at, errs.ReasonHeaderValue, why)
 		return false
 	}
 	out.Value = v
@@ -127,21 +129,21 @@ func (r *remoteResolver) headerValue(out *Header, raw json.RawMessage, at string
 func (r *remoteResolver) headerSecret(s *RemoteSettings, out *Header, raw json.RawMessage, at string) bool {
 	var f SecretField
 	if len(raw) == 0 || json.Unmarshal(raw, &f) != nil {
-		r.v.add(at, codeInvalidSecret, `the value of a sensitive header is {"value": …}, {"secretRef": …} or {"set": true}`)
+		r.v.add(at, errs.ReasonSecret, `the value of a sensitive header is {"value": …}, {"secretRef": …} or {"set": true}`)
 		return false
 	}
 	field := out.Field()
 	switch {
 	case f.badSet:
-		r.v.add(at, codeInvalidSecret, `"set" is the marker of a stored value and is only ever true`)
+		r.v.add(at, errs.ReasonSecret, `"set" is the marker of a stored value and is only ever true`)
 	case f.Value != nil && f.Ref != nil:
-		r.v.add(at, codeInvalidSecret, "give either value or secretRef, not both")
+		r.v.add(at, errs.ReasonSecret, "give either value or secretRef, not both")
 	case f.Value != nil:
 		if why := headerValueRule(f.Value.Reveal()); why != "" || f.Value.Reveal() == "" {
 			if why == "" {
 				why = "must not be empty"
 			}
-			r.v.add(at+"/value", errs.CodeInvalidHeader, why)
+			r.v.add(at+"/value", errs.ReasonHeaderValue, why)
 			return false
 		}
 		out.Secret = &SecretField{Set: true}
@@ -149,7 +151,7 @@ func (r *remoteResolver) headerSecret(s *RemoteSettings, out *Header, raw json.R
 		return true
 	case f.Ref != nil:
 		if why := f.Ref.Valid(); why != "" {
-			r.v.add(at+"/secretRef", codeInvalidSecret, why)
+			r.v.add(at+"/secretRef", errs.ReasonSecret, why)
 			return false
 		}
 		ref := *f.Ref
@@ -162,7 +164,7 @@ func (r *remoteResolver) headerSecret(s *RemoteSettings, out *Header, raw json.R
 		r.pending = append(r.pending, pendingSecret{field: field, pointer: at, op: secretKeep})
 		return true
 	default:
-		r.v.add(at, codeInvalidSecret, `must hold "value" or "secretRef"`)
+		r.v.add(at, errs.ReasonSecret, `must hold "value" or "secretRef"`)
 	}
 	return false
 }

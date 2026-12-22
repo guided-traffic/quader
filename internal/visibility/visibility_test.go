@@ -84,7 +84,7 @@ func TestR_AUTHZ_037_WhoMayChooseALevel(t *testing.T) {
 	}
 	e, ok := errs.As(LevelRestricted(Public, "/visibility/artifacts"))
 	if !ok || e.Status() != 403 || e.Code != errs.CodeVisibilityLevelRestricted || len(e.Fields) != 1 ||
-		e.Fields[0].Pointer != "/visibility/artifacts" || e.Fields[0].Code != errs.CodeVisibilityLevelRestricted {
+		e.Fields[0].Pointer != "/visibility/artifacts" || e.Fields[0].Rule() != errs.ReasonRestrictedLevel.String() {
 		t.Errorf("%+v", e)
 	}
 }
@@ -122,7 +122,7 @@ func TestR_API_075_APatchOfTheRestrictedLevels(t *testing.T) {
 			continue
 		}
 		e, ok := errs.As(err)
-		if !ok || e.Status() != 422 || len(e.Fields) != 1 || e.Fields[0].Pointer != c.pointer || e.Fields[0].Code != CodeDefaultRestricted {
+		if !ok || e.Status() != 422 || len(e.Fields) != 1 || e.Fields[0].Pointer != c.pointer || e.Fields[0].Rule() != errs.ReasonRestrictedDefault.String() {
 			t.Errorf("%s: %v", c.name, err)
 		}
 	}

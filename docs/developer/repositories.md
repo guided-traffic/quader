@@ -93,14 +93,14 @@ change back, R-OPS-015) and the change-log row (`Changes.Notify` on `repo_config
 
 | Operation | Function | Notes |
 |---|---|---|
-| `POST /projects/{projectKey}/repositories` | `Create(ctx, caller, project, body)`, `CreateTx(ctx, tx, caller, project, body)` | the repository is created in `project` (404 if it does not exist); `409 already_exists` also for a key being deleted, in that project only (`UNIQUE (project_id, key)`); never an upsert; a `project` member of the body that names another project is 422 `immutable` at `/project`; `CreateTx` runs in the transaction of an idempotency key |
+| `POST /projects/{projectKey}/repositories` | `Create(ctx, caller, project, body)`, `CreateTx(ctx, tx, caller, project, body)` | the repository is created in `project` (404 if it does not exist); `409 already_exists` also for a key being deleted, in that project only (`UNIQUE (project_id, key)`); never an upsert; a `project` member of the body that names another project is 422 `invalid_value` with the reason `fixed_value` at `/project`; `CreateTx` runs in the transaction of an idempotency key |
 | `GET …/repositories/{repoKey}` | `Get(ctx, name)` | from PostgreSQL (R-API-052); the document carries `project`; `Document.WithoutAdminNotes`, `Document.ConsumerView` (with `project`) for the narrower views |
 | `PATCH` | `Patch(ctx, caller, name, pre, apply Patcher)` | `apply` turns the stored document, as JSON, into the patched one under the row lock; the handler passes `v1.MergePatcher(patch)`, the API's one RFC 7396 merge (Q-API-157), and the result is read strictly like a PUT body; `pre` is `MatchVersion(n)` or `MatchAny()`; 428 is the handler's, because the header is |
 | `PUT` | `Replace(ctx, caller, name, pre, body)` | omitted settings revert to defaults; an omitted `project`, `key`, `class` or `format` means "unchanged"; one that differs is 422 `immutable` |
 | `GET /repositories`, `GET /projects/{projectKey}/repositories` | `List(ctx, filter)` | sorted by project key, then key, in byte order (both key columns are `COLLATE "C"`, because `After`, a `qname.Repo`, is compared in Go byte by byte; R-REPO-012), keyset paging (`After`, `Limit`, `HasMore`), filters of R-REPO-012 (`Project` keeps the repositories of one project; an unknown key keeps none); every reader fills `Repository.Name.Project` |
 | `DELETE` | `Delete(ctx, caller, name, detach)`, `DeleteTx(ctx, tx, …, pre)` | `DeleteResult{JobID, JobState, Done}`: 202 with the job for a local or remote repository, 204 for a virtual one (`Done`); `pre` is the optional `If-Match` (412 on a stale version); `detach` edits the virtual repositories of the project, the only ones that can list the repository (R-REPO-013) |
 
-Errors are `*errs.Error`: `malformed_request` (400, field code `invalid_document` when no pointer is known), `validation_failed` (422, the codes of R-REPO-008 in `Fields`), `already_exists`
+Errors are `*errs.Error`: `malformed_request` (400, `invalid_value` with the reason `syntax` when no pointer is known), `validation_failed` (422, the codes of R-REPO-008 in `Fields`), `already_exists`
 (409), `repository_not_found` (404), `precondition_failed` (412, with `*StaleVersion` as the cause carrying the current
 version for `currentEtag`). An update that changes nothing writes nothing: same version, no event, no change row.
 `Hooks.OnDelete` runs in the transaction that removes the row, just before the row goes (the job's `finishDelete`, and
@@ -121,8 +121,8 @@ decision itself in `levelChoice.decide`): on a create an absent artifacts level 
 level, each lowered to the highest level the caller may choose (`fallBack`, R-AUTHZ-037); on an update an absent member keeps the
 stored level, also in a `PUT`. The project is locked `FOR SHARE` before the repository (`lockProject` on a create, `lockForUpdate` on an update, `DeleteTx` on a delete;
 the lowering of a project locks it `FOR UPDATE`, so a write
-sees the new level or waits). A level above the project is 422 `visibility_above_project` at `/visibility/artifacts`, a wiki above the
-artifacts `visibility_wiki_above_artifacts` at `/visibility/wiki`, a level that is none `invalid_value`, `public` while
+sees the new level or waits). A level above the project is 422 `invalid_value` with the reason `above_project` at `/visibility/artifacts`, a wiki above the
+artifacts the reason `above_artifacts` at `/visibility/wiki`, a level that is none `not_one_of`, `public` while
 `Options.PublicAvailable` says no is 409 `public_not_allowed`, and a named level the installation restricts is 403
 `visibility_level_restricted` unless `Caller.MayChooseRestricted` (the handler's `security-settings:write`) or the part has it already
 (`chosen`); the order is R-AUTHZ-038. A level that rises calls `Caller.RaiseGate` (the handler's recent authentication) after every
@@ -240,7 +240,7 @@ a repository is addressed inside its project.
 | `GET`, `POST …/repositories/{repoKey}/mirror[/run]` | [mirror.md](mirror.md) |
 
 The `project` member of the document is read-only: a create takes the project of the address, and a body that names another project is
-422 `immutable` at `/project`; a document that was read can be sent back. The ETag of the full view is `"<config_version>"`, of the
+422 `invalid_value` with the reason `fixed_value` at `/project`; a document that was read can be sent back. The ETag of the full view is `"<config_version>"`, of the
 consumer view `"<config_version>-consumer"`.
 
 ## Formats

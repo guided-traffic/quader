@@ -826,10 +826,8 @@ func (s *Service) SetUpstreamAddress(ctx context.Context, c Caller, key string, 
 		}
 		if in.UpstreamKeys != nil {
 			if string(decl.Format) != debFormat {
-				return addressInvalid(errs.FieldError{
-					Pointer: "/upstreamKeys", Code: errs.CodeNotApplicable,
-					Detail: "archive keys belong to an APT archive; this repository is of the format " + string(decl.Format),
-				})
+				return addressInvalid(errs.InvalidValue("/upstreamKeys", errs.ReasonNotForKind,
+					"archive keys belong to an APT archive; this repository is of the format "+string(decl.Format)))
 			}
 			raw, err := json.Marshal(map[string]string{"upstreamKeys": *in.UpstreamKeys})
 			if err != nil {
@@ -890,11 +888,9 @@ func (s *Service) writeAddress(ctx context.Context, tx meta.Tx, c Caller, key st
 		}
 		hasAccount := rs.AuthMode != AuthNone || rs.Password != nil
 		if hasAccount && !accountSet && !slices.Equal(wellknown.CredentialHosts(storedAddress(rs, cur)), wellknown.CredentialHosts(want)) {
-			return Document{}, addressInvalid(errs.FieldError{
-				Pointer: "/account/password", Code: errs.CodeSecretValueRequired,
-				Detail: "the stored account goes to " + strings.Join(wellknown.CredentialHosts(storedAddress(rs, cur)), ", ") +
-					" only: enter it again for the new address, or remove it (account null, or removeAccount=true on a reset)",
-			})
+			return Document{}, addressInvalid(errs.InvalidValue("/account/password", errs.ReasonValueNeeded,
+				"the stored account goes to "+strings.Join(wellknown.CredentialHosts(storedAddress(rs, cur)), ", ")+
+					" only: enter it again for the new address, or remove it (account null, or removeAccount=true on a reset)"))
 		}
 		nd := cur
 		if err := setAddress(&nd, want, false); err != nil {
@@ -1039,11 +1035,9 @@ func valueOnly(in *UpstreamAccountInput) error {
 	if len(probe.SecretRef) == 0 {
 		return nil
 	}
-	return addressInvalid(errs.FieldError{
-		Pointer: "/remote/password/secretRef", Code: errs.CodeSecretValueRequired,
-		Detail: "the account of a well-known repository is given as a value; an account read from files is declared in " +
-			"secrets.upstreamAccounts of the Helm configuration",
-	})
+	return addressInvalid(errs.InvalidValue("/remote/password/secretRef", errs.ReasonValueNeeded,
+		"the account of a well-known repository is given as a value; an account read from files is declared in "+
+			"secrets.upstreamAccounts of the Helm configuration"))
 }
 
 // addressInvalid is the 422 of a body of the address or the account operation.

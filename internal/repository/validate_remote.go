@@ -34,15 +34,11 @@ const (
 	WarnUnusedRetention = "unused_cache_removed"
 )
 
-// The field codes of the remote section (R-REPO-008) and the JSON pointer of its
-// secret field, which is also the primary-key part of its repository_secrets row.
+// The JSON pointer of the remote section's secret field, which is also the primary-key part of its repository_secrets row, and
+// of its headers.
 const (
-	codeInvalidUpstreamURL   = "invalid_upstream_url"
-	codeInvalidSourceNetwork = "invalid_source_network"
-	codeInvalidSecret        = "invalid_secret"
-	codeUnknownReference     = "unknown_reference"
-	fieldRemotePassword      = "/remote/password"
-	fieldRemoteHeaders       = "/remote/headers"
+	fieldRemotePassword = "/remote/password"
+	fieldRemoteHeaders  = "/remote/headers"
 )
 
 var (
@@ -160,7 +156,7 @@ func (r *remoteResolver) oneOf(pointer, got string, allowed ...string) {
 }
 
 func (r *remoteResolver) notApplicable(pointer, why string) {
-	r.v.add(pointer, errs.CodeNotApplicable, why)
+	r.v.add(pointer, errs.ReasonNotForKind, why)
 }
 
 func (r *remoteResolver) resolve(in remoteInput) RemoteSettings {
@@ -202,9 +198,9 @@ func (r *remoteResolver) url(s *RemoteSettings, in remoteInput) {
 	def, _ := r.info.DefaultPreset()
 	raw := stringOr(in.URL, def.URL)
 	if raw == "" {
-		r.v.add("/remote/url", codeInvalidUpstreamURL, "is required: the "+string(r.info.ID)+" format has no default upstream")
-	} else if norm, why := NormalizeUpstreamURL(raw); why != "" {
-		r.v.add("/remote/url", codeInvalidUpstreamURL, why)
+		r.v.put(errs.Required("/remote/url", "is required: the "+string(r.info.ID)+" format has no default upstream"))
+	} else if norm, f := upstreamURLField("/remote/url", raw); f != nil {
+		r.v.put(*f)
 	} else {
 		s.URL = norm
 		if strings.HasPrefix(norm, "http://") {
@@ -228,7 +224,7 @@ func (r *remoteResolver) url(s *RemoteSettings, in remoteInput) {
 	for i, h := range hosts {
 		hosts[i].Pattern = hostpattern.Normalize(h.Pattern)
 		if why := hostpattern.Check(hosts[i].Pattern); why != "" {
-			r.v.add("/remote/extraHosts/"+strconv.Itoa(i)+"/pattern", codeInvalidPattern, why)
+			r.v.add("/remote/extraHosts/"+strconv.Itoa(i)+"/pattern", errs.ReasonHost, why)
 		}
 	}
 	s.ExtraHosts = hosts
@@ -240,27 +236,57 @@ func (r *remoteResolver) url(s *RemoteSettings, in remoteInput) {
 // The reason is empty when the URL is valid. The import tooling applies the same
 // rule to the source it copies from (R-IMP-002).
 func NormalizeUpstreamURL(raw string) (norm, why string) {
+	norm, why, _ = normalizeUpstreamURL(raw)
+	return norm, why
+}
+
+// upstreamURLRule is the rule an upstream URL breaks, which its field error names (R-API-009).
+type upstreamURLRule int
+
+const (
+	urlForm     upstreamURLRule = iota // not an absolute http or https URL with a host
+	urlTooLong                         // longer than maxUpstreamURL
+	urlUserinfo                        // user information, a query or a fragment
+)
+
+// upstreamURLField checks the upstream URL at pointer: the normalized URL, or the field error that says the rule it breaks.
+func upstreamURLField(pointer, raw string) (string, *errs.FieldError) {
+	norm, why, rule := normalizeUpstreamURL(raw)
+	if why == "" {
+		return norm, nil
+	}
+	f := errs.InvalidValue(pointer, errs.ReasonURL, why)
+	switch rule {
+	case urlTooLong:
+		f = errs.AtMost(pointer, maxUpstreamURL, errs.UnitCharacters)
+	case urlUserinfo:
+		f = errs.InvalidValue(pointer, errs.ReasonURLNoUserinfo, why)
+	}
+	return "", &f
+}
+
+func normalizeUpstreamURL(raw string) (norm, why string, rule upstreamURLRule) {
 	if raw == "" {
-		return "", "is empty"
+		return "", "is empty", urlForm
 	}
 	if len(raw) > maxUpstreamURL {
-		return "", "at most " + strconv.Itoa(maxUpstreamURL) + " characters"
+		return "", "at most " + strconv.Itoa(maxUpstreamURL) + " characters", urlTooLong
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
-		return "", "is not a valid URL"
+		return "", "is not a valid URL", urlForm
 	}
 	u.Scheme = strings.ToLower(u.Scheme)
 	switch {
 	case u.Scheme != "http" && u.Scheme != "https", u.Hostname() == "":
-		return "", "must be an absolute http or https URL with a host"
+		return "", "must be an absolute http or https URL with a host", urlForm
 	case u.User != nil:
-		return "", "must not carry user information: credentials belong in authMode, username and password"
+		return "", "must not carry user information: credentials belong in authMode, username and password", urlUserinfo
 	case u.RawQuery != "" || u.ForceQuery:
 		// Every reader of the configuration sees the url as written (Q-REPO-195).
-		return "", "must not carry a query, not even a lone '?': a credential belongs in authMode, username and password, which are never shown"
+		return "", "must not carry a query, not even a lone '?': a credential belongs in authMode, username and password, which are never shown", urlUserinfo
 	case u.Fragment != "" || strings.Contains(raw, "#"):
-		return "", "must not carry a fragment"
+		return "", "must not carry a fragment", urlUserinfo
 	}
 	host, port := strings.ToLower(u.Hostname()), u.Port()
 	if strings.Contains(host, ":") {
@@ -274,7 +300,7 @@ func NormalizeUpstreamURL(raw string) (norm, why string) {
 	if u.Path == "" && u.RawPath == "" {
 		u.Path = "/"
 	}
-	return u.String(), ""
+	return u.String(), "", urlForm
 }
 
 // credentials resolves authMode, username and password.
@@ -290,22 +316,22 @@ func (r *remoteResolver) credentials(s *RemoteSettings, in remoteInput) {
 	if f == nil {
 		switch {
 		case s.AuthMode == AuthBearer:
-			r.v.add(fieldRemotePassword, codeInvalidSecret, "authMode bearer needs the token as the password")
+			r.v.add(fieldRemotePassword, errs.ReasonNeedsOther, "authMode bearer needs the token as the password")
 		case s.AuthMode == AuthBasic && s.Username == "":
-			r.v.add(fieldRemotePassword, codeInvalidSecret, "authMode basic needs a username or a password")
+			r.v.add(fieldRemotePassword, errs.ReasonOneOfTwo, "authMode basic needs a username or a password")
 		}
 		return
 	}
 	switch {
 	case f.badSet:
-		r.v.add(fieldRemotePassword, codeInvalidSecret, `"set" is the marker of a stored value and is only ever true`)
+		r.v.add(fieldRemotePassword, errs.ReasonSecret, `"set" is the marker of a stored value and is only ever true`)
 	case f.Value != nil && f.Ref != nil:
-		r.v.add(fieldRemotePassword, codeInvalidSecret, "give either value or secretRef, not both")
+		r.v.add(fieldRemotePassword, errs.ReasonSecret, "give either value or secretRef, not both")
 	case f.Value != nil:
 		r.sealValue(s, *f.Value)
 	case f.Ref != nil:
 		if why := f.Ref.Valid(); why != "" {
-			r.v.add(fieldRemotePassword+"/secretRef", codeInvalidSecret, why)
+			r.v.add(fieldRemotePassword+"/secretRef", errs.ReasonSecret, why)
 			break
 		}
 		ref := *f.Ref
@@ -316,7 +342,7 @@ func (r *remoteResolver) credentials(s *RemoteSettings, in remoteInput) {
 		s.Password = &SecretField{Set: true}
 		r.pending = append(r.pending, pendingSecret{field: fieldRemotePassword, op: secretKeep})
 	default:
-		r.v.add(fieldRemotePassword, codeInvalidSecret, `must hold "value" or "secretRef"`)
+		r.v.add(fieldRemotePassword, errs.ReasonSecret, `must hold "value" or "secretRef"`)
 	}
 }
 
@@ -325,11 +351,11 @@ func (r *remoteResolver) credentials(s *RemoteSettings, in remoteInput) {
 func (r *remoteResolver) bound(s *RemoteSettings, ref SecretRef, pointer string) {
 	rule := "is bound to the domain " + ref.Domain() + " by its folder and goes only to that host or one below it"
 	if u, err := url.Parse(s.URL); err == nil && s.URL != "" && !ref.BindsHost(u.Hostname()) {
-		r.v.add(pointer, codeInvalidSecret, "the reference "+ref.File+" "+rule+"; the upstream host "+u.Hostname()+" is neither")
+		r.v.add(pointer, errs.ReasonCredentialHost, "the reference "+ref.File+" "+rule+"; the upstream host "+u.Hostname()+" is neither")
 	}
 	for _, h := range s.ExtraHosts {
 		if h.SendCredentials && !ref.BindsPattern(h.Pattern) {
-			r.v.add(pointer, codeInvalidSecret, "the reference "+ref.File+" "+rule+"; the extra host "+h.Pattern+
+			r.v.add(pointer, errs.ReasonCredentialHost, "the reference "+ref.File+" "+rule+"; the extra host "+h.Pattern+
 				" receives credentials and can match a host outside it")
 		}
 	}
@@ -339,11 +365,11 @@ func (r *remoteResolver) sealValue(s *RemoteSettings, v observability.Secret) {
 	val := v.Reveal()
 	switch {
 	case val == "":
-		r.v.add(fieldRemotePassword+"/value", codeInvalidSecret, "must not be empty")
+		r.v.put(errs.Required(fieldRemotePassword+"/value", "must not be empty"))
 	case len(val) > maxPasswordBytes:
 		r.v.put(errs.AtMost(fieldRemotePassword+"/value", maxPasswordBytes, errs.UnitBytes))
 	case strings.ContainsAny(val, "\r\n\x00"):
-		r.v.add(fieldRemotePassword+"/value", codeInvalidSecret, "must not contain line breaks or NUL: it travels in a request header")
+		r.v.add(fieldRemotePassword+"/value", errs.ReasonHeaderValue, "must not contain line breaks or NUL: it travels in a request header")
 	default:
 		s.Password = &SecretField{Set: true}
 		r.pending = append(r.pending, pendingSecret{field: fieldRemotePassword, op: secretSeal, value: v})
@@ -363,7 +389,7 @@ func (r *remoteResolver) proxy(s *RemoteSettings, in remoteInput) {
 	case s.OutboundProxy.Mode == ProxyNamed && (p.Name == nil || *p.Name == ""):
 		r.v.put(errs.Required("/remote/outboundProxy/name", "the mode named takes the name of an outbound proxy"))
 	case s.OutboundProxy.Mode == ProxyNamed && !proxyName.MatchString(*p.Name):
-		r.v.add("/remote/outboundProxy/name", codeUnknownReference, "no outbound proxy is named "+quoteName(*p.Name))
+		r.v.add("/remote/outboundProxy/name", errs.ReasonUnknown, "no outbound proxy is named "+quoteName(*p.Name))
 	case s.OutboundProxy.Mode == ProxyNamed:
 		name := *p.Name
 		s.OutboundProxy.Name = &name
@@ -380,7 +406,7 @@ func (r *remoteResolver) sourceNetwork(s *RemoteSettings, in remoteInput) {
 	}
 	p, err := netip.ParsePrefix(strings.TrimSpace(*in.SourceNetwork))
 	if err != nil {
-		r.v.add("/remote/sourceNetwork", codeInvalidSourceNetwork, "must be an IPv4 or IPv6 CIDR prefix such as 10.99.0.0/24; a single address cannot fit every replica")
+		r.v.add("/remote/sourceNetwork", errs.ReasonNetwork, "must be an IPv4 or IPv6 CIDR prefix such as 10.99.0.0/24; a single address cannot fit every replica")
 		return
 	}
 	p = p.Masked()

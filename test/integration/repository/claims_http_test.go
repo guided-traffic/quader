@@ -275,12 +275,12 @@ func TestClaimsAPI(t *testing.T) {
 			t.Fatalf("%d %s (tag before %s, now %s)", a.status, a.body, before, now)
 		}
 	})
-	t.Run("R-REPO-023 R-API-009 an invalid pattern is 422 invalid_pattern, an unknown member 400", func(t *testing.T) {
+	t.Run("R-REPO-023 R-API-009 an invalid pattern is 422 at its field, an unknown member 400", func(t *testing.T) {
 		srv := srv.at(t)
 		tag := srv.do("lead", "GET", path, "").header.Get("ETag")
 		a := srv.do("lead", "PUT", path, `{"claims":[{"pattern":"a*b"}]}`, "If-Match", tag)
 		m := a.json(t)
-		if a.status != 422 || m["code"] != "validation_failed" || !strings.Contains(string(a.body), `"invalid_pattern"`) {
+		if a.status != 422 || m["code"] != "validation_failed" || !strings.Contains(string(a.body), `"reason":"pattern"`) {
 			t.Fatalf("%d %s", a.status, a.body)
 		}
 		if a := srv.do("lead", "PUT", path, `{"claim":[]}`, "If-Match", tag); a.status != 400 {

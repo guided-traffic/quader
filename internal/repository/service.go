@@ -451,10 +451,10 @@ func (s *Service) createRules(c Caller, project string, d *Document) (*validatio
 	info, v := validate(s.cat, d, true)
 	if info.SystemOnly && !c.product.on {
 		// Only the product declares a repository of a system-only format (R-CLAMAV-001, ADR-225).
-		v.add("/format", errs.CodeFormatSystemOnly, fmt.Sprintf("the %s format has one repository, which Quader declares in the project upstream", info.ID))
+		v.add("/format", errs.ReasonSystemOnly, fmt.Sprintf("the %s format has one repository, which Quader declares in the project upstream", info.ID))
 	}
 	if d.Project != "" && d.Project != project {
-		v.add("/project", codeImmutable, "the project is the one of the address; a repository changes it only by a move")
+		v.add("/project", errs.ReasonFixedValue, "the project is the one of the address; a repository changes it only by a move")
 	}
 	d.Project = project
 	remoteWriteRules(v, c, nil, d)
@@ -780,10 +780,7 @@ func (s *Service) checkUpdate(cur, nd Document) (Document, *validation) {
 		got, want string
 	}{{"/project", nd.Project, cur.Project}, {"/key", nd.Key, cur.Key}, {"/class", string(nd.Class), string(cur.Class)}, {"/format", nd.Format, cur.Format}} {
 		if f.got != "" && f.got != f.want { // an omitted identity member means "unchanged"
-			imm = append(imm, errs.FieldError{
-				Pointer: f.ptr, Code: codeImmutable,
-				Detail: "project, key, class and format are fixed at creation; the project changes only by a move",
-			})
+			imm = append(imm, errs.InvalidValue(f.ptr, errs.ReasonFixedValue, "project, key, class and format are fixed at creation; the project changes only by a move"))
 		}
 	}
 	nd.Project, nd.Key, nd.Class, nd.Format = cur.Project, cur.Key, cur.Class, cur.Format

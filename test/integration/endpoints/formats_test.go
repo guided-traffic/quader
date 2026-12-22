@@ -91,14 +91,14 @@ func (opaqueFormat) WriteError(w http.ResponseWriter, _ *http.Request, err error
 func fieldCode(t *testing.T, a answer, pointer string) string {
 	t.Helper()
 	var p struct {
-		Errors []struct{ Pointer, Code string } `json:"errors"`
+		Errors []map[string]any `json:"errors"`
 	}
 	if err := json.Unmarshal(a.Body, &p); err != nil {
 		t.Fatalf("%v: %s", err, a.Body)
 	}
 	for _, f := range p.Errors {
-		if f.Pointer == pointer {
-			return f.Code
+		if f["pointer"] == pointer {
+			return testenv.FieldRule(f)
 		}
 	}
 	return ""

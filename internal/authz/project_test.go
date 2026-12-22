@@ -349,27 +349,27 @@ func TestR_AUTHZ_026_ProjectPolicyValidation(t *testing.T) {
 	}{
 		{"a project policy on a project repository", projectPolicy("web-read", "web", "web-npm", Entry{"group:web-leads", []string{"write"}}), "", ""},
 		{"a pattern selector is valid", projectPolicy("web-all", "web", "*", Entry{"user:alice", []string{"manage"}}), "", ""},
-		{"a project that does not exist", projectPolicy("nope-read", "nope", "web-npm"), errs.CodeUnknownProject, "/project"},
-		{"R-AUTHZ-004 a key of no repository of the project", projectPolicy("web-out", "web", "npm-internal"), errs.CodeUnknownRepository, "/resources/repositories/0"},
-		{"R-AUTHZ-004 a key another project has", projectPolicy("web-shop", "web", "shop-npm"), errs.CodeUnknownRepository, "/resources/repositories/0"},
-		{"R-AUTHZ-004 a key that exists nowhere", projectPolicy("web-none", "web", "no-such-repo"), errs.CodeUnknownRepository, "/resources/repositories/0"},
-		{"R-AUTHZ-004 a selector with a slash names another project and is refused", projectPolicy("web-q", "web", "shop/shop-npm"), errs.CodeInvalidPattern, "/resources/repositories/0"},
-		{"R-AUTHZ-004 its own project qualified is refused too", projectPolicy("web-q", "web", "web/web-npm"), errs.CodeInvalidPattern, "/resources/repositories/0"},
+		{"a project that does not exist", projectPolicy("nope-read", "nope", "web-npm"), errs.ReasonUnknown.String(), "/project"},
+		{"R-AUTHZ-004 a key of no repository of the project", projectPolicy("web-out", "web", "npm-internal"), errs.ReasonUnknown.String(), "/resources/repositories/0"},
+		{"R-AUTHZ-004 a key another project has", projectPolicy("web-shop", "web", "shop-npm"), errs.ReasonUnknown.String(), "/resources/repositories/0"},
+		{"R-AUTHZ-004 a key that exists nowhere", projectPolicy("web-none", "web", "no-such-repo"), errs.ReasonUnknown.String(), "/resources/repositories/0"},
+		{"R-AUTHZ-004 a selector with a slash names another project and is refused", projectPolicy("web-q", "web", "shop/shop-npm"), errs.ReasonPattern.String(), "/resources/repositories/0"},
+		{"R-AUTHZ-004 its own project qualified is refused too", projectPolicy("web-q", "web", "web/web-npm"), errs.ReasonPattern.String(), "/resources/repositories/0"},
 		{"R-AUTHZ-004 a class of the project", projectPolicy("web-c", "web", "@any-local:npm"), "", ""},
 		{"a CI mapping never holds manage", projectPolicy("web-ci", "web", "web-npm", Entry{"ci:gitlab-internal/acme-publish", []string{"manage"}}), errs.CodeActionNotAllowed, "/entries/0/actions"},
 		{"a CI mapping may deploy", projectPolicy("web-ci", "web", "web-npm", Entry{"ci:gitlab-internal/acme-publish", []string{"deploy"}}), "", ""},
 		{"a service account of the project", projectPolicy("web-bot", "web", "web-npm", Entry{"sa:web-bot", []string{"deploy"}}), "", ""},
 		{"a global service account", projectPolicy("web-ci-bot", "web", "web-npm", Entry{"sa:ci-bot", []string{"deploy"}}), "", ""},
-		{"a service account of another project", projectPolicy("web-shopbot", "web", "web-npm", Entry{"sa:shop-bot", []string{"deploy"}}), errs.CodePrincipalOutsideProject, "/entries/0/principal"},
-		{"a global policy naming a project service account", global(projectPolicy("p", "web", "it/npm-internal", Entry{"sa:web-bot", []string{"read"}})), errs.CodePrincipalOutsideProject, "/entries/0/principal"},
+		{"a service account of another project", projectPolicy("web-shopbot", "web", "web-npm", Entry{"sa:shop-bot", []string{"deploy"}}), errs.ReasonOutsideProject.String(), "/entries/0/principal"},
+		{"a global policy naming a project service account", global(projectPolicy("p", "web", "it/npm-internal", Entry{"sa:web-bot", []string{"read"}})), errs.ReasonOutsideProject.String(), "/entries/0/principal"},
 		{"a global policy may name a global service account", global(projectPolicy("p", "web", "it/npm-internal", Entry{"sa:ci-bot", []string{"read"}})), "", ""},
-		{"the stored name of a project policy carries its project", PolicyInput{Name: "read", Project: ptr("web"), Resources: Resources{Repositories: []string{"web-npm"}}}, "invalid_name", "/name"},
-		{"and no other project", PolicyInput{Name: "shop/read", Project: ptr("web"), Resources: Resources{Repositories: []string{"web-npm"}}}, "invalid_name", "/name"},
-		{"the name within the project follows the name rule", projectPolicy("Read", "web", "web-npm"), "invalid_name", "/name"},
+		{"the stored name of a project policy carries its project", PolicyInput{Name: "read", Project: ptr("web"), Resources: Resources{Repositories: []string{"web-npm"}}}, errs.ReasonName.String(), "/name"},
+		{"and no other project", PolicyInput{Name: "shop/read", Project: ptr("web"), Resources: Resources{Repositories: []string{"web-npm"}}}, errs.ReasonName.String(), "/name"},
+		{"the name within the project follows the name rule", projectPolicy("Read", "web", "web-npm"), errs.ReasonName.String(), "/name"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p, _ := firstProblem(t, s, tc.in)
-			if p.Code != tc.code || (tc.ptr != "" && p.Pointer != tc.ptr) {
+			if p.Rule() != tc.code || (tc.ptr != "" && p.Pointer != tc.ptr) {
 				t.Fatalf("problem = %+v, want %q at %s", p, tc.code, tc.ptr)
 			}
 		})
@@ -426,7 +426,7 @@ func TestR_AUTHZ_026_ProjectServiceAccountTakesNoRole(t *testing.T) {
 			continue
 		}
 		ee, ok := errs.As(err)
-		if !ok || len(ee.Fields) == 0 || ee.Fields[0].Code != code || ee.Status() != 422 {
+		if !ok || len(ee.Fields) == 0 || ee.Fields[0].Rule() != code || ee.Status() != 422 {
 			t.Errorf("%s: %v", ref, err)
 		}
 	}

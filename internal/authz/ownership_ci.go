@@ -36,7 +36,7 @@ func ciIssuerID(ctx context.Context, qs *q.Queries, p CIRepository) (string, err
 		return "", err
 	}
 	if len(ids) == 0 {
-		return "", problemError([]ProblemField{field("/owner", errs.CodeUnknownPrincipal, fmt.Sprintf("No CI issuer %s exists.", p.Issuer))})
+		return "", problemError([]ProblemField{field("/owner", errs.ReasonUnknown, fmt.Sprintf("No CI issuer %s exists.", p.Issuer))})
 	}
 	return ids[0], nil
 }

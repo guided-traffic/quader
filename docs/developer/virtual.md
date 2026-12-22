@@ -186,7 +186,7 @@ R-REPO-071, R-REPO-072). What that changes here:
 
 | Step | What a member of `upstream` gets | Where |
 |---|---|---|
-| Document rules | `upstream/<key>` is a member and a pin member; any other qualified name, the own project's included, is `invalid_member`; a key of the own project beside `upstream/<the same key>` is `invalid_member` (Q-REPO-401); a deploy target is a bare key | `validateVirtual`, `upstreamMemberKey` |
+| Document rules | `upstream/<key>` is a member and a pin member; any other qualified name, the own project's included, is `key`; a key of the own project beside `upstream/<the same key>` is `duplicate` (Q-REPO-401); a deploy target is a bare key | `validateVirtual`, `upstreamMemberKey` |
 | Rows | `LockRepositoriesByKeys` locks the members of both projects `FOR SHARE` in one statement, in id order, and reads the row of `upstream_repository` beside each member of `upstream` | `resolveVirtual` |
 | Validation | a preset repository of the format that is not retired (a retired one the stored document lists stays); a system repository is "used by Quader only"; one that is not active is accepted with `member_inactive`, whose detail names it and its state | `checkMember` |
 | Route | a placeholder (`Repository.Placeholder`: a preset repository of `upstream` that is not `active`) is dropped as `disabled`, and a system repository named by a row anyway too; a placeholder that steps 2 and 3 would have kept had it been active (its patterns, the pin rule, the claims) is listed in `Route.Placeholders` | `routeOf`, `takesNoPart` |

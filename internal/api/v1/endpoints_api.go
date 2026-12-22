@@ -448,9 +448,8 @@ func (s *Server) ReplaceExposureRule(w http.ResponseWriter, r *http.Request, end
 		err = DecodeJSON(w, r, &doc, int64(s.o.API.Config.MaxRequestBodyBytes))
 	}
 	if err == nil && doc.Name != "" && doc.Name != name {
-		err = errs.E(errs.Invalid, errs.CodeValidation, "An immutable member was changed.", errs.WithFields(errs.FieldError{
-			Pointer: "/name", Code: "immutable", Detail: "the name of a rule is fixed at creation",
-		}))
+		err = errs.E(errs.Invalid, errs.CodeValidation, "An immutable member was changed.",
+			errs.WithFields(errs.InvalidValue("/name", errs.ReasonFixedValue, "the name of a rule is fixed at creation")))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -582,10 +581,10 @@ func (s *Server) CheckExposure(w http.ResponseWriter, r *http.Request, endpoint 
 			fields = append(fields, errs.Required("/repository", "names the repository to check"))
 		}
 		if len(in.Versions) > maxCheckItems {
-			fields = append(fields, errs.FieldError{Pointer: "/versions", Code: "max_items", Detail: fmt.Sprintf("at most %d", maxCheckItems)})
+			fields = append(fields, errs.AtMost("/versions", maxCheckItems, errs.UnitEntries))
 		}
 		if len(in.Paths) > maxCheckItems {
-			fields = append(fields, errs.FieldError{Pointer: "/paths", Code: "max_items", Detail: fmt.Sprintf("at most %d", maxCheckItems)})
+			fields = append(fields, errs.AtMost("/paths", maxCheckItems, errs.UnitEntries))
 		}
 		if len(fields) > 0 {
 			err = errs.E(errs.Invalid, errs.CodeValidation, "The check is invalid.", errs.WithFields(fields...))

@@ -21,7 +21,7 @@ func fieldsOf(t *testing.T, err error) map[string]string {
 	}
 	out := map[string]string{}
 	for _, f := range e.Fields {
-		out[f.Pointer] = f.Code
+		out[f.Pointer] = f.Rule()
 	}
 	return out
 }
@@ -47,7 +47,7 @@ func TestR_AUTHZ_026_ValidationOfTheFields(t *testing.T) {
 	t.Run("R-AUTHZ-026 the key is checked on create only", func(t *testing.T) {
 		bad := ok
 		bad.Key = "Web"
-		if got := fieldsOf(t, problems(bad, true)); got["/key"] != "invalid_key" {
+		if got := fieldsOf(t, problems(bad, true)); got["/key"] != "key" {
 			t.Errorf("create: %v", got)
 		}
 		if err := problems(bad, false); err != nil {
@@ -58,7 +58,7 @@ func TestR_AUTHZ_026_ValidationOfTheFields(t *testing.T) {
 		for _, name := range []string{"", "   ", strings.Repeat("x", 129)} {
 			in := ok
 			in.DisplayName = name
-			if got := fieldsOf(t, problems(in, true)); got["/displayName"] != "invalid_display_name" {
+			if got := fieldsOf(t, problems(in, true)); got["/displayName"] != "out_of_range" {
 				t.Errorf("%d characters: %v", len(name), got)
 			}
 		}
@@ -71,14 +71,14 @@ func TestR_AUTHZ_026_ValidationOfTheFields(t *testing.T) {
 	t.Run("R-AUTHZ-026 the display name holds no bidirectional control", func(t *testing.T) {
 		in := ok
 		in.DisplayName = "Web \u202emroftalp"
-		if got := fieldsOf(t, problems(in, true)); got["/displayName"] != "invalid_display_name" {
+		if got := fieldsOf(t, problems(in, true)); got["/displayName"] != "plain_text" {
 			t.Errorf("%v", got)
 		}
 	})
 	t.Run("R-AUTHZ-026 the description has at most 1024 characters", func(t *testing.T) {
 		in := ok
 		in.Description = strings.Repeat("x", 1025)
-		if got := fieldsOf(t, problems(in, true)); got["/description"] != "invalid_description" {
+		if got := fieldsOf(t, problems(in, true)); got["/description"] != "out_of_range" {
 			t.Errorf("%v", got)
 		}
 		in.Description = strings.Repeat("x", 1024)
@@ -95,7 +95,7 @@ func TestR_AUTHZ_026_ValidationOfTheFields(t *testing.T) {
 }
 
 // TestR_AUTHZ_026_MemberReferences: a member is a user or a group (Q-AUTHZ-207); every other kind of principal
-// answers 422 principal_not_allowed (Q-AUTHZ-215), a reference that does not parse 422 validation_failed.
+// answers 422 at /principalRef with the reason not_a_member (Q-AUTHZ-215), a reference that does not parse 422 validation_failed.
 func TestR_AUTHZ_026_MemberReferences(t *testing.T) {
 	kind, name, err := parseMemberRef("group:web-leads")
 	if err != nil || kind != KindGroup || name != "web-leads" {
@@ -107,14 +107,14 @@ func TestR_AUTHZ_026_MemberReferences(t *testing.T) {
 	}
 	for _, ref := range []string{"sa:web/partner", "sa:ci-bot", "ci:gitlab/main", "ci:gitlab/web/release", "anonymous", "authenticated", "bastion:partners"} {
 		_, _, err := parseMemberRef(ref)
-		if got := fieldsOf(t, err); got["/principalRef"] != errs.CodePrincipalNotAllowed {
+		if got := fieldsOf(t, err); got["/principalRef"] != errs.ReasonNotAMember.String() {
 			t.Errorf("%s is no member kind: %v", ref, err)
 		}
 	}
 	for _, ref := range []string{"", "alice", "user:", "robot:x"} {
 		if _, _, err := parseMemberRef(ref); err == nil {
 			t.Errorf("%q is malformed", ref)
-		} else if got := fieldsOf(t, err); got["/principalRef"] != "invalid_principal" {
+		} else if got := fieldsOf(t, err); got["/principalRef"] != errs.ReasonPrincipal.String() {
 			t.Errorf("%q: %v", ref, got)
 		}
 	}
@@ -128,7 +128,7 @@ func TestR_AUTHZ_026_RolesOfAMember(t *testing.T) {
 			t.Errorf("%s: %v", r, err)
 		}
 	}
-	if got := fieldsOf(t, validRole(authz.ProjectRoleNone)); got["/role"] != "invalid_role" {
+	if got := fieldsOf(t, validRole(authz.ProjectRoleNone)); got["/role"] != errs.FieldNotOneOf.String() {
 		t.Errorf("no role: %v", got)
 	}
 	s := &service{}
@@ -145,7 +145,7 @@ func TestR_AUTHZ_026_LookupBounds(t *testing.T) {
 	for _, prefix := range []string{"", "a", "ä", " a "} {
 		if _, err := s.LookupPrincipals(ctx, Lookup{Prefix: prefix}); err == nil {
 			t.Errorf("a prefix of %q was accepted", prefix)
-		} else if got := fieldsOf(t, err); got["/q"] != "prefix_too_short" {
+		} else if got := fieldsOf(t, err); got["/q"] != errs.FieldOutOfRange.String() {
 			t.Errorf("%q: %v", prefix, got)
 		}
 	}
@@ -400,11 +400,11 @@ func TestR_AUTHZ_026_EmptyProject(t *testing.T) {
 	}
 }
 
-// TestR_BAS_004_ABastionIsNoProjectMember: bastion:<name> as a member answers 422 principal_not_allowed, as no
+// TestR_BAS_004_ABastionIsNoProjectMember: bastion:<name> as a member answers 422 with the reason not_a_member, as no
 // Bastion registration holds a role, a grant or a membership.
 func TestR_BAS_004_ABastionIsNoProjectMember(t *testing.T) {
 	_, _, err := parseMemberRef("bastion:partners")
-	if got := fieldsOf(t, err); got["/principalRef"] != errs.CodePrincipalNotAllowed {
-		t.Fatalf("parseMemberRef = %v, want 422 principal_not_allowed", err)
+	if got := fieldsOf(t, err); got["/principalRef"] != errs.ReasonNotAMember.String() {
+		t.Fatalf("parseMemberRef = %v, want 422 not_a_member", err)
 	}
 }

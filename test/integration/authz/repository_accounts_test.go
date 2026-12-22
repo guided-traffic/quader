@@ -48,18 +48,18 @@ func TestR_AUTHZ_039_ARepositoryAccountHoldsItsActionsAndIsNamedByNoPolicy(t *te
 			Name: "g-release", Resources: authz.Resources{Repositories: []string{"web/web-files"}},
 			Entries: []authz.Entry{{Principal: "sa:web/web-npm/release", Actions: []string{"read"}}},
 		})
-		problem(t, err, 422, errs.CodePrincipalOutsideRepository)
+		problem(t, err, 422, errs.ReasonOutsideRepository.String())
 	})
 	t.Run("its own project's policy naming it is refused", func(t *testing.T) {
 		_, _, err := p.a.svc.Create(ctx, p.root, authz.PolicyInput{
 			Name: "web/release", Project: &web, Resources: authz.Resources{Repositories: []string{"web-files"}},
 			Entries: []authz.Entry{{Principal: "sa:web/web-npm/release", Actions: []string{"read"}}},
 		})
-		problem(t, err, 422, errs.CodePrincipalOutsideRepository)
+		problem(t, err, 422, errs.ReasonOutsideRepository.String())
 	})
 	t.Run("a system role is not bound to it", func(t *testing.T) {
 		_, _, err := p.a.svc.BindRole(ctx, p.root, authz.RoleAuditor, "sa:web/web-npm/release")
-		problem(t, err, 422, errs.CodeRoleNotAllowed)
+		problem(t, err, 422, errs.ReasonRoleNotAllowed.String())
 	})
 	t.Run("the database refuses it as the principal of a role binding", func(t *testing.T) {
 		p.mu.Lock()

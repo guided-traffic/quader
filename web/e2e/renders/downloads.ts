@@ -709,7 +709,7 @@ export async function* syncEditWalk(p: Page): AsyncGenerator<string> {
     const body = route.request().postDataJSON() as Schema<'RemoteDownloadRequest'>;
     if (body.fromVersion !== 'latest') return answer<'RemoteDownloadPreview'>(route, editPreview(body));
     const detail = 'fromVersion "latest" is no version the format npm orders: a range is bounded by versions, not by a tag such as latest or by a range expression.';
-    const errors = [{ pointer: '/fromVersion', code: 'invalid_version', detail }];
+    const errors = [{ pointer: '/fromVersion', code: 'invalid_value' as const, reason: 'version' as const, detail }];
     return problem(route, { type: '/api/v1/problems/invalid_version', title: 'Invalid version', status: 422, code: 'invalid_version', detail, requestId: '7f3c9a2e41d84b619c0ea5d2f1e8b7c4', errors });
   });
   await p.route(syncUrl, (route) => {

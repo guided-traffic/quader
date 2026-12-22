@@ -10,6 +10,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { newIdempotencyKey } from '../../api/client';
 import { ApiError } from '../../api/problem';
+import { describeProblem } from '../../core/http/problem-messages';
 import { RepositoriesApi, Repository, isConsumerView, repoRef } from '../../api/repositories-api';
 import { ConnectionTestRun, NO_RUN, finishedRun } from '../../api/connection-test';
 import {
@@ -87,7 +88,7 @@ function script(text: string): WrittenCommand {
 
 /** The answer carries the problem of a stored account whose hosts the write would move (R-REPO-069). */
 function needsAccount(e: ApiError): boolean {
-  return e.code === 'secret_value_required' || [...e.refusedFields.values()].some((f) => f.code === 'secret_value_required');
+  return e.code === 'secret_value_required' || [...e.refusedFields.values()].some((f) => f.reason === 'value_needed');
 }
 
 /**
@@ -593,7 +594,7 @@ export class UpstreamRegistry {
       select.value = r.visibility;
       const error = asApiError(e);
       if (error.code === 'public_not_allowed' || error.code === 'visibility_level_restricted') {
-        this.levelError.set(error.problem?.detail ?? error.message);
+        this.levelError.set(describeProblem(error).text);
       } else {
         this.stateError.set(error);
       }
@@ -635,7 +636,7 @@ export class UpstreamRegistry {
     } catch (e) {
       const error = asApiError(e);
       if (error.code === 'public_not_allowed' || error.code === 'visibility_level_restricted') {
-        this.levelError.set(error.problem?.detail ?? error.message);
+        this.levelError.set(describeProblem(error).text);
       } else {
         this.stateError.set(error);
       }

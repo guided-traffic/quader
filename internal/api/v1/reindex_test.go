@@ -222,8 +222,8 @@ func TestR_REPO_016_AReindexRefusesABodyThatAsksForAnything(t *testing.T) {
 			}
 			m := problem(t, w, c.status, c.code)
 			if fields, _ := m["errors"].([]any); c.pointer != "" && (len(fields) != 1 ||
-				fields[0].(map[string]any)["pointer"] != c.pointer || fields[0].(map[string]any)["code"] != "unknown") {
-				t.Errorf("errors %v, want one unknown at %s", fields, c.pointer)
+				fields[0].(map[string]any)["pointer"] != c.pointer || fields[0].(map[string]any)["reason"] != "unknown_member") {
+				t.Errorf("errors %v, want one unknown_member at %s", fields, c.pointer)
 			}
 			if len(npm.asked) != asked {
 				t.Errorf("the refusal queued a reindex")

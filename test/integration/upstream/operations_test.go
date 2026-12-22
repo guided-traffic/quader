@@ -274,8 +274,8 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		wantStatus(t, f.do(f.admin, "PUT", items+"/docker-hub/address", map[string]any{"url": "https://mirror.example.com/"}), 428, "precondition_required")
 		wantStatus(t, f.do(f.admin, "PUT", items+"/docker-hub/address", map[string]any{"url": "https://mirror.example.com/"}, "If-Match", `"1"`), 412, "")
 		refused := f.do(f.admin, "PUT", items+"/docker-hub/address", map[string]any{"url": "https://mirror.example.com/"}, "If-Match", tag)
-		wantStatus(t, refused, 422, "secret_value_required")
-		if !hasField(t, refused, "/account/password", "secret_value_required") {
+		wantStatus(t, refused, 422, "value_needed")
+		if !hasField(t, refused, "/account/password", "value_needed") {
 			t.Errorf("errors %s", refused.Body)
 		}
 		ok := f.do(f.admin, "PUT", items+"/docker-hub/address", map[string]any{"url": "https://mirror.example.com/", "account": nil}, "If-Match", tag)
@@ -290,13 +290,13 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		if addr["overridden"] != false || addr["url"] != "https://registry-1.docker.io/" {
 			t.Fatalf("%v", addr)
 		}
-		wantStatus(t, f.do(f.admin, "PUT", items+"/npmjs/address", map[string]any{"upstreamKeys": "x"}, "If-Match", "*"), 422, "not_applicable")
+		wantStatus(t, f.do(f.admin, "PUT", items+"/npmjs/address", map[string]any{"upstreamKeys": "x"}, "If-Match", "*"), 422, "not_for_kind")
 	})
 	t.Run("R-REPO-069 an account is stored without its secret and removed; a reference is refused", func(t *testing.T) {
 		f := f.at(t)
 		// Q-REPO-487: an account from a file is the configuration's (R-REPO-077), so the operation takes a value only.
 		ref := f.do(f.admin, "PUT", items+"/quay/account", map[string]any{"authMode": "basic", "username": "robot", "password": map[string]any{"secretRef": map[string]any{"file": "quay.io/robot"}}}, "If-Match", "*")
-		if !hasField(t, ref, "/password/secretRef", "secret_value_required") {
+		if !hasField(t, ref, "/password/secretRef", "value_needed") {
 			t.Fatalf("a reference: %d %s", ref.Status, ref.Body)
 		}
 		set := f.do(f.admin, "PUT", items+"/quay/account", map[string]any{"authMode": "basic", "username": "robot", "password": map[string]any{"value": "dummy-quay-3c"}}, "If-Match", "*")
@@ -305,7 +305,7 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		if acct["authMode"] != "basic" || acct["username"] != "robot" || fmt.Sprint(acct["password"]) != "map[set:true]" || acct["source"] != "api" {
 			t.Fatalf("%v", acct)
 		}
-		wantStatus(t, f.do(f.admin, "PUT", items+"/quay/account", map[string]any{"authMode": "basic", "password": map[string]any{"set": false}}, "If-Match", "*"), 422, "invalid_secret")
+		wantStatus(t, f.do(f.admin, "PUT", items+"/quay/account", map[string]any{"authMode": "basic", "password": map[string]any{"set": false}}, "If-Match", "*"), 422, "secret")
 		gone := f.do(f.admin, "DELETE", items+"/quay/account", nil, "If-Match", set.Header.Get("ETag"))
 		wantStatus(t, gone, 200, "")
 		if gone.JSON(t)["account"].(map[string]any)["authMode"] != "none" {

@@ -63,8 +63,8 @@ export async function* derivedNew(page: Page): AsyncGenerator<string> {
           code: 'validation_failed',
           detail: 'The mapping is not valid.',
           errors: [
-            { pointer: '/grants/triggeringUser/loginProvider', code: 'login_provider_issuer_mismatch', detail: 'the login provider ui-dev has another issuer' },
-            { pointer: '/grants/groupsFromClaim/allowed/0', code: 'claim_groups_allowed_unanchored', detail: 'the pattern has no fixed part' },
+            { pointer: '/grants/triggeringUser/loginProvider', code: 'invalid_value', reason: 'refused', problem: 'login_provider_issuer_mismatch', detail: 'the login provider ui-dev has another issuer' },
+            { pointer: '/grants/groupsFromClaim/allowed/0', code: 'invalid_value', reason: 'refused', problem: 'claim_groups_allowed_unanchored', detail: 'the pattern has no fixed part' },
           ],
         })
       : route.fallback(),

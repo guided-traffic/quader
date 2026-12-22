@@ -41,7 +41,7 @@ func checkClientCertificate(ctx context.Context, qs *q.Queries, v *validation, d
 		return err
 	}
 	if len(rows) == 0 {
-		v.add("/remote/clientCertificate", codeUnknownReference, "no client certificate is named "+quoteName(name)+": an administrator stores it under Settings › Client certificates")
+		v.add("/remote/clientCertificate", errs.ReasonUnknown, "no client certificate is named "+quoteName(name)+": an administrator stores it under Settings › Client certificates")
 		return nil
 	}
 	u, err := url.Parse(s.URL)
@@ -49,7 +49,7 @@ func checkClientCertificate(ctx context.Context, qs *q.Queries, v *validation, d
 		return nil //nolint:nilerr // a url that does not read is refused by its validation
 	}
 	if hosts := rows[0].Hosts; !outbound.HostIn(hosts, u.Hostname()) {
-		v.add("/remote/clientCertificate", errs.CodeCertificateHostRefused, "the client certificate "+quoteName(name)+" is presented only to "+
+		v.named(errs.CodeCertificateHostRefused, "/remote/clientCertificate", errs.ReasonCertificateHost, "the client certificate "+quoteName(name)+" is presented only to "+
 			strings.Join(hosts, ", ")+"; the upstream host "+u.Hostname()+" is none of them")
 	}
 	return nil
@@ -73,7 +73,7 @@ func checkOutboundProxy(ctx context.Context, qs *q.Queries, v *validation, d *Do
 		return err
 	}
 	if len(rows) == 0 {
-		v.add("/remote/outboundProxy/name", codeUnknownReference, "no outbound proxy is named "+quoteName(name)+": an administrator defines it under Settings › Outbound proxies")
+		v.add("/remote/outboundProxy/name", errs.ReasonUnknown, "no outbound proxy is named "+quoteName(name)+": an administrator defines it under Settings › Outbound proxies")
 	}
 	return nil
 }

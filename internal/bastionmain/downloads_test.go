@@ -268,7 +268,7 @@ func TestR_LIM_045_AUsageCountNoBucketCanHoldRefusesTheBatch(t *testing.T) {
 		in := NewIntake(IntakeOptions{MaxBatch: 3, MaxAge: time.Hour, Now: func() time.Time { return now }, Usage: UsageOptions{Sink: sink}})
 		_, err := in.Accept(context.Background(), recogn, iface.DownloadsRequest{Usage: tc.usage})
 		e, ok := errs.As(err)
-		if !ok || e.Kind != errs.Invalid || len(e.Fields) != 1 || e.Fields[0].Pointer != tc.pointer || e.Fields[0].Code != "too_large" || len(*sink) != 0 {
+		if !ok || e.Kind != errs.Invalid || len(e.Fields) != 1 || e.Fields[0].Pointer != tc.pointer || e.Fields[0].Rule() != errs.FieldOutOfRange.String() || len(*sink) != 0 {
 			t.Fatalf("%s: error %v, %d rows stored", tc.pointer, err, len(*sink))
 		}
 	}

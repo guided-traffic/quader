@@ -82,7 +82,7 @@ func codeOf(t *testing.T, err error) string {
 	if len(e.Fields) == 0 {
 		return e.Code
 	}
-	return e.Code + " " + e.Fields[0].Pointer + " " + e.Fields[0].Code
+	return e.Code + " " + e.Fields[0].Pointer + " " + e.Fields[0].Rule()
 }
 
 // TestR_REPO_034_AnUploadIsAChainAndItsUnencryptedKey: the three key forms are read, the chain keeps its order without the key, the
@@ -140,17 +140,17 @@ func TestR_REPO_034_AnUploadIsAChainAndItsUnencryptedKey(t *testing.T) {
 		eleven.WriteString(ca.certPEM())
 	}
 	refused := []struct{ name, bundle, want string }{
-		{"a PKCS #8 key with a password", leafEC.certPEM() + encrypted, "encrypted_key_unsupported /pem/value encrypted_key_unsupported"},
-		{"a traditional key with a password", leafRSA.certPEM() + legacy, "encrypted_key_unsupported /pem/value encrypted_key_unsupported"},
-		{"the key of another certificate", leafEC.certPEM() + pkcs1, "key_mismatch /pem/value key_mismatch"},
-		{"the CA first", ca.certPEM() + leafEC.certPEM() + pkcs8(t, leafEC.key), "key_mismatch /pem/value key_mismatch"},
+		{"a PKCS #8 key with a password", leafEC.certPEM() + encrypted, "encrypted_key_unsupported /pem/value encrypted_key"},
+		{"a traditional key with a password", leafRSA.certPEM() + legacy, "encrypted_key_unsupported /pem/value encrypted_key"},
+		{"the key of another certificate", leafEC.certPEM() + pkcs1, "key_mismatch /pem/value signing_key_mismatch"},
+		{"the CA first", ca.certPEM() + leafEC.certPEM() + pkcs8(t, leafEC.key), "key_mismatch /pem/value signing_key_mismatch"},
 		{"no certificate", pkcs8(t, leafEC.key), "validation_failed /pem/value invalid_certificate"},
 		{"no key", leafEC.certPEM(), "validation_failed /pem/value invalid_certificate"},
 		{"two keys", leafEC.certPEM() + pkcs8(t, leafEC.key) + sec1, "validation_failed /pem/value invalid_certificate"},
 		{"more certificates than a chain", eleven.String() + pkcs8(t, ca.key), "validation_failed /pem/value invalid_certificate"},
 		{"another PEM block", leafEC.certPEM() + pkcs8(t, leafEC.key) + "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n", "validation_failed /pem/value invalid_certificate"},
 		{"not PEM at all", "hello", "validation_failed /pem/value invalid_certificate"},
-		{"more than the bound", leafEC.certPEM() + pkcs8(t, leafEC.key) + strings.Repeat("#", MaxPEMBytes), "validation_failed /pem/value invalid_certificate"},
+		{"more than the bound", leafEC.certPEM() + pkcs8(t, leafEC.key) + strings.Repeat("#", MaxPEMBytes), "validation_failed /pem/value out_of_range"},
 	}
 	for _, c := range refused {
 		_, err := ParseBundle([]byte(c.bundle), "/pem/value")
@@ -187,16 +187,16 @@ func TestR_REPO_034_ACertificateNamesTheHostsItGoesTo(t *testing.T) {
 		code    string
 	}{
 		"none":            {nil, "/hosts", "required"},
-		"too many":        {many, "/hosts", "too_many"},
-		"a port":          {[]string{"registry.partner.example:8443"}, "/hosts/0", "invalid_pattern"},
-		"a path":          {[]string{"ok.example", "registry.partner.example/v2"}, "/hosts/1", "invalid_pattern"},
-		"a broken class":  {[]string{"[a-.example"}, "/hosts/0", "invalid_pattern"},
-		"an empty string": {[]string{" "}, "/hosts/0", "invalid_pattern"},
+		"too many":        {many, "/hosts", "out_of_range"},
+		"a port":          {[]string{"registry.partner.example:8443"}, "/hosts/0", "host"},
+		"a path":          {[]string{"ok.example", "registry.partner.example/v2"}, "/hosts/1", "host"},
+		"a broken class":  {[]string{"[a-.example"}, "/hosts/0", "host"},
+		"an empty string": {[]string{" "}, "/hosts/0", "host"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := checkHosts(tc.in)
 			var e *errs.Error
-			if !errors.As(err, &e) || len(e.Fields) == 0 || e.Fields[0].Pointer != tc.pointer || e.Fields[0].Code != tc.code {
+			if !errors.As(err, &e) || len(e.Fields) == 0 || e.Fields[0].Pointer != tc.pointer || e.Fields[0].Rule() != tc.code {
 				t.Fatalf("got %v", err)
 			}
 		})

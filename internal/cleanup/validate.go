@@ -86,9 +86,9 @@ func Warnings(r Rule, repo repository.Repository) []Warning {
 	return nil
 }
 
-// fieldErr builds one violation.
-func fieldErr(pointer, code, detail string) errs.FieldError {
-	return errs.FieldError{Pointer: pointer, Code: code, Detail: detail}
+// fieldErr builds one violation of invalid_value: the value breaks the rule reason names, detail says how in English.
+func fieldErr(pointer string, reason errs.Reason, detail string) errs.FieldError {
+	return errs.InvalidValue(pointer, reason, detail)
 }
 
 // normalize fills the defaults of an input.
@@ -127,14 +127,14 @@ func validate(in Input, t Target, formats Formats, now time.Time, minInterval ti
 	var fe []errs.FieldError
 	add := func(f errs.FieldError) { fe = append(fe, f) }
 	if !keyPattern.MatchString(in.Key) {
-		add(fieldErr("/key", "invalid", "A key has 3 to 64 letters, digits, '_' and '-'."))
+		add(fieldErr("/key", errs.ReasonRuleKey, "A key has 3 to 64 letters, digits, '_' and '-'."))
 	} else if t.Instance() && in.Key == ReservedKey {
 		return in, errs.E(errs.Unprocessable, errs.CodeReservedName, "The key "+strconv.Quote(ReservedKey)+" is reserved: POST /api/v1/cleanup-rules/disable-all sits where its rule would.")
 	} else if in.Key == PreviewKey {
 		return in, errs.E(errs.Unprocessable, errs.CodeReservedName, "The key "+strconv.Quote(PreviewKey)+" is reserved: POST …/cleanup-rules/preview sits where its rule would.")
 	}
 	if len([]rune(in.Description)) > 256 {
-		add(fieldErr("/description", "invalid", "A description has at most 256 characters."))
+		add(errs.AtMost("/description", 256, errs.UnitCharacters))
 	}
 	switch in.Lifetime {
 	case Permanent:
@@ -145,15 +145,15 @@ func validate(in Input, t Target, formats Formats, now time.Time, minInterval ti
 		}
 	case Once:
 		if in.Schedule != "" {
-			add(fieldErr("/schedule", "not_applicable", "A one-time rule has no schedule; it runs at runAt, or at once without it."))
+			add(fieldErr("/schedule", errs.ReasonNotForKind, "A one-time rule has no schedule; it runs at runAt, or at once without it."))
 		}
 	default:
-		add(fieldErr("/lifetime", "invalid", "The lifetime is once or permanent."))
+		add(errs.NotOneOf("/lifetime", Once, Permanent))
 	}
 	switch in.Action {
 	case ActionDelete, ActionSchedule:
 	default:
-		add(fieldErr("/action", "invalid", "The action is delete or schedule."))
+		add(errs.NotOneOf("/action", ActionDelete, ActionSchedule))
 	}
 	if in.Action == ActionSchedule {
 		fe = append(fe, checkExecute(in)...)
@@ -168,14 +168,14 @@ func validate(in Input, t Target, formats Formats, now time.Time, minInterval ti
 	modules := !t.Instance() && formats.Known(t.Repo.Format) && formats.For(t.Repo.Format).Modules(t.Repo) != nil
 	fe = append(fe, checkConditions(in.Spec, sc.formats, formats, modules)...)
 	if _, err := compile(in.Spec); err != nil {
-		add(fieldErr("/spec", errs.CodeInvalidPattern, err.Error()))
+		add(fieldErr("/spec", errs.ReasonPattern, err.Error()))
 	}
 	for _, d := range []struct {
 		p   Patterns
 		ptr string
 	}{{in.Spec.Packages, "/spec/packages"}, {in.Spec.Versions, "/spec/versions"}, {in.Spec.Paths, "/spec/paths"}} {
 		if len(d.p.Include) > maxPatterns || len(d.p.Exclude) > maxPatterns {
-			add(fieldErr(d.ptr, "invalid", fmt.Sprintf("A list holds at most %d patterns.", maxPatterns)))
+			add(errs.AtMost(d.ptr, maxPatterns, errs.UnitEntries))
 		}
 	}
 	if len(fe) > 0 {
@@ -188,11 +188,11 @@ func validate(in Input, t Target, formats Formats, now time.Time, minInterval ti
 func checkSchedule(expr string, now time.Time, minInterval time.Duration) (errs.FieldError, bool) {
 	s, err := jobs.ParseScheduleAt(expr, now)
 	if err != nil {
-		return fieldErr("/schedule", errs.CodeInvalidSchedule, err.Error()), false
+		return fieldErr("/schedule", errs.ReasonCron, err.Error()), false
 	}
 	prev, ok := s.Next(now)
 	if !ok {
-		return fieldErr("/schedule", errs.CodeInvalidSchedule, "The schedule never fires."), false
+		return fieldErr("/schedule", errs.ReasonCron, "The schedule never fires."), false
 	}
 	end := now.Add(scheduleHorizon)
 	for prev.Before(end) {
@@ -201,7 +201,7 @@ func checkSchedule(expr string, now time.Time, minInterval time.Duration) (errs.
 			break
 		}
 		if next.Sub(prev) < minInterval {
-			return fieldErr("/schedule", errs.CodeScheduleTooFrequent, fmt.Sprintf(
+			return fieldErr("/schedule", errs.ReasonTooFrequent, fmt.Sprintf(
 				"The schedule runs at %s and again at %s; runs of a cleanup rule lie at least %s apart (cleanup.min_schedule_interval).",
 				prev.UTC().Format(time.RFC3339), next.UTC().Format(time.RFC3339), minInterval)), false
 		}
@@ -216,32 +216,32 @@ func checkExecute(in Input) []errs.FieldError {
 	switch in.Execute.Mode {
 	case ExecuteButton:
 		if in.Execute.At != nil || in.Execute.AfterDays != 0 {
-			fe = append(fe, fieldErr("/execute", "not_applicable", "Marks executed by the button have no time."))
+			fe = append(fe, fieldErr("/execute", errs.ReasonNotForKind, "Marks executed by the button have no time."))
 		}
 	case ExecuteAt:
 		switch {
 		case in.Lifetime != Once:
-			fe = append(fe, fieldErr("/execute/mode", "not_applicable", "A permanent rule marks again on every run; its marks are executed by the button or days after marking (afterDays)."))
+			fe = append(fe, fieldErr("/execute/mode", errs.ReasonNotForKind, "A permanent rule marks again on every run; its marks are executed by the button or days after marking (afterDays)."))
 		case in.Execute.At == nil:
 			fe = append(fe, errs.Required("/execute/at", "The time the marks are executed is required."))
 		case in.RunAt != nil && !in.Execute.At.After(*in.RunAt):
-			fe = append(fe, fieldErr("/execute/at", "invalid", "The marks are executed after the rule ran: execute.at lies after runAt."))
+			fe = append(fe, fieldErr("/execute/at", errs.ReasonOrder, "The marks are executed after the rule ran: execute.at lies after runAt."))
 		}
 		if in.Execute.AfterDays != 0 {
-			fe = append(fe, fieldErr("/execute/afterDays", "not_applicable", "Marks executed at a time have no days."))
+			fe = append(fe, fieldErr("/execute/afterDays", errs.ReasonNotForKind, "Marks executed at a time have no days."))
 		}
 	case ExecuteAfterDays:
 		switch {
 		case in.Lifetime != Permanent:
-			fe = append(fe, fieldErr("/execute/mode", "not_applicable", "A one-time rule's marks are executed by the button or at a time (at)."))
+			fe = append(fe, fieldErr("/execute/mode", errs.ReasonNotForKind, "A one-time rule's marks are executed by the button or at a time (at)."))
 		case in.Execute.AfterDays < 1 || in.Execute.AfterDays > maxAfterDays:
-			fe = append(fe, fieldErr("/execute/afterDays", "invalid", fmt.Sprintf("The days after marking are 1 to %d.", maxAfterDays)))
+			fe = append(fe, errs.Between("/execute/afterDays", 1, maxAfterDays, errs.UnitDays))
 		}
 		if in.Execute.At != nil {
-			fe = append(fe, fieldErr("/execute/at", "not_applicable", "Marks executed days after marking have no time."))
+			fe = append(fe, fieldErr("/execute/at", errs.ReasonNotForKind, "Marks executed days after marking have no time."))
 		}
 	default:
-		fe = append(fe, fieldErr("/execute/mode", "invalid", "The marks are executed by the button, at a time (at) or days after marking (afterDays)."))
+		fe = append(fe, errs.NotOneOf("/execute/mode", ExecuteButton, ExecuteAt, ExecuteAfterDays))
 	}
 	return fe
 }
@@ -263,10 +263,10 @@ func scopeOf(in Input, t Target, formats Formats) (scoped, error) {
 			return out, err
 		}
 		if len(in.Spec.Formats) > 0 {
-			add(fieldErr("/spec/formats", "not_applicable", "A repository's rule reaches its repository's format; only an instance-wide rule names formats."))
+			add(fieldErr("/spec/formats", errs.ReasonNotForKind, "A repository's rule reaches its repository's format; only an instance-wide rule names formats."))
 		}
 		if in.Spec.Repositories != nil {
-			add(fieldErr("/spec/repositories", "not_applicable", "A repository's rule reaches its repository; only an instance-wide rule names repositories."))
+			add(fieldErr("/spec/repositories", errs.ReasonNotForKind, "A repository's rule reaches its repository; only an instance-wide rule names repositories."))
 		}
 		out.formats = []string{t.Repo.Format}
 		return out, nil
@@ -275,11 +275,11 @@ func scopeOf(in Input, t Target, formats Formats) (scoped, error) {
 		add(errs.Required("/spec/formats", "An instance-wide rule names the formats it reaches, at least one."))
 	}
 	if len(in.Spec.Formats) > maxFormats {
-		add(fieldErr("/spec/formats", "invalid", fmt.Sprintf("At most %d formats.", maxFormats)))
+		add(errs.AtMost("/spec/formats", maxFormats, errs.UnitEntries))
 	}
 	for i, f := range in.Spec.Formats {
 		if !formats.Known(f) {
-			add(fieldErr("/spec/formats/"+strconv.Itoa(i), "invalid", strconv.Quote(f)+" is no format of this installation."))
+			add(fieldErr("/spec/formats/"+strconv.Itoa(i), errs.ReasonUnknown, strconv.Quote(f)+" is no format of this installation."))
 		} else if !slices.Contains(out.formats, f) {
 			out.formats = append(out.formats, f)
 		}
@@ -290,7 +290,7 @@ func scopeOf(in Input, t Target, formats Formats) (scoped, error) {
 		return out, nil
 	}
 	if len(rs.Include) > maxSelectors || len(rs.Exclude) > maxSelectors {
-		add(fieldErr("/spec/repositories", "invalid", fmt.Sprintf("A list holds at most %d selectors.", maxSelectors)))
+		add(errs.AtMost("/spec/repositories", maxSelectors, errs.UnitEntries))
 	}
 	for _, l := range []struct {
 		list []string
@@ -300,9 +300,9 @@ func scopeOf(in Input, t Target, formats Formats) (scoped, error) {
 			sel, err := qname.ParseSelector(s, qname.Context{})
 			switch {
 			case err != nil:
-				add(fieldErr(l.ptr+strconv.Itoa(i), errs.CodeInvalidPattern, selectorDetail(s, err)))
+				add(fieldErr(l.ptr+strconv.Itoa(i), errs.ReasonPattern, selectorDetail(s, err)))
 			case sel.Kind == qname.SelectorClass && sel.Class == "virtual":
-				add(fieldErr(l.ptr+strconv.Itoa(i), errs.CodeInvalidPattern, "A virtual repository holds no content of its own and has no cleanup rules."))
+				add(fieldErr(l.ptr+strconv.Itoa(i), errs.ReasonVirtual, "A virtual repository holds no content of its own and has no cleanup rules."))
 			}
 		}
 	}
@@ -337,7 +337,7 @@ func checkConditions(s Spec, fmts []string, formats Formats, modules bool) []err
 		{c.KeepNewest, "/spec/conditions/keepNewest", maxKeepNewest},
 	} {
 		if d.v < 0 || d.v > d.max {
-			add(fieldErr(d.ptr, "invalid", fmt.Sprintf("The value is 1 to %d; leave the condition out instead of 0.", d.max)))
+			add(errs.Between(d.ptr, 1, int64(d.max), errs.UnitNumber).Saying(fmt.Sprintf("The value is 1 to %d; leave the condition out instead of 0.", d.max)))
 		}
 	}
 	for _, f := range fmts {
@@ -361,17 +361,17 @@ func checkConditions(s Spec, fmts []string, formats Formats, modules bool) []err
 				{len(s.Versions.Include)+len(s.Versions.Exclude) > 0, "/spec/versions"},
 			} {
 				if x.on {
-					add(fieldErr(x.ptr, errs.CodeNotApplicable, "The "+f+" format has no versions: each file is its own unit, selected by age, downloads and path; "+
+					add(fieldErr(x.ptr, errs.ReasonNotForKind, "The "+f+" format has no versions: each file is its own unit, selected by age, downloads and path; "+
 						"a repository's own rule names versions only while its module layout names a layout."))
 				}
 			}
 			continue
 		}
 		if len(s.Paths.Include)+len(s.Paths.Exclude) > 0 {
-			add(fieldErr("/spec/paths", errs.CodeNotApplicable, "The "+f+" format's unit is the version: it is selected by package and version patterns, not by paths."))
+			add(fieldErr("/spec/paths", errs.ReasonNotForKind, "The "+f+" format's unit is the version: it is selected by package and version patterns, not by paths."))
 		}
 		if ok, refusal := formats.For(f).Lines(); c.lines() && !ok {
-			add(fieldErr("/spec/conditions", errs.CodeNotApplicable, f+": "+refusal))
+			add(fieldErr("/spec/conditions", errs.ReasonNotForKind, f+": "+refusal))
 		}
 	}
 	return fe

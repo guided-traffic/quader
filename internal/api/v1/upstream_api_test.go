@@ -117,16 +117,16 @@ func TestUpstreamTestOperation(t *testing.T) {
 			t.Fatalf("%d %s", w.Code, w.Body)
 		}
 		var problem struct {
-			Errors []struct{ Pointer, Code string } `json:"errors"`
+			Errors []struct{ Pointer, Code, Reason string } `json:"errors"`
 		}
 		if err := json.Unmarshal(w.Body.Bytes(), &problem); err != nil {
 			t.Fatal(err)
 		}
 		got := map[string]string{}
 		for _, e := range problem.Errors {
-			got[e.Pointer] = e.Code
+			got[e.Pointer] = e.Code + " " + e.Reason
 		}
-		if got["/remote/url"] != "invalid_upstream_url" || got["/remote/connectTimeoutMs"] != "out_of_range" || got["/remote/sourceNetwork"] != "invalid_source_network" {
+		if got["/remote/url"] != "invalid_value url_no_userinfo" || got["/remote/connectTimeoutMs"] != "out_of_range " || got["/remote/sourceNetwork"] != "invalid_value network" {
 			t.Fatalf("errors = %v", got)
 		}
 		if strings.Contains(w.Body.String(), "u:p@") {
@@ -137,7 +137,7 @@ func TestUpstreamTestOperation(t *testing.T) {
 	t.Run("R-REPO-033 an unsaved test refuses the marker of a stored value", func(t *testing.T) {
 		s := upstreamServer(t, &recordingProber{})
 		w := post(s, func(w http.ResponseWriter, r *http.Request) { s.TestUpstream(w, r, "it") }, `{"format":"npmlike","remote":{"authMode":"bearer","password":{"set":true}}}`, "application/json")
-		if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "invalid_secret") {
+		if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), `"reason":"no_stored_value"`) {
 			t.Fatalf("%d %s", w.Code, w.Body)
 		}
 	})
@@ -150,7 +150,7 @@ func TestUpstreamTestOperation(t *testing.T) {
 		if w.Code != http.StatusUnprocessableEntity {
 			t.Fatalf("%d %s", w.Code, w.Body)
 		}
-		for _, want := range []string{`"/remote/password/secretRef"`, "invalid_secret", "partner.example/token", "evilpartner.example", "bound to the domain partner.example"} {
+		for _, want := range []string{`"/remote/password/secretRef"`, `"reason":"credential_host"`, "partner.example/token", "evilpartner.example", "bound to the domain partner.example"} {
 			if !strings.Contains(w.Body.String(), want) {
 				t.Fatalf("%q missing: %s", want, w.Body)
 			}

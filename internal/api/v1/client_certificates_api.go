@@ -65,7 +65,7 @@ func (s *Server) CreateClientCertificate(w http.ResponseWriter, r *http.Request,
 	}
 	if err == nil && in.Pem.Value == nil {
 		err = errs.E(errs.Invalid, errs.CodeValidation, "The client certificate breaks one or more rules.",
-			errs.WithFields(errs.FieldError{Pointer: "/pem/value", Code: "invalid_certificate", Detail: "is required: the PEM bundle of the chain and its key"}))
+			errs.WithFields(errs.Required("/pem/value", "is required: the PEM bundle of the chain and its key")))
 	}
 	if err == nil && s.idem == nil {
 		err = unavailable("The idempotency store")

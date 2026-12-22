@@ -203,8 +203,8 @@ type resolvedPolicy struct {
 	o writeOpts
 }
 
-func field(pointer, code, detail string) ProblemField {
-	return ProblemField{Pointer: pointer, Code: code, Detail: detail}
+func field(pointer string, reason errs.Reason, detail string) ProblemField {
+	return errs.InvalidValue(pointer, reason, detail)
 }
 
 // problemError turns validation problems into the 422 of R-AUTHZ-021: the code
@@ -326,7 +326,7 @@ func (s *Service) resolveProject(ctx context.Context, rp *resolvedPolicy) ([]Pro
 		return nil, err
 	}
 	if id == "" {
-		return []ProblemField{field("/project", errs.CodeUnknownProject, fmt.Sprintf("No project %q exists.", key))}, nil
+		return []ProblemField{field("/project", errs.ReasonUnknown, fmt.Sprintf("No project %q exists.", key))}, nil
 	}
 	rp.project = id
 	return nil, nil
@@ -343,14 +343,14 @@ func (s *Service) resolve(ctx context.Context, in PolicyInput, opts ...WriteOpti
 		rp.in.ResourceType = "repository"
 	}
 	if project, name := splitPolicyName(in.Name); !policyNameRE.MatchString(name) {
-		ps = append(ps, field("/name", "invalid_name", "The name matches ^[a-z0-9][a-z0-9._-]{0,127}$."))
+		ps = append(ps, field("/name", errs.ReasonName, "The name matches ^[a-z0-9][a-z0-9._-]{0,127}$."))
 	} else if !sameProject(project, in.Project) {
 		// The stored name of a project's policy carries the key of its project and that of a
 		// global policy none (Q-AUTHZ-209, StoredPolicyName).
-		ps = append(ps, field("/name", "invalid_name", "The stored name of a project's policy is <projectKey>/<name> of its project; a global policy has no project in its name."))
+		ps = append(ps, field("/name", errs.ReasonName, "The stored name of a project's policy is <projectKey>/<name> of its project; a global policy has no project in its name."))
 	}
 	if utf8.RuneCountInString(in.Description) > 1024 {
-		ps = append(ps, field("/description", "invalid_description", "The description has at most 1024 characters."))
+		ps = append(ps, errs.AtMost("/description", 1024, errs.UnitCharacters))
 	}
 	pps, err := s.resolveProject(ctx, rp)
 	if err != nil {
@@ -360,9 +360,9 @@ func (s *Service) resolve(ctx context.Context, in PolicyInput, opts ...WriteOpti
 	switch rp.in.ResourceType {
 	case "repository":
 	case "build":
-		ps = append(ps, field("/resourceType", "unsupported_resource_type", "Build policies arrive with R-AUTHZ-027."))
+		ps = append(ps, errs.NotOneOf("/resourceType", "repository").Saying("Build policies arrive with R-AUTHZ-027."))
 	default:
-		ps = append(ps, field("/resourceType", "invalid_resource_type", "The resource type is repository."))
+		ps = append(ps, errs.NotOneOf("/resourceType", "repository"))
 	}
 
 	var repos []repository.Repository
@@ -391,7 +391,7 @@ func (s *Service) resolve(ctx context.Context, in PolicyInput, opts ...WriteOpti
 		{"/resources/paths/exclude", dimPath, in.Resources.Paths.Exclude, "path"},
 	} {
 		if err := ValidatePatternCount(e.list); err != nil {
-			ps = append(ps, field(e.pointer, errs.CodeInvalidPattern, err.Error()))
+			ps = append(ps, field(e.pointer, errs.ReasonPattern, err.Error()))
 			continue
 		}
 		for i, p := range e.list {
@@ -402,7 +402,7 @@ func (s *Service) resolve(ctx context.Context, in PolicyInput, opts ...WriteOpti
 				err = ValidatePathPattern(p)
 			}
 			if err != nil {
-				ps = append(ps, field(e.pointer+"/"+strconv.Itoa(i), errs.CodeInvalidPattern, err.Error()))
+				ps = append(ps, field(e.pointer+"/"+strconv.Itoa(i), errs.ReasonPattern, err.Error()))
 			}
 		}
 	}
@@ -414,7 +414,7 @@ func (s *Service) resolve(ctx context.Context, in PolicyInput, opts ...WriteOpti
 		ptr := "/entries/" + strconv.Itoa(i)
 		ref, err := ParseRef(e.Principal)
 		if err != nil {
-			ps = append(ps, field(ptr+"/principal", errs.CodeUnknownPrincipal, err.Error()))
+			ps = append(ps, field(ptr+"/principal", errs.ReasonUnknown, err.Error()))
 			continue
 		}
 		if ref.Kind == principal.KindBastion {
@@ -428,13 +428,13 @@ func (s *Service) resolve(ctx context.Context, in PolicyInput, opts ...WriteOpti
 		id, perr := s.principalID(ctx, ref)
 		if perr != nil {
 			if errors.Is(perr, principal.ErrNotFound) {
-				ps = append(ps, field(ptr+"/principal", errs.CodeUnknownPrincipal, fmt.Sprintf("No principal %s exists.", e.Principal)))
+				ps = append(ps, field(ptr+"/principal", errs.ReasonUnknown, fmt.Sprintf("No principal %s exists.", e.Principal)))
 				continue
 			}
 			return nil, nil, perr
 		}
 		if seen[id] {
-			ps = append(ps, field(ptr+"/principal", errs.CodeDuplicatePrincipal, "A policy holds at most one entry per principal."))
+			ps = append(ps, errs.Duplicate(ptr+"/principal", "A policy holds at most one entry per principal."))
 			continue
 		}
 		seen[id] = true
@@ -448,10 +448,10 @@ func (s *Service) resolve(ctx context.Context, in PolicyInput, opts ...WriteOpti
 		}
 		acts, bad := ParseActions(e.Actions)
 		for _, b := range bad {
-			ps = append(ps, field(ptr+"/actions", errs.CodeInvalidAction, fmt.Sprintf("%q is neither a repository action nor a preset.", b)))
+			ps = append(ps, field(ptr+"/actions", errs.ReasonUnknown, fmt.Sprintf("%q is neither a repository action nor a preset.", b)))
 		}
 		if len(bad) == 0 && acts == 0 {
-			ps = append(ps, field(ptr+"/actions", errs.CodeInvalidAction, "An entry holds at least one action."))
+			ps = append(ps, errs.Required(ptr+"/actions", "An entry holds at least one action."))
 		}
 		if len(bad) > 0 || acts == 0 {
 			continue
@@ -506,7 +506,7 @@ func upperCasePathFields(p PatternLists, covered []repository.Repository, reg *c
 	}{{"/resources/paths/include", p.Include}, {"/resources/paths/exclude", p.Exclude}} {
 		for i, pat := range l.list {
 			if HasUpperCase(pat) {
-				ps = append(ps, field(l.pointer+"/"+strconv.Itoa(i), errs.CodeInvalidPattern, upperCaseDetail(pat, repo)))
+				ps = append(ps, field(l.pointer+"/"+strconv.Itoa(i), errs.ReasonPattern, upperCaseDetail(pat, repo)))
 			}
 		}
 	}
@@ -557,7 +557,7 @@ func (s *Service) projectRule(ctx context.Context, ptr string, ref Ref, id strin
 			return nil, err
 		}
 		if auto {
-			p := field(ptr+"/principal", errs.CodePrincipalOutsideProject, ref.String()+" is an auto-join group: every user is a member, so a project policy does not grant to it.")
+			p := field(ptr+"/principal", errs.ReasonAutoJoin, ref.String()+" is an auto-join group: every user is a member, so a project policy does not grant to it.")
 			return &p, nil
 		}
 	}
@@ -569,10 +569,10 @@ func (s *Service) projectRule(ctx context.Context, ptr string, ref Ref, id strin
 		// (R-AUTHZ-039); its stored name is <project>/<repository>/<name>, which the principal table holds for no other
 		// account. An Owner without a policies capability learns nothing about another project's repositories.
 		if rp.o.owner != "" && rp.in.Project != nil && !strings.HasPrefix(ref.Name, *rp.in.Project+"/") {
-			p := field(ptr+"/principal", errs.CodeUnknownPrincipal, fmt.Sprintf("No principal %s exists.", ref))
+			p := field(ptr+"/principal", errs.ReasonUnknown, fmt.Sprintf("No principal %s exists.", ref))
 			return &p, nil
 		}
-		p := field(ptr+"/principal", errs.CodePrincipalOutsideRepository,
+		p := field(ptr+"/principal", errs.ReasonOutsideRepository,
 			fmt.Sprintf("%s belongs to a repository and holds its rights there at the account; no policy grants to it.", ref))
 		return &p, nil
 	}
@@ -583,15 +583,15 @@ func (s *Service) projectRule(ctx context.Context, ptr string, ref Ref, id strin
 	switch {
 	case project == "":
 	case rp.in.Project == nil:
-		p := field(ptr+"/principal", errs.CodePrincipalOutsideProject, fmt.Sprintf("%s belongs to the project %q and is granted by its policies only.", ref, project))
+		p := field(ptr+"/principal", errs.ReasonOutsideProject, fmt.Sprintf("%s belongs to the project %q and is granted by its policies only.", ref, project))
 		return &p, nil
 	case project != *rp.in.Project && rp.o.owner != "":
 		// An Owner without a policies capability learns nothing about the accounts of
 		// other projects: the answer is the one of a name that does not exist (Q-AUTHZ-197).
-		p := field(ptr+"/principal", errs.CodeUnknownPrincipal, fmt.Sprintf("No principal %s exists.", ref))
+		p := field(ptr+"/principal", errs.ReasonUnknown, fmt.Sprintf("No principal %s exists.", ref))
 		return &p, nil
 	case project != *rp.in.Project:
-		p := field(ptr+"/principal", errs.CodePrincipalOutsideProject, fmt.Sprintf("%s belongs to another project and is granted by its policies only.", ref))
+		p := field(ptr+"/principal", errs.ReasonOutsideProject, fmt.Sprintf("%s belongs to another project and is granted by its policies only.", ref))
 		return &p, nil
 	}
 	return nil, nil
@@ -626,11 +626,11 @@ func (s *Service) resolveSelectors(ctx context.Context, rp *resolvedPolicy) []Pr
 		ptr := "/resources/repositories/" + strconv.Itoa(i)
 		sel, err := parseSelector(text, in)
 		if err != nil {
-			ps = append(ps, field(ptr, SelectorProblemCode, err.Error()))
+			ps = append(ps, field(ptr, errs.ReasonPattern, err.Error()))
 			continue
 		}
 		if sel.format != "" && !s.known(sel.format) {
-			ps = append(ps, field(ptr, errs.CodeUnknownFormat, fmt.Sprintf("The format %q is not known.", sel.format)))
+			ps = append(ps, field(ptr, errs.ReasonUnknown, fmt.Sprintf("The format %q is not known.", sel.format)))
 			continue
 		}
 		if sel.kind == selKey {
@@ -639,15 +639,15 @@ func (s *Service) resolveSelectors(ctx context.Context, rp *resolvedPolicy) []Pr
 			if err != nil {
 				var ee *errs.Error
 				if errors.As(err, &ee) && ee.Kind == errs.NotFound {
-					ps = append(ps, field(ptr, errs.CodeUnknownRepository, fmt.Sprintf("No repository %q exists.", text)))
+					ps = append(ps, field(ptr, errs.ReasonUnknown, fmt.Sprintf("No repository %q exists.", text)))
 					continue
 				}
-				ps = append(ps, field(ptr, errs.CodeUnknownRepository, "The repository could not be read."))
+				ps = append(ps, field(ptr, errs.ReasonUnknown, "The repository could not be read."))
 				continue
 			}
 			id, perr := strconv.ParseInt(r.ID, 10, 64)
 			if perr != nil {
-				ps = append(ps, field(ptr, errs.CodeUnknownRepository, "The repository has no usable identifier."))
+				ps = append(ps, field(ptr, errs.ReasonUnknown, "The repository has no usable identifier."))
 				continue
 			}
 			sel.repoID = id
@@ -678,7 +678,7 @@ func virtualPatternFields(rp *resolvedPolicy) []ProblemField {
 		{"/resources/paths/exclude", r.Paths.Exclude},
 	} {
 		if len(l.list) > 0 {
-			ps = append(ps, field(l.pointer, errs.CodeVirtualPatternsNotApplicable,
+			ps = append(ps, field(l.pointer, errs.ReasonNotForKind,
 				"The policy names only virtual repositories, whose content is decided on their members: these patterns narrow nothing here. Put them on a policy of the members."))
 		}
 	}
@@ -705,12 +705,12 @@ func (rp *resolvedPolicy) virtualOnly() bool {
 func (s *Service) entryRules(ptr string, ref Ref, acts ActionSet, rp *resolvedPolicy) []ProblemField {
 	var ps []ProblemField
 	if ref.Kind == principal.KindCI && acts.Has(Manage) {
-		ps = append(ps, field(ptr+"/actions", errs.CodeActionNotAllowed, "A CI identity mapping never holds manage."))
+		ps = append(ps, field(ptr+"/actions", errs.ReasonActionNotAllowed, "A CI identity mapping never holds manage."))
 	}
 	if acts&^virtualActions != 0 {
 		for _, sel := range rp.selectors {
 			if sel.kind == selKey && sel.class == string(repository.Virtual) {
-				ps = append(ps, field(ptr+"/actions", errs.CodeVirtualActionNotApplicable,
+				ps = append(ps, field(ptr+"/actions", errs.ReasonActionNotAllowed,
 					fmt.Sprintf("The repository %q is virtual and accepts only read and manage.", sel.key)))
 				break
 			}

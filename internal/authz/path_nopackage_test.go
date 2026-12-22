@@ -38,7 +38,7 @@ func TestR_AUTHZ_005_APathPatternThatRestrictsIsRefusedWhereThePackagesHaveNoPat
 			t.Fatalf("errors %+v", r.Errors)
 		}
 		for _, p := range r.Errors {
-			if p.Code != errs.CodeInvalidPattern || p.Repository != "it/apt-internal" {
+			if p.Rule() != errs.ReasonPattern.String() || p.Repository != "it/apt-internal" {
 				t.Fatalf("problem %+v", p)
 			}
 			for _, want := range []string{"it/apt-internal", "an APT archive has no document per package", "package names"} {
@@ -73,7 +73,7 @@ func TestR_AUTHZ_005_APathPatternThatRestrictsIsRefusedWhereThePackagesHaveNoPat
 	t.Run("R-EP-012 an exposure rule refuses a path pattern that restricts on its repository, once per pattern", func(t *testing.T) {
 		es := NewExposureService(ExposureServiceOptions{Ceiling: NewExposureCeiling(map[string]string{"customers": ExposureModeRules}, testRegistry())})
 		ps := es.validateForFormat(ExposureRuleInput{Name: "r", Repository: "sys/defs", Paths: PatternLists{Exclude: []string{"daily/2/**"}}}, "defs", "")
-		if len(ps) != 1 || ps[0].Pointer != "/paths/exclude/0" || ps[0].Code != errs.CodeInvalidPattern || ps[0].Repository != "sys/defs" {
+		if len(ps) != 1 || ps[0].Pointer != "/paths/exclude/0" || ps[0].Rule() != errs.ReasonPattern.String() || ps[0].Repository != "sys/defs" {
 			t.Fatalf("%+v", ps)
 		}
 		if !strings.Contains(ps[0].Detail, "exposes it whole") {

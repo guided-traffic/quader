@@ -19,9 +19,6 @@ import (
 // the own project, or upstream/<key>.
 
 const (
-	codeInvalidDeployTarget = "invalid_deploy_target"
-	codeInvalidPinMember    = "invalid_pin_member"
-
 	// warningNoMembers, warningUnprotected and warningUnscopedOnly are the
 	// warnings of R-REPO-008 that this area raises.
 	warningNoMembers    = "no_members"
@@ -46,7 +43,7 @@ func validateVirtual(v *validation, cat *catalog.Registry, d *Document) {
 	if info, ok := cat.Lookup(d.Format); ok && AnyFormatMembers(info.Facts) && len(vs.Pinning.Rules) > 0 {
 		// A pin rule names packages of the virtual repository's format (R-REPO-023); a request to a virtual repository of members of
 		// every format names none, so a rule would be accepted and never act (Q-GENERIC-33).
-		v.add("/virtual/pinning", errs.CodeNotApplicable, fmt.Sprintf("a %s virtual repository takes members of every format and has no pin rules: the member order decides", d.Format))
+		v.add("/virtual/pinning", errs.ReasonNotForKind, fmt.Sprintf("a %s virtual repository takes members of every format and has no pin rules: the member order decides", d.Format))
 		vs.Pinning.Rules = nil
 	}
 	if ttl := *vs.MergedMetadataTTLSeconds; ttl < 0 || ttl > MaxMergedMetadataTTLSeconds {
@@ -61,17 +58,17 @@ func validateVirtual(v *validation, cat *catalog.Registry, d *Document) {
 		uk, upstream := upstreamMemberKey(k)
 		switch {
 		case k == "":
-			v.add(ptr, errs.CodeInvalidMember, "a member is a repository key")
+			v.add(ptr, errs.ReasonKey, "a member is a repository key")
 		case strings.Contains(k, "/") && !upstream:
-			v.add(ptr, errs.CodeInvalidMember, "a member is a bare key of the virtual repository's own project or upstream/<key> of a repository of the project upstream; a repository of another project cannot be a member")
+			v.add(ptr, errs.ReasonKey, "a member is a bare key of the virtual repository's own project or upstream/<key> of a repository of the project upstream; a repository of another project cannot be a member")
 		case k == d.Key:
-			v.add(ptr, errs.CodeInvalidMember, "a virtual repository cannot be its own member")
+			v.add(ptr, errs.ReasonNesting, "a virtual repository cannot be its own member")
 		case isMember[k]:
-			v.add(ptr, errs.CodeInvalidMember, "the repository is listed twice")
+			v.put(errs.Duplicate(ptr, "the repository is listed twice"))
 		case upstream && isMember[uk], !upstream && isMember[wellknown.ProjectKey+"/"+k]:
 			// Formats name a member by its key in what they hand to a client (Debian's members/<key>/ paths, Ansible's role ids),
 			// so two members of one key would be one (Q-REPO-401).
-			v.add(ptr, errs.CodeInvalidMember, "a repository of the own project and a repository of the project upstream with the same key cannot both be members")
+			v.put(errs.Duplicate(ptr, "a repository of the own project and a repository of the project upstream with the same key cannot both be members"))
 		}
 		isMember[k] = true
 	}
@@ -83,9 +80,9 @@ func validateVirtual(v *validation, cat *catalog.Registry, d *Document) {
 	}
 	switch {
 	case vs.DeployTarget != nil && strings.Contains(*vs.DeployTarget, "/"):
-		v.add("/virtual/deployTarget", codeInvalidDeployTarget, "the deploy target is a bare key of the virtual repository's own project")
+		v.add("/virtual/deployTarget", errs.ReasonDeployTarget, "the deploy target is a bare key of the virtual repository's own project")
 	case vs.DeployTarget != nil && !isMember[*vs.DeployTarget]:
-		v.add("/virtual/deployTarget", codeInvalidDeployTarget, "the deploy target must be one of the members")
+		v.add("/virtual/deployTarget", errs.ReasonDeployTarget, "the deploy target must be one of the members")
 	}
 
 	rules := vs.Pinning.Rules
@@ -102,13 +99,13 @@ func validateVirtual(v *validation, cat *catalog.Registry, d *Document) {
 		for j, raw := range r.Packages {
 			pat, err := parseFolded(cat, d.Format, raw)
 			if err != nil {
-				v.add(base+"/packages/"+strconv.Itoa(j), codeInvalidPattern, err.Error())
+				v.add(base+"/packages/"+strconv.Itoa(j), errs.ReasonPattern, err.Error())
 				continue
 			}
 			folded := pat.String()
 			r.Packages[j] = folded
 			if prev, dup := usedBy[folded]; dup {
-				v.add(base+"/packages/"+strconv.Itoa(j), codeInvalidPattern,
+				v.add(base+"/packages/"+strconv.Itoa(j), errs.ReasonPattern,
 					"the pattern is already used by rule "+strconv.Itoa(prev)+"; one rule selects a name")
 				continue
 			}
@@ -119,9 +116,9 @@ func validateVirtual(v *validation, cat *catalog.Registry, d *Document) {
 			ptr := base + "/members/" + strconv.Itoa(j)
 			switch {
 			case !isMember[k]:
-				v.add(ptr, codeInvalidPinMember, "a pin rule names members of the virtual repository")
+				v.add(ptr, errs.ReasonUnknown, "a pin rule names members of the virtual repository")
 			case seen[k]:
-				v.add(ptr, codeInvalidPinMember, "the member is listed twice")
+				v.put(errs.Duplicate(ptr, "the member is listed twice"))
 			}
 			seen[k] = true
 		}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strconv"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -60,11 +61,11 @@ func npmExternalVerdicts(v *validation, cat *catalog.Registry, keys []string, ro
 		info, known := cat.Lookup(r.Format)
 		switch {
 		case !found:
-			v.add(ptr, codeUnknownReference, "the project has no repository with the key "+quoteName(k))
+			v.add(ptr, errs.ReasonUnknown, "the project has no repository with the key "+quoteName(k))
 		case Lifecycle(r.Lifecycle) == Deleting:
-			v.add(ptr, codeUnknownReference, "the repository "+quoteName(k)+" is being deleted")
+			v.add(ptr, errs.ReasonUnknown, "the repository "+quoteName(k)+" is being deleted")
 		case Class(r.Class) != Remote || !known || !info.ServedAtFiles():
-			v.add(ptr, codeUnknownReference, "the repository "+quoteName(k)+" is a "+r.Format+" "+r.Class+
+			v.add(ptr, errs.ReasonOtherFormat, "the repository "+quoteName(k)+" is a "+r.Format+" "+r.Class+
 				" repository; an external dependency is served by a generic remote repository")
 		}
 	}

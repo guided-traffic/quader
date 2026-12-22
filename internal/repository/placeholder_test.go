@@ -70,12 +70,12 @@ func TestR_REPO_072_APlaceholdersSentenceNamesItAndItsState(t *testing.T) {
 }
 
 func TestR_REPO_071_TheDocumentRulesOfAMemberOfUpstream(t *testing.T) {
-	t.Run("R-REPO-071 upstream/<key> is a member and a pin member; any other qualified name is invalid_member", func(t *testing.T) {
+	t.Run("R-REPO-071 upstream/<key> is a member and a pin member; any other qualified name is refused as no key", func(t *testing.T) {
 		_, _, err := decodeValidate(t, virtualDoc(`{"members":["npm-local","upstream/npmjs","mobile/npm-local","web/npm-local","upstream/","upstream/a/b"],
 			"pinning":{"rules":[{"packages":["left-*"],"members":["upstream/npmjs"]}]}}`), true)
 		f := fieldsOf(err)
 		for i := 2; i <= 5; i++ {
-			if p := "/virtual/members/" + string(rune('0'+i)); f[p] != errs.CodeInvalidMember {
+			if p := "/virtual/members/" + string(rune('0'+i)); f[p] != errs.ReasonKey.String() {
 				t.Errorf("%s = %q (%v)", p, f[p], f)
 			}
 		}
@@ -85,23 +85,23 @@ func TestR_REPO_071_TheDocumentRulesOfAMemberOfUpstream(t *testing.T) {
 			}
 		}
 	})
-	t.Run("R-REPO-071 a member of upstream listed twice is invalid_member", func(t *testing.T) {
+	t.Run("R-REPO-071 a member of upstream listed twice is a duplicate", func(t *testing.T) {
 		_, _, err := decodeValidate(t, virtualDoc(`{"members":["upstream/npmjs","upstream/npmjs"]}`), true)
-		if f := fieldsOf(err); f["/virtual/members/1"] != errs.CodeInvalidMember || len(f) != 1 {
+		if f := fieldsOf(err); f["/virtual/members/1"] != errs.FieldDuplicate.String() || len(f) != 1 {
 			t.Fatalf("fields = %v", f)
 		}
 	})
 	t.Run("a member of the own project and one of upstream with the same key are refused together", func(t *testing.T) {
 		for _, members := range []string{`["npmjs","upstream/npmjs"]`, `["upstream/npmjs","npmjs"]`} {
 			_, _, err := decodeValidate(t, virtualDoc(`{"members":`+members+`}`), true)
-			if f := fieldsOf(err); f["/virtual/members/1"] != errs.CodeInvalidMember || len(f) != 1 {
+			if f := fieldsOf(err); f["/virtual/members/1"] != errs.FieldDuplicate.String() || len(f) != 1 {
 				t.Errorf("%s: fields = %v", members, f)
 			}
 		}
 	})
-	t.Run("R-REPO-071 R-REPO-021 a deploy target of upstream is invalid_deploy_target", func(t *testing.T) {
+	t.Run("R-REPO-071 R-REPO-021 a deploy target of upstream is refused as a deploy target", func(t *testing.T) {
 		_, _, err := decodeValidate(t, virtualDoc(`{"members":["upstream/npmjs"],"deployTarget":"upstream/npmjs"}`), true)
-		if f := fieldsOf(err); f["/virtual/deployTarget"] != codeInvalidDeployTarget {
+		if f := fieldsOf(err); f["/virtual/deployTarget"] != errs.ReasonDeployTarget.String() {
 			t.Fatalf("fields = %v", f)
 		}
 	})
@@ -142,28 +142,28 @@ func TestR_REPO_071_AMemberOfUpstreamIsAPresetOfTheFormatThatIsNotRetired(t *tes
 		{
 			"retired and new: refused",
 			memberCheck{ref: "upstream/npmjs", row: upstreamRow("pkgfmt", "preset", true, true, true), found: true},
-			errs.CodeInvalidMember, "no longer offered by Quader", "",
+			errs.ReasonUnknown.String(), "no longer offered by Quader", "",
 		},
 		{
 			"retired and listed before: stays",
 			memberCheck{ref: "upstream/npmjs", row: upstreamRow("pkgfmt", "preset", true, true, true), found: true, listed: true},
 			"", "", "upstream/npmjs is retired",
 		},
-		{"no such repository", memberCheck{ref: "upstream/nope"}, errs.CodeInvalidMember, "no repository of the project upstream", ""},
+		{"no such repository", memberCheck{ref: "upstream/nope"}, errs.ReasonUnknown.String(), "no repository of the project upstream", ""},
 		{
 			"a system repository",
 			memberCheck{ref: "upstream/scanner-trivy", row: upstreamRow("pkgfmt", "system", false, false, false), found: true},
-			errs.CodeInvalidMember, "used by Quader only", "",
+			errs.ReasonSystemOnly.String(), "used by Quader only", "",
 		},
 		{
 			"another format",
 			memberCheck{ref: "upstream/docker-hub", row: upstreamRow("oci", "preset", true, false, false), found: true},
-			errs.CodeInvalidMember, "another format", "",
+			errs.ReasonOtherFormat.String(), "another format", "",
 		},
 		{
 			"a Debian archive without keys",
 			memberCheck{format: "deb", ref: "upstream/debian", row: upstreamRow("deb", "preset", false, true, false), found: true},
-			errs.CodeDebMemberUnverified, "deb.upstreamKeys", "",
+			errs.ReasonNeedsOther.String(), "deb.upstreamKeys", "",
 		},
 	} {
 		t.Run("R-REPO-071 "+c.name, func(t *testing.T) {
@@ -171,7 +171,7 @@ func TestR_REPO_071_AMemberOfUpstreamIsAPresetOfTheFormatThatIsNotRetired(t *tes
 				c.check.format = "pkgfmt"
 			}
 			got := s.checkMember(c.check)
-			if got.code != c.code || !strings.Contains(got.detail, c.detail) || (c.warn == "") != (got.warning == "") || !strings.Contains(got.warning, c.warn) {
+			if got.reason.String() != c.code || !strings.Contains(got.detail, c.detail) || (c.warn == "") != (got.warning == "") || !strings.Contains(got.warning, c.warn) {
 				t.Fatalf("verdict %+v, want code %q detail ~%q warning ~%q", got, c.code, c.detail, c.warn)
 			}
 		})

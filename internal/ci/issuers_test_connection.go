@@ -95,8 +95,8 @@ func refuseFields(t *outbound.ConnectionTest, fields []errs.FieldError) {
 	pointers := make([]string, 0, len(fields))
 	details := make([]string, 0, len(fields))
 	for _, fe := range fields {
-		if code == errs.CodeValidation && slices.Contains(managementCodes(), fe.Code) {
-			code = fe.Code
+		if code == errs.CodeValidation && fe.Answers() != "" {
+			code = fe.Answers()
 		}
 		pointers = append(pointers, fe.Pointer)
 		details = append(details, fe.Pointer+": "+fe.Detail)

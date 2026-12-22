@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import type { Schema } from './types';
 
 /**
  * One field-level problem; `pointer` is an RFC 6901 pointer into the request body (R-API-009). The codes `required`, `not_one_of`,
@@ -7,7 +8,8 @@ import { signal } from '@angular/core';
  */
 export interface FieldProblem {
   readonly pointer: string;
-  readonly code: string;
+  /** One of the API's five `FieldCode`s; no other code reaches a field (Q-ARCH-1499), so a screen cannot test for one. */
+  readonly code: Schema<'FieldCode'>;
   readonly detail?: string;
   /** On a refused path pattern of a repository whose packages have no path (Q-AUTHZ-343): that repository. */
   readonly repository?: string;
@@ -16,9 +18,21 @@ export interface FieldProblem {
   /** On `out_of_range`: the bounds, either may be absent, counted in `unit`. */
   readonly min?: number;
   readonly max?: number;
-  readonly unit?: string;
+  readonly unit?: Schema<'FieldUnit'>;
   /** On `invalid_value`: the rule the value breaks, a key of the API's `FieldReason`. */
-  readonly reason?: string;
+  readonly reason?: Schema<'FieldReason'>;
+  /** On `invalid_value` with the reason `refused`: the problem code the member was refused with as a whole, worded as that problem. */
+  readonly problem?: string;
+}
+
+/**
+ * The rule a field problem names, for the technical details (R-UI-216): the problem code of a member refused as a whole, the reason of
+ * any other `invalid_value`, else the code; the same word the server's `FieldError.Rule` gives in its own logs.
+ */
+export function fieldRule(f: FieldProblem): string {
+  if (f.code !== 'invalid_value') return f.code;
+  if (f.reason === 'refused' && f.problem) return f.problem;
+  return f.reason ?? f.code;
 }
 
 /**

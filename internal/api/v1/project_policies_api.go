@@ -42,7 +42,7 @@ func viewPolicy(p authz.Policy) authz.Policy {
 func projectPolicyBody(in authz.Policy, project string) error {
 	if in.Project != nil && *in.Project != project {
 		return errs.E(errs.Invalid, errs.CodeValidation, "The project of the body is not the project of the path.",
-			errs.WithFields(errs.FieldError{Pointer: "/project", Code: "immutable", Detail: "the policy belongs to the project of the path"}))
+			errs.WithFields(errs.InvalidValue("/project", errs.ReasonFixedValue, "the policy belongs to the project of the path")))
 	}
 	return nil
 }

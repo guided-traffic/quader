@@ -87,10 +87,8 @@ func allowedBastions(ctx context.Context, qs *q.Queries, projectID string, refs 
 	var fields []errs.FieldError
 	for i, r := range refs {
 		if _, ok := ids[r.Name]; !ok {
-			fields = append(fields, errs.FieldError{
-				Pointer: "/bastions/" + strconv.Itoa(i), Code: errs.CodeBastionNotAllowed,
-				Detail: fmt.Sprintf("the Bastion %q does not allow this repository's project; an administrator allows the project for it first", r.Name),
-			})
+			fields = append(fields, errs.InvalidValue("/bastions/"+strconv.Itoa(i), errs.ReasonBastionNotAllowed,
+				fmt.Sprintf("the Bastion %q does not allow this repository's project; an administrator allows the project for it first", r.Name)))
 		}
 	}
 	if len(fields) > 0 {
@@ -251,8 +249,6 @@ func notAllowedRace(err error, refs []BastionRef, name string) error {
 		return err
 	}
 	i := slices.IndexFunc(refs, func(r BastionRef) bool { return r.Name == name })
-	return errs.E(errs.Invalid, errs.CodeValidation, "The repository names a Bastion that does not allow its project.", errs.WithFields(errs.FieldError{
-		Pointer: "/bastions/" + strconv.Itoa(max(i, 0)), Code: errs.CodeBastionNotAllowed,
-		Detail: fmt.Sprintf("the Bastion %q does not allow this repository's project; an administrator allows the project for it first", name),
-	}))
+	return errs.E(errs.Invalid, errs.CodeValidation, "The repository names a Bastion that does not allow its project.", errs.WithFields(errs.InvalidValue("/bastions/"+strconv.Itoa(max(i, 0)), errs.ReasonBastionNotAllowed,
+		fmt.Sprintf("the Bastion %q does not allow this repository's project; an administrator allows the project for it first", name))))
 }

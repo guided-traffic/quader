@@ -876,7 +876,7 @@ role `web` (no worker), pushing signed content, and downloading it; the same dow
 | Ansible, signature posted right after the publish | `sigm.signed:1.0.1`, `sigm.pend:1.0.0` | 403, `missing` | `HTTP Error 403: Forbidden`, while the version document still lists the signature | 1 | **defect 3** |
 | Ansible pending | `sigm.pend:1.0.0` while no worker ran | 503 once | `HTTP Error 503: Service Unavailable`, no retry | 1 (25 s) | **unclear to a reader** (defect 5) |
 | Generic | `curl` | 200 for `tool-gpg.bin`, its `.asc` and `tool-cosign.bin`; 403 and 503 below | — | 0 / 22 | readable |
-| Debian | `PATCH` of `deb-local` | 422 `validation_failed`, pointer `/signatures/onlyVerified`, `not_applicable`: "apt checks the signature of a Debian repository's index, not of a package: the gate is not offered" | — | — | readable |
+| Debian | `PATCH` of `deb-local` | 422 `validation_failed`, pointer `/signatures/onlyVerified`, `invalid_value` with the reason `not_for_kind`: "apt checks the signature of a Debian repository's index, not of a package: the gate is not offered" | — | — | readable |
 
 The answers of `/files/`, as curl prints them:
 

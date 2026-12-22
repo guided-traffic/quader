@@ -54,7 +54,7 @@ export class FakeClientCertificatesApi extends ClientCertificatesApi {
         {
           code: 'validation_failed',
           detail: 'The client certificate breaks one or more rules.',
-          errors: [{ pointer: '/pem/value', code: 'invalid_certificate', detail: 'holds no private key: give the key beside the certificate in the same bundle' }],
+          errors: [{ pointer: '/pem/value', code: 'invalid_value', reason: 'refused', problem: 'invalid_certificate', detail: 'holds no private key: give the key beside the certificate in the same bundle' }],
         },
         null,
       );

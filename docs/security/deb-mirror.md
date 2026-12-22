@@ -17,7 +17,7 @@ checks of a pull-through remote are conditions here.
 
 | Step | Condition | If it fails |
 |---|---|---|
-| The repository is saved as a mirror | `deb.upstreamKeys` set (422 `deb_upstream_keys_required`), at least one suite in `deb.mirror.suites` (422 `deb_mirror_suites_required`), a bound for the well-known upstream (R-REPO-052) | not saved |
+| The repository is saved as a mirror | `deb.upstreamKeys` set (422 `deb_upstream_keys_required`), at least one suite in `deb.mirror.suites` (422 `required`), a bound for the well-known upstream (R-REPO-052) | not saved |
 | A suite's release is read | the upstream serves `InRelease` or `Release` with `Release.gpg`; the fill verifies it against the keys and the anti-rollback floor ([deb-remote.md](deb-remote.md)) | no release: the suite is recorded `absent` and noted `suite_unavailable`; a bad signature fails the pass's discovery with 502 `deb_upstream_signature_invalid` and stores nothing |
 | The release is used | a key of the current set verifies it (`release_unverified` otherwise), its `Valid-Until` has not passed (`release_expired`), it names the suite | the suite plans nothing |
 | An index file is kept | the release lists it; the file's hash is the listed one (the fill checks it) | `index_unlisted`, or the fill stores nothing |
@@ -27,7 +27,7 @@ A note (`suite_unavailable`, `release_unverified`, `release_expired`, `index_unl
 mirror status reads "Discovery saw everything: No" with the notes beside it (Q-DEB-94).
 
 Who may change what a mirror covers: a holder of `repositories:write-config`. A project Owner keeps `deb.mirror`, the patterns, the
-upstream URL and the mode as stored and may pause the pass (422 `mirror_restricted`, Q-REPO-142, Q-REPO-193, Q-REPO-295). Removing a key
+upstream URL and the mode as stored and may pause the pass (422 `admin_only`, Q-REPO-142, Q-REPO-193, Q-REPO-295). Removing a key
 from a mirror's `deb.upstreamKeys` leaves it unverified: the validation refuses an update that would leave a mirror without keys, and the
 replay of a restore disables a mirror that a journaled removal would leave without them ([deb-remote.md](deb-remote.md#the-journal-and-the-restore)).
 

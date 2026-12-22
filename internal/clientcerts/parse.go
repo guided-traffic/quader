@@ -35,7 +35,8 @@ const (
 	MaxHosts = 20
 )
 
-// codeInvalidCertificate is the field code of a bundle that holds no readable chain and key.
+// codeInvalidCertificate is the problem of a bundle that holds no readable chain and key, which its field names as refused: a screen
+// says in its own words what the bundle holds.
 const codeInvalidCertificate = "invalid_certificate"
 
 var nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
@@ -73,7 +74,8 @@ func factsOf(c *x509.Certificate) Facts {
 // encrypted_key_unsupported, a key that is not the leaf's the 422 key_mismatch, anything else a field error at pointer.
 func ParseBundle(raw []byte, pointer string) (Bundle, error) {
 	if len(raw) > MaxPEMBytes {
-		return Bundle{}, invalid(pointer, "is at most "+strconv.Itoa(MaxPEMBytes/1024)+" KiB")
+		return Bundle{}, errs.E(errs.Invalid, errs.CodeValidation, "The client certificate breaks one or more rules.",
+			errs.WithFields(errs.AtMost(pointer, MaxPEMBytes, errs.UnitBytes)))
 	}
 	var chain []*x509.Certificate
 	var chainPEM bytes.Buffer
@@ -99,10 +101,8 @@ func ParseBundle(raw []byte, pointer string) (Bundle, error) {
 		case b.Type == "ENCRYPTED PRIVATE KEY" || encryptedLegacy(b):
 			return Bundle{}, errs.E(errs.Unprocessable, errs.CodeEncryptedKeyUnsupported,
 				"The private key is protected by a password; upload it unencrypted. Quader seals it at once.",
-				errs.WithFields(errs.FieldError{
-					Pointer: pointer, Code: errs.CodeEncryptedKeyUnsupported,
-					Detail: "the key is encrypted; give it as PKCS #8, PKCS #1 or SEC 1 without a password",
-				}))
+				errs.WithFields(errs.InvalidValue(pointer, errs.ReasonEncryptedKey,
+					"the key is encrypted; give it as PKCS #8, PKCS #1 or SEC 1 without a password")))
 		case b.Type == "PRIVATE KEY" || b.Type == "RSA PRIVATE KEY" || b.Type == "EC PRIVATE KEY":
 			if keyBlock != nil {
 				return Bundle{}, invalid(pointer, "holds more than one private key")
@@ -125,10 +125,8 @@ func ParseBundle(raw []byte, pointer string) (Bundle, error) {
 	if !publicMatches(chain[0].PublicKey, key) {
 		return Bundle{}, errs.E(errs.Unprocessable, errs.CodeKeyMismatch,
 			"The private key is not the key of the leaf certificate, the first certificate of the bundle.",
-			errs.WithFields(errs.FieldError{
-				Pointer: pointer, Code: errs.CodeKeyMismatch,
-				Detail: "the private key does not match the first certificate; put the leaf certificate first",
-			}))
+			errs.WithFields(errs.InvalidValue(pointer, errs.ReasonSigningKeyMismatch,
+				"the private key does not match the first certificate; put the leaf certificate first")))
 	}
 	return Bundle{ChainPEM: chainPEM.Bytes(), KeyPEM: pem.EncodeToMemory(keyBlock), Leaf: factsOf(chain[0])}, nil
 }
@@ -191,14 +189,14 @@ func checkHosts(in []string) ([]string, error) {
 		fields = append(fields, errs.Required("/hosts",
 			"names at least one host the certificate may be presented to, such as registry.partner.example or *.partner.example"))
 	case len(in) > MaxHosts:
-		fields = append(fields, errs.FieldError{Pointer: "/hosts", Code: "too_many", Detail: "at most " + strconv.Itoa(MaxHosts) + " patterns"})
+		fields = append(fields, errs.AtMost("/hosts", MaxHosts, errs.UnitEntries))
 	}
 	out := make([]string, 0, len(in))
 	for i, raw := range in {
 		// A host pattern in the spelling of a remote's extraHosts (R-REPO-024), by the same rule.
 		p := hostpattern.Normalize(raw)
 		if why := hostpattern.Check(p); why != "" {
-			fields = append(fields, errs.FieldError{Pointer: "/hosts/" + strconv.Itoa(i), Code: "invalid_pattern", Detail: why})
+			fields = append(fields, errs.InvalidValue("/hosts/"+strconv.Itoa(i), errs.ReasonHost, why))
 			continue
 		}
 		if !slices.Contains(out, p) {
@@ -213,5 +211,5 @@ func checkHosts(in []string) ([]string, error) {
 
 func invalid(pointer, detail string) error {
 	return errs.E(errs.Invalid, errs.CodeValidation, "The client certificate breaks one or more rules.",
-		errs.WithFields(errs.FieldError{Pointer: pointer, Code: codeInvalidCertificate, Detail: detail}))
+		errs.WithFields(errs.Refused(pointer, codeInvalidCertificate, detail)))
 }

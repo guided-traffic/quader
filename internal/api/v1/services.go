@@ -134,7 +134,7 @@ func decodeTaskParams(body []byte, r *http.Request, proto func() any) (json.RawM
 	if proto == nil {
 		if m := *target.(*map[string]json.RawMessage); len(m) > 0 {
 			for k := range m {
-				return nil, malformed("/"+pointerEscape(k), "unknown", "the task takes no parameters", nil)
+				return nil, malformed("/"+pointerEscape(k), errs.ReasonUnknownMember, "the task takes no parameters", nil)
 			}
 		}
 	}

@@ -39,9 +39,13 @@ func TestR_NPM_034_AnExternalDependenciesKeyThatNamesNoGenericRemoteIsRefused(t 
 	var v validation
 	npmExternalVerdicts(&v, npmCatalog(), keys, rows)
 	var got []string
+	wantRule := map[string]string{
+		"/npm/externalDependencies/1": errs.ReasonUnknown.String(), "/npm/externalDependencies/2": errs.ReasonUnknown.String(),
+		"/npm/externalDependencies/3": errs.ReasonOtherFormat.String(), "/npm/externalDependencies/4": errs.ReasonOtherFormat.String(),
+	}
 	for _, f := range v.fields {
-		if f.Code != codeUnknownReference {
-			t.Errorf("%s: code %s, want %s", f.Pointer, f.Code, codeUnknownReference)
+		if f.Rule() != wantRule[f.Pointer] {
+			t.Errorf("%s: %s, want %s", f.Pointer, f.Rule(), wantRule[f.Pointer])
 		}
 		got = append(got, f.Pointer)
 	}

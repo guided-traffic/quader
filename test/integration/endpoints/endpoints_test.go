@@ -463,7 +463,7 @@ func TestR_EP_016_EndpointAndExposureAPI(t *testing.T) {
 			a := e.api("POST", "/api/v1/endpoints/customers/exposure-rules", []byte(c.body))
 			m := a.JSON(t)
 			fields, _ := m["errors"].([]any)
-			if a.Status != 422 || len(fields) == 0 || fields[0].(map[string]any)["pointer"] != c.pointer || fields[0].(map[string]any)["code"] != c.code {
+			if a.Status != 422 || len(fields) == 0 || fields[0].(map[string]any)["pointer"] != c.pointer || testenv.FieldRule(fields[0].(map[string]any)) != c.code {
 				t.Errorf("%s: %d %s", c.body, a.Status, a.Body)
 			}
 		}

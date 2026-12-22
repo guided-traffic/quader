@@ -87,9 +87,8 @@ func avatarTooLarge() error {
 
 // avatarErr maps a refusal of internal/avatar to its problem (R-API-055).
 func avatarErr(err error) error {
-	invalid := func(code, detail string) error {
-		return errs.E(errs.Invalid, errs.CodeValidation, "The image cannot be used as an avatar.",
-			errs.WithFields(errs.FieldError{Pointer: "", Code: code, Detail: detail}))
+	invalid := func(reason errs.Reason, detail string) error {
+		return errs.E(errs.Invalid, errs.CodeValidation, "The image cannot be used as an avatar.", errs.WithFields(errs.InvalidValue("", reason, detail)))
 	}
 	switch {
 	case errors.Is(err, avatar.ErrEmpty):
@@ -101,14 +100,14 @@ func avatarErr(err error) error {
 	case errors.Is(err, avatar.ErrTypeMismatch):
 		return errs.E(errs.Unsupported, errs.CodeUnsupported, "The content is not the image format that Content-Type names.")
 	case errors.Is(err, avatar.ErrAnimated):
-		return invalid("animated_image", "only a still image is accepted")
+		return invalid(errs.ReasonAnimatedImage, "only a still image is accepted")
 	case errors.Is(err, avatar.ErrDimensions):
-		return invalid("invalid_dimensions", "the image must be at least "+strconv.Itoa(avatar.MinSide)+" x "+strconv.Itoa(avatar.MinSide)+
+		return invalid(errs.ReasonImageDimensions, "the image must be at least "+strconv.Itoa(avatar.MinSide)+" x "+strconv.Itoa(avatar.MinSide)+
 			" pixels and at most "+strconv.Itoa(avatar.MaxPixels)+" pixels in all; a progressive or four-component JPEG, or a 16-bit PNG, fewer")
 	case errors.Is(err, avatar.ErrComplex):
-		return invalid("too_complex", "the image has too many scans or takes too long to decode")
+		return invalid(errs.ReasonImageComplex, "the image has too many scans or takes too long to decode")
 	case errors.Is(err, avatar.ErrCorrupt):
-		return invalid("undecodable_image", "the image is damaged or truncated")
+		return invalid(errs.ReasonImageDamaged, "the image is damaged or truncated")
 	case errors.Is(err, avatar.ErrBusy):
 		return errs.E(errs.Unavailable, errs.CodeServerBusy, "The replica is processing other avatars; try again.", errs.WithRetryAfter(time.Second))
 	case errors.Is(err, blob.ErrCorrupt):

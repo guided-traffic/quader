@@ -121,7 +121,7 @@ func (f *fakeSigStore) CreateAnchor(_ context.Context, _ audit.Actor, in signatu
 	}
 	if string(in.Material) == `{"ca":{"certificates":"-----BEGIN PRIVATE KEY-----"}}` {
 		return signatures.AnchorRecord{}, errs.E(errs.Invalid, errs.CodeValidation, "refused",
-			errs.WithFields(errs.FieldError{Pointer: "/ca/certificates", Code: "secret_material", Detail: "a private key"}))
+			errs.WithFields(errs.InvalidValue("/ca/certificates", errs.ReasonSecretMaterial, "a private key")))
 	}
 	f.created = append(f.created, in)
 	id := int64(100 + len(f.anchors))

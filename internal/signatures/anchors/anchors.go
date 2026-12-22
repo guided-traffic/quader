@@ -173,8 +173,7 @@ type ParsedSigstore struct {
 // Fingerprint is what an anchor shows of one piece of its material (R-SIG-015).
 type Fingerprint = signatures.Fingerprint
 
-// Invalid is a refusal of an anchor's material on save: the field error of the member, of a field code of
-// R-API-009 or secret_material (R-SIG-015, answered 422).
+// Invalid is a refusal of an anchor's material on save: the field error of the member (R-API-009, R-SIG-015, answered 422).
 type Invalid struct {
 	Field errs.FieldError
 }
@@ -182,9 +181,6 @@ type Invalid struct {
 func (e *Invalid) Error() string {
 	return fmt.Sprintf("%s: %s (%s)", e.Field.Pointer, e.Field.Detail, e.Field.Code)
 }
-
-// CodeSecretMaterial is the code of material that holds secret key material.
-const CodeSecretMaterial = "secret_material"
 
 // AsInvalid reports whether err is an [Invalid].
 func AsInvalid(err error) (*Invalid, bool) {

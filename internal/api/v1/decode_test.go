@@ -4,6 +4,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // allocated returns the bytes the heap handed out while f ran.
@@ -34,13 +36,13 @@ func TestR_API_017_BodyNesting(t *testing.T) {
 		var v any
 		st, code, f := problemOf(t, StrictUnmarshal([]byte(nested(maxBodyDepth+1)), &v))
 		want := strings.Repeat("/0", maxBodyDepth)
-		if st != 400 || code != "malformed_request" || len(f) != 1 || f[0].Code != "depth" || f[0].Pointer != want {
+		if st != 400 || code != "malformed_request" || len(f) != 1 || f[0].Rule() != errs.ReasonSyntax.String() || f[0].Pointer != want {
 			t.Fatalf("%d %s %+v", st, code, f)
 		}
 		obj := `{"x":[` + strings.Repeat(`{"a":`, maxBodyDepth) + `1` + strings.Repeat("}", maxBodyDepth) + `]}`
 		_, _, f = problemOf(t, StrictUnmarshal([]byte(obj), &v))
 		want = "/x/0" + strings.Repeat("/a", maxBodyDepth-2)
-		if len(f) != 1 || f[0].Code != "depth" || f[0].Pointer != want {
+		if len(f) != 1 || f[0].Rule() != errs.ReasonSyntax.String() || f[0].Pointer != want {
 			t.Fatalf("%+v, want pointer %s", f, want)
 		}
 	})
@@ -60,7 +62,7 @@ func TestR_API_017_BodyNesting(t *testing.T) {
 			var v any
 			err = StrictUnmarshal(body, &v)
 		})
-		if _, _, f := problemOf(t, err); len(f) != 1 || f[0].Code != "depth" {
+		if _, _, f := problemOf(t, err); len(f) != 1 || f[0].Rule() != errs.ReasonSyntax.String() {
 			t.Fatalf("%+v", f)
 		}
 		if n > 1<<20 {
@@ -86,16 +88,16 @@ func TestR_API_017_BodyNesting(t *testing.T) {
 	t.Run("R-API-003 pointers of errors inside arrays and objects stay exact", func(t *testing.T) {
 		var w widget
 		_, _, f := problemOf(t, StrictUnmarshal([]byte(`{"tags":["a","b"],"labels":{"x":"1","x":"2"}}`), &w))
-		if len(f) != 1 || f[0].Code != "duplicate" || f[0].Pointer != "/labels/x" {
+		if len(f) != 1 || f[0].Rule() != "duplicate" || f[0].Pointer != "/labels/x" {
 			t.Fatalf("%+v", f)
 		}
 		var list []widget
 		_, _, f = problemOf(t, StrictUnmarshal([]byte(`[{"name":"a"},{"name":"b","remote":{"u~/x":1}}]`), &list))
-		if len(f) != 1 || f[0].Code != "unknown" || f[0].Pointer != "/1/remote/u~0~1x" {
+		if len(f) != 1 || f[0].Rule() != errs.ReasonUnknownMember.String() || f[0].Pointer != "/1/remote/u~0~1x" {
 			t.Fatalf("%+v", f)
 		}
 		_, _, f = problemOf(t, StrictUnmarshal([]byte(`{"tags":["a",}`), &w))
-		if len(f) != 1 || f[0].Code != "syntax" || f[0].Pointer != "/tags/1" {
+		if len(f) != 1 || f[0].Rule() != "syntax" || f[0].Pointer != "/tags/1" {
 			t.Fatalf("%+v", f)
 		}
 	})

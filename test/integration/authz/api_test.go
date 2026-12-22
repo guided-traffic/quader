@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/v1/apitest"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/test/integration/stack"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // The permission operations of the management API over HTTP, on three web
@@ -95,7 +96,7 @@ func wantStatus(t *testing.T, r stack.Response, status int, code string) {
 		list, _ := r.JSON(t)["errors"].([]any)
 		found := false
 		for _, e := range list {
-			found = found || e.(map[string]any)["code"] == code
+			found = found || testenv.FieldRule(e.(map[string]any)) == code
 		}
 		if r.Status != 422 || r.Code() != "validation_failed" || !found {
 			t.Fatalf("answered %d %q, want 422 validation_failed with %q in errors[]\n%s", r.Status, r.Code(), code, r.Body)
@@ -258,15 +259,15 @@ func TestR_AUTHZ_021_ValidationAndPermissions(t *testing.T) {
 		body := policyBody("bad", entry("user:ghost", "read"), entry("user:bob", "fly"))
 		r := f.cl.Do(me, "POST", policies, body)
 		wantStatus(t, r, 422, "validation_failed")
-		wantStatus(t, r, 422, "unknown_principal")
+		wantStatus(t, r, 422, "unknown")
 		errs, _ := r.JSON(t)["errors"].([]any)
-		if len(errs) != 2 || errs[0].(map[string]any)["pointer"] != "/entries/0/principal" || errs[1].(map[string]any)["code"] != "invalid_action" {
+		if len(errs) != 2 || errs[0].(map[string]any)["pointer"] != "/entries/0/principal" || testenv.FieldRule(errs[1].(map[string]any)) != "unknown" {
 			t.Fatalf("errors = %v", errs)
 		}
-		wantStatus(t, f.cl.Do(me, "POST", policies, policyBody("dup", entry("user:bob", "read"), entry("user:bob", "deploy"))), 422, "duplicate_principal")
+		wantStatus(t, f.cl.Do(me, "POST", policies, policyBody("dup", entry("user:bob", "read"), entry("user:bob", "deploy"))), 422, "duplicate")
 		wantProblem(t, f.cl.Do(me, "POST", policies, policyBody("anon", entry("anonymous", "deploy"))), 422, "principal_not_allowed")
-		wantStatus(t, f.cl.Do(me, "POST", policies, map[string]any{"name": "x", "resources": map[string]any{"repositories": []string{"it/ghost"}}}), 422, "unknown_repository")
-		wantStatus(t, f.cl.Do(me, "POST", policies, map[string]any{"name": "x", "resources": map[string]any{"repositories": []string{"it/npm-internal"}, "packages": map[string]any{"include": []string{"a**b/c\\"}}}}), 422, "invalid_pattern")
+		wantStatus(t, f.cl.Do(me, "POST", policies, map[string]any{"name": "x", "resources": map[string]any{"repositories": []string{"it/ghost"}}}), 422, "unknown")
+		wantStatus(t, f.cl.Do(me, "POST", policies, map[string]any{"name": "x", "resources": map[string]any{"repositories": []string{"it/npm-internal"}, "packages": map[string]any{"include": []string{"a**b/c\\"}}}}), 422, "pattern")
 		if n := f.e.Number("SELECT count(*) FROM authz_policy"); n != 0 {
 			t.Fatalf("%d policies stored by refused requests", n)
 		}
@@ -371,9 +372,9 @@ func TestR_AUTHZ_021_ListFilters(t *testing.T) {
 			}
 		})
 	}
-	wantStatus(t, f.cl.Do(me, "GET", policies+"?principal=user:ghost", nil), 422, "unknown_principal")
-	wantStatus(t, f.cl.Do(me, "GET", policies+"?repository=it/ghost", nil), 422, "unknown_repository")
-	wantStatus(t, f.cl.Do(me, "GET", policies+"?repository=npm-internal", nil), 422, "unknown_repository") // the name of a repository names its project
+	wantStatus(t, f.cl.Do(me, "GET", policies+"?principal=user:ghost", nil), 422, "unknown")
+	wantStatus(t, f.cl.Do(me, "GET", policies+"?repository=it/ghost", nil), 422, "unknown")
+	wantStatus(t, f.cl.Do(me, "GET", policies+"?repository=npm-internal", nil), 422, "unknown") // the name of a repository names its project
 	wantStatus(t, f.cl.Do(me, "GET", policies+"?expandGroups=maybe", nil), 400, "")
 	// The list carries the warnings that GET carries.
 	wantStatus(t, f.cl.Do(me, "POST", policies, map[string]any{"name": "empty", "resources": map[string]any{"repositories": []string{"*/nothing-*"}}}), 201, "")
@@ -441,8 +442,8 @@ func TestR_AUTHZ_022_RolesAndBindingsOverHTTP(t *testing.T) {
 		f := f.at(t)
 		wantProblem(t, f.cl.Do(me, "PUT", bindings+"/admin/authenticated", nil), 422, "principal_not_allowed")
 		wantProblem(t, f.cl.Do(me, "PUT", bindings+"/admin/anonymous", nil), 422, "principal_not_allowed")
-		wantStatus(t, f.cl.Do(me, "PUT", bindings+"/god/user:bob", nil), 422, "unknown_role")
-		wantStatus(t, f.cl.Do(me, "PUT", bindings+"/auditor/user:ghost", nil), 422, "unknown_principal")
+		wantStatus(t, f.cl.Do(me, "PUT", bindings+"/god/user:bob", nil), 422, "unknown")
+		wantStatus(t, f.cl.Do(me, "PUT", bindings+"/auditor/user:ghost", nil), 422, "unknown")
 		auto := f.e.Group("everyone")
 		f.e.Exec("UPDATE user_group SET auto_join = true WHERE principal_id = $1::uuid", auto.ID)
 		wantStatus(t, f.cl.Do(me, "PUT", bindings+"/auditor/group:everyone", nil), 409, "auto_join_admin_conflict")
@@ -482,7 +483,7 @@ func TestR_AUTHZ_022_RolesAndBindingsOverHTTP(t *testing.T) {
 		if one := f.cl.Do(me, "GET", bindings+"?role=auditor&principal=user:bob", nil).Items(t); len(one) != 1 {
 			t.Fatalf("%v", one)
 		}
-		wantStatus(t, f.cl.Do(me, "GET", bindings+"?role=nope", nil), 422, "unknown_role")
+		wantStatus(t, f.cl.Do(me, "GET", bindings+"?role=nope", nil), 422, "unknown")
 	})
 	t.Run("R-AUTHZ-022 R-API-033 the last admin binding is removed while the local administrator is disabled", func(t *testing.T) {
 		f := f.at(t)
@@ -549,7 +550,7 @@ func TestR_AUTHZ_023_ChecksOverHTTP(t *testing.T) {
 		if got := check(f.admin.Name, hundred...); len(got) != 100 {
 			t.Fatalf("%d results", len(got))
 		}
-		wantStatus(t, f.cl.Do(f.alice.Name, "POST", "/api/v1/authz/check", map[string]any{"checks": []any{item("npm-internal", "fly")}}), 422, "invalid_action")
+		wantStatus(t, f.cl.Do(f.alice.Name, "POST", "/api/v1/authz/check", map[string]any{"checks": []any{item("npm-internal", "fly")}}), 422, "not_one_of")
 		wantStatus(t, f.cl.Do("", "POST", "/api/v1/authz/check", map[string]any{"checks": []any{}}), 401, "")
 		wantStatus(t, f.cl.Do(f.alice.Name, "POST", "/api/v1/authz/check", map[string]any{"chekcs": []any{}}), 400, "malformed_request")
 	})

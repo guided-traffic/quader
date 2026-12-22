@@ -123,7 +123,7 @@ func TestR_API_024_CacheOperations(t *testing.T) {
 	})
 	t.Run("R-REPO-045 a bad prefix or scope is 422 with the field, a foreign body 400", func(t *testing.T) {
 		a := a.at(t)
-		violation(t, a.postJSON("manager", invalidate, map[string]any{"path": "a//b"}), "invalid_value")
+		violation(t, a.postJSON("manager", invalidate, map[string]any{"path": "a//b"}), "path")
 		violation(t, a.postJSON("manager", invalidate, map[string]any{"scope": "some"}), "not_one_of")
 		problemOf(t, a.postJSON("manager", invalidate, map[string]any{"colour": "red"}), 400, "malformed_request")
 	})

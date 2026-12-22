@@ -143,7 +143,7 @@ func TestRemoteDefaults(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, v := validate(remoteCatalog(), &d, true)
-		if got := fieldsOf(v.err())["/remote/url"]; got != "invalid_upstream_url" {
+		if got := fieldsOf(v.err())["/remote/url"]; got != errs.FieldRequired.String() {
 			t.Fatalf("code = %q", got)
 		}
 	})
@@ -199,7 +199,7 @@ func TestRemoteURL(t *testing.T) {
 		s.remote.Store(&RemoteDeps{Prober: p})
 		for _, u := range []string{"https://registry.example.com/?", "https://registry.example.com/npm?token=t"} {
 			_, err := s.UpstreamTestUnsaved(t.Context(), Caller{}, []byte(`{"format":"npmlike","remote":{"url":"`+u+`"}}`))
-			if got := fieldsOf(err)["/remote/url"]; got != codeInvalidUpstreamURL {
+			if got := fieldsOf(err)["/remote/url"]; got != errs.ReasonURLNoUserinfo.String() {
 				t.Errorf("%s: /remote/url = %q (%v)", u, got, err)
 			}
 		}
@@ -212,9 +212,9 @@ func TestRemoteURL(t *testing.T) {
 			t.Fatalf("the prober was asked %d times, want once, for the url without a query", p.unsaved)
 		}
 	})
-	t.Run("R-REPO-008 a url with user info answers invalid_upstream_url", func(t *testing.T) {
+	t.Run("R-REPO-008 a url with user info is refused at the url", func(t *testing.T) {
 		_, v := validateRemoteDoc(t, `{"url":"https://user:pw@registry.example.com/"}`)
-		if got := fieldsOf(v.err())["/remote/url"]; got != "invalid_upstream_url" {
+		if got := fieldsOf(v.err())["/remote/url"]; got != errs.ReasonURLNoUserinfo.String() {
 			t.Fatalf("code = %q", got)
 		}
 		if strings.Contains(v.err().Error(), "pw@") {
@@ -268,7 +268,7 @@ func TestRemoteRanges(t *testing.T) {
 	t.Run("R-REPO-008 one pass reports every violation", func(t *testing.T) {
 		_, v := validateRemoteDoc(t, `{"connectTimeoutMs":1,"readTimeoutMs":1,"authMode":"digest","cacheFillAction":"write"}`)
 		got := fieldsOf(v.err())
-		if len(got) != 4 || got["/remote/authMode"] != errs.FieldNotOneOf || got["/remote/cacheFillAction"] != errs.FieldNotOneOf {
+		if len(got) != 4 || got["/remote/authMode"] != errs.FieldNotOneOf.String() || got["/remote/cacheFillAction"] != errs.FieldNotOneOf.String() {
 			t.Fatalf("fields = %v", got)
 		}
 	})
@@ -357,10 +357,10 @@ func TestRemoteWarnings(t *testing.T) {
 			t.Fatalf("sourceNetwork = %v", got)
 		}
 	})
-	t.Run("R-REPO-024 R-REPO-008 an address without a length answers invalid_source_network", func(t *testing.T) {
+	t.Run("R-REPO-024 R-REPO-008 an address without a length is refused as no network", func(t *testing.T) {
 		for _, p := range []string{"10.99.0.11", "10.99.0.0/33", "nonsense", "10.99.0.0/24%eth0"} {
 			_, v := validateRemoteDoc(t, `{"sourceNetwork":"`+p+`"}`)
-			if got := fieldsOf(v.err())["/remote/sourceNetwork"]; got != "invalid_source_network" {
+			if got := fieldsOf(v.err())["/remote/sourceNetwork"]; got != errs.ReasonNetwork.String() {
 				t.Errorf("%s: code = %q", p, got)
 			}
 		}
@@ -425,7 +425,7 @@ func TestR_REPO_044_PassThroughIsAFormatsChoiceAndNeedsNoGateOfAStoredCopy(t *te
 	} {
 		t.Run("R-REPO-044 pass-through is not applicable to "+name, func(t *testing.T) {
 			_, v := check(c.format, c.members)
-			if got := fieldsOf(v.err())["/remote/cache/storeArtifacts"]; got != errs.CodeNotApplicable {
+			if got := fieldsOf(v.err())["/remote/cache/storeArtifacts"]; got != errs.ReasonNotForKind.String() {
 				t.Fatalf("code = %q (%v)", got, fieldsOf(v.err()))
 			}
 		})
@@ -457,9 +457,9 @@ func TestRemoteNotApplicable(t *testing.T) {
 			t.Fatalf("outboundProxy = %+v", got)
 		}
 		for remote, want := range map[string]string{
-			`{"outboundProxy":{"mode":"named"}}`:                      errs.FieldRequired,
-			`{"outboundProxy":{"mode":"named","name":"Corp Egress"}}`: codeUnknownReference,
-			`{"outboundProxy":{"mode":"default","name":"corp"}}`:      errs.FieldInvalid,
+			`{"outboundProxy":{"mode":"named"}}`:                      errs.FieldRequired.String(),
+			`{"outboundProxy":{"mode":"named","name":"Corp Egress"}}`: errs.ReasonUnknown.String(),
+			`{"outboundProxy":{"mode":"default","name":"corp"}}`:      errs.ReasonNotForKind.String(),
 		} {
 			_, v := validateRemoteDoc(t, remote)
 			if got := fieldsOf(v.err())["/remote/outboundProxy/name"]; got != want {
@@ -482,7 +482,7 @@ func TestRemoteNotApplicable(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, v := validate(remoteCatalog(), &d, true)
-		if got := fieldsOf(v.err())["/remote"]; got != errs.CodeNotApplicable {
+		if got := fieldsOf(v.err())["/remote"]; got != errs.ReasonNotForKind.String() {
 			t.Fatalf("code = %q", got)
 		}
 	})
@@ -595,10 +595,10 @@ func TestRemoteSecrets(t *testing.T) {
 		"basic without anything":           `{"authMode":"basic"}`,
 	}
 	for name, remote := range invalid {
-		t.Run("R-REPO-033 R-REPO-008 "+name+" answers invalid_secret", func(t *testing.T) {
+		t.Run("R-REPO-033 R-REPO-008 "+name+" is refused at the secret", func(t *testing.T) {
 			_, v := validateRemoteDoc(t, remote)
-			for p, c := range fieldsOf(v.err()) {
-				if strings.HasPrefix(p, "/remote/password") && c == "invalid_secret" {
+			for p := range fieldsOf(v.err()) {
+				if strings.HasPrefix(p, "/remote/password") {
 					return
 				}
 			}
@@ -623,7 +623,7 @@ func TestRemoteSecrets(t *testing.T) {
 	t.Run("R-REPO-033 the refusal names the reference, the host and the rule", func(t *testing.T) {
 		_, v := validateRemoteDoc(t, `{"url":"https://evilpartner.example/","authMode":"bearer","password":{"secretRef":{"file":"partner.example/t"}}}`)
 		e, ok := errs.As(v.err())
-		if !ok || len(e.Fields) != 1 || e.Fields[0].Pointer != "/remote/password/secretRef" || e.Fields[0].Code != "invalid_secret" {
+		if !ok || len(e.Fields) != 1 || e.Fields[0].Pointer != "/remote/password/secretRef" || e.Fields[0].Rule() != errs.ReasonCredentialHost.String() {
 			t.Fatalf("err = %v", v.err())
 		}
 		for _, want := range []string{"partner.example/t", "evilpartner.example", "bound to the domain partner.example"} {

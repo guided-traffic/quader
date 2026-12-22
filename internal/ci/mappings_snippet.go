@@ -130,7 +130,7 @@ func (s *MappingService) Snippet(ctx context.Context, issuer string, req Snippet
 		}
 		is = toIssuer(q.CiIssuerByIDRow(rows[0]))
 		if is.Profile().Snippet != req.Kind {
-			return mappingViolation([]errs.FieldError{field("/kind", "kind_not_available", "The snippet "+req.Kind+" is not offered for this issuer: each CI system has its own, and a generic issuer's job side is a page of the manual.")})
+			return mappingViolation([]errs.FieldError{field("/kind", errs.ReasonNotForKind, "The snippet "+req.Kind+" is not offered for this issuer: each CI system has its own, and a generic issuer's job side is a page of the manual.")})
 		}
 		return nil
 	})

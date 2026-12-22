@@ -25,7 +25,7 @@ func TestR_REPO_069_TheProductKeepsTheProjectUpstream(t *testing.T) {
 		// upstream, and its rules (R-CUR-005). The rules' API is not wired into this area's replicas (test/integration/stack).
 		excl := f.do(f.admin, "PATCH", repo, map[string]any{"excludePatterns": []string{"@evil/*"}}, "If-Match", cur.Header.Get("ETag"),
 			"Content-Type", "application/merge-patch+json")
-		if !hasField(t, excl, "/excludePatterns", "not_applicable") {
+		if !hasField(t, excl, "/excludePatterns", "not_for_kind") {
 			t.Errorf("an exclude pattern on the remote: %d %s", excl.Status, excl.Body)
 		}
 		ok := f.do(f.admin, "PATCH", repo, map[string]any{"remote": map[string]any{"delivery": map[string]any{"mode": "onlyAllowed"}}},
@@ -36,13 +36,13 @@ func TestR_REPO_069_TheProductKeepsTheProjectUpstream(t *testing.T) {
 		}
 		url := f.do(f.admin, "PATCH", repo, map[string]any{"remote": map[string]any{"url": "https://registry.example.com/"}}, "If-Match", "*",
 			"Content-Type", "application/merge-patch+json")
-		wantStatus(t, url, 422, "managed_by_product")
-		if !hasField(t, url, "/remote/url", "managed_by_product") {
+		wantStatus(t, url, 422, "managed")
+		if !hasField(t, url, "/remote/url", "managed") {
 			t.Errorf("%s", url.Body)
 		}
 		mode := f.do(f.admin, "PATCH", repo, map[string]any{"remote": map[string]any{"mode": "mirror"}}, "If-Match", "*",
 			"Content-Type", "application/merge-patch+json")
-		if !hasField(t, mode, "/remote/mode", "managed_by_product") {
+		if !hasField(t, mode, "/remote/mode", "managed") {
 			t.Errorf("%s", mode.Body)
 		}
 		back := f.do(f.admin, "GET", repo, nil)

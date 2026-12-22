@@ -148,7 +148,7 @@ type boundedArgs struct {
 
 func (a *boundedArgs) Validate() error {
 	if a.MinAge == "1h" {
-		return errs.E(errs.Invalid, errs.CodeValidation, "invalid", errs.WithFields(errs.FieldError{Pointer: "/minAge", Code: "too_short"}))
+		return errs.E(errs.Invalid, errs.CodeValidation, "invalid", errs.WithFields(errs.AtLeast("/minAge", 1, errs.UnitSeconds)))
 	}
 	return nil
 }

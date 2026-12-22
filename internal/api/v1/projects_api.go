@@ -670,7 +670,7 @@ func (s *Server) SetProjectMember(w http.ResponseWriter, r *http.Request, projec
 		var ok bool
 		if role, ok = authz.ParseProjectRole(string(in.Role)); !ok {
 			err = errs.E(errs.Invalid, errs.CodeValidation, "The role is reader, developer, maintainer or owner.",
-				errs.WithFields(errs.FieldError{Pointer: "/role", Code: "invalid_role", Detail: "not one of reader, developer, maintainer, owner"}))
+				errs.WithFields(errs.NotOneOf("/role", "reader", "developer", "maintainer", "owner")))
 		}
 	}
 	var member project.Member
@@ -745,11 +745,11 @@ func (s *Server) LookupProjectPrincipals(w http.ResponseWriter, r *http.Request,
 func lookupParams(params gen.LookupProjectPrincipalsParams, query *project.Lookup) error {
 	var fields []errs.FieldError
 	if len(params.Q) > maxLookupQuery {
-		fields = append(fields, errs.FieldError{Pointer: "/q", Code: "prefix_too_long", Detail: "The prefix has at most 128 characters."})
+		fields = append(fields, errs.AtMost("/q", maxLookupQuery, errs.UnitCharacters))
 	}
 	if params.Limit != nil {
 		if query.Limit = *params.Limit; query.Limit < 1 || query.Limit > project.MaxLookup {
-			fields = append(fields, errs.FieldError{Pointer: "/limit", Code: "invalid_limit", Detail: "The limit is 1 to 20."})
+			fields = append(fields, errs.Between("/limit", 1, project.MaxLookup, errs.UnitNumber))
 		}
 	}
 	if params.Kind != nil {
@@ -760,7 +760,7 @@ func lookupParams(params gen.LookupProjectPrincipalsParams, query *project.Looku
 		for _, k := range splitValues(raw) {
 			kind := project.PrincipalKind(k)
 			if kind != project.KindUser && kind != project.KindGroup && kind != project.KindServiceAccount {
-				fields = append(fields, errs.FieldError{Pointer: "/kind", Code: "invalid_kind", Detail: "The kind is user, group or service_account."})
+				fields = append(fields, errs.NotOneOf("/kind", project.KindUser, project.KindGroup, project.KindServiceAccount))
 				break
 			}
 			query.Kinds = append(query.Kinds, kind)

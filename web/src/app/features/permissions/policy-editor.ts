@@ -9,7 +9,6 @@ import { LoadedPolicy, PermissionPolicyInput, PolicyApi, PolicyProblem, PolicyVa
 import { ApiError } from '../../api/problem';
 import { ExplainDraft, Explanation, PolicyExplainer } from '../../api/policy-explainer';
 import { RepositoriesApi } from '../../api/repositories-api';
-import { describeAccessProblem } from '../../core/http/problem-messages-access';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { Confirm } from '../../shared/confirm-dialog';
@@ -21,7 +20,7 @@ import { Needs } from '../../shared/access/needs';
 import { asApiError } from '../../shared/paged-resource';
 import { ConflictResolver } from '../../shared/conflict-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
-import { noPackagePathsMessage } from '../../shared/field-errors';
+import { fieldMessage } from '../../shared/field-errors';
 import { ProjectNeeds, createState } from '../projects/project-access';
 import { PrincipalField } from '../../shared/ui/principal-field';
 import { SetVerdict, verdict } from './glob';
@@ -615,10 +614,13 @@ export class PolicyEditor {
   }
 
   protected problemText(p: PolicyProblem): string {
-    if (p.pointer === '/name' && p.code === 'invalid_name') {
+    if (p.pointer === '/name' && p.code === 'invalid_value' && p.reason === 'name') {
       return $localize`:@@policy.name-invalid:Use lower-case letters, digits, dots, hyphens and underscores, starting with a letter or digit, at most 128\u00a0characters.`;
     }
-    return noPackagePathsMessage(p) ?? describeAccessProblem(p.code) ?? p.detail ?? p.code;
+    if (p.reason === 'not_for_kind' && /^\/resources\/(packages|paths)\//.test(p.pointer)) {
+      return $localize`:@@problem.virtual_patterns_not_applicable:A virtual repository's content is decided on its members, so these patterns narrow nothing. Put them on a policy of the members.`;
+    }
+    return fieldMessage(p);
   }
 
   protected warningText = warningText;

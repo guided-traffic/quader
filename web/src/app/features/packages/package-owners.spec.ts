@@ -142,7 +142,7 @@ describe("A package's owners in its Details (R-API-048)", () => {
 
   it('R-AUTHZ-019 a refused owner is said at the field, a refused change above the owners with what the answer carried', async () => {
     const r = await open({ setup: (fake) => owned(fake, ['user:alice']) });
-    r.fake.failure = new ApiError(422, { code: 'validation_failed', detail: 'Invalid.', errors: [{ pointer: '/owner', code: 'principal_outside_project', detail: 'Elsewhere.' }] }, null);
+    r.fake.failure = new ApiError(422, { code: 'validation_failed', detail: 'Invalid.', errors: [{ pointer: '/owner', code: 'invalid_value', reason: 'outside_project', detail: 'Elsewhere.' }] }, null);
     await choosePrincipal(r.fixture, r.root, 'Add an owner', 'bo', 'bob');
     await answerOf(r.fixture, () => buttonByText(r.root.querySelector('[data-testid="owner-add"]')!, 'Add owner').click());
     expect(text(r.root.querySelector('[data-testid="owner-add"] .field-error')!)).toBe('A service account of another project cannot own names here.');

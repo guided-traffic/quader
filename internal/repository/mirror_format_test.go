@@ -6,7 +6,7 @@ import (
 )
 
 // R-OCI-026: the rules of an Owner's write reach the member: a write of a remote repository of the format that changes oci.mirror
-// answers mirror_restricted at /oci/mirror, one that keeps it does not, and an administrator is not restricted.
+// answers admin_only at /oci/mirror, one that keeps it does not, and an administrator is not restricted.
 func TestR_OCI_026_AnOwnersWriteOfAnOciRemoteCannotChangeTheMirrorMember(t *testing.T) {
 	remote := json.RawMessage(`{"url":"https://registry-1.docker.io/","mode":"pullThrough"}`)
 	doc := func(member string) *Document {
@@ -33,7 +33,7 @@ func TestR_OCI_026_AnOwnersWriteOfAnOciRemoteCannotChangeTheMirrorMember(t *test
 			v := &validation{}
 			remoteWriteRules(v, tc.caller, tc.cur, tc.nd)
 			got := fieldCodes(v)["/oci/mirror"]
-			if (got == "mirror_restricted") != tc.restricted || (got != "" && got != "mirror_restricted") {
+			if (got == "admin_only") != tc.restricted || (got != "" && got != "admin_only") {
 				t.Errorf("violations %v, restricted = %v", fieldCodes(v), tc.restricted)
 			}
 		})
@@ -79,8 +79,8 @@ func TestR_OCI_026_AnOwnerKeepsTheFormatsMirrorSettings(t *testing.T) {
 			if len(got) != tc.refusals {
 				t.Fatalf("violations %v, want %d", got, tc.refusals)
 			}
-			if tc.refusals == 1 && got["/"+tc.nd.Format+"/mirror"] != "mirror_restricted" {
-				t.Errorf("violations %v, want mirror_restricted at /%s/mirror", got, tc.nd.Format)
+			if tc.refusals == 1 && got["/"+tc.nd.Format+"/mirror"] != "admin_only" {
+				t.Errorf("violations %v, want admin_only at /%s/mirror", got, tc.nd.Format)
 			}
 		})
 	}

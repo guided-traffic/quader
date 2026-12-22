@@ -17,40 +17,23 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
-// The field codes of a project's validation errors (R-AUTHZ-026), in errors[] of
-// the 422 validation_failed answer.
-const (
-	fieldInvalidKey         = "invalid_key"
-	fieldInvalidDisplayName = "invalid_display_name"
-	fieldInvalidDescription = "invalid_description"
-)
-
 // problems checks the free-text fields of an input; the key only on create (it is
 // immutable, and a replace compares it in the handler).
 func problems(in Input, create bool) error {
 	var fields []errs.FieldError
 	if create && !qname.ValidProjectKey(in.Key) {
-		fields = append(fields, errs.FieldError{
-			Pointer: "/key", Code: fieldInvalidKey,
-			Detail: "The key has " + qname.ProjectKeyRule + ".",
-		})
+		fields = append(fields, errs.InvalidValue("/key", errs.ReasonKey, "The key has "+qname.ProjectKeyRule+"."))
 	}
 	if n := utf8.RuneCountInString(in.DisplayName); strings.TrimSpace(in.DisplayName) == "" || n > MaxDisplayName {
-		fields = append(fields, errs.FieldError{
-			Pointer: "/displayName", Code: fieldInvalidDisplayName,
-			Detail: fmt.Sprintf("The display name has 1 to %d characters and is not blank.", MaxDisplayName),
-		})
+		fields = append(fields, errs.Between("/displayName", 1, MaxDisplayName, errs.UnitCharacters).
+			Saying(fmt.Sprintf("The display name has 1 to %d characters and is not blank.", MaxDisplayName)))
 	} else if bidi.Contains(in.DisplayName) {
-		fields = append(fields, errs.FieldError{
-			Pointer: "/displayName", Code: fieldInvalidDisplayName,
-			Detail: "The display name holds a bidirectional control, which shows it in another order than its characters have.",
-		})
+		fields = append(fields, errs.InvalidValue("/displayName", errs.ReasonPlainText,
+			"The display name holds a bidirectional control, which shows it in another order than its characters have."))
 	}
 	if utf8.RuneCountInString(in.Description) > MaxDescription {
-		fields = append(fields, errs.FieldError{
-			Pointer: "/description", Code: fieldInvalidDescription,
-			Detail: fmt.Sprintf("The description has at most %d characters.", MaxDescription),
-		})
+		fields = append(fields, errs.AtMost("/description", MaxDescription, errs.UnitCharacters).
+			Saying(fmt.Sprintf("The description has at most %d characters.", MaxDescription)))
 	}
 	if len(fields) == 0 {
 		return nil

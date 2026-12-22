@@ -25,7 +25,7 @@ func (s *Server) BastionFeed(w http.ResponseWriter, r *http.Request, params gen.
 	if params.Limit != nil {
 		if *params.Limit < 1 {
 			httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "The limit must be at least 1.",
-				errs.WithFields(errs.FieldError{Pointer: "limit", Code: "range", Detail: "must be at least 1"})))
+				errs.WithFields(errs.AtLeast("limit", 1, errs.UnitNumber))))
 			return
 		}
 		limit = *params.Limit

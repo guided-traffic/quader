@@ -22,7 +22,7 @@ func codesOf(t *testing.T, err error) []string {
 	}
 	var out []string
 	for _, f := range e.Fields {
-		out = append(out, f.Pointer+" "+f.Code)
+		out = append(out, f.Pointer+" "+f.Rule())
 	}
 	return out
 }
@@ -81,23 +81,23 @@ func TestR_REPO_037_ADefinitionIsValidatedBeforeItIsStored(t *testing.T) {
 		cur      *Proxy
 		want     string
 	}{
-		{"a colon in the username", url, "a:b", passwordWrite{}, nil, nil, nil, "/username invalid_value"},
-		{"an empty password", url, "", secret(""), nil, nil, nil, "/password/value invalid_secret"},
-		{"a line break in the password", url, "", secret("a\nb"), nil, nil, nil, "/password/value invalid_secret"},
-		{"a reference outside the proxy's domain", url, "", ref("other.example/pw"), nil, nil, nil, "/password/secretRef invalid_secret"},
-		{"a malformed bypass pattern", url, "", passwordWrite{}, []string{"[bad"}, nil, nil, "/bypassHosts/0 invalid_pattern"},
+		{"a colon in the username", url, "a:b", passwordWrite{}, nil, nil, nil, "/username header_value"},
+		{"an empty password", url, "", secret(""), nil, nil, nil, "/password/value required"},
+		{"a line break in the password", url, "", secret("a\nb"), nil, nil, nil, "/password/value header_value"},
+		{"a reference outside the proxy's domain", url, "", ref("other.example/pw"), nil, nil, nil, "/password/secretRef credential_host"},
+		{"a malformed bypass pattern", url, "", passwordWrite{}, []string{"[bad"}, nil, nil, "/bypassHosts/0 host"},
 		{"an unknown scope", url, "", passwordWrite{}, nil, []string{"everything"}, nil, "/defaultScopes/0 not_one_of"},
 		{
 			"a kept sealed password with another host", "http://other.corp.example:3128", "",
 			passwordWrite{keep: true},
 			nil, nil,
-			&Proxy{URL: url, Password: Password{Set: true}}, "/password " + errs.CodeSecretValueRequired,
+			&Proxy{URL: url, Password: Password{Set: true}}, "/password value_needed",
 		},
 		{
 			"a kept reference that does not bind the new host", "http://egress.elsewhere.example:3128", "",
 			passwordWrite{keep: true},
 			nil,
-			nil, &Proxy{URL: url, Password: Password{Ref: &repository.SecretRef{File: "corp.example/pw"}}}, "/password/secretRef invalid_secret",
+			nil, &Proxy{URL: url, Password: Password{Ref: &repository.SecretRef{File: "corp.example/pw"}}}, "/password/secretRef credential_host",
 		},
 	}
 	for _, c := range cases {

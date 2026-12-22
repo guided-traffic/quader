@@ -78,26 +78,26 @@ func TestFormatSettingsMember(t *testing.T) {
 		if e, ok := errs.As(err); !ok || e.Status() != 422 {
 			t.Fatalf("err = %v", err)
 		}
-		if f := fieldsOf(err)["/npm/latestStrategy"]; f != errs.FieldNotOneOf {
+		if f := fieldsOf(err)["/npm/latestStrategy"]; f != errs.FieldNotOneOf.String() {
 			t.Fatalf("fields = %v", fieldsOf(err))
 		}
 	})
 	t.Run("R-REPO-008 an unknown setting and a wrong type are refused, every one reported", func(t *testing.T) {
 		_, err := settingsValidate(t, `{"key":"npm-l","class":"local","format":"npm","npm":{"latestGuard":"yes","guard":true}}`)
 		got := fieldsOf(err)
-		if got["/npm/latestGuard"] != errs.FieldInvalid || got["/npm/guard"] != errs.CodeInvalidDocument {
+		if got["/npm/latestGuard"] != errs.ReasonSyntax.String() || got["/npm/guard"] != errs.ReasonUnknownMember.String() {
 			t.Fatalf("fields = %v", got)
 		}
 	})
 	t.Run("R-REPO-004 a setting of another class is not applicable", func(t *testing.T) {
 		_, err := settingsValidate(t, `{"key":"npm-r","class":"remote","format":"npm","remote":{"url":"https://registry.example.org/"},"npm":{"latestGuard":true}}`)
-		if got := fieldsOf(err)["/npm/latestGuard"]; got != errs.CodeNotApplicable {
+		if got := fieldsOf(err)["/npm/latestGuard"]; got != errs.ReasonNotForKind.String() {
 			t.Fatalf("fields = %v (%v)", fieldsOf(err), err)
 		}
 	})
 	t.Run("R-REPO-004 the member of one format is not applicable to a repository of another", func(t *testing.T) {
 		_, err := settingsValidate(t, `{"key":"gen","class":"local","format":"generic","npm":{"latestGuard":true}}`)
-		if got := fieldsOf(err)["/npm"]; got != errs.CodeNotApplicable {
+		if got := fieldsOf(err)["/npm"]; got != errs.ReasonNotForKind.String() {
 			t.Fatalf("fields = %v (%v)", fieldsOf(err), err)
 		}
 	})

@@ -202,7 +202,7 @@ describe('The section Names of a repository (R-UI-087)', () => {
     const r = await openNames({ claims: [claim({ pattern: '@a/*', reservation: { owners: [reservationOwner('sa:other/deploy')] } })] });
     r.claims.failure = new ApiError(
       422,
-      { code: 'validation_failed', errors: [{ pointer: '/claims/0/reservation/owners/0', code: 'principal_outside_project', detail: 'x' }] },
+      { code: 'validation_failed', errors: [{ pointer: '/claims/0/reservation/owners/0', code: 'invalid_value', reason: 'outside_project', detail: 'x' }] },
       null,
     );
     r.section.querySelector<HTMLInputElement>('input[name="claim-pattern-0"]')!.value = '@b/*';

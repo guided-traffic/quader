@@ -84,10 +84,9 @@ func ProbePath(cat *catalog.Registry, format, path string) (string, *errs.FieldE
 		return "", nil
 	}
 	if e, ok := catalog.Or(cat).Lookup(format); !ok || e.PackageNames {
-		return "", &errs.FieldError{
-			Pointer: "/path", Code: errs.CodeNotApplicable,
-			Detail: "only the upstream test of a format without package names asks a file below the URL; this format asks its probe resource",
-		}
+		f := errs.InvalidValue("/path", errs.ReasonNotForKind,
+			"only the upstream test of a format without package names asks a file below the URL; this format asks its probe resource").Answering(errs.CodeNotApplicable)
+		return "", &f
 	}
 	segs := strings.Split(path, "/")
 	for i, s := range segs {
@@ -95,10 +94,9 @@ func ProbePath(cat *catalog.Registry, format, path string) (string, *errs.FieldE
 	}
 	c, err := CleanPath(strings.Join(segs, "/"))
 	if err != nil || c.Folder || c.Path != path || len(path) > MaxProbePathBytes {
-		return "", &errs.FieldError{
-			Pointer: "/path", Code: errs.CodeInvalidPath,
-			Detail: "path is the canonical path of a file below the URL: segments separated by single slashes, no leading or trailing slash, at most 1024 bytes",
-		}
+		f := errs.InvalidValue("/path", errs.ReasonPath,
+			"path is the canonical path of a file below the URL: segments separated by single slashes, no leading or trailing slash, at most 1024 bytes").Answering(errs.CodeInvalidPath)
+		return "", &f
 	}
 	return path, nil
 }
@@ -128,7 +126,7 @@ func (s *Service) UpstreamTest(ctx context.Context, name qname.Repo, path string
 	}
 	path, bad := ProbePath(s.cat, st.Repository.Format, path)
 	if bad != nil {
-		return nil, errs.E(errs.Unprocessable, bad.Code, bad.Detail+".", errs.WithFields(*bad))
+		return nil, errs.E(errs.Unprocessable, bad.Answers(), bad.Detail+".", errs.WithFields(*bad))
 	}
 	return func(ctx context.Context, progress outbound.Progress) outbound.TestResult {
 		return p.TestSaved(ctx, st.Repository, rs, path, progress)
@@ -172,12 +170,12 @@ func (s *Service) UpstreamTestUnsaved(ctx context.Context, c Caller, body []byte
 	_, v := validate(s.cat, &d, false)
 	v.fields = settingsPointers(v.fields, req.Format)
 	if !hasMember && len(emptyToNil(req.Settings)) > 0 {
-		v.add("/settings", errs.CodeNotApplicable, "the format has no settings member")
+		v.add("/settings", errs.ReasonNotForKind, "the format has no settings member")
 	}
 	remoteWriteRules(v, c, nil, &d)
 	probe := UnsavedProbe{Format: d.Format}
 	if path, bad := ProbePath(s.cat, d.Format, req.Path); bad != nil {
-		v.add(bad.Pointer, bad.Code, bad.Detail)
+		v.add(bad.Pointer, bad.Reason, bad.Detail) // among the other fields: validation_failed, not the saved test's own code
 	} else {
 		probe.Path = path
 	}
@@ -206,7 +204,7 @@ func (s *Service) UpstreamTestUnsaved(ctx context.Context, c Caller, body []byte
 			}
 			probe.Headers[ps.field] = ps.value
 		case ps.op == secretKeep:
-			v.add(ps.at(), codeInvalidSecret, `{"set": true} refers to a stored value, and an unsaved section has none`)
+			v.add(ps.at(), errs.ReasonNoStoredValue, `{"set": true} refers to a stored value, and an unsaved section has none`)
 		}
 	}
 	if err := v.err(); err != nil {

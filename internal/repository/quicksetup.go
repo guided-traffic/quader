@@ -91,20 +91,19 @@ func (s *Service) QuickSetupTx(ctx context.Context, tx meta.Tx, c Caller, projec
 // checkSetFormat answers 422 at /format for a format that cannot form a set: one the catalog does not hold, a system-only one,
 // and one without local, remote or virtual repositories.
 func (s *Service) checkSetFormat(format string) error {
-	refuse := func(code, detail string) error {
-		return errs.E(errs.Invalid, errs.CodeValidation, "1 field is invalid.",
-			errs.WithFields(errs.FieldError{Pointer: "/format", Code: code, Detail: detail}))
+	refuse := func(reason errs.Reason, detail string) error {
+		return errs.E(errs.Invalid, errs.CodeValidation, "1 field is invalid.", errs.WithFields(errs.InvalidValue("/format", reason, detail)))
 	}
 	info, known := s.cat.Lookup(format)
 	switch {
 	case !known:
-		return refuse(errs.CodeUnknownFormat, fmt.Sprintf("format %q is not in the format catalog", format))
+		return refuse(errs.ReasonUnknown, fmt.Sprintf("format %q is not in the format catalog", format))
 	case info.SystemOnly:
-		return refuse(errs.CodeFormatSystemOnly, fmt.Sprintf("the %s format has one repository, which Quader declares in the project upstream", info.ID))
+		return refuse(errs.ReasonSystemOnly, fmt.Sprintf("the %s format has one repository, which Quader declares in the project upstream", info.ID))
 	}
 	for _, p := range quickParts {
 		if !info.Supports(p.class) {
-			return refuse(errs.CodeUnsupportedClass, fmt.Sprintf("the %s format has no %s repositories, so it forms no set", info.ID, p.class))
+			return refuse(errs.ReasonUnsupportedClass, fmt.Sprintf("the %s format has no %s repositories, so it forms no set", info.ID, p.class))
 		}
 	}
 	return nil
@@ -126,13 +125,13 @@ func setPart(en BatchCreate, class Class, format string) (Document, error) {
 	}
 	v := &validation{}
 	if d.Class != "" && d.Class != class {
-		v.add("/class", codeImmutable, fmt.Sprintf("this part of the set is the %s repository", class))
+		v.add("/class", errs.ReasonFixedValue, fmt.Sprintf("this part of the set is the %s repository", class))
 	}
 	if d.Format != "" && d.Format != format {
-		v.add("/format", codeImmutable, "every repository of the set is of the set's format")
+		v.add("/format", errs.ReasonFixedValue, "every repository of the set is of the set's format")
 	}
 	if d.Virtual != nil && (len(d.Virtual.Members) > 0 || d.Virtual.DeployTarget != nil) {
-		v.add("/virtual", codeImmutable, "the set's virtual repository lists its local and its remote repository and deploys to the local one")
+		v.add("/virtual", errs.ReasonFixedValue, "the set's virtual repository lists its local and its remote repository and deploys to the local one")
 	}
 	d.Class, d.Format = class, format
 	return d, v.err()
@@ -175,6 +174,6 @@ func keyTaken(err error) error {
 		return err
 	}
 	cp := *e
-	cp.Fields = []errs.FieldError{{Pointer: "/key", Code: errs.CodeAlreadyExists, Detail: "a repository of the project has this key"}}
+	cp.Fields = []errs.FieldError{errs.InvalidValue("/key", errs.ReasonTaken, "a repository of the project has this key")}
 	return &cp
 }

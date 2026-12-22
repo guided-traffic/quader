@@ -180,7 +180,7 @@ func resolveReservations(ctx context.Context, tx meta.Tx, v *validation, want wa
 		ptr := "/claims/" + strconv.Itoa(want.index[p]) + "/reservation"
 		_, had := stored[p]
 		if !enforced && !had {
-			v.add(ptr, errs.CodeNotApplicable, "package ownership is off in this repository, so a reservation would not be enforced")
+			v.add(ptr, errs.ReasonNotForKind, "package ownership is off in this repository, so a reservation would not be enforced")
 			continue
 		}
 		if !had && len(refs) == 0 {
@@ -221,11 +221,11 @@ func placeOwnerProblem(v *validation, ptr string, err error) bool {
 		return false
 	}
 	if len(e.Fields) == 0 {
-		v.add(ptr, e.Code, e.Detail)
+		v.put(errs.Refused(ptr, e.Code, e.Detail))
 		return true
 	}
 	for _, f := range e.Fields {
-		v.add(ptr, f.Code, f.Detail)
+		v.put(f.WithPointer(ptr))
 	}
 	return true
 }

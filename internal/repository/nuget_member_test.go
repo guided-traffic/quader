@@ -49,13 +49,13 @@ func TestR_NUGET_007_TheNuGetMemberOfADocument(t *testing.T) {
 	})
 	t.Run("a value outside the schema is refused at the member", func(t *testing.T) {
 		_, err := nugetValidate(t, `{"key":"nuget-local","class":"local","format":"nuget","nuget":{"deleteMode":"purge"}}`)
-		if got := fieldsOf(err)["/nuget/deleteMode"]; got != errs.FieldNotOneOf {
+		if got := fieldsOf(err)["/nuget/deleteMode"]; got != errs.FieldNotOneOf.String() {
 			t.Fatalf("fields = %v (%v)", fieldsOf(err), err)
 		}
 	})
 	t.Run("the member of another format is not applicable", func(t *testing.T) {
 		_, err := nugetValidate(t, `{"key":"npm-local","class":"local","format":"npm","nuget":{"deleteMode":"delete"}}`)
-		if got := fieldsOf(err)["/nuget"]; got != errs.CodeNotApplicable {
+		if got := fieldsOf(err)["/nuget"]; got != errs.ReasonNotForKind.String() {
 			t.Fatalf("fields = %v (%v)", fieldsOf(err), err)
 		}
 	})

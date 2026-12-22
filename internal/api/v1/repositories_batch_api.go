@@ -191,7 +191,7 @@ func batchIfMatch(v *string) (repository.Precondition, error) {
 		return repositoryPrecondition(Precondition{Present: true, Tag: tag}), nil
 	}
 	return repository.Precondition{}, errs.E(errs.Invalid, errs.CodeValidation, "ifMatch is a config_version, an entity tag or *.",
-		errs.WithFields(errs.FieldError{Pointer: "/ifMatch", Code: "invalid", Detail: "a config_version, an entity tag or *"}))
+		errs.WithFields(errs.InvalidValue("/ifMatch", errs.ReasonSyntax, "a config_version, an entity tag or *")))
 }
 
 // batchPatch reads the merge patch of an entry of batch-update as patchBody reads the body of PATCH: an object whose members the
@@ -206,7 +206,7 @@ func batchPatch(raw json.RawMessage, project string) ([]byte, error) {
 		var probe any
 		if json.Unmarshal(doc, &probe) == nil {
 			if p, ok := unknownMember(probe, reflect.TypeFor[repository.Document](), ""); ok {
-				err = malformed(p, "unknown", "the member is not part of the resource", nil)
+				err = malformed(p, errs.ReasonUnknownMember, "the member is not part of the resource", nil)
 			}
 		}
 	}

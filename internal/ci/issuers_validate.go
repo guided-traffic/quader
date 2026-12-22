@@ -76,22 +76,22 @@ func defaultAudiences(baseURL string) ([]string, error) {
 	return []string{baseURL, "npm:" + u.Hostname()}, nil
 }
 
-func field(pointer, code, detail string) errs.FieldError {
-	return errs.FieldError{Pointer: pointer, Code: code, Detail: detail}
+// field is an entry of invalid_value: the value breaks the rule reason names, detail says how in English.
+func field(pointer string, r errs.Reason, detail string) errs.FieldError {
+	return errs.InvalidValue(pointer, r, detail)
 }
 
-// managementCodes are the codes of R-CI-002 that are the top-level code of a 422 when one field carries
-// them; any other field error answers validation_failed with errors[].
-func managementCodes() []string {
-	return []string{
-		string(reason.PinClaimNotImmutable), string(reason.PublicIssuerRequired), string(reason.BrowseProviderInvalid),
-	}
+// named is the entry of a rule that the specification names by its own code (R-CI-002: pin_claim_not_immutable,
+// public_issuer_required, browse_provider_invalid; R-CI-009 for a mapping's): the member refused with that code, which a
+// screen words as the problem, and the code the 422 answers with at the top.
+func named(pointer string, code reason.Reason, detail string) errs.FieldError {
+	return errs.Refused(pointer, string(code), detail).Answering(string(code))
 }
 
 // validationError builds the 422 of a list of field errors, in the shape of the rest of the management
 // API (R-API-009, Q-CI-30): errors[] lists every violation with its pointer and code, and a rule that the
-// specification names by its code (the codes of managementCodes) is also the problem's `code`; the
-// first such violation decides it. Any other violation answers validation_failed.
+// specification names by its code (an entry made by [named]) is also the problem's `code`; the first such
+// violation decides it. Any other violation answers validation_failed.
 func validationError(fields []errs.FieldError) error {
 	if len(fields) == 0 {
 		return nil
@@ -101,8 +101,8 @@ func validationError(fields []errs.FieldError) error {
 		detail = fmt.Sprintf("%d fields are invalid.", len(fields))
 	}
 	for _, f := range fields {
-		if slices.Contains(managementCodes(), f.Code) {
-			code, detail = f.Code, f.Detail
+		if f.Answers() != "" {
+			code, detail = f.Answers(), f.Detail
 			break
 		}
 	}
@@ -119,26 +119,26 @@ func buildIssuer(in IssuerInput, lim issuerLimits) (Issuer, []errs.FieldError) {
 
 	switch {
 	case !issuerNamePattern.MatchString(in.Name):
-		fe = append(fe, field("/name", "invalid_name", "The name matches ^[a-z0-9][a-z0-9._-]{1,63}$."))
+		fe = append(fe, field("/name", errs.ReasonName, "The name matches ^[a-z0-9][a-z0-9._-]{1,63}$."))
 	case reservedIssuerName(in.Name):
-		fe = append(fe, field("/name", "invalid_name", "The names new and provisioning are reserved: they name pages of the CI settings."))
+		fe = append(fe, field("/name", errs.ReasonReserved, "The names new and provisioning are reserved: they name pages of the CI settings."))
 	}
 	fe = append(fe, buildProfile(in, &is)...)
 	if err := checkIssuerURL(in.Issuer); err != "" {
-		fe = append(fe, field("/issuer", "invalid_issuer", err))
+		fe = append(fe, field("/issuer", issuerURLReason(err), err))
 	}
 	if utf8.RuneCountInString(in.Description) > maxDescription {
-		fe = append(fe, field("/description", "invalid_description", fmt.Sprintf("The description has at most %d characters.", maxDescription)))
+		fe = append(fe, errs.AtMost("/description", maxDescription, errs.UnitCharacters))
 	}
 	if v := derefStr(in.DiscoveryURL); v != "" {
 		if !isHTTPS(v) {
-			fe = append(fe, field("/discoveryUrl", "invalid_url", "The discovery URL is an https URL."))
+			fe = append(fe, field("/discoveryUrl", errs.ReasonHTTPS, "The discovery URL is an https URL."))
 		}
 		is.DiscoveryURL = &v
 	}
 	if v := derefStr(in.JWKSURI); v != "" {
 		if !isHTTPS(v) {
-			fe = append(fe, field("/jwksUri", "invalid_url", "The key set URL is an https URL."))
+			fe = append(fe, field("/jwksUri", errs.ReasonHTTPS, "The key set URL is an https URL."))
 		}
 		is.JWKSURI = &v
 	}
@@ -150,7 +150,7 @@ func buildIssuer(in IssuerInput, lim issuerLimits) (Issuer, []errs.FieldError) {
 		v := *in.MaxTTLSeconds
 		floor := max(lim.TokenMinTTL, time.Second)
 		if d := time.Duration(v) * time.Second; d < floor || d > lim.TokenMaxTTL {
-			fe = append(fe, field("/maxTtlSeconds", "invalid_max_ttl",
+			fe = append(fe, errs.Between("/maxTtlSeconds", int64(floor/time.Second), int64(lim.TokenMaxTTL/time.Second), errs.UnitSeconds).Saying(
 				fmt.Sprintf("The bound is ci.token.min_ttl (%d) to ci.token.max_ttl (%d) seconds, or null.",
 					int64(floor/time.Second), int64(lim.TokenMaxTTL/time.Second))))
 		}
@@ -158,7 +158,7 @@ func buildIssuer(in IssuerInput, lim issuerLimits) (Issuer, []errs.FieldError) {
 	}
 	if ref := derefStr(in.CABundleRef); ref != "" {
 		if err := validBundleRef(ref); err != nil {
-			fe = append(fe, field("/caBundleRef", "invalid_ca_bundle_ref", err.Error()))
+			fe = append(fe, field("/caBundleRef", errs.ReasonSyntax, err.Error()))
 		}
 		is.CABundleRef = &ref
 	}
@@ -188,16 +188,16 @@ func buildProfile(in IssuerInput, is *Issuer) []errs.FieldError {
 	switch in.Kind {
 	case KindGitLab, KindGitHub, KindBitbucket:
 		if in.Recipe != "" {
-			fe = append(fe, field("/recipe", "invalid_recipe", "Only a generic issuer takes a recipe; a named kind is its own profile."))
+			fe = append(fe, field("/recipe", errs.ReasonNotForKind, "Only a generic issuer takes a recipe; a named kind is its own profile."))
 		}
 		for _, r := range refs {
 			if r.in != nil {
-				fe = append(fe, field(r.ptr, "role_claim_fixed", "The profile of the kind fixes this claim; only a generic issuer names it."))
+				fe = append(fe, field(r.ptr, errs.ReasonFixedValue, "The profile of the kind fixes this claim; only a generic issuer names it."))
 			}
 		}
 	case KindGeneric:
 		if in.Recipe != "" && !slices.Contains(profile.Recipes(), in.Recipe) {
-			fe = append(fe, field("/recipe", "invalid_recipe", fmt.Sprintf("The recipes are %s.", strings.Join(profile.Recipes(), ", "))))
+			fe = append(fe, errs.NotOneOf("/recipe", profile.Recipes()...))
 		}
 		is.Recipe = in.Recipe
 		preset := presetOf(KindGeneric, in.Recipe).Roles
@@ -211,11 +211,11 @@ func buildProfile(in IssuerInput, is *Issuer) []errs.FieldError {
 				*r.out = slices.Clone(r.in)
 			}
 			if len(r.in) > maxClaimRef || slices.ContainsFunc(r.in, func(m string) bool { return m == "" || utf8.RuneCountInString(m) > 256 }) {
-				fe = append(fe, field(r.ptr, "invalid_claims", "A claim path has 1 to 16 members of 1 to 256 characters."))
+				fe = append(fe, field(r.ptr, errs.ReasonSyntax, "A claim path has 1 to 16 members of 1 to 256 characters."))
 			}
 		}
 	default:
-		fe = append(fe, field("/kind", "invalid_kind", "The kind is one of the literals gitlab, github, bitbucket and generic."))
+		fe = append(fe, errs.NotOneOf("/kind", KindGitLab, KindGitHub, KindBitbucket, KindGeneric))
 	}
 	if in.ToleratedAudiences == nil {
 		is.ToleratedAudiences = slices.Clone(presetOf(in.Kind, in.Recipe).ToleratedAudiences)
@@ -223,7 +223,7 @@ func buildProfile(in IssuerInput, is *Issuer) []errs.FieldError {
 		is.ToleratedAudiences = dedupe(in.ToleratedAudiences)
 		for _, g := range in.ToleratedAudiences {
 			if g == "" || claims.GlobValid(g) != nil {
-				fe = append(fe, field("/toleratedAudiences", "invalid_audiences", fmt.Sprintf("%q is not a glob of the condition syntax.", g)))
+				fe = append(fe, field("/toleratedAudiences", errs.ReasonPattern, fmt.Sprintf("%q is not a glob of the condition syntax.", g)))
 				break
 			}
 		}
@@ -241,19 +241,19 @@ func buildRequiredClaims(in IssuerInput, preset profile.Profile, is *Issuer) []e
 	} else {
 		is.RequiredClaims = dedupe(in.RequiredClaims)
 		if slices.Contains(in.RequiredClaims, "") {
-			fe = append(fe, field("/requiredClaims", "invalid_claims", "A claim name is not empty."))
+			fe = append(fe, errs.Required("/requiredClaims", "A claim name is not empty."))
 		}
 	}
 	for _, c := range preset.RequiredClaims {
 		if slices.Contains(preset.Roles.Fork, c) && !slices.Contains(is.RequiredClaims, c) {
-			fe = append(fe, field("/requiredClaims", "invalid_claims", "The issuer requires "+c+": the guard against a fork's pipeline compares it."))
+			fe = append(fe, field("/requiredClaims", errs.ReasonMustInclude, "The issuer requires "+c+": the guard against a fork's pipeline compares it."))
 			break
 		}
 	}
 	if in.Kind == KindGeneric {
 		for _, c := range genericMinimumClaims() {
 			if !slices.Contains(is.RequiredClaims, c) {
-				fe = append(fe, field("/requiredClaims", "invalid_claims", "A generic issuer requires at least iss, aud, exp and sub."))
+				fe = append(fe, field("/requiredClaims", errs.ReasonMustInclude, "A generic issuer requires at least iss, aud, exp and sub."))
 				break
 			}
 		}
@@ -268,7 +268,7 @@ func buildPolicy(in IssuerInput, lim issuerLimits, is *Issuer) []errs.FieldError
 	var fe []errs.FieldError
 	switch {
 	case in.AllowedAudiences == nil && presetOf(in.Kind, in.Recipe).AudienceRequired:
-		fe = append(fe, field("/allowedAudiences", "audience_required",
+		fe = append(fe, errs.Required("/allowedAudiences",
 			"Enter at least one audience. For Entra, the client ID of Quader's app registration; its tokens never name this server's address."))
 	case in.AllowedAudiences == nil:
 		auds, err := defaultAudiences(lim.BaseURL)
@@ -277,7 +277,7 @@ func buildPolicy(in IssuerInput, lim issuerLimits, is *Issuer) []errs.FieldError
 		}
 		is.AllowedAudiences = auds
 	case len(in.AllowedAudiences) == 0 || slices.Contains(in.AllowedAudiences, ""):
-		fe = append(fe, field("/allowedAudiences", "invalid_audiences", "At least one audience, none of them empty."))
+		fe = append(fe, errs.Required("/allowedAudiences", "At least one audience, none of them empty."))
 	default:
 		is.AllowedAudiences = dedupe(in.AllowedAudiences)
 	}
@@ -287,11 +287,11 @@ func buildPolicy(in IssuerInput, lim issuerLimits, is *Issuer) []errs.FieldError
 	case in.AllowedAlgorithms == nil:
 		is.AllowedAlgorithms = []string{"RS256"}
 	case len(in.AllowedAlgorithms) == 0:
-		fe = append(fe, field("/allowedAlgorithms", "invalid_algorithms", "At least one algorithm."))
+		fe = append(fe, errs.Required("/allowedAlgorithms", "At least one algorithm."))
 	default:
 		for _, a := range in.AllowedAlgorithms {
 			if !slices.Contains(config.CIAlgorithms(), a) {
-				fe = append(fe, field("/allowedAlgorithms", "algorithm_not_allowed",
+				fe = append(fe, errs.NotOneOf("/allowedAlgorithms", config.CIAlgorithms()...).Saying(
 					fmt.Sprintf("%q is not accepted; the entries are %s, never none or an HMAC algorithm (RFC 8725).", a, strings.Join(config.CIAlgorithms(), ", "))))
 				break
 			}
@@ -302,7 +302,7 @@ func buildPolicy(in IssuerInput, lim issuerLimits, is *Issuer) []errs.FieldError
 	case in.AllowedTyp == nil:
 		is.AllowedTyp = []string{"JWT"}
 	case slices.Contains(in.AllowedTyp, ""):
-		fe = append(fe, field("/allowedTyp", "invalid_typ", "A typ value is not empty."))
+		fe = append(fe, errs.Required("/allowedTyp", "A typ value is not empty."))
 	default:
 		is.AllowedTyp = dedupe(in.AllowedTyp)
 	}
@@ -312,14 +312,14 @@ func buildPolicy(in IssuerInput, lim issuerLimits, is *Issuer) []errs.FieldError
 	if in.ClockSkewSeconds != nil {
 		is.ClockSkewSeconds = *in.ClockSkewSeconds
 		if is.ClockSkewSeconds < 0 || is.ClockSkewSeconds > 300 {
-			fe = append(fe, field("/clockSkewSeconds", "invalid_clock_skew", "The clock skew is 0 to 300 seconds."))
+			fe = append(fe, errs.Between("/clockSkewSeconds", 0, 300, errs.UnitSeconds))
 		}
 	}
 	preset := presetOf(in.Kind, in.Recipe)
 	fe = append(fe, buildRequiredClaims(in, preset, is)...)
 	is.PublicIssuer = pick(in.PublicIssuer, preset.PublicIssuer)
 	if !is.PublicIssuer && publicByConstruction(in.Issuer) {
-		fe = append(fe, field("/publicIssuer", string(reason.PublicIssuerRequired),
+		fe = append(fe, named("/publicIssuer", reason.PublicIssuerRequired,
 			"This issuer URL is public by construction: anyone can obtain a token from it, so it is a public issuer."))
 	}
 	if in.PinClaims == nil {
@@ -333,15 +333,15 @@ func buildPolicy(in IssuerInput, lim issuerLimits, is *Issuer) []errs.FieldError
 		// with the claims that rule exists to exclude.
 		for _, c := range is.PinClaims {
 			if !slices.Contains(preset.PinClaims, c) {
-				fe = append(fe, field("/pinClaims", string(reason.PinClaimNotImmutable),
+				fe = append(fe, named("/pinClaims", reason.PinClaimNotImmutable,
 					fmt.Sprintf("%q is not an immutable ID claim; pin_claims names %s.", c, strings.Join(preset.PinClaims, ", "))))
 				break
 			}
 		}
 	case is.PublicIssuer && len(is.PinClaims) == 0:
-		fe = append(fe, field("/pinClaims", "invalid_claims", "A public generic issuer names at least one pin claim (R-CI-026)."))
+		fe = append(fe, errs.Required("/pinClaims", "A public generic issuer names at least one pin claim (R-CI-026)."))
 	case slices.Contains(is.PinClaims, ""):
-		fe = append(fe, field("/pinClaims", "invalid_claims", "A claim name is not empty."))
+		fe = append(fe, errs.Required("/pinClaims", "A claim name is not empty."))
 	}
 	if is.PinClaims == nil {
 		is.PinClaims = []string{}
@@ -382,4 +382,15 @@ func dedupe(in []string) []string {
 		}
 	}
 	return out
+}
+
+// issuerURLReason is the rule of an issuer URL that checkIssuerURL refused, by its sentence.
+func issuerURLReason(why string) errs.Reason {
+	switch {
+	case strings.Contains(why, "https"):
+		return errs.ReasonHTTPS
+	case strings.Contains(why, "user information"):
+		return errs.ReasonURLNoUserinfo
+	}
+	return errs.ReasonURL
 }

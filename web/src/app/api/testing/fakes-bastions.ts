@@ -229,7 +229,7 @@ export class FakeBastionsApi extends BastionsApi {
     this.keys.push(idempotencyKey);
     this.calls.push(`create ${body.name}`);
     if (!/^[a-z][a-z0-9-]{0,19}$/.test(body.name)) {
-      throw new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/name', code: 'invalid', detail: 'invalid' }] }, 'req-1');
+      throw new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/name', code: 'invalid_value', reason: 'bastion_name', detail: 'The name must match ^[a-z][a-z0-9-]{0,19}$.' }] }, 'req-1');
     }
     if (this.bastions.some((b) => b.name === body.name)) throw problem(409, 'conflict');
     const created = sampleBastion({
@@ -281,7 +281,7 @@ export class FakeBastionsApi extends BastionsApi {
     if (wide >= 0) {
       throw new ApiError(
         422,
-        { code: 'validation_failed', errors: [{ pointer: `/egress/${wide}`, code: 'invalid_network', detail: `${egress[wide]} covers every address` }] },
+        { code: 'validation_failed', errors: [{ pointer: `/egress/${wide}`, code: 'invalid_value', reason: 'every_address', detail: `${egress[wide]} covers every address` }] },
         'req-1',
       );
     }

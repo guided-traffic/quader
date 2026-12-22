@@ -22,8 +22,15 @@ type validation struct {
 	warnings []Warning
 }
 
-func (v *validation) add(pointer, code, detail string) {
-	v.fields = append(v.fields, errs.FieldError{Pointer: pointer, Code: code, Detail: detail})
+// add adds an entry of invalid_value: the value breaks the rule reason names, detail says how in English.
+func (v *validation) add(pointer string, reason errs.Reason, detail string) {
+	v.fields = append(v.fields, errs.InvalidValue(pointer, reason, detail))
+}
+
+// named adds an entry of invalid_value whose refusal the contract names by its own problem code, which the answer then carries at the
+// top (R-API-004, R-AUTHZ-026, R-REPO-018, R-REPO-034).
+func (v *validation) named(problem, pointer string, reason errs.Reason, detail string) {
+	v.fields = append(v.fields, errs.InvalidValue(pointer, reason, detail).Answering(problem))
 }
 
 // put adds an entry a constructor of errs made (errs.NotOneOf, errs.AtMost, errs.InvalidValue …), which carries the parameters a
@@ -43,17 +50,17 @@ func validate(cat *catalog.Registry, d *Document, create bool) (catalog.Entry, *
 	}
 	info, known := cat.Lookup(d.Format)
 	if !known {
-		v.add("/format", errs.CodeUnknownFormat, fmt.Sprintf("format %q is not in the format catalog", d.Format))
+		v.add("/format", errs.ReasonUnknown, fmt.Sprintf("format %q is not in the format catalog", d.Format))
 	}
 	if fe := checkFormatKey(info.Facts, d.Key); fe != nil && create && known {
 		v.fields = append(v.fields, *fe) // a key the format's clients read as part of its protocol (R-REPO-002)
 	}
 	classOK := d.Class.Valid()
 	if !classOK {
-		v.add("/class", errs.CodeUnsupportedClass, fmt.Sprintf("class %q is not local, remote or virtual", d.Class))
+		v.put(errs.NotOneOf("/class", Local, Remote, Virtual))
 	}
 	if known && classOK && !info.Supports(d.Class) {
-		v.add("/class", errs.CodeUnsupportedClass,
+		v.add("/class", errs.ReasonUnsupportedClass,
 			fmt.Sprintf("the %s format does not support %s repositories", info.ID, d.Class))
 		classOK = false
 	}
@@ -62,8 +69,7 @@ func validate(cat *catalog.Registry, d *Document, create bool) (catalog.Entry, *
 		case "", info.Layout:
 			d.Layout = info.Layout
 		default:
-			v.add("/layout", errs.CodeUnsupportedLayout,
-				fmt.Sprintf("the %s format has the layout %q and no other", info.ID, info.Layout))
+			v.put(errs.NotOneOf("/layout", info.Layout)) // a format has one layout
 			d.Layout = info.Layout
 		}
 	}
@@ -102,12 +108,12 @@ func validateText(v *validation, d *Document) {
 
 func validatePatterns(v *validation, subject PatternSubject, pointer string, list []string) {
 	if len(list) > MaxPatterns {
-		v.add(pointer, codeInvalidPattern, "at most "+strconv.Itoa(MaxPatterns)+" patterns per list")
+		v.put(errs.AtMost(pointer, MaxPatterns, errs.UnitEntries))
 		return
 	}
 	for i, p := range list {
 		if _, err := CompilePattern(subject, p); err != nil {
-			v.add(pointer+"/"+strconv.Itoa(i), codeInvalidPattern, err.Error())
+			v.add(pointer+"/"+strconv.Itoa(i), errs.ReasonPattern, err.Error())
 		}
 	}
 }
@@ -116,7 +122,7 @@ func validatePatterns(v *validation, subject PatternSubject, pointer string, lis
 // a class section that does not match the class, and the members that the
 // format does not support, answer not_applicable (R-REPO-004, R-GENERIC-008).
 func validateSections(v *validation, info catalog.Entry, d *Document) {
-	na := func(pointer, why string) { v.add(pointer, errs.CodeNotApplicable, why) }
+	na := func(pointer, why string) { v.add(pointer, errs.ReasonNotForKind, why) }
 	if d.Class != Remote && len(d.Remote) > 0 {
 		na("/remote", "the remote section applies to remote repositories")
 	}
@@ -174,7 +180,7 @@ func validateFormatSettings(v *validation, info catalog.Entry, d *Document) {
 		switch {
 		case len(raw) == 0:
 		case m.format != string(info.ID):
-			v.add("/"+m.format, errs.CodeNotApplicable, fmt.Sprintf("the %s member holds the settings of %s repositories", m.format, m.format))
+			v.add("/"+m.format, errs.ReasonNotForKind, fmt.Sprintf("the %s member holds the settings of %s repositories", m.format, m.format))
 		default:
 			for _, sv := range info.ValidateSettings(d.Class, raw) {
 				v.put(settingField("/"+m.format+sv.Pointer, sv))
@@ -187,7 +193,7 @@ func validateFormatSettings(v *validation, info catalog.Entry, d *Document) {
 // parameters a screen words it with; the schema's English sentence stays the detail.
 func settingField(pointer string, sv catalog.SettingViolation) errs.FieldError {
 	if sv.Code != catalog.SettingInvalid {
-		return errs.FieldError{Pointer: pointer, Code: sv.Code, Detail: sv.Detail}
+		return errs.InvalidValue(pointer, errs.ReasonNotForKind, sv.Detail) // catalog.SettingNotApplicable, the one other kind
 	}
 	r := sv.Rule
 	var f errs.FieldError
@@ -217,7 +223,7 @@ func settingField(pointer string, sv catalog.SettingViolation) errs.FieldError {
 	case catalog.RuleDuplicate:
 		f = errs.Duplicate(pointer, sv.Detail)
 	case catalog.RuleUnknownMember:
-		return errs.FieldError{Pointer: pointer, Code: errs.CodeInvalidDocument, Detail: sv.Detail}
+		return errs.InvalidValue(pointer, errs.ReasonUnknownMember, sv.Detail)
 	case catalog.RuleNumber:
 		f = errs.InvalidValue(pointer, errs.ReasonNumber, sv.Detail)
 	case catalog.RuleURL:
@@ -285,26 +291,14 @@ func applyOwnershipDefault(info catalog.Entry, d *Document) {
 	}
 }
 
-// isTopLevelCode reports whether a field code also answers as the top-level code:
-// the rules the contract names by their code (R-API-004, R-AUTHZ-026, Q-REPO-126 to
-// Q-REPO-128).
-func isTopLevelCode(code string) bool {
-	switch code {
-	case codeReservedName, errs.CodeRepositoryOutsideProject,
-		errs.CodeSecretValueRequired, errs.CodeOutboundPathRestricted,
-		errs.CodeVirtualCycle, errs.CodeVirtualTooDeep, errs.CodeCertificateHostRefused:
-		return true
-	}
-	return false
-}
-
 // err turns the violations into the error of a 422 response (R-API-009, Q-REPO-84):
 // the top-level code is validation_failed whatever the number of violations, and
-// every violation, with its own code, is in errors[] (R-REPO-008). The exceptions
-// are the codes of isTopLevelCode: reserved_name, because R-API-004 defines it as
-// the code of that refusal, the project rules, whose code the contract names,
-// virtual_cycle and virtual_too_deep, which R-REPO-018 names (Q-API-554), and
-// certificate_host_refused, which R-REPO-034 names (Q-REPO-593).
+// every violation is in errors[] (R-REPO-008). The exceptions are the entries made
+// [errs.FieldError.Answering] a code: reserved_name, because R-API-004 defines it as
+// the code of that refusal, the project rules, whose code the contract names
+// (secret_value_required, outbound_path_restricted), virtual_cycle and
+// virtual_too_deep, which R-REPO-018 names (Q-API-554), and certificate_host_refused,
+// which R-REPO-034 names (Q-REPO-593).
 func (v *validation) err() error {
 	if len(v.fields) == 0 {
 		return nil
@@ -316,8 +310,8 @@ func (v *validation) err() error {
 	// A rule the contract names by its code answers with it at the top as well
 	// as in errors[] (R-AUTHZ-026).
 	for _, f := range v.fields {
-		if isTopLevelCode(f.Code) {
-			code, detail = f.Code, f.Detail
+		if f.Answers() != "" {
+			code, detail = f.Answers(), f.Detail
 			break
 		}
 	}
@@ -417,7 +411,7 @@ func validateVulnerabilities(v *validation, info catalog.Entry, d *Document, na 
 		na("/vulnerabilities", fmt.Sprintf("the %s format has no vulnerability adapter, so its stored versions are not scanned", info.ID))
 	default:
 		for _, f := range d.Vulnerabilities.Validate() {
-			v.add("/vulnerabilities"+f.Pointer, f.Code, f.Detail)
+			v.put(f.WithPointer("/vulnerabilities" + f.Pointer))
 		}
 	}
 }

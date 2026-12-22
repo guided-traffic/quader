@@ -97,7 +97,7 @@ background slots, the bounds); this is what the OCI lister adds.
 | The blobs a manifest names | Fetched from the upstream by digest and verified, an index's entries of no manifest type among them (R-OCI-053); a manifest that names a foreign layer is refused (502 to a client, a skipped tag in a mirror's plan) and nothing of it stored, and no URL a descriptor names is ever requested, so a manifest can send neither the mirror nor a client to another host (R-OCI-056) | `Descriptor.Foreign` in `Parse`, `upstreamRefused`, `refuseForeignImage` of [foreign.go](../../internal/formats/oci/foreign.go), `indexBlobs`; the upstream's path by digest is the only address; the redirect rules of R-REPO-039 for the host a blob is served from |
 | The sizes a descriptor announces | Checked against `maxBytes` before a fetch, and the real bytes are counted after it | `byteBound`; an upstream that announces less than it sends overshoots the bound by at most the concurrency times the layer (the engine's rule, R-REPO-052) |
 
-Who decides what is mirrored: `oci.mirror`, like the include and exclude patterns, is kept from a project Owner (`mirror_restricted`, Q-OCI-22): only a holder of
+Who decides what is mirrored: `oci.mirror`, like the include and exclude patterns, is kept from a project Owner (`admin_only`, Q-OCI-22): only a holder of
 `repositories:write-config` changes which images, tags and platforms a mirror pulls, so a project Owner cannot make the installation fetch a registry's worth of images.
 
 Whose allowance a pass draws on: with `authMode: none` the egress address of the installation, which every client behind it shares; with `authMode: basic` the account of the stored credential.

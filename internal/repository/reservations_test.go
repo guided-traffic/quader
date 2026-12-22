@@ -116,11 +116,11 @@ func TestR_REPO_023_AReservationIsAManualClaimWithOwners(t *testing.T) {
 
 	t.Run("R-AUTHZ-019 an owner's 422 lands at the owner's index, another error ends the write", func(t *testing.T) {
 		v := &validation{}
-		problem := errs.E(errs.Invalid, errs.CodeValidation, "x", errs.WithFields(errs.FieldError{Pointer: "/owner", Code: errs.CodeUnknownPrincipal, Detail: "No principal user:ghost exists."}))
-		if !placeOwnerProblem(v, "/claims/0/reservation/owners/1", problem) || v.fields[0].Pointer != "/claims/0/reservation/owners/1" || v.fields[0].Code != errs.CodeUnknownPrincipal {
+		problem := errs.E(errs.Invalid, errs.CodeValidation, "x", errs.WithFields(errs.InvalidValue("/owner", errs.ReasonUnknown, "No principal user:ghost exists.")))
+		if !placeOwnerProblem(v, "/claims/0/reservation/owners/1", problem) || v.fields[0].Pointer != "/claims/0/reservation/owners/1" || v.fields[0].Rule() != errs.ReasonUnknown.String() {
 			t.Fatalf("fields %+v", v.fields)
 		}
-		if !placeOwnerProblem(v, "/claims/0/reservation/owners/2", errs.E(errs.Unprocessable, errs.CodePrincipalNotAllowed, "anonymous")) || v.fields[1].Code != errs.CodePrincipalNotAllowed {
+		if !placeOwnerProblem(v, "/claims/0/reservation/owners/2", errs.E(errs.Unprocessable, errs.CodePrincipalNotAllowed, "anonymous")) || v.fields[1].Rule() != errs.CodePrincipalNotAllowed {
 			t.Fatalf("fields %+v", v.fields)
 		}
 		if placeOwnerProblem(v, "/x", errs.E(errs.Internal, errs.CodeInternal, "")) {

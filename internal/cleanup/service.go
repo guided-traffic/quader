@@ -384,7 +384,7 @@ func (s *Service) Update(ctx context.Context, cur Rule, t Target, c Caller, in I
 	}
 	if in.Key != cur.Key {
 		return Rule{}, errs.E(errs.Invalid, errs.CodeValidation, "The key of a cleanup rule does not change.",
-			errs.WithFields(fieldErr("/key", "immutable", "The key of a cleanup rule does not change; create a rule under the new key instead.")))
+			errs.WithFields(fieldErr("/key", errs.ReasonFixedValue, "The key of a cleanup rule does not change; create a rule under the new key instead.")))
 	}
 	in, err := validate(in, t, s.o.Formats, now, s.o.Settings().MinScheduleInterval)
 	if err != nil {

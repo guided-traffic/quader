@@ -25,6 +25,6 @@ func validateDebMirror(v *validation, d *Document) {
 	}
 	_ = json.Unmarshal(d.Deb, &m) //nolint:errcheck // the schema checked the member; one that does not read names no suite
 	if len(m.Mirror.Suites) == 0 {
-		v.add(debSuitesPointer, errs.CodeDebMirrorSuitesRequired, "a mirror of an APT archive keeps the suites it is told to: name at least one in deb.mirror.suites")
+		v.put(errs.Required(debSuitesPointer, "a mirror of an APT archive keeps the suites it is told to: name at least one in deb.mirror.suites"))
 	}
 }

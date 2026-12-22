@@ -135,7 +135,7 @@ func (r Request) Validate(requireStatus bool, now time.Time) error {
 		return err
 	}
 	if r.HasComment && utf8.RuneCountInString(r.Comment) > MaxComment {
-		return invalid("/comment", "too_long", "The comment is at most 4,000 characters.")
+		return invalid(errs.AtMost("/comment", 4000, errs.UnitCharacters))
 	}
 	if r.HasReason && r.DismissalReason != "" && !vuln.DismissalReason(r.DismissalReason).Valid() {
 		return refused(errs.NotOneOf("/dismissalReason", vuln.DismissalReasons()...))
@@ -145,16 +145,16 @@ func (r Request) Validate(requireStatus bool, now time.Time) error {
 		case r.Status != "" && r.Status != vuln.StatusDismissed:
 			return untilNotAllowed()
 		case !r.DismissedUntil.After(now):
-			return invalid("/dismissedUntil", "in_past", "The end of a dismissal lies in the future.")
+			return invalid(errs.InvalidValue("/dismissedUntil", errs.ReasonFuture, "The end of a dismissal lies in the future."))
 		case r.DismissedUntil.After(now.Add(MaxDismissal + clockSkew)):
-			return invalid("/dismissedUntil", "too_far", "The end of a dismissal lies at most 365 days ahead.")
+			return invalid(errs.InvalidValue("/dismissedUntil", errs.ReasonTooFar, "The end of a dismissal lies at most 365 days ahead."))
 		}
 	}
 	return nil
 }
 
 func untilNotAllowed() error {
-	return invalid("/dismissedUntil", "not_allowed", "An end goes with the status dismissed only.")
+	return invalid(errs.InvalidValue("/dismissedUntil", errs.ReasonNotForKind, "An end goes with the status dismissed only."))
 }
 
 // ValidateBulk is [Request.Validate] for a change of many findings, which has no stored reason to fall back on: a dismissal
@@ -168,7 +168,7 @@ func (r Request) ValidateBulk(now time.Time) error {
 	case r.Status == vuln.StatusDismissed && r.DismissalReason == "":
 		return refused(errs.Required("/dismissalReason", "A dismissal needs a dismissal reason."))
 	case r.Status != vuln.StatusDismissed && r.DismissalReason != "":
-		return invalid("/dismissalReason", "not_allowed", "A dismissal reason goes with the status dismissed only.")
+		return invalid(errs.InvalidValue("/dismissalReason", errs.ReasonNotForKind, "A dismissal reason goes with the status dismissed only."))
 	}
 	return nil
 }
@@ -178,9 +178,8 @@ func refused(f errs.FieldError) error {
 	return errs.E(errs.Invalid, errs.CodeValidation, "1 field is invalid.", errs.WithFields(f))
 }
 
-func invalid(pointer, code, detail string) error {
-	return errs.E(errs.Invalid, errs.CodeValidation, "1 field is invalid.",
-		errs.WithFields(errs.FieldError{Pointer: pointer, Code: code, Detail: detail}))
+func invalid(f errs.FieldError) error {
+	return errs.E(errs.Invalid, errs.CodeValidation, "1 field is invalid.", errs.WithFields(f))
 }
 
 // Apply changes the findings of ids that the scope lets the caller read, in the transaction tx, and returns one result per
@@ -254,7 +253,7 @@ func target(l store.Locked, req Request) (outcome, error) {
 	if o.to != vuln.StatusDismissed {
 		switch {
 		case req.HasReason && req.DismissalReason != "":
-			return o, invalid("/dismissalReason", "not_allowed", "A dismissal reason goes with the status dismissed only.")
+			return o, invalid(errs.InvalidValue("/dismissalReason", errs.ReasonNotForKind, "A dismissal reason goes with the status dismissed only."))
 		case req.DismissedUntil != nil:
 			return o, untilNotAllowed()
 		}

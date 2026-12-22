@@ -3396,8 +3396,8 @@ async function* visibilityRefused(page: Page): AsyncGenerator<string> {
           code: 'validation_failed',
           detail: 'The repository document is not valid.',
           errors: [
-            { pointer: '/visibility/artifacts', code: 'visibility_above_project', detail: "The artifacts level is at most the project's level, private." },
-            { pointer: '/visibility/wiki', code: 'visibility_wiki_above_artifacts', detail: 'The wiki level is at most the artifacts level, private.' },
+            { pointer: '/visibility/artifacts', code: 'invalid_value', reason: 'above_project', detail: "The artifacts level is at most the project's level, private." },
+            { pointer: '/visibility/wiki', code: 'invalid_value', reason: 'above_artifacts', detail: 'The wiki level is at most the artifacts level, private.' },
           ],
         })
       : route.fallback(),
@@ -3522,7 +3522,7 @@ async function* createErrors(page: Page): AsyncGenerator<string> {
           status: 422,
           code: 'validation_failed',
           detail: 'The repository document is not valid.',
-          errors: [{ pointer: '/includePatterns/0', code: 'invalid_pattern', detail: "the pattern '@acme/[' has an unclosed bracket" }],
+          errors: [{ pointer: '/includePatterns/0', code: 'invalid_value', reason: 'pattern', detail: "the pattern '@acme/[' has an unclosed bracket" }],
         })
       : route.fallback(),
   );

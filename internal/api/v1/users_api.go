@@ -127,7 +127,7 @@ func (s *Server) identityLink(sofar []principal.PendingIdentity, at, provider st
 	p, ok := s.o.Auth.Config.OIDC.Providers[provider]
 	if !ok {
 		return principal.PendingIdentity{}, errs.E(errs.Invalid, errs.CodeValidation, "The identity provider is not configured.",
-			errs.WithFields(errs.FieldError{Pointer: at + "/provider", Code: "unknown_provider", Detail: "no provider with this ID is configured"}))
+			errs.WithFields(errs.InvalidValue(at+"/provider", errs.ReasonUnknown, "no provider with this ID is configured")))
 	}
 	for _, l := range sofar {
 		if l.Provider == provider {
@@ -316,7 +316,7 @@ func (s *Server) patchIdentities(raw json.RawMessage) (*[]principal.PendingIdent
 	}
 	if string(raw) != "null" {
 		if err := StrictUnmarshal(raw, &list); err != nil {
-			return nil, malformed("/identities", "type", "the value must be an array of identity links", err)
+			return nil, malformed("/identities", errs.ReasonType, "the value must be an array of identity links", err)
 		}
 	}
 	links := make([]gen.NewIdentity, 0, len(list))

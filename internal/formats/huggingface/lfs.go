@@ -137,15 +137,14 @@ func readBatch(r io.Reader) (lfsBatchAsk, error) {
 	if len(ask.Objects) > maxBatchObjects {
 		return ask, bad("it names more than 1,000 objects")
 	}
-	unprocessable := func(pointer, detail string) error {
-		return errs.E(errs.Invalid, errs.CodeValidation, detail,
-			errs.WithFields(errs.FieldError{Pointer: pointer, Code: errs.CodeValidation, Detail: detail}))
+	unprocessable := func(f errs.FieldError, detail string) error {
+		return errs.E(errs.Invalid, errs.CodeValidation, detail, errs.WithFields(f.Saying(detail)))
 	}
 	if ask.Operation != "upload" {
-		return ask, unprocessable("/operation", "Quader takes LFS uploads only: the operation "+quote(ask.Operation)+" is refused.")
+		return ask, unprocessable(errs.NotOneOf("/operation", "upload"), "Quader takes LFS uploads only: the operation "+quote(ask.Operation)+" is refused.")
 	}
 	if ask.HashAlgo != hashSHA256 && ask.HashAlgo != hashSHA256JS {
-		return ask, unprocessable("/hash_algo", "An LFS object is named by its SHA-256: the hash algorithm "+quote(ask.HashAlgo)+" is refused.")
+		return ask, unprocessable(errs.NotOneOf("/hash_algo", "sha256"), "An LFS object is named by its SHA-256: the hash algorithm "+quote(ask.HashAlgo)+" is refused.")
 	}
 	return ask, nil
 }

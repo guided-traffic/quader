@@ -1,4 +1,4 @@
-import { ApiError, FailedCall, reasonPhrase } from '../api/problem';
+import { ApiError, FailedCall, fieldRule, reasonPhrase } from '../api/problem';
 import { describeProblem } from '../core/http/problem-messages';
 import { formatTime } from './time-format';
 
@@ -179,7 +179,7 @@ export function failureReport(
   const fields = first.problem?.errors ?? [];
   if (fields.length > 0) {
     lines.push(`${w.fields}:`);
-    for (const f of fields) lines.push(`  ${f.pointer || '/'} ${f.code}${f.detail ? `: ${f.detail}` : ''}`);
+    for (const f of fields) lines.push(`  ${f.pointer || '/'} ${fieldRule(f)}${f.detail ? `: ${f.detail}` : ''}`);
   }
   if (a.headers.length > 0) {
     lines.push(`${w.headers}:`);

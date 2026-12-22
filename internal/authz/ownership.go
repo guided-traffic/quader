@@ -821,7 +821,7 @@ func (o *Ownership) Owners(ctx context.Context, idx *Index, sub Subject, repoKey
 // unknown. Each is 422 unknown_principal.
 func ownerRef(ctx context.Context, qs *q.Queries, ref string) (Ref, string, error) {
 	unknown := func(detail string) (Ref, string, error) {
-		return Ref{}, "", problemError([]ProblemField{field("/owner", errs.CodeUnknownPrincipal, detail)})
+		return Ref{}, "", problemError([]ProblemField{field("/owner", errs.ReasonUnknown, detail)})
 	}
 	if _, ok := parseCIRepositoryRef(ref); ok {
 		return unknown("A CI repository has no principal row.")
@@ -870,7 +870,7 @@ func refuseOtherRepositoryAccount(ctx context.Context, qs *q.Queries, r Ref, id 
 	if len(rows) == 0 || rows[0] == 0 || rows[0] == repoID {
 		return nil
 	}
-	return problemError([]ProblemField{field("/owner", errs.CodePrincipalOutsideRepository,
+	return problemError([]ProblemField{field("/owner", errs.ReasonOutsideRepository,
 		fmt.Sprintf("%s belongs to another repository and owns packages in its repository only.", r))})
 }
 
@@ -888,7 +888,7 @@ func refuseForeignAccount(ctx context.Context, qs *q.Queries, r Ref, id, repoPro
 	if len(rows) == 0 || rows[0] == "" || rows[0] == repoProject {
 		return nil
 	}
-	return problemError([]ProblemField{field("/owner", errs.CodePrincipalOutsideProject,
+	return problemError([]ProblemField{field("/owner", errs.ReasonOutsideProject,
 		fmt.Sprintf("%s belongs to the project %q and owns packages in its repositories only.", r, rows[0]))})
 }
 

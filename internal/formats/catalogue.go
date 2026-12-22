@@ -50,7 +50,7 @@ type IndexReader interface {
 // upstream does not have stays a page that is not found (404 catalogue_not_found).
 func NameShapeError(detail string) error {
 	return errs.E(errs.Invalid, errs.CodeValidation, detail,
-		errs.WithFields(errs.FieldError{Pointer: "/name", Code: errs.CodeValidation, Detail: detail}))
+		errs.WithFields(errs.InvalidValue("/name", errs.ReasonPackageName, detail)))
 }
 
 // CatalogueDeclaration is what a format with the class remote declares of its upstream catalogue (R-CUR-007), as it declares its

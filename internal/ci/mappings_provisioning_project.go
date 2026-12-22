@@ -109,10 +109,10 @@ func (s *MappingService) PutProvisioningIn(ctx context.Context, caller Actor, pr
 	}
 	fields := s.shapeFields(in)
 	if in.Name != name {
-		fields = append(fields, field("/name", "immutable", "A provisioning choice is named by its path."))
+		fields = append(fields, field("/name", errs.ReasonFixedValue, "A provisioning choice is named by its path."))
 	}
 	if in.Issuer != "" && in.Issuer != issuer {
-		fields = append(fields, field("/issuer", "immutable", "A provisioning choice belongs to the issuer of the path."))
+		fields = append(fields, field("/issuer", errs.ReasonFixedValue, "A provisioning choice belongs to the issuer of the path."))
 	}
 	if p := in.Options.Provisioning; p != nil && (p.All || len(p.Projects) != 1 || p.Projects[0] != project) {
 		fields = append(fields, errs.InvalidValue("/provisioning", errs.ReasonOwnProject, fmt.Sprintf("A project's provisioning choice administers its own project: {\"projects\": [%q]}, or leave provisioning out.", project)))

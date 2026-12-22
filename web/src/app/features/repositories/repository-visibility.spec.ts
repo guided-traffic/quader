@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { ApiError } from '../../api/problem';
+import { Schema } from '../../api/types';
 import { ProjectsApi } from '../../api/projects-api';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { SessionApi } from '../../api/session-api';
@@ -190,10 +191,9 @@ describe('The visibility block of a repository (R-UI-055)', () => {
   it('R-UI-055 what the server answers for a level stands under that level\'s group, the wiki\'s opens its fold, and an answer that names no level is the block\'s notice', async () => {
     const r = await openAccess({ project: 'public' });
     const block = r.root.querySelector('quader-repository-visibility')!;
-    const refuse = (status: number, code: string, pointer?: string) => {
+    const refuse = (status: number, code: string, field?: { pointer: string; reason: Schema<'FieldReason'> }) => {
       r.fake.beforePatch = () => {
-        const top = pointer && status === 422 ? 'validation_failed' : code;
-        throw new ApiError(status, { code: top, ...(pointer ? { errors: [{ pointer, code }] } : {}) }, 'req-1');
+        throw new ApiError(status, { code, ...(field ? { errors: [{ ...field, code: 'invalid_value' as const }] } : {}) }, 'req-1');
       };
     };
     const errorOf = (label: string) => r.group(label)!.querySelector('.field-error');
@@ -201,17 +201,17 @@ describe('The visibility block of a repository (R-UI-055)', () => {
     // The wiki follows the level up behind the closed fold; the server refuses the wiki's part.
     await r.choose(LEVEL, 'Public');
     expect(r.foldOpen()).toBe(false);
-    refuse(422, 'visibility_wiki_above_artifacts', '/visibility/wiki');
+    refuse(422, 'validation_failed', { pointer: '/visibility/wiki', reason: 'above_artifacts' });
     await r.save();
     expect(r.foldOpen()).toBe(true);
-    expect(text(errorOf(WIKI)!)).toBe('The wiki cannot be more open than the repository.');
+    expect(text(errorOf(WIKI)!)).toBe('The wiki cannot be more open than the artifacts. Choose a lower level.');
     expect(r.group(WIKI)!.getAttribute('aria-describedby')).toBe(errorOf(WIKI)!.id);
     expect(errorOf(LEVEL)).toBeNull();
     expect(block.querySelector('quader-error-notice')).toBeNull();
 
-    refuse(403, 'visibility_level_restricted', '/visibility/artifacts');
+    refuse(403, 'visibility_level_restricted', { pointer: '/visibility/artifacts', reason: 'restricted_level' });
     await r.save();
-    expect(text(errorOf(LEVEL)!)).toContain('Only an administrator of Quader can choose this visibility level.');
+    expect(text(errorOf(LEVEL)!)).toBe('Only an administrator chooses this level. Choose a lower one.');
     expect(errorOf(WIKI)).toBeNull();
     expect(block.querySelector('quader-error-notice')).toBeNull();
 

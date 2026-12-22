@@ -30,7 +30,9 @@ describe('The words of a refused field (R-UI-044)', () => {
   });
 
   it('R-UI-044 a code or a reason the screen does not know is a translated sentence, never the server detail', () => {
-    for (const p of [{ code: 'some_new_code' }, { code: 'invalid_value', reason: 'a_new_reason' }, { code: 'invalid_value' }, { code: 'out_of_range' }]) {
+    // A server newer than the screen may send a code or a reason the screen's types do not name yet.
+    const unknown = [{ code: 'some_new_code' }, { code: 'invalid_value', reason: 'a_new_reason' }] as unknown as Partial<FieldProblem>[];
+    for (const p of [...unknown, { code: 'invalid_value' }, { code: 'out_of_range' }] as Partial<FieldProblem>[]) {
       expect(fieldMessage(problem(p))).toBe('This value is not accepted. Check it and try again.');
     }
   });

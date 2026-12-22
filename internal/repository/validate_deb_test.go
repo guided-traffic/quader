@@ -88,11 +88,11 @@ func TestValidateDebWarnsForARemoteWithoutKeysAndRefusesAMirrorWithout(t *testin
 	}
 	v = &validation{}
 	validateDeb(v, debEntry(), debDoc(Remote, map[string]any{}, `{"mode":"mirror"}`))
-	codes := map[string]string{}
+	rules := map[string]string{}
 	for _, f := range v.fields {
-		codes[f.Code] = f.Pointer
+		rules[f.Pointer] = f.Rule()
 	}
-	if len(v.fields) != 2 || codes[errs.CodeDebUpstreamKeysRequired] != "/deb/upstreamKeys" || codes[errs.CodeDebMirrorSuitesRequired] != "/deb/mirror/suites" {
+	if len(v.fields) != 2 || rules["/deb/upstreamKeys"] != errs.FieldRequired.String() || rules["/deb/mirror/suites"] != errs.FieldRequired.String() {
 		t.Errorf("a mirror without keys and suites: %+v", v.fields)
 	}
 	// With suites and keys it is accepted.

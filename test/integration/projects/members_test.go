@@ -50,11 +50,12 @@ func TestR_AUTHZ_026_Members(t *testing.T) {
 			t.Fatalf("members %v", got)
 		}
 	})
-	t.Run("R-AUTHZ-026 only users and groups are members: 422 principal_not_allowed for the rest, 404 for the unknown", func(t *testing.T) {
+	t.Run("R-AUTHZ-026 only users and groups are members, and no auto-join group: 422 for the rest, 404 for the unknown", func(t *testing.T) {
 		f := f.at(t)
-		for _, ref := range []string{"sa:ci-bot", "authenticated", "anonymous", "group:everyone", "ci:gitlab%2Fmain", "bastion:partners"} {
-			wantStatus(t, f.member(t, "web", ref, "reader"), 422, "principal_not_allowed")
+		for _, ref := range []string{"sa:ci-bot", "authenticated", "anonymous", "ci:gitlab%2Fmain", "bastion:partners"} {
+			wantStatus(t, f.member(t, "web", ref, "reader"), 422, "not_a_member")
 		}
+		wantStatus(t, f.member(t, "web", "group:everyone", "reader"), 422, "auto_join")
 		wantStatus(t, f.member(t, "web", "user:nobody", "reader"), 404, "")
 		wantStatus(t, f.member(t, "web", "user:dave", "admin"), 422, "")
 		wantStatus(t, f.member(t, "nothing", "user:dave", "reader"), 404, "")
@@ -152,7 +153,7 @@ func TestR_AUTHZ_029_ARefusedWriteLeavesNoEvent(t *testing.T) {
 	wantStatus(t, f.do(f.admin, "PUT", base+"/web", map[string]any{"displayName": "X"}), 428, "")
 	wantStatus(t, f.do(f.admin, "PUT", base+"/web", map[string]any{"displayName": "X"}, "If-Match", `"9"`), 412, "")
 	wantStatus(t, f.member(t, "web", "user:nobody", "reader"), 404, "")
-	wantStatus(t, f.member(t, "web", "sa:ci-bot", "reader"), 422, "principal_not_allowed")
+	wantStatus(t, f.member(t, "web", "sa:ci-bot", "reader"), 422, "not_a_member")
 	wantStatus(t, f.do(f.admin, "POST", base+"/web/repositories/npm/move", map[string]any{"project": "nothing"}), 404, "")
 
 	if got := f.e.Number("SELECT count(*) FROM audit_event WHERE category = 'authz'"); got != events {

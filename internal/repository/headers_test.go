@@ -11,26 +11,30 @@ import (
 // TestR_REPO_036_CustomHeaders is the unit test of remote.headers: what is refused, what a sensitive value stores, and where its
 // row is kept.
 func TestR_REPO_036_CustomHeaders(t *testing.T) {
-	t.Run("the refused names, a name twice, a bad token and a value with a line break answer invalid_header", func(t *testing.T) {
+	t.Run("the refused names, a name twice, a bad token and a value with a line break are refused at the member", func(t *testing.T) {
 		for _, name := range []string{
 			"Host", "content-length", "Transfer-Encoding", "Connection", "Upgrade", "TE", "Trailer",
 			"Keep-Alive", "Proxy-Authorization", "Proxy-Connection", "Cookie", "X Bad", "", "X-Ä",
 		} {
+			want := errs.ReasonReserved.String()
+			if name == "X Bad" || name == "" || name == "X-Ä" {
+				want = errs.ReasonSyntax.String()
+			}
 			_, v := validateRemoteDoc(t, `{"headers":[{"name":`+quoteJSON(name)+`,"value":"v"}]}`)
-			if got := fieldsOf(v.err())["/remote/headers/0/name"]; got != errs.CodeInvalidHeader {
-				t.Errorf("%q: code = %q", name, got)
+			if got := fieldsOf(v.err())["/remote/headers/0/name"]; got != want {
+				t.Errorf("%q: code = %q, want %s", name, got, want)
 			}
 		}
 		_, v := validateRemoteDoc(t, `{"headers":[{"name":"X-Org","value":"a"},{"name":"x-org","value":"b"}]}`)
-		if got := fieldsOf(v.err())["/remote/headers/1/name"]; got != errs.CodeInvalidHeader {
+		if got := fieldsOf(v.err())["/remote/headers/1/name"]; got != errs.FieldDuplicate.String() {
 			t.Errorf("a name twice: code = %q", got)
 		}
 		_, v = validateRemoteDoc(t, `{"headers":[{"name":"X-Org","value":"a\r\nX-Evil: 1"}]}`)
-		if got := fieldsOf(v.err())["/remote/headers/0/value"]; got != errs.CodeInvalidHeader {
+		if got := fieldsOf(v.err())["/remote/headers/0/value"]; got != errs.ReasonHeaderValue.String() {
 			t.Errorf("a line break: code = %q", got)
 		}
 		_, v = validateRemoteDoc(t, `{"headers":[{"name":"X-Org","value":`+quoteJSON(strings.Repeat("a", 8<<10+1))+`}]}`)
-		if got := fieldsOf(v.err())["/remote/headers/0/value"]; got != errs.CodeInvalidHeader {
+		if got := fieldsOf(v.err())["/remote/headers/0/value"]; got != errs.ReasonHeaderValue.String() {
 			t.Errorf("more than 8 KiB: code = %q", got)
 		}
 		var many []string
@@ -38,17 +42,17 @@ func TestR_REPO_036_CustomHeaders(t *testing.T) {
 			many = append(many, `{"name":"X-H`+string(rune('a'+i%26))+strings.Repeat("x", i)+`","value":"v"}`)
 		}
 		_, v = validateRemoteDoc(t, `{"headers":[`+strings.Join(many, ",")+`]}`)
-		if got := fieldsOf(v.err())["/remote/headers"]; got != errs.FieldOutOfRange {
+		if got := fieldsOf(v.err())["/remote/headers"]; got != errs.FieldOutOfRange.String() {
 			t.Errorf("33 headers: code = %q", got)
 		}
 	})
 	t.Run("Authorization only with authMode none, and only sensitive", func(t *testing.T) {
 		_, v := validateRemoteDoc(t, `{"authMode":"bearer","password":{"value":"t"},"headers":[{"name":"Authorization","value":{"value":"x"},"sensitive":true}]}`)
-		if got := fieldsOf(v.err())["/remote/headers/0/name"]; got != errs.CodeInvalidHeader {
+		if got := fieldsOf(v.err())["/remote/headers/0/name"]; got != errs.ReasonNeedsOther.String() {
 			t.Errorf("with bearer: code = %q", got)
 		}
 		_, v = validateRemoteDoc(t, `{"headers":[{"name":"Authorization","value":"Token x"}]}`)
-		if got := fieldsOf(v.err())["/remote/headers/0/name"]; got != errs.CodeInvalidHeader {
+		if got := fieldsOf(v.err())["/remote/headers/0/name"]; got != errs.ReasonNeedsOther.String() {
 			t.Errorf("not sensitive: code = %q", got)
 		}
 		d, v := validateRemoteDoc(t, `{"headers":[{"name":"Authorization","value":{"value":"Token x"},"sensitive":true}]}`)
@@ -98,11 +102,11 @@ func TestR_REPO_036_CustomHeaders(t *testing.T) {
 	})
 	t.Run("a value of the wrong shape answers by its sensitivity", func(t *testing.T) {
 		_, v := validateRemoteDoc(t, `{"headers":[{"name":"X-Api-Key","value":"plain","sensitive":true}]}`)
-		if got := fieldsOf(v.err())["/remote/headers/0/value"]; got != codeInvalidSecret {
+		if got := fieldsOf(v.err())["/remote/headers/0/value"]; got != errs.ReasonSecret.String() {
 			t.Errorf("a string for a sensitive header: code = %q", got)
 		}
 		_, v = validateRemoteDoc(t, `{"headers":[{"name":"X-Org","value":{"value":"x"}}]}`)
-		if got := fieldsOf(v.err())["/remote/headers/0/value"]; got != errs.CodeInvalidHeader {
+		if got := fieldsOf(v.err())["/remote/headers/0/value"]; got != errs.ReasonHeaderValue.String() {
 			t.Errorf("an object for a plain header: code = %q", got)
 		}
 	})
@@ -119,7 +123,7 @@ func TestR_REPO_034_AClientCertificateIsANameAndAnAdministratorsChoice(t *testin
 		t.Fatalf("clientCertificate = %v", s.ClientCertificate)
 	}
 	_, v = validateRemoteDoc(t, `{"clientCertificate":"Not A Name"}`)
-	if got := fieldsOf(v.err())["/remote/clientCertificate"]; got != codeUnknownReference {
+	if got := fieldsOf(v.err())["/remote/clientCertificate"]; got != errs.ReasonUnknown.String() {
 		t.Fatalf("a name outside the grammar: code = %q", got)
 	}
 
@@ -130,10 +134,10 @@ func TestR_REPO_034_AClientCertificateIsANameAndAnAdministratorsChoice(t *testin
 		remote string
 		want   string
 	}{
-		"an Owner's create names none":           {nil, `{"url":"https://partner.example/","clientCertificate":"partner-mtls"}`, errs.CodeOutboundPathRestricted},
+		"an Owner's create names none":           {nil, `{"url":"https://partner.example/","clientCertificate":"partner-mtls"}`, errs.ReasonAdminOnly.String()},
 		"an Owner keeps the administrator's one": {&stored, `{"url":"https://partner.example/","clientCertificate":"partner-mtls"}`, ""},
-		"an Owner does not move it":              {&stored, `{"url":"https://elsewhere.example/","clientCertificate":"partner-mtls"}`, errs.CodeOutboundPathRestricted},
-		"an Owner does not exchange it":          {&stored, `{"url":"https://partner.example/","clientCertificate":"other"}`, errs.CodeOutboundPathRestricted},
+		"an Owner does not move it":              {&stored, `{"url":"https://elsewhere.example/","clientCertificate":"partner-mtls"}`, errs.ReasonAdminOnly.String()},
+		"an Owner does not exchange it":          {&stored, `{"url":"https://partner.example/","clientCertificate":"other"}`, errs.ReasonAdminOnly.String()},
 	} {
 		t.Run(name, func(t *testing.T) {
 			nd, v := validateRemoteDoc(t, c.remote)

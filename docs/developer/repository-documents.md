@@ -76,7 +76,7 @@ virtual:
   deployTarget: docker-local            # example; the local member that receives pushes, uploads and mounts; null: no push (403 DENIED)
 ```
 
-An Owner of the project without `repositories:write-config` cannot change `oci.mirror` (`422 mirror_restricted`), as for
+An Owner of the project without `repositories:write-config` cannot change `oci.mirror` (`422 admin_only`), as for
 `remote.mirror`. The other members of `remote` and of `virtual` are those of every format ([manual](../manual/administer/repositories.md#settings-that-are-set-through-the-api)).
 
 The token service and the registry API, as a client reaches them:
@@ -161,7 +161,7 @@ deb:
 - A virtual repository gets its own signing key at its creation and its first build at once; later builds follow a member's publication (at most
   every `deb.virtual_index_interval`), a change of the repository or its members, and the refresh task. A build that cannot merge a member
   (`member_unverified`, `member_expired`, `member_rollback`, `member_unavailable`) publishes nothing and keeps the last generation.
-- An Owner of the project without `repositories:write-config` cannot change `deb.mirror` (`422 mirror_restricted`), as for
+- An Owner of the project without `repositories:write-config` cannot change `deb.mirror` (`422 admin_only`), as for
   `remote.mirror`. The other members of `local` and `remote` are those of every format
   ([manual](../manual/administer/repositories.md#settings-that-are-set-through-the-api)).
 

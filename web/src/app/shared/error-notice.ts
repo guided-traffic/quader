@@ -14,7 +14,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { ApiError } from '../api/problem';
+import { ApiError, fieldRule } from '../api/problem';
 import { LIVE_FAST_MS, LIVE_MAX_BACKOFF_MS } from '../core/live-refresh';
 import { Notifier } from '../core/notifier';
 import { PageVisibility } from '../core/page-visibility';
@@ -188,7 +188,7 @@ export function retryWaitMs(error: ApiError): number {
                     <ul class="fields">
                       @for (f of fields(); track $index) {
                         <li>
-                          <code translate="no">{{ f.pointer || '/' }}</code>&ngsp;<code translate="no">{{ f.code }}</code>
+                          <code translate="no">{{ f.pointer || '/' }}</code>&ngsp;<code translate="no">{{ rule(f) }}</code>
                           @if (f.detail) {
                             &ngsp;<span lang="en" translate="no">{{ f.detail }}</span>
                           }
@@ -377,6 +377,8 @@ export class ErrorNotice implements OnInit {
   });
   protected readonly details = computed(() => hasTechnicalDetails(this.error(), this.told()));
   protected readonly fields = computed(() => this.error().problem?.errors ?? []);
+  /** The rule each field problem names, as the server's logs give it. */
+  protected readonly rule = fieldRule;
   protected readonly members = computed(() => otherMembers(this.error(), this.told()));
   protected readonly headerText = computed(() => this.error().answer.headers.map(([n, v]) => `${n}: ${v}`).join('\n'));
   protected readonly cut = computed(() => {

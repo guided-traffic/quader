@@ -109,7 +109,7 @@ describe('HTTP layer', () => {
         code: 'validation_failed',
         status: 422,
         requestId: 'rid-1',
-        errors: [{ pointer: '/key', code: 'pattern', detail: 'bad' }],
+        errors: [{ pointer: '/key', code: 'invalid_value', reason: 'key', detail: 'bad' }],
       },
       { status: 422, statusText: 'Unprocessable', headers: { 'Content-Type': 'application/problem+json' } },
     );

@@ -12,14 +12,9 @@ import (
 // The levels of a repository (R-AUTHZ-033, R-REPO-004). They are columns of the repository row; the document carries them as the
 // member `visibility`, and a write names them through it. This file decides what a create or an update stores.
 
-// Field codes of the level rules, in errors[] of a 422 validation_failed answer (R-AUTHZ-033 rule 2).
-const (
-	codeVisibilityAboveProject       = "visibility_above_project"
-	codeVisibilityWikiAboveArtifacts = "visibility_wiki_above_artifacts"
-	// WarningPublicPopulatesRemote is the warning of a write that opens a remote repository with cacheFillAction read to the
-	// public: a request without a credential then fills the cache (R-AUTHZ-008).
-	WarningPublicPopulatesRemote = "public_populates_remote"
-)
+// WarningPublicPopulatesRemote is the warning of a write that opens a remote repository with cacheFillAction read to the public: a
+// request without a credential then fills the cache (R-AUTHZ-008).
+const WarningPublicPopulatesRemote = "public_populates_remote"
 
 // levelChoice is what a write of a repository's levels is decided on: the installation's rules, whether the caller is an
 // administrator in the sense of Q-AUTHZ-283, the project's level, the stored levels of an update (nil for a create) and the
@@ -87,16 +82,12 @@ func (lc levelChoice) decide() (levelOutcome, error) {
 		}
 	}
 	if visibility.Above(o.out.Artifacts, lc.projectLevel) {
-		o.fields = append(o.fields, errs.FieldError{
-			Pointer: "/visibility/artifacts", Code: codeVisibilityAboveProject,
-			Detail: "The artifacts level is at most the project's level, " + lc.projectLevel + ".",
-		})
+		o.fields = append(o.fields, errs.InvalidValue("/visibility/artifacts", errs.ReasonAboveProject,
+			"The artifacts level is at most the project's level, "+lc.projectLevel+"."))
 	}
 	if visibility.Above(o.out.Wiki, o.out.Artifacts) {
-		o.fields = append(o.fields, errs.FieldError{
-			Pointer: "/visibility/wiki", Code: codeVisibilityWikiAboveArtifacts,
-			Detail: "The wiki level is at most the artifacts level, " + o.out.Artifacts + ".",
-		})
+		o.fields = append(o.fields, errs.InvalidValue("/visibility/wiki", errs.ReasonAboveArtifacts,
+			"The wiki level is at most the artifacts level, "+o.out.Artifacts+"."))
 	}
 	if len(o.fields) > 0 {
 		return o, nil

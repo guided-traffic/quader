@@ -510,7 +510,7 @@ func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 			t.Fatalf("%d %s", a.Status, a.Body)
 		}
 		body["key"], body["schedule"] = "too-often", "0 * * * *"
-		if a := e.do("POST", "/api/v1/cleanup-rules", e.tokA, body); a.Status != 422 || !strings.Contains(string(a.Body), "schedule_too_frequent") {
+		if a := e.do("POST", "/api/v1/cleanup-rules", e.tokA, body); a.Status != 422 || !strings.Contains(string(a.Body), `"reason":"too_frequent"`) {
 			t.Fatalf("%d %s", a.Status, a.Body)
 		}
 		d := e.must(e.do("POST", "/api/v1/cleanup-rules/disable-all", e.tokA, nil), 200)

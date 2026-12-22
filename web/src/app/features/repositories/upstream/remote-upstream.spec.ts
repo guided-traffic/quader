@@ -309,7 +309,7 @@ describe('The tab Upstream of a remote repository', () => {
       {
         code: 'invalid_version',
         detail: 'fromVersion "latest" is no version the format npm orders.',
-        errors: [{ pointer: '/range/fromVersion', code: 'invalid_version', detail: 'fromVersion "latest" is no version the format npm orders.' }],
+        errors: [{ pointer: '/range/fromVersion', code: 'invalid_value', reason: 'version', detail: 'fromVersion "latest" is no version the format npm orders.' }],
       },
       'rid-range',
     );
@@ -676,7 +676,7 @@ describe('The tab Upstream of a remote repository', () => {
             {
               code: 'invalid_version',
               detail: 'fromVersion "latest" is no version the format npm orders.',
-              errors: [{ pointer: '/fromVersion', code: 'invalid_version', detail: 'fromVersion "latest" is no version the format npm orders.' }],
+              errors: [{ pointer: '/fromVersion', code: 'invalid_value', reason: 'version', detail: 'fromVersion "latest" is no version the format npm orders.' }],
             },
             'rid-422',
           )
@@ -1026,7 +1026,7 @@ describe('The tab Upstream of a remote repository', () => {
       url: '/projects/web/repositories/npmjs/upstream?name=gitlab',
       fake: (c) => {
         c.capsAnswer = catalogueCaps({ search: 'none', searchHint: 'noSearch', guide: 'terraform', sites: [], levels: [], levelsReason: 'No levels.' });
-        c.packageError = new ApiError(422, { code: 'validation_failed', detail: 'A Terraform lookup takes …', errors: [{ pointer: '/name', code: 'validation_failed', detail: 'x' }] }, 'rid');
+        c.packageError = new ApiError(422, { code: 'validation_failed', detail: 'A Terraform lookup takes …', errors: [{ pointer: '/name', code: 'invalid_value', reason: 'syntax', detail: 'x' }] }, 'rid');
       },
     });
     const shape = root.querySelector<HTMLElement>('[data-testid="upstream-name-shape"]')!;

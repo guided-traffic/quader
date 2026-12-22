@@ -307,7 +307,12 @@ export class AuthSettings {
     return $localize`:@@auth-settings.ceiling:Ceiling from the Helm configuration: ${this.duration(seconds)}:duration:`;
   }
 
+  /** A lifetime's bounds in days and hours, as the field takes it, not in the seconds the API counts (R-UI-044). */
   protected fieldError(pointer: string): string | null {
+    const p = this.saveError()?.fieldErrors.get(pointer);
+    if (p?.code === 'out_of_range' && p.unit === 'seconds' && p.min !== undefined && p.max !== undefined) {
+      return $localize`:@@auth-settings.lifetime-bounds:Enter a lifetime from ${this.duration(p.min)}:min: to ${this.duration(p.max)}:max:.`;
+    }
     return fieldErrorAt(this.saveError(), pointer);
   }
 

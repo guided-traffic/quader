@@ -182,10 +182,8 @@ func (s *Service) writeSecrets(ctx context.Context, tx meta.Tx, repoID int64, pe
 				}
 			}
 			if r, ok := existing[p.field]; !ok || r.Sealed == "" {
-				return errs.E(errs.Invalid, errs.CodeValidation, "1 field is invalid.", errs.WithFields(errs.FieldError{
-					Pointer: p.at(), Code: codeInvalidSecret,
-					Detail: `{"set": true} keeps a stored value, and this repository has none; send {"value": …} or {"secretRef": …}`,
-				}))
+				return errs.E(errs.Invalid, errs.CodeValidation, "1 field is invalid.", errs.WithFields(errs.InvalidValue(p.at(), errs.ReasonNoStoredValue,
+					`{"set": true} keeps a stored value, and this repository has none; send {"value": …} or {"secretRef": …}`)))
 			}
 		}
 	}

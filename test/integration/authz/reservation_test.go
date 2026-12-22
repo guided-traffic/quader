@@ -158,14 +158,14 @@ func TestR_AUTHZ_018_AReservationRefusesAndAdmits(t *testing.T) {
 			pointer string
 			code    string
 		}{
-			"an unknown owner":                           {"npm-internal", reserved("@new/*", "user:ghost"), "/claims/0/reservation/owners/0", errs.CodeUnknownPrincipal},
+			"an unknown owner":                           {"npm-internal", reserved("@new/*", "user:ghost"), "/claims/0/reservation/owners/0", errs.ReasonUnknown.String()},
 			"anonymous as an owner":                      {"npm-internal", reserved("@new/*", "anonymous"), "/claims/0/reservation/owners/0", errs.CodePrincipalNotAllowed},
 			"a new reservation without owners":           {"npm-internal", reserved("@new/*"), "/claims/0/reservation/owners", "required"},
-			"a repository that does not check ownership": {"npm-loose", reserved("@new/*", "group:team-web"), "/claims/0/reservation", errs.CodeNotApplicable},
+			"a repository that does not check ownership": {"npm-loose", reserved("@new/*", "group:team-web"), "/claims/0/reservation", errs.ReasonNotForKind.String()},
 		} {
 			_, err := reserve(tc.repo, tc.entry)
 			e, ok := errs.As(err)
-			if !ok || e.Status() != 422 || !slices.ContainsFunc(e.Fields, func(f errs.FieldError) bool { return f.Pointer == tc.pointer && f.Code == tc.code }) {
+			if !ok || e.Status() != 422 || !slices.ContainsFunc(e.Fields, func(f errs.FieldError) bool { return f.Pointer == tc.pointer && f.Rule() == tc.code }) {
 				t.Errorf("R-REPO-023 %s: %v (%+v)", name, err, e)
 			}
 		}

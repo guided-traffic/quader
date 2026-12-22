@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -124,12 +125,12 @@ func figuresOf(raw json.RawMessage) (limits.Figures, error) {
 	var f limits.Figures
 	if len(raw) > 0 && string(raw) != "null" {
 		if err := f.UnmarshalJSON(raw); err != nil {
-			return f, errs.E(errs.Invalid, codeInvalidFigure, err.Error(), errs.WithFields(errs.FieldError{Pointer: "/figures", Code: codeInvalidFigure, Detail: err.Error()}))
+			return f, errs.E(errs.Invalid, codeInvalidFigure, err.Error(), errs.WithFields(errs.InvalidValue("/figures", errs.ReasonSyntax, err.Error())))
 		}
 	}
 	if fig, why, ok := f.Validate(); !ok {
 		return f, errs.E(errs.Invalid, codeInvalidFigure, fig.String()+" "+why+".",
-			errs.WithFields(errs.FieldError{Pointer: "/figures/" + fig.String(), Code: codeInvalidFigure, Detail: why}))
+			errs.WithFields(figureField("/figures/"+fig.String(), why)))
 	}
 	return f, nil
 }
@@ -235,17 +236,17 @@ func profileFromWrite(in profileWrite, create bool) (limits.Profile, error) {
 	if create {
 		if in.Key == nil || !profileKeyRE.MatchString(*in.Key) {
 			return p, errs.E(errs.Invalid, errs.CodeValidation, "key must match ^[a-z][a-z0-9-]{1,31}$.",
-				errs.WithFields(errs.FieldError{Pointer: "/key", Code: "pattern", Detail: "^[a-z][a-z0-9-]{1,31}$"}))
+				errs.WithFields(errs.InvalidValue("/key", errs.ReasonKey, "^[a-z][a-z0-9-]{1,31}$")))
 		}
 		p.Key = *in.Key
 	}
 	if n := len([]rune(in.Name)); n < 1 || n > 64 {
 		return p, errs.E(errs.Invalid, errs.CodeValidation, "name must have 1 to 64 characters.",
-			errs.WithFields(errs.FieldError{Pointer: "/name", Code: "length", Detail: "1 to 64 characters"}))
+			errs.WithFields(errs.Between("/name", 1, 64, errs.UnitCharacters)))
 	}
 	if len([]rune(in.Description)) > 1024 {
 		return p, errs.E(errs.Invalid, errs.CodeValidation, "description must have at most 1024 characters.",
-			errs.WithFields(errs.FieldError{Pointer: "/description", Code: "length", Detail: "at most 1024 characters"}))
+			errs.WithFields(errs.AtMost("/description", 1024, errs.UnitCharacters)))
 	}
 	f, err := figuresOf(in.Figures)
 	p.Figures = f
@@ -305,7 +306,7 @@ func (s *Server) ReplaceLimitProfile(w http.ResponseWriter, r *http.Request, key
 		p, err = profileFromWrite(in, false)
 	}
 	if err == nil && in.Key != nil && *in.Key != key {
-		err = errs.E(errs.Invalid, errs.CodeValidation, "key is immutable.", errs.WithFields(errs.FieldError{Pointer: "/key", Code: "immutable", Detail: "the key cannot change"}))
+		err = errs.E(errs.Invalid, errs.CodeValidation, "key is immutable.", errs.WithFields(errs.InvalidValue("/key", errs.ReasonFixedValue, "the key cannot change")))
 	}
 	if err == nil && cur.Key == limits.ProfileUnlimited && !p.Figures.AllUnlimited() {
 		err = errs.E(errs.Conflict, codeProfileImmutable, "The figures of the profile Unlimited stay empty.")
@@ -436,8 +437,27 @@ type ruleWrite struct {
 	UpdatedBy any              `json:"updatedBy"`
 }
 
-func invalidWho(detail string) error {
-	return errs.E(errs.Invalid, codeInvalidWho, detail, errs.WithFields(errs.FieldError{Pointer: "/who", Code: codeInvalidWho, Detail: detail}))
+func invalidWho(f errs.FieldError) error {
+	return errs.E(errs.Invalid, codeInvalidWho, f.Detail, errs.WithFields(f))
+}
+
+// figureField is the entry of a figure that limits.Figures.Validate refused, by the rule its sentence names.
+func figureField(pointer, why string) errs.FieldError {
+	switch {
+	case strings.HasPrefix(why, "needs "):
+		return errs.InvalidValue(pointer, errs.ReasonNeedsOther, why)
+	case strings.HasPrefix(why, "must be at least 1"):
+		return errs.AtLeast(pointer, 1, figureUnit(pointer)).Saying(why)
+	}
+	return errs.InvalidValue(pointer, errs.ReasonOrder, why)
+}
+
+// figureUnit is the unit of a figure by its name: the bytes of a figure of bytes, a plain number otherwise.
+func figureUnit(name string) errs.Unit {
+	if strings.Contains(name, "Bytes") || strings.Contains(name, "bytes") {
+		return errs.UnitBytes
+	}
+	return errs.UnitNumber
 }
 
 func whoField(m map[string]any, k string) string {
@@ -455,7 +475,7 @@ func (s *Server) whoOf(ctx context.Context, l LimitsServices, place limits.Place
 		}
 		name := whoField(who, field)
 		if name == "" || l.Principals == nil {
-			return "", "", invalidWho(field + " names no " + field + ".")
+			return "", "", invalidWho(errs.InvalidValue("/who", errs.ReasonUnknown, field+" names no "+field+"."))
 		}
 		p, err := l.Principals.ByName(ctx, kind, name)
 		if err != nil {
@@ -468,13 +488,13 @@ func (s *Server) whoOf(ctx context.Context, l LimitsServices, place limits.Place
 	case "technicalToken":
 		id := whoField(who, "technicalToken")
 		if _, err := openapiUUID(id); err != nil {
-			return "", "", invalidWho("technicalToken must be the ID of a technical token.")
+			return "", "", invalidWho(errs.InvalidValue("/who", errs.ReasonUUID, "technicalToken must be the ID of a technical token."))
 		}
 		return limits.WhoTechnicalToken, id, nil
 	case "ciProject":
 		issuer, project := whoField(who, "issuer"), whoField(who, "projectId")
 		if issuer == "" || project == "" || l.CI == nil {
-			return "", "", invalidWho("a CI project names its issuer and its project ID.")
+			return "", "", invalidWho(errs.InvalidValue("/who", errs.ReasonNeedsOther, "a CI project names its issuer and its project ID."))
 		}
 		id, ok, err := l.CI.IssuerID(ctx, issuer)
 		if err != nil {
@@ -487,7 +507,7 @@ func (s *Server) whoOf(ctx context.Context, l LimitsServices, place limits.Place
 	case "address":
 		p, ok := limits.CanonicalPrefix(whoField(who, "prefix"))
 		if !ok {
-			return "", "", invalidWho("prefix must be an IPv4 prefix /8 to /32 or an IPv6 prefix /32 to /64.")
+			return "", "", invalidWho(errs.InvalidValue("/who", errs.ReasonNetwork, "prefix must be an IPv4 prefix /8 to /32 or an IPv6 prefix /32 to /64."))
 		}
 		return limits.WhoAddress, p.String(), nil
 	case "every":
@@ -497,14 +517,14 @@ func (s *Server) whoOf(ctx context.Context, l LimitsServices, place limits.Place
 			"anonymous": limits.EveryAnonymous, "administrator": limits.EveryAdministrator,
 		}[k]
 		if ref == "" {
-			return "", "", invalidWho("callerKind must be user, technicalToken, ci, anonymous or administrator.")
+			return "", "", invalidWho(errs.NotOneOf("/who", "user", "technicalToken", "ci", "anonymous", "administrator").Saying("callerKind must be user, technicalToken, ci, anonymous or administrator."))
 		}
 		if ref == limits.EveryAdministrator && place.Kind != limits.PlaceInstance && place.Kind != limits.PlaceBastion {
-			return "", "", invalidWho("Administrators are decided at the instance and at a Bastion's place only.")
+			return "", "", invalidWho(errs.InvalidValue("/who", errs.ReasonNotForKind, "Administrators are decided at the instance and at a Bastion's place only."))
 		}
 		return limits.WhoEvery, ref, nil
 	}
-	return "", "", invalidWho("kind must be user, technicalToken, ciProject, address, group or every.")
+	return "", "", invalidWho(errs.NotOneOf("/who", "user", "technicalToken", "ciProject", "address", "group", "every").Saying("kind must be user, technicalToken, ciProject, address, group or every."))
 }
 
 func openapiUUID(s string) (openapi_types.UUID, error) {
@@ -660,11 +680,8 @@ func capCheck(ctx context.Context, l LimitsServices, x *limits.Index, rule limit
 		if want[i] > 0 {
 			requested = strconv.FormatInt(want[i], 10)
 		}
-		limit := c
-		fields = append(fields, errs.FieldError{
-			Pointer: "/figures/" + limits.Figure(i).String(), Code: codeLimitAboveMaximum,
-			Detail: "requested " + requested + ", at most " + strconv.FormatInt(c, 10), Cap: &limit,
-		})
+		name := limits.Figure(i).String()
+		fields = append(fields, errs.AtMost("/figures/"+name, c, figureUnit(name)).Saying("requested "+requested+", at most "+strconv.FormatInt(c, 10)))
 	}
 	if len(fields) > 0 {
 		return errs.E(errs.Invalid, codeLimitAboveMaximum,
@@ -730,7 +747,7 @@ func (s *Server) checkRule(ctx context.Context, l LimitsServices, snap limits.Sn
 	}
 	if len([]rune(rule.Note)) > 512 {
 		return errs.E(errs.Invalid, errs.CodeValidation, "note must have at most 512 characters.",
-			errs.WithFields(errs.FieldError{Pointer: "/note", Code: "length", Detail: "at most 512 characters"}))
+			errs.WithFields(errs.AtMost("/note", 512, errs.UnitCharacters)))
 	}
 	eff, _ := x.FiguresOfProfile(rule.Profile, rule.Overrides)
 	if fig, why, ok := eff.Validate(); !ok {
@@ -1067,7 +1084,7 @@ func (c ceilingWrite) ceiling(repo int64, class limits.CeilingClass, pointer str
 		}
 		if *v.p < 1 {
 			return out, errs.E(errs.Invalid, codeInvalidFigure, v.f+" must be at least 1, or null for unlimited.",
-				errs.WithFields(errs.FieldError{Pointer: pointer + "/" + v.f, Code: codeInvalidFigure, Detail: "at least 1, or null"}))
+				errs.WithFields(errs.AtLeast(pointer+"/"+v.f, 1, figureUnit(v.f)).Saying("at least 1, or null")))
 		}
 		*v.dst = *v.p
 	}
@@ -1149,10 +1166,10 @@ func (s *Server) UpdateLimitSettings(w http.ResponseWriter, r *http.Request, _ g
 		next, err = ApplyMergePatch(next, patch)
 	}
 	if err == nil && next.Mode != limits.ModeAudit && next.Mode != limits.ModeEnforce {
-		err = errs.E(errs.Invalid, errs.CodeValidation, "mode must be audit or enforce.", errs.WithFields(errs.FieldError{Pointer: "/mode", Code: "enum", Detail: "audit or enforce"}))
+		err = errs.E(errs.Invalid, errs.CodeValidation, "mode must be audit or enforce.", errs.WithFields(errs.NotOneOf("/mode", limits.ModeAudit, limits.ModeEnforce)))
 	}
 	if err == nil && (next.BlockSeconds < 60 || next.BlockSeconds > 86400) {
-		err = errs.E(errs.Invalid, errs.CodeValidation, "blockSeconds must be 60 to 86400.", errs.WithFields(errs.FieldError{Pointer: "/blockSeconds", Code: "range", Detail: "60 to 86400"}))
+		err = errs.E(errs.Invalid, errs.CodeValidation, "blockSeconds must be 60 to 86400.", errs.WithFields(errs.Between("/blockSeconds", 60, 86400, errs.UnitSeconds)))
 	}
 	if err == nil && !pre.Matches(cur.Version, "") {
 		err = Failed(cur.Version)

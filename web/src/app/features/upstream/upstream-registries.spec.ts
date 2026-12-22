@@ -224,7 +224,7 @@ describe('Upstream registries (R-UI-187)', () => {
     const select = row(root, 'Quay').querySelector('select')!;
     expect(select.value).toBe('internal');
     expect(select.getAttribute('aria-invalid')).toBe('true');
-    expect(text(row(root, 'Quay'))).toContain('The installation admits no request without a credential.');
+    expect(text(row(root, 'Quay'))).toContain('The Helm configuration admits no request without a credential (endpoints.default.auth.anonymous), so nothing can be public.');
   });
 
   it('R-UI-187 the filter writes its text into the address as every list does, and filters the rows', async () => {
@@ -457,7 +457,7 @@ describe('Upstream registries: the cards where the table would stack (R-UI-187)'
     const select = card(root, 'GitLab').querySelector('select')!;
     expect(select.value).toBe('internal');
     const error = document.getElementById(select.getAttribute('aria-describedby')!)!;
-    expect(text(error)).toBe('The installation admits no request without a credential.');
+    expect(text(error)).toBe('The Helm configuration admits no request without a credential (endpoints.default.auth.anonymous), so nothing can be public.');
     expect(card(root, 'GitLab').contains(error)).toBe(true);
   });
 

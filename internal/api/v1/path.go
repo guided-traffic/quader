@@ -88,7 +88,7 @@ func CheckReservedName(pointer, name string, reserved ...string) error {
 		if name == r {
 			return errs.E(errs.Unprocessable, errs.CodeReservedName,
 				fmt.Sprintf("The name %q is reserved by a route of this collection.", name),
-				errs.WithFields(errs.FieldError{Pointer: pointer, Code: "reserved", Detail: "the name is reserved"}))
+				errs.WithFields(errs.InvalidValue(pointer, errs.ReasonReserved, "the name is reserved")))
 		}
 	}
 	return nil

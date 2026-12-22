@@ -667,5 +667,5 @@ func refuseProjectAccount(ctx context.Context, qs *q.Queries, ch memberChange) e
 func projectAccountNotGroupable(member string) error {
 	return errs.E(errs.Invalid, errs.CodeProjectAccountNotGroupable,
 		"The service account is the account of a project and joins no group; the policies of its project grant to it.",
-		errs.WithFields(errs.FieldError{Pointer: "/members", Code: errs.CodeProjectAccountNotGroupable, Detail: member}))
+		errs.WithFields(errs.InvalidValue("/members", errs.ReasonProjectAccount, member+" is the service account of a project")))
 }

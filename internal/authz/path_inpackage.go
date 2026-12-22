@@ -65,7 +65,7 @@ func inPackagePathFields(p PatternLists, covered []repository.Repository, reg *c
 		for i, pat := range l.list {
 			for _, r := range covered {
 				if pkg, doc, inside := inPackageIn(reg, r.Format, pat); inside {
-					ps = append(ps, field(l.pointer+"/"+strconv.Itoa(i), errs.CodeInvalidPattern, inPackageDetail(pat, r.Name.String(), pkg, doc)))
+					ps = append(ps, field(l.pointer+"/"+strconv.Itoa(i), errs.ReasonPattern, inPackageDetail(pat, r.Name.String(), pkg, doc)))
 					break
 				}
 			}

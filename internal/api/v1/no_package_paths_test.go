@@ -103,7 +103,7 @@ func TestR_AUTHZ_005_ATokenScopeAndACIInlineGrantRefuseAPathPatternWherePackages
 			t.Fatalf("got %v", err)
 		}
 		for i, want := range []string{"/grants/inline/1/paths/include/0", "/grants/inline/1/paths/exclude/0"} {
-			if f := e.Fields[i]; f.Pointer != want || f.Repository != "it/apt-local" || f.Code != errs.CodeInvalidPattern {
+			if f := e.Fields[i]; f.Pointer != want || f.Repository != "it/apt-local" || f.Rule() != errs.ReasonPattern.String() {
 				t.Errorf("field %d = %+v, want %s", i, f, want)
 			}
 		}

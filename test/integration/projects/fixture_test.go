@@ -8,6 +8,7 @@ import (
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/api/v1/apitest"
 	"github.com/guided-traffic/quader/test/integration/stack"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 const base = "/api/v1/projects"
@@ -88,7 +89,7 @@ func wantStatus(t testing.TB, r stack.Response, status int, code string) {
 		list, _ := r.JSON(t)["errors"].([]any)
 		found := false
 		for _, e := range list {
-			found = found || e.(map[string]any)["code"] == code
+			found = found || testenv.FieldRule(e.(map[string]any)) == code
 		}
 		if r.Status != 422 || r.Code() != "validation_failed" || !found {
 			t.Fatalf("answered %d %q, want 422 validation_failed with %q in errors[]\n%s", r.Status, r.Code(), code, r.Body)

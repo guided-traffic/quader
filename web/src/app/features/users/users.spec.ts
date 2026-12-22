@@ -75,7 +75,7 @@ describe('Users list (R-UI-024)', () => {
     typeInto(dialog, 'User name', 'carol');
     typeInto(dialog, 'Subject at the identity provider', ' 4711 ');
     const api = get(IdentityApi) as FakeIdentityApi;
-    api.failure = problem(409, 'identity_already_linked', { errors: [{ pointer: '/identities/0/subject', code: 'identity_already_linked' }] });
+    api.failure = problem(409, 'identity_already_linked', { errors: [{ pointer: '/identities/0/subject', code: 'invalid_value', reason: 'refused', problem: 'identity_already_linked' }] });
     buttonByText(dialog, 'Create user').click();
     await settle(fixture);
     expect(more.getAttribute('aria-expanded')).toBe('true');
@@ -87,8 +87,8 @@ describe('Users list (R-UI-024)', () => {
 
   it('R-UI-042 a refused create shows the field problem next to the field', async () => {
     const { fixture, root, get } = await renderScreen(UserList);
-    (get(IdentityApi) as FakeIdentityApi).failure = problem(422, 'validation_failed', {
-      errors: [{ pointer: '/username', code: 'username_invalid' }],
+    (get(IdentityApi) as FakeIdentityApi).failure = problem(422, 'username_invalid', {
+      errors: [{ pointer: '/username', code: 'invalid_value', reason: 'refused', problem: 'username_invalid' }],
     });
     buttonByText(root, 'New user').click();
     await settle(fixture);

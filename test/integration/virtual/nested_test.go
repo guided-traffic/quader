@@ -24,7 +24,7 @@ func fieldCode(err error, pointer string) string {
 	}
 	for _, f := range e.Fields {
 		if f.Pointer == pointer {
-			return f.Code
+			return f.Rule()
 		}
 	}
 	return ""
@@ -57,7 +57,7 @@ func TestR_REPO_018_NestedVirtualRepositories(t *testing.T) {
 	t.Run("R-REPO-018 updating npm-team to include npm-all answers 422 virtual_cycle at the member", func(t *testing.T) {
 		a := a.at(t)
 		err := a.patchDoc("npm-team", "", setMembers("npm-team-local", "npm-all"))
-		if e, ok := errs.As(err); !ok || e.Code != errs.CodeVirtualCycle || e.Status() != 422 || fieldCode(err, "/virtual/members/1") != errs.CodeVirtualCycle {
+		if e, ok := errs.As(err); !ok || e.Code != errs.CodeVirtualCycle || e.Status() != 422 || fieldCode(err, "/virtual/members/1") != errs.ReasonNesting.String() {
 			t.Fatalf("err = %v", err)
 		}
 	})
@@ -95,7 +95,7 @@ func TestR_REPO_018_NestedVirtualRepositories(t *testing.T) {
 			switch {
 			case err == nil:
 				committed++
-			case fieldCode(err, "/virtual/members/1") == errs.CodeVirtualCycle:
+			case fieldCode(err, "/virtual/members/1") == errs.ReasonNesting.String():
 				cycles++
 			default:
 				t.Fatalf("a save answered %v", err)

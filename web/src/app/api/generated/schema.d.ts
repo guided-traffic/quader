@@ -2727,7 +2727,7 @@ export interface paths {
         /**
          * Change the runtime authentication settings
          * @description JSON merge patch of the token lifetimes (R-AUTH-040). Each value must be at most its YAML
-         *     ceiling (`400 exceeds_ceiling`) and each default at most its maximum (`400 default_above_maximum`). A session needs a recent authentication (`401 reauthentication_required`). The change is in force on
+         *     ceiling (`422 exceeds_ceiling`) and each default at most its maximum (`422 default_above_maximum`), a value below a minute is `422 invalid_ttl`; each names its bounds at the member as `out_of_range`. A session needs a recent authentication (`401 reauthentication_required`). The change is in force on
          *     every replica within the revocation bound and writes `settings.auth.changed`.
          */
         patch: operations["updateAuthSettings"];
@@ -3493,10 +3493,9 @@ export interface paths {
          *     transaction with the audit event `authz.policy.created`. Its selectors are qualified: `<projectGlob>/<keyGlob>`,
          *     `@any…` (a bare key is `422 invalid_pattern`). The name is unique among the instance-wide policies: `409
          *     already_exists`. The answer carries the epoch the write produced in `Quader-Authz-Epoch` and the policy's `ETag`.
-         *     Warnings do not block saving; a rule that fails answers `422` with the code of the first problem and every problem in
-         *     `errors` (`unknown_principal`, `unknown_repository`, `unknown_format`, `invalid_pattern`, `invalid_action`,
-         *     `duplicate_principal`, `virtual_action_not_applicable`, `virtual_patterns_not_applicable`, `action_not_allowed`,
-         *     `principal_outside_project`). An entry
+         *     Warnings do not block saving; a rule that fails answers `422 validation_failed` with every problem in
+         *     `errors`, each named by its rule (`unknown` for a principal, a repository, a format or an action, `pattern`, `duplicate`,
+         *     `action_not_allowed`, `not_for_kind`, `outside_project`, `auto_join`). An entry
          *     for `anonymous` or `authenticated` answers `422 principal_not_allowed`: a visibility level opens content to everyone
          *     or to every internal subject (R-AUTHZ-003, R-AUTHZ-033). A policy of a project is created
          *     under `/api/v1/projects/{projectKey}/policies`.
@@ -3540,7 +3539,7 @@ export interface paths {
          *     name may exist in another project and as a global policy (`409 already_exists` when the project has it).
          *     The selectors name repositories of the project by bare key (`422 repository_outside_project` for another
          *     project's); the entries grant to users, groups, global service accounts, CI mappings and the project's own
-         *     service accounts (`422 principal_outside_project` for another's). The answer carries the epoch the write
+         *     service accounts (`422 outside_project` for another's). The answer carries the epoch the write
          *     produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
          *     answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
          *     or a holder of `policies:write`, creates it.
@@ -4223,7 +4222,7 @@ export interface paths {
          * Read the defaults of a new repository
          * @description What a create of only `key`, `class` and `format` in the project would store, and a key that is free in the project
          *     (R-REPO-063): the values the creation form shows in its fields. It writes nothing and records no audit event. An unknown
-         *     format and a class the format lacks answer the `422` of a create (`unknown_format` at `/format`, `unsupported_class` at
+         *     format and a class the format lacks answer the `422` of a create (`unknown` at `/format`, `unsupported_class` at
          *     `/class`); a project that does not exist answers `404`.
          */
         get: operations["getRepositoryDefaults"];
@@ -4472,7 +4471,7 @@ export interface paths {
          *     path names the project, and a different value in the body answers `422`; `POST …/move` changes it. A body
          *     obtained by `GET` can be sent back: the read-only members are ignored. `If-Match` is required
          *     (`428` without it, `412` with `currentEtag` when stale, `*` for a deliberate blind write). Key,
-         *     class and format cannot change (`422 validation_failed`, field code `immutable`). `PUT` never creates a repository.
+         *     class and format cannot change (`422 validation_failed`, reason `fixed_value`). `PUT` never creates a repository.
          *     An Owner's replace that weakens the member `vulnerabilities`, which includes leaving out a member that sets
          *     stricter values than the defaults, answers `403 vulnerability_weakening_refused` unless the caller also holds
          *     `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
@@ -4511,7 +4510,7 @@ export interface paths {
          * @description Applies a JSON merge patch (RFC 7396, `application/merge-patch+json`) to the stored document
          *     (R-REPO-011): arrays are replaced as a whole, `null` removes an optional setting. `If-Match` is
          *     required. A patch that changes nothing writes nothing: same version, no event. Key, class and
-         *     format cannot change (`422 validation_failed`, field code `immutable`); a value equal to the stored one is ignored.
+         *     format cannot change (`422 validation_failed`, reason `fixed_value`); a value equal to the stored one is ignored.
          *     An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
          *     matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
          *     unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
@@ -8042,7 +8041,7 @@ export interface paths {
          *     declares the repository's account, the operation answers `409 managed_by_config`. The account counts the pulls of every
          *     project that reads the repository against the account's allowance. Raises `config_version`, records `repository.updated` (the
          *     secret as a fingerprint), clears the account's removal by a release and invalidates the repository's metadata and negative
-         *     entries. `422 invalid_secret` for a password outside the rules of R-REPO-033.
+         *     entries. `422 secret` for a password outside the rules of R-REPO-033.
          */
         put: operations["setUpstreamRepositoryAccount"];
         post?: never;
@@ -8135,8 +8134,8 @@ export interface paths {
          *     needs an owner (`422 validation_failed`, `out_of_range` at `/claims/<i>/reservation/owners`); a
          *     reservation already stored may be written with `[]`, which keeps it closed to all but `manage` and
          *     `content:bypass`. An owner reference is resolved as R-AUTHZ-019 resolves one: `422`
-         *     `unknown_principal`, `principal_outside_project`, `principal_outside_repository` or
-         *     `principal_not_allowed` at `/claims/<i>/reservation/owners/<j>`. A new reservation in a repository
+         *     with the reason `unknown`, `outside_project` or `outside_repository`, or the refusal
+         *     `principal_not_allowed`, at `/claims/<i>/reservation/owners/<j>`. A new reservation in a repository
          *     whose package ownership is `off` answers `422 not_applicable` at `/claims/<i>/reservation`; one
          *     stored before it was switched off may be kept. A reservation over
          *     names that already have other owners keeps them their owners and answers the warning
@@ -9701,7 +9700,7 @@ export interface paths {
          * Add a trust anchor of the installation
          * @description An anchor of the scope `installation` (R-SIG-015): `key`, `title`, `kind` and the member of the kind (`ca`, `openpgp`,
          *     `publicKey`, `sigstore`), checked on save; a refused material answers `422 validation_failed` with `errors[].code`
-         *     `invalid_value` or `secret_material` at the member. `409 anchor_exists` for a key the scope has. The trust job recomputes
+         *     `invalid_value` at the member, its reason `secret_material` or the rule the material breaks. `409 anchor_exists` for a key the scope has. The trust job recomputes
          *     (R-SIG-012). Records `signature.anchor.created`.
          */
         post: operations["createSignatureAnchor"];
@@ -11652,7 +11651,7 @@ export interface paths {
          *     name, the similar ones by how similar they are; each row says its rung in `match`.
          *
          *     One of `name` (2 to 100 characters), `checksum`, `property` or a selective `pathGlob` is required, else `400 malformed_request`
-         *     with the field error `filter_required`. A page reads a bounded number of rows; where the caller may read few of them, a page holds fewer
+         *     with the field error `invalid_value`, reason `at_least_one`. A page reads a bounded number of rows; where the caller may read few of them, a page holds fewer
          *     rows than `limit` and still carries a `nextCursor`. The request costs a bounded number of statements per page (R-API-064).
          */
         get: operations["searchItems"];
@@ -13077,7 +13076,7 @@ export interface paths {
          *     `runAt` runs at once. A rule on a remote repository answers the warning `remote_cache`. A virtual repository and a system repository of
          *     the project `upstream` answer `422 not_applicable`; a key the repository has already `409 already_exists`; a schedule that is no
          *     expression of R-STOR-025 `422 invalid_schedule`, one that runs more often than `cleanup.min_schedule_interval`
-         *     `422 schedule_too_frequent`; a condition the format does not offer `422 not_applicable`. Writes `cleanup.rule.created`. Needs
+         *     `422 too_frequent`; a condition the format does not offer `422 not_applicable`. Writes `cleanup.rule.created`. Needs
          *     `manage` and `delete` on the repository, or the system role `admin`.
          */
         post: operations["createRepositoryCleanupRule"];
@@ -13713,16 +13712,12 @@ export interface components {
         FieldError: {
             /** @description RFC 6901 JSON pointer into the request body. */
             pointer: string;
-            code: string;
+            code: components["schemas"]["FieldCode"];
+            /** @description The English sentence for a client and a script; a screen words the entry from its other members instead. */
             detail: string;
             /**
-             * Format: int64
-             * @description On an entry of `limit_above_maximum`: the most the figure may be, in its own unit (R-LIM-016, Q-API-352).
-             */
-            cap?: number;
-            /**
-             * @description On an entry of `invalid_pattern` that refuses a path pattern because the packages of a repository it covers have no path
-             *     (R-AUTHZ-005, Q-AUTHZ-343): that repository, `<projectKey>/<repoKey>`. Absent on every other entry.
+             * @description On an entry of `invalid_value` with the reason `pattern` that refuses a path pattern because the packages of a repository it
+             *     covers have no path (R-AUTHZ-005, Q-AUTHZ-343): that repository, `<projectKey>/<repoKey>`. Absent on every other entry.
              */
             repository?: string;
             /** @description On an entry of `not_one_of`, the values the member takes (R-API-009, Q-ARCH-1499). Absent on every other entry. */
@@ -13739,11 +13734,17 @@ export interface components {
             max?: number;
             unit?: components["schemas"]["FieldUnit"];
             reason?: components["schemas"]["FieldReason"];
+            /**
+             * @description On an entry of `invalid_value` with the reason `refused`: the problem code the member was refused with as a whole (an entry of
+             *     a batch answered `already_exists`, an owner the directory does not know), which a screen words as it words that problem
+             *     (R-API-009, Q-ARCH-1499). Absent on every other entry.
+             */
+            problem?: string;
         };
         /**
-         * @description The codes of a field error that a screen words in its reader's language from the entry's own members (R-API-009,
-         *     Q-ARCH-1499): `required` (no member), `not_one_of` (`allowed`), `out_of_range` (`min`, `max`, `unit`), `duplicate` (no
-         *     member) and `invalid_value` (`reason`). Any other code of a field error is named in the operation that answers it.
+         * @description The code of a field error, one of five, each of which a screen words in its reader's language from the entry's own members
+         *     (R-API-009, Q-ARCH-1499): `required` (no member), `not_one_of` (`allowed`), `out_of_range` (`min`, `max`, `unit`), `duplicate`
+         *     (no member) and `invalid_value` (`reason`, and `problem` with the reason `refused`). No field error has another code.
          * @enum {string}
          */
         FieldCode: "required" | "not_one_of" | "out_of_range" | "duplicate" | "invalid_value";
@@ -13754,10 +13755,11 @@ export interface components {
         FieldUnit: "number" | "characters" | "bytes" | "entries" | "milliseconds" | "seconds" | "hours" | "days" | "percent";
         /**
          * @description The rule an entry of `invalid_value` names (R-API-009, Q-ARCH-1499): one key per rule in the code, which the screens word in
-         *     their reader's language; the entry's English `detail` says it for a client and a script.
+         *     their reader's language; the entry's English `detail` says it for a client and a script. `refused` names a member refused as a
+         *     whole with the problem code of the entry's `problem`.
          * @enum {string}
          */
-        FieldReason: "url" | "url_no_userinfo" | "proxy_url" | "https_required" | "duration" | "time" | "uuid" | "name" | "key" | "plain_text" | "header_value" | "regexp" | "public_key" | "certificate" | "json_object" | "cron" | "host" | "pattern" | "principal" | "media_type" | "number" | "path" | "syntax" | "unknown" | "not_for_kind" | "needs_other" | "one_of_two" | "weak_key" | "own_project" | "fixed_value" | "well_known" | "credential_host" | "unreadable" | "no_version_in_range" | "country" | "uri" | "email" | "https_origin" | "quader_host" | "trusted_root" | "expired" | "no_worker" | "signing_malformed" | "signing_chain_bounds" | "signing_key_type" | "signing_key_mismatch" | "signing_leaf_is_ca" | "signing_key_usage" | "signing_code_signing" | "signing_alternative_name" | "signing_validity" | "signing_remaining_validity" | "signing_chain_root" | "signing_chain_build";
+        FieldReason: "url" | "url_no_userinfo" | "proxy_url" | "https_required" | "duration" | "time" | "uuid" | "name" | "key" | "plain_text" | "header_value" | "regexp" | "public_key" | "certificate" | "json_object" | "cron" | "host" | "pattern" | "principal" | "media_type" | "number" | "path" | "syntax" | "unknown" | "not_for_kind" | "needs_other" | "one_of_two" | "weak_key" | "own_project" | "fixed_value" | "well_known" | "credential_host" | "unreadable" | "no_version_in_range" | "country" | "uri" | "email" | "https_origin" | "quader_host" | "trusted_root" | "expired" | "no_worker" | "unknown_member" | "sha256" | "reserved" | "taken" | "version" | "package_name" | "encrypted_key" | "secret_material" | "at_least_one" | "value_needed" | "no_stored_value" | "bastion_not_allowed" | "managed" | "restricted_level" | "restricted_default" | "not_a_member" | "project_account" | "auto_join" | "no_anonymous" | "virtual" | "admin_only" | "system_only" | "unsupported_class" | "deploy_target" | "nesting" | "certificate_host" | "network" | "every_address" | "host_bits" | "mirror_bound" | "in_use" | "secret" | "other_format" | "above_project" | "above_artifacts" | "outside_project" | "outside_repository" | "role_not_allowed" | "action_not_allowed" | "version_range" | "rule_key" | "too_frequent" | "order" | "future" | "too_far" | "bastion_name" | "must_include" | "type" | "exactly_one" | "animated_image" | "image_dimensions" | "image_complex" | "image_damaged" | "refused" | "signing_malformed" | "signing_chain_bounds" | "signing_key_type" | "signing_key_mismatch" | "signing_leaf_is_ca" | "signing_key_usage" | "signing_code_signing" | "signing_alternative_name" | "signing_validity" | "signing_remaining_validity" | "signing_chain_root" | "signing_chain_build";
         ProblemType: {
             code: string;
             title: string;
@@ -18965,7 +18967,7 @@ export interface components {
              * @enum {string}
              */
             resourceType: "repository";
-            /** @description The key of the project the policy belongs to, `null` for an instance-wide policy; the route decides, and a different value in a body answers `422`. A project policy selects repositories of its project only, by bare key (`422 repository_outside_project`), and grants to users, groups, instance-wide service accounts, CI mappings and the project's own service accounts (`422 principal_outside_project` for another's). */
+            /** @description The key of the project the policy belongs to, `null` for an instance-wide policy; the route decides, and a different value in a body answers `422`. A project policy selects repositories of its project only, by bare key (`422 repository_outside_project`), and grants to users, groups, instance-wide service accounts, CI mappings and the project's own service accounts (`422 outside_project` for another's). */
             readonly project?: string | null;
             resources?: components["schemas"]["PolicyResources"];
             entries?: components["schemas"]["PolicyEntry"][];
@@ -19018,20 +19020,11 @@ export interface components {
             warnings: string[];
             /** @description The keys of the repositories the selectors currently cover, sorted. Empty while the policy has errors. */
             covers: string[];
-            /** @description True when every selector names only virtual repositories (a key of a virtual repository, or `@any-virtual`). Their content is decided on their members, so the policy takes no package or path pattern (`virtual_patterns_not_applicable`, Q-AUTHZ-452). Known while the policy has other problems too; false while no selector names a repository. */
+            /** @description True when every selector names only virtual repositories (a key of a virtual repository, or `@any-virtual`). Their content is decided on their members, so the policy takes no package or path pattern (`not_for_kind`, Q-AUTHZ-452). Known while the policy has other problems too; false while no selector names a repository. */
             virtualOnly: boolean;
         };
-        PolicyProblem: {
-            /** @description A JSON pointer into the policy. */
-            pointer: string;
-            code: string;
-            detail: string;
-            /**
-             * @description On a problem `invalid_pattern` that refuses a path pattern because the packages of a repository the policy covers have no
-             *     path (R-AUTHZ-005, Q-AUTHZ-343): that repository, `<projectKey>/<repoKey>`. Absent on every other problem.
-             */
-            repository?: string;
-        };
+        /** @description A problem of the policy at its JSON pointer into the policy, an entry of the field errors (R-API-009). */
+        PolicyProblem: components["schemas"]["FieldError"];
         /** @enum {string} */
         RoleName: "admin" | "security-admin" | "auditor" | "repository-admin" | "webhook-admin";
         Role: {
@@ -19468,7 +19461,7 @@ export interface components {
             unlistable: boolean;
             /**
              * @description Whether the format's only repository is one Quader declares in the project `upstream` (`clamav`, R-CLAMAV-001, ADR-225): no
-             *     repository of it is created (`422 validation_failed` with `format_system_only` at `/format`), and the create form does
+             *     repository of it is created (`422 validation_failed` with `system_only` at `/format`), and the create form does
              *     not offer it.
              */
             systemOnly: boolean;
@@ -19994,7 +19987,7 @@ export interface components {
          * @description The levels of a repository's two parts (R-AUTHZ-033, R-AUTHZ-034): `artifacts`, what package clients resolve, install and
          *     download, and `wiki`, the documentation of its packages that Quader serves or shows apart from the files. The artifacts
          *     level is at most the project's level and the wiki level at most the artifacts level (`422 validation_failed` with
-         *     `visibility_above_project` or `visibility_wiki_above_artifacts`). A merge patch may name one part. A caller without
+         *     `above_project` or `above_artifacts`). A merge patch may name one part. A caller without
          *     `security-settings:write` cannot choose a level the installation restricts (`403 visibility_level_restricted`); a level
          *     the repository has stays, and an absent part of a create takes the highest level it may choose (R-AUTHZ-037).
          * @example {
@@ -20256,7 +20249,7 @@ export interface components {
              * @description Virtual repositories (R-NPM-034, Q-NPM-111). The keys of generic remote repositories of the same project. An `http` or
              *     `https` tarball URL in `dependencies`, `optionalDependencies` or `peerDependencies` of a served version that one of them
              *     fetches exactly as written becomes `<registry URL>-/external/<key>/<rest>`, served by that remote for the caller; every
-             *     other spec stays. A write that names a key of no generic remote of the project answers 422 `unknown_reference` at the
+             *     other spec stays. A write that names a key of no generic remote of the project answers 422 `unknown` at the
              *     key's pointer; a key whose remote is deleted or disabled later is skipped (Q-NPM-112).
              * @default []
              */
@@ -22411,7 +22404,7 @@ export interface components {
         RemoteSettings: {
             /**
              * @description The upstream base URL (NuGet: the service index URL): absolute `http` or `https`, without user
-             *     information, a query (a lone `?` included) or a fragment (422 `invalid_upstream_url`, Q-REPO-195). Stored normalized:
+             *     information, a query (a lone `?` included) or a fragment (422 `url_no_userinfo`, Q-REPO-195). Stored normalized:
              *     scheme and host in lower case, the default port removed, an empty path as `/`. Required unless the format proposes an
              *     upstream.
              *     A plain `http` URL is saved with the warning `plain_http_upstream`.
@@ -22440,7 +22433,7 @@ export interface components {
             password?: components["schemas"]["SecretField"] | null;
             /**
              * @description A client certificate of Settings › Client certificates (R-REPO-034), presented on the TLS connections to the upstream's
-             *     origin and the hosts that receive the credentials, and only to the certificate's `hosts`; `422 unknown_reference` for a name
+             *     origin and the hosts that receive the credentials, and only to the certificate's `hosts`; `422 unknown` for a name
              *     no certificate has, `422 certificate_host_refused` for an upstream host outside its `hosts`, also in the unsaved upstream
              *     test (Q-REPO-593). An Owner without
              *     `repositories:write-config` names none and keeps the one an administrator chose while `url`, the `sendCredentials` hosts
@@ -22469,7 +22462,7 @@ export interface components {
             /**
              * @description The outbound proxy of the upstream requests, resolved per request (R-REPO-037): `default` takes the proxy that is the
              *     default for `repositories`, else the environment's proxy with `proxy.outbound.proxy_from_environment`, else none; `direct`
-             *     takes none; `named` takes the proxy `name` (`422 unknown_reference` for a name no proxy has). An Owner without
+             *     takes none; `named` takes the proxy `name` (`422 unknown` for a name no proxy has). An Owner without
              *     `repositories:write-config` chooses `default` only and keeps another mode or proxy an administrator set while `url` and
              *     `extraHosts` stay, otherwise `422 outbound_path_restricted` (Q-REPO-128).
              */
@@ -22490,7 +22483,7 @@ export interface components {
              * @description An IPv4 or IPv6 CIDR prefix; each replica binds its upstream connections to the first of its
              *     own interface addresses inside it (Q-REPO-9). Stored as the network. A prefix that holds a
              *     single address is saved with the warning `source_network_single_address`; a value that is not
-             *     a prefix is `422 invalid_source_network`.
+             *     a prefix is `422 network`.
              */
             sourceNetwork?: string | null;
             /**
@@ -22507,7 +22500,7 @@ export interface components {
              *     formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107). Every member is returned for a format whose catalog entry fetches
              *     such sources (Terraform); `null` for every other format, where a value is 422 `not_applicable`. Each
              *     credential is a secret field given as `{"value": …}`, sealed at once and read back as `{"set": true}`; a `secretRef` is
-             *     refused (422 `invalid_secret`). Without a member a source is fetched anonymous; an SSH host without a pinned key is not
+             *     refused (422 `secret`). Without a member a source is fetched anonymous; an SSH host without a pinned key is not
              *     fetched. `{"set": true}` keeps the SSH key only while `knownHosts` names no new host, and the S3 key only while no extra host
              *     with `sendCredentials` is added (422 `secret_value_required`, Q-REPO-503).
              */
@@ -22619,7 +22612,7 @@ export interface components {
              * @description `pullThrough` fetches what clients ask for; `mirror` also stores, in background passes on `worker`, what the
              *     upstream offers within the patterns and bounds (R-REPO-050). A format whose upstream cannot be discovered answers
              *     `422 not_applicable`; a mirror of the format's well-known upstream without a bound `422 mirror_unbounded`, of
-             *     another upstream the warning `mirror_unbounded`; an Owner without `repositories:write-config` `422 mirror_restricted` (Q-REPO-142).
+             *     another upstream the warning `mirror_unbounded`; an Owner without `repositories:write-config` `422 admin_only` (Q-REPO-142).
              * @default pullThrough
              * @enum {string}
              */
@@ -22960,7 +22953,7 @@ export interface components {
          *     `secretRef` together, an empty value, a reference outside the rules of R-OPS-029 (a file
          *     `<domain>/<name>` under `config_as_code.secrets_dir`), a reference whose domain does not hold the
          *     upstream's host or an `extraHosts` pattern with `sendCredentials` (Q-REPO-493), and `set: false` are
-         *     `422 invalid_secret`.
+         *     `422 secret`.
          */
         SecretField: {
             value?: string;
@@ -27023,7 +27016,7 @@ export interface components {
         /**
          * @description The settings of the mirror mode (`remote.mirror`, R-REPO-050). Every member is returned, with its default where a
          *     request omitted it; they take effect in `mode: mirror` only. An Owner without `repositories:write-config` keeps them as stored and may
-         *     change `paused` only (Q-REPO-142, `422 mirror_restricted`).
+         *     change `paused` only (Q-REPO-142, `422 admin_only`).
          */
         MirrorSettings: {
             /**
@@ -28278,11 +28271,11 @@ export interface components {
             readonly upstreamKeyList?: components["schemas"]["UpstreamArchiveKey"][];
             /**
              * @description Remote (R-DEB-024, Q-DEB-17). What a mirror of an APT archive keeps; present in both modes and effective in mode `mirror`.
-             *     A caller without `repositories:write-config` on the project cannot change it on a mirror (R-REPO-050, `422 mirror_restricted`).
+             *     A caller without `repositories:write-config` on the project cannot change it on a mirror (R-REPO-050, `422 admin_only`).
              */
             mirror?: {
                 /**
-                 * @description Suites (below `dists/`) to mirror; required in mode `mirror` (`422 deb_mirror_suites_required`).
+                 * @description Suites (below `dists/`) to mirror; required in mode `mirror` (`422 required`).
                  * @default []
                  */
                 suites: string[];

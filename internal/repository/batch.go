@@ -331,7 +331,7 @@ func (f *batchFailure) add(i int, err error) error {
 func (f *batchFailure) failed(i int) bool { _, ok := f.byIdx[i]; return ok }
 
 // at is e as the refusal of entry i of the batch: its field errors point into the entry, and a refusal without one names the
-// entry itself with its code and detail.
+// entry itself, refused with its problem code and detail (errs.Refused).
 func (f *batchFailure) at(i int, e *errs.Error) *errs.Error {
 	cp := *e
 	cp.Fields = f.fields(i, e)
@@ -342,7 +342,7 @@ func (f *batchFailure) at(i int, e *errs.Error) *errs.Error {
 func (f *batchFailure) fields(i int, e *errs.Error) []errs.FieldError {
 	base := f.base(i)
 	if len(e.Fields) == 0 {
-		return []errs.FieldError{{Pointer: base, Code: e.Code, Detail: e.Detail}}
+		return []errs.FieldError{errs.Refused(base, e.Code, e.Detail)}
 	}
 	out := make([]errs.FieldError, len(e.Fields))
 	for j, fe := range e.Fields {

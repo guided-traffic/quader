@@ -627,7 +627,7 @@ func TestR_EP_012_Validation(t *testing.T) {
 	codes := func(ps []ProblemField) []string {
 		var out []string
 		for _, p := range ps {
-			out = append(out, p.Pointer+" "+p.Code)
+			out = append(out, p.Pointer+" "+p.Rule())
 		}
 		return out
 	}
@@ -640,8 +640,8 @@ func TestR_EP_012_Validation(t *testing.T) {
 			Versions: VersionLists{Range: ptr(strings.Repeat("1", 257))},
 		}, "")
 		want := []string{
-			"/name pattern", "/description max_length", "/repository required", "/packages/exclude/0 invalid_pattern",
-			"/paths/include/0 invalid_pattern", "/versions/range invalid_version_range",
+			"/name name", "/description out_of_range", "/repository required", "/packages/exclude/0 pattern",
+			"/paths/include/0 pattern", "/versions/range out_of_range",
 		}
 		if got := codes(ps); !slices.Equal(got, want) {
 			t.Fatalf("%v\nwant %v", got, want)
@@ -650,7 +650,7 @@ func TestR_EP_012_Validation(t *testing.T) {
 		for i := range many {
 			many[i] = "p" + strconv.Itoa(i)
 		}
-		if got := codes(validateSyntax(ExposureRuleInput{Name: "ok", Repository: "r", Paths: PatternLists{Include: many}}, "/rule")); !slices.Equal(got, []string{"/rule/paths/include invalid_pattern"}) {
+		if got := codes(validateSyntax(ExposureRuleInput{Name: "ok", Repository: "r", Paths: PatternLists{Include: many}}, "/rule")); !slices.Equal(got, []string{"/rule/paths/include out_of_range"}) {
 			t.Fatalf("a list of 257 patterns: %v", got)
 		}
 	})
@@ -659,14 +659,14 @@ func TestR_EP_012_Validation(t *testing.T) {
 			Name: "r", Repository: "generic-local", Packages: PatternLists{Include: []string{"x"}},
 			Versions: VersionLists{Include: []string{"1.*"}}, Prereleases: true, Tags: PatternLists{Include: []string{"latest"}},
 		}
-		want := []string{"/packages dimension_not_supported", "/versions dimension_not_supported", "/prereleases dimension_not_supported", "/distTags dimension_not_supported"}
+		want := []string{"/packages not_for_kind", "/versions not_for_kind", "/prereleases not_for_kind", "/distTags not_for_kind"}
 		if got := codes(s.validateForFormat(in, "generic", "")); !slices.Equal(got, want) {
 			t.Fatalf("generic: %v", got)
 		}
-		if got := codes(s.validateForFormat(ExposureRuleInput{Name: "r"}, "unregistered", "")); !slices.Equal(got, []string{"/repository format_not_exposable"}) {
+		if got := codes(s.validateForFormat(ExposureRuleInput{Name: "r"}, "unregistered", "")); !slices.Equal(got, []string{"/repository not_for_kind"}) {
 			t.Fatalf("a format without exposure support: %v", got)
 		}
-		if got := codes(s.validateForFormat(ExposureRuleInput{Versions: VersionLists{Range: ptr(">=2.0.0 <")}}, "npm", "")); !slices.Equal(got, []string{"/versions/range invalid_version_range"}) {
+		if got := codes(s.validateForFormat(ExposureRuleInput{Versions: VersionLists{Range: ptr(">=2.0.0 <")}}, "npm", "")); !slices.Equal(got, []string{"/versions/range version_range"}) {
 			t.Fatalf("an incomplete range: %v", got)
 		}
 		if got := s.validateForFormat(in, "npm", ""); len(got) != 0 {

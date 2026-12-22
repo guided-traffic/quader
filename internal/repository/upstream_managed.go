@@ -15,7 +15,7 @@ import (
 
 // What the product manages of a repository of the project upstream (R-REPO-069, Q-REPO-378, Q-REPO-386): every member of its
 // document but the ones that narrow what it serves is the product's or one of the operations of R-REPO-073. A merge patch that changes
-// one answers 422 validation_failed with managed_by_product at the member, in the one pass of R-REPO-008; a member sent with its stored
+// one answers 422 validation_failed with the reason managed at the member, in the one pass of R-REPO-008; a member sent with its stored
 // value passes, so a document read and sent back works.
 
 // managedByProduct is the 409 of an operation on a whole object the product manages.
@@ -45,8 +45,8 @@ func identityMember(k string) bool {
 	return k == "project" || k == "key" || k == "class" || k == "format" || k == "layout"
 }
 
-// managedMembers returns the managed_by_product violations of a write of a repository of the project upstream that is not the
-// product's: each member of nd the caller may not change and did change. The identity members are checkUpdate's (immutable).
+// managedMembers returns the violations (reason managed) of a write of a repository of the project upstream that is not the
+// product's: each member of nd the caller may not change and did change. The identity members are checkUpdate's (fixed_value).
 func (s *Service) managedMembers(ctx context.Context, qs *q.Queries, c Caller, id int64, cur, nd *Document) ([]errs.FieldError, error) {
 	if c.product.on {
 		return nil, nil
@@ -126,10 +126,8 @@ func managedObject(ptr string, before, after json.RawMessage, open string) []err
 }
 
 func managedField(ptr string) errs.FieldError {
-	return errs.FieldError{
-		Pointer: ptr, Code: errs.CodeManagedByProduct,
-		Detail: "the member is the product's on a repository of the project upstream; an administrator changes the state, the level, the address and the account through /api/v1/upstream-repositories",
-	}
+	return errs.InvalidValue(ptr, errs.ReasonManaged,
+		"the member is the product's on a repository of the project upstream; an administrator changes the state, the level, the address and the account through /api/v1/upstream-repositories")
 }
 
 // documentMembers is the document as its top-level members.

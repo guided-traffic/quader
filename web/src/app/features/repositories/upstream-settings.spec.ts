@@ -442,7 +442,7 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       fake.create = async () => {
         throw new ApiError(
           422,
-          { code: 'validation_failed', errors: [{ pointer: '/remote/url', code: 'invalid_url', detail: 'http or https' }] },
+          { code: 'validation_failed', errors: [{ pointer: '/remote/url', code: 'invalid_value', reason: 'url', detail: 'http or https' }] },
           null,
         );
       };
@@ -862,7 +862,7 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       const r = await section(OCI_FORMAT);
       r.fixture.componentRef.setInput(
         'fieldErrors',
-        new Map([['/remote/extraHosts/0/pattern', { pointer: '/remote/extraHosts/0/pattern', code: 'invalid_pattern', detail: 'a host name' }]]),
+        new Map([['/remote/extraHosts/0/pattern', { pointer: '/remote/extraHosts/0/pattern', code: 'invalid_value', reason: 'host', detail: 'a host name' }]]),
       );
       await settle(r.fixture);
       expect(r.root.querySelector('.upstream-details .inline-toggle')!.getAttribute('aria-expanded')).toBe('true');
@@ -1109,7 +1109,7 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       fake.patch = async () => {
         throw new ApiError(
           422,
-          { code: 'validation_failed', errors: [{ pointer: '/remote/url', code: 'invalid_url', detail: 'bad' }] },
+          { code: 'validation_failed', errors: [{ pointer: '/remote/url', code: 'invalid_value', reason: 'url', detail: 'bad' }] },
           null,
         );
       };

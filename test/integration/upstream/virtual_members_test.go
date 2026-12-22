@@ -33,8 +33,7 @@ func virtFields(t *testing.T, a testenv.Answer) map[string]string {
 	for _, e := range list {
 		m, _ := e.(map[string]any)
 		p, _ := m["pointer"].(string)
-		c, _ := m["code"].(string)
-		out[p] = c
+		out[p] = testenv.FieldRule(m)
 	}
 	return out
 }
@@ -73,7 +72,7 @@ func TestR_REPO_071_R_REPO_072_ATeamResolvesThroughAPlaceholderAndThroughTheMemb
 		}
 	})
 
-	t.Run("R-REPO-071 another format, no such repository, the system repository and every other qualified name are invalid_member", func(t *testing.T) {
+	t.Run("R-REPO-071 another format, no such repository, the system repository and every other qualified name are refused, each with its reason", func(t *testing.T) {
 		e := e.at(t)
 		a := e.do("POST", "/api/v1/projects/web/repositories", e.admin, map[string]any{
 			"key": "npm-bad", "class": "virtual", "format": "npm", "virtual": map[string]any{
@@ -84,9 +83,13 @@ func TestR_REPO_071_R_REPO_072_ATeamResolvesThroughAPlaceholderAndThroughTheMemb
 		if a.Status != 422 || len(f) != 5 {
 			t.Fatalf("%d %v", a.Status, f)
 		}
+		want := map[string]string{
+			"/virtual/members/0": "other_format", "/virtual/members/1": "unknown", "/virtual/members/2": "system_only",
+			"/virtual/members/3": "key", "/virtual/members/4": "key",
+		}
 		for p, code := range f {
-			if code != "invalid_member" {
-				t.Errorf("%s = %s", p, code)
+			if code != want[p] {
+				t.Errorf("%s = %s, want %s", p, code, want[p])
 			}
 		}
 	})

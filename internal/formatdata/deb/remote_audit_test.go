@@ -11,7 +11,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/formats/deb/release"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/openpgp"
@@ -70,7 +69,7 @@ func TestR_DEB_020_AFailedVerificationAJobMeetsIsCounted(t *testing.T) {
 	ctx := context.Background()
 
 	refused := errs.E(errs.UpstreamFailed, errs.CodeDebUpstreamSignatureInvalid, "refused",
-		errs.WithFields(errs.FieldError{Pointer: release.SignatureReasonPointer, Code: openpgp.ReasonUnknownKey}))
+		errs.WithCause(&openpgp.VerifyError{Reason: openpgp.ReasonUnknownKey}))
 	up := &documents{errs: map[string]error{"dists/stable/InRelease": refused}}
 	if err := j.fetchRelease(ctx, up, info, info.ID, "dists/stable"); !errors.Is(err, refused) {
 		t.Fatalf("the fetch of a refused InRelease = %v, want the fill's error", err)

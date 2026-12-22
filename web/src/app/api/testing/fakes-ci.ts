@@ -34,7 +34,8 @@ import {
 } from '../ci-api';
 import { ConnectionTestResult, ConnectionTestRun, ConnectionTestStage } from '../connection-test';
 import { Page, PageFetcher } from '../pagination';
-import { ApiError } from '../problem';
+import { ApiError, FieldProblem } from '../problem';
+import { Schema } from '../types';
 import { Versioned } from '../repositories-api';
 
 /*
@@ -50,8 +51,17 @@ import { Versioned } from '../repositories-api';
 const problem = (status: number, code: string, extra: Record<string, unknown> = {}): ApiError =>
   new ApiError(status, { code, ...extra }, 'req-1');
 
-const invalid = (pointer: string, code: string): ApiError =>
-  new ApiError(422, { code: 'validation_failed', errors: [{ pointer, code, detail: code }] }, 'req-1');
+/** A member refused by a rule the specification names by its own code (R-CI-009 to R-CI-013): that code answers the 422 as well. */
+const refused = (pointer: string, code: string): ApiError =>
+  new ApiError(422, { code, errors: [{ pointer, code: 'invalid_value', reason: 'refused', problem: code, detail: code }] }, 'req-1');
+
+/** A member that breaks the rule `reason` of the API's field errors (R-API-009). */
+const invalid = (pointer: string, reason: Schema<'FieldReason'>): ApiError =>
+  new ApiError(422, { code: 'validation_failed', errors: [{ pointer, code: 'invalid_value', reason, detail: reason }] }, 'req-1');
+
+/** A member that is missing (R-API-009). */
+const required = (pointer: string): ApiError =>
+  new ApiError(422, { code: 'validation_failed', errors: [{ pointer, code: 'required', detail: 'is required' }] }, 'req-1');
 
 export function sampleIssuer(over: Partial<CiIssuer> = {}): CiIssuer {
   return {
@@ -170,9 +180,9 @@ export function sampleDelegation(over: Partial<CiDelegation> = {}): CiDelegation
 }
 
 /** The pins, repositories, actions and lifetime of a delegated mapping outside its delegation, as the server finds them (Q-CI-95). */
-export function outsideDelegation(d: CiDelegation, input: CiMappingInput): { pointer: string; code: string; detail: string }[] {
-  const out: { pointer: string; code: string; detail: string }[] = [];
-  const add = (pointer: string, detail: string): void => void out.push({ pointer, code: 'outside_delegation', detail });
+export function outsideDelegation(d: CiDelegation, input: CiMappingInput): FieldProblem[] {
+  const out: FieldProblem[] = [];
+  const add = (pointer: string, detail: string): void => void out.push({ pointer, code: 'invalid_value', reason: 'refused', problem: 'outside_delegation', detail });
   const g = input.grants;
   if ((g.policies ?? []).length > 0) add('/grants/policies', 'a delegated mapping grants inline only: it names no policy');
   if ((g.groups ?? []).length > 0) add('/grants/groups', 'a delegated mapping grants inline only: it names no group');
@@ -710,26 +720,26 @@ export class FakeCiApi extends CiApi {
       if (outside.length > 0) throw new ApiError(403, { code: 'outside_delegation', errors: outside }, 'req-1');
     }
     const g = input.grants;
-    if (project && (g.groups ?? []).length > 0) throw invalid('/grants/groups', 'groups_not_allowed_in_project');
+    if (project && (g.groups ?? []).length > 0) throw refused('/grants/groups', 'groups_not_allowed_in_project');
     const policies = project ? this.projectPolicies[project] ?? [] : this.systemPolicies;
     (g.policies ?? []).forEach((p, i) => {
-      if (!policies.includes(p)) throw invalid(`/grants/policies/${i}`, project ? 'policy_outside_project' : 'unknown_policy');
+      if (!policies.includes(p)) throw refused(`/grants/policies/${i}`, project ? 'policy_outside_project' : 'unknown_policy');
     });
     const inline = g.inline ?? [];
     this.checkDerived(g, project === null && delegation === null, issuer);
     if ((g.policies ?? []).length + (g.groups ?? []).length + inline.length + (g.serviceAccounts ?? []).length + (g.groupsFromClaim ? 1 : 0) === 0) {
-      throw invalid('/grants', 'empty_grant');
+      throw refused('/grants', 'empty_grant');
     }
     inline.forEach((row: CiInlineGrant, i) => {
-      if ((row.actions as string[]).includes('manage')) throw invalid(`/grants/inline/${i}/actions`, 'action_not_allowed');
+      if ((row.actions as string[]).includes('manage')) throw refused(`/grants/inline/${i}/actions`, 'action_not_allowed');
       if (project) {
         row.repositories.forEach((r, n) => {
           if (r !== '@any' && !(this.projectRepositories[project] ?? []).includes(r) && !r.includes('{{')) {
-            throw invalid(`/grants/inline/${i}/repositories/${n}`, 'repository_outside_project');
+            throw refused(`/grants/inline/${i}/repositories/${n}`, 'repository_outside_project');
           }
         });
       }
-      if (row.repositories.some((r) => /^\{\{[^}]*\}\}$/.test(r.trim()))) throw invalid(`/grants/inline/${i}/repositories`, 'template_unanchored');
+      if (row.repositories.some((r) => /^\{\{[^}]*\}\}$/.test(r.trim()))) throw refused(`/grants/inline/${i}/repositories`, 'template_unanchored');
       if (row.ownership === 'none' && row.actions.some((a) => WRITES.has(a))) {
         warnings.push({ code: 'shared_ownership', pointer: `/grants/inline/${i}/ownership`, detail: 'Every project this mapping matches co-owns the package names it claims.' });
       }
@@ -742,13 +752,13 @@ export class FakeCiApi extends CiApi {
     const top = input.match.all ?? [];
     const protectedRef = top.some((n) => n.claim === 'ref_protected' && (n.equals === true || n.equals === 'true'));
     if (writes && !protectedRef) {
-      if (!input.options?.allowUnprotectedRefs) throw invalid('/match', 'unprotected_write');
+      if (!input.options?.allowUnprotectedRefs) throw refused('/match', 'unprotected_write');
       warnings.push({ code: 'unprotected_refs_allowed', pointer: '/options/allowUnprotectedRefs', detail: 'Any ref can use the write grants.' });
     }
     if (writes && !top.some((n) => n.claim === 'pipeline_source')) {
       warnings.push({ code: 'write_without_event_condition', pointer: '/match', names: ['pipeline_source'], detail: 'Add a pipeline_source condition such as push, web or schedule.' });
     }
-    if (input.match.all?.length === 0) throw invalid('/match/all', 'condition_invalid');
+    if (input.match.all?.length === 0) throw refused('/match/all', 'condition_invalid');
     if (this.mappings.some((m) => m.tier === this.tierOf(project, delegation) && m.priority === input.priority && m.name !== own)) {
       throw problem(409, 'priority_taken');
     }
@@ -758,23 +768,23 @@ export class FakeCiApi extends CiApi {
   /** The save rules of the grants that follow the job's subject (R-CI-024, Q-CI-99 to Q-CI-103), as far as the screens show them. */
   private checkDerived(g: CiGrants, system: boolean, issuer: string): void {
     const accounts = g.serviceAccounts ?? [];
-    if (accounts.length > 0 && !system) throw invalid('/grants/serviceAccounts', 'derived_grant_not_allowed_in_tier');
+    if (accounts.length > 0 && !system) throw refused('/grants/serviceAccounts', 'derived_grant_not_allowed_in_tier');
     accounts.forEach((a, i) => {
-      if (!this.serviceAccountNames.includes(a)) throw invalid(`/grants/serviceAccounts/${i}`, 'unknown_service_account');
+      if (!this.serviceAccountNames.includes(a)) throw refused(`/grants/serviceAccounts/${i}`, 'unknown_service_account');
     });
     const cg = g.groupsFromClaim;
     if (cg) {
-      if (!system) throw invalid('/grants/groupsFromClaim', 'derived_grant_not_allowed_in_tier');
-      if (this.issuers.find((i) => i.name === issuer)?.publicIssuer) throw invalid('/grants/groupsFromClaim', 'claim_groups_on_public_issuer');
+      if (!system) throw refused('/grants/groupsFromClaim', 'derived_grant_not_allowed_in_tier');
+      if (this.issuers.find((i) => i.name === issuer)?.publicIssuer) throw refused('/grants/groupsFromClaim', 'claim_groups_on_public_issuer');
       cg.allowed.forEach((glob, i) => {
-        if (!/[^*?]/.test(glob)) throw invalid(`/grants/groupsFromClaim/allowed/${i}`, 'claim_groups_allowed_unanchored');
+        if (!/[^*?]/.test(glob)) throw refused(`/grants/groupsFromClaim/allowed/${i}`, 'claim_groups_allowed_unanchored');
       });
     }
     const tu = g.triggeringUser;
     if (tu) {
       const login = this.loginIssuers[tu.loginProvider];
-      if (login === undefined) throw invalid('/grants/triggeringUser/loginProvider', 'unknown_login_provider');
-      if (login !== this.issuers.find((i) => i.name === issuer)?.issuer) throw invalid('/grants/triggeringUser/loginProvider', 'login_provider_issuer_mismatch');
+      if (login === undefined) throw refused('/grants/triggeringUser/loginProvider', 'unknown_login_provider');
+      if (login !== this.issuers.find((i) => i.name === issuer)?.issuer) throw refused('/grants/triggeringUser/loginProvider', 'login_provider_issuer_mismatch');
     }
   }
 
@@ -843,18 +853,18 @@ export class FakeCiApi extends CiApi {
     if (current && etag !== `"${current.version}"`) throw problem(412, 'precondition_failed', { currentEtag: `"${current.version}"` });
     if (!current && etag) throw problem(412, 'precondition_failed');
     if (etag) this.ifMatch.push(etag);
-    if (!input.match.everyJob) throw invalid('/match', 'every_job_tier_only');
-    if (is.publicIssuer) throw invalid('/match', 'every_job_on_public_issuer');
+    if (!input.match.everyJob) throw refused('/match', 'every_job_tier_only');
+    if (is.publicIssuer) throw refused('/match', 'every_job_on_public_issuer');
     const g = input.grants;
     (g.inline ?? []).forEach((row, i) =>
       row.actions.forEach((a, j) => {
-        if (a !== 'read') throw invalid(`/grants/inline/${i}/actions/${j}`, 'every_job_read_only');
+        if (a !== 'read') throw refused(`/grants/inline/${i}/actions/${j}`, 'every_job_read_only');
       }),
     );
     (g.policies ?? []).forEach((p, i) => {
-      if (!this.systemPolicies.includes(p)) throw invalid(`/grants/policies/${i}`, 'unknown_policy');
+      if (!this.systemPolicies.includes(p)) throw refused(`/grants/policies/${i}`, 'unknown_policy');
     });
-    if ((g.policies ?? []).length + (g.groups ?? []).length + (g.inline ?? []).length === 0) throw invalid('/grants', 'empty_grant');
+    if ((g.policies ?? []).length + (g.groups ?? []).length + (g.inline ?? []).length === 0) throw refused('/grants', 'empty_grant');
     const next: CiMapping = sampleMapping({
       ...(input as Partial<CiMapping>),
       name: 'every-job',
@@ -908,16 +918,16 @@ export class FakeCiApi extends CiApi {
     if (!current && etag) throw problem(412, 'precondition_failed');
     if (etag) this.ifMatch.push(etag);
     const p = input.provisioning;
-    if (!p) throw invalid('/provisioning', 'invalid_value');
-    if (p.projects !== 'all' && p.projects.length === 0) throw invalid('/provisioning/projects', 'invalid_value');
+    if (!p) throw invalid('/provisioning', 'syntax');
+    if (p.projects !== 'all' && p.projects.length === 0) throw invalid('/provisioning/projects', 'syntax');
     if (p.projects !== 'all') {
       p.projects.forEach((k, i) => {
-        if (!/^[a-z0-9*?-]{1,32}$/.test(k)) throw invalid(`/provisioning/projects/${i}`, 'invalid_pattern');
+        if (!/^[a-z0-9*?-]{1,32}$/.test(k)) throw invalid(`/provisioning/projects/${i}`, 'pattern');
       });
     }
     const top = input.match.all ?? [];
     if (!top.some((n) => n.claim !== undefined && is.pinClaims.includes(n.claim) && (n.equals !== undefined || n.in !== undefined))) {
-      throw invalid('/match', 'pin_required');
+      throw refused('/match', 'pin_required');
     }
     const profile = this.profileList.find((x) => x.id === is.kind);
     const env = profile?.roles.environment?.length === 1 ? profile.roles.environment[0]! : null;
@@ -980,10 +990,10 @@ export class FakeCiApi extends CiApi {
     if (current && etag !== `"${current.version}"`) throw problem(412, 'precondition_failed', { currentEtag: `"${current.version}"` });
     if (!current && etag) throw problem(412, 'precondition_failed');
     const p = input.provisioning;
-    if (p && (p.projects === 'all' || p.projects.length !== 1 || p.projects[0] !== project)) throw invalid('/provisioning', 'invalid_value');
+    if (p && (p.projects === 'all' || p.projects.length !== 1 || p.projects[0] !== project)) throw invalid('/provisioning', 'own_project');
     const top = input.match.all ?? [];
     if (!top.some((n) => n.claim !== undefined && is.pinClaims.includes(n.claim) && (n.equals !== undefined || n.in !== undefined))) {
-      throw invalid('/match', 'pin_required');
+      throw refused('/match', 'pin_required');
     }
     const next: CiMapping = sampleMapping({
       ...(input as Partial<CiMapping>),
@@ -1153,11 +1163,11 @@ export class FakeCiApi extends CiApi {
 
   /** As the server: a delegate is `user:` or `group:`, `manage` is never allowed, a delegation pins an ID and grants on a repository. */
   private checkDelegation(input: CiDelegationInput): void {
-    if (!/^(user|group):.+/.test(input.delegate ?? '')) throw invalid('/delegate', 'unknown_principal');
-    if ((input.allowedRepositoryIds ?? []).length + (input.allowedTenantIds ?? []).length === 0) throw invalid('/allowedRepositoryIds', 'invalid_value');
-    if (input.allowedRepositories.length === 0) throw invalid('/allowedRepositories', 'invalid_value');
-    if ((input.allowedActions as string[]).includes('manage')) throw invalid('/allowedActions', 'action_not_allowed');
-    if (input.allowedActions.length === 0) throw invalid('/allowedActions', 'invalid_value');
+    if (!/^(user|group):.+/.test(input.delegate ?? '')) throw invalid('/delegate', 'principal');
+    if ((input.allowedRepositoryIds ?? []).length + (input.allowedTenantIds ?? []).length === 0) throw required('/allowedRepositoryIds');
+    if (input.allowedRepositories.length === 0) throw required('/allowedRepositories');
+    if ((input.allowedActions as string[]).includes('manage')) throw refused('/allowedActions', 'action_not_allowed');
+    if (input.allowedActions.length === 0) throw required('/allowedActions');
   }
 
   private nextDelegation = 1;
@@ -1288,7 +1298,7 @@ export class FakeCiApi extends CiApi {
   override async revokeIssuances(request: CiRevokeRequest): Promise<number> {
     this.gate();
     this.calls.push(`revoke ${JSON.stringify(request)}`);
-    if (!request.repositoryId && !request.runId && !request.jobId && !request.mapping) throw invalid('/', 'validation_failed');
+    if (!request.repositoryId && !request.runId && !request.jobId && !request.mapping) throw invalid('', 'at_least_one');
     let revoked = 0;
     this.issuances = this.issuances.map((i) => {
       const hit =

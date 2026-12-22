@@ -4,6 +4,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // The one merge patch (R-API-013, Q-API-157). The RFC 7396 appendix A examples
@@ -80,14 +82,14 @@ func TestR_API_013_MergePatchReadsThePatchStrictly(t *testing.T) {
 	t.Run("R-API-013 R-API-003 a duplicate member of the patch is 400 with its pointer", func(t *testing.T) {
 		_, err := MergePatch([]byte(`{}`), []byte(`{"a":{"b":1,"b":2}}`))
 		st, code, f := problemOf(t, err)
-		if st != 400 || code != "malformed_request" || len(f) != 1 || f[0].Pointer != "/a/b" || f[0].Code != "duplicate" {
+		if st != 400 || code != "malformed_request" || len(f) != 1 || f[0].Pointer != "/a/b" || f[0].Rule() != "duplicate" {
 			t.Fatalf("%d %s %+v", st, code, f)
 		}
 	})
 	t.Run("R-API-013 R-API-017 a patch that nests beyond the bound is 400", func(t *testing.T) {
 		deep := strings.Repeat(`{"a":`, maxBodyDepth+1) + `1` + strings.Repeat(`}`, maxBodyDepth+1)
 		st, _, f := problemOf(t, patchErr(MergePatch([]byte(`{}`), []byte(deep))))
-		if st != 400 || len(f) != 1 || f[0].Code != "depth" {
+		if st != 400 || len(f) != 1 || f[0].Rule() != errs.ReasonSyntax.String() {
 			t.Fatalf("%d %+v", st, f)
 		}
 	})

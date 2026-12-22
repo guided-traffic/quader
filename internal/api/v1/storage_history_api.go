@@ -28,7 +28,7 @@ func parsePeriod(name *string) (history.Period, error) {
 	}
 	p, ok := history.ParsePeriod(n)
 	if !ok {
-		return history.Period{}, malformed("/period", "enum", "The period is 24h, 7d, 30d, 90d or 1y.", nil)
+		return history.Period{}, malformedField(errs.NotOneOf("/period", "24h", "7d", "30d", "90d", "1y"), nil)
 	}
 	return p, nil
 }
@@ -138,11 +138,11 @@ func (s *Server) ListStorageProblems(w http.ResponseWriter, r *http.Request, p g
 	switch {
 	case err != nil:
 	case p.Kind != nil && !p.Kind.Valid():
-		err = malformed("/kind", "enum", "The kind is unreachable, start_check_failed, copies_damaged, uploads_refused or reads_unavailable.", nil)
+		err = malformedField(errs.NotOneOf("/kind", "unreachable", "start_check_failed", "copies_damaged", "uploads_refused", "reads_unavailable"), nil)
 	case p.State != nil && !p.State.Valid():
-		err = malformed("/state", "enum", "The state is ongoing, ended or all.", nil)
+		err = malformedField(errs.NotOneOf("/state", "ongoing", "ended", "all"), nil)
 	case p.Connection != nil && !damagedConnectionPattern.MatchString(*p.Connection):
-		err = malformed("/connection", "pattern", "The connection is the id of a connection.", nil)
+		err = malformed("/connection", errs.ReasonSyntax, "The connection is the id of a connection.", nil)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -223,9 +223,9 @@ func (s *Server) ListStorageFindings(w http.ResponseWriter, r *http.Request, p g
 	switch {
 	case err != nil:
 	case p.State != nil && !p.State.Valid():
-		err = malformed("/state", "enum", "The state is open, acknowledged, resolved or all.", nil)
+		err = malformedField(errs.NotOneOf("/state", "open", "acknowledged", "resolved", "all"), nil)
 	case p.Connection != nil && !damagedConnectionPattern.MatchString(*p.Connection):
-		err = malformed("/connection", "pattern", "The connection is the id of a connection.", nil)
+		err = malformed("/connection", errs.ReasonSyntax, "The connection is the id of a connection.", nil)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -299,7 +299,7 @@ func (s *Server) AcknowledgeStorageFinding(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if id <= 0 {
-		httpserver.Problem(w, r, malformed("/id", "minimum", "The id is a finding's id.", nil))
+		httpserver.Problem(w, r, malformedField(errs.AtLeast("/id", 1, errs.UnitNumber).Saying("The id is a finding's id."), nil))
 		return
 	}
 	in, err := s.acknowledgeInput(w, r)
@@ -360,7 +360,7 @@ func (s *Server) acknowledgeInput(w http.ResponseWriter, r *http.Request) (strin
 	}
 	if n := len([]rune(*in.Note)); n > maxFindingNote {
 		return "", errs.E(errs.Invalid, errs.CodeValidation, "The note is at most 500 characters.",
-			errs.WithFields(errs.FieldError{Pointer: "/note", Code: "maxLength", Detail: "at most 500 characters"}))
+			errs.WithFields(errs.AtMost("/note", maxFindingNote, errs.UnitCharacters)))
 	}
 	return *in.Note, nil
 }

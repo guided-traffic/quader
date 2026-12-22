@@ -212,10 +212,11 @@ func TestR_DEB_020_ThePatchOfNullRemovesTheKeysUnlessTheRemoteIsAMirrorOrAVirtua
 	}); st != http.StatusCreated {
 		t.Fatalf("create the virtual repository: %d %s", st, raw)
 	}
-	for key, code := range map[string]string{"kn-mirror": "deb_upstream_keys_required", "kn-member": "deb_member_unverified"} {
+	// A mirror needs its keys (required); a member of a Debian virtual repository keeps them while it is one (the reason in_use).
+	for key, rule := range map[string]string{"kn-mirror": `"code":"required"`, "kn-member": `"reason":"in_use"`} {
 		st, _, raw := patchNull(key)
-		if st != http.StatusUnprocessableEntity || !strings.Contains(string(raw), code) || !strings.Contains(string(raw), "/deb/upstreamKeys") {
-			t.Errorf("the removal of %s's keys: %d %s, want 422 %s at /deb/upstreamKeys", key, st, raw, code)
+		if st != http.StatusUnprocessableEntity || !strings.Contains(string(raw), rule) || !strings.Contains(string(raw), "/deb/upstreamKeys") {
+			t.Errorf("the removal of %s's keys: %d %s, want 422 %s at /deb/upstreamKeys", key, st, raw, rule)
 		}
 		if list := keyList(key); len(list) != 1 {
 			t.Errorf("%s lists %d keys after the refused removal, want the key a", key, len(list))

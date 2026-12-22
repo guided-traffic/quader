@@ -83,7 +83,7 @@ func TestR_REPO_063_TheDefaultsOfANewRepository(t *testing.T) {
 		f := f.at(t)
 		wantStatus(t, f.do(f.bob, "GET", defaults("oci", "remote"), nil, authz.HeaderMinEpoch, readerEpoch), 403, "")
 		wantStatus(t, f.do(f.admin, "GET", base+"/nope/repository-defaults?format=oci&class=remote", nil), 404, "")
-		wantStatus(t, f.do(f.admin, "GET", defaults("cobol", "local"), nil), 422, "unknown_format")
+		wantStatus(t, f.do(f.admin, "GET", defaults("cobol", "local"), nil), 422, "unknown")
 	})
 	t.Run("R-REPO-063 the defaults write nothing", func(t *testing.T) {
 		f := f.at(t)

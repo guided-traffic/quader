@@ -35,20 +35,20 @@ func TestR_REPO_024_TheUpstreamTestOfAFormatWithoutPackageNamesTriesAFile(t *tes
 		{"filelike", "", ""},
 		{"filelike", "v1.2/tool.tar.gz", ""},
 		{"filelike", "dir with space/ünïcode.bin", ""},
-		{"npmlike", "v1.2/tool.tar.gz", errs.CodeNotApplicable},
-		{"filelike", "/v1.2/tool.tar.gz", errs.CodeInvalidPath},
-		{"filelike", "v1.2/", errs.CodeInvalidPath},
-		{"filelike", "v1.2//tool.tar.gz", errs.CodeInvalidPath},
-		{"filelike", "v1.2/../tool.tar.gz", errs.CodeInvalidPath},
-		{"filelike", "./tool.tar.gz", errs.CodeInvalidPath},
-		{"filelike", "a\\b", errs.CodeInvalidPath},
-		{"filelike", strings.Repeat("a/", 512) + "b", errs.CodeInvalidPath},
+		{"npmlike", "v1.2/tool.tar.gz", errs.ReasonNotForKind.String()},
+		{"filelike", "/v1.2/tool.tar.gz", errs.ReasonPath.String()},
+		{"filelike", "v1.2/", errs.ReasonPath.String()},
+		{"filelike", "v1.2//tool.tar.gz", errs.ReasonPath.String()},
+		{"filelike", "v1.2/../tool.tar.gz", errs.ReasonPath.String()},
+		{"filelike", "./tool.tar.gz", errs.ReasonPath.String()},
+		{"filelike", "a\\b", errs.ReasonPath.String()},
+		{"filelike", strings.Repeat("a/", 512) + "b", errs.ReasonPath.String()},
 	} {
 		got, bad := ProbePath(cat, c.format, c.path)
 		switch {
 		case c.code == "" && (bad != nil || got != c.path):
 			t.Errorf("%s %q = %q, %+v, want it taken", c.format, c.path, got, bad)
-		case c.code != "" && (bad == nil || bad.Code != c.code || bad.Pointer != "/path"):
+		case c.code != "" && (bad == nil || bad.Rule() != c.code || bad.Pointer != "/path"):
 			t.Errorf("%s %q = %+v, want %s at /path", c.format, c.path, bad, c.code)
 		}
 	}
@@ -63,7 +63,7 @@ func TestR_REPO_024_TheUpstreamTestOfAFormatWithoutPackageNamesTriesAFile(t *tes
 	}
 	run(t.Context(), nil)
 	_, err = s.UpstreamTestUnsaved(t.Context(), Caller{}, []byte(`{"format":"npmlike","remote":{"url":"https://registry.example.com/"},"path":"x.tgz"}`))
-	if got := fieldsOf(err)["/path"]; got != errs.CodeNotApplicable {
+	if got := fieldsOf(err)["/path"]; got != errs.ReasonNotForKind.String() {
 		t.Errorf("an npm-like remote's test with path: /path = %q (%v)", got, err)
 	}
 	if len(p.paths) != 1 || p.paths[0] != "v1.2/tool.tar.gz" {
