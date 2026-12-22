@@ -379,8 +379,10 @@ on the one package row, which took 1.75 to 5.2 s alone on 2026-11-26, and a load
 
 The authentication stage reads `Authorization` on a push, and `X-NuGet-ApiKey` on the routes that declare the API key (R-NUGET-012). The integration tests send a Bearer token.
 
-Not built here: the upload of the management API, copy and move (they reach `OnCommit` without a push payload and answer 501) and the trash can (P1). The
-restore replays the journal entries (R-NUGET-033, [journal_replay.go](../../internal/formatdata/nuget/journal_replay.go)).
+The replay of a restore moves a deleted package into the trash can and back through the same hooks, by the platform's journal, with
+`ItemsEvent.Replay` set, and decides the numbers of versions it does not hold in
+[journal_replay.go](../../internal/formatdata/nuget/journal_replay.go) (R-NUGET-033, Q-NUGET-259); `post_restore_test.go` compares what a
+client sees at the source and after `quader admin post-restore`, forged entries included.
 
 Tests: `go test ./internal/formats/nuget/ ./internal/formats/nuget/nugettest/ ./internal/formatdata/nuget/` (push, unlist, delete, hooks and the kit's checks 6 and 9 with the twin),
 and [test/integration/nuget](../../test/integration/nuget) `push_test.go` against PostgreSQL and the object store (the rows, the events, the outbox, the replica counter, two replicas,

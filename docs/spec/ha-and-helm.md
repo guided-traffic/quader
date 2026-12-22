@@ -4176,7 +4176,7 @@ to this mechanism. At least these events are flagged:
 | `system.storage.keys_destroyed` | [storage.md](storage.md) R-STOR-097, R-STOR-099 | Destroy the keys again, per identifier of the entry `{connection, keyIds, destroyedAt}`, unless the restoring configuration names the connection (`skipped` with its note); the rule below the table ([Q-HA-416](#q-ha-416--a-destruction-of-storage-keys-is-journaled-and-replayed-after-a-restore), [Q-HA-417](#q-ha-417--the-replay-destroys-the-keys-only-of-a-connection-the-restoring-configuration-does-not-name)) |
 | `proxy.global_offline_changed` when it switched the runtime switch on | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-031 | Switch the global offline switch on again with the entry's reason `{enabled: true, reason}`; `already in effect` when it is on; switching off is not journaled ([Q-REPO-578](repositories-and-proxy.md#q-repo-578--switching-on-is-journaled-switching-off-is-not)) |
 | `remote.examination.discarded` | [remote-curation.md](remote-curation.md) R-CUR-016 | Evict what the restored repository stores of the entry's subject (`name`, and `version` or every version) and its rules still do not deliver, and remove the versions' examination rows; a version the rules deliver is left. The replay removes nothing itself: it makes the subject's examination rows due (a stored version without a row gets one) and queues a run of the task `remote-examination-cleanup` (`jobs.EnqueueTx`), whose run evicts each due version the rules still do not deliver ([remote-curation.md](remote-curation.md) Q-CUR-144); a replay that finds the rows due already answers already in effect ([journal_replay.go](../../internal/remotecuration/retention/journal_replay.go)) |
-| `package.published`, `package.deleted` (from P1 also the copy and move events of R-STOR-019) of local NuGet repositories | [formats/nuget.md](formats/nuget.md) R-NUGET-033 | Addition of an absent version: write a `reserved` tombstone for the journaled SHA-512; an addition that meets a `reserved` tombstone for other bytes turns it into `removed` and warns ([Q-NUGET-112](formats/nuget.md#q-nuget-112--two-replayed-additions-of-one-version-that-name-different-bytes-leave-its-number-refusing-every-package)). Removal: an absent version's tombstone becomes or is written as `removed`; a present version with the journaled SHA-512 is reported `revived`; never delete |
+| `package.published`, `package.deleted` of local NuGet repositories (a push, a deletion, a copy or move into or out of one) | [formats/nuget.md](formats/nuget.md) R-NUGET-033 | Only for a version number no version of the restored database has, live or in the trash can. Addition: write a `reserved` tombstone for the journaled SHA-512; one that meets a `reserved` tombstone for other bytes turns it into `removed` and warns ([Q-NUGET-112](formats/nuget.md#q-nuget-112--two-replayed-additions-of-one-version-that-name-different-bytes-leave-its-number-refusing-every-package)). Removal: the tombstone becomes or is written as `removed`. The files follow the entries above ([Q-NUGET-259](formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)) |
 
 **The destruction of storage keys** (built with package 7 of the encryption; `ReplayDestroyed` in
 [internal/blob/keys/replay.go](../../internal/blob/keys/replay.go), registered from
@@ -4245,7 +4245,7 @@ restore does not revive it and it is not journaled.
   R-REPO-061); a group rename only detaches the group from synchronization (Q-AUTH-206). The order
   of the entries is the writers' choice (`at` is part of the object), so where the order of two
   entries would decide what a restriction admits, the end state does not depend on it: two NuGet
-  additions of one version that name different bytes leave its number refusing every package, so an
+  additions of one version the restored database does not hold that name different bytes leave its number refusing every package, so an
   entry with an earlier time cannot take the number for its bytes ([formats/nuget.md](formats/nuget.md)
   R-NUGET-033, Q-NUGET-112); that holds where the replay sees the genuine object (every version of
   a key read, or a bucket that refuses both overwrites and deletions of journal objects, for example by object lock), and with the default `source: runtime` the same
@@ -4298,10 +4298,8 @@ restore does not revive it and it is not journaled.
 - An act cut into several entries for the audit writer's bound is applied once the replay holds every part, in one transaction; a
   group it does not hold whole is `skipped`, each part ([backup-and-restore.md](backup-and-restore.md) Q-BAK-138).
 - It prints one line per entry (`applied`, `already in effect`, `subject unknown`, `skipped`,
-  `suspended`, `revived`) and writes the audit event `system.restore.journal_replayed` with the
-  count of each outcome. `revived` marks a version that a format handler found present although the
-  journal recorded its removal, and that it leaves in place because replay never deletes
-  ([formats/nuget.md](formats/nuget.md) R-NUGET-033).
+  `suspended`) and writes the audit event `system.restore.journal_replayed` with the
+  count of each outcome ([Q-ARCH-1542](architecture.md#q-arch-1542--a-replay-says-of-a-removal-that-it-is-applied-or-already-in-effect-never-that-a-version-came-back)).
 - The margin covers transactions that started before *t* and committed after it (`at` is the
   transaction's `now()`).
 - With bucket versioning and the restore credential of R-HA-025 step 5 (`--credentials-file`),

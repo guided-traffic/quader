@@ -110,7 +110,7 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 				}
 			}
 			if _, err := st.InsertTombstone(ctx, tx, rows.TombstoneInput{
-				RepoID: e.Repo.ID, LowerID: lowerID, LowerVersion: v, SHA256: g.nupkg[v].sha256, At: at, By: by, Audit: audit,
+				RepoID: e.Repo.ID, LowerID: lowerID, LowerVersion: v, SHA256: g.nupkg[v].sha256, At: at, By: by, Audit: audit, Replay: e.Replay,
 			}); err != nil {
 				return err
 			}

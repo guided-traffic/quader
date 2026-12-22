@@ -28,7 +28,7 @@ type history struct{ name, before, after, want string }
 // point, and a client sees there what it sees at the source: the tags list, each manifest by tag and by digest, the referrers, and every
 // layer a served manifest names; the layers of an image that is not served answer 404 (Q-OCI-278). A tag or image deleted or swept
 // after the backup is gone, one restored from the trash can, pushed again or moved back is served, also where the backup held it in the
-// trash can (H-4705) and with the trash can off, and a tag names what it was pushed to last (Q-OCI-358, Q-OCI-359). The restore point is a
+// trash can and with the trash can off, and a tag names what it was pushed to last (Q-OCI-358, Q-OCI-359). The restore point is a
 // copy of the installation's database, the command the binary, the view a replica's on the copy. One installation, 13 image names of a
 // few hundred bytes per file.
 func TestR_OCI_033_APostRestoreServesEveryImageAsTheSourceDid(t *testing.T) {

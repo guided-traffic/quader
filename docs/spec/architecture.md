@@ -19411,7 +19411,8 @@ back only a file the restored database holds, and answers `skipped` for a reposi
 Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-NPM) — selected from the options below; it stands until the
 owner objects. Supersedes [Q-STOR-806](storage.md#q-stor-806--a-removal-the-restored-database-holds-replays-as-already-in-effect).
 **Built:** `held.Event` of [held.go](../../internal/journal/held/held.go) over the statement `JournalEventHeld`, asked by `Withhold`, `Lift`
-and `Stored` of [journal.go](../../internal/items/journal.go) and by the handlers of Ansible, Debian and npm. Integration
+and `Stored` of [journal.go](../../internal/items/journal.go) and by the handlers of Ansible, Debian and npm. NuGet's needs none: it
+changes no number a version of the database has, and the rest it decides as a set (Q-NUGET-259). Integration
 `TestR_STOR_019_CopyAndMove` (`files`), `TestR_NPM_047_APostRestoreShowsEveryVersionAsTheSourceDid` (`npm`).
 
 Context: the replay starts a margin before the restore point (`replay_margin`, 5 minutes), so it reads entries of acts the backup holds.
@@ -19901,6 +19902,25 @@ that is not there fails, and the model is missing although every byte of it is s
 
 **Choice:** (a). The second path is looked at only when the repository holds the target neither live nor in the trash can. What the target
 names is lifted with it, and the format's hook refuses a unit that misses a file.
+
+### Q-ARCH-1542 · A replay says of a removal that it is applied or already in effect, never that a version came back
+
+Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-NUGET) — selected from the options below; it stands until the
+owner objects. **Built:** the outcome `revived` is gone from [replay.go](../../internal/journal/replay.go), from the lines and the summary
+of the replay, from the member of `system.restore.journal_replayed` in [events_backup.go](../../internal/audit/events_backup.go) and from
+the next steps `quader backup restore` prints. R-HA-054, R-BAK-024, R-OPS-016.
+
+Context: `revived` said that a version whose removal the journal records is served again and that an administrator has to delete it. NuGet
+alone answered it, and since [Q-NUGET-259](formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file) nothing does. A deletion of a version the
+database holds now has two entries: the number's (`package.deleted`), which changes nothing, and the files' (`artifact.deleted`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The outcome goes; the number's entry is `already in effect`, because the stored version has its number, and the files' entry says `applied` (chosen) | Every line that asks for an act is one an administrator has to act on; no value that nothing writes | Where the files' entry is missing, the number's line does not say that the version is served (H-50) |
+| (b) The outcome stays for a format to come | No change of the event | A count that is always 0, and a line in the manual for it |
+| (c) The number's entry is `skipped` | It says that nothing was done | `skipped` asks the administrator to repeat a removal, after every ordinary deletion |
+
+**Choice:** (a).
 
 ## What this does not cover
 

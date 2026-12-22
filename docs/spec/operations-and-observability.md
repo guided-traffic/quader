@@ -2303,7 +2303,7 @@ R-NUGET-033). An entry declares `journal: revocation` when its event does one of
 - removes access or updates an access-bearing object (R-HA-054);
 - withdraws published content that a restore would otherwise bring back (npm: `npm.unpublish`,
   [formats/npm.md](formats/npm.md) Q-NPM-134);
-- reserves or withdraws version numbers (NuGet: `package.published` and `package.deleted` of local
+- reserves or withdraws version numbers beside the files' own entries (NuGet: `package.published` and `package.deleted` of local
   repositories, [formats/nuget.md](formats/nuget.md) Q-NUGET-10, R-NUGET-033).
 
 Every other entry leaves the attribute out. Only an entry with audit mode `transactional` may
@@ -2324,7 +2324,7 @@ code.
   silently. `optional` is reserved for event types that several producers share and not all of
   them journal: `package.published` and `package.deleted` carry `journal: revocation` with
   `journal_entry: optional`, because npm journals neither (it journals `npm.unpublish` instead,
-  Q-NPM-134) and NuGet supplies the entry of R-NUGET-033 for its local repositories; `artifact.deleted` and `artifact.restored` carry the
+  Q-NPM-134) and NuGet supplies the entry of R-NUGET-033 for its local repositories, but none for a deletion its replay repeats; `artifact.deleted` and `artifact.restored` carry the
   item store's entry of a person's removal and restore and none for a cascade, a system removal or a format with a journal of its own
   ([storage.md](storage.md) Q-STOR-792); `artifact.deployed`, `artifact.copied` and `artifact.moved` carry it for a person's overwrite,
   naming the content it replaced (Q-STOR-800), and for each stored file of a format that asks for it ([Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)), and none for any other write;

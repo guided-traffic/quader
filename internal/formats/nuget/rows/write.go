@@ -24,6 +24,9 @@ type TombstoneInput struct {
 	// Audit says who removed and where; it names the repository, the actor is completed
 	// from the request when it is empty.
 	Audit Audit
+	// Replay is true for a removal a backup's replay repeats: package.deleted names the restore as its actor and carries no
+	// journal entry, since the journal holds the source's (R-NUGET-033).
+	Replay bool
 }
 
 // ReservedInput turns the tombstone of kind reserved of a version into one of kind

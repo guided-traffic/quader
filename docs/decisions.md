@@ -9732,9 +9732,8 @@ paths, without a manual step. A mistaken or forged entry costs availability unti
 reinstates the version, never data. A withheld version occupies storage until it is deleted, and
 its bytes stay readable to object-store principals meanwhile. Dist-tag moves, deprecations and
 versions published after the snapshot stay reverted or lost; the npm page records them as
-[H-51](spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot). NuGet answers the same question differently ([ADR-122](#adr-122--a-restore-replays-nuget-publishes-and-deletes-into-tombstones)): it keeps serving a revived
-version and reports it, and it reserves lost numbers. One rule for both formats is an item for the
-owner's walkthrough; both replays delete nothing until the trash can exists.
+[H-51](spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot). NuGet's files follow the same rule since 2026-12-22 ([ADR-122](#adr-122--a-restore-replays-nuget-publishes-and-deletes-into-tombstones)); it also reserves lost
+numbers.
 
 **Alternatives considered.** Documenting a manual replay: a step easy to miss after a disaster.
 Replaying the unpublish as a deletion: without the trash can, a forged entry written with the
@@ -9991,12 +9990,13 @@ conditional request answers 200. No ETag: every revalidation transfers the whole
 
 ### ADR-122 · A restore replays NuGet publishes and deletes into tombstones
 
-**Status:** Decided by the development agent — it stands until the owner objects
+**Status:** Decided by the development agent — it stands until the owner objects. Amended on 2026-12-22: the files of a deleted version
+follow the platform's journal ([Q-NUGET-259](spec/formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file))
 
 **Context.** A restore returns an installation to its backup's snapshot. Versions pushed after the
 snapshot are gone, and their numbers carry no tombstone, so a pipeline that runs again pushes the
 same number, generally with other bytes; clients that fetched the old bytes then fail on a content
-hash or silently diverge. Versions deleted after the snapshot come back. The MVP has no trash can.
+hash or silently diverge. Versions deleted after the snapshot come back. When this was decided there was no trash can.
 
 **Decision.** Publishes and deletions on local NuGet repositories are journaled in the revocation
 journal ([ADR-078](#adr-078--restores-keep-metadata-and-blobs-consistent-by-ordering-not-by-coordination)), and replay only restricts ([Q-NUGET-10](spec/formats/nuget.md#q-nuget-10--versions-changed-after-a-backups-snapshot), option (b)):
@@ -10004,7 +10004,9 @@ journal ([ADR-078](#adr-078--restores-keep-metadata-and-blobs-consistent-by-orde
   admits only its journaled SHA-512;
 - a removal of an absent version turns or writes its tombstone into `removed`, so a version
   published and deleted after the snapshot stays refused;
-- a removal of a version that is present is reported as `revived` and not applied.
+- neither event changes the number of a version the restored database holds, live or in the trash can: its files go into the trash can and
+  come back by the platform's entries ([Q-STOR-792](spec/storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)),
+  in their order, and the storage hooks set and clear its tombstone. Until 2026-12-22 such a version was served again and reported `revived`.
 
 No reservation is made when the replay does not run (journal skipped or disabled, entries not yet
 shipped).
@@ -10012,14 +10014,13 @@ shipped).
 **Consequences.** One ID and version keep one content across a restore. A pipeline that rebuilds
 byte-identically restores its version, and any other build has to take a new number
 (`nuget_version_reserved`). A forged entry can reserve a number for good, which costs availability
-only; the credential needed to forge one can already delete blobs. Revived versions stay until an
-administrator acts, which [H-50](spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers) records. npm withholds instead of reviving and reserves no lost numbers
-([ADR-118](#adr-118--a-restore-withholds-npm-versions-unpublished-after-the-snapshot)); one rule for both formats is an item for the owner's walkthrough, and both wait for the
-trash can (P1), into which replay could then move revived versions.
+only; the credential needed to forge one can already delete blobs. A deleted version is served again only where the journal misses its
+entry ([H-50](spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers)). npm reserves no lost numbers
+([ADR-118](#adr-118--a-restore-withholds-npm-versions-unpublished-after-the-snapshot)).
 
 **Alternatives considered.** Accepting the snapshot as it is: a rebuilt version reuses a number
-clients already resolved. Replay that deletes revived versions again: a forged entry could delete
-versions and tombstone their numbers, with nothing in the MVP to undo it. Recovering lost versions
+clients already resolved. Replay that deletes the versions again for good: a forged entry could delete
+versions with nothing to undo it; the trash can undoes it. Recovering lost versions
 from the old blob store: the source may be what was lost, and a restore targets an empty
 installation.
 
@@ -13596,7 +13597,9 @@ know, the version numbers, npm's dist-tags and Debian's suites
 [Q-DEB-302](spec/formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed)).
 OCI states none either and has no event of its own in the journal
 ([Q-OCI-358](spec/formats/oci.md#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about)), and neither has Ollama
-([Q-OLL-77](spec/formats/ollama.md#q-oll-77--a-models-files-follow-the-platforms-journal-and-a-push-is-journaled-by-its-tag)). NuGet alone states one.
+([Q-OLL-77](spec/formats/ollama.md#q-oll-77--a-models-files-follow-the-platforms-journal-and-a-push-is-journaled-by-its-tag)), and NuGet's two events
+carry the version numbers alone ([Q-NUGET-259](spec/formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)).
+No format states one since 2026-12-22.
 
 **Alternatives considered.** A boolean: it would not say why, and the reason is what a reviewer checks. Both journals for the six formats:
 two replays of one removal, a trash operation beside a tombstone. An optional interface on the format: a descriptor field is declarative
@@ -17549,10 +17552,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-449 questions on [spec/architecture.md](spec/architecture.md).
+450 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 449 questions</summary>
+<summary>Q-ARCH: 450 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18004,6 +18007,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1537](spec/architecture.md#q-arch-1537--a-releases-tags-and-labels-come-from-the-checkout-not-from-githubs-api) | A release's tags and labels come from the checkout, not from GitHub's API | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-ARCH-1539](spec/architecture.md#q-arch-1539--a-pointers-target-may-lie-at-a-second-path) | A pointer's target may lie at a second path | Decided by the development agent on 2026-12-22 | (a) The format names the second path with the target; the platform stores the target from it, then links the pointer | [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
 | [Q-ARCH-1541](spec/architecture.md#q-arch-1541--postgresql-is-never-pid-1-of-a-compose-files-container-and-a-test-says-that-its-connection-was-lost) | PostgreSQL is never PID 1 of a compose file's container, and a test says that its connection was lost | Decided by the development agent on 2026-12-22 | (a) `init: true` and a check without a shell | — |
+| [Q-ARCH-1542](spec/architecture.md#q-arch-1542--a-replay-says-of-a-removal-that-it-is-applied-or-already-in-effect-never-that-a-version-came-back) | A replay says of a removal that it is applied or already in effect, never that a version came back | Decided by the development agent on 2026-12-22 | (a) The outcome goes; the number's entry is `already in effect`, because the stored version has its number, and the files' entry says `applied` | — |
 | [Q-ARCH-1543](spec/architecture.md#q-arch-1543--post-restore-runs-every-fix-up-that-does-not-repair-the-export-the-full-index-builds-included) | post-restore runs every fix-up that does not repair the export, the full index builds included | Decided by the development agent on 2026-12-22 | (a) The full build of every index, in the first transaction, once per restore point | — |
 
 </details>
@@ -21244,10 +21248,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-195 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+198 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 195 questions</summary>
+<summary>Q-NUGET: 198 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21446,6 +21450,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-256](spec/formats/nuget.md#q-nuget-256--a-v2-remote-answers-the-nuspec-of-a-cached-version-out-of-its-nupkg) | A v2 remote answers the .nuspec of a cached version out of its .nupkg | Decided by the development agent on 2026-12-19 (NV2-FOLLOW) | (a) A cached version's `.nuspec` read out of its `.nupkg` on each request, as an embedded file is (Q-NUGET-135), never stored; a version not cached is a 404 | — |
 | [Q-NUGET-257](spec/formats/nuget.md#q-nuget-257--a-v2-remotes-screen-renews-every-page-of-the-feed-the-remote-stores) | A v2 remote's screen renews every page of the feed the remote stores | Decided by the development agent on 2026-12-19 (NV2-FOLLOW), building Q-NUGET-215 for a v2 upstream | (a) The first page names the renewal; it reads that page and each next page the remote stores, within the feed's bounds (Q-NUGET-237), and records a feed of more pages read whole | — |
 | [Q-NUGET-258](spec/formats/nuget.md#q-nuget-258--a-v3-upstreams-package-is-fetched-without-an-announced-digest) | A v3 upstream's package is fetched without an announced digest | Decided by the development agent on 2026-12-19 (package ANNOUNCE-DIGESTS) | (c) No digest for a v3 upstream: the declared identity stays the check | — |
+| [Q-NUGET-259](spec/formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file) | NuGet's files follow the platform's journal, and its own events decide only numbers without a file | Decided by the development agent on 2026-12-22 | (a) The platform's journal moves the files of a version the database holds; NuGet's entries decide a number it does not hold, as a set | [ADR-122](#adr-122--a-restore-replays-nuget-publishes-and-deletes-into-tombstones), [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself) |
+| [Q-NUGET-260](spec/formats/nuget.md#q-nuget-260--a-number-pushed-deleted-and-restored-after-the-backup-stays-refused) | A number pushed, deleted and restored after the backup stays refused | Decided by the development agent on 2026-12-22 | (a) The number stays refused | — |
+| [Q-NUGET-261](spec/formats/nuget.md#q-nuget-261--nuget-journals-no-stored-file) | NuGet journals no stored file | Decided by the development agent on 2026-12-22 | (a) Not set | — |
 
 </details>
 
@@ -23157,7 +23164,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-788](spec/storage.md#q-stor-788--what-a-format-keeps-of-a-removed-documents-rows) | What a format keeps of a removed document's rows | Decided by the development agent on 2026-12-14 (RS-28) | (a) for each. | [ADR-551](#adr-551--the-format-contract-gains-the-hook-that-drops-the-rows-of-a-removed-document) |
 | [Q-STOR-790](spec/storage.md#q-stor-790--a-run-names-every-version-its-rule-matched-and-a-protection-kept-with-each-protection) | A run names every version its rule matched and a protection kept, with each protection | Decided by the development agent on 2026-12-14 (RS-40) | (a) A version is *matched* when every condition and pattern selects it (the newest N of `keepNewest` are not); a matched version a protection holds is a row `kept` with every reason, in every kind of run; a mark whose version is kept goes, as `kept` instead of `unmatched` or `unmarked` | [ADR-331](#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules), [ADR-499](#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule), [ADR-681](#adr-681--a-cleanup-run-reads-the-formats-protections-of-a-page-at-once-and-the-format-contract-rises-to-26) |
 | [Q-STOR-791](spec/storage.md#q-stor-791--a-withheld-version-is-matched-in-the-order-of-every-version-of-its-package) | A withheld version is matched in the order of every version of its package | Decided by the development agent on 2026-12-14 (RS-40) | (a) Match it in the order of every version, the withheld included; the live versions' selection stays the order of the live ones alone | — |
-| [Q-STOR-792](spec/storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can) | The platform journals every format's removal and restore, and its replay goes through the trash can | Decided by the development agent on 2026-12-14 (package SW-3) | (a) The item store journals the files of a person's removal and restore on `artifact.deleted` and `artifact.restored`, the replay moves the live files with the digests into the trash through the format's hooks and lifts only what such an operation holds | [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself) |
+| [Q-STOR-792](spec/storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can) | The platform journals every format's removal and restore, and its replay goes through the trash can | Decided by the development agent on 2026-12-14 (package SW-3) | (a) The item store journals the files of a person's removal and restore on `artifact.deleted` and `artifact.restored`, the replay moves the live files with the digests into the trash through the format's hooks and lifts only what such an operation holds | [ADR-122](#adr-122--a-restore-replays-nuget-publishes-and-deletes-into-tombstones), [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself) |
 | [Q-STOR-795](spec/storage.md#q-stor-795--a-files-read-of-a-virtual-repository-serves-the-file-a-member-stores) | A `/files/` read of a virtual repository serves the file a member stores | Decided by the development agent on 2026-12-14 (SW-2) | (a) The members' stored files, walked as `servingMember` walks them: a generated item of the virtual repository's own first, then the routing's members that take part, local before remote, the first whose file the caller may read as a read through the virtual repository (the coordinate's `Addressed`: the member's grants, nested gates, a token scope that names the virtual repository, the endpoint's exposure of it); the holder's checks decide, a refusal ends the walk | — |
 | [Q-STOR-797](spec/storage.md#q-stor-797--how-a-version-arrived-is-stored-on-its-row-when-the-version-is-written) | How a version arrived is stored on its row when the version is written | Decided by the development agent on 2026-12-14 (SW-6b), its choice moved from (a) to (b) on 2026-12-15 (package LO-47) | (b). | — |
 | [Q-STOR-798](spec/storage.md#q-stor-798--a-marks-read-is-the-row-or-the-file-it-marks-each-repository-its-own) | A mark's read is the row or the file it marks, each repository its own | Decided by the development agent on 2026-12-15 (SW-7) | (a) Each read carries the mark of what it shows: the version the described row's, each repository of `repositories` its own rows' (the deletion that comes first), a list's entry the row whose date it shows, a file and a folder's row the file's own | — |

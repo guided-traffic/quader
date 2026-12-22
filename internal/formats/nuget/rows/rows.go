@@ -14,7 +14,7 @@ import "time"
 
 // Actor is who acts: the audit actor of the request, spelled with plain strings.
 type Actor struct {
-	// Kind is "user", "service_account", "ci", "break_glass" or "anonymous".
+	// Kind is "user", "service_account", "ci", "break_glass", "anonymous" or, for a restore's replay, "system".
 	Kind string
 	// ID is the principal id, "" for none.
 	ID         string

@@ -13,17 +13,22 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// The replay of package.published and package.deleted entries of local NuGet repositories after a restore
-// (R-NUGET-033, Q-NUGET-10). The restore returned the repository to the backup's snapshot. A version published after it is
-// gone, and its number would be free for other bytes; the replay reserves the number for the journaled bytes. A version
-// deleted after it is back, and the replay leaves it (nothing is deleted: the trash can is P1, so a replayed deletion
-// could not be undone) and reports it `revived`; where the version is gone for good the replay keeps its number refused.
+// The replay of package.published and package.deleted entries of local NuGet repositories after a restore (R-NUGET-033, Q-NUGET-10).
+// The two mirror what the platform does not know: what became of a version number the restored database never held. A version published
+// after the backup is lost with it, and the replay reserves its number for the journaled bytes; one published and deleted after it left a
+// number that stays refused. The files themselves, with their version rows, follow the platform's journal of files
+// (internal/items/journal.go, Q-NUGET-259): the item store moves a deleted package into the trash can again and brings back what the
+// source restored from it, and the storage hooks set and clear the tombstone of its number as they did at the source.
 //
-// The table of R-NUGET-033, row by row, is published and deleted below. The entry is a claim: it acts only on a local NuGet
-// repository, only with a complete SHA-512, and never grants anything. The order of the entries comes from times that
-// whoever writes an entry chooses, so the end state of a number must not depend on it (Q-NUGET-112): a reservation holds
-// only while every entry names its digest, and an addition or a removal that names other bytes than the reservation makes the number
-// `removed`, with a warning that names both digests, so that no entry takes a number from the genuine package by coming first.
+// The two never decide one number. No entry stores a file or deletes one, so a number whose version the restored database holds, live or
+// in the trash can, keeps it through the whole replay: a live version or its `removed` tombstone answers every entry here with nothing.
+// For a number it does not hold no entry of the platform finds a file, and only the entries here count.
+//
+// An entry is a claim: it acts only on a local NuGet repository, only with a complete SHA-512, and never grants anything. The order of
+// the entries comes from times that whoever writes an entry chooses, so the end state of a number that is not held must not depend on it
+// (Q-NUGET-112): a reservation holds only while every entry names its digest, and an addition or a removal that names other bytes than
+// the reservation makes the number `removed`, with a warning that names both digests, so that no entry takes a number from the genuine
+// package by coming first.
 
 func init() {
 	journal.Register(journal.Handler{
@@ -82,33 +87,16 @@ func replayPackage(ctx context.Context, tx meta.Tx, env journal.Env, o journal.O
 		return res, nil
 	}
 	res.Subject = repos[0].Ref + " " + res.Subject
-	r := replayer{ctx: ctx, qs: qs, env: env, e: e, sum: sum, res: res, repoRef: repos[0].Ref}
-	if o.Event == audit.EventPackagePublished {
-		return r.published()
-	}
-	return r.deleted()
+	return replayer{ctx: ctx, qs: qs, env: env, e: e, sum: sum, res: res}.apply(o.Event == audit.EventPackagePublished)
 }
 
 type replayer struct {
-	ctx     context.Context
-	qs      *q.Queries
-	env     journal.Env
-	e       packageEntry
-	sum     []byte
-	res     journal.Result
-	repoRef string
-}
-
-func (r replayer) done(o journal.Outcome, detail map[string]string) (journal.Result, error) {
-	r.res.Outcome = o
-	if detail != nil {
-		raw, err := json.Marshal(detail)
-		if err != nil {
-			return r.res, err
-		}
-		r.res.Detail = raw
-	}
-	return r.res, nil
+	ctx context.Context
+	qs  *q.Queries
+	env journal.Env
+	e   packageEntry
+	sum []byte
+	res journal.Result
 }
 
 // The kinds of a version number's tombstone; kindNone is no tombstone.
@@ -118,13 +106,15 @@ const (
 	kindRemoved  = "removed"
 )
 
-// numberState is what the restored database holds for an absent version number.
+// numberState is what the restored database holds of a version number: the SHA-512 of the live version that has it, nil for none, and its
+// tombstone.
 type numberState struct {
+	Stored []byte
 	Kind   string
 	Sha512 []byte
 }
 
-// step is what the replay does to an absent version number for one entry.
+// step is what the replay does to a version number for one entry.
 type step int
 
 const (
@@ -134,74 +124,68 @@ const (
 	stepPromote
 )
 
-// absentStep decides an entry for an absent version number, as a function of the number's state alone. Taken in any
-// order, the entries about one number end in the same state: it stays `reserved` only while every entry names the digest
-// of the reservation, and anything else, a removal or a second digest, makes it `removed`, which nothing leaves (Q-NUGET-112).
-// The warning is true where an entry, an addition or a removal, turned a reservation for other bytes into a removal.
-func absentStep(published bool, tomb numberState, sum []byte) (step, bool) {
+// numberStep decides an entry as a function of the number's state alone. A number that is taken stays as it is: a live version has it, or
+// a removal refuses it, whose package the trash can may hold. For any other number, the entries about it end in the same state in
+// whatever order they are taken: it stays `reserved` only while every entry names the digest of the reservation, and anything else, a
+// removal or a second digest, makes it `removed`, which no entry here leaves (Q-NUGET-112). The warning is true where an entry, an
+// addition or a removal, turned a reservation for other bytes into a removal.
+func numberStep(published bool, n numberState, sum []byte) (step, bool) {
 	switch {
-	case tomb.Kind == kindRemoved:
+	case n.Stored != nil, n.Kind == kindRemoved:
 		return stepNothing, false
-	case tomb.Kind == kindNone && published:
+	case n.Kind == kindNone && published:
 		return stepReserve, false
-	case tomb.Kind == kindNone:
+	case n.Kind == kindNone:
 		return stepRemove, false
 	case !published:
-		return stepPromote, !bytes.Equal(tomb.Sha512, sum)
-	case bytes.Equal(tomb.Sha512, sum):
+		return stepPromote, !bytes.Equal(n.Sha512, sum)
+	case bytes.Equal(n.Sha512, sum):
 		return stepNothing, false
 	}
 	return stepPromote, true
 }
 
-// published is the first half of the table of R-NUGET-033.
+// apply is the table of R-NUGET-033; published says which of the two events the entry is of.
 //
-//	A version entered the repository | present                                           | nothing (already in effect)
-//	A version entered the repository | absent, without a tombstone                       | a `reserved` tombstone with the journaled SHA-512 (applied)
-//	A version entered the repository | absent, `reserved` tombstone, the journaled SHA-512 | nothing (already in effect)
-//	A version entered the repository | absent, `reserved` tombstone, other bytes         | the tombstone becomes `removed` (applied, with a warning naming both SHA-512s)
-//	A version entered the repository | absent, `removed` tombstone                       | nothing (already in effect)
-func (r replayer) published() (journal.Result, error) {
-	present, err := r.present()
+//	either    | a live version has the number, with the journaled SHA-512 | nothing (already in effect); its files follow the platform's entries
+//	either    | a live version has it, with other bytes                   | nothing (subject unknown)
+//	either    | a `removed` tombstone                                     | nothing (already in effect)
+//	published | neither version nor tombstone                             | a `reserved` tombstone with the journaled SHA-512 (applied)
+//	published | a `reserved` tombstone with the journaled SHA-512         | nothing (already in effect)
+//	published | a `reserved` tombstone for other bytes                    | it becomes `removed` (applied, with a warning naming both SHA-512s)
+//	deleted   | neither version nor tombstone                             | a `removed` tombstone with the journaled SHA-512 (applied)
+//	deleted   | a `reserved` tombstone                                    | it becomes `removed` (applied; with the warning when it names other bytes)
+func (r replayer) apply(published bool) (journal.Result, error) {
+	n, err := r.number()
 	if err != nil {
 		return r.res, err
 	}
-	if present {
-		return r.done(journal.AlreadyInEffect, nil)
-	}
-	tomb, err := r.tombstone()
-	if err != nil {
-		return r.res, err
-	}
-	state := numberState{}
-	if tomb != nil {
-		state = numberState{Kind: tomb.Kind, Sha512: tomb.Sha512}
-	}
-	st, warn := absentStep(true, state, r.sum)
+	did, changed := "refused", int64(0)
+	st, warn := numberStep(published, n, r.sum)
 	switch st {
 	case stepReserve:
-		n, err := r.insertTombstone(kindReserved)
-		if err != nil {
-			return r.res, err
-		}
-		if n == 0 {
-			return r.done(journal.AlreadyInEffect, nil)
-		}
-		return r.done(journal.Applied, map[string]string{"reserved": r.e.ID + " " + r.e.Version})
+		did = "reserved"
+		changed, err = r.insertTombstone(kindReserved)
+	case stepRemove:
+		changed, err = r.insertTombstone(kindRemoved)
 	case stepPromote:
-		n, err := r.promote()
-		if err != nil {
-			return r.res, err
-		}
-		if n == 0 {
-			return r.done(journal.AlreadyInEffect, nil)
-		}
-		if warn {
-			r.res.Note = r.disputeNote(tomb.Sha512)
-		}
-		return r.done(journal.Applied, map[string]string{"refused": r.e.ID + " " + r.e.Version})
+		changed, err = r.promote()
 	}
-	return r.done(journal.AlreadyInEffect, nil)
+	switch {
+	case err != nil:
+		return r.res, err
+	case changed > 0:
+		if warn {
+			r.res.Note = r.disputeNote(n.Sha512)
+		}
+		r.res.Outcome = journal.Applied
+		r.res.Detail, err = json.Marshal(map[string]string{did: r.e.ID + " " + r.e.Version})
+	case n.Stored != nil && !bytes.Equal(n.Stored, r.sum):
+		r.res.Outcome = journal.SubjectUnknown
+	default:
+		r.res.Outcome = journal.AlreadyInEffect
+	}
+	return r.res, err
 }
 
 // disputeNote is the warning of an entry that turned a reservation for other bytes into a removal. The replayer prints it as
@@ -217,69 +201,21 @@ func (r replayer) promote() (int64, error) {
 	})
 }
 
-// deleted is the second half of the table of R-NUGET-033.
-//
-//	A version was removed | present with the journaled SHA-512 | nothing is deleted; reported `revived`
-//	A version was removed | present with other bytes           | nothing (subject unknown)
-//	A version was removed | absent, `reserved` tombstone       | the tombstone becomes `removed` (applied; with a warning when it names other bytes)
-//	A version was removed | absent, no tombstone               | a `removed` tombstone with the journaled SHA-512 (applied)
-//	A version was removed | absent, `removed` tombstone        | nothing (already in effect)
-func (r replayer) deleted() (journal.Result, error) {
-	present, err := r.present()
+// number reads what the restored database holds of the entry's number.
+func (r replayer) number() (numberState, error) {
+	var n numberState
+	facts, err := r.qs.NuGetVersionFacts(r.ctx, q.NuGetVersionFactsParams{RepositoryID: r.e.Repository, LowerID: r.e.ID, LowerVersion: r.e.Version})
 	if err != nil {
-		return r.res, err
+		return n, err
 	}
-	if present {
-		facts, err := r.qs.NuGetVersionFacts(r.ctx, q.NuGetVersionFactsParams{
-			RepositoryID: r.e.Repository, LowerID: r.e.ID, LowerVersion: r.e.Version,
-		})
-		if err != nil {
-			return r.res, err
-		}
-		if len(facts) == 0 || !bytes.Equal(facts[0].Sha512, r.sum) {
-			return r.done(journal.SubjectUnknown, nil)
-		}
-		return r.done(journal.Revived, map[string]string{"revived": r.e.ID + " " + r.e.Version})
+	if len(facts) > 0 {
+		n.Stored = facts[0].Sha512
 	}
-	tomb, err := r.tombstone()
-	if err != nil {
-		return r.res, err
-	}
-	state := numberState{}
-	if tomb != nil {
-		state = numberState{Kind: tomb.Kind, Sha512: tomb.Sha512}
-	}
-	var n int64
-	st, warn := absentStep(false, state, r.sum)
-	switch st {
-	case stepRemove:
-		n, err = r.insertTombstone(kindRemoved)
-	case stepPromote:
-		n, err = r.promote()
-	}
-	if err != nil {
-		return r.res, err
-	}
-	if n == 0 {
-		return r.done(journal.AlreadyInEffect, nil)
-	}
-	if warn {
-		r.res.Note = r.disputeNote(tomb.Sha512)
-	}
-	return r.done(journal.Applied, nil)
-}
-
-func (r replayer) present() (bool, error) {
-	vs, err := r.qs.NuGetFindVersion(r.ctx, q.NuGetFindVersionParams{RepositoryID: r.e.Repository, LowerID: r.e.ID, LowerVersion: r.e.Version})
-	return len(vs) > 0, err
-}
-
-func (r replayer) tombstone() (*q.NuGetTombstoneRow, error) {
 	ts, err := r.qs.NuGetTombstone(r.ctx, q.NuGetTombstoneParams{RepositoryID: r.e.Repository, LowerID: r.e.ID, LowerVersion: r.e.Version})
-	if err != nil || len(ts) == 0 {
-		return nil, err
+	if err == nil && len(ts) > 0 {
+		n.Kind, n.Sha512 = ts[0].Kind, ts[0].Sha512
 	}
-	return &ts[0], nil
+	return n, err
 }
 
 // insertTombstone writes the tombstone of the entry, with the time of the replay and the system principal of the

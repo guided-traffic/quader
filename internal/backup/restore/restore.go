@@ -738,7 +738,7 @@ func (r *Restorer) summary(st *state, rep *backup.RestoreReport) {
 	}
 	_, _ = fmt.Fprint(r.d.Out, `next steps:
   - if this installation shall back up into the old target, set backup.adoptTarget: true for its CronJob (R-BAK-002)
-  - review the access changes made after the snapshot (H-37) and the versions the journal replay reports as revived (R-BAK-024)
+  - review the access changes made after the snapshot (H-37, R-BAK-024)
   - run the final helm upgrade with the normal values (restore.enabled off) to start web and worker
 `)
 }

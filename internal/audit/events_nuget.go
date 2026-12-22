@@ -9,8 +9,9 @@ package audit
 // (R-OPS-015). package.published and package.deleted carry the revocation journal flag with
 // an optional entry (R-OPS-014, Q-NUGET-10): the NuGet producer supplies the entry of
 // R-NUGET-033 for its local repositories, so a restore's replay can reserve the numbers of
-// versions that were published after the snapshot and keep the deleted ones deleted. An event
-// written without an entry is not journaled and the transaction goes on. package.metadata_changed
+// versions that were published after the snapshot and refuse those of versions deleted since;
+// the files follow the platform's journal (Q-NUGET-259). An event written without an entry is
+// not journaled and the transaction goes on. package.metadata_changed
 // is not journaled: an unlist or a relist reserves and withdraws nothing.
 
 // Names of the package events, for the producers.

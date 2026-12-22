@@ -3243,8 +3243,7 @@ Priority: **P1** · Covers: ART-037, ART-038
 Status: **Built** (package M8-P2; the screens of [api-and-ui.md](api-and-ui.md) R-UI-014 in package M8-P5): the item store's units, restore and removal
 ([restore.go](../../internal/items/restore.go)), the decisions and the job `trash-restore` ([files/trash.go](../../internal/files/trash.go)), the
 routes ([trash_api.go](../../internal/api/v1/trash_api.go)) and the job `trash-purge`. `OnItemsRestored` runs in npm, NuGet, Debian, Terraform,
-PyPI, Helm, Go, Maven, Ansible, OCI and Ollama. NuGet's replay leaves a version that is back ([formats/nuget.md](formats/nuget.md) R-NUGET-033,
-[H-4705](#h-4705--a-version-the-backup-held-in-the-trash-can-stays-there-in-a-format-with-a-journal-of-its-own)); every other
+PyPI, Helm, Go, Maven, Ansible, OCI and Ollama; every
 format's removal and restore the item store journals, and their replay withholds and lifts through the trash can ([Q-STOR-792](#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can),
 [journal.go](../../internal/items/journal.go)). Tests: unit
 `TestR_STOR_023_ARestoreTakesWholeUnits`, `TestR_STOR_023_ARemovalsFilesAreCutIntoEntriesOnTheLastFileOfEachSlice`; the format contract's
@@ -14536,7 +14535,8 @@ sequenceDiagram
 | (c) Leave it to the reinstate command | Nothing to build | An administrator has to find and reinstate what a person had already brought back |
 
 **Choice:** (a). The replay of a restore enqueues no Debian build: the restore's fix-up builds every repository in full (R-DEB-032).
-NuGet needs no event: its replay of a deletion leaves a version that is stored with the journaled bytes (`revived`, R-NUGET-033).
+NuGet needed no event: its replay of a deletion left a version that is stored with the journaled bytes (`revived`), until its files
+followed the platform's journal on 2026-12-22 ([Q-NUGET-259](formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)).
 **Applied in the spec:** R-STOR-023, Q-STOR-760; [formats/npm.md](formats/npm.md) R-NPM-044, R-NPM-047;
 [formats/debian.md](formats/debian.md) R-DEB-032, R-DEB-033.
 
@@ -15702,25 +15702,13 @@ Component: the platform's journal of a format that journals no stored file ([Q-A
 bytes at the same path, both after a backup that holds the first copy: the replay of the deletion moves it into the trash can, and no entry
 says that it was stored again. **Live** for every format on the platform's journal except Ansible and Debian, which journal each stored file, OCI and Ollama, which journal each push ([Q-OCI-358](formats/oci.md#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about), Q-OLL-77), and npm,
 which never accepts an unpublished number again ([Q-NPM-135](formats/npm.md#q-npm-135--npm-journals-no-stored-tarball)); measured on
-2026-12-22 for generic. What makes it real: a file deleted by mistake and uploaded again, then a restore from before the deletion. The cost
+2026-12-22 for generic. NuGet accepts no deleted package again either and has the case for a symbol package deleted alone
+([Q-NUGET-261](formats/nuget.md#q-nuget-261--nuget-journals-no-stored-file)). What makes it real: a file deleted by mistake and uploaded again, then a restore from before the deletion. The cost
 is the availability of one file: an administrator restores it from the trash can within its retention. The replay's output lists it. It
 closes for a format that sets `StoredJournal`, at one journal object of some 360 bytes per stored file. **Debian's rest**
 ([Q-DEB-303](formats/debian.md#q-deb-303--debian-journals-every-stored-package-file)): the file comes back in the suites the backup listed it in; one
 stored again under other suites is listed there until its next change of coordinates, which the replay repeats. It takes a removal for good
 between the two uploads; an administrator sets the coordinates.
-
-### H-4705 · A version the backup held in the trash can stays there in a format with a journal of its own
-
-Component: NuGet's replay, the last of a format's own; it journals no restore. Subject:
-a version that lay in the trash can when the backup was taken and was restored from it afterwards. The replay
-moves no file, so the version stays in the trash can. **Live** for NuGet, read from its handlers on 2026-12-22, not
-measured. What makes it real: a backup between a deletion and its restore. An administrator restores the version again within the
-retention. It closes when the format's files follow the platform's journal, as Ansible's
-([Q-ANS-172](formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers)),
-npm's ([Q-NPM-134](formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)),
-Debian's ([Q-DEB-302](formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed)),
-OCI's ([Q-OCI-358](formats/oci.md#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about)) and
-Ollama's ([Q-OLL-77](formats/ollama.md#q-oll-77--a-models-files-follow-the-platforms-journal-and-a-push-is-journaled-by-its-tag)) do.
 
 ### H-4632 · A client waits without a byte while its request continues a stage
 

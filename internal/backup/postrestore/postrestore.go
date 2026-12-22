@@ -168,9 +168,9 @@ func (p *PostRestorer) PostRestore(ctx context.Context, opts backup.PostRestoreO
 		}
 		journalState = "replayed"
 		rep.Replay = mustJSON(sum)
-		step(fmt.Sprintf("revocation journal replayed: %d applied, %d already in effect, %d subject unknown, %d skipped, %d suspended, %d revived, %d unreadable",
+		step(fmt.Sprintf("revocation journal replayed: %d applied, %d already in effect, %d subject unknown, %d skipped, %d suspended, %d unreadable",
 			sum.Counts[journal.Applied], sum.Counts[journal.AlreadyInEffect], sum.Counts[journal.SubjectUnknown], sum.Counts[journal.Skipped],
-			sum.Counts[journal.Suspended], sum.Counts[journal.Revived], len(sum.Unreadable)))
+			sum.Counts[journal.Suspended], len(sum.Unreadable)))
 		for _, r := range sum.Results {
 			step("  " + r.Line())
 		}

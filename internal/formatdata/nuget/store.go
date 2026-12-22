@@ -238,7 +238,8 @@ func journalEntry(repoID int64, lowerID, lowerVersion string, sha512 []byte) ([]
 	})
 }
 
-// InsertTombstone writes the tombstone of a removed version and records package.deleted.
+// InsertTombstone writes the tombstone of a removed version and records package.deleted: the replay of a backup's restore as its own act,
+// without a journal entry, since the journal it repeats holds the source's.
 func (s *Store) InsertTombstone(ctx context.Context, tx meta.Tx, in rows.TombstoneInput) ([]byte, error) {
 	qs, err := queries(tx)
 	if err != nil {
@@ -250,7 +251,10 @@ func (s *Store) InsertTombstone(ctx context.Context, tx meta.Tx, in rows.Tombsto
 	if err != nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "The blob of a removed NuGet package is not readable for its tombstone.", errs.WithCause(err))
 	}
-	return sum, s.recordDeleted(ctx, tx, in.Audit, in.RepoID, in.LowerID, in.LowerVersion, sum)
+	if in.Replay {
+		in.Audit.Actor = rows.Actor{Kind: "system", Name: "restore"}
+	}
+	return sum, s.recordDeleted(ctx, tx, in.Audit, in.RepoID, in.LowerID, in.LowerVersion, sum, !in.Replay)
 }
 
 // PromoteReserved turns a reserved tombstone into a removal and records package.deleted.
@@ -265,17 +269,21 @@ func (s *Store) PromoteReserved(ctx context.Context, tx meta.Tx, in rows.Reserve
 	if err != nil || len(sums) == 0 {
 		return nil, false, err
 	}
-	return sums[0], true, s.recordDeleted(ctx, tx, in.Audit, in.RepoID, in.LowerID, in.LowerVersion, sums[0])
+	return sums[0], true, s.recordDeleted(ctx, tx, in.Audit, in.RepoID, in.LowerID, in.LowerVersion, sums[0], true)
 }
 
-func (s *Store) recordDeleted(ctx context.Context, tx meta.Tx, a rows.Audit, repoID int64, lowerID, lowerVersion string, sum []byte) error {
-	journal, err := journalEntry(repoID, lowerID, lowerVersion, sum)
-	if err != nil {
-		return err
+// recordDeleted records package.deleted; journaled says that it carries the journal entry, which a replayed removal does not.
+func (s *Store) recordDeleted(ctx context.Context, tx meta.Tx, a rows.Audit, repoID int64, lowerID, lowerVersion string, sum []byte, journaled bool) error {
+	var entry []byte
+	if journaled {
+		var err error
+		if entry, err = journalEntry(repoID, lowerID, lowerVersion, sum); err != nil {
+			return err
+		}
 	}
 	return s.record(ctx, tx, audit.EventPackageDeleted, a, lowerID, lowerVersion,
 		// The package is the unit of a delete (R-OPS-056): its files' events name it, and a delete of several versions is one row.
-		map[string]any{"package": lowerID, "version": lowerVersion, "unit": lowerID}, journal)
+		map[string]any{"package": lowerID, "version": lowerVersion, "unit": lowerID}, entry)
 }
 
 // DeleteTombstone removes the tombstone of a version stored again with its bytes.

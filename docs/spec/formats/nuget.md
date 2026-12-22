@@ -2721,37 +2721,46 @@ The backup format, its consistency and the restore procedure belong to
   cache removes its `origin = 'cache'` rows and items through the storage hooks. It writes no
   tombstone, because tombstones belong to local repositories (R-NUGET-006). The upstream service
   index (`.nuget/index.json`) is fetched again on first use.
-- **Versions changed after the snapshot** (Q-NUGET-10). Two kinds of audit events on local NuGet
-  repositories are flagged for the revocation journal ([ha-and-helm.md](../ha-and-helm.md)
-  R-HA-054):
-  - every event that adds a version (`package.published`; from P1 also the copy and move events
-    of [storage.md](../storage.md) R-STOR-019);
-  - every event that removes one (`package.deleted`, and the source side of a move).
+- **Versions changed after the snapshot** (Q-NUGET-10, [Q-NUGET-259](#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)).
+  A deletion, a move and a restore from the trash can are in the platform's journal of files
+  ([storage.md](../storage.md) R-STOR-022, R-STOR-023), and what entered or left a local repository is in
+  NuGet's own two events: `package.published` (a push, or a copy or move into it) and `package.deleted` (a
+  deletion, or a move out of it). The replay that every restore runs (R-BAK-024) takes the entries newer
+  than the snapshot:
 
-  Each entry is `{"repository": <id>, "id": <lower_id>, "version": <URL form>, "sha512": <hex of the
-  .nupkg>}`. The replay that every restore runs (R-BAK-024) applies the entries newer than the
-  snapshot as follows:
+```mermaid
+flowchart LR
+  E["an entry about<br/>ID and version"] --> H{"does the restored database<br/>hold the version, live or<br/>in the trash can?"}
+  H -- yes --> F["the platform's entries, in their order:<br/>into the trash can, or back from it.<br/>NuGet's own entries change nothing"]
+  H -- no --> N["NuGet's own entries, in any order:<br/>the number is reserved or refused.<br/>The platform's find no file"]
+```
+
+  A version the backup holds is therefore what it was at the source: a deleted one lies in the trash can
+  and its number refuses every package, a restored one is served with its bytes, its listing and its
+  symbols, also when the backup held it in the trash can. The storage hooks write and drop the tombstone
+  as they did for the person (R-NUGET-006).
+
+  The entry of NuGet's two events is `{"repository": <id>, "id": <lower_id>, "version": <URL form>,
+  "sha512": <hex of the .nupkg>}`:
 
 | Journaled after the snapshot | State in the restored database | Replay outcome |
 |---|---|---|
-| A version entered the repository | Absent, without a tombstone | A tombstone of kind `reserved` with the journaled SHA-512 is written (`applied`) |
-| A version entered the repository | Absent, with a `reserved` tombstone for the journaled SHA-512 | Nothing (`already in effect`) |
-| A version entered the repository | Absent, with a `reserved` tombstone for other bytes | The tombstone becomes `removed` (`applied`), so the number refuses every package; the replay prints a warning that names both SHA-512s (Q-NUGET-112) |
-| A version entered the repository | Present, or absent with a `removed` tombstone | Nothing (`already in effect`) |
-| A version was removed | Present with the journaled SHA-512 | Nothing is deleted. The version is reported `revived` in the replay output and counted in `system.restore.journal_replayed` (H-50). |
-| A version was removed | Present with other bytes | Nothing (`subject unknown`) |
-| A version was removed | Absent, with a `reserved` tombstone | The tombstone becomes `removed` (`applied`), so the deleted bytes stay refused as they were before the restore; the replay prints the warning of the row above when the removal names other bytes than the reservation (Q-NUGET-112) |
-| A version was removed | Absent, without a tombstone | A `removed` tombstone with the journaled SHA-512 is written (`applied`) |
-| A version was removed | Absent, with a `removed` tombstone | Nothing (`already in effect`) |
-| Any | The repository is unknown | `subject unknown` |
+| Either | The version is stored with the journaled SHA-512 | Nothing (`already in effect`); its files follow the platform's entries |
+| Either | The version is stored with other bytes | Nothing (`subject unknown`) |
+| Either | A `removed` tombstone | Nothing (`already in effect`) |
+| A version entered the repository | Neither version nor tombstone | A tombstone of kind `reserved` with the journaled SHA-512 is written (`applied`) |
+| A version entered the repository | A `reserved` tombstone for the journaled SHA-512 | Nothing (`already in effect`) |
+| A version entered the repository | A `reserved` tombstone for other bytes | The tombstone becomes `removed` (`applied`), so the number refuses every package; the replay prints a warning that names both SHA-512s (Q-NUGET-112) |
+| A version was removed | Neither version nor tombstone | A `removed` tombstone with the journaled SHA-512 is written (`applied`) |
+| A version was removed | A `reserved` tombstone | The tombstone becomes `removed` (`applied`), so the deleted bytes stay refused as they were before the restore; the replay prints the warning above when the removal names other bytes than the reservation (Q-NUGET-112) |
+| Either | The repository is unknown | `subject unknown` |
 
   Entries are applied in the order of R-HA-054. A version published and then deleted after the
   snapshot therefore ends with a `removed` tombstone, as in the old installation; a `reserved`
   one would have admitted the deleted bytes again.
 
-  The end state of a number does not depend on that order, because the order comes from the
-  entries' own times, which whoever writes an entry chooses (Q-NUGET-112). A number that the
-  restored database does not hold ends `reserved` for a package only when that package's SHA-512
+  The end state of a number that the restored database does not hold does not depend on that order,
+  because the order comes from the entries' own times, which whoever writes an entry chooses (Q-NUGET-112). It ends `reserved` for a package only when that package's SHA-512
   is the only one that the restored reservation and the replayed additions name, and no replayed
   removal names the number; otherwise, where an entry or a tombstone names the number, it refuses
   every package (a number that nothing names stays free). In the old installation one number
@@ -2773,32 +2782,37 @@ The backup format, its consistency and the restore procedure belong to
   Without the replay, nothing is reserved: a restore run with `--skip-revocation-journal`
   (R-BAK-024, for the disaster in which the source bucket and its journal are gone), an
   installation that ran with `backup.revocation_journal.enabled: false`, and entries not yet
-  shipped when the old database stopped all leave lost version numbers free (H-50).
+  shipped when the old database stopped all leave lost version numbers free, and serve again what was
+  deleted after the snapshot (H-50). What no entry says is as the snapshot has it (H-4725).
 
 Acceptance criteria, run in the suite of [backup-and-restore.md](../backup-and-restore.md)
 R-BAK-029:
 - Backup B is taken. Afterwards `Acme.Widgets` 3.0.0 is pushed and `Acme.Widgets` 2.0.0 is
   hard-deleted, and B is restored. A push of a rebuilt 3.0.0 answers 409 `nuget_version_reserved`.
-  A push of the original 3.0.0 file answers 201, and the version restores through `nuget-all`. The
-  replay output lists 3.0.0 as `applied` and 2.0.0 as `revived`.
+  A push of the original 3.0.0 file answers 201, and the version restores through `nuget-all`. 2.0.0
+  is not served, a push of its own file answers 409 `nuget_version_deleted`, and it lies in the trash can.
+- A restore after B shows each version of the backup as the source showed it at the end: deleted, restored
+  from the trash can (also one B held there), unlisted before, with its symbol package
+  (`TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid`, integration, through
+  `quader admin post-restore`).
 - After B, `Acme.Widgets` 3.1.0 is pushed and then hard-deleted. After B is restored, a push of the
   original 3.1.0 file answers 409 `nuget_version_deleted`.
 - The same restore run with `--skip-revocation-journal` prints, besides H-37's warning, that NuGet
   version numbers published after the snapshot are not reserved; a rebuilt 3.0.0 then answers 201.
 - After B is restored, `dotnet package search Acme --source <restored nuget-all> --exact-match`
-  lists exactly the versions of B's snapshot. A conditional request with an ETag that the old
+  lists the versions of B's snapshot without 2.0.0. A conditional request with an ETag that the old
   installation issued after B's snapshot answers 200.
 - After a restore with `backup.exclude.remote_caches: true`, `nuget_tombstone` holds no row of a
   remote repository, and `dotnet restore` of `Newtonsoft.Json 13.0.3` through `nuget-org` fetches
   it from the stub upstream once.
 
-Acceptance criterion run through the replayer against PostgreSQL, because objects written by hand are
+Acceptance criterion run against PostgreSQL and the object store (the test above), because objects written by hand are
 not planted on a cluster ([backup-and-restore.md](../backup-and-restore.md#h-567--hand-written-journal-objects-are-tried-at-replay-level-not-through-the-restore-job-on-a-cluster) H-567):
 - After B, `Acme.Widgets` 3.2.0 is pushed, and a journal object written by hand names 3.2.0 with the
   SHA-512 of another package and a time between B's snapshot and the push. After B is restored and
   the journal replayed, a push of either package as 3.2.0 answers 409 `nuget_version_deleted`, and
   the output carries a warning that names both SHA-512s. The same holds when the hand-written
-  object's time is later than the push's.
+  object's time is later than the push's (unit, `TestR_NUGET_033_TheEndStateOfANumberDoesNotDependOnTheOrderOfItsEntries`).
 
 ## Mirror discovery
 
@@ -4020,14 +4034,17 @@ below the patch by the version order and forms no group of its own, and a pre-re
   identical bytes (R-NUGET-033, Q-NUGET-10), so a rebuild cannot silently replace what clients
   cached from the old installation. A version published and deleted after the snapshot stays
   refused. Whoever holds the runtime object-store credential can forge journal entries. A forged
-  entry can reserve a version number for good, refuse it for every package, or report a version as
-  `revived`; it cannot delete or replace a package (the replay never deletes), and nothing gives a refused number back
-  ([nuget-publish.md](../../security/nuget-publish.md#h-585--a-forged-nuget-journal-entry-takes-a-version-number-out-of-use-for-good) H-585). A forged entry with an earlier time cannot take a number for its
-  bytes while another entry names other bytes for it: two SHA-512s leave the number refusing every
+  entry can reserve a version number that no version holds for good or refuse it for every package, and
+  nothing gives a refused number back
+  ([nuget-publish.md](../../security/nuget-publish.md#h-585--a-forged-nuget-journal-entry-takes-a-version-number-out-of-use-for-good) H-585);
+  it can move a stored version into the trash can or bring back one that lies there, with its own bytes
+  (Q-NUGET-259 lists every entry). It cannot give a number to bytes the source did not serve under it: a
+  forged entry with an earlier time cannot take a number while another entry names other bytes for it,
+  since two SHA-512s leave the number refusing every
   package (Q-NUGET-112). That holds only where the replay sees the genuine object: with the chart
   default the runtime credential can overwrite or delete it instead
-  ([H-553](../backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)). A version deleted after the snapshot comes back with the restore, and a
-  restore without the journal reserves nothing (H-50).
+  ([H-553](../backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)). A
+  restore without the journal serves again what was deleted after the snapshot and reserves nothing (H-50).
 - **A v2 query is parsed, never forwarded as text** (R-NUGET-042, R-NUGET-045). A client's `$filter` reaches neither the store nor an
   upstream as it was written: the parser of the forms the clients send turns it into a predicate (bounded at 4 KiB and 32 levels of
   nesting), the store answers from rows, and a search passed through to a v2 upstream is written anew by Quader's writer. An
@@ -4393,7 +4410,11 @@ same-answer rule and its criterion across three replicas. R-NUGET-033: ETags aft
 
 ### Q-NUGET-10 · Versions changed after a backup's snapshot
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Amended on
+2026-12-22** (package JOURNAL-NUGET): (b) stands for a number the restored database does not hold. A version it holds is no longer left and
+reported `revived`; its files follow the platform's journal into the trash can and back
+([Q-NUGET-259](#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)). What stood
+against (c), that nothing undoes a forged deletion, ended with the trash can.
 
 A restore (INV-19, MVP) returns an installation to its backup's snapshot. Versions pushed after the
 snapshot are gone, and their numbers have no tombstone. A pipeline that runs again then pushes the
@@ -4409,7 +4430,7 @@ PostgreSQL and replays them after every restore (R-BAK-024).
 | (c) As (b), and replay deletes revived versions again | Removals are applied | No revived versions | Whoever holds the runtime object-store credential could forge entries that delete package versions during a restore and tombstone their numbers. The MVP has no trash can to undo that (R-STOR-022, P1); R-HA-054 disables principals instead of deleting them for the same reason. |
 | (d) Recover lost versions from the old blob store | The restore copies post-snapshot packages from the source bucket | Nothing is lost | The source may be what was lost, and INV-19 restores into an empty installation; it would need the old database to know what to copy |
 
-**Choice:** (b) — publishes and deletions on local NuGet repositories are journaled; replay reserves the numbers of lost versions for their exact bytes and reports revived versions without deleting them.
+**Choice:** (b) — publishes and deletions on local NuGet repositories are journaled; replay reserves the numbers of lost versions for their exact bytes and reports revived versions without deleting them. Since 2026-12-22 the second half is Q-NUGET-259's.
 
 **Rationale:**
 - Restore is an MVP operation now, so the window in which a lost version number is reused is no
@@ -4426,23 +4447,15 @@ PostgreSQL and replays them after every restore (R-BAK-024).
   before the trash can exists.
 - The cost of a forged entry under (b) is a reserved number, which availability alone pays. The
   runtime object-store credential needed to forge one can already delete blobs.
-- npm answers the removal half differently. [formats/npm.md](npm.md) Q-NPM-134 moves the restored
-  version into the trash can and keeps its number taken, also one the backup never held. It
-  reserves no number that was only published (npm's H-51). Both decisions
-  wait for the trash can (P1, R-STOR-022, R-STOR-023), where one rule for both formats is
-  preferable. Until then the difference is a cross-page item for the owner's walkthrough.
-- The development agent would revisit this when the trash can (P1) exists. Replay could then move
-  revived versions to the trash instead of only reporting them, which keeps them reversible and
-  closes the revival half of H-50. It would also revisit it if the npm rule is settled differently
-  for both formats.
+- npm answers the removal half the same way since [formats/npm.md](npm.md) Q-NPM-134. It reserves no
+  number that was only published (npm's H-51).
 
 **Applied in the spec:** R-NUGET-033: the export classes, the journal entry, the replay table
 (including removals of absent versions, so a version published and deleted after the snapshot
 stays refused) and criteria; R-NUGET-006: the `reserved` tombstone kind, the code
 `nuget_version_reserved` and the identical-bytes exception; R-NUGET-007: a delete in `delete` mode
 turns a `reserved` tombstone into `removed`; R-NUGET-028: the journal flag; the Security notes;
-H-50. Cross-page: [ha-and-helm.md](../ha-and-helm.md) R-HA-054 (a row for these events and the
-outcome `revived`), [operations-and-observability.md](../operations-and-observability.md) R-OPS-014
+H-50. Cross-page: [ha-and-helm.md](../ha-and-helm.md) R-HA-054 (a row for these events), [operations-and-observability.md](../operations-and-observability.md) R-OPS-014
 (a journal flag that only NuGet's producer fills for these shared event types).
 
 ### Q-NUGET-11 · Where symbol indexing runs
@@ -6583,11 +6596,16 @@ an archive than its manifest on push (a placeholder file under `lib/` would then
 
 ### Q-NUGET-112 · Two replayed additions of one version that name different bytes leave its number refusing every package
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Amended on
+2026-12-22** (package JOURNAL-NUGET): the rule holds for a number whose version the restored database does not hold, live or in the trash
+can. A version it holds follows the platform's journal, which works by the order of its entries
+([Q-NUGET-259](#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)). The reason
+for this rule is unchanged: where nothing in the database tells the genuine entry apart, a rule over the order would let a forged earlier
+entry take the number. For a version the database holds, the database itself says which bytes the number has, so no order can change them.
 
 Context: F-75. The replay of R-NUGET-033 applies the entries in the order of R-HA-054 (by `at`, then by ID). It reserved a lost number
 for the SHA-512 of the first `package.published` entry of the version it read, and reported every later entry of that version
-`already in effect` because the tombstone then existed, whatever bytes it named (`published` in
+`already in effect` because the tombstone then existed, whatever bytes it named (then `published` in
 [journal_replay.go](../../../internal/formatdata/nuget/journal_replay.go)). The `at` of a journal object is the writer's claim: the
 objects carry no MAC and no signature, and the reader checks their shape, their key and the day the key names
 ([reader.go](../../../internal/journal/replay/reader.go)). Whoever holds the runtime S3 credential could therefore write an entry for a
@@ -6614,7 +6632,7 @@ and a replayed claim that would take names from another repository disables its 
 
 **Choice:** (c). The rows of the replay table for an addition (R-NUGET-033):
 
-1. A version the restored database holds: `already in effect`, whatever bytes the entry names (unchanged).
+1. A version the restored database holds live: nothing, `already in effect` for its bytes and `subject unknown` for others.
 2. Absent, without a tombstone: a `reserved` tombstone with the entry's SHA-512 (`applied`, unchanged).
 3. Absent, with a `reserved` tombstone for the entry's SHA-512: `already in effect` (unchanged).
 4. Absent, with a `reserved` tombstone for other bytes: the tombstone becomes `removed` with the replay's time and the system principal
@@ -6624,7 +6642,7 @@ and a replayed claim that would take names from another repository disables its 
    summary's warnings, the list of journal objects somebody else wrote; it holds no text of the entry other than the digest, which the
    entry check admits only as 128 hexadecimal digits, so it cannot forge a line of the output. Whether the reservation came from the
    restored database (an earlier restore's replay) or from an entry of this replay makes no difference.
-5. Absent, with a `removed` tombstone: `already in effect`, whatever bytes the entry names (unchanged).
+5. With a `removed` tombstone, whose version the trash can may hold: `already in effect`, whatever bytes the entry names (unchanged).
 
 The removals keep their rows: a `reserved` tombstone becomes `removed` whatever digest the removal names, and an absent version without
 a tombstone gets a `removed` one. A removal that turns a reservation for other bytes into a removal carries the same warning as the
@@ -6665,13 +6683,12 @@ closes the order of entries, not the authenticity of objects (option (f)).
 fourth case of H-50), the Security notes; [ha-and-helm.md](../ha-and-helm.md) R-HA-054 (the table row and "Forged entries cannot
 escalate"); [nuget-publish.md](../../security/nuget-publish.md) (the `reserved` tombstone; H-581 is closed and removed, H-585 is new),
 [backup-and-restore.md](../../security/backup-and-restore.md) (the format handlers, the table of what a forged entry can deny) and the gap
-index of [docs/security/README.md](../../security/README.md). Code: `published` in
+index of [docs/security/README.md](../../security/README.md). Code: `numberStep` in
 [journal_replay.go](../../../internal/formatdata/nuget/journal_replay.go); tests
-`TestR_NUGET_033_TwoAdditionsThatNameDifferentBytesLeaveTheNumberRefusedInEitherOrder` and
-`TestR_NUGET_033_AForgedAdditionWithAnEarlierTimeCannotTakeTheNumberOfAGenuineOne` in
-[formats_nuget_test.go](../../../test/integration/backup/formats_nuget_test.go), and
 `TestR_NUGET_033_TheEndStateOfANumberDoesNotDependOnTheOrderOfItsEntries` in
-[journal_replay_test.go](../../../internal/formatdata/nuget/journal_replay_test.go).
+[journal_replay_test.go](../../../internal/formatdata/nuget/journal_replay_test.go) and
+`TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid` in
+[post_restore_test.go](../../../test/integration/nuget/post_restore_test.go).
 
 ### Q-NUGET-113 · The NuGet routes are decided on the canonical path of the document or file they serve or write
 
@@ -8470,6 +8487,117 @@ answer carries the same value as `x-ms-meta-SHA512`, beside `Content-MD5`.
 package the upstream replaced refuses it with `502` until the page's period renews it (Q-NUGET-224). R-NUGET-029 stays the requirement
 that closes H-35, at the cost of (a). **Applied in the spec:** R-NUGET-015, R-NUGET-029.
 
+### Q-NUGET-259 · NuGet's files follow the platform's journal, and its own events decide only numbers without a file
+
+Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-NUGET) — selected from the options below; it stands until the
+owner objects. Amends [Q-NUGET-10](#q-nuget-10--versions-changed-after-a-backups-snapshot) and
+[Q-NUGET-112](#q-nuget-112--two-replayed-additions-of-one-version-that-name-different-bytes-leave-its-number-refusing-every-package).
+**Built:** no `RemovalJournal` in the descriptor ([format.go](../../../internal/formats/nuget/format.go)); `numberStep` and `apply` of
+[journal_replay.go](../../../internal/formatdata/nuget/journal_replay.go); the hooks of
+[hooks_remove.go](../../../internal/formats/nuget/hooks_remove.go) unchanged but for the restore as the actor of a replayed deletion.
+Tests: unit `TestR_NUGET_033_NoEntryAboutANumberChangesOneWhoseVersionTheDatabaseHolds`,
+`TestR_NUGET_033_TheEndStateOfANumberDoesNotDependOnTheOrderOfItsEntries`; integration
+`TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid`. R-NUGET-033, R-HA-054.
+
+Context: NuGet's replay left a deleted version served and said `revived`, and it journaled no restore from the trash can. Its rule for
+numbers is independent of the entries' order on purpose (Q-NUGET-112), while the platform's journal works by order. Measured through
+`quader admin post-restore` on a copy of the database: sequences of push, deletion, restore, purge, copy, move, unlist, deprecation and
+symbol push whose restored state differs from the source (version list, registration with `listed`, search, download, `.nuspec`, `.snupkg`,
+and what a push of the number answers), alike with a replay margin of 1 s and of 10 min:
+
+| | Sequences | Before | After |
+|---|---|---|---|
+| trash can on | 69 | 39 | 14 |
+| trash can off | 42 | 24 | 11 |
+
+| What differed | Before | After |
+|---|---|---|
+| deleted or moved away after the backup | served again (18 sequences; 15 with the trash can off) | gone, the number refused |
+| in the trash can at the backup, restored after it | 404, the number refused (9) | served |
+| a symbol package deleted for good and pushed again with its bytes | served, or left in the backup's trash can (2; 1) | in the trash can ([Q-NUGET-261](#q-nuget-261--nuget-journals-no-stored-file)) |
+| pushed, copied or moved in after the backup | lost, the number reserved for its bytes (6; 5) | the same: the backup holds no file |
+| pushed, deleted and restored after the backup | lost, the number refused (1) | the same ([Q-NUGET-260](#q-nuget-260--a-number-pushed-deleted-and-restored-after-the-backup-stays-refused)) |
+| unlisted, relisted, deprecated, or a symbol package pushed after the backup | as at the backup (5; 5) | the same (H-4725) |
+
+| Option | For | Against |
+|---|---|---|
+| (a) The platform's journal moves the files of a version the database holds; NuGet's entries decide a number it does not hold, as a set (chosen) | Each act of the source is repeated in its order; the hooks set and clear the tombstone as they always do; the set rule stays as it is, on exactly the numbers where nothing but the entries speaks | Two entries per deletion |
+| (b) The platform's journal alone | No handler of NuGet's | A lost number is free for other bytes, what Q-NUGET-6 rules out |
+| (c) NuGet's entries by order as well, with an event for a restore | One rule | A forged entry with an earlier time takes a lost number for its bytes (F-75) |
+| (d) NuGet's own journal moves the files | The item store unchanged | A second removal path beside the platform's, order-free or not |
+
+**Choice:** (a). The two rules never meet. No entry of the journal stores a file or deletes one for good, so whether the database holds a
+number's version, live or in the trash can, is the same before and after every entry of the replay:
+
+| The database holds the version | What can change it | Which bytes the number can have |
+|---|---|---|
+| yes | the platform's entries, in their order: into the trash can and back | the stored version's alone; a number has one package (Q-NUGET-6) |
+| no | NuGet's entries, in any order: `reserved` or `removed` | none, or those every entry names |
+
+So the property of Q-NUGET-112 stays whole. A tombstone is not written on a live version for a `package.deleted` whose files' entry is
+missing, as npm does it: a forged one would refuse a stored version with nothing in the trash can to bring back.
+
+What each forged entry does, measured before and after (a forger holds the runtime S3 credential and knows every digest):
+
+| Forged entry | About | Before | After |
+|---|---|---|---|
+| `package.published` with other bytes, earlier or later than the genuine | a number lost with the restore | refused for every package | the same |
+| `package.published`, any | a number never used | reserved for the forger's bytes | the same |
+| `package.published`, any | a stored version, or one in the trash can | nothing | nothing, also between the platform's entries |
+| `package.deleted`, any | a number the database does not hold | refused for every package | the same |
+| `package.deleted`, any | a stored version, or one in the trash can | nothing | nothing |
+| `package.published` with other bytes | a number the restored database has reserved | refused for every package | the same |
+| `artifact.deleted` with its digest | a stored version | in the trash can, the number refused | the same; an administrator restores it |
+| `artifact.deleted` with another digest, or the `.nuspec` alone | a stored version | nothing (`subject unknown`; `skipped`, the hook refuses) | the same |
+| `artifact.restored` before the genuine deletion | a version deleted after the backup | served, as every deleted version | nothing |
+| `artifact.restored` of a genuine deletion, after it | a version deleted before or after the backup | served, with its own bytes | the same |
+| `artifact.deployed` with a stored file | any | nothing (NuGet journals none) | the same |
+
+None gives a number to bytes the source did not serve under it, and none does what it did not do before.
+
+The replay's own deletions record `package.deleted` with the restore as their actor and without a journal entry: the journal holds the
+source's, and a replay does not feed the journal from the journal
+([Q-AUTHZ-234](../authorization.md#q-authz-234--a-formats-replay-names-the-entry-it-applied-on-what-it-writes-and-takes-no-actor-it-cannot-verify)). Measured before the change: they named an anonymous actor and shipped a second entry.
+**No version loses a blob:** after the replay of the 69 sequences the trash can was emptied and a full collection run without grace; it
+took 31 of 249 blobs, and all 69 answered as before it.
+
+### Q-NUGET-260 · A number pushed, deleted and restored after the backup stays refused
+
+Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-NUGET) — selected from the options below; it stands until the
+owner objects. Nothing built. R-NUGET-033.
+
+Context: `package.published` and `package.deleted` name a number; a restore from the trash can writes no entry of NuGet's. A version that was
+pushed, deleted and restored, all after the backup, is lost with it, and its number refuses every package, its own included, though
+the source served it at the end (measured: 1 of 69 sequences).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The number stays refused (chosen) | The set rule stays: a removal among the entries refuses the number, in any order | The identical package cannot be pushed again; it takes a new version number |
+| (b) An event for the restore; the number is reserved again when the last entry is one | The number comes back for its bytes | The last entry is the one with the latest time, which its writer chooses: a deletion of a leaked or malicious package can be undone by whoever forges one, and for the number of two digests the order decides again (F-75) |
+| (c) As (b), counting: reserved while as many restores as deletions name one digest and no entry another | Free of the order | A counter per number in the database (a migration), and an entry per restored version, for a number that costs a version bump |
+
+**Choice:** (a). It is H-4725's third row.
+
+### Q-NUGET-261 · NuGet journals no stored file
+
+Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-NUGET) — selected from the options below; it stands until the
+owner objects. `StoredJournal` is not set.
+
+Context: `StoredJournal` ([Q-ARCH-1523](../architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)) brings
+back a file that was stored again after its deletion. A `.nupkg` cannot be: its number once deleted refuses every push, copy and move, its
+own bytes included (409, measured), and only the trash can's restore brings it back, which is journaled. A symbol package can: deleted
+alone and for good (purged, or with the trash can off) and pushed again with the same bytes (measured: 2 of 69 sequences, 1 of 42).
+
+| Option | Objects per package | For 10,000 packages | For | Against |
+|---|---|---|---|---|
+| today, whatever is chosen | 1 (`package.published`, some 320 bytes) | 10,000, 3.2 MB | the number's entry | |
+| (a) Not set (chosen) | 0 more | 0 more | No object that a replay ever acts on, but for that symbol package | It lies in the trash can after the restore ([H-4704](../storage.md#h-4704--a-file-stored-again-after-its-deletion-stays-in-the-trash-can-after-a-restore)); the replay names it, an administrator restores it |
+| (b) `StoredJournal` | 2 more: the `.nupkg` and the `.nuspec`, some 350 bytes each; 3 with a `.snupkg` | 20,000 to 30,000 more, 7 to 11 MB | No exception | One `PUT` each at the push, one `GET` each at a replay |
+| (c) (b) for the `.snupkg` alone, through an `ItemLinker` | 1 more with symbols | up to 10,000 more, 3.5 MB | Closes that case | Three methods of the contract, two of them empty, for a symbol package somebody deleted alone, purged and pushed again |
+
+The sizes are derived from the encoding of an ID of 17 characters. **Choice:** (a). Revisited with an operation that frees a deleted
+number, or when a symbol package is found missing after a restore; then (c).
+
 ## What this does not cover
 
 ### H-2891 · A reader fix does not reach a remote's cached NuGet packages
@@ -8533,31 +8661,22 @@ signature or on that of the `.nupkg` of the same id and version. Live today for 
 ### H-50 · A restore revives NuGet versions deleted after the backup's snapshot and can free lost version numbers
 
 Stage: `quader backup restore` ([backup-and-restore.md](../backup-and-restore.md) R-BAK-021) and
-platform restores ([ha-and-helm.md](../ha-and-helm.md) R-HA-025), with the journal replay of
-R-HA-054 as R-NUGET-033 applies it.
+platform restores ([ha-and-helm.md](../ha-and-helm.md) R-HA-025), where the journal replay of
+R-HA-054 and R-NUGET-033 does not run or misses an entry. With the entries, a version deleted after the
+snapshot goes into the trash can again (Q-NUGET-259).
 
-**Revived versions.** Subject: every local NuGet repository; versions hard-deleted after the
-snapshot or restore point, and from P1 versions moved away. Every principal with `read` on the ID
-can download such a version again.
-
-Live in the MVP whenever a restore runs, because INV-19 makes restore an MVP operation. The
-restored database holds the version again. Replay lists it as `revived` but does not delete it
-(Q-NUGET-10): a journal entry can be forged by whoever holds the runtime object-store credential,
-and the MVP has no trash can that would make such a deletion reversible
-([storage.md](../storage.md) R-STOR-022, P1).
-
-What makes it real:
-- a version that was deleted because it was malicious or contained a secret;
-- an administrator who restores and does not act on the `revived` list;
-- deletions whose journal entries had not been shipped when the old database stopped. R-HA-054
-  names this residual gap, and these deletions are not reported at all.
+**Revived versions.** Subject: every local NuGet repository; versions deleted or moved away after the
+snapshot or restore point whose journal entry the replay never sees: the first three cases below, or an entry
+the holder of the runtime object-store credential removed. Every principal with `read` on the ID can
+download such a version again, and nothing reports it. What makes it real: a version that was deleted
+because it was malicious or contained a secret.
 
 **Free version numbers.** Subject: every local NuGet repository; versions published after the
 snapshot whose journal entry the replay never sees. Their numbers carry no tombstone after the
 restore, so a rebuild can publish other bytes under a number that clients already resolved, which
 Q-NUGET-6 exists to prevent.
 
-Live in the MVP in four cases (R-NUGET-033):
+Live in four cases (R-NUGET-033):
 - a restore with `--skip-revocation-journal`, which [backup-and-restore.md](../backup-and-restore.md)
   R-BAK-024 provides for the disaster in which the source bucket, and with it the journal, is gone,
   one of the disasters a backup exists for;
@@ -8573,6 +8692,30 @@ Live in the MVP in four cases (R-NUGET-033):
 What makes it real: a pipeline that runs again after the restore and builds the lost version with
 other bytes. Projects with lock files fail with a content-hash mismatch; projects without them, and
 machines whose global packages folder holds the old bytes, use different content under one version.
+
+### H-4725 · A restore forgets what no journal entry says of a NuGet version
+
+Stage: a restore with its replay (R-NUGET-033). Subject: every local NuGet repository; what was done after the backup and is in no entry
+(measured on 2026-12-22). **Live** at every restore:
+
+| Done after the backup | After the restore | What brings it back |
+|---|---|---|
+| unlisted, relisted, deprecated or its deprecation cleared | listed and marked as at the backup | the same act again |
+| a symbol package pushed for a version the backup holds | 404 | the push of the `.snupkg` again |
+| a version pushed, deleted and restored from the trash can | lost, its number refuses every package (Q-NUGET-260) | a new version number |
+
+What makes it real: a version unlisted because it was broken is resolved again by a client without an exact version. npm has the same for
+its tags and deprecations ([H-51](npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot)). The first row
+closes with an entry on `package.metadata_changed` and a rule for its replay, for both formats together.
+
+### H-4726 · A symbol package in the trash can blocks its own push
+
+Stage: the symbol push (R-NUGET-020). Subject: a `.snupkg` deleted alone through `/files/` with the trash can on, its `.nupkg` staying.
+**Live**, measured on 2026-12-22: the version keeps its row in `nuget_symbol_package`, so a push of the same or of other symbols answers
+409 `nuget_symbol_package_exists` until the retention or a purge ends the trash can's copy; with the trash can off the push is accepted.
+What makes it real: a wrong symbol package deleted to push the right one. A restore from the trash can or a purge
+of the deletion ends it. It closes when the push asks for a live symbol package, and the restore of the older one is refused while a newer
+one is stored.
 
 ### H-4195 · A Chocolatey package's installer comes from its vendor, not through Quader
 

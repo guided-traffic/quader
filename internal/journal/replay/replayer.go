@@ -133,7 +133,7 @@ func emit(opts journal.ReplayOptions, sum *journal.Summary, res journal.Result) 
 			sum.Warnings = append(sum.Warnings, r.ID+": "+r.Note)
 			line(opts, "  warning: "+r.Note)
 		}
-		if len(r.Detail) > 0 && (r.Outcome == journal.Suspended || r.Outcome == journal.Revived) {
+		if len(r.Detail) > 0 && r.Outcome == journal.Suspended {
 			line(opts, "  "+string(r.Detail))
 		}
 	}
@@ -238,7 +238,7 @@ func (r *Replayer) finish(ctx context.Context, sum *journal.Summary) error {
 			Actor: audit.Actor{Kind: "system", Name: "restore"},
 			Details: mustJSON(map[string]int{
 				"applied": c[journal.Applied], "alreadyInEffect": c[journal.AlreadyInEffect], "subjectUnknown": c[journal.SubjectUnknown],
-				"skipped": c[journal.Skipped], "suspended": c[journal.Suspended], "revived": c[journal.Revived],
+				"skipped": c[journal.Skipped], "suspended": c[journal.Suspended],
 				"unreadable": len(sum.Unreadable),
 			}),
 		})

@@ -194,9 +194,11 @@ a missing member, an oversized value or a digest that is not the expected shape 
   can. A forged `npm.version.restored` removes a tombstone only of exactly the integrity it names, so it admits no other bytes to a taken
   number that is still stored; it frees the number of a version that is gone. The actor an entry names is stored only when it is a UUID.
 - **NuGet reserves and keeps removed numbers removed** ([R-NUGET-033](../spec/formats/nuget.md#r-nuget-033--nuget-data-in-backups-and-restores)).
-  A forged `package.published` entry can burn a version number that no version holds (a `reserved` tombstone), and a forged `package.deleted`
-  can turn a reservation into a removal or write a `removed` tombstone; both cost the number, never data, and the replay never deletes a
-  stored version (it reports it `revived`). A reserved number admits only the identical `.nupkg`. The end state of a number does not depend on
+  Its files follow the item store's entries below; its own act only on a version number that no version of the restored database has, live or
+  in the trash can ([Q-NUGET-259](../spec/formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file),
+  which lists what each forged entry does). A forged `package.published` entry can burn such a number (a `reserved` tombstone), and a forged
+  `package.deleted` can turn a reservation into a removal or write a `removed` tombstone; both cost the number, never data.
+  A reserved number admits only the identical `.nupkg`. The end state of such a number does not depend on
   the order of its entries, whose times the writer chooses: an addition that meets a reservation for other bytes turns it into a removal and
   prints a warning naming both SHA-512s, so a forged entry with an earlier time cannot reserve a number for its bytes while the journal holds a
   genuine entry of it, where the replay sees the genuine object: it reads every version of a key (a versioned bucket with `journalCredentials`
@@ -376,7 +378,7 @@ path runs there.
 
 An entry written by a holder of the runtime blob credential is replayed like a genuine one. None of the handlers below widens
 access; each can deny something. The replay prints one line per entry with its outcome; it prints the detail of a result only when the
-result is `suspended` (for a repository: the repository, the parts, the part that suspended it and the whole entry) or `revived`.
+result is `suspended` (for a repository: the repository, the parts, the part that suspended it and the whole entry).
 An `applied` repository or claims result prints no detail beyond the names of the parts in the result itself, so the administrator
 reads what an applied entry changed from the audit trail of the source and from the repository, not from the output. A line prints
 the event name and the subject quoted, because both come from the object. Every recovery is a change that widens, which is never journaled, so a later restore does not undo it.
@@ -500,7 +502,7 @@ The gaps of the backup itself:
 The mechanisms of this page add:
 
 - [H-37](../spec/ha-and-helm.md#h-37--a-database-restore-revives-revoked-credentials-and-removed-grants): a database restore revives revoked credentials and removed grants where the journal does not reach.
-- [H-50](../spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers): a restore revives NuGet versions deleted after the backup's snapshot and can free lost version numbers.
+- [H-50](../spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers): a restore that misses the journal's entry serves a deleted NuGet version again and frees a lost version number.
 - [H-51](../spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot): a restore reverts npm metadata changes made after the backup's snapshot.
 - [H-585](nuget-publish.md#h-585--a-forged-nuget-journal-entry-takes-a-version-number-out-of-use-for-good): a forged NuGet journal entry takes a version number out of use for good.
 - [H-553](../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential): a journal object can be overwritten with the runtime credential.

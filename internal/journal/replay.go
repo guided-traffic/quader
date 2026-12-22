@@ -28,9 +28,6 @@ const (
 	Skipped Outcome = "skipped"
 	// Suspended: a narrowing on top of a broadening that the restored database lacks; replay failed closed.
 	Suspended Outcome = "suspended"
-	// Revived: a version the journal recorded as removed is present in the restored database; replay leaves it, because it
-	// never deletes (R-NUGET-033).
-	Revived Outcome = "revived"
 )
 
 // Result is the line printed for one entry.
@@ -41,7 +38,7 @@ type Result struct {
 	// Subject says what the entry was about, for display.
 	Subject string `json:"subject,omitempty"`
 	// Detail adds what an administrator needs: the journaled after-state of a suspended object, the name of a version
-	// withheld or revived.
+	// withheld.
 	Detail json.RawMessage `json:"detail,omitempty"`
 	// Also are the results of further objects the entry's replay changed, each printed as a line of its own with the
 	// entry's ID and event: the later mappings of a tier that a replayed mapping disable suspends (R-CI-020, Q-CI-11).

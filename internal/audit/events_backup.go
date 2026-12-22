@@ -62,7 +62,7 @@ func init() {
 		Name: EventJournalReplayed, Category: CategorySystem, Mode: Transactional,
 		Schema: `{"type":"object","properties":{` +
 			`"applied":{"type":"integer"},"alreadyInEffect":{"type":"integer"},"subjectUnknown":{"type":"integer"},` +
-			`"skipped":{"type":"integer"},"suspended":{"type":"integer"},"revived":{"type":"integer"},"unreadable":{"type":"integer"}},` +
-			`"required":["applied","alreadyInEffect","subjectUnknown","skipped","suspended","revived"],"additionalProperties":false}`,
+			`"skipped":{"type":"integer"},"suspended":{"type":"integer"},"unreadable":{"type":"integer"}},` +
+			`"required":["applied","alreadyInEffect","subjectUnknown","skipped","suspended"],"additionalProperties":false}`,
 	})
 }

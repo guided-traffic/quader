@@ -226,7 +226,7 @@ type RestoreReport struct {
 	Tables map[string]int64 `json:"tables,omitempty"`
 	// Journal is "replayed" or "skipped".
 	Journal string `json:"journal"`
-	// Replay holds the outcome counts of the journal replay, and the versions it reported revived or suspended.
+	// Replay holds the outcome counts of the journal replay, and the objects it suspended.
 	Replay json.RawMessage `json:"replay,omitempty"`
 	// Phases holds the duration of each restore phase in seconds, for the drill (R-BAK-029 scenario 9).
 	Phases map[string]float64 `json:"phasesSeconds,omitempty"`

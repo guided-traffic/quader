@@ -1537,8 +1537,7 @@ What `quader backup restore` does:
    deletion pause (R-BAK-025); then releases the
    lock. It prints the summary and the next steps: if this installation shall back up into the
    old target, set `backup.adoptTarget: true` for its CronJob (R-BAK-002); review the access
-   changes made after `snapshotAt` (H-37, R-BAK-024) and the versions the journal replay reports
-   as `revived` (R-BAK-024).
+   changes made after `snapshotAt` (H-37, R-BAK-024).
 
 - **No serving during a restore.** While `system_state` holds `restore_in_progress`, a `web` or
   `worker` replica that starts against the database waits at its schema check, stays not ready
@@ -1573,10 +1572,8 @@ What `quader backup restore` does:
   issued again; UI users sign in again; packages published after `snapshotAt` are absent. For
   NuGet, the journal replay reserves a lost version's number for its journaled bytes: the version
   can be published again only with its identical `.nupkg`, and any other build takes a new version
-  number ([formats/nuget.md](formats/nuget.md) R-NUGET-033). NuGet versions deleted after
-  `snapshotAt` are back; the replay reports them as `revived` and does not delete them, so the
-  administrator must review that list and delete what has to stay deleted
-  ([formats/nuget.md](formats/nuget.md) H-50). Clients that cached package documents after
+  number ([formats/nuget.md](formats/nuget.md) R-NUGET-033). Versions deleted after
+  `snapshotAt` lie in the trash can, and those restored from it are served (R-BAK-024). Clients that cached package documents after
   `snapshotAt` revalidate and get the restored state (R-BAK-022).
 - A restore is also the migration path to a new cluster, a new PostgreSQL major version or another
   S3 store (OPS-039): the blob keys depend only on content, and the database part is version
@@ -1723,8 +1720,8 @@ be weaker than a PITR restore.
   delete markers do not hide entries (R-HA-054).
 - **Version entries.** Besides access removals, the journal carries the version entries that
   format pages flag, and the replay applies them by each format's rules: NuGet's publishes and
-  deletions on local repositories reserve lost version numbers for their journaled bytes or
-  report a version as `revived` ([formats/nuget.md](formats/nuget.md) R-NUGET-033), and npm's
+  deletions on local repositories reserve lost version numbers for their journaled bytes or refuse
+  them ([formats/nuget.md](formats/nuget.md) R-NUGET-033), and npm's
   unpublishes take their numbers again ([formats/npm.md](formats/npm.md) R-NPM-047). Replay of
   version entries only restricts, save where the source restored a version from the trash can; it deletes nothing.
 - **Removals and restores of every format.** A person's removal in a local repository made after the snapshot is withheld whatever

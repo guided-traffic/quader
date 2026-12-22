@@ -64,45 +64,54 @@ func TestR_NUGET_033_AnIncompleteEntryIsSkipped(t *testing.T) {
 	}
 }
 
+// numberEntry is an entry about one number as the decision sees it.
+type numberEntry struct {
+	published bool
+	sum       []byte
+}
+
+// take is what the database holds of the number after the replay took one entry.
+func (n numberState) take(e numberEntry) (numberState, bool) {
+	st, warn := numberStep(e.published, n, e.sum)
+	switch st {
+	case stepReserve:
+		n.Kind, n.Sha512 = kindReserved, e.sum
+	case stepRemove:
+		n.Kind, n.Sha512 = kindRemoved, e.sum
+	case stepPromote:
+		n.Kind = kindRemoved
+	}
+	return n, warn
+}
+
+// entrySets are all sequences of at most three of the four entries that name the digest a or b.
+func entrySets(a, b []byte) [][]numberEntry {
+	pool := []numberEntry{{true, a}, {true, b}, {false, a}, {false, b}}
+	sets := [][]numberEntry{nil}
+	for _, x := range pool {
+		sets = append(sets, []numberEntry{x})
+		for _, y := range pool {
+			sets = append(sets, []numberEntry{x, y})
+			for _, z := range pool {
+				sets = append(sets, []numberEntry{x, y, z})
+			}
+		}
+	}
+	return sets
+}
+
 // The end state of a number that the restored database does not hold must not depend on the order of the entries about it,
 // because that order comes from times the writer of an entry chooses (R-NUGET-033).
 func TestR_NUGET_033_TheEndStateOfANumberDoesNotDependOnTheOrderOfItsEntries(t *testing.T) {
 	a, b := []byte{0xaa}, []byte{0xbb}
-	type entry struct {
-		published bool
-		sum       []byte
-	}
-	apply := func(s numberState, e entry) (numberState, bool) {
-		st, warn := absentStep(e.published, s, e.sum)
-		switch st {
-		case stepReserve:
-			return numberState{Kind: kindReserved, Sha512: e.sum}, warn
-		case stepRemove:
-			return numberState{Kind: kindRemoved, Sha512: e.sum}, warn
-		case stepPromote:
-			return numberState{Kind: kindRemoved, Sha512: s.Sha512}, warn
-		}
-		return s, warn
-	}
 	same := func(x, y numberState) bool {
 		return x.Kind == y.Kind && (x.Kind != kindReserved || bytes.Equal(x.Sha512, y.Sha512))
 	}
-	pool := []entry{{true, a}, {true, b}, {false, a}, {false, b}}
 	starts := map[string]numberState{
-		"none": {}, "reserved(A)": {kindReserved, a}, "reserved(B)": {kindReserved, b}, "removed(A)": {kindRemoved, a},
-	}
-	sets := [][]entry{nil}
-	for _, x := range pool {
-		sets = append(sets, []entry{x})
-		for _, y := range pool {
-			sets = append(sets, []entry{x, y})
-			for _, z := range pool {
-				sets = append(sets, []entry{x, y, z})
-			}
-		}
+		"none": {}, "reserved(A)": {Kind: kindReserved, Sha512: a}, "reserved(B)": {Kind: kindReserved, Sha512: b}, "removed(A)": {Kind: kindRemoved, Sha512: a},
 	}
 	for name, start := range starts {
-		for _, es := range sets {
+		for _, es := range entrySets(a, b) {
 			want := numberState{Kind: kindRemoved}
 			switch {
 			case len(es) == 0:
@@ -125,7 +134,7 @@ func TestR_NUGET_033_TheEndStateOfANumberDoesNotDependOnTheOrderOfItsEntries(t *
 				for _, e := range p {
 					before := s
 					var warn bool
-					s, warn = apply(s, e)
+					s, warn = s.take(e)
 					wantWarn := before.Kind == kindReserved && s.Kind == kindRemoved && !bytes.Equal(before.Sha512, e.sum)
 					if warn != wantWarn {
 						t.Errorf("%s %v: warning %v, want %v: it belongs to a reservation turned into a removal by an entry of other bytes", name, p, warn, wantWarn)
@@ -133,6 +142,24 @@ func TestR_NUGET_033_TheEndStateOfANumberDoesNotDependOnTheOrderOfItsEntries(t *
 				}
 				if !same(s, want) {
 					t.Fatalf("%s %v: end state %+v, want %+v", name, p, s, want)
+				}
+			}
+		}
+	}
+}
+
+// A number whose version the restored database holds follows the platform's journal alone: no entry about the number changes it, neither
+// while the version is live, nor after the platform's entry took it into the trash can, nor once the restore's brought it back, wherever
+// the entries about the number stand among the platform's (Q-NUGET-259). So an entry of other bytes, forged or not, takes no number from a
+// version the backup holds, and one that frees or refuses it changes nothing.
+func TestR_NUGET_033_NoEntryAboutANumberChangesOneWhoseVersionTheDatabaseHolds(t *testing.T) {
+	a, b := []byte{0xaa}, []byte{0xbb}
+	live, trashed := numberState{Stored: a}, numberState{Kind: kindRemoved, Sha512: a}
+	for name, held := range map[string]numberState{"live": live, "in the trash can": trashed} {
+		for _, es := range entrySets(a, b) {
+			for i, e := range es {
+				if n, warn := held.take(e); warn || n.Kind != held.Kind || !bytes.Equal(n.Stored, held.Stored) || !bytes.Equal(n.Sha512, held.Sha512) {
+					t.Errorf("%s, entry %d of %v: %+v (warning %v), want it unchanged", name, i, es, n, warn)
 				}
 			}
 		}

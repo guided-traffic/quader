@@ -415,28 +415,3 @@ func (e *fenv) nugetGet(r *testenv.Replica, repo, path string) testenv.Answer {
 	e.t.Helper()
 	return e.st.Do(r, http.MethodGet, "/api/nuget/"+project+"/"+repo+"/"+path, e.tokReader, nil)
 }
-
-// nugetEntry is the entry of package.published and package.deleted (R-NUGET-033).
-func (e *fenv) nugetEntry(id, version string, sum string) map[string]any {
-	return map[string]any{"repository": e.repoID(repoNuGet), "id": id, "version": version, "sha512": sum}
-}
-
-func (e *fenv) nugetTombstone(id, version string) (kind, sha string) {
-	e.t.Helper()
-	kind = e.st.Text(`SELECT COALESCE((SELECT t.kind FROM nuget_tombstone t JOIN repositories r ON r.id = t.repository_id
-		WHERE r.key = $1 AND t.lower_id = $2 AND t.lower_version = $3), '')`, repoNuGet, id, version)
-	sha = e.st.Text(`SELECT COALESCE((SELECT encode(t.sha512, 'hex') FROM nuget_tombstone t JOIN repositories r ON r.id = t.repository_id
-		WHERE r.key = $1 AND t.lower_id = $2 AND t.lower_version = $3), '')`, repoNuGet, id, version)
-	return kind, sha
-}
-
-func (e *fenv) nugetVersions(id string) int64 {
-	e.t.Helper()
-	return e.st.Number(`SELECT count(*) FROM package_versions pv JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id
-		WHERE r.key = $1 AND p.name = $2 AND pv.trashed_at IS NULL`, repoNuGet, id)
-}
-
-func nugetCode(a testenv.Answer) string {
-	c, _, _ := strings.Cut(string(a.Body), ": ")
-	return c
-}

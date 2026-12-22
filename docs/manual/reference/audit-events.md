@@ -317,7 +317,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `system.job.cancelled` | with the change | `jobId`, `kind` |
 | `system.log_levels_changed` | with the change | `expires_at`, `levels` |
 | `system.maintenance_mode_changed` | with the change | `from`, `message`, `to` |
-| `system.restore.journal_replayed` | with the change | `alreadyInEffect`, `applied`, `revived`, `skipped`, `subjectUnknown`, `suspended`, `unreadable` |
+| `system.restore.journal_replayed` | with the change | `alreadyInEffect`, `applied`, `skipped`, `subjectUnknown`, `suspended`, `unreadable` |
 | `system.restored` | with the change | `backupId`, `journal`, `snapshotAt`, `source` |
 | `system.storage.blob_damaged` | after the request | `sha256`, `status` |
 | `system.storage.connection_added` | with the change | `connection` |

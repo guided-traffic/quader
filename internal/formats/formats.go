@@ -321,11 +321,12 @@ type Descriptor struct {
 	// adapter, and a format with the hook to the statement.
 	DocumentRows bool
 	// RemovalJournal is the reason a format journals the removals and restores of its local repositories with events and a replay of
-	// its own (ha-and-helm.md R-HA-054): its mark withholds what the trash cannot, a version number a removal leaves reserved among
-	// them. Empty, the default: the platform journals a person's removal and a restore from the trash (artifact.deleted,
-	// artifact.restored), and a backup's replay withholds the files through the removal path, the format's storage hook taking its
-	// versions and rows with them (storage.md Q-STOR-792). Kit check 9 replays the journal's removal and restore of a format that
-	// states none, and holds the journal of one that states it to journal a move's removal as a deletion's (Q-STOR-807).
+	// its own (ha-and-helm.md R-HA-054), in place of the platform's. Empty, the default, also of a format whose own event carries what
+	// the platform does not know beside the files, the version number a removal takes (npm, NuGet, Ansible Galaxy): the platform
+	// journals a person's removal and a restore from the trash (artifact.deleted, artifact.restored), and a backup's replay withholds
+	// the files through the removal path, the format's storage hook taking its versions and rows with them (storage.md Q-STOR-792). Kit
+	// check 9 replays the journal's removal and restore of a format that states none, and holds the journal of one that states it to
+	// journal a move's removal as a deletion's (Q-STOR-807).
 	RemovalJournal string
 	// StoredJournal states that the platform journals each file a person stores in a local repository of the format, by a publish, a copy or
 	// a move (architecture.md Q-ARCH-1523): one object of the revocation journal per file. A backup's replay then brings bytes back from

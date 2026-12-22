@@ -36,7 +36,7 @@ type restoreEnv struct {
 // TestR_OLL_020_APostRestoreServesEveryModelAsTheSourceDid: `quader admin post-restore` replays the journal into the database of a restore
 // point, and a client sees there what it sees at the source: the tags the package's page lists, each manifest by tag and by digest, and
 // every blob a served manifest names; what only a model names that is not served answers 404. A tag deleted after the backup is gone, one
-// restored from the trash can, pushed again or moved back is served, also where the backup held it in the trash can (H-4705) and with the
+// restored from the trash can, pushed again or moved back is served, also where the backup held it in the trash can and with the
 // trash can off, a tag names what it was pushed to last, and a list's child that got a tag of its own keeps its files when its list goes
 // (Q-ARCH-1539). The restore point is a copy of the installation's database, the command the binary, the view a replica's on the copy.
 // One installation, 13 model names of a few hundred bytes per file.

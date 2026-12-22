@@ -199,7 +199,6 @@ The last upgrade applies the Helm values again: restore with them in force.
 | `applied`, `already in effect`, `subject unknown` | The removal holds | Nothing |
 | `skipped` | An update that only added access, or a removal not replayed | Grant it or repeat the removal |
 | `suspended` | Applying it could widen access: the object is disabled | Correct it and enable it ([After a restore](../administer/repositories.md#after-a-restore)) |
-| `revived` | A deleted NuGet version is present | Delete it again |
 | `unreadable` | A journal object could not be read | Repeat that removal by hand |
 
 Entries not shipped (`QuaderRevocationJournalBacklog`), set aside (`QuaderRevocationJournalQuarantined`) or lost with the buckets

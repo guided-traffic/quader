@@ -131,9 +131,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// The bounds R-NUGET-005 and R-ARCH-028 give a .nuspec: 1 MiB and a compression ratio
 		// of 100:1. The entry count and the declared sizes of the archive are the
 		// nuget.archive settings, which the package reader enforces itself (Q-NUGET-23).
-		Limits:         untrusted.Limits{ManifestEntryBytes: 1 << 20, Ratio: 100},
-		DataPort:       reflect.TypeFor[Store](),
-		RemovalJournal: "a version's publish and deletion are journaled as package.published and package.deleted; the replay writes the tombstone that keeps the version number out of use (R-NUGET-033)",
+		Limits:   untrusted.Limits{ManifestEntryBytes: 1 << 20, Ratio: 100},
+		DataPort: reflect.TypeFor[Store](),
 		// A remote fill replaces a stored document without raising a package row, so it
 		// signals the early eviction of merged documents itself (R-REPO-020); every other
 		// change of a package is signalled by the writer (Q-ARCH-259).

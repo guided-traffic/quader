@@ -3639,17 +3639,9 @@ confirms or reverses each withdrawal.
   out. A forged entry could then burn version numbers for good, while the case they cover (a
   version published and unpublished after the snapshot) is narrow and fails loudly with
   `EINTEGRITY` if its number is reused.
-- [formats/nuget.md](nuget.md) Q-NUGET-10 answers the same question for NuGet, and both replays
-  delete nothing in the MVP for the same reason: the trash can is P1 ([storage.md](../storage.md)
-  R-STOR-022, R-STOR-023), so a replayed deletion could not be undone. npm's replay therefore never
-  deletes a version or moves it to the trash before this decision is revisited. The two formats
-  still differ in two points. For a version the restored repository holds live, npm withholds it
-  (no route serves it until an administrator reinstates or deletes it), while NuGet keeps serving
-  it and reports it `revived`. NuGet reserves the numbers of versions lost with the snapshot for
-  their journaled bytes, which npm leaves out (previous bullet). npm withholds because unpublish is
-  npm's path for withdrawing a leaked secret or malicious code, and a withheld version is as
-  reversible as a revived one. One rule for both formats is an item for the owner's walkthrough;
-  until it is settled, each page states its own rule.
+- [formats/nuget.md](nuget.md) Q-NUGET-10 answers the same question for NuGet. Since 2026-12-22 both move a version the backup
+  holds into the trash can and back through the platform's journal (Q-NPM-134, Q-NUGET-259). They differ in the number of a version
+  published after the snapshot: NuGet reserves it for its journaled bytes, npm leaves it free (previous bullet).
 - The development agent would revisit this if restore drills or incident reports show dist-tag
   moves or deprecations used as withdrawals (H-51); `npm.dist_tag.set` would then join the journal
   with an update rule. It would also revisit the withholding once the trash can (P1) is on by

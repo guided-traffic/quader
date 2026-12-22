@@ -256,9 +256,11 @@ func (s *Store) InsertTombstone(_ context.Context, tx formats.Tx, in rows.Tombst
 		delete(s.byID, gone.in.VersionID)
 		s.drop(gone.in.VersionID)
 	}
-	n := len(s.Tombstones)
+	n, journaled := len(s.Tombstones), len(s.Journal)
 	s.Tombstones = append(s.Tombstones, in)
-	s.Journal = append(s.Journal, journal(in.RepoID, in.LowerID, in.LowerVersion, sum))
+	if !in.Replay {
+		s.Journal = append(s.Journal, journal(in.RepoID, in.LowerID, in.LowerVersion, sum))
+	}
 	undo(tx, func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -267,7 +269,7 @@ func (s *Store) InsertTombstone(_ context.Context, tx formats.Tx, in rows.Tombst
 		} else {
 			delete(s.tombs, k)
 		}
-		s.Tombstones, s.Journal = s.Tombstones[:n], s.Journal[:len(s.Journal)-1]
+		s.Tombstones, s.Journal = s.Tombstones[:n], s.Journal[:journaled]
 		if gone != nil {
 			s.versions[k], s.byID[gone.in.VersionID] = gone, gone
 		}

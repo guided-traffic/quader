@@ -4672,3 +4672,17 @@ other sessions' runs) [V] unless marked [I].
 
 The 88 sequences of the measurement (two runs of about 2 to 3 min before the change, as many after it) are no test. No e2e leg and no client
 image. With 25 formats nothing grows: the case is Ollama's own.
+
+## 165. What the replay that shows every NuGet version as before adds (JOURNAL-NUGET, 2026-12-22)
+
+NuGet's files follow the platform's journal, and its own entries decide only a number the restored database does not hold
+(formats/nuget.md Q-NUGET-259, architecture.md Q-ARCH-1542). Measured on the development machine (`darwin/arm64`, load about 30 beside
+other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/nuget`, `internal/formats/nuget` | `TestR_NUGET_033_TheEndStateOfANumberDoesNotDependOnTheOrderOfItsEntries` on the new rule, `TestR_NUGET_033_NoEntryAboutANumberChangesOneWhoseVersionTheDatabaseHolds`; kit check 9 replays NuGet's removals too | 0.00 s each | the twin | none measurable |
+| Integration, `nuget` | `TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid`: 16 package names, seven of them with a forged entry, in one run of `quader admin post-restore` on a copy of the database | 22.9 s | 25 files of a few hundred bytes | its shard: about 20 s [I] |
+| Integration, `backup` | the five replay tests of NuGet in process are gone | 7.9 s less | | its shard: about 7 s less [I] |
+
+The 111 sequences of the measurement are no test. No e2e leg and no client image. With 25 formats nothing grows: the case is NuGet's own.
