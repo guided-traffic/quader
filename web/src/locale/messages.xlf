@@ -338,7 +338,7 @@
       <notes>
         <note category="location">src/app/app.routes.ts:93</note>
         <note category="location">src/app/app.routes.ts:94</note>
-        <note category="location">src/app/features/search/search-results.ts:472</note>
+        <note category="location">src/app/features/search/search-results.ts:471</note>
       </notes>
       <segment>
         <source>Search</source>
@@ -2506,10 +2506,18 @@
         <source>The mirror repository is not a generic local repository.</source>
       </segment>
     </unit>
+    <unit id="problem.malformed_request-read">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages.ts:45</note>
+      </notes>
+      <segment>
+        <source>The server does not take a value this page asked with, from its address or a filter; the server&apos;s message names it.</source>
+      </segment>
+    </unit>
     <unit id="problem.unauthenticated">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:49</note>
-        <note category="location">src/app/core/http/problem-messages.ts:281</note>
+        <note category="location">src/app/core/http/problem-messages.ts:56</note>
+        <note category="location">src/app/core/http/problem-messages.ts:285</note>
       </notes>
       <segment>
         <source>You are not signed in, or your session has ended.</source>
@@ -2517,7 +2525,7 @@
     </unit>
     <unit id="problem.reauthentication_required">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:51</note>
+        <note category="location">src/app/core/http/problem-messages.ts:58</note>
       </notes>
       <segment>
         <source>This action needs a recent sign-in.</source>
@@ -2525,8 +2533,8 @@
     </unit>
     <unit id="problem.forbidden">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:53</note>
-        <note category="location">src/app/core/http/problem-messages.ts:283</note>
+        <note category="location">src/app/core/http/problem-messages.ts:60</note>
+        <note category="location">src/app/core/http/problem-messages.ts:287</note>
       </notes>
       <segment>
         <source>You do not have the permission for this.</source>
@@ -2534,7 +2542,7 @@
     </unit>
     <unit id="problem.csrf_failed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:55</note>
+        <note category="location">src/app/core/http/problem-messages.ts:62</note>
       </notes>
       <segment>
         <source>The request was refused as a possible forgery. Reload the page and try again.</source>
@@ -2542,8 +2550,8 @@
     </unit>
     <unit id="problem.not_found">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:57</note>
-        <note category="location">src/app/core/http/problem-messages.ts:285</note>
+        <note category="location">src/app/core/http/problem-messages.ts:64</note>
+        <note category="location">src/app/core/http/problem-messages.ts:289</note>
       </notes>
       <segment>
         <source>This does not exist, or you may not see it.</source>
@@ -2551,7 +2559,7 @@
     </unit>
     <unit id="problem.already_exists">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:59</note>
+        <note category="location">src/app/core/http/problem-messages.ts:66</note>
       </notes>
       <segment>
         <source>An object with this key or name already exists.</source>
@@ -2559,7 +2567,7 @@
     </unit>
     <unit id="problem.conflict">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:61</note>
+        <note category="location">src/app/core/http/problem-messages.ts:68</note>
       </notes>
       <segment>
         <source>The request conflicts with the current state.</source>
@@ -2567,7 +2575,7 @@
     </unit>
     <unit id="problem.idempotency_in_progress">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:63</note>
+        <note category="location">src/app/core/http/problem-messages.ts:70</note>
       </notes>
       <segment>
         <source>The same request is still being processed. Try again in a moment.</source>
@@ -2575,7 +2583,7 @@
     </unit>
     <unit id="problem.idempotency_key_reused">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:65</note>
+        <note category="location">src/app/core/http/problem-messages.ts:72</note>
       </notes>
       <segment>
         <source>This form was already submitted with different content. Reopen it and try again.</source>
@@ -2583,7 +2591,7 @@
     </unit>
     <unit id="problem.token_already_issued">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:67</note>
+        <note category="location">src/app/core/http/problem-messages.ts:74</note>
       </notes>
       <segment>
         <source>A token was already issued for this request.</source>
@@ -2591,7 +2599,7 @@
     </unit>
     <unit id="problem.precondition_failed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:69</note>
+        <note category="location">src/app/core/http/problem-messages.ts:76</note>
       </notes>
       <segment>
         <source>Changed by someone else since you opened it.</source>
@@ -2599,7 +2607,7 @@
     </unit>
     <unit id="problem.precondition_required">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:71</note>
+        <note category="location">src/app/core/http/problem-messages.ts:78</note>
       </notes>
       <segment>
         <source>The request did not say which version it changes. Reload the page and try again.</source>
@@ -2607,7 +2615,7 @@
     </unit>
     <unit id="problem.authz_epoch_unknown">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:73</note>
+        <note category="location">src/app/core/http/problem-messages.ts:80</note>
       </notes>
       <segment>
         <source>Your last change may not have been saved.</source>
@@ -2615,7 +2623,7 @@
     </unit>
     <unit id="problem.payload_too_large-write">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:77</note>
+        <note category="location">src/app/core/http/problem-messages.ts:84</note>
       </notes>
       <segment>
         <source>What you sent is larger than Quader takes. The server&apos;s message names the limit.</source>
@@ -2623,8 +2631,8 @@
     </unit>
     <unit id="problem.payload_too_large">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:78</note>
-        <note category="location">src/app/core/http/problem-messages.ts:289</note>
+        <note category="location">src/app/core/http/problem-messages.ts:85</note>
+        <note category="location">src/app/core/http/problem-messages.ts:293</note>
       </notes>
       <segment>
         <source>The request is too large.</source>
@@ -2632,23 +2640,15 @@
     </unit>
     <unit id="problem.validation_failed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:82</note>
+        <note category="location">src/app/core/http/problem-messages.ts:89</note>
       </notes>
       <segment>
         <source>Some entries are not valid.</source>
       </segment>
     </unit>
-    <unit id="problem.malformed_request-read">
-      <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:86</note>
-      </notes>
-      <segment>
-        <source>The server does not take a value this page asked with, from its address or a filter; the server&apos;s message names it.</source>
-      </segment>
-    </unit>
     <unit id="problem.malformed_request">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:87</note>
+        <note category="location">src/app/core/http/problem-messages.ts:91</note>
       </notes>
       <segment>
         <source>The request could not be understood.</source>
@@ -2656,7 +2656,7 @@
     </unit>
     <unit id="problem.invalid_cursor">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:89</note>
+        <note category="location">src/app/core/http/problem-messages.ts:93</note>
       </notes>
       <segment>
         <source>The list changed while you were paging. Start again from the first page.</source>
@@ -2664,7 +2664,7 @@
     </unit>
     <unit id="problem.upstream_error">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:93</note>
+        <note category="location">src/app/core/http/problem-messages.ts:97</note>
       </notes>
       <segment>
         <source>An upstream service did not answer correctly.</source>
@@ -2672,7 +2672,7 @@
     </unit>
     <unit id="problem.unavailable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:96</note>
+        <note category="location">src/app/core/http/problem-messages.ts:100</note>
       </notes>
       <segment>
         <source>The service is temporarily unavailable.</source>
@@ -2680,7 +2680,7 @@
     </unit>
     <unit id="problem.internal">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:98</note>
+        <note category="location">src/app/core/http/problem-messages.ts:102</note>
       </notes>
       <segment>
         <source>Something went wrong on the server.</source>
@@ -2688,7 +2688,7 @@
     </unit>
     <unit id="problem.repository_not_found">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:101</note>
+        <note category="location">src/app/core/http/problem-messages.ts:105</note>
       </notes>
       <segment>
         <source>This repository does not exist, or you may not see it.</source>
@@ -2696,7 +2696,7 @@
     </unit>
     <unit id="problem.repository_disabled">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:103</note>
+        <note category="location">src/app/core/http/problem-messages.ts:107</note>
       </notes>
       <segment>
         <source>This repository is disabled.</source>
@@ -2704,7 +2704,7 @@
     </unit>
     <unit id="problem.repository_enabled">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:105</note>
+        <note category="location">src/app/core/http/problem-messages.ts:109</note>
       </notes>
       <segment>
         <source>This repository serves again, so its cache is kept: a client would fetch the files anew.</source>
@@ -2712,7 +2712,7 @@
     </unit>
     <unit id="problem.repository_referenced">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:107</note>
+        <note category="location">src/app/core/http/problem-messages.ts:111</note>
       </notes>
       <segment>
         <source>Other repositories still include this one.</source>
@@ -2720,7 +2720,7 @@
     </unit>
     <unit id="problem.invalid_certificate">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:109</note>
+        <note category="location">src/app/core/http/problem-messages.ts:113</note>
       </notes>
       <segment>
         <source>Paste the certificate, then its intermediate certificates, then its private key without a password, all in PEM form.</source>
@@ -2728,7 +2728,7 @@
     </unit>
     <unit id="problem.reserved_name">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:111</note>
+        <note category="location">src/app/core/http/problem-messages.ts:115</note>
         <note category="location">src/app/features/repositories/repository-model.ts:37</note>
       </notes>
       <segment>
@@ -2737,7 +2737,7 @@
     </unit>
     <unit id="problem.invalid_pattern">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:113</note>
+        <note category="location">src/app/core/http/problem-messages.ts:117</note>
       </notes>
       <segment>
         <source>This pattern is not valid.</source>
@@ -2745,15 +2745,15 @@
     </unit>
     <unit id="problem.not_applicable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:115</note>
+        <note category="location">src/app/core/http/problem-messages.ts:119</note>
       </notes>
       <segment>
-        <source>This setting does not apply to this class or format.</source>
+        <source>This does not apply to a repository of this class or format.</source>
       </segment>
     </unit>
     <unit id="problem.unsupported_class">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:117</note>
+        <note category="location">src/app/core/http/problem-messages.ts:121</note>
       </notes>
       <segment>
         <source>This format does not support the chosen class.</source>
@@ -2761,7 +2761,7 @@
     </unit>
     <unit id="problem.invalid_path">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:119</note>
+        <note category="location">src/app/core/http/problem-messages.ts:123</note>
       </notes>
       <segment>
         <source>The path is not valid: no empty, dot or double-dot segments, no backslash or control characters.</source>
@@ -2769,7 +2769,7 @@
     </unit>
     <unit id="problem.path_conflict">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:121</note>
+        <note category="location">src/app/core/http/problem-messages.ts:125</note>
       </notes>
       <segment>
         <source>A file and a folder cannot share a path.</source>
@@ -2777,7 +2777,7 @@
     </unit>
     <unit id="problem.not_admitted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:123</note>
+        <note category="location">src/app/core/http/problem-messages.ts:127</note>
       </notes>
       <segment>
         <source>The include and exclude patterns of this repository do not admit this path.</source>
@@ -2785,7 +2785,7 @@
     </unit>
     <unit id="problem.content_unavailable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:125</note>
+        <note category="location">src/app/core/http/problem-messages.ts:129</note>
       </notes>
       <segment>
         <source>The content is temporarily unavailable. Try again later.</source>
@@ -2793,7 +2793,7 @@
     </unit>
     <unit id="problem.blob_unreadable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:128</note>
+        <note category="location">src/app/core/http/problem-messages.ts:132</note>
       </notes>
       <segment>
         <source>Every stored copy of this file is damaged in Quader&apos;s storage. This is not your fault, and trying again does not help: give the request ID to an administrator, who restores the file or has it uploaded again.</source>
@@ -2801,7 +2801,7 @@
     </unit>
     <unit id="problem.endpoint_not_configured">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:130</note>
+        <note category="location">src/app/core/http/problem-messages.ts:134</note>
       </notes>
       <segment>
         <source>This endpoint is no longer configured, so its rules cannot be created or replaced.</source>
@@ -2809,7 +2809,7 @@
     </unit>
     <unit id="problem.exposure_rule_limit_reached">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:132</note>
+        <note category="location">src/app/core/http/problem-messages.ts:136</note>
       </notes>
       <segment>
         <source>This endpoint has reached the maximum number of exposure rules.</source>
@@ -2817,7 +2817,7 @@
     </unit>
     <unit id="problem.invalid_audit_range">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:134</note>
+        <note category="location">src/app/core/http/problem-messages.ts:138</note>
       </notes>
       <segment>
         <source>The export needs a start and an end, at most 400 days apart.</source>
@@ -2825,7 +2825,7 @@
     </unit>
     <unit id="problem.key_ring_incompatible">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:136</note>
+        <note category="location">src/app/core/http/problem-messages.ts:140</note>
       </notes>
       <segment>
         <source>The replicas do not hold the same key IDs, so the secrets cannot be re-encrypted yet.</source>
@@ -2833,7 +2833,7 @@
     </unit>
     <unit id="problem.package_owned_by_other_owner">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:141</note>
+        <note category="location">src/app/core/http/problem-messages.ts:145</note>
       </notes>
       <segment>
         <source>This package name belongs to other owners. Ask one of them, or someone who manages the repository, to add you.</source>
@@ -2841,7 +2841,7 @@
     </unit>
     <unit id="problem.name_reserved">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:143</note>
+        <note category="location">src/app/core/http/problem-messages.ts:147</note>
       </notes>
       <segment>
         <source>This name lies under a reservation of the repository. Ask one of its owners, or someone who manages the repository, to publish it or to add you.</source>
@@ -2849,7 +2849,7 @@
     </unit>
     <unit id="problem.last_owner">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:145</note>
+        <note category="location">src/app/core/http/problem-messages.ts:149</note>
       </notes>
       <segment>
         <source>This is the only owner of the package. Add the new owner first, or release the name.</source>
@@ -2857,7 +2857,7 @@
     </unit>
     <unit id="problem.populate_not_permitted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:147</note>
+        <note category="location">src/app/core/http/problem-messages.ts:151</note>
       </notes>
       <segment>
         <source>This content is not in the cache, and you may not fetch it from the upstream.</source>
@@ -2865,7 +2865,7 @@
     </unit>
     <unit id="problem.quota_exceeded">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:233</note>
+        <note category="location">src/app/core/http/problem-messages.ts:237</note>
       </notes>
       <segment>
         <source>A storage quota is reached, so the upload was refused. Delete content, or ask whoever sets the quota to raise it.</source>
@@ -2873,7 +2873,7 @@
     </unit>
     <unit id="problem.quota_exceeded_system_crossing">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:241</note>
+        <note category="location">src/app/core/http/problem-messages.ts:245</note>
       </notes>
       <segment>
         <source>The upload would take the installation&apos;s storage to the level at which uploads are refused: it holds <ph id="0" equiv="used" disp="used"/>, and uploads are refused from <ph id="1" equiv="limit" disp="limit"/>. Delete content, or ask an administrator to raise the level or the capacity.</source>
@@ -2881,7 +2881,7 @@
     </unit>
     <unit id="problem.quota_exceeded_system">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:242</note>
+        <note category="location">src/app/core/http/problem-messages.ts:246</note>
       </notes>
       <segment>
         <source>The installation&apos;s storage is full: it holds <ph id="0" equiv="used" disp="used"/>, and uploads and new downloads into a cache are refused from <ph id="1" equiv="limit" disp="limit"/>. Delete content, or ask an administrator to raise the level or the capacity.</source>
@@ -2889,7 +2889,7 @@
     </unit>
     <unit id="problem.quota_exceeded_project_crossing">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:246</note>
+        <note category="location">src/app/core/http/problem-messages.ts:250</note>
       </notes>
       <segment>
         <source>The upload would take the project <ph id="0" equiv="name" disp="name"/> above its storage quota: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>. Delete content, or ask an administrator to raise the quota.</source>
@@ -2897,7 +2897,7 @@
     </unit>
     <unit id="problem.quota_exceeded_project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:247</note>
+        <note category="location">src/app/core/http/problem-messages.ts:251</note>
       </notes>
       <segment>
         <source>The storage quota of the project <ph id="0" equiv="name" disp="name"/> is reached: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>, so the upload was refused. Delete content, or ask an administrator to raise the quota.</source>
@@ -2905,7 +2905,7 @@
     </unit>
     <unit id="problem.quota_exceeded_repository_crossing">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:250</note>
+        <note category="location">src/app/core/http/problem-messages.ts:254</note>
       </notes>
       <segment>
         <source>The upload would take the repository <ph id="0" equiv="name" disp="name"/> above its storage quota: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>. Delete content, or ask whoever configures the repository to raise the quota.</source>
@@ -2913,7 +2913,7 @@
     </unit>
     <unit id="problem.quota_exceeded_repository">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:251</note>
+        <note category="location">src/app/core/http/problem-messages.ts:255</note>
       </notes>
       <segment>
         <source>The storage quota of the repository <ph id="0" equiv="name" disp="name"/> is reached: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>, so the upload was refused. Delete content, or ask whoever configures the repository to raise the quota.</source>
@@ -2921,7 +2921,7 @@
     </unit>
     <unit id="problem.rate_limited">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:256</note>
+        <note category="location">src/app/core/http/problem-messages.ts:260</note>
       </notes>
       <segment>
         <source>Too many requests. Wait a moment and try again.</source>
@@ -2929,7 +2929,7 @@
     </unit>
     <unit id="problem.rate_limited_wait_one">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:257</note>
+        <note category="location">src/app/core/http/problem-messages.ts:261</note>
       </notes>
       <segment>
         <source>Too many requests. Try again in 1 second.</source>
@@ -2937,7 +2937,7 @@
     </unit>
     <unit id="problem.rate_limited_wait">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:258</note>
+        <note category="location">src/app/core/http/problem-messages.ts:262</note>
       </notes>
       <segment>
         <source>Too many requests. Try again in <ph id="0" equiv="seconds" disp="seconds"/> seconds.</source>
@@ -2945,7 +2945,7 @@
     </unit>
     <unit id="problem.fault">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:269</note>
+        <note category="location">src/app/core/http/problem-messages.ts:273</note>
       </notes>
       <segment>
         <source>Something went wrong in this page. Try again; if it fails again, report it with the details below.</source>
@@ -2953,7 +2953,7 @@
     </unit>
     <unit id="problem.unreadable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:272</note>
+        <note category="location">src/app/core/http/problem-messages.ts:276</note>
       </notes>
       <segment>
         <source>The server answered, but its answer could not be read.</source>
@@ -2961,7 +2961,7 @@
     </unit>
     <unit id="problem.network">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:276</note>
+        <note category="location">src/app/core/http/problem-messages.ts:280</note>
       </notes>
       <segment>
         <source>The server could not be reached. Check your connection and try again.</source>
@@ -2969,7 +2969,7 @@
     </unit>
     <unit id="problem.request_timeout">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:287</note>
+        <note category="location">src/app/core/http/problem-messages.ts:291</note>
       </notes>
       <segment>
         <source>The server waited too long for the request.</source>
@@ -2977,7 +2977,7 @@
     </unit>
     <unit id="problem.gateway">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:294</note>
+        <note category="location">src/app/core/http/problem-messages.ts:298</note>
       </notes>
       <segment>
         <source>The server did not answer through the gateway in front of it. It may be restarting or overloaded.</source>
@@ -2985,7 +2985,7 @@
     </unit>
     <unit id="problem.not_ready">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:297</note>
+        <note category="location">src/app/core/http/problem-messages.ts:301</note>
       </notes>
       <segment>
         <source>The server is not ready to answer. It may be starting or in maintenance.</source>
@@ -2993,7 +2993,7 @@
     </unit>
     <unit id="problem.server_failed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:299</note>
+        <note category="location">src/app/core/http/problem-messages.ts:303</note>
       </notes>
       <segment>
         <source>The server failed to answer this request.</source>
@@ -3001,7 +3001,7 @@
     </unit>
     <unit id="problem.refused">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:300</note>
+        <note category="location">src/app/core/http/problem-messages.ts:304</note>
       </notes>
       <segment>
         <source>The server refused this request.</source>
@@ -3009,7 +3009,7 @@
     </unit>
     <unit id="problem.unexpected">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:301</note>
+        <note category="location">src/app/core/http/problem-messages.ts:305</note>
       </notes>
       <segment>
         <source>The server gave an answer this page did not expect.</source>
@@ -28249,7 +28249,7 @@
     </unit>
     <unit id="pkg.deprecate.title-change-discontinued">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:46,47</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:47,48</note>
       </notes>
       <segment>
         <source>Change the replacement of <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/></pc></source>
@@ -28257,7 +28257,7 @@
     </unit>
     <unit id="pkg.deprecate.title-discontinued">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:49,50</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:50,51</note>
       </notes>
       <segment>
         <source>Discontinue <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/></pc></source>
@@ -28265,7 +28265,7 @@
     </unit>
     <unit id="pkg.deprecate.title-change-abandoned">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:54,55</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:55,56</note>
       </notes>
       <segment>
         <source>Change the abandonment of <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/></pc></source>
@@ -28273,7 +28273,7 @@
     </unit>
     <unit id="pkg.deprecate.title-abandoned">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:57,58</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:58,59</note>
       </notes>
       <segment>
         <source>Abandon <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/></pc></source>
@@ -28281,7 +28281,7 @@
     </unit>
     <unit id="pkg.deprecate.title-change-collection">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:62,63</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:63,64</note>
       </notes>
       <segment>
         <source>Change the deprecation of the collection <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/></pc></source>
@@ -28289,7 +28289,7 @@
     </unit>
     <unit id="pkg.deprecate.title-change">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:66,67</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:67,68</note>
       </notes>
       <segment>
         <source>Change the deprecation of <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc></source>
@@ -28297,7 +28297,7 @@
     </unit>
     <unit id="pkg.deprecate.title-collection">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:70,71</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:71,72</note>
       </notes>
       <segment>
         <source>Deprecate the collection <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/></pc></source>
@@ -28305,7 +28305,7 @@
     </unit>
     <unit id="pkg.deprecate.title">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:72,73</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:73,74</note>
       </notes>
       <segment>
         <source>Deprecate <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc></source>
@@ -28313,7 +28313,7 @@
     </unit>
     <unit id="pkg.deprecate.repository">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:79,81</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:80,82</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -28321,7 +28321,7 @@
     </unit>
     <unit id="pkg.deprecate.reasons">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:94,95</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:95,96</note>
       </notes>
       <segment>
         <source>Reason</source>
@@ -28329,8 +28329,8 @@
     </unit>
     <unit id="pkg.deprecate.alternate">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:123,125</note>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:134,135</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:125,127</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:137,138</note>
       </notes>
       <segment>
         <source>Use instead (optional)</source>
@@ -28338,7 +28338,7 @@
     </unit>
     <unit id="pkg.deprecate.alternate-hint">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:136,138</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:139,140</note>
       </notes>
       <segment>
         <source>The ID of the package to use in its place.</source>
@@ -28346,7 +28346,7 @@
     </unit>
     <unit id="pkg.deprecate.range">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:144,145</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:148,149</note>
       </notes>
       <segment>
         <source>Its versions</source>
@@ -28354,7 +28354,7 @@
     </unit>
     <unit id="pkg.deprecate.range-hint">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:146,148</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:150,151</note>
       </notes>
       <segment>
         <source>A NuGet range such as [3.0.0, ); empty for any.</source>
@@ -28362,7 +28362,7 @@
     </unit>
     <unit id="pkg.deprecate.cancel">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:156,157</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:161,162</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -28370,7 +28370,7 @@
     </unit>
     <unit id="pkg.deprecate.alternate-pub-hint">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:201</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:206</note>
       </notes>
       <segment>
         <source>The name of the package that replaces it.</source>
@@ -28378,7 +28378,7 @@
     </unit>
     <unit id="pkg.deprecate.alternate-composer-hint">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:202</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:207</note>
       </notes>
       <segment>
         <source>The name of the package to use in its place, vendor/package.</source>
@@ -28386,7 +28386,7 @@
     </unit>
     <unit id="pkg.deprecate.save-abandoned">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:251</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:266</note>
       </notes>
       <segment>
         <source>Save</source>
@@ -28394,7 +28394,7 @@
     </unit>
     <unit id="pkg.deprecate.save">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:254</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:269</note>
       </notes>
       <segment>
         <source>Save the deprecation</source>
@@ -28402,7 +28402,7 @@
     </unit>
     <unit id="pkg.deprecate.confirm">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:255</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:270</note>
       </notes>
       <segment>
         <source>Deprecate</source>
@@ -28410,7 +28410,7 @@
     </unit>
     <unit id="pkg.deprecate.effect-npm">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:258</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:273</note>
       </notes>
       <segment>
         <source>npm install prints the message as a warning, and a range installs another version where one is not deprecated.</source>
@@ -28418,7 +28418,7 @@
     </unit>
     <unit id="pkg.deprecate.effect-nuget">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:260</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:275</note>
       </notes>
       <segment>
         <source>Visual Studio and dotnet list package --deprecated show the reasons and the package to use instead. Restores go on as before.</source>
@@ -28426,7 +28426,7 @@
     </unit>
     <unit id="pkg.deprecate.effect-composer">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:262</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:277</note>
       </notes>
       <segment>
         <source>Every version of the package is marked abandoned. Composer warns at every install and names the package to use instead, and composer audit reports it.</source>
@@ -28434,7 +28434,7 @@
     </unit>
     <unit id="pkg.deprecate.effect-pub">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:264</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:279</note>
       </notes>
       <segment>
         <source>Every version of the package is marked discontinued. dart pub get says so and names the package to use instead; it installs the package as before.</source>
@@ -28442,7 +28442,7 @@
     </unit>
     <unit id="pkg.deprecate.effect-helm">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:266</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:281</note>
       </notes>
       <segment>
         <source>The repository&apos;s index marks the version deprecated, and Quader&apos;s pages show it. helm installs it as before and prints nothing.</source>
@@ -28450,7 +28450,7 @@
     </unit>
     <unit id="pkg.deprecate.effect-ansible">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:267</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:282</note>
       </notes>
       <segment>
         <source>Every version of the collection is marked deprecated. ansible-galaxy installs it as before and shows nothing.</source>
@@ -28458,7 +28458,7 @@
     </unit>
     <unit id="pkg.deprecate.message">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:269</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:284</note>
       </notes>
       <segment>
         <source>Message</source>
@@ -28466,7 +28466,7 @@
     </unit>
     <unit id="pkg.deprecate.message-optional">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:270</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:285</note>
       </notes>
       <segment>
         <source>Message (optional)</source>
@@ -28474,7 +28474,7 @@
     </unit>
     <unit id="pkg.deprecate.message-hint-npm">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:272</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:287</note>
       </notes>
       <segment>
         <source>Plain text, at most 1,024 characters.</source>
@@ -28482,7 +28482,7 @@
     </unit>
     <unit id="pkg.deprecate.message-hint-quader">
       <notes>
-        <note category="location">src/app/features/packages/deprecation-dialog.ts:273</note>
+        <note category="location">src/app/features/packages/deprecation-dialog.ts:288</note>
       </notes>
       <segment>
         <source>Plain text, shown on Quader&apos;s pages.</source>
@@ -28636,7 +28636,7 @@
     <unit id="pkg.col.package">
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:107</note>
-        <note category="location">src/app/features/search/search-results.ts:524</note>
+        <note category="location">src/app/features/search/search-results.ts:523</note>
         <note category="location">src/app/views/packages/package-table.ts:168</note>
       </notes>
       <segment>
@@ -28647,7 +28647,7 @@
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:108</note>
         <note category="location">src/app/features/projects/projects-home.ts:248</note>
-        <note category="location">src/app/features/search/search-results.ts:538</note>
+        <note category="location">src/app/features/search/search-results.ts:537</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -29693,6 +29693,14 @@
         <source> Add signature </source>
       </segment>
     </unit>
+    <unit id="sig.add.empty">
+      <notes>
+        <note category="location">src/app/features/packages/signature-add-dialog.ts:137</note>
+      </notes>
+      <segment>
+        <source>The file is empty. Choose the signature file that gpg wrote.</source>
+      </segment>
+    </unit>
     <unit id="vsx.block.extension">
       <notes>
         <note category="location">src/app/features/packages/vsx-block-act.ts:27,29</note>
@@ -29775,7 +29783,7 @@
     </unit>
     <unit id="pkg.yank.title-change-retracted">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:38,39</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:39,40</note>
       </notes>
       <segment>
         <source>Change the reason of the retraction of <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc></source>
@@ -29783,7 +29791,7 @@
     </unit>
     <unit id="pkg.yank.title-retract">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:40,41</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:41,42</note>
       </notes>
       <segment>
         <source>Retract <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc></source>
@@ -29791,7 +29799,7 @@
     </unit>
     <unit id="pkg.yank.title-change-retired">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:42,43</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:43,44</note>
       </notes>
       <segment>
         <source>Change the reason of the retirement of <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc></source>
@@ -29799,7 +29807,7 @@
     </unit>
     <unit id="pkg.yank.title-retire">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:44,45</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:45,46</note>
       </notes>
       <segment>
         <source>Retire <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc></source>
@@ -29807,7 +29815,7 @@
     </unit>
     <unit id="pkg.yank.title-change">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:46,47</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:47,48</note>
       </notes>
       <segment>
         <source>Change the reason of the yank of <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc></source>
@@ -29815,7 +29823,7 @@
     </unit>
     <unit id="pkg.yank.title">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:48,49</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:49,50</note>
       </notes>
       <segment>
         <source>Yank <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ data.version }}"/></pc></source>
@@ -29823,7 +29831,7 @@
     </unit>
     <unit id="pkg.yank.repository">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:55,56</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:56,57</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -29831,7 +29839,7 @@
     </unit>
     <unit id="pkg.yank.reason">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:69,71</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:70,72</note>
       </notes>
       <segment>
         <source>Reason (optional)</source>
@@ -29839,7 +29847,7 @@
     </unit>
     <unit id="pkg.yank.cancel">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:80,81</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:82,83</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -29847,7 +29855,7 @@
     </unit>
     <unit id="pkg.yank.effect-pub">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:113</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:115</note>
       </notes>
       <segment>
         <source>The version stays listed and downloadable. dart pub keeps it where a pubspec.lock names it; a new resolution avoids it.</source>
@@ -29855,7 +29863,7 @@
     </unit>
     <unit id="pkg.yank.effect-hex">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:115</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:117</note>
       </notes>
       <segment>
         <source>The version stays listed and is still installed. Mix warns of it with the reason, and mix hex.audit fails on it.</source>
@@ -29863,7 +29871,7 @@
     </unit>
     <unit id="pkg.yank.effect">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:116</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:118</note>
       </notes>
       <segment>
         <source>The version stays listed and downloadable. Installers take it only when a project asks for exactly this version, and show the reason.</source>
@@ -29871,7 +29879,7 @@
     </unit>
     <unit id="pkg.yank.reason-hint-quader">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:118</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:120</note>
       </notes>
       <segment>
         <source>Plain text, shown on Quader&apos;s pages, at most 512 characters.</source>
@@ -29879,7 +29887,7 @@
     </unit>
     <unit id="pkg.yank.reason-hint-hex">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:120</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:122</note>
       </notes>
       <segment>
         <source>Plain text; Mix shows the first 140 characters. Start with invalid:, security:, deprecated: or renamed: to give Hex&apos;s reason.</source>
@@ -29887,7 +29895,7 @@
     </unit>
     <unit id="pkg.yank.reason-hint">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:121</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:123</note>
       </notes>
       <segment>
         <source>Plain text, at most 512 characters.</source>
@@ -29895,7 +29903,7 @@
     </unit>
     <unit id="pkg.yank.reason-too-long">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:140</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:144</note>
       </notes>
       <segment>
         <source>The reason is longer than 512 characters.</source>
@@ -29903,7 +29911,7 @@
     </unit>
     <unit id="pkg.yank.save">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:142</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:146</note>
       </notes>
       <segment>
         <source>Save the reason</source>
@@ -29911,7 +29919,7 @@
     </unit>
     <unit id="pkg.yank.confirm-retract">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:144</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:148</note>
       </notes>
       <segment>
         <source>Retract</source>
@@ -29919,7 +29927,7 @@
     </unit>
     <unit id="pkg.yank.confirm-retire">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:146</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:150</note>
       </notes>
       <segment>
         <source>Retire</source>
@@ -29927,7 +29935,7 @@
     </unit>
     <unit id="pkg.yank.confirm">
       <notes>
-        <note category="location">src/app/features/packages/yank-dialog.ts:147</note>
+        <note category="location">src/app/features/packages/yank-dialog.ts:151</note>
       </notes>
       <segment>
         <source>Yank</source>
@@ -35071,7 +35079,7 @@
     <unit id="projects-home.col.description">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:250</note>
-        <note category="location">src/app/features/search/search-results.ts:539</note>
+        <note category="location">src/app/features/search/search-results.ts:538</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -35081,7 +35089,7 @@
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:252</note>
         <note category="location">src/app/features/repositories/repository-class.ts:28</note>
-        <note category="location">src/app/features/search/search-results.ts:540</note>
+        <note category="location">src/app/features/search/search-results.ts:539</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:513</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:539</note>
       </notes>
@@ -35092,7 +35100,7 @@
     <unit id="projects.col.role">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:255</note>
-        <note category="location">src/app/features/search/search-results.ts:543</note>
+        <note category="location">src/app/features/search/search-results.ts:542</note>
       </notes>
       <segment>
         <source>Your role</source>
@@ -35101,7 +35109,7 @@
     <unit id="projects.help.role">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:256</note>
-        <note category="location">src/app/features/search/search-results.ts:544</note>
+        <note category="location">src/app/features/search/search-results.ts:543</note>
       </notes>
       <segment>
         <source>Your role in the project; a dash when you see it through a system role and are no member.</source>
@@ -35118,7 +35126,7 @@
     <unit id="projects.col.repositories">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:260</note>
-        <note category="location">src/app/features/search/search-results.ts:547</note>
+        <note category="location">src/app/features/search/search-results.ts:546</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -35127,7 +35135,7 @@
     <unit id="projects.col.members">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:261</note>
-        <note category="location">src/app/features/search/search-results.ts:548</note>
+        <note category="location">src/app/features/search/search-results.ts:547</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -60008,7 +60016,7 @@
       <notes>
         <note category="location">src/app/features/search/search-files.ts:318</note>
         <note category="location">src/app/features/search/search-model.ts:240</note>
-        <note category="location">src/app/features/search/search-results.ts:476</note>
+        <note category="location">src/app/features/search/search-results.ts:475</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -60111,7 +60119,7 @@
     <unit id="search.results.none">
       <notes>
         <note category="location">src/app/features/search/search-files.ts:389</note>
-        <note category="location">src/app/features/search/search-results.ts:486</note>
+        <note category="location">src/app/features/search/search-results.ts:485</note>
       </notes>
       <segment>
         <source>Nothing you may read matches “<ph id="0" equiv="text" disp="this.term()"/>”.</source>
@@ -60208,7 +60216,7 @@
     <unit id="search.group.repositories">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:238</note>
-        <note category="location">src/app/features/search/search-results.ts:474</note>
+        <note category="location">src/app/features/search/search-results.ts:473</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -60217,7 +60225,7 @@
     <unit id="search.group.packages">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:239</note>
-        <note category="location">src/app/features/search/search-results.ts:475</note>
+        <note category="location">src/app/features/search/search-results.ts:474</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -60226,7 +60234,7 @@
     <unit id="search.group.projects">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:241</note>
-        <note category="location">src/app/features/search/search-results.ts:477</note>
+        <note category="location">src/app/features/search/search-results.ts:476</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -60235,7 +60243,7 @@
     <unit id="search.group.documentation">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:242</note>
-        <note category="location">src/app/features/search/search-results.ts:478</note>
+        <note category="location">src/app/features/search/search-results.ts:477</note>
       </notes>
       <segment>
         <source>Documentation</source>
@@ -60315,7 +60323,7 @@
     </unit>
     <unit id="search.documentation.refused">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:464</note>
+        <note category="location">src/app/features/search/search-results.ts:463</note>
       </notes>
       <segment>
         <source>The documentation cannot be searched for this text: it is too long, or it matches the documentation of too many collections. Type a shorter or more specific text.</source>
@@ -60323,7 +60331,7 @@
     </unit>
     <unit id="search.results.description">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:481</note>
+        <note category="location">src/app/features/search/search-results.ts:480</note>
       </notes>
       <segment>
         <source>What you may read that matches “<ph id="0" equiv="text" disp="this.term()"/>”.</source>
@@ -60331,7 +60339,7 @@
     </unit>
     <unit id="search.results.too-short">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:485</note>
+        <note category="location">src/app/features/search/search-results.ts:484</note>
       </notes>
       <segment>
         <source>Type at least two characters.</source>
@@ -60339,7 +60347,7 @@
     </unit>
     <unit id="search.col.entry">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:532</note>
+        <note category="location">src/app/features/search/search-results.ts:531</note>
       </notes>
       <segment>
         <source>Entry</source>
@@ -60347,7 +60355,7 @@
     </unit>
     <unit id="search.col.collection">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:533</note>
+        <note category="location">src/app/features/search/search-results.ts:532</note>
       </notes>
       <segment>
         <source>Collection</source>
@@ -88342,9 +88350,25 @@
         <source>Choose another image: this one is damaged.</source>
       </segment>
     </unit>
-    <unit id="field.reason.refused">
+    <unit id="field.reason.too-broad">
       <notes>
         <note category="location">src/app/shared/field-words.ts:113</note>
+      </notes>
+      <segment>
+        <source>Narrow this down: it matches more than one request reads.</source>
+      </segment>
+    </unit>
+    <unit id="field.reason.itself">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:114</note>
+      </notes>
+      <segment>
+        <source>Choose another one: this is the one you are changing.</source>
+      </segment>
+    </unit>
+    <unit id="field.reason.refused">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:115</note>
       </notes>
       <segment>
         <source>This entry was refused.</source>
@@ -88352,7 +88376,7 @@
     </unit>
     <unit id="signing.check.malformed">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:114</note>
+        <note category="location">src/app/shared/field-words.ts:116</note>
       </notes>
       <segment>
         <source>This is not PEM, or a certificate in it does not parse.</source>
@@ -88360,7 +88384,7 @@
     </unit>
     <unit id="signing.check.chain_bounds">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:115</note>
+        <note category="location">src/app/shared/field-words.ts:117</note>
       </notes>
       <segment>
         <source>The chain is too large: it holds at most 8 certificates of 16 KiB each.</source>
@@ -88368,7 +88392,7 @@
     </unit>
     <unit id="signing.check.key_type">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:116</note>
+        <note category="location">src/app/shared/field-words.ts:118</note>
       </notes>
       <segment>
         <source>The key is of another type: a signing key is ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096 bits.</source>
@@ -88376,7 +88400,7 @@
     </unit>
     <unit id="signing.check.key_mismatch">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:117</note>
+        <note category="location">src/app/shared/field-words.ts:119</note>
       </notes>
       <segment>
         <source>The certificate is not for this key.</source>
@@ -88384,7 +88408,7 @@
     </unit>
     <unit id="signing.check.leaf_is_ca">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:118</note>
+        <note category="location">src/app/shared/field-words.ts:120</note>
       </notes>
       <segment>
         <source>The first certificate is a CA certificate. Put Quader&apos;s own certificate first, then its intermediates.</source>
@@ -88392,7 +88416,7 @@
     </unit>
     <unit id="signing.check.key_usage">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:119</note>
+        <note category="location">src/app/shared/field-words.ts:121</note>
       </notes>
       <segment>
         <source>The certificate&apos;s key usage lacks digitalSignature.</source>
@@ -88400,7 +88424,7 @@
     </unit>
     <unit id="signing.check.code_signing">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:120</note>
+        <note category="location">src/app/shared/field-words.ts:122</note>
       </notes>
       <segment>
         <source>The certificate is not for code signing: ask the CA for the extended key usage codeSigning.</source>
@@ -88408,7 +88432,7 @@
     </unit>
     <unit id="signing.check.alternative_name">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:121</note>
+        <note category="location">src/app/shared/field-words.ts:123</note>
       </notes>
       <segment>
         <source>The certificate names no URI or e-mail address among its alternative names.</source>
@@ -88416,7 +88440,7 @@
     </unit>
     <unit id="signing.check.validity">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:122</note>
+        <note category="location">src/app/shared/field-words.ts:124</note>
       </notes>
       <segment>
         <source>The certificate is not valid now.</source>
@@ -88424,7 +88448,7 @@
     </unit>
     <unit id="signing.check.remaining_validity">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:123</note>
+        <note category="location">src/app/shared/field-words.ts:125</note>
       </notes>
       <segment>
         <source>The certificate ends in less than 24 hours.</source>
@@ -88432,7 +88456,7 @@
     </unit>
     <unit id="signing.check.chain_root">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:124</note>
+        <note category="location">src/app/shared/field-words.ts:126</note>
       </notes>
       <segment>
         <source>The chain does not end in a self-signed root. Add the root certificate last, or in the field for the root.</source>
@@ -88440,7 +88464,7 @@
     </unit>
     <unit id="signing.check.chain_build">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:125</note>
+        <note category="location">src/app/shared/field-words.ts:127</note>
       </notes>
       <segment>
         <source>The chain does not lead from the certificate to its root for code signing.</source>
@@ -88448,7 +88472,7 @@
     </unit>
     <unit id="field.required">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:151</note>
+        <note category="location">src/app/shared/field-words.ts:153</note>
       </notes>
       <segment>
         <source>Fill in this field.</source>
@@ -88456,7 +88480,7 @@
     </unit>
     <unit id="field.duplicate">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:153</note>
+        <note category="location">src/app/shared/field-words.ts:155</note>
       </notes>
       <segment>
         <source>This value is there already. Remove the second one.</source>
@@ -88464,7 +88488,7 @@
     </unit>
     <unit id="field.not-one-of.offered">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:168</note>
+        <note category="location">src/app/shared/field-words.ts:170</note>
       </notes>
       <segment>
         <source>Choose one of the values offered.</source>
@@ -88472,7 +88496,7 @@
     </unit>
     <unit id="field.not-one-of">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:171</note>
+        <note category="location">src/app/shared/field-words.ts:173</note>
       </notes>
       <segment>
         <source>Choose one of these values: <ph id="0" equiv="values" disp="values"/>.</source>
@@ -88480,7 +88504,7 @@
     </unit>
     <unit id="field.range.number">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:182</note>
+        <note category="location">src/app/shared/field-words.ts:184</note>
       </notes>
       <segment>
         <source>Enter a number from <ph id="0" equiv="min" disp="lo"/> to <ph id="1" equiv="max" disp="hi"/>.</source>
@@ -88488,7 +88512,7 @@
     </unit>
     <unit id="field.range.number-most">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:183</note>
+        <note category="location">src/app/shared/field-words.ts:185</note>
       </notes>
       <segment>
         <source>Enter a number of at most <ph id="0" equiv="max" disp="hi"/>.</source>
@@ -88496,7 +88520,7 @@
     </unit>
     <unit id="field.range.number-least">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:184</note>
+        <note category="location">src/app/shared/field-words.ts:186</note>
       </notes>
       <segment>
         <source>Enter a number of at least <ph id="0" equiv="min" disp="lo"/>.</source>
@@ -88504,7 +88528,7 @@
     </unit>
     <unit id="field.range.between">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:191</note>
+        <note category="location">src/app/shared/field-words.ts:193</note>
       </notes>
       <segment>
         <source>Enter <ph id="0" equiv="min" disp="lo"/> to <ph id="1" equiv="max" disp="hi"/>.</source>
@@ -88512,7 +88536,7 @@
     </unit>
     <unit id="field.range.most">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:195</note>
+        <note category="location">src/app/shared/field-words.ts:197</note>
       </notes>
       <segment>
         <source>Enter at most <ph id="0" equiv="max" disp="hi"/>.</source>
@@ -88520,7 +88544,7 @@
     </unit>
     <unit id="field.range.least">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:198</note>
+        <note category="location">src/app/shared/field-words.ts:200</note>
       </notes>
       <segment>
         <source>Enter at least <ph id="0" equiv="min" disp="lo"/>.</source>
@@ -88528,7 +88552,7 @@
     </unit>
     <unit id="field.unit.character">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:213</note>
+        <note category="location">src/app/shared/field-words.ts:215</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> character</source>
@@ -88536,7 +88560,7 @@
     </unit>
     <unit id="field.unit.characters">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:213</note>
+        <note category="location">src/app/shared/field-words.ts:215</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> characters</source>
@@ -88544,7 +88568,7 @@
     </unit>
     <unit id="field.unit.entry">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:218</note>
+        <note category="location">src/app/shared/field-words.ts:220</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> entry</source>
@@ -88552,7 +88576,7 @@
     </unit>
     <unit id="field.unit.entries">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:218</note>
+        <note category="location">src/app/shared/field-words.ts:220</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> entries</source>
@@ -88560,7 +88584,7 @@
     </unit>
     <unit id="field.unit.second">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:223</note>
+        <note category="location">src/app/shared/field-words.ts:225</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> second</source>
@@ -88568,7 +88592,7 @@
     </unit>
     <unit id="field.unit.seconds">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:223</note>
+        <note category="location">src/app/shared/field-words.ts:225</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> seconds</source>
@@ -88576,7 +88600,7 @@
     </unit>
     <unit id="field.unit.hour">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:227</note>
+        <note category="location">src/app/shared/field-words.ts:229</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> hour</source>
@@ -88584,7 +88608,7 @@
     </unit>
     <unit id="field.unit.hours">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:227</note>
+        <note category="location">src/app/shared/field-words.ts:229</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> hours</source>
@@ -88592,7 +88616,7 @@
     </unit>
     <unit id="field.unit.day">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:231</note>
+        <note category="location">src/app/shared/field-words.ts:233</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> day</source>
@@ -88600,7 +88624,7 @@
     </unit>
     <unit id="field.unit.days">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:231</note>
+        <note category="location">src/app/shared/field-words.ts:233</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> days</source>

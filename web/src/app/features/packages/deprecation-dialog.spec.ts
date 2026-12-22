@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { PackagesApi } from '../../api/packages-api';
+import { ApiError } from '../../api/problem';
 import { provideFakeApis } from '../../api/testing/fakes';
 import { FakePackagesApi } from '../../api/testing/fakes-packages';
 import { DIALOG_DATA, DialogRef } from '../../shared/ui/dialog';
@@ -37,6 +38,38 @@ describe('Deprecate a Helm chart version (R-HELM-012)', () => {
     expect(sent).toHaveBeenCalledWith('web/charts', 'gateway', { version: '1.3.0' });
     expect(close).toHaveBeenCalled();
     await expectAccessible(root);
+  });
+});
+
+describe('A refused member of the deprecation (R-UI-044)', () => {
+  it('R-API-085 R-UI-044 the replacement the server refuses is said at its field; a member without a field stays in the notice', async () => {
+    await TestBed.configureTestingModule({
+      imports: [DeprecationDialog],
+      providers: [
+        provideRouter([{ path: '**', children: [] }]),
+        ...provideFakeApis(),
+        {
+          provide: DIALOG_DATA,
+          useValue: { format: 'composer', name: 'acme/billing', version: '1.3.0', repositories: ['web/php'], current: null } satisfies DeprecationDialogData,
+        },
+        { provide: DialogRef, useValue: { close: vi.fn() } },
+      ],
+    }).compileComponents();
+    const api = TestBed.inject(PackagesApi) as FakePackagesApi;
+    const fixture = TestBed.createComponent(DeprecationDialog);
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    const refuse = async (pointer: string, reason: 'itself' | 'not_for_kind'): Promise<void> => {
+      api.deprecationFailure = new ApiError(422, { code: 'validation_failed', errors: [{ pointer, code: 'invalid_value', reason, detail: 'x' }] }, 'req-1');
+      [...root.querySelectorAll<HTMLButtonElement>('.dialog-actions button')].at(-1)!.click();
+      await settle(fixture);
+    };
+    await refuse('/alternatePackage/name', 'itself');
+    expect(text(root.querySelector('quader-text-field .field-error')!)).toContain('Choose another one: this is the one you are changing.');
+    expect(root.querySelector('quader-error-notice')).toBeNull();
+    await refuse('/message', 'not_for_kind');
+    expect(root.querySelector('quader-text-field .field-error')).toBeNull();
+    expect(root.querySelector('quader-error-notice')).not.toBeNull();
   });
 });
 

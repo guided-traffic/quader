@@ -33,7 +33,7 @@ async function open(data: Partial<YankDialogData> = {}) {
   const reason = async (value: string) => {
     const area = root.querySelector<HTMLTextAreaElement>('textarea')!;
     area.value = value;
-    area.dispatchEvent(new Event('input'));
+    area.dispatchEvent(new Event('input', { bubbles: true }));
     area.dispatchEvent(new Event('blur'));
     await settle(fixture);
   };
@@ -108,9 +108,22 @@ describe('The dialog of a yank (R-API-085)', () => {
     expect(d.fake.yankCalls).toEqual(['set web/npm-release @team-a/ui@1.4.0 new']);
   });
 
+  it('R-API-085 R-UI-044 a reason the server refuses is said at the field, until it changes; no notice repeats it', async () => {
+    const d = await open();
+    await d.reason('x');
+    d.fake.yankFailure = new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/reason', code: 'out_of_range', max: 512, unit: 'characters', detail: 'The reason is longer than 512 characters.' }] }, 'req-1');
+    d.confirm().click();
+    await settle(d.fixture);
+    expect(text(d.root.querySelector('quader-text-field .field-error')!)).toContain('512');
+    expect(d.root.querySelector('quader-error-notice')).toBeNull();
+    expect(d.closed).toEqual([]);
+    await d.reason('shorter');
+    expect(d.root.querySelector('quader-text-field .field-error')).toBeNull();
+  });
+
   it('R-API-085 a refusal of the server is shown in the dialog, whole, and the dialog stays open', async () => {
     const d = await open();
-    d.fake.yankFailure = new ApiError(409, { code: 'not_applicable', detail: 'The format npm has no yank its clients read.' }, 'req-1');
+    d.fake.yankFailure = new ApiError(422, { code: 'not_applicable', detail: 'The format npm has no yank its clients read.' }, 'req-1');
     d.confirm().click();
     await settle(d.fixture);
     expect(text(d.root)).toContain('The format npm has no yank its clients read.');

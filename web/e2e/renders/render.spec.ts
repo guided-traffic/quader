@@ -399,13 +399,13 @@ function slug(text: string): string {
  * documentation directory names (`GET /api/v1/packages/lookup` with exactly the parameters `format=deb` and `name`, R-DEB-039), and a
  * name the reader may not read answers 404, which leaves it text. A version's dependencies are one read of the package list, which
  * answers 200 (R-UI-221). A repository's page asks `GET …/index` and `GET …/reindex` whether the repository keeps an index of its own,
- * and a refusal, `400` or `405 not_applicable`, is the answer that it does not (Q-REPO-682, Q-UI-2407). Nothing wider: another status of
+ * and a refusal, `422 not_applicable`, is the answer that it does not (Q-REPO-682, Q-UI-2407). Nothing wider: another status of
  * those calls, another parameter, and a 4xx of any other call still fail the screen.
  */
 const NORMAL_ANSWERS: readonly RegExp[] = [
   /^GET \/api\/v1\/packages\/lookup\?format=deb&name=[^&\s]+ answered 404$/,
-  /^GET \/api\/v1\/projects\/[^/\s?]+\/repositories\/[^/\s?]+\/index answered 400$/,
-  /^GET \/api\/v1\/projects\/[^/\s?]+\/repositories\/[^/\s?]+\/reindex answered 40[05]$/,
+  /^GET \/api\/v1\/projects\/[^/\s?]+\/repositories\/[^/\s?]+\/index answered 422$/,
+  /^GET \/api\/v1\/projects\/[^/\s?]+\/repositories\/[^/\s?]+\/reindex answered 422$/,
 ];
 
 /**

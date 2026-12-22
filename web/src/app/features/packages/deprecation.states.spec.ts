@@ -7,7 +7,7 @@ import { DeprecationDialog, DeprecationDialogData } from './deprecation-dialog';
 /**
  * The dialog of **Deprecate version** and **Deprecate collection** (R-API-085, Q-UI-1301), as the version's head opens it
  * (package-version.ts `openDeprecation`, width 40 rem): NuGet's with its reasons, a long message, the package to use instead and two
- * repositories to choose from; its refusal by the server, whole; and an Ansible collection's, whose message Quader's pages alone show.
+ * repositories to choose from; its refusal by the server at the field it names; and an Ansible collection's, whose message Quader's pages alone show.
  */
 const nuget: DeprecationDialogData = {
   format: 'nuget',
@@ -31,6 +31,14 @@ const refusal = new ApiError(
     status: 422,
     detail: 'The range [2.0,1.0] of the alternate package is no NuGet version range.',
     requestId: REQUEST_ID,
+    errors: [
+      {
+        pointer: '/alternatePackage/range',
+        code: 'invalid_value',
+        reason: 'version_range',
+        detail: 'The range [2.0,1.0] of the alternate package is no NuGet version range.',
+      },
+    ],
   },
   REQUEST_ID,
 );
@@ -40,11 +48,13 @@ describe('the dialog of a deprecation in a browser (R-API-085, R-UI-042, R-UI-17
     await expectState('deprecation-dialog-nuget', () => openDialog(DeprecationDialog, { width: '40rem', data: nuget }));
   });
 
-  it('its refusal by the server, whole, under the fields', async () => {
+  it('its refusal by the server, at the field of the range', async () => {
     await expectState('deprecation-dialog-refused', async () => {
       const { panel, get } = await openDialog(DeprecationDialog, { width: '40rem', data: { ...nuget, current: null } });
       failNext(get(PackagesApi), 'setDeprecation', refusal);
       await fill(panel, 'Message', 'Moved.');
+      await fill(panel, 'Use instead (optional)', 'Acme.Logging.Abstractions');
+      await fill(panel, 'Its versions', '[2.0,1.0]');
       await click(panel, 'Deprecate');
     });
   });

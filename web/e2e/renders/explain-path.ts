@@ -3,7 +3,7 @@ import { problem } from './answer';
 
 /**
  * **Explain a path** of the virtual npm repository npm (R-UI-022, R-REPO-019, Q-UI-2409), answered by the server: a path that names
- * nothing a member stores (the search), refused 400 not_applicable in the screen's own sentence without Retry; then a package's
+ * nothing a member stores (the search), refused 422 not_applicable in the screen's own sentence without Retry; then a package's
  * document, explained member by member; then a version's document, which is read as the package's, named under the path (Q-UI-2410).
  */
 export async function* explainPath(page: Page): AsyncGenerator<string> {
@@ -28,7 +28,7 @@ export async function* explainPath(page: Page): AsyncGenerator<string> {
 }
 
 /**
- * The documentation search refused (R-ANS-058, Q-UI-2410): a text that matches the documentation of too many collections, answered 400
+ * The documentation search refused (R-ANS-058, Q-UI-2410): a text that matches the documentation of too many collections, answered 422
  * in the browser as the server answers it, said in the tab's own sentence without Retry.
  */
 export async function* documentationRefused(page: Page): AsyncGenerator<string> {
@@ -37,10 +37,18 @@ export async function* documentationRefused(page: Page): AsyncGenerator<string> 
     (route) =>
       problem(route, {
         type: 'about:blank',
-        title: 'Bad Request',
-        status: 400,
-        code: 'malformed_request',
+        title: 'Unprocessable Content',
+        status: 422,
+        code: 'validation_failed',
         detail: 'The search text matches the documentation of more collections than one request decides; type more of it.',
+        errors: [
+          {
+            pointer: 'q',
+            code: 'invalid_value',
+            reason: 'too_broad',
+            detail: 'matches the documentation of more collections than one request decides; type more of it',
+          },
+        ],
       }),
   );
   await page.reload();

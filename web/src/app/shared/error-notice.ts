@@ -43,9 +43,9 @@ import { TechnicalDetails } from './technical-details';
 const RETRY_WRITE = new Set([0, 502, 503, 504]);
 
 /**
- * The refusals of what was asked, which the same request gets again however often it is sent: a request that is malformed or names
- * nothing the operation applies to (400, `invalid_path`, `not_applicable`), a method or a media type the operation does not take (405,
- * 406, 415), a request too large or too long (413, 414), a field problem (422). A 403, a 404 or a 409 may change with what another
+ * The refusals of what was asked, which the same request gets again however often it is sent: a request that cannot be read (400), a
+ * method or a media type the operation does not take (405, 406, 415), a request too large or too long (413, 414), a value that is refused
+ * or an operation that does not apply to the repository (422). A 403, a 404 or a 409 may change with what another
  * person does meanwhile, and stay offered again.
  */
 const REFUSED_AS_ASKED = new Set([400, 405, 406, 413, 414, 415, 422]);

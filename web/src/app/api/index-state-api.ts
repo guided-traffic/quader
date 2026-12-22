@@ -22,7 +22,7 @@ export abstract class IndexStateApi {
   /** `POST …/reindex`: a full build of every unit; the job that was queued. */
   abstract reindex(ref: string, idempotencyKey: string): Promise<JobReference>;
   /**
-   * `GET …/reindex` (R-REPO-016): the newest job of the format's index builds, or null. It answers `400` or `405 not_applicable` where
+   * `GET …/reindex` (R-REPO-016): the newest job of the format's index builds, or null. It answers `422 not_applicable` where
    * the repository has no index of its own to rebuild, which is how the panel learns whether to offer the rebuild (Q-UI-2405).
    */
   abstract latestReindex(ref: string): Promise<Job | null>;

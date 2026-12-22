@@ -99,7 +99,7 @@ export async function* failureStates(page: Page): AsyncGenerator<string> {
   await answerWith(
     page,
     isRepository,
-    problem(400, 'Bad Request', 'validation_failed', 'The request has invalid fields.', {
+    problem(422, 'Unprocessable Content', 'validation_failed', 'The request has invalid fields.', {
       errors: [{ pointer: '/fields/2', code: 'invalid_value', reason: 'refused', problem: 'unknown_field', detail: 'the field upstreamCredentials is not readable by this caller' }],
     }),
   );
@@ -118,7 +118,7 @@ export async function* failureStates(page: Page): AsyncGenerator<string> {
 /** The answers of the walk: the failures are what it renders. */
 export const failureExpected = [
   {
-    match: new RegExp(`^GET (/api/v1/auth/whoami|${repository}) answered (400|429|500|502|503)$`),
+    match: new RegExp(`^GET (/api/v1/auth/whoami|${repository}) answered (422|429|500|502|503)$`),
     why: 'the walk answers the session and the repository with each failure to render the notice',
   },
 ];

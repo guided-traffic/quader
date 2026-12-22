@@ -12400,8 +12400,9 @@ the toast's **Details** in [failure-dialog.ts](../../web/src/app/shared/failure-
   every failed read (GET, HEAD) and for a write that got no answer, a gateway's or a starting server's (0, 502, 503, 504), where the
   screen binds `(retry)`; never for a refusal of the request as it was asked (400, 405, 406, 413, 414, 415, 422), which the same request
   gets again ([Q-UI-2409](#q-ui-2409--a-refusal-of-the-request-as-it-was-asked-offers-no-retry)); there the sentence says what the
-  person can change, the screen's own where it knows more, a read's for `malformed_request`
-  ([Q-UI-2410](#q-ui-2410--what-the-explanation-read-and-a-refused-reads-own-sentence)). A failed read whose failure may pass (0, 408, 429, 5xx, an unreadable answer) reads its view again by itself
+  person can change, the screen's own where it knows more, a read's for `malformed_request` and `validation_failed`
+  ([Q-UI-2410](#q-ui-2410--what-the-explanation-read-and-a-refused-reads-own-sentence),
+  [Q-UI-2585](#q-ui-2585--a-read-refused-for-a-value-has-the-sentence-of-one-that-cannot-be-read)). A failed read whose failure may pass (0, 408, 429, 5xx, an unreadable answer) reads its view again by itself
   while the window is seen: after 3 s, then twice as long after each further failure of the call, up to 5 minutes (R-UI-213's back-off),
   never before Retry-After; at once when the window is seen again; never while it is hidden. The notice says when it tries ("This page
   tries again by itself in 6 seconds.") and stays in place while it does, on every screen: a failed read's failure is cleared by the
@@ -47364,3 +47365,45 @@ check found, the entry whether an anchor knows the signer. Read together they co
 
 **Choice:** (a). An entry keeps the trust's badge where an anchor knows the signer or an administrator blocked it, and this installation's own
 signature keeps its words. **Applied in the spec:** R-SIG-009, R-SIG-035, [formats/vsx.md](formats/vsx.md).
+
+### Q-UI-2585 · A read refused for a value has the sentence of one that cannot be read
+
+Status: **Decided by the development agent on 2026-12-22** in building package STATUS-RULES — selected from the options below; it stands
+until the owner objects. Built: `refusedRead` and `not_applicable` of
+[problem-messages.ts](../../web/src/app/core/http/problem-messages.ts), `documentationRefusal` of
+[search-results.ts](../../web/src/app/features/search/search-results.ts), `filterRequired` of
+[search-files.ts](../../web/src/app/features/search/search-files.ts). Tests: `problem-messages.spec.ts`, `search-results.spec.ts`,
+`search-files.spec.ts`, `audit-log.spec.ts` (web unit).
+
+Context: since [Q-ARCH-1518](architecture.md#q-arch-1518--a-refusal-has-the-status-of-its-kind) a filter the server refuses
+(`?outcome=maybe`) answers `422 validation_failed`, whose sentence speaks of a form ("Some entries are not valid."). And since
+[Q-ARCH-1519](architecture.md#q-arch-1519--an-operation-that-does-not-apply-to-a-repository-is-422-not_applicable) `not_applicable` is an
+operation's alone, while its sentence named "this setting".
+
+| Option | For | Against |
+|---|---|---|
+| (a) A read has one sentence for both codes: a value of the address or a filter is not taken, and the server's message names it; `not_applicable` reads "This does not apply to a repository of this class or format." (chosen) | A list without a form never speaks of entries; the reader corrects the same thing in both cases | None found |
+| (b) The refused parameter in the page's words, by its entry | Names the filter | Each list needs a word for each of its parameters; a filter the page offers is never refused, only an address typed by hand |
+
+**Choice:** (a). **Applied in the spec:** R-UI-216; the table of
+[Q-UI-2410](#q-ui-2410--what-the-explanation-read-and-a-refused-reads-own-sentence) keeps the statuses of its time.
+
+### Q-UI-2586 · The dialogs of a deprecation, a yank and a signature say a refused member at its field
+
+Status: **Decided by the development agent on 2026-12-22** in building package STATUS-RULES — selected from the options below; it stands
+until the owner objects. Built: [deprecation-dialog.ts](../../web/src/app/features/packages/deprecation-dialog.ts),
+[yank-dialog.ts](../../web/src/app/features/packages/yank-dialog.ts),
+[signature-add-dialog.ts](../../web/src/app/features/packages/signature-add-dialog.ts). Tests: `deprecation-dialog.spec.ts`,
+`yank-dialog.spec.ts` (web unit).
+
+Context: the server refused a replacement, a range, a message or a reason without naming it, so the dialogs showed a notice alone. Since
+Q-ARCH-1518 every such refusal has its entry; the notice would say "Some entries are not valid." and leave the entry in its details.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The fields take the answer and their pointer ([Q-UI-2562](#q-ui-2562--a-shared-field-is-given-the-answer-and-its-pointer)); the notice stands only for what no field says (chosen) | What every other form does | None found |
+| (b) The notice lists the entries | One change for every form | Says the problem away from the field, against R-UI-044 |
+
+**Choice:** (a). A signature's file has no text field, so its notice says that the file is empty. The rotation of a token closes its
+dialog before it asks and checks the overlap itself, so a refusal there stays in the list's notice. **Applied in the spec:** none;
+R-UI-044 asks for it.

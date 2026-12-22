@@ -65,11 +65,11 @@ export class FakeIndexStateApi extends IndexStateApi {
   calls: string[] = [];
   /** The job a reindex queues; a failure to set instead answers 409 `reindex_running`. */
   reindexJob: JobReference | null = null;
-  /** What `GET …/reindex` throws for a repository without an index of its own to rebuild (400 `not_applicable`); null answers `latest`. */
+  /** What `GET …/reindex` throws for a repository without an index of its own to rebuild (422 `not_applicable`); null answers `latest`. */
   reindexRefusal: ApiError | null = null;
   /** The newest job of the reindex kind `GET …/reindex` answers; a reindex the fake queues becomes it. */
   latest: Job | null = null;
-  /** What `GET …/index` throws, every time, for a repository that keeps no index of its own (400 `not_applicable`). */
+  /** What `GET …/index` throws, every time, for a repository that keeps no index of its own (422 `not_applicable`). */
   stateRefusal: ApiError | null = null;
 
   private enter(call: string): void {

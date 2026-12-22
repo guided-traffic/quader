@@ -6627,7 +6627,7 @@ export const screens: readonly Screen[] = [
     kinds: ['plain'],
     walk: documentationRefused,
     de: true,
-    expected: [{ match: /^GET \/api\/v1\/search\/documentation\?\S* answered 400$/, why: 'the refusal of a text too broad, the state the walk renders' }],
+    expected: [{ match: /^GET \/api\/v1\/search\/documentation\?\S* answered 422$/, why: 'the refusal of a text too broad, the state the walk renders' }],
     notices: [{ match: /./, why: 'the refusal of a text too broad, the state the walk renders' }],
   },
   // The file search (R-UI-015): the tab Files for a text with a hit on every rung of the ladder and its drawer; every copy of one
@@ -8195,7 +8195,7 @@ export const screens: readonly Screen[] = [
     kinds: admins,
     walk: explainPath,
     de: true,
-    expected: [{ match: /^GET \/api\/v1\/projects\/[^/]+\/repositories\/npm\/resolution\?\S* answered 400$/, why: 'the refusal of the search, the state the walk renders' }],
+    expected: [{ match: /^GET \/api\/v1\/projects\/[^/]+\/repositories\/npm\/resolution\?\S* answered 422$/, why: 'the refusal of the search, the state the walk renders' }],
     notices: [{ match: /./, why: 'the refusal of a path that names nothing a member stores, the state the walk renders' }],
   },
   { id: 'repository-settings-generic', path: `${P}/repositories/assets/settings`, kinds: owners, walk: allSections },
@@ -8581,13 +8581,13 @@ export const screens: readonly Screen[] = [
   // browser: the day, the month, the search open, a steady month and a burst; then (-chips) a token, an address, a person and a /24 at
   // 30 days and a token and a /24 at 24 hours. Two screens, which the parts of the renders take apart (run 47509819494). Under the admin
   // area as the administrator and under Security audit as the auditor, the same screen.
-  // A filter of the address the server does not take (R-UI-216, Q-UI-2410): its 400 in the sentence of a read refused as malformed.
+  // A filter of the address the server does not take (R-UI-216, Q-UI-2585): its 422 in the sentence of a refused read.
   {
     id: 'admin-audit-unknown-filter',
     path: '/ui/admin/audit?outcome=maybe',
     kinds: ['admin'],
     de: true,
-    expected: [{ match: /^GET \/api\/v1\/audit\/(rows|timeline)\?\S* answered 400$/, why: 'the refusal of the unknown outcome, the state the screen renders' }],
+    expected: [{ match: /^GET \/api\/v1\/audit\/(rows|timeline)\?\S* answered 422$/, why: 'the refusal of the unknown outcome, the state the screen renders' }],
     notices: [{ match: /./, why: 'the refusal of a filter the server does not take, the state the screen renders' }],
   },
   { id: 'audit-search', path: '/ui/admin/audit', kinds: admins, walk: auditSearch, tables: 'quader-audit-log quader-data-table', de: true },

@@ -256,7 +256,7 @@ describe('the error notice (R-UI-216)', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const asked = (status: number, code: string): ApiError =>
       new ApiError(status, { code, detail: 'The path names nothing a member stores.' }, null, null, read('/api/v1/a/resolution?path=v3%2Findex.json'));
-    const { host, shown, buttons } = await show([asked(400, 'not_applicable'), asked(422, 'validation_failed'), asked(404, 'not_found')]);
+    const { host, shown, buttons } = await show([asked(400, 'malformed_request'), asked(422, 'validation_failed'), asked(404, 'not_found')]);
     expect(shown().map(buttons)).toEqual([['Copy report'], ['Copy report'], ['Retry', 'Copy report']]);
     vi.advanceTimersByTime(600_000);
     expect(host.retried).toEqual([]);

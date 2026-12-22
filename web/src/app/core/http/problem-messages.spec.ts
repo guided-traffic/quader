@@ -60,7 +60,7 @@ describe('describeProblem', () => {
   });
   // <<< M2 ownership
 
-  it('R-UI-216 a read refused as malformed names the page\'s values, which the server\'s message names; a write keeps the code\'s sentence', () => {
+  it('R-UI-216 a read refused as malformed or for a value names the page\'s values, which the server\'s message names; a write keeps the code\'s sentence', () => {
     const read = new ApiError(400, { code: 'malformed_request', detail: 'The query parameter "outcome" must be success, failure, denied or warning.' }, 'rid-1', null, {
       call: { method: 'GET', path: '/api/v1/audit/rows?outcome=maybe' },
     });
@@ -68,6 +68,8 @@ describe('describeProblem', () => {
       text: "The server does not take a value this page asked with, from its address or a filter; the server's message names it.",
       known: true,
     });
+    const value = new ApiError(422, { code: 'validation_failed' }, 'rid-1', null, { call: { method: 'GET', path: '/api/v1/audit/rows?outcome=maybe' } });
+    expect(describeProblem(value).text).toBe(describeProblem(read).text);
     const write = new ApiError(400, { code: 'malformed_request' }, 'rid-2', null, { call: { method: 'POST', path: '/api/v1/projects' } });
     expect(describeProblem(write).text).toBe('The request could not be understood.');
   });

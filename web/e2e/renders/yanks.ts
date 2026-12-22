@@ -37,7 +37,7 @@ async function yankedInBrowser(page: Page, state: { yank: Schema<'PackageYank'> 
   const onYank = (route: Route) => {
     const method = route.request().method();
     if (state.refuse) {
-      return problem(route, { type: 'about:blank', title: 'Conflict', status: 409, code: 'not_applicable', detail: 'The format npm has no yank its clients read.' });
+      return problem(route, { type: 'about:blank', title: 'Unprocessable Content', status: 422, code: 'not_applicable', detail: 'The format npm has no yank its clients read.' });
     }
     if (method === 'DELETE') {
       state.yank = null;
@@ -98,5 +98,5 @@ export async function* yankedVersions(page: Page): AsyncGenerator<string> {
 
 /** The answer of the walk that is its state: the refusal of a yank, which the dialog shows. */
 export const yankRefused = [
-  { match: /^PUT \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/packages\/[^/]+\/yank answered 409$/, why: 'the walk answers the yank 409 to render the refusal in its dialog' },
+  { match: /^PUT \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/packages\/[^/]+\/yank answered 422$/, why: 'the walk answers the yank 422 to render the refusal in its dialog' },
 ] as const;

@@ -196,7 +196,7 @@ export abstract class PackagesApi extends PackageReads {
   abstract clearDeprecation(repository: string, name: string, version?: string): Promise<void>;
   /**
    * Yanks a version of a local repository (`<projectKey>/<repoKey>`) with a reason, or changes the reason (R-API-085, Q-UI-2016); answers
-   * the yank it holds now. A format whose versions are never yanked answers 409 `not_applicable`.
+   * the yank it holds now. A format whose versions are never yanked answers 422 `not_applicable`.
    */
   abstract setYank(repository: string, name: string, input: PackageYankInput): Promise<PackageYank>;
   /** Undoes the yank of a version. */

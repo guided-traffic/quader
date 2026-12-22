@@ -130,14 +130,14 @@ describe('The file search in the browser (R-UI-015)', () => {
     expect(r.root.querySelector('th .entry-name b')).toBeNull();
   });
 
-  it('R-UI-015 R-API-028 without a name, a checksum or a path the tab asks for one, also when the server answers filter_required', async () => {
+  it('R-UI-015 R-API-028 without a name, a checksum or a path the tab asks for one, also when the server answers so', async () => {
     const short = await open({ q: 's' });
     expect(text(short.root)).toContain('Type a name, a checksum or a path.');
     expect(short.search.fileQueries).toEqual([]);
     const refused = await open({ q: '', pathGlob: '**' }, (get) => {
       (get(SearchApi) as FakeSearchApi).filesFailure = new ApiError(
-        400,
-        { code: 'malformed_request', errors: [{ pointer: 'name', code: 'invalid_value', reason: 'at_least_one', detail: 'name, checksum or a selective pathGlob is required' }] },
+        422,
+        { code: 'validation_failed', errors: [{ pointer: 'name', code: 'invalid_value', reason: 'at_least_one', detail: 'name, checksum or a selective pathGlob is required' }] },
         'req-1',
       );
     });

@@ -417,7 +417,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
   });
   /**
    * Whether `GET …/index` answers (Q-REPO-682): a repository that keeps no index of its own, a virtual apk repository, answers
-   * `400 not_applicable` and shows no index state. Any other failure shows the panel, whose notice says it and reads again.
+   * `422 not_applicable` and shows no index state. Any other failure shows the panel, whose notice says it and reads again.
    */
   private readonly indexRead = resource({
     params: () => (this.indexCandidate() !== null && (this.stored() !== null || this.manages()) ? this.ref() : undefined),
@@ -437,7 +437,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
    * metadata** (Q-UI-2408): its answer says that the server rebuilds this repository's index, by its one rule (`reindexerOf`), so the page
    * offers the rebuild (Q-UI-2405, Q-UI-2407). Asked for whoever the page offers the acts of `manage`, only for a format with a reindex
    * (`reindex` in the catalog), and again after each save, which can change the answer (a RubyGems remote's delivery rules, R-GEMS-020). A
-   * refusal (`400` or `405 not_applicable`, `403`) offers nothing. When a build it saw running ends, the index state is read again.
+   * refusal (`422 not_applicable`, `403`) offers nothing. When a build it saw running ends, the index state is read again.
    */
   protected readonly reindex = reindexRead({
     ref: () => (this.formatEntry()?.reindex === true && this.canManage() ? this.ref() : undefined),
@@ -1592,7 +1592,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
   protected readonly storageQuotaShown = computed(() => this.stored()?.class === 'local' && !this.systemRepository());
 
   /**
-   * The property sets of a local or a remote repository (storage.md R-STOR-021, Q-UI-1842): a virtual repository takes none (`405`), and a
+   * The property sets of a local or a remote repository (storage.md R-STOR-021, Q-UI-1842): a virtual repository takes none (`422`), and a
    * system repository's files are Quader's.
    */
   protected readonly propertySetsShown = computed(() => {

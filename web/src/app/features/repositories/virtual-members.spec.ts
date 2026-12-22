@@ -324,9 +324,9 @@ describe('Virtual repository member editor (R-UI-022)', () => {
   it('R-UI-022 R-REPO-019 a path that names nothing a member stores is said so, without Retry; the next path is explained', async () => {
     const { fixture, root, api } = await render({ members: ['npm-local'] });
     api.resolutionError = new ApiError(
-      400,
+      422,
       { code: 'not_applicable', detail: 'The path "-/v1/search" names no file or document a member stores.' },
-      'rid-400',
+      'rid-422',
       null,
       { call: { method: 'GET', path: '/api/v1/projects/web/repositories/npm-all/resolution?path=-%2Fv1%2Fsearch' } },
     );

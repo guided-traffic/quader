@@ -19,8 +19,8 @@ export interface ReindexReadOptions {
 /** The repository's newest reindex as the page reads it once for every panel that shows it. */
 export interface ReindexRead {
   /**
-   * Whether the server answered `GET …/reindex`: undefined until the first answer, false where it refused the read (`400` or
-   * `405 not_applicable`, `403`), which is the answer that nothing is offered, not an error (Q-UI-2405).
+   * Whether the server answered `GET …/reindex`: undefined until the first answer, false where it refused the read (`422
+   * not_applicable`, `403`), which is the answer that nothing is offered, not an error (Q-UI-2405).
    */
   readonly answered: Signal<boolean | undefined>;
   /** A failure of the read other than a refusal: the panel stands and its notice says it, until an answer replaces it (R-UI-216). */

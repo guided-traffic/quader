@@ -187,7 +187,7 @@ export class ItemPropertiesBlock {
   readonly shown = input(true);
   /** The level of the heading: 3 inside a section's Details, 2 among a version's sections. */
   readonly level = input<2 | 3>(3);
-  /** The repository may change properties at all: false for a virtual repository, whose properties are its members' (405). */
+  /** The repository may change properties at all: false for a virtual repository, whose properties are its members' (422). */
   readonly writable = input(true);
   /** Virtual repositories that serve the item, read where the repository refuses the reader (a version's holders). */
   readonly through = input<readonly string[]>([]);

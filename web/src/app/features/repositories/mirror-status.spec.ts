@@ -464,9 +464,9 @@ describe('Mirror status panel', () => {
       expect(text(r.root.querySelector('.notices')!)).toContain('The mirror has no bound, so no pass runs.');
     });
 
-    it('R-UI-021 a 400 not_applicable is shown inline; another failure is an error notice', async () => {
+    it('R-UI-021 a 422 not_applicable is shown inline; another failure is an error notice', async () => {
       const { r, fake } = await render([sampleMirrorStatus()]);
-      fake.runMirrorError = new ApiError(400, { code: 'not_applicable' }, null);
+      fake.runMirrorError = new ApiError(422, { code: 'not_applicable' }, null);
       button(r.root, 'Run a pass now').click();
       await settle(r.fixture);
       expect(text(r.root.querySelector('.notices')!)).toContain('Only a remote repository has a mirror.');

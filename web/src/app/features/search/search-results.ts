@@ -455,12 +455,11 @@ export class SearchResults {
   protected readonly packages = new PagedResource<PackageSummary>((p) => p.id, PAGE);
   protected readonly projects = new PagedResource<Project>((p) => p.key, PAGE);
   /**
-   * The sentence of a text the documentation search refuses (`400 malformed_request`, R-ANS-058): longer than it takes, or matching the
-   * documentation of more collections than one request decides. The code's sentence ("could not be understood") says neither, and the
-   * notice offers no Retry for it (Q-UI-2409, Q-UI-2410).
+   * The sentence of a text the documentation search refuses (`422 validation_failed` at `q`, R-ANS-058): longer than it takes, or matching the
+   * documentation of more collections than one request decides. The code's sentence for a refused read says neither, and the notice offers no Retry for it (Q-UI-2409, Q-UI-2410).
    */
   protected readonly documentationRefusal = computed(() =>
-    this.documentation.error()?.code === 'malformed_request'
+    this.documentation.error()?.code === 'validation_failed'
       ? $localize`:@@search.documentation.refused:The documentation cannot be searched for this text: it is too long, or it matches the documentation of too many collections. Type a shorter or more specific text.`
       : null,
   );

@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { agentFill, refusedField } from '../../shared/agent-fill-map';
 import { AnsibleApi } from '../../api/ansible-api';
 import { ApiError } from '../../api/problem';
@@ -68,7 +68,7 @@ export function takesDetachedSignature(format: string): boolean {
         A detached, ASCII-armored OpenPGP signature of the collection's MANIFEST.json, as <code class="cmd" translate="no">gpg --armor --detach-sign</code> makes it.
       </p>
       @if (failure(); as f) {
-        <quader-error-notice [error]="f" />
+        <quader-error-notice [error]="f" [text]="refusal()" />
       }
     </div>
     <div class="dialog-actions">
@@ -132,6 +132,10 @@ export class SignatureAddDialog {
   protected readonly file = signal<File | null>(null);
   protected readonly busy = signal(false);
   protected readonly failure = signal<ApiError | null>(null);
+  /** The server refuses the signature member itself for an empty file alone: the notice says so in the file's words (Q-UI-2586). */
+  protected readonly refusal = computed(() =>
+    this.failure()?.fieldErrors.has('/signature') ? $localize`:@@sig.add.empty:The file is empty. Choose the signature file that gpg wrote.` : null,
+  );
   protected readonly over = signal(false);
   /** The assistant's fill (R-AGENT-011): the signature is a file the person chooses; the dialog takes nothing else. */
   protected readonly marks = agentFill(

@@ -5,6 +5,7 @@ import { PackageDeprecation, PackageDeprecationInput, PackagesApi } from '../../
 import { ApiError } from '../../api/problem';
 import { TextField } from '../../shared/access/fields';
 import { ErrorNotice } from '../../shared/error-notice';
+import { noticeBeside } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../shared/ui/dialog';
@@ -32,7 +33,7 @@ export interface DeprecationDialogData {
  * package, which Visual Studio and `dotnet list package --deprecated` read; Ansible Galaxy the flag, and a message for Quader's pages;
  * Helm the flag alone, which its index carries and no client prints (formats/helm.md R-HELM-012); Composer abandons a package as a whole,
  * with the package to use instead, which Composer names at every install (formats/composer.md R-COMPOSER-012); pub
- * discontinues one the same way (formats/pub.md R-PUB-012). A refusal of the server is shown in the dialog whole (R-UI-216). The dialog closes with the deprecation the version holds then.
+ * discontinues one the same way (formats/pub.md R-PUB-012). A refusal of the server is shown at the field it refuses, else in the dialog whole (R-UI-216, Q-UI-2586). The dialog closes with the deprecation the version holds then.
  */
 @Component({
   selector: 'quader-deprecation-dialog',
@@ -110,6 +111,7 @@ export interface DeprecationDialogData {
           [label]="messageLabel"
           [hint]="messageHint"
           [required]="npm"
+          [refusal]="failure()" pointer="/message"
           [(value)]="message"
         />
         <quader-agent-mark [on]="marks.has('message')" />
@@ -122,6 +124,7 @@ export interface DeprecationDialogData {
           i18n-label="@@pkg.deprecate.alternate"
           label="Use instead (optional)"
           [hint]="alternateHint"
+          [refusal]="failure()" pointer="/alternatePackage/name"
           [(value)]="alternate"
         />
         <quader-agent-mark [on]="marks.has('alternatePackage.name')" />
@@ -134,6 +137,7 @@ export interface DeprecationDialogData {
             label="Use instead (optional)"
             i18n-hint="@@pkg.deprecate.alternate-hint"
             hint="The ID of the package to use in its place."
+            [refusal]="failure()" pointer="/alternatePackage/name"
             [(value)]="alternate"
           />
           <quader-agent-mark [on]="marks.has('alternatePackage.name')" />
@@ -144,11 +148,12 @@ export interface DeprecationDialogData {
             label="Its versions"
             i18n-hint="@@pkg.deprecate.range-hint"
             hint="A NuGet range such as [3.0.0, ); empty for any."
+            [refusal]="failure()" pointer="/alternatePackage/range"
             [(value)]="range"
           />
           <quader-agent-mark [on]="marks.has('alternatePackage.range')" />
       }
-      @if (failure(); as f) {
+      @if (notice(); as f) {
         <quader-error-notice [error]="f" />
       }
     </div>
@@ -214,6 +219,16 @@ export class DeprecationDialog {
   );
   protected readonly busy = signal(false);
   protected readonly failure = signal<ApiError | null>(null);
+  /** The failure the fields do not say themselves (Q-UI-2586): one of a member the dialog has no field for stays whole. */
+  protected readonly notice = computed(() => noticeBeside(this.failure(), this.pointers));
+  /** The members of the format's fields. */
+  private readonly pointers = this.replaced
+    ? ['/alternatePackage/name']
+    : this.nuget
+      ? ['/message', '/alternatePackage/name', '/alternatePackage/range']
+      : this.helm
+        ? []
+        : ['/message'];
 
   /** The assistant's fill (R-AGENT-011): the members the package's format carries; the version is the one the dialog opened for. */
   protected readonly marks = agentFill(

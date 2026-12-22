@@ -38,6 +38,13 @@ export interface ProblemText {
 }
 
 /**
+ * A read the page built from its address or its filters, which the server cannot read (`malformed_request`) or refuses a value of
+ * (`validation_failed`): what a person can change is the value, which the server's message names (Q-UI-2585).
+ */
+const refusedRead = (): string =>
+  $localize`:@@problem.malformed_request-read:The server does not take a value this page asked with, from its address or a filter; the server's message names it.`;
+
+/**
  * Translates a problem `code` (R-UI-042, R-UI-045). API text stays English; the UI maps the codes
  * it knows to translated sentences and falls back to the server's `detail` for the rest.
  * Resource-specific codes are added by the owning screens' areas as they are built.
@@ -79,12 +86,9 @@ export function describeProblem(error: ApiError): ProblemText {
     case 'quota_exceeded':
       return known(quotaExceeded(error));
     case 'validation_failed':
-      return known($localize`:@@problem.validation_failed:Some entries are not valid.`);
+      return known(error.isRead ? refusedRead() : $localize`:@@problem.validation_failed:Some entries are not valid.`);
     case 'malformed_request':
-      // A read the page built from its address or its filters: what a person can change is the value, which the server's message names.
-      return error.isRead
-        ? known($localize`:@@problem.malformed_request-read:The server does not take a value this page asked with, from its address or a filter; the server's message names it.`)
-        : known($localize`:@@problem.malformed_request:The request could not be understood.`);
+      return known(error.isRead ? refusedRead() : $localize`:@@problem.malformed_request:The request could not be understood.`);
     case 'invalid_cursor':
       return known($localize`:@@problem.invalid_cursor:The list changed while you were paging. Start again from the first page.`);
     case 'rate_limited':
@@ -112,7 +116,7 @@ export function describeProblem(error: ApiError): ProblemText {
     case 'invalid_pattern':
       return known($localize`:@@problem.invalid_pattern:This pattern is not valid.`);
     case 'not_applicable':
-      return known($localize`:@@problem.not_applicable:This setting does not apply to this class or format.`);
+      return known($localize`:@@problem.not_applicable:This does not apply to a repository of this class or format.`);
     case 'unsupported_class':
       return known($localize`:@@problem.unsupported_class:This format does not support the chosen class.`);
     case 'invalid_path':

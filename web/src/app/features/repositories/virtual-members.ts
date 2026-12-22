@@ -374,7 +374,7 @@ export class VirtualMembers {
   }
 
   /**
-   * The sentence of a path that names nothing a member stores (`400 not_applicable`, R-REPO-019) in place of the code's, which speaks of a
+   * The sentence of a path that names nothing a member stores (`422 not_applicable`, R-REPO-019) in place of the code's, which speaks of a
    * setting: the virtual repository answers such a path without its members, itself or through another repository (npm's external
    * dependencies, Q-NPM-130). The notice offers no Retry for it (Q-UI-2409).
    */

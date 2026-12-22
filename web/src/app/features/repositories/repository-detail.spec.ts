@@ -62,7 +62,7 @@ function withNpmLocal(npm?: Record<string, unknown>) {
 }
 
 /** The server's answer to the index state or the reindex of a repository that keeps no index of its own (Q-REPO-682, R-REPO-016). */
-const NOT_APPLICABLE = new ApiError(400, { code: 'not_applicable', detail: 'The repository keeps no index of its own.' }, null);
+const NOT_APPLICABLE = new ApiError(422, { code: 'not_applicable', detail: 'The repository keeps no index of its own.' }, null);
 
 async function open(setup?: (fake: FakeRepositoriesApi) => void, key = 'generic-local') {
   return renderScreen(RepositoryDetail, {

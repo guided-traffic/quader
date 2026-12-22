@@ -493,9 +493,9 @@ export class SearchFiles {
   }
 }
 
-/** The answer asks for a name, a checksum, a property or a selective path (`400` with the field error `filter_required`, R-API-028). */
+/** The answer asks for a name, a checksum, a property or a selective path (`422` with the reason `at_least_one`, R-API-028). */
 export function filterRequired(e: ApiError | null): boolean {
-  return e?.status === 400 && (e.problem?.errors ?? []).some((f) => f.code === 'invalid_value' && f.reason === 'at_least_one');
+  return e?.code === 'validation_failed' && (e.problem?.errors ?? []).some((f) => f.code === 'invalid_value' && f.reason === 'at_least_one');
 }
 
 /** The chips of the filters that are set, each with the change of the address that removes it (Q-UI-422). */

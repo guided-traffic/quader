@@ -23294,10 +23294,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1253 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1255 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1253 questions</summary>
+<summary>Q-UI: 1255 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24550,6 +24550,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2582](spec/api-and-ui.md#q-ui-2582--a-files-fact-names-a-registrys-signature-by-its-check-and-whose-it-is) | A file's fact names a registry's signature by its check and whose it is | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2583](spec/api-and-ui.md#q-ui-2583--a-list-that-stands-as-cards-for-a-headers-word-names-the-word-and-a-header-breaks-at-its-soft-hyphen-in-every-engine) | A list that stands as cards for a header's word names the word, and a header breaks at its soft hyphen in every engine | Decided by the development agent on 2026-12-22 | (a) and (a). | — |
 | [Q-UI-2584](spec/api-and-ui.md#q-ui-2584--a-walks-click-whose-target-moves-between-its-press-and-its-release-fails-its-screen) | A walk's click whose target moves between its press and its release fails its screen | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2585](spec/api-and-ui.md#q-ui-2585--a-read-refused-for-a-value-has-the-sentence-of-one-that-cannot-be-read) | A read refused for a value has the sentence of one that cannot be read | Decided by the development agent on 2026-12-22 in building package STATUS-RULES | (a) A read has one sentence for both codes: a value of the address or a filter is not taken, and the server's message names it; `not_applicable` reads "This does not apply to a repository of this class or format." | — |
+| [Q-UI-2586](spec/api-and-ui.md#q-ui-2586--the-dialogs-of-a-deprecation-a-yank-and-a-signature-say-a-refused-member-at-its-field) | The dialogs of a deprecation, a yank and a signature say a refused member at its field | Decided by the development agent on 2026-12-22 in building package STATUS-RULES | (a) The fields take the answer and their pointer ([Q-UI-2562](spec/api-and-ui.md#q-ui-2562--a-shared-field-is-given-the-answer-and-its-pointer)); the notice stands only for what no field says | — |
 | [Q-UI-2587](spec/api-and-ui.md#q-ui-2587--a-rows-name-and-its-marks-share-one-line-with-one-gap-held-by-the-lint) | A row's name and its marks share one line with one gap, held by the lint | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2588](spec/api-and-ui.md#q-ui-2588--a-click-that-changes-a-mappings-grants-or-condition-settles-what-the-server-refused-of-them) | A click that changes a mapping's grants or condition settles what the server refused of them | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2589](spec/api-and-ui.md#q-ui-2589--a-mirrors-scope-shows-an-example-the-formats-mirror-can-use) | A mirror's scope shows an example the format's mirror can use | Decided by the development agent on 2026-12-22 | (a). | — |

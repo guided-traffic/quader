@@ -717,9 +717,9 @@ describe('Audit log', () => {
       });
       expect(text(failed.root.querySelector('.strip-failed')!)).toBe('The counts could not be read. They are read again with the list.');
       const refused = await open({ outcome: 'maybe' }, (audit) => {
-        const malformed = new ApiError(400, { code: 'malformed_request', detail: 'The query parameter "outcome" must be success, failure, denied or warning.' }, 'rid-2', null, read);
-        audit.timeline = () => Promise.reject(malformed);
-        audit.rows = () => () => Promise.reject(malformed);
+        const refusal = new ApiError(422, { code: 'validation_failed', detail: 'The parameter "outcome" must be one of success, failure, denied, warning.', errors: [{ pointer: 'outcome', code: 'not_one_of', allowed: ['success', 'failure', 'denied', 'warning'], detail: 'must be one of success, failure, denied, warning' }] }, 'rid-2', null, read);
+        audit.timeline = () => Promise.reject(refusal);
+        audit.rows = () => () => Promise.reject(refusal);
       });
       expect(text(refused.root.querySelector('.strip-failed')!)).toBe(
         'The counts could not be read. They are read with the list once the filter the server does not take is removed or corrected.',

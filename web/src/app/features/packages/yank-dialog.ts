@@ -5,6 +5,7 @@ import { PackageYank, PackagesApi } from '../../api/packages-api';
 import { ApiError } from '../../api/problem';
 import { TextField } from '../../shared/access/fields';
 import { ErrorNotice } from '../../shared/error-notice';
+import { noticeBeside } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../shared/ui/dialog';
@@ -26,7 +27,7 @@ export interface YankDialogData {
 /**
  * **Yank** a version (pub: **Retract**, Hex: **Retire**, Q-UI-2424), or change the reason of its yank (R-API-085, Q-UI-2016): a small dialog opened from the menu of the version's head.
  * A yanked version stays found and downloadable; installers take it only when a project asks for exactly it, and print the reason. A
- * refusal of the server is shown in the dialog whole (R-UI-216). The dialog closes with the yank the version holds then.
+ * refusal of the server is shown at the reason where it refuses it, else in the dialog whole (R-UI-216, Q-UI-2586). The dialog closes with the yank the version holds then.
  */
 @Component({
   selector: 'quader-yank-dialog',
@@ -69,10 +70,11 @@ export interface YankDialogData {
         label="Reason (optional)"
         [hint]="reasonHint"
         [error]="tooLong() ? tooLongText : null"
+        [refusal]="failure()" pointer="/reason"
         [(value)]="reason"
       />
       <quader-agent-mark [on]="marks.has('reason')" />
-      @if (failure(); as f) {
+      @if (notice(); as f) {
         <quader-error-notice [error]="f" />
       }
     </div>
@@ -124,6 +126,8 @@ export class YankDialog {
   protected readonly reason = signal(this.data.current?.reason ?? '');
   protected readonly busy = signal(false);
   protected readonly failure = signal<ApiError | null>(null);
+  /** The failure the field does not say itself (Q-UI-2586). */
+  protected readonly notice = computed(() => noticeBeside(this.failure(), ['/reason']));
   /** The assistant's fill of the reason (R-AGENT-011); the version is the one the dialog opened for. */
   protected readonly marks = agentFill(
     'setPackageYank',

@@ -27,7 +27,7 @@ async function render(setup?: (fake: FakeIndexStateApi) => void) {
 
 describe('The page\'s read of the newest reindex', () => {
   it('R-UI-291 R-REPO-016 a refusal of the read is the answer that nothing is offered; another failure offers the panel with its notice', async () => {
-    const refusal = new ApiError(405, { code: 'not_applicable', detail: 'The format has no reindex.' }, null);
+    const refusal = new ApiError(422, { code: 'not_applicable', detail: 'The format has no reindex.' }, null);
     const refused = await render((f) => (f.reindexRefusal = refusal));
     expect(refused.host.read.answered()).toBe(false);
     expect(refused.host.read.offered()).toBe(false);

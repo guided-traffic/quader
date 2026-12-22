@@ -22,8 +22,8 @@ const yanked: YankDialogData = {
 };
 
 const refusal = new ApiError(
-  409,
-  { code: 'not_applicable', status: 409, detail: 'A remote repository shows the yank its upstream records; it is set at the upstream.', requestId: REQUEST_ID },
+  422,
+  { code: 'not_applicable', status: 422, detail: 'A remote repository shows the yank its upstream records; it is set at the upstream.', requestId: REQUEST_ID },
   REQUEST_ID,
 );
 

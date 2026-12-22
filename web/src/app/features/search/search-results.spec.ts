@@ -131,7 +131,7 @@ describe('The results page of the search (R-UI-098)', () => {
   it('R-ANS-058 R-UI-216 a text the documentation search refuses is said in the tab\'s own sentence, without Retry', async () => {
     const r = await open('ab', 'documentation', (get) => {
       (get(SearchApi) as FakeSearchApi).documentation = () => async () => {
-        throw new ApiError(400, { code: 'malformed_request', detail: 'The search text matches the documentation of more collections than one request decides; type more of it.' }, 'rid-400', null, {
+        throw new ApiError(422, { code: 'validation_failed', detail: 'The search text matches the documentation of more collections than one request decides; type more of it.', errors: [{ pointer: 'q', code: 'invalid_value', reason: 'too_broad', detail: 'matches the documentation of more collections than one request decides; type more of it' }] }, 'rid-422', null, {
           call: { method: 'GET', path: '/api/v1/search/documentation?q=ab' },
         });
       };
