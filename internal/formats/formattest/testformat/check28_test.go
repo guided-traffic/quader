@@ -16,7 +16,8 @@ import (
 // SHA-256 or stronger where the format admits checksumPolicy require, and other bytes under its name are refused (R-REPO-041) as
 // integrity (R-CUR-034). The test format passes check 28, each of the eight defects fails it and no other check, a gap Fixture.Unchecked
 // declares passes only while no digest binds the file, and a fixture that names a probe request the format does not declare, or exempts a probe it does not have,
-// fails it. A HEAD of a tarball declared a probe of one file and one declared a probe of the version pass it over a version of two files,
+// fails it. A mirror's plan that marks a pre-release by a rule of its own, or that reads the engine's bounds and leaves out by a rule of its
+// own, fails it (architecture.md Q-ARCH-1509, repositories-and-proxy.md Q-REPO-730). A HEAD of a tarball declared a probe of one file and one declared a probe of the version pass it over a version of two files,
 // and each fails it when its hand-off is the other's (ADR-552). That npm, NuGet, OCI, Debian and Ansible Galaxy pass it, and that generic and the ClamAV definitions skip it, is each
 // format's TestR_ARCH_010_Conformance.
 //
@@ -153,6 +154,28 @@ func TestR_CUR_011_KitCheck28(t *testing.T) {
 			// The probes' declaration and the HEAD's hand-off change nothing another check reads.
 			if failed := formattest.EvaluateChecks(testformat.With(c.defect), base, notInspect...).Failed(); slices.ContainsFunc(failed, func(ch formattest.Check) bool { return ch != formattest.CheckVersionPlan }) {
 				t.Errorf("%s fails other checks than 28: %v", c.defect, failed)
+			}
+		}
+	})
+	t.Run("R-REPO-051 a mirror's plan marks no pre-release of its own and leaves out by the engine's bounds alone", func(t *testing.T) {
+		if got := check28(formattest.EvaluateChecks(testformat.With(testformat.Mirrors), base, formattest.CheckVersionPlan)); got != "" {
+			t.Fatalf("the mirroring test format fails check 28:\n%s", got)
+		}
+		for _, c := range []struct {
+			defect testformat.Defect
+			match  string
+		}{
+			{testformat.PlanFlagsPrereleases, `a mirror pass marks left-pad/-/left-pad-2.0.0.tgz of "2.0.0" a pre-release, which its number is not, ` +
+				`and the format declares no PrereleaseFlag`},
+			{testformat.PlanFiltersByOwnRule, `under bounds that call every version a pre-release and include none, a mirror pass of left-pad that ` +
+				`reads them plans left-pad/-/left-pad-2.0.0.tgz of "2.0.0": it leaves versions out by a pre-release rule of its own`},
+		} {
+			rep := formattest.EvaluateChecks(testformat.With(c.defect), base, notInspect...)
+			if failed := rep.Failed(); !slices.Equal(failed, []formattest.Check{formattest.CheckVersionPlan}) {
+				t.Errorf("%s: failed checks = %v, want check 28 alone:\n%v", c.defect, failed, rep)
+			}
+			if got := check28(rep); !strings.Contains(got, c.match) {
+				t.Errorf("%s: check 28 does not say %q:\n%s", c.defect, c.match, got)
 			}
 		}
 	})

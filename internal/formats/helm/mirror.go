@@ -145,7 +145,7 @@ func planOf(name string, es []rows.RemoteEntry) discover.Plan {
 	slices.SortStableFunc(all, func(x, y planned) int { return version.Order(x.v, x.e.Created, y.v, y.e.Created) })
 	plan := discover.Plan{Name: name, Items: make([]discover.Item, len(all))}
 	for i, p := range all {
-		plan.Items[i] = discover.Item{Version: p.e.Version, Path: ArchivePath(name, p.e.Display), Prerelease: p.v.Prerelease()}
+		plan.Items[i] = discover.Item{Version: p.e.Version, Path: ArchivePath(name, p.e.Display)}
 	}
 	return plan
 }

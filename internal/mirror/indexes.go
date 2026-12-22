@@ -205,6 +205,7 @@ func (f *earlyFill) fill(ctx context.Context, ix discover.Index, name string) {
 	if err != nil {
 		return
 	}
+	p.e.markPrereleases(repo.Format, plan.Items)
 	var st pkgState
 	defer func() {
 		if st.items > 0 {

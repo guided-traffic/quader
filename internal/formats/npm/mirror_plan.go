@@ -67,11 +67,10 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, pkg st
 	sizes := attachmentSizes(parsed.Top["_attachments"])
 	for _, e := range versions {
 		plan.Items = append(plan.Items, discover.Item{
-			Version:    e.text,
-			Path:       TarballPath(n, e.text),
-			Size:       sizes[TarballFile(n, e.text)],
-			Prerelease: e.v.IsPrerelease(),
-			Pinned:     e.text == latest,
+			Version: e.text,
+			Path:    TarballPath(n, e.text),
+			Size:    sizes[TarballFile(n, e.text)],
+			Pinned:  e.text == latest,
 		})
 	}
 	return plan, nil

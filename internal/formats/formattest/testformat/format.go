@@ -258,6 +258,12 @@ const (
 	// CatalogueFlagsPrereleases flags every version of the catalogue a pre-release, a rule of its own beside the one declaration of the
 	// format's pre-release. Check 22 (architecture.md Q-ARCH-1507).
 	CatalogueFlagsPrereleases Defect = "catalogue-flags-prereleases"
+	// PlanFlagsPrereleases makes the remote mirror (Mirrors) and marks every item of its plan a pre-release, a rule of its own beside the
+	// one declaration of the format's pre-release. Check 28 (architecture.md Q-ARCH-1509).
+	PlanFlagsPrereleases Defect = "plan-flags-prereleases"
+	// PlanFiltersByOwnRule makes the remote mirror (Mirrors) and its plan, which reads the engine's bounds, leave out a pre-release by a rule
+	// of its own (a version with a hyphen) instead of by the bounds' answer. Check 28 (repositories-and-proxy.md Q-REPO-730).
+	PlanFiltersByOwnRule Defect = "plan-filters-by-own-rule"
 	// StoresDespiteRefusedClaim lets the tag route set the tag when PackageWriter.Claim refuses it: the write commits what the
 	// ownership rule refused. Check 27 (authorization.md R-AUTHZ-018).
 	StoresDespiteRefusedClaim Defect = "stores-despite-refused-claim"
@@ -458,6 +464,10 @@ const ProbesAFile Option = "probes-a-file"
 // ProbesTheVersion declares a HEAD of a remote's tarball a probe of the version (R-REPO-065, ADR-552): the handler hands the host the
 // version's tarball and its signature file, the version's plan, so the variant passes check 28 over a fixture whose upstream holds both.
 const ProbesTheVersion Option = "probes-the-version"
+
+// Mirrors gives the remote adapter a mirror's discovery (formats.MirrorLister, mirror.go): its plan names each version's tarball, newest
+// first, and leaves out what the engine's bounds drop (discover.Bounds.LeavesOut). The variant passes check 28.
+const Mirrors Option = "mirrors"
 
 // NamesRequestedPath names the requested path in the header RequestedHeader of a 404: the package document's own 404 from the escaped
 // path the dispatcher holds (formats.Request.Escaped), WriteError's for a 404 that names none (a hidden name) from the request's URL, as
@@ -1286,6 +1296,9 @@ func (f Format) Remote() formats.RemoteAdapter {
 	}
 	if f.has(string(ClaimsNoDocument)) {
 		return namingRemote{remoteAdapter{f: f}}
+	}
+	if f.has(string(Mirrors)) || f.has(string(PlanFlagsPrereleases)) || f.has(string(PlanFiltersByOwnRule)) {
+		return mirroringRemote{remoteAdapter{f: f}}
 	}
 	return remoteAdapter{f: f}
 }

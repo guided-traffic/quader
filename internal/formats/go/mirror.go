@@ -85,7 +85,7 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 	plan := discover.Plan{Name: name}
 	for _, v := range vs {
 		for _, p := range versionFiles(name, v) {
-			plan.Items = append(plan.Items, discover.Item{Version: v, Path: p.Path, Prerelease: version.IsPrerelease(v)})
+			plan.Items = append(plan.Items, discover.Item{Version: v, Path: p.Path})
 		}
 	}
 	return plan, nil

@@ -87,8 +87,11 @@ import (
 // Version 30 is the query credential (formats/vsx.md Q-VSX-112, ADR-912): TrustedPublishing.Audience goes, since api/version of the VS Code
 // extension format is a constant answer and no format names the audience any more, and Descriptor.QueryCredential, an addition, names the
 // query parameter the authentication stage refuses below a format's prefix.
+// Version 31 is the mirror's one answer of a pre-release (architecture.md Q-ARCH-1509, ADR-916): discover.Bounded.VersionBounds returns
+// discover.Bounds, which carries the view adapter's answer a plan leaves a pre-release out by, and discover.Item.Prerelease is the
+// upstream data's flag alone, which the mirror engine keeps beside the view adapter's answer only for a format that declares it.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 30
+const ContractVersion = 31
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and

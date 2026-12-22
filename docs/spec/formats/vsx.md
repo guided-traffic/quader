@@ -689,7 +689,8 @@ Q-ARCH-1465) and [mirror.go](../../../internal/formats/vsx/mirror.go); unit `Tes
   for the cache period (R-CUR-008).
 - **The mirror** (R-REPO-052) takes extension IDs and patterns of R-REPO-005 and fetches each extension's newest version that the delivery
   rules, `includePrereleases` and the release age let through, the n newest with `maxVersionsPerPackage` n, with the `.vsix` of every
-  platform the version lists (Q-VSX-68). A pattern with a wildcard is expanded by the upstream's search of its literal prefix, at most
+  platform the version lists (Q-VSX-68). A pre-release is one by its number or by the upstream's `preRelease`
+  ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-730). A pattern with a wildcard is expanded by the upstream's search of its literal prefix, at most
   1,000 hits a pass (Q-VSX-69). The field **Versions per package** says so in a hint of its own: `0` keeps the newest version alone
   (Q-VSX-76).
 

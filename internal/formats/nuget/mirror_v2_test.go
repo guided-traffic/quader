@@ -79,7 +79,7 @@ func TestR_NUGET_045_TheMirrorPlanOfAV2UpstreamIsReadFromTheFeed(t *testing.T) {
 		got = append(got, fmt.Sprintf("%s/%v/%d/%s", it.Version, it.Prerelease, it.Size, it.Path))
 	}
 	want := []string{
-		"2.0.0/false/1500/acme.a/2.0.0/acme.a.2.0.0.nupkg", "2.0.0-rc.1/true/0/acme.a/2.0.0-rc.1/acme.a.2.0.0-rc.1.nupkg",
+		"2.0.0/false/1500/acme.a/2.0.0/acme.a.2.0.0.nupkg", "2.0.0-rc.1/false/0/acme.a/2.0.0-rc.1/acme.a.2.0.0-rc.1.nupkg",
 		"1.1.0/false/1300/acme.a/1.1.0/acme.a.1.1.0.nupkg", "1.0.0/false/1200/acme.a/1.0.0/acme.a.1.0.0.nupkg",
 	}
 	if plan.Name != "acme.a" || !slices.Equal(got, want) {

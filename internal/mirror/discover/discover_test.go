@@ -3,6 +3,7 @@ package discover
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -88,5 +89,29 @@ func TestR_CUR_009_TheVersionFilterFindsAVersionByTheNameOfItsTag(t *testing.T) 
 	}
 	if _, total, _, _ = PageVersions(all, VersionsRequest{Filter: "lts"}); total != 0 {
 		t.Fatalf("a format without tags found %d versions by a tag's name", total)
+	}
+}
+
+// TestR_REPO_051_TheBoundsLeaveOutAPreReleaseByTheirAnswer (Q-REPO-730): without pre-releases the bounds leave out a version their answer
+// calls one, or one the upstream's data flags; with pre-releases, or from an Upstream that tells no bounds, none.
+func TestR_REPO_051_TheBoundsLeaveOutAPreReleaseByTheirAnswer(t *testing.T) {
+	number := func(v string) bool { return strings.Contains(v, "-") }
+	without := Bounds{Prerelease: number}
+	for _, c := range []struct {
+		b       Bounds
+		v       string
+		flagged bool
+		want    bool
+	}{
+		{without, "2.0.0-rc.1", false, true},
+		{without, "1.5.1", true, true},
+		{without, "1.0.0", false, false},
+		{Bounds{}, "2.0.0-rc.1", false, false}, // no answer of the number
+		{Bounds{IncludePrereleases: true, Prerelease: number}, "2.0.0-rc.1", true, false},
+		{BoundsOf(nil), "2.0.0-rc.1", true, false},
+	} {
+		if got := c.b.LeavesOut(c.v, c.flagged); got != c.want {
+			t.Errorf("includePrereleases %v: LeavesOut(%q, %v) = %v, want %v", c.b.IncludePrereleases, c.v, c.flagged, got, c.want)
+		}
 	}
 }

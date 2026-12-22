@@ -106,14 +106,14 @@ func TestR_HEX_018_AMirrorListsTheUpstreamsVerifiedNames(t *testing.T) {
 }
 
 // TestR_HEX_018_AMirrorsPlanIsAPackagesTarballs: the plan of a package is the tarball of every release its verified Package lists, the
-// newest first by Elixir's order with the pre-releases marked; a package the upstream does not have plans nothing. No network.
+// newest first by Elixir's order, none marked a pre-release (the engine marks them, Q-ARCH-1509); a package the upstream does not have plans nothing. No network.
 func TestR_HEX_018_AMirrorsPlanIsAPackagesTarballs(t *testing.T) {
 	ctx := context.Background()
 	plan, err := remoteAdapter{}.MirrorPlan(ctx, rootedUpstream(), kitPackage)
 	want := []discover.Item{
 		{Version: kitRefused, Path: TarballPath(kitPackage, kitRefused)},
 		{Version: kitKept, Path: TarballPath(kitPackage, kitKept)},
-		{Version: "1.0.0-rc.1", Path: TarballPath(kitPackage, "1.0.0-rc.1"), Prerelease: true},
+		{Version: "1.0.0-rc.1", Path: TarballPath(kitPackage, "1.0.0-rc.1")},
 	}
 	if err != nil || !slices.Equal(plan.Items, want) {
 		t.Errorf("the plan %+v, %v; want %+v", plan.Items, err, want)

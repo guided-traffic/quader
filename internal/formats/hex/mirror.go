@@ -186,7 +186,7 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 			continue
 		}
 		all = append(all, planned{v: v, item: discover.Item{
-			Version: r.Version, Path: TarballPath(name, r.Version), Prerelease: v.IsPreRelease(),
+			Version: r.Version, Path: TarballPath(name, r.Version),
 		}})
 	}
 	slices.SortStableFunc(all, func(a, b planned) int { return hexver.Compare(b.v, a.v) })

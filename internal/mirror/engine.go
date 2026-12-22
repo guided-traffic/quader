@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -56,8 +57,12 @@ type Options struct {
 	GlobalOffline func() bool
 	// NormalizeName normalizes a package name with a format's rule; nil is the catalog's.
 	NormalizeName func(format, name string) (string, bool)
-	// Catalog holds the formats' presets, which the bound of R-REPO-052 reads (repository.UnboundedMirror); nil is the process's.
+	// Catalog holds the formats' presets, which the bound of R-REPO-052 reads (repository.UnboundedMirror), and whether a format
+	// declares a pre-release flag of its data (catalog.Facts.PrereleaseFlag); nil is the process's.
 	Catalog *catalog.Registry
+	// Prerelease is the format's own answer whether a version's number makes it a pre-release, its view adapter's (api-and-ui.md
+	// Q-API-433), with which the engine marks every item of a plan (Q-ARCH-1509); nil marks none by the number.
+	Prerelease func(format, version string) bool
 	// Bounds are the storage bounds beyond maxBytes (bounds.go): the project's quota and the capacity guard's warning level; nil
 	// bounds nothing more.
 	Bounds StorageBounds
@@ -72,6 +77,16 @@ type Engine struct {
 	// notified is when a repository's mirror.rate_limited event was last written by this process (R-REPO-054: at most once
 	// per pass and hour).
 	notified map[int64]time.Time
+}
+
+// markPrereleases marks the items of a format's plan with the format's one declaration of a pre-release (Q-ARCH-1509, [MarkPrereleases]).
+func (e *Engine) markPrereleases(format string, items []discover.Item) {
+	f, _ := catalog.Or(e.o.Catalog).Lookup(format)
+	var number func(string) bool
+	if e.o.Prerelease != nil {
+		number = func(v string) bool { return e.o.Prerelease(format, v) }
+	}
+	MarkPrereleases(items, f.PrereleaseFlag != "", number)
 }
 
 // New creates the engine.

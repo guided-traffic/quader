@@ -246,7 +246,7 @@ withheld manifests, `Describe` the digest, media type, size and (for an index) t
 that are versions; a tag that is no version (`latest`, `sha-5ccfd1a`) is no version of the format (`isVersion`, its `SortKey` of the class
 `versionkey.NotVersion`), so the lists put it below the versions, newest first by push or fetch time (Q-OCI-269, api-and-ui.md Q-API-431).
 `Prerelease` is `tagorder.Prerelease` for a tag that is a version (`2.0.0-rc.1`; not `1.25-alpine`, not `latest`), the answer the mirror's
-tag selection uses too, so an image's latest tag is its highest release (Q-OCI-270); a remote's tag entries carry the same answer in the
+tag selection reads through `discover.Bounds` (Q-REPO-730), so an image's latest tag is its highest release (Q-OCI-270); a remote's tag entries carry the same answer in the
 generated column `tag_prerelease` (`oci_tag_prerelease`, migration 00126), which the SQL-against-Go table of
 `TestR_API_010_APageOfARemotesTagsReadsNoTagPastItsLimit` holds equal.
 The format's fetch rule is the document, so its versions name a content: a local tag's version row stores its manifest's digest
@@ -604,7 +604,7 @@ documents through `Upstream.Document`, the manifests an index names through `Ups
 | Methods | `MirrorMethods` | `listing` when `GET /v2/_catalog?n=1` answers 200 with a `repositories` array; `names` always; no feed |
 | Names | `mirrorListing`, `mirrorExactNames` | The catalog in pages of 1,000 by `last` (the `Link` is read for its `last` only; the next request is built here, on the upstream origin), each name below the namespace prefix, checked by `Scope.Admits`; or the include patterns without a wildcard, as written (`nginx` stays `nginx`, Q-OCI-183) |
 | Tags | `readTags`, `selectTags` | The tags list in pages of 1,000, at most 100,000; the tags `oci.mirror.tags` matches and `excludeTags` does not; wildcard matches newest first by [tagorder](../../internal/formats/oci/tagorder/tagorder.go), then the exact tags, `Pinned` (Q-OCI-180) |
-| Bounds | `MirrorPlan`, `discover.BoundsOf`, `discover.DeliveredBy` | A tag the engine would drop is not read (Q-OCI-182), nor one the delivery rules do not deliver (a tag outside the range of the image's allow, R-CUR-026, Q-CUR-226) |
+| Bounds | `MirrorPlan`, `discover.BoundsOf`, `discover.DeliveredBy` | A tag the engine would drop is not read (Q-OCI-182; a pre-release by `Bounds.LeavesOut`, Q-REPO-730), nor one the delivery rules do not deliver (a tag outside the range of the image's allow, R-CUR-026, Q-CUR-226) |
 | Items | `tagItems`, `itemBuilder` | The tag document (`Document`, a `HEAD` when stored); a single image gives its config and layers; an index gives its blob entries whatever the platforms (`indexBlobs`) and the selected child manifests (`selectChildren`, `platformSelected`, attestations by `vnd.docker.reference.digest`), read through `Artifact`, and their config and layers; a manifest with a foreign layer fails its read, so its tag is skipped and an index's child left out, and no `urls` fetched; the probe (`probeTag`, `ProbeContent`) uses the same builder; every item carries the tag as its `Version` and the size its descriptor announces |
 
 The host side is format-neutral: [mirror_host.go](../../internal/formathost/mirror_host.go) `fillPath` is `Fill` and `Artifact` (the gate, the engine's fill, the populate event of the system);

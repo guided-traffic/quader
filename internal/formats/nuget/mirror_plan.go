@@ -65,10 +65,9 @@ func planItems(lower string, list []string, sizes map[string]int64) []discover.I
 		}
 		seen[v.URLForm()] = true
 		entries = append(entries, entry{v: v, item: discover.Item{
-			Version:    v.URLForm(),
-			Path:       NupkgPath(lower, v.URLForm()),
-			Size:       sizes[v.URLForm()],
-			Prerelease: v.IsPrerelease(),
+			Version: v.URLForm(),
+			Path:    NupkgPath(lower, v.URLForm()),
+			Size:    sizes[v.URLForm()],
 		}})
 	}
 	sort.SliceStable(entries, func(i, j int) bool { return version.Compare(entries[i].v, entries[j].v) > 0 })

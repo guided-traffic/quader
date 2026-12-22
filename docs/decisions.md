@@ -16832,7 +16832,7 @@ their view adapter's rule beside the engine's.
 - Kit checks 11, 22 and 28 hold the stored flag, the catalogue and the mirror plans to one answer.
 
 **Consequences.** A flagged version is a pre-release in every list and in a download's bounds. Rows written before keep `false`
-(pre-alpha, no migration). The mirror plans keep their own number rule (H-4688). `internal/formats/testdata/contract.txt` records
+(pre-alpha, no migration). The mirror plans keep their own number rule (H-4688, closed by ADR-916). `internal/formats/testdata/contract.txt` records
 `NewVersion.Prerelease`, `Facts.PrereleaseFlag`, `FlagPrerelease` and `VersionFacts.Flagged`.
 
 **Alternatives considered.** `Prerelease` taking the stored row (a breaking contract change for one format). The view reading each
@@ -16841,6 +16841,37 @@ version's facts (the latest's SQL, the cleanup and the filter would keep the num
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1507; [api-and-ui.md](spec/api-and-ui.md) R-API-029, Q-API-433;
 [remote-curation.md](spec/remote-curation.md) R-CUR-007, R-CUR-010; [formats/vsx.md](spec/formats/vsx.md) R-VSX-003, R-VSX-025,
 Q-VSX-114, Q-VSX-115, Q-VSX-116.
+
+### ADR-916 · The mirror engine marks a plan's pre-releases, and a plan leaves out by the bounds' answer
+
+**Status:** Decided by the development agent on 2026-12-22, building package MIRROR-PRE
+([Q-ARCH-1509](spec/architecture.md#q-arch-1509--the-mirror-engine-marks-a-plans-pre-releases-from-the-formats-one-declaration),
+[Q-REPO-729](spec/repositories-and-proxy.md#q-repo-729--a-plans-own-pre-release-flag-counts-only-where-the-format-declares-one),
+[Q-REPO-730](spec/repositories-and-proxy.md#q-repo-730--a-plan-that-leaves-versions-out-asks-the-bounds-which-is-a-pre-release));
+it stands until the owner objects. A signature changes: `ContractVersion` 31.
+
+**Context.** Fourteen mirror plans set `discover.Item.Prerelease` with a copy of their view adapter's rule (H-4688), and five of them
+(Ansible, Conan, Maven, OCI, Open VSX) left pre-releases out inside the plan by it. Open VSX's plan read the upstream's `preRelease` alone,
+so `2.0.0-beta.1` without the flag was mirrored with `includePrereleases: false`.
+
+**Decision.**
+
+- The engine marks every item of a plan (`mirror.MarkPrereleases`): the view adapter's answer (`Options.Prerelease`, `formatPrerelease`),
+  and the plan's own flag only for a format that declares `catalog.Facts.PrereleaseFlag`.
+- `discover.Bounded.VersionBounds` returns `discover.Bounds`, which carries the same answer; a plan leaves a version out by
+  `Bounds.LeavesOut(version, flagged)` and holds no rule of its own.
+- Kit check 28 fails a plan that marks an item without the declaration, and a plan that reads the bounds and keeps a version under
+  bounds that call every version a pre-release and include none.
+
+**Consequences.** The fourteen copies go; Open VSX's mirror leaves out a version whose number is a pre-release. The catalogue, the
+download's picker and the mirror read one answer. H-4688 is closed. `internal/formats/testdata/contract.txt` records `discover.Bounds`.
+
+**Alternatives considered.** Each plan calling its view adapter (fifteen places, the kit sees only the fixture's versions).
+`SelectItems` asking per version (a reader of the plan before it sees another flag). Keeping a plan's own flag as the catalogue's engine
+does (a stray rule would still decide).
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1509; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
+R-REPO-051, Q-REPO-729, Q-REPO-730.
 
 ## Decisions by the development agent
 
@@ -17411,10 +17442,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-416 questions on [spec/architecture.md](spec/architecture.md).
+417 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 416 questions</summary>
+<summary>Q-ARCH: 417 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17834,6 +17865,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1504](spec/architecture.md#q-arch-1504--a-setup-template-reads-the-repositorys-primary-public-key-from-the-setup-data) | A setup template reads the repository's primary public key from the setup data | Decided by the development agent on 2026-12-22 in building package HEX-12 | (a) A field `PublicKey` of `SetupData`, filled from the custody where a template or the guide names it | [ADR-911](#adr-911--a-setup-template-may-name-the-repositorys-primary-public-key) |
 | [Q-ARCH-1505](spec/architecture.md#q-arch-1505--the-contract-names-a-formats-query-credential-and-the-port-of-trusted-publishing-loses-its-audience) | The contract names a format's query credential, and the port of trusted publishing loses its audience | Decided by the development agent on 2026-12-22 in building package VSX-TOKENURL | (a) A field of the descriptor that names the parameter; the dispatcher reads the request line, the stage refuses before any credential | [ADR-912](#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused) |
 | [Q-ARCH-1507](spec/architecture.md#q-arch-1507--a-format-declares-a-pre-release-of-its-data-once-and-every-place-reads-the-stored-flag) | A format declares a pre-release of its data once, and every place reads the stored flag | Decided by the development agent on 2026-12-22 in building package PRE-MARK | (a) The format names its flag in `catalog.Facts.PrereleaseFlag` and hands it in `NewVersion.Prerelease`; the writer stores the number's answer or the data's; the view reads the stored flag of such a format; a catalogue flags only the data; the download's picker reads the flag | [ADR-914](#adr-914--a-format-declares-the-pre-release-flag-of-its-data-and-the-stored-flag-is-the-one-answer) |
+| [Q-ARCH-1509](spec/architecture.md#q-arch-1509--the-mirror-engine-marks-a-plans-pre-releases-from-the-formats-one-declaration) | The mirror engine marks a plan's pre-releases from the format's one declaration | Decided by the development agent on 2026-12-22 in building package MIRROR-PRE | (a) The engine marks every item: the view adapter's answer, and the plan's own flag where the format declares `PrereleaseFlag` | [ADR-916](#adr-916--the-mirror-engine-marks-a-plans-pre-releases-and-a-plan-leaves-out-by-the-bounds-answer) |
 
 </details>
 
@@ -21819,10 +21851,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-361 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+363 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 361 questions</summary>
+<summary>Q-REPO: 363 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22187,6 +22219,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-724](spec/repositories-and-proxy.md#q-repo-724--an-endpoint-that-admits-no-anonymous-request-refuses-the-constant-answer-too) | An endpoint that admits no anonymous request refuses the constant answer too | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) The endpoint's switch holds: `401 credentials_required` | [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
 | [Q-REPO-725](spec/repositories-and-proxy.md#q-repo-725--hex-alone-declares-a-constant-answer) | Hex alone declares a constant answer | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) Hex alone | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login), [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up), [ADR-912](#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused) |
 | [Q-REPO-726](spec/repositories-and-proxy.md#q-repo-726--the-streamed-first-answer-of-a-miss-passes-the-gate-of-its-digest-before-its-tail) | The streamed first answer of a miss passes the gate of its digest before its tail | Decided by the development agent on 2026-12-22 in building package FILL-TRUTH | (a) Every streamed body passes the gate of its digest's row before its tail; a refusal cuts it and the stored item meets the gate of the stored item | — |
+| [Q-REPO-729](spec/repositories-and-proxy.md#q-repo-729--a-plans-own-pre-release-flag-counts-only-where-the-format-declares-one) | A plan's own pre-release flag counts only where the format declares one | Decided by the development agent on 2026-12-22 in building package MIRROR-PRE | (a) The engine keeps a plan's flag only for a format that declares `PrereleaseFlag`, and drops it otherwise | [ADR-916](#adr-916--the-mirror-engine-marks-a-plans-pre-releases-and-a-plan-leaves-out-by-the-bounds-answer) |
+| [Q-REPO-730](spec/repositories-and-proxy.md#q-repo-730--a-plan-that-leaves-versions-out-asks-the-bounds-which-is-a-pre-release) | A plan that leaves versions out asks the bounds which is a pre-release | Decided by the development agent on 2026-12-22 in building package MIRROR-PRE | (a) `discover.Bounded` returns `discover.Bounds` with the view adapter's answer; a plan asks `LeavesOut(version, flagged)` | [ADR-916](#adr-916--the-mirror-engine-marks-a-plans-pre-releases-and-a-plan-leaves-out-by-the-bounds-answer) |
 
 </details>
 

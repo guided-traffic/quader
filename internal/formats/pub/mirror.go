@@ -88,11 +88,10 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 	entries := slices.Clone(up.entries)
 	slices.SortStableFunc(entries, func(a, b upstreamEntry) int { return pubver.CompareStrings(b.version, a.version) })
 	for _, e := range entries {
-		v, err := pubver.Parse(e.version)
-		if err != nil {
+		if _, err := pubver.Parse(e.version); err != nil {
 			continue
 		}
-		plan.Items = append(plan.Items, discover.Item{Version: e.version, Path: archivePath(up.name, e.version), Prerelease: v.IsPreRelease()})
+		plan.Items = append(plan.Items, discover.Item{Version: e.version, Path: archivePath(up.name, e.version)})
 	}
 	return plan, nil
 }

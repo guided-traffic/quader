@@ -58,7 +58,7 @@ planned versions) in [npm.md](../spec/formats/npm.md).
 |---|---|
 | [mirror.go](../../internal/formats/npm/mirror.go) | `MirrorMethods` (`feed` for `https://registry.npmjs.org/` only, `names` always, never `listing`), `MirrorHosts` (`replicate.npmjs.com` for the public registry only), `MirrorNames` (the dispatch by method, the method `names` over the include patterns without a wildcard), the cursor type, `mirrorAdmitted` (name rule of R-NPM-002 and `Scope.Admits` before any name is returned), `replicationGet` (a rate-limit error comes back as it came; 404, 410 and 501 end the method with `ErrMethodUnavailable`) |
 | [mirror_feed.go](../../internal/formats/npm/mirror_feed.go) | the method `feed`: `keyRanges` (one range per literal prefix, a prefix inside another's range left out, the whole key space without a prefix), `feedFull` (the root's `update_seq` on the first page, one `registry/_all_docs` per page, `startkey` after the last id, `limit=10000`), `feedIncremental` (`registry/_changes?since=&limit=10000`, `deleted` to `Page.Removed`) |
-| [mirror_plan.go](../../internal/formats/npm/mirror_plan.go) | `MirrorPlan`: the full document through `Upstream.Document`, versions newest first, tarball paths, `Prerelease`, `Pinned` for `latest`, the size from `_attachments` only |
+| [mirror_plan.go](../../internal/formats/npm/mirror_plan.go) | `MirrorPlan`: the full document through `Upstream.Document`, versions newest first, tarball paths, `Pinned` for `latest` (the engine marks the pre-releases), the size from `_attachments` only |
 | [mirror_test.go](../../internal/formats/npm/mirror_test.go) | the fake upstream and the tests: the exact query strings, paging, cursors, ranges, deletions, `names`, plan order and pins, a rate-limit error returned unchanged, admitted names only |
 
 Two rules of the validation changed after the audit: the update of a mirror that stays a mirror, by an Owner of the project without
@@ -163,7 +163,7 @@ PostgreSQL through `mirror.Store`.
 | [throttle.go](../../internal/mirror/throttle.go) | the window: slow start, additive increase, one halving per wait, the ceiling, the wait itself |
 | [bounds.go](../../internal/mirror/bounds.go) | the bounds before each artifact: `maxBytes` against the counter and the unfolded deltas in one read (`MirrorUsage`, through the index `storage_usage_deltas_repo` of 00203), then `StorageBounds` (the project's quota, the capacity guard's warning level, storage.md R-STOR-029); the first that holds is the pass's bound |
 | [end.go](../../internal/mirror/end.go) | the ends of an attempt: complete, partial, bound reached, offline, stopped, deferred, fence lost, failed; the summary; `sanitize` |
-| [policy.go](../../internal/mirror/policy.go) | the pure rules: `Clock`, `Jitter`, the back-offs, `DecideKind`, `FinalKind`, `SelectItems`, `Fingerprint` |
+| [policy.go](../../internal/mirror/policy.go) | the pure rules: `Clock`, `Jitter`, the back-offs, `DecideKind`, `FinalKind`, `MarkPrereleases`, `SelectItems`, `Fingerprint` |
 | [store.go](../../internal/mirror/store.go), [store_pg.go](../../internal/mirror/store_pg.go) | the port `Store` and its PostgreSQL implementation `PGStore` over [mirror.sql](../../internal/meta/postgres/queries/mirror.sql); `ClearAfterRestore` |
 | [metrics.go](../../internal/mirror/metrics.go) | the thirteen families of R-REPO-057, the per-pass handle that `Forget` invalidates, and the database gauge source (every role) |
 | [events_mirror.go](../../internal/audit/events_mirror.go) | the four asynchronous event types (`mirror.pass_requested` is the run operation's) |
@@ -190,7 +190,8 @@ PostgreSQL through `mirror.Store`.
    names (Q-REPO-158, the end of the phase is the cursor `{"mirrorHeldDone": true}`, Q-REPO-186), then the format's pages; a page's names and its cursor are one statement; a deleted name refreshes its document
    through the plan and stores nothing.
 5. **Fill**: the pending names in name order go to as many workers as the ceiling; a package is checked against the current admission,
-   asks its plan, applies the version bounds
+   asks its plan, marks its pre-releases (`MarkPrereleases`: the view adapter's answer, `Options.Prerelease`, and the plan's own flag only
+   for a format that declares `PrereleaseFlag`, Q-ARCH-1509), applies the version bounds
    (`SelectItems`, which counts versions and keeps the items of a version together; a path already filled in the attempt is skipped), checks the byte bound and fills each artifact through `Host.Fill` (a `*RefusedError` is counted `refused` and skipped; a transient failure lets the other
    artifacts go on and the package fails once, Q-REPO-185; `ErrShuttingDown` stops the pass without a write, Q-ARCH-320); a finished
    package deletes its row and raises the counters in one statement. A round that leaves names waiting (a retry, a pre-empted name) waits
@@ -459,7 +460,8 @@ behind it. Specified in R-REPO-054, R-REPO-055 and R-REPO-057; the decisions are
 - **`Upstream.Open`** (`discover.Opening`) is `Fill` plus a stream of the stored bytes (a Debian index); **`Upstream.Artifact`** reads that stream into memory,
   for a plan that has to read an artifact before it can name what is below it (an image index's manifests): the same gate, the same background request and populate event, found=false on an upstream 404, the stored bytes when they are at most `max`. What it stored is
   reported to the package's tally with `mirror.ReportStored` (read from the plan's context), so the pass counts it as an item (`maxBytes` reads it from the repository's bytes); an artifact that was stored costs
-  nothing and is not reported. The Upstream also implements `discover.Bounded` (the version bounds) and `discover.Delivering` (what the delivery rules deliver: by the rules for a pass and a sync's row, every version for a download ahead; R-CUR-026, Q-CUR-226), which a plan whose versions cost a request each reads with `discover.BoundsOf` and `discover.DeliveredBy`
+  nothing and is not reported. The Upstream also implements `discover.Bounded` (the version bounds with the view adapter's answer of a pre-release, which a plan
+  asks with `Bounds.LeavesOut`, Q-REPO-730) and `discover.Delivering` (what the delivery rules deliver: by the rules for a pass and a sync's row, every version for a download ahead; R-CUR-026, Q-CUR-226), which a plan whose versions cost a request each reads with `discover.BoundsOf` and `discover.DeliveredBy`
   (ADR-182, [oci.md](oci.md#the-mirror-r-oci-026)).
 - **`Admits`** applies the mirror's scope (`remote.mirror.include`, empty: every name) and the delivery rules (a name of which the rules deliver no
   version is never asked for, remote-curation.md R-CUR-017), the format's name rule

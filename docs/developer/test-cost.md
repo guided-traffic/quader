@@ -4405,3 +4405,17 @@ What a remote's first client receives before the checks end (R-REPO-041), and th
 | Integration, `vsxremote` | `TestR_REPO_041_AStreamedFillACheckRefusesReachesItsClientCut`, two subtests in a stack of its own with the malware gate on | 0.4 s each; the test 4 s to 9 s with its stack's start | two `.vsix` of 97 KiB of incompressible bytes, the least that streams past the 64 KiB tail; one verdict row written | the shard that runs `vsxremote`: about 5 s [I] |
 
 No e2e case and no client image: the cut is the engine's, shown once with one format's client of the stack. With 25 formats nothing grows.
+
+## 151. What the mirror engine's one answer of a pre-release adds (MIRROR-PRE, 2026-12-22)
+
+The engine marks a plan's pre-releases, and a plan that leaves versions out reads the bounds' answer (architecture.md Q-ARCH-1509,
+repositories-and-proxy.md Q-REPO-729, Q-REPO-730). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/mirror`, `internal/mirror/discover` | `TestR_REPO_051_TheEngineMarksThePreReleasesOfAPlanByTheFormatsDeclaration`, `TestR_REPO_051_APassLeavesOutThePreReleasesTheEngineMarks` (two cases), `TestR_REPO_051_TheBoundsLeaveOutAPreReleaseByTheirAnswer` | under 10 ms together | plans of three and four items | none measurable |
+| Unit, `internal/formats/vsx` | one more version in `TestR_VSX_018_ThePlanIsTheNewestDeliveredVersionOfEveryPlatform`: a pre-release by its number alone, left out | under 1 ms more | one `.vsix` of about 1 KiB | none measurable |
+| Kit, `testformat` | one subtest of `TestR_CUR_011_KitCheck28`: the mirroring test format passes, two defects fail check 28 alone | 0.13 s | the shared fixture | 0.13 s on the unit job |
+| Kit, every format's conformance | check 28 plans the fixture's package once more under bounds without pre-releases | 0.08 s over the 18 formats that mirror, about 4 ms each | each Delivery fixture's | 0.08 s on the unit job |
+
+No integration case and no e2e leg: the kit shows both rules for every format. A new format adds one plan of its fixture, a few ms.

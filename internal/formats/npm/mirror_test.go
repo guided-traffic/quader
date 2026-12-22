@@ -627,7 +627,8 @@ func packageDoc(pkg, latest, attachments string, versions ...string) string {
 
 func TestMirrorPlan(t *testing.T) {
 	// Newest first by semver precedence (not by text, not by the document's order), the tarball's canonical path, the
-	// prerelease flag by the pre-release part, the latest dist-tag's version pinned, the size only from a real tarball size.
+	// latest dist-tag's version pinned, the size only from a real tarball size; no item marked a pre-release, which the engine marks
+	// (Q-ARCH-1509).
 	up := newFakeMirrorUpstream(publicRegistryURL)
 	up.docs["@acme/a"] = packageDoc("@acme/a", "1.1.0",
 		`{"a-1.2.0.tgz":{"content_type":"application/octet-stream","length":2048,"stub":true},"a-1.0.0.tgz":{"length":"0"}}`,
@@ -653,13 +654,13 @@ func TestMirrorPlan(t *testing.T) {
 		got = append(got, row{it.Version, it.Prerelease, it.Pinned, it.Size})
 	}
 	want := []row{
-		{"2.0.0-rc.1", true, false, 0},
+		{"2.0.0-rc.1", false, false, 0},
 		{"1.10.0", false, false, 0},
 		{"1.2.0", false, false, 2048},
 		{"1.1.0", false, true, 0},
 		{"1.0.0", false, false, 0},
-		{"1.0.0-beta.11", true, false, 0},
-		{"1.0.0-beta.2", true, false, 0},
+		{"1.0.0-beta.11", false, false, 0},
+		{"1.0.0-beta.2", false, false, 0},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("plan\n got %v\nwant %v", got, want)

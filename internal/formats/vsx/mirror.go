@@ -223,8 +223,8 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 		byVersion[o.Version] = append(byVersion[o.Version], o)
 	}
 	slices.SortFunc(versions, func(a, b string) int { return version.CompareStrings(b, a) })
-	maxVersions, includePre := discover.BoundsOf(u)
-	keep := max(maxVersions, 1)
+	bounds := discover.BoundsOf(u)
+	keep := max(bounds.MaxVersions, 1)
 	delivers := discover.DeliveredBy(u)
 	age := time.Duration(mirrorSettings(u).MinimumReleaseAge) * day
 	now := time.Now()
@@ -235,7 +235,7 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 		}
 		of := byVersion[v]
 		pre := slices.ContainsFunc(of, func(o upstreamObject) bool { return o.PreRelease })
-		if pre && !includePre || !delivers(e.id(), v) || youngerThan(age, of[0], now) {
+		if bounds.LeavesOut(v, pre) || !delivers(e.id(), v) || youngerThan(age, of[0], now) {
 			continue
 		}
 		kept++

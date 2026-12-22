@@ -634,7 +634,9 @@ type boundedFake struct {
 	read *[]string
 }
 
-func (b boundedFake) VersionBounds() (int, bool) { return b.max, b.pre }
+func (b boundedFake) VersionBounds() discover.Bounds {
+	return discover.Bounds{MaxVersions: b.max, IncludePrereleases: b.pre, Prerelease: viewAdapter{}.Prerelease}
+}
 
 func (b boundedFake) Document(ctx context.Context, path, variant string) ([]byte, bool, error) {
 	*b.read = append(*b.read, path)

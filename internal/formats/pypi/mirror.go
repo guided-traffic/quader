@@ -215,7 +215,7 @@ func planOf(project string, pg index.Page) discover.Plan {
 			continue
 		}
 		for i, p := range entryPaths(project, f) {
-			it := discover.Item{Version: d.Version.Canonical(), Path: p.Path, Prerelease: d.Version.IsPrerelease()}
+			it := discover.Item{Version: d.Version.Canonical(), Path: p.Path}
 			if i == 0 {
 				it.Size = f.Size // the page gives the file's size, not its core metadata's
 			}

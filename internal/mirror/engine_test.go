@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecuration"
@@ -216,7 +217,7 @@ func TestR_REPO_051_APassStoresTheBoundedVersions(t *testing.T) {
 	g := newRig(t, nil, `{"concurrency":1,"maxVersionsPerPackage":2,"includePrereleases":false}`)
 	g.names("@acme/a")
 	g.lister.plans = map[string]discover.Plan{"@acme/a": {Name: "@acme/a", Items: []discover.Item{
-		{Version: "2.0.0-rc.1", Path: "p/2.0.0-rc.1", Prerelease: true},
+		{Version: "2.0.0-rc.1", Path: "p/2.0.0-rc.1"},
 		{Version: "1.2.0", Path: "p/1.2.0"},
 		{Version: "1.1.0", Path: "p/1.1.0", Pinned: true},
 		{Version: "1.0.0", Path: "p/1.0.0"},
@@ -1126,5 +1127,73 @@ func TestR_OPS_007_TheMirrorSeriesOfAForgottenRepositoryAreDeleted(t *testing.T)
 	}
 	if seen["it/npm-mirror"] || !seen["it/other"] {
 		t.Errorf("the repo values after Forget: %v", seen)
+	}
+}
+
+// R-REPO-051, Q-ARCH-1509: the engine marks every item of a plan with the format's one declaration of a pre-release: the number's answer
+// for a version whose plan marks nothing, and a plan's own mark only where the format declares a flag of its data (catalog.Facts.PrereleaseFlag).
+func TestR_REPO_051_TheEngineMarksThePreReleasesOfAPlanByTheFormatsDeclaration(t *testing.T) {
+	items := func() []discover.Item {
+		return []discover.Item{
+			{Version: "2.0.0-rc.1", Path: "a/2.0.0-rc.1/a"},
+			{Version: "2.0.0-rc.1", Path: "a/2.0.0-rc.1/b"},
+			{Version: "1.5.1", Path: "a/1.5.1", Prerelease: true},
+			{Version: "1.0.0", Path: "a/1.0.0"},
+		}
+	}
+	asked := map[string]int{}
+	number := func(v string) bool { asked[v]++; return strings.Contains(v, "-") }
+	marked := func(it []discover.Item) (out []string) {
+		for _, i := range it {
+			if i.Prerelease {
+				out = append(out, i.Path)
+			}
+		}
+		return out
+	}
+	undeclared := items()
+	MarkPrereleases(undeclared, false, number)
+	mustContainExactly(t, "a format without a flag", marked(undeclared), []string{"a/2.0.0-rc.1/a", "a/2.0.0-rc.1/b"})
+	if asked["2.0.0-rc.1"] != 1 {
+		t.Fatalf("the number's answer was asked %d times for one version of two items, want once", asked["2.0.0-rc.1"])
+	}
+	declared := items()
+	MarkPrereleases(declared, true, number)
+	mustContainExactly(t, "a format that declares a flag", marked(declared), []string{"a/2.0.0-rc.1/a", "a/2.0.0-rc.1/b", "a/1.5.1"})
+	none := items()
+	MarkPrereleases(none, false, nil)
+	mustContainExactly(t, "no answer of the number", marked(none), nil)
+}
+
+// R-REPO-051, Q-ARCH-1509: a pass of a mirror without pre-releases leaves out what the engine marks: the number's pre-release, and a
+// version the plan flags by the upstream's data where the format declares such a flag; a flag of a format that declares none is dropped.
+func TestR_REPO_051_APassLeavesOutThePreReleasesTheEngineMarks(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		flag string
+		want []string
+	}{
+		{"a format without a flag", "", []string{"p/1.5.1", "p/1.0.0"}},
+		{"a format that flags pre-releases by its data", "the upstream's preRelease", []string{"p/1.0.0"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := newRig(t, nil, `{"concurrency":1,"includePrereleases":false}`)
+			g.catalog = catalog.NewRegistry()
+			g.catalog.Register(catalog.Entry{Facts: catalog.Facts{
+				ID: "npm", Classes: []catalog.Class{catalog.Local, catalog.Remote, catalog.Virtual}, Layout: "npm",
+				ProtocolBasePath: "/api/npm/{project}/{key}/", PatternSubject: repository.SubjectName, PackageNames: true, PrereleaseFlag: c.flag,
+			}, Names: lowerNames{}, Mirror: true})
+			g.eng = g.newEngine("holder-a")
+			g.names("a")
+			g.lister.plans = map[string]discover.Plan{"a": {Name: "a", Items: []discover.Item{
+				{Version: "2.0.0-rc.1", Path: "p/2.0.0-rc.1"},
+				{Version: "1.5.1", Path: "p/1.5.1", Prerelease: true},
+				{Version: "1.0.0", Path: "p/1.0.0"},
+			}}}
+			if _, err := g.run(); err != nil {
+				t.Fatal(err)
+			}
+			mustContainExactly(t, "stored", g.host.stored(), c.want)
+		})
 	}
 }

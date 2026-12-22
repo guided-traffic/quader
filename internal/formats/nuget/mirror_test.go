@@ -537,8 +537,8 @@ func TestR_REPO_051_NoNameThatTheScopeRefusesIsReturned(t *testing.T) {
 }
 
 // A plan reads the service index, the version list and the registration through the remote engine and stores the .nupkg of every
-// version.
-func TestR_REPO_051_ThePlanIsTheVersionListNewestFirstWithAPathAndAPrereleaseFlagPerVersion(t *testing.T) {
+// version; it marks no pre-release, which the engine marks (Q-ARCH-1509).
+func TestR_REPO_051_ThePlanIsTheVersionListNewestFirstWithAPathPerVersion(t *testing.T) {
 	f := newFakeUpstream(true, true)
 	f.docs["acme.a/index.json"] = []byte(`{"versions":["1.0.0","2.0.0-beta.1","1.10.0","2.0.0","1.2.0+build5","1.0.0.0","not a version","1.9.0-rc.2","1.9.0-rc.10"]}`)
 	f.docs["acme.a/.registration/index.json"] = []byte(`{"items":[
@@ -567,7 +567,7 @@ func TestR_REPO_051_ThePlanIsTheVersionListNewestFirstWithAPathAndAPrereleaseFla
 			t.Errorf("item %+v, want path %s unpinned", it, want)
 		}
 	}
-	want := []row{{"2.0.0", false, 0}, {"2.0.0-beta.1", true, 99}, {"1.10.0", false, 0}, {"1.9.0-rc.10", true, 0}, {"1.9.0-rc.2", true, 0}, {"1.2.0", false, 0}, {"1.0.0", false, 1234}}
+	want := []row{{"2.0.0", false, 0}, {"2.0.0-beta.1", false, 99}, {"1.10.0", false, 0}, {"1.9.0-rc.10", false, 0}, {"1.9.0-rc.2", false, 0}, {"1.2.0", false, 0}, {"1.0.0", false, 1234}}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("items\n%v\nwant\n%v", got, want)
 	}

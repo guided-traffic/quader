@@ -127,7 +127,7 @@ func isUnavailable(err error) bool {
 
 // TestR_GEMS_018_AMirrorPassReadsTheNamesItsPatternsName: a pass takes the include's patterns without a wildcard that are gem names the
 // scope admits, as written and once, a page at a time; a gem's plan is every .gem its info file lists, newest version first and the pure
-// gem before a platform's, a prerelease marked; a gem the source does not have plans nothing (R-GEMS-018). Unit, milliseconds; an info
+// gem before a platform's, none marked a pre-release (the engine marks it, Q-ARCH-1509); a gem the source does not have plans nothing (R-GEMS-018). Unit, milliseconds; an info
 // file of a few lines.
 func TestR_GEMS_018_AMirrorPassReadsTheNamesItsPatternsName(t *testing.T) {
 	ctx := context.Background()
@@ -167,7 +167,7 @@ func TestR_GEMS_018_AMirrorPassReadsTheNamesItsPatternsName(t *testing.T) {
 	}
 	want := []string{
 		"1.1.0 gems/nokogiri-1.1.0.gem", "1.1.0 gems/nokogiri-1.1.0-x86_64-linux.gem",
-		"1.1.0.rc1 gems/nokogiri-1.1.0.rc1.gem (prerelease)", "1.0.0 gems/nokogiri-1.0.0.gem",
+		"1.1.0.rc1 gems/nokogiri-1.1.0.rc1.gem", "1.0.0 gems/nokogiri-1.0.0.gem",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("plan %q, want %q", got, want)

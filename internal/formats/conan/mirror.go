@@ -96,13 +96,13 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 		}
 	}
 	slices.SortFunc(versions, func(a, b string) int { return refs.CompareVersionTexts(b, a) })
-	maxVersions, includePre := discover.BoundsOf(u)
+	bounds := discover.BoundsOf(u)
 	delivers := discover.DeliveredBy(u)
 	kept := 0
 	for _, v := range versions {
-		pre := (viewAdapter{}).Prerelease(v)
-		// A version the delivery rules do not deliver takes no place of the newest (remote-curation.md R-CUR-026, Q-CUR-226).
-		if (pre && !includePre) || !delivers(name, v) || maxVersions > 0 && kept >= maxVersions {
+		// A version the delivery rules do not deliver takes no place of the newest (remote-curation.md R-CUR-026, Q-CUR-226); the engine's
+		// bounds say which version is a pre-release (Q-REPO-730).
+		if bounds.LeavesOut(v, false) || !delivers(name, v) || bounds.MaxVersions > 0 && kept >= bounds.MaxVersions {
 			continue
 		}
 		items, err := revisionFiles(ctx, u, name, v)
@@ -114,7 +114,7 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 		}
 		kept++
 		for _, file := range items {
-			plan.Items = append(plan.Items, discover.Item{Version: v, Path: file, Prerelease: pre})
+			plan.Items = append(plan.Items, discover.Item{Version: v, Path: file})
 		}
 	}
 	return plan, nil

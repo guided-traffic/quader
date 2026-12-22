@@ -152,7 +152,7 @@ func TestR_PYPI_016_TheListIsReadWithinItsBoundAndPagedByTheScope(t *testing.T) 
 }
 
 // TestR_PYPI_016_ThePlanOfAProjectIsItsPagesFiles: the plan of a project is every wheel and sdist its page lists, a yanked one included,
-// newest version first by PEP 440 (a pre-release marked), each with the page's size, and after a wheel its core metadata where the page
+// newest version first by PEP 440 (none marked a pre-release: the engine marks it, Q-ARCH-1509), each with the page's size, and after a wheel its core metadata where the page
 // announces it with a SHA-256, of unknown size; an sdist's announcement, one without a digest, an egg and another project's file are no
 // item; a project the upstream does not have, or a name that is none, is an empty plan. One page of seven entries; milliseconds.
 func TestR_PYPI_016_ThePlanOfAProjectIsItsPagesFiles(t *testing.T) {
@@ -178,7 +178,7 @@ func TestR_PYPI_016_ThePlanOfAProjectIsItsPagesFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []discover.Item{
-		{Version: "2rc1", Path: "packages/six/six-2.0rc1.tar.gz", Size: 1, Prerelease: true},
+		{Version: "2rc1", Path: "packages/six/six-2.0rc1.tar.gz", Size: 1},
 		{Version: "1.10", Path: "packages/six/six-1.10.0-py3-none-any.whl", Size: 111},
 		{Version: "1.10", Path: "packages/six/six-1.10.tar.gz", Size: 11},
 		{Version: "1.9", Path: "packages/six/six-1.9.0.tar.gz", Size: 1},

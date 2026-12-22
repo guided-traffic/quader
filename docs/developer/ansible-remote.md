@@ -80,7 +80,7 @@ What a client is served names no address but the repository's: no version `sourc
 100 entries at a time, and returns the names the scope admits in the index's order; the cursor is `{"offset": n}`, the position after the last
 entry consumed, so a page the engine's limit cut resumes inside an upstream page. The method `names` returns the include patterns without a
 wildcard that read as `<ns>.<name>`. `MirrorPlan` reads the version-list pages and, newest first, the documents of the versions the bounds
-keep (`discover.BoundsOf`), through `Upstream.Document`: each document is an ordinary fill, so the digest of every planned version is recorded
+keep (`discover.BoundsOf`, a pre-release by `Bounds.LeavesOut`), through `Upstream.Document`: each document is an ordinary fill, so the digest of every planned version is recorded
 before the engine fetches its archive through the gate. Roles and the role index are not mirrored. The role of the engine is
 [mirror.md](mirror.md); the area is `test/integration/mirror/ansible_test.go`.
 

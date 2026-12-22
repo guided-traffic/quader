@@ -148,8 +148,24 @@ func Fingerprint(include, exclude []string, rules string) []byte {
 	return h.Sum(nil)
 }
 
+// MarkPrereleases sets Prerelease of every item of a plan from the format's one declaration of a pre-release (architecture.md
+// Q-ARCH-1509): prerelease, the number's answer (the view adapter's), and the item's own flag where flags says that the format declares
+// one of its data (catalog.Facts.PrereleaseFlag). The flag of a format that declares none is its own rule and is dropped. prerelease is
+// asked once per version; nil answers none.
+func MarkPrereleases(items []discover.Item, flags bool, prerelease func(version string) bool) {
+	number := map[string]bool{}
+	for i, it := range items {
+		pre, ok := number[it.Version]
+		if !ok {
+			pre = prerelease != nil && prerelease(it.Version)
+			number[it.Version] = pre
+		}
+		items[i].Prerelease = pre || flags && it.Prerelease
+	}
+}
+
 // SelectItems applies the version bounds of R-REPO-051 to a plan's items (newest first): the versions the delivery rules do not deliver
-// go first (delivers false; nil delivers every version), then the prerelease versions when includePrereleases is false, the newest max
+// go first (delivers false; nil delivers every version), then the pre-releases ([MarkPrereleases]) when includePrereleases is false, the newest max
 // versions of the rest stay (0: all), and a pinned version always stays besides them (Q-NPM-71). The mirror keeps its newest max among
 // what the rules deliver (remote-curation.md R-CUR-026, Q-CUR-226): a version outside the range of a package's allow, or one a version
 // rule blocks, does not take a place of the newest. The bounds count versions, not items: the items of one version (an image's

@@ -254,17 +254,17 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 		}
 	}
 	sort.SliceStable(vs, func(i, j int) bool { return version.Compare(vs[i].v, vs[j].v) > 0 })
-	maxVersions, includePre := discover.BoundsOf(u)
+	bounds := discover.BoundsOf(u)
 	delivers := discover.DeliveredBy(u)
 	plan := discover.Plan{Name: name}
 	kept := 0
 	for _, p := range vs {
-		pre := len(p.v.Pre) > 0
-		// A version the delivery rules do not deliver takes no place of the newest (remote-curation.md R-CUR-026, Q-CUR-226).
-		if (pre && !includePre) || !delivers(name, p.raw) {
+		// A version the delivery rules do not deliver takes no place of the newest (remote-curation.md R-CUR-026, Q-CUR-226); the engine's
+		// bounds say which version is a pre-release (Q-REPO-730).
+		if bounds.LeavesOut(p.raw, false) || !delivers(name, p.raw) {
 			continue
 		}
-		if maxVersions > 0 && kept >= maxVersions {
+		if bounds.MaxVersions > 0 && kept >= bounds.MaxVersions {
 			continue
 		}
 		kept++
@@ -279,7 +279,7 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 		if err != nil {
 			return discover.Plan{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream sent a version document that Quader cannot use: "+err.Error()+".", errs.WithCause(err))
 		}
-		plan.Items = append(plan.Items, discover.Item{Version: p.raw, Path: ArtifactPath(ns, n, p.raw), Size: v.Size, Prerelease: pre})
+		plan.Items = append(plan.Items, discover.Item{Version: p.raw, Path: ArtifactPath(ns, n, p.raw), Size: v.Size})
 	}
 	return plan, nil
 }

@@ -6,7 +6,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
-	"github.com/guided-traffic/quader/internal/formats/oci/tagorder"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
@@ -32,19 +31,19 @@ func (a remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name
 		return plan, err
 	}
 	ms := mirrorMemberOf(u.Settings())
-	maxVersions, prereleases := discover.BoundsOf(u)
+	bounds := discover.BoundsOf(u)
 	delivers := discover.DeliveredBy(u)
 	kept := 0
 	for _, ct := range selectTags(tags, ms) {
 		// The engine keeps the newest maxVersions of the tags the delivery rules deliver that are not prereleases, and every pinned
 		// tag; a tag it would drop is not read, so that a tag outside the bound costs no manifest request (it stays available by
 		// pull-through). A tag the rules do not deliver (outside the range of the image's allow, R-CUR-026) takes no place of the
-		// newest (Q-CUR-226), and the engine's admission would refuse it.
+		// newest (Q-CUR-226), and the engine's admission would refuse it. The bounds say which tag is a pre-release (Q-REPO-730).
 		if !delivers(upName, ct.Tag) {
 			continue
 		}
 		if !ct.Pinned {
-			if (!prereleases && tagorder.Prerelease(ct.Tag)) || (maxVersions > 0 && kept >= maxVersions) {
+			if bounds.LeavesOut(ct.Tag, false) || (bounds.MaxVersions > 0 && kept >= bounds.MaxVersions) {
 				continue
 			}
 			kept++
@@ -89,7 +88,7 @@ func (a remoteAdapter) tagItems(ctx context.Context, u discover.Upstream, name s
 			return nil, "", err
 		}
 	}
-	b := &itemBuilder{name: name, version: ct.Tag, prerelease: tagorder.Prerelease(ct.Tag), pinned: ct.Pinned, at: map[string]int{}, read: map[string]bool{}}
+	b := &itemBuilder{name: name, version: ct.Tag, pinned: ct.Pinned, at: map[string]int{}, read: map[string]bool{}}
 	m := fm.m
 	if m.Type == manifest.TypeImage {
 		b.image(m)
@@ -166,10 +165,9 @@ func invalidManifest(err error) bool {
 // itemBuilder collects the items of one tag; a path is listed once per tag, and a child manifest is read once per tag (read, by
 // digest).
 type itemBuilder struct {
-	name       string
-	version    string
-	prerelease bool
-	pinned     bool
+	name    string
+	version string
+	pinned  bool
 	// at is the index of each path's item.
 	at    map[string]int
 	read  map[string]bool
@@ -186,7 +184,7 @@ func (b *itemBuilder) add(path string, size int64) {
 		return
 	}
 	b.at[path] = len(b.items)
-	b.items = append(b.items, discover.Item{Version: b.version, Path: path, Size: max(size, 0), Prerelease: b.prerelease, Pinned: b.pinned})
+	b.items = append(b.items, discover.Item{Version: b.version, Path: path, Size: max(size, 0), Pinned: b.pinned})
 }
 
 // manifest adds a child manifest of an index.

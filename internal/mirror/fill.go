@@ -243,7 +243,7 @@ func (p *pass) finishPackage(ctx context.Context, name string, st pkgState) {
 	}
 }
 
-// plan asks the format for the package's plan under the window. An artifact the format's plan stores itself, to read what it names
+// plan asks the format for the package's plan under the window and marks its items' pre-releases (Q-ARCH-1509). An artifact the format's plan stores itself, to read what it names
 // (discover.Upstream.Artifact), is counted in the package's tally like one the engine fills: the host reports it through
 // [ReportStored]. A plan runs in one goroutine, so the tally needs no lock.
 func (p *pass) plan(ctx context.Context, name string, st *pkgState) (plan discover.Plan, err error) {
@@ -252,6 +252,8 @@ func (p *pass) plan(ctx context.Context, name string, st *pkgState) (plan discov
 		plan, e = p.lister.MirrorPlan(c, p.up, name)
 		return e
 	})
+	repo, _ := p.current()
+	p.e.markPrereleases(repo.Format, plan.Items)
 	if err == nil && len(plan.Skipped) > 0 {
 		for _, s := range plan.Skipped {
 			p.log.Warn("mirror: a version is skipped", "name", name, "version", s.Version, "reason", s.Reason)

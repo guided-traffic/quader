@@ -124,7 +124,9 @@ type Item struct {
 	Path string
 	// Size is the size the upstream announced, in bytes; 0 when unknown (R-REPO-052).
 	Size int64
-	// Prerelease marks a prerelease version by the format's rule (`includePrereleases`).
+	// Prerelease marks a pre-release (`includePrereleases`). A format sets it only where the upstream's data marks a pre-release its
+	// number does not (catalog.Facts.PrereleaseFlag, Open VSX's preRelease); the engine adds the number's, the view adapter's answer, to
+	// every item, and keeps a format's own flag only where the format declares one (architecture.md Q-ARCH-1509).
 	Prerelease bool
 	// Pinned makes the version count whatever the version bounds say (npm's latest dist-tag, Q-NPM-71).
 	Pinned bool
@@ -231,20 +233,38 @@ func Head(ctx context.Context, up Upstream, u *url.URL, accept string) (*Respons
 }
 
 // Bounded is implemented by the [Upstream] of the engine and tells a plan which versions the engine keeps of it (R-REPO-051): the
-// newest MaxVersions of the versions that are not prereleases when IncludePrereleases is false, 0 for all, and a pinned version
+// newest MaxVersions of the versions that are not pre-releases when IncludePrereleases is false, 0 for all, and a pinned version
 // always besides them. A plan whose versions cost a request each (an image's tags: the manifest of every tag is read to name its
 // blobs) uses it to leave out the versions the engine would drop, instead of reading them first. A format asks with [BoundsOf];
 // an Upstream that does not implement it keeps everything, and the engine applies the bounds to the plan all the same.
 type Bounded interface {
-	VersionBounds() (maxVersions int, includePrereleases bool)
+	VersionBounds() Bounds
 }
 
-// BoundsOf returns the version bounds of u: no bound and prereleases included when u does not say.
-func BoundsOf(u Upstream) (maxVersions int, includePrereleases bool) {
+// Bounds are the version bounds of a pass or a run ([Bounded]).
+type Bounds struct {
+	// MaxVersions is the most versions the engine keeps of a package, 0 for all; a pinned version counts beside them.
+	MaxVersions int
+	// IncludePrereleases keeps the pre-releases.
+	IncludePrereleases bool
+	// Prerelease is the format's one answer whether a version's number makes it a pre-release, its view adapter's (architecture.md
+	// Q-ARCH-1509): the answer the engine marks every item of the plan with. nil answers none.
+	Prerelease func(version string) bool
+}
+
+// LeavesOut reports whether the bounds leave a version out as a pre-release: pre-releases are not included, and the version is one by
+// its number ([Bounds.Prerelease]) or flagged, by the upstream's data of a format that declares such a flag (catalog.Facts.PrereleaseFlag).
+// A plan that leaves versions out asks this and holds no pre-release rule of its own (repositories-and-proxy.md Q-REPO-730).
+func (b Bounds) LeavesOut(version string, flagged bool) bool {
+	return !b.IncludePrereleases && (flagged || b.Prerelease != nil && b.Prerelease(version))
+}
+
+// BoundsOf returns the version bounds of u: no bound and pre-releases included when u does not say.
+func BoundsOf(u Upstream) Bounds {
 	if b, ok := u.(Bounded); ok {
 		return b.VersionBounds()
 	}
-	return 0, true
+	return Bounds{IncludePrereleases: true}
 }
 
 // Holding is implemented by the [Upstream] the catalogue lends (remote-curation.md R-CUR-008): the repository's stored copy of a

@@ -92,8 +92,7 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 			continue
 		}
 		seen[l.versionCanon] = true
-		v, _ := semver.Parse(l.vers) // readIndex read every line's version
-		plan.Items = append(plan.Items, discover.Item{Version: l.vers, Path: names.CratePath(l.name, l.vers), Prerelease: v.Pre != ""})
+		plan.Items = append(plan.Items, discover.Item{Version: l.vers, Path: names.CratePath(l.name, l.vers)})
 	}
 	return plan, nil
 }

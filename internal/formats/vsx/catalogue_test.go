@@ -54,7 +54,9 @@ func (u *cannedUpstream) Artifact(context.Context, string, int64) ([]byte, bool,
 	return nil, false, nil
 }
 
-func (u *cannedUpstream) VersionBounds() (int, bool) { return u.maxVersions, u.pre }
+func (u *cannedUpstream) VersionBounds() discover.Bounds {
+	return discover.Bounds{MaxVersions: u.maxVersions, IncludePrereleases: u.pre, Prerelease: viewAdapter{}.Prerelease}
+}
 
 func (u *cannedUpstream) Delivers(_, v string) bool { return v != u.refused }
 
@@ -194,7 +196,7 @@ func TestR_VSX_018_TheMirrorNamesLiteralIDsThenThePatternsSearch(t *testing.T) {
 }
 
 // TestR_VSX_018_ThePlanIsTheNewestDeliveredVersionOfEveryPlatform: the plan holds the newest version the delivery rules, the pre-release
-// bound and the release age let through, the .vsix of each of its platforms with its size; maxVersionsPerPackage 2 widens it to two
+// bound (by the upstream's flag or by the number, the bounds' answer, Q-REPO-730) and the release age let through, the .vsix of each of its platforms with its size; maxVersionsPerPackage 2 widens it to two
 // versions. Unit, a fake upstream.
 func TestR_VSX_018_ThePlanIsTheNewestDeliveredVersionOfEveryPlatform(t *testing.T) {
 	ctx := context.Background()
@@ -206,6 +208,7 @@ func TestR_VSX_018_ThePlanIsTheNewestDeliveredVersionOfEveryPlatform(t *testing.
 		{vsxtest.Spec{Namespace: "acme", Name: "tool", Version: "1.1.0", Platform: "linux-x64"}, old},
 		{vsxtest.Spec{Namespace: "acme", Name: "tool", Version: "1.2.0"}, old},                   // refused by the rules
 		{vsxtest.Spec{Namespace: "acme", Name: "tool", Version: "1.3.0", PreRelease: true}, old}, // a pre-release
+		{vsxtest.Spec{Namespace: "acme", Name: "tool", Version: "1.3.5-beta.1"}, old},            // a pre-release by its number alone
 		{vsxtest.Spec{Namespace: "acme", Name: "tool", Version: "1.4.0"}, fresh},                 // held back by the release age of 7 days
 		{vsxtest.Spec{Namespace: "acme", Name: "tool", Version: "1.4.0", Platform: "win32-x64"}, fresh},
 		{vsxtest.Spec{Namespace: "acme", Name: "tool", Version: "1.0.0", Platform: "darwin-arm64"}, old},

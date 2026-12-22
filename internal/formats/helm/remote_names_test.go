@@ -289,12 +289,12 @@ func TestR_HELM_016_AMirrorListsTheIndexAndPlansEachVersion(t *testing.T) {
 	for _, it := range plan.Items {
 		s := it.Version + " " + it.Path
 		if it.Prerelease {
-			s += " pre"
+			s += " pre" // the engine marks a pre-release, never the plan (Q-ARCH-1509)
 		}
 		items = append(items, s)
 	}
 	want := []string{
-		"7.0.0-rc.1 charts/kube-state-metrics/kube-state-metrics-7.0.0-rc.1.tgz pre",
+		"7.0.0-rc.1 charts/kube-state-metrics/kube-state-metrics-7.0.0-rc.1.tgz",
 		"6.4.1 charts/kube-state-metrics/kube-state-metrics-6.4.1.tgz",
 		"6.4.0 charts/kube-state-metrics/kube-state-metrics-6.4.0.tgz",
 	}

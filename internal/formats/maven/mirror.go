@@ -94,15 +94,14 @@ func (a remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name
 	vs = slices.Clone(vs)
 	slices.SortFunc(vs, func(x, y string) int { return version.Compare(y, x) })
 	takes := memberSettings(u.Settings()).takes
-	maxVersions, prereleases := discover.BoundsOf(u)
+	bounds := discover.BoundsOf(u)
 	delivers := discover.DeliveredBy(u)
 	kept := 0
 	for _, v := range vs {
-		pre := version.IsPrerelease(v)
-		if !takes(v) || !delivers(name, v) || !prereleases && pre {
+		if !takes(v) || !delivers(name, v) || bounds.LeavesOut(v, false) {
 			continue
 		}
-		if maxVersions > 0 && kept >= maxVersions {
+		if bounds.MaxVersions > 0 && kept >= bounds.MaxVersions {
 			break
 		}
 		kept++
@@ -138,8 +137,7 @@ func (a remoteAdapter) ProbeContent(ctx context.Context, u discover.Upstream, p 
 // says Gradle published it, of the same build. A POM that is not there, too large or unreadable plans itself alone: the engine's fill of it
 // then counts what is wrong. Signatures and the classified files (sources, javadoc) are fetched when a client asks for them.
 func (a remoteAdapter) versionItems(ctx context.Context, u discover.Upstream, v, pomPath string) ([]discover.Item, error) {
-	pre := version.IsPrerelease(v)
-	items := []discover.Item{{Version: v, Path: pomPath, Prerelease: pre}}
+	items := []discover.Item{{Version: v, Path: pomPath}}
 	lp, ok := fileOf(pomPath)
 	if !ok || lp.File.Extension != "pom" || lp.File.Classifier != "" {
 		return items, nil
@@ -152,7 +150,7 @@ func (a remoteAdapter) versionItems(ctx context.Context, u discover.Upstream, v,
 		return items, nil //nolint:nilerr // the engine's fill of the POM meets the same failure and counts it per file
 	}
 	for _, p := range companions(lp.File, body, a.f) {
-		items = append(items, discover.Item{Version: v, Path: p, Prerelease: pre})
+		items = append(items, discover.Item{Version: v, Path: p})
 	}
 	return items, nil
 }

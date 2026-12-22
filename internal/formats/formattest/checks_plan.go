@@ -31,8 +31,10 @@ import (
 // upstream does not have is no plan; and the probe hand-off: every declared probe of the class remote, sent for the version, hands the
 // host one probe of the package whose content is the plan's, as its declaration says (ProbeRoute.File, ADR-552): a probe of the version
 // names a version and the plan's whole content, a probe of one file a part of the plan that is its first file's content and no more;
-// a GET of the version's file and of the package's documents hands over none. A mirror pass marks every pre-release of the view adapter's
-// and no other version but by the data the format declares (Q-ARCH-1507). A format without package names may skip it
+// a GET of the version's file and of the package's documents hands over none. A mirror pass marks no item of its plan a pre-release but by
+// the data the format declares (catalog.Facts.PrereleaseFlag), since the engine adds the view adapter's answer to every item, and a plan
+// that reads the engine's bounds leaves out by them alone: under bounds that call every version a pre-release and include none, it plans no
+// version but a pinned one (Q-ARCH-1509, Q-REPO-730). A format without package names may skip it
 // (remoteJudged): it has no version to plan, and its probe, a HEAD of one file, names that file alone (R-GENERIC-023).
 const CheckVersionPlan Check = 28
 
@@ -56,16 +58,32 @@ type planUpstream struct {
 	read    map[string]bool
 	// of is the version a plan read an alias or a file for (discover.ForVersion), "" for the package.
 	of map[string]string
+	// bounds are the engine's version bounds the upstream tells a plan (discover.Bounded); nil keeps everything. asked says that the plan
+	// read them.
+	bounds *discover.Bounds
+	asked  bool
 }
 
 var (
 	_ discover.Upstream       = (*planUpstream)(nil)
 	_ discover.RepositoryIDer = (*planUpstream)(nil)
+	_ discover.Bounded        = (*planUpstream)(nil)
 )
 
 func (u *planUpstream) Base() *url.URL            { b := *u.base; return &b }
 func (u *planUpstream) Settings() json.RawMessage { return u.settings }
 func (u *planUpstream) RepositoryID() int64       { return 1 }
+
+// VersionBounds tells a plan the bounds the check set, and every version with pre-releases where it set none.
+func (u *planUpstream) VersionBounds() discover.Bounds {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.asked = true
+	if u.bounds == nil {
+		return discover.Bounds{IncludePrereleases: true}
+	}
+	return *u.bounds
+}
 
 // Get answers a document of the fixture's upstream at the address the format's UpstreamRequest gives its path (an OCI tags list a plan
 // reads by its address), and 404 for every other address.
@@ -299,8 +317,9 @@ func (r *run) versionPlan() {
 				return nil, fmt.Errorf("MirrorPlan: %w", err)
 			}
 			var out []discover.Item
+			flagged := map[string]bool{}
 			for _, it := range plan.Items {
-				r.planFlag(it)
+				r.planFlag(it, flagged)
 				if it.Version == v {
 					out = append(out, it)
 				}
@@ -319,22 +338,52 @@ func (r *run) versionPlan() {
 				}
 			}
 		}
+		r.planBounds(fx, ml)
 	}
 	r.probeHandoff(fx, v, ahead)
 }
 
-// planFlag holds a mirror plan's item to the format's pre-release (architecture.md Q-ARCH-1507): a pre-release by the view adapter's
-// number is marked, and a version whose number is none only by the upstream's data the format declares (catalog.Facts.PrereleaseFlag).
-func (r *run) planFlag(it discover.Item) {
-	a := r.f.View()
-	if a == nil {
+// planFlag holds a mirror plan's item to the one declaration of the format's pre-release (architecture.md Q-ARCH-1509): a plan marks an
+// item only by the upstream's data, which the format declares (catalog.Facts.PrereleaseFlag). The number's pre-release is the view
+// adapter's, which the engine adds to every item: a plan of a format without the declaration that marks an item keeps a second copy of
+// that rule, or invents one. flagged holds the versions already told, so that a version of many items fails once.
+func (r *run) planFlag(it discover.Item, flagged map[string]bool) {
+	if !it.Prerelease || r.d.PrereleaseFlag != "" || flagged[it.Version] {
 		return
 	}
-	switch pre := a.Prerelease(it.Version); {
-	case pre && !it.Prerelease:
-		r.failf("a mirror pass plans %s of the pre-release %q without its mark: includePrereleases would not leave it out", it.Path, it.Version)
-	case !pre && it.Prerelease && r.d.PrereleaseFlag == "":
-		r.failf("a mirror pass marks %q a pre-release, which its number is not, and the format declares no PrereleaseFlag", it.Version)
+	flagged[it.Version] = true
+	if a := r.f.View(); a != nil && a.Prerelease(it.Version) {
+		r.failf("a mirror pass marks %s of %q a pre-release, as its number says: that is the view adapter's answer, which the engine adds",
+			it.Path, it.Version)
+		return
+	}
+	r.failf("a mirror pass marks %s of %q a pre-release, which its number is not, and the format declares no PrereleaseFlag", it.Path, it.Version)
+}
+
+// planBounds plans the fixture's package once more, under bounds that call every version a pre-release and include none
+// (repositories-and-proxy.md Q-REPO-730). A plan that reads the bounds leaves out what the engine would drop, by the engine's answer alone,
+// so it plans no version but a pinned one; a plan that keeps one leaves versions out by a pre-release rule of its own. A plan that does not
+// read the bounds plans what it plans, and the engine drops it.
+func (r *run) planBounds(fx *DeliveryFixture, ml formats.MirrorLister) {
+	w, ok := r.planWorld(fx)
+	if !ok {
+		return
+	}
+	w.u.bounds = &discover.Bounds{Prerelease: func(string) bool { return true }}
+	plan, err := ml.MirrorPlan(context.Background(), w.u, fx.Package)
+	if err != nil {
+		r.failf("a mirror pass of %s under bounds without pre-releases fails: %v", fx.Package, err)
+		return
+	}
+	if !w.u.asked {
+		return
+	}
+	for _, it := range plan.Items {
+		if !it.Pinned {
+			r.failf("under bounds that call every version a pre-release and include none, a mirror pass of %s that reads them plans %s of %q: "+
+				"it leaves versions out by a pre-release rule of its own, not by the bounds' (discover.Bounds.LeavesOut)", fx.Package, it.Path, it.Version)
+			return
+		}
 	}
 }
 

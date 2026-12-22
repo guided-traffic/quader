@@ -512,9 +512,14 @@ func (u *passUpstream) ExtraHosts() []string {
 
 var _ discover.Bounded = (*passUpstream)(nil)
 
-// VersionBounds implements [discover.Bounded]: the bounds the repository's mirror settings set when the pass began.
-func (u *passUpstream) VersionBounds() (int, bool) {
-	return u.rem.Settings.Mirror.MaxVersionsPerPackage, u.rem.Settings.Mirror.IncludePrereleases
+// VersionBounds implements [discover.Bounded]: the bounds the repository's mirror settings set when the pass began, and the format's
+// view adapter's answer of a pre-release, the one the mirror engine marks the plan with (architecture.md Q-ARCH-1509).
+func (u *passUpstream) VersionBounds() discover.Bounds {
+	b := discover.Bounds{MaxVersions: u.rem.Settings.Mirror.MaxVersionsPerPackage, IncludePrereleases: u.rem.Settings.Mirror.IncludePrereleases}
+	if f, ok := formats.Lookup(u.repo.Format); ok && f.View() != nil {
+		b.Prerelease = f.View().Prerelease
+	}
+	return b
 }
 
 var _ discover.Delivering = (*passUpstream)(nil)

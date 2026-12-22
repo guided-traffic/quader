@@ -124,7 +124,7 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 			continue
 		}
 		seen[p] = true
-		plan.Items = append(plan.Items, discover.Item{Version: f.version.String(), Path: p, Prerelease: f.version.Prerelease()})
+		plan.Items = append(plan.Items, discover.Item{Version: f.version.String(), Path: p})
 	}
 	return plan, nil
 }
