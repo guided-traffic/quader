@@ -191,6 +191,10 @@ formats.CredentialExchanger: method ExchangeRequest(context.Context, RemoteConte
 formats.CredentialExchanger: method ReadExchange(context.Context, RemoteContext, int, []byte) (string, time.Duration, error)
 formats.Currency: type uint8
 formats.DataPorts: method FormatData(ID) any
+formats.DeletionEvent: field Data any
+formats.DeletionEvent: field Path Path
+formats.DeletionEvent: field Repo RepoRef
+formats.DeletionEvent: field Variant string
 formats.DependencyRanges: method RangeHolds(string, string) RangeVerdict
 formats.Deployed: field Checksum *DeployedChecksum
 formats.Deployed: field Created bool
@@ -626,6 +630,7 @@ formats.RemoteCaps: field Redirects RedirectNamer
 formats.RemoteCaps: field Refresh ViewRefresher
 formats.RemoteCaps: field Refusal RefusalReader
 formats.RemoteCaps: field Revalidate Revalidator
+formats.RemoteCaps: field Revisions RevisionDeletion
 formats.RemoteCaps: field Rows DocumentRowsDropper
 formats.RemoteCaps: field ShadowProbe ShadowProber
 formats.RemoteCaps: field Shared SharedContent
@@ -733,6 +738,8 @@ formats.Revalidator: method RevalidationRequest(context.Context, RemoteContext, 
 formats.Revalidator: method Unchanged(Path, RemoteDocument, *http.Response) bool
 formats.Revision: field Digest [32]byte
 formats.Revision: field RevSeq RevSeq
+formats.RevisionDeletion: method DeletesRevisions(Path, string) bool
+formats.RevisionDeletion: method RevisionsDeleted(context.Context, Tx, DeletionEvent) error
 formats.Route: field APIKey bool
 formats.Route: field Action authz.Action
 formats.Route: field AnswersAnonymous bool

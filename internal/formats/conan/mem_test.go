@@ -41,6 +41,7 @@ type twinRevision struct {
 	conaninfo []byte
 	recipe    []byte      // the facts of a recipe revision's recipe
 	files     []rows.File // of live items and of items in the trash
+	goneAt    time.Time   // the mark of a revision the upstream no longer lists
 }
 
 var _ Store = (*twin)(nil)
@@ -94,7 +95,29 @@ func (t *twin) TakeRevision(_ context.Context, _ formats.Tx, k rows.Key) (rows.R
 		r = &twinRevision{key: k, row: rows.Revision{ID: t.lastID}}
 		t.revisions = append(t.revisions, r)
 	}
+	r.goneAt = time.Time{}
 	return t.read(r), nil
+}
+
+// UpstreamRevisions marks and clears as the statements ConanUpstreamMark and ConanUpstreamClear do.
+func (t *twin) UpstreamRevisions(_ context.Context, _ formats.Tx, k rows.Key, listed []string, gone bool) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, r := range t.revisions {
+		rev := r.key.PRev
+		if r.key.IsRecipe() {
+			rev = r.key.RRev
+		}
+		switch {
+		case r.key.RepoID != k.RepoID || r.key.Name != k.Name || r.key.Version != k.Version || r.key.PackageID != k.PackageID,
+			k.RRev != "" && r.key.RRev != k.RRev, k.PRev != "" && r.key.PRev != k.PRev:
+		case slices.Contains(listed, rev):
+			r.goneAt = time.Time{}
+		case gone && r.goneAt.IsZero():
+			r.goneAt = time.Now().UTC()
+		}
+	}
+	return nil
 }
 
 func (t *twin) StoredDocument(_ context.Context, _ formats.Tx, _ int64, path string, limit int64) ([]byte, bool, error) {
@@ -279,7 +302,7 @@ func (t *twin) ViewBinaries(_ context.Context, k rows.Key, limit int, maxBytes i
 		}
 		b.Revisions++
 		if b.PRev == "" || cmp.Or(r.row.RevisedAt.Compare(b.RevisedAt), cmp.Compare(r.key.PRev, b.PRev)) > 0 {
-			b.PRev, b.RevisedAt, b.Conaninfo, b.Unchecked, b.Size = r.key.PRev, r.row.RevisedAt, r.conaninfo, t.hasUnchecked(r), 0
+			b.PRev, b.RevisedAt, b.Conaninfo, b.Unchecked, b.Size, b.GoneAt = r.key.PRev, r.row.RevisedAt, r.conaninfo, t.hasUnchecked(r), 0, r.goneAt
 			for _, f := range t.live(r) {
 				if strings.HasPrefix(f.Path, "conan_package.") {
 					b.Size += f.Size
@@ -402,7 +425,7 @@ func (t *twin) Revisions(_ context.Context, _ formats.Tx, k rows.Key, limit int)
 			rev = r.key.RRev
 		}
 		if at == k && t.held(r) {
-			out = append(out, rows.Dated{Revision: rev, RevisedAt: r.row.RevisedAt})
+			out = append(out, rows.Dated{Revision: rev, RevisedAt: r.row.RevisedAt, GoneAt: r.goneAt})
 		}
 	}
 	slices.SortFunc(out, func(a, b rows.Dated) int {

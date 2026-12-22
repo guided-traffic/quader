@@ -633,8 +633,19 @@ Status: **Built** (CONAN-6: the adapter [remote.go](../../../internal/formats/co
 - **Absences**: a `404` (ConanCenter's `{"errors": …}` [V-live]) is the negative cache's (R-REPO-028); `401` and `403` of the upstream are
   the remote's credential's failure (R-REPO-029), answered `502`.
 - **Held revisions** (R-REPO-079, Q-REPO-494): a revision the remote stores and the upstream no longer lists stays in `revisions`, its
-  binaries in the binary search, and its files are served (H-4392); `latest` is the upstream's. The upstream's `404` of a reference's
-  `latest` or `revisions` marks the version on the screen.
+  binaries in the binary search, and its files are served (H-4392); `latest` is the upstream's. Such a revision carries R-REPO-079's mark
+  on its own (Q-CONAN-79), learned from what a fill stores and from the upstream's `404`, never asked for:
+
+  | The upstream's answer | Marks | Clears |
+  |---|---|---|
+  | `revisions` of a version or a binary, stored | each held revision of it the list leaves out | each one it names |
+  | `latest` of a version or a binary, stored | nothing | the one it names |
+  | `404` of `latest` or `revisions` | every held revision of the version or the binary | |
+  | `404` of a revision's `files` | that revision | |
+  | a file of the revision, fetched | | that revision |
+
+  The version is marked while its upstream lists none of its revisions: the `404` of its `latest` or `revisions`, or a `revisions` that
+  lists none (Q-CONAN-78).
 - **A document the upstream deleted** (Q-CONAN-51) is answered from what the remote holds, so `latest` names the newest revision a client
   can still fetch; the copy stored before answers only where the remote holds nothing.
 - **The search** of the remote is R-CONAN-019's.
@@ -642,7 +653,10 @@ Status: **Built** (CONAN-6: the adapter [remote.go](../../../internal/formats/co
 Acceptance criteria:
 
 - Integration (`conanremote`, the stub): two reads of one `latest` within the period ask the stub once; a `404` remembered; a `+0000`
-  time rendered with `Z`; a held revision listed after the stub dropped it; the stub's `401` answers `502`.
+  time rendered with `Z`; a held revision listed after the stub dropped it; the stub's `401` answers `502`; of two held revisions the one
+  the stub dropped carries `upstreamGone` in the answer of `GET /api/v1/packages/{id}/versions/{version}` and the version none, and
+  listed again it loses it.
+- Unit `TestR_CONAN_017_ARevisionTheUpstreamNoLongerListsCarriesTheFactUntilItIsListedAgain`: each row of the table above.
 
 ### R-CONAN-018 · Remote: files stored once and checked
 Priority: **P2** · Covers: PKG-CONAN-011
@@ -896,8 +910,9 @@ Status: **Built** (CONAN-9: the view data and, on the version's tab **Details**,
 `revisions`, `pending` and `upstream` of [view.go](../../../internal/formats/conan/view.go),
 [conan-facts.ts](../../../web/src/app/views/packages/conan-facts.ts) and the version page's template; unit
 `TestR_CONAN_026_AVersionNamesItsUnfinishedUploads`, web unit `conan-facts.spec.ts`, integration `conanlocal`; renders `conan-*`;
-CONAN-12: **Delete** of a revision and a binary (R-CONAN-015) and the column **Signature** (R-CONAN-029) on the tab **Revisions**. Not
-built: R-REPO-079's mark on a single revision; the version carries it).
+CONAN-12: **Delete** of a revision and a binary (R-CONAN-015) and the column **Signature** (R-CONAN-029) on the tab **Revisions**; CONAN-13:
+R-REPO-079's mark on a remote's revision and binary there, `upstreamGone` of [view.go](../../../internal/formats/conan/view.go), web unit
+`conan-delete-act.spec.ts`, render `package-version-conan-gone`).
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -914,8 +929,9 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   download, and **Binaries**, one row each named by its configuration (Q-CONAN-31): operating system, architecture, compiler and its
   version, build type and the options that differ from the recipe's defaults (`Linux · x86_64 · gcc 13 · Release · shared`), with its
   time and size and its files' downloads under its name; for a holder of `delete` **Delete** at the end of each revision's and binary's
-  row (R-CONAN-015, Q-CONAN-76), and the column **Signature** while a revision is signed (R-CONAN-029, Q-CONAN-77); **Unfinished uploads**
-  (R-CONAN-014) below;
+  row (R-CONAN-015, Q-CONAN-76), and the column **Signature** while a revision is signed (R-CONAN-029, Q-CONAN-77); a remote's revision, or
+  a binary's newest package revision, that its upstream no longer lists carries the version's mark **No longer upstream** (R-REPO-079,
+  Q-CONAN-79); **Unfinished uploads** (R-CONAN-014) below;
   **Dependencies** as the recipe declares them (`requires`, `tool_requires`, `test_requires`, each with its range), linked to their pages
   where the repository holds them; **Install** with `conan install --requires=<name>/<version> -r <name>`. A recipe deprecated by its own
   `deprecated` attribute carries the deprecation mark with its replacement (R-API-085).
@@ -931,7 +947,8 @@ Acceptance criteria:
 
 - Renders `conan-*` (both schemes, 390, 1,024 and 1,440 px): a version with three revisions, twelve binaries of ConanCenter's shape and
   six dependencies; a deprecated recipe; a version with user and channel; an unfinished upload; the three creation flows; the connection
-  test's hint; the tab **Revisions** as a holder of `delete` with a signed revision and the question of a revision's **Delete**.
+  test's hint; the tab **Revisions** as a holder of `delete` with a signed revision and the question of a revision's **Delete**; a remote's
+  tab **Revisions** with one revision and one binary its upstream no longer lists.
 
 ## Scanning, exposure, signatures and the Bastion
 
@@ -2254,6 +2271,47 @@ provider stand in the version's signatures (R-SIG-034).
 
 **Choice:** (a). **Applied in the spec:** R-CONAN-026, R-CONAN-029.
 
+### Q-CONAN-78 · A version is no longer upstream while its upstream lists none of its revisions
+
+Status: **Decided by the development agent** on 2026-12-22 in building package CONAN-13 — selected from the options below; it stands until
+the owner objects. Built: `ListedVersions` of [remote.go](../../../internal/formats/conan/remote.go). Tests:
+`TestR_CONAN_017_ARevisionTheUpstreamNoLongerListsCarriesTheFactUntilItIsListedAgain` (unit), integration `conanremote`.
+
+Context: with each revision marked on its own (Q-CONAN-79), the version's mark of R-REPO-079 could follow from its revisions' marks. Its
+sentence says that the upstream no longer offers the version; `conan install` without a lockfile takes the upstream's `latest`, which may
+be a revision the remote does not hold.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Any held revision gone | Seen at once | Says "no longer upstream" of a version the upstream still installs |
+| (b) The newest held revision gone | Matches what an install without a lockfile took before | The same, when the upstream lists an older or a newer revision |
+| (c) No revision listed: the `404` of `latest` or `revisions`, or a `revisions` that lists none (chosen) | True of the version, as R-REPO-079 and Q-REPO-622 mean it; a dropped revision is seen on its own row | A version whose held revisions are all gone while the upstream lists a newer one shows its marks on the tab **Revisions** alone |
+
+**Choice:** (c). **Applied in the spec:** R-CONAN-017, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-079.
+
+### Q-CONAN-79 · A remote's revision its upstream no longer lists carries the fact on its row
+
+Status: **Decided by the development agent** on 2026-12-22 in building package CONAN-13 — selected from the options below; it stands until
+the owner objects. Built: `conan_revisions.upstream_gone_at`
+([00340_conan_revision_upstream_gone.sql](../../../internal/meta/postgres/migrations/00340_conan_revision_upstream_gone.sql)),
+[upstream_revisions.go](../../../internal/formats/conan/upstream_revisions.go), `UpstreamRevisions` of the data port, `upstreamGone` of
+[view.go](../../../internal/formats/conan/view.go). Tests: `TestR_CONAN_017_ARevisionTheUpstreamNoLongerListsCarriesTheFactUntilItIsListedAgain`
+(unit), integration `conanremote`, web unit `conan-delete-act.spec.ts`.
+
+Context: an upstream may drop one recipe revision and keep the version. The fact was kept per version (Q-REPO-620), so the tab
+**Revisions** could not say which revision went. A remote's `revisions` and `latest` of a version
+and of a binary are stored documents; their fill runs the format's `OnFill`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A column `upstream_gone_at` of `conan_revisions`, set and cleared from the stored lists and the `404`s, cleared by a fetched file (chosen) | One row per revision already, recipe and package alike; read by the statements that list the revisions | A column only a remote fills |
+| (b) Rows of `version_upstream_gone` keyed by `<version>#<rrev>` | The table of R-REPO-079 | A version key that is not a version: every reader of the table would have to tell them apart |
+| (c) Read from the stored `revisions` at each view | Nothing stored | The view would read and parse the upstream's documents; a `404` leaves no list to read |
+
+**Choice:** (a). A binary carries its newest package revision's mark. A binary search that leaves a binary out marks nothing (H-4696).
+The view answers it as `upstreamGone {at}`, in the form of the version's (R-REPO-079). **Applied in the spec:** R-CONAN-017, R-CONAN-026,
+[api-and-ui.md](../api-and-ui.md) Q-UI-2577.
+
 ## What this does not cover
 
 ### H-4340 · A recipe revision in scm mode is taken as written
@@ -2406,3 +2464,12 @@ known.
 Component: the version's page (R-CONAN-015, Q-CONAN-76). Subject: a version copied into a second local repository. **Live**: the tab
 **Revisions** offers **Delete** only where one available local repository holds the version, since its rows do not say whose they are;
 the folder's **Delete** among each repository's files removes a revision there.
+
+### H-4696 · A dropped revision is marked only when its version's list is read
+
+Component: the marks of single revisions (R-CONAN-017, Q-CONAN-79). Subject: a remote's older revision, or a binary's package revision,
+that its upstream deleted. **Live**: an install without a lockfile reads `latest`, which names one revision and marks none, and a binary
+search that leaves a binary out marks nothing, nor does a mirror pass, which reads `latest`; the mark comes with the next read of the
+version's or the binary's `revisions` after its period (`conan list "<ref>#*"`, a lockfile's revision the remote does not hold), or with
+the `404` of the revision's `files`, which an install of that revision reads. The version's page renews no Conan document (Conan names no
+page of R-REPO-027's renewal). Until then the tab **Revisions** shows the revision unmarked; it is served either way.

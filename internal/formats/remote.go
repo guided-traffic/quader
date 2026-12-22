@@ -586,6 +586,9 @@ type RemoteCaps struct {
 	// StoredDeletion names what the 404 or 410 of a document the remote had stored took with it, where the 404 of a document it never
 	// stored says nothing (ADR-701); nil for an adapter whose VersionLister speaks for both.
 	StoredDeletion StoredDeletion
+	// Revisions marks the single revisions the 404 or 410 of a document took with it (Q-REPO-727); nil for a format whose versions have no
+	// revisions its upstream drops one by one.
+	Revisions RevisionDeletion
 	// Refresh names the documents a remote's screens show its upstream's state of a package from, which a screen's read renews past
 	// their period (repositories-and-proxy.md Q-REPO-625); nil for a format whose screens show no state its upstream changes.
 	Refresh ViewRefresher

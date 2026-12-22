@@ -91,6 +91,7 @@ The remote's other questions go to the upstream's ping and recipe search, each o
 | What is its time? | The upstream's, read from the stored `latest` or `revisions` in the commit (`storedTime`); it never changes after |
 | Where do `conaninfo.txt` and a recipe's facts come from in the commit? | From `Inspection.Payload`: the blob cannot be read inside the transaction that stores it |
 | What happens after the upstream's `404`? | The engine sets `RemoteDocument.GoneAt`; `handleDocument` then answers what is held, the old copy only where nothing is (Q-CONAN-51), and the version gets R-REPO-079's mark |
+| Which revision does the upstream no longer list? | [upstream_revisions.go](../../internal/formats/conan/upstream_revisions.go): `OnFill` of a stored `revisions` marks the held ones it leaves out and clears the ones it names, `latest` clears its one; the 404 of `latest` or `revisions` marks every revision of its level, of a revision's `files` that one (`RevisionsDeleted`). The version is marked only while no revision is listed (Q-CONAN-78) |
 | What is stored unchecked? | An archive past the bounds of the check, with the property `conan.unchecked` (Q-CONAN-49). `pastBounds` looks at the cause the archive check wraps. The version's page marks it (Q-CONAN-66) |
 
 After a restore from a backup without the remote caches, the purger `conan-remote`
@@ -265,8 +266,9 @@ The leaves hold Conan's own rules and import nothing of Quader but `errs`, `untr
 
 ## The tables
 
-The migrations [00323_conan.sql](../../internal/meta/postgres/migrations/00323_conan.sql) and
-[00325_conan_recipe.sql](../../internal/meta/postgres/migrations/00325_conan_recipe.sql):
+The migrations [00323_conan.sql](../../internal/meta/postgres/migrations/00323_conan.sql),
+[00325_conan_recipe.sql](../../internal/meta/postgres/migrations/00325_conan_recipe.sql) and
+[00340_conan_revision_upstream_gone.sql](../../internal/meta/postgres/migrations/00340_conan_revision_upstream_gone.sql):
 
 | Table | Column | What it holds |
 |---|---|---|
@@ -276,6 +278,7 @@ The migrations [00323_conan.sql](../../internal/meta/postgres/migrations/00323_c
 | | `conaninfo` | a package revision's `conaninfo.txt`, which the binary searches answer from |
 | | `recipe` | a recipe revision's facts as JSON (`recipe.Facts`), at most 2 MiB; empty where the reader read none (Q-CONAN-63) |
 | | `last_file_at` | when the last file arrived |
+| | `upstream_gone_at` | a remote's revision its upstream no longer lists: when Quader learned it (Q-CONAN-79) |
 | `conan_files` | `item_id`, `revision_id`, `path` | a file of a revision; the row goes with its item and stays while the item is in the trash |
 
 ## Tests

@@ -1,5 +1,7 @@
 package formats
 
+import "context"
+
 // VersionLister is an optional interface of a [RemoteAdapter]: the format reads which versions its upstream offers from the metadata
 // documents the remote fetches anyway, so that a version the remote holds carries the fact that its upstream no longer offers it
 // (repositories-and-proxy.md R-REPO-079, Q-REPO-620, ADR-684). The core asks it at two points and never sends a request for it: in the
@@ -23,6 +25,27 @@ type VersionLister interface {
 // DeletedVersions is. Register reads it off the adapter into RemoteCaps.StoredDeletion.
 type StoredDeletion interface {
 	DeletedStoredVersions(p Path, variant string) (pkg, version string, ok bool)
+}
+
+// RevisionDeletion is an optional interface of a [VersionLister] whose versions hold revisions the upstream drops one by one, Conan's
+// recipe and package revisions (formats/conan.md Q-CONAN-79, repositories-and-proxy.md Q-REPO-727, ADR-915): the 404 or 410 of a document
+// of one revision takes that revision with it, not its version, and the format marks it in its own rows. After the upstream answered 404 or
+// 410 for a document the core asks DeletesRevisions, which is pure, and where it is true calls RevisionsDeleted in the transaction that
+// marks the versions [VersionLister.DeletedVersions] names; it sends no request for it. What a stored document says of the revisions the
+// format records in its own [RemoteAdapter.OnFill]. Register reads it off the adapter into RemoteCaps.Revisions.
+type RevisionDeletion interface {
+	// DeletesRevisions says whether the deletion of the document takes revisions with it.
+	DeletesRevisions(p Path, variant string) bool
+	// RevisionsDeleted marks the revisions the document took with it.
+	RevisionsDeleted(ctx context.Context, tx Tx, ev DeletionEvent) error
+}
+
+// DeletionEvent is a document the upstream answered 404 or 410 for, with the format's data port ([FillEvent.Data]).
+type DeletionEvent struct {
+	Repo    RepoRef
+	Path    Path
+	Variant string
+	Data    any
 }
 
 // VersionListing is what a stored document says of the versions its upstream offers ([VersionLister.ListedVersions]).

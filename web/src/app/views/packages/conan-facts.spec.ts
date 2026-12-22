@@ -121,6 +121,18 @@ describe('The facts of a Conan recipe', () => {
     expect(conanRevisions({ kind: 'conan-recipe' })).toBeNull();
   });
 
+  it('R-REPO-079 a revision and a binary its upstream no longer lists carry the time Quader learned it; the others none', () => {
+    const at = '2026-12-21T10:00:00Z';
+    const revisions = (metadata.revisions as Record<string, unknown>[]).map((r, i) =>
+      i === 1 ? { ...r, upstreamGone: { at } } : { ...r, binaries: (r['binaries'] as object[]).map((b, j) => (j === 0 ? { ...b, upstreamGone: { at } } : b)) },
+    );
+    const r = conanRevisions({ ...metadata, upstream: true, revisions })!;
+    expect(r.revisions.map((x) => x.upstreamGone)).toEqual([null, { at }]);
+    expect(r.revisions[0]!.binaries.map((b) => b.upstreamGone)).toEqual([{ at }, null]);
+    // A mark without its time is none.
+    expect(conanRevisions({ ...metadata, revisions: [{ revision: 'ab'.repeat(16), upstreamGone: {} }] })!.revisions[0]!.upstreamGone).toBeNull();
+  });
+
   it('R-CONAN-026 R-UI-283 a revision\'s files by their names within it, conanfile.py and each binary\'s archive first, a path once', () => {
     const rev = conanRevisions(metadata)!.revisions[0]!;
     const base = `acme-zip/1.3.1/acme/stable/${'ab'.repeat(16)}`;

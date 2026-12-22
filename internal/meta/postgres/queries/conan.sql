@@ -16,10 +16,11 @@ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AN
 
 -- name: ConanTakeRevision :exec
 -- Takes the row of a revision for the rest of the transaction, pending when the repository never held it, and notes the arrival of a file.
+-- A remote fetched the file from an upstream that lists the revision, so the row loses the mark of R-REPO-079 (Q-CONAN-79).
 INSERT INTO conan_revisions (repo_id, name, version, rrev, package_id, prev)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(rrev)::text, sqlc.arg(package_id)::text,
         sqlc.arg(prev)::text)
-ON CONFLICT (repo_id, name, version, rrev, package_id, prev) DO UPDATE SET last_file_at = clock_timestamp();
+ON CONFLICT (repo_id, name, version, rrev, package_id, prev) DO UPDATE SET last_file_at = clock_timestamp(), upstream_gone_at = NULL;
 
 -- name: ConanPutFile :exec
 -- Records an item as a file of a revision; an item written again keeps its row.
@@ -129,9 +130,9 @@ ORDER BY max(r.revised_at) DESC, r.version
 LIMIT sqlc.arg(max_rows)::int;
 
 -- name: ConanRecipeRevisions :many
--- The recipe revisions of a reference the repository holds, the newest first; of two with one time the one whose text is later. At most
--- max_rows.
-SELECT r.rrev AS revision, r.revised_at
+-- The recipe revisions of a reference the repository holds, the newest first; of two with one time the one whose text is later, each with
+-- when a remote learned that its upstream no longer lists it (Q-CONAN-79). At most max_rows.
+SELECT r.rrev AS revision, r.revised_at, r.upstream_gone_at
 FROM conan_revisions r
 WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AND r.version = sqlc.arg(version)::text
   AND r.package_id = '' AND r.state = 'complete'
@@ -141,8 +142,8 @@ ORDER BY r.revised_at DESC, r.rrev DESC
 LIMIT sqlc.arg(max_rows)::int;
 
 -- name: ConanPackageRevisions :many
--- The package revisions of a binary the repository holds, in the order of ConanRecipeRevisions. At most max_rows.
-SELECT r.prev AS revision, r.revised_at
+-- The package revisions of a binary the repository holds, in the order and with the mark of ConanRecipeRevisions. At most max_rows.
+SELECT r.prev AS revision, r.revised_at, r.upstream_gone_at
 FROM conan_revisions r
 WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AND r.version = sqlc.arg(version)::text
   AND r.rrev = sqlc.arg(rrev)::text AND r.package_id = sqlc.arg(package_id)::text AND r.package_id <> '' AND r.state = 'complete'
@@ -231,21 +232,21 @@ ORDER BY k.ord;
 
 -- name: ConanViewBinaries :many
 -- The binaries of a recipe revision the repository holds, by package ID, each with its newest package revision, its time, its
--- conaninfo.txt, how many package revisions it has, the size of its archive and whether a file of it is marked unchecked: the binaries of a
--- version's page (R-CONAN-026). The rows end at max_rows, or with the first whose text takes the sum of the texts past max_bytes, as
--- ConanBinaries; total counts them all.
-SELECT b.package_id, b.prev, b.revised_at, b.conaninfo, b.revisions, b.total,
+-- conaninfo.txt, how many package revisions it has, the size of its archive, whether a file of it is marked unchecked and when a remote
+-- learned that its upstream no longer lists the newest package revision (Q-CONAN-79): the binaries of a version's page (R-CONAN-026). The
+-- rows end at max_rows, or with the first whose text takes the sum of the texts past max_bytes, as ConanBinaries; total counts them all.
+SELECT b.package_id, b.prev, b.revised_at, b.conaninfo, b.revisions, b.total, b.upstream_gone_at,
        COALESCE((SELECT sum(i.size) FROM conan_files f JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
                   WHERE f.revision_id = b.id AND starts_with(f.path, 'conan_package.')), 0)::bigint AS size,
        EXISTS (SELECT 1 FROM conan_files f
                  JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
                  JOIN item_properties ip ON ip.item_id = i.id AND ip.key = sqlc.arg(unchecked)::text
                 WHERE f.revision_id = b.id)::boolean AS unchecked
-FROM (SELECT d.id, d.package_id, d.prev, d.revised_at, d.conaninfo, d.revisions,
+FROM (SELECT d.id, d.package_id, d.prev, d.revised_at, d.conaninfo, d.revisions, d.upstream_gone_at,
              count(*) OVER () AS total,
              row_number() OVER (ORDER BY d.package_id) AS n,
              sum(octet_length(d.conaninfo)) OVER (ORDER BY d.package_id) - octet_length(d.conaninfo) AS bytes_before
-        FROM (SELECT DISTINCT ON (r.package_id) r.id, r.package_id, r.prev, r.revised_at, r.conaninfo,
+        FROM (SELECT DISTINCT ON (r.package_id) r.id, r.package_id, r.prev, r.revised_at, r.conaninfo, r.upstream_gone_at,
                      count(*) OVER (PARTITION BY r.package_id) AS revisions
                 FROM conan_revisions r
                WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AND r.version = sqlc.arg(version)::text

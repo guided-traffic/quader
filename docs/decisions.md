@@ -16901,6 +16901,32 @@ does (a stray rule would still decide).
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1509; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
 R-REPO-051, Q-REPO-729, Q-REPO-730.
 
+### ADR-915 · The format contract gains the deletion of single revisions
+
+**Status:** Decided by the development agent on 2026-12-22, building package CONAN-13
+([Q-REPO-727](spec/repositories-and-proxy.md#q-repo-727--a-format-marks-the-single-revisions-a-deleted-document-took-with-it)); it stands
+until the owner objects. An addition: `ContractVersion` stays 29.
+
+**Context.** A Conan remote marks each recipe and package revision its upstream no longer lists (R-REPO-079, Q-CONAN-79). A stored list
+reaches the format's `OnFill` with its data port; the upstream's `404` of one revision's `files` reached only `DeletedVersions`, which names
+a version and is pure.
+
+**Decision.**
+
+- The optional interface `formats.RevisionDeletion` of a `VersionLister`, read into `RemoteCaps.Revisions`: `DeletesRevisions(p, variant)`,
+  pure, and `RevisionsDeleted(ctx, tx, DeletionEvent)`, with `Repo`, `Path`, `Variant` and the format's data port as `Data`.
+- `formathost`'s `DeletionHook` asks it beside `DeletedVersions` and calls it in the same transaction after the upstream's 404 or 410 of a
+  document; the engine sends no request for it.
+- Conan implements it ([upstream_revisions.go](../internal/formats/conan/upstream_revisions.go)).
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the interface, the type and the field. No other format changes.
+
+**Alternatives considered.** The revision in `DeletedVersions`' answer, marked by `internal/packages` (the core would key marks by one
+format's revision). Only the stored lists (the `404` of a pinned revision's `files` would be lost).
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-079, Q-REPO-727; [architecture.md](spec/architecture.md)
+R-ARCH-008; [formats/conan.md](spec/formats/conan.md) Q-CONAN-79.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -19172,10 +19198,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONAN
 
-72 questions on [spec/formats/conan.md](spec/formats/conan.md).
+74 questions on [spec/formats/conan.md](spec/formats/conan.md).
 
 <details>
-<summary>Q-CONAN: 72 questions</summary>
+<summary>Q-CONAN: 74 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19251,6 +19277,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONAN-75](spec/formats/conan.md#q-conan-75--the-e2e-case-of-a-revoked-token-proves-both-ways-conan-logs-in-again) | The e2e case of a revoked token proves both ways Conan logs in again | Decided by the development agent on 2026-12-21 in building package CONAN-11 | (a) One install with the token kept in `.conan.db` and none in the environment, one with the revoked token in the environment | — |
 | [Q-CONAN-76](spec/formats/conan.md#q-conan-76--delete-on-the-tab-revisions-takes-a-recipe-revision-or-a-binary-whole-through-the-files-delete) | Delete on the tab Revisions takes a recipe revision or a binary whole, through the files' delete | Decided by the development agent on 2026-12-22 in building package CONAN-12 | (a) The row's part whole: a recipe revision with its binaries, a binary with its package revisions; the folder through the files' delete; the act only for a holder of `delete` in the one local repository that holds the version | — |
 | [Q-CONAN-77](spec/formats/conan.md#q-conan-77--a-revisions-signature-is-its-manifests-in-a-column-signature-of-the-tab-revisions) | A revision's signature is its manifest's, in a column Signature of the tab Revisions | Decided by the development agent on 2026-12-22 in building package CONAN-12 | (a) A column **Signature** in the recipe revisions' table and the binaries' while one of them carries a signature: the manifest's badge, or the muted word of a state without one, as a file's fact says it, with the method and provider under it | — |
+| [Q-CONAN-78](spec/formats/conan.md#q-conan-78--a-version-is-no-longer-upstream-while-its-upstream-lists-none-of-its-revisions) | A version is no longer upstream while its upstream lists none of its revisions | Decided by the development agent on 2026-12-22 in building package CONAN-13 | (c) No revision listed: the `404` of `latest` or `revisions`, or a `revisions` that lists none | — |
+| [Q-CONAN-79](spec/formats/conan.md#q-conan-79--a-remotes-revision-its-upstream-no-longer-lists-carries-the-fact-on-its-row) | A remote's revision its upstream no longer lists carries the fact on its row | Decided by the development agent on 2026-12-22 in building package CONAN-13 | (a) A column `upstream_gone_at` of `conan_revisions`, set and cleared from the stored lists and the `404`s, cleared by a fetched file | [ADR-915](#adr-915--the-format-contract-gains-the-deletion-of-single-revisions) |
 
 </details>
 
@@ -21881,10 +21909,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-364 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+365 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 364 questions</summary>
+<summary>Q-REPO: 365 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22249,6 +22277,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-724](spec/repositories-and-proxy.md#q-repo-724--an-endpoint-that-admits-no-anonymous-request-refuses-the-constant-answer-too) | An endpoint that admits no anonymous request refuses the constant answer too | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) The endpoint's switch holds: `401 credentials_required` | [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
 | [Q-REPO-725](spec/repositories-and-proxy.md#q-repo-725--hex-alone-declares-a-constant-answer) | Hex alone declares a constant answer | Decided by the development agent on 2026-12-21 in building package ANON-ROUTE | (a) Hex alone | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login), [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up), [ADR-912](#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused) |
 | [Q-REPO-726](spec/repositories-and-proxy.md#q-repo-726--the-streamed-first-answer-of-a-miss-passes-the-gate-of-its-digest-before-its-tail) | The streamed first answer of a miss passes the gate of its digest before its tail | Decided by the development agent on 2026-12-22 in building package FILL-TRUTH | (a) Every streamed body passes the gate of its digest's row before its tail; a refusal cuts it and the stored item meets the gate of the stored item | — |
+| [Q-REPO-727](spec/repositories-and-proxy.md#q-repo-727--a-format-marks-the-single-revisions-a-deleted-document-took-with-it) | A format marks the single revisions a deleted document took with it | Decided by the development agent on 2026-12-22 in building package CONAN-13 | (a) An optional `RevisionDeletion` of the `VersionLister`, called with the data port in the deletion's transaction; a stored list is the format's `OnFill` | [ADR-915](#adr-915--the-format-contract-gains-the-deletion-of-single-revisions) |
 | [Q-REPO-728](spec/repositories-and-proxy.md#q-repo-728--the-bounds-count-a-plans-flag-only-where-the-format-declares-one) | The bounds count a plan's flag only where the format declares one | Decided by the development agent on 2026-12-22 in building package CAT-PRE | (a) `Bounds.Prerelease` is the format's `discover.PrereleaseRule`, and `LeavesOut` asks its `Of` | [ADR-913](#adr-913--both-engines-read-one-rule-of-a-pre-release-and-a-flag-counts-only-where-the-format-declares-one) |
 | [Q-REPO-729](spec/repositories-and-proxy.md#q-repo-729--a-plans-own-pre-release-flag-counts-only-where-the-format-declares-one) | A plan's own pre-release flag counts only where the format declares one | Decided by the development agent on 2026-12-22 in building package MIRROR-PRE | (a) The engine keeps a plan's flag only for a format that declares `PrereleaseFlag`, and drops it otherwise | [ADR-916](#adr-916--the-mirror-engine-marks-a-plans-pre-releases-and-a-plan-leaves-out-by-the-bounds-answer) |
 | [Q-REPO-730](spec/repositories-and-proxy.md#q-repo-730--a-plan-that-leaves-versions-out-asks-the-bounds-which-is-a-pre-release) | A plan that leaves versions out asks the bounds which is a pre-release | Decided by the development agent on 2026-12-22 in building package MIRROR-PRE | (a) `discover.Bounded` returns `discover.Bounds` with the view adapter's answer; a plan asks `LeavesOut(version, flagged)` | [ADR-916](#adr-916--the-mirror-engine-marks-a-plans-pre-releases-and-a-plan-leaves-out-by-the-bounds-answer) |
@@ -23211,10 +23240,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1229 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1230 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1229 questions</summary>
+<summary>Q-UI: 1230 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24447,6 +24476,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2574](spec/api-and-ui.md#q-ui-2574--key-created-says-why-it-stands-an-hour-before-the-keys-state) | Key created says why it stands an hour before the key's state | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) The column's help says why | — |
 | [Q-UI-2575](spec/api-and-ui.md#q-ui-2575--new-user-takes-the-shared-dialogs-width) | New user takes the shared dialog's width | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) The shared width, 40 rem | — |
 | [Q-UI-2576](spec/api-and-ui.md#q-ui-2576--a-current-mark-names-its-repository) | A Current mark names its repository | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) The API names each Current version's repositories; the tip names them always, a secondary "in <repository>" beside the badge where more than one version is Current | — |
+| [Q-UI-2577](spec/api-and-ui.md#q-ui-2577--a-revision-its-upstream-no-longer-lists-carries-the-versions-mark-in-its-row) | A revision its upstream no longer lists carries the version's mark in its row | Decided by the development agent on 2026-12-22 in building package CONAN-13 | (a) The mark of Q-UI-2196 after the revision's name and **Latest**, and among a binary's marks; its title names the revision | — |
 
 </details>
 

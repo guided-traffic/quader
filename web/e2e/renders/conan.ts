@@ -370,6 +370,32 @@ export async function* conanUnchecked(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * The tab Revisions of a remote's version whose upstream no longer lists its middle recipe revision and the newest revision's first binary
+ * (R-REPO-079, Q-CONAN-79, Q-UI-2577): the seed's repository is a local one, so the version's answer is marked in the browser, as a
+ * remote's, whose times are the upstream's.
+ */
+export async function* conanGone(page: Page): AsyncGenerator<string> {
+  const at = '2026-12-21T10:00:00Z';
+  await page.route('**/api/v1/packages/*/versions/*', (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    return amend<'PackageVersion'>(route, (body) => {
+      const md: Record<string, unknown> = { ...(body.metadata ?? {}) };
+      const revisions = Array.isArray(md['revisions']) ? (md['revisions'] as Record<string, unknown>[]) : [];
+      const marked = revisions.map((r, i) => {
+        const binaries = Array.isArray(r['binaries']) ? (r['binaries'] as Record<string, unknown>[]) : [];
+        if (i === 1) return { ...r, upstreamGone: { at } };
+        return i === 0 ? { ...r, binaries: binaries.map((b, j) => (j === 0 ? { ...b, upstreamGone: { at } } : b)) } : r;
+      });
+      return { ...body, metadata: { ...md, upstream: true, revisions: marked } };
+    });
+  });
+  await page.reload();
+  await page.locator('main [data-testid="conan-revisions"] [data-testid="upstream-gone-mark"]').waitFor();
+  await page.locator('main [data-testid="conan-binaries"] [data-testid="upstream-gone-mark"]').waitFor();
+  yield '';
+}
+
+/**
  * The version's tab Revisions (R-CONAN-026): the three recipe revisions by their time, the newest marked Latest and shown, with its recipe
  * files, its twelve binaries by configuration and the unfinished upload; one binary's details opened (R-UI-283); then the oldest revision
  * shown.

@@ -5388,7 +5388,7 @@ Information gelangt."
 | Composer | a package's document of its tagged or of its dev versions, every version of that stability it serves (an entry Quader cannot read or leaves out lists none) | a tagged versions' document the remote had stored: the package; any other none, since a remote that never stored the document holds no version it named ([formats/composer.md](formats/composer.md) R-COMPOSER-017) |
 | RubyGems | a gem's info file, every version it lists (a line Quader cannot read lists none) | a gem's info file: the gem ([formats/rubygems.md](formats/rubygems.md) R-GEMS-016) |
 | pub | a package's listing, every version it names (an object Quader cannot read names none) | the listing: the package ([formats/pub.md](formats/pub.md) R-PUB-015) |
-| Conan | a reference's `latest` and `revisions` name its version; the recipe search, which lists versions, is a query and no stored document | a reference's `latest` or `revisions`: that version ([formats/conan.md](formats/conan.md) R-CONAN-017) |
+| Conan | a reference's `revisions` name its version, and with none it is gone; `latest` names it; the recipe search, which lists versions, is a query and no stored document. Each held revision carries its own mark ([formats/conan.md](formats/conan.md) Q-CONAN-79) | a reference's `latest` or `revisions`: that version ([formats/conan.md](formats/conan.md) R-CONAN-017) |
 | VS Code extensions | a page of an extension's versions, the versions it names (a page speaks only for what it names) | an extension's document: the extension ([formats/vsx.md](formats/vsx.md) R-VSX-012) |
 | Hex | a package's `packages/<name>`, every release of it Quader can list | the package's `packages/<name>`: the package ([formats/hex.md](formats/hex.md) R-HEX-016) |
 
@@ -5398,6 +5398,9 @@ Composer's the package of a tagged versions' document.
 
 A role of Ansible names none: its version list names only the versions whose archives the host rule admits (R-ANS-020), so a version it
 leaves out is not one the Galaxy deleted.
+
+A version of revisions the upstream drops one by one (Conan's recipe and package revisions) marks each in the format's rows: the format's
+`OnFill` from a stored list of them, `formats.RevisionDeletion` after a document's 404 or 410 ([Q-REPO-727](#q-repo-727--a-format-marks-the-single-revisions-a-deleted-document-took-with-it)).
 
 5. **Shown** on the packages API as `upstreamGone: {at}` of a version in the version list, of the version, and of a remote's entry among
    its repositories ([Q-REPO-622](#q-repo-622--a-version-says-upstreamgone-while-every-remote-that-holds-it-has-learned-it)), and in the
@@ -5428,7 +5431,7 @@ sequenceDiagram
 |---|---|
 | The contract | `VersionLister`, `VersionListing`, `ListedPackage` of [upstream_versions.go](../../internal/formats/upstream_versions.go), `RemoteCaps.Versions` |
 | The engine's two points | `DocumentStored` of [metadata.go](../../internal/proxy/metadata.go) with `StoredDocument.Data`; `versionsDeleted` and `DeletionHook` of [fetch.go](../../internal/proxy/fetch.go) and [types.go](../../internal/proxy/types.go) |
-| The host | [upstream_versions.go](../../internal/formathost/upstream_versions.go) |
+| The host | [upstream_versions.go](../../internal/formathost/upstream_versions.go); `RevisionDeletion` of [upstream_versions.go](../../internal/formats/upstream_versions.go) for single revisions |
 | What is marked and cleared | `RecordUpstreamListing`, `RecordUpstreamDeleted` and `upstreamChanges` of [upstream_gone.go](../../internal/packages/upstream_gone.go); the queries of [upstream_gone.sql](../../internal/meta/postgres/queries/upstream_gone.sql); the table of [00289_version_upstream_gone.sql](../../internal/meta/postgres/migrations/00289_version_upstream_gone.sql); a written row clears its mark in `InsertPackageVersion` |
 | The answers | `upstreamGoneOf` of [service.go](../../internal/packages/view/service.go); `upstreamGoneRep` of [packages_api.go](../../internal/api/v1/packages_api.go) |
 | The formats | `upstream_versions.go` of npm, PyPI, NuGet, Maven, Go, Helm, OCI, Ollama, Terraform, Ansible and Hugging Face under [internal/formats](../../internal/formats) |
@@ -15210,6 +15213,27 @@ by a copy of their view adapter's rule, Open VSX by the upstream's `preRelease` 
 **Choice:** (a). Kit check 28 plans the fixture's package once more under bounds that call every version a pre-release and include
 none: a plan that read them and keeps a version that is not pinned fails. **Applied in the spec:** R-REPO-051;
 [architecture.md](architecture.md) R-ARCH-008.
+
+### Q-REPO-727 · A format marks the single revisions a deleted document took with it
+
+Status: **Decided by the development agent** on 2026-12-22 in building package CONAN-13 — selected from the options below; it stands until
+the owner objects. Built: `formats.RevisionDeletion`, `RemoteCaps.Revisions`, `DocumentDeleted` and `deletesRevisions` of
+[formathost/upstream_versions.go](../../internal/formathost/upstream_versions.go),
+[ADR-915](../decisions.md#adr-915--the-format-contract-gains-the-deletion-of-single-revisions). Tests:
+`TestR_REPO_079_ADeletedDocumentOfOneRevisionIsTheFormatsToMark` (unit), integration `conanremote`.
+
+Context: a Conan version holds recipe revisions, a binary package revisions, and the upstream drops one while it keeps the others
+([formats/conan.md](formats/conan.md) Q-CONAN-79). Its `files` answer `404` for that revision alone. `DeletedVersions` names a package and
+a version, and its marks are `version_upstream_gone`'s; the format's revisions are rows of its own.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An optional `RevisionDeletion` of the `VersionLister`, called with the data port in the deletion's transaction; a stored list is the format's `OnFill` (chosen) | The format writes its own rows in the engine's transaction, as its fill does; no other format changes | One more interface of the contract |
+| (b) The revision in `DeletedVersions`' answer, marked by `internal/packages` | One hook | The core would key marks by a format's revision, which only Conan has |
+| (c) Only the stored lists | No contract change | A `404` of a revision's `files`, which an install of a pinned revision reads, would be lost |
+
+**Choice:** (a). `DeletesRevisions` is pure, so the engine opens no transaction for a 404 that takes nothing. **Applied in the spec:**
+R-REPO-079, [architecture.md](architecture.md) R-ARCH-008.
 
 ## What this does not cover
 

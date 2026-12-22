@@ -3,7 +3,7 @@ import { clearTranslations, loadTranslations } from '@angular/localize';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { onTestFinished } from 'vitest';
-import { DeprecationLike, DeprecationMark, UpstreamGoneLike, YankLike, deprecatedWord, yankedWord } from './deprecation-mark';
+import { DeprecationLike, DeprecationMark, UpstreamGoneLike, YankLike, deprecatedWord, upstreamGoneTitle, yankedWord } from './deprecation-mark';
 
 @Component({
   imports: [DeprecationMark],
@@ -116,6 +116,11 @@ describe('The mark of a deprecated or unlisted version (R-API-085)', () => {
     expect(title).toContain('2026');
     expect(title).toContain('stored copy');
     expect(render(null).querySelector('[data-testid="upstream-gone-mark"]')).toBeNull();
+  });
+
+  it('R-REPO-079 the mark of a revision its upstream no longer lists names the revision in its title, the version\'s mark the version', () => {
+    expect(upstreamGoneTitle('2026-12-14T09:30:00Z', 'revision')).toContain('no longer offers this revision; it keeps serving its stored copy.');
+    expect(upstreamGoneTitle('2026-12-14T09:30:00Z')).toContain('no longer offers this version;');
   });
 
   it('R-API-085 a yanked, deprecated and unlisted version carries the three marks in that order', () => {

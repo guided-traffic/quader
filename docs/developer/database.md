@@ -2037,3 +2037,11 @@ the integration areas `debremote` and `mirror`.
 The administrator's choice is no column: it is the `system_state` key `worker_slots`
 ([worker_slots.go](../../internal/sysstate/worker_slots.go)). [worker_load.sql](../../internal/meta/postgres/queries/worker_load.sql) reads the
 load and the runs per repository. Tested by [mirror/slots_test.go](../../test/integration/mirror/slots_test.go).
+
+## A Conan revision its upstream no longer lists (00340)
+
+[00340_conan_revision_upstream_gone](../../internal/meta/postgres/migrations/00340_conan_revision_upstream_gone.sql) adds
+`conan_revisions.upstream_gone_at`: when a remote learned that its upstream no longer lists the recipe or package revision, NULL while it
+does and on every local revision ([formats/conan.md](../spec/formats/conan.md) Q-CONAN-79). `ConanUpstreamMark` and `ConanUpstreamClear` of
+[conan_remote.sql](../../internal/meta/postgres/queries/conan_remote.sql) set and clear it; `ConanTakeRevision` clears it with a fetched
+file. Expand phase only.

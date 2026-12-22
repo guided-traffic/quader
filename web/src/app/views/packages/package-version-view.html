@@ -872,16 +872,21 @@
                   <p class="secondary-inline" data-testid="conda-files-cut" i18n="@@pkg.conda.files-cut">The first 500&nbsp;files of this version, by subdir and name.</p>
                 }
               } @else if (conanFiles(); as cf) {
-                <!-- A Conan version's recipe revisions (formats/conan.md R-CONAN-026): each named by its time, the newest marked Latest, its
-                     hash a detail (R-UI-283); of the chosen one the recipe's files by their names and the binaries by their configuration
-                     (Q-CONAN-31), each binary's files the downloads under its name. -->
+                <!-- A Conan version's recipe revisions (formats/conan.md R-CONAN-026): each named by its time, the newest marked Latest, one
+                     its upstream no longer lists marked as the version would be (R-REPO-079, Q-UI-2577), its hash a detail (R-UI-283); of the
+                     chosen one the recipe's files by their names and the binaries by their configuration (Q-CONAN-31), each binary's files the
+                     downloads under its name. -->
                 @let cr = conanRevisions()!;
                 <quader-data-table class="conan-revisions" [caption]="conanRevisionsCaption" [columns]="conanRevisionColumns()" [empty]="false" data-testid="conan-revisions">
                   @for (r of cr.revisions; track r.revision; let first = $first) {
                     <tr>
                       <th scope="row" class="wrap-name">
                         <span>{{ conanRevisionName(r) }}</span
-                        >@if (first) {&ngsp;<span class="badge" i18n="@@pkg.switch.latest">Latest</span>}&ngsp;<quader-hash-details
+                        >@if (first) {&ngsp;<span class="badge" i18n="@@pkg.switch.latest">Latest</span>}@if (r.upstreamGone; as g) {&ngsp;<quader-deprecation-mark
+                            [format]="format()"
+                            [upstreamGone]="g"
+                            upstreamGoneOf="revision"
+                          />}&ngsp;<quader-hash-details
                           [hashes]="conanRevisionHashes(r)"
                           [label]="conanRevisionDetails(r)"
                         />
@@ -980,8 +985,16 @@
                         <th scope="row" class="wrap-name">
                           <span translate="no">{{ conanName(row.binary) }}</span
                           >&ngsp;<quader-hash-details [hashes]="conanBinaryHashes(row)" [label]="conanBinaryDetails(row)" />
-                          @if (row.binary.unchecked) {
-                            <span class="conan-mark"><quader-conan-unchecked-mark /></span>
+                          <!-- A binary's marks: an archive stored unchecked (Q-CONAN-66), and a newest package revision its upstream no longer lists
+                               (R-REPO-079, Q-UI-2577) in the version's words and look. -->
+                          @if (row.binary.unchecked || row.binary.upstreamGone) {
+                            <span class="conan-mark"
+                              >@if (row.binary.unchecked) {<quader-conan-unchecked-mark />&ngsp;}@if (row.binary.upstreamGone; as g) {<quader-deprecation-mark
+                                  [format]="format()"
+                                  [upstreamGone]="g"
+                                  upstreamGoneOf="revision"
+                                />}</span
+                            >
                           }
                           @if (row.files.length > 0) {
                             <span class="secondary file-size conan-binary-files"

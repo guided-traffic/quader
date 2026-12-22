@@ -1022,18 +1022,19 @@ type ConanFile struct {
 }
 
 type ConanRevision struct {
-	ID         int64
-	RepoID     int64
-	Name       string
-	Version    string
-	Rrev       string
-	PackageID  string
-	Prev       string
-	State      string
-	RevisedAt  pgtype.Timestamptz
-	Conaninfo  []byte
-	LastFileAt pgtype.Timestamptz
-	Recipe     json.RawMessage
+	ID             int64
+	RepoID         int64
+	Name           string
+	Version        string
+	Rrev           string
+	PackageID      string
+	Prev           string
+	State          string
+	RevisedAt      pgtype.Timestamptz
+	Conaninfo      []byte
+	LastFileAt     pgtype.Timestamptz
+	Recipe         json.RawMessage
+	UpstreamGoneAt pgtype.Timestamptz
 }
 
 type CondaBuild struct {

@@ -2312,6 +2312,7 @@ type RemoteCaps struct {
 	Rows       DocumentRowsDropper // the rows parsed from the metadata documents remote-cache-cleanup removes (storage.md R-STOR-045); nil for a fill that writes none
 	Versions   VersionLister       // the versions the upstream offers, read from the documents the remote fetches anyway (R-REPO-079); nil for a format whose upstream says none
 	StoredDeletion StoredDeletion  // what the 404 or 410 of a document the remote had stored took with it (Q-REPO-661); nil asks Versions
+	Revisions  RevisionDeletion    // the single revisions the 404 or 410 of a document took with it (Q-REPO-727); nil for versions without revisions dropped one by one
 	Refresh    ViewRefresher       // the pages a remote's screens show the upstream's state of a package from, renewed past their period when read (Q-REPO-625); nil renews none
 }
 
@@ -2360,6 +2361,23 @@ type VersionLister interface {
 // upstream answered 404 or 410 for a document the cache held, which the upstream answered for before (Q-REPO-661). It is pure.
 type StoredDeletion interface {
 	DeletedStoredVersions(p Path, variant string) (pkg, version string, ok bool)
+}
+
+// RevisionDeletion is an optional interface of a VersionLister whose versions hold revisions the upstream drops one by one (Conan's recipe
+// and package revisions, repositories-and-proxy.md Q-REPO-727): after the upstream answered 404 or 410 for a document, the core asks
+// DeletesRevisions, which is pure, and where it is true calls RevisionsDeleted with the format's data port in the transaction that marks
+// the versions DeletedVersions names. What a stored document says of the revisions the format records in its own OnFill.
+type RevisionDeletion interface {
+	DeletesRevisions(p Path, variant string) bool
+	RevisionsDeleted(ctx context.Context, tx Tx, ev DeletionEvent) error
+}
+
+// DeletionEvent is a document the upstream answered 404 or 410 for, with the format's data port.
+type DeletionEvent struct {
+	Repo    RepoRef
+	Path    Path
+	Variant string
+	Data    any
 }
 
 // VersionListing names the packages a document names with their versions, as the format stores names and versions. Partial: it names
@@ -3778,7 +3796,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 74: 38 on the format and 36 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 75: 38 on the format and 37 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from eleven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3861,6 +3879,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `DocumentRowsDropper` | `Rows` | the rows a fill parsed from the metadata documents remote-cache-cleanup removes, dropped in its transaction; with `Descriptor.DocumentRows` | R-STOR-045, [Q-STOR-787](storage.md#q-stor-787--a-formats-hook-drops-the-rows-of-the-documents-the-cache-cleanup-removes), [ADR-551](../decisions.md#adr-551--the-format-contract-gains-the-hook-that-drops-the-rows-of-a-removed-document) |
 | `VersionLister` | `Versions` | the versions a stored document names and the ones a document the upstream deleted took with it, for the mark of a held version the upstream no longer offers | R-REPO-079, [Q-REPO-620](repositories-and-proxy.md#q-repo-620--the-fact-that-the-upstream-no-longer-offers-a-version-is-kept-per-package-and-version), [ADR-684](../decisions.md#adr-684--the-format-contract-gains-the-versions-a-remotes-documents-name) |
 | `StoredDeletion` (of a `VersionLister`) | `StoredDeletion` | what the 404 or 410 of a document the remote had stored took with it, where a 404 of a document never stored says nothing | R-REPO-079, [Q-REPO-661](repositories-and-proxy.md#q-repo-661--a-stored-documents-404-is-asked-of-the-format-apart), [ADR-701](../decisions.md#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
+| `RevisionDeletion` (of a `VersionLister`) | `Revisions` | the single revisions the 404 or 410 of a document took with it, marked in the format's rows; what a stored document says of them is the format's `OnFill` | R-REPO-079, [Q-REPO-727](repositories-and-proxy.md#q-repo-727--a-format-marks-the-single-revisions-a-deleted-document-took-with-it), [ADR-915](../decisions.md#adr-915--the-format-contract-gains-the-deletion-of-single-revisions) |
 | `ViewRefresher` | `Refresh` | the pages a remote's screens show the upstream's state of a package from, which a screen's read renews in the background past their period | R-REPO-027, [Q-REPO-625](repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background), [Q-REPO-627](repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from) |
 
 One optional interface of the contract lies outside this package: `match.QualifiedAdapter`, of a vulnerability adapter whose advisories

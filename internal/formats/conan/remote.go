@@ -69,8 +69,9 @@ type remoteAdapter struct {
 }
 
 var (
-	_ formats.RemoteAdapter = remoteAdapter{}
-	_ formats.VersionLister = remoteAdapter{}
+	_ formats.RemoteAdapter    = remoteAdapter{}
+	_ formats.VersionLister    = remoteAdapter{}
+	_ formats.RevisionDeletion = remoteAdapter{}
 )
 
 // UpstreamRequest maps a document's path and a file's stored path to the path a client asks for them at, below the upstream's URL, and
@@ -210,10 +211,17 @@ func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p
 	return formats.Prepared{Data: &docFill{d: d, a: a}}, nil
 }
 
-// OnFill announces a JSON answer whose bytes changed to the merges of virtual repositories.
-func (remoteAdapter) OnFill(_ context.Context, _ formats.Tx, ev formats.FillEvent) (formats.FillDecision, error) {
+// OnFill records what a stored latest or revisions says of the revisions the upstream lists (upstream_revisions.go), and announces a JSON
+// answer whose bytes changed to the merges of virtual repositories.
+func (remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.FillEvent) (formats.FillDecision, error) {
 	fill, ok := ev.Prepared.Data.(*docFill)
-	if !ok || ev.Packages == nil || ev.StoredAt.After(ev.FetchedAt) || ev.Digest == ev.StoredDigest {
+	if !ok {
+		return formats.FillByFetchTime, nil
+	}
+	if err := recordListed(ctx, tx, ev, fill); err != nil {
+		return formats.FillByFetchTime, err
+	}
+	if ev.Packages == nil || ev.StoredAt.After(ev.FetchedAt) || ev.Digest == ev.StoredDigest {
 		return formats.FillByFetchTime, nil
 	}
 	return formats.FillByFetchTime, ev.Packages.Notify(catalog.MetadataChangedArea, catalog.PackageChanged(ev.Repo.ID, fill.d.l.ref.Name))
@@ -226,15 +234,22 @@ func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, _ forma
 }
 
 // ListedVersions implements [formats.VersionLister] (R-REPO-079): the recipe revisions of a reference say that the upstream has the
-// version, and nothing of another.
+// version, and nothing of another; a revisions answer that lists none says that the upstream has the version no longer (Q-CONAN-78). A
+// version some of whose revisions the upstream dropped keeps no mark: each of those carries its own (upstream_revisions.go).
 func (remoteAdapter) ListedVersions(_ formats.Path, _ string, data any) (formats.VersionListing, bool) {
 	fill, ok := data.(*docFill)
-	if !ok || !fill.d.ofVersion() || len(fill.a.revisions) == 0 {
+	if !ok || !fill.d.ofVersion() {
 		return formats.VersionListing{}, false
 	}
 	ref := fill.d.l.ref
+	version := ref.VersionText()
+	if len(fill.a.revisions) == 0 {
+		return formats.VersionListing{Packages: []formats.ListedPackage{{
+			Name: ref.Name, Covers: func(v string) bool { return v == version },
+		}}}, true
+	}
 	return formats.VersionListing{
-		Packages: []formats.ListedPackage{{Name: ref.Name, Versions: []string{ref.VersionText()}}}, Partial: true,
+		Packages: []formats.ListedPackage{{Name: ref.Name, Versions: []string{version}}}, Partial: true,
 	}, true
 }
 

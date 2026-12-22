@@ -43172,6 +43172,26 @@ plainly so that nobody deletes a version a lock file still needs. The date is th
 
 **Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-079.
 
+### Q-UI-2577 · A revision its upstream no longer lists carries the version's mark in its row
+
+Status: **Decided by the development agent** on 2026-12-22 in building package CONAN-13 — selected from the options below; it stands until
+the owner objects. Built: `upstreamGoneOf` and `upstreamGoneTitle` of [deprecation-mark.ts](../../web/src/app/shared/ui/deprecation-mark.ts),
+the tab **Revisions** of [package-version-view.html](../../web/src/app/views/packages/package-version-view.html), `upstreamGone` of
+[conan-facts.ts](../../web/src/app/views/packages/conan-facts.ts). Tests: `conan-delete-act.spec.ts`, `conan-facts.spec.ts`,
+`deprecation-mark.spec.ts`; render `package-version-conan-gone`.
+
+Context: a Conan remote marks each recipe revision and each binary's newest package revision its upstream no longer lists
+([formats/conan.md](formats/conan.md) Q-CONAN-79). The tab **Revisions** names a revision by its time and a binary by its configuration.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The mark of Q-UI-2196 after the revision's name and **Latest**, and among a binary's marks; its title names the revision (chosen) | One look for one fact, wherever it is shown; the row it concerns says it | A second title sentence to translate |
+| (b) A column **Upstream** | Scannable | A column that is empty on every local and on most remotes |
+| (c) The version's note naming the revisions | One place | Names revisions by their times in a sentence, away from the rows a person picks from |
+
+**Choice:** (a). The version's own note stays where it is and says the version's fact alone (Q-CONAN-78). **Applied in the spec:**
+[formats/conan.md](formats/conan.md) R-CONAN-026.
+
 ### Q-UI-2206 · A screen reads again every 3 s while a remote renews the upstream's page it shows
 
 Status: **Decided by the development agent** on 2026-12-16 (package LO-63), building the owner's "(b) Ansicht lädt nach" of 2026-12-15

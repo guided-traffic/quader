@@ -120793,5 +120793,14 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="mark.upstream-gone-revision-title">
+      <notes>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:146</note>
+      </notes>
+      <segment>
+        <source>Quader noticed on <ph id="0" equiv="date" disp="date"/> that the upstream no longer offers this revision; it keeps serving its stored copy.</source>
+        <target>Quader hat am <ph id="0" equiv="date" disp="date"/> bemerkt, dass der Upstream diese Revision nicht mehr anbietet; die gespeicherte Kopie liefert Quader weiter aus.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

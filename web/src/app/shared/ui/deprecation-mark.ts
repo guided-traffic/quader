@@ -25,8 +25,9 @@ export interface UpstreamGoneLike {
  * and served, installed only when pinned exactly; pub's and Go's word is **Retracted**, Hex's **Retired**, `yankedWord`) is a warning badge of its own word, the reason as
  * its title. **Unlisted** (NuGet:
  * hidden from search, still restored by its number) is a plain badge of its own word and never a deprecation.
- * **No longer upstream** (R-REPO-079, Q-UI-2196) is a plain badge: a remote learned that its upstream no longer offers the version; its
- * title says when, and that the stored copy stays served. Nothing renders for a version that is none of them.
+ * **No longer upstream** (R-REPO-079, Q-UI-2196) is a plain badge: a remote learned that its upstream no longer offers the version, or
+ * one of its revisions (`upstreamGoneOf`, Q-UI-2577); its title says when, and that the stored copy stays served. Nothing renders for a
+ * version that is none of them.
  */
 @Component({
   selector: 'quader-deprecation-mark',
@@ -73,6 +74,8 @@ export class DeprecationMark {
   readonly unlisted = input<boolean | null | undefined>(false);
   /** The upstream of a remote that holds the version no longer offers it (R-REPO-079), nothing while it does. */
   readonly upstreamGone = input<UpstreamGoneLike | null | undefined>(null);
+  /** What the upstream no longer offers, which the title names: the version, or one of its revisions (Conan's, formats/conan.md Q-CONAN-79). */
+  readonly upstreamGoneOf = input<'version' | 'revision'>('version');
 
   protected readonly deprecated = computed(() => !!this.deprecation());
   protected readonly deprecatedText = computed(() => deprecatedWord(this.format()));
@@ -100,7 +103,7 @@ export class DeprecationMark {
   /** When Quader learned it, in the reader's form of a date (R-UI-250), and that the stored copy stays served (Q-REPO-494). */
   protected readonly goneTitle = computed(() => {
     const g = this.upstreamGone();
-    return g ? upstreamGoneTitle(g.at) : null;
+    return g ? upstreamGoneTitle(g.at, this.upstreamGoneOf()) : null;
   });
 }
 
@@ -133,8 +136,13 @@ export function yankedWord(format: string | null | undefined): string {
   }
 }
 
-/** The sentence of a version its upstream no longer offers (R-REPO-079): when Quader learned it, and that the stored copy stays served. */
-export function upstreamGoneTitle(at: string): string {
+/**
+ * The sentence of a version its upstream no longer offers (R-REPO-079): when Quader learned it, and that the stored copy stays served; of
+ * a revision the upstream no longer lists, the same of the revision (Conan's, formats/conan.md Q-CONAN-79).
+ */
+export function upstreamGoneTitle(at: string, of: 'version' | 'revision' = 'version'): string {
   const date = formatTime(at, { part: 'date' });
-  return $localize`:@@mark.upstream-gone-title:Quader noticed on ${date}:date: that the upstream no longer offers this version; it keeps serving its stored copy.`;
+  return of === 'revision'
+    ? $localize`:@@mark.upstream-gone-revision-title:Quader noticed on ${date}:date: that the upstream no longer offers this revision; it keeps serving its stored copy.`
+    : $localize`:@@mark.upstream-gone-title:Quader noticed on ${date}:date: that the upstream no longer offers this version; it keeps serving its stored copy.`;
 }

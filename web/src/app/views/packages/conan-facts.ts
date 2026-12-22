@@ -1,5 +1,6 @@
 import { PackageFile } from '../../api/packages-api';
 import { safeHttpUrl } from '../../features/packages/package-links';
+import { UpstreamGoneLike } from '../../shared/ui/deprecation-mark';
 import { DependencyEntry, DependencyGroup, MetadataLink } from './version-metadata';
 
 /*
@@ -8,7 +9,7 @@ import { DependencyEntry, DependencyGroup, MetadataLink } from './version-metada
  * details**, its links among the page's links, its requirements as the one block of dependencies by kind. Its tab **Revisions** lists the
  * recipe revisions the repository holds by their time, the newest marked Latest, and of the chosen one the recipe's files and the binaries,
  * each named by its configuration (Q-CONAN-31). The recipe revision, a package ID and a package revision are details with their copy
- * action, never a name (R-UI-283).
+ * action, never a name (R-UI-283). A remote's revision its upstream no longer lists carries `upstreamGone` (R-REPO-079, Q-CONAN-79).
  */
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -36,6 +37,8 @@ export interface ConanBinary {
   /** Every setting and option of its conaninfo.txt, `name=value`, for its details. */
   readonly settings: readonly string[];
   readonly unchecked: boolean;
+  /** The upstream no longer lists the binary's newest package revision (R-REPO-079); null while it does. */
+  readonly upstreamGone: UpstreamGoneLike | null;
 }
 
 /** One recipe revision the repository holds: its hash (a detail), its time, which names it, and its binaries with how many there are. */
@@ -44,6 +47,8 @@ export interface ConanRevision {
   readonly time: string;
   readonly binaries: readonly ConanBinary[];
   readonly binariesTotal: number;
+  /** The upstream no longer lists the recipe revision (R-REPO-079); null while it does. */
+  readonly upstreamGone: UpstreamGoneLike | null;
 }
 
 /** An upload of the version that has not finished (R-CONAN-014): its recipe revision, a binary's package ID, its last file's time, its files. */
@@ -74,7 +79,14 @@ function binaryOf(v: unknown): ConanBinary {
     size: num(b['size']),
     settings: [...pairs('settings'), ...pairs('options')],
     unchecked: b['unchecked'] === true,
+    upstreamGone: goneOf(b['upstreamGone']),
   };
+}
+
+/** The mark of a revision its upstream no longer lists, `{at}` as the version's (R-REPO-079); null for none or one without its time. */
+function goneOf(v: unknown): UpstreamGoneLike | null {
+  const at = str(rec(v)['at']);
+  return at ? { at } : null;
 }
 
 /** The recipe revisions the server read for the version's page; null for a version without them (another format, a list's row). */
@@ -84,7 +96,13 @@ export function conanRevisions(m: Record<string, unknown>): ConanRevisions | nul
     .map(rec)
     .map((r): ConanRevision => {
       const binaries = list(r['binaries']).map(binaryOf);
-      return { revision: str(r['revision']), time: str(r['time']), binaries, binariesTotal: Math.max(num(r['binariesTotal']), binaries.length) };
+      return {
+        revision: str(r['revision']),
+        time: str(r['time']),
+        binaries,
+        binariesTotal: Math.max(num(r['binariesTotal']), binaries.length),
+        upstreamGone: goneOf(r['upstreamGone']),
+      };
     })
     .filter((r) => r.revision !== '');
   const pending = list(m['pending'])

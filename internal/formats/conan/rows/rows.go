@@ -75,6 +75,9 @@ type FileBelow struct {
 type Dated struct {
 	Revision  string
 	RevisedAt time.Time
+	// GoneAt is when a remote learned that its upstream no longer lists the revision (R-REPO-079, Q-CONAN-79), zero while it does; the
+	// stored revisions' alone carry it.
+	GoneAt time.Time
 }
 
 // Binary is a binary of a recipe revision by its package ID, with its conaninfo.txt.
@@ -142,4 +145,6 @@ type ViewBinary struct {
 	Revisions       int
 	Size            int64
 	Unchecked       bool
+	// GoneAt is the newest package revision's [Dated.GoneAt].
+	GoneAt time.Time
 }

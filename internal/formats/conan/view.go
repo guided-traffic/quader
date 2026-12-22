@@ -28,8 +28,9 @@ import (
 //	         Q-CONAN-49, H-4391)
 //	facts    + revisions: the recipe revisions the repository holds, the newest first, each with its time and its binaries, each binary
 //	         named by its configuration (Q-CONAN-31) with its package ID and newest package revision as details, its time, its archive's
-//	         size and its own mark unchecked, and binariesTotal; pending: the uploads of the version that have not finished (R-CONAN-014);
-//	         upstream: true for a remote's version, whose times are the upstream's
+//	         size and its own mark unchecked, and binariesTotal; a remote's recipe revision and a binary's newest package revision with
+//	         upstreamGone {at} while the upstream no longer lists it (R-REPO-079, Q-CONAN-79); pending: the uploads of the version that have
+//	         not finished (R-CONAN-014); upstream: true for a remote's version, whose times are the upstream's
 
 // View is the format's part of the package screens.
 func (f *Format) View() formats.ViewAdapter { return viewAdapter{} }
@@ -200,10 +201,25 @@ type dependencyView struct {
 // revisionBlock is one recipe revision the repository holds, as the version's tab Revisions shows it: its revision (a detail, R-UI-283), its
 // time, which names it, and its binaries with how many it has.
 type revisionBlock struct {
-	Revision      string       `json:"revision"`
-	Time          time.Time    `json:"time"`
-	Binaries      []binaryView `json:"binaries"`
-	BinariesTotal int          `json:"binariesTotal"`
+	Revision      string        `json:"revision"`
+	Time          time.Time     `json:"time"`
+	Binaries      []binaryView  `json:"binaries"`
+	BinariesTotal int           `json:"binariesTotal"`
+	UpstreamGone  *upstreamGone `json:"upstreamGone,omitempty"`
+}
+
+// upstreamGone is a remote's revision its upstream no longer lists (R-REPO-079, Q-CONAN-79): when Quader learned it, in the form of the
+// version's upstreamGone.
+type upstreamGone struct {
+	At time.Time `json:"at"`
+}
+
+// goneOf is the member upstreamGone of a revision's mark, nil for none.
+func goneOf(at time.Time) *upstreamGone {
+	if at.IsZero() {
+		return nil
+	}
+	return &upstreamGone{At: at}
 }
 
 // pendingView is an upload of the version that has not finished (R-CONAN-014): its recipe revision, a binary's package ID, when its last
@@ -219,16 +235,17 @@ type pendingView struct {
 // conaninfo.txt, its package ID and newest package revision (details, R-UI-283), its time, its package revisions, its archive's size and its
 // mark unchecked.
 type binaryView struct {
-	Configuration []string    `json:"configuration"`
-	Settings      []settingKV `json:"settings"`
-	Options       []settingKV `json:"options"`
-	PackageID     string      `json:"packageId"`
-	Revision      string      `json:"revision"`
-	Time          time.Time   `json:"time"`
-	Revisions     int         `json:"revisions"`
-	Size          int64       `json:"size"`
-	Unchecked     bool        `json:"unchecked,omitempty"`
-	Requires      []string    `json:"requires,omitempty"`
+	Configuration []string      `json:"configuration"`
+	Settings      []settingKV   `json:"settings"`
+	Options       []settingKV   `json:"options"`
+	PackageID     string        `json:"packageId"`
+	Revision      string        `json:"revision"`
+	Time          time.Time     `json:"time"`
+	Revisions     int           `json:"revisions"`
+	Size          int64         `json:"size"`
+	Unchecked     bool          `json:"unchecked,omitempty"`
+	Requires      []string      `json:"requires,omitempty"`
+	UpstreamGone  *upstreamGone `json:"upstreamGone,omitempty"`
 }
 
 // settingKV is a setting or an option of a binary's conaninfo.txt.
@@ -309,7 +326,9 @@ func describeRevisions(ctx context.Context, st Store, k rows.ViewKey, r rows.Vie
 		if err != nil {
 			return err
 		}
-		b := revisionBlock{Revision: rev.Revision, Time: rev.RevisedAt, Binaries: make([]binaryView, 0, len(bs)), BinariesTotal: total}
+		b := revisionBlock{
+			Revision: rev.Revision, Time: rev.RevisedAt, Binaries: make([]binaryView, 0, len(bs)), BinariesTotal: total, UpstreamGone: goneOf(rev.GoneAt),
+		}
 		for _, bin := range bs {
 			b.Binaries = append(b.Binaries, binaryOf(bin, defaults))
 			rowsLeft, bytesLeft = rowsLeft-1, bytesLeft-int64(len(bin.Conaninfo))
@@ -332,7 +351,7 @@ func describeRevisions(ctx context.Context, st Store, k rows.ViewKey, r rows.Vie
 func binaryOf(b rows.ViewBinary, defaults []recipe.Default) binaryView {
 	out := binaryView{
 		PackageID: b.PackageID, Revision: b.PRev, Time: b.RevisedAt, Revisions: b.Revisions, Size: b.Size, Unchecked: b.Unchecked,
-		Settings: []settingKV{}, Options: []settingKV{}, Configuration: []string{},
+		Settings: []settingKV{}, Options: []settingKV{}, Configuration: []string{}, UpstreamGone: goneOf(b.GoneAt),
 	}
 	info, err := conaninfo.Parse(b.Conaninfo)
 	if err != nil {

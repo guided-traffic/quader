@@ -26,6 +26,7 @@ const PREV = 'ef'.repeat(16);
 const BASE = 'acme-zip/1.3.1/_/_';
 const NEW_AT = '2026-12-19T11:37:00Z';
 const OLD_AT = '2026-12-01T08:00:00Z';
+const GONE_AT = '2026-12-21T10:00:00Z';
 
 const SUMMARY: PackageSummary = {
   id: 'pkg_conan_zip',
@@ -54,8 +55,11 @@ function file(path: string, state: 'none' | 'unsupported' = 'none'): PackageFile
   } as PackageFile;
 }
 
-/** The version's metadata and files as view.go sends them: the newest recipe revision with one binary, an older one without. */
-function version(revisions: readonly string[], signed: boolean, pending: readonly object[] = []): PackageVersion {
+/**
+ * The version's metadata and files as view.go sends them: the newest recipe revision with one binary, an older one without. gone is a
+ * remote's version whose upstream no longer lists the older revision and the binary's newest package revision (R-REPO-079).
+ */
+function version(revisions: readonly string[], signed: boolean, pending: readonly object[] = [], gone = false): PackageVersion {
   const binary = {
     configuration: ['Linux', 'x86_64', 'gcc 13', 'Release'],
     settings: [{ name: 'os', value: 'Linux' }],
@@ -65,10 +69,11 @@ function version(revisions: readonly string[], signed: boolean, pending: readonl
     time: NEW_AT,
     revisions: 2,
     size: 2048,
+    ...(gone ? { upstreamGone: { at: GONE_AT } } : {}),
   };
   const rows = [
     { revision: NEW, time: NEW_AT, binaries: [binary], binariesTotal: 1 },
-    { revision: OLD, time: OLD_AT, binaries: [], binariesTotal: 0 },
+    { revision: OLD, time: OLD_AT, binaries: [], binariesTotal: 0, ...(gone ? { upstreamGone: { at: GONE_AT } } : {}) },
   ].filter((r) => revisions.includes(r.revision));
   const files = rows.flatMap((r) => [
     file(`${BASE}/${r.revision}/export/conanfile.py`),
@@ -96,14 +101,14 @@ function version(revisions: readonly string[], signed: boolean, pending: readonl
       revision: { revision: rows[0]?.revision ?? '', time: rows[0]?.time ?? '', count: rows.length },
       revisions: rows,
       pending,
-      upstream: false,
+      upstream: gone,
     },
-    repositories: [{ key: 'web/cpp', class: 'local', publishedAt: NEW_AT, arrivedBy: 'upload', available: true, badge: false }],
+    repositories: [{ key: 'web/cpp', class: gone ? 'remote' : 'local', publishedAt: NEW_AT, arrivedBy: gone ? 'fetch' : 'upload', available: true, badge: false }],
     files,
   } as unknown as PackageVersion;
 }
 
-async function open(options: { allow?: boolean; signed?: boolean; revisions?: readonly string[]; pending?: readonly object[] } = {}) {
+async function open(options: { allow?: boolean; signed?: boolean; revisions?: readonly string[]; pending?: readonly object[]; gone?: boolean } = {}) {
   const r = await renderScreen(
     PackageVersionPage,
     inProject({
@@ -111,7 +116,7 @@ async function open(options: { allow?: boolean; signed?: boolean; revisions?: re
       setup: (get) => {
         const fake = get(PackagesApi) as FakePackagesApi;
         fake.packages.push(structuredClone(SUMMARY));
-        fake.versionList.push({ ...version(options.revisions ?? [NEW, OLD], options.signed ?? false, options.pending), readme: null } as never);
+        fake.versionList.push({ ...version(options.revisions ?? [NEW, OLD], options.signed ?? false, options.pending, options.gone), readme: null } as never);
         (get(SessionApi) as FakeSessionApi).allow = (c) => (options.allow ?? true) && c.action === 'delete' && c.repository === 'web/cpp';
         (get(SignaturesApi) as FakeSignaturesApi).versionReport = {
           packageId: SUMMARY.id,
@@ -260,5 +265,20 @@ describe('An unfinished Conan upload', () => {
     const r = await open({ allow: false, pending: [{ revision: OLD, packageId: '', time: OLD_AT, files: 1 }] });
     const link = r.root.querySelector<HTMLAnchorElement>('[data-testid="conan-pending"] a[href]')!;
     expect(link.getAttribute('href')).toBe(`/projects/web/repositories/cpp/files/${BASE}/${OLD}/export`);
+  });
+});
+
+describe('A Conan revision its upstream no longer lists', () => {
+  it('R-REPO-079 the revision and the binary carry the version\'s mark No longer upstream, titled with the revision; the others none', async () => {
+    const r = await open({ gone: true, allow: false });
+    const marks = (row: Element) => [...row.querySelectorAll('[data-testid="upstream-gone-mark"]')];
+    const [newest, older] = revisionRows(r);
+    expect(marks(newest!)).toHaveLength(0);
+    expect(marks(older!).map((m) => text(m).replace('cloud_off', ''))).toEqual(['No longer upstream']);
+    expect(marks(older!)[0]!.getAttribute('title')).toContain('no longer offers this revision');
+    expect(marks(binaryRows(r)[0]!).map((m) => text(m).replace('cloud_off', ''))).toEqual(['No longer upstream']);
+    // The version's own mark stays away: its upstream still lists the newest revision.
+    expect(r.root.querySelector('[data-testid="upstream-gone-note"]')).toBeNull();
+    await expectAccessible(r.root);
   });
 });

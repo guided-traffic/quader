@@ -95,7 +95,7 @@ conan install --requires="zlib/[>=1.3 <2]" -r center
 |---|---|
 | A recipe or binary file | fetched once, checked against its revision, then served from Quader |
 | Lists, and which revision is the latest | asked again after five minutes, a search after one |
-| ConanCenter cannot be reached, or dropped a revision | what Quader fetched is still listed, served and installed |
+| ConanCenter cannot be reached, or dropped a revision | what Quader fetched is still served; the tab **Revisions** marks a dropped revision **No longer upstream** |
 
 **Test connection** asks the remote's `v1/ping` and lists the capabilities it names; it fails for a web page such as
 `https://conan.io/center/` and for a server without `revisions`, which Conan 2 needs.

@@ -424,7 +424,7 @@ func (q *Queries) ConanLockRevisions(ctx context.Context, arg ConanLockRevisions
 }
 
 const conanPackageRevisions = `-- name: ConanPackageRevisions :many
-SELECT r.prev AS revision, r.revised_at
+SELECT r.prev AS revision, r.revised_at, r.upstream_gone_at
 FROM conan_revisions r
 WHERE r.repo_id = $1::bigint AND r.name = $2::text AND r.version = $3::text
   AND r.rrev = $4::text AND r.package_id = $5::text AND r.package_id <> '' AND r.state = 'complete'
@@ -445,11 +445,12 @@ type ConanPackageRevisionsParams struct {
 }
 
 type ConanPackageRevisionsRow struct {
-	Revision  string
-	RevisedAt pgtype.Timestamptz
+	Revision       string
+	RevisedAt      pgtype.Timestamptz
+	UpstreamGoneAt pgtype.Timestamptz
 }
 
-// The package revisions of a binary the repository holds, in the order of ConanRecipeRevisions. At most max_rows.
+// The package revisions of a binary the repository holds, in the order and with the mark of ConanRecipeRevisions. At most max_rows.
 func (q *Queries) ConanPackageRevisions(ctx context.Context, arg ConanPackageRevisionsParams) ([]ConanPackageRevisionsRow, error) {
 	rows, err := q.db.Query(ctx, conanPackageRevisions,
 		arg.RepoID,
@@ -467,7 +468,7 @@ func (q *Queries) ConanPackageRevisions(ctx context.Context, arg ConanPackageRev
 	items := []ConanPackageRevisionsRow{}
 	for rows.Next() {
 		var i ConanPackageRevisionsRow
-		if err := rows.Scan(&i.Revision, &i.RevisedAt); err != nil {
+		if err := rows.Scan(&i.Revision, &i.RevisedAt, &i.UpstreamGoneAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -497,7 +498,7 @@ func (q *Queries) ConanPutFile(ctx context.Context, arg ConanPutFileParams) erro
 }
 
 const conanRecipeRevisions = `-- name: ConanRecipeRevisions :many
-SELECT r.rrev AS revision, r.revised_at
+SELECT r.rrev AS revision, r.revised_at, r.upstream_gone_at
 FROM conan_revisions r
 WHERE r.repo_id = $1::bigint AND r.name = $2::text AND r.version = $3::text
   AND r.package_id = '' AND r.state = 'complete'
@@ -516,12 +517,13 @@ type ConanRecipeRevisionsParams struct {
 }
 
 type ConanRecipeRevisionsRow struct {
-	Revision  string
-	RevisedAt pgtype.Timestamptz
+	Revision       string
+	RevisedAt      pgtype.Timestamptz
+	UpstreamGoneAt pgtype.Timestamptz
 }
 
-// The recipe revisions of a reference the repository holds, the newest first; of two with one time the one whose text is later. At most
-// max_rows.
+// The recipe revisions of a reference the repository holds, the newest first; of two with one time the one whose text is later, each with
+// when a remote learned that its upstream no longer lists it (Q-CONAN-79). At most max_rows.
 func (q *Queries) ConanRecipeRevisions(ctx context.Context, arg ConanRecipeRevisionsParams) ([]ConanRecipeRevisionsRow, error) {
 	rows, err := q.db.Query(ctx, conanRecipeRevisions,
 		arg.RepoID,
@@ -537,7 +539,7 @@ func (q *Queries) ConanRecipeRevisions(ctx context.Context, arg ConanRecipeRevis
 	items := []ConanRecipeRevisionsRow{}
 	for rows.Next() {
 		var i ConanRecipeRevisionsRow
-		if err := rows.Scan(&i.Revision, &i.RevisedAt); err != nil {
+		if err := rows.Scan(&i.Revision, &i.RevisedAt, &i.UpstreamGoneAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -742,7 +744,7 @@ const conanTakeRevision = `-- name: ConanTakeRevision :exec
 INSERT INTO conan_revisions (repo_id, name, version, rrev, package_id, prev)
 VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::text,
         $6::text)
-ON CONFLICT (repo_id, name, version, rrev, package_id, prev) DO UPDATE SET last_file_at = clock_timestamp()
+ON CONFLICT (repo_id, name, version, rrev, package_id, prev) DO UPDATE SET last_file_at = clock_timestamp(), upstream_gone_at = NULL
 `
 
 type ConanTakeRevisionParams struct {
@@ -755,6 +757,7 @@ type ConanTakeRevisionParams struct {
 }
 
 // Takes the row of a revision for the rest of the transaction, pending when the repository never held it, and notes the arrival of a file.
+// A remote fetched the file from an upstream that lists the revision, so the row loses the mark of R-REPO-079 (Q-CONAN-79).
 func (q *Queries) ConanTakeRevision(ctx context.Context, arg ConanTakeRevisionParams) error {
 	_, err := q.db.Exec(ctx, conanTakeRevision,
 		arg.RepoID,
@@ -816,18 +819,18 @@ func (q *Queries) ConanVersionRecipes(ctx context.Context, arg ConanVersionRecip
 }
 
 const conanViewBinaries = `-- name: ConanViewBinaries :many
-SELECT b.package_id, b.prev, b.revised_at, b.conaninfo, b.revisions, b.total,
+SELECT b.package_id, b.prev, b.revised_at, b.conaninfo, b.revisions, b.total, b.upstream_gone_at,
        COALESCE((SELECT sum(i.size) FROM conan_files f JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
                   WHERE f.revision_id = b.id AND starts_with(f.path, 'conan_package.')), 0)::bigint AS size,
        EXISTS (SELECT 1 FROM conan_files f
                  JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
                  JOIN item_properties ip ON ip.item_id = i.id AND ip.key = $1::text
                 WHERE f.revision_id = b.id)::boolean AS unchecked
-FROM (SELECT d.id, d.package_id, d.prev, d.revised_at, d.conaninfo, d.revisions,
+FROM (SELECT d.id, d.package_id, d.prev, d.revised_at, d.conaninfo, d.revisions, d.upstream_gone_at,
              count(*) OVER () AS total,
              row_number() OVER (ORDER BY d.package_id) AS n,
              sum(octet_length(d.conaninfo)) OVER (ORDER BY d.package_id) - octet_length(d.conaninfo) AS bytes_before
-        FROM (SELECT DISTINCT ON (r.package_id) r.id, r.package_id, r.prev, r.revised_at, r.conaninfo,
+        FROM (SELECT DISTINCT ON (r.package_id) r.id, r.package_id, r.prev, r.revised_at, r.conaninfo, r.upstream_gone_at,
                      count(*) OVER (PARTITION BY r.package_id) AS revisions
                 FROM conan_revisions r
                WHERE r.repo_id = $2::bigint AND r.name = $3::text AND r.version = $4::text
@@ -851,20 +854,21 @@ type ConanViewBinariesParams struct {
 }
 
 type ConanViewBinariesRow struct {
-	PackageID string
-	Prev      string
-	RevisedAt pgtype.Timestamptz
-	Conaninfo []byte
-	Revisions int64
-	Total     int64
-	Size      int64
-	Unchecked bool
+	PackageID      string
+	Prev           string
+	RevisedAt      pgtype.Timestamptz
+	Conaninfo      []byte
+	Revisions      int64
+	Total          int64
+	UpstreamGoneAt pgtype.Timestamptz
+	Size           int64
+	Unchecked      bool
 }
 
 // The binaries of a recipe revision the repository holds, by package ID, each with its newest package revision, its time, its
-// conaninfo.txt, how many package revisions it has, the size of its archive and whether a file of it is marked unchecked: the binaries of a
-// version's page (R-CONAN-026). The rows end at max_rows, or with the first whose text takes the sum of the texts past max_bytes, as
-// ConanBinaries; total counts them all.
+// conaninfo.txt, how many package revisions it has, the size of its archive, whether a file of it is marked unchecked and when a remote
+// learned that its upstream no longer lists the newest package revision (Q-CONAN-79): the binaries of a version's page (R-CONAN-026). The
+// rows end at max_rows, or with the first whose text takes the sum of the texts past max_bytes, as ConanBinaries; total counts them all.
 func (q *Queries) ConanViewBinaries(ctx context.Context, arg ConanViewBinariesParams) ([]ConanViewBinariesRow, error) {
 	rows, err := q.db.Query(ctx, conanViewBinaries,
 		arg.Unchecked,
@@ -890,6 +894,7 @@ func (q *Queries) ConanViewBinaries(ctx context.Context, arg ConanViewBinariesPa
 			&i.Conaninfo,
 			&i.Revisions,
 			&i.Total,
+			&i.UpstreamGoneAt,
 			&i.Size,
 			&i.Unchecked,
 		); err != nil {

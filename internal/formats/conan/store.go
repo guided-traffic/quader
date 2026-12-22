@@ -88,6 +88,11 @@ type remoteStore interface {
 	StoredFile(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (data []byte, found bool, err error)
 	// VersionFiles reads the files the repository holds of every revision of a version, recipe and package revisions.
 	VersionFiles(ctx context.Context, tx formats.Tx, repoID int64, name, version string) ([]rows.File, error)
+	// UpstreamRevisions records in tx what the upstream said of the revisions of one level of a version (R-REPO-079, Q-CONAN-79): the key
+	// names the recipe revisions of its version, or with PackageID the package revisions of that binary of the recipe revision RRev, and
+	// with RRev of a recipe revision or PRev of a package revision that one alone. The revisions listed lose their mark; with gone every
+	// other revision of the level gets one, which keeps the time it was first set.
+	UpstreamRevisions(ctx context.Context, tx formats.Tx, k rows.Key, listed []string, gone bool) error
 }
 
 // portOf asserts the data port a hook or a handler was handed.

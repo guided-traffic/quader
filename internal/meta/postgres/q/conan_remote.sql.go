@@ -28,7 +28,8 @@ type ConanStoredDocumentRow struct {
 }
 
 // The statements of the Conan data port a remote needs beyond a local's (internal/formatdata/conan/remote.go; formats/conan.md R-CONAN-017,
-// R-CONAN-018): the upstream's documents it stores, the manifest its files are held to, and the files a version holds.
+// R-CONAN-018): the upstream's documents it stores, the manifest its files are held to, the files a version holds, and the marks of the
+// revisions its upstream no longer lists (R-REPO-079).
 // The upstream's document a remote stores at path: the blob of the stored metadata entry and its size. No row: none is stored.
 func (q *Queries) ConanStoredDocument(ctx context.Context, arg ConanStoredDocumentParams) (ConanStoredDocumentRow, error) {
 	row := q.db.QueryRow(ctx, conanStoredDocument, arg.RepoID, arg.Path)
@@ -59,6 +60,80 @@ func (q *Queries) ConanStoredFile(ctx context.Context, arg ConanStoredFileParams
 	var i ConanStoredFileRow
 	err := row.Scan(&i.BlobSha256, &i.Size)
 	return i, err
+}
+
+const conanUpstreamClear = `-- name: ConanUpstreamClear :execrows
+UPDATE conan_revisions
+   SET upstream_gone_at = NULL
+ WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
+   AND package_id = $4::text AND upstream_gone_at IS NOT NULL
+   AND ($5::text = '' OR rrev = $5::text)
+   AND (CASE WHEN package_id = '' THEN rrev ELSE prev END) = ANY ($6::text[])
+`
+
+type ConanUpstreamClearParams struct {
+	RepoID    int64
+	Name      string
+	Version   string
+	PackageID string
+	Rrev      string
+	Listed    []string
+}
+
+// Clears the mark of the revisions of one level, as ConanUpstreamMark names it, that a document of the upstream names again.
+func (q *Queries) ConanUpstreamClear(ctx context.Context, arg ConanUpstreamClearParams) (int64, error) {
+	result, err := q.db.Exec(ctx, conanUpstreamClear,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.PackageID,
+		arg.Rrev,
+		arg.Listed,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const conanUpstreamMark = `-- name: ConanUpstreamMark :execrows
+UPDATE conan_revisions
+   SET upstream_gone_at = clock_timestamp()
+ WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
+   AND package_id = $4::text AND upstream_gone_at IS NULL
+   AND ($5::text = '' OR rrev = $5::text)
+   AND ($6::text = '' OR prev = $6::text)
+   AND NOT ((CASE WHEN package_id = '' THEN rrev ELSE prev END) = ANY ($7::text[]))
+`
+
+type ConanUpstreamMarkParams struct {
+	RepoID    int64
+	Name      string
+	Version   string
+	PackageID string
+	Rrev      string
+	Prev      string
+	Listed    []string
+}
+
+// Marks the revisions of one level of a version that its upstream no longer lists (repositories-and-proxy.md R-REPO-079, formats/conan.md
+// Q-CONAN-79): the recipe revisions (package_id ”), or the package revisions of the binary package_id of the recipe revision rrev; with
+// rrev of a recipe revision or prev of a package revision only that one. listed are the revisions a document of the level names, which
+// get no mark. A mark keeps the time it was first set.
+func (q *Queries) ConanUpstreamMark(ctx context.Context, arg ConanUpstreamMarkParams) (int64, error) {
+	result, err := q.db.Exec(ctx, conanUpstreamMark,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.PackageID,
+		arg.Rrev,
+		arg.Prev,
+		arg.Listed,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const conanVersionFiles = `-- name: ConanVersionFiles :many

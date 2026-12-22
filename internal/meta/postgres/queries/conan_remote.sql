@@ -1,5 +1,6 @@
 -- The statements of the Conan data port a remote needs beyond a local's (internal/formatdata/conan/remote.go; formats/conan.md R-CONAN-017,
--- R-CONAN-018): the upstream's documents it stores, the manifest its files are held to, and the files a version holds.
+-- R-CONAN-018): the upstream's documents it stores, the manifest its files are held to, the files a version holds, and the marks of the
+-- revisions its upstream no longer lists (R-REPO-079).
 
 -- name: ConanStoredDocument :one
 -- The upstream's document a remote stores at path: the blob of the stored metadata entry and its size. No row: none is stored.
@@ -22,3 +23,25 @@ JOIN conan_files f ON f.revision_id = r.id
 JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL AND i.kind = 'file'
 WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AND r.version = sqlc.arg(version)::text
 ORDER BY i.path;
+
+-- name: ConanUpstreamMark :execrows
+-- Marks the revisions of one level of a version that its upstream no longer lists (repositories-and-proxy.md R-REPO-079, formats/conan.md
+-- Q-CONAN-79): the recipe revisions (package_id ''), or the package revisions of the binary package_id of the recipe revision rrev; with
+-- rrev of a recipe revision or prev of a package revision only that one. listed are the revisions a document of the level names, which
+-- get no mark. A mark keeps the time it was first set.
+UPDATE conan_revisions
+   SET upstream_gone_at = clock_timestamp()
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text
+   AND package_id = sqlc.arg(package_id)::text AND upstream_gone_at IS NULL
+   AND (sqlc.arg(rrev)::text = '' OR rrev = sqlc.arg(rrev)::text)
+   AND (sqlc.arg(prev)::text = '' OR prev = sqlc.arg(prev)::text)
+   AND NOT ((CASE WHEN package_id = '' THEN rrev ELSE prev END) = ANY (sqlc.arg(listed)::text[]));
+
+-- name: ConanUpstreamClear :execrows
+-- Clears the mark of the revisions of one level, as ConanUpstreamMark names it, that a document of the upstream names again.
+UPDATE conan_revisions
+   SET upstream_gone_at = NULL
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text
+   AND package_id = sqlc.arg(package_id)::text AND upstream_gone_at IS NOT NULL
+   AND (sqlc.arg(rrev)::text = '' OR rrev = sqlc.arg(rrev)::text)
+   AND (CASE WHEN package_id = '' THEN rrev ELSE prev END) = ANY (sqlc.arg(listed)::text[]);

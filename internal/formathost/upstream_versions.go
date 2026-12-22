@@ -37,21 +37,32 @@ func upstreamListing(l formats.VersionListing) packages.UpstreamListing {
 
 var _ proxy.DeletionHook = (*adapter)(nil)
 
-// DeletesVersions implements [proxy.DeletionHook]: the format names what the document took with it.
+// DeletesVersions implements [proxy.DeletionHook]: the format names what the document took with it, versions or single revisions.
 func (a *adapter) DeletesVersions(path, variant string, stored bool) bool {
 	_, _, ok := a.deleted(path, variant, stored)
-	return ok
+	return ok || a.deletesRevisions(path, variant)
 }
 
 // DocumentDeleted implements [proxy.DeletionHook]: the upstream answered 404 or 410 for a document, and the held versions it took with it
-// (one version, or every version of its package) are marked as no longer offered (R-REPO-079).
+// (one version, or every version of its package) are marked as no longer offered (R-REPO-079), and the single revisions it took with it
+// where the format's versions have them (Q-REPO-727).
 func (a *adapter) DocumentDeleted(ctx context.Context, tx meta.Tx, path, variant string, stored bool) error {
-	pkg, version, ok := a.deleted(path, variant, stored)
-	if !ok {
+	if pkg, version, ok := a.deleted(path, variant, stored); ok {
+		if _, err := packages.RecordUpstreamDeleted(ctx, tx, a.ref.ID, pkg, version); err != nil {
+			return err
+		}
+	}
+	if !a.deletesRevisions(path, variant) {
 		return nil
 	}
-	_, err := packages.RecordUpstreamDeleted(ctx, tx, a.ref.ID, pkg, version)
-	return err
+	return a.caps.Revisions.RevisionsDeleted(ctx, tx, formats.DeletionEvent{
+		Repo: a.ref, Path: formats.Path{Path: path}, Variant: variant, Data: a.data,
+	})
+}
+
+// deletesRevisions asks the format whether a deleted document took single revisions with it ([formats.RevisionDeletion]).
+func (a *adapter) deletesRevisions(path, variant string) bool {
+	return a.caps.Revisions != nil && a.caps.Revisions.DeletesRevisions(formats.Path{Path: path}, variant)
 }
 
 // deleted asks the format what a deleted document took with it: a document the cache held asks [formats.StoredDeletion] where the format

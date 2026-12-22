@@ -4,6 +4,7 @@ package conanremote
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conan/conantest"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/conanstub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -178,6 +180,67 @@ func TestR_CONAN_017_To_R_CONAN_020_ARemoteReadsAConanRepository(t *testing.T) {
 		e.want(remote, ref+"/latest", http.StatusOK, dated(core.RRev, beforeText))
 		if n := gone(); n != 1 {
 			t.Errorf("%d versions marked as gone from the upstream, want 1.0.0", n)
+		}
+	})
+
+	t.Run("R_REPO_079 a held revision the upstream no longer lists carries the fact until it is listed again", func(t *testing.T) {
+		e := e.at(t)
+		const pair = "v2/conans/acme-pair/1.0.0/_/_"
+		one, two := conantest.Recipe("acme-pair/1.0.0", "one"), conantest.Recipe("acme-pair/1.0.0", "two")
+		e.stub.Add("hub", conanstub.Revision{Revision: one, Time: before}, conanstub.Revision{Revision: two, Time: after})
+		for _, r := range []conantest.Revision{one, two} {
+			e.want(remote, r.Path("conanfile.py"), http.StatusOK, string(r.File("conanfile.py").Data))
+		}
+		gone := func() map[string]bool {
+			t.Helper()
+			a := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+view.ID("conan", "acme-pair")+"/versions/1.0.0", e.alice, nil)
+			var v struct {
+				UpstreamGone *struct{ At string } `json:"upstreamGone"`
+				Metadata     struct {
+					Revisions []struct {
+						Revision     string
+						UpstreamGone *struct{ At string } `json:"upstreamGone"`
+					}
+				}
+			}
+			if a.Status != http.StatusOK || json.Unmarshal(a.Body, &v) != nil || len(v.Metadata.Revisions) != 2 {
+				t.Fatalf("the version: %d %.600s", a.Status, a.Body)
+			}
+			if v.UpstreamGone != nil {
+				t.Errorf("the version is marked while its upstream lists a revision of it")
+			}
+			out := map[string]bool{}
+			for _, r := range v.Metadata.Revisions {
+				out[r.Revision] = r.UpstreamGone != nil && r.UpstreamGone.At != ""
+			}
+			return out
+		}
+		if g := gone(); g[one.RRev] || g[two.RRev] {
+			t.Fatalf("marked while the upstream lists both: %v", g)
+		}
+		// The revisions a client lists after the period: the dropped one stays listed and is marked, with no request of Quader's own.
+		e.stub.Drop("hub", one)
+		e.expire()
+		asked := e.stub.Counts().Total()
+		e.want(remote, pair+"/revisions", http.StatusOK, `{"revisions":[`+dated(two.RRev, afterText)+`,`+dated(one.RRev, beforeText)+`]}`)
+		if n := e.stub.Counts().Total() - asked; n != 1 {
+			t.Errorf("the stub was asked %d times, want the revisions alone", n)
+		}
+		if g := gone(); !g[one.RRev] || g[two.RRev] {
+			t.Errorf("after the upstream dropped one: %v, want it alone marked", g)
+		}
+		e.stub.Add("hub", conanstub.Revision{Revision: one, Time: before})
+		e.expire()
+		e.get(remote, pair+"/revisions")
+		if g := gone(); g[one.RRev] || g[two.RRev] {
+			t.Errorf("listed again: %v, want no mark", g)
+		}
+		// The 404 of a revision's files, which an install of that revision reads, takes it alone.
+		e.stub.Drop("hub", one)
+		e.expire()
+		e.get(remote, one.Dir()+"/files")
+		if g := gone(); !g[one.RRev] || g[two.RRev] {
+			t.Errorf("after the 404 of its files: %v, want it alone marked", g)
 		}
 	})
 

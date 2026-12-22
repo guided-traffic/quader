@@ -1,6 +1,7 @@
 package formathost
 
 import (
+	"context"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -44,5 +45,37 @@ func TestR_REPO_079_AStoredDocumentsDeletionIsAskedOfTheFormatsStoredDeletion(t 
 				t.Fatalf("deleted: %q %v, want %q", pkg, ok, c.want)
 			}
 		})
+	}
+}
+
+// revisionDeleter takes single revisions with a document named "rev", and records the deletions it was asked to mark.
+type revisionDeleter struct {
+	deletionLister
+	marked *[]formats.DeletionEvent
+}
+
+func (r revisionDeleter) DeletesRevisions(p formats.Path, _ string) bool { return p.Path == "rev" }
+
+func (r revisionDeleter) RevisionsDeleted(_ context.Context, _ formats.Tx, ev formats.DeletionEvent) error {
+	*r.marked = append(*r.marked, ev)
+	return nil
+}
+
+// TestR_REPO_079_ADeletedDocumentOfOneRevisionIsTheFormatsToMark: the 404 of a document that takes single revisions with it and no version
+// (Conan's files of a revision, Q-REPO-727) is handed to the format's RevisionDeletion with its data port; any other leaves it alone. Unit,
+// no I/O.
+func TestR_REPO_079_ADeletedDocumentOfOneRevisionIsTheFormatsToMark(t *testing.T) {
+	var marked []formats.DeletionEvent
+	a := &adapter{caps: formats.RemoteCaps{Versions: deletionLister{}, Revisions: revisionDeleter{marked: &marked}}, data: "port"}
+	if !a.DeletesVersions("rev", "", false) || a.DeletesVersions("doc", "", false) {
+		t.Fatal("the revision's document must be one whose deletion is recorded, another not")
+	}
+	for _, p := range []string{"rev", "doc"} {
+		if err := a.DocumentDeleted(t.Context(), nil, p, "", false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(marked) != 1 || marked[0].Path.Path != "rev" || marked[0].Data != "port" {
+		t.Fatalf("the format marked %+v, want the revision's document with its data port", marked)
 	}
 }

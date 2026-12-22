@@ -88,6 +88,29 @@ func (s *Store) VersionFiles(ctx context.Context, tx meta.Tx, repoID int64, name
 	return out, err
 }
 
+// UpstreamRevisions implements the port: the listed revisions of the key's level lose their mark, and with gone the others get one.
+func (s *Store) UpstreamRevisions(ctx context.Context, tx meta.Tx, k rows.Key, listed []string, gone bool) error {
+	if listed == nil {
+		listed = []string{}
+	}
+	return s.run(ctx, tx, func(qs *q.Queries) error {
+		if len(listed) > 0 {
+			if _, err := qs.ConanUpstreamClear(ctx, q.ConanUpstreamClearParams{
+				RepoID: k.RepoID, Name: k.Name, Version: k.Version, PackageID: k.PackageID, Rrev: k.RRev, Listed: listed,
+			}); err != nil {
+				return err
+			}
+		}
+		if !gone {
+			return nil
+		}
+		_, err := qs.ConanUpstreamMark(ctx, q.ConanUpstreamMarkParams{
+			RepoID: k.RepoID, Name: k.Name, Version: k.Version, PackageID: k.PackageID, Rrev: k.RRev, Prev: k.PRev, Listed: listed,
+		})
+		return err
+	})
+}
+
 // EraseFunc empties one remote repository's cached items through the storage delete path (R-STOR-018, the trash can bypassed), so the
 // format's storage hook removes its versions and packages.rev_seq grows. It is idempotent.
 type EraseFunc func(ctx context.Context, repoID int64, name qname.Repo, format string) error

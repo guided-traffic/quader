@@ -740,6 +740,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Rows, _ = ra.(DocumentRowsDropper)
 		c.Remote.Versions, _ = ra.(VersionLister)
 		c.Remote.StoredDeletion, _ = ra.(StoredDeletion)
+		c.Remote.Revisions, _ = ra.(RevisionDeletion)
 		c.Remote.Refresh, _ = ra.(ViewRefresher)
 	}
 	return c

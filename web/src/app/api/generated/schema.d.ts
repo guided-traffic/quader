@@ -21666,6 +21666,12 @@ export interface components {
              *       first, each `replacedAt`, `replacedBy`, `digest`, `size`, `platforms`, `keptUntil`) and their number `earlierCount`.
              *     - ClamAV definitions (R-CLAMAV-003, R-UI-194): `database`, `version`, `state`, `storedAt`, `file`, `filesRemovedAt` and
              *       the facts of the container's header (`builtAt`, `buildTimeText`, `signatures`, `functionalityLevel`, `builder`, …).
+             *     - Conan (formats/conan.md R-CONAN-026, R-CONAN-027): `kind` (`conan-recipe`), `recipe`, `revision`, `dependencies`,
+             *       `unchecked`, and on the version's own page `revisions` (each recipe revision with `revision`, `time`, `binaries` and
+             *       `binariesTotal`; each binary with `configuration`, `settings`, `options`, `packageId`, `revision`, `time`, `revisions`,
+             *       `size`, `unchecked` and `requires`), `pending` and `upstream`. A remote's recipe revision, and a binary's newest package
+             *       revision, that its upstream no longer lists carries `upstreamGone` in the form of `UpstreamGone` (R-REPO-079,
+             *       Q-CONAN-79); the version's own `upstreamGone` says that the upstream lists none of its revisions (Q-CONAN-78).
              */
             metadata: {
                 docs?: components["schemas"]["PackageVersionDocs"];

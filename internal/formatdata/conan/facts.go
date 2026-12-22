@@ -105,7 +105,7 @@ func (s *Store) ViewBinaries(ctx context.Context, k rows.Key, limit int, maxByte
 			total = int(r.Total)
 			out = append(out, rows.ViewBinary{
 				PackageID: r.PackageID, PRev: r.Prev, RevisedAt: r.RevisedAt.Time.UTC(), Conaninfo: r.Conaninfo, Revisions: int(r.Revisions),
-				Size: r.Size, Unchecked: r.Unchecked,
+				Size: r.Size, Unchecked: r.Unchecked, GoneAt: goneAt(r.UpstreamGoneAt.Valid, r.UpstreamGoneAt.Time),
 			})
 		}
 		return err

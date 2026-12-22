@@ -193,7 +193,7 @@ func (s *Store) Revisions(ctx context.Context, tx meta.Tx, k rows.Key, limit int
 				Manifest: manifest.FileName, RepoID: k.RepoID, Name: k.Name, Version: k.Version, MaxRows: atMost(limit),
 			})
 			for _, r := range rs {
-				out = append(out, rows.Dated{Revision: r.Revision, RevisedAt: r.RevisedAt.Time.UTC()})
+				out = append(out, rows.Dated{Revision: r.Revision, RevisedAt: r.RevisedAt.Time.UTC(), GoneAt: goneAt(r.UpstreamGoneAt.Valid, r.UpstreamGoneAt.Time)})
 			}
 			return err
 		}
@@ -202,11 +202,20 @@ func (s *Store) Revisions(ctx context.Context, tx meta.Tx, k rows.Key, limit int
 			MaxRows: atMost(limit),
 		})
 		for _, r := range rs {
-			out = append(out, rows.Dated{Revision: r.Revision, RevisedAt: r.RevisedAt.Time.UTC()})
+			out = append(out, rows.Dated{Revision: r.Revision, RevisedAt: r.RevisedAt.Time.UTC(), GoneAt: goneAt(r.UpstreamGoneAt.Valid, r.UpstreamGoneAt.Time)})
 		}
 		return err
 	})
 	return out, err
+}
+
+// goneAt is the time of a revision's mark of R-REPO-079, zero for none. It takes the nullable column's two fields, not its
+// type, so that this package does not import the driver (R-ARCH-002).
+func goneAt(valid bool, at time.Time) time.Time {
+	if !valid {
+		return time.Time{}
+	}
+	return at.UTC()
 }
 
 // Binaries implements the port.

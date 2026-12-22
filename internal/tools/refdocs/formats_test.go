@@ -67,6 +67,7 @@ var notShown = map[string]map[string]string{
 		"KeyFile":        "the key the stage Signature reads; the column Stage Signature says who has one",
 		"Rows":           "rows dropped with a cleaned document, an inner detail of the cleanup",
 		"StoredDeletion": "what a stored document's 404 took with it; part of Versions the upstream offers",
+		"Revisions":      "the single revisions a document's 404 took with it; part of Versions the upstream offers",
 	},
 	"Facts": {
 		"Layout":                    "the one built-in layout's name, equal for every format",
