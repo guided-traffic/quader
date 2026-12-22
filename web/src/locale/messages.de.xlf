@@ -8468,7 +8468,7 @@
     </unit>
     <unit id="bastion.source.helm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:613</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:609</note>
       </notes>
       <segment>
         <source>Helm configuration</source>
@@ -8477,7 +8477,7 @@
     </unit>
     <unit id="bastion.source.helm-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:614</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:610</note>
       </notes>
       <segment>
         <source>Its description, its addresses and its token are set in bastions.declared of the Helm configuration and changed there.</source>
@@ -8486,7 +8486,7 @@
     </unit>
     <unit id="bastion.delete.helm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:616</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:612</note>
       </notes>
       <segment>
         <source>Set in bastions.declared of the Helm configuration: remove it there first, then delete it here.</source>
@@ -8495,7 +8495,7 @@
     </unit>
     <unit id="bastion.token.rotate.helm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:618</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:614</note>
       </notes>
       <segment>
         <source>Its token is set in bastions.declared of the Helm configuration: put a new value into its Secret.</source>
@@ -8504,7 +8504,7 @@
     </unit>
     <unit id="bastion.token.helm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:622</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:618</note>
       </notes>
       <segment>
         <source>Token of the Helm configuration</source>
@@ -8513,7 +8513,7 @@
     </unit>
     <unit id="bastion.contacts-caption">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:628</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:624</note>
       </notes>
       <segment>
         <source>Replicas of <ph id="0" equiv="name" disp="this.bastion().name"/></source>
@@ -8522,7 +8522,7 @@
     </unit>
     <unit id="bastion.tokens-caption">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:629</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:625</note>
       </notes>
       <segment>
         <source>Tokens of <ph id="0" equiv="name" disp="this.bastion().name"/></source>
@@ -8531,7 +8531,7 @@
     </unit>
     <unit id="bastion.col.replica">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:641</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:637</note>
       </notes>
       <segment>
         <source>Replica</source>
@@ -8540,7 +8540,7 @@
     </unit>
     <unit id="bastion.help.replica">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:642</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:638</note>
       </notes>
       <segment>
         <source>Under its name: the address the main installation saw it connect from, and its version.</source>
@@ -8549,7 +8549,7 @@
     </unit>
     <unit id="bastion.col.time">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:646</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:642</note>
       </notes>
       <segment>
         <source>Last contact</source>
@@ -8558,7 +8558,7 @@
     </unit>
     <unit id="bastion.col.token">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:651</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:647</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -8567,7 +8567,7 @@
     </unit>
     <unit id="bastion.col.expires">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:654</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:650</note>
       </notes>
       <segment>
         <source>Expires</source>
@@ -8576,7 +8576,7 @@
     </unit>
     <unit id="bastion.col.last-used">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:657</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:653</note>
       </notes>
       <segment>
         <source>Last used</source>
@@ -8585,7 +8585,7 @@
     </unit>
     <unit id="bastion.help.last-used">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:658</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:654</note>
       </notes>
       <segment>
         <source>The last time the token authenticated a request. When you rotate, invalidate the old token once the new one shows a recent time.</source>
@@ -8594,7 +8594,7 @@
     </unit>
     <unit id="bastion.col.actions">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:661</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:657</note>
         <note category="location">src/app/features/bastions/bastion-projects.ts:275</note>
       </notes>
       <segment>
@@ -8604,7 +8604,7 @@
     </unit>
     <unit id="bastion.state.lost-tip">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:683</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:679</note>
       </notes>
       <segment>
         <source>No replica has made contact for <ph id="0" equiv="duration" disp="this.duration(newest.contactAt)"/>.</source>
@@ -8613,7 +8613,7 @@
     </unit>
     <unit id="bastion.state.disabled-hard-tip">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:691</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:687</note>
       </notes>
       <segment>
         <source>Hard, since <ph id="0" equiv="time" disp="since"/></source>
@@ -8622,7 +8622,7 @@
     </unit>
     <unit id="bastion.state.disabled-soft-tip">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:692</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:688</note>
       </notes>
       <segment>
         <source>Soft, since <ph id="0" equiv="time" disp="since"/></source>
@@ -8631,7 +8631,7 @@
     </unit>
     <unit id="bastion.state.unconfirmed-tip">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:695</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:691</note>
       </notes>
       <segment>
         <source>No replica has confirmed it yet. The main installation refuses its requests; its replicas serve from their cache until their next contact, at most their grace period.</source>
@@ -8640,7 +8640,7 @@
     </unit>
     <unit id="bastion.state.running-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:705</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:701</note>
       </notes>
       <segment>
         <source>1 download still running</source>
@@ -8649,7 +8649,7 @@
     </unit>
     <unit id="bastion.state.running">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:706</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:702</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="b.running"/> downloads still running</source>
@@ -8658,7 +8658,7 @@
     </unit>
     <unit id="bastion.replicas.shared-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:727</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:723</note>
       </notes>
       <segment>
         <source>The replicas count every limit and block together, through the Bastion&apos;s own Valkey.</source>
@@ -8667,7 +8667,7 @@
     </unit>
     <unit id="bastion.replicas.per-replica-help-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:730</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:726</note>
       </notes>
       <segment>
         <source>Without Valkey the one replica counts alone, at the whole of each figure.</source>
@@ -8676,7 +8676,7 @@
     </unit>
     <unit id="bastion.replicas.per-replica-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:732</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:728</note>
       </notes>
       <segment>
         <source>Without Valkey each replica counts alone: each figure divided by <ph id="0" equiv="count" disp="s.replicas"/> replicas, and a block holds only on the replica that set it. A Valkey of the Bastion&apos;s own shares them.</source>
@@ -8685,7 +8685,7 @@
     </unit>
     <unit id="bastion.replicas.unavailable-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:734</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:730</note>
       </notes>
       <segment>
         <source>While the Bastion&apos;s Valkey cannot be reached, each replica counts alone at its share of each figure.</source>
@@ -8694,7 +8694,7 @@
     </unit>
     <unit id="bastion.replicas.refused-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:736</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:732</note>
       </notes>
       <segment>
         <source>A Bastion never uses the main installation&apos;s Valkey: give it a Valkey of its own. Until then each replica counts alone.</source>
@@ -8703,7 +8703,7 @@
     </unit>
     <unit id="bastion.replicas.silent">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:782</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:778</note>
       </notes>
       <segment>
         <source>No replica has made contact for <ph id="0" equiv="duration" disp="this.duration(h.since)"/>.</source>
@@ -8712,7 +8712,7 @@
     </unit>
     <unit id="bastion.replicas.quiet">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:783</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:779</note>
       </notes>
       <segment>
         <source>Last contact <ph id="0" equiv="time" disp="this.ago(h.since)"/></source>
@@ -8721,7 +8721,7 @@
     </unit>
     <unit id="bastion.replicas.releases">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:787</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:783</note>
       </notes>
       <segment>
         <source>The replicas run different versions: <ph id="0" equiv="versions" disp="h.releases.join(&apos;, &apos;)"/>.</source>
@@ -8730,7 +8730,7 @@
     </unit>
     <unit id="bastion.replicas.address-silent">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:790</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:786</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="host" disp="d.host"/>: no contact for <ph id="1" equiv="duration" disp="this.duration(d.since)"/>.</source>
@@ -8739,7 +8739,7 @@
     </unit>
     <unit id="bastion.replicas.valkey-unavailable">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:794</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:790</note>
       </notes>
       <segment>
         <source>Valkey unreachable: the replicas count their limits alone.</source>
@@ -8748,7 +8748,7 @@
     </unit>
     <unit id="bastion.replicas.valkey-refused">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:796</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:792</note>
       </notes>
       <segment>
         <source>The configured Valkey is the main installation&apos;s; this Bastion does not use it.</source>
@@ -8757,7 +8757,7 @@
     </unit>
     <unit id="bastion.replicas.shared">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:800</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:796</note>
       </notes>
       <segment>
         <source>limits shared through Valkey</source>
@@ -8766,7 +8766,7 @@
     </unit>
     <unit id="bastion.replicas.per-replica">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:801</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:797</note>
       </notes>
       <segment>
         <source>limits per replica</source>
@@ -8775,7 +8775,7 @@
     </unit>
     <unit id="bastion.tokens.expired">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:813</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:809</note>
       </notes>
       <segment>
         <source>“<ph id="0" equiv="description" disp="this.tokenName(h.token)"/>” has expired.</source>
@@ -8784,7 +8784,7 @@
     </unit>
     <unit id="bastion.tokens.soon">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:815</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:811</note>
       </notes>
       <segment>
         <source>“<ph id="0" equiv="description" disp="this.tokenName(h.token)"/>” expires <ph id="1" equiv="time" disp="this.ago(h.token.expiresAt!)"/>.</source>
@@ -8793,7 +8793,7 @@
     </unit>
     <unit id="bastion.tokens.never">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:818</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:814</note>
       </notes>
       <segment>
         <source>None expires</source>
@@ -8802,7 +8802,7 @@
     </unit>
     <unit id="bastion.tokens.next">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:819</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:815</note>
       </notes>
       <segment>
         <source>The next expires <ph id="0" equiv="time" disp="this.ago(h.next)"/></source>
@@ -8811,7 +8811,7 @@
     </unit>
     <unit id="bastion.draft-restored">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:832</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:828</note>
       </notes>
       <segment>
         <source>Your entries were restored. Issue the token again.</source>
@@ -8820,7 +8820,7 @@
     </unit>
     <unit id="bastion.replicas.ok-half">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:887</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:883</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="h.deployments"/> addresses · each holds half of the ceiling, slots and throughput · last contact <ph id="1" equiv="time" disp="ago"/> · version <ph id="2" equiv="release" disp="h.release"/></source>
@@ -8829,7 +8829,7 @@
     </unit>
     <unit id="bastion.replicas.ok-part">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:890</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:886</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="h.deployments"/> addresses · each holds 1/<ph id="1" equiv="share" disp="h.sharing"/> of the ceiling, slots and throughput · last contact <ph id="2" equiv="time" disp="ago"/> · version <ph id="3" equiv="release" disp="h.release"/></source>
@@ -8838,7 +8838,7 @@
     </unit>
     <unit id="bastion.replicas.ok-many">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:893</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:889</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="h.deployments"/> addresses · last contact <ph id="1" equiv="time" disp="ago"/> · version <ph id="2" equiv="release" disp="h.release"/></source>
@@ -8847,7 +8847,7 @@
     </unit>
     <unit id="bastion.replicas.ok">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:894</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:890</note>
       </notes>
       <segment>
         <source>Last contact <ph id="0" equiv="time" disp="ago"/> · version <ph id="1" equiv="release" disp="h.release"/></source>
@@ -8856,7 +8856,7 @@
     </unit>
     <unit id="bastion.replicas.no-base-url">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:899</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:895</note>
       </notes>
       <segment>
         <source>No base URL reported</source>
@@ -8865,7 +8865,7 @@
     </unit>
     <unit id="bastion.replicas.group-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:901</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:897</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="host" disp="host"/> · 1 replica</source>
@@ -8874,7 +8874,7 @@
     </unit>
     <unit id="bastion.replicas.group">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:902</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:898</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="host" disp="host"/> · <ph id="1" equiv="count" disp="d.contacts.length"/> replicas</source>
@@ -8883,7 +8883,7 @@
     </unit>
     <unit id="bastion.secret-note">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:923</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:919</note>
       </notes>
       <segment>
         <source>For <ph id="0" equiv="name" disp="this.bastion().name"/>: <ph id="1" equiv="description" disp="s.description"/></source>
@@ -8892,8 +8892,8 @@
     </unit>
     <unit id="bastion.disabled-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:946</note>
-        <note category="location">src/app/features/bastions/bastion-card.ts:964</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:942</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:960</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> is being disabled.</source>
@@ -8902,7 +8902,7 @@
     </unit>
     <unit id="bastion.disable-hard-title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:955</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:951</note>
       </notes>
       <segment>
         <source>Disable <ph id="0" equiv="name" disp="name"/> hard?</source>
@@ -8911,7 +8911,7 @@
     </unit>
     <unit id="bastion.disable-hard-text-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:958</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:954</note>
       </notes>
       <segment>
         <source>1 running download is cut.</source>
@@ -8920,7 +8920,7 @@
     </unit>
     <unit id="bastion.disable-hard-text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:959</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:955</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="running"/> running downloads are cut.</source>
@@ -8929,7 +8929,7 @@
     </unit>
     <unit id="bastion.disable-hard-confirm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:961</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:957</note>
       </notes>
       <segment>
         <source>Disable hard</source>
@@ -8938,7 +8938,7 @@
     </unit>
     <unit id="bastion.enabled-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:969</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:965</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> is enabled.</source>
@@ -8947,7 +8947,7 @@
     </unit>
     <unit id="bastion.delete-title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:983</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:979</note>
       </notes>
       <segment>
         <source>Delete this Bastion?</source>
@@ -8956,7 +8956,7 @@
     </unit>
     <unit id="bastion.delete-text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:984</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:980</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> and its tokens are removed; the tokens stop working at once. This cannot be undone.</source>
@@ -8965,7 +8965,7 @@
     </unit>
     <unit id="bastion.delete-confirm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:985</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:981</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -8974,7 +8974,7 @@
     </unit>
     <unit id="bastion.deleted">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:989</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:985</note>
       </notes>
       <segment>
         <source>Bastion deleted.</source>
@@ -8983,7 +8983,7 @@
     </unit>
     <unit id="bastion.invalidate-text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:996</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:992</note>
       </notes>
       <segment>
         <source>“<ph id="0" equiv="description" disp="description"/>” stops working at once on every replica, for good. A replica that still uses it can no longer reach the main installation.</source>
@@ -8992,7 +8992,7 @@
     </unit>
     <unit id="bastion.invalidate-title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:1000</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:996</note>
       </notes>
       <segment>
         <source>Invalidate this token?</source>
@@ -9001,7 +9001,7 @@
     </unit>
     <unit id="bastion.invalidate-confirm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:1002</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:998</note>
       </notes>
       <segment>
         <source>Invalidate</source>
@@ -9010,7 +9010,7 @@
     </unit>
     <unit id="bastion.invalidated">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:1005</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:1001</note>
       </notes>
       <segment>
         <source>Token invalidated.</source>
@@ -9019,7 +9019,7 @@
     </unit>
     <unit id="bastion.replicas.count-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:1024</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:1020</note>
       </notes>
       <segment>
         <source>1 replica that made contact</source>
@@ -9028,7 +9028,7 @@
     </unit>
     <unit id="bastion.replicas.count">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:1024</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:1020</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> replicas that made contact</source>
@@ -9037,7 +9037,7 @@
     </unit>
     <unit id="bastion.tokens.count-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:1029</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:1025</note>
       </notes>
       <segment>
         <source>1 token of this Bastion</source>
@@ -9046,7 +9046,7 @@
     </unit>
     <unit id="bastion.tokens.count">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:1029</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:1025</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> tokens of this Bastion</source>
@@ -37920,7 +37920,7 @@
     </unit>
     <unit id="project-dialog.key-invalid">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:189</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:195</note>
       </notes>
       <segment>
         <source>The key does not match the pattern.</source>
@@ -37929,7 +37929,7 @@
     </unit>
     <unit id="project-dialog.display-name-invalid">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:195</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:201</note>
         <note category="location">src/app/features/projects/project-settings.ts:584</note>
       </notes>
       <segment>
@@ -64413,7 +64413,7 @@
     <unit id="pkg.switch.latest">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.html:114,116</note>
-        <note category="location">src/app/views/packages/package-version-view.html:884</note>
+        <note category="location">src/app/views/packages/package-version-view.html:885</note>
         <note category="location">src/app/views/packages/version-switch.ts:53,54</note>
       </notes>
       <segment>
@@ -64453,7 +64453,7 @@
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:32</note>
         <note category="location">src/app/views/packages/cargo-facts.ts:122</note>
         <note category="location">src/app/views/packages/composer-facts.ts:153</note>
-        <note category="location">src/app/views/packages/conan-facts.ts:270</note>
+        <note category="location">src/app/views/packages/conan-facts.ts:288</note>
         <note category="location">src/app/views/packages/conda-facts.ts:106</note>
         <note category="location">src/app/views/packages/cran-facts.ts:160</note>
         <note category="location">src/app/views/packages/image-facts.ts:318</note>
@@ -64558,7 +64558,7 @@
     <unit id="pkg.meta.dependencies">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:215</note>
-        <note category="location">src/app/views/packages/package-version-view.html:1343,1344</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1356,1357</note>
       </notes>
       <segment>
         <source>Dependencies</source>
@@ -104655,7 +104655,7 @@
     </unit>
     <unit id="mark.unlisted">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:49,50</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:50,51</note>
       </notes>
       <segment>
         <source>Unlisted</source>
@@ -104664,7 +104664,7 @@
     </unit>
     <unit id="mark.upstream-gone">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:55,57</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:56,58</note>
       </notes>
       <segment>
         <source>No longer upstream</source>
@@ -104673,7 +104673,7 @@
     </unit>
     <unit id="mark.retracted-title">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:92</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:95</note>
       </notes>
       <segment>
         <source>Kept where a lock file names it; a new resolution avoids it.</source>
@@ -104682,7 +104682,7 @@
     </unit>
     <unit id="mark.retired-title">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:94</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:97</note>
       </notes>
       <segment>
         <source>Still installed; Mix warns of it.</source>
@@ -104691,7 +104691,7 @@
     </unit>
     <unit id="mark.yanked-title">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:96</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:99</note>
       </notes>
       <segment>
         <source>Installed only when a project asks for exactly this version.</source>
@@ -104700,7 +104700,7 @@
     </unit>
     <unit id="mark.unlisted-title">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:99</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:102</note>
       </notes>
       <segment>
         <source>Hidden from search; still downloaded when a project asks for exactly this version.</source>
@@ -104709,7 +104709,7 @@
     </unit>
     <unit id="mark.abandoned">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:115</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:118</note>
       </notes>
       <segment>
         <source>Abandoned</source>
@@ -104718,7 +104718,7 @@
     </unit>
     <unit id="mark.discontinued">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:117</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:120</note>
       </notes>
       <segment>
         <source>Discontinued</source>
@@ -104727,7 +104727,7 @@
     </unit>
     <unit id="mark.deprecated">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:119</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:122</note>
       </notes>
       <segment>
         <source>Deprecated</source>
@@ -104736,7 +104736,7 @@
     </unit>
     <unit id="mark.retracted">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:128</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:131</note>
       </notes>
       <segment>
         <source>Retracted</source>
@@ -104745,7 +104745,7 @@
     </unit>
     <unit id="mark.retired">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:130</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:133</note>
       </notes>
       <segment>
         <source>Retired</source>
@@ -104754,16 +104754,25 @@
     </unit>
     <unit id="mark.yanked">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:132</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:135</note>
       </notes>
       <segment>
         <source>Yanked</source>
         <target>Zurückgezogen</target>
       </segment>
     </unit>
+    <unit id="mark.upstream-gone-revision-title">
+      <notes>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:146</note>
+      </notes>
+      <segment>
+        <source>Quader noticed on <ph id="0" equiv="date" disp="date"/> that the upstream no longer offers this revision; it keeps serving its stored copy.</source>
+        <target>Quader hat am <ph id="0" equiv="date" disp="date"/> bemerkt, dass der Upstream diese Revision nicht mehr anbietet; die gespeicherte Kopie liefert Quader weiter aus.</target>
+      </segment>
+    </unit>
     <unit id="mark.upstream-gone-title">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:139</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:147</note>
       </notes>
       <segment>
         <source>Quader noticed on <ph id="0" equiv="date" disp="date"/> that the upstream no longer offers this version; it keeps serving its stored copy.</source>
@@ -107680,8 +107689,8 @@
         <note category="location">src/app/views/packages/package-version-view.html:740,741</note>
         <note category="location">src/app/views/packages/package-version-view.html:800,801</note>
         <note category="location">src/app/views/packages/package-version-view.html:858,859</note>
-        <note category="location">src/app/views/packages/package-version-view.html:955,956</note>
-        <note category="location">src/app/views/packages/package-version-view.html:1108,1109</note>
+        <note category="location">src/app/views/packages/package-version-view.html:960,961</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1121,1122</note>
         <note category="location">src/app/views/signatures/signature-gate.ts:87,88</note>
         <note category="location">src/app/views/signatures/signature-gate.ts:139,140</note>
       </notes>
@@ -109474,7 +109483,7 @@
     </unit>
     <unit id="pkg.conan.any-configuration">
       <notes>
-        <note category="location">src/app/views/packages/conan-facts.ts:204</note>
+        <note category="location">src/app/views/packages/conan-facts.ts:222</note>
       </notes>
       <segment>
         <source>Any configuration</source>
@@ -109483,7 +109492,7 @@
     </unit>
     <unit id="pkg.conan.user-channel">
       <notes>
-        <note category="location">src/app/views/packages/conan-facts.ts:253</note>
+        <note category="location">src/app/views/packages/conan-facts.ts:271</note>
       </notes>
       <segment>
         <source>User and channel</source>
@@ -109492,7 +109501,7 @@
     </unit>
     <unit id="pkg.conan.package-type">
       <notes>
-        <note category="location">src/app/views/packages/conan-facts.ts:254</note>
+        <note category="location">src/app/views/packages/conan-facts.ts:272</note>
       </notes>
       <segment>
         <source>Package type</source>
@@ -109501,7 +109510,7 @@
     </unit>
     <unit id="pkg.conan.required-conan">
       <notes>
-        <note category="location">src/app/views/packages/conan-facts.ts:255</note>
+        <note category="location">src/app/views/packages/conan-facts.ts:273</note>
       </notes>
       <segment>
         <source>Conan version</source>
@@ -109510,7 +109519,7 @@
     </unit>
     <unit id="pkg.conan.author">
       <notes>
-        <note category="location">src/app/views/packages/conan-facts.ts:256</note>
+        <note category="location">src/app/views/packages/conan-facts.ts:274</note>
       </notes>
       <segment>
         <source>Author</source>
@@ -109519,7 +109528,7 @@
     </unit>
     <unit id="pkg.conan.settings">
       <notes>
-        <note category="location">src/app/views/packages/conan-facts.ts:257</note>
+        <note category="location">src/app/views/packages/conan-facts.ts:275</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -109528,7 +109537,7 @@
     </unit>
     <unit id="pkg.conan.options">
       <notes>
-        <note category="location">src/app/views/packages/conan-facts.ts:258</note>
+        <note category="location">src/app/views/packages/conan-facts.ts:276</note>
       </notes>
       <segment>
         <source>Options</source>
@@ -109537,7 +109546,7 @@
     </unit>
     <unit id="pkg.conan.recipe-revisions">
       <notes>
-        <note category="location">src/app/views/packages/conan-facts.ts:259</note>
+        <note category="location">src/app/views/packages/conan-facts.ts:277</note>
       </notes>
       <segment>
         <source>Recipe revisions</source>
@@ -109546,7 +109555,7 @@
     </unit>
     <unit id="pkg.conan.recipe-revision">
       <notes>
-        <note category="location">src/app/views/packages/conan-facts.ts:260</note>
+        <note category="location">src/app/views/packages/conan-facts.ts:278</note>
       </notes>
       <segment>
         <source>Newest recipe revision</source>
@@ -109555,7 +109564,7 @@
     </unit>
     <unit id="pkg.conan.recipe-url">
       <notes>
-        <note category="location">src/app/views/packages/conan-facts.ts:271</note>
+        <note category="location">src/app/views/packages/conan-facts.ts:289</note>
       </notes>
       <segment>
         <source>Recipe source</source>
@@ -110662,7 +110671,7 @@
         <note category="location">src/app/views/packages/image-details.ts:55,56</note>
         <note category="location">src/app/views/packages/image-details.ts:76,77</note>
         <note category="location">src/app/views/packages/image-details.ts:147,149</note>
-        <note category="location">src/app/views/packages/package-version-view.html:1168</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1181</note>
       </notes>
       <segment>
         <source>(cut)</source>
@@ -110872,8 +110881,8 @@
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:254</note>
         <note category="location">src/app/views/packages/ollama-model.ts:278</note>
-        <note category="location">src/app/views/packages/package-version-view.html:1679,1680</note>
-        <note category="location">src/app/views/packages/package-version-view.html:1724,1725</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1692,1693</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1737,1738</note>
         <note category="location">src/app/views/packages/package-version-view.ts:2074</note>
         <note category="location">src/app/views/packages/package-version-view.ts:2100</note>
       </notes>
@@ -111678,7 +111687,7 @@
     <unit id="pkg.commit.committed">
       <notes>
         <note category="location">src/app/views/packages/model-commit.ts:83</note>
-        <note category="location">src/app/views/packages/package-version-view.html:1836,1837</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1849,1850</note>
       </notes>
       <segment>
         <source>Committed</source>
@@ -112470,7 +112479,7 @@
     <unit id="pkg.meta.keywords">
       <notes>
         <note category="location">src/app/views/packages/package-detail-view.html:307,308</note>
-        <note category="location">src/app/views/packages/package-version-view.html:1291,1292</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1304,1305</note>
       </notes>
       <segment>
         <source>Keywords</source>
@@ -113275,7 +113284,7 @@
     </unit>
     <unit id="pkg.conan.revision.is-shown">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:910,911</note>
+        <note category="location">src/app/views/packages/package-version-view.html:915,916</note>
       </notes>
       <segment>
         <source>Shown below</source>
@@ -113284,7 +113293,7 @@
     </unit>
     <unit id="pkg.conan.revision.show">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:912,913</note>
+        <note category="location">src/app/views/packages/package-version-view.html:917,918</note>
       </notes>
       <segment>
         <source>Show</source>
@@ -113293,7 +113302,7 @@
     </unit>
     <unit id="pkg.conan.revision.upstream-times">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:923,925</note>
+        <note category="location">src/app/views/packages/package-version-view.html:928,930</note>
       </notes>
       <segment>
         <source>The times are the upstream&apos;s: when it published each revision.</source>
@@ -113302,7 +113311,7 @@
     </unit>
     <unit id="pkg.conan.recipe-files">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:926,927</note>
+        <note category="location">src/app/views/packages/package-version-view.html:931,932</note>
       </notes>
       <segment>
         <source>Recipe files</source>
@@ -113311,7 +113320,7 @@
     </unit>
     <unit id="pkg.conan.binaries">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:968,969</note>
+        <note category="location">src/app/views/packages/package-version-view.html:973,974</note>
         <note category="location">src/app/views/packages/package-version-view.ts:966</note>
       </notes>
       <segment>
@@ -113321,7 +113330,7 @@
     </unit>
     <unit id="pkg.conan.binaries.cut">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1040,1041</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1053,1054</note>
       </notes>
       <segment>
         <source>Shown by package ID: <ph id="0" equiv="INTERPOLATION" disp="{{ cf.binaries.length | number }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ shown.binariesTotal | number }}"/>.</source>
@@ -113330,7 +113339,7 @@
     </unit>
     <unit id="pkg.conan.pending">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1045,1046</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1058,1059</note>
       </notes>
       <segment>
         <source>Unfinished uploads</source>
@@ -113339,7 +113348,7 @@
     </unit>
     <unit id="pkg.conan.pending.binary">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1050,1051</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1063,1064</note>
       </notes>
       <segment>
         <source>A binary, <ph id="0" equiv="ICU" disp="{p.files, plural, =1 {one file} other {{{ p.files }}&amp;nbsp;files}}" subFlows="1226749267965724649"/>, the last at <ph id="1" equiv="INTERPOLATION_1" disp="{{ conanTime(p.time) }}"/></source>
@@ -113348,8 +113357,8 @@
     </unit>
     <unit id="3508500883181093987">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1050</note>
-        <note category="location">src/app/views/packages/package-version-view.html:1052</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1063</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1065</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {one file} other {<ph id="0" equiv="INTERPOLATION"/> files}}</source>
@@ -113358,7 +113367,7 @@
     </unit>
     <unit id="pkg.conan.pending.recipe">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1052,1053</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1065,1066</note>
       </notes>
       <segment>
         <source>A recipe revision, <ph id="0" equiv="ICU" disp="{p.files, plural, =1 {one file} other {{{ p.files }}&amp;nbsp;files}}" subFlows="1226749267965724649"/>, the last at <ph id="1" equiv="INTERPOLATION_1" disp="{{ conanTime(p.time) }}"/></source>
@@ -113367,7 +113376,7 @@
     </unit>
     <unit id="pkg.conan.pending.folder">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1056,1058</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1069,1071</note>
       </notes>
       <segment>
         <source>Open its folder</source>
@@ -113376,7 +113385,7 @@
     </unit>
     <unit id="pkg.conan.pending.hint">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1061,1063</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1074,1076</note>
       </notes>
       <segment>
         <source>No client sees an unfinished upload: the next upload of the revision completes it. Its files are deleted in its folder.</source>
@@ -113385,9 +113394,9 @@
     </unit>
     <unit id="pkg.file.manifest">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1074,1075</note>
-        <note category="location">src/app/views/packages/package-version-view.html:1076,1077</note>
-        <note category="location">src/app/views/packages/package-version-view.html:1142,1143</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1087,1088</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1089,1090</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1155,1156</note>
       </notes>
       <segment>
         <source>Manifest</source>
@@ -113396,7 +113405,7 @@
     </unit>
     <unit id="pkg.file.model-content">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1129,1130</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1142,1143</note>
       </notes>
       <segment>
         <source>Content of the model</source>
@@ -113405,7 +113414,7 @@
     </unit>
     <unit id="pkg.file.build-cache-content">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1131,1132</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1144,1145</note>
       </notes>
       <segment>
         <source>Content of the build cache</source>
@@ -113414,7 +113423,7 @@
     </unit>
     <unit id="pkg.file.wasm-content">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1133,1135</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1146,1148</note>
       </notes>
       <segment>
         <source>Content of the WebAssembly artifact</source>
@@ -113423,7 +113432,7 @@
     </unit>
     <unit id="pkg.file.image-content">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1135,1137</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1148,1150</note>
       </notes>
       <segment>
         <source>Content of the image</source>
@@ -113432,7 +113441,7 @@
     </unit>
     <unit id="pkg.file.config">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1154,1155</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1167,1168</note>
       </notes>
       <segment>
         <source>Config</source>
@@ -113441,7 +113450,7 @@
     </unit>
     <unit id="pkg.file.layer">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1171,1172</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1184,1185</note>
       </notes>
       <segment>
         <source>Layer <ph id="0" equiv="INTERPOLATION" disp="{{ i + 1 }}"/></source>
@@ -113450,7 +113459,7 @@
     </unit>
     <unit id="clamav.signature">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1197,1199</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1210,1212</note>
       </notes>
       <segment>
         <source>Detached signature</source>
@@ -113459,7 +113468,7 @@
     </unit>
     <unit id="clamav.signature.present">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1200</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1213</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Present, 1 signature. Quader passes it on; ClamAV checks it.} other {Present, <ph id="0" equiv="INTERPOLATION"/> signatures. Quader passes it on; ClamAV checks it.}}</source>
@@ -113468,7 +113477,7 @@
     </unit>
     <unit id="clamav.signature.none">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1202,1204</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1215,1217</note>
       </notes>
       <segment>
         <source>None</source>
@@ -113477,7 +113486,7 @@
     </unit>
     <unit id="clamav.members.hint">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1208,1209</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1221,1222</note>
       </notes>
       <segment>
         <source>The signature count of the header is the total; lines of a member are not always signatures.</source>
@@ -113486,7 +113495,7 @@
     </unit>
     <unit id="clamav.members.removed">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1229,1231</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1242,1244</note>
       </notes>
       <segment>
         <source>The files of this version were removed; its metadata stays as history.</source>
@@ -113495,7 +113504,7 @@
     </unit>
     <unit id="clamav.members.not-read">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1231,1233</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1244,1246</note>
       </notes>
       <segment>
         <source>Members not read: the container holds more than the bounds allow.</source>
@@ -113504,7 +113513,7 @@
     </unit>
     <unit id="pkg.meta.deb-description">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1274,1275</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1287,1288</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -113513,9 +113522,9 @@
     </unit>
     <unit id="pkg.pub.requires">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1296,1297</note>
-        <note category="location">src/app/views/packages/package-version-view.html:1306,1307</note>
-        <note category="location">src/app/views/packages/package-version-view.html:1330,1331</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1309,1310</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1319,1320</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1343,1344</note>
       </notes>
       <segment>
         <source>Requires</source>
@@ -113524,7 +113533,7 @@
     </unit>
     <unit id="pkg.hex.documentation">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1316,1317</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1329,1330</note>
       </notes>
       <segment>
         <source>Documentation</source>
@@ -113533,7 +113542,7 @@
     </unit>
     <unit id="pkg.hex.documentation-hint">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1324,1326</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1337,1339</note>
       </notes>
       <segment>
         <source>The HTML documentation as a tarball; mix hex.docs fetch reads it too.</source>
@@ -113542,7 +113551,7 @@
     </unit>
     <unit id="clamav.details.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1358,1359</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1371,1372</note>
       </notes>
       <segment>
         <source>Definitions</source>
@@ -113551,7 +113560,7 @@
     </unit>
     <unit id="clamav.fact.built">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1360,1362</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1373,1375</note>
       </notes>
       <segment>
         <source>Built</source>
@@ -113560,7 +113569,7 @@
     </unit>
     <unit id="clamav.fact.build-text">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1372,1373</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1385,1386</note>
       </notes>
       <segment>
         <source>Build time as written</source>
@@ -113569,7 +113578,7 @@
     </unit>
     <unit id="clamav.fact.signatures">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1375,1376</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1388,1389</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -113578,7 +113587,7 @@
     </unit>
     <unit id="clamav.fact.level">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1377,1379</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1390,1392</note>
       </notes>
       <segment>
         <source>Functionality level</source>
@@ -113587,7 +113596,7 @@
     </unit>
     <unit id="clamav.fact.builder">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1385,1386</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1398,1399</note>
       </notes>
       <segment>
         <source>Builder</source>
@@ -113596,7 +113605,7 @@
     </unit>
     <unit id="clamav.fact.verification">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1387,1388</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1400,1401</note>
       </notes>
       <segment>
         <source>Verification</source>
@@ -113605,7 +113614,7 @@
     </unit>
     <unit id="clamav.fact.files-removed">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1390,1391</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1403,1404</note>
       </notes>
       <segment>
         <source>Files removed</source>
@@ -113614,7 +113623,7 @@
     </unit>
     <unit id="clamav.fact.header-md5">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1397,1398</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1410,1411</note>
       </notes>
       <segment>
         <source>MD5 in the header</source>
@@ -113623,7 +113632,7 @@
     </unit>
     <unit id="clamav.fact.computed-md5">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1399,1400</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1412,1413</note>
       </notes>
       <segment>
         <source>MD5 computed by Quader</source>
@@ -113632,8 +113641,8 @@
     </unit>
     <unit id="pkg.chart.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1407,1408</note>
-        <note category="location">src/app/views/packages/package-version-view.html:1411,1412</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1420,1421</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1424,1425</note>
       </notes>
       <segment>
         <source>Chart</source>
@@ -113642,7 +113651,7 @@
     </unit>
     <unit id="pkg.chart.held">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1408</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1421</note>
       </notes>
       <segment>
         <source>The chart&apos;s facts and values are not shown: a download of its files would not be served to you now.</source>
@@ -113651,7 +113660,7 @@
     </unit>
     <unit id="pkg.chart.maintainers">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1419,1420</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1432,1433</note>
       </notes>
       <segment>
         <source>Maintainers</source>
@@ -113660,7 +113669,7 @@
     </unit>
     <unit id="pkg.go.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1431,1432</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1444,1445</note>
       </notes>
       <segment>
         <source>Module</source>
@@ -113669,7 +113678,7 @@
     </unit>
     <unit id="pkg.go.path">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1433,1434</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1446,1447</note>
       </notes>
       <segment>
         <source>Module path</source>
@@ -113678,7 +113687,7 @@
     </unit>
     <unit id="pkg.go.go">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1436,1437</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1449,1450</note>
       </notes>
       <segment>
         <source>Go version</source>
@@ -113687,7 +113696,7 @@
     </unit>
     <unit id="pkg.go.toolchain">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1440,1441</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1453,1454</note>
       </notes>
       <segment>
         <source>Toolchain</source>
@@ -113696,7 +113705,7 @@
     </unit>
     <unit id="pkg.go.sumdb">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1444,1445</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1457,1458</note>
       </notes>
       <segment>
         <source>Checksum database</source>
@@ -113705,7 +113714,7 @@
     </unit>
     <unit id="pkg.cargo.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1460,1461</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1473,1474</note>
       </notes>
       <segment>
         <source>Crate</source>
@@ -113714,7 +113723,7 @@
     </unit>
     <unit id="pkg.cargo.name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1462,1463</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1475,1476</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -113723,7 +113732,7 @@
     </unit>
     <unit id="pkg.cargo.rust-version">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1465,1466</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1478,1479</note>
       </notes>
       <segment>
         <source>Rust version</source>
@@ -113732,7 +113741,7 @@
     </unit>
     <unit id="pkg.cargo.rust-version-value">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1466</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1479</note>
       </notes>
       <segment>
         <source>Rust <ph id="0" equiv="INTERPOLATION" disp="{{ c.rustVersion }}"/> or later</source>
@@ -113741,7 +113750,7 @@
     </unit>
     <unit id="pkg.cargo.links">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1469,1470</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1482,1483</note>
       </notes>
       <segment>
         <source>Native library</source>
@@ -113750,7 +113759,7 @@
     </unit>
     <unit id="pkg.cargo.license-file">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1473,1474</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1486,1487</note>
       </notes>
       <segment>
         <source>Licence file</source>
@@ -113759,9 +113768,9 @@
     </unit>
     <unit id="pkg.meta.authors">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1477,1478</note>
-        <note category="location">src/app/views/packages/package-version-view.html:1528,1529</note>
-        <note category="location">src/app/views/packages/package-version-view.html:1935,1936</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1490,1491</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1541,1542</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1948,1949</note>
       </notes>
       <segment>
         <source>Authors</source>
@@ -113770,7 +113779,7 @@
     </unit>
     <unit id="pkg.cargo.categories">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1481,1482</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1494,1495</note>
       </notes>
       <segment>
         <source>Categories</source>
@@ -113779,7 +113788,7 @@
     </unit>
     <unit id="pkg.cargo.checksum">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1485,1486</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1498,1499</note>
       </notes>
       <segment>
         <source>Checksum (SHA-256)</source>
@@ -113788,7 +113797,7 @@
     </unit>
     <unit id="pkg.cargo.features">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1493,1494</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1506,1507</note>
       </notes>
       <segment>
         <source>Features</source>
@@ -113797,7 +113806,7 @@
     </unit>
     <unit id="pkg.cargo.enables-nothing">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1497,1499</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1510,1512</note>
       </notes>
       <segment>
         <source>Enables nothing</source>
@@ -113806,7 +113815,7 @@
     </unit>
     <unit id="pkg.composer.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1507,1508</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1520,1521</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -113815,7 +113824,7 @@
     </unit>
     <unit id="pkg.composer.name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1509,1510</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1522,1523</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -113824,7 +113833,7 @@
     </unit>
     <unit id="pkg.composer.type">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1512,1513</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1525,1526</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -113833,7 +113842,7 @@
     </unit>
     <unit id="pkg.composer.php">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1517</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1530</note>
       </notes>
       <segment>
         <source>PHP</source>
@@ -113842,7 +113851,7 @@
     </unit>
     <unit id="pkg.composer.branch">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1520,1521</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1533,1534</note>
       </notes>
       <segment>
         <source>Branch</source>
@@ -113851,7 +113860,7 @@
     </unit>
     <unit id="pkg.composer.released">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1524,1525</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1537,1538</note>
       </notes>
       <segment>
         <source>Released</source>
@@ -113860,7 +113869,7 @@
     </unit>
     <unit id="pkg.composer.reference">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1532,1533</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1545,1546</note>
       </notes>
       <segment>
         <source>Reference</source>
@@ -113869,7 +113878,7 @@
     </unit>
     <unit id="pkg.composer.shasum">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1539,1540</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1552,1553</note>
       </notes>
       <segment>
         <source>Checksum (SHA-1)</source>
@@ -113878,7 +113887,7 @@
     </unit>
     <unit id="pkg.composer.provides-replaces">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1547,1548</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1560,1561</note>
       </notes>
       <segment>
         <source>Provides and replaces</source>
@@ -113887,7 +113896,7 @@
     </unit>
     <unit id="pkg.composer.provides">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1550,1551</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1563,1564</note>
       </notes>
       <segment>
         <source>Provides</source>
@@ -113896,7 +113905,7 @@
     </unit>
     <unit id="pkg.composer.replaces">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1558,1559</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1571,1572</note>
       </notes>
       <segment>
         <source>Replaces</source>
@@ -113905,7 +113914,7 @@
     </unit>
     <unit id="pkg.composer.conflicts">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1568,1569</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1581,1582</note>
       </notes>
       <segment>
         <source>Conflicts</source>
@@ -113914,7 +113923,7 @@
     </unit>
     <unit id="pkg.composer.suggests">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1576,1577</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1589,1590</note>
       </notes>
       <segment>
         <source>Suggests</source>
@@ -113923,8 +113932,8 @@
     </unit>
     <unit id="pkg.wasm.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1588,1589</note>
-        <note category="location">src/app/views/packages/package-version-view.html:1592,1593</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1601,1602</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1605,1606</note>
       </notes>
       <segment>
         <source>WebAssembly</source>
@@ -113933,7 +113942,7 @@
     </unit>
     <unit id="pkg.wasm.held">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1589</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1602</note>
       </notes>
       <segment>
         <source>The component&apos;s facts are not shown: a download of its config would not be served to you now.</source>
@@ -113942,7 +113951,7 @@
     </unit>
     <unit id="pkg.wasm.created">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1599,1600</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1612,1613</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -113951,7 +113960,7 @@
     </unit>
     <unit id="pkg.wasm.exports">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1604,1605</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1617,1618</note>
       </notes>
       <segment>
         <source>Exports</source>
@@ -113960,7 +113969,7 @@
     </unit>
     <unit id="pkg.wasm.imports">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1612,1613</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1625,1626</note>
       </notes>
       <segment>
         <source>Imports</source>
@@ -113969,7 +113978,7 @@
     </unit>
     <unit id="pkg.wasm.omitted">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1621,1623</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1634,1636</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {One more interface of the config is not shown.} other {<ph id="0" equiv="INTERPOLATION"/> more interfaces of the config are not shown.}}</source>
@@ -113978,7 +113987,7 @@
     </unit>
     <unit id="pkg.chart.images">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1628,1629</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1641,1642</note>
       </notes>
       <segment>
         <source>Images</source>
@@ -113987,7 +113996,7 @@
     </unit>
     <unit id="pkg.chart.images-omitted">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1641,1643</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1654,1656</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {One more entry of the annotation is not shown.} other {<ph id="0" equiv="INTERPOLATION"/> more entries of the annotation are not shown.}}</source>
@@ -113996,7 +114005,7 @@
     </unit>
     <unit id="pkg.chart.images-invalid">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1645,1647</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1658,1660</note>
       </notes>
       <segment>
         <source>The chart&apos;s annotation of its images is no list, so no image is read of it.</source>
@@ -114005,7 +114014,7 @@
     </unit>
     <unit id="pkg.chart.provenance">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1650,1651</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1663,1664</note>
       </notes>
       <segment>
         <source>Provenance</source>
@@ -114014,7 +114023,7 @@
     </unit>
     <unit id="pkg.chart.provenance-stored">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1654,1655</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1667,1668</note>
       </notes>
       <segment>
         <source>A provenance file is stored with this version; <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">helm install --verify</pc> checks it against your keyring.</source>
@@ -114023,7 +114032,7 @@
     </unit>
     <unit id="pkg.chart.provenance-none">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1659,1660</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1672,1673</note>
       </notes>
       <segment>
         <source>No provenance file is stored with this version; <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">helm install --verify</pc> refuses it.</source>
@@ -114032,8 +114041,8 @@
     </unit>
     <unit id="pkg.image.digest">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1674,1675</note>
-        <note category="location">src/app/views/packages/package-version-view.html:1718,1720</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1687,1688</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1731,1733</note>
       </notes>
       <segment>
         <source>Digest</source>
@@ -114042,7 +114051,7 @@
     </unit>
     <unit id="pkg.ollama.layers">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1696,1697</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1709,1710</note>
       </notes>
       <segment>
         <source>Layers</source>
@@ -114051,7 +114060,7 @@
     </unit>
     <unit id="pkg.image.kind">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1715,1716</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1728,1729</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -114060,7 +114069,7 @@
     </unit>
     <unit id="pkg.image.artifact-type">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1728,1729</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1741,1742</note>
       </notes>
       <segment>
         <source>Artifact type</source>
@@ -114069,7 +114078,7 @@
     </unit>
     <unit id="pkg.model.facts-held">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1752</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1765</note>
       </notes>
       <segment>
         <source>The model&apos;s facts are not shown: a download of its config would not be served to you now.</source>
@@ -114078,7 +114087,7 @@
     </unit>
     <unit id="pkg.model.facts-hidden">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1754,1756</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1767,1769</note>
       </notes>
       <segment>
         <source>The model&apos;s facts are shown to whoever may pull this model.</source>
@@ -114087,7 +114096,7 @@
     </unit>
     <unit id="pkg.image.platforms">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1758,1759</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1771,1772</note>
       </notes>
       <segment>
         <source>Platforms</source>
@@ -114096,7 +114105,7 @@
     </unit>
     <unit id="pkg.image.not-fetched">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1798,1799</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1811,1812</note>
       </notes>
       <segment>
         <source>Not fetched</source>
@@ -114105,7 +114114,7 @@
     </unit>
     <unit id="pkg.commit.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1826,1827</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1839,1840</note>
       </notes>
       <segment>
         <source>Commit</source>
@@ -114114,7 +114123,7 @@
     </unit>
     <unit id="pkg.commit.hash">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1828,1829</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1841,1842</note>
       </notes>
       <segment>
         <source>Commit hash</source>
@@ -114123,7 +114132,7 @@
     </unit>
     <unit id="pkg.commit.refs">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1833,1834</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1846,1847</note>
       </notes>
       <segment>
         <source>Branches and tags</source>
@@ -114132,7 +114141,7 @@
     </unit>
     <unit id="pkg.meta.rpm-changelog">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1846,1847</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1859,1860</note>
       </notes>
       <segment>
         <source>Changelog</source>
@@ -114141,7 +114150,7 @@
     </unit>
     <unit id="pkg.meta.release-notes">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1861,1862</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1874,1875</note>
       </notes>
       <segment>
         <source>Release notes</source>
@@ -114150,7 +114159,7 @@
     </unit>
     <unit id="pkg.meta.facts">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1869,1870</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1882,1883</note>
       </notes>
       <segment>
         <source>Package details</source>
@@ -114159,7 +114168,7 @@
     </unit>
     <unit id="pkg.meta.frameworks">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1878,1880</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1891,1893</note>
       </notes>
       <segment>
         <source>Target frameworks</source>
@@ -114168,7 +114177,7 @@
     </unit>
     <unit id="pkg.meta.dependency-frameworks">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1888,1890</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1901,1903</note>
       </notes>
       <segment>
         <source>Frameworks of the dependencies</source>
@@ -114177,7 +114186,7 @@
     </unit>
     <unit id="pkg.meta.symbols">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1899,1900</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1912,1913</note>
       </notes>
       <segment>
         <source>Symbols</source>
@@ -114186,7 +114195,7 @@
     </unit>
     <unit id="pkg.meta.symbols-served">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1902,1903</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1915,1916</note>
       </notes>
       <segment>
         <source>Symbol package held: <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ sym.file }}"/></pc>.</pc> The symbol server <pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="4" equiv="INTERPOLATION_1" disp="{{ server }}"/></pc> serves its symbols to a debugger.</source>
@@ -114195,7 +114204,7 @@
     </unit>
     <unit id="pkg.meta.symbols-held">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1904,1905</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1917,1918</note>
       </notes>
       <segment>
         <source>Symbol package held: <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ sym.file }}"/></pc>.</pc></source>
@@ -114204,7 +114213,7 @@
     </unit>
     <unit id="pkg.meta.deb-source">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1910,1911</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1923,1924</note>
       </notes>
       <segment>
         <source>Source package</source>
@@ -114213,7 +114222,7 @@
     </unit>
     <unit id="pkg.meta.terraform-platforms">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1919,1920</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1932,1933</note>
       </notes>
       <segment>
         <source>Platforms</source>
@@ -114222,7 +114231,7 @@
     </unit>
     <unit id="pkg.repo.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1944,1945</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1957,1958</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -120827,15 +120836,6 @@
       <segment>
         <source>Nothing is shown here yet.</source>
         <target>Hier wird noch nichts gezeigt.</target>
-      </segment>
-    </unit>
-    <unit id="mark.upstream-gone-revision-title">
-      <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:146</note>
-      </notes>
-      <segment>
-        <source>Quader noticed on <ph id="0" equiv="date" disp="date"/> that the upstream no longer offers this revision; it keeps serving its stored copy.</source>
-        <target>Quader hat am <ph id="0" equiv="date" disp="date"/> bemerkt, dass der Upstream diese Revision nicht mehr anbietet; die gespeicherte Kopie liefert Quader weiter aus.</target>
       </segment>
     </unit>
   </file>

@@ -38321,6 +38321,10 @@ title takes the whole line and the acts take theirs under it, as before. The ren
 words, not as text, so it pairs the acts with the line wrapped under the name; that finding is allowed for the head's acts of the Bastions
 screens, one line below and no more (`allowed` of [layout.ts](../../web/e2e/renders/layout.ts)).
 
+*Amended on 2026-12-22 (package WORDS-2):* in the narrow layout too, every line of the head after the name (the hosts, the state badge,
+the marks and the acts) starts where the name starts, after the chevron, the column of the open card's body; the state and the acts
+stood 24 px further left, under the chevron.
+
 ### Q-UI-1642 · The token's acts say what they do, and stand among the tokens
 
 Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D10, built by C1) — selected from the options below; it stands until the

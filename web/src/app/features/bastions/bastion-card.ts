@@ -460,20 +460,17 @@ export function stateBadge(state: Bastion['state']): StateBadge {
     .host:not(:last-child)::after {
       content: ' ·';
     }
-    /* Narrow: the name on a line of its own, each host on a line of its own under it, where the name starts; the state and the mark on
-       the next line, the acts on theirs (W-41's 390 px). */
+    /* Narrow: the name on a line of its own, each host on a line of its own under it, the state and the mark on the next line, the acts
+       on theirs, every line where the name starts, as the open card's body does (W-41's 390 px). */
     @container content (max-width: 40rem) {
-      /* The title takes the whole line and the acts take theirs under it, as before (W-41's 390 px). */
+      /* The title takes the whole line and the acts take theirs under it, both after the chevron's room (W-41's 390 px). */
       .title {
         flex-basis: 100%;
         padding-block: 0;
-        padding-inline-start: 0;
-      }
-      .title .fold {
-        margin-inline-start: 0;
       }
       .head .row-actions {
         flex-wrap: wrap;
+        padding-inline-start: calc(1.25rem + var(--quader-space-1));
       }
       .card .title h2 {
         flex-basis: 100%;
@@ -481,7 +478,6 @@ export function stateBadge(state: Bastion['state']): StateBadge {
       .hosts {
         flex-basis: 100%;
         flex-direction: column;
-        padding-inline-start: calc(1.25rem + var(--quader-space-1));
       }
       .host:not(:last-child)::after {
         content: none;
