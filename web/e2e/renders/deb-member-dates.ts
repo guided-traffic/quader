@@ -1,5 +1,7 @@
 import { Page, Route, expect } from '@playwright/test';
+import { ui } from '../texts';
 import { Schema, Schemas, answer, read } from './answer';
+import { locale } from './paths';
 import { longDebKey, otherProject } from './seed';
 
 /** The remote member of the walk that the seed does not hold: the one frozen on a release two weeks old. */
@@ -25,7 +27,8 @@ export async function changeReal<K extends keyof Schemas = never>(route: Route, 
  * The member list of the virtual Debian repository apt (R-DEB-030, H-727): its local member without a release date, the remote debian
  * whose last merged releases are three hours and two days old, and debian-security, frozen on a release two weeks old. The members, the
  * candidate debian-security and the index state are answered in the browser, since the profile's remotes reach no archive; whether the
- * caller may read the configuration stays the server's.
+ * caller may read the configuration stays the server's. Then its index with a suite that waits for the local member's after a restore
+ * (member_withheld, Q-ARCH-1534).
  */
 export async function* debMemberDates(page: Page): AsyncGenerator<string> {
   const now = Date.now();
@@ -49,8 +52,8 @@ export async function* debMemberDates(page: Page): AsyncGenerator<string> {
   );
   const suite = (unit: string, generation: number, members: readonly [string, number][]): Schema<'IndexUnit'> => ({
     unit,
-    changeSeq: 0,
-    publishedSeq: 0,
+    changeSeq: 2 * generation,
+    publishedSeq: 2 * generation,
     generation,
     publishedAt: before(now, 1),
     state: 'current',
@@ -64,6 +67,7 @@ export async function* debMemberDates(page: Page): AsyncGenerator<string> {
         [frozenKey, 14 * 24],
       ]),
       suite('testing', 17, [['debian', 2 * 24]]),
+      { ...suite('internal', 6, []), changeSeq: 13, publishedSeq: 12, publishedAt: before(now, 9), state: 'failed' as const, reason: `member_withheld: ${longDebKey}` },
     ],
   };
   await page.route(index, (route) => answer<'IndexState'>(route, state));
@@ -72,6 +76,11 @@ export async function* debMemberDates(page: Page): AsyncGenerator<string> {
   await answered;
   await expect(page.locator('[data-testid="vm-release"]')).toHaveCount(3);
   yield '';
+  const toggle = page.locator('main quader-disclosure button.toggle').filter({ hasText: ui('repo.settings.index-state', locale) });
+  await toggle.click();
+  await expect(toggle.locator('xpath=ancestor::quader-disclosure[1]').locator('[data-testid="index-state-table"] tbody tr')).toHaveCount(3);
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  yield 'index';
   await page.unroute(repo);
   await page.unroute(list);
   await page.unroute(index);

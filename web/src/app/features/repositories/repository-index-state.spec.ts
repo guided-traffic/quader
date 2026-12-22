@@ -65,6 +65,8 @@ describe('Repository index state panel', () => {
     expect(failureReasonText('deb_members_unreadable: m')).toContain('cannot be read with your permissions: m.');
     expect(failureReasonText('member_unavailable')).toContain('The next build tries again.');
     expect(failureReasonText('key_too_young')).toContain("this server's clock");
+    expect(failureReasonText('member_withheld: m')).toContain('the index of the member m is built again first');
+    expect(failureReasonText('member_withheld')).toContain("a member's index is built again first");
     expect(failureReasonText('plain')).toBe('plain');
     expect(unitStateText('failed')).toBe('Failed');
     expect(behindBy(unit('s', { changeSeq: 5, publishedSeq: 9, state: 'current' }))).toBe(0);

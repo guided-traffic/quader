@@ -95,6 +95,11 @@ export function failureReasonText(reason: string): string {
       return $localize`:@@index-state.reason.unavailable:A remote member could not be asked, and Quader holds no copy of its index for this folder. The next build tries again.`;
     case 'member_invalid':
       return $localize`:@@index-state.reason.invalid:A member's index could not be read or does not match its checksums. The member's next change builds the folder again.`;
+    // After a restore a local member's index waits for its build, and the merge with it (Q-ARCH-1534): Debian's code names the member, RPM's does not.
+    case 'member_withheld':
+      return detail
+        ? $localize`:@@index-state.reason.withheld-member:After a restore the index of the member ${detail}:member: is built again first, then this one follows by itself. If it stays this way, that member's settings say why under Indexes.`
+        : $localize`:@@index-state.reason.withheld:After a restore a member's index is built again first, then this one follows by itself. If it stays this way, that member's settings say why under Indexes.`;
     case 'key_too_young':
       return $localize`:@@index-state.reason.too-young:The primary signing key was created later than this server's clock says it is now. Check the server's clock.`;
     case 'deb_members_unreadable':

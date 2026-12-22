@@ -15908,6 +15908,10 @@ rebuild and npm's and NuGet's **Package metadata** ([reindex-read.ts](../../web/
 [Q-UI-2408](#q-ui-2408--the-page-reads-the-newest-reindex-once-for-every-panel-that-shows-it)). Tests: `reindex-read.spec.ts` (web unit,
 4 cases, about 0.2 s), the cases "hint" and "one read" of `repository-detail.spec.ts` (2 cases, about 0.3 s).
 
+Built (2026-12-22, package INDEX-WAIT-2): `member_withheld` has its sentence, with the member's name where the code gives it: "After a restore
+the index of the member m is built again first, then this one follows by itself. If it stays this way, that member's settings say why under
+Indexes." Test: the case of the member reasons in `repository-index-state.spec.ts`. Rendered: `repository-settings-deb-virtual`, state `index`.
+
 The page asks, as it opens, `GET …/index` of a local or virtual repository whose format has `indexState` in the catalog, and, for whoever
 it offers the acts of `manage`, `GET …/reindex` of a repository whose format has `reindex`; a refusal is the answer, not an error:
 
