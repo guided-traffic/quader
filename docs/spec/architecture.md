@@ -19922,6 +19922,26 @@ database holds now has two entries: the number's (`package.deleted`), which chan
 
 **Choice:** (a).
 
+### Q-ARCH-1545 · Two registries' sweeps share one frame, and the audit log says why a file went
+
+Status: **Decided by the development agent on 2026-12-22** (package SHARED-LAYER) — selected from the options below; it stands until the
+owner objects. **Built:** [layersweep](../../internal/formatdata/layersweep/layersweep.go), `RemoveSpec.Why` of
+[delete.go](../../internal/items/delete.go). R-OCI-019, R-OLL-020, R-HA-025.
+
+Context: Ollama needs OCI's sweep of the layers no manifest names ([Q-OLL-80](formats/ollama.md#q-oll-80--a-sweep-takes-the-layer-that-only-deleted-models-shared)).
+A format's data port may not import another's. The delicate part is common: the lock, the second look, the refusal, the journal entry, the
+deletion pause. The pause was missing in `oci-sweep` and `maven-sweep`, although the manual says it holds. In the audit log a sweep's removal
+looked like any other of the system.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A frame `internal/formatdata/layersweep`; a format gives two statements and its repositories; the removal carries a reason, `unreferenced`, which its cascade inherits (chosen) | The race is closed and tested in one place; an auditor reads why | A package more |
+| (b) A copy for Ollama | OCI untouched | Two copies of what must not differ |
+| (c) One job for both formats | One task | Named after neither, with two formats' tables in one place |
+
+**Choice:** (a). The jobs keep their format's name, so an operator can stop one. `artifact.deleted` has `reason` only where no person and no
+rule asked for the removal; the actor says the rest. `maven-sweep` decides by age and asks the pause alone.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

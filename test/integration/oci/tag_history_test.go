@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formatdata/layersweep"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/packages/view"
@@ -74,7 +75,7 @@ func TestR_OCI_058_ATagsEarlierImageStandsWithItUntilTheRetentionRemovesIt(t *te
 		t.Helper()
 		sw, err := ocidata.NewSweeper(ocidata.SweepOptions{
 			Store: store, DB: db, Grace: 24 * time.Hour, Now: now,
-			Items: func() ocidata.Remover { return p.reps[0].App.Items() },
+			Items: func() layersweep.Remover { return p.reps[0].App.Items() },
 			Retention: func(context.Context) (ocidata.UntaggedRetention, error) {
 				return ocidata.UntaggedRetention{Days: 90}, nil
 			},

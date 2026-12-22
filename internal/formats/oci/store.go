@@ -2,7 +2,6 @@ package oci
 
 import (
 	"context"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/oci/rows"
@@ -52,9 +51,6 @@ type Store interface {
 	Referrers(ctx context.Context, repoID int64, name string, subject [32]byte, artifactType string, after *[32]byte, limit int) ([]rows.Manifest, error)
 	// Tags lists the tags of an image name after the cursor, at most limit (R-OCI-015).
 	Tags(ctx context.Context, repoID int64, name, after string, limit int) (rows.TagPage, error)
-	// UnreferencedBlobs lists up to limit blob items of the repository that no manifest references and that are older than the
-	// grace period, for the sweep (R-OCI-019).
-	UnreferencedBlobs(ctx context.Context, repoID int64, before time.Time, limit int) ([]rows.Blob, error)
 
 	// ExistingItems returns those of the canonical item paths that are live files of the repository, with their stored sizes: the
 	// check of a push that everything a manifest names is stored under the name at the size its descriptor declares (R-OCI-013 step

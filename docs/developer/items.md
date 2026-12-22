@@ -242,7 +242,8 @@ path and digest (`liftSeeds`, Q-ARCH-1522), both with `RestoreSpec.replay` so th
 
 **Cascades and links** ([Q-ARCH-1532](../spec/architecture.md#q-arch-1532--the-entry-of-a-removal-names-its-cascade-and-a-sweep-asks-for-one),
 [Q-ARCH-1533](../spec/architecture.md#q-arch-1533--the-journal-names-what-a-push-was-about-and-the-replay-asks-the-format-for-the-rest)): what a storage hook's cascade removes joins the entry of the removal it follows
-(`takenFiles`); a format's sweep sets `RemoveSpec.Journal` to get an entry. The hook reads `Replay` of the event and decides what a fact of
+(`takenFiles`); a format's sweep sets `RemoveSpec.Journal` to get an entry, and `RemoveSpec.Why` for the `reason` of its audit events,
+which its cascade inherits (Q-ARCH-1545). The hook reads `Replay` of the event and decides what a fact of
 the past asks for. For a format with `ItemLinker`, [journal_links.go](../../internal/items/journal_links.go) links a pointer again
 (`PointsAt`) and completes what comes back with what its files name (`withNamed`), all of it or nothing. A
 target the repository holds only at its `Twin` (a model that is a list's child) is stored from there first (Q-ARCH-1539).

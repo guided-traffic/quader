@@ -4686,3 +4686,17 @@ other sessions' runs) [V] unless marked [I].
 | Integration, `backup` | the five replay tests of NuGet in process are gone | 7.9 s less | | its shard: about 7 s less [I] |
 
 The 111 sequences of the measurement are no test. No e2e leg and no client image. With 25 formats nothing grows: the case is NuGet's own.
+
+## 166. What the sweep of layers no model names adds (SHARED-LAYER, 2026-12-22)
+
+`ollama-sweep` on the frame it shares with `oci-sweep` (formats/ollama.md Q-OLL-80, Q-OLL-81, architecture.md Q-ARCH-1545). Measured on the
+development machine (`darwin/arm64`, load 25 to 40 beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/ollama` and `/oci` | `TestR_OLL_005_APurgeLeavesTheRowsAnotherFileNeeds`, `TestR_OLL_005_ALayerATrashedModelNamesIsDeletedIntoTheTrashAlone`, `TestR_OLL_005_APermanentRemovalLeavesWhatADeletionInTheTrashNeeds`, `TestR_OCI_007_AManifestKeepsItsRowWhileAnotherDeletionHoldsIt` | under 0.01 s each | the twins, files of bytes | none measurable |
+| Integration, `ollamalocal` | `TestR_OLL_020_ALayerOnlyDeletedModelsSharedLeavesWithTheSweep`: eight subtests on the area's shared installation | 4.4 s | models of four files of a few hundred bytes | its shard: about 4 s [I] |
+| Integration, `ollamalocal` | three model names more in `TestR_OLL_020_APostRestoreServesEveryModelAsTheSourceDid`, each with a run of the task | 2.2 s | the same | its shard: about 2 s [I] |
+| Integration, `ocilocal`, `mavenlocal` | a layer a trashed image names, and a run while deletions are paused, in `TestR_OCI_018_WhatTheTrashHoldsIsReachable`; the pause in the snapshot sweep's subtest | one or two runs of a sweep each | bytes | none measurable |
+
+No e2e leg and no client image. With 25 formats nothing grows: a format that shares files gives the frame two statements and tests those.

@@ -37,6 +37,7 @@ import (
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	mavendata "github.com/guided-traffic/quader/internal/formatdata/maven"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
+	ollamadata "github.com/guided-traffic/quader/internal/formatdata/ollama"
 	rpmdata "github.com/guided-traffic/quader/internal/formatdata/rpm"
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -228,6 +229,8 @@ type App struct {
 	ociSweep   late[*ocidata.Sweeper]
 	// mavenSweep is the sweeper of the task maven-sweep (wire_formats.go).
 	mavenSweep late[*mavendata.Sweeper]
+	// ollamaSweep is the sweeper of the task ollama-sweep (wire_formats.go).
+	ollamaSweep late[*ollamadata.Sweeper]
 	// remoteCache is the cleaner of the task remote-cache-cleanup (wire_remote_cache.go).
 	remoteCache late[*remotecache.Cleaner]
 	// remoteCacheDelete is the handler of the job remote-cache-delete (wire_remote_cache.go).

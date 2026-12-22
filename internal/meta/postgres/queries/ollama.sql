@@ -178,3 +178,48 @@ SELECT sqlc.arg(to_repo_id)::bigint, sqlc.arg(to_name)::text, r.manifest, r.targ
   FROM ollama_references r
  WHERE r.repo_id = sqlc.arg(from_repo_id)::bigint AND r.name = sqlc.arg(from_name)::text AND r.manifest = ANY(sqlc.arg(digests)::bytea[])
 ON CONFLICT (repo_id, name, manifest, target) DO NOTHING;
+
+-- name: OllamaSweepRepositories :many
+-- The local Ollama repositories the task ollama-sweep walks (formats/ollama.md R-OLL-020): a remote's blobs are cache entries and are
+-- never swept.
+SELECT r.id, p.key::text AS project_key, r.key::text AS repo_key
+FROM repositories r
+JOIN project p ON p.id = r.project_id
+WHERE r.format = 'ollama' AND r.class = 'local'
+ORDER BY r.id;
+
+-- name: OllamaUnnamedBlobs :many
+-- The blob items of a repository that no manifest of their model name names and that are older than the cut-off, in path order after a
+-- cursor (R-OLL-020). The rows of a manifest in the trash can count, so what a restore needs is no candidate, nor is a blob an unfinished
+-- upload session of the name holds the digest of. name is the path without its last two segments.
+SELECT i.path::text AS path,
+       left(i.parent_path, length(i.parent_path) - 7)::text AS name,
+       i.blob_sha256 AS digest
+FROM items i
+WHERE i.repo_id = sqlc.arg(repo_id)::bigint
+  AND i.kind = 'file' AND i.trashed_at IS NULL
+  AND right(i.parent_path, 7) = '/_blobs'
+  AND i.path > sqlc.arg(after_path)::text
+  AND i.created_at < sqlc.arg(before)::text::timestamptz
+  AND NOT EXISTS (SELECT 1 FROM ollama_references r
+                  WHERE r.repo_id = i.repo_id AND r.name = left(i.parent_path, length(i.parent_path) - 7)
+                    AND r.target = i.blob_sha256)
+  AND NOT EXISTS (SELECT 1 FROM upload_sessions s
+                  WHERE s.repo_id = i.repo_id AND s.binding = left(i.parent_path, length(i.parent_path) - 7)
+                    AND s.digest = i.blob_sha256 AND s.state IN ('open', 'completing', 'assembled'))
+ORDER BY i.path
+LIMIT sqlc.arg(max_rows)::int;
+
+-- name: OllamaBlobStillUnnamed :one
+-- The sweep's re-check in the transaction that removes a blob item, after it locked the model name's package row: OllamaUnnamedBlobs'
+-- conditions hold now, and the item is the one the scan saw.
+SELECT COALESCE(NOT EXISTS (SELECT 1 FROM ollama_references r
+                   WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AND r.target = sqlc.arg(digest)::bytea)
+   AND EXISTS (SELECT 1 FROM items i
+               WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.path = sqlc.arg(path)::text AND i.kind = 'file'
+                 AND i.trashed_at IS NULL AND i.blob_sha256 = sqlc.arg(digest)::bytea
+                 AND i.created_at < sqlc.arg(before)::text::timestamptz)
+   AND NOT EXISTS (SELECT 1 FROM upload_sessions s
+                   WHERE s.repo_id = sqlc.arg(repo_id)::bigint AND s.binding = sqlc.arg(name)::text
+                     AND s.digest = sqlc.arg(digest)::bytea AND s.state IN ('open', 'completing', 'assembled')), false)::boolean
+  AS unnamed;

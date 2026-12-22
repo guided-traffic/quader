@@ -268,7 +268,8 @@ quader/
 │   │                         # content), versionkey/, indexbuild/, indexhold/ (the 503 of an index withheld after a
 │   │                         # restore), formattest/ (the kit)
 │   ├── formatdata/           # the data port of each format with side tables (<id>/, no generic/), sqlc-backed tables and the
-│   │                         # format's jobs such as oci-sweep; indexjob/ the shared frame of index builds
+│   │                         # format's jobs such as oci-sweep; indexjob/ the shared frame of index builds,
+│   │                         # layersweep/ of the sweeps of layers no manifest names (OCI, Ollama)
 │   ├── uploads/              # the upload-session service of multi-request blob uploads (R-STOR-011): sessions, parts, tails, finalize
 │   ├── secrets/              # key ring and sealed-column registry
 │   ├── agent/                # the assistant's server half (agent.md): the setting, the turn's loop on openai-go, the limits, the docs client; tools/ the registry (a leaf)

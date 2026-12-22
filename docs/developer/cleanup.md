@@ -14,7 +14,7 @@ flowchart LR
   exec -->|select| sel["eval<br/>select.go"]
   exec -->|"RemoveIn under the package lock"| items["items.Store"]
   items -->|OnItemsRemoved| fmt["format's storage hook"]
-  items -.->|blob refs released| gc["gc, oci-sweep, orphan-sweep"]
+  items -.->|blob refs released| gc["gc, oci-sweep, ollama-sweep, orphan-sweep"]
 ```
 
 ## What to know first

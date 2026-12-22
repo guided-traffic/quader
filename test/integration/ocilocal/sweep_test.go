@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formatdata/layersweep"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -19,7 +20,7 @@ func (e *env) sweeper(grace time.Duration, now func() time.Time) *ocidata.Sweepe
 	e.t.Helper()
 	sw, err := ocidata.NewSweeper(ocidata.SweepOptions{
 		Store: e.store, DB: e.db, Grace: grace, Now: now, Batch: 2,
-		Items: func() ocidata.Remover { return e.r.App.Items() },
+		Items: func() layersweep.Remover { return e.r.App.Items() },
 	})
 	if err != nil {
 		e.t.Fatal(err)

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/formatdata/layersweep"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/oci"
@@ -31,7 +32,7 @@ func (e *env) untaggedSweeper(now func() time.Time) *ocidata.Sweeper {
 	e.t.Helper()
 	sw, err := ocidata.NewSweeper(ocidata.SweepOptions{
 		Store: e.store, DB: e.db, Grace: 24 * time.Hour, Now: now,
-		Items: func() ocidata.Remover { return e.r.App.Items() },
+		Items: func() layersweep.Remover { return e.r.App.Items() },
 		Retention: func(context.Context) (ocidata.UntaggedRetention, error) {
 			return ocidata.UntaggedRetention{Days: 90}, nil
 		},
@@ -179,8 +180,9 @@ func TestR_OCI_018_AnUntaggedImageGoesAfterTheWindowUnlessPulledByDigest(t *test
 }
 
 // TestR_OCI_018_WhatTheTrashHoldsIsReachable: a tag in the trash still reaches its manifest, and a manifest in the trash is neither marked
-// nor removed by the sweep: the trash keeps the rows, and the restore must find the image whole until its entry leaves the trash (storage.md
-// Q-STOR-744). The trash is set by SQL, as the trash of a removal leaves the items. Bytes of data.
+// nor removed by the sweep, nor is a layer it alone names: the trash keeps the rows, and the restore must find the image whole until its
+// entry leaves the trash (storage.md Q-STOR-744). While deletions are paused neither phase removes anything (R-HA-025). The trash is set by
+// SQL, as the trash of a removal leaves the items. Bytes of data.
 func TestR_OCI_018_WhatTheTrashHoldsIsReachable(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
@@ -188,8 +190,8 @@ func TestR_OCI_018_WhatTheTrashHoldsIsReachable(t *testing.T) {
 	trash := func(path string) {
 		e.st.Exec(`UPDATE items SET trashed_at = now() WHERE repo_id = $1 AND path = $2 AND trashed_at IS NULL`, e.repoID(repoLocal), path)
 	}
-	push := func(body string) image {
-		im := e.manifestOf(repoLocal, name, body, manifest, nil, "")
+	push := func(body string, refs ...ref) image {
+		im := e.manifestOf(repoLocal, name, body, manifest, nil, "", refs...)
 		e.st.Exec(`INSERT INTO packages (repo_id, name, display_name) VALUES ($1, $2, $2) ON CONFLICT DO NOTHING`, e.repoID(repoLocal), name)
 		e.age(repoLocal, 100*days, im.path())
 		return im
@@ -197,7 +199,12 @@ func TestR_OCI_018_WhatTheTrashHoldsIsReachable(t *testing.T) {
 	viaTrashedTag := push(`{"build":"a trashed tag names it"}`)
 	e.tag(repoLocal, name, "1.0", `{"build":"a trashed tag names it"}`)
 	trash(name + "/_tags/1.0")
-	inTrash := push(`{"build":"in the trash"}`)
+	held, loose := "a layer the trashed image names", "a layer no image names"
+	for _, l := range []string{held, loose} {
+		e.put(repoLocal, blobPath(name, l), l, "application/octet-stream")
+		e.age(repoLocal, 100*days, blobPath(name, l))
+	}
+	inTrash := push(`{"build":"in the trash"}`, ref{sha256Of(held), "blob"})
 	trash(inTrash.path())
 	untagged := push(`{"build":"untagged"}`)
 
@@ -206,8 +213,18 @@ func TestR_OCI_018_WhatTheTrashHoldsIsReachable(t *testing.T) {
 	if first.ManifestsMarked != 1 || !e.marked(repoLocal, untagged) || e.marked(repoLocal, viaTrashedTag) || e.marked(repoLocal, inTrash) {
 		t.Fatalf("first run %+v: want the untagged live manifest marked and neither manifest the trash holds", first)
 	}
+	if first.Removed != 1 || e.itemCount(repoLocal, blobPath(name, held)) != 1 || e.itemCount(repoLocal, blobPath(name, loose)) != 0 {
+		t.Errorf("first run %+v: want the layer no image names removed and the trashed image's kept", first)
+	}
 	// A mark from before the trash took the items is cleared, not acted on.
 	e.markedLongAgo(repoLocal, 100*days, viaTrashedTag, inTrash, untagged)
+	e.st.Exec(`INSERT INTO system_state (key, value) VALUES ('deletions_paused_at', '"2026-12-22T00:00:00Z"') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`)
+	paused, err := e.untaggedSweeper(nil).Sweep(ctx, ocidata.SweepArgs{})
+	e.st.Exec(`DELETE FROM system_state WHERE key = 'deletions_paused_at'`)
+	must(t, err)
+	if !paused.Paused || paused.ManifestsRemoved != 0 || e.itemCount(repoLocal, untagged.path()) != 1 {
+		t.Errorf("while deletions are paused %+v: want nothing removed", paused)
+	}
 	res, err := e.untaggedSweeper(nil).Sweep(ctx, ocidata.SweepArgs{})
 	must(t, err)
 	if res.ManifestsRemoved != 1 || e.itemCount(repoLocal, untagged.path()) != 0 {

@@ -53,7 +53,9 @@ func init() {
 			`"package":{"type":"string"},"version":{"type":"string"},"unit":{"type":"string","maxLength":512},"job":{"type":"string","maxLength":64},` +
 			// trashed and operation are set for a file that went to the trash can (storage.md R-STOR-022, Q-STOR-748): the id of
 			// the deletion it went in, which restores and removes it; a permanent removal has neither.
-			`"trashed":{"type":"boolean"},"operation":{"type":"string","maxLength":64}},` +
+			`"trashed":{"type":"boolean"},"operation":{"type":"string","maxLength":64},` +
+			// reason is set for a removal nobody asked for (Q-ARCH-1545): unreferenced is a file no manifest of its name names any more.
+			`"reason":{"type":"string","enum":["unreferenced"]}},` +
 			`"required":["path","sha256","size"],"additionalProperties":false}`,
 	})
 	for _, name := range []string{EventArtifactRestored, EventArtifactPurged} {

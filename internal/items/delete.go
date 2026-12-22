@@ -185,6 +185,8 @@ type who struct {
 	trash *trashOp
 	// reason is the reason of a permanent removal's events, "" for "delete" (a cascade's follows its removal, Q-STOR-744).
 	reason string
+	// why is RemoveSpec.Why.
+	why string
 	// journal writes the revocation journal's entry of the files the removal takes (Q-STOR-792): a person's removal or a person's rule's
 	// in a local repository of a format that journals no removal of its own, or a format's sweep that asks for it (RemoveSpec.Journal).
 	// The files a storage hook's cascade takes ride in the entry of the removal it follows (Q-ARCH-1532); the replay's own withholding
@@ -376,6 +378,7 @@ func (s *Store) removeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, w who
 				}
 				continue // the copy's half records artifact.moved for the file, with the entry (R-STOR-019, Q-STOR-801)
 			}
+			t.by.why = w.why // a cascade's files go for the reason of the removal it follows
 			if err := s.recordDeleted(ctx, tx, t.by, repo, t.row.Path, t.row.BlobSha256, t.row.Size.Int64, entries[j]); err != nil {
 				return err
 			}
@@ -457,6 +460,9 @@ func (s *Store) recordDeleted(ctx context.Context, tx meta.Tx, w who, repo RepoR
 	details := map[string]any{"path": path, "sha256": hex.EncodeToString(digest), "size": size}
 	if w.trash.on() {
 		details["trashed"], details["operation"] = true, w.trash.id
+	}
+	if w.why != "" {
+		details["reason"] = w.why
 	}
 	s.nameChangeUnit(details, repo.Format, path, w.root, true)
 	raw, err := json.Marshal(details)
@@ -880,7 +886,13 @@ type RemoveSpec struct {
 	Journal bool
 	// Replay is RemovedEvent.Replay of the removal a cascade follows.
 	Replay bool
+	// Why is the reason artifact.deleted gives for a removal nobody asked for ([WhyUnreferenced]), of the files its cascade takes too
+	// (Q-ARCH-1545); "" for a removal somebody asked for, whose actor says it.
+	Why string
 }
+
+// WhyUnreferenced is the reason of a sweep's removal: no manifest of its name, live or in the trash can, names the file.
+const WhyUnreferenced = "unreferenced"
 
 // RemoveIn removes the files at the paths of spec, in the transaction of the caller,
 // as [Store.Delete] removes a subtree: to the trash in an operation (spec.Trash,
@@ -933,7 +945,7 @@ func (s *Store) RemoveIn(ctx context.Context, tx meta.Tx, spec RemoveSpec) error
 		}
 	}
 	w := who{
-		actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint, reason: spec.Reason, replay: spec.Replay,
+		actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint, reason: spec.Reason, why: spec.Why, replay: spec.Replay,
 		journal: spec.Operation == "" && s.journals(spec.Repo, spec.Trash || spec.Journal),
 	}
 	switch trash, err := trashFor(ctx, qs, spec.Repo, spec.Trash); {

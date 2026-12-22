@@ -370,7 +370,7 @@ nuget:
     remote_result_ttl: 60s           # default; 0s to 1h, how long a forwarded search answer is kept (R-NUGET-016, Q-NUGET-16)
 oci:
   token_lifetime: 300s           # default; 60s to 3600s, the lifetime of a registry token (R-OCI-005)
-  unreferenced_blob_grace: 24h     # default; at least 1m and above storage.uploads.session_max_age, the age before the sweep removes an unreferenced blob (R-OCI-019)
+  unreferenced_blob_grace: 24h     # default; at least 1m and above storage.uploads.session_max_age, the age before the sweep removes an unreferenced blob of an image or an Ollama model (R-OCI-019, R-OLL-020)
   untagged_manifest_retention: 0s  # default: declares nothing, the administrator's setting applies (90 days until changed); a declared value is whole days, 24h to 87600h, and read-only in the UI and the API (R-OCI-018)
 deb:
   index_delay: 2s                  # default; 1s to 60s, the wait after the first change of a suite before its build starts (R-DEB-010)

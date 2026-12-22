@@ -108,17 +108,6 @@ type TagPage struct {
 	Next string
 }
 
-// Blob is a blob item of an image name that no manifest references (R-OCI-019).
-type Blob struct {
-	RepoID int64
-	Name   string
-	Digest [32]byte
-	// Path is the canonical item path, "<name>/_blobs/sha256:<hex>".
-	Path string
-	// Since is when the blob item was created.
-	Since time.Time
-}
-
 // Published is a version an image name was given (R-REPO-048, R-OPS-014): a new tag, or the first manifest of the name pushed by its
 // digest. Its event package.published carries what the guards of a first version decided.
 type Published struct {

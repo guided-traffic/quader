@@ -31,6 +31,7 @@ import (
 	hexdata "github.com/guided-traffic/quader/internal/formatdata/hex"
 	hfdata "github.com/guided-traffic/quader/internal/formatdata/huggingface"
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
+	"github.com/guided-traffic/quader/internal/formatdata/layersweep"
 	mavendata "github.com/guided-traffic/quader/internal/formatdata/maven"
 	"github.com/guided-traffic/quader/internal/formatdata/npm"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
@@ -139,6 +140,9 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 		if err := a.startOCISweep(in, ports); err != nil {
 			return formatPortsArea{}, err
 		}
+		if err := a.startOllamaSweep(in, ports); err != nil {
+			return formatPortsArea{}, err
+		}
 		if err := a.startMavenSweep(in, ports); err != nil {
 			return formatPortsArea{}, err
 		}
@@ -196,7 +200,7 @@ func (a *App) startOCISweep(in infra, ports map[formats.ID]any) error {
 		Store: st, DB: in.db, Grace: a.cfg.OCI.UnreferencedBlobGrace, Log: a.log.With("component", "oci-sweep"),
 		Retention:        st.UntaggedRetention,
 		ManifestsRemoved: func(n int) { manifests.Add(float64(n)) },
-		Items: func() ocidata.Remover {
+		Items: func() layersweep.Remover {
 			if s, ok := a.itemStore.get(); ok {
 				return s
 			}
@@ -208,6 +212,32 @@ func (a *App) startOCISweep(in infra, ports map[formats.ID]any) error {
 		return err
 	}
 	a.ociSweep.set(sw)
+	return nil
+}
+
+// startOllamaSweep builds the sweeper of the task ollama-sweep (formats/ollama.md R-OLL-020, Q-OLL-80) on a replica that claims jobs. It
+// removes through the item store, which the files area builds later, so it asks for it when a run starts.
+func (a *App) startOllamaSweep(in infra, ports map[formats.ID]any) error {
+	st, ok := ports[ollamaformat.ID].(*ollamadata.Store)
+	if !ok {
+		return fmt.Errorf("formats: the Ollama data port is not the PostgreSQL store")
+	}
+	removed := a.tele.metrics.NewCounterVec("quader_ollama_sweep_blobs_removed_total",
+		"Files no manifest of their model name names, removed by ollama-sweep.").WithLabelValues()
+	sw, err := ollamadata.NewSweeper(ollamadata.SweepOptions{
+		Store: st, DB: in.db, Grace: a.cfg.OCI.UnreferencedBlobGrace, Log: a.log.With("component", "ollama-sweep"),
+		Removed: func(n int) { removed.Add(float64(n)) },
+		Items: func() layersweep.Remover {
+			if s, ok := a.itemStore.get(); ok {
+				return s
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		return err
+	}
+	a.ollamaSweep.set(sw)
 	return nil
 }
 
@@ -255,6 +285,11 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 			return sw.Run(ctx, run)
 		})))
 	r.RegisterTask(mavendata.SweepJobKind, jobs.TaskSpec{Schedule: mavendata.SweepSchedule, Mutating: true})
+	r.RegisterKind(ollamadata.SweepJobKind, ollamadata.SweepJobSpec(
+		a.ollamaSweep.handler("Ollama sweep", func(ctx context.Context, sw *ollamadata.Sweeper, run *jobs.Run) error {
+			return sw.Run(ctx, run)
+		})))
+	r.RegisterTask(ollamadata.SweepJobKind, jobs.TaskSpec{Schedule: ollamadata.SweepSchedule, Mutating: true})
 	debdata.RegisterJobs(r, a.debHandlers())
 	apkdata.RegisterJobs(r, a.ApkIndexer)
 	rpmdata.RegisterJobs(r, a.RPMIndexer)

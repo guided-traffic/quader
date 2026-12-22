@@ -16,6 +16,8 @@ type Store interface {
 	// ExistingItems returns the paths among the given ones that are live files of the repository, with their sizes. In a transaction
 	// it holds their rows against a concurrent removal until the transaction ends.
 	ExistingItems(ctx context.Context, tx formats.Tx, repoID int64, paths []string) (map[string]int64, error)
+	// TrashedOnly returns those of the item paths whose file is in the trash can and that hold no live file (Q-OLL-81).
+	TrashedOnly(ctx context.Context, tx formats.Tx, repoID int64, paths []string) (map[string]bool, error)
 	// PutManifest writes a manifest's row and its references in tx; a row that exists stays as it is.
 	PutManifest(ctx context.Context, tx formats.Tx, in rows.ManifestInput) error
 	// HasManifest reports whether a manifest of the name has its row.

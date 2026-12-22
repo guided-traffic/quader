@@ -92,8 +92,8 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 //   - A removed tag item takes its version row with it, and the manifest it named when no other tag names it.
 //   - A removed manifest item takes its tags and its row, and the blobs and the children that no other manifest of the name names. A
 //     manifest that a kept list names as its child keeps its row, which holds the child's blobs.
-//   - A removed blob item is refused while a manifest of the name names it; a child's blob takes the child's row and the blobs no other
-//     manifest names.
+//   - A removed blob item is refused while a manifest of the name names it (Q-OLL-81 says when one in the trash can does); a child's blob
+//     takes the child's row and the blobs no other manifest names.
 //
 // Every manifest whose row goes is recorded as ollama.manifest.deleted. The restore journal's entry is the item store's, with every file the
 // removal took, its cascade included (R-OLL-020, Q-OLL-77); a removal a backup's replay repeats is hooks_replay.go's.
@@ -103,8 +103,7 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 //
 // Every reason takes the same items (storage.md Q-STOR-744): a tag or a model that goes to the trash takes its manifest, its blobs and its
 // children into the same trash operation, and a restore brings them back together. The trash keeps the rows and records the deletion,
-// which the trash is (storage.md Q-STOR-760); the purge removes the rows and records nothing more. A purge leaves the rows of a manifest or a blob whose path holds a live item again (the same model
-// pushed while the old item lay in the trash): they are that item's.
+// which the trash is (storage.md Q-STOR-760); what a purge does is [onPurged].
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
 		return nil
@@ -117,18 +116,17 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 	if err != nil {
 		return err
 	}
-	if e.Reason == "purge" {
-		if groups, err = livedAgain(ctx, tx, st, e, groups); err != nil {
-			return err
-		}
-	}
 	names := make([]string, 0, len(groups))
 	for n := range groups {
 		names = append(names, n)
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		if err := onRemoved(ctx, tx, st, e, name, groups[name]); err != nil {
+		on := onRemoved
+		if e.Reason == "purge" {
+			on = onPurged
+		}
+		if err := on(ctx, tx, st, e, name, groups[name]); err != nil {
 			return err
 		}
 	}
@@ -349,16 +347,17 @@ func (c *cascader) blobsRemoved(ds [][32]byte) error {
 }
 
 // blobRemoved refuses the removal of a blob a kept manifest names. A blob that is a child of a list has a row of its own: it goes with the
-// blob unless the model's manifest item is stored as well, and takes the blobs no other manifest names; models are the digests that have
-// such a row.
+// blob unless the model's manifest item is stored as well, live or in the trash can, and takes the blobs no other manifest names; models are
+// the digests that have such a row.
 func (c *cascader) blobRemoved(d [32]byte, models map[[32]byte]bool) error {
 	held, err := c.holders(d)
 	if err != nil {
 		return err
 	}
 	if len(held) > 0 {
-		return errs.E(errs.Conflict, errs.CodeOllamaReferenced,
-			"The blob "+DigestText(d)+" is named by the manifest "+DigestText(held[0])+" of "+c.name+" and cannot be deleted.")
+		if err := c.refuse(d, held); err != nil {
+			return err
+		}
 	}
 	if !models[d] {
 		return nil
@@ -366,11 +365,38 @@ func (c *cascader) blobRemoved(d [32]byte, models map[[32]byte]bool) error {
 	if c.g.manifests[d] {
 		return nil // the manifest item goes in this event and takes the row
 	}
-	stored, err := c.st.ExistingItems(c.ctx, c.tx, c.e.Repo.ID, []string{ManifestPath(c.name, DigestText(d))})
+	own := []string{ManifestPath(c.name, DigestText(d))}
+	stored, err := c.st.ExistingItems(c.ctx, c.tx, c.e.Repo.ID, own)
 	if err != nil || len(stored) > 0 {
 		return err
 	}
+	trashed, err := c.st.TrashedOnly(c.ctx, c.tx, c.e.Repo.ID, own)
+	if err != nil || len(trashed) > 0 {
+		return err
+	}
 	return c.dropRow(d, len(c.paths))
+}
+
+// refuse refuses the removal of a blob that the manifests held name (Q-OLL-81). A deletion into the trash can is refused by a live manifest
+// alone: one in the trash can loses nothing by it, since the later deletion keeps the blob longer than the earlier one keeps the manifest, and
+// the manifest's restore asks for the blob first. A permanent removal is refused by either. A row whose files are missing altogether still
+// refuses.
+func (c *cascader) refuse(d [32]byte, held [][32]byte) error {
+	live, trashed, err := manifestFiles(c.ctx, c.tx, c.st, c.e.Repo.ID, c.name, held)
+	if err != nil {
+		return err
+	}
+	for _, m := range held {
+		if live[m] || !trashed[m] {
+			return errs.E(errs.Conflict, errs.CodeOllamaReferenced,
+				"The blob "+DigestText(d)+" is named by the manifest "+DigestText(m)+" of "+c.name+" and cannot be deleted.")
+		}
+	}
+	if c.e.Reason == "trash" {
+		return nil
+	}
+	return errs.E(errs.Conflict, errs.CodeOllamaReferenced, "The blob "+DigestText(d)+" is named by the manifest "+DigestText(held[0])+" of "+
+		c.name+", which lies in the trash can, and cannot be deleted. Restore that deletion or remove it from the trash can first.")
 }
 
 // manifestRemoved takes the tags of a removed manifest and, unless a kept list names it as a child whose blob is stored, its row and what
@@ -405,19 +431,27 @@ func (c *cascader) manifestRemoved(d [32]byte) error {
 
 // dropRow removes a manifest's row, cascades to the blobs and the children it named that no kept manifest of the name names, and
 // records the manifest's deletion (R-OLL-020); before is the number of paths the cascade held before this manifest's removal. A trash
-// cascades the same, keeps the row and records; the purge drops the row and records nothing more (storage.md Q-STOR-760).
+// cascades the same and keeps the row. A permanent removal keeps it, with every file it names, while an earlier deletion of the manifest lies
+// in the trash can (Q-OLL-81).
 func (c *cascader) dropRow(d [32]byte, before int) error {
 	refs, err := c.st.References(c.ctx, c.tx, c.e.Repo.ID, c.name, d)
 	if err != nil {
 		return err
 	}
-	c.removed[d] = true
-	trash := c.e.Reason == "trash"
-	if !trash {
+	if c.e.Reason != "trash" {
+		_, trashed, err := manifestFiles(c.ctx, c.tx, c.st, c.e.Repo.ID, c.name, [][32]byte{d})
+		if err != nil {
+			return err
+		}
+		if trashed[d] {
+			c.stay[d] = true
+			return c.recordDeleted(d, len(c.paths)-before)
+		}
 		if err := c.st.RemoveManifest(c.ctx, c.tx, c.e.Repo.ID, c.name, d); err != nil {
 			return err
 		}
 	}
+	c.removed[d] = true
 	targets := make([][32]byte, len(refs))
 	for i, r := range refs {
 		targets[i] = r.Target
@@ -436,9 +470,6 @@ func (c *cascader) dropRow(d [32]byte, before int) error {
 		if len(held) == 0 {
 			c.add(BlobPath(c.name, DigestText(r.Target)))
 		}
-	}
-	if c.e.Reason == "purge" {
-		return nil
 	}
 	return c.recordDeleted(d, len(c.paths)-before)
 }
@@ -489,41 +520,79 @@ func removedBefore(ctx context.Context, name string, d [32]byte) bool {
 	return before[name][d]
 }
 
-// livedAgain leaves out of a purge the manifests and blobs whose path holds a live item again: the same content pushed while the old item
-// lay in the trash. Their rows are the live item's, and the purge of the old item takes none of them. A tag's version row is its own item's
-// and goes with the purge.
-func livedAgain(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, groups map[string]*removedName) (map[string]*removedName, error) {
-	var paths []string
-	for name, g := range groups {
-		for d := range g.manifests {
-			paths = append(paths, ManifestPath(name, DigestText(d)))
-		}
-		for d := range g.blobs {
-			paths = append(paths, BlobPath(name, DigestText(d)))
-		}
+// onPurged completes a purge of the name's files in the trash can. A tag's version row is its item's own and goes with it. A manifest's row
+// goes with the last file that holds the manifest, as its own item or as a list's child: the row stays while a live file or one of another
+// deletion does (the same model pushed again, or deleted twice), whose restore and whose layers need it. Nothing refuses a purge, and it
+// takes no file besides: the deletion put into the trash can all that went with it (storage.md Q-STOR-760).
+func onPurged(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, name string, g *removedName) error {
+	ds := append(sortedDigests(g.manifests), sortedDigests(g.blobs)...)
+	recorded, err := st.ManifestsAmong(ctx, tx, e.Repo.ID, name, ds)
+	if err != nil || len(recorded) == 0 && len(g.tags) == 0 {
+		return err
 	}
-	if len(paths) == 0 {
-		return groups, nil
+	// Under the lock a push and another purge of the name take, the last of them sees what the others left.
+	pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, name, name)
+	if err != nil {
+		return err
 	}
-	sort.Strings(paths)
-	live, err := st.ExistingItems(ctx, tx, e.Repo.ID, paths)
-	if err != nil || len(live) == 0 {
-		return groups, err
-	}
-	for name, g := range groups {
-		for d := range g.manifests {
-			if _, ok := live[ManifestPath(name, DigestText(d))]; ok {
-				delete(g.manifests, d)
+	for _, t := range slices.Sorted(maps.Keys(g.tags)) {
+		if v := g.tags[t].Version; v != 0 {
+			if err := e.Packages.TrashOrDeleteVersion(ctx, v, true); err != nil {
+				return err
 			}
 		}
-		for d := range g.blobs {
-			if _, ok := live[BlobPath(name, DigestText(d))]; ok {
-				delete(g.blobs, d)
-			}
+	}
+	held, err := storedManifests(ctx, tx, st, e.Repo.ID, name, recorded)
+	if err != nil {
+		return err
+	}
+	for _, d := range recorded {
+		if held[d] {
+			continue
 		}
-		if g.empty() {
-			delete(groups, name)
+		if err := st.RemoveManifest(ctx, tx, e.Repo.ID, name, d); err != nil {
+			return err
 		}
 	}
-	return groups, nil
+	_, _, err = e.Packages.BumpRevision(ctx, pkg)
+	return err
+}
+
+// storedManifests are the manifests among ds that a file holds, live or in the trash can: the manifest's own item or the blob a list's child is.
+func storedManifests(ctx context.Context, tx formats.Tx, st Store, repoID int64, name string, ds [][32]byte) (map[[32]byte]bool, error) {
+	live, trashed, err := manifestFiles(ctx, tx, st, repoID, name, ds)
+	if err != nil {
+		return nil, err
+	}
+	maps.Copy(live, trashed)
+	return live, nil
+}
+
+// manifestFiles tells of the manifests ds which a live file holds and which one in the trash can does, whose path holds no live one. A
+// manifest can be in both, and in neither when no file holds it.
+func manifestFiles(ctx context.Context, tx formats.Tx, st Store, repoID int64, name string, ds [][32]byte) (live, trashed map[[32]byte]bool, err error) {
+	live, trashed = map[[32]byte]bool{}, map[[32]byte]bool{}
+	of := make(map[string][32]byte, 2*len(ds))
+	paths := make([]string, 0, 2*len(ds))
+	for _, d := range ds {
+		for _, p := range []string{ManifestPath(name, DigestText(d)), BlobPath(name, DigestText(d))} {
+			of[p] = d
+			paths = append(paths, p)
+		}
+	}
+	here, err := st.ExistingItems(ctx, tx, repoID, paths)
+	if err != nil {
+		return nil, nil, err
+	}
+	for p := range here {
+		live[of[p]] = true
+	}
+	gone, err := st.TrashedOnly(ctx, tx, repoID, paths)
+	if err != nil {
+		return nil, nil, err
+	}
+	for p := range gone {
+		trashed[of[p]] = true
+	}
+	return live, trashed, nil
 }

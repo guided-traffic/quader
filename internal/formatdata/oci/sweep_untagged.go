@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/layersweep"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -39,7 +40,7 @@ type untaggedBudget struct{ left int }
 func (b *untaggedBudget) spent() bool { return b.left <= 0 }
 
 // sweepUntagged runs the manifest phase in one repository with its window.
-func (s *Sweeper) sweepUntagged(ctx context.Context, rm Remover, ref items.RepoRef, window time.Duration, dry bool, budget *untaggedBudget) (SweepResult, error) {
+func (s *Sweeper) sweepUntagged(ctx context.Context, rm layersweep.Remover, ref items.RepoRef, window time.Duration, dry bool, budget *untaggedBudget) (SweepResult, error) {
 	var res SweepResult
 	after := ""
 	for {
@@ -60,6 +61,9 @@ func (s *Sweeper) sweepUntagged(ctx context.Context, rm Remover, ref items.RepoR
 			if err != nil {
 				return res, err
 			}
+			if res.Paused {
+				return res, nil
+			}
 			after = name
 		}
 		if len(names) < untaggedNamesBatch {
@@ -69,8 +73,8 @@ func (s *Sweeper) sweepUntagged(ctx context.Context, rm Remover, ref items.RepoR
 }
 
 // untaggedName runs the phase for one image name: transactions of at most untaggedRootsPerTx removals each, until no due root is left,
-// the run's budget is spent, or a dry run has counted.
-func (s *Sweeper) untaggedName(ctx context.Context, rm Remover, ref items.RepoRef, name string, window time.Duration, dry bool, budget *untaggedBudget) (SweepResult, error) {
+// the run's budget is spent, deletions are paused (ha-and-helm.md R-HA-025), or a dry run has counted.
+func (s *Sweeper) untaggedName(ctx context.Context, rm layersweep.Remover, ref items.RepoRef, name string, window time.Duration, dry bool, budget *untaggedBudget) (SweepResult, error) {
 	var res SweepResult
 	for first := true; ; first = false {
 		var got SweepResult
@@ -83,6 +87,9 @@ func (s *Sweeper) untaggedName(ctx context.Context, rm Remover, ref items.RepoRe
 			}
 			locked := true
 			if !dry {
+				if got.Paused, err = layersweep.Paused(ctx, tx); err != nil || got.Paused {
+					return err
+				}
 				pkgs, err := qs.LockPackage(ctx, q.LockPackageParams{RepoID: ref.ID, Name: name})
 				if err != nil {
 					return err
@@ -131,7 +138,7 @@ func (s *Sweeper) untaggedName(ctx context.Context, rm Remover, ref items.RepoRe
 					more = true
 					break
 				}
-				if err := rm.RemoveIn(ctx, tx, items.RemoveSpec{Repo: ref, Paths: []string{manifestItemPath(name, d)}, Actor: systemSweep, Journal: true}); err != nil {
+				if err := rm.RemoveIn(ctx, tx, items.RemoveSpec{Repo: ref, Paths: []string{manifestItemPath(name, d)}, Actor: layersweep.Actor, Journal: true}); err != nil {
 					return err
 				}
 				budget.left -= p.Below[d]

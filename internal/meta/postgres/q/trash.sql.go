@@ -245,6 +245,41 @@ func (q *Queries) InsertTrashedCopy(ctx context.Context, arg InsertTrashedCopyPa
 	return items, nil
 }
 
+const pathsOnlyInTrash = `-- name: PathsOnlyInTrash :many
+SELECT DISTINCT t.path::text AS path
+FROM items t
+WHERE t.repo_id = $1::bigint AND t.path = ANY($2::text[]) AND t.kind = 'file' AND t.trashed_at IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM items l WHERE l.repo_id = t.repo_id AND l.path = t.path AND l.kind = 'file' AND l.trashed_at IS NULL)
+ORDER BY 1
+`
+
+type PathsOnlyInTrashParams struct {
+	RepoID int64
+	Paths  []string
+}
+
+// The paths among the given ones whose file is in the trash can and that hold no live file: what a format asks of a manifest that names a
+// shared file (formats/oci.md Q-OCI-340, formats/ollama.md Q-OLL-81). A path that holds no file at all is not listed.
+func (q *Queries) PathsOnlyInTrash(ctx context.Context, arg PathsOnlyInTrashParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, pathsOnlyInTrash, arg.RepoID, arg.Paths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, err
+		}
+		items = append(items, path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const purgeTrashedItems = `-- name: PurgeTrashedItems :many
 DELETE FROM items
  WHERE id = ANY($1::bigint[]) AND repo_id = $2::bigint AND trashed_at IS NOT NULL

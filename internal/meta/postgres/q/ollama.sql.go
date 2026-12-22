@@ -12,6 +12,42 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const ollamaBlobStillUnnamed = `-- name: OllamaBlobStillUnnamed :one
+SELECT COALESCE(NOT EXISTS (SELECT 1 FROM ollama_references r
+                   WHERE r.repo_id = $1::bigint AND r.name = $2::text AND r.target = $3::bytea)
+   AND EXISTS (SELECT 1 FROM items i
+               WHERE i.repo_id = $1::bigint AND i.path = $4::text AND i.kind = 'file'
+                 AND i.trashed_at IS NULL AND i.blob_sha256 = $3::bytea
+                 AND i.created_at < $5::text::timestamptz)
+   AND NOT EXISTS (SELECT 1 FROM upload_sessions s
+                   WHERE s.repo_id = $1::bigint AND s.binding = $2::text
+                     AND s.digest = $3::bytea AND s.state IN ('open', 'completing', 'assembled')), false)::boolean
+  AS unnamed
+`
+
+type OllamaBlobStillUnnamedParams struct {
+	RepoID int64
+	Name   string
+	Digest []byte
+	Path   string
+	Before string
+}
+
+// The sweep's re-check in the transaction that removes a blob item, after it locked the model name's package row: OllamaUnnamedBlobs'
+// conditions hold now, and the item is the one the scan saw.
+func (q *Queries) OllamaBlobStillUnnamed(ctx context.Context, arg OllamaBlobStillUnnamedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, ollamaBlobStillUnnamed,
+		arg.RepoID,
+		arg.Name,
+		arg.Digest,
+		arg.Path,
+		arg.Before,
+	)
+	var unnamed bool
+	err := row.Scan(&unnamed)
+	return unnamed, err
+}
+
 const ollamaCopyManifests = `-- name: OllamaCopyManifests :execrows
 INSERT INTO ollama_manifests (repo_id, name, digest, media_type, size, content_size)
 SELECT $1::bigint, $2::text, m.digest, m.media_type, m.size, m.content_size
@@ -488,6 +524,42 @@ func (q *Queries) OllamaStoredTags(ctx context.Context, arg OllamaStoredTagsPara
 	return items, nil
 }
 
+const ollamaSweepRepositories = `-- name: OllamaSweepRepositories :many
+SELECT r.id, p.key::text AS project_key, r.key::text AS repo_key
+FROM repositories r
+JOIN project p ON p.id = r.project_id
+WHERE r.format = 'ollama' AND r.class = 'local'
+ORDER BY r.id
+`
+
+type OllamaSweepRepositoriesRow struct {
+	ID         int64
+	ProjectKey string
+	RepoKey    string
+}
+
+// The local Ollama repositories the task ollama-sweep walks (formats/ollama.md R-OLL-020): a remote's blobs are cache entries and are
+// never swept.
+func (q *Queries) OllamaSweepRepositories(ctx context.Context) ([]OllamaSweepRepositoriesRow, error) {
+	rows, err := q.db.Query(ctx, ollamaSweepRepositories)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OllamaSweepRepositoriesRow{}
+	for rows.Next() {
+		var i OllamaSweepRepositoriesRow
+		if err := rows.Scan(&i.ID, &i.ProjectKey, &i.RepoKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ollamaTagTargets = `-- name: OllamaTagTargets :many
 SELECT i.path::text AS path, i.blob_sha256::bytea AS digest
   FROM items i
@@ -561,6 +633,67 @@ func (q *Queries) OllamaTagsPointingAt(ctx context.Context, arg OllamaTagsPointi
 			return nil, err
 		}
 		items = append(items, path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ollamaUnnamedBlobs = `-- name: OllamaUnnamedBlobs :many
+SELECT i.path::text AS path,
+       left(i.parent_path, length(i.parent_path) - 7)::text AS name,
+       i.blob_sha256 AS digest
+FROM items i
+WHERE i.repo_id = $1::bigint
+  AND i.kind = 'file' AND i.trashed_at IS NULL
+  AND right(i.parent_path, 7) = '/_blobs'
+  AND i.path > $2::text
+  AND i.created_at < $3::text::timestamptz
+  AND NOT EXISTS (SELECT 1 FROM ollama_references r
+                  WHERE r.repo_id = i.repo_id AND r.name = left(i.parent_path, length(i.parent_path) - 7)
+                    AND r.target = i.blob_sha256)
+  AND NOT EXISTS (SELECT 1 FROM upload_sessions s
+                  WHERE s.repo_id = i.repo_id AND s.binding = left(i.parent_path, length(i.parent_path) - 7)
+                    AND s.digest = i.blob_sha256 AND s.state IN ('open', 'completing', 'assembled'))
+ORDER BY i.path
+LIMIT $4::int
+`
+
+type OllamaUnnamedBlobsParams struct {
+	RepoID    int64
+	AfterPath string
+	Before    string
+	MaxRows   int32
+}
+
+type OllamaUnnamedBlobsRow struct {
+	Path   string
+	Name   string
+	Digest []byte
+}
+
+// The blob items of a repository that no manifest of their model name names and that are older than the cut-off, in path order after a
+// cursor (R-OLL-020). The rows of a manifest in the trash can count, so what a restore needs is no candidate, nor is a blob an unfinished
+// upload session of the name holds the digest of. name is the path without its last two segments.
+func (q *Queries) OllamaUnnamedBlobs(ctx context.Context, arg OllamaUnnamedBlobsParams) ([]OllamaUnnamedBlobsRow, error) {
+	rows, err := q.db.Query(ctx, ollamaUnnamedBlobs,
+		arg.RepoID,
+		arg.AfterPath,
+		arg.Before,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OllamaUnnamedBlobsRow{}
+	for rows.Next() {
+		var i OllamaUnnamedBlobsRow
+		if err := rows.Scan(&i.Path, &i.Name, &i.Digest); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

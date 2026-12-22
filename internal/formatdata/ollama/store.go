@@ -113,6 +113,22 @@ func (s *Store) ExistingItems(ctx context.Context, tx meta.Tx, repoID int64, pat
 	return out, err
 }
 
+// TrashedOnly implements the port.
+func (s *Store) TrashedOnly(ctx context.Context, tx meta.Tx, repoID int64, paths []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(paths) == 0 {
+		return out, nil
+	}
+	err := s.read(ctx, tx, func(qs *q.Queries) error {
+		rs, err := qs.PathsOnlyInTrash(ctx, q.PathsOnlyInTrashParams{RepoID: repoID, Paths: paths})
+		for _, p := range rs {
+			out[p] = true
+		}
+		return err
+	})
+	return out, err
+}
+
 // reference is one element of the JSON array OllamaPutReferences reads.
 type reference struct {
 	Target string `json:"target"`

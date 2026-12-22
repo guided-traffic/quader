@@ -693,8 +693,15 @@ func (h *Host) liveVersions(name string) []string {
 func (h *Host) Trashed(p string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	rec, ok := h.items[p]
-	return ok && rec.removed && rec.op != 0
+	if rec, ok := h.items[p]; ok && !rec.removed {
+		return false
+	}
+	for _, rec := range h.byID { // a path deleted twice has a trashed item of each deletion
+		if rec.ref.Path == p && rec.removed && rec.op != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // PutItem stores an item without running any hook: the state a case starts from.

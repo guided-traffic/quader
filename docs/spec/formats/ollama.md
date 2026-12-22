@@ -211,7 +211,8 @@ Priority: **P2** · Covers: quader-only
 Status: **Built** (OL-1): [paths.go](../../../internal/formats/ollama/paths.go), [hooks.go](../../../internal/formats/ollama/hooks.go),
 [hooks_remove.go](../../../internal/formats/ollama/hooks_remove.go), [internal/formatdata/ollama](../../../internal/formatdata/ollama),
 migration [00240_ollama.sql](../../../internal/meta/postgres/migrations/00240_ollama.sql); unit
-`TestR_OLL_005_RemovingTheLastTagRemovesTheModelAndKeepsASharedBlob`, `TestR_OLL_005_RemovingAListTakesItsChildrenAndTheirBlobs`.
+`TestR_OLL_005_RemovingTheLastTagRemovesTheModelAndKeepsASharedBlob`, `TestR_OLL_005_RemovingAListTakesItsChildrenAndTheirBlobs`, and the
+trash can's cases in [trash_test.go](../../../internal/formats/ollama/trash_test.go).
 
 | Item path | Content | Path kind |
 |---|---|---|
@@ -258,10 +259,13 @@ CREATE INDEX ollama_references_target ON ollama_references (repo_id, name, targe
   `child` when the list is committed and its own references when the child is (Q-OLL-8).
 - A removal follows the references (Q-OLL-19): a removed tag removes its version, and the manifest when no other tag names it; a
   removed manifest takes its tags, and its row stays while a kept list names it as a child whose blob is stored; a removed blob that a
-  kept manifest of the name still names is refused with 409 `DENIED`. A list's child goes when every file it is stored as goes, so the
+  live manifest of the name still names is refused with 409 `DENIED`. A list's child goes when every file it is stored as goes, so the
   delete or the move of a whole name takes its lists. A removal into the trash takes what a delete takes into the same
-  trash operation and keeps the rows; the purge drops the rows and leaves a manifest pushed again alone
-  ([Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal), [Q-STOR-757](../storage.md#q-stor-757--a-purge-leaves-a-path-that-holds-a-live-item-again)).
+  trash operation and keeps the rows ([Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)).
+- **A manifest in the trash can** refuses no deletion into the trash can, and keeps its rows until the last file that holds it is purged
+  ([Q-OLL-81](#q-oll-81--a-model-in-the-trash-can-refuses-no-deletion-into-it-and-keeps-its-rows-to-the-last-purge),
+  [Q-STOR-757](../storage.md#q-stor-757--a-purge-leaves-a-path-that-holds-a-live-item-again)). A layer it shares stays for its restore and goes
+  with the sweep of R-OLL-020.
 - **A copy is a push of the same manifest** ([storage.md](../storage.md) R-STOR-019, R-STOR-119). A tag is copied with its closure: the
   manifest it names, a model's config and layers, and a list's children, each stored as a blob of the name, with their configs and
   layers ([Q-OLL-61](#q-oll-61--a-copied-tag-takes-its-manifest-a-lists-children-and-their-blobs-and-may-be-renamed)). It may land
@@ -830,10 +834,30 @@ Priority: **P2** · Covers: quader-only
 Status: **Built** (OL-7; on the platform's journal since 2026-12-22, package JOURNAL-OLLAMA):
 [linker.go](../../../internal/formats/ollama/linker.go), [hooks_remove.go](../../../internal/formats/ollama/hooks_remove.go),
 [hooks_replay.go](../../../internal/formats/ollama/hooks_replay.go), [restore.go](../../../internal/formats/ollama/restore.go),
-[00345_ollama_replay_trash.sql](../../../internal/meta/postgres/migrations/00345_ollama_replay_trash.sql).
+[00345_ollama_replay_trash.sql](../../../internal/meta/postgres/migrations/00345_ollama_replay_trash.sql); the sweep (package SHARED-LAYER):
+[formatdata/ollama/sweep.go](../../../internal/formatdata/ollama/sweep.go) on [layersweep](../../../internal/formatdata/layersweep/layersweep.go).
 
 - A version (a tag) or a manifest is deleted through the management API and the screens (R-STOR-018); no Ollama command deletes on a
   registry. The hooks remove what no other manifest of the name references (R-OLL-005).
+- **A layer no model names any more is removed by the task `ollama-sweep`** (`45 * * * *`, queue `maintenance`, exclusive), as OCI's is
+  ([Q-OLL-80](#q-oll-80--a-sweep-takes-the-layer-that-only-deleted-models-shared)): once no manifest of the name names it, one in the trash
+  can included, no unfinished upload of the name holds its digest, and it is older than `oci.unreferenced_blob_grace` (# default `24h`), in a
+  local repository. That covers a layer two deleted models shared, a list's child, and what a push left that broke off before its manifest.
+  Until then the layer stays stored and readable by its digest under the name.
+
+```mermaid
+flowchart LR
+  D1["model A deleted"] --> T["trash can:<br/>A, B and their own layers"]
+  D2["model B deleted"] --> T
+  D1 & D2 -.->|"the other one may be restored"| L["shared layer:<br/>stays, no model serves it"]
+  T -->|"the last deletion that names it is purged"| S["ollama-sweep, hourly"]
+  L --> S
+  S -->|"asked again under the name's lock"| X["removed: audit event with the reason,<br/>journal entry, bytes freed by gc"]
+```
+
+- The sweep removes nothing while deletions are paused (R-HA-025) and ends with `paused`; its result holds `scanned`, `removed` and `kept`,
+  and `{"dryRun": true}` counts alone. Each file writes `artifact.deleted` with `reason: unreferenced` as the system actor `removal`, and each
+  name's files one journal entry, which a restore replays (Q-ARCH-1532). `quader_ollama_sweep_blobs_removed_total` counts them.
 - A remote's cached tag is removed by a cleanup rule as its cache evicts it, with the rows of what goes and no journal entry: a replay
   acts in no remote ([Q-OLL-64](#q-oll-64--a-rule-on-a-remote-ollama-repository-cleans-its-cached-tags-as-ocis-are-cleaned),
   storage.md R-STOR-039).
@@ -878,8 +902,11 @@ sequenceDiagram
 Acceptance criteria:
 
 - After `quader admin post-restore` on a copy of the database, each tag, each manifest by tag and by digest, and every blob a served manifest
-  names are what the source served for each row of the table, and what only a model names that is not served answers 404
-  (`TestR_OLL_020_APostRestoreServesEveryModelAsTheSourceDid`, area `ollamalocal`).
+  names are what the source served for each row of the table, and what only a model names that is not served answers 404; what the sweep took
+  stays gone (`TestR_OLL_020_APostRestoreServesEveryModelAsTheSourceDid`, area `ollamalocal`).
+- The shared layer of two deleted models stays while either can be restored, and is gone with its trace after the last purge and a sweep. A
+  push of a manifest alone, at the moment of the sweep, either keeps its files or is refused with `MANIFEST_BLOB_UNKNOWN`, never stored without
+  one (`TestR_OLL_020_ALayerOnlyDeletedModelsSharedLeavesWithTheSweep`, `ollamalocal`).
 
 ### R-OLL-021 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
@@ -1791,7 +1818,7 @@ After the change the margin makes no difference, and no served manifest names a 
 | first stored after the backup at that place: a new model, a list, a model moved to another repository | 13 | 15 |
 | of these, a tag moved to such a model stays on the backup's; the bytes are the backup's | 2 | 2 |
 | of these, a list's child tagged on its own stays readable as a blob when its list moved away; the same bytes are served by its digest | 1 | 1 |
-| a layer two deleted models shared stays at the source ([H-4722](#h-4722--a-layer-two-deleted-models-shared-stays-stored)), not after the restore | 4 | 0 |
+| a layer two deleted models shared stays at the source until its sweep ([Q-OLL-80](#q-oll-80--a-sweep-takes-the-layer-that-only-deleted-models-shared)), not after the restore | 4 | 0 |
 
 | What differed | Before | After |
 |---|---|---|
@@ -1833,7 +1860,7 @@ a manifest and a list's child, a blob, at once.
 | (a) The replay's removal refuses nothing, takes what still names the file (a manifest's tags, the served manifests that name a blob) and the layers no served manifest names any more; a child the list leaves behind is taken only where the entry names it (chosen) | "The source removed it" proves that nothing there named it; a child tagged after the backup keeps its files | The hook has a branch for the replay |
 | (b) The hook as it is | No branch | An entry whose blobs sort before their manifest is refused; a list takes a child the source kept |
 
-**Choice:** (a). Ollama has no sweep, so no entry of one. Test:
+**Choice:** (a). The entry of a sweep ([Q-OLL-80](#q-oll-80--a-sweep-takes-the-layer-that-only-deleted-models-shared)) is replayed the same way. Test:
 `TestR_OLL_020_AReplayedRemovalTakesWhatNamesTheFileAndTheLayersItLeavesUnnamed` (unit).
 
 ### Q-OLL-79 · A restore that would serve a model without a file it names is refused
@@ -1855,18 +1882,79 @@ deletion. A person who restores the first alone would get a model whose layer an
 **Choice:** (a) for a person; the replay does (c), because the journal says that the source served the model. Test:
 `TestR_OLL_020_ARestoredModelNeedsEveryFileItNames` (unit).
 
+### Q-OLL-80 · A sweep takes the layer that only deleted models shared
+
+Status: **Decided by the development agent on 2026-12-22** (package SHARED-LAYER) — selected from the options below; it stands until the
+owner objects. **Built:** [formatdata/ollama/sweep.go](../../../internal/formatdata/ollama/sweep.go), the frame
+[layersweep](../../../internal/formatdata/layersweep/layersweep.go), which `oci-sweep` uses for its blobs too. R-OLL-020.
+
+Context: two models of a name share a layer. The deletion of the first leaves it to the second, the deletion of the second leaves it to the
+first, which can still be restored. The purges touch what lies in the trash can, and the layer never did: it stayed stored for good. The
+expensive case is a GGUF under two tags with different templates. Who takes a file that several owners share, read from the code:
+
+| Format | Shared | Who takes it, and when |
+|---|---|---|
+| OCI | a config or a layer, by the manifests of an image name | `oci-sweep`, hourly: no manifest of the name names it, one in the trash can included, and it is older than 24 h (R-OCI-019). The deletion of a manifest takes no layer |
+| Ollama | a config, a layer or a list's child, by the manifests of a model name | the deletion of the last model that names it, when none in the trash can does; otherwise nobody until this decision, now `ollama-sweep` by OCI's rule |
+| Hugging Face | nothing: each commit has items of its own, equal bytes are one stored object | the garbage collection, once no item holds the object. Xet and LFS uploads are sessions, which expire |
+| Conan | nothing: a recipe's or a binary's files belong to their revision | the deletion of the revision |
+| conda, Debian | nothing: one file per package; a pool file's suites are rows of the file | the deletion of the file |
+
+| Option | For | Against |
+|---|---|---|
+| (a) The purge of the last manifest that names a live layer takes the layer | At once, no task | A purge would reach a live file, which the contract forbids ([Q-STOR-760](../storage.md#q-stor-760--the-trash-is-the-deletion-a-purge-frees-what-an-operation-holds)) and the kit refuses; a push that heard "I have this layer" a moment ago has no grace; a layer of a push that broke off stays |
+| (b) A sweep by OCI's rule, on one frame with OCI's (chosen) | One rule for both registries, one grace, one set of locks; what any path leaves behind goes, not this one case | The layer goes up to an hour after the last purge |
+| (c) A model in the trash can holds no layer: the second deletion takes it | Smallest | The first model's restore is refused, although nothing it names was meant to go |
+
+**Choice:** (b). Why nothing a live manifest names can go:
+
+| What runs at the same moment | Why the layer stays, or the push fails whole |
+|---|---|
+| A push commits its manifest first | The sweep takes the name's package lock, as the push does, and asks the references again; then its removal waits for the rows the push holds `FOR SHARE`, and the hook asks once more |
+| The sweep comes first | The push waits, reads its layers again in its transaction and answers `MANIFEST_BLOB_UNKNOWN`; the next push uploads the layer |
+| A client heard of the layer with `HEAD` and has not pushed the manifest | The grace, for a layer younger than it ([H-4731](../../security/ollama-content.md#h-4731--a-layer-reused-after-the-grace-can-be-swept-before-its-manifest-arrives) for an older one) |
+| A restore from the trash can | The trash can keeps the rows, so the layer is named until the last purge |
+| A copy or a move into the name | The copied files are new, so the grace holds; the target's manifests name them |
+
+The grace is OCI's key `oci.unreferenced_blob_grace`: both answer the same question, how long a push may take between a layer and its
+manifest. No screen changes: the repository's package list never showed such a layer, and the tab **Files** shows it as what it is, a file
+under `_blobs`, until the sweep. Tests: `TestR_OLL_020_ALayerOnlyDeletedModelsSharedLeavesWithTheSweep` and the histories `swept*` of
+`TestR_OLL_020_APostRestoreServesEveryModelAsTheSourceDid` (`ollamalocal`).
+
+### Q-OLL-81 · A model in the trash can refuses no deletion into it, and keeps its rows to the last purge
+
+Status: **Decided by the development agent on 2026-12-22** (package SHARED-LAYER) — selected from the options below; it stands until the
+owner objects. **Built:** `refuse`, `dropRow` and `onPurged` of [hooks_remove.go](../../../internal/formats/ollama/hooks_remove.go); OCI's
+`stillHeld` and `removeRow` in its [hooks_remove.go](../../../internal/formats/oci/hooks_remove.go). R-OLL-005, R-OCI-007.
+
+Context: two faults around the rows of a model in the trash can. The deletion of the shared layer, or of the name's whole folder, was refused
+with 409 until a purge. And a model deleted twice lies in the trash can twice under one path: the purge of one deletion looked for a live
+item only and dropped the rows the other one needs. Its restore then brought back a model that is served and whose layers no manifest names,
+so a sweep takes them. OCI had the second fault, live with `oci-sweep` [V, unit tests of both formats before the change].
+
+| Option | For | Against |
+|---|---|---|
+| (a) OCI's rule for a deletion into the trash can (Q-OCI-340): only a live manifest refuses. A permanent removal is refused by one in the trash can too. The rows go with the last file, live or in the trash can, that holds the manifest (chosen) | A person can delete what they see; nothing a restore needs is lost, since the later deletion is kept longer than the earlier one | A restore can ask for another one first (Q-OLL-79) |
+| (b) Keep refusing | Nothing to build | "Restore or purge the other deletion first" for a layer that nobody uses |
+| (c) Rows per deletion | No question of the last one | Another key for both tables and every read |
+
+**Choice:** (a). A purge refuses nothing and takes no file besides, since the deletion put into the trash can all that went with it. Where the
+trash can is off, a deletion leaves the rows and the layers of a model whose earlier deletion lies there; the last purge and the sweep take
+them ([H-4732](#h-4732--with-the-trash-can-off-deleting-a-whole-name-can-cost-an-earlier-deletion-its-restore) is the exception). Tests:
+`TestR_OLL_005_APurgeLeavesTheRowsAnotherFileNeeds`, `TestR_OLL_005_ALayerATrashedModelNamesIsDeletedIntoTheTrashAlone`,
+`TestR_OLL_005_APermanentRemovalLeavesWhatADeletionInTheTrashNeeds`,
+`TestR_OCI_007_AManifestKeepsItsRowWhileAnotherDeletionHoldsIt` (unit).
+
 ## What this does not cover
 
-### H-4722 · A layer two deleted models shared stays stored
+### H-4732 · With the trash can off, deleting a whole name can cost an earlier deletion its restore
 
-Component: the removal of R-OLL-005 with the trash can on. Subject: the storage of a local repository, and a reader who knows the layer's
-digest. Two models of a name share a layer. The deletion of the first leaves the layer to the second; the deletion of the second leaves it
-too, because the first still counts as a holder while it lies in the trash can. A purge touches only what is in the trash can, so the layer
-stays live, readable by its digest under the name, and nothing removes it: Ollama has no sweep. **Live**, measured on 2026-12-22 (also a list's child, and
-also when both deletions are purged). What makes it real: a name whose tags share a GGUF or a licence, deleted one by one; the GGUF is the
-expensive case. The deletion of the layer or of the name's folder through `/files/` is refused with 409 `ollama_referenced` while one of the models
-lies in the trash can, and takes the layer once they are purged. After a restore the replay takes the layer with the second model. It closes when the
-purge of the last manifest that names a live blob takes it, or with a sweep as OCI's.
+Component: the removal of R-OLL-005 (Q-OLL-81). Subject: a model of a local repository that lies in the trash can from before an administrator
+switched the trash can off. Live. The model was pushed again and shares a layer with another live model, so the trash can does not hold that
+layer. A permanent deletion that takes the model's tag alone leaves the layer; one that names the folder of the whole name takes it, as it
+says. The restore of the earlier deletion is then refused with the missing file's name (Q-OLL-79); nothing broken is served. What makes it
+real: the trash can switched off within its retention, and a name pushed again and deleted whole in that time. Read from a unit test on the
+memory host, not from a running installation.
 
 ### H-3110 · A Quader at a private address needs a proxy for `ollama pull`
 

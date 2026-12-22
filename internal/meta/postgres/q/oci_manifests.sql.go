@@ -1074,41 +1074,6 @@ func (q *Queries) OCITagViews(ctx context.Context, versionIds []int64) ([]OCITag
 	return items, nil
 }
 
-const oCITrashedOnly = `-- name: OCITrashedOnly :many
-SELECT DISTINCT t.path::text AS path
-FROM items t
-WHERE t.repo_id = $1::bigint AND t.path = ANY($2::text[]) AND t.kind = 'file' AND t.trashed_at IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM items l WHERE l.repo_id = t.repo_id AND l.path = t.path AND l.kind = 'file' AND l.trashed_at IS NULL)
-ORDER BY 1
-`
-
-type OCITrashedOnlyParams struct {
-	RepoID int64
-	Paths  []string
-}
-
-// The paths among the given ones whose file is in the trash can and that hold no live file (Q-OCI-340): a manifest there refuses no
-// deletion. A path that holds no file at all is not listed, so a row whose item is missing still holds.
-func (q *Queries) OCITrashedOnly(ctx context.Context, arg OCITrashedOnlyParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, oCITrashedOnly, arg.RepoID, arg.Paths)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var path string
-		if err := rows.Scan(&path); err != nil {
-			return nil, err
-		}
-		items = append(items, path)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const oCIUndescribedManifests = `-- name: OCIUndescribedManifests :many
 SELECT i.id, m.repo_id, m.name::text AS name, m.digest
   FROM oci_manifests m

@@ -105,7 +105,7 @@ A download cut by a rollout or a killed pod goes on from its last stored part, w
 
 ## Deletions paused
 
-Garbage collection, the orphan sweep, the cleanup rules, the untagged image retention and the remote cache cleanup then delete nothing.
+Garbage collection, the orphan sweep, the cleanup rules and the tasks below then delete nothing.
 A restore onto existing blob stores, a point-in-time restore and
 `quader admin maintenance pause-deletions` pause them ([Backup and restore](backup-and-restore.md)). The page opens with a notice:
 since when, why, and after a restore how many objects the restored database does not reference.
@@ -122,15 +122,16 @@ figure of the page is in the management API: `/api/v1/storage/…`, `/api/v1/sys
 
 ## Unused content
 
-Three tasks give space back:
+Four tasks give space back:
 
 | Task | What it removes | When |
 |---|---|---|
 | `oci-sweep` | In a local OCI repository, an image no tag reaches any more, once it lost its tag **and** was last pulled by digest 90 days ago (the later counts), then the layers nothing references | hourly, at most 10,000 images a run |
+| `ollama-sweep` | In a local Ollama repository, a [layer no model names any more](../formats/ollama.md#delete-a-model) | hourly |
 | `maven-sweep` | In a local Maven repository with `maven.snapshotBuildSweep` on, a superseded snapshot build unread for `maven.snapshotBuildRetentionDays` | hourly |
 | `remote-cache-cleanup` | In a remote repository whose `remote.cache.unusedRetentionHours` is above 0, the cached files and documents no client used for that period; what the upstream dropped does not come back | daily, 03:00 UTC |
 
 The 90 days are `PUT /api/v1/settings/oci` (`untaggedManifestRetentionDays`), or `oci.untagged_manifest_retention` in the values, which
-then wins; a repository may set its own. **Run a sweep first as a dry run**:
-`POST /api/v1/system/tasks/<task>/run` with `{"dryRun": true}`; `manifestsUnreachable`, `manifestsMarked` and `manifestsRemoved`, or
-`buildsRemoved`, say what it would do. `oci-sweep`'s first run only marks what no tag reaches, so all of it is due 90 days later.
+wins; a repository may set its own. **Run a sweep first as a dry run**:
+`POST /api/v1/system/tasks/<task>/run` with `{"dryRun": true}`; `manifestsUnreachable`, `manifestsMarked`, `manifestsRemoved`,
+`buildsRemoved` or `removed` say what it would do. `oci-sweep`'s first run only marks what no tag reaches.

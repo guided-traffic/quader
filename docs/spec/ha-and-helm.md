@@ -3914,7 +3914,7 @@ ALTER TABLE system_state
   ADD COLUMN deletions_paused_reason text;
 ```
 
-- GC, the orphan sweep, retention runs and
+- GC, the orphan sweep, retention runs, the formats' sweeps (`oci-sweep`, `ollama-sweep`, `maven-sweep`) and
   remote-cache cleanup (R-STOR-045) MUST check the pause before every batch of deletions, and skip
   the batch while it is set. A paused collection or sweep run ends with `result.paused: true`; a
   paused retention run ends `stopped` with `error.code = deletions_paused`

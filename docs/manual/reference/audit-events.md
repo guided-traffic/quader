@@ -231,7 +231,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `ansible.version.deleted` | with the change | `job`, `name`, `sha256`, `stored`, `unit`, `version` |
 | `artifact.copied` | with the change | `sha256`, `shadowCheck`, `size`, `source`, `target` |
 | `artifact.delete_stopped` | after the request | `job`, `path`, `reason`, `removed` |
-| `artifact.deleted` | with the change | `job`, `operation`, `package`, `path`, `sha256`, `size`, `trashed`, `unit`, `version` |
+| `artifact.deleted` | with the change | `job`, `operation`, `package`, `path`, `reason`, `sha256`, `size`, `trashed`, `unit`, `version` |
 | `artifact.deployed` | with the change | `overwritten`, `package`, `path`, `properties`, `propertiesTruncated`, `sha256`, `size`, `unit`, `version` |
 | `artifact.downloaded` | after the request | `bastion`, `connection`, `delivery`, `encrypted`, `linkExpiresAt`, `origin`, `package`, `path`, `replica`, `sha256`, `size`, `unit`, `version` |
 | `artifact.moved` | with the change | `sha256`, `shadowCheck`, `size`, `source`, `target` |

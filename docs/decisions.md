@@ -17552,10 +17552,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-450 questions on [spec/architecture.md](spec/architecture.md).
+451 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 450 questions</summary>
+<summary>Q-ARCH: 451 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18009,6 +18009,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1541](spec/architecture.md#q-arch-1541--postgresql-is-never-pid-1-of-a-compose-files-container-and-a-test-says-that-its-connection-was-lost) | PostgreSQL is never PID 1 of a compose file's container, and a test says that its connection was lost | Decided by the development agent on 2026-12-22 | (a) `init: true` and a check without a shell | — |
 | [Q-ARCH-1542](spec/architecture.md#q-arch-1542--a-replay-says-of-a-removal-that-it-is-applied-or-already-in-effect-never-that-a-version-came-back) | A replay says of a removal that it is applied or already in effect, never that a version came back | Decided by the development agent on 2026-12-22 | (a) The outcome goes; the number's entry is `already in effect`, because the stored version has its number, and the files' entry says `applied` | — |
 | [Q-ARCH-1543](spec/architecture.md#q-arch-1543--post-restore-runs-every-fix-up-that-does-not-repair-the-export-the-full-index-builds-included) | post-restore runs every fix-up that does not repair the export, the full index builds included | Decided by the development agent on 2026-12-22 | (a) The full build of every index, in the first transaction, once per restore point | — |
+| [Q-ARCH-1545](spec/architecture.md#q-arch-1545--two-registries-sweeps-share-one-frame-and-the-audit-log-says-why-a-file-went) | Two registries' sweeps share one frame, and the audit log says why a file went | Decided by the development agent on 2026-12-22 | (a) A frame `internal/formatdata/layersweep`; a format gives two statements and its repositories; the removal carries a reason, `unreferenced`, which its cascade inherits | — |
 
 </details>
 
@@ -21658,10 +21659,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OLL
 
-46 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
+48 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
 
 <details>
-<summary>Q-OLL: 46 questions</summary>
+<summary>Q-OLL: 48 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21711,6 +21712,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-77](spec/formats/ollama.md#q-oll-77--a-models-files-follow-the-platforms-journal-and-a-push-is-journaled-by-its-tag) | A model's files follow the platform's journal, and a push is journaled by its tag | Decided by the development agent on 2026-12-22 | (a) The platform's journal; a push is journaled by its tag, or by the manifest pushed by its digest, and the replay finds the rest from the manifest rows | [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself), [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
 | [Q-OLL-78](spec/formats/ollama.md#q-oll-78--a-replayed-removal-is-refused-by-nothing-and-a-withheld-model-takes-its-layers-with-it) | A replayed removal is refused by nothing, and a withheld model takes its layers with it | Decided by the development agent on 2026-12-22 | (a) The replay's removal refuses nothing, takes what still names the file (a manifest's tags, the served manifests that name a blob) and the layers no served manifest names any more; a child the list leaves behind is taken only where the entry names it | — |
 | [Q-OLL-79](spec/formats/ollama.md#q-oll-79--a-restore-that-would-serve-a-model-without-a-file-it-names-is-refused) | A restore that would serve a model without a file it names is refused | Decided by the development agent on 2026-12-22 | (a) for a person; the replay does (c), because the journal says that the source served the model. | — |
+| [Q-OLL-80](spec/formats/ollama.md#q-oll-80--a-sweep-takes-the-layer-that-only-deleted-models-shared) | A sweep takes the layer that only deleted models shared | Decided by the development agent on 2026-12-22 | (b) A sweep by OCI's rule, on one frame with OCI's | — |
+| [Q-OLL-81](spec/formats/ollama.md#q-oll-81--a-model-in-the-trash-can-refuses-no-deletion-into-it-and-keeps-its-rows-to-the-last-purge) | A model in the trash can refuses no deletion into it, and keeps its rows to the last purge | Decided by the development agent on 2026-12-22 | (a) OCI's rule for a deletion into the trash can (Q-OCI-340): only a live manifest refuses. A permanent removal is refused by one in the trash can too. The rows go with the last file, live or in the trash can, that holds the manifest | — |
 
 </details>
 

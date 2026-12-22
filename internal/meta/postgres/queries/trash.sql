@@ -127,6 +127,15 @@ SELECT EXISTS (SELECT 1 FROM items i
                 WHERE i.trash_operation = sqlc.arg(operation)::text::uuid AND i.trashed_at IS NOT NULL
                   AND i.repo_id = sqlc.arg(repo_id)::bigint AND i.path = sqlc.arg(path)::text)::boolean;
 
+-- name: PathsOnlyInTrash :many
+-- The paths among the given ones whose file is in the trash can and that hold no live file: what a format asks of a manifest that names a
+-- shared file (formats/oci.md Q-OCI-340, formats/ollama.md Q-OLL-81). A path that holds no file at all is not listed.
+SELECT DISTINCT t.path::text AS path
+FROM items t
+WHERE t.repo_id = sqlc.arg(repo_id)::bigint AND t.path = ANY(sqlc.arg(paths)::text[]) AND t.kind = 'file' AND t.trashed_at IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM items l WHERE l.repo_id = t.repo_id AND l.path = t.path AND l.kind = 'file' AND l.trashed_at IS NULL)
+ORDER BY 1;
+
 -- name: PurgeTrashedItems :many
 -- Removes trashed items of one repository for good (the purge, a permanent removal); the statement trigger of 00002 queues their blobs
 -- for collection. Returns what was removed, with the operations they belonged to.

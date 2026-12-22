@@ -335,7 +335,7 @@ func (s *Store) TrashedOnly(ctx context.Context, tx meta.Tx, repoID int64, paths
 		return out, nil
 	}
 	err := s.read(ctx, tx, func(qs *q.Queries) error {
-		rs, err := qs.OCITrashedOnly(ctx, q.OCITrashedOnlyParams{RepoID: repoID, Paths: paths})
+		rs, err := qs.PathsOnlyInTrash(ctx, q.PathsOnlyInTrashParams{RepoID: repoID, Paths: paths})
 		for _, p := range rs {
 			out[p] = true
 		}

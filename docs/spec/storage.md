@@ -7248,8 +7248,8 @@ Regeln zu löschen … als Permanente Regel oder einmalige Regel … direkt zu l
 auf Kopfdruck oder Zeitpunkt die geplante Löschung durchzuführen", [the plan's decisions](../projektplan/decisions.md#2026-12-05--cleanup-rules-over-every-format-82), [ADR-332](../decisions.md#adr-332--cleanup-rules-one-engine-over-every-formats-versions)).
 A cleanup rule selects versions of packages (the files of a format without versions) by conditions, and deletes them or marks them
 for a scheduled deletion. It runs inside Quader's job framework and removes through the item store, so the formats' storage hooks,
-their journal entries and the deletion events behave exactly as for a person's delete; the file sweep beneath (`oci-sweep`, `gc`,
-`orphan-sweep`, R-STOR-024 to R-STOR-026) frees what no item references any more. The engine is
+their journal entries and the deletion events behave exactly as for a person's delete; the file sweep beneath (`oci-sweep`, `ollama-sweep`,
+`gc`, `orphan-sweep`, R-STOR-024 to R-STOR-026) frees what no item references any more. The engine is
 [internal/cleanup](../../internal/cleanup); the developer page is [docs/developer/cleanup.md](../developer/cleanup.md).
 
 ### R-STOR-037 · Cleanup rule model and lifecycle
@@ -13944,9 +13944,9 @@ their file was in the trash, and OCI kept a trashed manifest's tags live, whose 
 | (b) Cascade permanently on every reason | `Cascade` stays | A trashed manifest loses its tags for good; a restore brings back half |
 | (c) Cascade nothing on a trash (today) | Nothing to build | The companions stay served |
 
-**Choice:** (a). What a trashed item references stays until it leaves the trash: a format's own retention (OCI's sweeps of unreferenced
-blobs and untagged manifests, [formatdata/oci/sweep.go](../../internal/formatdata/oci/sweep.go)) counts a trashed item's references as
-live, so a restored manifest finds its blobs. **Rationale:** a restore
+**Choice:** (a). What a trashed item references stays until it leaves the trash: a format's own retention (the sweeps of the layers no
+manifest names, [layersweep](../../internal/formatdata/layersweep/layersweep.go) of OCI and Ollama, and OCI's of untagged manifests) counts a
+trashed item's references as live, so a restored manifest finds its blobs. **Rationale:** a restore
 is only worth having if it brings back a whole version. **Applied in the spec:** R-STOR-022; the gaps of Helm, Go and PyPI it named are
 closed.
 
@@ -14134,7 +14134,9 @@ OCI's and Ollama's rows and Maven's file row are keyed by the path or the digest
 | (c) A push or deploy of the path purges the trashed item first | One owner per path | Puts a purge on the push path |
 
 **Choice:** (a). The kit's purge fails a cascade that names a path holding a live item
-([formattest/store.go](../../internal/formats/formattest/store.go) `Purge`). **Applied in the spec:** R-STOR-023.
+([formattest/store.go](../../internal/formats/formattest/store.go) `Purge`). Since 2026-12-22 OCI and Ollama leave the rows as well while
+another deletion of the same path lies in the trash can, which a restore can bring back
+([Q-OLL-81](formats/ollama.md#q-oll-81--a-model-in-the-trash-can-refuses-no-deletion-into-it-and-keeps-its-rows-to-the-last-purge)). **Applied in the spec:** R-STOR-023.
 
 ### Q-STOR-751 · A copy into a format's repository takes only that format's items
 

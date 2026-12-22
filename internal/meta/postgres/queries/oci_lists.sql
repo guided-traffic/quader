@@ -58,22 +58,13 @@ ORDER BY digest;
 DELETE FROM oci_manifests
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND digest = sqlc.arg(digest)::bytea;
 
--- name: OCISweepRepositories :many
--- The local OCI repositories the sweep walks (R-OCI-019): a remote's cached blobs are cache entries and are never swept.
-SELECT r.id, p.key::text AS project_key, r.key::text AS repo_key
-FROM repositories r
-JOIN project p ON p.id = r.project_id
-WHERE r.format = 'oci' AND r.class = 'local'
-ORDER BY r.id;
-
 -- name: OCIUnreferencedBlobs :many
 -- The blob items of a repository that no manifest of their image name references and that are older than the cut-off, in path order
 -- after a cursor (R-OCI-019). A blob that an upload session of the name holds a digest for and that is not finished is not a
 -- candidate (the session is about to reference or has just committed it). name is the path without its last two segments.
 SELECT i.path::text AS path,
        left(i.parent_path, length(i.parent_path) - 7)::text AS name,
-       i.blob_sha256 AS digest,
-       i.created_at
+       i.blob_sha256 AS digest
 FROM items i
 WHERE i.repo_id = sqlc.arg(repo_id)::bigint
   AND i.kind = 'file' AND i.trashed_at IS NULL

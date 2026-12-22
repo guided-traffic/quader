@@ -79,3 +79,14 @@ A tag's page opens on the tab **Model** (**Models** for a model list): the param
 | **Files** | the manifest and each layer by its role, with its size |
 
 Both read only what the repository stored, never the upstream.
+
+## Delete a model
+
+Delete a tag on its page; the model goes with its last tag, to the [trash can](../use/trash-can.md).
+
+| A layer the model shares | What happens to it |
+|---|---|
+| with a model that stays | it stays |
+| with a model that lies in the trash can too | it stays until neither can be restored any more, then it is removed within the hour (a layer younger than a day waits until it is a day old). Until then it counts in the repository's size. To remove it at once, delete it below the model's folder `_blobs` in the repository's **More actions** › **Files** |
+
+A model whose layer you deleted that way comes back only after the layer: restore the layer first.

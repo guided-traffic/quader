@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	ollamadata "github.com/guided-traffic/quader/internal/formatdata/ollama"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/ollamaclient"
@@ -20,9 +21,9 @@ import (
 const second = "ollama-second"
 
 // history is one model name of the restore test: the steps before and after the restore point, and what a client sees at the end. p<X>:<tag>
-// pushes X by tag: the models A and B, or the list L with both as its blobs, as `ollama push` stores one (R-OLL-013); d<tag> deletes a
-// tag, x<X> a manifest; R restores what was deleted last from the trash can, U purges it; M and N move tag 1 to the other repository and
-// back.
+// pushes X by tag: the models A and B, or the lists L of both and K of A with their models as blobs, as `ollama push` stores one
+// (R-OLL-013); d<tag> deletes a tag, x<X> a manifest; R restores what was deleted last from the trash can, U purges it; M and N move tag 1
+// to the other repository and back; S runs the task ollama-sweep on the worker, with the name's files older than its grace.
 type history struct{ name, before, after, want string }
 
 // restoreEnv is the restore test's installation of its own: two local repositories, the administrator's token and the replica asked.
@@ -31,6 +32,8 @@ type restoreEnv struct {
 	st    *testenv.Stack
 	r     *testenv.Replica
 	admin string
+	// other is the repository the steps M and N move to and from.
+	other string
 }
 
 // TestR_OLL_020_APostRestoreServesEveryModelAsTheSourceDid: `quader admin post-restore` replays the journal into the database of a restore
@@ -38,8 +41,9 @@ type restoreEnv struct {
 // every blob a served manifest names; what only a model names that is not served answers 404. A tag deleted after the backup is gone, one
 // restored from the trash can, pushed again or moved back is served, also where the backup held it in the trash can and with the
 // trash can off, a tag names what it was pushed to last, and a list's child that got a tag of its own keeps its files when its list goes
-// (Q-ARCH-1539). The restore point is a copy of the installation's database, the command the binary, the view a replica's on the copy.
-// One installation, 13 model names of a few hundred bytes per file.
+// (Q-ARCH-1539). A layer only deleted models shared, which the task ollama-sweep took at the source, does not come back, and a model
+// pushed again after the sweep keeps it (Q-OLL-80). The restore point is a copy of the installation's database, the command the binary, the
+// view a replica's on the copy. One installation, 16 model names of a few hundred bytes per file.
 func TestR_OLL_020_APostRestoreServesEveryModelAsTheSourceDid(t *testing.T) {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "ollamarestore", Env: []string{
 		"QUADER_BACKUP_REVOCATION_JOURNAL_SHIP_INTERVAL=1s", "QUADER_JOBS_POLL_INTERVAL=200ms",
@@ -48,7 +52,7 @@ func TestR_OLL_020_APostRestoreServesEveryModelAsTheSourceDid(t *testing.T) {
 	st.RepositoryIn(project, second, "local", "ollama", "")
 	ops := st.User("ops")
 	st.Bind("admin", ops)
-	e := &restoreEnv{t: t, st: st, admin: st.Token(ops, scope.Scope{Inherit: true, Admin: true})}
+	e := &restoreEnv{t: t, st: st, admin: st.Token(ops, scope.Scope{Inherit: true, Admin: true}), other: second}
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "web"})
 	worker := st.Start(t, testenv.ReplicaOptions{Name: "worker-1", Role: "worker"})
 	names := []history{
@@ -64,6 +68,9 @@ func TestR_OLL_020_APostRestoreServesEveryModelAsTheSourceDid(t *testing.T) {
 		{"child-kept", "pL:1", "pA:2 d1", "2=A A"},
 		{"child-from-trash", "pL:1 d1", "pA:2", "2=A A"},
 		{"moved-back", "pL:1", "M N", "1=L A B L"},
+		{"swept", "pA:1 pB:2", "d1 d2 U U S", ""},
+		{"swept-from-trash", "pA:1 pB:2 d1 d2", "U U S", ""},
+		{"swept-then-pushed", "pA:1 pB:2", "d1 d2 U U S pA:1", "1=A A"},
 	}
 	noTrash := history{"without-trash", "pA:1 pB:2 pA:3", "xA pB:1 pA:3", "1=B 2=B 3=A A B"}
 	all := append(slices.Clone(names), noTrash)
@@ -78,8 +85,20 @@ func TestR_OLL_020_APostRestoreServesEveryModelAsTheSourceDid(t *testing.T) {
 	}
 	st.Exec(`UPDATE storage_settings SET trash_enabled = false, version = version + 1 WHERE id = 1`)
 	e.steps(noTrash.name, noTrash.after)
+	swept := func(where string) {
+		t.Helper()
+		for _, name := range []string{"swept", "swept-from-trash"} {
+			if got := e.shared(name); got != http.StatusNotFound {
+				t.Errorf("%s: %s serves the layer only deleted models shared: %d", where, name, got)
+			}
+		}
+	}
 	if got := e.shown(all); !slices.Equal(got, want) {
 		t.Fatalf("the source shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	swept("the source")
+	if n := testenv.MetricValue(worker.Metrics(t), "quader_ollama_sweep_blobs_removed_total"); n != 3 {
+		t.Errorf("quader_ollama_sweep_blobs_removed_total = %v, want the shared layer of 3 names", n)
 	}
 	out := st.PostRestore(t, database, at)
 	for _, r := range []*testenv.Replica{e.r, worker} {
@@ -91,6 +110,13 @@ func TestR_OLL_020_APostRestoreServesEveryModelAsTheSourceDid(t *testing.T) {
 	if got := e.shown(all); !slices.Equal(got, want) {
 		t.Errorf("the restored installation shows\n%s\nwant\n%s\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"), out)
 	}
+	swept("the restored installation")
+}
+
+// shared is the status of the layer both models of a name share.
+func (e *restoreEnv) shared(name string) int {
+	e.t.Helper()
+	return e.v2(http.MethodGet, "m/"+name, "blobs/"+sha(storedOf("m/" + name)["A"].files[3]), "", "").Status
 }
 
 // stored is a manifest of the restore test with its media type and the files it names: a model's config, GGUF and template of its own and
@@ -120,6 +146,8 @@ func storedOf(name string) map[string]stored {
 	}
 	out["L"] = stored{mediaType: ollamaclient.MediaList, children: []string{"A", "B"}, body: fmt.Sprintf(`{"schemaVersion":2,"mediaType":%q,"manifests":[%s,%s]}`,
 		ollamaclient.MediaList, child("A", "llamacpp"), child("B", "mlx"))}
+	out["K"] = stored{mediaType: ollamaclient.MediaList, children: []string{"A"}, body: fmt.Sprintf(`{"schemaVersion":2,"mediaType":%q,"manifests":[%s]}`,
+		ollamaclient.MediaList, child("A", "llamacpp"))}
 	return out
 }
 
@@ -188,9 +216,16 @@ func (e *restoreEnv) steps(name, steps string) {
 		case 'U':
 			ok(s, e.st.Do(e.r, http.MethodDelete, "/api/v1/trash-can/items?operationId="+operation(), e.admin, nil))
 		case 'M':
-			move(s, private, second)
+			move(s, private, e.other)
 		case 'N':
-			move(s, second, private)
+			move(s, e.other, private)
+		case 'S':
+			e.st.Exec(`UPDATE items SET created_at = now() - interval '48 hours' WHERE path LIKE $1`, name+"/_blobs/%")
+			a := e.st.Do(e.r, http.MethodPost, "/api/v1/system/tasks/"+ollamadata.SweepJobKind+"/run", e.admin, nil)
+			ok(s, a)
+			job, _ := a.JSON(e.t)["job"].(map[string]any)
+			id, _ := job["id"].(string)
+			e.st.WaitJob(e.t, id)
 		}
 	}
 }

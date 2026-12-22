@@ -73,6 +73,16 @@ func (t *twin) ExistingItems(ctx context.Context, _ formats.Tx, _ int64, paths [
 	return out, nil
 }
 
+func (t *twin) TrashedOnly(_ context.Context, _ formats.Tx, _ int64, paths []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	for _, p := range paths {
+		if t.host != nil && t.host.Trashed(p) {
+			out[p] = true
+		}
+	}
+	return out, nil
+}
+
 func (t *twin) PutManifest(_ context.Context, _ formats.Tx, in rows.ManifestInput) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()

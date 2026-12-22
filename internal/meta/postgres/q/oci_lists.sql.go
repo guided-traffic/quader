@@ -7,8 +7,6 @@ package q
 
 import (
 	"context"
-
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const oCIBlobStillUnreferenced = `-- name: OCIBlobStillUnreferenced :one
@@ -200,41 +198,6 @@ func (q *Queries) OCISubjectManifests(ctx context.Context, arg OCISubjectManifes
 	return items, nil
 }
 
-const oCISweepRepositories = `-- name: OCISweepRepositories :many
-SELECT r.id, p.key::text AS project_key, r.key::text AS repo_key
-FROM repositories r
-JOIN project p ON p.id = r.project_id
-WHERE r.format = 'oci' AND r.class = 'local'
-ORDER BY r.id
-`
-
-type OCISweepRepositoriesRow struct {
-	ID         int64
-	ProjectKey string
-	RepoKey    string
-}
-
-// The local OCI repositories the sweep walks (R-OCI-019): a remote's cached blobs are cache entries and are never swept.
-func (q *Queries) OCISweepRepositories(ctx context.Context) ([]OCISweepRepositoriesRow, error) {
-	rows, err := q.db.Query(ctx, oCISweepRepositories)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []OCISweepRepositoriesRow{}
-	for rows.Next() {
-		var i OCISweepRepositoriesRow
-		if err := rows.Scan(&i.ID, &i.ProjectKey, &i.RepoKey); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const oCITagPage = `-- name: OCITagPage :many
 
 SELECT i.path
@@ -368,8 +331,7 @@ func (q *Queries) OCITagsPointingAt(ctx context.Context, arg OCITagsPointingAtPa
 const oCIUnreferencedBlobs = `-- name: OCIUnreferencedBlobs :many
 SELECT i.path::text AS path,
        left(i.parent_path, length(i.parent_path) - 7)::text AS name,
-       i.blob_sha256 AS digest,
-       i.created_at
+       i.blob_sha256 AS digest
 FROM items i
 WHERE i.repo_id = $1::bigint
   AND i.kind = 'file' AND i.trashed_at IS NULL
@@ -394,10 +356,9 @@ type OCIUnreferencedBlobsParams struct {
 }
 
 type OCIUnreferencedBlobsRow struct {
-	Path      string
-	Name      string
-	Digest    []byte
-	CreatedAt pgtype.Timestamptz
+	Path   string
+	Name   string
+	Digest []byte
 }
 
 // The blob items of a repository that no manifest of their image name references and that are older than the cut-off, in path order
@@ -417,12 +378,7 @@ func (q *Queries) OCIUnreferencedBlobs(ctx context.Context, arg OCIUnreferencedB
 	items := []OCIUnreferencedBlobsRow{}
 	for rows.Next() {
 		var i OCIUnreferencedBlobsRow
-		if err := rows.Scan(
-			&i.Path,
-			&i.Name,
-			&i.Digest,
-			&i.CreatedAt,
-		); err != nil {
+		if err := rows.Scan(&i.Path, &i.Name, &i.Digest); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

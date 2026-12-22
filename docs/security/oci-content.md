@@ -38,6 +38,9 @@ perspective.
 
 ## The sweep of untagged manifests and unreferenced blobs
 
+The blob phase runs on the frame [layersweep](../../internal/formatdata/layersweep/layersweep.go), which the sweep of Ollama's layers shares
+([ollama-content.md](ollama-content.md#the-sweep-of-layers-no-model-names)). While deletions are paused neither phase removes anything (R-HA-025).
+
 - The job `oci-sweep` runs hourly on a `worker` replica, exclusive, in the queue `maintenance`. It reads the manifests and blob items of
   local OCI repositories only; a remote's manifests and blobs are cache entries and are never candidates (D11).
 - Its first phase removes a manifest no tag reaches once it was unreachable and not pulled by digest for the window (90 days unless the

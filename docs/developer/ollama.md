@@ -140,10 +140,20 @@ A remote member fills only where the endpoint has `cache_fill: true` (R-EP-019);
 
 `LockRemoval` locks the package before the items go. A removed tag removes its version and, when no other tag names it, the manifest
 item; the manifest's removal drops its row unless a kept list names it as a child, and cascades to the blobs and children no other
-manifest of the name names. A blob that a kept manifest names is refused with 409 `DENIED`. A removal into the trash cascades as a delete
-does and keeps every row; a manifest an earlier step of the same chain of cascades took counts as removed (`withRemoved`
-of [hooks_remove.go](../../internal/formats/ollama/hooks_remove.go)). The purge drops the rows and leaves the manifests and
-blobs whose path holds a live item again (`livedAgain`).
+manifest of the name names. A blob that a live manifest names is refused with 409 `DENIED` (`refuse`). A removal into the trash cascades as a
+delete does and keeps every row; a manifest an earlier step of the same chain of cascades took counts as removed (`withRemoved`
+of [hooks_remove.go](../../internal/formats/ollama/hooks_remove.go)).
+
+| A manifest in the trash can | Code |
+|---|---|
+| counts for a cascade: a layer it names stays live | `holders` |
+| refuses no deletion into the trash can, and every permanent one ([Q-OLL-81](../spec/formats/ollama.md#q-oll-81--a-model-in-the-trash-can-refuses-no-deletion-into-it-and-keeps-its-rows-to-the-last-purge)) | `refuse` |
+| keeps its row until the last file that holds it is purged: its own item or a list's child, live or of any deletion | `onPurged`, `dropRow`, `manifestFiles` |
+
+**What nobody names any more** goes with the task `ollama-sweep` ([sweep.go](../../internal/formatdata/ollama/sweep.go), Q-OLL-80): the
+statements `OllamaSweepRepositories`, `OllamaUnnamedBlobs` and `OllamaBlobStillUnnamed` of
+[ollama.sql](../../internal/meta/postgres/queries/ollama.sql) under the frame [layersweep](../../internal/formatdata/layersweep/layersweep.go),
+wired by `startOllamaSweep` ([wire_formats.go](../../internal/app/wire_formats.go)). The rest is [OCI's](oci.md), which runs on the same frame.
 
 Every manifest that leaves its name writes `ollama.manifest.deleted` (`recordDeleted`), an audit event without a journal entry.
 
@@ -165,7 +175,7 @@ a change here asks for both.
 |---|---|---|
 | `TestR_OLL_002_*`, `TestR_OLL_004_*`, `FuzzR_OLL_004_Parse` | unit | the grammar's table; two recorded manifests of 860 B and about 600 B |
 | `TestR_OLL_003_Conformance`, `FuzzR_ARCH_028_Match` | kit on the memory host | the fixture's examples |
-| `TestR_OLL_005_*`, `TestR_OLL_008_*`, `TestR_OLL_009_*`, `TestR_OLL_020_*` | unit on the kit's memory host ([mem_test.go](../../internal/formats/ollama/mem_test.go)) | blobs of a few bytes |
+| `TestR_OLL_005_*`, `TestR_OLL_008_*`, `TestR_OLL_009_*`, `TestR_OLL_020_*` | unit on the kit's memory host ([mem_test.go](../../internal/formats/ollama/mem_test.go)); what the trash can holds in [trash_test.go](../../internal/formats/ollama/trash_test.go) | blobs of a few bytes |
 | `TestR_OLL_011_TheSignedTokenRequest`, `TestR_OLL_012_TheTypeOfAFetchedManifest`, `TestR_OLL_016_TheLookupOfAName`, `TestR_REPO_065_WhatAProbeOfOllamaIs` | unit, the remote's twin in [mem_remote_test.go](../../internal/formats/ollama/mem_remote_test.go) | recorded manifests of `test/ollamastub` |
 | `TestR_OLL_016_ATagsPagesRowTellsItsFacts`, `TestR_OLL_016_ALookupSaysTheSizeAndTheFormatsOfEachTag`, `TestR_OLL_016_TheFormatOfAModel` | unit ([facts_test.go](../../internal/formats/ollama/facts_test.go)), under 0.01 s each | the tags pages of muse-glimmer-1.5, gpt-oss and x/z-image-turbo recorded on 2026-12-20, cut to 2 to 4 KB; models of some bytes made at run time |
 | `TestR_OLL_016_ATagsPageListsTheModelsOwnTags`, `TestR_OLL_016_ALookupByNameReadsTheTagsOllamaComLists`, `TestR_OLL_016_ACloudModelIsReadFromItsConfig`, `TestR_OLL_018_ACloudModelsPageNamesWhereItRunsAndNoSize` | unit ([library_test.go](../../internal/formats/ollama/library_test.go), [view_model_test.go](../../internal/formats/ollama/view_model_test.go)) | ollama.com's tags pages of glm-5.4 and llama3.2 trimmed to 2 and 6 KB, glm-5.4:cloud's manifest and config, recorded on 2026-12-18 ([testdata](../../internal/formats/ollama/testdata)) |
@@ -187,9 +197,10 @@ a change here asks for both.
 | the subtest R-OLL-016 of `TestR_OLL_018_ARemotesFetchedTagsAreVersionsWithTheModelPage` | integration `ollamaremote` ([versions_test.go](../../test/integration/ollamaremote/versions_test.go)): `ollama_listed_tags` keeps a model's tags, holds 1,000 models a repository, replaces and forgets a row (Q-OLL-76) | 1,001 rows of one tag each, written by one statement |
 | `TestR_REPO_048_AStoredTagOfAnOllamaRemoteIsItsStoredDocument` | unit ([virtual_remotes_folder_test.go](../../internal/formathost/virtual_remotes_folder_test.go)): the virtual engine's seam reads a stored tag as the stored `<name>/_tags` (Q-OLL-63), and asks no upstream | paths only |
 | `TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository` | integration `ollamavirtual`, one replica, `test/ollamastub` in process, the client of [test/ollamaclient](../../test/ollamaclient/client.go) | a model of 1 KiB, two of 256 B, the stub's model of 128 B |
-| `TestR_OLL_020_APostRestoreServesEveryModelAsTheSourceDid` | integration `ollamalocal`, an installation of its own: `quader admin post-restore` on a copy of the database (`testenv.RestorePoint`), the client's view before and after | 13 model names, files of a few hundred bytes |
+| `TestR_OLL_020_APostRestoreServesEveryModelAsTheSourceDid` | integration `ollamalocal`, an installation of its own: `quader admin post-restore` on a copy of the database (`testenv.RestorePoint`), the client's view before and after | 16 model names, files of a few hundred bytes |
+| `TestR_OLL_020_ALayerOnlyDeletedModelsSharedLeavesWithTheSweep` | integration `ollamalocal`, on the shared installation ([sweep_test.go](../../test/integration/ollamalocal/sweep_test.go)): the sweep's statements, and its locks against a push in the middle of it | models of four files of a few hundred bytes; 4.4 s |
 | `TestR_OLL_021_OllamaClient`, `TestR_OLL_021_PullPushPull` | e2e, set `ollama` ([ollama_test.go](../../test/e2e/ollama_test.go)): the real `ollama serve` of the pinned release behind the test upstream's CONNECT proxy, a remote, a local and a virtual repository on bound hosts ([e2e.md](e2e.md#the-ollama-tests)) | the stub's `library/smollm2:135m`: a GGUF of 128 B, four text layers and a config |
 
-The package runs in about 0.4 s, the area `ollamaremote` in about 9 to 16 s, the area `ollamalocal` in about 19 s (shard A), 11.5 s of it the restore; its tests
+The package runs in about 0.4 s, the area `ollamaremote` in about 9 to 16 s, the area `ollamalocal` in about 26 s (shard A; 19 s measured before the sweep, whose tests add 7 s); its tests
 of the bound host share one installation ([shared_test.go](../../test/integration/ollamalocal/shared_test.go)), each with names of its own.
 The e2e set takes about 5 s (the whole step with the stub and the pod 34 to 38 s), its leg `e2e (ollama)` about 9 minutes in CI.

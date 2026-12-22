@@ -1,4 +1,4 @@
-# Ollama models: removal and restore
+# Ollama models: removal, the sweep and restore
 
 What a restore does about a model of a local Ollama repository that was deleted after the backup, possibly because it was
 malicious ([formats/ollama.md](../spec/formats/ollama.md) R-OLL-020). The rules of a removal itself are R-OLL-005's; the journal as
@@ -33,9 +33,25 @@ flowchart LR
   ([Q-OLL-79](../spec/formats/ollama.md#q-oll-79--a-restore-that-would-serve-a-model-without-a-file-it-names-is-refused)).
 - The replay writes no byte: a tag's file and a manifest stored from a list's child are linked to bytes the name already holds.
 
+- What the sweep below removed is journaled too, so a restore does not bring it back.
+
+## The sweep of layers no model names
+
+The job `ollama-sweep` runs hourly on a `worker` replica ([sweep.go](../../internal/formatdata/ollama/sweep.go), Q-OLL-80) with OCI's rule and
+[OCI's frame](oci-content.md#the-sweep-of-untagged-manifests-and-unreferenced-blobs), in local repositories alone.
+
+- A candidate is older than `oci.unreferenced_blob_grace`, is named by no manifest of its model name, one in the trash can included, and is not
+  the digest of an unfinished upload session of the name. It is asked again under the name's lock, and the storage hook refuses it once more.
+- **Until the sweep the layer of a deleted model that another deleted model shared is readable by its digest** for who may read the repository:
+  while a deletion that names it lies in the trash can, and up to an hour after the last purge. To end that at once, delete the layer or the
+  name's folder on the tab **Files**; a model in the trash can does not refuse it (Q-OLL-81).
+- The audit log names each file (`artifact.deleted`, `reason: unreferenced`, the system actor `removal`).
+- While deletions are paused, for instance after a restore, it removes nothing (R-HA-025).
+
 ## What this does not cover
 
-- [H-4722](../spec/formats/ollama.md#h-4722--a-layer-two-deleted-models-shared-stays-stored): a layer two deleted models shared stays stored and readable by its digest; a restore's replay takes it.
+- [H-4732](../spec/formats/ollama.md#h-4732--with-the-trash-can-off-deleting-a-whole-name-can-cost-an-earlier-deletion-its-restore): with the
+  trash can off, the deletion of a whole name can cost an earlier deletion its restore.
 
 ### H-3203 · A forged journal entry withholds a model until an administrator acts
 
@@ -43,6 +59,14 @@ The journal bucket is outside Quader's own trust: whoever can write an object in
 restored database holds, and the replay moves them to the trash can. This costs availability of that model (404 on every route) until an
 administrator restores it, within the trash can's retention; nothing is deleted and no other bytes are served. **Dormant until a restore
 runs with a journal that somebody else wrote to.** The replay's output lists every entry.
+
+### H-4731 · A layer reused after the grace can be swept before its manifest arrives
+
+As [H-643](oci-content.md#h-643--a-blob-reused-after-the-grace-can-be-swept-before-its-manifest-arrives) of OCI images, by the same rule: the
+grace counts from the creation of the file. `ollama push` asks with `HEAD` for a layer that no model names and that is older than the grace,
+hears yes and skips the upload; a sweep in the moment before the manifest takes the layer. The push answers `MANIFEST_BLOB_UNKNOWN`, stores
+nothing, and the next one uploads the layer. **Live today**, for seconds around minute 45 of an hour. What makes it real: a model pushed
+again more than a day after a push that broke off, or after its last deletion was purged.
 
 ### H-4723 · A forged journal entry can point a tag at another stored model of its name
 
