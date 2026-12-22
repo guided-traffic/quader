@@ -586,7 +586,7 @@ rebuild, `TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`.
   to the trash can with its last live file. A purge deletes the item, and its row goes with it by the item's foreign key; the root is
   marked again.
 - A restore from the trash can puts it back at its path, refused with `409` `rpm_nevra_exists` while another path of the root holds its
-  `<NEVRA>`.
+  `<NEVRA>`; where the whole version was published again, the platform skips the files before that with `version_republished` (R-STOR-023).
 
 Acceptance criteria:
 
