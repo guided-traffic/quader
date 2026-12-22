@@ -197,9 +197,12 @@ func keep(files []rows.File, allowed []bool) []rows.File {
 	return out
 }
 
+// codeNotAcceptable starts the line of the 406 (Q-PYPI-19): no problem of the management API, so not in the registry.
+const codeNotAcceptable = "not_acceptable"
+
 // notAcceptable answers a page request that accepts neither form with 406 in the format's one line (Q-PYPI-19).
 func notAcceptable(w http.ResponseWriter, rq *formats.Request) error {
-	body := "not_acceptable: The pages of the index are " + index.MediaJSON + ", " + index.MediaHTML + " and text/html; the request's " +
+	body := codeNotAcceptable + ": The pages of the index are " + index.MediaJSON + ", " + index.MediaHTML + " and text/html; the request's " +
 		"Accept names none of them."
 	h := w.Header()
 	h.Set("Vary", "Accept")

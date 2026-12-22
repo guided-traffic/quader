@@ -20,7 +20,7 @@ import (
 var errPackageExists = errors.New("huggingface: the package exists")
 
 // codePackageExists is the code of the restore of a model or a dataset whose ID was created again since (Q-HF-80).
-const codePackageExists = "package_exists"
+const codePackageExists = errs.CodePackageExists
 
 // firstSummary is the summary of a model's first commit, as the Hub names it.
 const firstSummary = "initial commit"

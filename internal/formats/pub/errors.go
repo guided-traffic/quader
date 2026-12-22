@@ -216,9 +216,12 @@ func acceptsVersion2(accept string) (ok bool, asked string) {
 	return other == "", other
 }
 
+// codeNotAcceptable is the code of the 406 in pub's error body: no problem of the management API, so not in the registry.
+const codeNotAcceptable = "not_acceptable"
+
 // notAcceptable writes the 406 of a request for another version of the API (R-PUB-005, Q-PUB-3), in the body the client prints.
 func notAcceptable(w http.ResponseWriter, rq *formats.Request, asked string) {
-	body := jsonError("not_acceptable", "This repository speaks version 2 of pub's repository API ("+mediaAPI+"); the request asked for "+
+	body := jsonError(codeNotAcceptable, "This repository speaks version 2 of pub's repository API ("+mediaAPI+"); the request asked for "+
 		asked+". Use a Dart SDK of 2.15 or later.")
 	h := w.Header()
 	h.Set("Content-Type", mediaAPI)

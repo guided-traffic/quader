@@ -7,14 +7,11 @@ import (
 	"time"
 )
 
-// CodeInvalidSchedule is the error code of a rejected schedule (R-STOR-025);
-// the API answers 422 with it and the configuration loader names the key.
-const CodeInvalidSchedule = "invalid_schedule"
-
 // scheduleDialect is the sentence every rejection ends with.
 const scheduleDialect = "schedules are five fields in UTC (minute hour day-of-month month day-of-week), day of week 0-6 with Sunday = 0, or one of @yearly @annually @monthly @weekly @daily @midnight @hourly"
 
-// ScheduleError is a rejected cron expression.
+// ScheduleError is a rejected cron expression. The configuration loader names the key; the API refuses a schedule with the reason
+// cron (R-STOR-025).
 type ScheduleError struct {
 	Expr   string
 	Reason string
@@ -23,9 +20,6 @@ type ScheduleError struct {
 func (e *ScheduleError) Error() string {
 	return fmt.Sprintf("invalid schedule %q: %s; %s", e.Expr, e.Reason, scheduleDialect)
 }
-
-// Code is [CodeInvalidSchedule].
-func (e *ScheduleError) Code() string { return CodeInvalidSchedule }
 
 // Schedule is a parsed five-field cron expression, evaluated in UTC. It is the
 // only cron parser in quader (Q-STOR-4, Q-OPS-7): maintenance tasks, retention

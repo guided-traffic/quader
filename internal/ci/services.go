@@ -80,7 +80,7 @@ type SnippetRequest struct {
 //
 // Errors are *errs.Error: 404 not_found, 409 already_exists, 409 issuer_managed_by_configuration,
 // 409 has mappings (delete without cascade), 412 precondition_failed, 422 with the `code` of
-// R-CI-002 (pin_claim_not_immutable, public_issuer_required, kind_not_available,
+// R-CI-002 (pin_claim_not_immutable, public_issuer_required,
 // discovery_unreachable, issuer_mismatch, no_usable_keys, algorithms_not_offered), 502 for an
 // unreachable issuer on a forced refresh.
 type Issuers interface {

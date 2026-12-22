@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>131 codes</summary>
+<summary>130 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -21,7 +21,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `bastion_interface_mismatch` | **Bastion interface mismatch.** The request names another version of the Bastion interface than this installation speaks, or none; the member interfaceVersion is this installation's. Upgrade the Bastion or the installation so that they speak the same version. |
 | `batch_too_large` | **Batch too large.** A batch operation names more repositories than repositories.batch\_limit. |
 | `browse_provider_invalid` | **Pipeline picker of another CI system.** browse\_provider names a connection of ci.providers of the issuer's own CI system: a GitLab issuer a gitlab connection, a GitHub issuer a github one, a Bitbucket issuer a bitbucket one, a Forgejo recipe a forgejo one; a CI system without a picker names none. |
-| `browser_mismatch` | **Browser mismatch.** The login callback arrived in a browser other than the one that started the login. Start the login again in one browser. |
 | `cargo_invalid_crate` | **Invalid .crate.** The .crate is not one Quader reads: not a gzip-compressed tar, an entry outside the folder \<name\>-\<version\>/, a link, more than 10,000 entries, an entry or the whole beyond its bound, or no Cargo.toml of at most 1 MiB that TOML reads. The detail names the entry and the rule. Nothing was stored. |
 | `cargo_invalid_name` | **Invalid crate name.** A crate name has ASCII letters, digits, - and \_ only, starts with a letter, has at most 64 characters and is no reserved name of Windows (con, prn, aux, nul, com1 to com9, lpt1 to lpt9). The detail names the rule. Nothing was stored. |
 | `cargo_invalid_publish` | **Invalid crate publish.** The body of a publish is not one Quader reads: its two 32-bit little-endian lengths do not add up to the body, the JSON is larger than 2 MiB, or the JSON is not Cargo's publish metadata. The detail names the first. Nothing was stored. |
@@ -60,13 +59,13 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `every_job_read_only` | **Every job reads only.** An every-job mapping grants read and nothing else, inline, through its policies or through its groups. |
 | `every_job_tier_only` | **Every job only in its own mapping.** The condition {"everyJob": true} is the whole condition of an issuer's every-job mapping and stands nowhere else; that mapping has no other condition. |
 | `exceeds_ceiling` | **Exceeds the configured ceiling.** A runtime value must not exceed the ceiling set in the Helm configuration. |
-| `flow_expired` | **Login expired.** The login flow is unknown, used or older than ten minutes. Start the login again. |
 | `groups_not_allowed_in_project` | **Groups not allowed in a project mapping.** A project Owner's mapping grants through the project's own policies and inline grants over its repositories; groups are global grants. |
 | `hex_upstream_key_required` | **Hex upstream key required.** A Hex remote reads only what a key of its upstream signed. Set hex.upstreamPublicKey to the upstream's public key as PEM, the file it serves at public\_key, or hex.upstreamRootKeys for an upstream that signs with key lists. A create from the preset's URL has hex.pm's root keys. |
 | `invalid_audit_range` | **Invalid audit range.** The time range of the audit query or export is missing, ends before it starts, or exceeds the 400 days an export may cover. Send from and to as RFC 3339 times, with to after from. |
 | `invalid_chart` | **Invalid chart.** The archive is not a chart Quader stores: not a gzip-compressed tar with one top directory, no Chart.yaml at the chart's root, an entry beyond its bound or outside the archive, a Chart.yaml or requirements.yaml that Helm's validation refuses, or a file name other than \<name\>-\<version\>.tgz of its Chart.yaml. The detail names the file and the field. Nothing was stored. |
 | `invalid_cursor` | **Invalid cursor.** The cursor was not issued by this server, is of an unsupported version, or was issued for other filters or another sort order. Restart the traversal without a cursor. |
 | `invalid_distribution` | **Invalid distribution.** The archive is not one Quader reads: not a valid zip or gzip-compressed tar, an entry beyond its bound or outside the archive, no metadata file or two at the top, or a metadata file without its Name, Version or Metadata-Version. The detail names the first. Nothing was stored. |
+| `invalid_figure` | **Invalid figure.** A figure of a rule or a profile is not a whole number of at least 1, or empty for unlimited; a burst needs its rate and is at least the rate. |
 | `invalid_filename` | **Invalid distribution file name.** The file name is not a wheel's ({name}-{version}(-{build})?-{python}-{abi}-{platform}.whl) nor a source distribution's ({name}-{version}.tar.gz or .zip), is longer than 255 bytes, or names another project or version than the upload's form or the file's own metadata. Nothing was stored. |
 | `invalid_header` | **Invalid header.** A Quader request header has an invalid value; the detail names the header. |
 | `invalid_module` | **Invalid module.** The module path, the version, the zip or its go.mod is not one the go command takes: a path or a version it refuses or that is not canonical, a file outside \<module\>@\<version\>/, two names equal under case folding, a link, a file beyond its bound, or a go.mod that does not name the module. The detail names the file and the rule. Nothing was stored. |
@@ -74,12 +73,12 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `invalid_pattern` | **Invalid pattern or selector.** A package-name pattern, path pattern or repository selector has invalid syntax or exceeds the limits of R-AUTHZ-005. |
 | `invalid_pom` | **Invalid POM.** The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored. |
 | `invalid_provenance` | **Invalid provenance file.** The provenance file is not one Helm verifies: not an OpenPGP cleartext-signed message within 64 KiB, no chart name and version in its signed text, or a files entry that does not name the stored archive's SHA-256. Nothing was stored. |
-| `invalid_schedule` | **Invalid schedule.** The schedule is not an expression of five fields in UTC (minute, hour, day of month, month, day of week 0-6 or SUN-SAT); seconds, `?` and `7` are not accepted. |
 | `invalid_scope` | **Invalid scope.** The token scope has an unknown field or action, an unknown endpoint, or exceeds the size limits. |
 | `invalid_ttl` | **Invalid lifetime.** Give ttlSeconds (at least 60, or 0 for a non-expiring service-account token) or expiresAt, not both, and at least 60 seconds ahead. |
+| `invalid_who` | **Invalid caller of a rule.** The rule names a caller that a rule of this place cannot name. |
 | `issuer_mismatch` | **Issuer mismatch.** The issuer value of the discovery document is not exactly the configured issuer, or the ci\_issuer of an exchange names another issuer than the token's iss. |
 | `issuer_not_available` | **Issuer not available to projects.** A project's mapping can be created or changed only on a CI issuer that an administrator made available to projects. |
-| `kind_not_available` | **Issuer kind not available.** The kinds github and generic are not available in this release. |
+| `limit_above_maximum` | **Limit above maximum.** A figure of a project's or a repository's rule is above what the instance gives the caller and above the project's maximum; errors names each figure with its cap. |
 | `login_provider_issuer_mismatch` | **Login provider of another issuer.** The login provider of the triggering user has another issuer than the CI issuer: the user IDs of two instances are unrelated numbers and would bind the job to a stranger's account. |
 | `malformed_request` | **Malformed request.** The request cannot be parsed: unparsable JSON, wrong types, an unknown or duplicate field, or an unknown query parameter. |
 | `mapping_limit_reached` | **Mapping limit reached.** The issuer holds ci.mappings.max\_per\_issuer mappings, or the project's tier holds ci.mappings.max\_per\_project mappings of the issuer. |
@@ -261,7 +260,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>142 codes</summary>
+<summary>150 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -278,9 +277,12 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `ansible_version_exists` | **Collection version exists.** The version is stored in the repository with other bytes. A version is immutable: publish the changed collection under a new version. |
 | `ansible_version_tombstoned` | **Collection version deleted.** The version was deleted and its number is not accepted again until an administrator clears its tombstone. |
 | `apk_package_exists` | **apk package exists.** The directory holds this name and version with other bytes, or has it in the trash. A package's bytes never change, since a client's index names them: publish it under a new -r\<n\>, or delete or restore the stored one. |
+| `assignment_builtin` | **Built-in rule.** A built-in rule can be changed, not deleted. |
+| `assignment_exists` | **Rule exists.** This place has a rule for this caller already; change that rule instead. |
 | `auto_join_admin_conflict` | **Auto-join conflicts with an administration role.** A group with an administration role binding cannot be an auto-join group. |
 | `auto_join_member_conflict` | **Auto-join conflicts with a project membership.** A group that is a member of a project cannot be an auto-join group. |
 | `bastion_base_url_unknown` | **Bastion base URL unknown.** No base URL the Bastion's deployments reported within the last 24 hours is an entry of server.additional\_base\_urls, or the address asked for is not one of them; add the Bastion's base URL there, and the snippets are rendered on it. |
+| `block_ended` | **Block ended.** The block of the caller has ended already. |
 | `block_exists` | **Signer already blocked.** A block of this signer exists. Lift it first to block it with another reason. |
 | `break_glass_immutable` | **The local administrator is immutable.** The local administrator cannot be deleted or renamed through the API; it is set in the Helm configuration. |
 | `cache_delete_running` | **Cache deletion running.** A deletion of the repository's cache is queued or running; the extension job names it. Wait for it to end, or read its job. |
@@ -349,14 +351,19 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `nuget_version_exists` | **NuGet version exists.** The version is stored in the repository with other bytes. A version is immutable: push the changed package under a new version. |
 | `nuget_version_reserved` | **NuGet version reserved.** A restore of a backup reserved the number of this version for the package that was published after the backup's snapshot. Only that package, byte for byte, is accepted; any other build needs a new version. |
 | `oci_not_cached` | **OCI image not cached.** The remote repository the image is copied from has not cached every item the image needs: a platform's manifest, a layer or a signature no client pulled through it. Pull the image through the remote first, or copy it from a repository that holds it whole. |
+| `oci_referenced` | **OCI blob referenced.** A manifest that stays still names the blob or the manifest; delete the tag or the manifest that names it first. |
 | `offline` | **Repository offline.** The remote repository is offline (its own mode or the global switch): the upstream catalogue sends no request to its upstream. A document the repository has stored is still shown. |
 | `offline_by_configuration` | **Offline by the configuration.** proxy.global\_offline is on in the configuration, so no remote repository contacts its upstream whatever the runtime switch says; the API cannot switch it off. Remove the key from the configuration first. |
 | `ollama_not_cached` | **Ollama model not cached.** The remote repository the tag is copied from has not cached every item the model needs: a list's child, a config or a layer no client pulled through it. Pull the tag through the remote first, or copy it from a repository that holds it whole. |
 | `ollama_referenced` | **Ollama blob or model referenced.** The blob or the model is named by a manifest of the same model that stays; delete the tag or the list that names it first. |
+| `package_exists` | **Package exists.** A package of this name was created again since its versions went to the trash; delete it first to restore them. |
 | `path_conflict` | **Path conflict.** A path names a file or a folder, never both: the deploy would put a file below an existing file, or a file or folder where the other kind exists. |
 | `pom_coordinates` | **POM coordinates differ from the path.** The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates. |
 | `predecessor_running` | **Replaced installation still runs.** An installation that a restore replaced still writes its sign of life on this installation's object store, and once deletions resume the orphan sweep would delete what it uploads. Stop it, then resume deletions once its last sign is 10 minutes old. |
 | `priority_taken` | **Priority taken.** Another mapping of the same tier has this priority; priorities are unique per tier. |
+| `profile_builtin` | **Built-in profile.** A built-in profile cannot be deleted. |
+| `profile_immutable` | **Profile Unlimited.** The figures of the profile Unlimited stay empty. |
+| `profile_in_use` | **Profile in use.** A rule or a project's maximum names the profile; change them first. |
 | `project_not_empty` | **Project not empty.** The project still has repositories (also ones being deleted), service accounts or CI mappings; unassign the repositories and delete the accounts and the CI mappings first. |
 | `property_set_in_use` | **Property set in use.** The property set is assigned to repositories; the member repositories names them. Remove it from them first. |
 | `proxy_default_taken` | **Default already taken.** Another outbound proxy is the default for a scope the request names; the member defaults names it per scope. Take the default from it first. |
@@ -567,7 +574,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 429 Too Many Requests
 
 <details>
-<summary>12 codes</summary>
+<summary>16 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -575,14 +582,18 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `agent_limit_reached` | **Assistant limit reached.** The user's turns or tokens of the UTC day are spent. The budget returns at the next UTC midnight, which Retry-After names; an instance administrator sets the budgets. |
 | `auth_timeout` | **Authentication timeout.** Too many failed authentications came from this address; unverified credentials are refused until the Retry-After has passed. |
 | `break_glass_locked` | **Local administrator locked.** Too many failed local logins; the account is locked until the Retry-After period has passed or an administrator unlocks it. |
+| `caller_blocked` | **Caller blocked.** The caller was refused so often that it is blocked for a while; the Retry-After period is what remains of the block. |
 | `catalogue_budget_exhausted` | **Catalogue budget used up.** The upstream catalogue's requests of this repository or of this person within the last minute reached their bound, or the upstream rate limits Quader. Try again after the Retry-After period; an answer from the catalogue's cache costs nothing. |
 | `ci_provider_rate_limited` | **Provider rate limit.** The provider limits the requests of this account; try again after the time it names (retryAt, Retry-After). |
 | `cleanup_queue_full` | **Cleanup queue full.** As many cleanup runs wait as the installation allows (cleanup.queue\_size). Try again once runs have ended. |
+| `download_limit_reached` | **Download limit reached.** A download limit of the caller (bytes an hour or a day) is used up; nothing was downloaded. The members figure, limit, windowSeconds and retryAfterSeconds name it; retry after the Retry-After period. |
 | `download_queue_full` | **Download queue full.** The repository's download queue holds as many waiting downloads as it may (proxy.downloads.max\_waiting\_per\_repository). Wait until rows finish, or cancel some. |
 | `pending_checksums_limit` | **Too many pending checksum files.** The caller has uploaded 10,000 checksum files in this repository whose files have not arrived. Upload the files, or retry after the Retry-After period, when the oldest of them have expired. |
 | `rate_limited` | **Too many requests.** Retry after the period in the Retry-After header. |
+| `too_many_parallel_transfers` | **Too many parallel transfers.** The caller has as many transfers running as its limit allows; a pull or an install holds several. Retry after the Retry-After period. |
 | `too_many_requests` | **Too many open requests.** You hold the most open requests you may in this repository (proxy.delivery.open\_requests\_per\_person). Withdraw one, or wait for a decision. |
 | `upload_staging_limit` | **Upload staging limit.** The caller's open upload sessions stage the most bytes one caller may stage across every repository (storage.uploads.max\_staged\_bytes); finish or cancel an upload, or retry after the Retry-After period. |
+| `upstream_limit_reached` | **Upstream limit reached.** The caller's or the repository's budget of fetches from the upstream is used up; what is cached can still be downloaded. The members name the figure; retry after the Retry-After period. |
 
 </details>
 

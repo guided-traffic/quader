@@ -10,10 +10,10 @@ import (
 
 // The codes of the refusals of R-LIM-020.
 const (
-	CodeDownloadLimitReached     = "download_limit_reached"
-	CodeUpstreamLimitReached     = "upstream_limit_reached"
-	CodeTooManyParallelTransfers = "too_many_parallel_transfers"
-	CodeCallerBlocked            = "caller_blocked"
+	CodeDownloadLimitReached     = errs.CodeDownloadLimitReached
+	CodeUpstreamLimitReached     = errs.CodeUpstreamLimitReached
+	CodeTooManyParallelTransfers = errs.CodeTooManyParallelTransfers
+	CodeCallerBlocked            = errs.CodeCallerBlocked
 )
 
 // refusal is one refusal of R-LIM-020: a 429 with Retry-After and the extension members figure, limit, windowSeconds, place

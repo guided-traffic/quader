@@ -69,12 +69,12 @@ type placeAt struct{ project, repo, bastion string }
 
 // The codes of the limits operations (R-LIM-031 to R-LIM-033).
 const (
-	codeInvalidFigure     = "invalid_figure"
-	codeInvalidWho        = "invalid_who"
-	codeLimitAboveMaximum = "limit_above_maximum"
-	codeProfileImmutable  = "profile_immutable"
-	codeProfileBuiltin    = "profile_builtin"
-	codeBlockEnded        = "block_ended"
+	codeInvalidFigure     = errs.CodeInvalidFigure
+	codeInvalidWho        = errs.CodeInvalidWho
+	codeLimitAboveMaximum = errs.CodeLimitAboveMaximum
+	codeProfileImmutable  = errs.CodeProfileImmutable
+	codeProfileBuiltin    = errs.CodeProfileBuiltin
+	codeBlockEnded        = errs.CodeBlockEnded
 )
 
 func (s *Server) limitsServices() (LimitsServices, error) {

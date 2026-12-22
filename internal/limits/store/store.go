@@ -338,9 +338,9 @@ func (s *Store) DeleteProfile(ctx context.Context, actor audit.Actor, key string
 
 // The codes of the store's refusals.
 const (
-	CodeProfileInUse      = "profile_in_use"
-	CodeAssignmentExists  = "assignment_exists"
-	CodeAssignmentBuiltin = "assignment_builtin"
+	CodeProfileInUse      = errs.CodeProfileInUse
+	CodeAssignmentExists  = errs.CodeAssignmentExists
+	CodeAssignmentBuiltin = errs.CodeAssignmentBuiltin
 )
 
 // placeText is a place as the audit details name it.

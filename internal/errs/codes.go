@@ -57,6 +57,24 @@ const (
 	CodeUploadDigestInvalid = "upload_digest_invalid"
 	// CodeUploadTooLarge: the session would receive more than its bound or than its start declared; the session is aborted.
 	CodeUploadTooLarge = "upload_too_large"
+	// The refusals of the usage limits (usage-and-limits.md R-LIM-020, R-LIM-025): a 429 with Retry-After and the members figure,
+	// limit, windowSeconds, place and retryAfterSeconds; rate_limited is the request figures' (internal/limits).
+	CodeDownloadLimitReached     = "download_limit_reached"
+	CodeUpstreamLimitReached     = "upstream_limit_reached"
+	CodeTooManyParallelTransfers = "too_many_parallel_transfers"
+	CodeCallerBlocked            = "caller_blocked"
+	// The refusals of the limits' rules, profiles and blocks (usage-and-limits.md R-LIM-016, R-LIM-025, R-LIM-031 to R-LIM-033).
+	CodeLimitAboveMaximum = "limit_above_maximum"
+	CodeInvalidFigure     = "invalid_figure"
+	CodeInvalidWho        = "invalid_who"
+	CodeAssignmentExists  = "assignment_exists"
+	CodeAssignmentBuiltin = "assignment_builtin"
+	CodeProfileInUse      = "profile_in_use"
+	CodeProfileBuiltin    = "profile_builtin"
+	CodeProfileImmutable  = "profile_immutable"
+	CodeBlockEnded        = "block_ended"
+	// CodePackageExists: a restore from the trash of a package whose name was created again since (huggingface.md Q-HF-80).
+	CodePackageExists = "package_exists"
 )
 
 // Codes of the M1 areas. Each area adds its constants only inside its own
@@ -141,8 +159,6 @@ const (
 	CodeSessionExpired           = "session_expired"
 	CodeReauthenticationRequired = "reauthentication_required"
 	CodeCSRFFailed               = "csrf_failed"
-	CodeBrowserMismatch          = "browser_mismatch"
-	CodeFlowExpired              = "flow_expired"
 	CodeProviderUnavailable      = "provider_unavailable"
 	CodeBreakGlassRestricted     = "break_glass_restricted"
 	CodeBreakGlassImmutable      = "break_glass_immutable"
@@ -256,8 +272,6 @@ const (
 	// CodeBrowseProviderInvalid: an issuer's browse_provider names no declared connection, a connection of another CI system than
 	// the issuer's, or the issuer's CI system has no picker (R-CI-038).
 	CodeBrowseProviderInvalid = "browse_provider_invalid"
-	// CodeKindNotAvailable: the issuer kind github or generic, which are P1.
-	CodeKindNotAvailable = "kind_not_available"
 	// CodeIssuerManagedByConfiguration: a write of an issuer that ci.issuers declares.
 	CodeIssuerManagedByConfiguration = "issuer_managed_by_configuration"
 	// CodeDiscoveryUnreachable, CodeIssuerMismatch, CodeNoUsableKeys, CodeAlgorithmsNotOffered: the
@@ -506,8 +520,6 @@ const (
 
 	// The cleanup rules (storage.md R-STOR-037 to R-STOR-042).
 	//
-	// CodeInvalidSchedule: a schedule that is no five-field expression of R-STOR-025 (422).
-	CodeInvalidSchedule = "invalid_schedule"
 	// CodeCleanupRunActive: a run of the rule is queued or running; the answer names it (409, R-STOR-040).
 	CodeCleanupRunActive = "cleanup_run_active"
 	// CodeCleanupQueueFull: cleanup.queue_size runs wait already (429, R-STOR-040).
@@ -1483,6 +1495,20 @@ var registry = []CodeInfo{
 	{CodeUploadInvalid, RangeNotSatisfiable, "Upload out of order", "The chunk does not start at the number of bytes the session has received, or another request holds the session; the Range header names the bytes received. A chunk whose range the format cannot read is refused with 400."},
 	{CodeUploadDigestInvalid, Invalid, "Upload digest invalid", "The received bytes do not hash to the digest the closing request names. The session stays open."},
 	{CodeUploadTooLarge, TooLarge, "Upload too large", "The upload session would receive more than its bound or than the length its start declared; the message names the bound and the setting that raises it. The session is aborted."},
+	{CodeDownloadLimitReached, RateLimited, "Download limit reached", "A download limit of the caller (bytes an hour or a day) is used up; nothing was downloaded. The members figure, limit, windowSeconds and retryAfterSeconds name it; retry after the Retry-After period."},
+	{CodeUpstreamLimitReached, RateLimited, "Upstream limit reached", "The caller's or the repository's budget of fetches from the upstream is used up; what is cached can still be downloaded. The members name the figure; retry after the Retry-After period."},
+	{CodeTooManyParallelTransfers, RateLimited, "Too many parallel transfers", "The caller has as many transfers running as its limit allows; a pull or an install holds several. Retry after the Retry-After period."},
+	{CodeCallerBlocked, RateLimited, "Caller blocked", "The caller was refused so often that it is blocked for a while; the Retry-After period is what remains of the block."},
+	{CodeLimitAboveMaximum, Invalid, "Limit above maximum", "A figure of a project's or a repository's rule is above what the instance gives the caller and above the project's maximum; errors names each figure with its cap."},
+	{CodeInvalidFigure, Invalid, "Invalid figure", "A figure of a rule or a profile is not a whole number of at least 1, or empty for unlimited; a burst needs its rate and is at least the rate."},
+	{CodeInvalidWho, Invalid, "Invalid caller of a rule", "The rule names a caller that a rule of this place cannot name."},
+	{CodeAssignmentExists, Conflict, "Rule exists", "This place has a rule for this caller already; change that rule instead."},
+	{CodeAssignmentBuiltin, Conflict, "Built-in rule", "A built-in rule can be changed, not deleted."},
+	{CodeProfileInUse, Conflict, "Profile in use", "A rule or a project's maximum names the profile; change them first."},
+	{CodeProfileBuiltin, Conflict, "Built-in profile", "A built-in profile cannot be deleted."},
+	{CodeProfileImmutable, Conflict, "Profile Unlimited", "The figures of the profile Unlimited stay empty."},
+	{CodeBlockEnded, Conflict, "Block ended", "The block of the caller has ended already."},
+	{CodePackageExists, Conflict, "Package exists", "A package of this name was created again since its versions went to the trash; delete it first to restore them."},
 	{CodeShuttingDown, Unavailable, "Shutting down", "The replica is draining; retry on another replica."},
 	{CodeServerBusy, Unavailable, "Server busy", "The replica is at server.max_in_flight or another concurrency bound; retry after the Retry-After period, the request can succeed on another replica."},
 	{CodeDatabaseTimeout, Unavailable, "Database timeout", "A statement exceeded its time limit (statement_timeout or lock_timeout); retry after the Retry-After period."},
@@ -1540,8 +1566,6 @@ var registry = []CodeInfo{
 	{CodeSessionExpired, Unauthenticated, "Session expired", "The session cookie names a session that has ended (logout, timeout, revocation). Sign in again."},
 	{CodeReauthenticationRequired, Unauthenticated, "Re-authentication required", "The action mints a long-lived credential and needs a recent sign-in at the identity provider; start the re-authentication round trip and retry."},
 	{CodeCSRFFailed, Forbidden, "CSRF check failed", "A cookie-authenticated request that changes state needs the X-CSRF-Token header of the session and a same-origin Origin or Sec-Fetch-Site."},
-	{CodeBrowserMismatch, Invalid, "Browser mismatch", "The login callback arrived in a browser other than the one that started the login. Start the login again in one browser."},
-	{CodeFlowExpired, Invalid, "Login expired", "The login flow is unknown, used or older than ten minutes. Start the login again."},
 	{CodeProviderUnavailable, Unavailable, "Login provider unavailable", "The identity provider's discovery document could not be loaded yet; retry after the Retry-After period."},
 	{CodeBreakGlassRestricted, Forbidden, "Not allowed for the local administrator", "The local administrator can neither own nor create tokens nor approve command-line logins."},
 	{CodeBreakGlassImmutable, Conflict, "The local administrator is immutable", "The local administrator cannot be deleted or renamed through the API; it is set in the Helm configuration."},
@@ -1586,7 +1610,6 @@ var registry = []CodeInfo{
 	{CodePinClaimNotImmutable, Invalid, "Pin claim not immutable", "pin_claims may name only the immutable ID claims of the issuer kind; a path or name claim changes on rename and transfer."},
 	{CodeBrowseProviderInvalid, Invalid, "Pipeline picker of another CI system", "browse_provider names a connection of ci.providers of the issuer's own CI system: a GitLab issuer a gitlab connection, a GitHub issuer a github one, a Bitbucket issuer a bitbucket one, a Forgejo recipe a forgejo one; a CI system without a picker names none."},
 	{CodePublicIssuerRequired, Invalid, "Public issuer required", "An issuer whose URL is public by construction (gitlab.com) is a public issuer."},
-	{CodeKindNotAvailable, Invalid, "Issuer kind not available", "The kinds github and generic are not available in this release."},
 	{CodeIssuerManagedByConfiguration, Conflict, "Issuer managed by the Helm configuration", "The issuer is declared in config.ci.issuers of the Helm configuration and applied by quader migrate; change or remove it there. Its mappings stay writable."},
 	{CodeDiscoveryUnreachable, Invalid, "Discovery unreachable", "The discovery document or the key set of the issuer could not be fetched; the detail names the failure class, never a response body."},
 	{CodeIssuerMismatch, Invalid, "Issuer mismatch", "The issuer value of the discovery document is not exactly the configured issuer, or the ci_issuer of an exchange names another issuer than the token's iss."},
@@ -1701,7 +1724,6 @@ var registry = []CodeInfo{
 	{CodeAlreadyDelivered, Conflict, "Already delivered", "The repository's delivery rules deliver this package or version; there is nothing to ask for."},
 	{CodeTooManyRequests, RateLimited, "Too many open requests", "You hold the most open requests you may in this repository (proxy.delivery.open_requests_per_person). Withdraw one, or wait for a decision."},
 	{CodeDelivered, Conflict, "Delivered", "The repository's delivery rules deliver the version, so it is not held for examination and is not discarded. Remove it as any cached item, or block it first."},
-	{CodeInvalidSchedule, Invalid, "Invalid schedule", "The schedule is not an expression of five fields in UTC (minute, hour, day of month, month, day of week 0-6 or SUN-SAT); seconds, `?` and `7` are not accepted."},
 	{CodeCleanupRunActive, Conflict, "Cleanup run active", "A run of this cleanup rule is queued or running; the answer names it. Wait for it to end, or stop it."},
 	{CodeCleanupQueueFull, RateLimited, "Cleanup queue full", "As many cleanup runs wait as the installation allows (cleanup.queue_size). Try again once runs have ended."},
 	{CodeRuleDisabled, Conflict, "Rule disabled", "The cleanup rule is disabled: it can be previewed, edited and deleted, but a run that changes content needs it enabled."},
@@ -1848,6 +1870,7 @@ var registry = []CodeInfo{
 	{CodeOCIManifestUnknown, NotFound, "OCI manifest unknown", "No manifest or tag of this name and reference is stored in the repository."},
 	{CodeOCIBlobUnknown, NotFound, "OCI blob unknown", "No blob with this digest is stored under this image name of the repository."},
 	{CodeOCINotCached, Conflict, "OCI image not cached", "The remote repository the image is copied from has not cached every item the image needs: a platform's manifest, a layer or a signature no client pulled through it. Pull the image through the remote first, or copy it from a repository that holds it whole."},
+	{CodeOCIReferenced, Conflict, "OCI blob referenced", "A manifest that stays still names the blob or the manifest; delete the tag or the manifest that names it first."},
 	{CodeSessionExhausted, Conflict, "Upload session exhausted", "The upload session sealed as many segments under its data key as one key may; it is aborted. Start the upload again."},
 	{CodeOCIManifestInvalid, Invalid, "OCI manifest invalid", "The manifest is not one Quader accepts: it is not valid JSON of a supported media type, it is larger than 4 MiB, it uses a digest algorithm other than sha256, it names a foreign layer (one whose bytes are outside the registry, which a client would fetch from elsewhere), or its references break the rules of the repository."},
 	{CodeOCIManifestBlobUnknown, Invalid, "OCI manifest references an unknown blob", "The manifest names a config, a layer or a manifest that the repository does not hold under this image name."},
