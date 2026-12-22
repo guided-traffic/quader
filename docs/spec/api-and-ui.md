@@ -46732,13 +46732,16 @@ shows. A comparison of the pictures was measured and not built: the noise of an 
 the smallest real change (0.21). What would end it: a picture comparison that leaves out what the snapshot masks, built and measured
 over several days of runs without a false failure.
 
-### H-4689 · A walk that acts while its screen moves fails only now and then
+### H-4701 · A load that moves a walk's target without an animation is found only when it lands between a press and its release
 
-Stage: [Q-UI-2519](#q-ui-2519--a-walk-acts-on-what-stands-still), [Q-UI-2571](#q-ui-2571--the-audit-logs-walk-opens-the-second-row-once-the-first-rows-items-have-folded).
-A walk settles before an act on a region that moves only where it was written so; nothing fails a walk that clicks while a fold or a load
-moves its target, until a loaded runner lands a press and its release apart (`mirror-failures`, `trash-deletion`, `admin-audit-rows`). Live in
-every walk that acts twice without a picture between. What would end it: a check of the renders that fails a click whose target moved
-between its press and its release, measured over a pass of every screen first (Q-UI-2519 option c).
+Stage: [Q-UI-2584](#q-ui-2584--a-walks-click-whose-target-moves-between-its-press-and-its-release-fails-its-screen). The check
+`press-moved` takes at a press the animations that run. A load whose answer inserts a row or a section above the target moves it with
+none, and is found only by a release outside the control, which on an idle machine comes within a millisecond of the press. Dormant: of
+1,976 presses of 194 screens in English (a sixth of the pass and the screens this package changed), 19 on 9 screens came while a call was
+open, and no answer moved the target. A walk makes it real that presses below a list, a notice or a section whose call it did not wait
+for; it then fails now and then on a loaded runner. Not measured: the other screens, and German. What would end it: the check waits for
+the calls open at the press as it does for the animations (`watchCalls` counts them in the page), measured over a pass of every screen
+first.
 
 ### Q-UI-2566 · field-apart holds the form's rhythm of 12 px
 
@@ -47213,3 +47216,34 @@ English list does where its words are too wide.
 reaches; CI's legs of `ui-layout` render English, where the check answers at once.
 
 **Applied in the spec:** R-UI-174.
+
+### Q-UI-2584 · A walk's click whose target moves between its press and its release fails its screen
+
+Status: **Decided by the development agent on 2026-12-22** (package RENDER-CHECKS) — selected from the options below; it stands until the
+owner objects. Built: the check `press-moved`, [presses.ts](../../web/e2e/renders/presses.ts), set up for every screen by
+[render.spec.ts](../../web/e2e/renders/render.spec.ts). Tests: the three cases of `presses.spec.ts` (`make ui-layout-test`, 0.1 to 1.4 s each
+an engine).
+
+Context: a walk settles before an act only where it was written so ([Q-UI-2519](#q-ui-2519--a-walk-acts-on-what-stands-still)), and
+three walks failed now and then when a fold or a load moved their target between a press and a late release (`mirror-failures`,
+`trash-deletion`, `admin-audit-rows`). Playwright presses and releases a click as two messages; it waits before the press for two frames
+with the same box, but on a page of its own a click on a button that a fold of 600 ms moved down was pressed while it moved in Chromium
+2 times of 4.
+
+Measured over one pass of every screen in each language [V], the English one before any walk was changed:
+
+| Pass | Presses | While something moved | The point outside its control once the movement ended |
+|---|---|---|---|
+| English, 1,530 screens and kinds of user | 9,051 on 875 | 207 on 68 | 93 widths and controls on 35 |
+| German, 1,070, once the walks were fixed | 6,595 on 663 | 74 on 29 | none |
+
+The control was pressed while a section folded (79 of the 93), while a row opened or closed (12), or while the side bar slid in (2).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) In the page, at each press, the animations that move something (not colour, opacity, shadow) are taken; once they end, a point pressed outside its control is a finding; a release outside the pressed control is one too (chosen)** | Finds the pattern on an idle machine, where press and release come within a millisecond; names the control, the animation and the width; 0.13 ms a press, about 1 s a leg of CI | A load that moves the target without an animation is found only when it lands between the press and the release ([H-4701](#h-4701--a-load-that-moves-a-walks-target-without-an-animation-is-found-only-when-it-lands-between-a-press-and-its-release)) |
+| (b) Every walk's click waits for Playwright's own stability first (a rule of the walks) | No new code in the page | Playwright already waits so, and still pressed a moving button; a rule nothing checks |
+| (c) Settle after every act | Every walk safe | About 700 acts a part of CI, a settle each (Q-UI-2519 option b) |
+
+**Choice:** (a). The walks of the 35 screens wait with `settleAct` where they acted too early; each then passed.
+**Applied in the spec:** none; [web-ui.md](../developer/web-ui.md#renders-of-every-screen).

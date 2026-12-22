@@ -1,6 +1,7 @@
 import { Page, Route, expect } from '@playwright/test';
 import { Schema, Schemas, amend, problem as respondProblem } from './answer';
 import { ciIssuer, group, privateIssuer, serviceAccount } from './seed';
+import { settleAct } from './settle';
 
 /*
  * The grants that follow a job's subject in the renders (R-CI-024, R-UI-035, Q-UI-1862 to Q-UI-1864). The seed holds no mapping that
@@ -35,6 +36,8 @@ async function openDisclosure(page: Page): Promise<void> {
   await expect(d).toBeVisible();
   await d.locator('button[aria-expanded="false"]').first().click();
   await expect(d.locator('[data-testid="ci-triggering-user"]')).toBeVisible();
+  // The opening section moves its fields: the walk's next press waits for it (Q-UI-2584).
+  await settleAct(page);
 }
 
 /**

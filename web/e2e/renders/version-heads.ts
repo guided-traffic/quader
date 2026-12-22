@@ -1,6 +1,7 @@
 import { Page, Route, expect } from '@playwright/test';
 import { Schema, amend, answer, read } from './answer';
 import { holdCalls } from './routes';
+import { settleAct } from './settle';
 
 /*
  * The head of a version's page and the panel of a version's commands (R-UI-111, R-UI-218, Q-UI-1240 to Q-UI-1245): the verb's button
@@ -286,6 +287,8 @@ export async function* headLoading(page: Page): AsyncGenerator<string> {
   release = await holdCalls(page, (url) => /^\/api\/v1\/packages\/[^/]+\/versions$/.test(url.pathname));
   await page.reload();
   await expect(page.locator('main quader-page-header h1')).toBeVisible();
+  // The side bar slides in after the load and moves the head: the press waits for it (Q-UI-2584).
+  await settleAct(page);
   await page.locator('main quader-version-switch button').click();
   await expect(page.locator('.version-menu quader-loading')).toBeVisible();
   yield 'switch-loading';

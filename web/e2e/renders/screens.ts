@@ -2,7 +2,7 @@ import { Locator, Page, Route, expect } from '@playwright/test';
 import { Problem, Schema, Schemas, amend, answer, problem, read } from './answer';
 import { holdCalls } from './routes';
 import { TestResult, exchange, failedTest, passedTest, stage, testStream } from './upstream-test';
-import { settle } from './settle';
+import { settle, settleAct } from './settle';
 import { expandHoldsColumns } from './expand-holds';
 import { backupVerifications, dashboardVerification } from './backups';
 import { engine, locale } from './paths';
@@ -2373,6 +2373,8 @@ async function* mirrorMode(page: Page): AsyncGenerator<string> {
   // The section is found by its radio of the mode, not by its heading: a change puts "Unsaved changes" into the heading's name.
   const section = page.locator('main quader-disclosure').filter({ has: page.locator('quader-mirror-settings') });
   await section.getByRole('button', { name: 'Mirror', exact: true }).click();
+  // The opening section moves its radios: the press waits for it (Q-UI-2584).
+  await settleAct(page);
   await section.getByRole('radio', { name: opening(ui('mirror.mode.mirror', locale)) }).check();
   await expect(section.locator('quader-format-settings')).toBeVisible();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
@@ -2392,6 +2394,7 @@ async function* mirrorMode(page: Page): AsyncGenerator<string> {
 async function* vsxMirrorMode(page: Page): AsyncGenerator<string> {
   const section = page.locator('main quader-disclosure').filter({ has: page.locator('quader-mirror-settings') });
   await section.getByRole('button', { name: 'Mirror', exact: true }).click();
+  await settleAct(page);
   await section.getByRole('radio', { name: opening(ui('mirror.mode.mirror', locale)) }).check();
   await expect(section.getByText(ui('mirror.max-versions.hint-vsx', locale))).toBeVisible();
   await section.getByText(ui('mirror.max-versions.hint-vsx', locale)).scrollIntoViewIfNeeded();
@@ -3039,13 +3042,18 @@ async function* malwareLimitFind(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main quader-malware-finds > quader-data-table tbody tr').first()).toBeVisible();
   yield '';
   await page.locator('main .name-cell button[aria-controls^="find-"][aria-expanded="false"]').first().click();
+  // The opening row moves its details' toggle: the press waits for it (Q-UI-2584).
+  await settleAct(page);
   await page.locator('main .find-detail quader-technical-details button').first().click();
   await expect(page.locator('main .find-detail [data-testid="technical-details"]')).toBeVisible();
   yield 'opened';
   await page.locator('main .name-cell button[aria-controls^="find-"][aria-expanded="true"]').first().click();
+  await settleAct(page);
   await page.locator('main td.actions button').first().click();
   const dialog = page.locator('.cdk-overlay-container [role="dialog"]');
   await expect(dialog.locator('[data-testid="release-false-alarm"]')).toBeVisible();
+  // The dialog takes its place once its content has loaded: the press waits for it.
+  await settleAct(page);
   await dialog.locator('quader-technical-details button').click();
   await expect(dialog.locator('[data-testid="technical-details"]')).toBeVisible();
   yield 'release';
@@ -3464,6 +3472,8 @@ function createForm(cls: 'Local' | 'Remote' | 'Virtual'): Screen['walk'] {
     if (cls === 'Local') {
       // The request as the API takes it: the form's second closed section, with the chevron of every other one (Q-UI-552).
       await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
+      // The closing section moves the next one's toggle: the press waits for it (Q-UI-2584).
+      await settleAct(page);
       await page.getByRole('button', { name: ui('repo.review.api', locale) }).click();
       await expect(page.locator('.api-request .collapse-region.open')).toHaveCount(1);
       yield 'api-request';
@@ -6072,6 +6082,8 @@ async function* refusalsWalk(page: Page): AsyncGenerator<string> {
   yield 'releases-signer';
   await page.goto('/ui/security/signatures');
   await expect(page.locator('main [data-testid="signature-refusals"] tbody tr').first()).toBeVisible();
+  // The side bar slides in after the load and moves the page: the press waits for it (Q-UI-2584).
+  await settleAct(page);
   const release = page.locator('main [data-testid="signature-refusals"] td.actions button').first();
   if ((await release.count()) > 0) {
     await release.click();

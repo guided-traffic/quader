@@ -5,6 +5,7 @@ import { answer, read, Schema } from './answer';
 import { locale } from './paths';
 import { expectStatus, patient, tarEntry } from './seed';
 import { ui } from '../texts';
+import { settleAct } from './settle';
 
 /*
  * The apk packages of the renders (formats/alpine.md R-APK-013, R-APK-022). The seed uploads each package with one PUT to its directory
@@ -158,6 +159,8 @@ export async function* apkRemoteForm(page: Page): AsyncGenerator<string> {
   await expect(page.locator('#f-apk-upstreamKeys')).not.toHaveValue('');
   yield 'advanced';
   await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
+  // The closing section moves the presets above it in a narrow window: the press waits for it (Q-UI-2584).
+  await settleAct(page);
   await page.locator('quader-upstream-settings button.preset', { hasText: 'OpenWrt' }).click();
   await expect(page.locator('#f-remote-url')).toHaveValue('https://downloads.openwrt.org/');
   yield 'openwrt';

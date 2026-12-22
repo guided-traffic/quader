@@ -16,6 +16,7 @@ import {
   whoReads,
   whole,
 } from './downloads';
+import { settleAct } from './settle';
 
 /**
  * The tab Downloads of an Ollama remote with failed downloads, each saying why (R-UI-299): a model above Quader's layer bound, not
@@ -346,28 +347,33 @@ export async function* downloadsFailedWalk(p: Page): AsyncGenerator<string> {
   await p.reload();
   await expect(p.locator(rowsOfTab)).toHaveCount(rows.length);
   yield 'queue';
+  // Each row that opens or closes moves the rows under it: every press waits for the fold before it (Q-UI-2584).
+  const toggle = async (row: string): Promise<void> => {
+    await p.locator(opener(row)).click();
+    await settleAct(p);
+  };
   // The model above the layer bound (the owner's report): the plan's stage failed with the bound's facts, not retried.
-  await p.locator(opener('1')).click();
+  await toggle('1');
   await expect(p.locator(`${opened} [data-testid="download-stages"]`)).toBeVisible();
   yield 'bound';
-  await p.locator(opener('1')).click();
+  await toggle('1');
   // The 503, waiting for its third attempt: its attempts, the next one's time, and the failed stage's exchange unfolded.
-  await p.locator(opener('2')).click();
+  await toggle('2');
   const stages = p.locator(`${opened} [data-testid="download-stages"]`);
   await expect(stages).toBeVisible();
   await stages.locator('quader-technical-details button').first().click();
   await expect(stages.locator('quader-technical-details .collapse-region.open')).toBeVisible();
   yield 'retried';
-  await p.locator(opener('2')).click();
+  await toggle('2');
   // The digest that does not match, and the attempt that ran out of Quader's time with the two before it.
-  await p.locator(opener('3')).click();
-  await p.locator(opener('4')).click();
+  await toggle('3');
+  await toggle('4');
   await expect(p.locator(`${opened} [data-testid="download-stages"]`)).toHaveCount(2);
   yield 'verify-timeout';
-  await p.locator(opener('3')).click();
-  await p.locator(opener('4')).click();
+  await toggle('3');
+  await toggle('4');
   // A client's fetch: no plan of Quader's, its fetches by their times.
-  await p.locator(opener('6')).click();
+  await toggle('6');
   await expect(p.locator(`${opened} [data-testid="download-stages"]`)).toBeVisible();
   yield 'client';
   // The bulk whose versions could not be read, its failure opened.

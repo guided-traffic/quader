@@ -7,6 +7,7 @@ import { expectStatus, otherProject, patient } from './seed';
 import { changeReal } from './deb-member-dates';
 import { answerUploadToken } from './upload-token';
 import { ui } from '../texts';
+import { settleAct } from './settle';
 
 /*
  * The RPM repositories of the renders (formats/rpm.md R-RPM-026): a local repository of folder depth 2, a remote of Rocky Linux that is
@@ -746,6 +747,8 @@ export async function* rpmKeysAndIndex(page: Page): AsyncGenerator<string> {
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await keys.locator('button.toggle').first().click();
+  // The closing section moves the next one's toggle: the press waits for it (Q-UI-2584).
+  await settleAct(page);
   const index = await section(page, 'repo.settings.index-state');
   await expect(index.locator('[data-testid="index-state-table"] tbody tr')).toHaveCount(3);
   await still(page);

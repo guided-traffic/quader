@@ -4554,3 +4554,18 @@ Q-ARCH-1523). Measured on the development machine (`darwin/arm64`, beside other 
 
 The 53 sequences of the measurement (127.9 s before the change, 201 s after it with five more) are no test. No e2e leg and no client image.
 With 25 formats nothing grows: a format that sets `StoredJournal` adds no test of its own.
+
+## 159. What the checks header-word and press-moved add (RENDER-CHECKS, 2026-12-22)
+
+Two checks of the renders ([web-ui.md](web-ui.md#renders-of-every-screen), api-and-ui.md Q-UI-2583, Q-UI-2584). Measured on the
+development machine (`darwin/arm64`, beside other sessions' runs), over one pass of every screen in English and one in German, the German
+one in two parts, with a measurement in the checks that is not kept [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Fixtures (`make ui-layout-test`) | five cases of `header-word` in `layout-checks.spec.ts`, three of `press-moved` in `presses.spec.ts`, each in three engines | 0.07 to 0.4 s a case of `header-word`, 0.1 to 1.4 s a case of `press-moved`; 8.6 s for the 24 runs together | pages of a few elements | the job `ui-layout-fixtures`: about 4 s, on its two workers [I] |
+| Renders, `press-moved` | a listener on every press of every walk; at a screen's end the checks of the presses whose animations still ran | 0.13 to 0.15 ms a press, at most 0.8: 1.2 s over 9,051 presses in English, 1.0 s over 6,595 in German; the screens' ends 4.2 s and 4.5 s in all, at most 0.3 s each | none | about 1 s a leg of `ui-layout` (six legs, English) [I] |
+| Renders, `header-word` | each light picture's first window height in German: the lists that stand as cards, measured as tables, each header word's best mark tried | at most 49 s over the 8,370 light pictures of the German pass (5.9 ms each, at most 113), measured with every list judged; the lists that stand as cards alone cost less | none | nothing measurable: the legs render English, where the check answers at once [I]; the German pass of a landing, at most 6 ms a light picture |
+| Walks | `settleAct` before an act that follows a fold, in the walks of 35 screens | the 83 screens and kinds whose walks were named or share one: 589 s before and 629 s after, one run each at another load; the median screen 0.2 s more | none | about 2 to 3 s a leg: 40 s over six legs of three workers [I] |
+
+What a format adds: nothing of its own; a format's screens are pictures of the pass, at the costs above.

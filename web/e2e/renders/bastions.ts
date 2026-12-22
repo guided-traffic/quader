@@ -868,6 +868,8 @@ export async function* bastionProjects(page: Page): AsyncGenerator<string> {
     await section.click();
     await fold.click();
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
+    // The closing card moves the next card's fold: its press waits for it (Q-UI-2584).
+    await settled();
   }
   const artifacts = cards.nth(0);
   const section = await opened(artifacts, artifacts.locator('.head button.fold'));

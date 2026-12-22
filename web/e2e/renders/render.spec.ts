@@ -6,6 +6,7 @@ import { bastionEdge, edge, inShard, locale, manifestDir, outDir, passId } from 
 import { getsOf, trackRequests, watchCalls } from './requests';
 import { awaitAnswersOnUnroute } from './routes';
 import { watchWrites } from './writes';
+import { watchPresses } from './presses';
 import { egressDenied } from './egress';
 import { debug, resizeAndSettle, settleAct, settleLoad } from './settle';
 import { staleDocsShots, uncomparedDocsShots } from './docs-shots';
@@ -106,6 +107,8 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
       const compared = new Set<string>();
       // A walk or a tab that throws stops the screen: what it took so far is recorded with the reason, so failures.txt names it.
       let width = 0;
+      // A walk's click whose target moved between its press and its release (presses.ts, Q-UI-2584).
+      const presses = await watchPresses(page, () => width);
       try {
         for (width of [...widths.filter((w) => !screen.only || screen.only.includes(w)), ...(screen.widths ?? [])]) {
           await page.setViewportSize({ width, height: heightOf(width) });
@@ -173,6 +176,9 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
         const where = `${shot.width} px, ${shot.scheme}${shot.tab ? `, ${shot.tab}` : ''}`;
         failures.notices.push(...shot.findings.map((f) => findingLine(f, where)));
       }
+      const moved = await presses();
+      const defects = judge(screen.id, moved).defects;
+      failures.notices.push(...moved.filter((f) => defects.includes(f)).map((f) => findingLine(f, `${f.width} px, a walk's click`)));
       failures.notices.push(...(await writes()));
       const failed = await failures.list();
       record(kind, screen, shots, failed);
