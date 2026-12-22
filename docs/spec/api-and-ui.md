@@ -47416,7 +47416,8 @@ format's lister; `mirrorReach` of `GET /api/v1/formats`; the four hints of
 [mirror-settings.ts](../../web/src/app/features/repositories/mirror-settings.ts); the column **Names for a mirror** of
 [format-capabilities.md](../developer/format-capabilities.md#mirror-versions-and-the-stored-copy). Tests:
 `TestR_UI_021_AFormatsMirrorReachIsWhatItsListerDoes` (`internal/formats/all`), `mirror-settings.spec.ts` (web unit); rendered:
-`repository-settings-vsx-mirror`, `repository-settings-deb-mirror`, `repository-settings-oci-mirror`.
+`repository-settings-vsx-mirror`, `repository-settings-deb-mirror`, `repository-settings-oci-mirror`,
+`repository-settings-composer-remote` (a mirror that takes whole names).
 
 Context: the hint of **Mirror only these packages** said "a `*` matches any characters" for every format. A mirror that only takes the names the
 lines spell out passes over such a line and mirrors nothing for it (R-REPO-051).

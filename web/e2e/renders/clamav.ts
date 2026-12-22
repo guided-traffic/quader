@@ -104,17 +104,20 @@ function metadata(db: string, v: Version): Schema<'PackageVersion'>['metadata'] 
 }
 
 /**
- * The age of the `daily` in use the answers give, where a walk sets one (the state of the databases' list with a `daily` past 7 days,
- * Q-UI-912); null for the fixture's 5 hours. A walk sets it and takes it back in the same page.
+ * The age of the `daily` in use the answers give, where a walk sets one (the databases' list and a version's page with a `daily` past
+ * 7 days, Q-UI-912), the versions before it older by as much; null for the fixture's 5 hours. A walk sets it and takes it back in the
+ * same page.
  */
 let dailyInUseAgo: number | null = null;
+/** An age of `daily` past the 7 days ClamAV warns from. */
+export const OUTDATED_DAILY = 8 * DAY + 3 * HOUR;
 
 /** The versions of a database as the answers give them. */
 function versionsOf(db: string): readonly Version[] | undefined {
   const vs = DATABASES[db];
   if (!vs || db !== 'daily' || dailyInUseAgo === null) return vs;
-  const ago = dailyInUseAgo;
-  return vs.map((v) => (v.state === 'in_use' ? { ...v, builtAgo: ago } : v));
+  const older = dailyInUseAgo - vs.find((v) => v.state === 'in_use')!.builtAgo;
+  return vs.map((v) => ({ ...v, builtAgo: v.builtAgo + older }));
 }
 
 function summary(db: string): Schema<'PackageSummary'> {
@@ -349,7 +352,6 @@ export async function* clamavRegistry(page: Page): AsyncGenerator<string> {
   yield 'lowered';
 }
 
-/** A screen of the definitions: their calls answered in the browser, the switch on (the reader's view of R-UI-194). */
 /**
  * The databases of `upstream/clamav` (R-UI-194): as they open, a `daily` of 5 hours; then with the `daily` in use built 8 days ago, the
  * one database whose age ClamAV warns about, with **Outdated** and its sentence (Q-UI-912).
@@ -359,7 +361,7 @@ export async function* clamavDatabases(page: Page): AsyncGenerator<string> {
   await switchState(page, 'on');
   await expect(page.locator('main quader-clamav-databases tbody tr')).toHaveCount(3);
   yield '';
-  dailyInUseAgo = 8 * DAY + 3 * HOUR;
+  dailyInUseAgo = OUTDATED_DAILY;
   try {
     await page.reload();
     await page.waitForLoadState('networkidle');
@@ -370,11 +372,21 @@ export async function* clamavDatabases(page: Page): AsyncGenerator<string> {
   }
 }
 
-export function definitionsWith(state: SwitchState, then?: (page: Page) => Promise<void>): (page: Page) => AsyncGenerator<string> {
+/**
+ * A screen of the definitions: their calls answered in the browser, the switch on (the reader's view of R-UI-194); with `dailyAgo` the
+ * `daily` in use is that old, so its version's page shows **Outdated** beside the build time (Q-UI-912).
+ */
+export function definitionsWith(state: SwitchState, then?: (page: Page) => Promise<void>, dailyAgo: number | null = null): (page: Page) => AsyncGenerator<string> {
   return async function* (page) {
-    await routeDefinitions(page);
-    await switchState(page, state);
-    if (then) await then(page);
-    yield '';
+    dailyInUseAgo = dailyAgo;
+    try {
+      await routeDefinitions(page);
+      await switchState(page, state);
+      if (then) await then(page);
+      if (dailyAgo !== null) await expect(page.locator('main .clamav-facts .badge.warn')).toBeVisible();
+      yield '';
+    } finally {
+      dailyInUseAgo = null;
+    }
   };
 }

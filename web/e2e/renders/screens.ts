@@ -87,7 +87,7 @@ import { ollamaCacheRule, ollamaCachePreview } from './ollama-cleanup';
 import { ollamaCached, ollamaCloudModel, ollamaKeysPage, ollamaModel, ollamaRemoteForm, ollamaRemoteKey, ollamaRepos, ollamaSetup } from './ollama';
 import { dataset, datasetCommits, localModel, model, modelCommits } from './models';
 import { routeTooMany } from './suggestions';
-import { clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, definitionsWith, switchState } from './clamav';
+import { OUTDATED_DAILY, clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, definitionsWith, switchState } from './clamav';
 import { accountsNone, accountsOne, accountsOutcome, accountsThree, providerConnections, userAccounts } from './ci-accounts';
 import { pickerBitbucket, pickerBounce, pickerEmpty, pickerErrors, pickerGitLab, pickerSetting, pickerSteps } from './ci-picker';
 import { projectProvisioningRows, provisioningRows } from './ci-provisioning';
@@ -2385,6 +2385,21 @@ async function* mirrorMode(page: Page): AsyncGenerator<string> {
     .fill('library/nginx\nbitnami/redis\ncustomer-portal-release-delivery/frontend-assets-*\nacme/*');
   await expect(section.locator('#mirror-unbounded')).toHaveCount(0);
   yield 'mirror-scope';
+}
+
+/**
+ * A repository's settings with every section open (`allSections`), the remote in the mode mirror: the hint of **Mirror only these
+ * packages** for a format whose mirror takes whole names alone (`mirrorReach` `names`, Q-UI-2591). Nothing is saved.
+ */
+async function* mirrorOfWholeNames(page: Page): AsyncGenerator<string> {
+  for await (const step of allSections(page)) {
+    if (step === 'sections') {
+      await page.locator('main quader-mirror-settings input[name="remote-mode"][value="mirror"]').check();
+      await expect(page.locator('main #d-mirror-include')).toContainText('symfony/console');
+      await settleAct(page);
+    }
+    yield step;
+  }
 }
 
 /**
@@ -6765,8 +6780,9 @@ export const screens: readonly Screen[] = [
   // A Composer remote of Packagist (formats/composer.md R-COMPOSER-018, Q-COMPOSER-38, Q-COMPOSER-40): Packagist's search and its hits,
   // a pasted composer require found with its versions as Packagist shows them and a package Packagist does not have.
   { id: 'repository-composer-upstream', path: `${O}/repositories/${composerRepos.remote}/upstream`, kinds: ['power'], walk: upstreamComposerWalk, answers: answerComposer, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
-  // A Composer remote's settings (formats/composer.md R-COMPOSER-021): the format's section with its security advisories.
-  { id: 'repository-settings-composer-remote', path: `${O}/repositories/${composerRepos.remote}/settings`, kinds: ['admin'], walk: allSections, de: true },
+  // A Composer remote's settings (formats/composer.md R-COMPOSER-021): the format's section with its security advisories; its mirror takes
+  // whole names alone (Q-UI-2591).
+  { id: 'repository-settings-composer-remote', path: `${O}/repositories/${composerRepos.remote}/settings`, kinds: ['admin'], walk: mirrorOfWholeNames, de: true },
   // A RubyGems remote of rubygems.org (formats/rubygems.md R-GEMS-018, Q-GEMS-50): rubygems.org's search and its hits, a pasted gem install
   // found with its versions as RubyGems writes them and a gem rubygems.org does not have.
   { id: 'repository-rubygems-upstream', path: `${O}/repositories/${rubygemsRepos.remote}/upstream`, kinds: ['power'], walk: upstreamRubyGemsWalk, answers: answerRubyGems, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
@@ -8458,7 +8474,7 @@ export const screens: readonly Screen[] = [
   { id: 'clamav-databases', path: '/ui/projects/upstream/repositories/clamav', kinds: ['plain', 'admin'], walk: clamavDatabases, expected: definitionsExpected, de: ['admin'] },
   { id: 'clamav-database', path: '/ui/projects/upstream/packages/clamav/daily', kinds: ['plain', 'admin'], walk: definitionsWith('on'), expected: definitionsExpected },
   { id: 'clamav-version-files', path: '/ui/projects/upstream/packages/clamav/daily@28190?tab=files', kinds: ['plain', 'admin'], walk: definitionsWith('on'), expected: definitionsExpected },
-  { id: 'clamav-version-details', path: '/ui/projects/upstream/packages/clamav/daily@28190?tab=details', kinds: ['plain', 'admin'], walk: definitionsWith('on', openChecksums), expected: definitionsExpected },
+  { id: 'clamav-version-details', path: '/ui/projects/upstream/packages/clamav/daily@28190?tab=details', kinds: ['plain', 'admin'], walk: definitionsWith('on', openChecksums, OUTDATED_DAILY), expected: definitionsExpected },
   // Its client setup as it opens, and with the guide's sections open: the four ways of R-CLAMAV-006 (public, a token, a client
   // certificate on the profile's endpoint that admits one, without freshclam).
   { id: 'clamav-setup', path: '/ui/projects/upstream/repositories/clamav/setup', kinds: ['plain', 'admin'], walk: clamavSetupWalk },
