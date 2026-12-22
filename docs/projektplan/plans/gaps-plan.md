@@ -1725,6 +1725,12 @@ ACCEPT on the owner's word of 2026-12-22. None of them belongs to a GAP package.
 Chain 76 (ANSIBLE-TOMB, CODES-SYNC, STATUS-422) adds two headings [V]: H-4699 PLANNED for STATUS-RULES in [G4.md](gaps-triage/G4.md)
 and H-4700 PLANNED for ANSIBLE-JOURNAL in [G5.md](gaps-triage/G5.md). Neither belongs to a GAP package. The count is 1,446.
 
+Chain 77 (ANSIBLE-JOURNAL, JOURNAL-NPM, RENDER-CHECKS, STATUS-RULES, POLISH-4) changes eight headings [V]. Removed, their rows deleted:
+H-4682 and H-4689 (RENDER-CHECKS) and H-4700 (ANSIBLE-JOURNAL). Narrowed: H-4699 (STATUS-RULES, ACCEPT). Added: H-4701 ACCEPT and H-4702
+PLANNED for POLISH-5 in [G4.md](gaps-triage/G4.md), H-4704 and H-4705 PLANNED for JOURNAL-DEB and its successors in
+[G3.md](gaps-triage/G3.md), H-4708 DUP of H-553 in [G5.md](gaps-triage/G5.md). None of them belongs to a GAP package; H-51 of GAP-3 lost its
+part on moves to JOURNAL-NPM. The count is 1,448.
+
 Headings otherwise added, removed or retitled: none [V]. The first package's builder takes the count again
 ([step 5](#continue-in-a-separate-session)).
 

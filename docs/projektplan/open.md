@@ -12,24 +12,26 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   branches swept.
 - **Chain 76** is released (v0.392.1: ANSIBLE-TOMB, CODES-SYNC, STATUS-422): every job of its run green, the owner's installation checked on
   it, its packages' worktrees and branches swept.
-- **Chain 77**: branch `landing-chain77`, worktree `.claude/worktrees/landing76`. Picked: ANSIBLE-JOURNAL (after a restore every local
-  Ansible version is listed, served or withheld as at the source, unless the backup holds no copy of its bytes; it ends H-4700 and adds
-  H-4704 and H-4705; ADR-917) and RENDER-CHECKS (the header check, the press check, the renders' configuration without scanners; it ends
-  H-4682 and H-4689 and adds H-4701). Its gate runs once STATUS-RULES and POLISH-4 have joined, with JOURNAL-NPM if it is ready.
-- **In work**, for chain 77, JOURNAL-DEB for the one after it:
-  - STATUS-RULES (worktree `status-rules`): one status per kind of refusal in the management API;
-  - POLISH-4 (worktree `polish-4`): nine follow-ups of item 7 (the avatar's hint, the mark beside a CI issuer's name, the chip of a job
-    grant, German compounds with a format's name, the badge of a registry's signature, the render state of `vsx_registry_absent`, an
-    example per format for a mirror's patterns, two points of the manual and spec, two tests that skip) and the acts of a Bastion's
-    card that leave the card at 390 px in German (live since chain 76);
-  - JOURNAL-NPM (worktree `journal-npm`, on ANSIBLE-JOURNAL): npm's files on the platform's trash journal. A version restored from the
-    trash after the backup answers 404 after a restore (H-4705, measured for npm);
-  - JOURNAL-DEB (worktree `journal-deb`, on JOURNAL-NPM's first three commits): the same for Debian, measured first. After it one package
-    each for OCI, Ollama and NuGet, and the decision per format of H-4704 (a file deleted and stored again stays in the trash after a restore).
+- **Chain 77** lands with this commit: ANSIBLE-JOURNAL, JOURNAL-NPM, RENDER-CHECKS, STATUS-RULES and POLISH-4 (item 4). Left: its release,
+  the installation, the sweep.
+- **Chain 78**: branch `landing-chain78`, worktree `.claude/worktrees/landing78`. Picked: JOURNAL-DEB (after a restore a local Debian
+  repository lists and serves what the source did, and no index names a file that is gone; migration 00342, H-4709 and H-4710 new) and
+  CLIENT-KEYS (the cache key of an e2e set's client images covers that set alone, and a leg builds an image the cache lost). A pin for Hex
+  had rebuilt the images of all 21 sets on 2026-12-22, and eight legs of the nightly run 51018129943 found theirs gone from the cache:
+  terraform, huggingface, ollama, pypi, rubygems, cargo, vsx and hex were not checked that night. Once chain 78 is on main:
+  `gh workflow run performance.yml -f sets=terraform,huggingface,ollama,pypi,rubygems,cargo,vsx,hex`.
+- **In work**, for chain 78 or the one after it:
+  - JOURNAL-OCI (worktree `journal-oci`): OCI's files on the platform's trash journal, measured first (H-4705); the replay's order across
+    an index, its manifests and their layers is proven before anything moves, else the package ends with a recommendation. After it Ollama
+    with the same solution, and NuGet (its order-independent rule, Q-NUGET-112, needs a new decision); with each the decision of H-4704;
+  - INDEX-WAIT (worktree `index-wait`): the index of an RPM and an Alpine repository names no withheld file after a restore (H-4710), as a
+    piece every index-building format shares if the code carries it;
+  - POLISH-5 (worktree `polish-5`): what chain 77's packages left (the button against the tabs of CI identity, the words of a mirror's
+    `*`, a refused field below the fold, two rows of H-4702, `catalogue_not_offered`, a render check for a control that leaves its card).
 - **Item 9** starts only on the owner's word.
-- **Free identifiers:** Q-ARCH from 1528, H from 4711, Q-UI from 2591, Q-ANS from 173, Q-DEB from 304, ADR from 918, migrations from
-  00341 (JOURNAL-NPM may take it, JOURNAL-DEB 00342); unused below those: H-4666, H-4667, H-4668, H-4670, H-4676,
-  H-4683, H-4690 to H-4692, Q-UI-2549, Q-UI-2556 and Q-UI-2561.
+- **Free identifiers:** Q-ARCH from 1536, H from 4718, Q-UI from 2596, Q-NPM from 136, Q-ANS from 173, Q-DEB from 304, Q-OCI from 360, Q-RPM from 205, Q-APK from 81, ADR from 918,
+  migrations from 00345 (JOURNAL-OCI may take 00343, INDEX-WAIT 00344); unused below those: Q-ARCH-1520, 1521, 1525 and 1527, H-4666, H-4667, H-4668, H-4670, H-4676,
+  H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707, Q-UI-2549, Q-UI-2556 and Q-UI-2561.
 
 1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
    chain 57 (v0.374.0) to chain 61 (v0.378.0): Conan whole, CRAN-1 to CRAN-4, OLL-FACTS, DEB-QUAD, HEX-2, RED-59, README-1; SW-14 in
@@ -41,8 +43,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    chain 68 (v0.385.0: CRAN-FIX, DL-WHY-9) chain 69 (v0.386.0: BLOB-WHY, BLOB-WHY-2, VSX-8, CRAN-12),
    chain 70 (v0.387.0: HEX-6, VSX-9, RED-67, SIG-ROOT-AGE, DL-PROGRESS), chain 71 (v0.388.0: VSX-10, GAP-48 and the long
    downloads of item 8), chain 72 (v0.389.0: VSX-11, VSX-12, HEX-7, HEX-8, HEX-9, HEX-11) , chain 73 (v0.390.0: DOCS-WEBP, VSX-13,
-   HEX-10, HEX-REPLACE, ANON-ROUTE, HEX-CACHE, OFFLINE-NAMES, LIST-JUMP, NUM-WHY) and chain 74 (v0.391.0: HEX-12, HEX-13, SIGN-PORT,
-   VSX-TRUST, VSX-TOKENURL, FILL-TRUTH, PRE-MARK, SETTING-WORDS, CONAN-12, MIRROR-PRE, POLISH-1, RED-74).
+   HEX-10, HEX-REPLACE, ANON-ROUTE, HEX-CACHE, OFFLINE-NAMES, LIST-JUMP, NUM-WHY) chain 74 (v0.391.0: HEX-12, HEX-13, SIGN-PORT,
+   VSX-TRUST, VSX-TOKENURL, FILL-TRUTH, PRE-MARK, SETTING-WORDS, CONAN-12, MIRROR-PRE, POLISH-1, RED-74), chain 75 (v0.392.0) and
+   chain 76 (v0.392.1), both in item 4.
 2. **Red jobs after a release.** A chain that changes an answer several formats share needs the integration area of every format that
    reads it in its gate. Chain 68 lacked `npm` (fixed by chain 69), chain 69 lacked `nuget` (its test looked for the old words of a
    lost file; fixed by chain 70). Chain 67's red render job had two causes in the tests, fixed by RED-67 with chain 70.
@@ -75,7 +78,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    refusal codes the server sends, two checks hold them to it, and a refused avatar shows its sentence again), ANSIBLE-TOMB (a
    restore's replay tells a restore's clearing of an Ansible tombstone from an administrator's: a version restored from the trash is
    listed again, a deleted one's bytes are not served; H-4700) and STATUS-422 (the error code list names the status each code is sent
-   with; the ceilings of a local repository and Debian's signature gate answer 422; H-4699). **Shown to the owner to
+   with; the ceilings of a local repository and Debian's signature gate answer 422; H-4699). **Chain 77:** ANSIBLE-JOURNAL
+   and JOURNAL-NPM (after a restore every local Ansible and npm version is listed, served or withheld as at the source, unless the backup
+   holds no copy of its bytes; `quader admin npm reinstate` is gone, the trash can is the way back; ADR-917, migration 00341; H-4700 ended,
+   H-4704, H-4705 and H-4708 new), RENDER-CHECKS (a German header that keeps a list as cards and a press on what still moves fail a render;
+   H-4682 and H-4689 ended, H-4701 new), STATUS-RULES (every refusal of the management API has the status of its kind and names what it
+   refuses, a check without exceptions holds it; H-4699 narrowed, H-4702 new) and POLISH-4 (the acts of a Bastion's card stay inside it on
+   a phone, marks and hints stand with a gap, a mirror's example in each format's own names). **Shown to the owner to
    know:** renv sends a package's name and version to `crandb.r-pkg.org` on a restore of an archived version, a private package's
    too; Quader cannot stop a client's own request (H-4613, accepted).
 5. **The owner's answers of 2026-12-21**, every question of the night answered: a failure's address follows the consumer view
@@ -112,23 +121,18 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    parked items' question first; nothing of item 9 is built before his word on that package
    ([gaps-plan.md, step 4](plans/gaps-plan.md#continue-in-a-separate-session)). Released so far: GAP-48 ("Ja, GAP-48 ist
    freigegeben"), landed with chain 71, and beside the packages H-746 and H-3144 (item 8).
-7. **Follow-ups found tonight:**     
-    a changelog shown as Markdown (FOLLOW-1's item 3, its own package);  a web resource's first read of a
+7. **Follow-ups found tonight:** a changelog shown as Markdown (FOLLOW-1's item 3, its own package); a web resource's first read of a
    `.vsix` fills the whole file under the metadata limits (H-4578, measured with VSX-9 or VSX-10); an upstream's deprecation in the
-   control manifest goes to the owner with VSX-9's screens; the manual's page of remote downloads is at its word limit;    the setup of a mirror's include patterns needs an example per
-   format;  the manual's code-server example as a here-document;
-   
-     Mix behind a Bastion still hears the challenge on a private Hex repository
-   (H-4673: the Bastion's interface carries no constant route);   DebRemoteHoldsName and RpmRemoteHoldsName are tested
-   offline only;   the
-   manual's page of upstream registries does not name the two figures (at its word limit);  from chain 74: the `nightlyMinutes` of format-hex and its test cost are corrected after its first nightly; a streamed fill's cut answer is not checked per real client, nor behind a Bastion;
-   Q-HEX-127 and Q-UI-2572 record the same decision ("Deployment target"); the sentence of `vsx_registry_absent` is in no render state; the plan's rest of a suite whose release expired (with H-744). From chain 75: a job grant's chip removed
-   fires no change event; German compounds on the namespace page ("Die OCI (Docker)-Pakete"); the break of "VS Code-Erweiterungs…"
-   (Q-UI-2513); the registry entry's badge in a file's signature report still reads "signer not trusted" beside the line's "verified";
-   the SEC- identifiers of `SECURITY_REPORT.md` collide with the catalogue's (for the review's own run); the dialog-width lint rule reads
-   the source only; why `TestR_NPM_030_…OnAnotherReplica` and `TestR_DEB_010_DelayBound/with_Valkey_stopped` skip. From chain 76's renders: the
-   profile's hint on the avatar's file stands against the button **Choose file…** without a gap; on a phone the mark **Disabled** of a CI
-   issuer stands against its name.
+   control manifest goes to the owner with VSX-9's screens; the manual's page of remote downloads is at its word limit; Mix behind a
+   Bastion still hears the challenge on a private Hex repository (H-4673: the Bastion's interface carries no constant route);
+   DebRemoteHoldsName and RpmRemoteHoldsName are tested offline only; the manual's page of upstream registries does not name the two
+   figures (at its word limit); from chain 74: the `nightlyMinutes` of format-hex and its test cost are corrected after its first nightly;
+   a streamed fill's cut answer is not checked per real client, nor behind a Bastion; the plan's rest of a suite whose release expired
+   (with H-744). From chain 75: the SEC- identifiers of `SECURITY_REPORT.md` collide with the catalogue's (for the review's own run); the
+   dialog-width lint rule reads the source only. From chain 77: **Grants nothing** on the policies and ClamAV's **Outdated** are in no
+   render state; the press check judges animations only (H-4701, one measured pass over every screen first); a token rotation's and the
+   download preview's refusals stand in the general notice, left so.
+   The list of endpoints stands as cards at 1,440 px though a table has the room (older than chain 77).
 8. **Long downloads, resumable and beside each other** (the owner, 2026-12-21: "Besonders die langläufer transaktionen müssen so gebaut
    sein, dass der Zustand des Downloads ohne viel Verlust wieder aufgenommen werden kann. Es wäre mir auch wichtig, dass ein Worker
    mehrere Threads sollcher Downloads ausführen kann, um nicht durch ein Downlaod blockiert werden zu können. Max Threads soll im Helm
@@ -880,7 +884,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
    landed on 2026-12-14: `Register` refuses a format with package names and the class local that has neither a copier nor `NoCopy`
    (ADR-480 built, R-STOR-019 and R-STOR-119 built); a savepoint rewinds every transaction value a kept hook holds (`meta.Rewindable`,
    Q-STOR-776), which fixed Debian's spurious index build and a skipped revision raise of the package writer after a refused unit;
-   npm's and Debian's restores are journaled (`npm.version.restored`, `deb.package.restored`, Q-STOR-777; H-3538 closed). The leftovers
+   npm's and Debian's restores are journaled (`npm.version.restored`, `deb.package.restored`, Q-STOR-777, for npm Q-NPM-134 since chain 77; H-3538 closed). The leftovers
    went to two packages beside each other, M8-L1 (the server's) and M8-L2 (the screens').
    M8-L1 landed on 2026-12-14: a move leaves in the source what another kept tag still names and reports it per unit (`kept_in_source`,
    `MoveKeeper`, Q-STOR-778, ADR-506), a public Go module copied into a local repository stays checked through a virtual's relay (Q-GO-42,
@@ -1279,7 +1283,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
    PgBouncer's `bouncer config error` at connect is retried (Q-HA-564). SW-1: a restore onto existing object stores writes a new
    incarnation into each connection marker; the installation it replaced stops deleting, its next start is refused, and **Resume
    deletions** waits while its sign of life is fresh (Q-BAK-133 to Q-BAK-135; H-2750, H-2800 closed). SW-3: every format's removal
-   and restore from the trash is journaled, the six with a journal of their own keep it (`Descriptor.RemovalJournal`), and a
+   and restore from the trash is journaled, the formats with a journal of their own keep it (`Descriptor.RemovalJournal`; six then, four since chain 77), and a
    backup's replay withholds and lifts through the trash can (migration 00275; Q-STOR-792, ADR-569; H-3665 closed). SW-12: the
    nightly vulnerability measurement seeds its versions as the product stores them and files its regression issue through the REST
    API; an npm login of the e2e tests ends with its client or its time limit; the object store's readiness probe logs its own
