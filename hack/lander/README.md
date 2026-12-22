@@ -8,7 +8,7 @@ These scripts are what it runs; they assume the root of a checkout as the workin
 | [gate.sh](gate.sh) (`make lander-gate`) | Every check of a landing once, each to its end, a log per check and a summary in `.out/lander/gate.txt`; exit 1 when one failed |
 | [pick.py](pick.py) | Cherry-picks a series, keeps both sides of a conflict in a docs page or the migration checksums where both only added lines (stops where both changed the same lines), merges the German translations unit by unit, writes the generated files again; stops on anything else |
 | [xlf_merge.py](xlf_merge.py) | The three-way merge of `web/src/locale/messages.de.xlf` by unit that `pick.py` calls |
-| [watch.sh](watch.sh) | Follows the Test and Release run of a pushed commit on `main` job by job: the first red job, Semantic Release's result, the end |
+| [watch.sh](watch.sh) | Follows the Test and Release run of a pushed commit on `main` job by job, and with it the run Release Docker & Helm of the version it published ([below](#what-the-watch-follows)) |
 | [sweep.sh](sweep.sh) | Removes the landed builders' worktrees with their UI instance, kind cluster, images and local branch, and what removed worktrees left behind; keeps and names a worktree with changes or with a commit not on `main` |
 
 ## The gate
@@ -51,3 +51,18 @@ git push origin landing:main
 hack/lander/watch.sh "$(git rev-parse HEAD)"
 hack/lander/sweep.sh <worktree>...         # once the run has passed its gating jobs: the chain's builders' worktrees
 ```
+
+## What the watch follows
+
+`watch.sh` reads both runs every 60 s and ends when both have ended
+([Q-ARCH-1536](../../docs/spec/architecture.md#q-arch-1536--the-lander-watches-a-pushs-release-to-its-end-not-its-tests-alone)):
+
+| It sees | It says | Exit |
+|---|---|---|
+| A failed, cancelled or timed-out job of either run | `RED: <jobs>` or `RED in the release of <version>: <jobs>`, at once | 1 |
+| Semantic Release's end | its result with the version, or `no new version`: then there is no second run and none is waited for | |
+| A release without a run after 20 minutes | `RED: <version> started no run of Release Docker & Helm` | 1 |
+| GitHub does not answer | gh's message; the poll is made again, a failed read is never a run without a failed job | |
+| Both runs ended without a failed or cancelled job | a line per run | 0 |
+
+A failed release has no image or no chart: `gh run rerun <release run> --failed`, then `hack/lander/watch.sh --run <release run>`.

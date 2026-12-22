@@ -94,28 +94,9 @@ jobs:
             [registry."${{ steps.sbom_net.outputs.host }}"]
               http = true
 
-      - name: Docker meta
+      - name: The tags and the labels of the image
         id: tag_names
-        uses: docker/metadata-action@v6
-        with:
-          images: |
-            guidedtraffic/quader
-          tags: |
-            type=schedule
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-            type=sha
-            type=raw,value=latest,enable=${{ github.ref == format('refs/heads/{0}', 'main') }}
-          labels: |
-            org.opencontainers.image.title=quader
-            org.opencontainers.image.description=Quader, an artifact repository manager for package formats
-            org.opencontainers.image.vendor=Guided Traffic
-            org.opencontainers.image.licenses=Apache-2.0
-            org.opencontainers.image.documentation=https://github.com/guided-traffic/quader
-            org.opencontainers.image.source=https://github.com/guided-traffic/quader
+        run: .github/scripts/image-meta.sh guidedtraffic/quader quader "Quader, an artifact repository manager for package formats"
 
       # The build arguments read the same pins as the Makefile: the Go line of go.mod, web/.nvmrc for the
       # Node.js of the web stage, and tools/versions.env for the base image. The image holds no analyser: the
@@ -176,24 +157,9 @@ jobs:
       # The public documentation site of this release (R-ARCH-039): the Containerfile's target docs, built by the same builder, so the
       # stages web and source come from the build above and only the binary quader-docs is compiled. Tagged, described and scanned as
       # the product's image below.
-      - name: Docker meta of the documentation image
+      - name: The tags and the labels of the documentation image
         id: tag_names_docs
-        uses: docker/metadata-action@v6
-        with:
-          images: |
-            guidedtraffic/quader-docs
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-            type=sha
-          labels: |
-            org.opencontainers.image.title=quader-docs
-            org.opencontainers.image.description=The documentation of a Quader release, served as a site of its own
-            org.opencontainers.image.vendor=Guided Traffic
-            org.opencontainers.image.licenses=Apache-2.0
-            org.opencontainers.image.documentation=https://github.com/guided-traffic/quader
-            org.opencontainers.image.source=https://github.com/guided-traffic/quader
+        run: .github/scripts/image-meta.sh guidedtraffic/quader-docs quader-docs "The documentation of a Quader release, served as a site of its own"
 
       - name: Build and push the documentation image
         uses: docker/build-push-action@v7
@@ -218,24 +184,9 @@ jobs:
       # The Bastion of this release (R-BAS-001, Q-BAS-22): the Containerfile's target bastion, built by the same builder, so the stages
       # web and source come from the build above and only the binary quader-bastion is compiled. Tagged, described and scanned as the
       # product's image below; the chart quader-bastion pulls it by the digest this step pushes.
-      - name: Docker meta of the Bastion image
+      - name: The tags and the labels of the Bastion image
         id: tag_names_bastion
-        uses: docker/metadata-action@v6
-        with:
-          images: |
-            guidedtraffic/quader-bastion
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-            type=sha
-          labels: |
-            org.opencontainers.image.title=quader-bastion
-            org.opencontainers.image.description=Bastion by Quader, a read-only, internet-facing cache in front of a Quader installation
-            org.opencontainers.image.vendor=Guided Traffic
-            org.opencontainers.image.licenses=Apache-2.0
-            org.opencontainers.image.documentation=https://github.com/guided-traffic/quader
-            org.opencontainers.image.source=https://github.com/guided-traffic/quader
+        run: .github/scripts/image-meta.sh guidedtraffic/quader-bastion quader-bastion "Bastion by Quader, a read-only, internet-facing cache in front of a Quader installation"
 
       - name: Build and push the Bastion image
         uses: docker/build-push-action@v7
@@ -272,7 +223,7 @@ jobs:
           [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::the build step wrote no image digest"; exit 1; }
           tools/sbom-generator/creators.sh image "guidedtraffic/quader@${DIGEST}"
 
-      # The tags of docker/metadata-action (version, major.minor, major, sha, and latest on main) point at the index that was
+      # The tags of image-meta.sh (version, major.minor, major, sha, latest) point at the index that was
       # asserted. imagetools create adds them to that index as it is: the attestation manifests are part of it, and the tags
       # resolve to the same digest.
       - name: Tag the asserted image
@@ -285,7 +236,7 @@ jobs:
           while IFS= read -r tag; do
             [ -z "$tag" ] || args+=(-t "$tag")
           done <<< "$TAGS"
-          [ "${#args[@]}" -gt 0 ] || { echo "::error::docker/metadata-action wrote no tag"; exit 1; }
+          [ "${#args[@]}" -gt 0 ] || { echo "::error::image-meta.sh wrote no tag"; exit 1; }
           docker buildx imagetools create "${args[@]}" "guidedtraffic/quader@${DIGEST}"
           docker buildx imagetools inspect "guidedtraffic/quader:${GITHUB_REF_NAME#v}" --format '{{ json .Manifest }}' | jq -e --arg d "$DIGEST" '.digest == $d' >/dev/null \
             || { echo "::error::the version tag does not resolve to the asserted digest"; exit 1; }
@@ -308,7 +259,7 @@ jobs:
           while IFS= read -r tag; do
             [ -z "$tag" ] || args+=(-t "$tag")
           done <<< "$TAGS"
-          [ "${#args[@]}" -gt 0 ] || { echo "::error::docker/metadata-action wrote no tag"; exit 1; }
+          [ "${#args[@]}" -gt 0 ] || { echo "::error::image-meta.sh wrote no tag"; exit 1; }
           docker buildx imagetools create "${args[@]}" "guidedtraffic/quader-docs@${DIGEST}"
           docker buildx imagetools inspect "guidedtraffic/quader-docs:${GITHUB_REF_NAME#v}" --format '{{ json .Manifest }}' | jq -e --arg d "$DIGEST" '.digest == $d' >/dev/null \
             || { echo "::error::the documentation image's version tag does not resolve to the asserted digest"; exit 1; }
@@ -331,7 +282,7 @@ jobs:
           while IFS= read -r tag; do
             [ -z "$tag" ] || args+=(-t "$tag")
           done <<< "$TAGS"
-          [ "${#args[@]}" -gt 0 ] || { echo "::error::docker/metadata-action wrote no tag"; exit 1; }
+          [ "${#args[@]}" -gt 0 ] || { echo "::error::image-meta.sh wrote no tag"; exit 1; }
           docker buildx imagetools create "${args[@]}" "guidedtraffic/quader-bastion@${DIGEST}"
           docker buildx imagetools inspect "guidedtraffic/quader-bastion:${GITHUB_REF_NAME#v}" --format '{{ json .Manifest }}' | jq -e --arg d "$DIGEST" '.digest == $d' >/dev/null \
             || { echo "::error::the Bastion image's version tag does not resolve to the asserted digest"; exit 1; }
@@ -516,24 +467,9 @@ jobs:
           image="$(tools/sbom-generator/registry.sh up)"
           echo "image=${image}" >> "$GITHUB_OUTPUT"
 
-      - name: Docker meta of the docs search image
+      - name: The tags and the labels of the docs search image
         id: tag_names_search
-        uses: docker/metadata-action@v6
-        with:
-          images: |
-            guidedtraffic/quader-docs-search
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-            type=sha
-          labels: |
-            org.opencontainers.image.title=quader-docs-search
-            org.opencontainers.image.description=The search over the manual of a Quader release, with its embedding model
-            org.opencontainers.image.vendor=Guided Traffic
-            org.opencontainers.image.licenses=Apache-2.0
-            org.opencontainers.image.documentation=https://github.com/guided-traffic/quader
-            org.opencontainers.image.source=https://github.com/guided-traffic/quader
+        run: .github/scripts/image-meta.sh guidedtraffic/quader-docs-search quader-docs-search "The search over the manual of a Quader release, with its embedding model"
 
       # NODE_VERSION is only read because BuildKit parses every stage's base; no docs search stage builds the web.
       - name: Build and push the docs search image
@@ -556,24 +492,9 @@ jobs:
           sbom: generator=${{ steps.sbom_generator.outputs.image }}
           outputs: type=image,name=guidedtraffic/quader-docs-search,push-by-digest=true,name-canonical=true,push=true,annotation-index.org.opencontainers.image.description=Quader docs search
 
-      - name: Docker meta of the docs search database image
+      - name: The tags and the labels of the docs search database image
         id: tag_names_postgres
-        uses: docker/metadata-action@v6
-        with:
-          images: |
-            guidedtraffic/quader-docs-search-postgres
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-            type=sha
-          labels: |
-            org.opencontainers.image.title=quader-docs-search-postgres
-            org.opencontainers.image.description=PostgreSQL with pgvector and the index of the manual of a Quader release
-            org.opencontainers.image.vendor=Guided Traffic
-            org.opencontainers.image.licenses=Apache-2.0
-            org.opencontainers.image.documentation=https://github.com/guided-traffic/quader
-            org.opencontainers.image.source=https://github.com/guided-traffic/quader
+        run: .github/scripts/image-meta.sh guidedtraffic/quader-docs-search-postgres quader-docs-search-postgres "PostgreSQL with pgvector and the index of the manual of a Quader release"
 
       # The index build: the same builder, so the model and the sources come from the build above; the indexer and the index run once
       # on the build platform for both platforms.
@@ -633,7 +554,7 @@ jobs:
             while IFS= read -r t; do
               [ -z "$t" ] || args+=(-t "$t")
             done <<< "$tags"
-            [ "${#args[@]}" -gt 0 ] || { echo "::error::docker/metadata-action wrote no tag for $image"; exit 1; }
+            [ "${#args[@]}" -gt 0 ] || { echo "::error::image-meta.sh wrote no tag for $image"; exit 1; }
             docker buildx imagetools create "${args[@]}" "${image}@${digest}"
             docker buildx imagetools inspect "${image}:${GITHUB_REF_NAME#v}" --format '{{ json .Manifest }}' | jq -e --arg d "$digest" '.digest == $d' >/dev/null \
               || { echo "::error::the version tag of $image does not resolve to the asserted digest"; exit 1; }

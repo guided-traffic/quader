@@ -19786,6 +19786,45 @@ about the server. The first statement that meets the loss fails the test with th
 which a crash renews and `pg_postmaster_start_time()` does not show; `WaitFor` ends at once. A test that failed for another reason asks
 the connection when it ends.
 
+### Q-ARCH-1536 · The lander watches a push's release to its end, not its tests alone
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-6) — selected from the options below; it stands until the
+owner objects. Built: [watch.sh](../../hack/lander/watch.sh). Test: `TestTheWatchFollowsTheReleaseAPushMade`
+(`internal/tools/ciworkflows`, unit, stand-ins for `gh` and `sleep`).
+
+Context: the images and the charts come from a second run, Release Docker & Helm, which the published release starts. On 2026-12-22 that
+run of v0.392.2 failed in its image job and skipped the chart; the watcher had ended with the tests' run, and nobody saw it until
+somebody asked why the installation did not move.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The watcher finds the version made from the pushed commit and follows its run beside the first (chosen)** | One command, one exit code for "released"; a push that made no version is known from the releases, so nothing is waited for | Two runs in one loop |
+| (b) A second command the lander starts after the release | A smaller script | It is what was forgotten |
+| (c) A job of the release run that reports its failure somewhere | Sees every release | A channel to keep, and it fails with the run or with GitHub |
+
+**Choice:** (a). A read GitHub does not answer is made again: before, a failed read at the end counted as a run without a failed job.
+
+### Q-ARCH-1537 · A release's tags and labels come from the checkout, not from GitHub's API
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-6) — selected from the options below; it stands until the
+owner objects. Built: [image-meta.sh](../../.github/scripts/image-meta.sh), the five metadata steps of
+[build.yml](../../.github/workflows/build.yml). Test: `TestAReleasesTagsAndLabelsComeFromTheCheckoutAlone`
+(`internal/tools/ciworkflows`, unit).
+
+Context: the image job of v0.392.2 failed in docker/metadata-action with GitHub's "No server is currently available to service your
+request". Read in the action's source (v6.2.0, what `v6` names): it asks the API for the repository on every run (`repoData()` in
+`main.ts`), before and whatever its inputs. `context: git` saves only the request for the commit's date, and labels given by hand
+replace the repository's values after they were fetched. No setting avoids the call.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A script writes the tags and the labels from the tag, the commit and the checkout (chosen)** | No request, so nothing to fail; one place for what five steps repeated; 100 lines of the workflow less | Ours to keep: five tags and ten labels |
+| (b) `context: git` | One word | The failed call stays |
+| (c) The step repeated on a failure | Every feature of the action stays | A workaround for a request nobody needs; an outage longer than the attempts still costs the release |
+
+**Choice:** (a). The five tags and ten labels are those the action wrote for v0.392.2, compared line by line with that run's log; only
+`org.opencontainers.image.created` differs: it is the commit's date, as in the binary, not the clock's, so the same tag gives the same labels.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation
