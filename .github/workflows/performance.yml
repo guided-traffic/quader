@@ -199,8 +199,8 @@ jobs:
           retention-days: 1
 
   # The clients images of the night's legs (Q-ARCH-638), one row per set and runner kind, built at most once per run and loaded by
-  # every leg that needs them, which builds none itself. On a hit a row only looks its key up (about a minute of a runner); on a
-  # miss it builds the set once, every fetch bounded and retried, and saves the tar. The reason: on 2026-11-23 (45158700734) eight
+  # every leg that needs them, which builds a set only when the cache has lost it since (Q-ARCH-1529). On a hit a row only looks its
+  # key up (about a minute of a runner); on a miss it builds the set once, every fetch bounded and retried, and saves the tar. The reason: on 2026-11-23 (45158700734) eight
   # legs of this workflow built the same NuGet image side by side against a slow Ubuntu archive, and seven ran into the step's limit
   # of 30 minutes without a test. Two runner kinds: `self-hosted` for the legs on `large` (the same runner image), `ubuntu-24.04` for
   # the GitHub-hosted legs; both have zstd on PATH (the self-hosted runners in their image, Q-ARCH-1061), so the second row
@@ -951,7 +951,8 @@ jobs:
       # The install-time bound of R-REPO-055's clients first is enforced here, not per change (Q-REPO-197).
       QUADER_PERF_GATE: "1"
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
-      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
+      # them from the cache, or builds a set the cache has lost since (Q-ARCH-1529); deploy/dev/e2e.sh loads them into kind and does
+      # not build them again.
       QUADER_E2E_CLIENTS_IMAGE_BUILD: "0"
     steps:
       - name: Checkout
@@ -1040,7 +1041,7 @@ jobs:
 
       - name: Load the npm clients image
         if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: npm
@@ -1145,7 +1146,8 @@ jobs:
       QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
       QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
-      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
+      # them from the cache, or builds a set the cache has lost since (Q-ARCH-1529); deploy/dev/e2e.sh loads them into kind and does
+      # not build them again.
       QUADER_E2E_CLIENTS_IMAGE_BUILD: "0"
     steps:
       - name: Checkout
@@ -1284,7 +1286,7 @@ jobs:
 
       - name: Load the npm clients image
         if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: npm
@@ -1449,7 +1451,8 @@ jobs:
       QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
       QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
-      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
+      # them from the cache, or builds a set the cache has lost since (Q-ARCH-1529); deploy/dev/e2e.sh loads them into kind and does
+      # not build them again.
       QUADER_E2E_CLIENTS_IMAGE_BUILD: "0"
     steps:
       - name: Checkout
@@ -1534,14 +1537,14 @@ jobs:
 
       - name: Load the npm clients image
         if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: npm
 
       - name: Load the NuGet clients image
         if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: nuget
@@ -1649,7 +1652,8 @@ jobs:
       QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
       QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
-      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
+      # them from the cache, or builds a set the cache has lost since (Q-ARCH-1529); deploy/dev/e2e.sh loads them into kind and does
+      # not build them again.
       QUADER_E2E_CLIENTS_IMAGE_BUILD: "0"
     steps:
       - name: Checkout
@@ -1734,14 +1738,14 @@ jobs:
 
       - name: Load the npm clients image
         if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: npm
 
       - name: Load the NuGet clients image
         if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: nuget
@@ -2563,7 +2567,8 @@ jobs:
       QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
       QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
-      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
+      # them from the cache, or builds a set the cache has lost since (Q-ARCH-1529); deploy/dev/e2e.sh loads them into kind and does
+      # not build them again.
       QUADER_E2E_CLIENTS_IMAGE_BUILD: "0"
     steps:
       - name: Checkout
@@ -2667,14 +2672,14 @@ jobs:
 
       - name: Load the npm clients image
         if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: npm
 
       - name: Load the NuGet clients image
         if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: nuget
@@ -2763,7 +2768,8 @@ jobs:
       QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
       QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
-      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
+      # them from the cache, or builds a set the cache has lost since (Q-ARCH-1529); deploy/dev/e2e.sh loads them into kind and does
+      # not build them again.
       QUADER_E2E_CLIENTS_IMAGE_BUILD: "0"
     steps:
       - name: Checkout
@@ -2884,14 +2890,14 @@ jobs:
 
       - name: Load the npm clients image
         if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: npm
 
       - name: Load the NuGet clients image
         if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: nuget
@@ -3003,7 +3009,8 @@ jobs:
       QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
       QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
-      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
+      # them from the cache, or builds a set the cache has lost since (Q-ARCH-1529); deploy/dev/e2e.sh loads them into kind and does
+      # not build them again.
       QUADER_E2E_CLIENTS_IMAGE_BUILD: "0"
     steps:
       - name: Checkout
@@ -3124,14 +3131,14 @@ jobs:
 
       - name: Load the npm clients image
         if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: npm
 
       - name: Load the NuGet clients image
         if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: nuget
@@ -3232,7 +3239,8 @@ jobs:
       QUADER_DEV_CLUSTER: quader-backup-${{ github.run_id }}
       QUADER_DEV_HTTP_PORT: "8102"
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
-      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
+      # them from the cache, or builds a set the cache has lost since (Q-ARCH-1529); deploy/dev/e2e.sh loads them into kind and does
+      # not build them again.
       QUADER_E2E_CLIENTS_IMAGE_BUILD: "0"
     steps:
       - name: Checkout
@@ -3328,7 +3336,7 @@ jobs:
 
       - name: Load the npm clients image
         if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: npm
@@ -3431,7 +3439,8 @@ jobs:
       QUADER_DEV_CLUSTER: quader-edge-${{ github.run_id }}
       QUADER_DEV_HTTP_PORT: "8104"
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
-      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
+      # them from the cache, or builds a set the cache has lost since (Q-ARCH-1529); deploy/dev/e2e.sh loads them into kind and does
+      # not build them again.
       QUADER_E2E_CLIENTS_IMAGE_BUILD: "0"
     steps:
       - name: Checkout
@@ -3527,14 +3536,14 @@ jobs:
 
       - name: Load the npm clients image
         if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: npm
 
       - name: Load the NuGet clients image
         if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: nuget
@@ -3827,7 +3836,8 @@ jobs:
       QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
       QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
-      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
+      # them from the cache, or builds a set the cache has lost since (Q-ARCH-1529); deploy/dev/e2e.sh loads them into kind and does
+      # not build them again.
       QUADER_E2E_CLIENTS_IMAGE_BUILD: "0"
     steps:
       # The upgrade from the published release finds the release to start from among the tags: the checkout needs every tag.
@@ -3938,14 +3948,14 @@ jobs:
 
       - name: Load the npm clients image
         if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: npm
 
       - name: Load the NuGet clients image
         if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: nuget

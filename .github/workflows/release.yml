@@ -1751,8 +1751,8 @@ jobs:
           echo "clients images of this run: [$rows]"
 
   # The clients images of the legs that run (Q-ARCH-638): one row per set and runner kind, from the output client-images of
-  # e2e-scope, built here at most once per run and loaded by every leg that needs them, which builds none itself. On a hit a row
-  # only looks its key up (about a minute of a runner); on a miss it builds the set once, every fetch bounded and retried, and
+  # e2e-scope, built here at most once per run and loaded by every leg that needs them, which builds a set only when the
+  # cache has lost it since (Q-ARCH-1529). On a hit a row only looks its key up (about a minute of a runner); on a miss it builds the set once, every fetch bounded and retried, and
   # saves the tar, and the legs restore it. The reason (2026-11-23): when the inputs of the NuGet image had changed, the three legs
   # of one push that need it (e2e-ci, e2e-nuget, e2e-vuln) built it side by side, each against the same slow Ubuntu archive, and
   # each ran into its step's limit of 30 minutes without a test. Two runner kinds: `self-hosted` for the legs on `large` (the same
@@ -2699,7 +2699,8 @@ jobs:
       QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
       QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
-      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
+      # them from the cache, or builds a set the cache has lost since (Q-ARCH-1529); deploy/dev/e2e.sh loads them into kind and does
+      # not build them again.
       QUADER_E2E_CLIENTS_IMAGE_BUILD: "0"
     steps:
       - name: Checkout
@@ -2773,13 +2774,13 @@ jobs:
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Load the npm clients image
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: npm
 
       - name: Load the NuGet clients image
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: nuget
@@ -2878,7 +2879,8 @@ jobs:
       QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
       QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
-      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
+      # them from the cache, or builds a set the cache has lost since (Q-ARCH-1529); deploy/dev/e2e.sh loads them into kind and does
+      # not build them again.
       QUADER_E2E_CLIENTS_IMAGE_BUILD: "0"
       # The cluster is deleted after the set: removing the Bastions and returning to the default profile would cost 72 s for nothing.
       QUADER_E2E_BASTION_KEEP: "1"
@@ -2969,13 +2971,13 @@ jobs:
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Load the npm clients image
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: npm
 
       - name: Load the NuGet clients image
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: nuget
@@ -3084,7 +3086,8 @@ jobs:
       QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
       QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
-      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
+      # them from the cache, or builds a set the cache has lost since (Q-ARCH-1529); deploy/dev/e2e.sh loads them into kind and does
+      # not build them again.
       QUADER_E2E_CLIENTS_IMAGE_BUILD: "0"
     steps:
       - name: Checkout
@@ -3173,13 +3176,13 @@ jobs:
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Load the npm clients image
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: npm
 
       - name: Load the NuGet clients image
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: nuget

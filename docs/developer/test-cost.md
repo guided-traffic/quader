@@ -4601,3 +4601,18 @@ development machine (`darwin/arm64`, beside other sessions' runs) [V] unless mar
 
 The 82 sequences of the measurement (129.5 s before the change, 164.9 s after it) are no test. No e2e leg and no client image. With 25
 formats nothing grows: the case is Debian's own, and another format whose index a job builds adds one check to its own case.
+
+## 159. What a key per set of client images adds (CLIENT-KEYS, 2026-12-22)
+
+A set's key takes the set's own rows, and a leg builds a set the cache has lost (architecture.md Q-ARCH-1528, Q-ARCH-1529). Measured on
+the development machine (`darwin/arm64`, load 60 to 90 beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | `TestClientImagesASetsKeyHoldsNothingOfAnotherSet`: 30 runs of the script with stubs over six sets, a fixed number | 5.2 s of wall, 5.0 s of CPU | none | the unit job: under 3 s [I] |
+| Unit, `internal/tools/ciworkflows` | `TestClientImagesALegBuildsWhatTheCacheHasLost`: two runs with stubs | 0.3 s | none | the unit job: under 0.5 s [I] |
+| Unit, `internal/tools/ciworkflows` | `TestTheRowsOfAClientImageSetNameWhatItsBuildReads`, `TestTheClientImagesActionSavesOnlyInTheBuilder` and the leg's step | 0.03 s | none | none measurable |
+
+What it takes from the pipeline: 21 of the 31 commits that changed an input of a client image between 2026-11-29 and 2026-12-22 rebuilt
+every set; one would have [V, replayed over `main`]. No e2e leg gains time on a hit; a loss costs the leg that set's build, 26 to 231 s
+with its save in two runs of 2026-12-22 [V]. With 25 formats the key test costs the same.

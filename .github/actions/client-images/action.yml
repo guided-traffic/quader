@@ -1,28 +1,28 @@
-# The client images of one set of the acceptance suites, keyed by their inputs (Q-ARCH-520, Q-ARCH-521): the key of
-# .github/scripts/client-images.sh (a hash of the build context, the pins the build reads, the scripts its fetches run through, the
-# forwarder binary and the script), the tar of `docker save` in the GitHub Actions cache under that key. Two modes (Q-ARCH-638):
+# The client images of one set of the acceptance suites, from the GitHub Actions cache under a key of their inputs (Q-ARCH-520,
+# Q-ARCH-1528: the key of .github/scripts/client-images.sh). Two modes (Q-ARCH-638, Q-ARCH-1529):
 #
 #   build: 'true'   the job `clients images` of a run, one row per set and runner kind: it only looks the key up; on a miss it builds
 #                   the set once (every fetch bounded and retried, F-158 and 2026-11-23) and saves the tar at once. A failed build
 #                   leaves its reason as the artifact client-images-<set>-<runner kind>-failure.
-#   build: 'false'  a leg: it restores the tar and loads it, and builds nothing. Without a tar it fails with one sentence that names
-#                   the images and, from the builder's artifact, the fetch that failed and after how many attempts.
+#   build: 'false'  a leg: it restores the tar and loads it. Without a tar and with the builder's reason it fails with one sentence that
+#                   names the images and the fetch that failed. Without a tar and without a reason the cache has lost the entry since the
+#                   builder saw it (other runs filled its 10 GB): the leg builds the set again for itself and saves nothing, since a new
+#                   entry would push out the next one this run still needs.
 #
 # So a run builds each set at most once per runner kind (both kinds have zstd on PATH, the self-hosted runners in their image,
-# Q-ARCH-1061, so the entry is one and the second kind's row finds it), and the legs that
-# need it wait for that one build instead of each building it beside the others. A leg that uses this sets
-# QUADER_E2E_CLIENTS_IMAGE_BUILD=0, so deploy/dev/e2e.sh loads the images into kind and does not build them again. The tar
+# Q-ARCH-1061, so the entry is one and the second kind's row finds it), but for what the cache loses while the run lasts. A leg that
+# uses this sets QUADER_E2E_CLIENTS_IMAGE_BUILD=0, so deploy/dev/e2e.sh loads the images into kind and does not build them again. The tar
 # is deleted afterwards: the images are in Docker, and a large leg has no disk to spare.
-# Run after actions/checkout and the Go setup (the key builds the forwarder); in build mode after Buildx is set up with the
-# docker driver and Docker Hub is logged in.
+# Run after actions/checkout, the Go setup (the key builds the forwarder), the pinned Buildx and the login to Docker Hub, in both modes;
+# in build mode after Buildx is set up with the docker driver.
 name: Client images of the acceptance suites
 description: Load the client images of one e2e set from the GitHub Actions cache, or in the run's builder job build and cache them when their inputs changed
 inputs:
   set:
-    description: npm, nuget, oci, apt, ansible, terraform, huggingface or ollama (the sets of .github/scripts/client-images.sh)
+    description: A set of .github/scripts/client-images.sets
     required: true
   build:
-    description: "'true' in the job that builds the run's clients images; 'false' (the default) in a leg, which only loads them"
+    description: "'true' in the job that builds the run's clients images; 'false' (the default) in a leg, which loads them"
     required: false
     default: "false"
 runs:
@@ -81,8 +81,8 @@ runs:
         if-no-files-found: ignore
         retention-days: 7
 
-    # A pattern, not a name: a builder that left no reason (it was skipped, or the entry was evicted) matches nothing, which is
-    # no error, and the load step then says so.
+    # A pattern, not a name: a builder that left no reason (the entry was evicted since) matches nothing, which is no error, and the
+    # load step then builds the set.
     - name: Fetch the builder's reason (the images are not in the cache)
       if: inputs.build != 'true' && steps.restore.outputs.cache-hit != 'true'
       continue-on-error: true
@@ -92,13 +92,31 @@ runs:
         merge-multiple: true
         path: .out/client-images/builder
 
-    - name: Load the images
+    # BUILDX_BUILDER: a leg's own builder may be a docker-container one, which pulls the base images again inside the build, unbounded;
+    # the daemon's builder takes the ones the script pulled.
+    - name: Load the images, or build what the cache has lost
+      id: load
       if: inputs.build != 'true'
       shell: bash
       env:
         SET: ${{ inputs.set }}
         TAR: ${{ steps.key.outputs.tar }}
+        BUILDX_BUILDER: default
       run: '"$GITHUB_ACTION_PATH/../../scripts/client-images.sh" load "$SET" "$TAR" ".out/client-images/builder/${SET}.tar.failure"'
+
+    # What a build in a leg leaves beside the images: the build cache and the base images that no image shares. The kind nodes need the disk.
+    - name: Give back the disk of a build in this leg
+      if: inputs.build != 'true' && steps.load.outputs.bases != ''
+      shell: bash
+      env:
+        BASES: ${{ steps.load.outputs.bases }}
+        BUILDX_BUILDER: default
+      run: |
+        set -euo pipefail
+        read -r -a bases <<< "$BASES"
+        docker image rm "${bases[@]}" || echo "a base image was not removed; it fails nothing"
+        docker buildx prune --all --force | tail -n 1 || echo "the build cache was not pruned; it fails nothing"
+        df -h /
 
     - name: Remove the tar
       if: always()

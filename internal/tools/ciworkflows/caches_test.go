@@ -127,7 +127,7 @@ func TestEveryGoToolComesFromTheToolCache(t *testing.T) {
 	}
 }
 
-// clientsOfSets reads deploy/dev/e2e.sh: for each e2e set, the clients image sets of .github/scripts/client-images.sh its
+// clientsOfSets reads deploy/dev/e2e.sh: for each e2e set, the clients image sets of .github/scripts/client-images.sets its
 // client pods use (NPM_CLIENTS=1 and so on in the set's line of the case statement).
 func clientsOfSets(t *testing.T) map[string][]string {
 	t.Helper()
@@ -137,7 +137,7 @@ func clientsOfSets(t *testing.T) map[string][]string {
 	}
 	defer f.Close()
 	line := regexp.MustCompile(`^  ([a-z0-9|-]+)\) (.*;;)\s*$`)
-	// A set's client pods are <SET>_CLIENTS=1 for each set of client-images.sh; a variable of another name is a set it lacks.
+	// A set's client pods are <SET>_CLIENTS=1 for each set of client-images.sets; a variable of another name is a set it lacks.
 	sets := clientImageSets(t)
 	out := map[string][]string{}
 	sc := bufio.NewScanner(f)
@@ -150,7 +150,7 @@ func clientsOfSets(t *testing.T) map[string][]string {
 		for _, v := range regexp.MustCompile(`\b([A-Z]+)_CLIENTS=1\b`).FindAllStringSubmatch(m[2], -1) {
 			set := strings.ToLower(v[1])
 			if _, ok := sets[set]; !ok {
-				t.Errorf("deploy/dev/e2e.sh: the set %s loads %s_CLIENTS, which is no set of .github/scripts/client-images.sh", m[1], v[1])
+				t.Errorf("deploy/dev/e2e.sh: the set %s loads %s_CLIENTS, which is no set of .github/scripts/client-images.sets", m[1], v[1])
 			}
 			need = append(need, set)
 		}
@@ -281,8 +281,8 @@ const clientsImageSwitch = "QUADER_E2E_CLIENTS_IMAGE_BUILD"
 
 // Every kind leg whose sets start client pods loads each clients image through .github/actions/client-images, before it runs
 // the set, and tells deploy/dev/e2e.sh not to build the image again (F-158: the build inside a leg installed packages from the
-// Ubuntu archive in every run and failed with it). It builds none itself (Q-ARCH-638): its steps leave the input build at its
-// default, it needs the job client-images of its workflow, and that job has a row for each of its sets on its runner kind, so
+// Ubuntu archive in every run and failed with it). It builds none beside the run's job (Q-ARCH-638): its steps leave the input build at
+// its default, it needs the job client-images of its workflow, and that job has a row for each of its sets on its runner kind, so
 // a run builds each set once per kind and the legs wait for that build instead of making their own beside it.
 func TestEveryLegThatUsesAClientsImageGetsItFromTheCache(t *testing.T) {
 	t.Parallel()
@@ -407,27 +407,78 @@ func TestOnlyTheJobClientImagesBuildsAClientsImage(t *testing.T) {
 	}
 }
 
-// A leg's step only restores and loads, so its limit is what a restore of the largest tar and a docker load take (the NuGet
-// tar, 70 to 200 s to restore on the self-hosted runners, about 30 s to load), not the 30 minutes of a build.
-func TestALegsClientsImageStepIsBoundedForALoad(t *testing.T) {
+// A leg's step restores and loads, and builds a set only when the cache has lost it since the job client-images (Q-ARCH-1529). So its limit
+// is the builder's, and Buildx at its pin and the login to Docker Hub come before it, as in the builder: without them the base images of a
+// build are pulled as an anonymous client. Milliseconds.
+func TestALegsClientsImageStepCanBuildWhatTheCacheHasLost(t *testing.T) {
 	t.Parallel()
 	for file, w := range loadWorkflows(t) {
 		for name, j := range w.Jobs {
 			if name == "client-images" {
 				continue
 			}
-			for _, s := range j.Steps {
+			for i, s := range j.Steps {
 				if !isClientImages(s) {
 					continue
 				}
-				if m, ok := minutes(s.TimeoutMinutes); !ok || m > 10 {
-					t.Errorf("%s job %s step %q: limit %v minutes; a load needs at most 10", file, name, s.Name, s.TimeoutMinutes.Value)
+				where := file + " job " + name + " step " + s.Name
+				if m, ok := minutes(s.TimeoutMinutes); !ok || m != 20 {
+					t.Errorf("%s: limit %v minutes, want the 20 of the job client-images", where, s.TimeoutMinutes.Value)
 				}
 				if strings.Contains(s.Name, "build") {
-					t.Errorf("%s job %s step %q: a leg builds nothing, its step's name says so", file, name, s.Name)
+					t.Errorf("%s: the step loads the images its run has; its name says so", where)
+				}
+				for _, before := range []string{"./.github/actions/install-buildx", "docker/login-action@"} {
+					if !slices.ContainsFunc(j.Steps[:i], func(p step) bool { return strings.HasPrefix(p.Uses, before) }) {
+						t.Errorf("%s: no step %s before it", where, before)
+					}
 				}
 			}
 		}
+	}
+}
+
+// The composite saves a set only in the builder: an entry a leg saved would push out the next one its run still needs, in a cache that is
+// full, or the leg would not have built. Its build runs in the daemon's builder, which takes the base images the script pulled, whatever
+// builder the leg set up, and the leg gives back the disk of the build (Q-ARCH-1529). Milliseconds.
+func TestTheClientImagesActionSavesOnlyInTheBuilder(t *testing.T) {
+	t.Parallel()
+	var a struct {
+		Runs struct {
+			Steps []step `yaml:"steps"`
+		} `yaml:"runs"`
+	}
+	if err := yaml.Unmarshal([]byte(readRepoFile(t, filepath.Join(".github", "actions", "client-images", "action.yml"))), &a); err != nil {
+		t.Fatal(err)
+	}
+	saves, load, back := 0, -1, -1
+	for i, s := range a.Runs.Steps {
+		if strings.HasPrefix(s.Uses, "actions/cache/save@") {
+			saves++
+			if !strings.Contains(s.If, "inputs.build == 'true'") {
+				t.Errorf("the save runs if %q; only the builder saves", s.If)
+			}
+		}
+		if strings.HasPrefix(s.Uses, "actions/cache@") {
+			t.Errorf("step %q saves in its post step, in a leg too", s.Name)
+		}
+		if s.ID == "load" {
+			load = i
+		}
+		if strings.Contains(s.If, "steps.load.outputs.bases != ''") {
+			back = i
+		}
+	}
+	if saves != 1 || load < 0 || back < load {
+		t.Fatalf("%d saves, the load at step %d, the disk given back at step %d; want one save and the load before the disk", saves, load, back)
+	}
+	for _, i := range []int{load, back} {
+		if s := a.Runs.Steps[i]; s.Env["BUILDX_BUILDER"] != "default" {
+			t.Errorf("step %q: BUILDX_BUILDER is %q, want default", s.Name, s.Env["BUILDX_BUILDER"])
+		}
+	}
+	if s := a.Runs.Steps[back]; !strings.Contains(s.Run, "docker image rm") || !strings.Contains(s.Run, "docker buildx prune --all") {
+		t.Errorf("step %q does not remove the base images and the build cache:\n%s", s.Name, s.Run)
 	}
 }
 

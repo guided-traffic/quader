@@ -296,22 +296,24 @@ no leg pays for another image; no other profile turns the malware scanning on, s
 its tags as the label `quader.go-tags`; `deploy/dev/up.sh` builds the checkout's own image with `make image-e2e` for the profile `vuln`
 when its label lacks the tag, and refuses any other image without it. `TestR_MAL_033_TheReleaseBuildsTrustOnlyClamAVsKeys` keeps the tag
 out of build.yml, make build, the default of make image and the image Trivy scans.
-- **The clients images** of every set that starts client pods (the sets with `NPM_CLIENTS=1`, `NUGET_CLIENTS=1`, `OCI_CLIENTS=1`,
-  `APT_CLIENTS=1`, `ANSIBLE_CLIENTS=1`, `TERRAFORM_CLIENTS=1`, `HUGGINGFACE_CLIENTS=1` or `OLLAMA_CLIENTS=1` in
-  [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh))
-  are built at most once per run, by the job
-  `client-images` of the workflow (one row per set of images and runner kind), and loaded by every leg that needs them
-  ([Q-ARCH-638](../spec/architecture.md#q-arch-638--a-run-builds-each-set-of-clients-images-once-in-a-job-of-its-own-and-the-legs-only-load-it)):
-  that job looks up the tar of `docker save` in the GitHub Actions cache under a key of the images' inputs and, when an input
-  changed, builds the set once and saves it
-  ([Q-ARCH-520](../spec/architecture.md#q-arch-520--the-client-images-of-the-acceptance-suites-come-from-the-github-actions-cache-as-the-tar-of-docker-save-keyed-by-their-inputs));
-  the leg needs that job, restores the tar through [client-images](../../.github/actions/client-images/action.yml), one step per set of
-  images, before the set runs, and builds nothing. Without a tar the leg fails at that step with one sentence that names the images
-  and, from the builder's artifact `client-images-<set>-<runner kind>-failure`, the fetch that failed and after how many attempts.
-  The leg sets `QUADER_E2E_CLIENTS_IMAGE_BUILD=0`, so `e2e.sh` loads the images into kind and builds nothing.
-  `TestEveryLegThatUsesAClientsImageGetsItFromTheCache` reads the sets of each leg from `e2e.sh` and fails when a leg lacks a step,
-  the switch, the need of `client-images` or a row of that job for its set on its runner kind; a new set with client pods
-  therefore needs all of them.
+- **The clients images** of every set that starts client pods (`<SET>_CLIENTS=1` in [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh); the
+  sets are the rows of [client-images.sets](../../.github/scripts/client-images.sets)) are built at most once per run, by the job
+  `client-images` (one row per set and runner kind), and loaded by every leg that needs them
+  ([Q-ARCH-638](../spec/architecture.md#q-arch-638--a-run-builds-each-set-of-clients-images-once-in-a-job-of-its-own-and-the-legs-only-load-it)).
+  Both go through [client-images](../../.github/actions/client-images/action.yml), a leg with one step per set before the set runs:
+
+  | The cache has the tar of `docker save` under the key of the set's inputs | The job `client-images` | A leg |
+  |---|---|---|
+  | yes | looks it up | restores and loads it |
+  | no, an input changed | builds the set once and saves it | restores and loads it |
+  | no, and the job's build failed | leaves the reason as the artifact `client-images-<set>-<runner kind>-failure` | fails with one sentence: the images, the fetch that failed, its attempts |
+  | no more: other runs filled the 10 GB since | – | builds the set for itself, with a warning, and saves nothing ([Q-ARCH-1529](../spec/architecture.md#q-arch-1529--a-leg-builds-a-set-the-cache-has-lost-since-the-runs-job-found-or-built-it)) |
+
+  The key takes the set's own rows, build context, pins and fetch scripts, the forwarder and the code that writes the tar
+  ([Q-ARCH-1528](../spec/architecture.md#q-arch-1528--a-clients-images-key-takes-its-sets-own-rows-and-the-code-of-the-tar-and-nothing-of-another-set)):
+  a change for one format rebuilds that format's images. A leg sets `QUADER_E2E_CLIENTS_IMAGE_BUILD=0`, so `e2e.sh` loads the images into
+  kind and builds nothing. `TestEveryLegThatUsesAClientsImageGetsItFromTheCache` reads the sets of each leg from `e2e.sh` and fails when a
+  leg lacks a step, the switch, the need of `client-images` or a row of that job for its set on its runner kind.
 - **Every fetch of an image build is bounded and retried**
   ([Q-ARCH-639](../spec/architecture.md#q-arch-639--every-fetch-of-an-image-build-has-a-bound-and-a-retry-of-its-own-and-a-failure-names-it)):
   the clients images' Dockerfiles install OS packages through [apt-install.sh](../../.github/scripts/apt-install.sh) and run every

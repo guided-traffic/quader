@@ -778,7 +778,7 @@ func TestTheE2ELegsTakeTheirRunFromTheDecision(t *testing.T) {
 // test file none, and never another format's. A pattern that matched files of every package fails here: the format ID go as a word in
 // a path matches every .go file (step 5.3 of the format readiness plan). The places that are a format's by its ID alone start its leg
 // alone too: its counting test upstream (test/<f>stub/) and its manifest (deploy/dev/<f>stub.yaml), its e2e tests (test/e2e/<f>_) and
-// its browser journeys (web/e2e/formats/<f>/); and the directory of every set of client-images.sh starts exactly one format's leg.
+// its browser journeys (web/e2e/formats/<f>/); and the directory of every set of client-images.sets starts exactly one format's leg.
 // Those places are prefix patterns of format_paths, so one file of each stands for the place (about 25 files, milliseconds); a place
 // missing from a format's list would start npm as shared code. About 2.3 CPU seconds in the unit job's mode, the bash classification
 // of the packages' files.
@@ -824,10 +824,10 @@ func TestE2ELegsAFormatsPathsMatchOnlyItsOwnFiles(t *testing.T) {
 			}
 		}
 	}
-	for set, dir := range clientImageSets(t) {
-		p, ok := first("test/e2e/" + dir + "/")
+	for name, set := range clientImageSets(t) {
+		p, ok := first("test/e2e/" + set.dir + "/")
 		if !ok {
-			t.Errorf("the set %s of client-images.sh has no file in test/e2e/%s/", set, dir)
+			t.Errorf("the set %s of client-images.sets has no file in test/e2e/%s/", name, set.dir)
 			continue
 		}
 		owners[p] = ""

@@ -4,8 +4,9 @@
 # matrix; this file is every step. GitHub names the called job "<caller> / leg", so a check reads "e2e (deb) / leg".
 #
 # The leg loads the Quader image of its run's job image (Q-ARCH-522) and the clients images the run's job client-images built
-# (Q-ARCH-638): it builds neither. A leg of the nightly (nightly-job set) first asks .github/actions/select-leg whether it runs, and
-# records the jobs of Test and Release that ran beside it on the shared runners (Q-ARCH-1062).
+# (Q-ARCH-638): it builds neither, but a set of clients images the cache has lost since that job (Q-ARCH-1529). A leg of
+# the nightly (nightly-job set) first asks .github/actions/select-leg whether it runs, and records the jobs of Test and Release that ran
+# beside it on the shared runners (Q-ARCH-1062).
 name: e2e leg
 
 on:
@@ -24,7 +25,7 @@ on:
         type: string
         required: true
       clients:
-        description: The set of .github/scripts/client-images.sh the leg loads (npm, nuget, oci, apt, ansible, terraform, huggingface, ollama, pypi, maven, rpm, apk, conda, cargo, composer, rubygems, pub, conan, cran, vsx, hex); empty for a format whose client runs on the runner (helm, go)
+        description: The set of .github/scripts/client-images.sets the leg loads; empty for a format whose client runs on the runner (helm, go)
         type: string
         default: ""
       journeys:
@@ -86,7 +87,8 @@ jobs:
       QUADER_DEV_CLUSTER: quader-${{ inputs.set }}-${{ github.run_id }}
       QUADER_DEV_HTTP_PORT: ${{ inputs.port }}
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
-      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
+      # them from the cache, or builds a set the cache has lost since (Q-ARCH-1529); deploy/dev/e2e.sh loads them into kind and does
+      # not build them again.
       QUADER_E2E_CLIENTS_IMAGE_BUILD: "0"
     steps:
       - name: Checkout
@@ -199,7 +201,7 @@ jobs:
       # and go, whose clients are the runner's helm and go command) skips it.
       - name: Load the ${{ inputs.clients }} clients images
         if: inputs.clients != '' && (inputs.nightly-job == '' || steps.leg.outputs.run == 'true')
-        timeout-minutes: 10
+        timeout-minutes: 20
         uses: ./.github/actions/client-images
         with:
           set: ${{ inputs.clients }}

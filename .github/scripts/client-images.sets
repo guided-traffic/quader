@@ -1,0 +1,133 @@
+# The sets of client images (.github/scripts/client-images.sh), one row per fact: <set> <field> <value...>. A long row goes on in a second
+# one of the same field. The cache key of a set takes the set's own rows, whatever their field, and no other line of this file, so a
+# changed pin or a new set rebuilds that set alone (Q-ARCH-1528). A comment moves no key.
+#
+#   dir        the set's build context; its build.sh builds the images
+#   images     the images it builds, without the tag; deploy/dev/e2e.sh loads them into kind under these names
+#   pins       the pins of tools/versions.env its build.sh reads ({ARCH}: the runner's architecture, AMD64 or ARM64). The base images are
+#              the pins named *_IMAGE: the script pulls each before the build
+#   scripts    the scripts of .github/scripts its Dockerfiles run their fetches through; no row: the build fetches nothing but its bases
+#   forwarder  no: the images do not carry test/e2e/clients/fwd, so a change of the forwarder does not rebuild them
+npm          dir        test/e2e/clients
+npm          images     quader-e2e-clients
+npm          pins       E2E_CLIENTS_NODE_IMAGE E2E_CLIENTS_CURL_VERSION E2E_CLIENTS_JQ_VERSION
+npm          scripts    apt-install.sh fetch.sh
+
+nuget        dir        test/e2e/nugetclients
+nuget        images     quader-e2e-nugetclients
+nuget        pins       E2E_NUGETCLIENTS_SDK_IMAGE E2E_NUGETCLIENTS_SDK8_IMAGE E2E_NUGETCLIENTS_SDK9_IMAGE E2E_NUGETCLIENTS_MONO_VERSION
+nuget        pins       E2E_NUGETCLIENTS_JQ_VERSION E2E_NUGETCLIENTS_NUGET_EXE_VERSION E2E_NUGETCLIENTS_NUGET_EXE_SHA256
+nuget        pins       E2E_NUGETCLIENTS_DOTNET_SYMBOL_VERSION E2E_NUGETCLIENTS_DOTNET_SYMBOL_SHA256
+nuget        scripts    apt-install.sh fetch.sh
+
+# build.sh bounds the Go module downloads of dmr with fetch.sh on the host; the script changes no byte of an image, so it is no input
+oci          dir        test/e2e/ociclients
+oci          images     quader-e2e-ociclients-docker quader-e2e-ociclients-podman quader-e2e-ociclients-cosign quader-e2e-ociclients-dmr
+oci          pins       E2E_OCICLIENTS_DOCKER_IMAGE E2E_OCICLIENTS_PODMAN_IMAGE E2E_OCICLIENTS_COSIGN_IMAGE
+oci          pins       E2E_OCICLIENTS_DMR_VERSION E2E_OCICLIENTS_DMR_SUM
+
+apt          dir        test/e2e/aptclients
+apt          images     quader-e2e-aptclients-debian13 quader-e2e-aptclients-debian12 quader-e2e-aptclients-ubuntu2404 quader-e2e-aptclients-ubuntu2204
+apt          pins       E2E_APTCLIENTS_DEBIAN13_IMAGE E2E_APTCLIENTS_DEBIAN12_IMAGE E2E_APTCLIENTS_UBUNTU2404_IMAGE E2E_APTCLIENTS_UBUNTU2204_IMAGE
+apt          scripts    apt-install.sh
+
+ansible      dir        test/e2e/ansibleclients
+ansible      images     quader-e2e-ansibleclients-core217 quader-e2e-ansibleclients-core221
+ansible      pins       E2E_ANSIBLECLIENTS_CORE217_IMAGE E2E_ANSIBLECLIENTS_CORE217_VERSION
+ansible      pins       E2E_ANSIBLECLIENTS_CORE221_IMAGE E2E_ANSIBLECLIENTS_CORE221_VERSION
+ansible      scripts    apt-install.sh fetch.sh
+
+terraform    dir        test/e2e/terraformclients
+terraform    images     quader-e2e-terraformclients-terraform15 quader-e2e-terraformclients-terraform quader-e2e-terraformclients-tofu
+terraform    pins       E2E_TERRAFORMCLIENTS_BASE_IMAGE E2E_TERRAFORMCLIENTS_TERRAFORM15_VERSION
+terraform    pins       E2E_TERRAFORMCLIENTS_TERRAFORM15_SHA256_LINUX_AMD64 E2E_TERRAFORMCLIENTS_TERRAFORM15_SHA256_LINUX_ARM64
+terraform    pins       TERRAFORM_VERSION TERRAFORM_SHA256_LINUX_AMD64 TERRAFORM_SHA256_LINUX_ARM64
+terraform    pins       TOFU_VERSION TOFU_SHA256_LINUX_AMD64 TOFU_SHA256_LINUX_ARM64
+terraform    scripts    apt-install.sh fetch.sh
+
+huggingface  dir        test/e2e/huggingfaceclients
+huggingface  images     quader-e2e-huggingfaceclients-hf quader-e2e-huggingfaceclients-llamacpp
+huggingface  pins       E2E_HUGGINGFACECLIENTS_HF_IMAGE E2E_HUGGINGFACECLIENTS_HF_VERSION E2E_HUGGINGFACECLIENTS_LLAMACPP_IMAGE
+huggingface  scripts    fetch.sh
+
+# The server reaches Quader through the test upstream's proxy, not through a forwarder of its own
+ollama       dir        test/e2e/ollamaclients
+ollama       images     quader-e2e-ollamaclients-ollama
+ollama       pins       E2E_OLLAMACLIENTS_BASE_IMAGE E2E_OLLAMACLIENTS_VERSION
+ollama       pins       E2E_OLLAMACLIENTS_SHA256_LINUX_AMD64 E2E_OLLAMACLIENTS_SHA256_LINUX_ARM64
+ollama       scripts    apt-install.sh fetch.sh
+ollama       forwarder  no
+
+pypi         dir        test/e2e/pypiclients
+pypi         images     quader-e2e-pypiclients-python
+pypi         pins       E2E_PYPICLIENTS_IMAGE E2E_PYPICLIENTS_PIP_VERSION E2E_PYPICLIENTS_UV_VERSION E2E_PYPICLIENTS_POETRY_VERSION
+pypi         pins       E2E_PYPICLIENTS_TWINE_VERSION
+pypi         scripts    fetch.sh
+
+maven        dir        test/e2e/mavenclients
+maven        images     quader-e2e-mavenclients-jdk21
+maven        pins       E2E_MAVENCLIENTS_IMAGE MAVEN_VERSION MAVEN_SHA512 GRADLE_VERSION GRADLE_SHA256
+maven        pins       E2E_MAVENCLIENTS_SBT_VERSION E2E_MAVENCLIENTS_SBT_SHA256
+maven        pins       E2E_MAVENCLIENTS_DEPLOY_PLUGIN_VERSION E2E_MAVENCLIENTS_DEPENDENCY_PLUGIN_VERSION
+maven        scripts    fetch.sh
+
+rpm          dir        test/e2e/rpmclients
+rpm          images     quader-e2e-rpmclients-almalinux10 quader-e2e-rpmclients-fedora quader-e2e-rpmclients-leap16
+rpm          pins       E2E_RPMCLIENTS_ALMALINUX10_IMAGE E2E_RPMCLIENTS_FEDORA_IMAGE E2E_RPMCLIENTS_LEAP16_IMAGE
+
+# OpenWrt's rootfs is one image per target: the pin of the runner's architecture, as build.sh takes it
+apk          dir        test/e2e/apkclients
+apk          images     quader-e2e-apkclients-alpine325 quader-e2e-apkclients-alpine322 quader-e2e-apkclients-openwrt2512
+apk          pins       E2E_APKCLIENTS_ALPINE325_IMAGE E2E_APKCLIENTS_ALPINE322_IMAGE E2E_APKCLIENTS_OPENWRT_{ARCH}_IMAGE
+
+# pixi's release archive is one per architecture: both checksums are inputs, build.sh checks the runner's
+conda        dir        test/e2e/condaclients
+conda        images     quader-e2e-condaclients-miniforge
+conda        pins       E2E_CONDACLIENTS_IMAGE E2E_CONDACLIENTS_PIXI_VERSION
+conda        pins       E2E_CONDACLIENTS_PIXI_SHA256_LINUX_AMD64 E2E_CONDACLIENTS_PIXI_SHA256_LINUX_ARM64
+conda        scripts    fetch.sh
+
+cargo        dir        test/e2e/cargoclients
+cargo        images     quader-e2e-cargoclients-rust
+cargo        pins       E2E_CARGOCLIENTS_IMAGE
+
+composer     dir        test/e2e/composerclients
+composer     images     quader-e2e-composerclients-composer
+composer     pins       E2E_COMPOSERCLIENTS_IMAGE
+
+rubygems     dir        test/e2e/rubygemsclients
+rubygems     images     quader-e2e-rubygemsclients-ruby
+rubygems     pins       E2E_RUBYGEMSCLIENTS_IMAGE
+
+pub          dir        test/e2e/pubclients
+pub          images     quader-e2e-pubclients-dart
+pub          pins       E2E_PUBCLIENTS_IMAGE
+
+# The PyPI set's Python image is the base; constraints.txt, which pins every package with its hashes, is a file of the directory
+conan        dir        test/e2e/conanclients
+conan        images     quader-e2e-conanclients-conan
+conan        pins       E2E_PYPICLIENTS_IMAGE E2E_CONANCLIENTS_CONAN_VERSION
+conan        scripts    fetch.sh
+
+# renv and remotes come as CRAN's source tarballs and pak as its binary of the base image's R, each checked against its SHA-256
+cran         dir        test/e2e/cranclients
+cran         images     quader-e2e-cranclients-r
+cran         pins       E2E_CRANCLIENTS_IMAGE E2E_CRANCLIENTS_RENV_VERSION E2E_CRANCLIENTS_RENV_SHA256
+cran         pins       E2E_CRANCLIENTS_REMOTES_VERSION E2E_CRANCLIENTS_REMOTES_SHA256 E2E_CRANCLIENTS_PAK_VERSION
+cran         pins       E2E_CRANCLIENTS_PAK_SHA256_LINUX_AMD64 E2E_CRANCLIENTS_PAK_SHA256_LINUX_ARM64
+cran         scripts    fetch.sh
+
+# code-server's release archive of each architecture, checked against its SHA-256, on the pinned Debian image
+vsx          dir        test/e2e/vsxclients
+vsx          images     quader-e2e-vsxclients-code-server
+vsx          pins       E2E_VSXCLIENTS_BASE_IMAGE E2E_VSXCLIENTS_CODESERVER_VERSION
+vsx          pins       E2E_VSXCLIENTS_CODESERVER_SHA256_LINUX_AMD64 E2E_VSXCLIENTS_CODESERVER_SHA256_LINUX_ARM64
+vsx          scripts    apt-install.sh fetch.sh
+
+# The Hex client's archive held to its SHA-512, the rebar3 escript held to its SHA-256 and curl of its apt version, on the pinned
+# Elixir image
+hex          dir        test/e2e/hexclients
+hex          images     quader-e2e-hexclients-mix
+hex          pins       E2E_HEXCLIENTS_IMAGE E2E_HEXCLIENTS_HEX_VERSION E2E_HEXCLIENTS_HEX_ELIXIR E2E_HEXCLIENTS_HEX_OTP
+hex          pins       E2E_HEXCLIENTS_HEX_SHA512 E2E_HEXCLIENTS_REBAR3_VERSION E2E_HEXCLIENTS_REBAR3_SHA256 E2E_HEXCLIENTS_CURL_VERSION
+hex          scripts    apt-install.sh fetch.sh

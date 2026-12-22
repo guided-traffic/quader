@@ -6,7 +6,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -39,8 +41,8 @@ exit 3
 `,
 }
 
-// clientTree copies the script, the two fetch scripts and tools/versions.env into a new tree and gives every set a context directory with a
-// Dockerfile and a build.sh stub, so that the tests can change inputs without touching the repository.
+// clientTree copies the script, its table and its tar code, the two fetch scripts and tools/versions.env into a new tree and gives every
+// set a context directory with a Dockerfile and a build.sh stub, so that the tests can change inputs without touching the repository.
 func clientTree(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
@@ -56,14 +58,13 @@ func clientTree(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
-	copyFile(filepath.Join(repoRoot, ".github", "scripts", "client-images.sh"), filepath.Join(root, ".github", "scripts", "client-images.sh"), 0o755)
-	for _, f := range []string{"fetch.sh", "apt-install.sh"} {
+	for _, f := range []string{"client-images.sh", "client-images.sets", "client-images-tar.sh", "fetch.sh", "apt-install.sh"} {
 		copyFile(filepath.Join(repoRoot, ".github", "scripts", f), filepath.Join(root, ".github", "scripts", f), 0o755)
 	}
 	copyFile(filepath.Join(repoRoot, "tools", "versions.env"), filepath.Join(root, "tools", "versions.env"), 0o644)
 	build := "#!/usr/bin/env bash\necho \"build.sh $*\" >> \"$STUB_LOG\"\nprintf '%s' \"${STUB_BUILD_OUTPUT:-}\"\nexit \"${STUB_BUILD:-0}\"\n"
-	for _, dir := range []string{"clients", "nugetclients", "ociclients", "aptclients", "ansibleclients"} {
-		d := filepath.Join(root, "test", "e2e", dir)
+	for _, set := range clientImageSets(t) {
+		d := filepath.Join(root, "test", "e2e", set.dir)
 		write(t, filepath.Join(d, "Dockerfile"), "FROM scratch\n")
 		if err := os.WriteFile(filepath.Join(d, "build.sh"), []byte(build), 0o755); err != nil {
 			t.Fatal(err)
@@ -173,6 +174,127 @@ func setPin(t *testing.T, root, name, value string) {
 	}
 }
 
+// edit replaces the first old in a file of the tree with new.
+func edit(t *testing.T, root, path, old, new string) {
+	t.Helper()
+	p := filepath.Join(root, path)
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), old) {
+		t.Fatalf("%s holds no %q", path, old)
+	}
+	if err := os.WriteFile(p, []byte(strings.Replace(string(raw), old, new, 1)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A set's key follows its own rows of client-images.sets and the code every set's tar goes through, and nothing of another set
+// (Q-ARCH-1528). On 2026-12-22 one more pin of the set hex rebuilt all 21 sets, about 4.9 GB of new cache entries, and a nightly lost the
+// images it had found two hours before: the whole script, which held every set, was an input of every key. Six sets stand for all, so that a
+// new format adds no time: hex, whose rows change; npm, whose pin moves into them; pypi and conan, which share a pin; ollama, without the
+// forwarder; oci, without a fetch script. Unit, 30 runs of the script with stubs, about 6 CPU seconds on macOS, no data.
+func TestClientImagesASetsKeyHoldsNothingOfAnotherSet(t *testing.T) {
+	t.Parallel()
+	const table, tarCode, script = ".github/scripts/client-images.sets", ".github/scripts/client-images-tar.sh", ".github/scripts/client-images.sh"
+	root := clientTree(t)
+	sets := []string{"hex", "npm", "pypi", "conan", "ollama", "oci"}
+	// keys computes the sets' keys of the tree as it is, side by side.
+	keys := func() map[string]string {
+		t.Helper()
+		out := map[string]string{}
+		var mu sync.Mutex
+		var wg sync.WaitGroup
+		for _, name := range sets {
+			wg.Go(func() {
+				r := runClientImages(t, root, nil, "key", name)
+				mu.Lock()
+				defer mu.Unlock()
+				if r.status != 0 {
+					t.Errorf("key %s: status %d:\n%s", name, r.status, r.stderr)
+				}
+				out[name] = strings.TrimSpace(r.stdout)
+			})
+		}
+		wg.Wait()
+		return out
+	}
+	before := keys()
+	for _, c := range []struct {
+		name  string
+		edit  func()
+		moved []string // the sets whose key moves; nil for every set
+	}{
+		{"another pin in the rows of hex", func() {
+			edit(t, root, table, "E2E_HEXCLIENTS_CURL_VERSION", "E2E_HEXCLIENTS_CURL_VERSION E2E_CLIENTS_JQ_VERSION")
+		}, []string{"hex"}},
+		{"another value of a pin of hex", func() { setPin(t, root, "E2E_HEXCLIENTS_CURL_VERSION", "9.9") }, []string{"hex"}},
+		{"a new set and a comment in the table, and a changed line of the script beside the tar code", func() {
+			edit(t, root, table, "\nhex ", "\n# a comment\n\nnewset dir test/e2e/clients\nnewset images x\nnewset pins E2E_CLIENTS_JQ_VERSION\nhex ")
+			edit(t, root, script, "set -euo pipefail\n", "set -euo pipefail\n: changed\n")
+		}, []string{}},
+		{"a changed line of the tar code", func() { edit(t, root, tarCode, "docker save -o", "docker  save -o") }, nil},
+	} {
+		c.edit()
+		after := keys()
+		for _, name := range sets {
+			want := c.moved == nil || slices.Contains(c.moved, name)
+			if moved := after[name] != before[name]; moved != want {
+				t.Errorf("%s: the key of the set %s moved: %v, want %v", c.name, name, moved, want)
+			}
+		}
+		before = after
+	}
+}
+
+// The rows of a set name exactly what its build reads (Q-ARCH-1528): the pins are the ones its build.sh names, each set in
+// tools/versions.env, so a changed pin cannot leave stale images behind an unchanged key; the forwarder is off only where build.sh
+// builds none.
+func TestTheRowsOfAClientImageSetNameWhatItsBuildReads(t *testing.T) {
+	t.Parallel()
+	known := map[string]bool{}
+	for _, m := range regexp.MustCompile(`(?m)^([A-Z][A-Z0-9_]*)=.`).FindAllStringSubmatch(readRepoFile(t, filepath.Join("tools", "versions.env")), -1) {
+		known[m[1]] = true
+	}
+	for name, set := range clientImageSets(t) {
+		var code strings.Builder
+		for _, l := range strings.Split(readRepoFile(t, filepath.Join("test", "e2e", set.dir, "build.sh")), "\n") {
+			if !strings.HasPrefix(strings.TrimSpace(l), "#") {
+				code.WriteString(l + "\n")
+			}
+		}
+		read := map[string]bool{}
+		for _, w := range regexp.MustCompile(`[A-Z][A-Z0-9_]*`).FindAllString(code.String(), -1) {
+			if known[w] {
+				read[w] = true
+			}
+		}
+		for _, pin := range set.pins {
+			// {ARCH} stands for the runner's architecture, which build.sh puts into the name itself.
+			if prefix, suffix, ok := strings.Cut(pin, "{ARCH}"); ok {
+				if !strings.Contains(code.String(), prefix) || !known[prefix+"AMD64"+suffix] || !known[prefix+"ARM64"+suffix] {
+					t.Errorf("the set %s: its build.sh or tools/versions.env does not name %s for both architectures", name, pin)
+				}
+				continue
+			}
+			if !read[pin] {
+				t.Errorf("the set %s names the pin %s, which its build.sh does not read or tools/versions.env does not set", name, pin)
+			}
+			delete(read, pin)
+		}
+		for pin := range read {
+			t.Errorf("the build.sh of the set %s reads the pin %s, which no row of client-images.sets names: a change of it would not rebuild the images", name, pin)
+		}
+		if builds := strings.Contains(code.String(), "./test/e2e/clients/fwd"); builds != set.forwarder {
+			t.Errorf("the set %s: its build.sh builds the forwarder: %v; its rows say %v", name, builds, set.forwarder)
+		}
+		if len(set.images) == 0 {
+			t.Errorf("the set %s names no image", name)
+		}
+	}
+}
+
 // The key of a set changes with every input of its images (a pin it reads, a file of its build context, the forwarder binary)
 // and with nothing else (another set's pin, node_modules, a file outside the context), Q-ARCH-521.
 func TestClientImagesTheKeyChangesWithTheInputsOnly(t *testing.T) {
@@ -219,7 +341,6 @@ func TestClientImagesTheKeyChangesWithTheInputsOnly(t *testing.T) {
 func TestClientImagesASetWithoutTheForwarderDoesNotReadIt(t *testing.T) {
 	t.Parallel()
 	root := clientTree(t)
-	write(t, filepath.Join(root, "test", "e2e", "ollamaclients", "Dockerfile"), "FROM scratch\n")
 	ollamaKey := func(fwd string) string {
 		t.Helper()
 		r := runClientImages(t, root, []string{"STUB_FWD=" + fwd}, "key", "ollama")
@@ -320,11 +441,11 @@ func TestClientImagesTheKeyDoesNotDependOnTheCommit(t *testing.T) {
 // anything else, and the OCI set, whose Dockerfiles fetch nothing, neither (Q-ARCH-639).
 func TestClientImagesTheKeyFollowsTheFetchScriptsItsBuildRuns(t *testing.T) {
 	t.Parallel()
-	for set, dir := range clientImageSets(t) {
+	for set, facts := range clientImageSets(t) {
 		var text strings.Builder
-		files, _ := filepath.Glob(filepath.Join(repoRoot, "test", "e2e", dir, "Dockerfile*"))
+		files, _ := filepath.Glob(filepath.Join(repoRoot, "test", "e2e", facts.dir, "Dockerfile*"))
 		for _, f := range files {
-			text.WriteString(readRepoFile(t, filepath.Join("test", "e2e", dir, filepath.Base(f))))
+			text.WriteString(readRepoFile(t, filepath.Join("test", "e2e", facts.dir, filepath.Base(f))))
 		}
 		for _, script := range []string{"apt-install.sh", "fetch.sh"} {
 			t.Run(set+"/"+script, func(t *testing.T) {
@@ -366,8 +487,8 @@ func TestClientImagesALoadableTarIsLoadedAndNothingIsBuilt(t *testing.T) {
 	}
 }
 
-// A leg builds nothing (Q-ARCH-638): without a tar, or with one that does not load, `load` fails with one sentence that names
-// the images and, when the builder left one, the builder's reason (which fetch failed after how many attempts).
+// A leg does not repeat a build that failed (Q-ARCH-638): with the builder's reason, or with a tar that does not load, `load` fails with
+// one sentence that names the images and the reason (which fetch failed after how many attempts), and builds nothing.
 func TestClientImagesALegWithoutLoadableImagesFailsWithASentence(t *testing.T) {
 	t.Parallel()
 	root := clientTree(t)
@@ -379,7 +500,6 @@ func TestClientImagesALegWithoutLoadableImagesFailsWithASentence(t *testing.T) {
 		want            string
 	}{
 		{"no tar, the builder's reason", filepath.Join(t.TempDir(), "absent.tar"), note, nil, "fetch: apt-get update failed in 2 attempts"},
-		{"no tar, no reason", filepath.Join(t.TempDir(), "absent.tar"), "", nil, "left no reason"},
 		{"a tar that does not load", "", "", []string{"STUB_LOAD=1"}, "does not load"},
 		{"a tar without the images", "", "", []string{"STUB_INSPECT=1"}, "does not load"},
 	}
@@ -410,6 +530,31 @@ func TestClientImagesALegWithoutLoadableImagesFailsWithASentence(t *testing.T) {
 	}
 }
 
+// The cache can lose an entry between the builder's look and the leg's restore, hours later in the nightly (2026-12-22: eight legs): no
+// tar and no reason of the builder. The leg then builds the set for itself (Q-ARCH-1529): the base images pulled within their bounds, the
+// build, no tar; it says so in a warning and names the base images for the step that gives their disk back. A build that fails there
+// fails the leg with the sentence that names the fetch.
+func TestClientImagesALegBuildsWhatTheCacheHasLost(t *testing.T) {
+	t.Parallel()
+	root := clientTree(t)
+	absent := filepath.Join(t.TempDir(), "absent.tar")
+	base := pinValue(t, "E2E_CLIENTS_NODE_IMAGE")
+	r := runClientImages(t, root, nil, "load", "npm", absent, absent+".failure")
+	want := []string{"docker pull --quiet " + base, "build.sh"}
+	if r.status != 0 || strings.Join(r.calls, "|") != strings.Join(want, "|") {
+		t.Fatalf("status %d, calls %q, want 0 and %q:\n%s%s", r.status, r.calls, want, r.stdout, r.stderr)
+	}
+	if !strings.Contains(r.stdout, "::warning::client-images: the cache has lost the npm clients images") || r.output != "bases="+base+"\n" {
+		t.Errorf("want a warning and GITHUB_OUTPUT bases=%s, got %q:\n%s", base, r.output, r.stdout)
+	}
+	r = runClientImages(t, root, []string{"STUB_PULL=1"}, "load", "npm", absent, absent+".failure")
+	line := "::error::client-images: the npm clients images (quader-e2e-clients:dev) are not there: the cache has lost them since the job " +
+		"\"clients images\" of this run, and this leg did not build them: fetch: the pull of the base image " + base + " failed in 3 attempts"
+	if r.status != 1 || !strings.Contains(r.stdout, line) || r.output != "" {
+		t.Errorf("a failed build in the leg: status %d, output %q, want 1, none and the line %q:\n%s", r.status, r.output, line, r.stdout)
+	}
+}
+
 // `build` pulls each base image of the set through fetch.sh, builds the set by its build.sh with the names deploy/dev/e2e.sh
 // loads, and saves them into the tar.
 func TestClientImagesBuildPullsTheBasesBuildsAndSaves(t *testing.T) {
@@ -422,7 +567,7 @@ func TestClientImagesBuildPullsTheBasesBuildsAndSaves(t *testing.T) {
 	for _, pin := range []string{"E2E_APTCLIENTS_DEBIAN13_IMAGE", "E2E_APTCLIENTS_DEBIAN12_IMAGE", "E2E_APTCLIENTS_UBUNTU2404_IMAGE", "E2E_APTCLIENTS_UBUNTU2204_IMAGE"} {
 		want = append(want, "docker pull --quiet "+pinValue(t, pin))
 	}
-	want = append(want, "build.sh quader-e2e-aptclients-", "docker save -o "+tar+".part "+images)
+	want = append(want, "build.sh ", "docker save -o "+tar+".part "+images)
 	if r.status != 0 || strings.Join(r.calls, "|") != strings.Join(want, "|") {
 		t.Fatalf("status %d, calls %q, want 0 and %q:\n%s%s", r.status, r.calls, want, r.stdout, r.stderr)
 	}
@@ -507,17 +652,47 @@ func pinValue(t *testing.T, name string) string {
 	return ""
 }
 
-// clientImageSets are the sets of .github/scripts/client-images.sh with the directory of each under test/e2e, read from its case
-// statement, so that a new format's set is checked without a list here.
-func clientImageSets(t *testing.T) map[string]string {
+// clientImageSet is what the rows of a set in .github/scripts/client-images.sets say; dir is its directory under test/e2e.
+type clientImageSet struct {
+	dir          string
+	images, pins []string
+	forwarder    bool
+}
+
+// clientImageSets are the sets of .github/scripts/client-images.sets, so that a new format's set is checked without a list here.
+func clientImageSets(t *testing.T) map[string]clientImageSet {
 	t.Helper()
-	src := readRepoFile(t, filepath.Join(".github", "scripts", "client-images.sh"))
-	sets := map[string]string{}
-	for _, m := range regexp.MustCompile(`(?m)^  ([a-z0-9]+)\)\n    dir=test/e2e/([a-z0-9]+)$`).FindAllStringSubmatch(src, -1) {
-		sets[m[1]] = m[2]
+	sets := map[string]clientImageSet{}
+	for _, l := range strings.Split(readRepoFile(t, filepath.Join(".github", "scripts", "client-images.sets")), "\n") {
+		words := strings.Fields(l)
+		if len(words) == 0 || strings.HasPrefix(words[0], "#") {
+			continue
+		}
+		if len(words) < 3 {
+			t.Fatalf("client-images.sets: a row without a value: %q", l)
+		}
+		set, ok := sets[words[0]]
+		if !ok {
+			set.forwarder = true
+		}
+		switch values := words[2:]; words[1] {
+		case "dir":
+			dir, under := strings.CutPrefix(values[0], "test/e2e/")
+			if set.dir != "" || !under || len(values) != 1 {
+				t.Fatalf("client-images.sets: the set %s has a second directory, or one outside test/e2e: %q", words[0], l)
+			}
+			set.dir = dir
+		case "images":
+			set.images = append(set.images, values...)
+		case "pins":
+			set.pins = append(set.pins, values...)
+		case "forwarder":
+			set.forwarder = values[0] != "no"
+		}
+		sets[words[0]] = set
 	}
-	if len(sets) < 5 || sets["npm"] != "clients" {
-		t.Fatalf("the sets of client-images.sh did not parse: %v", sets)
+	if len(sets) < 5 || sets["npm"].dir != "clients" {
+		t.Fatalf("client-images.sets did not parse: %v", sets)
 	}
 	return sets
 }

@@ -13873,7 +13873,11 @@ R-ARCH-034.
 
 ### Q-ARCH-520 · The client images of the acceptance suites come from the GitHub Actions cache, as the tar of `docker save`, keyed by their inputs
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Amended by
+[Q-ARCH-638](#q-arch-638--a-run-builds-each-set-of-clients-images-once-in-a-job-of-its-own-and-the-legs-only-load-it) (one job builds),
+[Q-ARCH-1528](#q-arch-1528--a-clients-images-key-takes-its-sets-own-rows-and-the-code-of-the-tar-and-nothing-of-another-set) (the key) and
+[Q-ARCH-1529](#q-arch-1529--a-leg-builds-a-set-the-cache-has-lost-since-the-runs-job-found-or-built-it) (an entry the
+cache has lost).
 
 Context: F-158 (Test and Release 44519652288, 2026-11-19): `e2e (nuget)` and `e2e (ci)` failed after ten minutes in the build of the
 NuGet clients image, because `archive.ubuntu.com` did not answer the package install inside the build. The five sets of client images
@@ -13911,7 +13915,9 @@ both workflows; [releasing.md](../developer/releasing.md#what-the-jobs-fetch-and
 
 ### Q-ARCH-521 · The key of a clients image: the build context, the pins the build reads, the forwarder binary, the script and the architecture
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Amended by
+[Q-ARCH-1528](#q-arch-1528--a-clients-images-key-takes-its-sets-own-rows-and-the-code-of-the-tar-and-nothing-of-another-set): the
+script is no input any more; the set's rows of `client-images.sets` and `client-images-tar.sh` are.
 
 Context: a changed input must rebuild the images, and nothing else should, or the cache misses on every commit. The inputs of a set
 are its directory under `test/e2e` (the Dockerfiles, `build.sh`, entrypoints, lockfiles and constraint files), the pins of
@@ -13924,7 +13930,7 @@ forwarder `test/e2e/clients/fwd`, which `build.sh` compiles with the job's Go an
 | (b) A hash of the directory and the whole `tools/versions.env` | | Simple | Every pin bump of any tool rebuilds all five sets |
 | (c) The forwarder's source and `go.mod` instead of its binary | | No build for the key | Every change of `go.mod` rebuilds all sets; a change of the Go toolchain does not |
 
-**Choice:** (a), as `e2e-clients-<set>-linux-<arch>-<sha256>`. The inputs are printed into the step's log, line by line, so a miss
+**Choice:** (a), its SHA-256 of `client-images.sh` replaced by Q-ARCH-1528 on 2026-12-22, as `e2e-clients-<set>-linux-<arch>-<sha256>`. The inputs are printed into the step's log, line by line, so a miss
 says which input moved. What it leaves out on purpose: the indexes of the archives at build time (the images pin exact versions where
 the tests need one: Mono, jq, curl of the npm image; the APT and Ansible images take `curl` from the base image's own archive,
 Q-DEB-105). **Rationale:** exact without a list of Go dependencies to maintain. To rebuild a set by hand, change any input, for example
@@ -13955,7 +13961,7 @@ left; the binary built at 66ecdd123 in a tree without git and at bd579086f in th
 **Choice:** (a). **Rationale:** it removes the one input that followed the commit and changes nothing in the images.
 `TestClientImagesTheKeyDoesNotDependOnTheCommit` runs the script with the real Go in a repository of its own, commits a change that
 touches no input and copies the tree to another path, and fails when the key moves (it failed without the flag). The key is computed
-from: the set, the architecture, the SHA-256 of `client-images.sh`, the name and value of each pin the set reads, the path and SHA-256 of
+from: the set's rows and the tar code ([Q-ARCH-1528](#q-arch-1528--a-clients-images-key-takes-its-sets-own-rows-and-the-code-of-the-tar-and-nothing-of-another-set)), the architecture, the name and value of each pin the set reads, the path and SHA-256 of
 every file of the set's directory (without `node_modules`) and the SHA-256 of the forwarder built for `linux/<arch>` with `-trimpath
 -buildvcs=false` and no cgo. Not verified on GitHub: two pushes in a row hit the entry the first one saved (the step `client-images`
 of a leg logs the restored key).
@@ -13997,6 +14003,8 @@ test [trivyignore_test.go](../../internal/tools/ciworkflows/trivyignore_test.go)
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Amends
 [Q-ARCH-520](#q-arch-520--the-client-images-of-the-acceptance-suites-come-from-the-github-actions-cache-as-the-tar-of-docker-save-keyed-by-their-inputs).
+Amended by [Q-ARCH-1529](#q-arch-1529--a-leg-builds-a-set-the-cache-has-lost-since-the-runs-job-found-or-built-it): a
+leg builds a set the cache has lost since this job found or built it, and its step is bounded at the builder's 20 minutes.
 
 Context: under Q-ARCH-520 every leg restored its sets of clients images and, on a miss, built them itself. A miss is what a changed
 input means, so on such a push every leg that needs the set builds it at the same time: three legs built the NuGet clients image side
@@ -14017,13 +14025,13 @@ GitHub-hosted ones with zstd, so an entry is per runner kind; both self-hosted c
 
 **Choice:** (a). The composite [client-images](../../.github/actions/client-images/action.yml) has an input `build`: `'true'` in the
 job `client-images` (lookup-only restore; on a miss [client-images.sh](../../.github/scripts/client-images.sh) `build` and the save),
-`'false'` in a leg (restore and `load`). A leg builds nothing: without a loadable tar it fails at that step with one line that names
+`'false'` in a leg (restore and `load`). A leg does not repeat a build that failed: it fails at that step with one line that names
 the images and, from the artifact `client-images-<set>-<runner kind>-failure` the builder leaves on a failure, the fetch that failed
 and after how many attempts ([Q-ARCH-639](#q-arch-639--every-fetch-of-an-image-build-has-a-bound-and-a-retry-of-its-own-and-a-failure-names-it)).
 The legs start when a row failed (`!cancelled()` and the job `image` succeeded), so that each says what it lacks. The builder sets
 up Buildx with the docker driver, so the build takes the base images the script pulled into the daemon within their bounds. The
-nightly's job asks select-leg with no sets, as the job `image` does. A leg's step is bounded at 10 minutes (a restore and a load);
-the builder's at 20 (a healthy build took 21 to 250 s; the deletion of a hosted runner's SDKs about two minutes; the longest retry
+nightly's job asks select-leg with no sets, as the job `image` does. A leg's step was bounded at 10 minutes (a restore and a load) until Q-ARCH-1529;
+the builder's is at 20 (a healthy build took 21 to 250 s; the deletion of a hosted runner's SDKs about two minutes; the longest retry
 cycle of one stalled fetch is a base image's pull, 3 × 180 s). **Rationale:** a miss is when the mirrors are read, and (a) reads
 them once per run; (b) costs as much runner time as building; (c) costs on every hit.
 
@@ -14032,8 +14040,8 @@ Cost by the logs' numbers: a push with a NuGet miss spent 666 runner seconds in 
 instead of 11. A push that hits spends the same loads as before plus one lookup per row, about a minute each (three rows on a push of
 shared code; an estimate, not measured: the first runs show it). A slow mirror costs one row its bound instead of every leg its limit:
 in the nightly 45158700734 seven legs spent 211 runner minutes waiting on it. `TestEveryLegThatUsesAClientsImageGetsItFromTheCache`
-fails when a leg builds, does not need `client-images` or has no row for its set on its runner kind;
-`TestOnlyTheJobClientImagesBuildsAClientsImage` and `TestALegsClientsImageStepIsBoundedForALoad`
+fails when a leg passes `build`, does not need `client-images` or has no row for its set on its runner kind;
+`TestOnlyTheJobClientImagesBuildsAClientsImage` and `TestALegsClientsImageStepCanBuildWhatTheCacheHasLost`
 ([caches_test.go](../../internal/tools/ciworkflows/caches_test.go)) hold the builder's form and the limits. Not verified: the first run
 on GitHub (the docker driver on the self-hosted runners' Docker-in-Docker, the lookup's time, a row's artifact reaching a leg).
 
@@ -19482,6 +19490,74 @@ publication queues it again at once, not after `deb.virtual_index_interval`. A f
 nothing: the old index is short of it, but names nothing that is gone. The other job-built indexes are
 [H-4710](#h-4710--the-index-of-an-rpm-or-alpine-repository-names-withheld-files-after-a-restore-until-its-build).
 
+### Q-ARCH-1528 · A clients image's key takes its set's own rows and the code of the tar, and nothing of another set
+
+Status: **Decided by the development agent on 2026-12-22** (package CLIENT-KEYS) — selected from the options below; it stands until the
+owner objects. Amends [Q-ARCH-521](#q-arch-521--the-key-of-a-clients-image-the-build-context-the-pins-the-build-reads-the-forwarder-binary-the-script-and-the-architecture).
+Built: [client-images.sets](../../.github/scripts/client-images.sets) (the table),
+[client-images-tar.sh](../../.github/scripts/client-images-tar.sh) (the call of the build and the tar) and
+[client-images.sh](../../.github/scripts/client-images.sh), which reads both. Tests:
+`TestClientImagesASetsKeyHoldsNothingOfAnotherSet` and `TestTheRowsOfAClientImageSetNameWhatItsBuildReads`
+([clientimages_test.go](../../internal/tools/ciworkflows/clientimages_test.go)).
+
+Context: `client-images.sh` held the facts of every set and was itself an input of every key. One more pin for Hex (77a3a2943) rebuilt
+all 21 sets, about 4.9 GB of new entries. Replayed over `main` from 2026-11-29 to 2026-12-22 (31 commits that changed an input):
+
+| The key takes | Commits that moved every set | Commits that moved one set |
+|---|---|---|
+| the whole script | 21 | 9 |
+| the set's rows and the tar code | 1 (Go 1.27.5: the forwarder is a new binary) | 29 |
+
+The one left moved three of the five sets of its day (`fetch.sh`, 2026-12-09), under both.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A table of the sets in a file of its own; the key hashes the set's rows as the script reads them, and the small file with the code every tar goes through (chosen) | Holds by itself: the script knows a set only from the rows it hashes, so a new field is in the key without a word; a comment moves nothing; a new format adds its rows and no code | Two files more |
+| (b) The set's block cut out of the script by a pattern | One file | The pattern decides what is an input; a fact outside the block is missed silently |
+| (c) A file per set in its directory under `test/e2e`, which the key hashes already | No table | Touches every format's own paths, which starts every format's leg once (939 runner minutes with 25 formats, [test-cost.md](../developer/test-cost.md)), and the sets are listed nowhere |
+
+**Choice:** (a). What rebuilds every set: `client-images-tar.sh`, the forwarder and the Go toolchain (every set but Ollama), a fetch script
+(the sets that run it). The rows name exactly the pins the set's `build.sh` reads, held by the second test: a pin missing there would
+leave stale images behind an unchanged key. A pin that `tools/versions.env` does not set fails the key.
+
+### Q-ARCH-1529 · A leg builds a set the cache has lost since the run's job found or built it
+
+Status: **Decided by the development agent on 2026-12-22** (package CLIENT-KEYS) — selected from the options below; it stands until the
+owner objects. Amends [Q-ARCH-638](#q-arch-638--a-run-builds-each-set-of-clients-images-once-in-a-job-of-its-own-and-the-legs-only-load-it).
+Built: `load` of [client-images.sh](../../.github/scripts/client-images.sh), the
+[action](../../.github/actions/client-images/action.yml), the limit of a leg's step (20 minutes). Tests:
+`TestClientImagesALegBuildsWhatTheCacheHasLost`, `TestALegsClientsImageStepCanBuildWhatTheCacheHasLost`,
+`TestTheClientImagesActionSavesOnlyInTheBuilder`.
+
+Context: the nightly 51018129943 (2026-12-22) found or built every set by 09:09 UTC. From 11:21 a push wrote new entries for nearly every set;
+the cache holds 10 GB, and eight legs that started between 11:35 and 13:25 found no entry (terraform, huggingface, ollama, pypi,
+rubygems, cargo, vsx, hex). GitHub evicts the entry not read for longest. So the sets several legs share survived and the ones a single
+late leg reads did not: derived from the entries' times, no log says it. One entry per set is 4.9 GB (20 of them read as 4.6 GB, Cargo's
+estimated), everything else in the cache 3.0 GB: a second full set does not fit, a single format's change (at most 0.77 GB, NuGet) does.
+After Q-ARCH-1528 a second full set comes about once a month, with a Go release, and harms only a nightly that runs then (over four hours
+of the day).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Nothing beyond Q-ARCH-1528 | No code | When the monthly Go release meets a nightly, its late legs are red and are dispatched again by hand |
+| (b) A leg builds the set when it finds neither the entry nor a failure of the builder; it saves nothing (chosen) | Costs nothing on a hit; heals a leg re-run days later as well; a build took 26 to 231 s with its save (runs 51043287945 and 51054276561), about 14 runner minutes for the eight legs | The leg reads the mirrors, hours after the builder did; the images are those of that hour |
+| (c) The job hands every set to the run's legs as an artifact, which a leg takes when the cache has none | The run holds its bytes; no mirror | On every run, also on a hit: a nightly downloads and uploads 4.9 GB, nearly all from the self-hosted runners, about 20 to 25 runner minutes, computed (restores ran at 5 to 22 MB/s, the artifact of the Quader image at 5 MB/s up and 1.3 to 4 MB/s down), over 600 a month against one night of (b) |
+| (d) A saved set deletes its older entries | The cache stays small | Needs `actions: write`, and deletes the very entry a running nightly still needs: the failure itself, on every change |
+
+**Choice:** (b). Q-ARCH-638's reason stands: many legs must not read one slow mirror side by side. It is kept in three ways. A build that
+failed in the job is not repeated: the legs find its reason and fail with it. A set that several legs load is read often, so it is the
+last to be evicted; what is lost is a set one leg reads. Every fetch has had a bound since
+[Q-ARCH-639](#q-arch-639--every-fetch-of-an-image-build-has-a-bound-and-a-retry-of-its-own-and-a-failure-names-it), so a slow mirror ends
+the step with its name. The leg saves nothing, because in a full cache its entry would push out the next one the run still needs. It
+builds with the daemon's builder (`BUILDX_BUILDER=default`), which takes the base images the script pulled whatever builder the leg set
+up, then removes the base images and the build cache before the kind nodes need the disk, and says so in a warning. A builder that ended
+without a word (its runner lost, its step's limit) looks the same to a leg, which then builds.
+
+(c) is the next step when the cache no longer holds one entry of every set
+([H-4711](#h-4711--the-actions-cache-holds-one-entry-of-every-set-of-client-images-up-to-about-30-sets)). Verified: `load`, `build` and
+the tar with the real Docker on the set `apk` (11 s on the development machine). Not verified: a loss on GitHub, and the disk given back
+there.
+
 ## What this does not cover
 
 ### H-4710 · The index of an RPM or Alpine repository names withheld files after a restore until its build
@@ -19756,3 +19832,11 @@ and with the rule of Q-ARCH-1291 it proposed nothing). The update passes CI, who
 host then fails in the operator's pod with no manifest for `linux/arm64`. Dormant today: both pins are amd64 manifests (checked on
 2026-12-15), and digest-only updates of the two are off. What would close it: a check that asks the registry for the media type of the
 pinned digest, which `make versions-check` does not do because it runs offline.
+
+### H-4711 · The Actions cache holds one entry of every set of client images up to about 30 sets
+
+Component: the cache of the repository, 10 GB ([Q-ARCH-1529](#q-arch-1529--a-leg-builds-a-set-the-cache-has-lost-since-the-runs-job-found-or-built-it)).
+Subject: a nightly, which loads every set. On 2026-12-22 the 21 sets were 4.9 GB (0.23 GB a set) and everything else 3.0 GB. At that size
+about 30 sets fill the 10 GB; from then on a nightly evicts its own entries while it runs, and its late legs build their sets every night.
+Dormant today. What would close it: the images as artifacts of the nightly (Q-ARCH-1529 (c)), which costs 20 to 25 runner minutes a night,
+or fewer bytes per set.
