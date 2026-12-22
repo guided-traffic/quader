@@ -36,9 +36,9 @@ export function formatName(key: () => string | null | undefined): Signal<string>
 }
 
 /**
- * A format's name as the UI shows it (R-UI-272, Q-UI-1639): the two formats whose name is a description, `generic` and `clamav`, in
- * the reader's language; every other format's name is a product's ("npm", "OCI (Docker)", "Debian (APT)") as the server sends it, and
- * a format the server does not name its key.
+ * A format's name as the UI shows it (R-UI-272, Q-UI-1639): a name that is words of a language rather than a product's, `generic`,
+ * `clamav`, `vsx` and `pub` ("Dart und Flutter (pub)"), in the reader's language; every other format's name is a product's
+ * ("npm", "OCI (Docker)", "Debian (APT)") as the server sends it, and a format the server does not name its key.
  */
 export function formatDisplayName(name: string, served: string | null | undefined): string {
   switch (name) {
@@ -48,6 +48,8 @@ export function formatDisplayName(name: string, served: string | null | undefine
       return $localize`:@@format.name.clamav:ClamAV definitions`;
     case 'vsx':
       return $localize`:@@format.name.vsx:VS Code extensions`;
+    case 'pub':
+      return $localize`:@@format.name.pub:Dart and Flutter (pub)`;
     default:
       return served ?? name;
   }

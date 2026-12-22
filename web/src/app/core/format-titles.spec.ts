@@ -26,7 +26,7 @@ const BEFORE_NOUN: Readonly<Record<string, readonly [en: string, de: string]>> =
   nuget: ['NuGet', 'NuGet'],
   oci: ['OCI (Docker)', 'OCI (Docker)'],
   ollama: ['Ollama', 'Ollama'],
-  pub: ['Dart and Flutter (pub)', 'Dart and Flutter (pub)'],
+  pub: ['Dart and Flutter (pub)', 'Dart und Flutter (pub)'],
   pypi: ['PyPI', 'PyPI'],
   rpm: ['RPM (YUM/DNF)', 'RPM (YUM/DNF)'],
   rubygems: ['RubyGems', 'RubyGems'],
