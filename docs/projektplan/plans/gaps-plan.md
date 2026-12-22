@@ -1745,6 +1745,9 @@ Chain 80 (JOURNAL-NUGET, POLISH-7, SHARED-LAYER, POLISH-8, SYMBOL-PUSH, FILL-TWI
 H-643), H-4732 and H-4735 in [G5.md](gaps-triage/G5.md). H-4726 (JOURNAL-NUGET) came and went inside the chain. Added too: H-4742
 PLANNED for TAKEOVER, its row with the other gaps of repositories-and-proxy.md. The count is 1,454.
 
+With chain 81 (2026-12-22): H-4747 (HELD-WAIT) ACCEPT in [G4.md](gaps-triage/G4.md); H-4742 and H-4735 are narrowed. H-4736
+(TRASH-TWICE) and H-4743 (TAKEOVER) came and went inside the chain. The count is 1,455.
+
 Headings otherwise added, removed or retitled: none [V]. The first package's builder takes the count again
 ([step 5](#continue-in-a-separate-session)).
 
