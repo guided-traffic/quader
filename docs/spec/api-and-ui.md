@@ -6396,7 +6396,7 @@ Priority: **MVP** · Covers: UI-032
   (`400 not_applicable`) is said in a sentence of the screen's own, "This path names no file or document that a member stores: the
   virtual repository answers it without its members, …", without Retry
   ([Q-UI-2409](#q-ui-2409--a-refusal-of-the-request-as-it-was-asked-offers-no-retry)).
-- **Deployment target**, the word of the creation form (formats/hex.md Q-HEX-127): picker over the selected local repositories, or none.
+- **Deployment target**, the word of the creation form ([Q-UI-2572](#q-ui-2572--the-setting-is-the-deployment-target-in-every-text-a-reader-meets)): picker over the selected local repositories, or none.
 - A live region announces each change ("npm-remote moved to position 2 of 3").
 - A cycle reported by the server (422 with pointer) is shown on the offending member.
 
@@ -46908,23 +46908,25 @@ are, the handler's reach read from a type-checked call graph, and every refusal 
 
 ### Q-UI-2572 · The setting is the deployment target in every text a reader meets
 
-Status: **Decided by the development agent on 2026-12-22** in building package POLISH-1 — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-22** in building packages HEX-12 and POLISH-1 — selected from the options below; it stands
 until the owner objects. Built: the error `no_deploy_target` of [codes.go](../../internal/errs/codes.go) ("No deployment target"), the
 explanations of [explain.go](../../internal/authz/explain.go), the refusals of the cran, ollama, pub, rubygems and vsx formats, the field
 details of [members.go](../../internal/repository/members.go) and [validate_virtual.go](../../internal/repository/validate_virtual.go), the
 guides of `internal/formats/*/guide/`, the manual's format pages and the web's words; in WORDS-3 the descriptions of
 [openapi.yaml](../../api/openapi.yaml) and what is generated from them (the Terraform provider's attributes and pages, the web's types).
 
-Context: [Q-HEX-127](formats/hex.md#q-hex-127--a-virtuals-target-is-the-deployment-target-everywhere) chose **Deployment target** for
-the form, the tab Members and the manual; this block carries the same word into every other text. One setting of a virtual repository
-was called "deploy target", "default deploy target" and "default deployment target" in the server's refusals, the guides, the spec and
-the screens. "Default" says that something else could be chosen at a deploy; nothing can.
+Context: the creation form and fourteen manual pages said **Deployment target**, the tab Members **Default deployment target**, and the
+glossary's German word is *Veröffentlichungsziel*; package HEX-12 gave the tab Members the form's word
+([virtual-members.html](../../web/src/app/features/repositories/virtual-members.html)). The same setting of a virtual repository was called
+"deploy target", "default deploy target" and "default deployment target" in the server's refusals, the guides, the spec and the screens.
+"Default" says that something else could be chosen at a deploy; nothing can.
 
 | Option | For | Against |
 |---|---|---|
 | (a) **Deployment target** in every text a reader meets (refusals, explanations, guides, manual, screens, the spec's quoted texts and field names); the error code `no_deploy_target` and the API member `deployTarget` stay (chosen) | One word for one setting; no client changes | The spec's prose and code comments still say "deploy target" where they name the member |
 | (b) Also rename the code and the member to `deployment…` | The same word everywhere | A breaking change of every client for a word; the code is a key, not a text |
 | (c) Keep "deploy target" and drop "default" only | Fewer files | The screens already say **Deployment target** (R-REPO-021) |
+| (d) **Default deployment target** everywhere | Says that a publish may name another | None can; the form and fourteen manual pages change |
 
 **Choice:** (a). R-REPO-021's heading is **Deployment target**. **Applied in the spec:** R-REPO-021
 ([repositories-and-proxy.md](repositories-and-proxy.md)), the formats' quoted refusals.

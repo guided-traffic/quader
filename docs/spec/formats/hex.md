@@ -871,7 +871,8 @@ release's blocks ([hex-facts.ts](../../../web/src/app/views/packages/hex-facts.t
   stages (R-HEX-018). The upstream's keys (`hex.upstreamRootKeys`, `hex.upstreamPublicKey`) and the repository name the upstream signs
   (`hex.upstreamRepositoryName`) stand behind the advanced settings, where the other formats keep an upstream's key; a test whose stage
   Keys failed for want of a key opens them at the public key (Q-HEX-123).
-- A virtual's **Deployment target**, so named in the form, on its tab Members and in the manual (Q-HEX-127).
+- A virtual's **Deployment target**, so named in the form, on its tab Members and in the manual
+  ([api-and-ui.md](../api-and-ui.md#q-ui-2572--the-setting-is-the-deployment-target-in-every-text-a-reader-meets) Q-UI-2572).
 - **The signing key** of every class stands in the repository's settings (R-UI-290) with its fingerprint in both forms as a detail and
   the rotation's warning (R-HEX-006).
 - **A package's page** lists its releases newest first, a retired one marked with its reason and message, one retired upstream so
@@ -2566,22 +2567,6 @@ wrong one.
 | (b) The file's name alone | No reading | A renamed tarball is refused |
 
 **Choice:** (a). **Applied in the spec:** R-HEX-011.
-
-### Q-HEX-127 · A virtual's target is the **Deployment target** everywhere
-
-Status: **Decided by the development agent** on 2026-12-22 in building package HEX-12 — selected from the options below; it stands until
-the owner objects. Built: [virtual-members.html](../../../web/src/app/features/repositories/virtual-members.html),
-[errors.go](../../../internal/formats/hex/errors.go).
-
-Context: the creation form said **Deployment target**, the tab Members **Default deployment target**; the manuals of Cargo, VS Code
-extensions, RubyGems and eleven other formats say **Deployment target**, and the glossary's German word is *Veröffentlichungsziel*.
-
-| Option | For | Against |
-|---|---|---|
-| (a) **Deployment target** in the form, on the tab Members, in the refusal and in the manual (chosen) | One word for one setting, as most manuals have it | The tab Members changes for every format |
-| (b) **Default deployment target** everywhere | Says that a publish may name another | Fourteen manuals and the form change |
-
-**Choice:** (a). **Applied in the spec:** R-HEX-020, R-HEX-023, api-and-ui.md R-UI-022.
 
 ### Q-HEX-129 · The client image takes the Hex archive built for its OTP from `installs/hex.csv`
 

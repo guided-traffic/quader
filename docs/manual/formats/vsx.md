@@ -132,9 +132,19 @@ All but code-server send no token: they read only a **Public** repository. VS Co
 ![Set up client of a VS Code extension repository, the tab VSCodium](../shots/setup-vsx.light.webp)
 
 ```sh
-# example: code-server and the repository platform/open-vsx
+# example: code-server and the repository platform/open-vsx; a public one needs no authorizationHeaderToken
 R=https://quader.example.com/api/vsx/platform/open-vsx
-export EXTENSIONS_GALLERY="{\"serviceUrl\":\"$R/vscode/gallery\",\"itemUrl\":\"$R/vscode/item\",\"resourceUrlTemplate\":\"$R/vscode/unpkg/{publisher}/{name}/{version}/{path}\",\"controlUrl\":\"$R/vscode/control\"}"
+EXTENSIONS_GALLERY=$(cat <<EOF
+{
+  "authorizationHeaderToken": "${QUADER_TOKEN}",
+  "serviceUrl": "$R/vscode/gallery",
+  "itemUrl": "$R/vscode/item",
+  "resourceUrlTemplate": "$R/vscode/unpkg/{publisher}/{name}/{version}/{path}",
+  "controlUrl": "$R/vscode/control"
+}
+EOF
+)
+export EXTENSIONS_GALLERY
 code-server --install-extension redhat.vscode-yaml@1.18.0
 ```
 
