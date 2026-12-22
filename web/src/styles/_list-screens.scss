@@ -995,8 +995,10 @@ td.class-cell .material-icons {
         background: none;
       }
 
-      // Its name starts where a sort button's word starts.
+      // Its name starts where a sort button's word starts, and stands on the sort buttons' line: as tall as a sort button (24 px), its
+      // name is centred as theirs. A line's height alone put Origin 4 px above User in the users' list at 390 px (check row-offset).
       th.explains:not([aria-sort]) .th-inner {
+        min-block-size: 24px;
         padding-inline: var(--quader-space-1);
       }
     }
