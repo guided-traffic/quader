@@ -24,20 +24,20 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **Chain 80** is released (v0.395.0: JOURNAL-NUGET, POLISH-7, SHARED-LAYER, POLISH-8, SYMBOL-PUSH, FILL-TWICE): every job of its run
   green, `e2e (oci)` included, the publishing run green at its first attempt, the owner's installation checked on it, its packages'
   worktrees and branches swept. Whether `ollama-sweep` and the image sweep name a lost record there shows only after they ran on it.
-- **Chain 81** lands with this commit: TRASH-TWICE, TAKEOVER, HELD-WAIT and TRASH-REST (item 4). Left: its release, its run per job, the
-  installation, the sweep.
-- **In work, for chain 82:** POLISH-9 (worktree `polish-9`): the users list sorts by the name it shows, certificates in the usage overview's
-  default view, the description's sorts against the server's, the press check waits for open calls (H-4701); its migration 00348 becomes 00349.
-- **In work, for chain 82 too:** JOURNAL-SIGN (worktree `journal-sign`), the owner's "B" of 2026-12-22: every entry of the restore's journal is
-  authenticated with a key derived from the key ring, and a restore replays only entries that authenticate. He was shown A (leave it) and C
-  (consecutive numbers that reveal a missing entry) beside it, and what B brings: the post-restore Job gets the key ring, a retired key stays
-  while entries need it, a holder of a running pod is not stopped, and H-553 stays open for a destroyed entry (bucket versioning).
+- **Chain 81** is released (v0.395.1: TRASH-TWICE, TAKEOVER, HELD-WAIT, TRASH-REST): its CI run ended with
+  one red job, `UI layout checks (screens, part 3 of 6)`: a render's walk opened the folds of a signature's technical details one after
+  another without waiting for each to stand still, a fault of the walk and not of the page. Chain 82 mends it at the four places that did
+  so. The installation runs it, checked.
+- **Chain 82** lands with this commit: POLISH-9 and JOURNAL-SIGN (item 4). Left: its release, its run per job, the installation, the sweep.
+  Journal entries written before it carry no signature: a restore reports them and does not replay them, so a restore to a point before the
+  rollout misses the revocations of that time; a new backup after the rollout ends that for every later restore. The owner knows.
+- **No builder is at work.** The next packages are the follow-ups of item 7, KEY-LIST first.
 - **Item 9** starts only on the owner's word.
-- **Free identifiers:** Q-ARCH from 1554, H from 4753, Q-HA from 593, Q-BAK from 142, Q-NUGET from 263, Q-OLL from 82, Q-UI from 2613, Q-STOR from 861, Q-REPO from 735,
+- **Free identifiers:** Q-ARCH from 1554, H from 4753, Q-HA from 592, Q-BAK from 140, Q-NUGET from 263, Q-OLL from 82, Q-UI from 2613, Q-STOR from 861, Q-REPO from 735,
   Q-BAS from 592, Q-NPM from 137, Q-ANS from 173, Q-DEB from 305, Q-OCI from 364, Q-RPM from 205, Q-APK from 81, ADR from 918, migrations
-  from 00350 (POLISH-9 takes 00349); unused below those:
+  from 00351; unused below those:
   Q-ARCH-1520, 1521, 1525 and 1527, H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707, H-4712,
-  H-4713, H-4717 to H-4721, H-4724, H-4727 to H-4730, H-4733, H-4734, H-4743, H-4745, H-4746, H-4748, Q-OCI-363, Q-ARCH-1552, Q-ARCH-1547, Q-ARCH-1538, Q-ARCH-1540, Q-DEB-304, Q-UI-2549, Q-UI-2556, Q-UI-2561, Q-UI-2599 and Q-UI-2603.
+  H-4713, H-4717 to H-4721, H-4724, H-4727 to H-4730, H-4733, H-4734, H-4743, H-4745, H-4746, H-4748, H-4741, H-4752, Q-OCI-363, Q-ARCH-1552, Q-ARCH-1553, Q-ARCH-1547, Q-ARCH-1538, Q-ARCH-1540, Q-DEB-304, Q-UI-2549, Q-UI-2556, Q-UI-2561, Q-UI-2599 and Q-UI-2603.
 
 1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
    chain 57 (v0.374.0) to chain 61 (v0.378.0): Conan whole, CRAN-1 to CRAN-4, OLL-FACTS, DEB-QUAD, HEX-2, RED-59, README-1; SW-14 in
@@ -125,7 +125,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    nobody else's; an image or a model whose stored manifest lost its row is served again after the hourly sweep; the trash can's index and
    the untagged images' query; H-4736 ended, H-4735 narrowed; migration 00348), TAKEOVER (a client waits at most 2 s for a background download
    that is almost done, Q-REPO-731; H-4742 narrowed) and HELD-WAIT (one that gets no byte before the commit anyway waits as long as that
-   download moves, Q-REPO-733 and 734; H-4747 new). **Shown to the owner to
+   download moves, Q-REPO-733 and 734; H-4747 new). **Chain 82:** JOURNAL-SIGN (the owner's "B" of
+   2026-12-22: every entry of the restore's journal is signed with a key derived from the key ring; a restore applies signed entries alone,
+   reports every other object and stops before it changes anything when the ring lacks a key, `--without-journal-key` is the way on; the
+   post-restore Job mounts the key ring; the system status says until when a retired key is needed. He was shown A, leave it, and C,
+   consecutive numbers that reveal a missing entry, beside it. Nine gaps ended, H-553 narrowed, H-4749 to H-4751 new; migration 00350) and
+   POLISH-9 (the list of users sorts by the name it shows, every list takes exactly the orders its description names, client certificates
+   stand in the usage overview, the press check for open calls is built and off; H-4701 narrowed, H-4740 new; migration 00349). **Shown to the owner to
    know:** renv sends a package's name and version to `crandb.r-pkg.org` on a restore of an archived version, a private package's
    too; Quader cannot stop a client's own request (H-4613, accepted).
 5. **The owner's answers of 2026-12-21**, every question of the night answered: a failure's address follows the consumer view
@@ -175,11 +181,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    download preview's refusals stand in the general notice, left so.
    From chain 78: the check of a card's edge does not see a card without a border, left so until one exists; the
    Bastion's top bar is checked in Chromium only. From chain 79:
-   forged journal entries end with JOURNAL-SIGN. From chain 80:
+   From chain 80:
    large files of a format that streams and is not staged are still cut and fetched
    again (H-4742): read `quader_remote_takeover_discarded_bytes_total` of an installation before anything more is built. From chain 81: a failing batch of
    metadata documents still ends its repository's part of `remote-cache-cleanup`, and a failed sweep's result does not say what it removed,
-   though comments of the OCI, Maven and Ollama sweeps say so.
+   though comments of the OCI, Maven and Ollama sweeps say so. From chain 82:
+   **KEY-LIST**: a backup lists every key the key ring ever had, since the rows of `secret_key_canary` are never deleted, so check 3 of a
+   restore asks for retired keys for good, against R-BAK-028's criterion; list the active key and those with sealed values. The press check for
+   open calls goes on for good once two or three whole passes with `UI_RENDERS_PRESS_CALLS=1` name nothing (H-4701). The usage overview shows
+   no arrow for its default order.
 8. **Long downloads, resumable and beside each other** (the owner, 2026-12-21: "Besonders die langläufer transaktionen müssen so gebaut
    sein, dass der Zustand des Downloads ohne viel Verlust wieder aufgenommen werden kann. Es wäre mir auch wichtig, dass ein Worker
    mehrere Threads sollcher Downloads ausführen kann, um nicht durch ein Downlaod blockiert werden zu können. Max Threads soll im Helm

@@ -83,7 +83,7 @@ marked]:
   for every format, and npm's own exchange R-NPM-022 is built; what is open is a client's own exchange. Decided below, no question.
 - **Duplicates across groups** (15 of the 36) go into the other group's heading, whose verdict holds: H-4033 (G6) is H-569's case
   (G3) and goes with [GAP-1](#gap-1--restore-narrowings); H-2484 (G3) joins H-385 (G1); H-4049 (G6) is Helm's H-3303 (G5), H-4435
-  (G6) the platform's H-311 (G2), H-4164 (G2) Alpine's H-4025 (G6); H-585, H-606, H-629 and H-3203 (G5) are the journal's H-553 (G3);
+  (G6) the platform's H-311 (G2), H-4164 (G2) Alpine's H-4025 (G6); H-585, H-606, H-629 and H-3203 (G5) were the journal's H-553 (G3) and ended with chain 82;
   [GAP-82](#gap-82--duplicates-merged) lists every pair. Within G5, H-3204 (Ollama) was H-644's case; both ended
   with chain 79; H-4448 (G6) stays with VSX-11 of its own plan.
 - **H-555 (G3, DUP)** is a duplicate only in its part (1), which is H-46; its parts (2) and (3) stay as an accepted limit. It is
@@ -1267,12 +1267,8 @@ One mechanism, one heading.
 | [H-121](../../security/audit.md#h-121--a-secret-the-scrubber-does-not-recognise-is-stored-in-event-details) | [H-3630](../../security/data-and-secret-flow.md#h-3630--a-credential-of-an-unknown-shape-in-free-text-reaches-a-support-bundle) |
 | [H-43](../../spec/api-and-ui.md#h-43--general-api-rate-limits-are-per-replica) | [H-113](../../security/api-edge.md#h-113--the-fallback-share-is-approximate), [H-112](../../security/api-edge.md#h-112--a-counter-lost-in-a-valkey-failover-restarts-and-valkey-write-access-moves-the-limits) |
 | [H-3519](../../security/huggingface.md#h-3519--a-xorb-link-reads-its-range-of-a-file-for-whoever-holds-it-until-it-expires) | [H-2961](../../security/terraform.md#h-2961--a-download-grant-works-for-whoever-holds-its-url-until-it-expires) |
-| [H-585](../../security/nuget-publish.md#h-585--a-forged-nuget-journal-entry-takes-a-version-number-out-of-use-for-good) | [H-553](../../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential) |
-| [H-606](../../security/oci-content.md#h-606--a-forged-journal-entry-withholds-a-manifest-until-an-administrator-acts) | [H-553](../../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential) |
 | [H-2466](../../security/oci-manifests.md#h-2466--a-holder-of-deploy-without-read-learns-from-a-manifest-push-which-blobs-an-image-holds-and-their-sizes) | [H-209](../../security/file-transfer.md#h-209--a-holder-of-deploy-without-read-learns-whether-a-file-exists) |
 | [H-2464](../../security/oci-registry.md#h-2464--one-anonymous-token-request-makes-a-replica-look-up-to-16-unknown-repository-names-in-postgresql) | [H-155](../../security/file-transfer.md#h-155--the-first-request-for-an-unknown-repository-key-costs-a-query-that-a-known-key-does-not), [H-650](../../security/oci-registry.md#h-650--token-requests-count-in-the-bucket-of-the-client-address-whatever-the-principals-rate-limit-class) |
-| [H-3203](../../security/ollama-content.md#h-3203--a-forged-journal-entry-withholds-a-model-until-an-administrator-acts) | [H-553](../../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential), [H-606](../../security/oci-content.md#h-606--a-forged-journal-entry-withholds-a-manifest-until-an-administrator-acts) |
-| [H-629](../../spec/formats/debian.md#h-629--a-forged-journal-entry-can-withhold-a-repositorys-signing-key-until-an-administrator-acts) | [H-553](../../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential) |
 | [H-4180](../../spec/formats/helm.md#h-4180--a-caller-with-read-of-some-charts-and-deploy-of-others-fills-a-frozen-helm-remotes-index) | [H-4183](../../spec/formats/ansible.md#h-4183--a-caller-with-read-of-some-roles-and-deploy-of-others-fills-a-frozen-ansible-remotes-api-root-role-lookup-and-role-search) |
 | [H-4252](../../spec/formats/maven.md#h-4252--an-sbt-plugin-found-only-in-an-ivy-repository-does-not-resolve) | [H-3413](../../spec/formats/maven.md#h-3413--ivy-layouts-are-not-served) |
 | [H-4049](../../spec/formats/conda.md#h-4049--a-local-index-above-an-eighth-of-the-rendition-budget-is-rendered-on-every-request) | [H-3303](../../spec/formats/helm.md#h-3303--a-large-local-index-is-rendered-whole-after-every-change-on-every-replica) |
@@ -1747,6 +1743,10 @@ PLANNED for TAKEOVER, its row with the other gaps of repositories-and-proxy.md. 
 
 With chain 81 (2026-12-22): H-4747 (HELD-WAIT) ACCEPT in [G4.md](gaps-triage/G4.md); H-4742 and H-4735 are narrowed. H-4736
 (TRASH-TWICE) and H-4743 (TAKEOVER) came and went inside the chain. The count is 1,455.
+
+With chain 82 (2026-12-23): JOURNAL-SIGN (the owner's "B") ended H-585, H-606, H-629, H-1375, H-3203, H-4708, H-4709, H-4714 and H-4723
+and narrowed H-553. Added, all ACCEPT: H-4749, H-4750 and H-4751 (JOURNAL-SIGN) in [G3.md](gaps-triage/G3.md), H-4740 (POLISH-9, which
+narrowed H-4701) in [G4.md](gaps-triage/G4.md). Four of the ended ones were pairs of GAP-82 and left its table. The count is 1,450.
 
 Headings otherwise added, removed or retitled: none [V]. The first package's builder takes the count again
 ([step 5](#continue-in-a-separate-session)).
