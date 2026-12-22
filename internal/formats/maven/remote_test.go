@@ -139,6 +139,30 @@ func TestR_MVN_014_ARemoteRecordsWhatItFetchesAsALocalDoes(t *testing.T) {
 	}
 }
 
+// TestR_MVN_014_AMainJARStreamsToItsClientAndAPOMIsHeld: the fill hook reads a version's POM and its main JAR; the main JAR, a release's
+// and a snapshot build's, streams to the client that leads its fetch while it arrives, the engine withholding its last 64 KiB until the
+// hook read the spooled whole, and the POM is held until the hook took it (Q-MVN-63). A classified JAR has no hook and streams as any
+// file. Milliseconds; no bytes.
+func TestR_MVN_014_AMainJARStreamsToItsClientAndAPOMIsHeld(t *testing.T) {
+	caps := formats.CapabilitiesOf(remoteHost(kitRemote()).Format()).Remote
+	if caps.Fill == nil || caps.FillStreams == nil {
+		t.Fatalf("the remote adapter's fill hook = %v, streams %v: want a hook that streams", caps.Fill, caps.FillStreams)
+	}
+	build := "org/acme/kit/2.0-SNAPSHOT/kit-2.0-20261213.101500-3"
+	for p, want := range map[string][2]bool{
+		kitFile(kitKept, "jar"): {true, true},
+		build + ".jar":          {true, true},
+		kitFile(kitKept, "pom"): {true, false},
+		build + ".pom":          {true, false},
+		"org/acme/kit/" + kitKept + "/kit-" + kitKept + "-sources.jar": {false, false},
+	} {
+		fp := formats.Path{Path: p}
+		if got := [2]bool{caps.Fill.InspectsFill(fp), caps.FillStreams.StreamsFill(fp)}; got != want {
+			t.Errorf("%s: inspected, streams = %v, want %v", p, got, want)
+		}
+	}
+}
+
 // TestR_MVN_029_ARemoteFetchesAnSbtPluginsLegacyName: a remote matches an sbt plugin's file by its legacy name, asks its upstream for it,
 // announces the SHA-1 of the upstream's `.sha1` for the check, and records the fetched POM and JAR as a version of the folder's
 // coordinates led by the POM, the rows at the legacy paths; the path is content of that version (Q-MVN-58). Milliseconds; a POM and a

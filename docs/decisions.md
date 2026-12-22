@@ -20896,10 +20896,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MVN
 
-60 questions on [spec/formats/maven.md](spec/formats/maven.md).
+61 questions on [spec/formats/maven.md](spec/formats/maven.md).
 
 <details>
-<summary>Q-MVN: 60 questions</summary>
+<summary>Q-MVN: 61 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20963,6 +20963,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-60](spec/formats/maven.md#q-mvn-60--a-remotes-and-a-virtuals-sbt-setup-override-every-builds-resolvers) | A remote's and a virtual's sbt setup override every build's resolvers | Decided by the development agent on 2026-12-18 in planning sbt (package SBT-4) | (a) For a remote and a virtual `~/.sbt/repositories` with `local` and the repository and `-Dsbt.override.build.repos=true` in `~/.config/sbt/sbtopts`; for a local a resolver in `build.sbt` | — |
 | [Q-MVN-61](spec/formats/maven.md#q-mvn-61--sbts-case-runs-in-the-set-maven-with-sbt-in-the-maven-client-image) | sbt's case runs in the set `maven`, with sbt in the Maven client image | Decided by the development agent on 2026-12-18 in planning sbt (package SBT-5) | (a) One test `TestR_MVN_031_Sbt` in the set `maven`; sbt 1.13.2's launcher and what it needs in `quader-e2e-mavenclients` | — |
 | [Q-MVN-62](spec/formats/maven.md#q-mvn-62--sbt-enters-the-client-image-as-its-release-archive-its-version-read-from-maven-centrals-sbt-launch) | sbt enters the client image as its release archive, its version read from Maven Central's sbt-launch | Decided by the development agent on 2026-12-19 in building SBT-5 | (a) The release's archive `sbt-<v>.tgz` from GitHub, checked against the SHA-256 published beside it; the runner, the launcher and `conf/` kept, the native clients left out; the version pinned by Renovate's datasource `maven` on `org.scala-sbt:sbt-launch`, held on major 1 | — |
+| [Q-MVN-63](spec/formats/maven.md#q-mvn-63--a-remotes-main-jar-streams-and-is-read-whole-before-its-last-64-kib) | A remote's main JAR streams and is read whole before its last 64 KiB | Decided by the development agent on 2026-12-22 in building package MAVEN-STREAM | (a) `StreamsFill` for a main JAR; the POM held | — |
 
 </details>
 

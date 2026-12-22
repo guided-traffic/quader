@@ -9,7 +9,8 @@
 //	GET https://repo.maven.localhost/<g>/<a>/<v>/<file>.sha1, .md5, …    ─▶ a checksum file (KindChecksum)
 //	GET https://<any host>/-/stub/…                                      ─▶ the control API, with the control token; never counted
 //
-// A path the stub does not hold answers 404, as a Maven repository does; a path of [Server.Fail] answers 503.
+// A path the stub does not hold answers 404, as a Maven repository does; a path of [Server.Fail] answers 503; a path of [Server.Hold]
+// sends its body but the tail until the tail is released, as a slow upstream sends a large file.
 package mavenstub
 
 import (
@@ -57,6 +58,7 @@ type Server struct {
 	mu            sync.Mutex
 	files         map[string][]byte
 	failing       map[string]bool
+	held          map[string]hold
 	counts        stubkit.Counter
 	host, control string
 }
@@ -66,7 +68,7 @@ func New() *Server { return NewWith(Config{}) }
 
 // NewWith creates a stub of the configuration that holds nothing.
 func NewWith(cfg Config) *Server {
-	return &Server{files: map[string][]byte{}, failing: map[string]bool{}, host: strings.ToLower(cmp.Or(cfg.Host, Host)), control: cfg.ControlToken}
+	return &Server{files: map[string][]byte{}, failing: map[string]bool{}, held: map[string]hold{}, host: strings.ToLower(cmp.Or(cfg.Host, Host)), control: cfg.ControlToken}
 }
 
 // Put stores a file at its path with its `.sha1`, as a deploy to Maven Central leaves it.
@@ -102,6 +104,24 @@ func (s *Server) Fail(paths ...string) {
 	s.mu.Unlock()
 }
 
+// hold is a body held back before its last tail bytes until release is closed.
+type hold struct {
+	tail    int
+	release chan struct{}
+}
+
+// Hold makes a GET of the path send its body but the last tail bytes, flush them and wait for release before it sends the rest (or
+// for the request's end), so that a test sees what reached a client of the remote while the upstream's tail is still on its way.
+// release may be called more than once.
+func (s *Server) Hold(path string, tail int) (release func()) {
+	h := hold{tail: tail, release: make(chan struct{})}
+	s.mu.Lock()
+	s.held[path] = h
+	s.mu.Unlock()
+	var once sync.Once
+	return func() { once.Do(func() { close(h.release) }) }
+}
+
 // Counts is a snapshot of the counted requests; Reset zeroes them.
 func (s *Server) Counts() stubkit.Counts { return s.counts.Snapshot() }
 func (s *Server) Reset()                 { s.counts.Reset() }
@@ -134,6 +154,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	b, ok := s.files[p]
 	failing := s.failing[p]
+	held, holds := s.held[p]
 	s.mu.Unlock()
 	if failing {
 		w.WriteHeader(http.StatusServiceUnavailable)
@@ -161,7 +182,21 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", ct)
 	w.Header().Set("Content-Length", strconv.Itoa(len(b)))
-	if r.Method != http.MethodHead {
+	switch {
+	case r.Method == http.MethodHead:
+	case holds && held.tail > 0 && held.tail < len(b):
+		n := len(b) - held.tail
+		if _, err := w.Write(b[:n]); err != nil {
+			return
+		}
+		_ = http.NewResponseController(w).Flush()
+		select {
+		case <-held.release:
+		case <-r.Context().Done():
+			return
+		}
+		_, _ = w.Write(b[n:])
+	default:
 		_, _ = w.Write(b)
 	}
 }

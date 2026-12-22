@@ -100,7 +100,7 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `helm` | yes | yes | yes | yes | – | always verified | – |
 | `hex` | yes | yes | – | – | – | always verified | read before it is stored; held back until then |
 | `huggingface` | – | yes | yes | yes | – | always verified; `require` refused | read before it is stored; a large one is staged |
-| `maven` | yes | yes | yes | yes | – | always verified; `require` refused | read before it is stored; held back until then |
+| `maven` | yes | yes | yes | yes | – | always verified; `require` refused | read before it is stored; streams to the first client |
 | `npm` | yes | yes | yes | yes | – | always verified | – |
 | `nuget` | yes | yes | yes | yes | – | by policy; `require` refused | read before it is stored; held back until then |
 | `oci` | yes | yes | yes | yes | – | always verified | read before it is stored; held back until then |

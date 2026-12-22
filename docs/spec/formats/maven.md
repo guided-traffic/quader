@@ -574,7 +574,8 @@ Status: **Built** (MVN-4): the adapter of [remote.go](../../../internal/formats/
 unit `TestR_MVN_014_AnUpstreamsDocumentIsReadAsMavenReadsIt`, `TestR_MVN_014_AFileIsCheckedAgainstItsUpstreamsSHA1`,
 `TestR_MVN_014_ARemoteRecordsWhatItFetchesAsALocalDoes`, `TestR_MVN_014_ARemotesDocumentListsTheUpstreamsVersionsAndTheHeld`,
 integration `TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout` of `mavenremote` over the counting stub
-[test/mavenstub](../../../test/mavenstub/stub.go).
+[test/mavenstub](../../../test/mavenstub/stub.go). A main JAR streams (`StreamsFill`, package MAVEN-STREAM,
+[Q-MVN-63](#q-mvn-63--a-remotes-main-jar-streams-and-is-read-whole-before-its-last-64-kib)).
 
 ```mermaid
 flowchart LR
@@ -609,6 +610,10 @@ flowchart LR
   period in the background ([Q-REPO-627](../repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from)); everything else the screens show is a version's POM, a file no renewal changes.
 - **A base-version name** reads the snapshot version's document and answers the build it names for the classifier and extension, fetched
   and kept as that build's file (Q-MVN-31).
+- **A main JAR streams** to the client that leads its fetch while it arrives; its SHA-1 and its plugin prefix and Java (R-MVN-023) are
+  read from the spooled whole before its last 64 KiB go out, so that client's answer of a refused JAR is cut and every request that waited
+  gets the `502`. A POM, and any file of at most 64 KiB, is held until the checks passed
+  ([Q-MVN-63](#q-mvn-63--a-remotes-main-jar-streams-and-is-read-whole-before-its-last-64-kib)); every other file has no hook and streams.
 - **The rows of a remote's versions**: a fetched file gets its row in `maven_files` and its build's in `maven_builds`, joins its version,
   and a POM becomes the version's lead with its facts when it is the newest build's, as a deploy's (R-MVN-006, R-MVN-008); a fill claims
   nothing and records no publish. The upstream's document is read at each request, so its versions are rows of no table.
@@ -2165,6 +2170,29 @@ options file. Maven Central publishes the launcher with `.sha1` and `.md5`, no S
 | (c) The launcher from Maven Central and the runner script from sbt's repository at the release's tag | Both of (a)'s files without the archive | Two fetches and a second checksum pin of a file nobody publishes a checksum for |
 
 **Choice:** (a). **Applied in the spec:** R-MVN-031.
+
+### Q-MVN-63 · A remote's main JAR streams and is read whole before its last 64 KiB
+
+Status: **Decided by the development agent** on 2026-12-22 in building package MAVEN-STREAM — selected from the options below; it stands
+until the owner objects. Built.
+
+Context: the fill hook reads a version's POM and its main JAR (R-MVN-014, R-MVN-023) and refuses neither. A hooked file without
+`StreamsFill` is held whole (R-REPO-041), so the client that led the fetch of a main JAR got no byte before the upstream's last: measured
+with the stub sending a JAR of 160 KiB but its last 32 KiB, no byte in 10 s, the whole JAR 0.1 s after the stub sent its tail. Nothing in
+the hook or `commitFill` needs the JAR before the client: `readJAR` reads the spooled whole, and the commit reads only the hook's result.
+Go's zip, Debian's package file and a `.vsix` stream the same way ([Q-GO-46](go.md#q-go-46--a-remotes-zip-streams-and-is-checked-whole-before-its-last-64-kib)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `StreamsFill` for a main JAR; the POM held (chosen) | The read is unchanged; the client's first byte comes with the upstream's (measured: 0.12 s with the stub's tail held); the SHA-1, the gate of the digest (Q-REPO-726) and the commit still run before the last 64 KiB | The leader's client of a JAR whose `.sha1` differs, or whose digest is known infected, sees a cut answer, not the `502` or `403`; the requests that waited, and the next, get those |
+| (b) (a) for a POM too | One rule for every hooked file | Nothing gained: most POMs fit in the withheld 64 KiB, which the engine holds anyway, and a build parses a POM only once it is whole, which streamed or held happens after the commit |
+| (c) Hold every hooked file, as before | A refusal is always the `502` | A client waits for the whole fetch of a JAR of hundreds of MiB, and one whose read timeout is shorter fails |
+| (d) No hook on a JAR: its Java and plugin prefix read later from the stored item | Nothing held, nothing read in the fill | A second read path for a remote, and a version shown without its Java until it ran |
+
+**Choice:** (a). **Applied:** `StreamsFill` of [remote_fill.go](../../../internal/formats/maven/remote_fill.go). Tests:
+`TestR_MVN_014_AMainJARStreamsToItsClientAndAPOMIsHeld` (unit, the declaration, milliseconds), the step of
+`TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout` whose stub holds a JAR's last 32 KiB (integration, `mavenremote`, a JAR of
+160 KiB, 0.2 s alone, 2.0 s on a loaded host).
 
 ## What this does not cover
 

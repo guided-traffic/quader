@@ -15,8 +15,8 @@ import (
 )
 
 // TestTheStubServesTheMaven2Layout: a file is served with its `.sha1`, a raw path without one, a document with an ETag that a second
-// request's If-None-Match turns into 304; an absent path and another host answer 404; every request is counted by kind. Milliseconds;
-// files of under 1 KiB.
+// request's If-None-Match turns into 304; an absent path and another host answer 404; every request is counted by kind; a held file
+// sends all but its tail until released. Milliseconds; files of at most 4 KiB.
 func TestTheStubServesTheMaven2Layout(t *testing.T) {
 	ss, err := stubkit.NewSelfSigned("mavenstub", LoopbackHosts()...)
 	if err != nil {
@@ -78,6 +78,25 @@ func TestTheStubServesTheMaven2Layout(t *testing.T) {
 	s.Reset()
 	if s.Counts().Total() != 0 {
 		t.Error("Reset left counts")
+	}
+
+	// A held file reaches its client but its tail, and the tail once released.
+	held, body := Path("org.acme", "big", "1.0", "1.0", "jar"), bytes.Repeat([]byte("x"), 4096)
+	s.PutRaw(held, body)
+	release := s.Hold(held, 1024)
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, run.URL()+held, nil)
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	head := make([]byte, len(body)-1024)
+	if _, err := io.ReadFull(resp.Body, head); err != nil {
+		t.Fatalf("the held file's first %d bytes: %v", len(head), err)
+	}
+	release()
+	if rest, err := io.ReadAll(resp.Body); err != nil || !bytes.Equal(append(head, rest...), body) {
+		t.Errorf("the held file after its release: %d bytes, %v; want the %d bytes", len(head)+len(rest), err, len(body))
 	}
 }
 

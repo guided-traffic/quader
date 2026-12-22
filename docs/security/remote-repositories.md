@@ -218,7 +218,7 @@ is the format's `InspectFill`, its paths `InspectsFill` and `StreamsFill` in `in
 | `go` | a `.mod`: against the checksum database | a `.zip`: its rules and `h1:` against the checksum database | without `checksumDatabase` ([H-3386](../spec/formats/go.md#h-3386--a-remote-of-another-upstream-checks-nothing-until-its-database-is-set)) |
 | `hex` | a tarball: inner checksum, name, version | – | – |
 | `huggingface` | – | every file: its size, a file in git its blob SHA-1 | – |
-| `maven` | a POM and a main JAR: read, nothing refused | – | – |
+| `maven` | a POM: read, nothing refused | a main JAR: read, nothing refused | – |
 | `nuget` | a `.nupkg`, a symbol file with checksums: identity | – | its bytes, no digest announced ([H-35](../spec/formats/nuget.md#h-35--cached-nuget-packages-are-not-checked-against-an-upstream-digest)) |
 | `oci` | a manifest by digest: it reads | – (blobs: the digest alone) | – |
 | `ollama` | a manifest by digest: it reads | a blob: a list's child reads | – |

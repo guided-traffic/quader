@@ -14,10 +14,15 @@ import (
 // A remote's file is recorded as a local's is (R-MVN-014): its row in maven_files, its build's row for a snapshot build, its version with
 // the POM as the lead. A fetched POM is read for the version's facts and never checked (R-MVN-007, Q-MVN-17): one that does not read is
 // stored and served as fetched, its version without facts. A fetched main JAR is read for its plugin prefix and its Java as a deployed
-// one is (R-MVN-023).
+// one is (R-MVN-023). The main JAR streams to the client that leads the fetch while it arrives and the hook reads the spooled whole
+// before the engine's withheld tail (the last 64 KiB) goes out; a POM is held until the hook took it (Q-MVN-63).
+//
+//	upstream ─▶ spool ─┬─▶ leader's client: every byte of a main JAR but the last 64 KiB as it arrives
+//	                   └─▶ end of the body: the .sha1, InspectFill (readJAR), the gate of its digest ─▶ the commit, then the tail
 
 var (
 	_ formats.FillInspector     = remoteAdapter{}
+	_ formats.FillStreamer      = remoteAdapter{}
 	_ formats.LeadFillInspector = remoteAdapter{}
 )
 
@@ -31,6 +36,14 @@ type fillJAR struct{ jar *jarFacts }
 func (remoteAdapter) InspectsFill(p formats.Path) bool {
 	_, ok := fillAt(p.Path)
 	return ok
+}
+
+// StreamsFill: a main JAR may be hundreds of megabytes and its hook refuses nothing, so it reaches the client that leads the fetch while
+// it arrives (Q-MVN-63). Its plugin prefix and Java are read from the spooled whole, a zip's central directory at its end naming its
+// entries. A POM stays held: it is small, and a build reads it whole before it asks for anything else.
+func (remoteAdapter) StreamsFill(p formats.Path) bool {
+	lp, err := layout.Parse(p.Path)
+	return err == nil && isMainJAR(lp)
 }
 
 // LeadsFill names the POM the lead file of the two the hook reads (Q-MVN-24): a virtual repository counts a remote member's version as
