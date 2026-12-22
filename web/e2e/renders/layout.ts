@@ -2756,7 +2756,8 @@ export function sidebarScroll(): LayoutFinding[] {
  * artifact's own text the screen quotes as it stands `[data-quoted]` (an image's labels and environment: a label may be a commit). A
  * hash in typographic quotes is the reader's own words echoed back (a search's query). A
  * hash inside a URL (its word holds `://`) is an address and stays; a hex run joined to a word by `-`, `_`, `.` or `+` is a part of a
- * name the user gave (an image's tag `sha-4f2a9c1`, a pseudo-version), not a hash the screen shows. What a screen reader names a thing by
+ * name the user gave (an image's tag `sha-4f2a9c1`, a pseudo-version), not a hash the screen shows; in a link's or a button's text or
+ * name a whole step of a path is a hash all the same, since the path names what the control opens (Q-UI-2567). What a screen reader names a thing by
  * is read too: an `aria-label`, an image's `alt` and visually hidden text (a row's icon button was named "<hash>: Download"); a `title`
  * is a tooltip, a detail.
  */
@@ -2791,6 +2792,8 @@ export function hashPrimary(): LayoutFinding[] {
   const DETAIL = '[data-detail], quader-disclosure .collapse-region, .detail-popover, quader-tooltip, [role="tooltip"], details';
   /** What names a thing: a list's cell, a heading, a caption, a link's text and the line that opens a `<details>` (R-UI-283). */
   const NAMING = 'th, td, caption, h1, h2, h3, h4, h5, h6, [role="heading"], a, summary';
+  /** A link or a button: what its text or its name says is what a person picks, so a hash as a part of a path there names it too. */
+  const ACTS = 'a, button, [role="link"], [role="button"]';
   const detail = (el: Element): boolean => {
     if (el.closest(COPIED)) return true;
     const place = el.closest(DETAIL);
@@ -2816,11 +2819,22 @@ export function hashPrimary(): LayoutFinding[] {
     new RegExp(String.raw`(?<![\w:])[0-9A-Fa-f]{4}(?:[  ][0-9A-Fa-f]{4}){3,}(?!\w)`, 'g'),
     new RegExp(String.raw`(?<![\w:])[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){7,}(?![\w:])`, 'g'),
   ];
-  /** The first hash of a text that is no part of a URL; null for none. */
-  const hashIn = (raw: string): string | null => {
+  /**
+   * A hash that is a whole step of a path (`acme-net/2.4.1/_/_/<revision>/export/conanfile.py`): read in a link's or a button's text
+   * and name, where the path names the file a person opens (Conan's tab Files named every file so until CONAN-10, Q-UI-2567). Elsewhere
+   * a path is a value the screen shows, not the name of what a control opens, and the shapes above leave a hex run joined by `/` alone.
+   */
+  const PATH_STEP = [
+    new RegExp(String.raw`(?:(?<=/)|(?<!\S))(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{12,}(?=/)`, 'g'),
+    new RegExp(String.raw`(?<=/)(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{12,}(?![\w\-.+])`, 'g'),
+    new RegExp(String.raw`(?:(?<=/)|(?<!\S))(?=[0-9A-F]*\d)(?=[0-9A-F]*[A-F])[0-9A-F]{12,}(?=/)`, 'g'),
+    new RegExp(String.raw`(?<=/)(?=[0-9A-F]*\d)(?=[0-9A-F]*[A-F])[0-9A-F]{12,}(?![\w\-.+])`, 'g'),
+  ];
+  /** The first hash of a text that is no part of a URL; null for none. `path`: a hash as a step of a path counts too (PATH_STEP). */
+  const hashIn = (raw: string, path = false): string | null => {
     // The reader's own words echoed back in typographic quotes (a search's query, English “…”, German „…“) are no hash the screen shows.
     const text = raw.replace(/[“„][^”“]*[”“]/g, (q) => ' '.repeat(q.length));
-    for (const shape of SHAPES) {
+    for (const shape of path ? [...SHAPES, ...PATH_STEP] : SHAPES) {
       shape.lastIndex = 0;
       for (let m = shape.exec(text); m; m = shape.exec(text)) {
         // A hash inside a URL is a part of an address: the word around it holds `://`.
@@ -2849,7 +2863,7 @@ export function hashPrimary(): LayoutFinding[] {
     const parent = host ?? n.parentElement;
     if (!parent || parent.closest('script, style, template') || detail(parent) || !shown(parent))
       continue;
-    const hit = hashIn(text);
+    const hit = hashIn(text, parent.closest(ACTS) !== null);
     if (hit === null) continue;
     const what = pathOf(parent);
     const known = found.get(what);
@@ -2875,7 +2889,7 @@ export function hashPrimary(): LayoutFinding[] {
     names.push([el, el.textContent ?? '', 'visually hidden text']);
   for (const [el, name, how] of names) {
     if (name.length < 7 || detail(el) || !heard(el)) continue;
-    const hit = hashIn(name);
+    const hit = hashIn(name, el.closest(ACTS) !== null);
     if (hit === null) continue;
     const what = `${pathOf(el)} (${how})`;
     const known = found.get(what);

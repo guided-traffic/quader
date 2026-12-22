@@ -46669,6 +46669,26 @@ line.
 **Choice:** (a). The boxes of a group still stand closer, and the drawer's group keeps 8 px between its boxes. **Applied in the spec:**
 none; [ui-style-guide.md](../developer/ui-style-guide.md#forms) and [web-ui.md](../developer/web-ui.md).
 
+### Q-UI-2567 · hash-primary reads a hash as a step of a path in a link's or a button's text
+
+Status: **Decided by the development agent on 2026-12-22** (package RENDER-TOOLS) — selected from the options below; it stands until the
+owner objects. Built: `PATH_STEP` and `ACTS` of `hashPrimary` in [layout.ts](../../web/e2e/renders/layout.ts). Tests: the fixture "a hash as
+a step of a path in a link's or a button's text or name is found" of `layout-checks.spec.ts` (`make ui-layout-test`, about 0.1 s an engine).
+
+Context: Conan's tab **Files** named every file by its stored path, `acme-net/2.4.1/_/_/<recipe revision>/export/conanfile.py`, as a
+link's text, and the check passed it: a hex run joined to a word by `/` counted as a part of a name the user gave
+([Q-UI-1958](#q-ui-1958--the-render-check-hash-primary-reads-the-pages-text-for-the-shapes-of-a-hash-outside-the-detail-places)). CONAN-10
+fixed the screen ([formats/conan.md](formats/conan.md) Q-CONAN-72), not the check.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) In the text and the name of a link or a button, a run of twelve hex digits or more that is a whole step of a path (between `/`, or at its start or end) is a hash (chosen)** | A control's words are what a person picks a thing by; the Conan path is found again | A user's folder named by a hash, linked, is found too |
+| (b) A whole step of a path is a hash in every text | Also a path shown as a value | A stored path in a Details list, a field's value and a log are values, where R-UI-283 allows the hash |
+| (c) Leave `/` among the joins | Nothing found that a user named | Conan's files pass again |
+
+**Choice:** (a). The step stands alone: `builds/<hex>.tar.gz` and `sha-<hex>/app` stay names, a URL stays an address, and a value outside
+a link or a button reads as before. **Applied in the spec:** R-UI-283.
+
 ### Q-UI-2572 · The setting is the deployment target in every text a reader meets
 
 Status: **Decided by the development agent on 2026-12-22** in building package POLISH-1 — selected from the options below; it stands

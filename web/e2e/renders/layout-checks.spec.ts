@@ -3436,6 +3436,34 @@ test.describe('a hash is a detail (R-UI-283)', () => {
     expect(found, describe(found)).toEqual([]);
   });
 
+  test("R-UI-283 a hash as a step of a path in a link's or a button's text or name is found; the same path as a value, or a file named after it, is not", async ({
+    page,
+  }) => {
+    // Conan's tab Files until CONAN-10: every file a link whose text was its stored path, a recipe revision and a package ID among its
+    // steps (Q-UI-2567). The check passed it, since a hex run joined to a word by `/` was read as a part of a name.
+    const rrev = '8f3a1c9e0b2d4e6f8a7c6b5d4e3f2a1b';
+    const pkg = 'c0ffee12ab34cd56ef78ab90cd12ef34ab56cd78';
+    const found = await hashes(
+      page,
+      `<table class="data"><tbody>
+         <tr class="link"><td><a href="/f">acme-net/2.4.1/_/_/${rrev}/export/conanfile.py</a></td><td>1.2 KiB</td></tr>
+         <tr class="button"><td><button type="button" class="link-button">acme-net/2.4.1/_/_/${rrev}/package/${pkg}</button></td></tr>
+         <tr class="named"><td><button type="button" aria-label="Download ${rrev}/conaninfo.txt">⤓</button></td></tr>
+       </tbody></table>
+       <p class="value">Stored at <code>acme-net/2.4.1/_/_/${rrev}/export/conanfile.py</code></p>
+       <p class="url"><a href="/u">https://center2.conan.io/v2/conans/zlib/1.3.1/_/_/revisions/${rrev}/files</a></p>
+       <p class="file"><a href="/b">builds/${rrev.slice(0, 12)}.tar.gz</a> <a href="/t">sha-${rrev.slice(0, 12)}/app</a></p>`,
+    );
+    expect(
+      found.map((f) => [f.what, f.detail.replace(/,? (for a screen reader, )?outside.*/, '')]),
+      describe(found),
+    ).toEqual([
+      ['tbody > tr.link > td > a', `shows the hash "${rrev.slice(0, 24)}"`],
+      ['tbody > tr.button > td > button.link-button', `shows the hash "${rrev.slice(0, 24)}"`],
+      ['tbody > tr.named > td > button (aria-label)', `is named by the hash "${rrev.slice(0, 24)}"`],
+    ]);
+  });
+
   test('R-UI-283 a summary of a disclosure is not a detail: a hash in the line that opens it is found', async ({ page }) => {
     const found = await hashes(
       page,
