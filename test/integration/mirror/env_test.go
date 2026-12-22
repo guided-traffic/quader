@@ -131,6 +131,8 @@ func (w *world) MirrorPlan(_ context.Context, _ discover.Upstream, name string) 
 
 func (w *world) MirrorHosts(*url.URL) []string { return nil }
 
+func (w *world) MirrorReach() discover.Reach { return discover.ReachList }
+
 func (w *world) Fill(ctx context.Context, _ repository.Repository, _ mirror.Pass, item discover.Item) (mirror.FillResult, error) {
 	w.mu.Lock()
 	have := w.stored[item.Path] > 0

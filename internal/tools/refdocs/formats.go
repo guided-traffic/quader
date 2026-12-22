@@ -191,6 +191,14 @@ func ecosystems(f formatFacts) []string {
 	return nil
 }
 
+// mirrorReach is what the lines of a mirror's scope reach (discover.Lister.MirrorReach), a dash for a format that does not mirror.
+func mirrorReach(f formatFacts) string {
+	if m := f.c.Remote.Mirror; m != nil {
+		return code(string(m.MirrorReach()))
+	}
+	return no
+}
+
 // shadowing says what answers whether a remote member serves a name, for the shadowing check of a virtual repository.
 func shadowing(f formatFacts) string {
 	r := f.c.Remote
@@ -425,14 +433,15 @@ func capabilityReference(all []formatFacts) ([]byte, error) {
 
 	d.heading("Mirror, versions and the stored copy")
 	d.formatTable(all, id,
-		caps("Names for a mirror", func(f formatFacts) bool { return f.c.Remote.Mirror != nil }),
+		column{"Names for a mirror", mirrorReach},
 		caps("Versions the upstream offers", func(f formatFacts) bool { return f.c.Remote.Versions != nil }),
 		caps("Renewed when a screen reads", func(f formatFacts) bool { return f.c.Remote.Refresh != nil }),
 		caps("Pass-through", func(f formatFacts) bool { return f.d.PassThrough }),
 		caps("Sources on other hosts", func(f formatFacts) bool { return f.d.SourceAccess }),
 		column{"Announced digest", checksums},
 		column{"Hook on a fill", held})
-	d.para("Names for a mirror: `discover.Lister`; which of the methods feed, listing and names an upstream has is decided per upstream " +
+	d.para("Names for a mirror: `discover.Lister.MirrorReach`, what the lines of its scope reach: `list` the upstream's list or feed, `search` " +
+		"a wildcard by the upstream's search, `names` whole names only, `upstream` a list or names by the upstream " +
 		"([mirror.md](mirror.md)). Versions: `formats.VersionLister` (removed upstream). Renewed: `formats.ViewRefresher`. Pass-through: " +
 		"`cache.storeArtifacts: false`. A large staged fill: `formats.StagedFillInspector`.")
 

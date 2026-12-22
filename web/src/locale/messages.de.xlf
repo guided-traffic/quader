@@ -10203,7 +10203,7 @@
     </unit>
     <unit id="bastion.limits-page.heading">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits-page.ts:61</note>
+        <note category="location">src/app/features/bastions/bastion-limits-page.ts:56</note>
       </notes>
       <segment>
         <source>Download limits of <ph id="0" equiv="name" disp="this.name()"/></source>
@@ -10212,7 +10212,7 @@
     </unit>
     <unit id="bastion.limits-page.description">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits-page.ts:62</note>
+        <note category="location">src/app/features/bastions/bastion-limits-page.ts:57</note>
       </notes>
       <segment>
         <source>What each caller may download through this Bastion, and how fast.</source>
@@ -10221,7 +10221,7 @@
     </unit>
     <unit id="limits.rules.add">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits-page.ts:107,110</note>
+        <note category="location">src/app/features/bastions/bastion-limits-page.ts:102,105</note>
         <note category="location">src/app/features/limits/limits-rules-tab.ts:34,37</note>
         <note category="location">src/app/features/limits/project-limits-section.ts:53,55</note>
         <note category="location">src/app/features/limits/repository-limits-section.ts:49,51</note>
@@ -10233,7 +10233,7 @@
     </unit>
     <unit id="limits.blocks.loading">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits-page.ts:144,145</note>
+        <note category="location">src/app/features/bastions/bastion-limits-page.ts:139,140</note>
         <note category="location">src/app/features/limits/limits-blocks-tab.ts:50,51</note>
       </notes>
       <segment>
@@ -10243,7 +10243,7 @@
     </unit>
     <unit id="bastion.blocks.caption">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits-page.ts:170</note>
+        <note category="location">src/app/features/bastions/bastion-limits-page.ts:165</note>
       </notes>
       <segment>
         <source>Blocks at Bastion <ph id="0" equiv="name" disp="this.state.name()"/></source>
@@ -10252,7 +10252,7 @@
     </unit>
     <unit id="bastion.blocks.empty">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits-page.ts:171</note>
+        <note category="location">src/app/features/bastions/bastion-limits-page.ts:166</note>
       </notes>
       <segment>
         <source>No replica reported a block in the last hour.</source>
@@ -10261,7 +10261,7 @@
     </unit>
     <unit id="bastion.blocks.col-address">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits-page.ts:173</note>
+        <note category="location">src/app/features/bastions/bastion-limits-page.ts:168</note>
       </notes>
       <segment>
         <source>Address</source>
@@ -10270,7 +10270,7 @@
     </unit>
     <unit id="bastion.blocks.col-until">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits-page.ts:174</note>
+        <note category="location">src/app/features/bastions/bastion-limits-page.ts:169</note>
       </notes>
       <segment>
         <source>Until</source>
@@ -10279,7 +10279,7 @@
     </unit>
     <unit id="bastion.blocks.col-reason">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits-page.ts:175</note>
+        <note category="location">src/app/features/bastions/bastion-limits-page.ts:170</note>
       </notes>
       <segment>
         <source>Reason</source>
@@ -10288,7 +10288,7 @@
     </unit>
     <unit id="bastion.blocks.col-replica">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits-page.ts:176</note>
+        <note category="location">src/app/features/bastions/bastion-limits-page.ts:171</note>
       </notes>
       <segment>
         <source>Replica</source>
@@ -40649,7 +40649,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:67</note>
         <note category="location">src/app/features/repositories/repository-create.html:101,103</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:683</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:682</note>
         <note category="location">src/app/features/repositories/repository-detail.html:237,239</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1068</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1098</note>
@@ -40663,7 +40663,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:69</note>
         <note category="location">src/app/features/repositories/repository-create.html:214,215</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:685</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:684</note>
         <note category="location">src/app/features/repositories/repository-detail.html:661,662</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1078</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1100</note>
@@ -40676,7 +40676,7 @@
     <unit id="repo.field.include">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:71</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:687</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:686</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1102</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:48,50</note>
       </notes>
@@ -40688,7 +40688,7 @@
     <unit id="repo.field.exclude">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:73</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:689</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:688</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1104</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:66,68</note>
       </notes>
@@ -40700,7 +40700,7 @@
     <unit id="repo.field.hide">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:75</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:691</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:690</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1106</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:109,111</note>
       </notes>
@@ -40960,7 +40960,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:128</note>
         <note category="location">src/app/features/repositories/mirror-settings.ts:80</note>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:312,314</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:335,337</note>
       </notes>
       <segment>
         <source>Discovery</source>
@@ -46017,7 +46017,7 @@
     </unit>
     <unit id="repo.tab.upstream.count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-tabs.ts:170</note>
+        <note category="location">src/app/features/repositories/content/repository-tabs.ts:169</note>
       </notes>
       <segment>
         <source>Requests that wait for an answer: <ph id="0" equiv="open" disp="text"/></source>
@@ -51017,7 +51017,7 @@
     <unit id="mirror.paused">
       <notes>
         <note category="location">src/app/features/repositories/mirror-settings.ts:77</note>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:274,275</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:297,298</note>
       </notes>
       <segment>
         <source>Paused</source>
@@ -51063,7 +51063,7 @@
     <unit id="mirror.prereleases">
       <notes>
         <note category="location">src/app/features/repositories/mirror-settings.ts:83</note>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:346,348</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:369,371</note>
       </notes>
       <segment>
         <source>Include prerelease versions</source>
@@ -51178,9 +51178,36 @@
         <target>Der Mirror hat weder Pakete, deren Muster mit einem festen Teil beginnen, noch eine Speichergrenze: Er speichert alles, was der Upstream anbietet und das Repository ausliefert. Er wird mit einer Warnung gespeichert.</target>
       </segment>
     </unit>
+    <unit id="mirror.include.hint-names">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:258,260</note>
+      </notes>
+      <segment>
+        <source> One whole package name per line, such as <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ example() }}"/></pc>.</pc> This mirror reads no list of packages, so a line with <pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">*</pc> mirrors nothing. Empty mirrors only the packages the repository already holds and those its delivery rules allow by name. </source>
+        <target>Ein vollständiger Paketname pro Zeile, etwa <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ example() }}"/></pc>.</pc> Dieser Mirror liest keine Liste der Pakete, daher nimmt eine Zeile mit <pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">*</pc> nichts in den Mirror auf. Leer nimmt nur die Pakete auf, die das Repository schon enthält und die seine Auslieferungsregeln namentlich erlauben.</target>
+      </segment>
+    </unit>
+    <unit id="mirror.include.hint-search">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:264,266</note>
+      </notes>
+      <segment>
+        <source> One name or pattern per line, such as <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ example() }}"/></pc>;</pc> for a line with <pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">*</pc> the upstream is searched for the text before it. Empty mirrors only the packages the repository already holds and those its delivery rules allow by name. </source>
+        <target>Ein Name oder Muster pro Zeile, etwa <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ example() }}"/></pc>;</pc> bei einer Zeile mit <pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">*</pc> wird der Upstream nach dem Text davor durchsucht. Leer nimmt nur die Pakete auf, die das Repository schon enthält und die seine Auslieferungsregeln namentlich erlauben.</target>
+      </segment>
+    </unit>
+    <unit id="mirror.include.hint-upstream">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:270,272</note>
+      </notes>
+      <segment>
+        <source> One name or pattern per line, such as <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ example() }}"/></pc>.</pc> Where the upstream offers a list of its packages, a <pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">*</pc> matches any characters and empty mirrors every package the repository delivers; elsewhere a line with <pc id="4" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">*</pc> mirrors nothing. </source>
+        <target>Ein Name oder Muster pro Zeile, etwa <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ example() }}"/></pc>.</pc> Bietet der Upstream eine Liste seiner Pakete, steht ein <pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">*</pc> für beliebige Zeichen, und leer nimmt jedes Paket auf, das das Repository ausliefert; sonst nimmt eine Zeile mit <pc id="4" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">*</pc> nichts auf.</target>
+      </segment>
+    </unit>
     <unit id="mirror.include.hint">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:255,258</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:276,278</note>
       </notes>
       <segment>
         <source> One name pattern per line, such as <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ example() }}"/></pc>;</pc> a <pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">*</pc> matches any characters. Empty mirrors every package the repository delivers. </source>
@@ -51189,7 +51216,7 @@
     </unit>
     <unit id="mirror.paused.hint">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:277,279</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:300,302</note>
       </notes>
       <segment>
         <source> No pass starts, and a running pass stops before its next package. </source>
@@ -51198,7 +51225,7 @@
     </unit>
     <unit id="mirror.discovery.hint">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:327,329</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:350,352</note>
       </notes>
       <segment>
         <source> How a pass finds the names of the upstream. Automatic tries the feed, then the listing, then the names list. </source>
@@ -51207,7 +51234,7 @@
     </unit>
     <unit id="mirror.prereleases.hint">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:349,351</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:372,374</note>
       </notes>
       <segment>
         <source> Whether a pass stores prerelease versions. </source>
@@ -51216,7 +51243,7 @@
     </unit>
     <unit id="mirror.interval.hint">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:482</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:520</note>
       </notes>
       <segment>
         <source>From the start of one pass to the start of the next. 300 to 604800.</source>
@@ -51225,7 +51252,7 @@
     </unit>
     <unit id="mirror.full-interval.hint">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:488</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:526</note>
       </notes>
       <segment>
         <source>Age of the last full pass after which the next pass is full. 0 means only when an incremental pass cannot run; otherwise 86400 to 7776000.</source>
@@ -51234,7 +51261,7 @@
     </unit>
     <unit id="mirror.concurrency.hint">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:494</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:532</note>
       </notes>
       <segment>
         <source>The most background fetches one pass runs at once. 1 to 64.</source>
@@ -51243,7 +51270,7 @@
     </unit>
     <unit id="mirror.max-versions.hint-vsx">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:503</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:541</note>
       </notes>
       <segment>
         <source>The newest versions of an extension that a pass stores, each with every platform&apos;s file. 0 means the newest alone. 0 to 10000.</source>
@@ -51252,7 +51279,7 @@
     </unit>
     <unit id="mirror.max-versions.hint">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:504</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:542</note>
       </notes>
       <segment>
         <source>The newest versions of a package that a pass stores. 0 means all. 0 to 10000.</source>
@@ -51261,7 +51288,7 @@
     </unit>
     <unit id="mirror.max-bytes.hint">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:510</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:548</note>
       </notes>
       <segment>
         <source>Bytes of stored content beyond which a pass adds nothing. At least 1048576. Empty means no limit of its own.</source>
@@ -53326,7 +53353,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:72,74</note>
         <note category="location">src/app/features/repositories/repository-create.ts:445</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:681</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:680</note>
         <note category="location">src/app/features/repositories/repository-detail.html:232,233</note>
       </notes>
       <segment>
@@ -53374,7 +53401,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:123,125</note>
         <note category="location">src/app/features/repositories/repository-set-create.html:54,56</note>
-        <note category="location">src/app/features/repositories/repository-set-create.ts:430</note>
+        <note category="location">src/app/features/repositories/repository-set-create.ts:429</note>
       </notes>
       <segment>
         <source>Visibility</source>
@@ -53393,7 +53420,7 @@
     <unit id="repo.create.members">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:158,159</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:693</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:692</note>
         <note category="location">src/app/features/repositories/repository-detail.html:384,385</note>
       </notes>
       <segment>
@@ -53633,7 +53660,7 @@
     </unit>
     <unit id="upstream.url.required">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:891</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:890</note>
         <note category="location">src/app/features/repositories/repository-set-create.ts:243</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:286,288</note>
       </notes>
@@ -56417,7 +56444,7 @@
     </unit>
     <unit id="repo.set.format">
       <notes>
-        <note category="location">src/app/features/repositories/repository-set-create.ts:428</note>
+        <note category="location">src/app/features/repositories/repository-set-create.ts:427</note>
       </notes>
       <segment>
         <source>Format</source>
@@ -98315,7 +98342,7 @@
     </unit>
     <unit id="problem.no-package-paths">
       <notes>
-        <note category="location">src/app/shared/field-errors.ts:47</note>
+        <note category="location">src/app/shared/field-errors.ts:49</note>
       </notes>
       <segment>
         <source>A path pattern cannot narrow <ph id="0" equiv="repository" disp="repository"/>: its packages have no path of their own. Narrow it by package names instead, or leave the paths empty.</source>
@@ -98324,7 +98351,7 @@
     </unit>
     <unit id="field.not-accepted">
       <notes>
-        <note category="location">src/app/shared/field-errors.ts:63</note>
+        <note category="location">src/app/shared/field-errors.ts:65</note>
       </notes>
       <segment>
         <source>This value is not accepted. Check it and try again.</source>
@@ -98333,7 +98360,7 @@
     </unit>
     <unit id="field-errors.title">
       <notes>
-        <note category="location">src/app/shared/field-errors.ts:143,145</note>
+        <note category="location">src/app/shared/field-errors.ts:154,156</note>
       </notes>
       <segment>
         <source>Some entries are not valid</source>

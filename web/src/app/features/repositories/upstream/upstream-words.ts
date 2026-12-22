@@ -448,9 +448,9 @@ export function sectionExample(format: string): string {
 
 /**
  * An example of a line of **Mirror only these packages** in the format's names (R-UI-021, Q-UI-2589); null for a format that cannot
- * mirror. Where the mirror reads the registry's list or its changes the example is the start of names, as in the rule list; where it only
- * takes the names the lines spell out (`discover.MethodNames`: no list to match a `*` against), it is a whole name. Each bounds a mirror
- * (R-REPO-052).
+ * mirror. Where the mirror reads the registry's list or searches it (`mirrorReach` of the format, Q-UI-2591) the example is the start of
+ * names, as in the rule list; where it takes whole names alone it is one; where that depends on the upstream it is what the format's usual
+ * registry takes. Each bounds a mirror (R-REPO-052).
  */
 const MIRROR_EXAMPLES: Readonly<Record<RemoteFormatName, string | null>> = {
   npm: '@acme/*',
@@ -474,7 +474,7 @@ const MIRROR_EXAMPLES: Readonly<Record<RemoteFormatName, string | null>> = {
   rubygems: 'rails',
   pub: 'http',
   conan: 'zlib',
-  vsx: 'redhat.vscode-yaml',
+  vsx: 'redhat.*',
   cran: 'ggplot2',
   hex: 'phoenix_*',
 };

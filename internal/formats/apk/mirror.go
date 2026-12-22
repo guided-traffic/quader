@@ -38,6 +38,9 @@ func (remoteAdapter) MirrorMethods(_ context.Context, u discover.Upstream) ([]di
 	return []discover.Method{discover.MethodListing, discover.MethodNames}, nil
 }
 
+// MirrorReach is ReachUpstream: a list only where apk.mirror.directories names directories.
+func (remoteAdapter) MirrorReach() discover.Reach { return discover.ReachUpstream }
+
 // mirrorCursor is the position of a pass: the last name of the page before (listing) or the names already returned (names).
 type mirrorCursor struct {
 	After string `json:"after,omitempty"`

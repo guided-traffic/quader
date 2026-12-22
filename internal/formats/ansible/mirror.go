@@ -47,6 +47,9 @@ func (remoteAdapter) MirrorMethods(context.Context, discover.Upstream) ([]discov
 	return []discover.Method{discover.MethodListing, discover.MethodNames}, nil
 }
 
+// MirrorReach is ReachList: a Galaxy lists its collections.
+func (remoteAdapter) MirrorReach() discover.Reach { return discover.ReachList }
+
 // MirrorNames returns the next page of names of a pass by the method asked for.
 func (remoteAdapter) MirrorNames(ctx context.Context, u discover.Upstream, rq discover.PageRequest) (discover.Page, error) {
 	switch rq.Method {

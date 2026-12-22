@@ -29,24 +29,25 @@ export const SERVED_FORMAT_NAMES: Readonly<Record<string, string>> = {
   vsx: 'VS Code extensions',
 };
 
-// The formats whose remote repositories can mirror their upstream (`mirror: true` of GET /api/v1/formats).
-export const MIRRORED_FORMATS: readonly string[] = [
-  'ansible',
-  'apk',
-  'cargo',
-  'composer',
-  'conan',
-  'cran',
-  'deb',
-  'go',
-  'helm',
-  'hex',
-  'maven',
-  'npm',
-  'nuget',
-  'oci',
-  'pub',
-  'pypi',
-  'rubygems',
-  'vsx',
-];
+// What the lines of a mirror's scope reach, for every format whose remote repositories can mirror their upstream (`mirrorReach` of
+// GET /api/v1/formats).
+export const MIRROR_REACH: Readonly<Record<string, 'list' | 'search' | 'names' | 'upstream'>> = {
+  ansible: 'list',
+  apk: 'upstream',
+  cargo: 'names',
+  composer: 'names',
+  conan: 'names',
+  cran: 'names',
+  deb: 'list',
+  go: 'names',
+  helm: 'list',
+  hex: 'list',
+  maven: 'names',
+  npm: 'upstream',
+  nuget: 'upstream',
+  oci: 'upstream',
+  pub: 'names',
+  pypi: 'list',
+  rubygems: 'names',
+  vsx: 'search',
+};

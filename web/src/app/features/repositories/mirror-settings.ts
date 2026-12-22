@@ -226,7 +226,7 @@ interface NumberMember {
               without either does not run.</span
             >
           </p>
-        } @else if (unbounded() === 'warned') {
+        } @else if (unbounded() === 'warned' && (reach() === 'list' || reach() === 'upstream')) {
           <p class="banner-warning" role="note" id="mirror-unbounded">
             <span class="material-icons inline warn" aria-hidden="true">warning</span>
             <span i18n="@@mirror.unbounded.warned"
@@ -251,10 +251,33 @@ interface NumberMember {
             aria-describedby="d-mirror-include"
             (input)="setScope($any($event.target).value)"
           ></textarea>
-          <p id="d-mirror-include" class="hint" i18n="@@mirror.include.hint">
-            One name pattern per line, such as <span class="with-stop"><code translate="no">{{ example() }}</code>;</span>
-            a <code translate="no">*</code> matches any characters. Empty mirrors every package the repository delivers.
-          </p>
+          <!-- What a line may be is what the format's mirror does with it (Q-UI-2591): a name with * is passed over where no list is read. -->
+          @switch (reach()) {
+            @case ('names') {
+              <p id="d-mirror-include" class="hint" i18n="@@mirror.include.hint-names">
+                One whole package name per line, such as <span class="with-stop"><code translate="no">{{ example() }}</code>.</span>
+                This mirror reads no list of packages, so a line with <code translate="no">*</code> mirrors nothing. Empty mirrors only the packages the repository already holds and those its delivery rules allow by name.
+              </p>
+            }
+            @case ('search') {
+              <p id="d-mirror-include" class="hint" i18n="@@mirror.include.hint-search">
+                One name or pattern per line, such as <span class="with-stop"><code translate="no">{{ example() }}</code>;</span>
+                for a line with <code translate="no">*</code> the upstream is searched for the text before it. Empty mirrors only the packages the repository already holds and those its delivery rules allow by name.
+              </p>
+            }
+            @case ('upstream') {
+              <p id="d-mirror-include" class="hint" i18n="@@mirror.include.hint-upstream">
+                One name or pattern per line, such as <span class="with-stop"><code translate="no">{{ example() }}</code>.</span>
+                Where the upstream offers a list of its packages, a <code translate="no">*</code> matches any characters and empty mirrors every package the repository delivers; elsewhere a line with <code translate="no">*</code> mirrors nothing.
+              </p>
+            }
+            @default {
+              <p id="d-mirror-include" class="hint" i18n="@@mirror.include.hint">
+                One name pattern per line, such as <span class="with-stop"><code translate="no">{{ example() }}</code>;</span>
+                a <code translate="no">*</code> matches any characters. Empty mirrors every package the repository delivers.
+              </p>
+            }
+          }
           @for (e of problems('/remote/mirror/include'); track $index) {
             <p class="field-error">{{ message(e) }}</p>
           }
@@ -456,8 +479,23 @@ export class MirrorSettings {
     return typeof v === 'string' ? v : 'auto';
   });
 
+  /**
+   * What a line of the scope reaches (`mirrorReach` of the format, Q-UI-2591): the list the upstream offers, its search, or whole names
+   * alone. **Discovery** narrows it: names chosen by hand reads no list, and a feed or a listing chosen by hand is one.
+   */
+  protected readonly reach = computed(() => {
+    const own = this.format().mirrorReach ?? 'list';
+    const chosen = this.discovery();
+    if (chosen === 'names') return own === 'search' ? own : 'names';
+    return own === 'upstream' && chosen !== 'auto' ? 'list' : own;
+  });
+
   /** A line of the scope in the format's own names (Q-UI-2589). */
-  protected readonly example = computed(() => mirrorExample(this.format().name) ?? sectionExample(this.format().name));
+  protected readonly example = computed(() => {
+    const example = mirrorExample(this.format().name) ?? sectionExample(this.format().name);
+    // Discovery by names chosen by hand: the start of names is no example then, a whole name of the same shape is.
+    return this.reach() === 'names' ? example.replace('*', 'app') : example;
+  });
 
   /** The scope, `remote.mirror.include` (R-CUR-017), one pattern per line. */
   protected readonly scope = computed(() => {

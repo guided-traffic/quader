@@ -47,6 +47,9 @@ func (remoteAdapter) MirrorMethods(context.Context, discover.Upstream) ([]discov
 	return []discover.Method{discover.MethodNames}, nil
 }
 
+// MirrorReach is ReachSearch: a wildcard is looked up in api/-/search by the text before it.
+func (remoteAdapter) MirrorReach() discover.Reach { return discover.ReachSearch }
+
 // mirrorCursor is the position of a pass: the literal IDs already returned (Skip), then the wildcard pattern being expanded (Pattern, an
 // index of the include), the offset of the upstream's search for it, and the hits read for every pattern so far.
 type mirrorCursor struct {

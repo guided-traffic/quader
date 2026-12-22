@@ -54,6 +54,9 @@ func (remoteAdapter) MirrorMethods(_ context.Context, u discover.Upstream) ([]di
 	return []discover.Method{discover.MethodNames}, nil
 }
 
+// MirrorReach is ReachUpstream: the public registry has a feed, any other registry none.
+func (remoteAdapter) MirrorReach() discover.Reach { return discover.ReachUpstream }
+
 // MirrorNames returns the next page of names of a pass.
 func (a remoteAdapter) MirrorNames(ctx context.Context, u discover.Upstream, rq discover.PageRequest) (discover.Page, error) {
 	switch rq.Method {

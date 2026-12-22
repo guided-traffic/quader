@@ -36,6 +36,9 @@ func (remoteAdapter) MirrorMethods(context.Context, discover.Upstream) ([]discov
 	return []discover.Method{discover.MethodNames}, nil
 }
 
+// MirrorReach is ReachNames: the mirror reads no list of packages.
+func (remoteAdapter) MirrorReach() discover.Reach { return discover.ReachNames }
+
 // mirrorCursor is the position of a pass: the names already returned.
 type mirrorCursor struct {
 	Skip int `json:"skip,omitempty"`

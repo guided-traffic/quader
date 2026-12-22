@@ -4273,6 +4273,33 @@ func (e FormatDescriptorClasses) Valid() bool {
 	}
 }
 
+// Defines values for FormatDescriptorMirrorReach.
+const (
+	FormatDescriptorMirrorReachLessThannil FormatDescriptorMirrorReach = "<nil>"
+	FormatDescriptorMirrorReachList        FormatDescriptorMirrorReach = "list"
+	FormatDescriptorMirrorReachNames       FormatDescriptorMirrorReach = "names"
+	FormatDescriptorMirrorReachSearch      FormatDescriptorMirrorReach = "search"
+	FormatDescriptorMirrorReachUpstream    FormatDescriptorMirrorReach = "upstream"
+)
+
+// Valid indicates whether the value is a known member of the FormatDescriptorMirrorReach enum.
+func (e FormatDescriptorMirrorReach) Valid() bool {
+	switch e {
+	case FormatDescriptorMirrorReachLessThannil:
+		return true
+	case FormatDescriptorMirrorReachList:
+		return true
+	case FormatDescriptorMirrorReachNames:
+		return true
+	case FormatDescriptorMirrorReachSearch:
+		return true
+	case FormatDescriptorMirrorReachUpstream:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FormatDescriptorPatternSubject.
 const (
 	FormatDescriptorPatternSubjectName FormatDescriptorPatternSubject = "name"
@@ -21103,8 +21130,15 @@ type FormatDescriptor struct {
 
 	// Mirror Whether a remote repository of this format can run in mode `mirror` (R-REPO-050): its remote adapter can discover the
 	// packages of its upstream. `false` for a format that cannot; `mode: mirror` on it answers 422 with the reason `not_for_kind`.
-	Mirror bool   `json:"mirror"`
-	Name   string `json:"name"`
+	Mirror bool `json:"mirror"`
+
+	// MirrorReach What the lines of a mirror's scope (`remote.mirror.include`) reach in the format's upstreams (R-UI-021). `list`: the mirror
+	// reads the upstream's list or feed, a line may hold a `*`, an empty scope is every package. `search`: a line with a `*` is
+	// looked up in the upstream's search. `names`: whole names only, a line with a `*` is passed over. `upstream`: `list` where the
+	// repository's upstream or its settings offer a list, else `names`. With `search` and `names` an empty scope mirrors only what
+	// the repository holds and what its delivery rules allow by name. Null for a format that cannot mirror.
+	MirrorReach *FormatDescriptorMirrorReach `json:"mirrorReach"`
+	Name        string                       `json:"name"`
 
 	// Namespaces How the format's package names group into namespaces, each of which has a page (R-UI-220, Q-UI-1290): Ansible Galaxy's
 	// namespace (`acme` of `acme.tools`), npm's scope (`@acme` of `@acme/ui`), every path prefix of an OCI image (`team` and
@@ -21216,6 +21250,13 @@ type FormatDescriptor struct {
 
 // FormatDescriptorClasses defines model for FormatDescriptor.Classes.
 type FormatDescriptorClasses string
+
+// FormatDescriptorMirrorReach What the lines of a mirror's scope (`remote.mirror.include`) reach in the format's upstreams (R-UI-021). `list`: the mirror
+// reads the upstream's list or feed, a line may hold a `*`, an empty scope is every package. `search`: a line with a `*` is
+// looked up in the upstream's search. `names`: whole names only, a line with a `*` is passed over. `upstream`: `list` where the
+// repository's upstream or its settings offer a list, else `names`. With `search` and `names` an empty scope mirrors only what
+// the repository holds and what its delivery rules allow by name. Null for a format that cannot mirror.
+type FormatDescriptorMirrorReach string
 
 // FormatDescriptorPatternSubject defines model for FormatDescriptor.PatternSubject.
 type FormatDescriptorPatternSubject string
@@ -23477,7 +23518,7 @@ type MirrorSettings struct {
 	FullPassIntervalSeconds *int `json:"fullPassIntervalSeconds,omitempty"`
 
 	// Include The mirror's scope (remote-curation.md R-CUR-017): name patterns of R-AUTHZ-005, folded by the format's name rule; `[]` is
-	// everything the delivery rules deliver. A pass stores what the scope and the rules both admit. A format without package names
+	// everything the delivery rules deliver. What a line with a `*` and `[]` reach is the format's `mirrorReach`. A pass stores what the scope and the rules both admit. A format without package names
 	// (generic) answers a pattern with 422 with the reason `not_for_kind`.
 	Include *[]string `json:"include,omitempty"`
 
@@ -26463,7 +26504,7 @@ type RemoteDownloadProgress struct {
 // R-DEB-036, Q-CUR-270, Q-CUR-297): one row whose `name` is the level, charged to the caller and allowed to whoever may populate
 // the repository; it takes no other member. Only a format whose catalogue searches the indexes it read offers it: Debian (a suite,
 // its component or an architecture of it), RPM (a repository's root, `.` the top of the tree) and apk (a directory of an
-// architecture); any other answers `400 catalogue_not_offered`, and a level the format reads no index of `422` at `/section`.
+// architecture); any other answers `422 not_applicable`, and a level the format reads no index of `422` at `/section`.
 // Preview answers `422` at `/level` for it.
 type RemoteDownloadRequest struct {
 	// Again With `index`: start the read though a read of the level failed within the hour, the person's explicit **Try again**
@@ -31148,7 +31189,7 @@ type TokenScope struct {
 	Admin *bool `json:"admin,omitempty"`
 
 	// Endpoints The endpoint names the token is valid on (R-EP-011); empty is unbound. Every name must be a configured
-	// endpoint that accepts the token's type (`auth.token_types`, R-EP-010): a binding to another is `400`
+	// endpoint that accepts the token's type (`auth.token_types`, R-EP-010): a binding to another is `422`
 	// `invalid_scope` naming the endpoint, because such a token would be refused there by its type and
 	// everywhere else by its binding.
 	Endpoints *[]string `json:"endpoints,omitempty"`

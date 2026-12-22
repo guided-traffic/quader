@@ -19,6 +19,7 @@ const SERVER_MIRROR = mirrorDefaultsOf(sampleRepositoryDefaults(PACKAGE_FORMAT, 
 const NPM: FormatDescriptor = {
   ...PACKAGE_FORMAT,
   mirror: true,
+  mirrorReach: 'list',
 };
 
 const stored = (mode: 'pullThrough' | 'mirror', mirror: Record<string, unknown> = {}): Repository =>

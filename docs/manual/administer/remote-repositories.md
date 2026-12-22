@@ -101,7 +101,7 @@ rules and these bounds admit:
 
 | Setting | Default | Range |
 |---|---|---|
-| **Mirror only these packages** | empty: every delivered package | name patterns, at most 100, such as `@types/*` |
+| **Mirror only these packages** | empty: every delivered package | names or patterns by format, at most 100 |
 | **Pass interval in seconds** | 3600 | 300 to 604,800 |
 | **Full pass interval in seconds** | 604800 | 0, or 86,400 to 7,776,000 |
 | **Discovery** | **Automatic** | **Change feed**, **Listing**, **Names list** |

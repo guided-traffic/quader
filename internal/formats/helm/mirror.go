@@ -38,6 +38,9 @@ func (remoteAdapter) MirrorMethods(context.Context, discover.Upstream) ([]discov
 	return []discover.Method{discover.MethodListing, discover.MethodNames}, nil
 }
 
+// MirrorReach is ReachList: every chart repository has its index.
+func (remoteAdapter) MirrorReach() discover.Reach { return discover.ReachList }
+
 // mirrorCursor is the position of a pass: the last name of the page before (listing) or the names already returned (names).
 type mirrorCursor struct {
 	After string `json:"after,omitempty"`

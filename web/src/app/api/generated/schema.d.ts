@@ -8546,7 +8546,7 @@ export interface paths {
         /**
          * Issue a Bastion token
          * @description Issues a token of the type `bst` (`qdr_bst_`, R-AUTH-022) for the registration. It has no scope, always expires
-         *     (`ttlSeconds` at most `auth.tokens.bst.max_ttl`, default `auth.tokens.bst.default_ttl`; `400 invalid_ttl` beyond) and at
+         *     (`ttlSeconds` at most `auth.tokens.bst.max_ttl`, default `auth.tokens.bst.default_ttl`; `422 invalid_ttl` beyond) and at
          *     most `auth.tokens.max_active_per_principal.bst` unrevoked tokens exist per registration (`409 token_limit_reached`), so
          *     a renewal by hand fits its overlap (R-BAS-006). The value is in this answer only, which is never cached. Records
          *     `token.created` with `resource_type: bastion`. A session needs a recent authentication (`401
@@ -12978,8 +12978,8 @@ export interface paths {
          *     README is (R-UI-008), an upstream's HTML sanitized as it is (R-ANS-039); an external image is a link. A README the upstream
          *     names on a host the repository does not reach is not asked for: `state: unreachable` with the host. The README is wiki content
          *     (R-AUTHZ-034): the handler asks the wiki of the repository for the package and answers a caller who may not read it the `404`
-         *     of a package without one. Needs `read`; a format whose packages carry no README (OCI, Debian) answers `400
-         *     catalogue_not_offered`; a local or virtual repository `422 not_applicable`.
+         *     of a package without one. Needs `read`; a format whose packages carry no README (OCI, Debian) and a
+         *     local or virtual repository answer `422 not_applicable`.
          */
         get: operations["getUpstreamReadme"];
         put?: never;
@@ -18027,7 +18027,7 @@ export interface components {
             system?: string[];
             /**
              * @description The endpoint names the token is valid on (R-EP-011); empty is unbound. Every name must be a configured
-             *     endpoint that accepts the token's type (`auth.token_types`, R-EP-010): a binding to another is `400`
+             *     endpoint that accepts the token's type (`auth.token_types`, R-EP-010): a binding to another is `422`
              *     `invalid_scope` naming the endpoint, because such a token would be refused there by its type and
              *     everywhere else by its binding.
              */
@@ -19439,6 +19439,15 @@ export interface components {
              *     packages of its upstream. `false` for a format that cannot; `mode: mirror` on it answers 422 with the reason `not_for_kind`.
              */
             mirror: boolean;
+            /**
+             * @description What the lines of a mirror's scope (`remote.mirror.include`) reach in the format's upstreams (R-UI-021). `list`: the mirror
+             *     reads the upstream's list or feed, a line may hold a `*`, an empty scope is every package. `search`: a line with a `*` is
+             *     looked up in the upstream's search. `names`: whole names only, a line with a `*` is passed over. `upstream`: `list` where the
+             *     repository's upstream or its settings offer a list, else `names`. With `search` and `names` an empty scope mirrors only what
+             *     the repository holds and what its delivery rules allow by name. Null for a format that cannot mirror.
+             * @enum {string|null}
+             */
+            mirrorReach: "list" | "search" | "names" | "upstream" | null;
             /**
              * @description Whether a remote repository of this format can pass artifacts through without storing them (`remote.cache.storeArtifacts`
              *     `false`, R-REPO-044), the format's choice (Q-REPO-595). `false` for a format whose routes need a stored copy of every
@@ -27075,7 +27084,7 @@ export interface components {
             maxBytes?: number | null;
             /**
              * @description The mirror's scope (remote-curation.md R-CUR-017): name patterns of R-AUTHZ-005, folded by the format's name rule; `[]` is
-             *     everything the delivery rules deliver. A pass stores what the scope and the rules both admit. A format without package names
+             *     everything the delivery rules deliver. What a line with a `*` and `[]` reach is the format's `mirrorReach`. A pass stores what the scope and the rules both admit. A format without package names
              *     (generic) answers a pattern with 422 with the reason `not_for_kind`.
              * @default []
              */
@@ -30046,7 +30055,7 @@ export interface components {
          *     R-DEB-036, Q-CUR-270, Q-CUR-297): one row whose `name` is the level, charged to the caller and allowed to whoever may populate
          *     the repository; it takes no other member. Only a format whose catalogue searches the indexes it read offers it: Debian (a suite,
          *     its component or an architecture of it), RPM (a repository's root, `.` the top of the tree) and apk (a directory of an
-         *     architecture); any other answers `400 catalogue_not_offered`, and a level the format reads no index of `422` at `/section`.
+         *     architecture); any other answers `422 not_applicable`, and a level the format reads no index of `422` at `/section`.
          *     Preview answers `422` at `/level` for it.
          */
         RemoteDownloadRequest: {
@@ -39639,6 +39648,7 @@ export interface operations {
                      *           "copies": false,
                      *           "renames": false,
                      *           "mirror": false,
+                     *           "mirrorReach": null,
                      *           "passThrough": true,
                      *           "wiki": false,
                      *           "unlistable": true,

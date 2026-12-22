@@ -1699,6 +1699,7 @@ discover.Lister: method MirrorHosts(*url.URL) []string
 discover.Lister: method MirrorMethods(context.Context, Upstream) ([]Method, error)
 discover.Lister: method MirrorNames(context.Context, Upstream, PageRequest) (Page, error)
 discover.Lister: method MirrorPlan(context.Context, Upstream, string) (Plan, error)
+discover.Lister: method MirrorReach() Reach
 discover.LookupReader: method ReadLookup(*url.URL, string) (Typed, error)
 discover.Method: method Valid() bool
 discover.Method: type string
@@ -1749,6 +1750,7 @@ discover.PrereleaseRule: method Of(string, bool) bool
 discover.RateLimited: embedded error
 discover.RateLimited: method RateLimitReason() string
 discover.RateLimited: method RetryAfter() (time.Duration, bool)
+discover.Reach: type string
 discover.Readme: field Found bool
 discover.Readme: field HTML bool
 discover.Readme: field RelativeImages bool
@@ -1868,6 +1870,10 @@ discover.NameRuleLowercaseDigits: value NameRule = "lowercaseDigits"
 discover.NameRuleLowercaseDigitsUnderscore: value NameRule = "lowercaseDigitsUnderscore"
 discover.PassFull: value PassKind = "full"
 discover.PassIncremental: value PassKind = "incremental"
+discover.ReachList: value Reach = "list"
+discover.ReachNames: value Reach = "names"
+discover.ReachSearch: value Reach = "search"
+discover.ReachUpstream: value Reach = "upstream"
 discover.SearchHintApkIndex: value SearchHint = "apkIndex"
 discover.SearchHintAptIndex: value SearchHint = "aptIndex"
 discover.SearchHintCargoSearch: value SearchHint = "cargoSearch"

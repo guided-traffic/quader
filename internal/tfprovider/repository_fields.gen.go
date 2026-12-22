@@ -1001,7 +1001,7 @@ func repositoryFields() []field {
 							name:        "include",
 							json:        "include",
 							kind:        kindStrings,
-							description: "The mirror's scope (remote-curation.md R-CUR-017): name patterns of R-AUTHZ-005, folded by the format's name rule; `[]` is everything the delivery rules deliver. A pass stores what the scope and the rules both admit. A format without package names (generic) answers a pattern with 422 with the reason `not_for_kind`.",
+							description: "The mirror's scope (remote-curation.md R-CUR-017): name patterns of R-AUTHZ-005, folded by the format's name rule; `[]` is everything the delivery rules deliver. What a line with a `*` and `[]` reach is the format's `mirrorReach`. A pass stores what the scope and the rules both admit. A format without package names (generic) answers a pattern with 422 with the reason `not_for_kind`.",
 							maxItems:    100,
 							item: &field{
 								kind:      kindString,

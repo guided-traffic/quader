@@ -28,6 +28,9 @@ func (mirroringRemote) MirrorNames(context.Context, discover.Upstream, discover.
 	return discover.Page{Done: true}, nil
 }
 
+// MirrorReach implements discover.Lister: whole names alone.
+func (mirroringRemote) MirrorReach() discover.Reach { return discover.ReachNames }
+
 // MirrorHosts implements discover.Lister: none beside the upstream's.
 func (mirroringRemote) MirrorHosts(*url.URL) []string { return nil }
 

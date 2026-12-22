@@ -701,6 +701,8 @@ func (l *fakeLister) MirrorPlan(ctx context.Context, _ discover.Upstream, name s
 
 func (l *fakeLister) MirrorHosts(*url.URL) []string { return nil }
 
+func (l *fakeLister) MirrorReach() discover.Reach { return discover.ReachList }
+
 // fakeHost is a scripted Host.
 type fakeHost struct {
 	lister  *fakeLister

@@ -56,6 +56,21 @@ func Order() []Method { return []Method{MethodFeed, MethodListing, MethodNames} 
 // Valid reports whether m is one of the methods.
 func (m Method) Valid() bool { return m == MethodFeed || m == MethodListing || m == MethodNames }
 
+// Reach is what the lines of a mirror's scope (`remote.mirror.include`) reach in a format's upstreams, so that a form says what to write
+// into them (R-UI-021, api-and-ui.md Q-UI-2591).
+type Reach string
+
+const (
+	// ReachList: the mirror reads the upstream's feed or listing. A line may hold a wildcard, and an empty scope is every package.
+	ReachList Reach = "list"
+	// ReachSearch: a line with a wildcard is looked up in the upstream's search; there is no list of every package to read.
+	ReachSearch Reach = "search"
+	// ReachNames: only whole names. A line with a wildcard is passed over, and an empty scope discovers nothing new.
+	ReachNames Reach = "names"
+	// ReachUpstream: ReachList or ReachNames, by what [Lister.MirrorMethods] finds at the repository's upstream or in its settings.
+	ReachUpstream Reach = "upstream"
+)
+
 // PassKind is whether a pass reads everything or only what changed (R-REPO-051).
 type PassKind string
 
@@ -358,6 +373,8 @@ type Lister interface {
 	// MirrorMethods reports the methods the repository's upstream offers, in the order of [Order]; it may read the
 	// upstream's discovery document through u.Document. MethodNames is always offered and may be left out.
 	MirrorMethods(ctx context.Context, u Upstream) ([]Method, error)
+	// MirrorReach is what a scope's lines reach in the format's upstreams, the same for every repository of it.
+	MirrorReach() Reach
 	// MirrorNames returns the next page of names of a pass. A method the upstream does not offer answers
 	// [ErrMethodUnavailable].
 	MirrorNames(ctx context.Context, u Upstream, rq PageRequest) (Page, error)

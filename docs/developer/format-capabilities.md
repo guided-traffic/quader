@@ -85,33 +85,33 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 
 | Format | Names for a mirror | Versions the upstream offers | Renewed when a screen reads | Pass-through | Sources on other hosts | Announced digest | Hook on a fill |
 |---|---|---|---|---|---|---|---|
-| `apk` | yes | – | – | yes | – | always verified; `require` refused | read before it is stored; streams to the first client |
-| `ansible` | yes | yes | yes | yes | – | always verified | read before it is stored; held back until then |
-| `cargo` | yes | yes | – | yes | – | always verified | – |
+| `apk` | `upstream` | – | – | yes | – | always verified; `require` refused | read before it is stored; streams to the first client |
+| `ansible` | `list` | yes | yes | yes | – | always verified | read before it is stored; held back until then |
+| `cargo` | `names` | yes | – | yes | – | always verified | – |
 | `clamav` | – | – | – | – | – | – | – |
-| `composer` | yes | yes | – | yes | – | by policy; `require` refused | – |
-| `conan` | yes | yes | – | – | – | by policy; `require` refused | read before it is stored; streams to the first client |
+| `composer` | `names` | yes | – | yes | – | by policy; `require` refused | – |
+| `conan` | `names` | yes | – | – | – | by policy; `require` refused | read before it is stored; streams to the first client |
 | `conda` | – | – | – | – | – | always verified | read before it is stored; streams to the first client |
-| `cran` | yes | yes | – | – | – | always verified; `require` refused | read before it is stored; streams to the first client |
-| `pub` | yes | yes | – | – | – | always verified | read before it is stored; held back until then |
-| `deb` | yes | – | – | yes | – | by policy | read before it is stored; streams to the first client |
+| `cran` | `names` | yes | – | – | – | always verified; `require` refused | read before it is stored; streams to the first client |
+| `pub` | `names` | yes | – | – | – | always verified | read before it is stored; held back until then |
+| `deb` | `list` | – | – | yes | – | by policy | read before it is stored; streams to the first client |
 | `generic` | – | – | – | yes | – | by policy | – |
-| `go` | yes | yes | yes | yes | – | by policy; the format's own hashes count | read before it is stored; streams to the first client |
-| `helm` | yes | yes | yes | yes | – | always verified | – |
-| `hex` | yes | yes | – | – | – | always verified | read before it is stored; held back until then |
+| `go` | `names` | yes | yes | yes | – | by policy; the format's own hashes count | read before it is stored; streams to the first client |
+| `helm` | `list` | yes | yes | yes | – | always verified | – |
+| `hex` | `list` | yes | – | – | – | always verified | read before it is stored; held back until then |
 | `huggingface` | – | yes | yes | yes | – | always verified; `require` refused | read before it is stored; a large one is staged |
-| `maven` | yes | yes | yes | yes | – | always verified; `require` refused | read before it is stored; streams to the first client |
-| `npm` | yes | yes | yes | yes | – | always verified | – |
-| `nuget` | yes | yes | yes | yes | – | by policy; `require` refused | read before it is stored; held back until then |
-| `oci` | yes | yes | yes | yes | – | always verified | read before it is stored; held back until then |
+| `maven` | `names` | yes | yes | yes | – | always verified; `require` refused | read before it is stored; streams to the first client |
+| `npm` | `upstream` | yes | yes | yes | – | always verified | – |
+| `nuget` | `upstream` | yes | yes | yes | – | by policy; `require` refused | read before it is stored; held back until then |
+| `oci` | `upstream` | yes | yes | yes | – | always verified | read before it is stored; held back until then |
 | `ollama` | – | yes | yes | yes | – | always verified | read before it is stored; a large one is staged |
-| `pypi` | yes | yes | yes | yes | – | always verified | read before it is stored; streams to the first client |
+| `pypi` | `list` | yes | yes | yes | – | always verified | read before it is stored; streams to the first client |
 | `rpm` | – | – | – | yes | – | by policy | – |
-| `rubygems` | yes | yes | – | – | – | always verified | read before it is stored; streams to the first client |
+| `rubygems` | `names` | yes | – | – | – | always verified | read before it is stored; streams to the first client |
 | `terraform` | – | yes | yes | yes | yes | always verified | read before it is stored; held back until then |
-| `vsx` | yes | yes | – | – | – | always verified | read before it is stored; streams to the first client |
+| `vsx` | `search` | yes | – | – | – | always verified | read before it is stored; streams to the first client |
 
-Names for a mirror: `discover.Lister`; which of the methods feed, listing and names an upstream has is decided per upstream ([mirror.md](mirror.md)). Versions: `formats.VersionLister` (removed upstream). Renewed: `formats.ViewRefresher`. Pass-through: `cache.storeArtifacts: false`. A large staged fill: `formats.StagedFillInspector`.
+Names for a mirror: `discover.Lister.MirrorReach`, what the lines of its scope reach: `list` the upstream's list or feed, `search` a wildcard by the upstream's search, `names` whole names only, `upstream` a list or names by the upstream ([mirror.md](mirror.md)). Versions: `formats.VersionLister` (removed upstream). Renewed: `formats.ViewRefresher`. Pass-through: `cache.storeArtifacts: false`. A large staged fill: `formats.StagedFillInspector`.
 
 ## The shadowing check
 

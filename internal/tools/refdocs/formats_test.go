@@ -189,7 +189,7 @@ func TestR_UI_050_TheFormatsPages(t *testing.T) {
 			}
 		}
 	}
-	wantAll(t, devText, "| `npm` | yes | yes | yes | yes |")
+	wantAll(t, devText, "| `npm` | `upstream` | yes | yes | yes |")
 	// The page links to pages of every section, so it is loaded in the manual as it is committed, with the generated text in place.
 	fsys := fstest.MapFS{}
 	if err := fs.WalkDir(docsmanual.Files, ".", func(p string, e fs.DirEntry, err error) error {

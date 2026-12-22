@@ -35,6 +35,7 @@ export function descriptorOf(f: CatalogueFormat): FormatDescriptor {
     copies: false,
     renames: false,
     mirror: false,
+    mirrorReach: null,
     passThrough: false,
     settingsSchema: null,
     unlistable: false,

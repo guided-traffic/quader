@@ -42,6 +42,7 @@ import { SOURCE_HOSTS, sourceHostsAdded, withSourceHosts } from './upstream/sour
 const NPM: FormatDescriptor = {
   ...PACKAGE_FORMAT,
   mirror: true,
+  mirrorReach: 'list',
   defaultMetadataTtlSeconds: 7200,
   defaultNotFoundTtlSeconds: 1800,
 };
@@ -49,6 +50,7 @@ const NPM: FormatDescriptor = {
 const NUGET: FormatDescriptor = {
   ...NUGET_FORMAT,
   mirror: false,
+  mirrorReach: null,
   defaultMetadataTtlSeconds: 300,
   defaultNotFoundTtlSeconds: 1800,
 };

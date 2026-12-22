@@ -38,6 +38,9 @@ func (remoteAdapter) MirrorMethods(context.Context, discover.Upstream) ([]discov
 	return []discover.Method{discover.MethodListing, discover.MethodNames}, nil
 }
 
+// MirrorReach is ReachList: a Hex repository lists its names.
+func (remoteAdapter) MirrorReach() discover.Reach { return discover.ReachList }
+
 // mirrorCursor is the position of a pass: the last name of the page before.
 type mirrorCursor struct {
 	After string `json:"after"`

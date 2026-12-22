@@ -42,6 +42,9 @@ func (remoteAdapter) MirrorMethods(context.Context, discover.Upstream) ([]discov
 	return []discover.Method{discover.MethodListing, discover.MethodNames}, nil
 }
 
+// MirrorReach is ReachList: the archive's Packages indexes list every package.
+func (remoteAdapter) MirrorReach() discover.Reach { return discover.ReachList }
+
 // repositoryIDer is implemented by the upstream of a pass and of a background run: the repository the call is for.
 type repositoryIDer interface{ RepositoryID() int64 }
 

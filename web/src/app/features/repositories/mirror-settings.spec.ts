@@ -12,7 +12,7 @@ import {
   PACKAGE_FORMAT,
   sampleRepositoryDefaults,
 } from '../../api/testing/fakes-catalog';
-import { MIRRORED_FORMATS } from '../../core/format-names.fixture';
+import { MIRROR_REACH } from '../../core/format-names.fixture';
 import { button, expectAccessible, renderScreen, saveButton, settle, text, type } from '../../testing/screen';
 import {
   boundsMirror,
@@ -32,6 +32,7 @@ import { RepositoryDetail } from './repository-detail';
 const NPM: FormatDescriptor = {
   ...PACKAGE_FORMAT,
   mirror: true,
+  mirrorReach: 'list',
 };
 /** A format whose remote adapter cannot discover packages. */
 const NO_MIRROR: FormatDescriptor = { ...NUGET_FORMAT, mirror: false };
@@ -97,10 +98,12 @@ describe('Mirror settings of a remote repository', () => {
     });
 
     it('R-UI-021 R-REPO-052 every format that can mirror has an example of a line of the scope, which bounds a mirror', () => {
-      for (const format of MIRRORED_FORMATS) {
+      for (const [format, reach] of Object.entries(MIRROR_REACH)) {
         const example = mirrorExample(format);
         expect(example, format).not.toBeNull();
         expect(boundsMirror(example!), format).toBe(true);
+        // A format whose mirror passes over a line with * shows a whole name (Q-UI-2591).
+        if (reach === 'names') expect(example, format).not.toContain('*');
       }
     });
 
@@ -217,12 +220,35 @@ describe('Mirror settings of a remote repository', () => {
     it("R-UI-021 the scope's hint and the refusal's sentence show a line in the format's own names", async () => {
       for (const [name, example] of [['npm', '@acme/*'], ['deb', 'nginx']] as const) {
         TestBed.resetTestingModule();
-        const r = await remoteForm([{ ...NPM, name }], name);
+        const r = await remoteForm([{ ...NPM, name, mirrorReach: 'list' }], name);
         await chooseMirror(r);
         const hint = r.root.querySelector('#d-mirror-include')?.textContent?.replace(/\s+/g, ' ').trim();
         expect(hint, name).toMatch(new RegExp(`^One name pattern per line, such as ${example.replace('*', '\\*')}; a \\* matches any characters\\.`));
         expect(r.root.querySelector('#mirror-unbounded code')?.textContent, name).toBe(example);
       }
+    });
+
+    it("R-UI-021 the scope's hint says what the format's mirror does with a line that has a *, and follows a discovery chosen by hand", async () => {
+      const hintOf = (r: Form) => r.root.querySelector('#d-mirror-include')?.textContent?.replace(/\s+/g, ' ').trim();
+      for (const [mirrorReach, says] of [
+        ['names', 'One whole package name per line, such as serde. This mirror reads no list of packages, so a line with * mirrors nothing.'],
+        ['search', 'One name or pattern per line, such as serde; for a line with * the upstream is searched for the text before it.'],
+        ['upstream', 'One name or pattern per line, such as serde. Where the upstream offers a list of its packages, a * matches any characters'],
+      ] as const) {
+        TestBed.resetTestingModule();
+        const r = await remoteForm([{ ...NPM, name: 'cargo', mirrorReach }], 'cargo');
+        await chooseMirror(r);
+        expect(hintOf(r), mirrorReach).toContain(says);
+      }
+      TestBed.resetTestingModule();
+      const r = await remoteForm([NPM], 'npm');
+      await chooseMirror(r);
+      const discovery = r.root.querySelector<HTMLSelectElement>('#f-remote-mirror-discovery')!;
+      discovery.value = 'names';
+      discovery.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle(r.fixture);
+      expect(hintOf(r)).toContain('One whole package name per line, such as @acme/app.');
+      await expectAccessible(r.root);
     });
 
     it('R-UI-084 an emptied member shows its default again when it is left and is not written', async () => {

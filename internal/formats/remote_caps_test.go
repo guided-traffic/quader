@@ -77,6 +77,8 @@ func (listingRemote) MirrorPlan(_ context.Context, _ discover.Upstream, name str
 
 func (listingRemote) MirrorHosts(*url.URL) []string { return nil }
 
+func (listingRemote) MirrorReach() discover.Reach { return discover.ReachNames }
+
 // TestRegisterRecordsTheMirrorLister: the mirror's discovery is an optional interface of the remote adapter,
 // found once at Register; the catalog fact Mirror follows it, so the repository model refuses mode mirror for a format
 // without it (ADR-152).

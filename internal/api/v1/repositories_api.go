@@ -503,6 +503,8 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		Renames bool `json:"renames"`
 		// Mirror is the catalog fact Entry.Mirror: a remote of the format can run in mode mirror (R-UI-021).
 		Mirror bool `json:"mirror"`
+		// MirrorReach is what the lines of the mirror's scope reach (discover.Lister.MirrorReach); null for a format that does not mirror.
+		MirrorReach *string `json:"mirrorReach"`
 		// PassThrough is the catalog fact Facts.PassThrough: a remote of the format can pass artifacts through unstored (R-REPO-044).
 		PassThrough bool `json:"passThrough"`
 		// Wiki is the catalog fact Facts.Wiki: the format has wiki content, so the wiki level of its repositories is worth setting
@@ -587,6 +589,10 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 			x.Yanks = caps.Yanker != nil
 			x.Copies, x.Renames = caps.ItemsCopier != nil, d.CopyRenames
 			x.SignatureKinds = signatureKindsOf(f)
+			if m := caps.Remote.Mirror; m != nil {
+				reach := string(m.MirrorReach())
+				x.MirrorReach = &reach
+			}
 		}
 		for _, c := range d.Classes {
 			x.Classes = append(x.Classes, string(c))

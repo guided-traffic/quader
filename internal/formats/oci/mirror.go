@@ -51,6 +51,9 @@ func (remoteAdapter) MirrorMethods(ctx context.Context, u discover.Upstream) ([]
 	return []discover.Method{discover.MethodNames}, nil
 }
 
+// MirrorReach is ReachUpstream: a list only where the registry serves its catalog.
+func (remoteAdapter) MirrorReach() discover.Reach { return discover.ReachUpstream }
+
 // MirrorNames returns the next page of names of a pass by the method asked for.
 func (remoteAdapter) MirrorNames(ctx context.Context, u discover.Upstream, rq discover.PageRequest) (discover.Page, error) {
 	switch rq.Method {
