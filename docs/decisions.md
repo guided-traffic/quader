@@ -23240,10 +23240,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1230 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1232 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1230 questions</summary>
+<summary>Q-UI: 1232 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24471,6 +24471,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2555](spec/api-and-ui.md#q-ui-2555--a-number-inside-a-control-is-no-tab-stop-the-controls-focus-shows-its-sentence) | A number inside a control is no tab stop; the control's focus shows its sentence | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-UI-2557](spec/api-and-ui.md#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do) | A refused field says in the page's language what to do | Decided by the development agent on 2026-12-21 | (a). | [ADR-906](#adr-906--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it) |
 | [Q-UI-2558](spec/api-and-ui.md#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes) | The error of a field leaves once its value changes | Decided by the development agent on 2026-12-21 | (a). | [ADR-906](#adr-906--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it) |
+| [Q-UI-2559](spec/api-and-ui.md#q-ui-2559--a-dialog-that-can-show-a-failure-takes-at-least-the-shared-width) | A dialog that can show a failure takes at least the shared width | Decided by the development agent on 2026-12-22 in building package POLISH-2 | (a) **Every dialog that can show a failure opens at the shared width (40 rem) or wider; `npm run lint` refuses a narrower one, in its screen and its dialog state, and the states fail an ID broken at 1,440 px** | — |
+| [Q-UI-2560](spec/api-and-ui.md#q-ui-2560--a-columns-help-stands-once-above-the-cards-where-a-list-stacks) | A column's help stands once above the cards where a list stacks | Decided by the development agent on 2026-12-22 in building package POLISH-2 | (a) **The head row above the cards shows each column that has help, its name and its sign, beside the sort buttons** | — |
 | [Q-UI-2572](spec/api-and-ui.md#q-ui-2572--the-setting-is-the-deployment-target-in-every-text-a-reader-meets) | The setting is the deployment target in every text a reader meets | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) **Deployment target** in every text a reader meets (refusals, explanations, guides, manual, screens, the spec's quoted texts and field names); the error code `no_deploy_target` and the API member `deployTarget` stay | — |
 | [Q-UI-2573](spec/api-and-ui.md#q-ui-2573--a-title-or-sentence-that-names-a-format-takes-a-form-made-for-its-place) | A title or sentence that names a format takes a form made for its place | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) One function per title, each a unit of its own for the generic format's adjective; a sentence that names a format says "the format X" | — |
 | [Q-UI-2574](spec/api-and-ui.md#q-ui-2574--key-created-says-why-it-stands-an-hour-before-the-keys-state) | Key created says why it stands an hour before the key's state | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) The column's help says why | — |
