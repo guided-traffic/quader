@@ -8,7 +8,8 @@
 > the class local with its publish, removal, copy, answers and search and the repository's own wiki level, and VSX-12,
 > the class virtual with its merge, search and control manifest and a publish to its deploy target, with chain 72; VSX-13, the screens and
 > the setup of a local and a virtual with the page's upload, with chain 73: the format is built whole; VSX-TRUST (ovsx's trusted publishing through the CI federation) and VSX-TOKENURL (ovsx's
-> token kept out of the URL, the remote's test reads the search) and PRE-MARK (Open VSX's pre-release flag in every list) with chain 74. It is the second
+> token kept out of the URL, the remote's test reads the search) and PRE-MARK (Open VSX's pre-release flag in every list) with chain 74; VSX-CRED (the remote's connection test judges its token at the
+> stage Credential) with chain 75. It is the second
 > format of the owner's order of 2026-12-20 ("CRAN, Editor-Erweiterungen und Hex so einplanen"), built after Conan and after the next
 > week's open security gaps; the local and the virtual
 > class follow the remote by the owner's word of the same day ("Ja, lokal und virtuell nach VSX-10 einplanen"). Specified:

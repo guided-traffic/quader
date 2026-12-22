@@ -7,6 +7,7 @@
 > release its upstream replaced, and a change of its keys drops what the old ones checked), ANON-ROUTE (Mix's daily version check
 > answered without a credential) and HEX-CACHE (a registry document signed once for each content) with chain 73; HEX-12 (the setup, the guide, the upload and the release pages), HEX-13 (the e2e set `hex` with Mix and rebar3)
 > and SIGN-PORT (the registry signed by the data port, no opened key in the format's code) with chain 74: the format is built whole;
+> HEX-14 (`curl` in the Hex client image, so the e2e set fetches a tarball through a signed link) with chain 75;
 > planned by the owner's order of 2026-12-20 ("CRAN, Editor-Erweiterungen und Hex so einplanen"), built after Conan, after the open
 > security gaps of the following week, and after CRAN and the editor extensions. Specified in this change: [formats/hex.md](../../spec/formats/hex.md) (R-HEX-001 to R-HEX-027, Q-HEX-1 to
 > Q-HEX-39, H-4450 to H-4465) and on the owning pages the preset's row of R-REPO-062 with the sentence on its probe
