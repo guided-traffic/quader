@@ -55,6 +55,19 @@ func (s *Stack) RestorePoint(tb testing.TB) (database string, at time.Time) {
 	return database, at.UTC()
 }
 
+// HoldBuilds holds the index builds of a repository back until release: a running job that no worker has takes their key, and jobs of one
+// key never run together. A change made meanwhile is what a restore point finds pending.
+func (s *Stack) HoldBuilds(repo string) (release func()) {
+	s.tb.Helper()
+	id := s.Text(`INSERT INTO job (id, kind, queue, state, dedup_key, dedup_mode, locked_by, locked_until)
+		SELECT gen_random_uuid(), format || '-index', 'index', 'running', 'index:' || id, 'coalesce', gen_random_uuid(), now() + interval '1 hour'
+		  FROM repositories WHERE key = $1 RETURNING id::text`, repo)
+	return func() {
+		s.tb.Helper()
+		s.Exec(`DELETE FROM job WHERE id = $1::uuid`, id)
+	}
+}
+
 // PostRestore runs `quader admin post-restore` of the binary of this tree on a restore point's database, as an operator does after a
 // platform's point-in-time restore: the replay of the shipped journal and the fix-ups (backup-and-restore.md R-BAK-022). It waits first
 // until the source shipped its journal, and returns what the command printed.

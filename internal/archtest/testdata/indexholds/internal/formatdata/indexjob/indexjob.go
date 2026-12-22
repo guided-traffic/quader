@@ -9,3 +9,6 @@ type Raiser[S any] struct {
 
 // Left names the units a file left.
 func (Raiser[S]) Left(units []string) {}
+
+// HoldPending withholds the units whose build was outstanding.
+func HoldPending(units []string) {}

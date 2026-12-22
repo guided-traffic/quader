@@ -72,6 +72,59 @@ func (q *Queries) DebLocalMemberSuites(ctx context.Context, repoIds []int64) ([]
 	return items, nil
 }
 
+const debPendingSuites = `-- name: DebPendingSuites :many
+WITH RECURSIVE below(virtual_id, member_id) AS (
+    SELECT vm.virtual_id, vm.member_id
+      FROM virtual_members vm JOIN repositories v ON v.id = vm.virtual_id WHERE v.format = 'deb'
+  UNION
+    SELECT b.virtual_id, vm.member_id FROM below b JOIN virtual_members vm ON vm.virtual_id = b.member_id
+)
+SELECT s.repo_id, s.suite, (r.class = 'virtual')::boolean AS merge
+  FROM deb_suites s JOIN repositories r ON r.id = s.repo_id
+ WHERE s.generation > 0 AND CASE WHEN r.class = 'virtual' THEN EXISTS (
+         SELECT 1
+           FROM jsonb_each(CASE jsonb_typeof(s.inputs -> 'members') WHEN 'object' THEN s.inputs -> 'members' ELSE '{}'::jsonb END) AS m(name, record)
+          WHERE m.record ? 'generation' AND NOT EXISTS (
+                SELECT 1
+                  FROM below b
+                  JOIN repositories l ON l.id = b.member_id AND l.class = 'local'
+                  JOIN project p ON p.id = l.project_id
+                  JOIN deb_suites ls ON ls.repo_id = l.id AND ls.suite = s.suite
+                 WHERE b.virtual_id = s.repo_id AND ls.generation = (m.record ->> 'generation')::bigint
+                   AND m.name = CASE WHEN l.project_id = r.project_id THEN l.key ELSE p.key || '/' || l.key END))
+       ELSE s.change_seq > s.built_seq END
+ ORDER BY s.repo_id, s.suite
+`
+
+type DebPendingSuitesRow struct {
+	RepoID int64
+	Suite  string
+	Merge  bool
+}
+
+// The published suites whose build a restore finds outstanding (Q-ARCH-1535): a local repository's with changes no build has published, and
+// a virtual repository's whose merge recorded a generation of a local member, direct or nested, that is not the member's any more. The
+// record names a member as the member list does: by its key, with its project in front when that is another one.
+func (q *Queries) DebPendingSuites(ctx context.Context) ([]DebPendingSuitesRow, error) {
+	rows, err := q.db.Query(ctx, debPendingSuites)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebPendingSuitesRow{}
+	for rows.Next() {
+		var i DebPendingSuitesRow
+		if err := rows.Scan(&i.RepoID, &i.Suite, &i.Merge); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const debRecordCheck = `-- name: DebRecordCheck :exec
 UPDATE deb_suites SET inputs = $1::jsonb, checked_at = to_timestamp($2::bigint)
  WHERE repo_id = $3::bigint AND suite = $4::text

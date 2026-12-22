@@ -21,7 +21,7 @@ func TestR_REPO_081_AFormatThatBuildsAnIndexWithholdsIt(t *testing.T) {
 		}
 		slices.Sort(got)
 		bad := "internal/formatdata/bad/bad.go "
-		if want := []string{bad + "Raiser.Left", bad + "Raiser.Replay", bad + "indexhold.Check"}; !slices.Equal(got, want) {
+		if want := []string{bad + "Raiser.Left", bad + "Raiser.Replay", bad + "indexhold.Check", bad + "indexjob.HoldPending"}; !slices.Equal(got, want) {
 			t.Errorf("violations %q, want %q", got, want)
 		}
 	})

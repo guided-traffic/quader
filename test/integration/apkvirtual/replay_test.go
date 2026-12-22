@@ -14,20 +14,22 @@ import (
 )
 
 // The directories of the restore test: own loses a package in the replay, extra gains one and loses none, quiet is in no entry of the
-// journal. The stub's remote has none of them.
+// journal, late lost one just before the restore point and no build ran since. The stub's remote has none of them.
 const (
 	own   = "v9.0/own/x86_64"
 	extra = "v9.0/extra/x86_64"
 	quiet = "v9.0/quiet/x86_64"
+	late  = "v9.0/late/x86_64"
 )
 
 // TestR_APK_009_AfterARestoreNoIndexNamesAFileThatIsNotServed: `quader admin post-restore` replays the deletion of a package, a restore
 // from the trash and a package that moved from one directory to another into the database of a restore point. Until a build has published
 // the directory a package left, both its indexes answer 503 with Retry-After in the local repository, and so does their merge in the
-// virtual one above it; the directories no package left are served (Q-ARCH-1534). The replay also withholds the local repository's signing
+// virtual one above it; the directories no package left are served (Q-ARCH-1534). The same holds for a package deleted before the restore
+// point whose build was still outstanding there (Q-ARCH-1535). The replay also withholds the local repository's signing
 // key, which was replaced after the restore point (H-622): the build fails, the indexes stay refused, and the answer and the index state
 // name the missing key. With a new key both repositories list what the source lists, and every package they list is served. The restore
-// point is a copy of the installation's database, the command the binary, the view a replica's on the copy. One installation, seven
+// point is a copy of the installation's database, the command the binary, the view a replica's on the copy. One installation, nine
 // packages of about 600 bytes, four keys of 2048 bits.
 func TestR_APK_009_AfterARestoreNoIndexNamesAFileThatIsNotServed(t *testing.T) {
 	e := newEnv(t, "QUADER_BACKUP_REVOCATION_JOURNAL_SHIP_INTERVAL=1s", "QUADER_JOBS_POLL_INTERVAL=200ms", "QUADER_APK_INDEX_DELAY=1s")
@@ -45,7 +47,7 @@ func TestR_APK_009_AfterARestoreNoIndexNamesAFileThatIsNotServed(t *testing.T) {
 			t.Fatalf("the restoration of %s: %d %s", path, a.Status, a.Body)
 		}
 	}
-	for _, p := range [][2]string{{own, "stays"}, {own, "gone"}, {own, "back"}, {own, "moved"}, {extra, "stays"}, {extra, "moved"}, {quiet, "stays"}} {
+	for _, p := range [][2]string{{own, "stays"}, {own, "gone"}, {own, "back"}, {own, "moved"}, {extra, "stays"}, {extra, "moved"}, {quiet, "stays"}, {late, "stays"}, {late, "gone"}} {
 		if a := e.put(local, at(p[0], p[1]), apktest.Package(p[1], "1.0-r0", "x86_64")); a.Status != http.StatusCreated {
 			t.Fatalf("PUT %s of %s = %d %s", p[1], p[0], a.Status, a.Body)
 		}
@@ -69,14 +71,17 @@ func TestR_APK_009_AfterARestoreNoIndexNamesAFileThatIsNotServed(t *testing.T) {
 			}
 		}
 	}
-	lists(map[string][]string{own: {"gone-1.0-r0", "moved-1.0-r0", "stays-1.0-r0"}, extra: {"stays-1.0-r0"}, quiet: {"stays-1.0-r0"}})
+	lists(map[string][]string{own: {"gone-1.0-r0", "moved-1.0-r0", "stays-1.0-r0"}, extra: {"stays-1.0-r0"}, quiet: {"stays-1.0-r0"}, late: {"gone-1.0-r0", "stays-1.0-r0"}})
+	release := e.st.HoldBuilds(local)
+	remove(at(late, "gone"))
 	database, point := e.st.RestorePoint(t)
+	release()
 	remove(at(own, "gone"))
 	restore(at(own, "back"))
 	remove(at(own, "moved"))
 	restore(at(extra, "moved"))
 	e.importKey(local) // retires the key the backup holds
-	source := map[string][]string{own: {"back-1.0-r0", "stays-1.0-r0"}, extra: {"moved-1.0-r0", "stays-1.0-r0"}, quiet: {"stays-1.0-r0"}}
+	source := map[string][]string{own: {"back-1.0-r0", "stays-1.0-r0"}, extra: {"moved-1.0-r0", "stays-1.0-r0"}, quiet: {"stays-1.0-r0"}, late: {"stays-1.0-r0"}}
 	lists(source)
 	out := e.st.PostRestore(t, database, point)
 	if err := e.r.Stop(); err != nil {
@@ -101,7 +106,7 @@ func TestR_APK_009_AfterARestoreNoIndexNamesAFileThatIsNotServed(t *testing.T) {
 	// A replica that runs no job shows the time before the builds.
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "web-restored", Role: "web", Env: onCopy})
 	for _, repo := range []string{local, virtual} {
-		for dir, want := range map[string]int{own: http.StatusServiceUnavailable, extra: http.StatusOK, quiet: http.StatusOK} {
+		for dir, want := range map[string]int{own: http.StatusServiceUnavailable, late: http.StatusServiceUnavailable, extra: http.StatusOK, quiet: http.StatusOK} {
 			for _, file := range []string{"/APKINDEX.tar.gz", "/Packages.adb"} {
 				if a := e.get(repo, dir+file); a.Status != want || (want == http.StatusServiceUnavailable) != (a.Header.Get("Retry-After") != "") {
 					t.Errorf("before the builds %s of %s in %s answers %d (Retry-After %q), want %d\n%s", file, dir, repo, a.Status, a.Header.Get("Retry-After"), want, out)
@@ -130,7 +135,7 @@ func TestR_APK_009_AfterARestoreNoIndexNamesAFileThatIsNotServed(t *testing.T) {
 	e.importKey(local)
 	lists(source)
 	for _, repo := range []string{local, virtual} {
-		for _, dir := range []string{own, extra, quiet} {
+		for _, dir := range []string{own, extra, quiet, late} {
 			if missing := gone(repo, dir); len(missing) > 0 {
 				t.Errorf("after the builds the index of %s in %s lists packages that are not served: %s", dir, repo, strings.Join(missing, ", "))
 			}

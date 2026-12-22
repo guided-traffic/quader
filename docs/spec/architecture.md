@@ -19552,7 +19552,37 @@ repository's shards), or built into a table a restore leaves empty (`conda_build
 | A virtual repository's build | does not merge a withheld member: the unit reads `member_withheld`, and the member's publication queues it again |
 | A new format | gets it with `indexjob.Raiser`; the archtest fails a format that raises units and withholds none |
 
-A new unit in the same replay is served as soon as it is built: it names nothing that is gone.
+A new unit in the same replay is served as soon as it is built: it names nothing that is gone. What the backup itself left behind is
+[Q-ARCH-1535](#q-arch-1535--a-restore-also-withholds-every-index-whose-build-was-outstanding-in-the-backup).
+
+### Q-ARCH-1535 · A restore also withholds every index whose build was outstanding in the backup
+
+Status: **Decided by the development agent on 2026-12-22** (package INDEX-WAIT-2) — selected from the options below; it stands until the
+owner objects. Extends [Q-ARCH-1534](#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index) and closes its gap.
+**Built:** `HoldPending` of [indexjob/pending.go](../../internal/formatdata/indexjob/pending.go), `HoldPendingIndexes` of each format's data
+port, the fix-ups `deb-index-holds`, `rpm-index-holds` and `apk-index-holds` ([fixup](../../internal/backup/fixup)) at the order
+`OrderIndexHolds`, which `quader admin post-restore` runs too. R-REPO-081, R-BAK-022, R-HA-025. Tests: the three restore tests of
+Q-ARCH-1534 and R-DEB-032 (`rpmvirtual`, `apkvirtual`, `deblocal`), each with a package deleted just before the restore point;
+`TestR_REPO_081_AFormatThatBuildsAnIndexWithholdsIt` (unit).
+
+Context: a package deleted just before the backup is in the trash can there, while the index still names it. The replay changes nothing, so
+nothing withheld that index. Measured through `quader admin post-restore` before a worker ran:
+
+| Outstanding at the restore point | An index lists the package, its download answers 404 |
+|---|---|
+| The repository's build | Debian, RPM and Alpine: in the repository and in the virtual one above it |
+| Only the virtual repository's build (up to `deb.virtual_index_interval`, 60 s by default) | Debian and RPM: in the virtual one |
+
+| Option | For | Against |
+|---|---|---|
+| (a) A fix-up withholds the units whose rows say so: a local one with `change_seq` above `built_seq`, a virtual one whose recorded merge names a generation a local member no longer publishes (chosen) | Exact for a merge; no statement in the running system; covers a build that kept failing | A unit that only gained a package waits for its build too |
+| (b) The units of every repository with a build in the job table | No comparison | A build that failed for good has no waiting job; the minute's check of every virtual RPM repository would withhold each of them |
+| (c) The replay reads the entries before the restore point again | No new rule | The build may have failed for days; the journal is not kept for this |
+| (d) Every index of every repository | One line | Every client waits for every build after every restore |
+
+**Choice:** (a). The builds are queued with the holds, since `post-restore` queues no full build. A repository whose build had been
+failing, for want of a signing key for example, answers `503` after the restore and says why, where it served its old index before: the
+rule of Q-ARCH-1534. A virtual repository whose own build failed over a remote member keeps serving, because no local member moved on.
 
 ### Q-ARCH-1528 · A clients image's key takes its set's own rows and the code of the tar, and nothing of another set
 
@@ -19703,15 +19733,6 @@ still misses a file. A pointer whose target the backup does not hold stays as th
 that stands elsewhere only because its last target is lost.
 
 ## What this does not cover
-
-### H-4716 · An index restored from a backup can name a file that was deleted just before the backup
-
-Component: the index builds `deb-index`, `rpm-index` and `apk-index` and the hold of [Q-ARCH-1534](#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index).
-Subject: the clients of a Debian, RPM or Alpine repository after a restore. A backup taken after a file's deletion and before the build that
-followed it holds an index that still names the file. The journal's replay changes nothing there, because the file is already in the trash
-can, so nothing withholds the index. **Live**, read from the code on 2026-12-22, not measured. What makes it real: a deletion within
-`*.index_delay` (2 s by default) and the build before the snapshot, or a build that had been failing at the time. It ends with the full build
-every restore queues. The client's install of that package fails with 404; no withheld byte is served.
 
 ### H-1 · Format code runs in-process without isolation
 

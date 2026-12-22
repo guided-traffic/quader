@@ -87,8 +87,8 @@ type IndexHoldPutParams struct {
 
 // Statements of the withheld indexes (Q-ARCH-1534, repositories-and-proxy.md R-REPO-081, migration 00343), for every format whose index
 // a job builds. internal/formatdata/indexjob runs them; the item lookup of a download reads the table in its own statement (live_item).
-// Withholds units of repositories until a build that read this row has published: the replay of a restore took a file out that the
-// published index names. A unit withheld before gets a new token, so a build that read the earlier row does not lift it.
+// Withholds units of repositories until a build that read this row has published: the replay of a restore, or a deletion no build had
+// followed when the backup was taken, took a file out that the published index names. A unit withheld before gets a new token, so a build that read the earlier row does not lift it.
 func (q *Queries) IndexHoldPut(ctx context.Context, arg IndexHoldPutParams) error {
 	_, err := q.db.Exec(ctx, indexHoldPut, arg.RepoIds, arg.Units)
 	return err

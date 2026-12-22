@@ -20,6 +20,10 @@ func init() {
 		Name: "rpm-index", Order: OrderFormats,
 		Apply: func(ctx context.Context, tx meta.Tx, _ Env) error { return rpm.EnqueueFullBuilds(ctx, tx) },
 	})
+	Register(Fixup{
+		Name: "rpm-index-holds", Order: OrderIndexHolds,
+		Apply: func(ctx context.Context, tx meta.Tx, _ Env) error { return rpm.HoldPendingIndexes(ctx, tx) },
+	})
 	RegisterPurger(CachePurger{
 		Name: "rpm-remote",
 		Purge: func(ctx context.Context, db meta.Runner, env Env) error {

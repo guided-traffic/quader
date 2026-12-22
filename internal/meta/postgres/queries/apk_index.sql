@@ -76,3 +76,7 @@ SELECT r.id, p.key AS project, r.key, r.class
 -- name: ApkIndexedRepositories :many
 -- The local apk repositories, for the restore's full builds.
 SELECT id FROM repositories WHERE format = 'apk' AND class = 'local' ORDER BY id;
+
+-- name: ApkPendingDirs :many
+-- The published directories with changes no build has published, for the fix-up of a restore, which withholds them (Q-ARCH-1535).
+SELECT repo_id, dir FROM apk_index_dirs WHERE generation > 0 AND change_seq > built_seq ORDER BY repo_id, dir;

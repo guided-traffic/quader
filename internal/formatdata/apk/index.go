@@ -297,3 +297,21 @@ func keyNameOf(k repokeys.SigningKey) (string, error) {
 	}
 	return k.KeyName, nil
 }
+
+// HoldPendingIndexes withholds, in tx, the indexes of every directory whose build was outstanding in the database a restore brought back,
+// and enqueues the builds (indexjob.HoldPending, Q-ARCH-1535).
+func HoldPendingIndexes(ctx context.Context, tx meta.Tx) error {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	rs, err := qs.ApkPendingDirs(ctx)
+	if err != nil {
+		return err
+	}
+	pending := make([]indexjob.PendingUnit, len(rs))
+	for i, r := range rs {
+		pending[i] = indexjob.PendingUnit{RepoID: r.RepoID, Unit: r.Dir}
+	}
+	return indexjob.HoldPending(ctx, tx, indexKind, pending, nil)
+}

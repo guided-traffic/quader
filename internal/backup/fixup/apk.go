@@ -19,6 +19,10 @@ func init() {
 		Name: "apk-index", Order: OrderFormats,
 		Apply: func(ctx context.Context, tx meta.Tx, _ Env) error { return apk.EnqueueFullBuilds(ctx, tx) },
 	})
+	Register(Fixup{
+		Name: "apk-index-holds", Order: OrderIndexHolds,
+		Apply: func(ctx context.Context, tx meta.Tx, _ Env) error { return apk.HoldPendingIndexes(ctx, tx) },
+	})
 	RegisterPurger(CachePurger{
 		Name: "apk-remote",
 		Purge: func(ctx context.Context, db meta.Runner, env Env) error {

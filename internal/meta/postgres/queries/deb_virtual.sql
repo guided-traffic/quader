@@ -113,3 +113,29 @@ SELECT i.id AS item_id, i.path::text AS path, b.control, i.size::bigint AS size,
 SELECT count(*)::bigint AS files, COALESCE(max(i.id), 0)::bigint AS last_id
   FROM items i
  WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.trashed_at IS NULL AND i.kind = 'file' AND i.path NOT LIKE 'dists/%/by-hash/%';
+
+-- name: DebPendingSuites :many
+-- The published suites whose build a restore finds outstanding (Q-ARCH-1535): a local repository's with changes no build has published, and
+-- a virtual repository's whose merge recorded a generation of a local member, direct or nested, that is not the member's any more. The
+-- record names a member as the member list does: by its key, with its project in front when that is another one.
+WITH RECURSIVE below(virtual_id, member_id) AS (
+    SELECT vm.virtual_id, vm.member_id
+      FROM virtual_members vm JOIN repositories v ON v.id = vm.virtual_id WHERE v.format = 'deb'
+  UNION
+    SELECT b.virtual_id, vm.member_id FROM below b JOIN virtual_members vm ON vm.virtual_id = b.member_id
+)
+SELECT s.repo_id, s.suite, (r.class = 'virtual')::boolean AS merge
+  FROM deb_suites s JOIN repositories r ON r.id = s.repo_id
+ WHERE s.generation > 0 AND CASE WHEN r.class = 'virtual' THEN EXISTS (
+         SELECT 1
+           FROM jsonb_each(CASE jsonb_typeof(s.inputs -> 'members') WHEN 'object' THEN s.inputs -> 'members' ELSE '{}'::jsonb END) AS m(name, record)
+          WHERE m.record ? 'generation' AND NOT EXISTS (
+                SELECT 1
+                  FROM below b
+                  JOIN repositories l ON l.id = b.member_id AND l.class = 'local'
+                  JOIN project p ON p.id = l.project_id
+                  JOIN deb_suites ls ON ls.repo_id = l.id AND ls.suite = s.suite
+                 WHERE b.virtual_id = s.repo_id AND ls.generation = (m.record ->> 'generation')::bigint
+                   AND m.name = CASE WHEN l.project_id = r.project_id THEN l.key ELSE p.key || '/' || l.key END))
+       ELSE s.change_seq > s.built_seq END
+ ORDER BY s.repo_id, s.suite;

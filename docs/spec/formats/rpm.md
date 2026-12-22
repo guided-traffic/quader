@@ -538,7 +538,8 @@ sequenceDiagram
 - **A restore** raises every root's sequences (R-ARCH-009), and the fixup `rpm-index` builds every root of every local and virtual
   repository once the restore is done. Until a root's build published, its `repodata/` answers `503` when the replay took a package out of
   it, here and in every virtual repository above ([Q-ARCH-1534](../architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index),
-  Q-RPM-203): every file but `repomd.xml.key`, which no build writes. The package files and every other root are served.
+  Q-RPM-203) or its build was outstanding in the backup (Q-ARCH-1535): every file but `repomd.xml.key`, which no build writes. The package
+  files and every other root are served.
 - **Recalculation** is the platform's `POST /api/v1/projects/{p}/repositories/{r}/reindex` (R-REPO-016), which rebuilds every root of
   the repository from its rows, and a virtual repository's from its members (R-RPM-021); a build never reads a package file (PKG-RPM-006).
 - **Cost** [I]: a root of 10,000 packages writes about 25 MB of `primary`, 110 MB of `filelists` and 20 MB of `other` uncompressed,
@@ -2408,7 +2409,8 @@ time would give every client a new `repomd.xml` and new files every minute, and 
 | (b) Publish on every check | No state | Every client downloads the root each interval |
 | (c) Merge every time and compare the output | Exact | The full merge's cost every interval, for nothing in most |
 
-**Choice:** (a). **Applied in the spec:** R-RPM-021.
+**Choice:** (a). **Applied in the spec:** R-RPM-021. What the column holds beside the fingerprint is
+[Q-RPM-204](#q-rpm-204--a-virtuals-root-also-records-the-generations-it-merged).
 
 ### Q-RPM-69 · A write to a virtual is the dispatcher's redirect to its deploy target
 
@@ -3054,6 +3056,29 @@ answers `503` with `Retry-After: 5` for all of `repodata/` [V-run]:
 | (d) An empty root | Every client goes on | Says that the packages are gone, which no client can tell from a deletion |
 
 **Choice:** (a). A client's own copy may name a package the replay took out, as before every refresh; its download answers `404`.
+
+### Q-RPM-204 · A virtual's root also records the generations it merged
+
+Status: **Decided by the development agent on 2026-12-22** (package INDEX-WAIT-2) — selected from the options below; it stands until the
+owner objects. Extends [Q-RPM-68](#q-rpm-68--a-virtuals-root-records-the-inputs-of-its-merge-an-unchanged-check-publishes-nothing).
+**Built:** `inputs` of [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go), `RpmMemberGenerations` of
+[rpm_virtual.sql](../../../internal/meta/postgres/queries/rpm_virtual.sql). Tests: `TestR_RPM_021_AReindexOfAVirtualRepositoryMergesItsRootsAgain`
+(unit), `TestR_RPM_012_AfterARestoreNoIndexNamesAFileThatIsNotServed` (`rpmvirtual`).
+
+Context: a restore withholds a virtual's root whose merge is behind a local member
+([Q-ARCH-1535](../architecture.md#q-arch-1535--a-restore-also-withholds-every-index-whose-build-was-outstanding-in-the-backup)). The
+fingerprint of Q-RPM-68 hashes the members' `repomd.xml`, which the restore's transaction cannot read. A virtual Debian repository records
+each member's generation already.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `rpm_roots.inputs` holds 128 bits of the fingerprint and a digest of the local members' generations, which one statement computes for the build and for the restore (chosen) | Exact; the same column, no migration | The fingerprint is halved, still far beyond an accidental match |
+| (b) Compare the times of publication | Nothing to record | A member that publishes while the virtual merges its earlier generation goes unseen |
+| (c) A member's publication raises the virtual's `change_seq` | The index state shows the virtual as pending at once | Every publication writes the rows of every virtual above |
+
+**Choice:** (a). The generations are read before the metadata, so a member that publishes meanwhile is recorded as older than what was
+merged: a root too many is withheld, never one too few. They do not decide whether a build publishes; the fingerprint alone does.
+**Applied in the spec:** R-RPM-012.
 
 ## What this does not cover
 

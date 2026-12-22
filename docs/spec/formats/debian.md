@@ -1891,7 +1891,8 @@ Priority: **P2** · Covers: quader-only
   [Q-ARCH-1526](../architecture.md#q-arch-1526--an-index-a-replay-left-behind-answers-503-until-its-build),
   [Q-ARCH-1534](../architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index)). The replay queues the build of
   every suite it changed. Until that build published, the index files (`dists/<suite>/…`, by-hash included) of each suite a file left
-  answer 503 with `Retry-After: 5`, here and in every virtual repository above; apt keeps the lists it has. A suite no file left is served
+  answer 503 with `Retry-After: 5`, here and in every virtual repository above, and so do those of a suite whose build was outstanding in
+  the backup ([Q-ARCH-1535](../architecture.md#q-arch-1535--a-restore-also-withholds-every-index-whose-build-was-outstanding-in-the-backup)); apt keeps the lists it has. A suite no file left is served
   throughout. Without a usable key (H-622) such a suite stays at 503, with `Retry-After: 60` and a sentence that
   says so, until an administrator acts.
 - **A retired key does not sign again, and the replay erases nothing** (Q-DEB-31, Q-DEB-22). The replay runs with the owner

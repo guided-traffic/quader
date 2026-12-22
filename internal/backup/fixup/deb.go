@@ -23,6 +23,10 @@ func init() {
 		Name: "deb-index", Order: OrderFormats,
 		Apply: func(ctx context.Context, tx meta.Tx, _ Env) error { return deb.EnqueueFullBuilds(ctx, tx) },
 	})
+	Register(Fixup{
+		Name: "deb-index-holds", Order: OrderIndexHolds,
+		Apply: func(ctx context.Context, tx meta.Tx, _ Env) error { return deb.HoldPendingIndexes(ctx, tx) },
+	})
 	RegisterPurger(CachePurger{
 		Name: "deb",
 		Purge: func(ctx context.Context, db meta.Runner, env Env) error {

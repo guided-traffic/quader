@@ -355,6 +355,36 @@ func (q *Queries) ApkIndexedRepositories(ctx context.Context) ([]int64, error) {
 	return items, nil
 }
 
+const apkPendingDirs = `-- name: ApkPendingDirs :many
+SELECT repo_id, dir FROM apk_index_dirs WHERE generation > 0 AND change_seq > built_seq ORDER BY repo_id, dir
+`
+
+type ApkPendingDirsRow struct {
+	RepoID int64
+	Dir    string
+}
+
+// The published directories with changes no build has published, for the fix-up of a restore, which withholds them (Q-ARCH-1535).
+func (q *Queries) ApkPendingDirs(ctx context.Context) ([]ApkPendingDirsRow, error) {
+	rows, err := q.db.Query(ctx, apkPendingDirs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ApkPendingDirsRow{}
+	for rows.Next() {
+		var i ApkPendingDirsRow
+		if err := rows.Scan(&i.RepoID, &i.Dir); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const apkRaiseAllDirs = `-- name: ApkRaiseAllDirs :execrows
 UPDATE apk_index_dirs SET change_seq = change_seq + 1, dirty_since = COALESCE(dirty_since, now()) WHERE repo_id = $1::bigint
 `

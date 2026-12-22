@@ -31,11 +31,13 @@ type history struct{ name, before, after, want string }
 // is back, also where the backup held it in the trash, a file is listed in the suites it was given last, and what the backup holds inside
 // the replay margin is not repeated (Q-DEB-302, Q-DEB-303, Q-ARCH-1524). Between the replay and the builds it queued, the index files of a
 // suite that lost a file answer 503 in both repositories, those of a suite that lost none are served, and no index ever names a file
-// that is not served (Q-ARCH-1534). The restore point is a copy of the installation's database, the command the binary, the view a
-// replica's on the copy. One installation, 13 packages of a few hundred bytes.
+// that is not served (Q-ARCH-1534). The same holds for a file deleted before the restore point whose build was still outstanding
+// there, in the repository or only in the virtual one above it (Q-ARCH-1535). The restore point is a copy of the installation's database,
+// the command the binary, the view a replica's on the copy. One installation, 17 packages of a few hundred bytes.
 func TestR_DEB_032_APostRestoreListsEveryPackageFileAsTheSourceDid(t *testing.T) {
 	e := newEnvOpts(t, envOpts{env: []string{"QUADER_BACKUP_REVOCATION_JOURNAL_SHIP_INTERVAL=1s", "QUADER_JOBS_POLL_INTERVAL=200ms"}, seed: func(e *env) {
-		e.st.Repository(repoAbove, "virtual", "deb", `{"deb":{"suites":["stable","testing","untouched"],"components":["main"],"architectures":["amd64"]}}`)
+		e.st.Repository(repoAbove, "virtual", "deb", `{"deb":{"suites":["stable","testing","untouched","late","behind"],"components":["main"],"architectures":["amd64"]}}`)
+		e.st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id) SELECT v.id, 0, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, repoAbove, repo)
 		e.st.Policy("above-readers", []string{"read"}, []string{repoAbove}, e.alice)
 	}})
 	packages := []history{
@@ -48,23 +50,32 @@ func TestR_DEB_032_APostRestoreListsEveryPackageFileAsTheSourceDid(t *testing.T)
 		{"suite-by-upload", "P1:stable", "P1:testing", "stable=1 testing=1"},
 		{"listed-after-the-trash", "P1:stable,testing D1", "R K1:stable", "stable=1"},
 		{"before-the-backup", "P1:testing D1 R K1:stable", "", "stable=1"},
-		{"untouched", "P1:untouched", "", "untouched=1 untouched=2"},
+		{"untouched", "P1:untouched P2:untouched", "", "untouched=1 untouched=2"},
+		{"late", "P1:late P2:late", "", "late=1"},
+		{"behind", "P1:behind P2:behind", "", "behind=1"},
 	}
 	want := make([]string, len(packages))
 	for i, p := range packages {
 		want[i] = strings.TrimSpace(p.name + ": " + p.want)
 		e.history(p.name, p.before)
 	}
-	// The virtual repository gets its member once the member's indexes are built: its first build, which the next upload queues, merges
-	// every suite. A later build of the member would reach it after deb.virtual_index_interval; the restore does not wait for that.
-	e.keyOf(repoAbove)
+	// The virtual repository gets its key once the member's indexes are built: the build the key queues merges every suite. A later build of
+	// the member reaches it after deb.virtual_index_interval.
 	e.wait("the indexes of "+repo, func() bool { return e.unbuilt(repo) == 0 })
-	e.st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id) SELECT v.id, 0, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, repoAbove, repo)
-	e.history("untouched", "P2:untouched")
-	e.wait("the indexes of "+repo+" and "+repoAbove, func() bool {
-		return e.unbuilt(repo) == 0 && e.st.Number(`SELECT count(*) FROM deb_suites s JOIN repositories r ON r.id = s.repo_id WHERE r.key = $1 AND s.generation > 0`, repoAbove) == 3
+	e.keyOf(repoAbove)
+	e.wait("the merge in "+repoAbove, func() bool {
+		return e.st.Number(`SELECT count(*) FROM deb_suites s JOIN repositories r ON r.id = s.repo_id WHERE r.key = $1 AND s.inputs -> 'members' ? $2`, repoAbove, repo) == 5
 	})
+	// Two files are deleted just before the restore point: no build ran since one, and only the virtual repository's is outstanding for the
+	// other.
+	releaseAbove := e.st.HoldBuilds(repoAbove)
+	e.history("behind", "D2")
+	e.wait("the indexes of "+repo, func() bool { return e.unbuilt(repo) == 0 })
+	releaseLocal := e.st.HoldBuilds(repo)
+	e.history("late", "D2")
 	database, at := e.st.RestorePoint(t)
+	releaseAbove()
+	releaseLocal()
 	for _, p := range packages {
 		e.history(p.name, p.after)
 	}
@@ -80,8 +91,12 @@ func TestR_DEB_032_APostRestoreListsEveryPackageFileAsTheSourceDid(t *testing.T)
 	// A replica that runs no job shows the window before the builds.
 	onCopy := []string{"QUADER_DATABASE_NAME=" + database, "QUADER_JOBS_POLL_INTERVAL=200ms", "QUADER_DEB_INDEX_DELAY=1s"}
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "web-restored", Role: "web", Env: onCopy})
+	due := map[string]int{"stable": 503, "testing": 503, "untouched": 200, "late": 503, "behind": 200}
 	for _, rp := range []string{repo, repoAbove} {
-		for suite, status := range map[string]int{"stable": 503, "testing": 503, "untouched": 200} {
+		if rp == repoAbove {
+			due["behind"] = 503
+		}
+		for suite, status := range due {
 			a := e.st.Do(e.r, "GET", "/api/deb/"+project+"/"+rp+"/dists/"+suite+"/InRelease", e.tokA, nil)
 			if a.Status != status || (status == 503) != (a.Header.Get("Retry-After") != "") {
 				t.Errorf("before the builds InRelease of %s in %s answers %d (Retry-After %q), want %d\n%s", suite, rp, a.Status, a.Header.Get("Retry-After"), status, out)
@@ -165,7 +180,7 @@ func (e *env) shown(key string, packages []history) []string {
 	e.t.Helper()
 	base := "/api/deb/" + project + "/" + key + "/"
 	lines, listed := map[string][]string{}, map[string]bool{}
-	for _, suite := range []string{"stable", "testing", "untouched"} {
+	for _, suite := range []string{"stable", "testing", "untouched", "late", "behind"} {
 		rel := e.st.Do(e.r, "GET", base+"dists/"+suite+"/Release", e.tokA, nil)
 		if rel.Status != 200 {
 			continue

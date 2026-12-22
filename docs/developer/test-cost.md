@@ -4618,6 +4618,17 @@ on the development machine (`darwin/arm64`, beside other sessions' runs at a loa
 What the clients do on the 503 (Q-RPM-203, Q-APK-79) was run once by hand and is no test. No e2e leg and no client image. With 25 formats
 nothing grows by itself: the check is tested once, and a new format that builds its index in a job adds a restore to a case of its own.
 
+**INDEX-WAIT-2** (2026-12-22) adds no restore: the three restores of the areas also hold a package deleted just before the restore point
+(architecture.md Q-ARCH-1535). Two or three runs each, beside a render pass and other sessions' runs [V]:
+
+| Tier | What it adds | Run time of the whole test | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `rpmvirtual` | two roots, one with only the virtual repository's build outstanding | 29.9, 24.7 and 20.8 s, before 20.2 s | four packages of a few hundred bytes | its shard: about 3 s [I] |
+| Integration, `apkvirtual` | one directory | 13.5 and 13.9 s, before 19.2 s under a higher load | two packages of about 600 bytes | its shard: under 1 s [I] |
+| Integration, `deblocal` | two suites, one as RPM's | 13.5 and 11.3 s, before 14.7 s | four packages of a few hundred bytes | its shard: about 1 s [I] |
+| Unit, `rpm`, `archtest`, web | a case each in tests that stand | under 0.1 s | none | none measurable |
+| Render, `repository-settings-deb-virtual` | the state `index`, six pictures, in English and in German | about 2 s [I] | none | its part of `ui-layout`: about 4 s [I] |
+
 ## 159. What a key per set of client images adds (CLIENT-KEYS, 2026-12-22)
 
 A set's key takes the set's own rows, and a leg builds a set the cache has lost (architecture.md Q-ARCH-1528, Q-ARCH-1529). Measured on

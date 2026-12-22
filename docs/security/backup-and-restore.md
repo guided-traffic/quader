@@ -212,7 +212,8 @@ a missing member, an oversized value or a digest that is not the expected shape 
   ([H-4709](../spec/formats/debian.md#h-4709--a-forged-journal-entry-can-list-a-stored-package-file-in-another-suite)); it adds no byte.
 - **No index names a file the replay took out** ([Q-ARCH-1534](../spec/architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index)). The
   Debian suite, RPM root or Alpine directory a file left answers 503 until its next build published, here and in every virtual repository
-  above. A forged deletion therefore also costs that index until the build; without a usable signing key, until an administrator acts.
+  above. So does one whose build was outstanding in the backup, which no journal entry says
+  ([Q-ARCH-1535](../spec/architecture.md#q-arch-1535--a-restore-also-withholds-every-index-whose-build-was-outstanding-in-the-backup)). A forged deletion therefore also costs that index until the build; without a usable signing key, until an administrator acts.
 - **The item store withholds into the trash can** ([journal.go](../../internal/items/journal.go),
   [Q-STOR-792](../spec/storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)).
   An `artifact.deleted` entry, an overwrite's and each part of a move's `artifact.moved`

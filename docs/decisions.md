@@ -17544,10 +17544,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-443 questions on [spec/architecture.md](spec/architecture.md).
+444 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 443 questions</summary>
+<summary>Q-ARCH: 444 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17994,6 +17994,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1532](spec/architecture.md#q-arch-1532--the-entry-of-a-removal-names-its-cascade-and-a-sweep-asks-for-one) | The entry of a removal names its cascade, and a sweep asks for one | Decided by the development agent on 2026-12-22 | (a) The cascade's files stand in the entry of the removal it follows; a system removal is journaled when the format asks | [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
 | [Q-ARCH-1533](spec/architecture.md#q-arch-1533--the-journal-names-what-a-push-was-about-and-the-replay-asks-the-format-for-the-rest) | The journal names what a push was about, and the replay asks the format for the rest | Decided by the development agent on 2026-12-22 | (a) An optional interface: which stored files the journal names, what a pointer points at, and what a file names | [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
 | [Q-ARCH-1534](spec/architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index) | One table of withheld indexes serves every format that builds an index | Decided by the development agent on 2026-12-22 | (a) One table with a row per withheld unit, written by the frame every index build uses, deleted by the publication of the build that read it | [ADR-172](#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote) |
+| [Q-ARCH-1535](spec/architecture.md#q-arch-1535--a-restore-also-withholds-every-index-whose-build-was-outstanding-in-the-backup) | A restore also withholds every index whose build was outstanding in the backup | Decided by the development agent on 2026-12-22 | (a) A fix-up withholds the units whose rows say so: a local one with `change_seq` above `built_seq`, a virtual one whose recorded merge names a generation a local member no longer publishes | — |
 
 </details>
 
@@ -22387,10 +22388,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-98 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+99 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 98 questions</summary>
+<summary>Q-RPM: 99 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22492,6 +22493,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-201](spec/formats/rpm.md#q-rpm-201--an-offline-remote-serves-the-names-of-the-package-files-it-holds) | An offline remote serves the names of the package files it holds | Decided by the development agent on 2026-12-21 (package OFFLINE-NAMES) | (a) A live package file of the name below a root of `rpm.paths` serves the name | — |
 | [Q-RPM-202](spec/formats/rpm.md#q-rpm-202--an-offline-remotes-miss-is-no-answer-of-its-upstream) | An offline remote's miss is no answer of its upstream | Decided by the development agent on 2026-12-21 (package OFFLINE-NAMES) | (a) Only an upstream's own `404` or `410` records a root as absent; an offline miss records nothing | — |
 | [Q-RPM-203](spec/formats/rpm.md#q-rpm-203--metadata-withheld-after-a-restore-answer-503-which-every-client-names-and-none-installs-from) | Metadata withheld after a restore answer 503, which every client names and none installs from | Decided by the development agent on 2026-12-22 | (a) `503` for every file of `repodata/` but the key | — |
+| [Q-RPM-204](spec/formats/rpm.md#q-rpm-204--a-virtuals-root-also-records-the-generations-it-merged) | A virtual's root also records the generations it merged | Decided by the development agent on 2026-12-22 | (a) `rpm_roots.inputs` holds 128 bits of the fingerprint and a digest of the local members' generations, which one statement computes for the build and for the restore | — |
 
 </details>
 

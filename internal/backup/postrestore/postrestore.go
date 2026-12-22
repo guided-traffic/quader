@@ -20,10 +20,13 @@ import (
 )
 
 // pitrOrders are the orders of the registered fix-ups a platform restore needs (R-HA-025 step 4): the jobs that were running
-// go back to the queue, the keyspace and the incarnation are new, and the revision columns carry the offset of R-BAK-022. The
-// storage recount and the mirror state belong to the restore of a backup, whose database comes from a snapshot rather than
-// from the live database; a PITR keeps its own usage counters and mirror rows.
-func pitrOrders() []int { return []int{fixup.OrderJobs, fixup.OrderSystemState, fixup.OrderRevisions} }
+// go back to the queue, the keyspace and the incarnation are new, the revision columns carry the offset of R-BAK-022, and an index
+// whose build was outstanding is withheld until that build (Q-ARCH-1535). The storage recount and the mirror state belong to the
+// restore of a backup, whose database comes from a snapshot rather than from the live database; a PITR keeps its own usage counters
+// and mirror rows.
+func pitrOrders() []int {
+	return []int{fixup.OrderJobs, fixup.OrderSystemState, fixup.OrderRevisions, fixup.OrderIndexHolds}
+}
 
 // Options configure [New].
 type Options struct {

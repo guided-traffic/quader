@@ -3859,14 +3859,15 @@ keyspace.
    - sets the deletion pause (below), so GC and the orphan sweep delete nothing until an operator
      resumes them;
    - ends every UI session (`quader admin sessions end --all`, R-AUTH-015);
-   - runs two fix-ups of [backup-and-restore.md](backup-and-restore.md) R-BAK-022 in one
+   - runs three fix-ups of [backup-and-restore.md](backup-and-restore.md) R-BAK-022 in one
      transaction: a new random `system_state.keyspace_id`, so that no replica reads a lock,
      negative-cache entry or counter written after *t* (R-HA-057, rule 7), and the offset of 2^32
      on every column registered with `meta.RegisterRevisionColumn` (`packages.rev_seq`,
      `repositories.config_version`, `cluster_epoch.epoch` and the others R-BAK-022 lists). A PITR
      brings back the old keyspace ID and the old revision counters exactly as a backup restore
      does. A Valkey flush instead would leave the revision counters uncovered: a client holding an
-     `ETag` from after *t* would get `304` for different content, and an `If-Match` would match it;
+     `ETag` from after *t* would get `304` for different content, and an `If-Match` would match it. The third withholds every package
+     index whose build was outstanding at *t* until it has run ([Q-ARCH-1535](architecture.md#q-arch-1535--a-restore-also-withholds-every-index-whose-build-was-outstanding-in-the-backup));
    - writes the new incarnation of those fix-ups into every connection's marker (`_connection`, storage.md R-STOR-051), so a
      replica of the database before *t* that is still running writes and deletes nothing and one started later is refused
      ([backup-and-restore.md](backup-and-restore.md) Q-BAK-133, Q-BAK-134, Q-BAK-137);

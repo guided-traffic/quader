@@ -9,3 +9,6 @@ func raiser(replay bool) indexjob.Raiser[int64] {
 
 // Removed names the units a removed file left.
 func Removed(units []string) { raiser(true).Left(units) }
+
+// HoldPendingIndexes withholds the units a restore finds without their build.
+func HoldPendingIndexes(units []string) { indexjob.HoldPending(units) }

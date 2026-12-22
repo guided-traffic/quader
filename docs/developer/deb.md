@@ -583,6 +583,8 @@ dispatcher's and the decision point's unit tests; APT reads a virtual repository
   leaves is withheld, and so is the same suite of every virtual repository above, whose sequence `DebRaiseVirtualSuites` raises
   ([index-builds.md](index-builds.md#after-a-restore-the-withheld-index)). The raise queues `deb-index` in the entry's transaction. A virtual
   build refuses a member that waits (`member_withheld`), and the member's build queues it again without the interval (Q-ARCH-1526).
+  A suite whose build was outstanding in the backup is withheld by `HoldPendingIndexes` (Q-ARCH-1535): `DebPendingSuites` finds a virtual's
+  by the member generations in `inputs`.
 - **Signing keys** ([repokeys/journal.go](../../internal/repokeys/journal.go)): `repository.signing_key.promoted` and `.retired` withhold
   keys and never erase them; the table of cases is in [security/repository-signing-keys.md](../security/repository-signing-keys.md#the-withheld-state-and-the-replay-of-a-restore).
 - **Upstream keys**: the `debUpstreamKeysRemoved` part of `repository.narrowed` is step 8 of [journal_replay.go](../../internal/repository/journal_replay.go).

@@ -2,8 +2,8 @@
 -- a job builds. internal/formatdata/indexjob runs them; the item lookup of a download reads the table in its own statement (live_item).
 
 -- name: IndexHoldPut :exec
--- Withholds units of repositories until a build that read this row has published: the replay of a restore took a file out that the
--- published index names. A unit withheld before gets a new token, so a build that read the earlier row does not lift it.
+-- Withholds units of repositories until a build that read this row has published: the replay of a restore, or a deletion no build had
+-- followed when the backup was taken, took a file out that the published index names. A unit withheld before gets a new token, so a build that read the earlier row does not lift it.
 INSERT INTO index_holds (repo_id, unit)
 SELECT r.id, u.unit
   FROM unnest(sqlc.arg(repo_ids)::bigint[]) AS r(id) CROSS JOIN unnest(sqlc.arg(units)::text[]) AS u(unit)

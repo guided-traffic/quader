@@ -6657,7 +6657,8 @@ with its screen R-UI-291, and the shared metrics ([wire_index.go](../../internal
 [indexjob_test.go](../../internal/formatdata/indexjob/indexjob_test.go) (unit, milliseconds); Debian's build cases of the integration areas
 `deblocal` and `debvirtual`, unchanged, on the frame; Alpine's of `apklocal`; RPM's of `rpmlocal`. Debian's builds of R-DEB-010, R-DEB-012 and R-DEB-014 are what it generalizes.
 Built (2026-12-22, package INDEX-WAIT): the withheld index after a restore ([architecture.md](architecture.md) Q-ARCH-1534), for Debian, RPM
-and Alpine; `TestR_REPO_081_AWithheldIndexAnswers503AndSaysWhy`, `TestR_REPO_081_AFormatThatBuildsAnIndexWithholdsIt` (unit).
+and Alpine; `TestR_REPO_081_AWithheldIndexAnswers503AndSaysWhy`, `TestR_REPO_081_AFormatThatBuildsAnIndexWithholdsIt` (unit). Built (2026-12-22, package INDEX-WAIT-2): the same for a unit whose build was
+outstanding in the backup (Q-ARCH-1535).
 
 ```mermaid
 flowchart LR
@@ -6687,7 +6688,8 @@ flowchart LR
     of its own ([formats/rpm.md](formats/rpm.md) Q-RPM-47).
   - **The withheld index after a restore** ([Q-ARCH-1534](architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index)): where a restore's replay
     took a file out, the unit's index answers `503` with `Retry-After` until its next build published, in the repository and in every
-    virtual one above it. No index names a file the replay took out.
+    virtual one above it. A unit whose build was outstanding in the backup is withheld the same way
+    ([Q-ARCH-1535](architecture.md#q-arch-1535--a-restore-also-withholds-every-index-whose-build-was-outstanding-in-the-backup)). No index names a file the restored repository does not serve.
   - **The index state** of R-API-090 and its screen R-UI-291, and the metrics `quader_index_delay_seconds{format,class}`,
     `quader_index_build_seconds{format,class}` and `quader_index_builds_total{format,class,outcome}`, which replace Debian's
     `quader_deb_index_*` ([Q-REPO-646](#q-repo-646--the-shared-index-metrics-keep-the-class-beside-the-format)).

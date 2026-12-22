@@ -1,6 +1,7 @@
 package rpm
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
@@ -20,6 +21,7 @@ func TestR_RPM_021_AReindexOfAVirtualRepositoryMergesItsRootsAgain(t *testing.T)
 	}
 
 	const fp = "inputs-1"
+	long := strings.Repeat("f", inputsPart)
 	built := q.RpmRootRow{Root: "el10/BaseOS/x86_64/os", ChangeSeq: 4, BuiltSeq: 4, Generation: 3, Inputs: fp}
 	reindex, automatic := indexjob.Args{Reindex: true}.Normalized(), indexjob.Args{}.Normalized()
 	for _, c := range []struct {
@@ -32,6 +34,7 @@ func TestR_RPM_021_AReindexOfAVirtualRepositoryMergesItsRootsAgain(t *testing.T)
 		{"an automatic build of unchanged inputs", built, fp, automatic, true},
 		{"a reindex of unchanged inputs", built, fp, reindex, false},
 		{"an automatic build of changed inputs", built, "inputs-2", automatic, false},
+		{"an automatic build whose members' generations were recorded before a member published", q.RpmRootRow{Root: built.Root, ChangeSeq: 4, BuiltSeq: 4, Generation: 3, Inputs: long + "earlier"}, long + "later", automatic, true},
 		{"an automatic build of a root marked since", q.RpmRootRow{Root: built.Root, ChangeSeq: 5, BuiltSeq: 4, Generation: 3, Inputs: fp}, fp, automatic, false},
 		{"the first build", q.RpmRootRow{Root: built.Root, Inputs: fp}, fp, automatic, false},
 	} {

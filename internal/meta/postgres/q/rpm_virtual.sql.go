@@ -61,6 +61,51 @@ func (q *Queries) RpmMarkRoot(ctx context.Context, arg RpmMarkRootParams) (int64
 	return change_seq, err
 }
 
+const rpmMemberGenerations = `-- name: RpmMemberGenerations :many
+WITH RECURSIVE below(virtual_id, member_id) AS (
+    SELECT vm.virtual_id, vm.member_id
+      FROM virtual_members vm JOIN repositories v ON v.id = vm.virtual_id
+     WHERE v.format = 'rpm' AND ($1::bigint = 0 OR vm.virtual_id = $1::bigint)
+  UNION
+    SELECT b.virtual_id, vm.member_id FROM below b JOIN virtual_members vm ON vm.virtual_id = b.member_id
+)
+SELECT b.virtual_id::bigint AS virtual_id, s.root,
+       md5(string_agg(s.repo_id::text || ':' || s.generation::text, ',' ORDER BY s.repo_id))::text AS members
+  FROM below b
+  JOIN repositories l ON l.id = b.member_id AND l.class = 'local'
+  JOIN rpm_roots s ON s.repo_id = l.id AND s.generation > 0 AND s.retired_at IS NULL
+ GROUP BY b.virtual_id, s.root
+ ORDER BY b.virtual_id, s.root
+`
+
+type RpmMemberGenerationsRow struct {
+	VirtualID int64
+	Root      string
+	Members   string
+}
+
+// What a virtual repository's merge of each root reads of its local members, direct and nested: a digest of the members that publish the
+// root and their generations. A build records it with its inputs, and a restore compares it (Q-RPM-204); virtual_id 0 is every virtual.
+func (q *Queries) RpmMemberGenerations(ctx context.Context, virtualID int64) ([]RpmMemberGenerationsRow, error) {
+	rows, err := q.db.Query(ctx, rpmMemberGenerations, virtualID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RpmMemberGenerationsRow{}
+	for rows.Next() {
+		var i RpmMemberGenerationsRow
+		if err := rows.Scan(&i.VirtualID, &i.Root, &i.Members); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const rpmMembersCacheState = `-- name: RpmMembersCacheState :many
 SELECT i.repo_id, count(*)::bigint AS files, COALESCE(sum(i.id), 0)::text AS id_sum
   FROM items i
@@ -135,6 +180,47 @@ func (q *Queries) RpmMembersCached(ctx context.Context, arg RpmMembersCachedPara
 	for rows.Next() {
 		var i RpmMembersCachedRow
 		if err := rows.Scan(&i.RepoID, &i.Path, &i.BlobSha256); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rpmPendingRoots = `-- name: RpmPendingRoots :many
+SELECT s.repo_id, s.root, (r.class = 'virtual')::boolean AS merge, s.inputs
+  FROM rpm_roots s JOIN repositories r ON r.id = s.repo_id
+ WHERE s.generation > 0 AND (r.class = 'virtual' OR s.change_seq > s.built_seq)
+ ORDER BY s.repo_id, s.root
+`
+
+type RpmPendingRootsRow struct {
+	RepoID int64
+	Root   string
+	Merge  bool
+	Inputs string
+}
+
+// The published roots a restore checks (Q-ARCH-1535): a local repository's with changes no build has published, and every virtual
+// repository's with the inputs its merge recorded, which the caller compares with RpmMemberGenerations.
+func (q *Queries) RpmPendingRoots(ctx context.Context) ([]RpmPendingRootsRow, error) {
+	rows, err := q.db.Query(ctx, rpmPendingRoots)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RpmPendingRootsRow{}
+	for rows.Next() {
+		var i RpmPendingRootsRow
+		if err := rows.Scan(
+			&i.RepoID,
+			&i.Root,
+			&i.Merge,
+			&i.Inputs,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

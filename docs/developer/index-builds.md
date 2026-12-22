@@ -32,12 +32,14 @@ rendering and the signing.
 
 A restore's replay takes files out of an index the backup still holds. Until the unit's next build published, the index answers 503
 ([Q-ARCH-1534](../spec/architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index)).
+So does a unit whose build was outstanding in the backup ([Q-ARCH-1535](../spec/architecture.md#q-arch-1535--a-restore-also-withholds-every-index-whose-build-was-outstanding-in-the-backup)).
 `index_holds` has a row per withheld unit and is empty in a running installation.
 
 ```mermaid
 flowchart LR
   L["replay: a file leaves a unit"] -->|"Raiser.Left<br/>(Raiser.Replay set)"| T[("index_holds<br/>repo, unit, token, reason")]
   L -->|"RaiseAbove:<br/>virtual repositories above"| T
+  P["fix-up <format>-index-holds:<br/>a build was outstanding"] -->|"HoldPending"| T
   T -->|"live_item, kind index_unit"| C["indexhold.Check: 503"]
   T -->|"ReadHolds in the build's snapshot"| B["build"]
   B -->|"Publish: Hold.Lift deletes<br/>the token it read"| T
@@ -62,6 +64,7 @@ flowchart LR
 | [indexjob/raise.go](../../internal/formatdata/indexjob/raise.go) | `Raiser`: a change adds its units in its transaction; the pre-commit step (`meta.StageRepositoryRows`) raises them per repository in id order, enqueues the build and runs the readers of the numbers; rewound with a savepoint |
 | [indexjob/units.go](../../internal/formatdata/indexjob/units.go) | `StateOf` (pending, current, failed), `Wait` (the `waitFor` poll, every 250 ms), `Snapshot` (the build's `REPEATABLE READ`), `MicrosTime`, `ReasonNoSigningKey`, `ReasonMemberWithheld` |
 | [indexjob/hold.go](../../internal/formatdata/indexjob/hold.go) | `Holds` (`IndexHold`, embedded by the data port), `ReadHolds`, `Hold.Lift`, `Failed`: the statements of [index_holds.sql](../../internal/meta/postgres/queries/index_holds.sql) |
+| [indexjob/pending.go](../../internal/formatdata/indexjob/pending.go) | `HoldPending`: a restore's fix-up withholds the units whose build was outstanding and queues it |
 | [formats/indexhold](../../internal/formats/indexhold/indexhold.go) | `Key` (the serve-facts key of a unit) and `Check` (the 503 and its sentence), called from a format's `ServeCheck` |
 | [indexjob/publish.go](../../internal/formatdata/indexjob/publish.go) | `Observer`, `Built`, `Generated`, `Publish` (one transaction per unit; a newer build's commit is `unchanged`; it lifts the unit's hold), `Sleep`, `Reason` |
 | [api/v1/index_state.go](../../internal/api/v1/index_state.go) | `GetIndexState`, `IndexStateService`, `IndexUnitState` with the format's member (`Deb *DebUnitFacts`); `422 not_applicable` for a remote and a format without a service; the wait's end (`indexWaitEnd`) |
@@ -82,7 +85,9 @@ flowchart LR
    each build to an `Observer` made by `app.indexObserver(<format ID>)`.
 2. Withhold its index after a restore: set the raiser's `Replay` from the data port's options, call `Raiser.Left` where the hook of a removal
    raises a unit, embed `indexjob.Holds` in the data port, hand `ReadHolds`' token to `Publish`, treat a held unit as changed, and call
-   `indexhold.Check` from `ServeCheck` with `indexhold.Key` in `ServeFactsKey`. `CheckIndexesWithheld`
+   `indexhold.Check` from `ServeCheck` with `indexhold.Key` in `ServeFactsKey`. Register a fix-up at `fixup.OrderIndexHolds` that hands
+   `indexjob.HoldPending` the units whose build was outstanding: `change_seq` above `built_seq`, and for a stored merge the ones built from
+   an earlier generation of a local member. `CheckIndexesWithheld`
    ([indexholds.go](../../internal/archtest/indexholds.go)) fails a format that raises units and leaves a part out.
 3. Implement `v1.IndexStateService` over the format's unit rows (`State`, `Wait` without a transaction, `MaxWait` from the format's
    `index_wait_max`) and add it to the map `indexStates` returns. The catalog then says `indexState: true` and the screen shows the panel.
@@ -102,6 +107,6 @@ flowchart LR
 | unit | [indexjob_test.go](../../internal/formatdata/indexjob/indexjob_test.go) | the raise's order, its slot per format, its rewind with a savepoint; the unit states | milliseconds, no I/O |
 | unit | [index_state_test.go](../../internal/api/v1/index_state_test.go), [index_state_deb_test.go](../../internal/api/v1/index_state_deb_test.go) | the wait under the handler's bound, a remote and a format without an index, Debian's member releases | under 2 s |
 | unit | [indexhold_test.go](../../internal/formats/indexhold/indexhold_test.go), [indexholds_test.go](../../internal/archtest/indexholds_test.go) | the answer of a withheld index; a format that withholds none | under 0.1 s |
-| integration | [rpmvirtual](../../test/integration/rpmvirtual/replay_test.go), [apkvirtual](../../test/integration/apkvirtual/replay_test.go), [deblocal](../../test/integration/deblocal/replay_test.go) | a restore through the command: no index names a file that is not served | [test-cost.md](test-cost.md) |
+| integration | [rpmvirtual](../../test/integration/rpmvirtual/replay_test.go), [apkvirtual](../../test/integration/apkvirtual/replay_test.go), [deblocal](../../test/integration/deblocal/replay_test.go) | a restore through the command: no index names a file that is not served, of a file deleted before the restore point too | [test-cost.md](test-cost.md) |
 | integration | [deblocal](../../test/integration/deblocal), [debvirtual](../../test/integration/debvirtual) | Debian's state, wait and metric cases on the shared route and metrics | unchanged |
 | web unit | `repository-index-state.spec.ts` | the panel for Debian and for another format, the reasons, the reread, the rebuild and where it is offered | about 0.4 s |

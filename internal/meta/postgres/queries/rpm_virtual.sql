@@ -95,3 +95,29 @@ SELECT i.repo_id, i.path::text AS path, i.blob_sha256
   FROM items i
  WHERE i.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND i.trashed_at IS NULL AND i.kind = 'file'
    AND starts_with(i.path, sqlc.arg(prefix)::text) AND right(i.path, 4) = '.rpm';
+
+-- name: RpmMemberGenerations :many
+-- What a virtual repository's merge of each root reads of its local members, direct and nested: a digest of the members that publish the
+-- root and their generations. A build records it with its inputs, and a restore compares it (Q-RPM-204); virtual_id 0 is every virtual.
+WITH RECURSIVE below(virtual_id, member_id) AS (
+    SELECT vm.virtual_id, vm.member_id
+      FROM virtual_members vm JOIN repositories v ON v.id = vm.virtual_id
+     WHERE v.format = 'rpm' AND (sqlc.arg(virtual_id)::bigint = 0 OR vm.virtual_id = sqlc.arg(virtual_id)::bigint)
+  UNION
+    SELECT b.virtual_id, vm.member_id FROM below b JOIN virtual_members vm ON vm.virtual_id = b.member_id
+)
+SELECT b.virtual_id::bigint AS virtual_id, s.root,
+       md5(string_agg(s.repo_id::text || ':' || s.generation::text, ',' ORDER BY s.repo_id))::text AS members
+  FROM below b
+  JOIN repositories l ON l.id = b.member_id AND l.class = 'local'
+  JOIN rpm_roots s ON s.repo_id = l.id AND s.generation > 0 AND s.retired_at IS NULL
+ GROUP BY b.virtual_id, s.root
+ ORDER BY b.virtual_id, s.root;
+
+-- name: RpmPendingRoots :many
+-- The published roots a restore checks (Q-ARCH-1535): a local repository's with changes no build has published, and every virtual
+-- repository's with the inputs its merge recorded, which the caller compares with RpmMemberGenerations.
+SELECT s.repo_id, s.root, (r.class = 'virtual')::boolean AS merge, s.inputs
+  FROM rpm_roots s JOIN repositories r ON r.id = s.repo_id
+ WHERE s.generation > 0 AND (r.class = 'virtual' OR s.change_seq > s.built_seq)
+ ORDER BY s.repo_id, s.root;

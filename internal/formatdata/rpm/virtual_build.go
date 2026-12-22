@@ -117,6 +117,15 @@ func (x *Indexer) buildVirtual(ctx context.Context, repo buildRepo, args indexjo
 	if err != nil || !ok {
 		return err
 	}
+	// The generations are read before the members' metadata: a member that publishes meanwhile is recorded as older than what was merged,
+	// which withholds a root too many after a restore and never one too few (Q-RPM-204).
+	var members map[int64]map[string]string
+	if err := x.Store.run(ctx, nil, func(qs *q.Queries) (err error) {
+		members, err = memberGenerations(ctx, qs, repo.ref.ID)
+		return err
+	}); err != nil {
+		return err
+	}
 	published, wanted, err := x.virtualRoots(ctx, vr)
 	if err != nil {
 		return err
@@ -156,7 +165,7 @@ func (x *Indexer) buildVirtual(ctx context.Context, repo buildRepo, args indexjo
 		return cmpOr(first, err)
 	}
 	vb := &virtualBuild{
-		x: x, vr: vr, published: published, allowed: map[string]map[string]bool{}, ups: map[int64]discover.Upstream{},
+		x: x, vr: vr, published: published, members: members[repo.ref.ID], allowed: map[string]map[string]bool{}, ups: map[int64]discover.Upstream{},
 		base: vr.Fingerprint + "|claims:" + claims + "|keys:" + fmt.Sprint(fingerprints(keys)),
 	}
 	for _, d := range todo {
@@ -219,7 +228,9 @@ type virtualBuild struct {
 	x         *Indexer
 	vr        VirtualRepo
 	published map[int64][]string
-	base      string
+	// members is, per root, the digest of the generations its local members published before the build read them.
+	members map[string]string
+	base    string
 	// allowed caches the members that may serve a name (VirtualRepos.Allowed); ups the remote members' background upstreams.
 	allowed map[string]map[string]bool
 	ups     map[int64]discover.Upstream
@@ -264,13 +275,20 @@ func (vb *virtualBuild) root(ctx context.Context, repo buildRepo, d q.RpmDueRoot
 }
 
 // inputsUnchanged reports whether a virtual root's build only records its check (Q-RPM-68): it has a generation, nothing changed since
-// it and the fingerprint fp of what the merge would read is the one recorded with it. A full build (a restore's fix-up, a reindex,
+// it and the fingerprint of what the merge would read is the one recorded with it. A full build (a restore's fix-up, a reindex,
 // R-REPO-016) merges and publishes again whatever its inputs are.
-func inputsUnchanged(row q.RpmRootRow, fp string, full bool) bool {
-	return !full && row.Generation > 0 && row.Inputs == fp && row.ChangeSeq <= row.BuiltSeq
+func inputsUnchanged(row q.RpmRootRow, inputs string, full bool) bool {
+	return !full && row.Generation > 0 && mergedFingerprint(row.Inputs) == mergedFingerprint(inputs) && row.ChangeSeq <= row.BuiltSeq
 }
 
-// inputs reads each member's repomd.xml of a root, in the members' order, and the fingerprint of what the merge would read.
+// inputsPart is the length of each half of rpm_roots.inputs (Q-RPM-204): 128 bits of the fingerprint of what the merge read, in hexadecimal,
+// then the digest of the local members' generations (memberGenerations), empty when no local member publishes the root.
+const inputsPart = 32
+
+func mergedFingerprint(inputs string) string { return inputs[:min(len(inputs), inputsPart)] }
+func mergedMembers(inputs string) string     { return inputs[min(len(inputs), inputsPart):] }
+
+// inputs reads each member's repomd.xml of a root, in the members' order, and what the merge would read as rpm_roots.inputs records it.
 func (vb *virtualBuild) inputs(ctx context.Context, root string) ([]memberInput, string, error) {
 	h := sha256.New()
 	h.Write([]byte(vb.base))
@@ -291,7 +309,7 @@ func (vb *virtualBuild) inputs(ctx context.Context, root string) ([]memberInput,
 		fmt.Fprintf(h, "|%s:%x", m.Name, sum)
 		out = append(out, memberInput{m: m, index: i, md: parsed, up: up})
 	}
-	return out, hex.EncodeToString(h.Sum(nil)), nil
+	return out, mergedFingerprint(hex.EncodeToString(h.Sum(nil))) + vb.members[root], nil
 }
 
 // repoMD reads a member's repomd.xml of a root: a local member's published one, a remote member's snapshot of a root of rpm.paths. ok is

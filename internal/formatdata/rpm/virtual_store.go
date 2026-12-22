@@ -133,3 +133,20 @@ func (s *Store) recordInputs(ctx context.Context, tx meta.Tx, repoID int64, root
 		return qs.RpmRecordInputs(ctx, q.RpmRecordInputsParams{Inputs: inputs, RepoID: repoID, Root: root})
 	})
 }
+
+// memberGenerations are, per virtual repository and root, the digest of the generations its local members publish (RpmMemberGenerations);
+// virtual 0 asks for every virtual repository. A root no local member publishes has none.
+func memberGenerations(ctx context.Context, qs *q.Queries, virtual int64) (map[int64]map[string]string, error) {
+	rs, err := qs.RpmMemberGenerations(ctx, virtual)
+	if err != nil {
+		return nil, err
+	}
+	out := map[int64]map[string]string{}
+	for _, r := range rs {
+		if out[r.VirtualID] == nil {
+			out[r.VirtualID] = map[string]string{}
+		}
+		out[r.VirtualID][r.Root] = r.Members
+	}
+	return out, nil
+}

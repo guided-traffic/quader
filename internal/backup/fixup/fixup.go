@@ -109,6 +109,9 @@ const (
 	OrderStorageUsage = 400
 	OrderMirrorState  = 500
 	OrderFormats      = 600
+	// OrderIndexHolds withholds the indexes whose build was outstanding (Q-ARCH-1535): after OrderJobs, whose reset decides which builds
+	// wait, and after OrderFormats, whose full build a build queued here would otherwise stand in for.
+	OrderIndexHolds = 700
 )
 
 // CachePurger empties the remote-repository caches of one format (R-BAK-008).

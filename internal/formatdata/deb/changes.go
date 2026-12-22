@@ -60,16 +60,37 @@ func (g *group) raiser() indexjob.Raiser[rows.SuiteSeq] {
 			}
 			return raise(ctx, qs, repoID, suites)
 		},
-		Enqueue: g.enqueueDefault,
-		Replay:  g.o.Replay,
-		RaiseAbove: func(ctx context.Context, tx meta.Tx, virtuals []int64, suites []string) error {
-			qs, err := txQueries(tx)
-			if err != nil {
-				return err
-			}
-			return qs.DebRaiseVirtualSuites(ctx, q.DebRaiseVirtualSuitesParams{RepoIds: virtuals, Suites: suites})
-		},
+		Enqueue:    g.enqueueDefault,
+		Replay:     g.o.Replay,
+		RaiseAbove: raiseVirtuals,
 	}
+}
+
+// raiseVirtuals raises change_seq of the suites virtual repositories have, whose merged index a restore withholds (indexjob.Raiser.RaiseAbove).
+func raiseVirtuals(ctx context.Context, tx meta.Tx, virtuals []int64, suites []string) error {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	return qs.DebRaiseVirtualSuites(ctx, q.DebRaiseVirtualSuitesParams{RepoIds: virtuals, Suites: suites})
+}
+
+// HoldPendingIndexes withholds, in tx, the index of every suite whose build was outstanding in the database a restore brought back, a
+// virtual repository's merge of an earlier index of a member included, and enqueues the builds (indexjob.HoldPending, Q-ARCH-1535).
+func HoldPendingIndexes(ctx context.Context, tx meta.Tx) error {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	rs, err := qs.DebPendingSuites(ctx)
+	if err != nil {
+		return err
+	}
+	pending := make([]indexjob.PendingUnit, len(rs))
+	for i, r := range rs {
+		pending[i] = indexjob.PendingUnit{RepoID: r.RepoID, Unit: r.Suite, Merge: r.Merge}
+	}
+	return indexjob.HoldPending(ctx, tx, indexKind, pending, raiseVirtuals)
 }
 
 // afterRaise runs in the pre-commit step after the raise of a repository's suites, with the numbers of the suites it raised.

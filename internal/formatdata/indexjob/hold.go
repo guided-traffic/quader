@@ -10,7 +10,7 @@ import (
 )
 
 // The withheld indexes (Q-ARCH-1534; internal/meta/postgres/queries/index_holds.sql, migration 00343). A restore's replay writes a hold
-// for each unit a file left ([Raiser.Left]); the item lookup of a download reads it (indexhold.Key); the build that publishes the
+// for each unit a file left ([Raiser.Left]), its fix-up one for each unit whose build was outstanding ([HoldPending]); the item lookup of a download reads it (indexhold.Key); the build that publishes the
 // unit deletes the one it read in its snapshot ([ReadHolds], [Publish]). Nothing else writes the table.
 
 // A backup of a repository whose index is withheld brings the hold back with the index.

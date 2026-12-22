@@ -37,13 +37,7 @@ type rootSeq struct{ change, built int64 }
 func (s *Store) raiser() indexjob.Raiser[rootSeq] {
 	return indexjob.Raiser[rootSeq]{
 		Slot: "rpm", Replay: s.o.Replay,
-		RaiseAbove: func(ctx context.Context, tx meta.Tx, virtuals []int64, roots []string) error {
-			qs, err := txQueries(tx)
-			if err != nil {
-				return err
-			}
-			return qs.RpmRaiseVirtualRoots(ctx, q.RpmRaiseVirtualRootsParams{RepoIds: virtuals, Roots: roots})
-		},
+		RaiseAbove: raiseVirtuals,
 		Raise: func(ctx context.Context, tx meta.Tx, repoID int64, roots []string) (map[string]rootSeq, error) {
 			qs, err := txQueries(tx)
 			if err != nil {
@@ -67,6 +61,41 @@ func (s *Store) raiser() indexjob.Raiser[rootSeq] {
 			return indexjob.Enqueue(ctx, tx, s.o.Jobs, IndexJobKind, repoID, delay)
 		},
 	}
+}
+
+// raiseVirtuals raises change_seq of the roots virtual repositories have, whose merged metadata a restore withholds
+// (indexjob.Raiser.RaiseAbove).
+func raiseVirtuals(ctx context.Context, tx meta.Tx, virtuals []int64, roots []string) error {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	return qs.RpmRaiseVirtualRoots(ctx, q.RpmRaiseVirtualRootsParams{RepoIds: virtuals, Roots: roots})
+}
+
+// HoldPendingIndexes withholds, in tx, the metadata of every root whose build was outstanding in the database a restore brought back, a
+// virtual repository's merge of an earlier generation of a member included, and enqueues the builds (indexjob.HoldPending, Q-ARCH-1535).
+func HoldPendingIndexes(ctx context.Context, tx meta.Tx) error {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	rs, err := qs.RpmPendingRoots(ctx)
+	if err != nil {
+		return err
+	}
+	members, err := memberGenerations(ctx, qs, 0)
+	if err != nil {
+		return err
+	}
+	var pending []indexjob.PendingUnit
+	for _, r := range rs {
+		if r.Merge && mergedMembers(r.Inputs) == members[r.RepoID][r.Root] {
+			continue
+		}
+		pending = append(pending, indexjob.PendingUnit{RepoID: r.RepoID, Unit: r.Root, Merge: r.Merge})
+	}
+	return indexjob.HoldPending(ctx, tx, indexKind, pending, raiseVirtuals)
 }
 
 // RootSeq reports the change_seq a root holds at the commit of tx, read in the transaction's pre-commit step: the number an upload
