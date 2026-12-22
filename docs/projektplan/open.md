@@ -12,30 +12,29 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   branches swept.
 - **Chain 76** is released (v0.392.1: ANSIBLE-TOMB, CODES-SYNC, STATUS-422): every job of its run green, the owner's installation checked on
   it, its packages' worktrees and branches swept.
-- **Chain 77** is on main (`a2fb5bca8`) and released (v0.392.2): ANSIBLE-JOURNAL, JOURNAL-NPM, RENDER-CHECKS, STATUS-RULES and POLISH-4
-  (item 4). Left: the end of its run, the installation, the sweep.
-- **Chain 78**: branch `landing-chain78`, worktree `.claude/worktrees/landing78`. Picked: JOURNAL-DEB (after a restore a local Debian
-  repository lists and serves what the source did, and no index names a file that is gone; migration 00342, H-4709 and H-4710 new) and
-  CLIENT-KEYS (the cache key of an e2e set's client images covers that set alone, and a leg builds an image the cache lost). A pin for Hex
-  had rebuilt the images of all 21 sets on 2026-12-22, and eight legs of the nightly run 51018129943 found theirs gone from the cache:
-  terraform, huggingface, ollama, pypi, rubygems, cargo, vsx and hex were not checked that night. Once chain 78 is on main:
-  `gh workflow run performance.yml -f sets=terraform,huggingface,ollama,pypi,rubygems,cargo,vsx,hex`.
-- **In work**, for chain 78 or the one after it:
-  - JOURNAL-OCI (worktree `journal-oci`): OCI's files on the platform's trash journal, measured first (H-4705); the replay's order across
-    an index, its manifests and their layers is proven before anything moves, else the package ends with a recommendation. After it Ollama
-    with the same solution, and NuGet (its order-independent rule, Q-NUGET-112, needs a new decision); with each the decision of H-4704;
-  - INDEX-WAIT (worktree `index-wait`): the index of an RPM and an Alpine repository names no withheld file after a restore (H-4710), as a
-    piece every index-building format shares if the code carries it;
-  - POLISH-5 (worktree `polish-5`): what chain 77's packages left (the button against the tabs of CI identity, the words of a mirror's
-    `*`, a refused field below the fold, two rows of H-4702, `catalogue_not_offered`, a render check for a control that leaves its card).
-  - BASTION-MENU (worktree `bastion-menu`): the top bar of a Bastion's web interface (the owner, 2026-12-22,
-    [decisions.md](decisions.md#2026-12-22--the-bastions-top-bar-a-toggle-for-the-mode-a-list-for-the-language)): the mode is a toggle as
-    in Quader, the language a list, and an address without a language takes the browser's, else the installation's default from Helm
-    (`ui.default_locale`, new), else English.
+- **Chain 77** is released (v0.392.2: ANSIBLE-JOURNAL, JOURNAL-NPM, RENDER-CHECKS, STATUS-RULES, POLISH-4): every job of its run green, its
+  packages' worktrees and branches swept. Its images and charts came with the second attempt of the run "Release Docker & Helm" (item 2).
+- **Chain 78** lands with this commit: JOURNAL-DEB, CLIENT-KEYS, POLISH-5, INDEX-WAIT and BASTION-MENU (item 4). Left: its release, the
+  installation (main installation and Bastion together: the interface version is 33), the sweep. Then the eight sets the nightly run
+  51018129943 did not check: `gh workflow run performance.yml -f sets=terraform,huggingface,ollama,pypi,rubygems,cargo,vsx,hex`.
+- **Chain 79**: branch `landing-chain79`, worktree `.claude/worktrees/landing79`, on chain 78. Picked: JOURNAL-OCI (after a restore a local
+  OCI repository serves every tag, manifest and referrer as the source did; migration 00344, contract version 33; H-644 of GAP-3 ended as
+  a consequence, H-4714 and H-4715 new; its docs commit takes the links to H-644 out of `plans/gaps-plan.md`),
+  INDEX-WAIT-2 (a restore also withholds an index whose build was still pending in the backup, H-4716 ended; every index is built in full;
+  a sentence for the reason `member_withheld`) and PG-INIT (the PostgreSQL of a Compose setup no longer restarts itself when a health check
+  outlives its time: that ended the area `mirror` once in chain 78's gate, green on its rerun; a lost test connection names its cause).
+- **In work**, for chain 79:
+  - JOURNAL-OLLAMA (worktree `journal-ollama`): the same for Ollama, and H-4715 (`/v2/_catalog` lists a name whose images all lie in the
+    trash can);
+  - JOURNAL-NUGET (worktree `journal-nuget`): the same for NuGet; its replay is a function of the set of entries, not of their order
+    (Q-NUGET-112, against a forged entry), which the package keeps or it ends with a recommendation; with the decision of H-4704;
+  - POLISH-6 (worktree `polish-6`): the lander's watcher follows the publishing run too, the list of endpoints as a table where it has the
+    room, three states no render shows, and the uneven line "Files" of a Bastion's packages (item 7).
 - **Item 9** starts only on the owner's word.
-- **Free identifiers:** Q-ARCH from 1536, H from 4720, Q-UI from 2599, Q-BAS from 594, Q-NPM from 136, Q-ANS from 173, Q-DEB from 304, Q-OCI from 360, Q-RPM from 205, Q-APK from 81, ADR from 918,
-  migrations from 00346 (JOURNAL-OCI may take 00343, INDEX-WAIT 00344, BASTION-MENU 00345); unused below those: Q-ARCH-1520, 1521, 1525 and 1527, H-4666, H-4667, H-4668, H-4670, H-4676,
-  H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707, Q-UI-2549, Q-UI-2556 and Q-UI-2561.
+- **Free identifiers:** Q-ARCH from 1543, H from 4727, Q-NUGET from 262, Q-OLL from 80, Q-UI from 2604, Q-BAS from 592, Q-NPM from 136, Q-ANS from 173, Q-DEB from 304,
+  Q-OCI from 361, Q-RPM from 205, Q-APK from 81, ADR from 918, migrations from 00347 (chain 79 takes 00344, JOURNAL-OLLAMA may take 00345, JOURNAL-NUGET 00346); unused below those:
+  Q-ARCH-1520, 1521, 1525 and 1527, H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707, H-4712,
+  H-4713, H-4718, H-4719, Q-UI-2549, Q-UI-2556 and Q-UI-2561.
 
 1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
    chain 57 (v0.374.0) to chain 61 (v0.378.0): Conan whole, CRAN-1 to CRAN-4, OLL-FACTS, DEB-QUAD, HEX-2, RED-59, README-1; SW-14 in
@@ -60,6 +59,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    Chain 74's first run held its release back: a mirror test hung where the pause landed before the read of its second index, and
    `vulnblock` still expected the reasons SETTING-WORDS no longer sends, an area its gate lacked; RED-74's two test commits fixed both
    (v0.391.0), and every gate runs `vulnblock` and the mirror's unit tests as CI runs them.
+   Chain 77's release had no chart for 45 minutes: GitHub's API refused one request of "Release Docker & Helm", the chart's job was
+   skipped, and `hack/lander/watch.sh` follows Test and Release only. A rerun of the failed jobs published it; until the script follows
+   that run too (item 7), the lander watches it with `watch.sh --run <id>`.
 3. **DL-WHY** ([plans/dl-why-plan.md](plans/dl-why-plan.md), ordered by the owner on 2026-12-20: "Es muss möglich sein, am Fehler zu
    erkennen, was das Problem war … wichtige und hilfreiche technische details zu downloads von Remote-Servern in Browser zu erfahren"):
    DL-WHY-1 to DL-WHY-8 landed (chains 62 to 66); DL-WHY-9 (one sentence for a failure in every place, a bound named by a key of a
@@ -88,7 +90,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    H-4704, H-4705 and H-4708 new), RENDER-CHECKS (a German header that keeps a list as cards and a press on what still moves fail a render;
    H-4682 and H-4689 ended, H-4701 new), STATUS-RULES (every refusal of the management API has the status of its kind and names what it
    refuses, a check without exceptions holds it; H-4699 narrowed, H-4702 new) and POLISH-4 (the acts of a Bastion's card stay inside it on
-   a phone, marks and hints stand with a gap, a mirror's example in each format's own names). **Shown to the owner to
+   a phone, marks and hints stand with a gap, a mirror's example in each format's own names). **Chain 78:** JOURNAL-DEB (after a restore a
+   local Debian repository lists and serves what the source did; migration 00342; H-4709 new), INDEX-WAIT (no index of a Debian, RPM or
+   Alpine repository names a file a restore took out, a held index answers 503; migration 00343; H-4716 new), CLIENT-KEYS (the cache key of
+   an e2e set's client images covers that set alone, and a leg builds an image the cache lost; H-4711 new), POLISH-5 (a refused field comes
+   into view, a mirror says whether its format takes patterns, a render check for a card's edge; H-4702 narrowed) and BASTION-MENU (the
+   Bastion's mode is a toggle, its language a list; the browser's language, then the installation's `config.ui.default_locale`, then
+   English: [R-UI-227](../spec/api-and-ui.md#r-ui-227--the-bastions-application-its-addresses-and-its-shell)). **Shown to the owner to
    know:** renv sends a package's name and version to `crandb.r-pkg.org` on a restore of an archived version, a private package's
    too; Quader cannot stop a client's own request (H-4613, accepted).
 5. **The owner's answers of 2026-12-21**, every question of the night answered: a failure's address follows the consumer view
@@ -136,7 +144,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    dialog-width lint rule reads the source only. From chain 77: **Grants nothing** on the policies and ClamAV's **Outdated** are in no
    render state; the press check judges animations only (H-4701, one measured pass over every screen first); a token rotation's and the
    download preview's refusals stand in the general notice, left so.
-   The list of endpoints stands as cards at 1,440 px though a table has the room (older than chain 77).
+   The list of endpoints stands as cards at 1,440 px though a table has the room (older than chain 77). From chain 78:
+   `hack/lander/watch.sh` follows the run "Release Docker & Helm" after Semantic Release; no render state shows a mirror's hint for a
+   format that takes whole names only; the check of a card's edge does not see a card without a border, left so until one exists; the
+   Bastion's top bar is checked in Chromium only; `quader admin post-restore` queues no full index build, so a Debian suite the source
+   rebuilt after the restore point keeps an older `Date`, which APT may refuse (read from the code).
 8. **Long downloads, resumable and beside each other** (the owner, 2026-12-21: "Besonders die langläufer transaktionen müssen so gebaut
    sein, dass der Zustand des Downloads ohne viel Verlust wieder aufgenommen werden kann. Es wäre mir auch wichtig, dass ein Worker
    mehrere Threads sollcher Downloads ausführen kann, um nicht durch ein Downlaod blockiert werden zu können. Max Threads soll im Helm
@@ -888,7 +900,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
    landed on 2026-12-14: `Register` refuses a format with package names and the class local that has neither a copier nor `NoCopy`
    (ADR-480 built, R-STOR-019 and R-STOR-119 built); a savepoint rewinds every transaction value a kept hook holds (`meta.Rewindable`,
    Q-STOR-776), which fixed Debian's spurious index build and a skipped revision raise of the package writer after a refused unit;
-   npm's and Debian's restores are journaled (`npm.version.restored`, `deb.package.restored`, Q-STOR-777, for npm Q-NPM-134 since chain 77; H-3538 closed). The leftovers
+   npm's and Debian's restores are journaled (Q-STOR-777; since chains 77 and 78 through the platform's journal, Q-NPM-134 and Q-DEB-302; H-3538 closed). The leftovers
    went to two packages beside each other, M8-L1 (the server's) and M8-L2 (the screens').
    M8-L1 landed on 2026-12-14: a move leaves in the source what another kept tag still names and reports it per unit (`kept_in_source`,
    `MoveKeeper`, Q-STOR-778, ADR-506), a public Go module copied into a local repository stays checked through a virtual's relay (Q-GO-42,

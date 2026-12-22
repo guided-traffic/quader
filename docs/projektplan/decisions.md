@@ -5,15 +5,6 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
-## 2026-12-22 · The Bastion's top bar: a toggle for the mode, a list for the language
-
-The owner, with a screenshot of the bar on a Bastion: "Quader Bastion Top-Menü funktioniert noch nicht wie erwartet. Der Light/Dark-Mode
-umschalter toggelt nicht wie bei Quader, soll er aber. Default auf dem Bastion ist die Systemeinstellung des aufrufenden Systems. Beim
-klicken auf die Spache wird aktuell getoggelt, das soll so nicht sein, für das Ändern der Sprache soll nach dem Klick eine Liste auf gehen,
-aus der der Nutzer eine Spache wählen kann. Wenn der Browser des Users uns die Spache des Users mitteilt, und wir diese unterstützen, dann
-zeigen wir die an. Wird keine Sprache übermittelt oder wir kennen diese nicht, wird die standard-sprache der Installation (helm) angezeigt
-oder wenn wir gar nichts wissen, dann immer englisch." The package is BASTION-MENU ([open.md](open.md#1--next-in-this-order)).
-
 ## 2026-12-22 · A streamed download refused at its end gives its first client no reason
 
 Asked with options at noon of 2026-12-22: a fill that streams (Go's zip, Debian's package file, a `.vsix`, Maven's main JAR) and is

@@ -1731,6 +1731,11 @@ PLANNED for POLISH-5 in [G4.md](gaps-triage/G4.md), H-4704 and H-4705 PLANNED fo
 [G3.md](gaps-triage/G3.md), H-4708 DUP of H-553 in [G5.md](gaps-triage/G5.md). None of them belongs to a GAP package; H-51 of GAP-3 lost its
 part on moves to JOURNAL-NPM. The count is 1,448.
 
+Chain 78 (JOURNAL-DEB, CLIENT-KEYS, POLISH-5, INDEX-WAIT, BASTION-MENU) changes four headings [V]. Added: H-4709 DUP of H-553 in
+[G5.md](gaps-triage/G5.md), H-4711 ACCEPT and H-4716 PLANNED for INDEX-WAIT-2 in [G4.md](gaps-triage/G4.md). Retitled and narrowed: H-4702
+(POLISH-5, six codes instead of nine, ACCEPT). H-4710 (JOURNAL-DEB) came and went inside the chain. None of them belongs to a GAP package.
+The count is 1,451.
+
 Headings otherwise added, removed or retitled: none [V]. The first package's builder takes the count again
 ([step 5](#continue-in-a-separate-session)).
 
