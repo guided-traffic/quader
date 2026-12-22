@@ -13,9 +13,13 @@ import { RowDescription } from '../../shared/ui/row-description';
 import { FilterPanel } from '../../shared/ui/filter-panel';
 import { ListChip, ListHead } from '../../shared/ui/list-head';
 import { ProjectLink } from '../../shared/ui/project-link';
+import { InertPolicyMark } from './inert-policy-mark';
 import { expandActions } from './policy-model';
 import { PrincipalField, choiceFromRef } from '../../shared/ui/principal-field';
 import { PageHeader } from '../../shared/ui/page-header';
+
+/** A policy's name is its own within its project only, so the list of every project's policies tells two apart by both (R-AUTHZ-026). */
+const policyKey = (p: PermissionPolicy): string => `${p.project ?? ''}/${p.name}`;
 
 /** "Users: 2, groups: 3": the entries of a policy by kind of principal (R-UI-027). */
 export function principalSummary(policy: Pick<PermissionPolicy, 'entries'>): string {
@@ -45,7 +49,7 @@ export function policyActions(policy: Pick<PermissionPolicy, 'entries'>): string
  */
 @Component({
   selector: 'quader-policy-list',
-  imports: [PageHeader, RouterLink, DataTable, IdList, FilterPanel, ListHead, Needs, NoValue, PrincipalField, ProjectLink, RowDescription, TextField],
+  imports: [PageHeader, RouterLink, DataTable, IdList, FilterPanel, InertPolicyMark, ListHead, Needs, NoValue, PrincipalField, ProjectLink, RowDescription, TextField],
   templateUrl: './policy-list.html',
   styleUrl: '../../shared/access/access.scss',
 })
@@ -60,7 +64,7 @@ export class PolicyList {
   private readonly route = inject(ActivatedRoute);
   protected readonly session = inject(SessionStore);
 
-  protected readonly list = new PagedResource<PermissionPolicy>((p) => p.name);
+  protected readonly list = new PagedResource<PermissionPolicy>(policyKey);
   protected readonly principalFilter = signal('');
   protected readonly repositoryFilter = signal('');
   protected readonly projectFilter = signal('');
@@ -111,6 +115,7 @@ export class PolicyList {
   ];
   protected readonly principalSummary = principalSummary;
   protected readonly policyActions = policyActions;
+  protected readonly policyKey = policyKey;
 
   constructor() {
     effect(() => {

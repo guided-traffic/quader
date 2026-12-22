@@ -6557,6 +6557,8 @@ Priority: **MVP** · Covers: UI-039, UI-040
   line with its count, [Q-UI-2356](#q-ui-2356--a-label-and-its-count-never-part-a-no-break-space-after-the-colon)),
   resources summary, actions; filters by principal (picker), repository and project. The list of the admin area is the
   instance-wide list; a project's screen (R-UI-041) lists the project's policies.
+- A policy whose repositories were all deleted carries the mark **Grants nothing** after its name, whose tooltip says why and what helps
+  ([Q-UI-2602](#q-ui-2602--grants-nothing-says-why-in-one-mark-for-both-lists-of-policies)).
 - Layout (Q-UI-4): one page for create and edit, no step-by-step wizard. The sections run down the
   left with an in-page table of contents; the preview panel is a right column while the
   content area is at least 59 rem wide, which sticks beside the form while it fits in the panel's view and never scrolls by itself
@@ -47656,3 +47658,23 @@ the box's baseline is its first item's, the icon's. Each of these places had wri
 | (c) No underline on these links | One declaration | A link of running text is underlined (style guide) |
 
 **Choice:** (a). An icon before a name in a list stays `.icon-name`, outside the link. **Applied in the spec:** R-UI-175.
+
+### Q-UI-2602 · Grants nothing says why, in one mark for both lists of policies
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-6) — selected from the options below; it stands until the
+owner objects. Built: `<quader-inert-policy-mark>`
+([inert-policy-mark.ts](../../web/src/app/features/permissions/inert-policy-mark.ts)). Test: `policy-list-table.spec.ts` (web unit).
+Rendered: `policies`, `admin-permissions` (the seed's policy `nightly-exports-readers-of-the-reporting-team`).
+
+Context: a policy whose last repository was deleted stays, matches nothing and reads `inert` (R-AUTHZ-004). Both lists marked it **Grants
+nothing** and left the reason to be guessed: the description still said what it lets whom read. The German list of the admin area and that
+of the project had two words for it. No render had shown the mark.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One mark with a tooltip: "The repositories this policy named were deleted. Choose others in the policy, or delete it." (chosen)** | The reason and the act, on hover, on focus and by a tap; one word in each language | None found |
+| (b) The sentence under the name | Read without an act | A line of prose in a list, for a rare state |
+| (c) A notice on the policy's page | Where it is repaired | The list still does not say why; the empty field of repositories stands there already |
+
+**Choice:** (a). An empty **Repositories** or **Actions** cell is the value for none (Q-UI-561), where it was an empty cell. **Applied in the
+spec:** R-UI-027.

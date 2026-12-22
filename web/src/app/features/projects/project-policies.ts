@@ -5,7 +5,9 @@ import { SessionStore } from '../../core/session-store';
 import { PagedResource } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { IdList } from '../../shared/ui/id-list';
+import { NoValue } from '../../shared/ui/no-value';
 import { RowDescription } from '../../shared/ui/row-description';
+import { InertPolicyMark } from '../permissions/inert-policy-mark';
 import { policyActions, principalSummary } from '../permissions/policy-list';
 import { ProjectNeeds, createState } from './project-access';
 
@@ -16,7 +18,7 @@ import { ProjectNeeds, createState } from './project-access';
  */
 @Component({
   selector: 'quader-project-policies',
-  imports: [RouterLink, DataTable, IdList, ProjectNeeds, RowDescription],
+  imports: [RouterLink, DataTable, IdList, InertPolicyMark, NoValue, ProjectNeeds, RowDescription],
   template: `
     <!-- A delegated manager changes the entries of its policies: "read only" would be wrong for it (R-AUTHZ-025). -->
     @if (!delegate()) {
@@ -49,7 +51,7 @@ import { ProjectNeeds, createState } from './project-access';
             <span class="name-line">
               <a [routerLink]="['/projects', project(), 'policies', p.name]" translate="no">{{ p.name }}</a>
               @if (p.inert) {
-                <span class="badge warn"><span class="material-icons" aria-hidden="true">warning</span><ng-container i18n="@@project-policies.inert">Grants nothing</ng-container></span>
+                <quader-inert-policy-mark />
               }
             </span>
             @if (delegate()) {
@@ -62,6 +64,8 @@ import { ProjectNeeds, createState } from './project-access';
             @let actions = policyActions(p);
             @if (actions.length > 0) {
               <quader-id-list [ids]="actions" />
+            } @else {
+              <quader-no-value />
             }
           </td>
         </tr>

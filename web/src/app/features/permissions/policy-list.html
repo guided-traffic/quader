@@ -43,13 +43,13 @@
   (more)="list.more()"
   (retry)="list.reload()"
 >
-  @for (p of list.items(); track p.name) {
+  @for (p of list.items(); track policyKey(p)) {
     <tr>
       <th scope="row">
         <span class="name-line">
           <a [routerLink]="policyLink(p)" translate="no">{{ p.name }}</a>
           @if (p.inert) {
-            <span class="badge warn"><span class="material-icons" aria-hidden="true">warning</span><ng-container i18n="@@policies.inert">Grants nothing</ng-container></span>
+            <quader-inert-policy-mark />
           }
         </span>
       </th>
@@ -74,12 +74,16 @@
         @let repos = repositoryList(p);
         @if (repos.ids.length > 0) {
           {{ repos.before }}<quader-id-list [ids]="repos.ids" />{{ repos.after }}
+        } @else {
+          <quader-no-value />
         }
       </td>
       <td class="wrap" translate="no">
         @let actions = policyActions(p);
         @if (actions.length > 0) {
           <quader-id-list [ids]="actions" />
+        } @else {
+          <quader-no-value />
         }
       </td>
     </tr>

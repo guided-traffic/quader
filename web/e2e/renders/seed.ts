@@ -2723,6 +2723,8 @@ export const bitbucketMapping = 'portal-cli-main-branch-publishes';
  */
 export const projectPolicy = 'release-pipeline-readers-of-the-customer-portal';
 export const instancePolicy = 'read-everything-for-the-yearly-audit';
+/** A policy of the main project whose one repository was deleted: it stays and grants nothing (`inert`, R-AUTHZ-004), as the lists say. */
+export const inertPolicy = 'nightly-exports-readers-of-the-reporting-team';
 /**
  * A policy of the other project whose entries make the power user, a Developer there, its manager (R-AUTHZ-025): the delegate's view of
  * the list and the editor. Its entries name the power user's group, the plain user and the external user, so that the delegate's own
@@ -3033,6 +3035,19 @@ export async function seedPoliciesAndMappings(admin: Api): Promise<void> {
     [201, 409],
     `policy ${projectPolicy}`,
   );
+  await expectStatus(
+    await admin.post(`/api/v1/projects/${mainProject}/policies`, {
+      name: inertPolicy,
+      description: 'Lets the reporting team read the nightly exports.',
+      resources: { repositories: ['assets'] },
+      entries: [{ principal: `group:${group}`, actions: ['read'] }],
+    }),
+    [201, 409],
+    `policy ${inertPolicy}`,
+  );
+  // What the deletion of its repository leaves of the policy: its key selector goes with the repository (00011_authz.sql). Deleting one
+  // for it would add to the trash can and the audit log, which screens of their own show.
+  psql(`DELETE FROM authz_policy_selector WHERE policy_id = (SELECT id FROM authz_policy WHERE name = ${lit(`${mainProject}/${inertPolicy}`)});`);
   await expectStatus(
     await admin.post('/api/v1/permission-policies', {
       name: instancePolicy,

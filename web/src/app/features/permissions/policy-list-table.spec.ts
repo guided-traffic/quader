@@ -34,6 +34,34 @@ describe('Policy list table and filter panel (R-UI-027, R-UI-020)', () => {
     expect(items(actions!)).toEqual(['read,', 'annotate,', 'deploy']);
   });
 
+  it('R-UI-027 two projects\' policies of one name are two rows', async () => {
+    const { root } = await renderScreen(PolicyList, {
+      setup: (get) => {
+        (get(PolicyApi) as FakePolicyApi).policies = [
+          samplePolicy({ name: 'readers', project: 'web' }),
+          samplePolicy({ name: 'readers', project: 'data' }),
+        ];
+      },
+    });
+    const links = [...root.querySelectorAll<HTMLAnchorElement>('tbody th a')].map((a) => a.getAttribute('href'));
+    expect(links.sort()).toEqual(['/projects/data/policies/readers', '/projects/web/policies/readers']);
+  });
+
+  it('R-UI-027 a policy whose repositories are gone says that it grants nothing and why, and its empty cell is a value', async () => {
+    const base = samplePolicy();
+    const { root } = await renderScreen(PolicyList, {
+      setup: (get) => {
+        (get(PolicyApi) as FakePolicyApi).policies = [samplePolicy({ inert: true, resources: { ...base.resources, repositories: [] } })];
+      },
+    });
+    const mark = root.querySelector('tbody th .badge.warn')!;
+    expect(text(mark)).toContain('Grants nothing');
+    expect(mark.getAttribute('tabindex')).toBe('0');
+    const why = document.getElementById(mark.getAttribute('aria-describedby') ?? '');
+    expect(why?.textContent).toContain('The repositories this policy named were deleted.');
+    expect(root.querySelector('tbody td.wrap quader-no-value')).not.toBeNull();
+  });
+
   it('R-UI-027 R-UI-100 a link with a principal shows the filter as a chip beside Filters, counted on the button', async () => {
     const { root } = await renderScreen(PolicyList, { inputs: { principal: 'user:alice' } });
     expect(chipTexts(root)).toEqual(['Principal: alice']);

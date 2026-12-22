@@ -34936,6 +34936,24 @@
         <target><ph id="0" equiv="count" disp="formatCount(n)"/> Prüfungen führten zu dieser Entscheidung</target>
       </segment>
     </unit>
+    <unit id="policies.inert">
+      <notes>
+        <note category="location">src/app/features/permissions/inert-policy-mark.ts:12,14</note>
+      </notes>
+      <segment>
+        <source>Grants nothing</source>
+        <target>Erlaubt nichts</target>
+      </segment>
+    </unit>
+    <unit id="policies.inert.help">
+      <notes>
+        <note category="location">src/app/features/permissions/inert-policy-mark.ts:21</note>
+      </notes>
+      <segment>
+        <source>The repositories this policy named were deleted. Choose others in the policy, or delete it.</source>
+        <target>Die Repositories, die diese Richtlinie nannte, wurden gelöscht. Wählen Sie in der Richtlinie andere oder löschen Sie sie.</target>
+      </segment>
+    </unit>
     <unit id="route.permissions.new.title">
       <notes>
         <note category="location">src/app/features/permissions/permissions.routes.ts:15</note>
@@ -36002,7 +36020,7 @@
     <unit id="policies.principal">
       <notes>
         <note category="location">src/app/features/permissions/policy-list.html:15,17</note>
-        <note category="location">src/app/features/permissions/policy-list.ts:82</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:86</note>
       </notes>
       <segment>
         <source>Principal</source>
@@ -36021,7 +36039,7 @@
     <unit id="policies.repository">
       <notes>
         <note category="location">src/app/features/permissions/policy-list.html:24</note>
-        <note category="location">src/app/features/permissions/policy-list.ts:83</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:87</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -36031,7 +36049,7 @@
     <unit id="policies.project">
       <notes>
         <note category="location">src/app/features/permissions/policy-list.html:26</note>
-        <note category="location">src/app/features/permissions/policy-list.ts:84</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:88</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -36041,25 +36059,16 @@
     <unit id="policies.list.loading">
       <notes>
         <note category="location">src/app/features/permissions/policy-list.html:37,38</note>
-        <note category="location">src/app/features/projects/project-policies.ts:31,32</note>
+        <note category="location">src/app/features/projects/project-policies.ts:33,34</note>
       </notes>
       <segment>
         <source>Loading the policies.</source>
         <target>Die Berechtigungs&#xAD;richtlinien werden geladen.</target>
       </segment>
     </unit>
-    <unit id="policies.inert">
-      <notes>
-        <note category="location">src/app/features/permissions/policy-list.html:52,53</note>
-      </notes>
-      <segment>
-        <source>Grants nothing</source>
-        <target>Erlaubt nichts</target>
-      </segment>
-    </unit>
     <unit id="policies.sum.users">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:29</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:33</note>
       </notes>
       <segment>
         <source>Users: <ph id="0" equiv="count" disp="count.user"/></source>
@@ -36068,7 +36077,7 @@
     </unit>
     <unit id="policies.sum.groups">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:30</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:34</note>
       </notes>
       <segment>
         <source>Groups: <ph id="0" equiv="count" disp="count.group"/></source>
@@ -36077,7 +36086,7 @@
     </unit>
     <unit id="policies.sum.sas">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:31</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:35</note>
       </notes>
       <segment>
         <source>Service accounts: <ph id="0" equiv="count" disp="count.sa"/></source>
@@ -36086,7 +36095,7 @@
     </unit>
     <unit id="policies.empty-none">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:76</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:80</note>
       </notes>
       <segment>
         <source>There is no policy yet.</source>
@@ -36095,7 +36104,7 @@
     </unit>
     <unit id="policies.empty">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:77</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:81</note>
       </notes>
       <segment>
         <source>No policy matches.</source>
@@ -36104,7 +36113,7 @@
     </unit>
     <unit id="policies.caption">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:88</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:92</note>
       </notes>
       <segment>
         <source>Permission policies</source>
@@ -36113,7 +36122,7 @@
     </unit>
     <unit id="policies.col.name">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:90</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:94</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -36122,7 +36131,7 @@
     </unit>
     <unit id="policies.col.project">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:95</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:99</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -36131,7 +36140,7 @@
     </unit>
     <unit id="policies.help.project">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:97</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:101</note>
       </notes>
       <segment>
         <source>The project a policy belongs to; a dash is a global policy. A project&apos;s policy grants on that project&apos;s repositories only.</source>
@@ -36140,7 +36149,7 @@
     </unit>
     <unit id="policies.col.description">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:99</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:103</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -36149,7 +36158,7 @@
     </unit>
     <unit id="policies.col.principals">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:102</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:106</note>
       </notes>
       <segment>
         <source>Principals</source>
@@ -36158,7 +36167,7 @@
     </unit>
     <unit id="policies.help.principals">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:103</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:107</note>
       </notes>
       <segment>
         <source>Who the policy grants to, counted by kind: users, groups and service accounts.</source>
@@ -36167,7 +36176,7 @@
     </unit>
     <unit id="policies.col.resources">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:107</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:111</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -36176,7 +36185,7 @@
     </unit>
     <unit id="policies.help.resources">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:108</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:112</note>
       </notes>
       <segment>
         <source>The repository keys or patterns the policy covers. Open the policy to see which repositories they match now.</source>
@@ -36185,7 +36194,7 @@
     </unit>
     <unit id="policies.col.actions">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:110</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:114</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -36194,7 +36203,7 @@
     </unit>
     <unit id="policies.sum.more">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:175</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:180</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="list" disp="list"/> and <ph id="1" equiv="count" disp="rest"/> more</source>
@@ -37940,7 +37949,7 @@
     <unit id="project-policies.create">
       <notes>
         <note category="location">src/app/features/projects/project-list-pages.ts:17,20</note>
-        <note category="location">src/app/features/projects/project-policies.ts:43,46</note>
+        <note category="location">src/app/features/projects/project-policies.ts:45,48</note>
       </notes>
       <segment>
         <source>Create policy</source>
@@ -38256,25 +38265,16 @@
     </unit>
     <unit id="project-policies.empty">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:36,38</note>
+        <note category="location">src/app/features/projects/project-policies.ts:38,40</note>
       </notes>
       <segment>
         <source>The project has no permission policy yet.</source>
         <target>Das Projekt hat noch keine Berechtigungs&#xAD;richtlinie.</target>
       </segment>
     </unit>
-    <unit id="project-policies.inert">
-      <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:52,53</note>
-      </notes>
-      <segment>
-        <source>Grants nothing</source>
-        <target>Erteilt nichts</target>
-      </segment>
-    </unit>
     <unit id="project-policies.you-manage">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:56,59</note>
+        <note category="location">src/app/features/projects/project-policies.ts:58,61</note>
       </notes>
       <segment>
         <source>You manage the entries</source>
@@ -38283,7 +38283,7 @@
     </unit>
     <unit id="project-policies.caption">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:98</note>
+        <note category="location">src/app/features/projects/project-policies.ts:102</note>
       </notes>
       <segment>
         <source>Permission policies of the project</source>
@@ -38292,7 +38292,7 @@
     </unit>
     <unit id="project-policies.col.name">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:100</note>
+        <note category="location">src/app/features/projects/project-policies.ts:104</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -38301,7 +38301,7 @@
     </unit>
     <unit id="project-policies.col.description">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:101</note>
+        <note category="location">src/app/features/projects/project-policies.ts:105</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -38310,7 +38310,7 @@
     </unit>
     <unit id="project-policies.col.principals">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:102</note>
+        <note category="location">src/app/features/projects/project-policies.ts:106</note>
       </notes>
       <segment>
         <source>Principals</source>
@@ -38319,7 +38319,7 @@
     </unit>
     <unit id="project-policies.col.actions">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:103</note>
+        <note category="location">src/app/features/projects/project-policies.ts:107</note>
       </notes>
       <segment>
         <source>Actions</source>
