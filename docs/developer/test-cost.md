@@ -4521,3 +4521,21 @@ at a load of 29 to 32 beside other sessions' runs) [V] unless marked [I].
 
 `TestR_TF_011_ABackupsReplayBringsARestoredProviderVersionBack` now also counts the queued reindex (1.4 s, as before). No e2e leg and no
 client image. With 25 formats nothing grows: the check walks the format tree it already loads, and only Terraform's replay changed.
+
+## 158. What the replay of an Ansible clearing adds (ANSIBLE-TOMB, 2026-12-22)
+
+The replay of `ansible.tombstone.cleared` lifts what the clearing lifted, and a restore from the trash queues the reindex also after an
+administrator's clearing (formats/ansible.md Q-ANS-170, Q-ANS-171, architecture.md Q-ARCH-1515). Measured on the development machine
+(`darwin/arm64`, integration instance 4, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/ansible` | `TestR_ANS_029_TheReplayOfAClearingLiftsWhatTheClearingLifted` | 0.00 s | none | none measurable |
+| Unit, `internal/formats/ansible` | the restore after a clearing in `TestR_ANS_012_TheRestoreOfATrashedArchiveDropsItsTombstoneAndQueuesTheReindex` | 0.00 s | the twin | none measurable |
+| Integration, `ansiblelocal` | `TestR_ANS_029_TheReplayOfARestoresClearingListsTheVersionAgain`: the handlers in process, the replica's worker runs the reindex | 3.3 to 4.3 s over five runs | one archive of about a kilobyte | its shard: about 3.5 s [I] |
+| Integration, `ansiblelocal` | the second half of `TestR_ANS_029_AReplayWithholdsADeletedVersionAgain` (kept, cleared by the administrator, then freed) | the test 1.75 s over two runs, 1.3 s before | as before | under 0.5 s [I] |
+| Integration, `ansiblelocal` | the restore after a clearing in `TestR_ANS_012_TheRestoreOfATrashedArchiveBringsItsVersionBack` | the test 1.6 to 1.8 s over three runs, 1.3 to 2.4 s before | one archive more of the test's | under 0.5 s [I] |
+
+The client view through `quader admin post-restore` was measured once and not kept as a test: the in-process case shows the same
+listing, document, download and copy, and the command adds only the composition Q-ARCH-1512's Debian case already holds. No e2e leg and
+no client image; only Ansible's handler changed, so nothing grows with the number of formats.
