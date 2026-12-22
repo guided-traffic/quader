@@ -223,7 +223,8 @@ type Scope struct {
 }
 
 func tooBroad() error {
-	return errs.E(errs.Invalid, errs.CodeInvalid, "The repositories you may read only in part cover more versions than one request decides; narrow it by format, repository or name.")
+	return errs.E(errs.Invalid, errs.CodeValidation, "The repositories you may read only in part cover more versions than one request decides; narrow it by format, repository or name.",
+		errs.WithFields(errs.InvalidValue("repository", errs.ReasonTooBroad, "covers more versions than one request decides; narrow it by format, repository or name")))
 }
 
 // build classifies the physical repositories and decides the candidates of the ones read in part. load returns the candidate

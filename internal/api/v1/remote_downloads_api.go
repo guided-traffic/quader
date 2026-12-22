@@ -141,7 +141,7 @@ func indexSubject(format, section string) (string, error) {
 		return "", errs.E(errs.Invalid, errs.CodeCatalogueNotOffered,
 			"Quader holds no index of this upstream to read: its catalogue asks the upstream itself.")
 	}
-	l, err := parseLevelParam(section)
+	l, err := parseLevelParam(section, "/section")
 	if err != nil {
 		return "", err
 	}
@@ -155,7 +155,7 @@ func indexSubject(format, section string) (string, error) {
 	return subject, nil
 }
 
-// downloadRemote loads the repository: 400 not_applicable for a local or virtual one.
+// downloadRemote loads the repository: 422 not_applicable for a local or virtual one.
 func (s *Server) downloadRemote(ctx context.Context, key qname.Repo) (downloadTarget, error) {
 	svc, err := s.repositoryService()
 	if err != nil {
@@ -166,7 +166,7 @@ func (s *Server) downloadRemote(ctx context.Context, key qname.Repo) (downloadTa
 		return downloadTarget{}, err
 	}
 	if st.Repository.Class != repository.Remote {
-		return downloadTarget{}, errs.E(errs.Invalid, errs.CodeNotApplicable,
+		return downloadTarget{}, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 			"Only a remote repository has a download queue; "+strconv.Quote(key.String())+" is a "+string(st.Repository.Class)+" repository.")
 	}
 	id, err := parseRepositoryID(st.Repository.ID)
@@ -321,7 +321,7 @@ func (s *Server) parseDownloadRequest(w http.ResponseWriter, r *http.Request) (d
 		return in, downloadBounds{}, nil, err
 	}
 	b := s.bulkLimits()
-	field := func(f errs.FieldError) error { return rangeRefused(errs.Invalid, errs.CodeValidation, f) }
+	field := func(f errs.FieldError) error { return errs.RefusedField(f) }
 	switch in.Level {
 	case string(queue.LevelVersion):
 		if in.Name == "" || in.Version == "" {
@@ -368,15 +368,15 @@ func (s *Server) bulkLimits() downloadBounds {
 func lowerBounds(in downloadRequest, b *downloadBounds) error {
 	if in.MaxVersions != nil {
 		if *in.MaxVersions < 1 || *in.MaxVersions > b.MaxVersions {
-			return rangeRefused(errs.Invalid, errs.CodeValidation, errs.Between("/maxVersions", 1, int64(b.MaxVersions), errs.UnitNumber).Saying(
-				"maxVersions is 1 to "+strconv.Itoa(b.MaxVersions)+" (proxy.downloads.max_versions_per_bulk)."))
+			return errs.RefusedField(errs.Between("/maxVersions", 1, int64(b.MaxVersions), errs.UnitNumber).Saying(
+				"maxVersions is 1 to " + strconv.Itoa(b.MaxVersions) + " (proxy.downloads.max_versions_per_bulk)."))
 		}
 		b.MaxVersions = *in.MaxVersions
 	}
 	if in.MaxBytes != nil {
 		if *in.MaxBytes < 1 || *in.MaxBytes > b.MaxBytes {
-			return rangeRefused(errs.Invalid, errs.CodeValidation, errs.Between("/maxBytes", 1, b.MaxBytes, errs.UnitBytes).Saying(
-				"maxBytes is 1 to "+strconv.FormatInt(b.MaxBytes, 10)+" (proxy.downloads.max_bytes_per_bulk)."))
+			return errs.RefusedField(errs.Between("/maxBytes", 1, b.MaxBytes, errs.UnitBytes).Saying(
+				"maxBytes is 1 to " + strconv.FormatInt(b.MaxBytes, 10) + " (proxy.downloads.max_bytes_per_bulk)."))
 		}
 		b.MaxBytes = *in.MaxBytes
 	}
@@ -391,7 +391,7 @@ func startRefusesSync(in downloadRequest) error {
 	if in.Sync == "" {
 		return nil
 	}
-	return rangeRefused(errs.Invalid, errs.CodeValidation, errs.InvalidValue("/sync", errs.ReasonNotForKind, "Only a preview names a sync: a sync's bounds change with PUT download-syncs/{syncId}."))
+	return errs.RefusedField(errs.InvalidValue("/sync", errs.ReasonNotForKind, "Only a preview names a sync: a sync's bounds change with PUT download-syncs/{syncId}."))
 }
 
 // maxVersionBound is the longest bound of a range, the longest version a row of the queue holds (R-CUR-011).
@@ -408,11 +408,11 @@ func rangeSyntax(in downloadRequest, b *downloadBounds) error {
 			continue
 		}
 		if in.Level != string(queue.LevelPackage) {
-			return rangeRefused(errs.Invalid, errs.CodeValidation, errs.InvalidValue(f.ptr, errs.ReasonNotForKind,
+			return errs.RefusedField(errs.InvalidValue(f.ptr, errs.ReasonNotForKind,
 				"A range of versions bounds a download of every version of one package; a version or a sub-section has none."))
 		}
 		if v := strings.TrimSpace(*f.v); v == "" || len(v) > maxVersionBound {
-			return rangeRefused(errs.Invalid, errs.CodeValidation, errs.Between(f.ptr, 1, maxVersionBound, errs.UnitBytes))
+			return errs.RefusedField(errs.Between(f.ptr, 1, maxVersionBound, errs.UnitBytes))
 		}
 	}
 	if in.FromVersion != nil {
@@ -427,11 +427,6 @@ func rangeSyntax(in downloadRequest, b *downloadBounds) error {
 		b.ToInclusive = *in.ToInclusive
 	}
 	return nil
-}
-
-// rangeRefused is the answer of one refused member of a range of versions.
-func rangeRefused(kind errs.Kind, code string, f errs.FieldError) error {
-	return errs.E(kind, code, f.Detail, errs.WithFields(f))
 }
 
 // versionOrder is the order a range of the format's versions is read by (Q-CUR-190): the registered format's view adapter, whose
@@ -460,7 +455,7 @@ func downloadRange(format string, b *downloadBounds) error {
 	}
 	o, ok := versionOrder(format)
 	if !ok {
-		return rangeRefused(errs.Invalid, errs.CodeValidation, errs.InvalidValue("/fromVersion", errs.ReasonNotForKind,
+		return errs.RefusedField(errs.InvalidValue("/fromVersion", errs.ReasonNotForKind,
 			"The format "+format+" has no order of versions to bound a download by."))
 	}
 	for _, f := range []struct {
@@ -472,9 +467,9 @@ func downloadRange(format string, b *downloadBounds) error {
 		}
 		c, ok := o.Rank(**f.v)
 		if !ok {
-			return rangeRefused(errs.Unprocessable, errs.CodeInvalidVersion, errs.InvalidValue(f.ptr, errs.ReasonVersion,
-				f.name+" "+strconv.Quote(**f.v)+" is no version the format "+format+
-					" orders: a range is bounded by versions, not by a tag such as latest or by a range expression."))
+			e := errs.InvalidValue(f.ptr, errs.ReasonVersion, f.name+" "+strconv.Quote(**f.v)+" is no version the format "+format+
+				" orders: a range is bounded by versions, not by a tag such as latest or by a range expression.")
+			return errs.E(errs.Unprocessable, errs.CodeInvalidVersion, e.Detail, errs.WithFields(e))
 		}
 		*f.v = &c
 	}
@@ -483,7 +478,7 @@ func downloadRange(format string, b *downloadBounds) error {
 		if o.View.Compare(r.From, r.To) == 0 {
 			why = "equals fromVersion " + r.From + " and is excluded (toInclusive false)"
 		}
-		return rangeRefused(errs.Unprocessable, errs.CodeValidation, errs.InvalidValue("/toVersion", errs.ReasonNoVersionInRange,
+		return errs.RefusedField(errs.InvalidValue("/toVersion", errs.ReasonNoVersionInRange,
 			"toVersion "+r.To+" "+why+": the range holds no version."))
 	}
 	return nil
@@ -1491,7 +1486,7 @@ func (s *Server) sectionOffered(ctx context.Context, t downloadTarget, section s
 	if eng == nil {
 		return sectionNotOffered("")
 	}
-	if _, err := parseLevelParam(section); err != nil {
+	if _, err := parseLevelParam(section, "/section"); err != nil {
 		return err
 	}
 	ct, err := s.downloadCatalogueTarget(ctx, t)
@@ -1544,7 +1539,7 @@ func (s *Server) preview(ctx context.Context, t downloadTarget, in downloadReque
 		if err := s.sectionOffered(ctx, t, in.Section); err != nil {
 			return nil, err
 		}
-		level, _ := parseLevelParam(in.Section)
+		level, _ := parseLevelParam(in.Section, "/section")
 		ct, err := s.downloadCatalogueTarget(ctx, t)
 		if err != nil {
 			return nil, err

@@ -100,11 +100,11 @@ func TestR_API_030_ClientSetupCredentialModes(t *testing.T) {
 	t.Run("a value the API does not know is refused", func(t *testing.T) {
 		e := e.at(t)
 		for _, q := range []string{"client=bun", "client=npm&credentials=token", "client=yarn-berry", "client=npm&package=" + strings.Repeat("x", 300), "client=npm&package=a%0Ab"} {
-			if a := e.setup(e.tokA, "npm-local", q); a.Status != 400 {
+			if a := e.setup(e.tokA, "npm-local", q); a.Status != 422 {
 				t.Errorf("%s: %d %s", q, a.Status, a.Body)
 			}
 		}
-		if a := e.get(e.tokA, "/api/v1/projects/it/repositories/npm-local/client-setup"); a.Status != 400 {
+		if a := e.get(e.tokA, "/api/v1/projects/it/repositories/npm-local/client-setup"); a.Status != 422 {
 			t.Errorf("no client: %d", a.Status)
 		}
 	})
@@ -135,7 +135,7 @@ func TestR_API_030_ClientSetupNeverHoldsAToken(t *testing.T) {
 	}
 	t.Logf("%d answers checked", n)
 	for _, q := range []string{"package=" + e.tokA, "version=" + e.tokA, "scope=" + e.tokA, "package=qdr_sat_abc"} {
-		if a := e.setup(e.tokA, "npm-local", "client=npm&"+q); a.Status != 400 || shape.Match(a.Body) {
+		if a := e.setup(e.tokA, "npm-local", "client=npm&"+q); a.Status != 422 || shape.Match(a.Body) {
 			t.Errorf("%s: %d %s", q[:12], a.Status, a.Body)
 		}
 	}
@@ -188,7 +188,7 @@ func TestR_API_030_ClientSetupScopeAndPermissions(t *testing.T) {
 		if !strings.Contains(y, "npmScopes:\n  team-a:\n    npmRegistryServer: \"http://quader.test/api/npm/it/npm-local/\"") {
 			t.Fatalf("%q", y)
 		}
-		if a := e.setup(e.tokA, "npm-local", "client=npm&scope=a%2Fb"); a.Status != 400 {
+		if a := e.setup(e.tokA, "npm-local", "client=npm&scope=a%2Fb"); a.Status != 422 {
 			t.Fatalf("a scope with a slash: %d", a.Status)
 		}
 	})

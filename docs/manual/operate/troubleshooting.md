@@ -33,6 +33,7 @@ storage names the request ID in its message, for a client that shows the server'
 
 | Status | Means in Quader | Do |
 |---|---|---|
+| `400` | The request cannot be read, or a package file is refused by its format | Read the message; correct the request or build the package again |
 | `401` | No credential where one is needed, a token that is malformed, unknown, expired or revoked (`invalid_token` does not say which), a disabled owner, or an ended session | Set the token, [create a new one](../use/access-tokens.md#create-a-token), or sign in again ([When your session ends](../get-started/sign-in-and-find-your-way.md#when-your-session-ends)) |
 | `403` | The credential lacks the permission, or a rule refuses: package owners, the shadowing check, a read-only endpoint, a download gate | Read the code; ask for the permission |
 | `404` | The resource does not exist **or is hidden from you**: a refused read answers like a missing one | Check the address with project key, repository key and name; ask the project's Owner |
@@ -40,6 +41,7 @@ storage names the request ID in its message, for a client that shows the server'
 | `409` | A conflict: a version that exists or was deleted, a stale revision, a path that is a folder | Publish a new version, or retry |
 | `412` | The resource changed since you loaded it | Read again and decide |
 | `421` | The host is not one the endpoint answers for | Use the address of **Set up client** |
+| `422` | A value is refused, or the operation does not apply to a repository of this class or format | `errors` names each refused field or parameter; correct it. Retrying the same request does not help |
 | `429` | Too many requests, too many rejected credentials from your address, or your unfinished uploads hold too many bytes (`upload_staging_limit`) | Wait `Retry-After`; fix a wrong token first; finish or cancel uploads |
 | `500` | A fault in Quader. `blob_unreadable`: every stored copy of the file is damaged; a file up to `storage.download.hold_back` (64 KiB) gets this answer at once, a larger one a cut transfer first | Give the request ID to an administrator; retrying does not help. An administrator finds the copies in its log line and uploads the file again or restores it |
 | `502`, `504` | A remote repository's upstream failed for content that is not cached | Retry later; tell an administrator if it stays |

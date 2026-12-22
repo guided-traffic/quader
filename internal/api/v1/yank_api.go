@@ -57,11 +57,15 @@ func (s *Server) ClearPackageYank(w http.ResponseWriter, r *http.Request, projec
 // changeYank runs one change: the shape of the request, the request of a local repository's package, the format's capability, and the
 // format's own decision and write.
 func (s *Server) changeYank(r *http.Request, key qname.Repo, pkg, version string, y *formats.Yank) (*formats.Yank, error) {
+	at := "/version"
+	if y == nil {
+		at = "version" // the clear names it in the query
+	}
 	if strings.TrimSpace(version) == "" {
-		return nil, errs.E(errs.Unprocessable, errs.CodeValidation, "Name the version to yank or unyank.")
+		return nil, errs.RefusedField(errs.Required(at, "Name the version to yank or unyank."))
 	}
 	if y != nil && utf8.RuneCountInString(y.Reason) > formats.MaxYankReason {
-		return nil, errs.E(errs.Unprocessable, errs.CodeValidation, "The reason is longer than 512 characters.")
+		return nil, errs.RefusedField(errs.AtMost("/reason", formats.MaxYankReason, errs.UnitCharacters).Saying("The reason is longer than 512 characters."))
 	}
 	rq, repo, err := s.localPackageRequest(r, key, "api.package.yank",
 		"A remote repository shows the yank its upstream records; it is set at the upstream.",
@@ -71,7 +75,7 @@ func (s *Server) changeYank(r *http.Request, key qname.Repo, pkg, version string
 	}
 	yanker := s.o.PackageState.capabilities(repo.Format).Yanker
 	if yanker == nil {
-		return nil, errs.E(errs.Conflict, errs.CodeNotApplicable, noYank(repo.Format))
+		return nil, errs.E(errs.Unprocessable, errs.CodeNotApplicable, noYank(repo.Format))
 	}
 	defer rq.Host.Begin(rq)()
 	held, _, err := yanker.Yank(rq.Context(), rq, formats.YankChange{Package: pkg, Version: version, Yank: y})

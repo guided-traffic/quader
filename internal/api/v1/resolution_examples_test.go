@@ -30,7 +30,7 @@ type explainExample struct {
 // (Q-HF-182) through the format's StoredPath, the others as they are sent. A format with the class virtual and no row fails, so a new
 // format's example is checked by the server too. npm's version document and a Hugging Face revision with an escaped slash, the mappings
 // no row shows, are read as the document they are decided on. A client's path that names nothing stored, an npm external dependency's
-// file among them (formats/npm.md Q-NPM-130), is refused with 400 not_applicable. Microseconds, no I/O.
+// file among them (formats/npm.md Q-NPM-130), is refused with 422 not_applicable. Microseconds, no I/O.
 func TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided(t *testing.T) {
 	raw, err := os.ReadFile("explain_examples.json")
 	if err != nil {
@@ -98,8 +98,8 @@ func TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided(t *testin
 	} {
 		t.Run("R-REPO-019 "+c.format+" "+c.path+" names nothing stored", func(t *testing.T) {
 			_, err := resolutionDescriptor(virtualOf(c.format), c.path)
-			if kind, code := codeOf(t, err); kind != errs.Invalid || code != errs.CodeNotApplicable {
-				t.Fatalf("err = %v, want 400 not_applicable", err)
+			if kind, code := codeOf(t, err); kind != errs.Unprocessable || code != errs.CodeNotApplicable {
+				t.Fatalf("err = %v, want 422 not_applicable", err)
 			}
 		})
 	}

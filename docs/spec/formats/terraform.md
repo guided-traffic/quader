@@ -509,7 +509,7 @@ Acceptance criteria:
   replica that takes the publish. `GET <repo URL>signing-key.asc` (`terraform.signing_key.get`) answers the armored public keys of the
   states `primary` and `next`, `application/pgp-keys`, `404` while there is none. The management API reads the keys:
   `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys` (`listTerraformSigningKeys`, `read` on the
-  repository; `400` `not_applicable` for any but a local Terraform repository), for TF-5's panel. The publisher's `SHA256SUMS` and its
+  repository; `422` `not_applicable` for any but a local Terraform repository), for TF-5's panel. The publisher's `SHA256SUMS` and its
   signature are stored below `publisher/` and declared to the signature layer (`signatures.go`, Q-SIG-440). Unit:
   `TestR_TF_008_GenerateRSAMakesAVersion4RSA3072SigningKeyWithoutExpiry`,
   `TestR_TF_008_ABinarySignatureOverSHA256SUMSVerifiesWithTheRepositoryKey`, `TestR_TF_008_ASealedKeyOpensOnlyWithTheRingAndItsRow`,

@@ -237,7 +237,7 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 	t.Run("R-RPM-021 a reindex of the virtual repository merges its roots again", func(t *testing.T) {
 		e := e.at(t)
 		api := "/api/v1/projects/" + project + "/repositories/"
-		status(t, e.st.Do(e.r, http.MethodPost, api+rRemote+"/reindex", e.admin, nil), http.StatusBadRequest, "")
+		status(t, e.st.Do(e.r, http.MethodPost, api+rRemote+"/reindex", e.admin, nil), http.StatusUnprocessableEntity, "")
 		before := e.generation(missing)
 		a := e.st.Do(e.r, http.MethodPost, api+rVirtual+"/reindex", e.admin, nil)
 		var ref struct {

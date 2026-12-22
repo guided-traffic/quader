@@ -67,12 +67,12 @@ func (a remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discov
 	}
 	words := strings.Fields(strings.ToLower(q.Text))
 	if len(words) == 0 || len(words) > 10 {
-		return discover.SearchPage{}, errs.E(errs.Invalid, errs.CodeValidation, "A search of a Debian remote takes 1 to 10 words.")
+		return discover.SearchPage{}, errs.RefusedField(errs.InvalidValue("q", errs.ReasonSyntax, "A search of a Debian remote takes 1 to 10 words."))
 	}
 	cq := rows.CatalogueQuery{RepoID: repoID, NamesOnly: q.NamesOnly, After: lastName(q.Cursor), Limit: pageSize(q.Limit, discover.MaxSearchHits)}
 	for _, w := range words {
 		if utf8.RuneCountInString(w) > 128 {
-			return discover.SearchPage{}, errs.E(errs.Invalid, errs.CodeValidation, "A word of a search is at most 128 characters.")
+			return discover.SearchPage{}, errs.RefusedField(errs.InvalidValue("q", errs.ReasonSyntax, "A word of a search is at most 128 characters."))
 		}
 		cq.Patterns = append(cq.Patterns, CataloguePattern(w))
 	}
@@ -159,7 +159,7 @@ func suiteDir(name string) string {
 // indexOfLevel is the binary index a three-part level names: dists/<suite> and <component>/binary-<architecture>/Packages.
 func indexOfLevel(l discover.LevelRef) (dir, index string, err error) {
 	if len(l.Path) != 3 {
-		return "", "", errs.E(errs.Invalid, errs.CodeValidation, "A search of a Debian remote is restricted to a suite, a component and an architecture.")
+		return "", "", errs.RefusedField(errs.InvalidValue("level", errs.ReasonUnknown, "A search of a Debian remote is restricted to a suite, a component and an architecture."))
 	}
 	return suiteDir(l.Path[0]), l.Path[1] + "/binary-" + l.Path[2] + "/Packages", nil
 }

@@ -98,7 +98,7 @@ func (m *Manager) CreateGroupTx(ctx context.Context, tx meta.Tx, c Caller, in Ne
 
 func checkNewGroup(in NewGroup) error {
 	if !ValidGroupName(in.Name) {
-		return errs.E(errs.Invalid, errs.CodeValidation, "The group name does not match ^[a-z0-9][a-z0-9._-]{0,127}$.")
+		return errs.RefusedField(errs.InvalidValue("/name", errs.ReasonSyntax, "The group name does not match ^[a-z0-9][a-z0-9._-]{0,127}$."))
 	}
 	return nil
 }
@@ -294,7 +294,7 @@ func (m *Manager) UpdateGroup(ctx context.Context, c Caller, name string, p Grou
 		}
 		if p.Name != nil && *p.Name != name {
 			if !ValidGroupName(*p.Name) {
-				return errs.E(errs.Invalid, errs.CodeValidation, "The group name does not match ^[a-z0-9][a-z0-9._-]{0,127}$.")
+				return errs.RefusedField(errs.InvalidValue("/name", errs.ReasonSyntax, "The group name does not match ^[a-z0-9][a-z0-9._-]{0,127}$."))
 			}
 			if err := guardDeclaredBinding(ctx, qs, g.ID, "renaming"); err != nil {
 				return err
@@ -500,7 +500,7 @@ func (m *Manager) PatchMembers(ctx context.Context, c Caller, group, source stri
 		source = "manual"
 	}
 	if source != "manual" && source != "auto" {
-		return nil, errs.E(errs.Invalid, errs.CodeValidation, "Only manual and auto memberships can be changed through the API.")
+		return nil, errs.RefusedField(errs.NotOneOf("/source", "manual", "auto").Saying("Only manual and auto memberships can be changed through the API."))
 	}
 	var out []MemberResult
 	err := m.db.InTx(ctx, func(tx meta.Tx) error {

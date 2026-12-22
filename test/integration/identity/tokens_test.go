@@ -343,9 +343,9 @@ func TestR_AUTH_027_CreationRules(t *testing.T) {
 			t.Fatalf("err = %v", err)
 		}
 		_, err = issueSAT(context.Background(), a.tokens, principal.ServiceAccount{ID: alice.ID}, token.CreateRequest{Caller: admin, Via: "api"})
-		wantCode(t, err, 400, errs.CodeValidation)
+		wantCode(t, err, 422, errs.CodeValidation)
 		_, err = a.tokens.Create(context.Background(), token.CreateRequest{Caller: admin, Type: token.TypeCIT, OwnerID: alice.ID, Description: "x", Via: "api"})
-		wantCode(t, err, 400, errs.CodeValidation)
+		wantCode(t, err, 422, errs.CodeValidation)
 	})
 	t.Run("R-AUTH-027 a disabled owner cannot get a token", func(t *testing.T) {
 		a := a.at(t)
@@ -571,7 +571,7 @@ func TestR_AUTH_030_Rotation(t *testing.T) {
 		_, err := a.tokens.Rotate(ctx, token.RotateRequest{Caller: admin, ID: plain.Record.ID, Self: true})
 		wantCode(t, err, 403, errs.CodeForbidden)
 		_, err = a.tokens.Rotate(ctx, token.RotateRequest{Caller: admin, ID: plain.Record.ID, OverlapSeconds: 90000})
-		wantCode(t, err, 400, errs.CodeValidation)
+		wantCode(t, err, 422, errs.CodeValidation)
 		if _, err := a.tokens.Revoke(ctx, admin, plain.Record.ID, token.ReasonAdmin); err != nil {
 			t.Fatal(err)
 		}

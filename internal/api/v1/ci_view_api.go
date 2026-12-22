@@ -43,7 +43,7 @@ func (s *Server) ciViewQuery(r *http.Request, keys int) (ListQuery, ci.ViewFilte
 	case "true":
 		f.WritesOnly = true
 	default:
-		return lq, f, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter writes must be true or false.")
+		return lq, f, unreadParam("writes", errs.ReasonType, "must be true or false")
 	}
 	if len(lq.After) > 0 {
 		if len(lq.After) != keys {

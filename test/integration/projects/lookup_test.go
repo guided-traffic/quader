@@ -74,7 +74,7 @@ func TestR_AUTHZ_026_PrincipalLookupBounds(t *testing.T) {
 		f := f.at(t)
 		wantStatus(t, f.do(f.admin, "GET", base+"/web/principals?q=a", nil), 422, "out_of_range")
 		wantStatus(t, f.do(f.admin, "GET", base+"/web/principals?q=", nil), 422, "out_of_range")
-		wantStatus(t, f.do(f.admin, "GET", base+"/web/principals", nil), 400, "")
+		wantStatus(t, f.do(f.admin, "GET", base+"/web/principals", nil), 422, "")
 	})
 	t.Run("R-AUTHZ-026 limit and kind narrow the answer, a limit above 20 is refused", func(t *testing.T) {
 		f := f.at(t)

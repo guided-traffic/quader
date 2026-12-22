@@ -35,7 +35,7 @@ func (fakeOllamaRepos) ByName(_ context.Context, name qname.Repo) (repository.Re
 }
 
 // TestR_OLL_011_TheAPIAnswersTheRemotesPublicKey: the read answers the public half of an Ollama remote's key and nothing else; a
-// repository that is no Ollama remote answers 400 not_applicable without asking the data port. Microseconds.
+// repository that is no Ollama remote answers 422 not_applicable without asking the data port. Microseconds.
 func TestR_OLL_011_TheAPIAnswersTheRemotesPublicKey(t *testing.T) {
 	store := &fakeOllamaKeys{}
 	o := Options{OllamaRemoteKeys: store}
@@ -57,7 +57,7 @@ func TestR_OLL_011_TheAPIAnswersTheRemotesPublicKey(t *testing.T) {
 	if len(store.asked) != 1 || store.asked[0] != 8 {
 		t.Errorf("asked %v, want the remote's id", store.asked)
 	}
-	if w := get("ollama-local"); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "not_applicable") {
+	if w := get("ollama-local"); w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "not_applicable") {
 		t.Errorf("a local repository: %d %s", w.Code, w.Body)
 	}
 	if len(store.asked) != 1 {

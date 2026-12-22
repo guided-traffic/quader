@@ -66,7 +66,7 @@ func (s *Server) ListUsers(w http.ResponseWriter, r *http.Request, _ gen.ListUse
 	}, s.o.API.Config)
 	if err == nil {
 		err = firstErr(ascending(lq), oneOf("status", lq.First("status"), "active", "disabled", "locked"),
-			oneOf("origin", lq.First("origin"), "jit", "admin", "scim", "system"), oneOf("admin", lq.First("admin"), "true", "false"), oneOf("external", lq.First("external"), "true", "false"))
+			oneOf("origin", lq.First("origin"), "jit", "admin", "scim", "system"), boolText("admin", lq.First("admin")), boolText("external", lq.First("external")))
 	}
 	var after string
 	if err == nil {

@@ -38,8 +38,8 @@ func TestR_API_029_TheFilterNameKeepsThePackagesOfTheNamesInTheRepositoriesAsked
 	}
 	tooMany := "/api/v1/packages?format=npm" + strings.Repeat("&name=a", 101)
 	for _, bad := range []string{"/api/v1/packages?name=left-pad", "/api/v1/packages?format=npm&format=nuget&name=left-pad", tooMany} {
-		if a := e.get(e.tokE, bad); a.Status != http.StatusBadRequest {
-			t.Errorf("GET %.80s: %d, want 400", bad, a.Status)
+		if a := e.get(e.tokE, bad); a.Status != http.StatusUnprocessableEntity {
+			t.Errorf("GET %.80s: %d, want 422", bad, a.Status)
 		}
 	}
 }

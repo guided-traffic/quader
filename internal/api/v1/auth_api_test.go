@@ -168,14 +168,14 @@ func TestIdentityErrors(t *testing.T) {
 			t.Fatalf("%+v", e)
 		}
 	})
-	t.Run("R-API-010 a filter value outside its set, and a descending sort, are 400", func(t *testing.T) {
-		if err := oneOf("status", "bogus", "active"); asProblem(t, err).Status() != 400 {
+	t.Run("R-API-010 a filter value outside its set, and a descending sort, are 422", func(t *testing.T) {
+		if err := oneOf("status", "bogus", "active"); asProblem(t, err).Status() != 422 {
 			t.Fatal("bogus")
 		}
 		if err := oneOf("status", "", "active"); err != nil {
 			t.Fatal(err)
 		}
-		if err := ascending(ListQuery{Desc: true}); asProblem(t, err).Status() != 400 {
+		if err := ascending(ListQuery{Desc: true}); asProblem(t, err).Status() != 422 {
 			t.Fatal("desc")
 		}
 		if _, err := afterName(ListQuery{After: []string{"a", "b"}}); asProblem(t, err).Code != errs.CodeInvalidCursor {

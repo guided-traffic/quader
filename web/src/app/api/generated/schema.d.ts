@@ -6019,7 +6019,7 @@ export interface paths {
          *     is read (Q-STOR-644). Needs `deploy` on the path, decided on the coordinate the format gives it; where an administrator
          *     restricted the level `public` to administrators (R-AUTHZ-037), `security-settings:write` as well, because a link opens the
          *     file wider than its repository's level (`403 visibility_level_restricted`). A file of a remote or virtual repository and an
-         *     OCI repository have no links (`400 not_applicable` with the reason); a path that holds no stored file answers `404`.
+         *     OCI repository have no links (`422 not_applicable` with the reason); a path that holds no stored file answers `404`.
          */
         post: operations["createFileLink"];
         delete?: never;
@@ -6622,8 +6622,8 @@ export interface paths {
          *     list: the grade each package's newest version has in its repository, stored by the job `vuln-grade` (Q-UI-373), the worst of the
          *     repositories that hold the entry's `latestVersion`; a package without one comes last in both directions. An anonymous caller
          *     sees what a `public` level admits.
-         *     The filter runs in SQL. A sort field or filter this document does not list answers
-         *     `400 malformed_request`. `deprecated=true` keeps the packages whose latest visible version is deprecated, and each entry
+         *     The filter runs in SQL. A filter this document does not list answers `400 malformed_request`, a sort field
+         *     it does not list `422 validation_failed`. `deprecated=true` keeps the packages whose latest visible version is deprecated, and each entry
          *     carries the deprecation of its latest version (R-API-085). `include=vulnerabilities` adds `vulnerabilityGrade` to each entry, for
          *     every caller of an installation that scans: the grade of the entry's `latestVersion` over the repositories the filter names (a
          *     virtual repository expanded to its members), from the open findings the caller can read, in a fixed number of statements per page
@@ -7174,7 +7174,7 @@ export interface paths {
          *     publish, the shadowing probes of a first version among them (R-ARCH-001: the role `api` asks no upstream). The token is an
          *     ordinary personal access token: it is in the caller's list of tokens until it expires, its creation is the audit event
          *     `token.created`, and it can be revoked. A remote repository and a repository of a format whose packages are not uploaded on the
-         *     screen answer `405 not_applicable`, a virtual repository without a deployment target `405 no_deploy_target`; the local administrator holds no token
+         *     screen answer `422 not_applicable`, a virtual repository without a deployment target `405 no_deploy_target`; the local administrator holds no token
          *     (`403`). Only a browser's session is answered: a caller with a token is refused `403` (a client publishes with its own token, and
          *     a token may not mint the next one). The dialog revokes the token (`DELETE /api/v1/tokens/{id}`) once the publish answered, so
          *     five minutes is its longest life. Needs `deploy` on the repository.
@@ -7354,7 +7354,7 @@ export interface paths {
          *     entries in PostgreSQL at the time of the call; cached misses live in Valkey and are not
          *     counted, so it is 0 for `negative`. On a virtual repository the merged metadata under the
          *     prefix is dropped on every replica and `invalidated` is 0; its remote members are not
-         *     touched. A local repository answers `400 not_applicable`. Needs `manage` on the repository
+         *     touched. A local repository answers `422 not_applicable`. Needs `manage` on the repository
          *     or the system administrator role. Allowed in read-only mode.
          */
         post: operations["invalidateRepositoryCache"];
@@ -7381,7 +7381,7 @@ export interface paths {
          *     `pathPrefix` limits the list to the entries an invalidation of that prefix would cover.
          *     `expiresAt` is null for an artifact, and `upstreamGoneAt` is set for a document the upstream
          *     answered 404 or 410 for. The list reads PostgreSQL. Needs `repositories:read-config`, or
-         *     `manage` on the repository. A repository that is not remote answers `400 not_applicable`.
+         *     `manage` on the repository. A repository that is not remote answers `422 not_applicable`.
          */
         get: operations["listCacheEntries"];
         put?: never;
@@ -7416,7 +7416,7 @@ export interface paths {
          *     (R-HA-025): a repository enabled meanwhile, or a pause, ends the job with the files left in place (its result says which). The
          *     files a stored examination names and the layer that is the image scanning's database in use stay. Every removal is audited as
          *     `artifact.deleted` with the caller as actor, and the request as `repository.cache_deleted` with what the cache held. A
-         *     repository that is not remote answers `400 not_applicable`, an enabled one `409 repository_enabled`, and a deletion that waits or
+         *     repository that is not remote answers `422 not_applicable`, an enabled one `409 repository_enabled`, and a deletion that waits or
          *     runs `409 cache_delete_running` naming its job (extension `job`). Needs `delete` on the repository, the action that evicts a
          *     remote's cached content (R-AUTHZ-006), or the system administrator role.
          */
@@ -7455,8 +7455,8 @@ export interface paths {
          *     reads in the probe's answer, a format's hint failing the stage by its code, ADR-329; a `404` or `410` fails it with
          *     `probe_not_found`). The test reads and writes no circuit state (R-REPO-029) and is answered by the replica that received it:
          *     with a `sourceNetwork`, the address that replica bound is a fact of **address**. A repository that is not remote answers
-         *     `400 not_applicable`. The optional body's `path` names a file below the URL that the probe asks in place of the URL, for a
-         *     format without package names only (Q-REPO-546); another format answers `422 not_applicable` at `/path`. Counts against the
+         *     `422 not_applicable`. The optional body's `path` names a file below the URL that the probe asks in place of the URL, for a
+         *     format without package names only (Q-REPO-546); another format answers `422 validation_failed` at `/path`. Counts against the
          *     caller's budget of upstream tests (`429` with `Retry-After`).
          *
          *     The answer is `text/event-stream`: `start` (a `ConnectionTestStart`), one `stage` per stage as it is decided (a
@@ -7699,7 +7699,7 @@ export interface paths {
          *     A UI session takes a turn, and so does a caller without a credential while the setting's anonymous switch is on and the
          *     endpoint admits anonymous requests (R-AGENT-002): its read tools read what an anonymous visitor may read. Another credential
          *     answers `403 session_required`, and CSRF is checked as on every unsafe method. A `system` message, a history without a message
-         *     or whose last message is the assistant's answers `400 malformed_request` at the message's pointer. An assistant that is off
+         *     or whose last message is the assistant's answers `422 validation_failed` at the message's pointer. An assistant that is off
          *     answers `409 agent_off`; a caller the setting does not let in `403 agent_not_allowed` (the switch, the lists of users and
          *     groups, the anonymous switch); a user whose turns or tokens of the UTC day are spent, or the anonymous callers whose shared
          *     tokens of the day are spent, `429 agent_limit_reached` with `Retry-After` at the next midnight, and an anonymous caller whose
@@ -8172,7 +8172,7 @@ export interface paths {
          *     reads it as its stored path, and `descriptor` names what was read: the stored path, its kind, and
          *     the package and version it names (Q-REPO-689, Q-REPO-691). A path that names nothing a member
          *     stores (a service index, a listing, a search, a file the virtual repository hands to another
-         *     repository, no route of the format) answers `400 not_applicable`. `decidedBy`
+         *     repository, no route of the format) answers `422 not_applicable`. `decidedBy`
          *     names the claim or the pin rule that narrowed the members; its `claimedBy` lists only the
          *     repositories the caller can read. A member the caller cannot read is not named: it counts in
          *     `unreadableMembers`, unless the caller holds `repositories:read-config`, who gets it as the
@@ -8181,7 +8181,7 @@ export interface paths {
          *     (R-REPO-072). The decisions are `disabled`, `not_admitted`, `pinned-out`,
          *     `claimed-elsewhere`, `refused-claimed`, `no-read`, `no-cache-fill`, `hit`, `miss`, `negative`,
          *     `offline` and `circuit-open`. Needs `read` on the virtual repository (the gate of step 1);
-         *     another class answers `400 not_applicable`.
+         *     another class answers `422 not_applicable`.
          */
         get: operations["getRepositoryResolution"];
         put?: never;
@@ -8258,7 +8258,7 @@ export interface paths {
          *     Needs `deploy` on the package in the repository, and for npm the ownership of the name (R-AUTHZ-018), decided by the format
          *     as a protocol write of its own is; a caller who may not is refused with `403` whether or not the package exists (R-AUTHZ-016),
          *     and a version or a package the caller may not read is answered as one that does not exist (`404`).
-         *     A remote repository shows its upstream's deprecation and a virtual one its members': both answer `409 not_applicable`, and so
+         *     A remote repository shows its upstream's deprecation and a virtual one its members': both answer `422 not_applicable`, and so
          *     does a format without deprecation (OCI, Debian, generic files; every format without **Deprecate** in the manual's reference
          *     What works with which format). The change, the package's new revision and the audit event
          *     (`npm.deprecate`, or `package.metadata_changed` with the change `deprecate`) commit together. Repeating the request changes
@@ -8301,7 +8301,7 @@ export interface paths {
          *     Needs `deploy` on the package in the repository, decided by the format as a protocol write of its own is; a caller who may not
          *     is refused with `403` whether or not the package exists (R-AUTHZ-016), and a version the caller may not read is answered as one
          *     that does not exist (`404`). A remote repository shows its upstream's yank and a virtual one its members': both answer
-         *     `409 not_applicable`, and so does a format whose versions are never yanked. The change, the package's new revision and the
+         *     `422 not_applicable`, and so does a format whose versions are never yanked. The change, the package's new revision and the
          *     audit event `package.metadata_changed` with the change `yank` commit together. Repeating the request changes nothing and
          *     answers the same.
          */
@@ -8685,8 +8685,8 @@ export interface paths {
          *     including the failed-credential throttle for `clientAddress`, `token.rejected` with that address) and answers the
          *     subject and, for at most `bastions.check.max_repositories` repository keys, the read shape `full`, `partial` or `none`
          *     with the status the caller would receive; it asks and answers no package (R-BAS-083). It writes no `authz.denied`
-         *     events. A repository name without a project (`npm-all` instead of `web/npm-all`) answers `400 malformed_request`, like
-         *     a body that does not read; another interface version answers `400 bastion_interface_mismatch`.
+         *     events. A repository name without a project (`npm-all` instead of `web/npm-all`) answers `422 validation_failed`, a
+         *     body that does not read `400 malformed_request`; another interface version answers `400 bastion_interface_mismatch`.
          */
         post: operations["bastionCheck"];
         delete?: never;
@@ -8784,7 +8784,7 @@ export interface paths {
          * One document of a Bastion's public catalogue
          * @description The Bastion interface (R-BAS-101, R-BAS-103). The document `path` of the calling registration's catalogue, gzip-compressed
          *     (`application/gzip`), with the SHA-256 of its raw bytes as the `ETag`. A path outside the grammar of R-BAS-103 answers
-         *     `400 malformed_request`; while the
+         *     `422 validation_failed`; while the
          *     registration's switch `gui` is off, for a documentation path while `docs` is off, and for a path the builder's last run did
          *     not keep (R-BAS-104), the answer is `404 not_found`.
          */
@@ -8813,7 +8813,7 @@ export interface paths {
          *     of JSON (`path`, `sha256` and `size` of the raw document, `gzipSize`, `missing`) and the document's `gzipSize`
          *     compressed bytes. The answer stops before the frame that would take its compressed bytes above the main installation's
          *     bound and holds at least one frame; a path it does not reach is asked for again. A path outside the grammar, a path
-         *     twice or more paths than the bound answer `400 malformed_request`; while the registration's switch `gui` is off the
+         *     twice or more paths than the bound answer `422 validation_failed`; while the registration's switch `gui` is off the
          *     answer is `404 not_found`; a document the catalogue does not hold, and a documentation path while `docs` is off, is a
          *     frame with `missing: true`; the catalogue holds what the builder kept at its last run (R-BAS-104).
          */
@@ -10329,7 +10329,7 @@ export interface paths {
          *     A remote in mode `pullThrough` answers `state: off`; a remote in mode `mirror` that no pass has touched yet answers
          *     `scheduled` with nulls. `errors.lastMessage` names hosts, never a URL or a credential. Needs
          *     `repositories:read-config`, `manage` on the repository, or administration of its project; a repository that is hidden
-         *     from the caller answers `404`. A local or virtual repository answers `400 not_applicable`.
+         *     from the caller answers `404`. A local or virtual repository answers `422 not_applicable`.
          */
         get: operations["getRepositoryMirror"];
         put?: never;
@@ -10359,7 +10359,7 @@ export interface paths {
          *     exchanges (R-CUR-011, R-CUR-034, R-CUR-035; no earlier attempts and no stages: the row counts the attempts) and its time. A
          *     failure goes when the package is filled, when its pending name is removed, and at a restore. Cursor pagination (R-API-010).
          *     Needs what the status needs (`repositories:read-config`, `manage` on the repository, or administration of its project); a
-         *     repository that is hidden from the caller answers `404`, a local or virtual one `400 not_applicable`. What the upstream wrote
+         *     repository that is hidden from the caller answers `404`, a local or virtual one `422 not_applicable`. What the upstream wrote
          *     (`excerpt`, `headers`, `target`, an exchange's `answeredHost`) goes only to a holder of `manage` on the repository or of
          *     `repositories:write-config` and the system role `admin`; to another reader it is null and `upstreamWithheld` is true where it
          *     was kept (Q-REPO-696). Every reader of the status reads the configuration or manages the repository, so the addresses go to
@@ -10398,7 +10398,7 @@ export interface paths {
          *     `until`) while the last pass ended less than 10 minutes ago and the caller holds no `repositories:write-config`,
          *     `422 mirror_unbounded` for a mirror
          *     of a well-known upstream that has no bound (the state `unbounded`, R-REPO-052, Q-CUR-43);
-         *     a local or virtual repository answers `400 not_applicable`. The request writes the audit event
+         *     a local or virtual repository answers `422 not_applicable`. The request writes the audit event
          *     `mirror.pass_requested`. Needs `repositories:write-config`, `manage` on the repository (which the role Maintainer and Owner
          *     grant), or the role Owner of its project; a repository that is hidden from the caller answers `404`.
          */
@@ -10426,7 +10426,7 @@ export interface paths {
          * @description The delivery rules of a remote repository (R-CUR-001, R-CUR-006), newest first, with their notes: `kind` and `effect` filter,
          *     `q` matches a substring of the subject. Cursor pagination (R-API-010). Needs `manage` on the repository, `repositories:read-config`
          *     or the system role `admin` (R-CUR-005); a repository hidden from the caller answers `404`, a local or virtual one
-         *     `400 not_applicable`.
+         *     `422 not_applicable`.
          */
         get: operations["listDeliveryRules"];
         put?: never;
@@ -10437,10 +10437,10 @@ export interface paths {
          *     name the format refuses answers `422 invalid_name`, a version it cannot read (a range included) `422 invalid_version`, a pattern
          *     the matcher refuses `422 invalid_pattern`; beyond `proxy.delivery.max_rules` or a 101st section rule `422 too_many_rules`. A
          *     format without package names takes section rules alone, whose pattern is a path pattern matched on a file's canonical path; a
-         *     `package` or `version` rule answers `422 not_applicable` at `/kind` (Q-REPO-545). The write raises the rule set's revision and reaches every replica within the snapshot's bound; a block, or an allow turned into a
+         *     `package` or `version` rule answers `422 validation_failed` at `/kind` (Q-REPO-545). The write raises the rule set's revision and reaches every replica within the snapshot's bound; a block, or an allow turned into a
          *     block, also records `repository.narrowed`. Writes `remote.rule.created` or `remote.rule.updated`. Needs `manage` on the repository
          *     or the system role `admin` (R-CUR-005); a system repository of the project `upstream` keeps the product's rules
-         *     (`409 managed_by_product`); a local or virtual repository answers `400 not_applicable`.
+         *     (`409 managed_by_product`); a local or virtual repository answers `422 not_applicable`.
          */
         post: operations["putDeliveryRule"];
         delete?: never;
@@ -10468,8 +10468,8 @@ export interface paths {
          * @description The decision of R-CUR-001 for a package name and, where given, a version, on the rules as this replica's snapshot holds them,
          *     and what made it: a rule (its kind, subject and effect) or the mode (R-CUR-006). Without a version it is the package's decision
          *     (some version delivered). For a format without package names `name` is a file's canonical path, decided by the path sections,
-         *     and a `version` answers `422 not_applicable` (Q-REPO-545). It reads nothing but the snapshot and writes nothing. Needs `read` on
-         *     the repository (R-CUR-005); a local or virtual repository answers `400 not_applicable`.
+         *     and a `version` answers `422 validation_failed` at `/version` (Q-REPO-545). It reads nothing but the snapshot and writes nothing. Needs `read` on
+         *     the repository (R-CUR-005); a local or virtual repository answers `422 not_applicable`.
          */
         post: operations["checkDeliveryRules"];
         delete?: never;
@@ -10502,7 +10502,7 @@ export interface paths {
          *     block added or an allow removed records `repository.narrowed`. The answer is the subject's decision after the write (a
          *     package's: its package level), its rule (`null` where it inherits), the rules removed and the revision. Needs `manage` on the
          *     repository or the system role `admin` (R-CUR-005); a system repository of the project `upstream` keeps the product's rules
-         *     (`409 managed_by_product`); a local or virtual repository answers `400 not_applicable`, and so does a remote of a format without
+         *     (`409 managed_by_product`); a local or virtual repository answers `422 not_applicable`, and so does a remote of a format without
          *     package names with `422` (Q-REPO-545).
          */
         post: operations["switchDeliveryRule"];
@@ -10531,7 +10531,7 @@ export interface paths {
          *     whose package level the mode decides today (no package rule, no section matches): their count and the first 100 names in name
          *     order. The count stops at `maxRules + 1`; `counted` is false then. Read against this replica's rule set. Needs what reading the
          *     rules needs, or `repositories:write-config` or the project's Owner, who set the mode (R-CUR-005); a local or virtual repository
-         *     answers `400 not_applicable`.
+         *     answers `422 not_applicable`.
          */
         get: operations["getDeliveryRulesSummary"];
         put?: never;
@@ -10563,7 +10563,7 @@ export interface paths {
          *     packages stay delivered. One statement inserts the rules, every rule records `remote.rule.created`, the revision rises once. In
          *     mode `onlyAllowed` it answers `409 conflict`; where the rules would exceed `proxy.delivery.max_rules`, `422 too_many_rules` and
          *     nothing is written. Needs `manage` on the repository or the system role `admin` (R-CUR-005); a system repository of the project
-         *     `upstream` keeps the product's rules (`409 managed_by_product`); a local or virtual repository answers `400 not_applicable`, and
+         *     `upstream` keeps the product's rules (`409 managed_by_product`); a local or virtual repository answers `422 not_applicable`, and
          *     a remote of a format without package names `422 not_applicable` (Q-REPO-545).
          */
         post: operations["allowStoredPackages"];
@@ -10622,7 +10622,7 @@ export interface paths {
          *     did not start, and the decision. `state` filters; `origin=person` lists the entries someone asks in, `origin=client` those
          *     clients were refused; `mine=true` the caller's own. Cursor pagination (R-API-010). Holders of `manage` and the system role
          *     `admin` see every entry and the askers' names; any other reader of the repository sees only the entries it asks in, with its own
-         *     name and no other asker's (R-CUR-005). A local or virtual repository answers `400 not_applicable`.
+         *     name and no other asker's (R-CUR-005). A local or virtual repository answers `422 not_applicable`.
          */
         get: operations["listDeliveryRequests"];
         put?: never;
@@ -10892,7 +10892,7 @@ export interface paths {
          * @description The public half of the remote's own ed25519 key (formats/ollama.md R-OLL-011, Q-OLL-10), generated when the remote was created:
          *     the line a person adds at the upstream (`https://ollama.com/settings/keys` for registry.ollama.ai, a user's Ollama keys at
          *     another Quader) to read private models there, and its fingerprint. The private half is sealed and never part of an answer.
-         *     Needs `read` on the repository. A repository that is not an Ollama remote answers `400 not_applicable`.
+         *     Needs `read` on the repository. A repository that is not an Ollama remote answers `422 not_applicable`.
          */
         get: operations["getOllamaRemoteKey"];
         put?: never;
@@ -10920,7 +10920,7 @@ export interface paths {
          * @description The keys of a local Terraform repository in every state (R-TF-008, R-TF-021): fingerprint, 64-bit key ID, algorithm, size, the
          *     key's own creation time, state, origin, times and armored public key, the primary key first, then the next key with the number
          *     of the provider versions it has not signed yet, then the retired keys. A private key is never part of an answer. Needs `read`
-         *     on the repository. A remote or virtual repository, which holds no key, answers `400 not_applicable`.
+         *     on the repository. A remote or virtual repository, which holds no key, answers `422 not_applicable`.
          */
         get: operations["listTerraformSigningKeys"];
         put?: never;
@@ -11042,7 +11042,7 @@ export interface paths {
          * List the signing keys of a repository
          * @description The keys of a local or virtual repository whose format signs its index, in every state, newest first, with the format's key kind
          *     and rotation model (R-API-089). A private key is never part of an answer. Needs `read` on the repository. A remote, and a
-         *     repository of a format that declares no keys, answer `400 not_applicable`.
+         *     repository of a format that declares no keys, answer `422 not_applicable`.
          */
         get: operations["listSigningKeys"];
         put?: never;
@@ -11195,7 +11195,7 @@ export interface paths {
          *     (Q-RPM-94). Empty for a remote with keys, for an upstream that signs nothing, and before a fill stored any signature. It
          *     reads what the remote stored and asks no upstream. `setting` is the JSON pointer of the keys' field the remote's settings page
          *     leads to. A local or virtual repository, and a repository of a format whose remotes store no signature
-         *     (`upstreamSignatures` of `GET /api/v1/formats`), answer `400 not_applicable`. The project's Owner, or a holder of
+         *     (`upstreamSignatures` of `GET /api/v1/formats`), answer `422 not_applicable`. The project's Owner, or a holder of
          *     `repositories:read-config`.
          */
         get: operations["getUpstreamSignatures"];
@@ -11229,7 +11229,7 @@ export interface paths {
          *     `waitFor` (`<unit>:<changeSeq>[,…]`) the answer waits until every named unit's `publishedSeq` reaches its value or the format's
          *     `index_wait_max` has passed, at most nine tenths of `api.handler_timeout`, and reports the state either way; a virtual
          *     repository has no change number to wait for. The wait holds no transaction. A remote repository and a repository of a format
-         *     that builds no index answer `400 not_applicable`, and so does a repository that keeps no index of its own by the rule
+         *     that builds no index answer `422 not_applicable`, and so does a repository that keeps no index of its own by the rule
          *     `getRepositoryReindex` answers with: a virtual apk repository, which merges its members at each request (Q-REPO-682). Needs
          *     `read` on the repository.
          */
@@ -11261,9 +11261,8 @@ export interface paths {
          *     progress and, once it ended, its result. A screen that offers the reindex reads it again while it is seen, so a reindex
          *     started elsewhere shows in place (R-UI-213, Q-NUGET-183). For a Debian, Conda, RubyGems, RPM or apk repository the kind is that
          *     of every index build, also the automatic ones. `triggeredBy` and `replica` are given only to a caller who holds `settings:read` or started the
-         *     job, as `GET /api/v1/system/jobs/{id}` gives the job only to those. It is refused where the `POST` is: `400 not_applicable`
-         *     for a remote or a virtual repository without an index of its own, `405 not_applicable` for a local one of a format without a
-         *     reindex. The index panel offers the reindex where this answers (Q-UI-2405). Needs `manage` on the repository.
+         *     job, as `GET /api/v1/system/jobs/{id}` gives the job only to those. It is refused where the `POST` is: `422 not_applicable`
+         *     for a remote or a virtual repository without an index of its own and for a local one of a format without a reindex. The index panel offers the reindex where this answers (Q-UI-2405). Needs `manage` on the repository.
          */
         get: operations["getRepositoryReindex"];
         put?: never;
@@ -11291,8 +11290,8 @@ export interface paths {
          *     indexes of every architecture directory again (R-APK-009). A
          *     reindex while an automatic build waits upgrades that job to a full build and answers `202` with it; a reindex
          *     that meets a waiting or running reindex answers `409 reindex_running` naming the job. Any other remote repository serves the
-         *     upstream's index and any other virtual one merges its members at each request, so both answer `400 not_applicable`
-         *     (invalidate the cache instead, R-REPO-045); a local repository of a format without a reindex answers `405 not_applicable`. A
+         *     upstream's index and any other virtual one merges its members at each request, so both answer `422 not_applicable`
+         *     (invalidate the cache instead, R-REPO-045); a local repository of a format without a reindex answers `422 not_applicable`. A
          *     reindex runs over the whole repository: there is no path, mode or dry run, and a body that asks for one, any member of a JSON
          *     object, answers `400 malformed_request` at the member's pointer; no body and `{}` ask for nothing (Q-API-580). Needs
          *     `manage` on the repository.
@@ -11320,7 +11319,7 @@ export interface paths {
          * List the import tasks of an Ansible Galaxy repository
          * @description The import tasks of the publishes of a local Ansible Galaxy repository, newest first (R-ANS-009), optionally of one state. A
          *     virtual repository lists the tasks of its deployment target to a caller who may also read the target, and none to any other; a
-         *     remote repository answers `405 not_applicable`. A task is kept for
+         *     remote repository answers `422 not_applicable`. A task is kept for
          *     `ansible.import_task_keep`. Needs `read` on the repository.
          */
         get: operations["listAnsibleImportTasks"];
@@ -11347,7 +11346,7 @@ export interface paths {
         /**
          * List the tombstones of an Ansible Galaxy repository
          * @description The versions of a local Ansible Galaxy repository that were deleted and whose numbers are not accepted again (R-ANS-012), in
-         *     collection and version order. Other classes answer `405 not_applicable`. Needs `manage` on the repository.
+         *     collection and version order. Other classes answer `422 not_applicable`. Needs `manage` on the repository.
          */
         get: operations["listAnsibleTombstones"];
         put?: never;
@@ -11446,7 +11445,7 @@ export interface paths {
          *     it is stored in the deployment target, decided there as a publish through the virtual repository is (`deploy` on the version's
          *     archive in the target, its include and exclude patterns); a virtual repository without a deployment target, or with a target that
          *     is no local repository, answers `405 no_deploy_target`. A remote repository answers
-         *     `405 not_applicable`.
+         *     `422 not_applicable`.
          */
         post: operations["addAnsibleVersionSignature"];
         delete?: never;
@@ -11479,7 +11478,7 @@ export interface paths {
         /**
          * Remove a signature of a version of a local Ansible Galaxy repository
          * @description Removes the signature of a key from the version (R-SIG-031): it is no longer served in `signatures[]` and its attachment goes.
-         *     Other classes answer `405 not_applicable`. Needs `delete` on the collection.
+         *     Other classes answer `422 not_applicable`. Needs `delete` on the collection.
          */
         delete: operations["removeAnsibleVersionSignature"];
         options?: never;
@@ -11512,7 +11511,7 @@ export interface paths {
          *     that store it (local members before remote ones, each in member order, as the caller may read them and as the members' delivery
          *     rules allow), and `repository` names that member, which may be a repository of the project `upstream` (R-REPO-071). Needs `read`
          *     on the package; a repository the caller may not see answers `404` as an unknown one, and a version the caller may not read
-         *     answers `404` as one that does not exist. A repository of another format answers `405 not_applicable`.
+         *     answers `404` as one that does not exist. A repository of another format answers `422 not_applicable`.
          */
         get: operations["getNpmVersion"];
         put?: never;
@@ -11545,7 +11544,7 @@ export interface paths {
          *     pre-release, among the version folders that hold at least one file of the module the caller may read, as `/files/` would
          *     serve it. A script fetches the module's file from `folder` below the repository's file URL. Needs `read` on the repository; a
          *     module without such a version answers `404`, a `module` the layout does not read `400`. A repository of another format or
-         *     class, or one whose `generic.moduleLayout` is `none`, answers `405 not_applicable`.
+         *     class, or one whose `generic.moduleLayout` is `none`, answers `422 not_applicable`.
          */
         get: operations["getGenericLatestVersion"];
         put?: never;
@@ -11650,7 +11649,7 @@ export interface paths {
          *     a typo, a letter missing or one too many). The default order `relevance` ranks the rows by that ladder and within a rung by
          *     name, the similar ones by how similar they are; each row says its rung in `match`.
          *
-         *     One of `name` (2 to 100 characters), `checksum`, `property` or a selective `pathGlob` is required, else `400 malformed_request`
+         *     One of `name` (2 to 100 characters), `checksum`, `property` or a selective `pathGlob` is required, else `422 validation_failed`
          *     with the field error `invalid_value`, reason `at_least_one`. A page reads a bounded number of rows; where the caller may read few of them, a page holds fewer
          *     rows than `limit` and still carries a `nextCursor`. The request costs a bounded number of statements per page (R-API-064).
          */
@@ -12407,7 +12406,7 @@ export interface paths {
          *     left out because `includePrereleases` is false, its default (Q-CUR-304). `sync` says what keeping the package or the
          *     sub-section in sync would do (R-CUR-027): what its first run would queue, whether the rules deliver the package at all, the
          *     repository's interval and the sync the subject has already. Needs what the start of the same download
-         *     needs (R-CUR-005); a local or virtual repository answers `400 not_applicable`, a sub-section of an upstream that lists no levels
+         *     needs (R-CUR-005); a local or virtual repository answers `422 not_applicable`, a sub-section of an upstream that lists no levels
          *     `400 catalogue_not_offered`, a bound the format does not rank `422 invalid_version` at its pointer. Where the upstream could
          *     not be read (`502`, `504`), the problem carries the extension `failure` in a row's failure's form, without stages and earlier
          *     attempts; what the upstream wrote only for a holder of `manage` (R-CUR-036, Q-CUR-322).
@@ -12436,7 +12435,7 @@ export interface paths {
          * @description The rows of the repository's download queue (R-CUR-011, R-CUR-012): running first, then waiting, then the rest, newest first
          *     within each, with `counts` of the waiting, running, failed and done rows. `state`, `class` (a failure's class), `origin`, `bulk`
          *     and `name` (an exact package name) filter. Cursor pagination (R-API-010). Needs `read` on the repository; a repository hidden
-         *     from the caller answers `404`, a local or virtual one `400 not_applicable`. `startedBy` names a person only to those who may
+         *     from the caller answers `404`, a local or virtual one `422 not_applicable`. `startedBy` names a person only to those who may
          *     set rules and to that person. The rows of a request's examination (origin `request`) are listed and counted only for those who
          *     decide (Q-CUR-283).
          */
@@ -12594,7 +12593,7 @@ export interface paths {
          * @description The repository's bulk downloads (R-CUR-010, R-CUR-012), newest first, each with its counters, its failure and the counts of its
          *     rows by state: a bulk whose expansion failed before it queued a row is seen here, where no row names it (Q-CUR-168). Cursor
          *     pagination (R-API-010). Needs `read` on the repository; a repository hidden from the caller answers `404`, a local or virtual one
-         *     `400 not_applicable`. `startedBy` names a person only to those who may set rules and to that person. A bulk of a request's
+         *     `422 not_applicable`. `startedBy` names a person only to those who may set rules and to that person. A bulk of a request's
          *     examination (origin `request`) is listed only for those who decide (Q-CUR-283).
          */
         get: operations["listRemoteDownloadBulks"];
@@ -12679,7 +12678,7 @@ export interface paths {
          * @description The repository's syncs (R-CUR-027), newest first, each with its bounds, its state, the time of its next run and its newest run
          *     as a bulk with the counts of its rows by state, beside the repository's interval, its pause and the bound of syncs. Cursor
          *     pagination (R-API-010). Needs `read` on the repository; a repository hidden from the caller answers `404`, a local or virtual one
-         *     `400 not_applicable`. `createdBy` names a person only to those who may set rules and to that person.
+         *     `422 not_applicable`. `createdBy` names a person only to those who may set rules and to that person.
          */
         get: operations["listRemoteDownloadSyncs"];
         put?: never;
@@ -12841,7 +12840,7 @@ export interface paths {
          *     upstream tells a version's size, and the hosts besides the upstream's the catalogue reaches (from the preset only, R-CUR-008); with
          *     the delivery mode, the number of rules, the open requests (to those who may set rules) and the queue's rows by state. A capability
          *     whose upstream did not answer as expected is `none` with its hint for the cache period. Needs `read` on the repository; a
-         *     repository hidden from the caller answers `404`, a local or virtual one `400 not_applicable`.
+         *     repository hidden from the caller answers `404`, a local or virtual one `422 not_applicable`.
          */
         get: operations["getUpstreamCatalogue"];
         put?: never;
@@ -12872,7 +12871,7 @@ export interface paths {
          *     (Q-CUR-14). A search the search guard keeps from the upstream answers an empty page with `note: guarded` (R-CUR-008).
          *     `400 catalogue_not_offered` where the repository has no search, `429 catalogue_budget_exhausted` with `Retry-After`
          *     when the catalogue's budget of the repository or of the person is used up or the upstream rate limits Quader, `502
-         *     catalogue_answer_too_large` above a bound. Needs `read`; a local or virtual repository answers `400 not_applicable`.
+         *     catalogue_answer_too_large` above a bound. Needs `read`; a local or virtual repository answers `422 not_applicable`.
          */
         get: operations["searchUpstreamCatalogue"];
         put?: never;
@@ -12903,7 +12902,7 @@ export interface paths {
          *     what the release names too, those not read yet in `unread` (Q-CUR-272). A level the upstream
          *     does not have answers `unknown`, with the naming rule its name breaks and a suggestion where there is one (Q-CUR-165). In the mode
          *     `onlyAllowed` a caller who may not set rules sees only the delivered packages, with `withheld`. `400 catalogue_not_offered` where
-         *     the upstream lists no levels. Needs `read`; a local or virtual repository answers `400 not_applicable`.
+         *     the upstream lists no levels. Needs `read`; a local or virtual repository answers `422 not_applicable`.
          */
         get: operations["listUpstreamLevel"];
         put?: never;
@@ -12947,7 +12946,7 @@ export interface paths {
          *     absent where the format knows no level of that upstream. The lookup itself reads nothing: a read is a `POST …/downloads` with
          *     the level `index` and that `section`, which the screen sends for a caller who may populate the repository when the person asked
          *     the lookup, and offers as a button when it was opened from an address. Needs `read`;
-         *     a local or virtual repository answers `400 not_applicable`.
+         *     a local or virtual repository answers `422 not_applicable`.
          */
         get: operations["getUpstreamPackage"];
         put?: never;
@@ -12980,7 +12979,7 @@ export interface paths {
          *     names on a host the repository does not reach is not asked for: `state: unreachable` with the host. The README is wiki content
          *     (R-AUTHZ-034): the handler asks the wiki of the repository for the package and answers a caller who may not read it the `404`
          *     of a package without one. Needs `read`; a format whose packages carry no README (OCI, Debian) answers `400
-         *     catalogue_not_offered`; a local or virtual repository `400 not_applicable`.
+         *     catalogue_not_offered`; a local or virtual repository `422 not_applicable`.
          */
         get: operations["getUpstreamReadme"];
         put?: never;
@@ -13011,7 +13010,7 @@ export interface paths {
          *     (R-VULN-015, `EvaluateMiss`): nothing is fetched and nothing is written (R-CUR-009). A version the repository stores answers
          *     `stored`, whose verdicts are the package API's version view. A format the vulnerability scanning does not cover, or a repository
          *     whose upstream it does not evaluate, answers `notCovered: true` (R-CUR-014). Needs `read`; a local or virtual repository answers
-         *     `400 not_applicable`. A question, not a change: it needs no CSRF token beyond the session's and writes no event.
+         *     `422 not_applicable`. A question, not a change: it needs no CSRF token beyond the session's and writes no event.
          */
         post: operations["evaluateUpstreamVulnerabilities"];
         delete?: never;
@@ -13710,7 +13709,7 @@ export interface components {
             name: string;
         };
         FieldError: {
-            /** @description RFC 6901 JSON pointer into the request body. */
+            /** @description The RFC 6901 JSON pointer to the refused member of the request body (`/name`), or the name of the refused parameter (`limit`). */
             pointer: string;
             code: components["schemas"]["FieldCode"];
             /** @description The English sentence for a client and a script; a screen words the entry from its other members instead. */
@@ -13759,7 +13758,7 @@ export interface components {
          *     whole with the problem code of the entry's `problem`.
          * @enum {string}
          */
-        FieldReason: "url" | "url_no_userinfo" | "proxy_url" | "https_required" | "duration" | "time" | "uuid" | "name" | "key" | "plain_text" | "header_value" | "regexp" | "public_key" | "certificate" | "json_object" | "cron" | "host" | "pattern" | "principal" | "media_type" | "number" | "path" | "syntax" | "unknown" | "not_for_kind" | "needs_other" | "one_of_two" | "weak_key" | "own_project" | "fixed_value" | "well_known" | "credential_host" | "unreadable" | "no_version_in_range" | "country" | "uri" | "email" | "https_origin" | "quader_host" | "trusted_root" | "expired" | "no_worker" | "unknown_member" | "sha256" | "reserved" | "taken" | "version" | "package_name" | "encrypted_key" | "secret_material" | "at_least_one" | "value_needed" | "no_stored_value" | "bastion_not_allowed" | "managed" | "restricted_level" | "restricted_default" | "not_a_member" | "project_account" | "auto_join" | "no_anonymous" | "virtual" | "admin_only" | "system_only" | "unsupported_class" | "deploy_target" | "nesting" | "certificate_host" | "network" | "every_address" | "host_bits" | "mirror_bound" | "in_use" | "secret" | "other_format" | "above_project" | "above_artifacts" | "outside_project" | "outside_repository" | "role_not_allowed" | "action_not_allowed" | "version_range" | "rule_key" | "too_frequent" | "order" | "future" | "too_far" | "bastion_name" | "must_include" | "type" | "exactly_one" | "animated_image" | "image_dimensions" | "image_complex" | "image_damaged" | "refused" | "signing_malformed" | "signing_chain_bounds" | "signing_key_type" | "signing_key_mismatch" | "signing_leaf_is_ca" | "signing_key_usage" | "signing_code_signing" | "signing_alternative_name" | "signing_validity" | "signing_remaining_validity" | "signing_chain_root" | "signing_chain_build";
+        FieldReason: "url" | "url_no_userinfo" | "proxy_url" | "https_required" | "duration" | "time" | "uuid" | "name" | "key" | "plain_text" | "header_value" | "regexp" | "public_key" | "certificate" | "json_object" | "cron" | "host" | "pattern" | "principal" | "media_type" | "number" | "path" | "syntax" | "unknown" | "not_for_kind" | "needs_other" | "one_of_two" | "weak_key" | "own_project" | "fixed_value" | "well_known" | "credential_host" | "unreadable" | "no_version_in_range" | "country" | "uri" | "email" | "https_origin" | "quader_host" | "trusted_root" | "expired" | "no_worker" | "unknown_member" | "sha256" | "reserved" | "taken" | "version" | "package_name" | "encrypted_key" | "secret_material" | "at_least_one" | "value_needed" | "no_stored_value" | "bastion_not_allowed" | "managed" | "restricted_level" | "restricted_default" | "not_a_member" | "project_account" | "auto_join" | "no_anonymous" | "virtual" | "admin_only" | "system_only" | "unsupported_class" | "deploy_target" | "nesting" | "certificate_host" | "network" | "every_address" | "host_bits" | "mirror_bound" | "in_use" | "secret" | "other_format" | "above_project" | "above_artifacts" | "outside_project" | "outside_repository" | "role_not_allowed" | "action_not_allowed" | "version_range" | "rule_key" | "too_frequent" | "order" | "future" | "too_far" | "bastion_name" | "must_include" | "type" | "exactly_one" | "animated_image" | "image_dimensions" | "image_complex" | "image_damaged" | "too_broad" | "itself" | "refused" | "signing_malformed" | "signing_chain_bounds" | "signing_key_type" | "signing_key_mismatch" | "signing_leaf_is_ca" | "signing_key_usage" | "signing_code_signing" | "signing_alternative_name" | "signing_validity" | "signing_remaining_validity" | "signing_chain_root" | "signing_chain_build";
         ProblemType: {
             code: string;
             title: string;
@@ -19390,7 +19389,7 @@ export interface components {
             /**
              * @description Whether the format's content has package names (repositories-and-proxy.md Q-REPO-545). `false` for the generic format: a remote
              *     of it is narrowed by path sections of its delivery rules, has no catalogue, and answers `422 not_applicable` to what names a
-             *     package (a package or version rule, a request, a download ahead, a sync); its upstream test takes a `path`.
+             *     package (a request, a download ahead, a sync); its upstream test takes a `path`.
              */
             packageNames: boolean;
             /**
@@ -19420,7 +19419,7 @@ export interface components {
             /**
              * @description Whether a version of the format can be yanked (the format has a yank its clients read, PEP 592, R-API-085): a version's page
              *     offers **Yank version** only for such a format. `false` for a format whose versions are never yanked, where the yank's operation
-             *     answers `409 not_applicable`.
+             *     answers `422 not_applicable`.
              */
             yanks: boolean;
             /**
@@ -19535,7 +19534,7 @@ export interface components {
             /**
              * @description Whether the format's remote repositories have keys as its local ones do, because a remote signs what it renders itself
              *     (formats/hex.md R-HEX-006). `false`: a remote passes its upstream's signatures through, has no keys, and the key
-             *     operations answer `400 not_applicable` for it.
+             *     operations answer `422 not_applicable` for it.
              */
             remotes: boolean;
         };
@@ -23013,7 +23012,7 @@ export interface components {
          * @description A file below the upstream URL that the probe asks in place of the URL (R-REPO-024, Q-REPO-546): the canonical path, its
          *     segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). Only a format without
          *     package names takes it, whose URL is a folder that many file servers answer with `403` or `404`; another format answers
-         *     `422 not_applicable` at `/path`. The stages are the same, about the file named.
+         *     `422 validation_failed` at `/path`. The stages are the same, about the file named.
          * @example v1.2/tool.tar.gz
          */
         UpstreamTestPath: string;
@@ -31168,7 +31167,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The request cannot be read, or a parameter, header, cursor or sort field is not valid (`malformed_request`, `invalid_cursor`, `invalid_header`). */
+        /** @description The request cannot be read (`malformed_request`: its syntax, a value of another type, a member or parameter that is not known), or a cursor or a header is not valid (`invalid_cursor`, `invalid_header`). */
         BadRequest: {
             headers: {
                 [name: string]: unknown;
@@ -31223,7 +31222,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The body is well-formed but a value is invalid, or an `Idempotency-Key` was reused for another request. */
+        /** @description The request reads and a value of it is refused (`validation_failed`, with an entry in `errors` for each member, parameter or header refused), the operation does not apply to a repository of this class, kind or format (`not_applicable`), or an `Idempotency-Key` was reused for another request. */
         Unprocessable: {
             headers: {
                 [name: string]: unknown;
@@ -32080,6 +32079,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -32773,6 +32773,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -32841,6 +32842,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -33000,6 +33002,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -33037,6 +33040,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -33106,6 +33110,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -33174,6 +33179,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -33265,6 +33271,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -33378,6 +33385,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -33423,6 +33431,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -33452,6 +33461,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -33524,6 +33534,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -33590,6 +33601,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -33657,6 +33669,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -33779,6 +33792,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -34138,6 +34152,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -34475,6 +34490,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -34540,6 +34556,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -34604,6 +34621,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -34790,6 +34808,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -34826,6 +34845,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -34864,6 +34884,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -34943,6 +34964,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -35240,6 +35262,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -35275,6 +35298,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -35361,6 +35385,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -35465,6 +35490,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -35630,6 +35656,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -35874,6 +35901,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -36075,6 +36103,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -37417,6 +37446,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -37585,6 +37615,7 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["BadRequest"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -37682,6 +37713,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -37912,6 +37944,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             502: components["responses"]["BadGateway"];
@@ -37951,6 +37984,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             502: components["responses"]["BadGateway"];
@@ -37990,6 +38024,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             502: components["responses"]["BadGateway"];
@@ -38029,6 +38064,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             502: components["responses"]["BadGateway"];
@@ -38889,6 +38925,7 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -38934,6 +38971,7 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -39694,6 +39732,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -40143,7 +40182,7 @@ export interface operations {
                 q?: string;
                 /**
                  * @description Qualified names `<project>/<key>`, repeated or comma-separated, at most 50 (R-API-063); keeps the named repositories
-                 *     the caller may see, in the list's order. A malformed name, or more than 50, answers `400 malformed_request`.
+                 *     the caller may see, in the list's order. A malformed name, or more than 50, answers `422 validation_failed`.
                  */
                 name?: string[];
                 state?: "inactive";
@@ -40203,6 +40242,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -40358,6 +40398,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -40927,6 +40968,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -41247,6 +41289,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -41290,6 +41333,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -41400,6 +41444,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -41658,6 +41703,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -42269,6 +42315,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -43260,6 +43307,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -43334,7 +43382,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The source is a virtual repository, which holds no items, or the target is a remote repository: problem details with `Allow`. */
+            /** @description The virtual repository has no local deployment target (`no_deploy_target`). */
             405: {
                 headers: {
                     [name: string]: unknown;
@@ -43398,7 +43446,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The source is a virtual repository, which holds no items, or the target is a remote repository: problem details with `Allow`. */
+            /** @description The virtual repository has no local deployment target (`no_deploy_target`). */
             405: {
                 headers: {
                     [name: string]: unknown;
@@ -43597,6 +43645,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -43636,16 +43685,6 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description A virtual repository: its properties are read only (`Allow: GET`). */
-            405: {
-                headers: {
-                    Allow?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
@@ -43699,16 +43738,6 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description A virtual repository: its properties are read only (`Allow: GET`). */
-            405: {
-                headers: {
-                    Allow?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
@@ -43786,16 +43815,6 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description A virtual repository: its properties are read only, so it takes no sets (`Allow: GET`). */
-            405: {
-                headers: {
-                    Allow?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];
@@ -44049,6 +44068,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -44101,6 +44121,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -44264,6 +44285,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -44304,6 +44326,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -44846,6 +44869,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -44903,6 +44927,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -44937,6 +44962,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -44998,6 +45024,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -45170,6 +45197,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -45242,6 +45270,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -45587,7 +45616,7 @@ export interface operations {
                 /**
                  * @description A namespace of the format's names (R-UI-220, `GET /api/v1/formats` `namespaces`): an Ansible Galaxy namespace (`acme`), an
                  *     npm scope (`@acme`), an OCI path prefix (`team/app`). It needs exactly one `format` that has namespaces and no `namePrefix`;
-                 *     otherwise `400 malformed_request`.
+                 *     otherwise `422 validation_failed`.
                  */
                 namespace?: string;
                 /** @description `true`: only the packages whose latest visible version carries a verified signature (R-SIG-009, R-ANS-057). */
@@ -45597,14 +45626,14 @@ export interface operations {
                  * @description A package name of the one `format` asked (R-API-086): only the packages with a visible version that depends on it, or on a
                  *     name it provides (Debian's `Provides`), in any kind (a development dependency too). The name is read by the format's name
                  *     rule (NuGet's ID without case). It needs exactly one `format` whose versions name dependencies (`npm`, `nuget`, `deb`,
-                 *     `ansible`, `pypi`, `helm`); otherwise `400 malformed_request`. What `GET /api/v1/packages/{packageId}/versions/{version}/dependents` lists past its bound.
+                 *     `ansible`, `pypi`, `helm`); otherwise `422 validation_failed`. What `GET /api/v1/packages/{packageId}/versions/{version}/dependents` lists past its bound.
                  */
                 dependsOn?: string;
                 /**
                  * @description Package names of the one `format` asked (R-API-029), each read by the format's name rule (NuGet's ID without case): only
                  *     the packages of these names. A version's page asks with it, and with the repositories that hold the version, which of its
                  *     dependencies those repositories hold (R-UI-221). A text that is no package name of the format stands for nothing. It
-                 *     needs exactly one `format` and names at most 100 packages; otherwise `400 malformed_request`.
+                 *     needs exactly one `format` and names at most 100 packages; otherwise `422 validation_failed`.
                  */
                 name?: string[];
                 /**
@@ -45668,6 +45697,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -45735,6 +45765,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -45769,6 +45800,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -45943,6 +45975,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -46253,6 +46286,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -46350,6 +46384,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -46436,6 +46471,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -46483,6 +46519,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -46530,6 +46567,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -46563,7 +46601,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The repository takes no publish from the screen (`not_applicable`). */
+            /** @description The virtual repository has no local deployment target (`no_deploy_target`). */
             405: {
                 headers: {
                     [name: string]: unknown;
@@ -46572,6 +46610,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -46580,7 +46619,7 @@ export interface operations {
     getClientSetup: {
         parameters: {
             query: {
-                /** @description The client the snippets are for; the values a format offers are its own (`npm`, `pnpm`, `yarn`, `yarn-classic` for npm). An unknown value answers `400 malformed_request`. */
+                /** @description The client the snippets are for; the values a format offers are its own (`npm`, `pnpm`, `yarn`, `yarn-classic` for npm). An unknown value answers `422 validation_failed`. */
                 client: string;
                 credentials?: "placeholder" | "env" | "none";
                 /** @description A package name; the install snippets are specific to it. */
@@ -46594,7 +46633,7 @@ export interface operations {
                  *     answered, uploading the reader's `<file>` into it. The path goes into the address percent-encoded, every byte outside
                  *     RFC 3986's unreserved characters, and the name a download is saved under is quoted as one argument of the snippet's
                  *     language (single quotes for PowerShell always), with `./` before a name that starts with `-`. Any other format, or
-                 *     `path` with `package`, answers `400 malformed_request` naming `path`.
+                 *     `path` with `package`, answers `422 validation_failed` naming `path`.
                  */
                 path?: string;
                 /** @description The SHA-256 of the file `path` names, in hexadecimal; the check of a download names it. Only with the path of a file. */
@@ -46609,7 +46648,7 @@ export interface operations {
                 kind?: string;
                 /**
                  * @description An npm scope (`@team-a`); adds the scoped variant of the registry configuration. Only a client that has a scoped
-                 *     variant accepts it (the npm clients); for any other client or format it answers `400 malformed_request` whose detail names `scope`
+                 *     variant accepts it (the npm clients); for any other client or format it answers `422 validation_failed` naming `scope`
                  *     instead of returning the unscoped snippets under a scoped id.
                  */
                 scope?: string;
@@ -46618,7 +46657,7 @@ export interface operations {
                  *     repository at a folder (an RPM repository's metadata root, formats/rpm.md R-RPM-025): a path below the repository that may
                  *     hold the clients' variables (`el$releasever/$basearch`), slashes around it ignored. Without it the snippets name the
                  *     format's choice, the first of `roots`. A folder the format does not take, or `root` for any other format, answers
-                 *     `400 malformed_request` whose detail names `root`.
+                 *     `422 validation_failed` naming `root`.
                  */
                 root?: string;
                 /**
@@ -46634,7 +46673,7 @@ export interface operations {
                 /**
                  * @description With `bastion`: the address of the Bastion's deployment the snippets are rendered on, one of its listed base URLs
                  *     (R-BAS-135), compared without regard to case and a trailing slash. An address that is not one of them answers
-                 *     `409 bastion_base_url_unknown`; without `bastion` it answers `400 malformed_request`.
+                 *     `409 bastion_base_url_unknown`; without `bastion` it answers `422 validation_failed`.
                  * @example https://pkgs-eu.example.com
                  */
                 address?: string;
@@ -46700,6 +46739,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -46708,7 +46748,7 @@ export interface operations {
     getRepositoryGuide: {
         parameters: {
             query: {
-                /** @description One of the format's `clients` (`GET /api/v1/formats`); another value answers `400 malformed_request`. */
+                /** @description One of the format's `clients` (`GET /api/v1/formats`); another value answers `422 validation_failed`. */
                 client: string;
             };
             header?: never;
@@ -46770,6 +46810,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -46804,6 +46845,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -46854,6 +46896,7 @@ export interface operations {
             304: components["responses"]["NotModified"];
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -47000,6 +47043,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -47504,6 +47548,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -47580,6 +47625,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -48451,6 +48497,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -48505,7 +48552,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The source is a virtual repository, which holds no items, or the target is a remote repository: problem details with `Allow`. */
+            /** @description The virtual repository has no local deployment target (`no_deploy_target`). */
             405: {
                 headers: {
                     [name: string]: unknown;
@@ -48864,6 +48911,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -49230,6 +49278,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -49406,6 +49455,7 @@ export interface operations {
             };
             400: components["responses"]["BastionInterfaceMismatch"];
             401: components["responses"]["BastionTokenInvalid"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             501: components["responses"]["NotImplemented"];
@@ -49485,6 +49535,7 @@ export interface operations {
             400: components["responses"]["BastionInterfaceMismatch"];
             401: components["responses"]["BastionTokenInvalid"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             501: components["responses"]["NotImplemented"];
@@ -49528,6 +49579,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["BastionTokenInvalid"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             501: components["responses"]["NotImplemented"];
@@ -49571,6 +49623,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             501: components["responses"]["NotImplemented"];
@@ -49676,6 +49729,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -49938,6 +49992,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -49977,6 +50032,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -50128,6 +50184,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -50159,6 +50216,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -50191,6 +50249,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -50460,6 +50519,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -50489,6 +50549,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -50557,6 +50618,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -50920,6 +50982,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -50955,6 +51018,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -50985,6 +51049,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -51084,6 +51149,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -51535,6 +51601,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -51707,6 +51774,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -51748,6 +51816,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -51783,6 +51852,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -52169,6 +52239,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -52260,6 +52331,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -52355,6 +52427,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -52468,6 +52541,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -52720,6 +52794,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -52797,6 +52872,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -52838,6 +52914,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -53004,6 +53081,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -53042,6 +53120,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -53175,6 +53254,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -53249,6 +53329,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -53395,6 +53476,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -53427,6 +53509,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -53499,6 +53582,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -53532,6 +53616,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -53565,6 +53650,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -53597,6 +53683,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -53668,6 +53755,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -53807,6 +53895,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -53874,27 +53963,10 @@ export interface operations {
                     "application/json": components["schemas"]["RepositoryReindex"];
                 };
             };
-            /** @description The repository has no index of its own to rebuild (`not_applicable`): a remote or a virtual repository whose format builds none for it (R-REPO-016, Q-REPO-681). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The repository is local and its format has no reindex (`not_applicable`). */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -53928,7 +54000,7 @@ export interface operations {
                     "application/json": components["schemas"]["JobReferenceEnvelope"];
                 };
             };
-            /** @description The repository has no index of its own to rebuild (`not_applicable`): a remote or a virtual repository whose format builds none for it; or the request cannot be read or has a body that asks for something (`malformed_request`, `invalid_header`). */
+            /** @description The request cannot be read or has a body that asks for something (`malformed_request`, `invalid_header`). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -53940,16 +54012,8 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The repository is local and its format has no reindex (`not_applicable`). */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             501: components["responses"]["DebNotImplemented"];
@@ -53995,7 +54059,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The repository is a remote repository or not an Ansible Galaxy repository (`not_applicable`). */
+            /** @description The virtual repository has no local deployment target (`no_deploy_target`). */
             405: {
                 headers: {
                     [name: string]: unknown;
@@ -54004,6 +54068,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -54042,15 +54107,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The repository is not a local Ansible Galaxy repository (`not_applicable`). */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -54085,15 +54142,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The repository is not a local Ansible Galaxy repository (`not_applicable`). */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -54128,7 +54177,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The repository is a remote repository or not an Ansible Galaxy repository (`not_applicable`). */
+            /** @description The virtual repository has no local deployment target (`no_deploy_target`). */
             405: {
                 headers: {
                     [name: string]: unknown;
@@ -54137,6 +54186,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -54177,7 +54227,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The repository is not a local or virtual Ansible Galaxy repository (`not_applicable`), or a virtual one's deployment target is no local repository (`no_deploy_target`). */
+            /** @description The virtual repository has no local deployment target (`no_deploy_target`). */
             405: {
                 headers: {
                     [name: string]: unknown;
@@ -54224,15 +54274,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The repository is not a local Ansible Galaxy repository (`not_applicable`). */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -54281,15 +54323,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The repository is no npm repository (`not_applicable`). */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -54332,15 +54366,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The repository identifies no modules (`not_applicable`). */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -54350,7 +54376,7 @@ export interface operations {
         parameters: {
             query: {
                 /**
-                 * @description The text. It is trimmed and must then hold 2 to 100 characters, else the answer is `400 malformed_request` with the
+                 * @description The text. It is trimmed and must then hold 2 to 100 characters, else the answer is `422 validation_failed` with the
                  *     pointer `q`; it is lower-cased and its terms are its parts between white space (R-API-062).
                  */
                 q: string;
@@ -54358,11 +54384,11 @@ export interface operations {
                  * @description The kinds to suggest, repeated or comma-separated; `repository,package,project` when absent. `documentation` suggests
                  *     modules, plugins and roles of the newest version of the collections the caller may read, by the rule of
                  *     `GET /api/v1/search/documentation` (R-ANS-058); `file` suggests files by the rule of `GET /api/v1/search/items`. An unknown
-                 *     kind answers `400 malformed_request`; `user`, `group` and
+                 *     kind answers `422 validation_failed`; `user`, `group` and
                  *     `service_account` need `identities:read`, `token` needs `tokens:read` (`403` otherwise).
                  */
                 kind?: ("repository" | "package" | "project" | "documentation" | "file" | "user" | "group" | "service_account" | "token")[];
-                /** @description Suggestions per kind, 1 to 10; else `400 malformed_request`. */
+                /** @description Suggestions per kind, 1 to 10; else `422 validation_failed`. */
                 limit?: number;
             };
             header?: never;
@@ -54420,6 +54446,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -54428,7 +54455,7 @@ export interface operations {
     searchDocumentation: {
         parameters: {
             query: {
-                /** @description The text, 2 to 100 characters after trimming, at most 8 terms; else `400 malformed_request`. */
+                /** @description The text, 2 to 100 characters after trimming, at most 8 terms; else `422 validation_failed`. */
                 q: string;
                 /** @description A project key; only the collections of that project's repositories. */
                 project?: string;
@@ -54455,6 +54482,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -54470,7 +54498,7 @@ export interface operations {
                 name?: string;
                 /**
                  * @description A checksum of the content: hexadecimal of 32 (MD5), 40 (SHA-1), 64 (SHA-256) or 128 (SHA-512) characters in either case,
-                 *     `sha256:<hex>`, or an npm integrity `sha512-<base64>` or `sha1-<base64>`. Any other text answers `400 malformed_request`.
+                 *     `sha256:<hex>`, or an npm integrity `sha512-<base64>` or `sha1-<base64>`. Any other text answers `422 validation_failed`.
                  */
                 checksum?: string;
                 /**
@@ -54561,6 +54589,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -54764,6 +54793,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -54943,6 +54973,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -55131,6 +55162,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -55321,6 +55353,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -55657,6 +55690,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -55938,6 +55972,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56001,6 +56036,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56035,6 +56071,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56110,6 +56147,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56152,6 +56190,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56185,6 +56224,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56234,6 +56274,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56277,6 +56318,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56312,6 +56354,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56342,6 +56385,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56372,6 +56416,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56511,6 +56556,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56606,6 +56652,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56640,6 +56687,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56679,6 +56727,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56717,6 +56766,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56755,6 +56805,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56789,6 +56840,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56827,6 +56879,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56865,6 +56918,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -56994,6 +57048,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -57033,6 +57088,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -57071,6 +57127,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -57109,6 +57166,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -57168,6 +57226,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             502: components["responses"]["BadGateway"];
@@ -57474,6 +57533,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             502: components["responses"]["BadGateway"];
@@ -57630,6 +57690,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -57899,6 +57960,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -57940,6 +58002,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -57975,6 +58038,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -58015,6 +58079,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -58055,6 +58120,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -58121,6 +58187,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -58362,6 +58429,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -58399,6 +58467,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -58430,6 +58499,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -58466,6 +58536,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -58502,6 +58573,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -58564,6 +58636,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -58631,6 +58704,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

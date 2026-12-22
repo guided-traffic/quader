@@ -158,14 +158,13 @@ func noRelease(name, version string) error {
 	return missing("The repository holds no release " + name + " " + version + ".")
 }
 
-// refused is a 422 of a publish with the field it names (R-HEX-008, R-HEX-010).
+// refused is a 422 of a publish with the field it names (R-HEX-008, R-HEX-010); a client reads it from Hex's own shape (WriteError).
 func refused(code, field, sentence string, cause error) error {
-	fe := &fieldError{field: field, sentence: sentence}
-	opts := []errs.Option{errs.WithCause(fe)}
+	fe := error(&fieldError{field: field, sentence: sentence})
 	if cause != nil {
-		opts = []errs.Option{errs.WithCause(errors.Join(fe, cause))}
+		fe = errors.Join(fe, cause)
 	}
-	return errs.E(errs.Unprocessable, code, sentence, opts...)
+	return errs.E(errs.Unprocessable, code, sentence, errs.WithCause(fe), errs.WithFields(errs.InvalidValue("/"+field, errs.ReasonSyntax, sentence)))
 }
 
 // invalidPackage is the refusal of a tarball the reader refuses (R-HEX-005): a bound it crosses stays 413 with its mark, every other

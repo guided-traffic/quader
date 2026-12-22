@@ -41,20 +41,21 @@ func (*Format) DeprecatedVersions(ctx context.Context, ports formats.DataPorts, 
 // of at most 1,024 characters for Quader's screens.
 func collectionDeprecation(c formats.DeprecationChange, by string) (*rows.CollectionDeprecation, error) {
 	if c.Version != "" {
-		return nil, errs.E(errs.Unprocessable, errs.CodeValidation,
-			"Ansible Galaxy deprecates a whole collection, every version of it; name no version.")
+		return nil, errs.RefusedField(errs.InvalidValue(c.VersionAt(), errs.ReasonNotForKind,
+			"Ansible Galaxy deprecates a whole collection, every version of it; name no version."))
 	}
 	d := c.Deprecation
 	if d == nil {
 		return nil, nil
 	}
-	if len(d.Reasons) > 0 || d.Alternate != nil {
+	if f := d.Uncarried("reasons", "alternatePackage"); len(f) > 0 {
 		return nil, errs.E(errs.Unprocessable, errs.CodeValidation,
-			"Ansible Galaxy carries whether a collection is deprecated and nothing else; reasons and an alternate package are NuGet's.")
+			"Ansible Galaxy carries whether a collection is deprecated and nothing else; reasons and an alternate package are NuGet's.", errs.WithFields(f...))
 	}
 	msg := strings.TrimSpace(d.Message)
 	if utf8.RuneCountInString(msg) > formats.MaxDeprecationMessage {
-		return nil, errs.E(errs.Unprocessable, errs.CodeValidation, "The message is longer than 1,024 characters.")
+		return nil, errs.RefusedField(errs.AtMost("/message", formats.MaxDeprecationMessage, errs.UnitCharacters).Saying(
+			"The message is longer than 1,024 characters."))
 	}
 	return &rows.CollectionDeprecation{By: by, Message: msg}, nil
 }

@@ -77,7 +77,8 @@ func (s *Service) RotateTx(ctx context.Context, tx meta.Tx, r RotateRequest) (Cr
 
 func checkOverlap(r RotateRequest) error {
 	if r.OverlapSeconds < 0 || time.Duration(r.OverlapSeconds)*time.Second > maxOverlap {
-		return errs.E(errs.Invalid, errs.CodeValidation, "overlapSeconds must be between 0 and 86400.")
+		return errs.RefusedField(errs.Between("/overlapSeconds", 0, int64(maxOverlap/time.Second), errs.UnitSeconds).Saying(
+			"overlapSeconds must be between 0 and 86400."))
 	}
 	return nil
 }

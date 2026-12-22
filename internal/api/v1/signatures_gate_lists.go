@@ -65,12 +65,12 @@ func (s *Server) ListSignatureRefusals(w http.ResponseWriter, r *http.Request, _
 func refusalsQuery(ctx context.Context, sv SignatureServices, lq ListQuery) (signatures.RefusalsQuery, error) {
 	rq := signatures.RefusalsQuery{Limit: lq.FetchLimit(), Reason: lq.First("reason")}
 	if rq.Reason != "" && !slices.Contains(gateReasons(), rq.Reason) {
-		return rq, badParam("reason", "must be a reason of the gate")
+		return rq, refusedParam(errs.NotOneOf("reason", gateReasons()...))
 	}
 	if name := lq.First("repository"); name != "" {
 		key, err := qname.ParseRepo(name)
 		if err != nil {
-			return rq, badParam("repository", "must be a repository name <project>/<key>")
+			return rq, refusedParam(errs.InvalidValue("repository", errs.ReasonPattern, "must be a repository name <project>/<key>"))
 		}
 		if sv.Repos == nil {
 			return rq, unavailable("The repository snapshot")
@@ -78,7 +78,7 @@ func refusalsQuery(ctx context.Context, sv SignatureServices, lq ListQuery) (sig
 		repo, err := sv.Repos.ByName(ctx, key)
 		if err != nil {
 			if errs.KindOf(err) == errs.NotFound {
-				return rq, badParam("repository", "names no repository")
+				return rq, refusedParam(errs.InvalidValue("repository", errs.ReasonUnknown, "names no repository"))
 			}
 			return rq, err
 		}

@@ -2277,7 +2277,7 @@ The job runs on the `worker` role ([architecture.md](../architecture.md) R-ARCH-
 every step the last version id of each part with its counts; a job released at a drain keeps `attempt` unchanged
 ([ha-and-helm.md](../ha-and-helm.md) R-HA-011) and resumes after the checkpoint on another replica. Its progress counts the packages
 read of the live versions counted when the attempt starts (unit `packages`); it records `read`, `rewritten`, `refused` (the
-re-parse), `cleared` and `queued` (the symbol packages) as its result. The endpoint answers `400 not_applicable` for a remote and a
+re-parse), `cleared` and `queued` (the symbol packages) as its result. The endpoint answers `422 not_applicable` for a remote and a
 virtual repository (R-REPO-016).
 
 The screen: the repository's settings of a local NuGet repository have the section **Package metadata** for whoever may manage the

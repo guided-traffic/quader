@@ -72,7 +72,7 @@ func (s *Server) ListAnsibleImportTasks(w http.ResponseWriter, r *http.Request, 
 	}
 	state := lq.First("state")
 	if err == nil && state != "" && state != rows.TaskCompleted && state != rows.TaskFailed {
-		err = errs.E(errs.Invalid, errs.CodeInvalid, "The filter state is completed or failed.")
+		err = refusedParam(errs.NotOneOf("state", rows.TaskCompleted, rows.TaskFailed))
 	}
 	var list []rows.Task
 	if err == nil {

@@ -307,7 +307,7 @@ func (s *Server) ListExposureRules(w http.ResponseWriter, r *http.Request, endpo
 		switch lq.First("enabled") {
 		case "", "true", "false":
 		default:
-			err = errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"enabled\" must be true or false.")
+			err = unreadParam("enabled", errs.ReasonType, "must be true or false")
 		}
 	}
 	if err != nil {

@@ -111,7 +111,7 @@ func levelOfSubject(subject string) ([]string, bool) {
 func (a remoteAdapter) ReadIndex(ctx context.Context, u discover.Upstream, subject string) (files, parsed int, bytes int64, err error) {
 	path, ok := levelOfSubject(subject)
 	if !ok {
-		return 0, 0, 0, errs.E(errs.Invalid, errs.CodeValidation, "The index of "+subject+" is no level a Debian remote reads.")
+		return 0, 0, 0, errs.RefusedField(errs.InvalidValue("/name", errs.ReasonUnknown, "The index of "+subject+" is no level a Debian remote reads."))
 	}
 	st, ok := a.f.mirrorStoreOfBound().(IndexStore)
 	ider, ok2 := u.(discover.RepositoryIDer)

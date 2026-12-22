@@ -449,8 +449,12 @@ func patchDisable(raw json.RawMessage) (*iface.DisableMode, error) {
 		return &none, nil
 	}
 	var v iface.DisableMode
-	if err := json.Unmarshal(raw, &v); err != nil || !v.Valid() {
-		return nil, malformedField(errs.NotOneOf("/disabled", iface.DisableSoft, iface.DisableHard).Saying("the value must be soft, hard or null"), err)
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return nil, malformed("/disabled", errs.ReasonType, "the value must be soft, hard or null", err)
+	}
+	if !v.Valid() {
+		return nil, errs.E(errs.Invalid, errs.CodeValidation, "The value of disabled must be soft, hard or null.",
+			errs.WithFields(errs.NotOneOf("/disabled", iface.DisableSoft, iface.DisableHard).Saying("the value must be soft, hard or null")))
 	}
 	return &v, nil
 }

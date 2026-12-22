@@ -128,7 +128,7 @@ func (s *Server) checkHeld(ctx context.Context, subject iface.Subject, p httpcal
 // checkRequest validates the semantics of a check body (R-BAS-011) and returns the client address.
 func (s *Server) checkRequest(req iface.CheckRequest) (netip.Addr, error) {
 	invalid := func(f errs.FieldError) error {
-		return errs.E(errs.Invalid, errs.CodeInvalid, "The check request is not valid.", errs.WithFields(f))
+		return errs.E(errs.Invalid, errs.CodeValidation, "The check request is not valid.", errs.WithFields(f))
 	}
 	addr, err := netip.ParseAddr(req.ClientAddress)
 	if err != nil {
@@ -140,7 +140,8 @@ func (s *Server) checkRequest(req iface.CheckRequest) (netip.Addr, error) {
 	}
 	for i, key := range req.Repositories {
 		if _, perr := qname.ParseRepo(key); perr != nil || len(key) > 255 {
-			return netip.Addr{}, errs.E(errs.Invalid, errs.CodeInvalid, "Repository "+strconv.Itoa(i)+" must be a repository name <project>/<key> of at most 255 characters.")
+			return netip.Addr{}, invalid(errs.InvalidValue("/repositories/"+strconv.Itoa(i), errs.ReasonPattern,
+				"must be a repository name <project>/<key> of at most 255 characters"))
 		}
 	}
 	if req.Credential != nil && len(*req.Credential) > maxCredentialLen {

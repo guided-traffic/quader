@@ -383,9 +383,9 @@ func TestR_TFP_012_TheProvisioningSnippetOfEachKind(t *testing.T) {
 
 	svc := &MappingService{}
 	for name, req := range map[string]SnippetRequest{
-		"/tier":   {Kind: SnippetGitLabCI, Mapping: "platform", Tier: "every-job"},
-		"/tier ":  {Kind: SnippetGitLabCI, Mapping: "platform", Tier: "delegation:0190a4c2-0000-7000-8000-000000000001", Project: "web"},
-		"/format": {Kind: SnippetGitLabCI, Mapping: "platform", Tier: TierProvisioning, Format: FormatNPM},
+		"tier":   {Kind: SnippetGitLabCI, Mapping: "platform", Tier: "every-job"},
+		"tier ":  {Kind: SnippetGitLabCI, Mapping: "platform", Tier: "delegation:0190a4c2-0000-7000-8000-000000000001", Project: "web"},
+		"format": {Kind: SnippetGitLabCI, Mapping: "platform", Tier: TierProvisioning, Format: FormatNPM},
 	} {
 		_, err := svc.Snippet(t.Context(), "ci", req)
 		e, ok := errs.As(err)

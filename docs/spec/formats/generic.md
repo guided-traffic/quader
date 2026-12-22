@@ -1158,7 +1158,7 @@ Acceptance criteria:
   (`TestR_GENERIC_012_AModuleLayoutGivesFilesTheVersionsOfTheirModules`); keep the newest N is refused on a repository with `none` and in
   an instance-wide rule (`TestR_STOR_037_ARuleIsValidatedInItsScope`).
 - Through the stack, in a repository with `maven`: the lookup answers `1.10` above `1.9` and a snapshot to a reader, `404` for an
-  unknown module, `400` for a string that names none and `405 not_applicable` on a repository with `none`; a deleting rule
+  unknown module, `422` for a string that names none and `422 not_applicable` on a repository with `none`; a deleting rule
   `keepNewest: 2` leaves the newest two versions of `org.acme:app`, the one version of `org.acme:lib`, a `maven-metadata.xml` and a file
   outside the layout; a remote with the setting is refused with a 422 and the reason `not_for_kind` (TestR_STOR_040's subtest R-GENERIC-012 in
   `test/integration/cleanup`).

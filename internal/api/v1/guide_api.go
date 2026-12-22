@@ -187,7 +187,7 @@ func formatGuide(ctx context.Context, ps PackageServices, format string, class f
 		return gen.Guide{}, err
 	}
 	if !f.Descriptor().Supports(class) {
-		return gen.Guide{}, badParam("class", "is not a class of the format "+format)
+		return gen.Guide{}, refusedParam(errs.InvalidValue("class", errs.ReasonUnsupportedClass, "is not a class of the format "+format))
 	}
 	registry, _, err := placeholderAddress(ctx, f, "The guide")
 	if err != nil {
@@ -211,7 +211,7 @@ func formatGuide(ctx context.Context, ps PackageServices, format string, class f
 func guideFormat(format, client string) (formats.Format, error) {
 	f, ok := formats.Lookup(format)
 	if !ok {
-		return nil, badParam("client", "is not offered for the format "+format)
+		return nil, refusedParam(errs.InvalidValue("client", errs.ReasonNotForKind, "is not offered for the format "+format))
 	}
 	if err := guideClient(f, client); err != nil {
 		return nil, err
@@ -222,14 +222,14 @@ func guideFormat(format, client string) (formats.Format, error) {
 // guideClient checks the client against the clients of a format with a guide.
 func guideClient(f formats.Format, client string) error {
 	if len(f.Guide()) == 0 {
-		return badParam("client", "is not offered for the format "+string(f.Descriptor().ID))
+		return refusedParam(errs.InvalidValue("client", errs.ReasonNotForKind, "is not offered for the format "+string(f.Descriptor().ID)))
 	}
 	var ids []string
 	for _, c := range f.Descriptor().Clients {
 		ids = append(ids, c.ID)
 	}
 	if !slices.Contains(ids, client) {
-		return badParam("client", "is not one of "+strings.Join(ids, ", "))
+		return refusedParam(errs.NotOneOf("client", ids...))
 	}
 	return nil
 }

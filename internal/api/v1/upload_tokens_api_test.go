@@ -55,8 +55,12 @@ func TestR_ANS_061_TheScreensUploadLandsInALocalRepositoryOrAVirtualOnesDeployme
 	for key, code := range map[string]string{"ans-read": errs.CodeNoDeployTarget, "ans-up": errs.CodeNotApplicable, "files": errs.CodeNotApplicable} {
 		t.Run("no token for "+key, func(t *testing.T) {
 			_, _, err := s.screenPublishTarget(r, at(key))
-			if e, ok := errs.As(err); !ok || e.Kind != errs.MethodNotAllowed || e.Code != code {
-				t.Errorf("%v, want 405 %s", err, code)
+			want := 422
+			if code == errs.CodeNoDeployTarget {
+				want = 405
+			}
+			if e, ok := errs.As(err); !ok || e.Status() != want || e.Code != code {
+				t.Errorf("%v, want %d %s", err, want, code)
 			}
 		})
 	}

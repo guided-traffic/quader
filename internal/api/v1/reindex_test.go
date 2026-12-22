@@ -100,8 +100,8 @@ func (reindexRepos) ByName(_ context.Context, name qname.Repo) (repository.Repos
 // TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed: a local repository of a format with a reindex, a virtual Debian or RPM
 // repository, and the RubyGems repositories with a built index (a virtual one and a remote with delivery rules) are reindexed (202) and
 // read (200), as the real data ports' KeepsIndex say (Q-REPO-681); any other remote repository, and a virtual one of a format without a
-// built index, apk's among them, answer 400 not_applicable; a local repository of a format without a reindex, RubyGems' among them,
-// answers 405 not_applicable. A refusal queues nothing and commits nothing. Every answer is validated against the document. Unit,
+// built index, apk's among them, and a local repository of a format without a reindex, RubyGems' among them, answer 422 not_applicable. A
+// refusal queues nothing and commits nothing. Every answer is validated against the document. Unit,
 // milliseconds.
 func TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed(t *testing.T) {
 	val := newValidator(t)
@@ -132,20 +132,20 @@ func TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed(t *testing.T) 
 		{"apt-all", 202, ""},
 		{"gems-all", 202, ""},
 		{"gems-rules", 202, ""},
-		{"gems-remote", 400, errs.CodeNotApplicable},
-		{"gems-local", 405, errs.CodeNotApplicable},
+		{"gems-remote", 422, errs.CodeNotApplicable},
+		{"gems-local", 422, errs.CodeNotApplicable},
 		{"rpm-local", 202, ""},
 		{"rpm-all", 202, ""},
-		{"rpm-remote", 400, errs.CodeNotApplicable},
+		{"rpm-remote", 422, errs.CodeNotApplicable},
 		{"apk-local", 202, ""},
-		{"apk-all", 400, errs.CodeNotApplicable},
-		{"apk-remote", 400, errs.CodeNotApplicable},
-		{"npm-remote", 400, errs.CodeNotApplicable},
-		{"apt-remote", 400, errs.CodeNotApplicable},
-		{"files-remote", 400, errs.CodeNotApplicable},
-		{"npm-all", 400, errs.CodeNotApplicable},
-		{"files-virtual", 400, errs.CodeNotApplicable},
-		{"files-local", 405, errs.CodeNotApplicable},
+		{"apk-all", 422, errs.CodeNotApplicable},
+		{"apk-remote", 422, errs.CodeNotApplicable},
+		{"npm-remote", 422, errs.CodeNotApplicable},
+		{"apt-remote", 422, errs.CodeNotApplicable},
+		{"files-remote", 422, errs.CodeNotApplicable},
+		{"npm-all", 422, errs.CodeNotApplicable},
+		{"files-virtual", 422, errs.CodeNotApplicable},
+		{"files-local", 422, errs.CodeNotApplicable},
 	} {
 		path := "/api/v1/projects/it/repositories/" + c.key + "/reindex"
 		t.Run("R-REPO-016 "+c.key, func(t *testing.T) {

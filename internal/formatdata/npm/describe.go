@@ -353,7 +353,7 @@ func undecodable(err error) error {
 	var syntax *json.SyntaxError
 	var shape *json.UnmarshalTypeError
 	if err == nil || errors.Is(err, errNotObject) || errors.As(err, &syntax) || errors.As(err, &shape) || errors.Is(err, io.ErrUnexpectedEOF) {
-		return errs.E(errs.Invalid, errs.CodeInternal, "npm-remote-describe: the stored document does not read as JSON", errs.WithCause(err))
+		return errs.E(errs.Internal, errs.CodeInternal, "npm-remote-describe: the stored document does not read as JSON", errs.WithCause(err))
 	}
 	return fmt.Errorf("npm-remote-describe: the stored document does not read: %w", err)
 }

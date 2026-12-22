@@ -44,12 +44,13 @@ func (s *Server) genericLatest(r *http.Request, key qname.Repo, module string) (
 	}
 	ml := moduleLayoutOf(repo)
 	if ml == nil {
-		return gen.GenericLatestVersion{}, errs.E(errs.MethodNotAllowed, errs.CodeNotApplicable, key.String()+" identifies no modules: the "+
+		return gen.GenericLatestVersion{}, errs.E(errs.Unprocessable, errs.CodeNotApplicable, key.String()+" identifies no modules: the "+
 			"lookup applies to a generic local repository whose module layout names a layout.")
 	}
 	folder, ok := ml.Folder(module)
 	if !ok {
-		return gen.GenericLatestVersion{}, badParam("module", "names no module of the repository's layout; for the Maven 2 layout it is <groupId>:<artifactId>")
+		return gen.GenericLatestVersion{}, refusedParam(errs.InvalidValue("module", errs.ReasonSyntax,
+			"names no module of the repository's layout; for the Maven 2 layout it is <groupId>:<artifactId>"))
 	}
 	c, err := s.filesCaller(r, key)
 	if err != nil {

@@ -112,7 +112,7 @@ func (s *Server) ListProjects(w http.ResponseWriter, r *http.Request, _ gen.List
 		case "true":
 			membership = true
 		default:
-			err = badParam("membership", "must be true or false")
+			err = unreadParam("membership", errs.ReasonType, "must be true or false")
 		}
 	}
 	if err == nil {
@@ -745,11 +745,11 @@ func (s *Server) LookupProjectPrincipals(w http.ResponseWriter, r *http.Request,
 func lookupParams(params gen.LookupProjectPrincipalsParams, query *project.Lookup) error {
 	var fields []errs.FieldError
 	if len(params.Q) > maxLookupQuery {
-		fields = append(fields, errs.AtMost("/q", maxLookupQuery, errs.UnitCharacters))
+		fields = append(fields, errs.AtMost("q", maxLookupQuery, errs.UnitCharacters))
 	}
 	if params.Limit != nil {
 		if query.Limit = *params.Limit; query.Limit < 1 || query.Limit > project.MaxLookup {
-			fields = append(fields, errs.Between("/limit", 1, project.MaxLookup, errs.UnitNumber))
+			fields = append(fields, errs.Between("limit", 1, project.MaxLookup, errs.UnitNumber))
 		}
 	}
 	if params.Kind != nil {
@@ -760,7 +760,7 @@ func lookupParams(params gen.LookupProjectPrincipalsParams, query *project.Looku
 		for _, k := range splitValues(raw) {
 			kind := project.PrincipalKind(k)
 			if kind != project.KindUser && kind != project.KindGroup && kind != project.KindServiceAccount {
-				fields = append(fields, errs.NotOneOf("/kind", project.KindUser, project.KindGroup, project.KindServiceAccount))
+				fields = append(fields, errs.NotOneOf("kind", project.KindUser, project.KindGroup, project.KindServiceAccount))
 				break
 			}
 			query.Kinds = append(query.Kinds, kind)

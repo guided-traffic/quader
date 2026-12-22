@@ -494,7 +494,7 @@ the banner's word is the platform's (Q-UI-2148).
   project's page records it on the versions the remote holds, in the row a local yank takes, without an audit event; a version is yanked
   when a file of it the remote holds is listed yanked, with the first reason such a file names, and loses the yank when the upstream
   lifts it. A version a file's fill creates takes the yank the stored page lists for that file. A virtual shows its members'. The
-  operation answers `409 not_applicable` on both. The page a client reads carries the upstream's `data-yanked` as it is stored. The
+  operation answers `422 not_applicable` on both. The page a client reads carries the upstream's `data-yanked` as it is stored. The
   remote's package and version screens renew a page past its period themselves (Q-PYPI-70).
 - A yanked version is marked **Yanked**, with its reason, in every place R-API-085 marks a deprecated one; a remote's version page says
   **Yanked upstream.** ([api-and-ui.md](../api-and-ui.md) Q-UI-2148).

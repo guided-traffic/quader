@@ -383,7 +383,7 @@ check 31, integration `TestR_GO_009_ACopiedVersionKeepsItsHashesAndTheTargetRela
   whole module (`deprecation` with `scope: package` and the text as `message`, at most 1,024 characters, R-API-085) on every version; a
   version inside one of its `retract` intervals is `yanked` with the rationale as its `reason` (at most 512 characters), and its details
   name the retracting version (`retractedBy`). `GET /api/v1/packages?deprecated=true` keeps a module whose latest visible version's own
-  `go.mod` deprecates it. The deprecation and yank operations answer `409 not_applicable`: the format has no `Deprecator` and no `Yanker`.
+  `go.mod` deprecates it. The deprecation and yank operations answer `422 not_applicable`: the format has no `Deprecator` and no `Yanker`.
 - **A copy is a publish of the same files** ([storage.md](../storage.md) R-STOR-019,
   [Q-GO-40](#q-go-40--a-copied-version-is-decided-as-a-publish-of-the-same-hashes-and-its-row-is-copied)). The copy of a version into a
   local repository brings the `.zip` and the `.mod`; the target's row holds the source's two `h1:` hashes, facts and README, so every

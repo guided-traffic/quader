@@ -3,7 +3,6 @@ package helm
 import (
 	"context"
 	"encoding/json"
-	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -37,9 +36,12 @@ func (*Format) DeprecatedVersions(ctx context.Context, ports formats.DataPorts, 
 
 // checkDeprecation checks what a deprecation of a chart version can hold: the flag alone.
 func checkDeprecation(d *formats.Deprecation) error {
-	if d != nil && (len(d.Reasons) > 0 || d.Alternate != nil || strings.TrimSpace(d.Message) != "") {
+	if d == nil {
+		return nil
+	}
+	if f := d.Uncarried("message", "reasons", "alternatePackage"); len(f) > 0 {
 		return errs.E(errs.Unprocessable, errs.CodeValidation,
-			"Helm carries whether a chart version is deprecated and nothing else: no message, no reasons, no alternate package.")
+			"Helm carries whether a chart version is deprecated and nothing else: no message, no reasons, no alternate package.", errs.WithFields(f...))
 	}
 	return nil
 }
@@ -50,7 +52,7 @@ func checkDeprecation(d *formats.Deprecation) error {
 // and package.metadata_changed, in one transaction. A clear of a version whose Chart.yaml says deprecated is refused: the archive says it.
 func (f *Format) Deprecate(ctx context.Context, rq *formats.Request, c formats.DeprecationChange) (*formats.Deprecation, bool, error) {
 	if c.Version == "" {
-		return nil, false, errs.E(errs.Unprocessable, errs.CodeValidation, "Helm deprecates single chart versions; name the version.")
+		return nil, false, errs.RefusedField(errs.Required(c.VersionAt(), "Helm deprecates single chart versions; name the version."))
 	}
 	if err := checkDeprecation(c.Deprecation); err != nil {
 		return nil, false, err
@@ -102,8 +104,8 @@ func (f *Format) Deprecate(ctx context.Context, rq *formats.Request, c formats.D
 			return errNoVersion()
 		}
 		if c.Deprecation == nil && chartDeprecated(vs[j].Attributes) {
-			return errs.E(errs.Unprocessable, errs.CodeValidation, name+" "+vs[j].DisplayVersion+
-				" is deprecated by its Chart.yaml, which is part of the archive; publish a new version to end it.")
+			return errs.RefusedField(errs.InvalidValue(c.VersionAt(), errs.ReasonFixedValue, name+" "+vs[j].DisplayVersion+
+				" is deprecated by its Chart.yaml, which is part of the archive; publish a new version to end it."))
 		}
 		if changed, err = st.SetDeprecation(ctx, tx, change); err != nil || !changed {
 			return err

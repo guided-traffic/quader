@@ -42,7 +42,7 @@ type AnsibleStore interface {
 }
 
 // ansibleTarget resolves the repository of an operation: the data port, then the repository of the path. A repository that is not an
-// Ansible Galaxy repository, or whose class the operation does not serve, answers 405 not_applicable, as the reindex does. A virtual
+// Ansible Galaxy repository, or whose class the operation does not serve, answers 422 not_applicable, as the reindex does. A virtual
 // repository serves what its deployment target holds when virtual is set (the import tasks, R-ANS-024).
 func (s *Server) ansibleTarget(w http.ResponseWriter, r *http.Request, project, repo string, virtual bool) (AnsibleStore, repository.Repository, bool) {
 	store := s.o.Ansible
@@ -60,7 +60,7 @@ func (s *Server) ansibleTarget(w http.ResponseWriter, r *http.Request, project, 
 		}
 	}
 	if err == nil && (v.Format != "ansible" || v.Class != repository.Local) {
-		err = errs.E(errs.MethodNotAllowed, errs.CodeNotApplicable,
+		err = errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 			"The operation applies to a local Ansible Galaxy repository; "+name.String()+" is a "+string(v.Class)+" "+v.Format+" repository.")
 	}
 	if err != nil {

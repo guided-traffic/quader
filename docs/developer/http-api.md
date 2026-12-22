@@ -141,7 +141,7 @@ an endpoint whose host check fails answers `421` `misdirected_request` before ro
 | `downloadContent`, `headContent`, `deployContent` | `GET`, `HEAD`, `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path}` | as the `/files/` operations with the same method, decided by the files handler; the session cookie only ([files.md](files.md#the-content-routes)) |
 | `downloadFile`, `headFile`, `deployFile`, `deleteFile` | `GET`, `HEAD`, `PUT`, `DELETE /files/{projectKey}/{repoKey}/{path}` | `{action: read\|deploy\|delete, …}`, in the document but decided by the files handler |
 | the signature operations (tag `signatures`) | `/api/v1/signatures/…`, `/api/v1/packages/{packageId}/versions/{version}/signatures`, `/api/v1/projects/{projectKey}/repositories/{repoKey}/signatures`, `/api/v1/projects/{projectKey}/signatures/anchors[/{id}]` | the reads of an artifact as its metadata (`public` declaration decided in the handler, or the item's `read`); anchors, blocks and the switch `settings:read` / `security-settings:write`; a project's anchors its members and its Owner ([The operations of signatures](#the-operations-of-signatures-r-sig-034)) |
-| the vulnerability operations (tag `vulnerabilities`) | `/api/v1/vulnerabilities/…`, `/api/v1/packages/{packageId}/…/vulnerabilities`, `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/vulnerabilities/rescan` | reads `authenticated`, narrowed in SQL by what the caller can read (filters `project` and `repository`, a qualified name; a bare key is 400; the item and the CSV carry `project`); status changes `vulnerabilities:triage`; sources `settings:read`; claimed-name matches `repositories:read-config`; rescan `manage` on the repository ([vulnerabilities.md](vulnerabilities.md#e--api-and-triage)) |
+| the vulnerability operations (tag `vulnerabilities`) | `/api/v1/vulnerabilities/…`, `/api/v1/packages/{packageId}/…/vulnerabilities`, `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/vulnerabilities/rescan` | reads `authenticated`, narrowed in SQL by what the caller can read (filters `project` and `repository`, a qualified name; a bare key is 422; the item and the CSV carry `project`); status changes `vulnerabilities:triage`; sources `settings:read`; claimed-name matches `repositories:read-config`; rescan `manage` on the repository ([vulnerabilities.md](vulnerabilities.md#e--api-and-triage)) |
 
 Every permission is the authorization engine's ([authorization.md](authorization.md), `managedAccess` in
 [access.go](../../internal/app/access.go)); an anonymous caller of an operation that is not public gets 401 on every endpoint. The route
@@ -159,8 +159,8 @@ behind it, the README renderer and the setup snippets are described in [packages
 them `503 unavailable`: never an empty list, because an empty list says "no package". Every operation is declared `public` (Q-API-162) and
 decides in the handler; the client setup declares `{action: read, repository: path.repoKey, project: path.projectKey}`.
 
-- the lists use `ParseList`: the sorts and filters of the document, a cursor bound to the filter fingerprint, an unknown parameter or sort answering
-  `400`; the cursor values are the sort values of the last item and the tie-breakers (name and format; version);
+- the lists use `ParseList`: the sorts and filters of the document, a cursor bound to the filter fingerprint, an unknown parameter answering `400`,
+  an unknown sort `422`; the cursor values are the sort values of the last item and the tie-breakers (name and format; version);
 - the summary, the details and the README answer a strong `ETag` through `NotModified`; the summary and the details hash the bytes they send, the README
   hashes its inputs so that a request that holds the tag renders nothing;
 - `GET /api/v1/formats` carries the `baseUrl` member (Q-UI-75), filled from the request's resolved information only when its source is the configuration,
@@ -174,7 +174,7 @@ sits next to `FormatDescriptor`. Decisions Q-API-175 to Q-API-179 and Q-API-310.
 | Step | Repository guide | Format guide |
 |---|---|---|
 | Services | `packageServices()` and `PackageServices.Guides`, else 503 | `PackageServices.Guides`, else 503; the anonymous gate first |
-| Format and client | `guideFormat` and `guideClient`: the repository's format must have a guide and the client must be one of its clients, else `400` | an unknown format is `404`; then as the repository guide, and the class must be one of the format's, else `400` |
+| Format and client | `guideFormat` and `guideClient`: the repository's format must have a guide and the client must be one of its clients, else `422` | an unknown format is `404`; then as the repository guide, and the class must be one of the format's, else `422` |
 | Addresses | `setupAddress` (shared with the client setup): the endpoint's configured base URL plus the protocol path with the key, else `503` | the same with `formats.GuideRepositoryPlaceholder` for the key |
 | Caller | `requestHolder`, `publishTarget` (the target and the publish snippets only with `deploy`), `ReadableAnonymously` for `RequiresAuth` | `SubjectFrom(ctx)`: anonymous or not, its endpoint; the publish snippets for a signed-in caller of a class other than remote |
 | Rendering | `renderGuide`: credentials `env`, or `none` for an anonymous caller; the setup snippets of the client through `renderSnippets` into `snippets`; each applicable section in topic order through `formats.ExecuteGuide`, `applyCredentials`, the renderer; a section that says nothing is dropped, and `keepsSection` drops `publish` and `maintain` for a reader who may not publish to the repository; every text and snippet is checked for the shape of a token | the same, without `keepsSection` |
@@ -200,7 +200,7 @@ operation does not use `ParseList` and checks its own three parameters.
 
 | Step | What | Answer |
 |---|---|---|
-| Parameters | `parseSuggest`: `q` trimmed, 2 to 100 characters, folded (`textfold.Fold`, Q-HA-511), its terms; `kind` repeated or comma-separated from the six kinds, default `repository,package,project`; `limit` 1 to 10, default 5 | `400 malformed_request` with the parameter as the pointer (`suggestParamError`) |
+| Parameters | `parseSuggest`: `q` trimmed, 2 to 100 characters, folded (`textfold.Fold`, Q-HA-511), its terms; `kind` repeated or comma-separated from the six kinds, default `repository,package,project`; `limit` 1 to 10, default 5 | `422 validation_failed` with the parameter as the pointer (`refusedParam`) |
 | Anonymous gate | `anonymousGate`, as on the lists | `401` while nothing is `public` |
 | Admin kinds | `requireIdentitiesRead` for `user`, `group` or `service_account` (`wantsIdentities`), before any lookup, the same body for every text | `403` |
 | Kinds | `suggest`: one holder of the request (`requestHolder`), then `suggestRepositories` (the index's `Repositories()`, decided as `visibleRepositories` decides), `suggestPackages` (`view.Service.Suggest` on the package list's read scope), `suggestProjects` (`SearchProjects`, `projectListed`), `suggestIdentities` (`principal.Manager.SuggestUsers`, `SuggestGroups`, `SuggestServiceAccounts`; the admin area's principal field reads these three kinds, R-API-078) | `200`, `Cache-Control: no-store`; `503` for a kind whose service the replica lacks |
@@ -210,9 +210,9 @@ The ranks of R-API-062, the terms, the words, the tsquery text and the prefix bo
 the cut and `more` counts readable matches (Q-API-276). The repository list's `name` (R-API-063, `repositoryNames`, at most 50, the
 instance-wide list only) is how the UI confirms its stored entries in one request.
 
-A parameter the generated wrapper cannot bind (a required one that is missing, one that cannot be read as its type) answers `400
-malformed_request` with the parameter's name as the pointer (`bindError` in [handlers.go](../../internal/api/v1/handlers.go)), as a
-handler's own check of a parameter does.
+A parameter the generated wrapper cannot bind is answered by `bindError` ([handlers.go](../../internal/api/v1/handlers.go)): one that
+cannot be read as its type `400 malformed_request`, a required one that is missing `422 validation_failed`, both with the parameter's name
+as the pointer. A handler refuses a value it read with `refusedParam`.
 
 Tests: [search_api_test.go](../../internal/api/v1/search_api_test.go) (`TestR_API_060_*`: the parameter errors, the members per kind;
 `TestR_API_061_*`: the 403 before any lookup, the cut after the filter on a fake decider), [search_match_test.go](../../internal/api/v1/search_match_test.go)
@@ -340,7 +340,7 @@ The helpers live in [internal/api/v1](../../internal/api/v1). A handler calls th
 |---|---|---|---|
 | Strict JSON body: content type (415), size (413), unknown or duplicate member, wrong type and a nesting deeper than 64 levels (400 `malformed_request` with `errors[0].pointer`, R-API-003, R-API-017, Q-API-75) | `ReadBody`, `DecodeJSON`, `StrictUnmarshal` | [decode.go](../../internal/api/v1/decode.go) | The request type is the response type, so a body obtained by GET can be sent back and read-only members are accepted and ignored. Member names compare exactly. |
 | The bound of every request string (R-API-017) | the document's `maxLength`, `enum`, anchored `pattern` or format; `readOptionalBody` refuses beyond twice it (422 `validation_failed`, `out_of_range` with the maximum) | [request_bounds.go](../../internal/api/v1/request_bounds.go) | A new request string member needs a bound in `api/openapi.yaml`, or `TestR_API_017_every_request_string_is_bounded` fails. The handler's validation applies the exact bound with its own code; the reader is the backstop. |
-| Cursor pagination, filters, sort (R-API-010, R-API-011) | `ParseList`, `ListSpec`, `ListQuery`, `NewPage`, `MapPage`, `WritePage` | [paging.go](../../internal/api/v1/paging.go) | `limit` default `api.page_size_default`, clamped to `api.page_size_max` (Q-API-16). An unknown parameter or sort field is 400; a cursor for other filters or another sort is 400 `invalid_cursor`. |
+| Cursor pagination, filters, sort (R-API-010, R-API-011) | `ParseList`, `ListSpec`, `ListQuery`, `NewPage`, `MapPage`, `WritePage` | [paging.go](../../internal/api/v1/paging.go) | `limit` default `api.page_size_default`, clamped to `api.page_size_max` (Q-API-16). An unknown parameter is 400 `malformed_request`, an unknown sort field and a `limit` below 1 are 422 `validation_failed`; a cursor for other filters or another sort is 400 `invalid_cursor`. |
 | `ETag` from a revision column, `If-Match`, `If-None-Match` (R-API-012) | `ETag`, `SetETag`, `ParseIfMatch`, `expectedRevision`, `Precondition.Revision/Matches`, `Failed`, `NotModified`; `errs.Stale`, `errs.AnyRevision` | [etag.go](../../internal/api/v1/etag.go), [revision.go](../../internal/errs/revision.go) | 428 without `If-Match` on PUT/PATCH (the binder, below); 412 with `currentEtag`, from the one `errs.Stale`. |
 | JSON merge patch (R-API-013) | `ReadMergePatch`, `MergePatch`, `MergePatcher`, `ApplyMergePatch`, `CheckImmutable` | [patch.go](../../internal/api/v1/patch.go) | RFC 7396, the one implementation (Q-API-157): numbers keep their literal (an integer beyond 2^53 survives), a duplicate member and a nesting beyond 64 levels are 400, `ReadMergePatch` refuses a body that is not an object (`null` included). An immutable member that differs is 422 `validation_failed` with its pointer, compared by literal. An area that stores the resource takes the merge as a function: `MergePatcher(patch)` is the `repository.Patcher`. |
 | Idempotency keys, stored in PostgreSQL (R-API-014, R-API-051) | `Idempotency.Do`, `IdempotentOp`, `Outcome` | [idempotency.go](../../internal/api/v1/idempotency.go) | The row is inserted in the transaction of the change. |
@@ -351,13 +351,23 @@ The helpers live in [internal/api/v1](../../internal/api/v1). A handler calls th
 Problem extensions: `errs.WithExtension(name, value)` adds a member (`currentEtag`, `job`, `tokenId`); `errs.WithBadRequest()`
 keeps a 400 that lists fields; `errs.Unprocessable` (422 without fields) and `errs.PreconditionRequired` (428) are kinds.
 
-The status of a refusal is its kind's: `errs.Invalid` is 400 without fields and 422 with them, so a refusal of a well-formed request that
-names no member and that a page writes 422 is `errs.Unprocessable`. A code's kind in [codes.go](../../internal/errs/codes.go) is the
-status the manual and `/api/v1/problems/<code>` show. Three unit checks hold the pages to the code
+A refusal has the status of its kind ([Q-ARCH-1518, Q-ARCH-1519](../spec/architecture.md#q-arch-1518--a-refusal-has-the-status-of-its-kind)):
+
+| The refusal | Write | Answer |
+|---|---|---|
+| The request cannot be read | `errs.E(errs.Invalid, errs.CodeInvalid, …)` | 400 `malformed_request` |
+| A value is read and refused | `errs.RefusedField(field)` for one, `errs.WithFields(fields...)` for several, `refusedParam(field)` for a parameter | 422 `validation_failed` with the entries |
+| The operation does not apply to the repository's class, kind or format | `errs.E(errs.Unprocessable, errs.CodeNotApplicable, …)` | 422 `not_applicable` |
+| A mistake of Quader's | `errs.E(errs.Internal, errs.CodeInternal, …)` | 500 `internal` |
+| A dependency is away | `errs.E(errs.Unavailable, errs.CodeUnavailable, …)` | 503 `unavailable` with `Retry-After` |
+
+`errs.Invalid` is 400 without fields and 422 with them. A code's kind in [codes.go](../../internal/errs/codes.go) is the status the manual
+and `/api/v1/problems/<code>` show. Four unit checks hold the sites and the pages
 ([docs_status_test.go](../../internal/errs/docs_status_test.go), Q-ARCH-1517):
 
 | Check | Fails when |
 |---|---|
+| `TestR_API_009_ARefusalHasTheStatusOfItsKind` ([refusal_kind_test.go](../../internal/errs/refusal_kind_test.go)) | a site sends one of the five codes above at another status, or `validation_failed` without an entry |
 | `TestR_API_009_ACodeIsNamedWithAStatusItIsSentWith` | a page or the registry names a status beside a code that no site sends it with |
 | `TestR_API_009_AnOperationNamesAStatusItsHandlerSendsTheCodeWith` | an operation of `api/openapi.yaml` names a status for a code that no site its handler reaches sends it with |
 | `TestR_API_009_TheDocumentsNameOnlyCodesTheServerSends` ([docs_codes_test.go](../../internal/errs/docs_codes_test.go)) | a page names a code nothing sends |

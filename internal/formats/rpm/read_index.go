@@ -65,7 +65,7 @@ func rootOfSubject(subject string) (string, bool) {
 func (a remoteAdapter) ReadIndex(ctx context.Context, u discover.Upstream, subject string) (files, parsed int, bytes int64, err error) {
 	root, ok := rootOfSubject(subject)
 	if !ok {
-		return 0, 0, 0, errs.E(errs.Invalid, errs.CodeValidation, "The index of "+subject+" is no root an RPM remote reads.")
+		return 0, 0, 0, errs.RefusedField(errs.InvalidValue("/name", errs.ReasonUnknown, "The index of "+subject+" is no root an RPM remote reads."))
 	}
 	st, repoID, err := a.passPort(u)
 	if err != nil {

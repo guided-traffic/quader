@@ -2858,6 +2858,10 @@ type Deprecation struct {
 	Alternate *DeprecationAlternate
 }
 
+// Uncarried lists an entry for each of the named members (message, reasons, alternatePackage) that is set and that the format's protocol
+// does not carry.
+func (d *Deprecation) Uncarried(members ...string) []errs.FieldError
+
 // DeprecationAlternate is the package a deprecation names in its place and the range of its versions ("" for any).
 type DeprecationAlternate struct {
 	Package string
@@ -2899,6 +2903,9 @@ type DeprecationChange struct {
 	Version     string
 	Deprecation *Deprecation
 }
+
+// VersionAt is where a refusal points at the version: the member /version of a set, the query parameter version of a clear.
+func (c DeprecationChange) VersionAt() string
 
 // Yank is a version's yank (PEP 592; api-and-ui.md R-API-085, Q-UI-2016): found and served, installed by a client only for an exact pin,
 // with a plain-text Reason ("" for none). ViewData.Yanked carries it with the summary, so that every list marks it.
@@ -6106,7 +6113,7 @@ Acceptance criteria:
   on the control pooler's server connections.
 - A request-path query held up by an injected `pg_sleep(10)` returns `503` with code
   `database_timeout` after 5 s.
-- A list request whose `sort` names a column outside the endpoint's allowlist answers `400` and
+- A list request whose `sort` names a column outside the endpoint's allowlist answers `422` and
   sends no SQL. A unit test fails if any package other than `listq` builds SQL with `fmt.Sprintf`
   or with string concatenation.
 
@@ -19382,6 +19389,60 @@ flowchart LR
 **Choice:** (a), the same in both directions: a removal is not repeated, nor a restore or a stored file, else a deleted file could come back.
 A forged entry that takes a genuine event's id is left alone and holds no genuine entry back. The handlers of access removals (users,
 tokens, policies) do not ask: repeating one errs toward less access, as R-HA-054 wants.
+
+### Q-ARCH-1518 · A refusal has the status of its kind
+
+Status: **Decided by the development agent on 2026-12-22** in building package STATUS-RULES — selected from the options below; it stands
+until the owner objects. Built: `errs.RefusedField` of [errs.go](../../internal/errs/errs.go), the sites of the management API, the
+reasons `too_broad` and `itself` of [fields.go](../../internal/errs/fields.go). Tests: `TestR_API_009_ARefusalHasTheStatusOfItsKind`
+([refusal_kind_test.go](../../internal/errs/refusal_kind_test.go)), `TestR_API_009_EachKindOfRefusalHasItsStatusAtTheHandler`
+([refusal_status_test.go](../../internal/api/v1/refusal_status_test.go)).
+
+Context, read from the sites on 2026-12-22 before the change: `validation_failed` was sent at 422 by 181 sites and at 400 by 29, and 61
+of all of them named nothing they refused; `malformed_request` was sent at 422 by 8, and at 400 by about 60 sites and 120 callers of one
+helper for a value that was read (an unknown filter, a sort, a bound); `internal` was sent once at 400 and twice at 503. A client could
+branch neither on the status nor on the code, and a form could not show 61 refusals at their field.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The code names the kind and has one status: cannot be read, 400 `malformed_request`; read and refused, 422 `validation_failed` with an entry; 500 `internal`; a dependency away, 503 `unavailable` (chosen) | One rule for body and parameters; every refused value reaches its field; a check over the sites holds it | About 180 refusals of a parameter change from 400 to 422 |
+| (b) A refused parameter 400, a refused member 422 | Fewer changes | The same value has two answers by its place (`kind` as a filter and as a member), and a missing required parameter neither |
+| (c) 400 for every refusal, the code telling the kinds apart | One status | Gives up R-API-009's 422, by which the web and the Terraform provider tell a form's mistake from a client's |
+
+**Choice:** (a). *Cannot be read* is bad JSON or a bad query string, a missing body, an unknown or repeated member or parameter, and a value
+of another type than declared (boolean, number, time, UUID). *Refused* is everything read: a closed list, a bound, a grammar, a combination,
+a missing required member or parameter, an unknown sort field, a `limit` below 1. The entry's pointer is the JSON pointer of a member, the
+bare name of a parameter or header. A foreign cursor stays `400 invalid_cursor` (R-API-010).
+
+The rule covers the management API. What keeps its own status, with the reason:
+
+| Where | Status | Reason |
+|---|---|---|
+| The routes of the package formats, `/v2/` and SCIM | the format's page | their clients read the status |
+| The login and token exchange bodies | 400 | RFC 6749 and RFC 8693 fix 400 |
+| `PUT` below `/files/` with a body for a folder, properties on a folder | 400 | the path and the request contradict each other; no document has a member to name |
+| The Bastion's own web interface and the scanner's listener | 400 | they serve a page and a replica, not the management API |
+
+### Q-ARCH-1519 · An operation that does not apply to a repository is 422 not_applicable
+
+Status: **Decided by the development agent on 2026-12-22** in building package STATUS-RULES — selected from the options below; it stands
+until the owner objects. Supersedes [Q-API-575](api-and-ui.md#q-api-575--a-reindex-refuses-a-class-with-400-and-a-format-with-405). Built:
+every site of `not_applicable`; `notServed` of [deploy.go](../../internal/files/deploy.go). Tests as in Q-ARCH-1518.
+
+Context: an operation the repository's class, kind or format does not have answered `not_applicable` at 400 (20 sites), 405 (7), 409 (4)
+and 422 (11), and `405 method_not_allowed` at three more.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `422 not_applicable` (chosen) | The request is well-formed and cannot be processed for this repository; the web shows a 422 as refused as asked, without **Retry**; the Terraform provider and the web read the code | A client that reads 405 as "not offered" reads the code instead |
+| (b) `405` | HTTP's word for "not here" | It speaks of the method on the path and owes `Allow`, but the route serves the method for another repository; a proxy may keep it |
+| (c) `409` | Says the state is the reason | A conflict may pass, so the web offers **Retry**; a class and a format never change |
+| (d) `400` | What most sites sent | Reads as a request that cannot be read (Q-ARCH-1518) |
+
+**Choice:** (a). Two neighbours stay apart: a member of a document that does not apply is `validation_failed` with the reason `not_for_kind`,
+and a virtual repository without a deployment target is `405 no_deploy_target` (R-REPO-021), a setting's state with a code of its own that
+the package protocols share. At `/files/` the method is the operation, so a class that does not serve it answers `405 method_not_allowed`
+with `Allow`. **Applied in the spec:** R-API-009, R-API-024, R-REPO-016 and the pages that name the refusals.
 
 ## What this does not cover
 

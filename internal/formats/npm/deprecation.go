@@ -45,16 +45,18 @@ func deprecationMessage(d *formats.Deprecation) (string, error) {
 	if d == nil {
 		return "", nil
 	}
-	if len(d.Reasons) > 0 || d.Alternate != nil {
+	if f := d.Uncarried("reasons", "alternatePackage"); len(f) > 0 {
 		return "", errs.E(errs.Unprocessable, errs.CodeValidation,
-			"npm carries a deprecation message only; reasons and an alternate package are NuGet's and an npm client reads neither.")
+			"npm carries a deprecation message only; reasons and an alternate package are NuGet's and an npm client reads neither.", errs.WithFields(f...))
 	}
 	msg := strings.TrimSpace(d.Message)
 	switch {
 	case msg == "":
-		return "", errs.E(errs.Unprocessable, errs.CodeValidation, "An npm deprecation needs a message: npm deprecate shows nothing else, and an empty one clears it.")
+		return "", errs.RefusedField(errs.Required("/message",
+			"An npm deprecation needs a message: npm deprecate shows nothing else, and an empty one clears it."))
 	case utf8.RuneCountInString(msg) > formats.MaxDeprecationMessage:
-		return "", errs.E(errs.Unprocessable, errs.CodeValidation, "The message is longer than 1,024 characters, the limit of an npm deprecation.")
+		return "", errs.RefusedField(errs.AtMost("/message", formats.MaxDeprecationMessage, errs.UnitCharacters).Saying(
+			"The message is longer than 1,024 characters, the limit of an npm deprecation."))
 	}
 	return msg, nil
 }
@@ -65,7 +67,7 @@ func deprecationMessage(d *formats.Deprecation) (string, error) {
 // published.
 func (f *Format) Deprecate(ctx context.Context, rq *formats.Request, c formats.DeprecationChange) (*formats.Deprecation, bool, error) {
 	if c.Version == "" {
-		return nil, false, errs.E(errs.Unprocessable, errs.CodeValidation, "npm deprecates single versions; name the version.")
+		return nil, false, errs.RefusedField(errs.Required(c.VersionAt(), "npm deprecates single versions; name the version."))
 	}
 	msg, err := deprecationMessage(c.Deprecation)
 	if err != nil {

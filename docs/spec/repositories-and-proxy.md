@@ -1124,7 +1124,7 @@ Priority: **P1** · Covers: REPO-009, API-041, OPS-070
 |---|---|
 | Request | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex`, no body (`{}` is taken as none) |
 | Success | 202 with a job reference |
-| Errors | 400 `not_applicable` for a remote or a virtual repository without an index of its own (the table below); 400 `malformed_request` at the member's pointer for a body that asks for anything, such as `{"dryRun": true}` ([api-and-ui.md](api-and-ui.md) [Q-API-580](api-and-ui.md#q-api-580--a-reindex-refuses-a-body-that-asks-for-anything)); 404; 405 `not_applicable` for a format without a reindex; 409 `reindex_running` naming the queued or running job; 503 in read-only maintenance |
+| Errors | 422 `not_applicable` for a remote or a virtual repository without an index of its own and for a format without a reindex (the table below); 400 `malformed_request` at the member's pointer for a body that asks for anything, such as `{"dryRun": true}` ([api-and-ui.md](api-and-ui.md) [Q-API-580](api-and-ui.md#q-api-580--a-reindex-refuses-a-body-that-asks-for-anything)); 404; 409 `reindex_running` naming the queued or running job; 503 in read-only maintenance |
 | Permission | `manage` on the repository (an administrator's `content:bypass` holds it everywhere) |
 
 What a reindex does, by format and class ([Q-REPO-603](#q-repo-603--r-ops-022-is-merged-into-r-repo-016-and-only-a-repository-with-an-index-of-its-own-is-reindexed)); which
@@ -1142,13 +1142,13 @@ repositories keep an index of their own is the format's to say ([Q-REPO-681](#q-
 | local or virtual RPM (`rpm-index`, the kind of every build) | 202 | every root, from the rows; a virtual repository merges its members again, also where its inputs did not change ([formats/rpm.md](formats/rpm.md) R-RPM-012, R-RPM-021) |
 | local apk (`apk-index`, the kind of every build) | 202 | both indexes of every architecture directory, from the rows ([formats/alpine.md](formats/alpine.md) R-APK-009) |
 | virtual RubyGems, or a RubyGems remote with delivery rules (`rubygems-index`, the kind of every build) | 202 | the build written anew: every name from its first member, each remote member read whole and its cursor set anew, `versions` with a new `created_at` ([formats/rubygems.md](formats/rubygems.md) R-GEMS-020) |
-| any other remote | 400 | nothing: its index is the upstream's; a Conda remote with delivery rules builds its classic index by itself (R-CONDA-018) |
-| a virtual one of another format, apk's among them | 400 | nothing: it merges its members at each request (R-REPO-020, [formats/alpine.md](formats/alpine.md) R-APK-018) |
-| a local one of another format | 405 | nothing: its metadata is rendered from rows at each request (R-ARCH-012), a local RubyGems repository's compact and classic index (R-GEMS-005, R-GEMS-006) a local pub repository's listings ([formats/pub.md](formats/pub.md) R-PUB-007) a local Conan repository's answers ([formats/conan.md](formats/conan.md) R-CONAN-016) a local CRAN repository's indexes ([formats/cran.md](formats/cran.md) R-CRAN-008), a local Hex repository's registry ([formats/hex.md](formats/hex.md) R-HEX-012) and a local VS Code extension repository's gallery ([formats/vsx.md](formats/vsx.md) R-VSX-030) among them |
+| any other remote | 422 | nothing: its index is the upstream's; a Conda remote with delivery rules builds its classic index by itself (R-CONDA-018) |
+| a virtual one of another format, apk's among them | 422 | nothing: it merges its members at each request (R-REPO-020, [formats/alpine.md](formats/alpine.md) R-APK-018) |
+| a local one of another format | 422 | nothing: its metadata is rendered from rows at each request (R-ARCH-012), a local RubyGems repository's compact and classic index (R-GEMS-005, R-GEMS-006) a local pub repository's listings ([formats/pub.md](formats/pub.md) R-PUB-007) a local Conan repository's answers ([formats/conan.md](formats/conan.md) R-CONAN-016) a local CRAN repository's indexes ([formats/cran.md](formats/cran.md) R-CRAN-008), a local Hex repository's registry ([formats/hex.md](formats/hex.md) R-HEX-012) and a local VS Code extension repository's gallery ([formats/vsx.md](formats/vsx.md) R-VSX-030) among them |
 
 - npm and NuGet metadata is rendered per request from package rows ([architecture.md](architecture.md) R-ARCH-012), so a reindex
   rebuilds those rows from the repository's items and the next request renders from them. Neither creates rows for items without one.
-- A remote's or a virtual repository's cached metadata is dropped by the cache invalidation (R-REPO-045), which the `400` names.
+- A remote's or a virtual repository's cached metadata is dropped by the cache invalidation (R-REPO-045), which the `422` names.
 - A reindex runs over the whole repository. The path scope, the `mode` (`derived`, `deep`) and the dry run that R-OPS-022 promised
   were dropped when it was merged here: a reindex steps through the repository with a checkpoint and is cheap enough to run whole, the
   formats that store files already reread them (R-OPS-022's `deep`), and a dry run would do the same work as the run.
@@ -1163,7 +1163,7 @@ repositories keep an index of their own is the format's to say ([Q-REPO-681](#q-
 - The request is recorded as the job (its target is the repository and its creator the caller); there is no audit event of its own.
 - `GET` on the same path answers `200` with `{"job": …}`, the newest job of the format's reindex kind for the repository whatever its
   state (for the formats with a job-built index the kind of every index build, also the automatic ones), or `{"job": null}` when none is kept. It needs `manage`
-  on the repository and answers `400` and `405` as the `POST` does. `triggeredBy` and `replica` are given only to a caller who holds
+  on the repository and answers `422` as the `POST` does. `triggeredBy` and `replica` are given only to a caller who holds
   `settings:read` or started the job, the readers of `GET /api/v1/system/jobs/{id}` (R-API-015). A screen that offers the reindex
   reads it while it is seen, so a reindex started elsewhere shows in place ([api-and-ui.md](api-and-ui.md) R-UI-213,
   [formats/nuget.md](formats/nuget.md) Q-NUGET-183). A repository's page offers it wherever this `GET` answers a holder of `manage`
@@ -1184,9 +1184,9 @@ Acceptance criteria:
   counts each changed package as `rewritten` (R-NPM-035).
 - A second `POST …/repositories/npm-local/reindex` while the first job is queued or running
   returns 409 `reindex_running` naming that job.
-- `POST …/reindex` on `npm-remote` or `npm-all` answers 400 `not_applicable` and queues nothing; on a virtual Debian repository it
+- `POST …/reindex` on `npm-remote` or `npm-all` answers 422 `not_applicable` and queues nothing; on a virtual Debian repository it
   answers 202 with its index build; on a virtual RubyGems repository 202, and the next `versions` is the build written anew; on a
-  virtual RPM repository 202, and its roots get a new generation; on a virtual apk repository 400.
+  virtual RPM repository 202, and its roots get a new generation; on a virtual apk repository 422.
 
 ## Virtual repositories
 
@@ -1423,7 +1423,7 @@ For a request to virtual repository V with descriptor d (R-REPO-003) by caller c
   its kind, and the package and version it names
   ([Q-REPO-691](#q-repo-691--the-explanations-answer-names-the-stored-path-with-its-package-and-version)); a path that names nothing a
   member stores (a service index, a listing, a search, a file the virtual repository hands to another repository, no route of the
-  format) answers `400 not_applicable`
+  format) answers `422 not_applicable`
   ([Q-REPO-689](#q-repo-689--the-explanation-reads-a-clients-path-as-the-path-the-format-stores)). The conformance kit holds every
   format with the class virtual to it ([Q-REPO-690](#q-repo-690--the-kit-holds-every-virtual-format-to-the-package-its-handler-plans)). It returns per member the decision
   and its reason (`disabled`,
@@ -3031,7 +3031,7 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   alone (R-REPO-029). It runs on the replica that received it; with a `sourceNetwork`, the fact
   `sourceAddress` of the stage Address is the address that replica bound.
 - `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test` answers 404 `repository_not_found` for a
-  missing project or key and 400 `not_applicable` for a local or virtual repository. `POST
+  missing project or key and 422 `not_applicable` for a local or virtual repository. `POST
   /api/v1/projects/{projectKey}/upstream-tests` checks
   the section like a create (422 with every violation, 400 for a misspelt member); a secret value in
   it is used for the probe and stored nowhere; `{"set": true}` is 422 `secret`, because it
@@ -3061,7 +3061,7 @@ Acceptance criteria:
 - A create with `"url": "http://registry.internal.example/"` is saved with the warning
   `plain_http_upstream`; `"clientCertificate": "mtls"`, which names no configured certificate, returns 422 with the reason `unknown`.
 - The upstream test of a repository in offline mode sends no request and fails its stage Address with `offline`; the test
-  of a local repository returns 400 `not_applicable`.
+  of a local repository returns 422 `not_applicable`.
 
 ### R-REPO-062 · Upstream presets of a format
 Priority: **MVP** · Covers: RMT-004
@@ -4215,7 +4215,7 @@ Priority: **MVP** · Covers: RMT-003
   path and variant; permission `repositories:read-config` or `manage` on the repository, the
   exposure ceiling of the endpoint binding both. `kind` is `metadata` (the default) or `artifact`,
   `pathPrefix` limits the list to the entries that an invalidation of that prefix would cover
-  (R-REPO-045), and a repository that is not remote answers `400 not_applicable` (Q-OPS-155).
+  (R-REPO-045), and a repository that is not remote answers `422 not_applicable` (Q-OPS-155).
 
 Acceptance criteria:
 
@@ -5217,7 +5217,7 @@ because RMT-026 is. This requirement specifies its semantics and mechanism.
   `remote-cache-delete`, which removes every cached file in batches through the item store, stops when the repository serves again
   or deletions are paused, and keeps the files an examination names and the image scanning's database in use; audit
   `repository.cache_deleted` for the request and `artifact.deleted` per file with the person as actor. A remote that serves answers
-  `409 repository_enabled`, another class `400 not_applicable`, a deletion that waits or runs `409 cache_delete_running`
+  `409 repository_enabled`, another class `422 not_applicable`, a deletion that waits or runs `409 cache_delete_running`
   ([Q-REPO-505](#q-repo-505--the-cache-of-a-disabled-remote-is-deleted-on-request-by-a-job-and-a-remote-that-serves-keeps-it)).
 - A prefix covers a canonical path when it is empty, equal to the path, or equal to its leading
   segments: `@acme` covers `@acme/util` but not `@acmecorp/util`. A prefix is empty or a sequence of
@@ -5265,7 +5265,7 @@ because RMT-026 is. This requirement specifies its semantics and mechanism.
   result and tells the operator to verify the refresh.
 - On a virtual repository, the merged entries under the prefix are dropped (R-REPO-020), on every
   replica through `cluster.Notify("cache_invalidation", …)` with the virtual repository's id and
-  the prefix; on a local repository the call answers 400.
+  the prefix; on a local repository the call answers 422.
 
 Data model:
 
@@ -6130,7 +6130,7 @@ Priority: **MVP** · Covers: API-084, API-085
 
 | Method and path | Purpose | Response | Permission |
 |---|---|---|---|
-| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror` | The mirror's status | 200 with the document below | as the full configuration read (R-REPO-010): `repositories:read-config`, `manage` on the repository, or the role `owner` in its project; 400 `not_applicable` for a local or virtual repository (Q-API-199) |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror` | The mirror's status | 200 with the document below | as the full configuration read (R-REPO-010): `repositories:read-config`, `manage` on the repository, or the role `owner` in its project; 422 `not_applicable` for a local or virtual repository (Q-API-199) |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run` | Request a pass now; body `{"full": false}` (optional) | 202 with the job reference of R-API-015 | as an update (R-REPO-011): `repositories:write-config`, or `manage` on the repository, which the roles `maintainer` and `owner` hold on their project's repositories (Q-API-199) |
 
 ```json
@@ -6178,7 +6178,7 @@ Priority: **MVP** · Covers: API-084, API-085
   (R-REPO-024's rule for the upstream test).
 - The run operation records the request and enqueues the pass; a running or queued pass answers 409
   `mirror_pass_running` naming its job; a remote in mode `pullThrough` answers 409 `mirror_off`, a paused one 409
-  `mirror_paused`; 422 `mirror_unbounded` for a mirror whose state is `unbounded` (Q-CUR-43); 409 `mirror_rate_limited` with the extension `until` while the upstream's wait lies ahead (Q-REPO-187); 409 `mirror_pass_too_soon` with the extension `until` while the last pass, complete or failed, ended less than 10 minutes ago and the caller holds no `repositories:write-config` ([Q-REPO-492](#q-repo-492--a-maintainer-requests-a-mirror-pass-at-most-10-minutes-after-the-last-one-ended)); a local or virtual repository 400 `not_applicable`. `{"full": true}` makes the requested pass full. The
+  `mirror_paused`; 422 `mirror_unbounded` for a mirror whose state is `unbounded` (Q-CUR-43); 409 `mirror_rate_limited` with the extension `until` while the upstream's wait lies ahead (Q-REPO-187); 409 `mirror_pass_too_soon` with the extension `until` while the last pass, complete or failed, ended less than 10 minutes ago and the caller holds no `repositories:write-config` ([Q-REPO-492](#q-repo-492--a-maintainer-requests-a-mirror-pass-at-most-10-minutes-after-the-last-one-ended)); a local or virtual repository 422 `not_applicable`. `{"full": true}` makes the requested pass full. The
   request writes `mirror.pass_requested`. It writes only `pass_requested_at`, `pass_requested_by` and `pass_requested_full` of
   `mirror_state`, in the transaction that enqueues the job and writes the event (Q-API-198, Q-REPO-163); a refusal writes nothing.
 - **Pause and resume** are the member `remote.mirror.paused`, changed with the repository's `PATCH` and its `If-Match`
@@ -6194,7 +6194,7 @@ Acceptance criteria:
 - A user with `read` on the remote and nothing else gets 403 for the status (404 where the repository is hidden,
   R-AUTHZ-016); a holder of `repositories:read-config` gets 200.
 - Two `POST …/mirror/run` in a row answer 202 and 409 `mirror_pass_running` with the same job; on a `pullThrough` remote 409
-  `mirror_off`; on a local repository 400 `not_applicable`.
+  `mirror_off`; on a local repository 422 `not_applicable`.
 - `PATCH` with `{"remote": {"mirror": {"paused": true}}}` makes the status `paused` and ends a running pass before its next
   package.
 
@@ -6634,7 +6634,7 @@ stateDiagram-v2
 - **Errors** ([Q-REPO-640](#q-repo-640--the-custodys-errors-422-for-a-refused-import-409-for-a-state-or-a-known-key)): 422
   `signing_key_unsupported` (an import the kind refuses), 409 `signing_key_state` (an operation the key's state does not allow, a
   promotion without a next key included), 409 `signing_key_known` (an import of a fingerprint the table holds in any state, of any
-  repository), 400 `not_applicable` (a remote of a format that does not declare `remotes`, or a format that declares no keys).
+  repository), 422 `not_applicable` (a remote of a format that does not declare `remotes`, or a format that declares no keys).
 
 Acceptance criteria:
 

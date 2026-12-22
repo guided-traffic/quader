@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -53,33 +54,38 @@ func deprecationRow(d *formats.Deprecation) (*rows.Deprecation, error) {
 		return nil, nil
 	}
 	if len(d.Reasons) == 0 {
-		return nil, errs.E(errs.Unprocessable, errs.CodeValidation, "A NuGet deprecation needs at least one reason: Legacy, CriticalBugs or Other.")
+		return nil, errs.RefusedField(errs.Required("/reasons", "A NuGet deprecation needs at least one reason: Legacy, CriticalBugs or Other."))
 	}
 	out := &rows.Deprecation{Message: strings.TrimSpace(d.Message)}
-	for _, r := range d.Reasons {
+	for n, r := range d.Reasons {
+		at := "/reasons/" + strconv.Itoa(n)
 		i := slices.IndexFunc(deprecationReasons(), func(k string) bool { return strings.EqualFold(k, strings.TrimSpace(r)) })
 		switch {
 		case i < 0:
-			return nil, errs.E(errs.Unprocessable, errs.CodeValidation, "NuGet knows the reasons Legacy, CriticalBugs and Other; "+strings.TrimSpace(r)+" is none of them.")
+			return nil, errs.RefusedField(errs.NotOneOf(at, deprecationReasons()...).Saying(
+				"NuGet knows the reasons Legacy, CriticalBugs and Other; " + strings.TrimSpace(r) + " is none of them."))
 		case slices.Contains(out.Reasons, deprecationReasons()[i]):
-			return nil, errs.E(errs.Unprocessable, errs.CodeValidation, "The reason "+deprecationReasons()[i]+" is named twice.")
+			return nil, errs.RefusedField(errs.Duplicate(at, "The reason "+deprecationReasons()[i]+" is named twice."))
 		}
 		out.Reasons = append(out.Reasons, deprecationReasons()[i])
 	}
 	if utf8.RuneCountInString(out.Message) > formats.MaxDeprecationMessage {
-		return nil, errs.E(errs.Unprocessable, errs.CodeValidation, "The message is longer than 1,024 characters.")
+		return nil, errs.RefusedField(errs.AtMost("/message", formats.MaxDeprecationMessage, errs.UnitCharacters).Saying(
+			"The message is longer than 1,024 characters."))
 	}
 	if a := d.Alternate; a != nil {
 		alt := &rows.AlternatePackage{ID: strings.TrimSpace(a.Package), Range: strings.TrimSpace(a.Range)}
 		if id.ValidateUpstream(alt.ID) != nil {
-			return nil, errs.E(errs.Unprocessable, errs.CodeValidation, "The alternate package "+alt.ID+" is no NuGet package ID.")
+			return nil, errs.RefusedField(errs.InvalidValue("/alternatePackage/name", errs.ReasonPackageName,
+				"The alternate package "+alt.ID+" is no NuGet package ID."))
 		}
 		if alt.Range == "" {
 			alt.Range = "*"
 		}
 		if alt.Range != "*" {
 			if _, perr := version.ParseRange(alt.Range); perr != nil {
-				return nil, errs.E(errs.Unprocessable, errs.CodeValidation, "The range "+alt.Range+" of the alternate package is no NuGet version range.")
+				return nil, errs.RefusedField(errs.InvalidValue("/alternatePackage/range", errs.ReasonVersionRange,
+					"The range "+alt.Range+" of the alternate package is no NuGet version range."))
 			}
 		}
 		out.AlternatePackage = alt
@@ -105,7 +111,7 @@ func deprecationOfRow(d *rows.Deprecation) *formats.Deprecation {
 // render it from the row at once.
 func (f *Format) Deprecate(ctx context.Context, rq *formats.Request, c formats.DeprecationChange) (*formats.Deprecation, bool, error) {
 	if c.Version == "" {
-		return nil, false, errs.E(errs.Unprocessable, errs.CodeValidation, "NuGet deprecates single versions; name the version.")
+		return nil, false, errs.RefusedField(errs.Required(c.VersionAt(), "NuGet deprecates single versions; name the version."))
 	}
 	dep, err := deprecationRow(c.Deprecation)
 	if err != nil {

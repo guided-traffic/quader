@@ -296,9 +296,9 @@ func TestUpstreamTestOperations(t *testing.T) {
 		}
 	})
 
-	t.Run("R-REPO-024 a missing repository is 404 and a local one is 400", func(t *testing.T) {
+	t.Run("R-REPO-024 a missing repository is 404 and a local one is 422", func(t *testing.T) {
 		create(`{"key":"npm-local","class":"local","format":"npmlike"}`)
-		if a := send(t, c, "POST", "/api/v1/projects/it/repositories/npm-local/upstream-test", nil, admin...); a.Status != 400 || a.Code(t) != "not_applicable" {
+		if a := send(t, c, "POST", "/api/v1/projects/it/repositories/npm-local/upstream-test", nil, admin...); a.Status != 422 || a.Code(t) != "not_applicable" {
 			t.Fatalf("%d %s", a.Status, a.Body)
 		}
 		if a := send(t, c, "POST", "/api/v1/projects/it/repositories/nope-nope/upstream-test", nil, admin...); a.Status != 404 {

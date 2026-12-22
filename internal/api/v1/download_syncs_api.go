@@ -148,7 +148,7 @@ func (s *Server) CreateRemoteDownloadSync(w http.ResponseWriter, r *http.Request
 		in, b, body, err = s.parseDownloadRequest(w, r)
 	}
 	if err == nil && in.Level == string(queue.LevelVersion) {
-		err = rangeRefused(errs.Invalid, errs.CodeValidation, errs.InvalidValue("/level", errs.ReasonNotForKind,
+		err = errs.RefusedField(errs.InvalidValue("/level", errs.ReasonNotForKind,
 			"A sync keeps every version of a package or a sub-section current; one version is downloaded once."))
 	}
 	if err == nil {
@@ -300,7 +300,7 @@ func (s *Server) parseSyncUpdate(w http.ResponseWriter, r *http.Request, format 
 		absent bool
 	}{{"/maxVersions", in.MaxVersions == nil}, {"/maxBytes", in.MaxBytes == nil}, {"/includePrereleases", in.IncludePrereleases == nil}} {
 		if f.absent {
-			return b, rangeRefused(errs.Invalid, errs.CodeValidation, errs.Required(f.ptr, "A change of a sync names every bound but the range's."))
+			return b, errs.RefusedField(errs.Required(f.ptr, "A change of a sync names every bound but the range's."))
 		}
 	}
 	req := downloadRequest{

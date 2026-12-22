@@ -178,7 +178,7 @@ func TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed(
 			}
 		}
 		e.want(e.do("GET", "/api/v1/agent/usage", "", nil, e.st.BrowserSession(e.bob).Headers()...), 403, "")
-		e.want(e.do("GET", "/api/v1/agent/usage?period=7d&from=2026-01-01&to=2026-01-02", e.admin, nil), 400, "")
+		e.want(e.do("GET", "/api/v1/agent/usage?period=7d&from=2026-01-01&to=2026-01-02", e.admin, nil), 422, "")
 	})
 }
 

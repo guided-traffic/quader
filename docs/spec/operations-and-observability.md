@@ -2783,9 +2783,9 @@ API (requires `audit:read`, the capability of R-AUTHZ-010; a system administrato
 
 | Method and path | Parameters | Response |
 |---|---|---|
-| `GET /api/v1/audit/events` | `from`, `to` (default: the last 24 h), `action` (exact, or a prefix ending in `.*`), `category`, `outcome` (`success`, `failure`, `denied`, `warning`), `actor` (a UUID is a principal's ID, anything else an actor's name; Q-OPS-452), `token` (the ID of the token the actor presented), `address` (an IPv4 or IPv6 address or a network in CIDR notation that holds the client's address, `<<=`; host bits ignored), `project`, `repository` (qualified name `<projectKey>/<repoKey>`), `resourceType`, `resourceId`, `traceId`, `limit` (≤ 1000, default 100), `cursor` | `200 {"items":[…],"nextCursor":"…"}`, newest first; `400` naming `token` or `address` for a malformed one |
+| `GET /api/v1/audit/events` | `from`, `to` (default: the last 24 h), `action` (exact, or a prefix ending in `.*`), `category`, `outcome` (`success`, `failure`, `denied`, `warning`), `actor` (a UUID is a principal's ID, anything else an actor's name; Q-OPS-452), `token` (the ID of the token the actor presented), `address` (an IPv4 or IPv6 address or a network in CIDR notation that holds the client's address, `<<=`; host bits ignored), `project`, `repository` (qualified name `<projectKey>/<repoKey>`), `resourceType`, `resourceId`, `traceId`, `limit` (≤ 1000, default 100), `cursor` | `200 {"items":[…],"nextCursor":"…"}`, newest first; `422` naming `token` or `address` for a malformed one |
 | `GET /api/v1/audit/events/{id}` | — | `200` one event; `404` |
-| `GET /api/v1/audit/events/export` | `from`, `to` (both required, range ≤ 400 days), the same filters, `format=jsonl` (default) or `csv`; or `row` (the first event of one row of several events, R-OPS-055) with `format` alone | `200` streamed as [JSON Lines](https://jsonlines.org/) (`application/x-ndjson`) or CSV, oldest first, one line per event (a download one line per item, R-OPS-054); with `row` every event of that row; `400` for a missing or oversized range or a filter beside `row`; `404` for a row that does not exist |
+| `GET /api/v1/audit/events/export` | `from`, `to` (both required, range ≤ 400 days), the same filters, `format=jsonl` (default) or `csv`; or `row` (the first event of one row of several events, R-OPS-055) with `format` alone | `200` streamed as [JSON Lines](https://jsonlines.org/) (`application/x-ndjson`) or CSV, oldest first, one line per event (a download one line per item, R-OPS-054); with `row` every event of that row; `400` for a missing or oversized range; `422` for a range or a filter beside `row`; `404` for a row that does not exist |
 | `GET /api/v1/audit/rows` | the filters, `limit` and `cursor` of the query | `200 {"items":[{"event":…,"group":…}],"nextCursor":"…"}`, the rows of the screen: one act of several items (a download, a push or a publish, a delete) is one row (R-OPS-055, R-OPS-056) |
 | `GET /api/v1/audit/rows/{id}/events` | `limit`, `cursor` | `200` the events of the row whose first event is `id`, oldest first (R-OPS-055, R-OPS-056); `404` |
 | `GET /api/v1/audit/timeline` | the range (at most 400 days) and the filters of the query | `200 {"from","to","cellSeconds","cells":[{"start","events"}]}`: the events of the filters per cell, every cell present, oldest first, the last ending at `to`; a cell is the shortest of 1 and 5 min, 15 min, 1 h, 6 h, 1 day, 3 days, 1 week and 30 days that cuts the range into at most 52 (the screen's strip, R-UI-037) |
@@ -3468,7 +3468,7 @@ a wrong or forged negative entry short without a Valkey credential (H-49).
   Removing them is a delete ([repositories-and-proxy.md](repositories-and-proxy.md)).
 - On a **virtual** repository, the merged metadata cached for the path prefix is dropped. Its
   remote members are not touched.
-- On a **local** repository, the call returns `400`.
+- On a **local** repository, the call returns `422 not_applicable`.
 - **Mechanism.** The call inserts one invalidation row in PostgreSQL (R-REPO-045), and the
   inserting transaction records the change in the change area `cache_invalidation`
   ([architecture.md](architecture.md) R-ARCH-018). It is in force on every replica within
@@ -3784,7 +3784,7 @@ view (Q-OPS-17).
   - `heldSince` for leases, taken from the replica registry (R-OPS-003); `null` where PostgreSQL
     does not record it.
 - **Filter.** `category` is `lease`, `migration`, `config`, `repository`, `deb_remote_coordinates`, `deb_remote_directory` or
-  `go_module_fold`; another value answers `400 malformed_request`.
+  `go_module_fold`; another value answers `422 validation_failed`.
 - Leases are held only by `worker` replicas (on `lease` connections), the migration lock by the
   migration Job, the restore Job or a backup run in its database phase
   ([backup-and-restore.md](backup-and-restore.md) R-BAK-005), and the locks of every other category

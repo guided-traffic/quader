@@ -47,11 +47,11 @@ func (s *Server) listTrashOperations(r *http.Request) (Page[gen.TrashOperation],
 	// One deletion by its id: the page of its files names it (Q-UI-2091).
 	if op := lq.First("operationId"); op != "" {
 		if _, err := uuid.Parse(op); err != nil {
-			return Page[gen.TrashOperation]{}, badParam("operationId", "is not a deletion's id")
+			return Page[gen.TrashOperation]{}, unreadParam("operationId", errs.ReasonUUID, "is not a deletion's id")
 		}
 		in.Operation = op
 	}
-	if in.RepoID, in.Path, err = s.trashScope(r, svc, lq.First("repository"), lq.First("path")); err != nil {
+	if in.RepoID, in.Path, err = s.trashScope(r, svc, lq.First("repository"), lq.First("path"), ""); err != nil {
 		return Page[gen.TrashOperation]{}, err
 	}
 	if lq.After != nil {
@@ -91,15 +91,16 @@ func trashOperationCursor(after []string) (time.Time, string, error) {
 }
 
 // trashScope reads the repository and the path a trash request narrows to: a path needs its repository, and a repository the caller
-// cannot see is the 404 of a missing one.
-func (s *Server) trashScope(r *http.Request, svc *files.Service, repo, path string) (int64, string, error) {
+// cannot see is the 404 of a missing one. at is what a refusal's pointer puts before the name: "" for query parameters, "/source/" for
+// the body's member source.
+func (s *Server) trashScope(r *http.Request, svc *files.Service, repo, path, at string) (int64, string, error) {
 	if repo == "" {
 		if path != "" {
-			return 0, "", badParam("path", "needs the parameter repository")
+			return 0, "", errs.RefusedField(errs.InvalidValue(at+"path", errs.ReasonNeedsOther, "A path needs its repository."))
 		}
 		return 0, "", nil
 	}
-	name, err := copyRepoName("repository", repo)
+	name, err := copyRepoName(at+"repository", repo)
 	if err != nil {
 		return 0, "", err
 	}
@@ -151,11 +152,11 @@ func (s *Server) listTrashItems(r *http.Request) (Page[gen.TrashEntry], error) {
 	in := items.TrashEntriesQuery{Limit: lq.Limit}
 	if op := lq.First("operationId"); op != "" {
 		if _, err := uuid.Parse(op); err != nil {
-			return Page[gen.TrashEntry]{}, badParam("operationId", "is not a deletion's id")
+			return Page[gen.TrashEntry]{}, unreadParam("operationId", errs.ReasonUUID, "is not a deletion's id")
 		}
 		in.Operation = op
 	}
-	if in.RepoID, in.Path, err = s.trashScope(r, svc, lq.First("repository"), lq.First("path")); err != nil {
+	if in.RepoID, in.Path, err = s.trashScope(r, svc, lq.First("repository"), lq.First("path"), ""); err != nil {
 		return Page[gen.TrashEntry]{}, err
 	}
 	if lq.After != nil {
@@ -227,7 +228,7 @@ func (s *Server) restoreTrash(r *http.Request, in gen.TrashRestoreInput) (files.
 	if in.Source != nil {
 		repo, path = in.Source.Repository, in.Source.Path
 	}
-	sel, err := s.trashSelection(r, svc, op, ids, repo, path, "/")
+	sel, err := s.trashSelection(r, svc, op, ids, repo, path, "/", "/source/")
 	if err != nil {
 		return files.TrashOutcome{}, err
 	}
@@ -235,7 +236,8 @@ func (s *Server) restoreTrash(r *http.Request, in gen.TrashRestoreInput) (files.
 }
 
 // trashSelection reads what a restore or a permanent removal names: exactly one of a deletion, entry ids, or a repository with a path.
-func (s *Server) trashSelection(r *http.Request, svc *files.Service, op string, ids []int64, repo, path, at string) (items.TrashSelection, error) {
+// at and source are what a refusal's pointer puts before the names of the selection and of the repository and the path.
+func (s *Server) trashSelection(r *http.Request, svc *files.Service, op string, ids []int64, repo, path, at, source string) (items.TrashSelection, error) {
 	n := 0
 	for _, set := range []bool{op != "", ids != nil, repo != "" || path != ""} {
 		if set {
@@ -243,21 +245,21 @@ func (s *Server) trashSelection(r *http.Request, svc *files.Service, op string, 
 		}
 	}
 	if n != 1 {
-		return items.TrashSelection{}, malformed(at, errs.ReasonExactlyOne, "Name exactly one of operationId, ids, or a repository and a path.", nil)
+		return items.TrashSelection{}, errs.RefusedField(errs.InvalidValue(at+"operationId", errs.ReasonExactlyOne, "Name exactly one of operationId, ids, or a repository and a path."))
 	}
 	switch {
 	case op != "":
 		return items.TrashSelection{Operation: op}, nil
 	case ids != nil:
 		if len(ids) == 0 || len(ids) > maxTrashIDs {
-			return items.TrashSelection{}, malformedField(errs.Between(at, 1, maxTrashIDs, errs.UnitEntries).Saying("Name between 1 and 10000 entry ids."), nil)
+			return items.TrashSelection{}, errs.RefusedField(errs.Between(at+"ids", 1, maxTrashIDs, errs.UnitEntries).Saying("Name between 1 and 10000 entry ids."))
 		}
 		return items.TrashSelection{IDs: ids}, nil
 	}
-	if repo == "" || path == "" {
-		return items.TrashSelection{}, malformed(at, errs.ReasonNeedsOther, "A repository and a path are named together.", nil)
+	if path == "" {
+		return items.TrashSelection{}, errs.RefusedField(errs.Required(source+"path", "A repository and a path are named together."))
 	}
-	id, path, err := s.trashScope(r, svc, repo, path)
+	id, path, err := s.trashScope(r, svc, repo, path, source)
 	if err != nil {
 		return items.TrashSelection{}, err
 	}
@@ -293,7 +295,7 @@ func (s *Server) deleteTrashItems(r *http.Request, p gen.DeleteTrashItemsParams)
 	if p.Ids != nil {
 		ids = *p.Ids
 	}
-	sel, err := s.trashSelection(r, svc, op, ids, derefString(p.Repository), derefString(p.Path), "")
+	sel, err := s.trashSelection(r, svc, op, ids, derefString(p.Repository), derefString(p.Path), "", "")
 	if err != nil {
 		return err
 	}

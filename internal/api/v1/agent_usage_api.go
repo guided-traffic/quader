@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/agent"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 )
 
@@ -101,24 +102,24 @@ func agentUsagePage(q ListQuery, rows []agent.UsageRow) (Page[agent.UsageRow], b
 	return NewPage(q, rows, agentUsageKey), true
 }
 
-// agentPeriod is the period of a request: a named one, or from and to; both is a 400, as are from or to alone and to before from.
+// agentPeriod is the period of a request: a named one, or from and to; both is refused, as are from or to alone and to before from.
 func agentPeriod(q ListQuery, now time.Time) (from, to string, err error) {
 	period, f, t := q.First("period"), q.First("from"), q.First("to")
 	switch {
 	case period != "" && (f != "" || t != ""):
-		return "", "", badParam("period", "names a period of its own; give it, or from and to")
+		return "", "", refusedParam(errs.InvalidValue("period", errs.ReasonExactlyOne, "names a period of its own; give it, or from and to"))
 	case f != "" || t != "":
 		ft, ferr := time.Parse(time.DateOnly, f)
 		tt, terr := time.Parse(time.DateOnly, t)
 		switch {
 		case f == "" || t == "":
-			return "", "", badParam("from", "from and to come together")
+			return "", "", refusedParam(errs.InvalidValue("from", errs.ReasonNeedsOther, "from and to come together"))
 		case ferr != nil:
-			return "", "", badParam("from", "is a date, YYYY-MM-DD")
+			return "", "", unreadParam("from", errs.ReasonTime, "is a date, YYYY-MM-DD")
 		case terr != nil:
-			return "", "", badParam("to", "is a date, YYYY-MM-DD")
+			return "", "", unreadParam("to", errs.ReasonTime, "is a date, YYYY-MM-DD")
 		case tt.Before(ft):
-			return "", "", badParam("to", "is not before from")
+			return "", "", refusedParam(errs.InvalidValue("to", errs.ReasonOrder, "is not before from"))
 		}
 		return f, t, nil
 	}
@@ -127,7 +128,7 @@ func agentPeriod(q ListQuery, now time.Time) (from, to string, err error) {
 	}
 	days := agentPeriodDays(period)
 	if days == 0 {
-		return "", "", badParam("period", "is today, 7d, 30d or 90d")
+		return "", "", refusedParam(errs.NotOneOf("period", "today", "7d", "30d", "90d"))
 	}
 	return agent.RetentionStart(now, days), agent.Day(now), nil
 }

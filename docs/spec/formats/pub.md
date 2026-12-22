@@ -488,7 +488,7 @@ pub has no command for either; pub.dev offers both on its web pages [V-doc]. Qua
 (R-API-085), decided as a publish into the package is: `deploy` on the package and its ownership, the package's lock, the row, the
 package's revision and `package.metadata_changed`, in one transaction. The columns of the format's rows are the one truth the listing,
 the view and the package list's filter `deprecated` read: a local's are written by the operations, a remote's by each fill of its
-upstream's listing (Q-PUB-43), and the operations refuse a remote and a virtual repository with `409 not_applicable`.
+upstream's listing (Q-PUB-43), and the operations refuse a remote and a virtual repository with `422 not_applicable`.
 
 - **Retraction** is the `Yanker` (Q-PUB-12): a retracted version stays in the listing with `retracted: true`, so a lockfile that names it
   still resolves and a new resolution avoids it [V-doc]; `latest` skips it; it can be undone. Quader keeps a reason of at most 512

@@ -102,7 +102,7 @@ func TestR_API_090_AWaitForWithoutABoundWaitsItsMaximum(t *testing.T) {
 // TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState: the read answers by the rule the reindex answers with (keepsIndex,
 // Q-REPO-682), with the formats' real data ports: a local or virtual Debian or RPM repository and a local apk one answer their units; a
 // virtual apk repository, which merges its members at each request (R-APK-018), a remote and a repository of a format that builds no
-// index answer 400 not_applicable. Unit, microseconds, no data.
+// index answer 422 not_applicable. Unit, microseconds, no data.
 func TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState(t *testing.T) {
 	repos := map[string]repository.Repository{}
 	add := func(id, key string, class repository.Class, format string) {
@@ -132,8 +132,8 @@ func TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState(t *testing.T) {
 		return rec
 	}
 	for _, key := range []string{"deb-remote", "apk-virtual", "apk-remote", "npm-local"} {
-		if rec := read(key); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"not_applicable"`) {
-			t.Errorf("%s: %d %s, want 400 not_applicable", key, rec.Code, rec.Body)
+		if rec := read(key); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), `"not_applicable"`) {
+			t.Errorf("%s: %d %s, want 422 not_applicable", key, rec.Code, rec.Body)
 		}
 	}
 	for _, key := range []string{"deb-local", "deb-virtual", "rpm-local", "rpm-virtual", "apk-local"} {

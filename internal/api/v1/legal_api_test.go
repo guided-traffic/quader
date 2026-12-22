@@ -67,10 +67,10 @@ func TestR_UI_225_TheLegalOperation(t *testing.T) {
 	if rec.Code != http.StatusNotModified || rec.Header().Get("ETag") != pages.ETag() {
 		t.Errorf("If-None-Match: %d %v", rec.Code, rec.Header())
 	}
-	if w := get(h, "/api/v1/legal?locale=fr"); w.Code != 400 {
+	if w := get(h, "/api/v1/legal?locale=fr"); w.Code != 422 {
 		t.Errorf("an unknown locale: %d %s", w.Code, w.Body.String())
 	}
-	if w := get(h, "/api/v1/legal"); w.Code != 400 {
+	if w := get(h, "/api/v1/legal"); w.Code != 422 {
 		t.Errorf("no locale: %d %s", w.Code, w.Body.String())
 	}
 

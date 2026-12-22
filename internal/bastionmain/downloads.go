@@ -133,14 +133,14 @@ type Outcome struct {
 // items' statistics after every refusal was decided, whatever audit.record_downloads says, and its ID makes a resend count nothing twice.
 func (in *Intake) Accept(ctx context.Context, rec Recognition, req iface.DownloadsRequest) (Outcome, error) {
 	if err := req.Usage.Validate(); err != nil {
-		return Outcome{}, errs.E(errs.Invalid, errs.CodeInvalid, "The batch's usage breaks a rule of the interface.",
+		return Outcome{}, errs.E(errs.Invalid, errs.CodeValidation, "The batch's usage breaks a rule of the interface.",
 			errs.WithFields(errs.InvalidValue("/usage", errs.ReasonSyntax, err.Error())))
 	}
 	if err := boundedUsage(req.Usage); err != nil {
 		return Outcome{}, err
 	}
 	if err := req.Status.Validate(); err != nil {
-		return Outcome{}, errs.E(errs.Invalid, errs.CodeInvalid, "The batch's status breaks a rule of the interface.",
+		return Outcome{}, errs.E(errs.Invalid, errs.CodeValidation, "The batch's status breaks a rule of the interface.",
 			errs.WithFields(errs.InvalidValue("/status", errs.ReasonSyntax, err.Error())))
 	}
 	if err := validServed(req.Served); err != nil {
@@ -235,11 +235,11 @@ func keepUntil(at, now time.Time, maxAge time.Duration) time.Time {
 // events, or more than the registration's budget holds.
 func (in *Intake) admit(ctx context.Context, rec Recognition, req iface.DownloadsRequest) error {
 	if len(req.Events) > in.o.MaxBatch {
-		return errs.E(errs.Invalid, errs.CodeInvalid, "The batch holds more events than bastions.downloads.max_batch allows.",
+		return errs.E(errs.Invalid, errs.CodeValidation, "The batch holds more events than bastions.downloads.max_batch allows.",
 			errs.WithFields(errs.AtMost("/events", int64(in.o.MaxBatch), errs.UnitEntries)))
 	}
 	if req.Dropped < 0 {
-		return errs.E(errs.Invalid, errs.CodeInvalid, "The count of dropped events is negative.",
+		return errs.E(errs.Invalid, errs.CodeValidation, "The count of dropped events is negative.",
 			errs.WithFields(errs.AtLeast("/dropped", 0, errs.UnitNumber)))
 	}
 	if charge := len(req.Events) + servedCharge(req.Served); in.o.Events != nil && charge > 0 {

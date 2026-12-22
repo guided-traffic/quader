@@ -168,7 +168,7 @@ func (s *Server) GetVulnerabilitySummary(w http.ResponseWriter, r *http.Request,
 	}
 	lq, err := ParseList(r, ListSpec{Filters: []string{"project", "repository", "format"}}, s.o.API.Config)
 	if err == nil && (r.URL.Query().Has("limit") || r.URL.Query().Has("cursor")) {
-		err = badParam("limit", "is not known to this endpoint")
+		err = unreadParam("limit", errs.ReasonUnknownMember, "is not known to this endpoint")
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -236,7 +236,7 @@ func trendDay(raw, name string, def time.Time) (time.Time, error) {
 	}
 	t, err := time.Parse(time.DateOnly, raw)
 	if err != nil {
-		return time.Time{}, badParam(name, "must be a date, YYYY-MM-DD")
+		return time.Time{}, unreadParam(name, errs.ReasonTime, "must be a date, YYYY-MM-DD")
 	}
 	return t, nil
 }
@@ -250,7 +250,7 @@ func (s *Server) GetVulnerabilityTrend(w http.ResponseWriter, r *http.Request, _
 	}
 	lq, err := ParseList(r, ListSpec{Filters: []string{"from", "to", "project", "repository", "format", "kind"}}, s.o.API.Config)
 	if err == nil && (r.URL.Query().Has("limit") || r.URL.Query().Has("cursor")) {
-		err = badParam("limit", "is not known to this endpoint")
+		err = unreadParam("limit", errs.ReasonUnknownMember, "is not known to this endpoint")
 	}
 	var to, from time.Time
 	if err == nil {
@@ -585,8 +585,7 @@ func (s *Server) RescanRepositoryVulnerabilities(w http.ResponseWriter, r *http.
 		case !ok:
 			err = errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "No repository has the requested key.")
 		case repo.VulnerabilityEcosystem() == "":
-			err = errs.E(errs.Invalid, errs.CodeNotApplicable, "The vulnerability scanning does not apply to this repository: it is virtual or of a format without the vulnerability adapter.",
-				errs.WithFields(errs.InvalidValue("/vulnerabilities", errs.ReasonNotForKind, "does not apply to this repository")))
+			err = errs.E(errs.Unprocessable, errs.CodeNotApplicable, "The vulnerability scanning does not apply to this repository: it is virtual or of a format without the vulnerability adapter.")
 		default:
 			id, err = parseRepositoryID(repo.ID)
 		}

@@ -176,10 +176,10 @@ func TestR_REPO_056_StatusOfEachState(t *testing.T) {
 			t.Errorf("a wait that is over is shown: %v", rl)
 		}
 	})
-	t.Run("R-REPO-056 a local and a virtual repository are 400 not_applicable, an unknown one 404", func(t *testing.T) {
+	t.Run("R-REPO-056 a local and a virtual repository are 422 not_applicable, an unknown one 404", func(t *testing.T) {
 		e := e.at(t)
-		e.wantStatus(e.status("rita", "npm-local"), http.StatusBadRequest, "not_applicable")
-		e.wantStatus(e.status("rita", "npm-all"), http.StatusBadRequest, "not_applicable")
+		e.wantStatus(e.status("rita", "npm-local"), http.StatusUnprocessableEntity, "not_applicable")
+		e.wantStatus(e.status("rita", "npm-all"), http.StatusUnprocessableEntity, "not_applicable")
 		e.wantStatus(e.status("rita", "no-such-repo"), http.StatusNotFound, "repository_not_found")
 	})
 }

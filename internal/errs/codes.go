@@ -1467,8 +1467,8 @@ type CodeInfo struct {
 // registry is frozen at start-up: it is filled by this literal and never written.
 var registry = []CodeInfo{
 	{CodeInternal, Internal, "Internal error", "The server failed in a way the client cannot fix. Quote the request ID when reporting it."},
-	{CodeInvalid, Invalid, "Malformed request", "The request cannot be parsed: unparsable JSON, wrong types, an unknown or duplicate field, or an unknown query parameter."},
-	{CodeValidation, Unprocessable, "Validation failed", "The request parsed but one or more fields are invalid; see errors."},
+	{CodeInvalid, Invalid, "Malformed request", "The request cannot be read: unparsable JSON, a value of the wrong type, an unknown or duplicate field, or an unknown query parameter."},
+	{CodeValidation, Unprocessable, "Validation failed", "The request was read and one or more of its values are refused: errors names each field, query parameter or header with the rule it breaks."},
 	{CodeUnauthenticated, Unauthenticated, "Authentication required", "The request carries no valid credential."},
 	{CodeNotImplemented, NotImplemented, "Not implemented", "The operation is defined but not implemented by this build of Quader yet."},
 	{CodeForbidden, Forbidden, "Forbidden", "The credential is valid but the operation is not permitted."},
@@ -1766,7 +1766,7 @@ var registry = []CodeInfo{
 	{CodeRepositoryReferenced, Conflict, "Repository referenced", "Virtual repositories list this repository as a member or deployment target; delete with detach=true or remove the references first."},
 	{CodeVirtualCycle, Unprocessable, "Virtual repository cycle", "The virtual repository at the pointer contains, directly or through its own virtual members, the virtual repository being saved; a virtual repository never contains itself."},
 	{CodeVirtualTooDeep, Unprocessable, "Virtual repositories nested too deep", "Through the virtual member at the pointer, more virtual repositories would stand inside each other than repositories.max_virtual_depth allows."},
-	{CodeNotApplicable, Invalid, "Not applicable", "The setting does not apply to the repository's class or format."},
+	{CodeNotApplicable, Unprocessable, "Not applicable", "The operation does not apply to a repository of this class or format, or to what the request names in it; the message says which take it."},
 	{CodeSigningKeyUnsupported, Unprocessable, "Unsupported signing key", "The key kind's import rules refuse the key: for an OpenPGP key, it is not an unprotected or passphrase-protected EdDSALegacy (Ed25519) or RSA key of at least 3072 bits that can sign, has no expiry, was not created in the future and has no signing subkeys."},
 	{CodeSigningKeyState, Conflict, "Signing key state", "The operation does not apply to the repository's keys in their state: a next key exists already, there is no next key to promote, or the key is not next or withheld."},
 	{CodeSigningKeyKnown, Conflict, "Signing key known", "The fingerprint is known to a repository in some state; a key is never imported twice."},

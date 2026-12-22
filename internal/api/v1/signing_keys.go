@@ -28,7 +28,7 @@ type SigningKeyCustody interface {
 }
 
 // signingKeyTarget resolves the repository of a key operation. Whether it has keys (a local or virtual repository of a format that
-// declares them, else 400 not_applicable) is the custody's answer.
+// declares them, else 422 not_applicable) is the custody's answer.
 func (s *Server) signingKeyTarget(w http.ResponseWriter, r *http.Request, project, repo string) (SigningKeyCustody, int64, bool) {
 	custody := s.o.SigningKeys
 	if custody == nil || s.o.Repositories.Reader == nil {
@@ -111,7 +111,8 @@ func (s *Server) CreateNextSigningKey(w http.ResponseWriter, r *http.Request, pr
 	generate := body.Generate != nil && *body.Generate
 	imported := body.PrivateKey != nil && strings.TrimSpace(*body.PrivateKey) != ""
 	if generate == imported {
-		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, `Give either {"generate": true} or a "privateKey" to import, not both and not neither (R-API-089).`))
+		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeValidation, `Give either {"generate": true} or a "privateKey" to import, not both and not neither.`,
+			errs.WithFields(errs.InvalidValue("/privateKey", errs.ReasonExactlyOne, "excludes generate, and one of the two is given"))))
 		return
 	}
 	in := repokeys.NewKey{RepoID: id, Generate: generate, Actor: signingKeyActor(r)}

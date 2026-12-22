@@ -135,7 +135,7 @@ func TestR_ANS_061_TheScreensPublishRunsOnTheRolesTheChartRuns(t *testing.T) {
 	if a := e.browser(e.carol).mint(repo); !isProblem(a, 403, "forbidden") {
 		t.Errorf("a reader's token: %d %s", a.Status, a.Body)
 	}
-	if a := u.mint("files-local"); !isProblem(a, 405, "not_applicable") {
+	if a := u.mint("files-local"); !isProblem(a, 422, "not_applicable") {
 		t.Errorf("a generic repository: %d %s", a.Status, a.Body)
 	}
 	if a := e.st.Do(e.pkg, "POST", "/api/v1/projects/"+project+"/repositories/"+repo+"/upload-tokens", "", nil, u.hdr...); a.Status != 404 {

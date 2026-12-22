@@ -170,7 +170,7 @@ func (m *Manager) createAccountTx(ctx context.Context, tx meta.Tx, c Caller, pro
 
 func (m *Manager) checkNewServiceAccount(project string, in NewServiceAccount) error {
 	if !ValidServiceAccountName(in.Name) {
-		return errs.E(errs.Invalid, errs.CodeValidation, "The service-account name does not match ^[a-z0-9][a-z0-9-]{1,62}$.")
+		return errs.RefusedField(errs.InvalidValue("/name", errs.ReasonSyntax, "The service-account name does not match ^[a-z0-9][a-z0-9-]{1,62}$."))
 	}
 	if project != "" && !qname.ValidProjectKey(project) {
 		return NotFound("The project")

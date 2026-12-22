@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -154,7 +153,7 @@ func identityErr(err error) error {
 // ascending refuses a descending sort of a list that has only one order.
 func ascending(lq ListQuery) error {
 	if lq.Desc {
-		return errs.E(errs.Invalid, errs.CodeInvalid, "This list has one order; a descending sort is not supported.")
+		return refusedParam(errs.InvalidValue("sort", errs.ReasonFixedValue, "has one order on this list; a descending sort is not supported"))
 	}
 	return nil
 }
@@ -171,7 +170,7 @@ func afterName(lq ListQuery) (string, error) {
 	return "", invalidCursor()
 }
 
-// oneOf answers 400 for a filter value outside the allowed set.
+// oneOf refuses a filter value outside the allowed set.
 func oneOf(name, value string, allowed ...string) error {
 	if value == "" {
 		return nil
@@ -181,7 +180,15 @@ func oneOf(name, value string, allowed ...string) error {
 			return nil
 		}
 	}
-	return errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter "+strconv.Quote(name)+" must be one of "+strings.Join(allowed, ", ")+".")
+	return refusedParam(errs.NotOneOf(name, allowed...))
+}
+
+// boolText answers 400 for a filter value that is neither true nor false.
+func boolText(name, value string) error {
+	if value == "" || value == "true" || value == "false" {
+		return nil
+	}
+	return unreadParam(name, errs.ReasonType, "must be true or false")
 }
 
 func refTo[T any](v T) *T { return &v }

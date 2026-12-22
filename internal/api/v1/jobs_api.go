@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -168,11 +169,12 @@ func (s *Server) ListJobs(w http.ResponseWriter, r *http.Request, _ gen.ListJobs
 }
 
 func validJobStates(states []string) error {
+	known := []gen.JobState{
+		gen.JobStateQueued, gen.JobStateRunning, gen.JobStateSucceeded, gen.JobStateFailed, gen.JobStateCancelling, gen.JobStateCancelled,
+	}
 	for _, st := range states {
-		switch gen.JobState(st) {
-		case gen.JobStateQueued, gen.JobStateRunning, gen.JobStateSucceeded, gen.JobStateFailed, gen.JobStateCancelling, gen.JobStateCancelled:
-		default:
-			return errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"state\" has an unknown value: "+st+".")
+		if !slices.Contains(known, gen.JobState(st)) {
+			return refusedParam(errs.NotOneOf("state", known...))
 		}
 	}
 	return nil

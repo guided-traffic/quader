@@ -37,10 +37,10 @@ func (e *env) mavenTree(t *testing.T) {
 		if a := e.do("GET", latest+"org.acme:none", e.tokRead, nil); a.Status != 404 {
 			t.Fatalf("an unknown module: %d %s", a.Status, a.Body)
 		}
-		if a := e.do("GET", latest+"app", e.tokRead, nil); a.Status != 400 {
+		if a := e.do("GET", latest+"app", e.tokRead, nil); a.Status != 422 {
 			t.Fatalf("no module: %d %s", a.Status, a.Body)
 		}
-		if a := e.do("GET", "/api/v1/projects/it/repositories/files/generic/latest-version?module=org.acme:app", e.tokRead, nil); a.Status != 405 {
+		if a := e.do("GET", "/api/v1/projects/it/repositories/files/generic/latest-version?module=org.acme:app", e.tokRead, nil); a.Status != 422 {
 			t.Fatalf("a repository without a module layout: %d %s", a.Status, a.Body)
 		}
 	})

@@ -64,7 +64,7 @@ type eventDetails struct {
 // so the row is in force on every replica within cluster.epoch_poll_interval. On a
 // virtual repository no row exists: the change names the virtual repository and the
 // prefix, and the merged entries under it are dropped on every replica. A local
-// repository answers 400 not_applicable. The call touches no cache entry and
+// repository answers 422 not_applicable. The call touches no cache entry and
 // deletes nothing, so its cost does not depend on the size of the cache.
 func (s *Service) Invalidate(ctx context.Context, c repository.Caller, repo repository.Repository, prefix, scope string) (int64, error) {
 	if scope == "" {
@@ -89,7 +89,7 @@ func (s *Service) Invalidate(ctx context.Context, c repository.Caller, repo repo
 	case repository.Virtual:
 		return 0, s.virtual(ctx, c, repo, id, prefix, scope)
 	default:
-		return 0, errs.E(errs.Invalid, errs.CodeNotApplicable,
+		return 0, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 			"A cache invalidation applies to remote and virtual repositories; "+strconv.Quote(repo.Name.String())+" is a "+string(repo.Class)+" repository.")
 	}
 	var count int64
@@ -114,7 +114,7 @@ func (s *Service) InvalidateTx(ctx context.Context, tx meta.Tx, c repository.Cal
 		scope = ScopeMetadata
 	}
 	if !ValidScope(scope) {
-		return 0, errs.E(errs.Invalid, errs.CodeValidation, `The scope must be "metadata", "negative" or "all".`)
+		return 0, errs.RefusedField(errs.NotOneOf("/scope", ScopeMetadata, ScopeNegative, ScopeAll).Saying(`The scope must be "metadata", "negative" or "all".`))
 	}
 	if err := CheckPrefix(prefix); err != nil {
 		return 0, err

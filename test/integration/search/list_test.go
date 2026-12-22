@@ -38,10 +38,10 @@ func TestR_API_063_TheRepositoryListAnswersNamedRepositories(t *testing.T) {
 			t.Fatalf("Erin: %v", got)
 		}
 	})
-	t.Run("R-API-063 51 names or a malformed name answer 400", func(t *testing.T) {
+	t.Run("R-API-063 51 names or a malformed name answer 422", func(t *testing.T) {
 		f := f.at(t)
 		for _, q := range []string{"name=" + strings.TrimSuffix(strings.Repeat("web/npm,", 51), ","), "name=npm-public"} {
-			if a := f.st.Do(f.r, "GET", "/api/v1/repositories?"+q, f.tokFrank, nil); a.Status != 400 || a.Code(t) != "malformed_request" {
+			if a := f.st.Do(f.r, "GET", "/api/v1/repositories?"+q, f.tokFrank, nil); a.Status != 422 || a.Code(t) != "validation_failed" {
 				t.Fatalf("%.30s: %d %s", q, a.Status, a.Body)
 			}
 		}

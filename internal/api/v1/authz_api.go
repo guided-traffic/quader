@@ -168,7 +168,7 @@ func policyFilter(lq ListQuery) (authz.ListFilter, error) {
 	case "false":
 		f.ExpandGroups = false
 	default:
-		return f, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"expandGroups\" must be true or false.")
+		return f, unreadParam("expandGroups", errs.ReasonType, "must be true or false")
 	}
 	return f, nil
 }

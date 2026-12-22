@@ -421,8 +421,8 @@ func TestR_OPS_056_APushAndADeleteAreOneRowInEveryFormat(t *testing.T) {
 			if len(exported) != 1 || exported[0].(map[string]any)["details"].(map[string]any)["row"] != id {
 				t.Errorf("audit.exported of the row's export: %v", exported)
 			}
-			if bad := w.st.Do(w.api, "GET", "/api/v1/audit/events/export?row="+id+"&from=2026-01-01T00:00:00Z", w.admin, nil); bad.Status != http.StatusBadRequest {
-				t.Errorf("a row with a range: %d, want 400", bad.Status)
+			if bad := w.st.Do(w.api, "GET", "/api/v1/audit/events/export?row="+id+"&from=2026-01-01T00:00:00Z", w.admin, nil); bad.Status != http.StatusUnprocessableEntity {
+				t.Errorf("a row with a range: %d, want 422", bad.Status)
 			}
 			if gone := w.st.Do(w.api, "GET", "/api/v1/audit/events/export?row=01933b2a-7c41-7d1e-9a52-3f0e4b8c2d11", w.admin, nil); gone.Status != http.StatusNotFound {
 				t.Errorf("a row that does not exist: %d, want 404", gone.Status)

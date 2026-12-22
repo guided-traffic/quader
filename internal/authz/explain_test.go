@@ -586,7 +586,7 @@ func TestR_AUTHZ_024_ExplainGate(t *testing.T) {
 		{"a narrowed token asks about another of its owner's tokens", narrowed, q(ExplainQuery{TokenID: "tok-alice"}), tokens, 403},
 		{"another's token with tokens:read", auditSub, q(ExplainQuery{TokenID: "tok-bob"}), tokens, 200},
 		{"a token that does not exist, with tokens:read", auditSub, q(ExplainQuery{TokenID: "tok-none"}), tokens, 404},
-		{"a principal and a token at once", auditSub, q(ExplainQuery{Principal: "user:bob", TokenID: "tok-bob"}), tokens, 400},
+		{"a principal and a token at once", auditSub, q(ExplainQuery{Principal: "user:bob", TokenID: "tok-bob"}), tokens, 422},
 		{"an endpoint that is not configured", aliceSub, q(ExplainQuery{Endpoint: "nowhere"}), nil, 422},
 		{"an action that is none", aliceSub, ExplainQuery{Repository: qr("npm-loose"), Actions: []Action{"publish"}}, nil, 422},
 	} {

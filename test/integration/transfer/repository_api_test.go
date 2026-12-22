@@ -411,7 +411,7 @@ func TestR_REPO_009_to_013_RepositoryLifecycle(t *testing.T) {
 		if fmt.Sprint(walked) != fmt.Sprint(all) || len(all) < 3 {
 			t.Fatalf("walk %v, list %v", walked, all)
 		}
-		if res := a.get("admin", "/api/v1/repositories?state=bogus"); res.status != 400 {
+		if res := a.get("admin", "/api/v1/repositories?state=bogus"); res.status != 422 {
 			t.Errorf("state=bogus: %d", res.status)
 		}
 	})

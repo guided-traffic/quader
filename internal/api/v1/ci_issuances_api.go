@@ -106,7 +106,7 @@ func (s *Server) issuanceQuery(r *http.Request, spec ListSpec) (ListQuery, ci.Is
 		b := lq.First("active") == "true"
 		f.Active = &b
 	default:
-		return lq, f, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter active must be true or false.")
+		return lq, f, unreadParam("active", errs.ReasonType, "must be true or false")
 	}
 	for name, dst := range map[string]**time.Time{"from": &f.From, "to": &f.To} {
 		if lq.First(name) == "" {
@@ -114,7 +114,7 @@ func (s *Server) issuanceQuery(r *http.Request, spec ListSpec) (ListQuery, ci.Is
 		}
 		t, err := time.Parse(time.RFC3339, lq.First(name))
 		if err != nil {
-			return lq, f, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter "+name+" must be an RFC 3339 time.")
+			return lq, f, unreadParam(name, errs.ReasonTime, "must be an RFC 3339 time")
 		}
 		*dst = &t
 	}

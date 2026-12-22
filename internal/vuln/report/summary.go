@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -256,11 +257,13 @@ type TrendPoint struct {
 func (s *Service) Trend(ctx context.Context, sc Scope, f store.Filter, from, to time.Time) ([]TrendPoint, error) {
 	from, to = from.UTC().Truncate(24*time.Hour), to.UTC().Truncate(24*time.Hour)
 	if to.Before(from) {
-		return nil, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"to\" must not be before \"from\".")
+		return nil, errs.E(errs.Invalid, errs.CodeValidation, "The query parameter \"to\" must not be before \"from\".",
+			errs.WithFields(errs.InvalidValue("to", errs.ReasonOrder, "must not be before from")))
 	}
 	days := int(to.Sub(from).Hours()/24) + 1
 	if days > MaxTrendDays {
-		return nil, errs.E(errs.Invalid, errs.CodeInvalid, "The range of the trend is at most 400 days.")
+		return nil, errs.E(errs.Invalid, errs.CodeValidation, "The range of the trend is at most "+strconv.Itoa(MaxTrendDays)+" days.",
+			errs.WithFields(errs.AtMost("to", MaxTrendDays, errs.UnitDays)))
 	}
 	detected, resolved, err := s.st.Trend(ctx, sc.Scope, f, from.Format(time.DateOnly), to.Format(time.DateOnly))
 	if err != nil {

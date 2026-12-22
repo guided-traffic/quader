@@ -162,7 +162,7 @@ func TestR_CUR_005_WhoReadsWritesAndChecksTheRules(t *testing.T) {
 }
 
 // TestR_CUR_006_TheRulesAreWrittenCheckedAndPropagated: create 201, replace 200 (one rule per subject), remove 204; 422 for a name npm
-// refuses, a range as a version and a 101st section rule; 400 not_applicable on a local repository; a block records repository.narrowed
+// refuses, a range as a version and a 101st section rule; 422 not_applicable on a local repository; a block records repository.narrowed
 // with the part rules, an allow does not; the check names the rule that decides, or the mode, on a second replica once its snapshot holds
 // the write (R-CUR-006 "Propagation").
 func TestR_CUR_006_TheRulesAreWrittenCheckedAndPropagated(t *testing.T) {
@@ -255,7 +255,7 @@ func TestR_CUR_006_TheRulesAreWrittenCheckedAndPropagated(t *testing.T) {
 			t.Errorf("a 101st section: %d %s", ans.Status, ans.Body)
 		}
 		ans := e.st.Do(a, http.MethodPost, rulesPath(rulesLocal), admin, testenv.PackageRule("left-pad", "block"))
-		if ans.Status != http.StatusBadRequest || ans.Code(t) != errs.CodeNotApplicable {
+		if ans.Status != http.StatusUnprocessableEntity || ans.Code(t) != errs.CodeNotApplicable {
 			t.Errorf("a local repository: %d %s", ans.Status, ans.Body)
 		}
 	})

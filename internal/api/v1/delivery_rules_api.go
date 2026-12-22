@@ -32,7 +32,7 @@ type DeliveryRulesServices struct {
 	Reader repository.Reader
 }
 
-// deliveryTarget loads the remote repository an operation addresses from the snapshot: 400 not_applicable for a local or virtual one.
+// deliveryTarget loads the remote repository an operation addresses from the snapshot: 422 not_applicable for a local or virtual one.
 func (s *Server) deliveryTarget(ctx context.Context, key qname.Repo) (repository.Repository, store.Target, error) {
 	rd := s.o.DeliveryRules.Reader
 	if rd == nil {
@@ -43,7 +43,7 @@ func (s *Server) deliveryTarget(ctx context.Context, key qname.Repo) (repository
 		return repository.Repository{}, store.Target{}, err
 	}
 	if repo.Class != repository.Remote {
-		return repository.Repository{}, store.Target{}, errs.E(errs.Invalid, errs.CodeNotApplicable,
+		return repository.Repository{}, store.Target{}, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 			"Only a remote repository has delivery rules; "+strconv.Quote(key.String())+" is a "+string(repo.Class)+" repository.")
 	}
 	return repo, store.Target{ID: repo.NumericID(), Name: repo.Name, Format: repo.Format, Mode: repo.Delivery().Mode(), Spelling: repo.Spellings}, nil
@@ -265,9 +265,8 @@ func (s *Server) CheckDeliveryRules(w http.ResponseWriter, r *http.Request, proj
 	switch {
 	case v != "" && noPackageNames(repo.Format):
 		// A format without package names decides a path; name is the path, and a version names nothing (R-CUR-001, Q-REPO-545).
-		httpserver.Problem(w, r, errs.E(errs.Unprocessable, errs.CodeNotApplicable, "The format "+strconv.Quote(repo.Format)+
-			" has no package names: name is a file's path, and the rules decide it without a version.",
-			errs.WithFields(errs.InvalidValue("/version", errs.ReasonNotForKind, "the format has no versions"))))
+		httpserver.Problem(w, r, errs.RefusedField(errs.InvalidValue("/version", errs.ReasonNotForKind, "The format "+strconv.Quote(repo.Format)+
+			" has no package names: name is a file's path, and the rules decide it without a version.")))
 		return
 	case set.ByPath():
 		d = set.Path(in.Name)

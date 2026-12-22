@@ -489,7 +489,7 @@ func (s localStore) Task(ctx context.Context, repoID int64, id string) (rows.Tas
 func (s localStore) Tasks(ctx context.Context, repoID int64, f rows.TaskFilter, after string, limit int) ([]rows.Task, error) {
 	if after != "" {
 		if !uuidOK(after) {
-			return nil, errs.E(errs.Invalid, errs.CodeInvalid, "The cursor is not one this list issued.")
+			return nil, errs.E(errs.Invalid, errs.CodeInvalidCursor, "The cursor is not one this list issued.")
 		}
 	}
 	var out []rows.Task

@@ -164,7 +164,8 @@ func (e *Engine) validateExplain(eq ExplainQuery) error {
 func (o *Ownership) explainSubject(ctx context.Context, idx *Index, caller Subject, eq ExplainQuery, who WhoResolver, in *asked) (Subject, error) {
 	switch {
 	case eq.Principal != "" && eq.TokenID != "":
-		return Subject{}, errs.E(errs.Invalid, errs.CodeInvalid, "Name a principal or a token, not both.")
+		return Subject{}, errs.E(errs.Invalid, errs.CodeValidation, "Name a principal or a token, not both.",
+			errs.WithFields(errs.InvalidValue("/principal", errs.ReasonExactlyOne, "Name a principal or a token, not both.")))
 	case eq.Principal != "":
 		if !in.full {
 			return Subject{}, errs.E(errs.Forbidden, errs.CodeForbidden,

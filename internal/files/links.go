@@ -28,10 +28,10 @@ func (s *Service) LinkTarget(ctx context.Context, c Caller, repoKey qname.Repo, 
 	}
 	switch {
 	case repo.Format == "oci":
-		return repository.Repository{}, items.Item{}, errs.E(errs.Invalid, errs.CodeNotApplicable,
+		return repository.Repository{}, items.Item{}, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 			"An image is a unit of a manifest and its layers, not a file: a link opens one file, so an OCI repository has none. Pull the image with its tag or digest.")
 	case repo.Class != repository.Local:
-		return repository.Repository{}, items.Item{}, errs.E(errs.Invalid, errs.CodeNotApplicable,
+		return repository.Repository{}, items.Item{}, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 			"A link opens a file stored in a local repository; a "+string(repo.Class)+" repository's content changes without its publisher. Create the link in the local repository that holds the file.")
 	case path == "" || !admits(repo, path, false, t.class):
 		return repository.Repository{}, items.Item{}, notFound()

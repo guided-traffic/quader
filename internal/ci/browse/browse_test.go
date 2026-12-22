@@ -97,7 +97,7 @@ func TestR_CI_038_GitHubListsFromItsDocumentedShapes(t *testing.T) {
 		t.Fatalf("environments %+v, %v", envs, err)
 	}
 	for _, key := range []string{"octocat", "a/b/c", "../x", "x:y"} {
-		if _, err := g.Branches(ctx, c, key, Query{}); !errors.Is(err, ErrBadQuery) {
+		if _, err := g.Branches(ctx, c, key, Query{}); !errors.As(err, new(BadQuery)) {
 			t.Errorf("the key %q: %v", key, err)
 		}
 	}
@@ -137,7 +137,7 @@ func TestR_CI_038_GitLabListsFromItsDocumentedShapes(t *testing.T) {
 	if err != nil || len(envs.Items) != 1 || envs.Items[0].Name != "production" || fs.last().URL.Query().Has("search") {
 		t.Fatalf("a short search filters the page: %+v, %v, %v", envs, err, fs.last().URL.Query())
 	}
-	if _, err := g.Repositories(ctx, c, "group:x", Query{}); !errors.Is(err, ErrBadQuery) {
+	if _, err := g.Repositories(ctx, c, "group:x", Query{}); !errors.As(err, new(BadQuery)) {
 		t.Errorf("a group key that is no ID: %v", err)
 	}
 }
@@ -172,7 +172,7 @@ func TestR_CI_038_BitbucketListsFromItsDocumentedShapes(t *testing.T) {
 	if err != nil || len(branches.Items) != 1 || branches.Items[0].Protected != nil {
 		t.Fatalf("branches %+v, %v", branches, err)
 	}
-	if _, err := b.Tenants(ctx, c, Query{Only: "../x"}); !errors.Is(err, ErrBadQuery) {
+	if _, err := b.Tenants(ctx, c, Query{Only: "../x"}); !errors.As(err, new(BadQuery)) {
 		t.Errorf("a slug with a dot segment: %v", err)
 	}
 }
@@ -253,7 +253,7 @@ func TestR_UI_281_TheProvidersRefusalsAreToldApart(t *testing.T) {
 // R-CI-038: a cursor is a page value the package handed out, never a provider's URL, and the search text is bounded.
 func TestR_CI_038_ACursorIsAPageValueNeverAURL(t *testing.T) {
 	for _, q := range []Query{{Cursor: "https://evil.example/x"}, {Cursor: "2&x=1"}, {Search: strings.Repeat("a", MaxSearch+1)}, {Search: "a\nb"}} {
-		if err := q.check(); !errors.Is(err, ErrBadQuery) {
+		if err := q.check(); !errors.As(err, new(BadQuery)) {
 			t.Errorf("%+v: %v", q, err)
 		}
 	}

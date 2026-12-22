@@ -320,7 +320,7 @@ func (remoteAdapter) Children(ctx context.Context, u discover.Upstream, rq disco
 		return discover.LevelPage{Total: -1, Done: true}, nil
 	}
 	if len(rq.Level.Path) != 1 {
-		return discover.LevelPage{}, errs.E(errs.Invalid, errs.CodeValidation, "A level of this registry is one namespace or project.")
+		return discover.LevelPage{}, errs.RefusedField(errs.InvalidValue("level", errs.ReasonUnknown, "A level of this registry is one namespace or project."))
 	}
 	level := strings.ToLower(strings.Trim(rq.Level.Path[0], "/"))
 	switch preset {

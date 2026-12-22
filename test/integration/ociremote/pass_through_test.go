@@ -11,7 +11,7 @@ import (
 
 // R-REPO-044, R-REPO-024: a remote of images passes its artifacts through only while its vulnerability scanning lets an image without a
 // scan through. The save on a replica of the role api, the one the chart serves the management API on, refuses
-// `remote.cache.storeArtifacts: false` beside `vulnerabilities.onMissingData: block` with `422 not_applicable` at
+// `remote.cache.storeArtifacts: false` beside `vulnerabilities.onMissingData: block` with `422 validation_failed` at
 // /remote/cache/storeArtifacts, whichever of the two the write turns on, and keeps what was stored; beside `allow` the same write is
 // taken. Integration tier, about 6 s (measured 5.9 s, the installation's and the api replica's start; the writes and reads 0.2 s):
 // four merge patches of a few dozen bytes and two reads, no image and no request to the upstream.
@@ -47,7 +47,7 @@ func TestR_REPO_044_ARemoteOfImagesPassesThroughOnlyBesideNoMissingDataBlock(t *
 	refused := func(t *testing.T, a testenv.Answer) {
 		t.Helper()
 		if a.Status != http.StatusUnprocessableEntity || !fieldError(t, a, "/remote/cache/storeArtifacts", "not_for_kind") {
-			t.Fatalf("%d %s, want 422 not_applicable at /remote/cache/storeArtifacts", a.Status, a.Body)
+			t.Fatalf("%d %s, want 422 not_for_kind at /remote/cache/storeArtifacts", a.Status, a.Body)
 		}
 	}
 

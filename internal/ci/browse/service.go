@@ -104,8 +104,17 @@ func (s *Service) connectRequired(ctx context.Context, c account.Caller, account
 // problem says a provider's refusal in full (R-UI-281): an access the provider no longer takes leads to connecting again,
 // GitHub's single sign-on names the organization's authorization, a rate limit its time.
 func (s *Service) problem(ctx context.Context, c account.Caller, a account.Access, err error) error {
-	if errors.Is(err, ErrBadQuery) {
-		return errs.E(errs.Invalid, errs.CodeInvalid, "The cursor, the key or the search text is not one this list takes (at most 100 characters).")
+	var bad BadQuery
+	if errors.As(err, &bad) {
+		switch bad.Param {
+		case ParamCursor:
+			return errs.E(errs.Invalid, errs.CodeInvalidCursor, "The cursor is not one this list issued.")
+		case ParamSearch:
+			return errs.E(errs.Invalid, errs.CodeValidation, "The search text has at most "+strconv.Itoa(MaxSearch)+" characters on one line.",
+				errs.WithFields(errs.AtMost(ParamSearch, MaxSearch, errs.UnitCharacters)))
+		}
+		return errs.E(errs.Invalid, errs.CodeValidation, "The parameter "+strconv.Quote(bad.Param)+" is not a key this list takes.",
+			errs.WithFields(errs.InvalidValue(bad.Param, errs.ReasonUnknown, "is not a key a page of this list handed out")))
 	}
 	var e *Error
 	if !errors.As(err, &e) {

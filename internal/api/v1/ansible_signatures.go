@@ -30,7 +30,7 @@ type ansibleSignature struct {
 // decided there as a publish through the virtual repository is (signatureTarget).
 func (s *Server) AddAnsibleVersionSignature(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey gen.RepoKey, collection, ver string) {
 	if !version.Valid(ver) {
-		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "The version is not a semantic version."))
+		httpserver.Problem(w, r, refusedParam(errs.InvalidValue("version", errs.ReasonVersion, "is not a semantic version")))
 		return
 	}
 	store, repo, err := s.signatureTarget(r, qname.Repo{Project: projectKey, Key: repoKey}, collection, ver)
@@ -41,7 +41,8 @@ func (s *Server) AddAnsibleVersionSignature(w http.ResponseWriter, r *http.Reque
 	var in gen.AnsibleSignatureInput
 	err = DecodeJSON(w, r, &in, maxSignatureBody)
 	if err == nil && in.Signature == "" {
-		err = errs.E(errs.Invalid, errs.CodeInvalid, `The body is {"signature": "<armored OpenPGP signature of MANIFEST.json>"}.`)
+		err = errs.E(errs.Invalid, errs.CodeValidation, `The body is {"signature": "<armored OpenPGP signature of MANIFEST.json>"}.`,
+			errs.WithFields(errs.Required("/signature", "the armored OpenPGP signature of MANIFEST.json")))
 	}
 	var got rows.PostedSignature
 	if err == nil {
@@ -60,7 +61,7 @@ func (s *Server) AddAnsibleVersionSignature(w http.ResponseWriter, r *http.Reque
 // Ansible Galaxy repository (the dispatcher decided deploy on the collection there), the deployment target of a virtual one. A virtual
 // repository's target is decided by the format as a publish of the version through it is (ansible.SignatureTarget: deploy on the
 // archive in the target, its include and exclude patterns, 405 no_deploy_target without a local target) on the request's index, which
-// learns the target first. Any other repository is 405 not_applicable.
+// learns the target first. Any other repository is 422 not_applicable.
 func (s *Server) signatureTarget(r *http.Request, key qname.Repo, collection, ver string) (AnsibleStore, repository.Repository, error) {
 	store := s.o.Ansible
 	if store == nil || s.o.Repositories.Reader == nil {
@@ -75,7 +76,7 @@ func (s *Server) signatureTarget(r *http.Request, key qname.Repo, collection, ve
 		return store, v, nil
 	}
 	if v.Format != "ansible" || v.Class != repository.Virtual {
-		return nil, repository.Repository{}, errs.E(errs.MethodNotAllowed, errs.CodeNotApplicable,
+		return nil, repository.Repository{}, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 			"The operation applies to a local Ansible Galaxy repository or a virtual one with a deployment target; "+key.String()+" is a "+
 				string(v.Class)+" "+v.Format+" repository.")
 	}
@@ -121,7 +122,7 @@ func (s *Server) RemoveAnsibleVersionSignature(w http.ResponseWriter, r *http.Re
 		return
 	}
 	if !version.Valid(ver) {
-		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "The version is not a semantic version."))
+		httpserver.Problem(w, r, refusedParam(errs.InvalidValue("version", errs.ReasonVersion, "is not a semantic version")))
 		return
 	}
 	found, err := store.RemoveSignature(r.Context(), repo.NumericID(), collection, ver, fingerprint, ansibleAudit(r, repo))

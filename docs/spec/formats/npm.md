@@ -2125,7 +2125,7 @@ from the blob store, recomputes `file_count`, `unpacked_size`, `has_install_scri
 server's members of the stored manifest npm's clients read), re-checks the dist-tag invariants of R-NPM-016, rebuilds the search vector
 (R-NPM-037), and increments `packages.rev_seq` of every changed package. It never changes a stored integrity value; a tarball whose
 bytes no longer match it is reported, and blob damage is handled by storage.md's integrity checks. A remote or a virtual repository
-answers `400 not_applicable`; a virtual repository's merged cache is dropped by the cache invalidation (R-REPO-045). The repository page
+answers `422 not_applicable`; a virtual repository's merged cache is dropped by the cache invalidation (R-REPO-045). The repository page
 offers it as **Package metadata**, the section NuGet's reindex has (R-UI-213).
 
 ```mermaid
@@ -2419,7 +2419,7 @@ checksums, a format operation of the management API (`getNpmVersion`):
 - A virtual repository answers from the member it would serve the tarball from among those that store it, and `repository` names
   that member, which may be a repository of the project `upstream` (R-REPO-071).
 - A repository the caller may not see answers 404 as an unknown one, a version it may not read as one that does not exist; a
-  repository of another format answers 405 `not_applicable`.
+  repository of another format answers 422 `not_applicable`.
 
 The snippets of R-NPM-041 are available through the client setup API of
 [api-and-ui.md](../api-and-ui.md). Recording build metadata itself belongs to the build-metadata

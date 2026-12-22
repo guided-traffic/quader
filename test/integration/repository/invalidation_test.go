@@ -435,10 +435,10 @@ func TestInvalidationService(t *testing.T) {
 	virtual := e.repoRow("npm-virtual", repository.Virtual)
 	remote := e.repoRow("npm-remote", repository.Remote)
 
-	t.Run("R-API-024 R-OPS-021 a local repository answers 400 not_applicable and writes nothing", func(t *testing.T) {
+	t.Run("R-API-024 R-OPS-021 a local repository answers 422 not_applicable and writes nothing", func(t *testing.T) {
 		e := e.at(t)
 		_, err := a.svc.Invalidate(context.Background(), caller, local, "x", "all")
-		wantCode(t, err, 400, errs.CodeNotApplicable)
+		wantCode(t, err, 422, errs.CodeNotApplicable)
 		if e.invalidationRows() != 0 || e.scalar(`SELECT count(*) FROM cluster_change WHERE area = 'cache_invalidation'`) != 0 || len(a.rec.types()) != 0 {
 			t.Error("a refused call left a trace")
 		}

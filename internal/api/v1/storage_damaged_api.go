@@ -74,11 +74,11 @@ func (s *Server) ListDamagedBlobs(w http.ResponseWriter, r *http.Request, p gen.
 	switch {
 	case err != nil:
 	case p.Scope != nil && !p.Scope.Valid():
-		err = malformedField(errs.NotOneOf("/scope", "blobs", "copies"), nil)
+		err = refusedParam(errs.NotOneOf("scope", "blobs", "copies"))
 	case p.Status != nil && !p.Status.Valid():
-		err = malformedField(errs.NotOneOf("/status", "missing", "corrupt"), nil)
+		err = refusedParam(errs.NotOneOf("status", "missing", "corrupt"))
 	case p.Connection != nil && !damagedConnectionPattern.MatchString(*p.Connection):
-		err = malformed("/connection", errs.ReasonSyntax, "The connection is the id of a connection.", nil)
+		err = refusedParam(errs.InvalidValue("connection", errs.ReasonSyntax, "is the id of a connection"))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -112,7 +112,7 @@ func (s *Server) RecheckDamagedBlob(w http.ResponseWriter, r *http.Request, dige
 	}
 	d, ok := blob.ParseDigest(digest)
 	if !ok {
-		httpserver.Problem(w, r, malformed("/sha256", errs.ReasonSHA256, "The digest is 64 lower-case hexadecimal characters.", nil))
+		httpserver.Problem(w, r, refusedParam(errs.InvalidValue("sha256", errs.ReasonSHA256, "is 64 lower-case hexadecimal characters")))
 		return
 	}
 	copies, err := s.o.Storage.Recheck(r.Context(), d)

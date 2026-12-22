@@ -350,7 +350,7 @@ func blockReleases(t *testing.T, e *trustEnv, u gateUsers, k1 releaseKey, sha fu
 			t.Errorf("%s: %v, want %v", c.who, sums, c.want)
 		}
 	}
-	list(u.tokAuditor, "?signer=x", http.StatusBadRequest)
+	list(u.tokAuditor, "?signer=x", http.StatusUnprocessableEntity)
 	list("", "", http.StatusUnauthorized)
 
 	e.call("POST", "/api/v1/signatures/blocks", e.tokRita, map[string]any{"kind": "fingerprint", "value": k3.fp, "reason": "the third key leaked"}, http.StatusCreated)

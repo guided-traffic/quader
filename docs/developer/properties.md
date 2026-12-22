@@ -15,7 +15,7 @@ offers ([R-STOR-021](../spec/storage.md#r-stor-021--property-sets)). The securit
 ```text
 PATCH/DELETE …/properties ──► v1/properties_api.go ──► files.ChangeProperties ──► items.ChangeProperties (one transaction)
                                ParsePatch / ParseKeys     annotate on the path      count ≤ bound, Check: annotate on each item,
-                                                          405 virtual, reserved     write rows, values ≤ bound, updated_at, event
+                                                          422 virtual, reserved     write rows, values ≤ bound, updated_at, event
 
 PUT /files/…;k=v (header)  ──► rawfiles: CutPathMatrix, ParseHeader ──► files.Deploy: deploy+annotate before the body ─┐
 format upload (header)     ──► formathost Spool/Link/commit: ParseHeader, annotate on the format's write targets ──────┴─► CommitSpec.Properties
@@ -30,7 +30,7 @@ format upload (header)     ──► formathost Spool/Link/commit: ParseHeader, 
 - **The decisions** ([files/properties.go](../../internal/files/properties.go)): a read decides `read` like the item's description; a
   write decides `annotate` on the path, then on every item of a recursive change inside the store's transaction (`Check`). A virtual
   repository's read takes `servingItem`, as its download does (its own generated item, else `servingMember`: the routing's members, local
-  first, then the remotes' caches, each read decided through it, no upstream); its write is `405`.
+  first, then the remotes' caches, each read decided through it, no upstream); its write is `422 not_applicable`.
 - **The rows** ([items/properties.go](../../internal/items/properties.go)): `ChangeProperties` counts the subtree before it opens the
   transaction (`CountSubtree`), reads it again inside, skips generated files, removes the named keys and adds the set values in two
   statements for all items, refuses an item past the values bound, and moves `updated_at`. No package's `rev_seq` and no document
@@ -76,7 +76,7 @@ npm tarball ([properties.ts](../../web/e2e/renders/properties.ts)).
 | Tier | What | Data | Time |
 |---|---|---|---|
 | unit `internal/properties` | key and value rules, reserved namespaces, merge patch, `keys`, header (with the fuzz seeds), matrix | strings | < 1 s |
-| integration `test/integration/files` `TestR_STOR_020_ItemProperties` | the API, `recursive` against bounds of 3 items and 5 values, reserved keys, deploy by header and matrix, `annotate` refused, a virtual repository's read and `405`, the property sets; on its stack the deploy by checksum ([files.md](files.md)) | three files of a few bytes | about 1 s |
+| integration `test/integration/files` `TestR_STOR_020_ItemProperties` | the API, `recursive` against bounds of 3 items and 5 values, reserved keys, deploy by header and matrix, `annotate` refused, a virtual repository's read and `422`, the property sets; on its stack the deploy by checksum ([files.md](files.md)) | three files of a few bytes | about 1 s |
 | web unit `features/properties`, `features/property-sets` | the rules and the merge patch, the block (own and reserved keys, no read while closed, no edit without `annotate`, the read through a virtual repository), the editor (a set's key with its default, a reserved key refused, the server's refusal, a folder's `recursive`), the sets' list, a set's page and a repository's section | fixtures | about 2 s |
 | dialog states `properties.states.spec.ts` | the editor of a file, of a folder, a reserved key and the server's refusal, at 390 and 1440 px | fixtures | about 7 s per language |
 | renders | `properties-file`, `-folder`, `-version`, `-virtual`, `admin-property-sets`, `admin-property-set-editor`, `repository-settings-property-sets` | the seed's two sets and three items | seven screens of the layout legs |

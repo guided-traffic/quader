@@ -83,7 +83,7 @@ func (p *RemoteParse) log() *slog.Logger {
 func (p *RemoteParse) Run(ctx context.Context, run *jobs.Run) error {
 	var args RemoteParseArgs
 	if err := json.Unmarshal(run.Args, &args); err != nil || args.RepoID == 0 {
-		return jobs.Permanent(errs.E(errs.Invalid, errs.CodeValidation, "The arguments of rpm-remote-parse do not read."))
+		return jobs.Permanent(errs.E(errs.Invalid, errs.CodeInvalid, "The arguments of rpm-remote-parse do not read."))
 	}
 	ref, ok, err := p.repo(ctx, args.RepoID)
 	if err != nil {

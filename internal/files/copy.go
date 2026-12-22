@@ -203,7 +203,7 @@ func (s *Service) prepareCopy(ctx context.Context, c Caller, req CopyRequest) (c
 	if err != nil {
 		return copyOp{}, err
 	}
-	if tgt, err = writtenTo(tgt); err != nil {
+	if tgt, err = writtenTo(tgt, false); err != nil {
 		return copyOp{}, err
 	}
 	op := copyOp{req: req, source: src, target: tgt, deploy: dec, srcClass: st.class}
@@ -220,8 +220,7 @@ func (s *Service) prepareCopy(ctx context.Context, c Caller, req CopyRequest) (c
 // takes from a local repository only (R-STOR-019).
 func (s *Service) copySources(op copyOp) error {
 	if op.source.Class == repository.Virtual {
-		return errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed,
-			"A virtual repository holds no items; copy from the member repository that holds them.", errs.WithAllow(repository.FilesMethods(op.source.Class)...))
+		return notServed(op.source, false, "A virtual repository holds no items; copy from the member repository that holds them.")
 	}
 	if op.req.Move && op.source.Class != repository.Local {
 		return errs.E(errs.Unprocessable, errs.CodeCopyNotSupported, "A move takes from a local repository only; copy from a "+string(op.source.Class)+" repository.")

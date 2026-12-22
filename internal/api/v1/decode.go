@@ -110,29 +110,19 @@ func jsonKind(t reflect.Type) string {
 	}
 }
 
-// malformed builds the 400 of an unreadable body. pointer is empty for the
-// document as a whole.
-// refusedMember is the 400 of a body that is well-formed JSON but holds one member a field code of R-API-009 refuses.
-func refusedMember(f errs.FieldError) *errs.Error {
-	return errs.E(errs.Invalid, errs.CodeInvalid, "The request body is malformed at "+f.Pointer+".", errs.WithBadRequest(), errs.WithFields(f))
-}
-
-// malformed is the 400 of a body member that breaks the rule reason names; detail says how in English.
+// malformed is the 400 of a body that cannot be read (Q-ARCH-1518): its syntax, a member of another type, unknown or named twice. pointer
+// is empty for the document as a whole, reason the rule it breaks, and detail says how in English.
 func malformed(pointer string, reason errs.Reason, detail string, cause error) *errs.Error {
 	return malformedField(errs.InvalidValue(pointer, reason, detail), cause)
 }
 
 // malformedField is the 400 of a body member, with the entry a constructor of errs made.
 func malformedField(f errs.FieldError, cause error) *errs.Error {
-	opts := []errs.Option{errs.WithBadRequest(), errs.WithFields(f)}
-	if cause != nil {
-		opts = append(opts, errs.WithCause(cause))
-	}
 	msg := "The request body is malformed."
 	if f.Pointer != "" {
 		msg = "The request body is malformed at " + f.Pointer + "."
 	}
-	return errs.E(errs.Invalid, errs.CodeInvalid, msg, opts...)
+	return errs.E(errs.Invalid, errs.CodeInvalid, msg, errs.WithBadRequest(), errs.WithFields(f), errs.WithCause(cause))
 }
 
 // pointerEscape escapes one reference token (RFC 6901 section 3).

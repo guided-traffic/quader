@@ -207,11 +207,13 @@ formats.Deprecation: field Alternate *DeprecationAlternate
 formats.Deprecation: field Message string
 formats.Deprecation: field Package bool
 formats.Deprecation: field Reasons []string
+formats.Deprecation: method Uncarried(...string) []errs.FieldError
 formats.DeprecationAlternate: field Package string
 formats.DeprecationAlternate: field Range string
 formats.DeprecationChange: field Deprecation *Deprecation
 formats.DeprecationChange: field Package string
 formats.DeprecationChange: field Version string
+formats.DeprecationChange: method VersionAt() string
 formats.DeprecationFinder: method DeprecatedVersions(context.Context, DataPorts, []string, int) ([]VersionID, error)
 formats.DeprecationSubject: type string
 formats.Deprecator: method Deprecate(context.Context, *Request, DeprecationChange) (*Deprecation, bool, error)

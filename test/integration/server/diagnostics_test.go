@@ -70,7 +70,7 @@ func testLockList(t *testing.T, web *replica) {
 			t.Errorf("?category=migration lists %+v", it)
 		}
 	}
-	if code, _, body := web.getAdmin(t, "/api/v1/system/locks?category=fetch"); code != 400 {
+	if code, _, body := web.getAdmin(t, "/api/v1/system/locks?category=fetch"); code != 422 {
 		t.Errorf("?category=fetch: %d %s", code, body)
 	}
 }

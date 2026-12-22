@@ -326,7 +326,7 @@ func TestR_BAS_011_ACheckBodyIsValidated(t *testing.T) {
 		"an address that is none":        {`{"credential":null,"clientAddress":"not-an-address","repositories":["it/npm-a"]}`, http.StatusUnprocessableEntity},
 		"no repositories":                {`{"credential":null,"clientAddress":"203.0.113.7","repositories":[]}`, http.StatusUnprocessableEntity},
 		"too many repositories":          {`{"credential":null,"clientAddress":"203.0.113.7","repositories":["it/npm-a","it/npm-b","it/npm-c","it/npm-d"]}`, http.StatusUnprocessableEntity},
-		"a name without a project":       {`{"credential":null,"clientAddress":"203.0.113.7","repositories":["npm-all"]}`, http.StatusBadRequest},
+		"a name without a project":       {`{"credential":null,"clientAddress":"203.0.113.7","repositories":["npm-all"]}`, http.StatusUnprocessableEntity},
 		"an empty key":                   {`{"credential":null,"clientAddress":"203.0.113.7","repositories":[]}`, http.StatusUnprocessableEntity},
 		"an unknown member":              {`{"credential":null,"clientAddress":"203.0.113.7","repositories":["it/npm-a"],"extra":1}`, http.StatusBadRequest},
 		"trailing data":                  {`{"credential":null,"clientAddress":"203.0.113.7","repositories":["it/npm-a"]} {}`, http.StatusBadRequest},
@@ -424,7 +424,7 @@ func TestR_BAS_016_TheIntakeAnswers204AndRefusesAMalformedBody(t *testing.T) {
 	}
 	var p map[string]any
 	_ = json.Unmarshal(post(`{"events":[],"dropped":-1}`).Body.Bytes(), &p)
-	if p["code"] != errs.CodeInvalid {
+	if p["code"] != errs.CodeValidation {
 		t.Errorf("a negative count: %v", p)
 	}
 }

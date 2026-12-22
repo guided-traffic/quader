@@ -324,16 +324,16 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 			t.Fatalf("%v", got)
 		}
 	})
-	t.Run("R-API-028 a search without a selective filter answers 400 at_least_one at name", func(t *testing.T) {
+	t.Run("R-API-028 a search without a selective filter answers 422 at_least_one at name", func(t *testing.T) {
 		f := f.at(t)
 		for _, q := range []string{"", "repository=web/generic-local", "pathGlob=" + url.QueryEscape("**/*.x"), "name=a"} {
-			_, body := f.search(f.tokFrank, q, 400)
+			_, body := f.search(f.tokFrank, q, 422)
 			if q != "name=a" && !strings.Contains(body, `"reason":"at_least_one"`) {
 				t.Fatalf("%s: %s", q, body)
 			}
 		}
-		_, _ = f.search(f.tokFrank, "checksum=abc", 400)
-		_, _ = f.search(f.tokFrank, "name=setup&sort=-name", 400)
+		_, _ = f.search(f.tokFrank, "checksum=abc", 422)
+		_, _ = f.search(f.tokFrank, "name=setup&sort=-name", 422)
 	})
 	t.Run("R-API-028 a property selects by itself: every pair must hold, only live files, only what the caller may list", func(t *testing.T) {
 		f := f.at(t)
@@ -364,7 +364,7 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 		if got := find(f.tokFrank, "property="+url.QueryEscape("qa.status=pass")); len(got) != 0 {
 			t.Fatalf("a part of the value finds %v", got)
 		}
-		_, _ = f.search(f.tokFrank, "property=qa.status", 400)
+		_, _ = f.search(f.tokFrank, "property=qa.status", 422)
 	})
 	t.Run("R-API-060 files among the suggestions, and packages by a part and by a similar name", func(t *testing.T) {
 		f := f.at(t)

@@ -72,21 +72,22 @@ func parseFileSearch(lq ListQuery) (fileSearch, error) {
 	case lq.Sort == "modifiedAt":
 		fs.sq.Sort, fs.sq.Desc = items.SortModified, lq.Desc
 	case lq.Desc:
-		return fs, badParam("sort", "is relevance, name, modifiedAt or -modifiedAt")
+		return fs, refusedParam(errs.NotOneOf("sort", "relevance", "name", "modifiedAt", "-modifiedAt"))
 	case lq.Sort == "name":
 		fs.sq.Sort = items.SortName
 	}
 	if raw, ok := lq.Filter["name"]; ok {
 		text := strings.TrimSpace(firstOf(raw))
 		if n := utf8.RuneCountInString(text); n < searchNameMin || n > searchNameMax {
-			return fs, badParam("name", "must hold 2 to 100 characters after trimming")
+			return fs, refusedParam(errs.Between("name", searchNameMin, searchNameMax, errs.UnitCharacters).Saying("must hold 2 to 100 characters after trimming"))
 		}
 		fs.sq.Text = textfold.Fold(text)
 	}
 	if raw := lq.First("checksum"); raw != "" {
 		cs, ok := parseChecksum(raw)
 		if !ok {
-			return fs, badParam("checksum", "must be 32, 40, 64 or 128 hexadecimal digits, sha256:<hex>, sha512-<base64> or sha1-<base64>")
+			return fs, refusedParam(errs.InvalidValue("checksum", errs.ReasonSyntax,
+				"must be 32, 40, 64 or 128 hexadecimal digits, sha256:<hex>, sha512-<base64> or sha1-<base64>"))
 		}
 		fs.sq.Checksum = cs
 	}
@@ -111,7 +112,7 @@ func parseFileSearch(lq ListQuery) (fileSearch, error) {
 	fs.classes = splitValues(lq.Filter["class"])
 	for _, c := range fs.classes {
 		if c != string(repository.Local) && c != string(repository.Remote) {
-			return fs, badParam("class", "is local or remote")
+			return fs, refusedParam(errs.NotOneOf("class", repository.Local, repository.Remote))
 		}
 	}
 	for _, p := range []struct {
@@ -129,7 +130,7 @@ func parseFileSearch(lq ListQuery) (fileSearch, error) {
 		if raw := lq.First(p.name); raw != "" {
 			t, err := time.Parse(time.RFC3339Nano, raw)
 			if err != nil {
-				return fs, badParam(p.name, "must be an RFC 3339 date and time")
+				return fs, unreadParam(p.name, errs.ReasonTime, "must be an RFC 3339 date and time")
 			}
 			*p.to = &t
 		}
@@ -148,29 +149,29 @@ func parseProperties(raw []string) ([]items.PropertyMatch, error) {
 	for _, v := range raw {
 		key, value, ok := strings.Cut(v, "=")
 		if !ok {
-			return nil, badParam("property", "must be key=value")
+			return nil, refusedParam(errs.InvalidValue("property", errs.ReasonSyntax, "must be key=value"))
 		}
 		if why := properties.CheckKey(key); why != "" {
-			return nil, badParam("property", "the key "+why)
+			return nil, refusedParam(errs.InvalidValue("property", errs.ReasonSyntax, "the key "+why))
 		}
 		if why := properties.CheckValue(value); why != "" {
-			return nil, badParam("property", "the value "+why)
+			return nil, refusedParam(errs.InvalidValue("property", errs.ReasonSyntax, "the value "+why))
 		}
 		if p := (items.PropertyMatch{Key: key, Value: value}); !slices.Contains(out, p) {
 			out = append(out, p)
 		}
 	}
 	if len(out) > searchPropertiesMax {
-		return nil, badParam("property", "takes at most 10 properties")
+		return nil, refusedParam(errs.AtMost("property", searchPropertiesMax, errs.UnitEntries))
 	}
 	return out, nil
 }
 
-// filterRequired is the 400 of a search without a selective filter (R-API-028).
+// filterRequired is the refusal of a search without a selective filter (R-API-028).
 func filterRequired() error {
 	detail := "name, checksum, property or a selective pathGlob is required"
-	return errs.E(errs.Invalid, errs.CodeInvalid, "The file search needs a name of 2 characters or more, a checksum, a property, or a path glob with a literal part.",
-		errs.WithBadRequest(), errs.WithFields(errs.InvalidValue("name", errs.ReasonAtLeastOne, detail)))
+	return errs.E(errs.Invalid, errs.CodeValidation, "The file search needs a name of 2 characters or more, a checksum, a property, or a path glob with a literal part.",
+		errs.WithFields(errs.InvalidValue("name", errs.ReasonAtLeastOne, detail)))
 }
 
 func firstOf(v []string) string {
@@ -236,7 +237,7 @@ type glob struct {
 // LIKE pattern escaped, so no character of the glob reaches the database as an operator.
 func compileGlob(raw string) (glob, error) {
 	if len(raw) > searchGlobMax || strings.ContainsRune(raw, 0) || !utf8.ValidString(raw) {
-		return glob{}, badParam("pathGlob", "must be valid UTF-8 of at most 1024 bytes")
+		return glob{}, refusedParam(errs.InvalidValue("pathGlob", errs.ReasonSyntax, "must be valid UTF-8 of at most 1024 bytes"))
 	}
 	g := glob{}
 	lit := raw

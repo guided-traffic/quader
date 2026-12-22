@@ -347,7 +347,7 @@ type CheckRequest struct {
 	ClientAddress string `json:"clientAddress"`
 	// Repositories are the qualified repository names "<projectKey>/<repoKey>" to
 	// answer for, at most bastions.check.max_repositories. A name without a
-	// project is refused with 400 malformed_request (R-BAS-011).
+	// project is refused with 422 validation_failed at its place (R-BAS-011).
 	Repositories []string `json:"repositories"`
 }
 

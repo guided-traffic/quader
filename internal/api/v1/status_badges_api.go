@@ -102,17 +102,17 @@ func badgeAddress(r *http.Request) (badgeAddr, error) {
 	q := r.URL.Query()
 	for k, v := range q {
 		if (k != "package" && k != "version" && k != "path") || len(v) != 1 {
-			return badgeAddr{}, badParam(k, "is no parameter of a badge, or is given twice")
+			return badgeAddr{}, unreadParam(k, errs.ReasonUnknownMember, "is no parameter of a badge, or is given twice")
 		}
 	}
 	a := badgeAddr{pkg: q.Get("package"), version: q.Get("version"), path: q.Get("path")}
 	switch {
 	case (a.pkg == "") == (a.path == ""):
-		return a, badParam("package", "exactly one of package and path names what the badge shows")
+		return a, refusedParam(errs.InvalidValue("package", errs.ReasonExactlyOne, "exactly one of package and path names what the badge shows"))
 	case a.path != "" && q.Has("version"):
-		return a, badParam("version", "a file has no version")
+		return a, refusedParam(errs.InvalidValue("version", errs.ReasonNotForKind, "a file has no version"))
 	case q.Has("version") && a.version == "":
-		return a, badParam("version", "must not be empty")
+		return a, refusedParam(errs.Required("version", "must not be empty"))
 	}
 	return a, nil
 }
@@ -132,7 +132,7 @@ func (s *Server) GetStatusBadge(w http.ResponseWriter, r *http.Request, projectK
 	check, form, ok := badgeFile(badge)
 	a, err := badgeAddress(r)
 	if err == nil && !ok {
-		err = badParam("badge", "names no check and form")
+		err = refusedParam(errs.InvalidValue("badge", errs.ReasonUnknown, "names no check and form"))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

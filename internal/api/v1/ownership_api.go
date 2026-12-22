@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
@@ -156,7 +157,7 @@ func (s *Server) ListOwnedPackages(w http.ResponseWriter, r *http.Request, param
 	if params.Repository != nil && *params.Repository != "" {
 		var perr error
 		if repoKey, perr = qname.ParseRepo(*params.Repository); perr != nil {
-			httpserver.Problem(w, r, badParam("repository", "is not a repository name <project>/<key>"))
+			httpserver.Problem(w, r, refusedParam(errs.InvalidValue("repository", errs.ReasonPattern, "is not a repository name <project>/<key>")))
 			return
 		}
 		keys = []qname.Repo{repoKey}

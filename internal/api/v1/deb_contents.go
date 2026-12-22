@@ -104,8 +104,11 @@ func contentsQuery(p gen.GetPackageVersionContentsParams) (needle string, offset
 	if p.Offset != nil {
 		offset = int(*p.Offset)
 	}
-	if limit < 1 || limit > contentsMaxLimit || offset < 0 || offset > contentsMaxOffset {
-		return "", 0, 0, errs.E(errs.Unprocessable, errs.CodeValidation, "offset is 0 to 10000 and limit 1 to 1000.")
+	if limit < 1 || limit > contentsMaxLimit {
+		return "", 0, 0, refusedParam(errs.Between("limit", 1, contentsMaxLimit, errs.UnitNumber))
+	}
+	if offset < 0 || offset > contentsMaxOffset {
+		return "", 0, 0, refusedParam(errs.Between("offset", 0, contentsMaxOffset, errs.UnitNumber))
 	}
 	if p.Q != nil {
 		needle = strings.TrimSpace(strings.Map(func(r rune) rune {
@@ -115,7 +118,7 @@ func contentsQuery(p gen.GetPackageVersionContentsParams) (needle string, offset
 			return r
 		}, *p.Q))
 		if len(needle) > contentsMaxQuery {
-			return "", 0, 0, errs.E(errs.Unprocessable, errs.CodeValidation, "q is at most 256 characters.")
+			return "", 0, 0, refusedParam(errs.AtMost("q", contentsMaxQuery, errs.UnitBytes))
 		}
 	}
 	return needle, offset, limit, nil

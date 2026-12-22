@@ -96,7 +96,7 @@ func uploadScopeRepositories(addressed qname.Repo, holder repository.Repository)
 
 // screenPublishTarget is the repository a publish from the screen into the addressed one lands in, and its format: a local repository,
 // or the deployment target of a virtual one, of a format that names its publish routes for the screen (formats.ScreenPublisher). Any
-// other is 405 not_applicable, and a virtual repository without a deployment target no_deploy_target.
+// other is 422 not_applicable, and a virtual repository without a deployment target no_deploy_target.
 func (s *Server) screenPublishTarget(r *http.Request, addressed qname.Repo) (repository.Repository, formats.Format, error) {
 	if s.o.Repositories.Reader == nil {
 		return repository.Repository{}, nil, unavailable("The repository operations")
@@ -107,7 +107,7 @@ func (s *Server) screenPublishTarget(r *http.Request, addressed qname.Repo) (rep
 	}
 	f, ok := formats.Lookup(v.Format)
 	if !ok || formats.CapabilitiesOf(f).ScreenPublisher == nil {
-		return repository.Repository{}, nil, errs.E(errs.MethodNotAllowed, errs.CodeNotApplicable,
+		return repository.Repository{}, nil, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 			"A package of the format "+v.Format+" is not uploaded on the screen; its client publishes it.")
 	}
 	if v.Class == repository.Virtual {
@@ -119,7 +119,7 @@ func (s *Server) screenPublishTarget(r *http.Request, addressed qname.Repo) (rep
 		v = t
 	}
 	if v.Class != repository.Local {
-		return repository.Repository{}, nil, errs.E(errs.MethodNotAllowed, errs.CodeNotApplicable,
+		return repository.Repository{}, nil, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 			"A package is uploaded into a local repository, or a virtual one with a deployment target; "+addressed.String()+" is a "+
 				string(v.Class)+" repository.")
 	}

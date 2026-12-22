@@ -75,9 +75,17 @@ func (s *Service) prober() (UpstreamProber, error) {
 	return p, nil
 }
 
+// badProbePath is the 422 of the saved test's path: the code its entry answers with, validation_failed for one that names none.
+func badProbePath(bad errs.FieldError) error {
+	if code := bad.Answers(); code != "" {
+		return errs.E(errs.Unprocessable, code, bad.Detail+".", errs.WithFields(bad))
+	}
+	return errs.RefusedField(bad)
+}
+
 // ProbePath checks the file an upstream test asks in place of the format's probe resource (R-REPO-024,
 // Q-REPO-546): only a format without package names takes one, since its URL is a folder that many file
-// servers refuse to list (422 not_applicable at /path otherwise), and it is a canonical path of a file
+// servers refuse to list (422 validation_failed at /path otherwise), and it is a canonical path of a file
 // below the URL, at most MaxProbePathBytes (422 invalid_path). "" is no path.
 func ProbePath(cat *catalog.Registry, format, path string) (string, *errs.FieldError) {
 	if path == "" {
@@ -85,7 +93,7 @@ func ProbePath(cat *catalog.Registry, format, path string) (string, *errs.FieldE
 	}
 	if e, ok := catalog.Or(cat).Lookup(format); !ok || e.PackageNames {
 		f := errs.InvalidValue("/path", errs.ReasonNotForKind,
-			"only the upstream test of a format without package names asks a file below the URL; this format asks its probe resource").Answering(errs.CodeNotApplicable)
+			"only the upstream test of a format without package names asks a file below the URL; this format asks its probe resource")
 		return "", &f
 	}
 	segs := strings.Split(path, "/")
@@ -118,7 +126,7 @@ func (s *Service) UpstreamTest(ctx context.Context, name qname.Repo, path string
 	case st.Repository.Lifecycle == Deleting:
 		return nil, errs.E(errs.Conflict, errs.CodeConflict, "the repository is being deleted")
 	case st.Repository.Class != Remote:
-		return nil, errs.E(errs.Invalid, errs.CodeNotApplicable, "The upstream test applies to remote repositories; this one is "+string(st.Repository.Class)+".")
+		return nil, errs.E(errs.Unprocessable, errs.CodeNotApplicable, "The upstream test applies to remote repositories; this one is "+string(st.Repository.Class)+".")
 	}
 	rs, ok := st.Repository.Remote()
 	if !ok {
@@ -126,7 +134,7 @@ func (s *Service) UpstreamTest(ctx context.Context, name qname.Repo, path string
 	}
 	path, bad := ProbePath(s.cat, st.Repository.Format, path)
 	if bad != nil {
-		return nil, errs.E(errs.Unprocessable, bad.Answers(), bad.Detail+".", errs.WithFields(*bad))
+		return nil, badProbePath(*bad)
 	}
 	return func(ctx context.Context, progress outbound.Progress) outbound.TestResult {
 		return p.TestSaved(ctx, st.Repository, rs, path, progress)

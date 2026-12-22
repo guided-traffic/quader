@@ -346,7 +346,7 @@ Status: **Built** (COMPOSER-2): [errors.go](../../../internal/formats/composer/e
   "<code>"}`, the body of the Bastion's shape `npm` ([bastion.go](../../../internal/formats/catalog/bastion.go) `ShapeNPM` [V]); Composer
   prints its status line and the body's first 200 bytes [V-doc], so the detail is a sentence that names the cause first.
 - **The absent package** answers `404` without a body (R-COMPOSER-005); an absent archive, version or route `404` with the body.
-- **Statuses**: `400 validation_failed` (a request Composer would not send), `401` (R-COMPOSER-007), `403` (an action the caller may not
+- **Statuses**: `400 malformed_request` (a request Composer would not send), `401` (R-COMPOSER-007), `403` (an action the caller may not
   take, a version the delivery rules hold back, the malware gate), `404`, `405` (an upload to a remote, or to a virtual without a deploy
   target), `409` (R-COMPOSER-011), `413` (an archive over the bound), `422` (an archive R-COMPOSER-010 refuses), `429` with `Retry-After`
   (the platform's limits; Composer waits up to 60 s and retries three times [V-doc]), `502` and `503` (R-COMPOSER-017).
@@ -469,7 +469,7 @@ recorded at its fill (`OnFill` of [remote.go](../../../internal/formats/composer
 - **A remote** shows the upstream's `abandoned` as the version's deprecation (`DeprecationFinder`, R-API-085) and passes it in its entries
   (R-COMPOSER-015): each fill of a package's tagged versions' document records the mark its first entry, the newest, states in
   `composer_abandoned`, sets, changes or clears it, with no audit event, since no one in Quader changed it. A remote's mark is not set
-  through the management operation (`409 not_applicable`, as every remote's).
+  through the management operation (`422 not_applicable`, as every remote's).
 
 Acceptance criteria:
 

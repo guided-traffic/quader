@@ -29,9 +29,9 @@ func TestR_STOR_017_MaxDepthIsBoundedAndNeverWraps(t *testing.T) {
 		}
 	}
 	// 2^31 and 2^32 wrapped to a negative or zero int32 depth before the bound.
-	for _, v := range []string{"-1", strconv.Itoa(items.MaxListDepth + 1), "2147483648", "4294967296", "x"} {
-		if _, status, err := parse("recursive=true&maxDepth=" + v); status != 400 {
-			t.Errorf("maxDepth=%s: status %d, %v; want 400", v, status, err)
+	for v, want := range map[string]int{"-1": 422, strconv.Itoa(items.MaxListDepth + 1): 422, "2147483648": 422, "4294967296": 422, "x": 400} {
+		if _, status, err := parse("recursive=true&maxDepth=" + v); status != want {
+			t.Errorf("maxDepth=%s: status %d, %v; want %d", v, status, err, want)
 		}
 	}
 }
@@ -51,11 +51,11 @@ func TestR_STOR_017_FilesFalseListsTheFoldersAlone(t *testing.T) {
 	if cq, err := parse("files=false"); err != nil || !cq.FoldersOnly || !cq.Folders {
 		t.Errorf("files=false: %+v, %v", cq, err)
 	}
-	for _, q := range []string{"files=false&folders=false", "files=no"} {
+	for q, want := range map[string]int{"files=false&folders=false": 422, "files=no": 400} {
 		if _, err := parse(q); err == nil {
 			t.Errorf("%s: accepted", q)
-		} else if status, _, _ := problemOf(t, err); status != 400 {
-			t.Errorf("%s: status %d", q, status)
+		} else if status, _, _ := problemOf(t, err); status != want {
+			t.Errorf("%s: status %d, want %d", q, status, want)
 		}
 	}
 }

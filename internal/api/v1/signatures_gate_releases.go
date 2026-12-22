@@ -92,12 +92,12 @@ func releasesQuery(ctx context.Context, sv SignatureServices, lq ListQuery) (sig
 	if name := lq.First("repository"); name != "" {
 		key, err := qname.ParseRepo(name)
 		if err != nil {
-			return rq, by, badParam("repository", "must be a repository name <project>/<key>")
+			return rq, by, refusedParam(errs.InvalidValue("repository", errs.ReasonPattern, "must be a repository name <project>/<key>"))
 		}
 		repo, err := sv.Repos.ByName(ctx, key)
 		if err != nil {
 			if errs.KindOf(err) == errs.NotFound {
-				return rq, by, badParam("repository", "names no repository")
+				return rq, by, refusedParam(errs.InvalidValue("repository", errs.ReasonUnknown, "names no repository"))
 			}
 			return rq, by, err
 		}
@@ -123,28 +123,31 @@ func releasesFilterBy(lq ListQuery) (sgate.Change, error) {
 	kind, value, issuer, anchor := lq.First("signerKind"), lq.First("signer"), lq.First("signerIssuer"), lq.First("anchor")
 	switch {
 	case anchor != "" && (kind != "" || value != ""):
-		return sgate.Change{}, badParam("anchor", "excludes signerKind and signer")
+		return sgate.Change{}, refusedParam(errs.InvalidValue("anchor", errs.ReasonExactlyOne, "excludes signerKind and signer"))
 	case anchor != "":
 		id, err := strconv.ParseInt(anchor, 10, 64)
-		if err != nil || id < 1 {
-			return sgate.Change{}, badParam("anchor", "must be an anchor's ID")
+		if err != nil {
+			return sgate.Change{}, unreadParam("anchor", errs.ReasonNumber, "must be an anchor's ID")
+		}
+		if id < 1 {
+			return sgate.Change{}, refusedParam(errs.AtLeast("anchor", 1, errs.UnitNumber))
 		}
 		return sgate.Change{Anchor: id, AnchorChange: sgate.AnchorRemove}, nil
 	case (kind == "") != (value == ""):
-		return sgate.Change{}, badParam("signer", "and signerKind name a signer together")
+		return sgate.Change{}, refusedParam(errs.InvalidValue("signer", errs.ReasonNeedsOther, "and signerKind name a signer together"))
 	case kind == "":
 		if issuer != "" {
-			return sgate.Change{}, badParam("signerIssuer", "needs signerKind identity")
+			return sgate.Change{}, refusedParam(errs.InvalidValue("signerIssuer", errs.ReasonNeedsOther, "needs signerKind identity"))
 		}
 		return sgate.Change{}, nil
 	}
 	switch gen.SignatureBlockKind(kind) {
 	case gen.Fingerprint, gen.Serial, gen.Keyid, gen.Identity:
 	default:
-		return sgate.Change{}, badParam("signerKind", "must be fingerprint, serial, keyid or identity")
+		return sgate.Change{}, refusedParam(errs.NotOneOf("signerKind", gen.Fingerprint, gen.Serial, gen.Keyid, gen.Identity))
 	}
 	if issuer != "" && kind != string(gen.Identity) {
-		return sgate.Change{}, badParam("signerIssuer", "needs signerKind identity")
+		return sgate.Change{}, refusedParam(errs.InvalidValue("signerIssuer", errs.ReasonNeedsOther, "needs signerKind identity"))
 	}
 	return sgate.Change{Block: &sgate.Block{Kind: kind, Value: value, Issuer: issuer}}, nil
 }

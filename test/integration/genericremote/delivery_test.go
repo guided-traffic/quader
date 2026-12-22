@@ -43,14 +43,17 @@ func TestR_GENERIC_024_ASectionRuleDecidesAPathOfAGenericRemote(t *testing.T) {
 }
 
 // Integration, area genericremote: no file; three writes of the management API. A package rule, a request for an allow and a download
-// ahead each name a package, which a generic remote has none of: each answers 422 not_applicable (R-CUR-001, Q-REPO-545).
+// ahead each name a package, which a generic remote has none of: the rule's kind is refused 422 validation_failed, the other two operations
+// 422 not_applicable (R-CUR-001, Q-REPO-545, Q-ARCH-1519).
 func TestR_CUR_001_WhatNamesAPackageIsNotApplicableOnAGenericRemote(t *testing.T) {
 	e := newEnv(t)
 	e.repo("gr", nil, nil)
 	e.start()
 	path := testenv.ManagementURL(project, "gr")
+	if a := e.st.PutDeliveryRule(e.r, e.admin, "gr", testenv.PackageRule("tool", "block")); a.Status != http.StatusUnprocessableEntity || a.Code(t) != "validation_failed" {
+		t.Errorf("a package rule answered %d %s, want 422 validation_failed at /kind", a.Status, snippet(a.Body))
+	}
 	for what, a := range map[string]testenv.Answer{
-		"a package rule":         e.st.PutDeliveryRule(e.r, e.admin, "gr", testenv.PackageRule("tool", "block")),
 		"a request for an allow": e.st.Do(e.r, http.MethodPost, path+"/delivery-requests", e.admin, map[string]any{"name": "tool"}, "Idempotency-Key", "generic-request"),
 		"a download ahead":       e.st.Do(e.r, http.MethodPost, path+"/downloads", e.admin, map[string]any{"level": "package", "name": "tool"}, "Idempotency-Key", "generic-download"),
 	} {

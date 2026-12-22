@@ -18,7 +18,7 @@ import (
 
 // TestR_GENERIC_026_TheUpstreamTestTriesAFileBelowTheURL: the upstream test of a format without package names asks the file its path
 // names in place of the URL, a folder that the file server answers with 404, and judges that file in the stage Format; the npm format's test
-// with a path answers 422 not_applicable (R-REPO-024, R-GENERIC-026, Q-REPO-546). The stub serves one file of a few bytes.
+// with a path answers 422 validation_failed at /path (R-REPO-024, R-GENERIC-026, Q-REPO-546). The stub serves one file of a few bytes.
 func TestR_GENERIC_026_TheUpstreamTestTriesAFileBelowTheURL(t *testing.T) {
 	e := newEnv(t)
 	files := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

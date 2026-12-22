@@ -44,8 +44,12 @@ func (s *Server) catalogueSwitches(w http.ResponseWriter, r *http.Request) (bast
 // BastionCatalogue implements GET /api/v1/bastion/catalogue (R-BAS-101): the changes after the cursor, at most limit, clamped to
 // cataloguebounds.ChangesPageMax; reset for a cursor the catalogue does not continue.
 func (s *Server) BastionCatalogue(w http.ResponseWriter, r *http.Request, p gen.BastionCatalogueParams) {
-	if p.After < 0 || (p.Limit != nil && *p.Limit < 1) {
-		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "after is a seq not below 0 and limit at least 1.", errs.WithBadRequest()))
+	switch {
+	case p.After < 0:
+		httpserver.Problem(w, r, refusedParam(errs.AtLeast("after", 0, errs.UnitNumber)))
+		return
+	case p.Limit != nil && *p.Limit < 1:
+		httpserver.Problem(w, r, refusedParam(errs.AtLeast("limit", 1, errs.UnitNumber)))
 		return
 	}
 	rec, _, ok := s.catalogueSwitches(w, r)
@@ -61,12 +65,13 @@ func (s *Server) BastionCatalogue(w http.ResponseWriter, r *http.Request, p gen.
 }
 
 // BastionCatalogueDocument implements GET /api/v1/bastion/catalogue/document (R-BAS-101, R-BAS-103): one document,
-// gzip-compressed, with the SHA-256 of its raw bytes as the ETag. A path outside the grammar answers 400; a documentation path while
+// gzip-compressed, with the SHA-256 of its raw bytes as the ETag. A path outside the grammar is refused at path; a documentation path while
 // docs is off, and a path the catalogue does not hold, 404 not_found.
 func (s *Server) BastionCatalogueDocument(w http.ResponseWriter, r *http.Request, p gen.BastionCatalogueDocumentParams) {
 	path, err := iface.ParseCataloguePath(p.Path)
 	if err != nil {
-		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "path is no document path of the catalogue (R-BAS-103).", errs.WithBadRequest(), errs.WithCause(err)))
+		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeValidation, "path is no document path of the catalogue (R-BAS-103).",
+			errs.WithFields(errs.InvalidValue("path", errs.ReasonPath, "is no document path of the catalogue")), errs.WithCause(err)))
 		return
 	}
 	rec, sw, ok := s.catalogueSwitches(w, r)
@@ -112,8 +117,9 @@ func (s *Server) BastionCatalogueDocuments(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if err := req.Validate(cataloguebounds.BatchMaxPaths); err != nil {
-		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "paths names 1 to "+strconv.Itoa(cataloguebounds.BatchMaxPaths)+
-			" document paths of the catalogue, none twice (R-BAS-103).", errs.WithBadRequest(), errs.WithCause(err)))
+		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeValidation, "paths names 1 to "+strconv.Itoa(cataloguebounds.BatchMaxPaths)+
+			" document paths of the catalogue, none twice (R-BAS-103).", errs.WithCause(err),
+			errs.WithFields(errs.Between("/paths", 1, cataloguebounds.BatchMaxPaths, errs.UnitEntries).Saying("names 1 to "+strconv.Itoa(cataloguebounds.BatchMaxPaths)+" document paths of the catalogue, none twice"))))
 		return
 	}
 	rec, sw, ok := s.catalogueSwitches(w, r)

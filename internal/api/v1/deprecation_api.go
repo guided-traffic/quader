@@ -100,7 +100,7 @@ func (s *Server) changeDeprecation(r *http.Request, key qname.Repo, pkg, version
 	}
 	dep := s.o.PackageState.capabilities(repo.Format).Deprecator
 	if dep == nil {
-		return nil, errs.E(errs.Conflict, errs.CodeNotApplicable, noDeprecation(repo.Format))
+		return nil, errs.E(errs.Unprocessable, errs.CodeNotApplicable, noDeprecation(repo.Format))
 	}
 	defer rq.Host.Begin(rq)()
 	held, _, err := dep.Deprecate(rq.Context(), rq, formats.DeprecationChange{Package: pkg, Version: version, Deprecation: d})
@@ -110,7 +110,7 @@ func (s *Server) changeDeprecation(r *http.Request, key qname.Repo, pkg, version
 // localPackageRequest is the shared start of an operation that changes the state of a package of a local repository (R-API-085): the
 // coarse check of the dispatcher (deploy on the repository, decided before the repository is looked up, so that a caller who may not
 // learns nothing of it), the repository and its class, and the request of the format for the repository and the caller, with the
-// format host as its Host. A remote and a virtual repository answer 409 not_applicable with remoteWhy and virtualWhy.
+// format host as its Host. A remote and a virtual repository answer 422 not_applicable with remoteWhy and virtualWhy.
 func (s *Server) localPackageRequest(r *http.Request, key qname.Repo, route, remoteWhy, virtualWhy string) (*formats.Request, repository.Repository, error) {
 	var host formats.Host
 	if s.o.PackageState.Host != nil {
@@ -140,9 +140,9 @@ func (s *Server) localPackageRequest(r *http.Request, key qname.Repo, route, rem
 	switch repo.Class {
 	case repository.Local:
 	case repository.Virtual:
-		return nil, repository.Repository{}, errs.E(errs.Conflict, errs.CodeNotApplicable, virtualWhy)
+		return nil, repository.Repository{}, errs.E(errs.Unprocessable, errs.CodeNotApplicable, virtualWhy)
 	default:
-		return nil, repository.Repository{}, errs.E(errs.Conflict, errs.CodeNotApplicable, remoteWhy)
+		return nil, repository.Repository{}, errs.E(errs.Unprocessable, errs.CodeNotApplicable, remoteWhy)
 	}
 	rq := &formats.Request{
 		Request: r.WithContext(ctx), Repo: &repo,

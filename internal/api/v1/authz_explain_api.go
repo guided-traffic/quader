@@ -46,12 +46,14 @@ func (s *Server) explainQuery(r *http.Request, in gen.PermissionExplainRequest) 
 	var eq authz.ExplainQuery
 	repo, err := qname.ParseRepo(in.Repository)
 	if err != nil {
-		return eq, errs.E(errs.Invalid, errs.CodeInvalid, "\"repository\" is not a repository name <projectKey>/<repoKey>.")
+		return eq, errs.E(errs.Invalid, errs.CodeValidation, "\"repository\" is not a repository name <projectKey>/<repoKey>.",
+			errs.WithFields(errs.InvalidValue("/repository", errs.ReasonPattern, "is not a repository name <projectKey>/<repoKey>")))
 	}
 	eq.Repository = repo
 	pkg, path := derefString(in.Package), derefString(in.Path)
 	if pkg != "" && path != "" {
-		return eq, errs.E(errs.Invalid, errs.CodeInvalid, "Name a package or a path, not both.")
+		return eq, errs.E(errs.Invalid, errs.CodeValidation, "Name a package or a path, not both.",
+			errs.WithFields(errs.InvalidValue("/path", errs.ReasonExactlyOne, "Name a package or a path, not both.")))
 	}
 	eq.Package, eq.Path, eq.Principal, eq.Endpoint = pkg, path, derefString(in.Principal), derefString(in.Endpoint)
 	if in.Token != nil {

@@ -54,7 +54,7 @@ func OpenStatuses() []string {
 func CheckTransition(from, to Status) error {
 	switch {
 	case !to.Valid():
-		return errs.E(errs.Invalid, errs.CodeValidation, fmt.Sprintf("%q is no finding status", string(to)))
+		return errs.RefusedField(errs.NotOneOf("/status", StatusConfirmed, StatusBlocked, StatusDismissed).Saying(fmt.Sprintf("%q is no finding status", string(to))))
 	case from == StatusResolved:
 		return errs.E(errs.Conflict, errs.CodeFindingResolved, "The finding is resolved; Quader resolves and re-detects findings, a person does not change one.")
 	case to == StatusResolved:

@@ -322,7 +322,7 @@ step 8, before the listener opens, and a failing load stops the start-up.
 |---|---|---|
 | remote | One transaction: insert the row (its time is `clock_timestamp()`, Q-REPO-101), count the covered metadata entries (scope `negative`: 0), `Notify(cache_invalidation, {k: add, …})`, record `repository.cache_invalidated` | the count |
 | virtual | `Notify(cache_invalidation, {k: virt, r: <virtual id>, p, s})` and the audit event; no row. The merged-metadata cache of the virtual engine consumes the change ([`ParsePayload`](../../internal/proxy/invalidation/payload.go)) | 0 |
-| local | Nothing is written | `400 not_applicable` |
+| local | Nothing is written | `422 not_applicable` |
 
 A prefix or scope that is invalid answers `422 validation_failed` with the pointer. A repository whose
 lifecycle is not `active` is `404 repository_not_found`. The audit record is part of the transaction: a
@@ -383,7 +383,7 @@ Both live in [cache_api.go](../../internal/api/v1/cache_api.go) and follow the s
 the request's holder (`edge.Access`) is the one the step took, and the handler asks it. The services
 arrive in `v1.Options.Cache` (`CacheServices`); a nil member answers 503. The entry list pages by
 `(path, variant)` with the cursor of R-API-010 and lists `kind=metadata` (default) or `kind=artifact`; it
-answers `400 not_applicable` for a repository that is not remote. It reads PostgreSQL: it is a
+answers `422 not_applicable` for a repository that is not remote. It reads PostgreSQL: it is a
 diagnostic, not a request path.
 
 ### Wiring

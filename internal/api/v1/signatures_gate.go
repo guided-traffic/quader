@@ -319,17 +319,17 @@ func previewAnchors(v string) ([]string, error) {
 	for _, ref := range strings.Split(v, ",") {
 		ref = strings.TrimSpace(ref)
 		if _, _, ok := gateset.ParseRef(ref); !ok {
-			return nil, badParam("anchors", "must be references <scope>/<key> separated by commas")
+			return nil, refusedParam(errs.InvalidValue("anchors", errs.ReasonPattern, "must be references <scope>/<key> separated by commas"))
 		}
 		for _, have := range out {
 			if have == ref {
-				return nil, badParam("anchors", "names "+ref+" twice")
+				return nil, refusedParam(errs.Duplicate("anchors", "names "+ref+" twice"))
 			}
 		}
 		out = append(out, ref)
 	}
 	if len(out) > gateset.MaxAnchors {
-		return nil, badParam("anchors", "must name at most "+strconv.Itoa(gateset.MaxAnchors)+" anchors")
+		return nil, refusedParam(errs.AtMost("anchors", gateset.MaxAnchors, errs.UnitEntries))
 	}
 	return out, nil
 }

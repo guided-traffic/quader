@@ -1,6 +1,11 @@
 package formats
 
-import "context"
+import (
+	"context"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
+)
 
 // Deprecation is a version's or a package's deprecation as its format records it (R-API-085): what the publisher said is no longer
 // to be used, and why. The screens show it the same way in every format that has one; the fields a format does not carry are empty.
@@ -68,4 +73,25 @@ type DeprecationChange struct {
 	Package     string
 	Version     string
 	Deprecation *Deprecation
+}
+
+// VersionAt is where a refusal points at the version of the change: the member of the document that sets one, the query parameter of
+// the clear, which has no document.
+func (c DeprecationChange) VersionAt() string {
+	if c.Deprecation == nil {
+		return "version"
+	}
+	return "/version"
+}
+
+// Uncarried lists an entry for each member of d the format's protocol does not carry: those of message, reasons and alternatePackage
+// that are named and that d sets.
+func (d *Deprecation) Uncarried(members ...string) []errs.FieldError {
+	var out []errs.FieldError
+	for _, m := range members {
+		if (m == "message" && strings.TrimSpace(d.Message) != "") || (m == "reasons" && len(d.Reasons) > 0) || (m == "alternatePackage" && d.Alternate != nil) {
+			out = append(out, errs.InvalidValue("/"+m, errs.ReasonNotForKind, "the format does not carry this member"))
+		}
+	}
+	return out
 }

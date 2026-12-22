@@ -184,7 +184,7 @@ func TestRepositoryListFilters(t *testing.T) {
 		for _, q := range []string{"name=" + fifty + ",web/one-more", "name=npm-public", "name=web/", "name=Web/NPM"} {
 			if _, err := names(q); err == nil {
 				t.Errorf("%.40s was accepted", q)
-			} else if e, ok := errs.As(err); !ok || e.Status() != 400 || e.Code != errs.CodeInvalid {
+			} else if e, ok := errs.As(err); !ok || e.Status() != 422 || e.Code != errs.CodeValidation {
 				t.Errorf("%.40s: %v", q, err)
 			}
 		}

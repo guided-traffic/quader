@@ -118,12 +118,12 @@ func TestR_STOR_027_TheDamagedBlobsList(t *testing.T) {
 		}
 	})
 
-	t.Run("R-STOR-027 the default scope is blobs, a malformed cursor or scope is 400, and a caller without settings:read gets 403", func(t *testing.T) {
+	t.Run("R-STOR-027 the default scope is blobs, a malformed cursor is 400, an unknown scope 422, and a caller without settings:read gets 403", func(t *testing.T) {
 		if code, _ := get("/api/v1/storage/damaged-blobs"); code != http.StatusOK || f.queries[len(f.queries)-1].Scope != scrub.ScopeBlobs {
 			t.Errorf("default scope: %d %+v", code, f.queries[len(f.queries)-1])
 		}
-		for _, p := range []string{"/api/v1/storage/damaged-blobs?cursor=bm9wZQ", "/api/v1/storage/damaged-blobs?scope=all"} {
-			if code, body := get(p); code != http.StatusBadRequest {
+		for p, want := range map[string]int{"/api/v1/storage/damaged-blobs?cursor=bm9wZQ": 400, "/api/v1/storage/damaged-blobs?scope=all": 422} {
+			if code, body := get(p); code != want {
 				t.Errorf("%s: %d %s", p, code, body)
 			}
 		}
@@ -149,7 +149,7 @@ func TestR_STOR_027_TheDamagedBlobsList(t *testing.T) {
 		if w := httpRecorder(h, http.MethodPost, "/api/v1/storage/damaged-blobs/"+damagedDigest(0x3c).Hex()+"/recheck"); w.Code != http.StatusNotFound {
 			t.Errorf("unknown blob: %d %s", w.Code, w.Body.String())
 		}
-		if w := httpRecorder(h, http.MethodPost, "/api/v1/storage/damaged-blobs/ABC/recheck"); w.Code != http.StatusBadRequest {
+		if w := httpRecorder(h, http.MethodPost, "/api/v1/storage/damaged-blobs/ABC/recheck"); w.Code != http.StatusUnprocessableEntity {
 			t.Errorf("malformed digest: %d %s", w.Code, w.Body.String())
 		}
 	})

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -116,7 +117,7 @@ func onceEach(vals url.Values, names ...string) (map[string]string, error) {
 	for _, n := range names {
 		v := vals[n]
 		if len(v) > 1 {
-			return nil, errs.E(errs.Invalid, errs.CodeInvalid, fmt.Sprintf("The query parameter %q is given once.", n))
+			return nil, edge.RepeatedParam(n)
 		}
 		if len(v) == 1 {
 			out[n] = v[0]
@@ -139,13 +140,13 @@ func auditFilter(p map[string]string) (audit.Filter, error) {
 			known = known || string(c) == f.Category
 		}
 		if !known {
-			return f, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"category\" has an unknown value: "+f.Category+".")
+			return f, refusedParam(errs.NotOneOf("category", audit.Categories()...))
 		}
 	}
 	switch f.Outcome {
 	case "", audit.Success, audit.Failure, audit.Denied, audit.Warning:
 	default:
-		return f, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"outcome\" must be success, failure, denied or warning.")
+		return f, refusedParam(errs.NotOneOf("outcome", audit.Success, audit.Failure, audit.Denied, audit.Warning))
 	}
 	if err := audit.CheckSearch(f); err != nil {
 		return f, err
@@ -283,7 +284,7 @@ func (s *Server) ExportAuditEvents(w http.ResponseWriter, r *http.Request, _ gen
 	format := "jsonl"
 	if err == nil && params["format"] != "" {
 		if format = params["format"]; format != "jsonl" && format != "csv" {
-			err = errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"format\" must be jsonl or csv.")
+			err = refusedParam(errs.NotOneOf("format", "jsonl", "csv"))
 		}
 	}
 	if err != nil {
@@ -309,7 +310,10 @@ func (s *Server) ExportAuditEvents(w http.ResponseWriter, r *http.Request, _ gen
 // exist answers 404 before audit.exported is written.
 func (s *Server) exportRow(w http.ResponseWriter, r *http.Request, store *audit.Store) {
 	names := []string{"row", "format"}
-	err := onlyParams(r.URL.Query(), names)
+	err := onlyParams(r.URL.Query(), append([]string{"row", "from", "to", "format"}, auditFilters()...))
+	if err == nil && onlyParams(r.URL.Query(), names) != nil {
+		err = refusedParam(errs.InvalidValue("row", errs.ReasonExactlyOne, "names one row's events; give it, or a range and filters"))
+	}
 	var params map[string]string
 	if err == nil {
 		params, err = onceEach(r.URL.Query(), names...)
@@ -317,7 +321,7 @@ func (s *Server) exportRow(w http.ResponseWriter, r *http.Request, store *audit.
 	format := "jsonl"
 	if err == nil && params["format"] != "" {
 		if format = params["format"]; format != "jsonl" && format != "csv" {
-			err = errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"format\" must be jsonl or csv.")
+			err = refusedParam(errs.NotOneOf("format", "jsonl", "csv"))
 		}
 	}
 	row := strings.ToLower(params["row"])
@@ -392,7 +396,7 @@ func onlyParams(vals url.Values, allowed []string) error {
 	sort.Strings(names)
 	for _, k := range names {
 		if !slices.Contains(allowed, k) {
-			return errs.E(errs.Invalid, errs.CodeInvalid, fmt.Sprintf("The query parameter %q is not known to this endpoint.", k))
+			return unreadParam(k, errs.ReasonUnknownMember, "is not known to this endpoint")
 		}
 	}
 	return nil

@@ -41,30 +41,31 @@ func (*Format) DeprecatedVersions(ctx context.Context, ports formats.DataPorts, 
 // the package to use instead, a Composer name other than the package itself, with no range. It returns the mark to hold, nil to clear.
 func abandonment(name string, c formats.DeprecationChange, by string) (*rows.Abandoned, error) {
 	if c.Version != "" {
-		return nil, errs.E(errs.Unprocessable, errs.CodeValidation,
-			"Composer abandons a whole package, every version of it; name no version.")
+		return nil, errs.RefusedField(errs.InvalidValue(c.VersionAt(), errs.ReasonNotForKind,
+			"Composer abandons a whole package, every version of it; name no version."))
 	}
 	d := c.Deprecation
 	if d == nil {
 		return nil, nil
 	}
-	if strings.TrimSpace(d.Message) != "" || len(d.Reasons) > 0 {
+	if f := d.Uncarried("message", "reasons"); len(f) > 0 {
 		return nil, errs.E(errs.Unprocessable, errs.CodeValidation,
-			"Composer's metadata carries whether a package is abandoned and the package to use instead, no message and no reasons.")
+			"Composer's metadata carries whether a package is abandoned and the package to use instead, no message and no reasons.", errs.WithFields(f...))
 	}
 	a := &rows.Abandoned{By: by}
 	if alt := d.Alternate; alt != nil {
 		if strings.TrimSpace(alt.Range) != "" {
-			return nil, errs.E(errs.Unprocessable, errs.CodeValidation,
-				"Composer names the package to use instead without its versions; leave the range empty.")
+			return nil, errs.RefusedField(errs.InvalidValue("/alternatePackage/range", errs.ReasonNotForKind,
+				"Composer names the package to use instead without its versions; leave the range empty."))
 		}
 		a.Replacement = lowerASCII(strings.TrimSpace(alt.Package))
 		switch {
 		case names.Valid(a.Replacement) != nil:
-			return nil, errs.E(errs.Unprocessable, errs.CodeValidation,
-				"The package to use instead is no Composer package name (<vendor>/<package>): "+alt.Package+".")
+			return nil, errs.RefusedField(errs.InvalidValue("/alternatePackage/name", errs.ReasonPackageName,
+				"The package to use instead is no Composer package name (<vendor>/<package>): "+alt.Package+"."))
 		case a.Replacement == name:
-			return nil, errs.E(errs.Unprocessable, errs.CodeValidation, "A package cannot name itself as the package to use instead.")
+			return nil, errs.RefusedField(errs.InvalidValue("/alternatePackage/name", errs.ReasonItself,
+				"A package cannot name itself as the package to use instead."))
 		}
 	}
 	return a, nil

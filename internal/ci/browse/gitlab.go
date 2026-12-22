@@ -61,7 +61,7 @@ func (gitlab) Repositories(ctx context.Context, c Call, tenant string, q Query) 
 	case kind == "user" && ref != "" && !strings.ContainsAny(ref, "/ ") && ref != "." && ref != "..":
 		path = "/users/" + url.PathEscape(ref) + "/projects"
 	default:
-		return Page[Repository]{}, ErrBadQuery
+		return Page[Repository]{}, BadQuery{ParamTenant}
 	}
 	if err := q.check(); err != nil {
 		return Page[Repository]{}, err
@@ -91,7 +91,7 @@ func (gitlab) Repositories(ctx context.Context, c Call, tenant string, q Query) 
 
 func (gitlab) Branches(ctx context.Context, c Call, repository string, q Query) (Page[Branch], error) {
 	if !isNumber(repository) {
-		return Page[Branch]{}, ErrBadQuery
+		return Page[Branch]{}, BadQuery{ParamRepository}
 	}
 	if err := q.check(); err != nil {
 		return Page[Branch]{}, err
@@ -117,7 +117,7 @@ func (gitlab) Branches(ctx context.Context, c Call, repository string, q Query) 
 
 func (gitlab) Environments(ctx context.Context, c Call, repository string, q Query) (Page[Environment], error) {
 	if !isNumber(repository) {
-		return Page[Environment]{}, ErrBadQuery
+		return Page[Environment]{}, BadQuery{ParamRepository}
 	}
 	if err := q.check(); err != nil {
 		return Page[Environment]{}, err

@@ -661,17 +661,17 @@ func repositoryListSpec(instanceWide bool) ListSpec {
 const maxListNames = 50
 
 // repositoryNames reads the filter `name` of the list: qualified names, repeated or comma-separated, at most maxListNames. A
-// malformed name answers 400 malformed_request, as does a longer list.
+// malformed name and a longer list are refused at name.
 func repositoryNames(lq ListQuery) ([]qname.Repo, error) {
 	texts := splitValues(lq.Filter["name"])
 	if len(texts) > maxListNames {
-		return nil, badParam("name", "names more than "+strconv.Itoa(maxListNames)+" repositories")
+		return nil, refusedParam(errs.AtMost("name", maxListNames, errs.UnitEntries))
 	}
 	out := make([]qname.Repo, 0, len(texts))
 	for _, t := range texts {
 		n, err := qname.ParseRepo(t)
 		if err != nil {
-			return nil, badParam("name", "has the value "+strconv.Quote(t)+", which is no name <project>/<key>")
+			return nil, refusedParam(errs.InvalidValue("name", errs.ReasonPattern, "has the value "+strconv.Quote(t)+", which is no name <project>/<key>"))
 		}
 		out = append(out, n)
 	}
@@ -691,9 +691,13 @@ func splitValues(vals []string) []string {
 	return out
 }
 
-func badParam(name, why string) error {
-	return errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter "+`"`+name+`"`+" "+why+".")
+// unreadParam is the 400 malformed_request of a query parameter that cannot be read ([edge.UnreadParam]).
+func unreadParam(name string, reason errs.Reason, why string) error {
+	return edge.UnreadParam(name, reason, why)
 }
+
+// refusedParam is the 422 validation_failed of a query parameter whose value was read and is refused ([edge.RefusedParam]).
+func refusedParam(f errs.FieldError) error { return edge.RefusedParam(f) }
 
 // ListRepositories implements GET /api/v1/repositories (R-REPO-012): every repository of the installation the
 // caller may see, ordered by project key and key, with the project of each.
@@ -929,23 +933,23 @@ func repositoryFilter(lq ListQuery) (repository.ListFilter, string, error) {
 	}
 	for _, l := range f.Visibility {
 		if _, ok := authz.ParseLevel(l); !ok {
-			return f, "", badParam("visibility", "has the unknown value "+l)
+			return f, "", refusedParam(errs.NotOneOf("visibility", "private", "internal", "public"))
 		}
 	}
 	for _, c := range f.Classes {
 		if c != "local" && c != "remote" && c != "virtual" {
-			return f, "", badParam("class", "has the unknown value "+c)
+			return f, "", refusedParam(errs.NotOneOf("class", "local", "remote", "virtual"))
 		}
 	}
 	if f.State != "" && f.State != "inactive" {
-		return f, "", badParam("state", "must be inactive")
+		return f, "", refusedParam(errs.NotOneOf("state", "inactive"))
 	}
 	view := lq.First("view")
 	if view == "" {
 		view = "summary"
 	}
 	if view != "summary" && view != "full" {
-		return f, "", badParam("view", "must be summary or full")
+		return f, "", refusedParam(errs.NotOneOf("view", "summary", "full"))
 	}
 	return f, view, nil
 }

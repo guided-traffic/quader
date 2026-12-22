@@ -123,7 +123,7 @@ func levelRoots(l discover.LevelRef) ([]string, error) {
 	}
 	s, ok := (remoteAdapter{}).IndexLevel(l.Path)
 	if !ok {
-		return nil, errs.E(errs.Invalid, errs.CodeValidation, "A level of an RPM remote is a root of its tree, the folder that holds a repodata/.")
+		return nil, errs.RefusedField(errs.InvalidValue("level", errs.ReasonUnknown, "A level of an RPM remote is a root of its tree, the folder that holds a repodata/."))
 	}
 	root, _ := rootOfSubject(s)
 	return []string{root}, nil

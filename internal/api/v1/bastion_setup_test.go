@@ -177,7 +177,7 @@ func TestR_BAS_135_ClientSetupTakesTheAddressOfADeployment(t *testing.T) {
 			t.Errorf("%s: %d %s", addr, w.Code, w.Body.String())
 		}
 	}
-	if w := get(h, "/api/v1/projects/it/repositories/npm-all/client-setup?client=npm&address=https://pkgs-us.example.com"); w.Code != 400 {
+	if w := get(h, "/api/v1/projects/it/repositories/npm-all/client-setup?client=npm&address=https://pkgs-us.example.com"); w.Code != 422 {
 		t.Errorf("address without bastion: %d %s", w.Code, w.Body.String())
 	}
 }

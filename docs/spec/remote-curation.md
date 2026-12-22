@@ -430,7 +430,7 @@ it bounds every counter at zero from below and every bulk's bounds at one.
   | Method and path | What | Answers |
   |---|---|---|
   | `GET delivery-rules?kind=&effect=&q=&cursor=` | the rules, newest first, `q` a substring of the subject | `200`, cursor paging (R-API-010) |
-  | `POST delivery-rules` | `{"kind", "pattern" \| "name" [, "version"], "effect", "note"}`, a package's allow with `fromVersion`, `toVersion`, `toInclusive` (R-CUR-026); creates or replaces the subject's rule, its range with it | `201` (created), `200` (replaced) with the rule and `"revision"`; `422` as above; `400 not_applicable` for a local or virtual repository |
+  | `POST delivery-rules` | `{"kind", "pattern" \| "name" [, "version"], "effect", "note"}`, a package's allow with `fromVersion`, `toVersion`, `toInclusive` (R-CUR-026); creates or replaces the subject's rule, its range with it | `201` (created), `200` (replaced) with the rule and `"revision"`; `422` as above; `422 not_applicable` for a local or virtual repository |
   | `DELETE delivery-rules/{ruleId}` | removes the rule | `204` |
   | `POST delivery-rules/check` | `{"name" [, "version"]}`: the decision of R-CUR-001 and the rule that made it (`"decidedBy": {"kind", "subject", "effect" [, "range"]} \| {"mode"}`) | `200` |
   | `POST delivery-rules/switch` | a package's or a version's switch: writes or removes the subject's rule by what it inherits (R-CUR-024) | `200` |
@@ -868,7 +868,7 @@ Acceptance criteria:
 Priority: **P1** · Covers: ART-044
 
 Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curation`), every operation `GET`, a signed-in caller with
-`read` (R-CUR-005); a local or virtual repository answers `400 not_applicable`:
+`read` (R-CUR-005); a local or virtual repository answers `422 not_applicable`:
 
 | Path | Answer |
 |---|---|
@@ -2157,7 +2157,7 @@ the download; a switch on every version; the row's menu dissolved.
 
   | Method and path | Body | Answer |
   |---|---|---|
-  | `POST delivery-rules/switch` | `{"name", "version"?, "delivered": bool, "resetVersions"?: bool (a package only), "note"?}` | `200` `{"decision", "rule": <the subject's rule after the write> \| null, "removed": [<rule>], "revision"}`; `422` as a rule's write, and `422 validation_failed` for `resetVersions` with a version; `409 managed_by_product`; `400 not_applicable` |
+  | `POST delivery-rules/switch` | `{"name", "version"?, "delivered": bool, "resetVersions"?: bool (a package only), "note"?}` | `200` `{"decision", "rule": <the subject's rule after the write> \| null, "removed": [<rule>], "revision"}`; `422` as a rule's write, and `422 validation_failed` for `resetVersions` with a version; `409 managed_by_product`; `422 not_applicable` |
 
   `decision` is a version's decision, or a package's package level. Writes take `Idempotency-Key` (R-API-014). The catalogue's answers
   (R-CUR-009) carry, to whoever may set rules, for a version `inherited` (the decision without the version's own rule), for a package

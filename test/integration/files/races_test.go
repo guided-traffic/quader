@@ -158,9 +158,10 @@ func TestR_STOR_018_ADeleteJobRemovesOnlyWhatWasAuthorized(t *testing.T) {
 	}
 }
 
-// TestR_STOR_018_DeletingInAVirtualRepositoryIsRefused answers 405 as a deploy
-// does (R-STOR-018, R-STOR-007). The generic format has no virtual class, so the
-// service reads the repository as one.
+// TestR_STOR_018_DeletingInAVirtualRepositoryIsRefused: a delete answers 405 where
+// the method is the operation, as a deploy does, and 422 not_applicable through the
+// items API (R-STOR-018, R-STOR-007, R-API-009). The stored repository is local, so
+// the service reads it as a virtual one.
 func TestR_STOR_018_DeletingInAVirtualRepositoryIsRefused(t *testing.T) {
 	e := newEnv(t)
 	e.breakGlass()
@@ -168,10 +169,14 @@ func TestR_STOR_018_DeletingInAVirtualRepositoryIsRefused(t *testing.T) {
 	r.createRepository("generic-v", nil)
 	svc := r.filesOn(r.blobs, fixedConfig{Reader: r.reader, class: repository.Virtual})
 	caller := r.caller(authz.Subject{Kind: principal.KindBreakGlass, ID: uuidV4(), Name: "admin"}, "generic-v")
-	_, err := svc.Delete(context.Background(), caller, files.DeleteRequest{Repo: qr("generic-v"), Path: "x/y.bin"})
-	ee, ok := errs.As(err)
-	if !ok || ee.Kind != errs.MethodNotAllowed {
-		t.Fatalf("err = %v, want 405", err)
+	for byMethod, want := range map[bool]struct {
+		status int
+		code   string
+	}{true: {405, errs.CodeMethodNotAllowed}, false: {422, errs.CodeNotApplicable}} {
+		_, err := svc.Delete(context.Background(), caller, files.DeleteRequest{Repo: qr("generic-v"), Path: "x/y.bin", ByMethod: byMethod})
+		if ee, ok := errs.As(err); !ok || ee.Status() != want.status || ee.Code != want.code {
+			t.Errorf("by method %t: err = %v, want %d %s", byMethod, err, want.status, want.code)
+		}
 	}
 }
 

@@ -45,7 +45,7 @@ func (remoteAdapter) IndexLevel(path []string) (string, bool) {
 func (a remoteAdapter) ReadIndex(ctx context.Context, u discover.Upstream, subject string) (files, parsed int, bytes int64, err error) {
 	dir, ok := a.IndexLevel([]string{subject})
 	if !ok || dir != subject {
-		return 0, 0, 0, errs.E(errs.Invalid, errs.CodeValidation, "The index of "+subject+" is no directory an apk remote reads.")
+		return 0, 0, 0, errs.RefusedField(errs.InvalidValue("/name", errs.ReasonUnknown, "The index of "+subject+" is no directory an apk remote reads."))
 	}
 	st, repoID, err := a.passPort(u)
 	if err != nil {

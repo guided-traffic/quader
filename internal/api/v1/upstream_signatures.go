@@ -43,7 +43,7 @@ func (s *Server) upstreamSignatures(ctx context.Context, projectKey, repoKey str
 	}
 	svc := s.o.UpstreamSignatures[repo.Format]
 	if svc == nil || repo.Class != repository.Remote {
-		return gen.UpstreamSignatures{}, errs.E(errs.Invalid, errs.CodeNotApplicable,
+		return gen.UpstreamSignatures{}, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 			"The upstream signatures are read from a remote repository of a format whose remotes store them.")
 	}
 	repoID, err := parseRepositoryID(repo.ID)

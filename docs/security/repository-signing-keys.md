@@ -54,7 +54,7 @@ The permissions are declared in [api/openapi.yaml](../../api/openapi.yaml) and e
 the project is refused with 403 on every change (integration test `TestR_API_089_ReadAndManagePermissions`). Only a local or virtual
 repository of a format that declares keys has them, and a remote one where the format declares `remotes` (no format before Hex, Q-HEX-4):
 such a remote signs what it stored after its format's checks of the upstream, so its key vouches for those checks, not for the upstream's
-signature. Any other repository answers 400 `not_applicable`. The primary key cannot be retired
+signature. Any other repository answers 422 `not_applicable`. The primary key cannot be retired
 directly (409 `signing_key_state`), so a manager cannot leave a repository without a signing key by one call; the only road to that state is the replay
 of a restore (below).
 

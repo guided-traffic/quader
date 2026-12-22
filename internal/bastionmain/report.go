@@ -53,7 +53,7 @@ func boundedUsage(u iface.UsageReport) error {
 	check := func(at string, cs ...count) error {
 		for _, c := range cs {
 			if c.v > c.limit {
-				return errs.E(errs.Invalid, errs.CodeInvalid, "The batch's usage counts more than one bucket of a Bastion can hold.",
+				return errs.E(errs.Invalid, errs.CodeValidation, "The batch's usage counts more than one bucket of a Bastion can hold.",
 					errs.WithFields(errs.AtMost(at+c.member, c.limit, unitOf(c.member))))
 			}
 		}

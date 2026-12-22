@@ -41,7 +41,7 @@ func (s *Server) GetStorageConnection(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	if !damagedConnectionPattern.MatchString(id) {
-		httpserver.Problem(w, r, malformed("/id", errs.ReasonSyntax, "The id is the id of a connection.", nil))
+		httpserver.Problem(w, r, refusedParam(errs.InvalidValue("id", errs.ReasonSyntax, "is the id of a connection")))
 		return
 	}
 	views, err := s.o.Storage.Connections(r.Context())

@@ -37,7 +37,7 @@ func (s *Server) effectiveQuery(r *http.Request, p gen.GetAuthzEffectiveParams) 
 	var eq authz.EffectiveQuery
 	repo, err := qname.ParseRepo(p.Repository)
 	if err != nil {
-		return eq, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"repository\" is not a repository name <projectKey>/<repoKey>.")
+		return eq, refusedParam(errs.InvalidValue("repository", errs.ReasonPattern, "is not a repository name <projectKey>/<repoKey>"))
 	}
 	eq.Repository = repo
 	given := 0
@@ -47,7 +47,8 @@ func (s *Server) effectiveQuery(r *http.Request, p gen.GetAuthzEffectiveParams) 
 		}
 	}
 	if given > 1 {
-		return eq, errs.E(errs.Invalid, errs.CodeInvalid, "Give at most one of the query parameters \"package\", \"path\" and \"namespace\".")
+		return eq, errs.E(errs.Invalid, errs.CodeValidation, "Give at most one of the query parameters \"package\", \"path\" and \"namespace\".",
+			errs.WithFields(errs.InvalidValue("package", errs.ReasonExactlyOne, "excludes path and namespace")))
 	}
 	switch {
 	case p.Namespace != nil && *p.Namespace != "":

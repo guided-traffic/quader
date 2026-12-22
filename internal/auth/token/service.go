@@ -250,7 +250,8 @@ func (s *Service) PATMaxTTL(ctx context.Context) (time.Duration, error) {
 // [Service.CreateTechnicalTx] and [Service.NewSecretTx] issue (R-AUTH-045).
 func notTechnical(r CreateRequest) error {
 	if r.Type == TypeSAT {
-		return errs.E(errs.Invalid, errs.CodeValidation, "A service-account token is a secret of a technical token: create the technical token, or a new secret of it (R-AUTH-045).")
+		return errs.RefusedField(errs.InvalidValue("/type", errs.ReasonNotForKind,
+			"A service-account token is a secret of a technical token: create the technical token, or a new secret of it (R-AUTH-045)."))
 	}
 	return nil
 }
@@ -284,7 +285,8 @@ func checkDescription(r CreateRequest) error {
 // writes nothing.
 func (s *Service) prepareCreate(ctx context.Context, r CreateRequest) (insertSpec, error) {
 	if r.Type != TypePAT && r.Type != TypeSAT && r.Type != TypeOLK {
-		return insertSpec{}, errs.E(errs.Invalid, errs.CodeValidation, "Only personal and service-account tokens and Ollama keys are created here.")
+		return insertSpec{}, errs.RefusedField(errs.InvalidValue("/type", errs.ReasonNotForKind,
+			"Only personal and service-account tokens and Ollama keys are created here."))
 	}
 	if (r.Type == TypeOLK) != (r.Key != nil) {
 		return insertSpec{}, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithOp("token.prepareCreate: an Ollama key needs its public key, and only it"))
@@ -733,7 +735,8 @@ func lockOwner(ctx context.Context, qs *q.Queries, ownerID string, t Type) (Owne
 	case p.IsBreakGlass:
 		return Owner{}, principal.ErrBreakGlass
 	case principal.Kind(p.Kind) != want:
-		return Owner{}, errs.E(errs.Invalid, errs.CodeValidation, "A token of this type cannot belong to this principal.")
+		return Owner{}, errs.RefusedField(errs.InvalidValue("/principal", errs.ReasonNotForKind,
+			"A token of this type cannot belong to this principal."))
 	case p.Status != string(principal.StatusActive):
 		return Owner{}, forbidden(errs.CodeForbidden, "The principal is disabled.")
 	}

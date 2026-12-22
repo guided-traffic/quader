@@ -227,7 +227,7 @@ func TestJobAccessAndPaging(t *testing.T) {
 		if items := sweep.JSON(t)["items"].([]any); len(items) != 1 || items[0].(map[string]any)["triggeredBy"] != nil {
 			t.Fatalf("%s", sweep.Body)
 		}
-		if bad := send(t, c, "GET", "/api/v1/system/jobs?state=weird", nil, reader...); bad.Status != 400 || bad.Code(t) != "malformed_request" {
+		if bad := send(t, c, "GET", "/api/v1/system/jobs?state=weird", nil, reader...); bad.Status != 422 || bad.Code(t) != "validation_failed" {
 			t.Fatalf("%d %s", bad.Status, bad.Body)
 		}
 		if bad := send(t, c, "GET", "/api/v1/system/jobs?fromat=x", nil, reader...); bad.Status != 400 {

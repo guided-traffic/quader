@@ -614,7 +614,7 @@ into the statements of R-API-029 (`CompileRows`; `readable_packages` and `row_re
 - **Go-decided forms.** Where the decision point cannot state the decision exactly (an exposure rule with a version range or without
   pre-releases, a CI token, a system, certificate or link subject, a repository's include or exclude patterns over the path, a path pattern of
   a format without rules for its documents' paths), the service lists the versions of those repositories (at most 200 000) and asks
-  `MayRead` about each: the time grows with the versions, hidden ones included, and the answer is `400` above the bound. Live for an endpoint
+  `MayRead` about each: the time grows with the versions, hidden ones included, and the answer is `422` above the bound. Live for an endpoint
   with such exposure rules and for CI tokens.
 - **A filter with version globs.** An exposure rule's version include or exclude globs make the filter decide each version with
   `row_readable`, about 15 µs a version: the time of a list grows with the repository's versions at that rate. Live for an endpoint whose
@@ -656,7 +656,7 @@ include or exclude patterns over the name (Q-NUGET-77), applies the compiled rea
 spends no budget; measured on 200,000 versions it takes less time than a whole reader's search (H-299's table). The scan is one statement
 in one transaction that tests the terms on every listed visible version the caller may read (Q-NUGET-74) and hands its rows over in
 batches of 500 (`Store.SearchScan`); the transaction holds a connection for the whole scan and nothing caches it, as for a whole reader.
-The bound of 200,000 packages with `400` stays where Go decides rows the statement did not: the delivery rules of a remote (R-CUR-003)
+The bound of 200,000 packages with `422` stays where Go decides rows the statement did not: the delivery rules of a remote (R-CUR-003)
 and the forms of H-299 that stay in Go. Through a virtual repository at most four members are asked at once
 ([search_virtual.go](../../internal/formats/nuget/search_virtual.go), Q-NUGET-76), so a request holds at most four database connections,
 and the scans in which Go decides rows share one budget of 200,000 packages.

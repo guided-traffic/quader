@@ -156,7 +156,7 @@ func TestR_REPO_056_RunWritesOnlyTheRequestColumns(t *testing.T) {
 }
 
 // TestR_REPO_056_RunRefusals: a remote in mode pullThrough answers 409 mirror_off, a paused one 409 mirror_paused, a local and
-// a virtual repository 400 not_applicable, an unknown one 404; none of them enqueues a job, records a request or writes an
+// a virtual repository 422 not_applicable, an unknown one 404; none of them enqueues a job, records a request or writes an
 // event.
 func TestR_REPO_056_RunRefusals(t *testing.T) {
 	e := newEnv(t)
@@ -167,8 +167,8 @@ func TestR_REPO_056_RunRefusals(t *testing.T) {
 	}{
 		{"npm-pull", http.StatusConflict, "mirror_off"},
 		{"npm-paused", http.StatusConflict, "mirror_paused"},
-		{"npm-local", http.StatusBadRequest, "not_applicable"},
-		{"npm-all", http.StatusBadRequest, "not_applicable"},
+		{"npm-local", http.StatusUnprocessableEntity, "not_applicable"},
+		{"npm-all", http.StatusUnprocessableEntity, "not_applicable"},
 		{"no-such-repo", http.StatusNotFound, "repository_not_found"},
 	} {
 		a := e.do("rita", "POST", runPath(c.key), nil)

@@ -86,7 +86,7 @@ func (m *Manager) CreateRepositoryServiceAccountTx(ctx context.Context, tx meta.
 		return ServiceAccount{}, errs.E(errs.Conflict, errs.CodeManagedByProduct, "A repository of the project upstream has no service accounts (R-AUTHZ-041).")
 	}
 	if !ValidServiceAccountName(in.Name) {
-		return ServiceAccount{}, errs.E(errs.Invalid, errs.CodeValidation, "The service-account name does not match ^[a-z0-9][a-z0-9-]{1,62}$.")
+		return ServiceAccount{}, errs.RefusedField(errs.InvalidValue("/name", errs.ReasonSyntax, "The service-account name does not match ^[a-z0-9][a-z0-9-]{1,62}$."))
 	}
 	if in.Admin {
 		return ServiceAccount{}, errs.E(errs.Unprocessable, errs.CodeRoleNotAllowed, "A service account of a repository holds no system role.")

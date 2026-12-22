@@ -42,7 +42,7 @@ func TestR_RPM_025_R_RPM_026_TheSetupsFoldersAndAVersionsFacts(t *testing.T) {
 		if ans.Root != "el10/aarch64" || !slices.Contains(ans.Roots, "el10/x86_64") || !slices.Contains(ans.Roots, "el10/aarch64") {
 			t.Fatalf("root %q, roots %v", ans.Root, ans.Roots)
 		}
-		if a := e.st.Do(e.r, http.MethodGet, setup+"&root="+url.QueryEscape("el10/../x"), e.tokC, nil); a.Status != http.StatusBadRequest {
+		if a := e.st.Do(e.r, http.MethodGet, setup+"&root="+url.QueryEscape("el10/../x"), e.tokC, nil); a.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("a folder outside the grammar: %d %s", a.Status, a.Body)
 		}
 	})

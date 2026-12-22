@@ -90,10 +90,10 @@ func TestR_REPO_080_OnlyLocalAndVirtualRepositoriesHaveKeys(t *testing.T) {
 	}
 	for _, repo := range []string{"apt-remote", "npm-local"} {
 		a := e.call("admin", "GET", keysPath(repo), nil)
-		if a.Status != 400 || a.Code(t) != "not_applicable" {
+		if a.Status != 422 || a.Code(t) != "not_applicable" {
 			t.Errorf("%s: %d %s", repo, a.Status, a.Body)
 		}
-		if a := e.call("admin", "POST", keysPath(repo), map[string]any{"generate": true}); a.Status != 400 {
+		if a := e.call("admin", "POST", keysPath(repo), map[string]any{"generate": true}); a.Status != 422 {
 			t.Errorf("%s create: %d %s", repo, a.Status, a.Body)
 		}
 	}
@@ -148,7 +148,7 @@ func TestR_API_089_ImportRules(t *testing.T) {
 	if a := e.call("admin", "POST", keysPath("apt-import"), map[string]any{"privateKey": secret(t, craft{passphrase: "hunter2"}), "passphrase": "wrong"}); a.Status != 422 {
 		t.Errorf("a wrong passphrase: %d %s", a.Status, a.Body)
 	}
-	if a := e.call("admin", "POST", keysPath("apt-import"), map[string]any{}); a.Status != 400 {
+	if a := e.call("admin", "POST", keysPath("apt-import"), map[string]any{}); a.Status != 422 {
 		t.Errorf("neither: %d", a.Status)
 	}
 

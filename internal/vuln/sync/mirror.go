@@ -57,7 +57,7 @@ func (m RepositoryMirror) Stat(ctx context.Context, key, path string) (*MirrorIt
 		itemStore = m.Items()
 	}
 	if repos == nil || itemStore == nil {
-		return nil, errs.E(errs.Unavailable, errs.CodeInternal, "the item store of this replica is not wired yet")
+		return nil, errs.E(errs.Unavailable, errs.CodeUnavailable, "the item store of this replica is not wired yet")
 	}
 	name, perr := qname.ParseRepo(key)
 	if perr != nil {

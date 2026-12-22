@@ -61,7 +61,7 @@ func (forgejo) Tenants(ctx context.Context, c Call, q Query) (Page[Tenant], erro
 
 func (forgejo) Repositories(ctx context.Context, c Call, tenant string, q Query) (Page[Repository], error) {
 	if !isNumber(tenant) {
-		return Page[Repository]{}, ErrBadQuery
+		return Page[Repository]{}, BadQuery{ParamTenant}
 	}
 	if err := q.check(); err != nil {
 		return Page[Repository]{}, err

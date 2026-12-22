@@ -51,10 +51,10 @@ func TestR_VULN_020_List(t *testing.T) {
 		}
 	})
 
-	t.Run("R-VULN-020 an unknown filter, sort or value answers 400", func(t *testing.T) {
+	t.Run("R-VULN-020 an unknown filter and a value of another type answer 400, an unknown sort or value 422", func(t *testing.T) {
 		e := e.at(t)
-		for _, query := range []string{"?nope=1", "?sort=colour", "?severity=urgent", "?status=gone", "?blocked=maybe", "?detectedFrom=yesterday"} {
-			if a := e.get(e.r, "/api/v1/vulnerabilities/findings"+query, e.tokRita); a.Status != 400 {
+		for query, want := range map[string]int{"?nope=1": 400, "?sort=colour": 422, "?severity=urgent": 422, "?status=gone": 422, "?blocked=maybe": 400, "?detectedFrom=yesterday": 400} {
+			if a := e.get(e.r, "/api/v1/vulnerabilities/findings"+query, e.tokRita); a.Status != want {
 				t.Errorf("%s: %d %s", query, a.Status, a.Body)
 			}
 		}

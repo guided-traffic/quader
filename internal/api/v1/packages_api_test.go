@@ -304,7 +304,7 @@ func TestR_API_030_ClientSetupRefusesWhatItCannotAnswer(t *testing.T) {
 		"client=docker&scope=acme": "oci-local",
 	} {
 		w := get(h, "/api/v1/projects/it/repositories/"+repo+"/client-setup?"+q)
-		if w.Code != 400 {
+		if w.Code != 422 {
 			t.Errorf("%s: %d %s", q, w.Code, w.Body.String())
 		}
 		if strings.Contains(q, "scope=acme") && !strings.Contains(w.Body.String(), `parameter \"scope\" is not offered`) {

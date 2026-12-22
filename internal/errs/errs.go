@@ -173,6 +173,16 @@ func E(kind Kind, code, detail string, opts ...Option) *Error {
 	return e
 }
 
+// RefusedField is the refusal of one value a request can be read with (Q-ARCH-1518): 422 validation_failed with the entry f, whose detail is
+// the sentence of the answer.
+func RefusedField(f FieldError, opts ...Option) *Error {
+	e := E(Unprocessable, CodeValidation, f.Detail, WithFields(f))
+	for _, o := range opts {
+		o(e)
+	}
+	return e
+}
+
 // WithCause records the underlying error for logs.
 func WithCause(err error) Option { return func(e *Error) { e.Err = err } }
 

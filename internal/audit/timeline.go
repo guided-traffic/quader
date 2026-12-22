@@ -111,7 +111,7 @@ func (s *Store) Timeline(ctx context.Context, f Filter) (Timeline, error) {
 }
 
 // CheckSearch checks the filter's token and address before a read starts, so that an export refuses a malformed one before its first
-// byte (R-OPS-017): a 400 naming the parameter.
+// byte (R-OPS-017): the refusal names the parameter.
 func CheckSearch(f Filter) error {
 	_, _, err := tokenAndAddress(f)
 	return err
@@ -119,18 +119,20 @@ func CheckSearch(f Filter) error {
 
 // tokenAndAddress checks the filter's token and address and returns them as statement arguments: the token's ID in lower case (the
 // nil UUID for none) and the address as a network, an address alone as a network of its full length ("" for none). A token that is no
-// UUID and an address that is neither an address nor a network in CIDR notation are 400 naming their parameter.
+// UUID cannot be read (400), an address that is neither an address nor a network in CIDR notation is refused (422); both name their parameter.
 func tokenAndAddress(f Filter) (token, address string, err error) {
 	token = nilUUID
 	if f.Token != "" {
 		if token = uuidOrEmpty(f.Token); token == "" {
-			return "", "", fieldError(errs.InvalidValue("token", errs.ReasonUUID, "must be a token's ID, a UUID"))
+			f := errs.InvalidValue("token", errs.ReasonUUID, "must be a token's ID, a UUID")
+			return "", "", errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"token\" "+f.Detail+".", errs.WithBadRequest(), errs.WithFields(f))
 		}
 	}
 	if f.Address != "" {
 		net, ok := ParseAddress(f.Address)
 		if !ok {
-			return "", "", fieldError(errs.InvalidValue("address", errs.ReasonNetwork, "must be an IPv4 or IPv6 address or a network in CIDR notation, such as 10.40.0.0/24"))
+			f := errs.InvalidValue("address", errs.ReasonNetwork, "must be an IPv4 or IPv6 address or a network in CIDR notation, such as 10.40.0.0/24")
+			return "", "", errs.E(errs.Invalid, errs.CodeValidation, "The query parameter \"address\" "+f.Detail+".", errs.WithFields(f))
 		}
 		address = net.String()
 	}
@@ -158,10 +160,4 @@ func ParseAddress(v string) (netip.Prefix, bool) {
 	}
 	a = a.Unmap()
 	return netip.PrefixFrom(a, a.BitLen()), true
-}
-
-// fieldError is the 400 of one query parameter, the parameter its pointer.
-func fieldError(f errs.FieldError) error {
-	return errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \""+f.Pointer+"\" "+f.Detail+".", errs.WithBadRequest(),
-		errs.WithFields(f))
 }

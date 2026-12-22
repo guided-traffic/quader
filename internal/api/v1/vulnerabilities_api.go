@@ -18,6 +18,7 @@ import (
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -120,7 +121,7 @@ func triBool(lq ListQuery, name string) (*bool, error) {
 	}
 	b, err := strconv.ParseBool(raw)
 	if err != nil || (raw != "true" && raw != "false") {
-		return nil, badParam(name, "must be true or false")
+		return nil, unreadParam(name, errs.ReasonType, "must be true or false")
 	}
 	return &b, nil
 }
@@ -128,13 +129,13 @@ func triBool(lq ListQuery, name string) (*bool, error) {
 func queryOneOf(lq ListQuery, name string, allowed []string) (string, error) {
 	vals := lq.Filter[name]
 	if len(vals) > 1 {
-		return "", badParam(name, "is given once")
+		return "", edge.RepeatedParam(name)
 	}
 	if len(vals) == 0 || vals[0] == "" {
 		return "", nil
 	}
 	if !slices.Contains(allowed, vals[0]) {
-		return "", badParam(name, "must be one of "+strings.Join(allowed, ", "))
+		return "", refusedParam(errs.NotOneOf(name, allowed...))
 	}
 	return vals[0], nil
 }
@@ -143,7 +144,7 @@ func queryManyOf(lq ListQuery, name string, allowed []string) ([]string, error) 
 	var out []string
 	for _, v := range splitValues(lq.Filter[name]) {
 		if !slices.Contains(allowed, v) {
-			return nil, badParam(name, "must be one of "+strings.Join(allowed, ", "))
+			return nil, refusedParam(errs.NotOneOf(name, allowed...))
 		}
 		out = append(out, v)
 	}
@@ -160,7 +161,7 @@ func severityNames() []string {
 
 // findingFilter reads the filters of the list and the export (R-VULN-020). A virtual repository in the repository filter
 // stands for its members; the scope then narrows them to what the caller can read. epss says that the source epss is on: while it is
-// off the filter epssFrom and the sort by the score answer 400 (R-VULN-030, Q-VULN-373).
+// off the filter epssFrom and the sort by the score are refused (R-VULN-030, Q-VULN-373).
 func findingFilter(lq ListQuery, sn *report.Snapshot, caller report.Caller, epss bool) (store.Filter, error) {
 	f := store.Filter{
 		Formats: splitValues(lq.Filter["format"]), Packages: splitValues(lq.Filter["package"]), PackagePrefix: lq.First("packagePrefix"),
@@ -200,7 +201,7 @@ func findingFilter(lq ListQuery, sn *report.Snapshot, caller report.Caller, epss
 		if raw := lq.First(p.name); raw != "" {
 			t, err := time.Parse(time.RFC3339Nano, raw)
 			if err != nil {
-				return f, badParam(p.name, "must be an RFC 3339 date and time")
+				return f, unreadParam(p.name, errs.ReasonTime, "must be an RFC 3339 date and time")
 			}
 			*p.to = &t
 		}
@@ -209,7 +210,7 @@ func findingFilter(lq ListQuery, sn *report.Snapshot, caller report.Caller, epss
 }
 
 // findingRepos resolves the filters repository and project to the physical repositories a statement is
-// narrowed to (R-VULN-020, R-VULN-021): a repository is a qualified name (a bare key is 400), a project stands for
+// narrowed to (R-VULN-020, R-VULN-021): a repository is a qualified name (a bare key is refused), a project stands for
 // its physical repositories, and the two together intersect. A project that does not exist, or that the caller
 // cannot read, gives an empty set, never a 404: the answer is that of a project without findings.
 func findingRepos(lq ListQuery, sn *report.Snapshot, caller report.Caller) (ids []int64, has bool, err error) {
@@ -219,13 +220,13 @@ func findingRepos(lq ListQuery, sn *report.Snapshot, caller report.Caller) (ids 
 	for _, text := range splitValues(reps) {
 		n, perr := qname.ParseRepo(text)
 		if perr != nil {
-			return nil, false, badParam("repository", "must be a repository name <project>/<key>")
+			return nil, false, refusedParam(errs.InvalidValue("repository", errs.ReasonPattern, "must be a repository name <project>/<key>"))
 		}
 		names = append(names, n)
 	}
 	for _, key := range projects {
 		if !qname.ValidProjectKey(key) {
-			return nil, false, badParam("project", "must be a project key")
+			return nil, false, refusedParam(errs.InvalidValue("project", errs.ReasonKey, "must be a project key"))
 		}
 	}
 	if hasRepo {
@@ -247,7 +248,7 @@ func findingOrder(lq ListQuery) store.Order { return store.Order{Sort: lq.Sort, 
 
 // epssOff is the answer to epssFrom and to the sort by the score while the source epss is off (Q-VULN-373).
 func epssOff(name string) error {
-	return badParam(name, "needs the exploit-probability source EPSS, which this installation has off (vulnerabilities.sources.epss.mode)")
+	return refusedParam(errs.InvalidValue(name, errs.ReasonNeedsOther, "needs the exploit-probability source EPSS, which this installation has off (vulnerabilities.sources.epss.mode)"))
 }
 
 // epssFrom reads the filter epssFrom, a probability from 0 to 1, in the 1/100,000 the scores are stored in, and refuses it and the sort by
@@ -264,11 +265,14 @@ func epssFrom(lq ListQuery, on bool) (*int32, error) {
 		return nil, epssOff("epssFrom")
 	}
 	if len(vals) > 1 {
-		return nil, badParam("epssFrom", "is given once")
+		return nil, edge.RepeatedParam("epssFrom")
 	}
 	v, err := strconv.ParseFloat(vals[0], 64)
-	if err != nil || math.IsNaN(v) || v < 0 || v > 1 {
-		return nil, badParam("epssFrom", "must be a probability from 0 to 1, for example 0.1")
+	if err != nil || math.IsNaN(v) {
+		return nil, unreadParam("epssFrom", errs.ReasonNumber, "must be a probability from 0 to 1, for example 0.1")
+	}
+	if v < 0 || v > 1 {
+		return nil, refusedParam(errs.Between("epssFrom", 0, 1, errs.UnitNumber).Saying("must be a probability from 0 to 1, for example 0.1"))
 	}
 	n := int32(math.Round(v * osv.EPSSScale))
 	return &n, nil
@@ -619,7 +623,7 @@ func dismissalEnd(v json.RawMessage) (time.Time, error) {
 	}
 	at, err := time.Parse(time.RFC3339, text)
 	if err != nil {
-		return time.Time{}, refusedMember(errs.InvalidValue("/dismissedUntil", errs.ReasonTime, "The end of a dismissal is an RFC 3339 time."))
+		return time.Time{}, malformed("/dismissedUntil", errs.ReasonTime, "The end of a dismissal is an RFC 3339 time.", err)
 	}
 	return at, nil
 }
@@ -929,7 +933,7 @@ func (s *Server) ExportVulnerabilityFindings(w http.ResponseWriter, r *http.Requ
 	}
 	for _, n := range []string{"limit", "cursor", "includeTotal"} {
 		if r.URL.Query().Has(n) {
-			httpserver.Problem(w, r, badParam(n, "is not known to this endpoint"))
+			httpserver.Problem(w, r, unreadParam(n, errs.ReasonUnknownMember, "is not known to this endpoint"))
 			return
 		}
 	}

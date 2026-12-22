@@ -67,7 +67,7 @@ func (github) Tenants(ctx context.Context, c Call, q Query) (Page[Tenant], error
 func (github) Repositories(ctx context.Context, c Call, tenant string, q Query) (Page[Repository], error) {
 	installation, owner, ok := strings.Cut(tenant, ":")
 	if _, err := strconv.ParseUint(installation, 10, 64); err != nil || !ok || owner == "" || strings.ContainsAny(owner, " /") {
-		return Page[Repository]{}, ErrBadQuery
+		return Page[Repository]{}, BadQuery{ParamTenant}
 	}
 	if err := q.check(); err != nil {
 		return Page[Repository]{}, err

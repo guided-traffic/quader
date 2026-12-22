@@ -352,6 +352,7 @@ const (
 	FieldReasonImageDamaged             FieldReason = "image_damaged"
 	FieldReasonImageDimensions          FieldReason = "image_dimensions"
 	FieldReasonInUse                    FieldReason = "in_use"
+	FieldReasonItself                   FieldReason = "itself"
 	FieldReasonJsonObject               FieldReason = "json_object"
 	FieldReasonKey                      FieldReason = "key"
 	FieldReasonManaged                  FieldReason = "managed"
@@ -410,6 +411,7 @@ const (
 	FieldReasonSystemOnly               FieldReason = "system_only"
 	FieldReasonTaken                    FieldReason = "taken"
 	FieldReasonTime                     FieldReason = "time"
+	FieldReasonTooBroad                 FieldReason = "too_broad"
 	FieldReasonTooFar                   FieldReason = "too_far"
 	FieldReasonTooFrequent              FieldReason = "too_frequent"
 	FieldReasonTrustedRoot              FieldReason = "trusted_root"
@@ -496,6 +498,8 @@ func (e FieldReason) Valid() bool {
 	case FieldReasonImageDimensions:
 		return true
 	case FieldReasonInUse:
+		return true
+	case FieldReasonItself:
 		return true
 	case FieldReasonJsonObject:
 		return true
@@ -612,6 +616,8 @@ func (e FieldReason) Valid() bool {
 	case FieldReasonTaken:
 		return true
 	case FieldReasonTime:
+		return true
+	case FieldReasonTooBroad:
 		return true
 	case FieldReasonTooFar:
 		return true
@@ -2260,7 +2266,7 @@ type FieldError struct {
 	// Min On an entry of `out_of_range`, the least the figure may be, counted in `unit`; absent when there is no lower bound.
 	Min *int64 `json:"min,omitempty"`
 
-	// Pointer RFC 6901 JSON pointer into the request body.
+	// Pointer The RFC 6901 JSON pointer to the refused member of the request body (`/name`), or the name of the refused parameter (`limit`).
 	Pointer string `json:"pointer"`
 
 	// Problem On an entry of `invalid_value` with the reason `refused`: the problem code the member was refused with as a whole (an entry of
@@ -2344,7 +2350,7 @@ type FormatDescriptor struct {
 
 	// PackageNames Whether the format's content has package names (repositories-and-proxy.md Q-REPO-545). `false` for the generic format: a remote
 	// of it is narrowed by path sections of its delivery rules, has no catalogue, and answers `422 not_applicable` to what names a
-	// package (a package or version rule, a request, a download ahead, a sync); its upstream test takes a `path`.
+	// package (a request, a download ahead, a sync); its upstream test takes a `path`.
 	PackageNames bool `json:"packageNames"`
 
 	// PassThrough Whether a remote repository of this format can pass artifacts through without storing them (`remote.cache.storeArtifacts`
@@ -2441,7 +2447,7 @@ type FormatDescriptor struct {
 
 	// Yanks Whether a version of the format can be yanked (the format has a yank its clients read, PEP 592, R-API-085): a version's page
 	// offers **Yank version** only for such a format. `false` for a format whose versions are never yanked, where the yank's operation
-	// answers `409 not_applicable`.
+	// answers `422 not_applicable`.
 	Yanks bool `json:"yanks"`
 }
 
@@ -2491,7 +2497,7 @@ type FormatSigningKeys struct {
 
 	// Remotes Whether the format's remote repositories have keys as its local ones do, because a remote signs what it renders itself
 	// (formats/hex.md R-HEX-006). `false`: a remote passes its upstream's signatures through, has no keys, and the key
-	// operations answer `400 not_applicable` for it.
+	// operations answer `422 not_applicable` for it.
 	Remotes  bool                      `json:"remotes"`
 	Rotation FormatSigningKeysRotation `json:"rotation"`
 }
@@ -9575,6 +9581,8 @@ type DeleteCiMappingResponse struct {
 	ApplicationproblemJSON404 *NotFound
 	// ApplicationproblemJSON412 the response for an HTTP 412 `application/problem+json` response
 	ApplicationproblemJSON412 *PreconditionFailed
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Unprocessable
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
 	ApplicationproblemJSON429 *TooManyRequests
 	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
@@ -9612,6 +9620,11 @@ func (r DeleteCiMappingResponse) GetApplicationproblemJSON404() *NotFound {
 // GetApplicationproblemJSON412 returns the response for an HTTP 412 `application/problem+json` response
 func (r DeleteCiMappingResponse) GetApplicationproblemJSON412() *PreconditionFailed {
 	return r.ApplicationproblemJSON412
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r DeleteCiMappingResponse) GetApplicationproblemJSON422() *Unprocessable {
+	return r.ApplicationproblemJSON422
 }
 
 // GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
@@ -12596,6 +12609,8 @@ type DeleteRepositoryResponse struct {
 	ApplicationproblemJSON409 *Conflict
 	// ApplicationproblemJSON412 the response for an HTTP 412 `application/problem+json` response
 	ApplicationproblemJSON412 *PreconditionFailed
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Unprocessable
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
 	ApplicationproblemJSON429 *TooManyRequests
 	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
@@ -12649,6 +12664,11 @@ func (r DeleteRepositoryResponse) GetApplicationproblemJSON409() *Conflict {
 // GetApplicationproblemJSON412 returns the response for an HTTP 412 `application/problem+json` response
 func (r DeleteRepositoryResponse) GetApplicationproblemJSON412() *PreconditionFailed {
 	return r.ApplicationproblemJSON412
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r DeleteRepositoryResponse) GetApplicationproblemJSON422() *Unprocessable {
+	return r.ApplicationproblemJSON422
 }
 
 // GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
@@ -15003,6 +15023,13 @@ func ParseDeleteCiMappingResponse(rsp *http.Response) (*DeleteCiMappingResponse,
 			return nil, err
 		}
 		response.ApplicationproblemJSON412 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Unprocessable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -18384,6 +18411,13 @@ func ParseDeleteRepositoryResponse(rsp *http.Response) (*DeleteRepositoryRespons
 			return nil, err
 		}
 		response.ApplicationproblemJSON412 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Unprocessable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests

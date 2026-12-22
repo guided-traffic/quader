@@ -39,7 +39,7 @@ const (
 
 // CheckHistory holds the history of a turn to R-AGENT-002: at least one message, the roles user, assistant and tool only (a system
 // message is refused: the instructions are the server's), a user message with text, a tool message naming the call it answers, an
-// assistant's tool calls with an id and a name, and the last message the user's or a tool's. A fault is the 400 of its message's
+// assistant's tool calls with an id and a name, and the last message the user's or a tool's. A fault is refused at its message's
 // pointer. The history is untrusted (R-AGENT-006): what it claims changes what the model reads, never what a tool may do.
 func CheckHistory(msgs []Message) error {
 	switch {
@@ -84,7 +84,7 @@ func CheckHistory(msgs []Message) error {
 }
 
 func badMessage(pointer, detail string) error {
-	return errs.E(errs.Invalid, errs.CodeInvalid, "The conversation is not one a turn takes.", errs.WithBadRequest(),
+	return errs.E(errs.Invalid, errs.CodeValidation, "The conversation is not one a turn takes.",
 		errs.WithFields(errs.InvalidValue(pointer, errs.ReasonSyntax, detail)))
 }
 

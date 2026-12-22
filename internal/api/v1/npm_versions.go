@@ -39,7 +39,7 @@ func (s *Server) GetNpmVersion(w http.ResponseWriter, r *http.Request, projectKe
 }
 
 // npmRequest is the request of the format for an npm repository of any class and the caller, with the management host as its Host. A
-// repository of another format answers 405 not_applicable.
+// repository of another format answers 422 not_applicable.
 func (s *Server) npmRequest(r *http.Request, key qname.Repo) (*formats.Request, error) {
 	var host formats.Host
 	if s.o.NPMHost != nil {
@@ -64,7 +64,7 @@ func (s *Server) npmRequest(r *http.Request, key qname.Repo) (*formats.Request, 
 		return nil, errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "No repository has the requested key.")
 	}
 	if repo.Format != string(npm.ID) {
-		return nil, errs.E(errs.MethodNotAllowed, errs.CodeNotApplicable,
+		return nil, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 			"The operation applies to an npm repository; "+key.String()+" is a "+string(repo.Class)+" "+repo.Format+" repository.")
 	}
 	return &formats.Request{

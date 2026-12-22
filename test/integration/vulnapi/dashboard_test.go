@@ -76,10 +76,10 @@ func TestR_VULN_020_TheProjectFilterAndTheSearchAcrossProjects(t *testing.T) {
 		}
 	})
 
-	t.Run("R-VULN-020 a malformed project key is 400", func(t *testing.T) {
+	t.Run("R-VULN-020 a malformed project key is 422", func(t *testing.T) {
 		e := e.at(t)
 		for _, key := range []string{"Bad Key", "a/b", "-x"} {
-			if a := e.get(e.r, "/api/v1/vulnerabilities/findings"+q("project", key), e.tokRita); a.Status != 400 {
+			if a := e.get(e.r, "/api/v1/vulnerabilities/findings"+q("project", key), e.tokRita); a.Status != 422 {
 				t.Errorf("project=%q: %d %s", key, a.Status, a.Body)
 			}
 		}

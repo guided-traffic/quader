@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -52,7 +53,7 @@ func readSuggestProblem(t *testing.T, w *httptest.ResponseRecorder) suggestProbl
 }
 
 // TestR_API_060_TheSuggestionsCheckTheirParameters: q of 2 to 100 characters after trimming, the known kinds, a limit of 1 to 10;
-// every other value answers 400 malformed_request with the parameter as the pointer.
+// every other value answers 422 validation_failed, a limit that is no number 400 malformed_request, with the parameter as the pointer.
 func TestR_API_060_TheSuggestionsCheckTheirParameters(t *testing.T) {
 	s := newSetup(t, nil, authed)
 	long := strings.Repeat("a", 101)
@@ -68,13 +69,17 @@ func TestR_API_060_TheSuggestionsCheckTheirParameters(t *testing.T) {
 		{"a limit that is no number", "q=npm&limit=five", "limit"},
 	}
 	for _, c := range cases {
-		t.Run("R-API-060 "+c.name+" answers 400", func(t *testing.T) {
+		status, code := 422, errs.CodeValidation
+		if c.query == "q=npm&limit=five" {
+			status, code = 400, errs.CodeInvalid
+		}
+		t.Run(fmt.Sprintf("R-API-060 %s answers %d", c.name, status), func(t *testing.T) {
 			w := s.get("/api/v1/search/suggestions?" + c.query)
-			if w.Code != http.StatusBadRequest {
+			if w.Code != status {
 				t.Fatalf("%d %s", w.Code, w.Body.String())
 			}
 			p := readSuggestProblem(t, w)
-			if p.Code != errs.CodeInvalid || len(p.Errors) != 1 || p.Errors[0].Pointer != c.pointer {
+			if p.Code != code || len(p.Errors) != 1 || p.Errors[0].Pointer != c.pointer {
 				t.Fatalf("%+v", p)
 			}
 		})

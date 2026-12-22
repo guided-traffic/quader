@@ -272,7 +272,7 @@ func TestR_HEX_006_To_R_HEX_012_ALocalRepository(t *testing.T) {
 		if c := e.send(http.MethodGet, base+"tarballs/acme_tiny-0.1.0.tar", e.carol, nil, "If-None-Match", a.Header.Get("ETag")); c.Status != http.StatusNotModified {
 			t.Fatalf("the tarball's conditional read: %d", c.Status)
 		}
-		if a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/"+repo+"/reindex", e.admin, nil); a.Status != http.StatusMethodNotAllowed {
+		if a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/"+repo+"/reindex", e.admin, nil); a.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("the reindex: %d %s", a.Status, a.Body)
 		}
 	})

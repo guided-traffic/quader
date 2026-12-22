@@ -100,7 +100,7 @@ test authentication presents a session with the header `X-Test-Session`).
   Service.locate                         the repository from the snapshot, the format's class of the path (package, version)
   Service.decide -> Access.Decide        401 / 404 hidden / 403 / 503 / 412  (R-AUTHZ-016), on that index, on the classified
                                          coordinate, the endpoint's ceiling from the subject (R-EP-013, R-EP-014)
-  target.resolved: lookup outcome, lifecycle, disabled (404 repository_disabled), class (405), the format's raw deploy (409),
+  target.resolved: lookup outcome, lifecycle, disabled (404 repository_disabled), class (`notServed`: 405 at /files/, 422 in the items API), the format's raw deploy (409),
   include/exclude patterns (on the package for a format whose patterns match names)
   GET/HEAD: Stat -> edge.ServeItem (ETag, conditionals, Range, Open, copy)      PUT: Deploy      DELETE: Delete
 ```
@@ -125,7 +125,7 @@ leading slash; the stored media type is the request's `Content-Type` parsed with
    target behind the gate (R-AUTHZ-009 rule 5), and `DeployResult.Repo` names the target for `Location`. Without a target the decision's
    error is 405 `no_deploy_target` (`Decision.NoDeployTarget`), a disabled target 404. A target whose format publishes the file itself never gets
    here: the handler hands the `PUT` to the dispatcher first (`writeFormat` of [dispatch/files.go](../../internal/api/dispatch/files.go)).
-   The repository written to must be a local one (else 405), not disabled (404), of a format whose protocol is `/files/` itself (else 409
+   The repository written to must be a local one (else `notServed`: 405 at `/files/`, `422 not_applicable` for a copy or a move), not disabled (404), of a format whose protocol is `/files/` itself (else 409
    `conflict` naming the format's protocol address, `Formats.RawDeploy`, Q-ARCH-223: an npm repository takes neither a file nor a
    folder here), and its patterns must admit the path (403 `not_admitted`, for every caller).
 3. `Store.Spool` spools the body (declared length, `storage.upload.max_size` and the repository's `storage.maxUploadSize`, the digests of
@@ -228,8 +228,8 @@ another repository under that name (`RepositoryIDOn`, a snapshot and an index th
 the subject `HoldsOn` `content:bypass`, and decides on that index `delete` on the batch's items and the cascade (`PathsAllowedOn`) and
 the format's `CheckRemoval` for its files (`checkRemoval`, which builds the `Removal` with `newRemoval`, the one constructor the request's
 delete uses too). A refusal is the 403 of the path the request named (`DeleteArgs.Path`), never of the refused item; a withdrawn
-principal or credential is the 401 a request would get, and both end the job. A virtual repository holds no items: a delete there is `405`, as a deploy
-is. Items are deleted for good: the trash can is P1 (Q-STOR-19). The `Extra` of a job runs in the transaction that queues it, with
+principal or credential is the 401 a request would get, and both end the job. A virtual repository holds no items: a delete there is `405` at `/files/`,
+as a deploy is, and `422 not_applicable` in the items API (Q-ARCH-1519). Items are deleted for good: the trash can is P1 (Q-STOR-19). The `Extra` of a job runs in the transaction that queues it, with
 the files the check saw, so an ownership refusal queues nothing. The items API deletes with `Strict` (patterns and the disabled flag,
 as `/files/`) for every caller who does not hold `content:bypass` (Q-AUTHZ-162).
 

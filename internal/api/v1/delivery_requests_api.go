@@ -82,7 +82,7 @@ func (s *Server) ListDeliveryRequests(w http.ResponseWriter, r *http.Request, pr
 		case "true":
 			f.Mine = callerID(ctx)
 		default:
-			err = badParam("mine", "must be true or false")
+			err = unreadParam("mine", errs.ReasonType, "must be true or false")
 		}
 		if !manager {
 			f.Mine = callerID(ctx) // a reader sees the entries it asks in (R-CUR-005)

@@ -450,7 +450,7 @@ func TestR_AGENT_002_TheHistoryHoldsUserAssistantAndToolMessagesOnly(t *testing.
 	} {
 		err := CheckHistory(c.msgs)
 		e, isErr := errs.As(err)
-		if !isErr || e.Status() != http.StatusBadRequest || e.Code != errs.CodeInvalid || len(e.Fields) != 1 || e.Fields[0].Pointer != c.pointer {
+		if !isErr || e.Status() != http.StatusUnprocessableEntity || e.Code != errs.CodeValidation || len(e.Fields) != 1 || e.Fields[0].Pointer != c.pointer {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

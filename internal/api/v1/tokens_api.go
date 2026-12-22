@@ -500,7 +500,7 @@ func (s *Server) ListTokens(w http.ResponseWriter, r *http.Request, _ gen.ListTo
 		}
 		t, perr := time.Parse(time.RFC3339, lq.First(name))
 		if perr != nil {
-			err = errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter "+name+" must be an RFC 3339 time.")
+			err = unreadParam(name, errs.ReasonTime, "must be an RFC 3339 time")
 			continue
 		}
 		*dst = t
@@ -848,7 +848,8 @@ func (s *Server) RevokeTokenByValue(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := s.o.Auth.Tokens.RevokeByValue(ctx, s.caller(r), value)
 	if errors.Is(err, token.ErrMalformed) {
-		httpserver.Problem(w, r, malformed("/token", errs.ReasonSyntax, "the value is not a Quader token", nil))
+		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeValidation, "The value is not a Quader token.",
+			errs.WithFields(errs.InvalidValue("/token", errs.ReasonSyntax, "the value is not a Quader token"))))
 		return
 	}
 	if err != nil {

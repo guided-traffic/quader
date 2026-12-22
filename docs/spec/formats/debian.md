@@ -731,7 +731,7 @@ unit, and what only a suite has stands in its member `deb`. The screen is the sh
 | Method and path | Purpose | Permission |
 |---|---|---|
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/index` (R-API-090) | Each suite's state and, in `deb`, the components its published generation lists (a virtual repository answers too, Q-DEB-66; Q-DEB-152) | `read` on the repository |
-| The same with `?waitFor=<suite>:<changeSeq>[,…]` | Waits until every named suite's `publishedSeq` reaches its value, or `deb.index_wait_max` passed; answers the state either way. A virtual repository has no change number of its own: `waitFor` answers 400 `validation_failed` | `read` |
+| The same with `?waitFor=<suite>:<changeSeq>[,…]` | Waits until every named suite's `publishedSeq` reaches its value, or `deb.index_wait_max` passed; answers the state either way. A virtual repository has no change number of its own: `waitFor` answers 422 `validation_failed` | `read` |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | A full build ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-016): every suite rebuilt from the rows, suites without files dropped, rows of items that no longer exist removed; for a virtual repository the members read again | as R-REPO-016 |
 
 ```json
@@ -761,7 +761,7 @@ unit, and what only a suite has stands in its member `deb`. The screen is the sh
   (Q-DEB-25). It ends at nine tenths of the time `api.handler_timeout` leaves the request at the latest, so the read answers the state it
   reached, never 503 `handler_timeout`, whatever `deb.index_wait_max` says
   ([Q-DEB-167](#q-deb-167--an-index-state-reads-wait-ends-before-the-handlers-bound)).
-- The reindex endpoint is built with this phase; a format without a job-built index answers 405 `not_applicable` until its own
+- The reindex endpoint is built with this phase; a format without a job-built index answers 422 `not_applicable` until its own
   rebuild exists (R-REPO-016).
 - **A reindex and the automatic build share one key** (Q-ARCH-384). A reindex while an automatic build of the repository is
   waiting upgrades that waiting job to a full build and moves it to now; it answers 202 with that job. Only a reindex that meets a

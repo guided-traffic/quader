@@ -439,7 +439,7 @@ func TestR_BAS_015_TheFeedNamesIDsOnlyAndAMalformedCursorIsRefused(t *testing.T)
 		t.Logf("an unknown query parameter is ignored: %d", rp.Status)
 	}
 	rp := s.iface(bst, http.MethodGet, iface.PathFeed, nil)
-	if rp.Status != http.StatusBadRequest {
+	if rp.Status != http.StatusUnprocessableEntity {
 		t.Errorf("without after: %d %s", rp.Status, rp.Body)
 	}
 }

@@ -219,6 +219,8 @@ var (
 	ReasonImageDimensions   = Reason{"image_dimensions"}    // an image smaller or larger than the member takes, which the detail names
 	ReasonImageComplex      = Reason{"image_complex"}       // an image with too many scans, or one that takes too long to decode
 	ReasonImageDamaged      = Reason{"image_damaged"}       // an image that is damaged or truncated
+	ReasonTooBroad          = Reason{"too_broad"}           // a search or a filter that matches more than one request decides
+	ReasonItself            = Reason{"itself"}              // the thing the request changes, where another one is asked
 	ReasonRefused           = Reason{"refused"}             // a member refused as a whole for the problem the entry's problem names ([Refused])
 	// The checks of a signing identity's material (signatures.md R-SIG-045), one each.
 	ReasonSigningMalformed       = Reason{"signing_malformed"}
@@ -250,7 +252,7 @@ func Reasons() []Reason {
 		ReasonSystemOnly, ReasonUnsupportedClass, ReasonDeployTarget, ReasonNesting, ReasonCertificateHost, ReasonNetwork, ReasonEveryAddress, ReasonHostBits, ReasonMirrorBound, ReasonInUse, ReasonSecret, ReasonOtherFormat, ReasonAboveProject, ReasonAboveArtifacts,
 		ReasonOutsideProject, ReasonOutsideRepository, ReasonRoleNotAllowed, ReasonActionNotAllowed, ReasonVersionRange,
 		ReasonRuleKey, ReasonTooFrequent, ReasonOrder, ReasonFuture, ReasonTooFar, ReasonBastionName, ReasonMustInclude, ReasonType, ReasonExactlyOne,
-		ReasonAnimatedImage, ReasonImageDimensions, ReasonImageComplex, ReasonImageDamaged, ReasonRefused,
+		ReasonAnimatedImage, ReasonImageDimensions, ReasonImageComplex, ReasonImageDamaged, ReasonTooBroad, ReasonItself, ReasonRefused,
 		ReasonSigningMalformed, ReasonSigningChainBounds, ReasonSigningKeyType, ReasonSigningKeyMismatch, ReasonSigningLeafIsCA,
 		ReasonSigningKeyUsage, ReasonSigningCodeSigning, ReasonSigningAlternativeName, ReasonSigningValidity, ReasonSigningRemaining,
 		ReasonSigningChainRoot, ReasonSigningChainBuild,

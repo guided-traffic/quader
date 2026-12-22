@@ -14,7 +14,7 @@ import (
 // the pages. A replica without the pages (a test server) answers both null, as an installation without texts does.
 func (s *Server) GetLegal(w http.ResponseWriter, r *http.Request, params gen.GetLegalParams) {
 	if !params.Locale.Valid() {
-		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "The locale is en or de."))
+		httpserver.Problem(w, r, refusedParam(errs.NotOneOf("locale", gen.GetLegalParamsLocaleEn, gen.GetLegalParamsLocaleDe)))
 		return
 	}
 	etag := s.o.Legal.ETag()

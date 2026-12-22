@@ -141,15 +141,16 @@ func (s *Store) byPath(format string) bool {
 	return ok && !e.PackageNames
 }
 
-// NamesNoPackage is the 422 not_applicable of an act that names a package (a package or version rule, a switch, the allow of the
-// stored packages) on a remote of a format without package names (R-CUR-001, Q-REPO-545); nil for a format with package names.
-func (s *Store) NamesNoPackage(format, pointer string) error {
+// NamesNoPackage is the 422 not_applicable of an act that names a package (a switch, the allow of the stored packages) on a remote of a format without package names (R-CUR-001, Q-REPO-545); nil for a format with package names.
+func (s *Store) NamesNoPackage(format string) error {
 	if !s.byPath(format) {
 		return nil
 	}
-	detail := "The format " + strconv.Quote(format) + " has no package names: its delivery rules are path sections, and nothing names a package or a version."
-	return errs.E(errs.Unprocessable, errs.CodeNotApplicable, detail,
-		errs.WithFields(errs.InvalidValue(pointer, errs.ReasonNotForKind, "the format has no package names")))
+	return errs.E(errs.Unprocessable, errs.CodeNotApplicable, noPackageNames(format))
+}
+
+func noPackageNames(format string) string {
+	return "The format " + strconv.Quote(format) + " has no package names: its delivery rules are path sections, and nothing names a package or a version."
 }
 
 // canonical is Canonical with the pointers of a range below rangeAt (the switch's /range).
@@ -171,7 +172,7 @@ func (s *Store) canonical(t Target, in Input, rangeAt string) (rules.Rule, error
 	switch in.Kind {
 	case rc.KindPackage, rc.KindVersion:
 		if paths {
-			return rules.Rule{}, s.NamesNoPackage(t.Format, "/kind")
+			return rules.Rule{}, errs.RefusedField(errs.InvalidValue("/kind", errs.ReasonNotForKind, noPackageNames(t.Format)))
 		}
 	}
 	switch in.Kind {

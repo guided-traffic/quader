@@ -290,7 +290,7 @@ GET /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys
   "keyCreatedAt":"2026-12-10T09:00:00Z","state":"primary","publicKey":"-----BEGIN PGP PUBLIC KEY BLOCK-----\n…","createdAt":"2026-12-10T10:00:00Z"}]}
 ```
 
-*(example)* `read` on the repository; `400 not_applicable` for a repository that is not a local Terraform one.
+*(example)* `read` on the repository; `422 not_applicable` for a repository that is not a local Terraform one.
 
 ## The provider publish, step by step
 

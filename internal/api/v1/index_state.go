@@ -138,13 +138,13 @@ func unitBody(s IndexUnitState, members *repository.Repository) indexUnitJSON {
 func waitForError(err error) error {
 	if errors.Is(err, indexbuild.ErrWaitForTooMany) {
 		return errs.E(errs.Invalid, errs.CodeValidation, "waitFor names too many units.",
-			errs.WithFields(errs.AtMost("/waitFor", indexbuild.MaxWaitFor, errs.UnitEntries)))
+			errs.WithFields(errs.AtMost("waitFor", indexbuild.MaxWaitFor, errs.UnitEntries)))
 	}
 	return errs.E(errs.Invalid, errs.CodeValidation, "waitFor is a list of <unit>:<changeSeq>.",
-		errs.WithFields(errs.InvalidValue("/waitFor", errs.ReasonSyntax, "must be <unit>:<changeSeq>, separated by commas")))
+		errs.WithFields(errs.InvalidValue("waitFor", errs.ReasonSyntax, "must be <unit>:<changeSeq>, separated by commas")))
 }
 
-// indexStateOf resolves the repository of an index state read and its format's service (R-API-090): 400 not_applicable for a format that
+// indexStateOf resolves the repository of an index state read and its format's service (R-API-090): 422 not_applicable for a format that
 // builds no index and for a repository that keeps none of its own, by the rule the reindex answers with (keepsIndex, Q-REPO-682): a
 // remote serves the upstream's index, and a virtual apk repository merges its members at each request (R-APK-018), so neither has a
 // unit to report.
@@ -162,7 +162,7 @@ func (s *Server) indexStateOf(ctx context.Context, projectKey, repoKey string) (
 	}
 	svc := s.o.IndexStates[repo.Format]
 	if svc == nil || !keepsIndex(s.o.Reindexers[repo.Format], &repo) {
-		return repository.Repository{}, 0, nil, errs.E(errs.Invalid, errs.CodeNotApplicable,
+		return repository.Repository{}, 0, nil, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 			"The repository "+repo.Name.String()+" keeps no index of its own, so it has no index state to read.")
 	}
 	return repo, repoID, svc, nil
@@ -188,7 +188,7 @@ func (s *Server) GetIndexState(w http.ResponseWriter, r *http.Request, projectKe
 	if err == nil && repo.Class == repository.Virtual && len(targets) > 0 {
 		// A virtual repository has no change number of its own to wait for: its index follows the members (R-DEB-026).
 		err = errs.E(errs.Invalid, errs.CodeValidation, "A virtual repository has no change number to wait for.",
-			errs.WithFields(errs.InvalidValue("/waitFor", errs.ReasonNotForKind, "not supported for a virtual repository")))
+			errs.WithFields(errs.InvalidValue("waitFor", errs.ReasonNotForKind, "not supported for a virtual repository")))
 	}
 	if err == nil {
 		deadline := indexWaitEnd(r.Context(), time.Now(), svc.MaxWait())

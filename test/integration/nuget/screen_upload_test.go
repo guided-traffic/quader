@@ -58,7 +58,7 @@ func TestR_NUGET_006_APackageUploadedOnTheScreenIsPushedOnTheRolesTheChartRuns(t
 	if a := tokens("nuget-local", "Authorization", "Bearer "+e.tokDev); a.Status != 403 {
 		t.Errorf("a client's token asks for an upload token: %d %s", a.Status, a.Body)
 	}
-	// A remote repository takes no deploy: the decision point refuses it before the operation would answer 405 not_applicable.
+	// A remote repository takes no deploy: the decision point refuses it before the operation would answer 422 not_applicable.
 	if a := tokens("nuget-remote", browser...); a.Status != 403 && a.Status != 405 {
 		t.Errorf("a remote repository: %d %s", a.Status, a.Body)
 	}

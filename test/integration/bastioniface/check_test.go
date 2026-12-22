@@ -216,9 +216,9 @@ func TestR_BAS_011_ACheckIsValidatedAndNeedsTheBastionToken(t *testing.T) {
 	if _, rp := f.check(f.bst, nil, "203.0.113.7", "a1", "a2", "a3", "a4", "a5"); rp.Status != http.StatusUnprocessableEntity {
 		t.Errorf("five repositories with max_repositories 4: %d %s", rp.Status, rp.Body)
 	}
-	// A name without a project is no repository name (R-BAS-011, Q-REPO-212): it is refused as malformed, never
+	// A name without a project is no repository name (R-BAS-011, Q-REPO-212): it is refused at its entry, never
 	// answered as a missing repository of the default project.
-	if _, rp := f.check(f.bst, nil, "203.0.113.7", "npm-all"); rp.Status != http.StatusBadRequest || rp.code() != errs.CodeInvalid {
+	if _, rp := f.check(f.bst, nil, "203.0.113.7", "npm-all"); rp.Status != http.StatusUnprocessableEntity || rp.code() != errs.CodeValidation {
 		t.Errorf("a name without a project: %d %s", rp.Status, rp.Body)
 	}
 	if _, rp := f.check(f.bst, nil, "nonsense", "a1"); rp.Status != http.StatusUnprocessableEntity {

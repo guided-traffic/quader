@@ -39,7 +39,7 @@ func (bitbucket) Tenants(ctx context.Context, c Call, q Query) (Page[Tenant], er
 	}
 	if q.Only != "" {
 		if !bitbucketSlug.MatchString(q.Only) {
-			return Page[Tenant]{}, ErrBadQuery
+			return Page[Tenant]{}, BadQuery{ParamOnly}
 		}
 		var ws bitbucketWorkspace
 		if _, err := get(ctx, c, "the workspace "+q.Only, "/workspaces/"+url.PathEscape(q.Only), nil, &ws); err != nil {
@@ -73,7 +73,7 @@ func (bitbucket) Tenants(ctx context.Context, c Call, q Query) (Page[Tenant], er
 
 func (bitbucket) Repositories(ctx context.Context, c Call, tenant string, q Query) (Page[Repository], error) {
 	if !bitbucketSlug.MatchString(tenant) {
-		return Page[Repository]{}, ErrBadQuery
+		return Page[Repository]{}, BadQuery{ParamTenant}
 	}
 	if err := q.check(); err != nil {
 		return Page[Repository]{}, err

@@ -70,17 +70,17 @@ func kindOrder(k PrincipalKind) int {
 func checkLookup(query Lookup) error {
 	var fields []errs.FieldError
 	if utf8.RuneCountInString(strings.TrimSpace(query.Prefix)) < MinLookupPrefix {
-		fields = append(fields, errs.AtLeast("/q", MinLookupPrefix, errs.UnitCharacters).
+		fields = append(fields, errs.AtLeast("q", MinLookupPrefix, errs.UnitCharacters).
 			Saying(fmt.Sprintf("The prefix has at least %d characters.", MinLookupPrefix)))
 	}
 	for _, k := range query.Kinds {
 		if k != KindUser && k != KindGroup && k != KindServiceAccount {
-			fields = append(fields, errs.NotOneOf("/kind", KindUser, KindGroup, KindServiceAccount).Saying("The kind is user, group or service_account."))
+			fields = append(fields, errs.NotOneOf("kind", KindUser, KindGroup, KindServiceAccount).Saying("The kind is user, group or service_account."))
 			break
 		}
 	}
 	if query.Limit < 0 {
-		fields = append(fields, errs.Between("/limit", 1, MaxLookup, errs.UnitNumber).Saying(fmt.Sprintf("The limit is 1 to %d.", MaxLookup)))
+		fields = append(fields, errs.Between("limit", 1, MaxLookup, errs.UnitNumber).Saying(fmt.Sprintf("The limit is 1 to %d.", MaxLookup)))
 	}
 	if len(fields) > 0 {
 		return errs.E(errs.Invalid, errs.CodeValidation, fields[0].Detail, errs.WithFields(fields...))

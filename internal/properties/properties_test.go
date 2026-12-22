@@ -100,7 +100,7 @@ func TestR_API_026_KeysAreRepeatedNotCommaSeparated(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(got, []string{"a", "b"}) {
 		t.Fatalf("ParseKeys = %v %v", got, err)
 	}
-	if _, err := ParseKeys([]string{"a,b"}); code(err) != errs.CodeInvalid {
+	if _, err := ParseKeys([]string{"a,b"}); code(err) != errs.CodeValidation {
 		t.Errorf("a comma-separated list is refused: %v", err)
 	}
 }

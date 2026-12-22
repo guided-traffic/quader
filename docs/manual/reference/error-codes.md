@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>120 codes</summary>
+<summary>119 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -74,11 +74,10 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `issuer_mismatch` | **Issuer mismatch.** The issuer value of the discovery document is not exactly the configured issuer, or the ci\_issuer of an exchange names another issuer than the token's iss. |
 | `issuer_not_available` | **Issuer not available to projects.** A project's mapping can be created or changed only on a CI issuer that an administrator made available to projects. |
 | `login_provider_issuer_mismatch` | **Login provider of another issuer.** The login provider of the triggering user has another issuer than the CI issuer: the user IDs of two instances are unrelated numbers and would bind the job to a stranger's account. |
-| `malformed_request` | **Malformed request.** The request cannot be parsed: unparsable JSON, wrong types, an unknown or duplicate field, or an unknown query parameter. |
+| `malformed_request` | **Malformed request.** The request cannot be read: unparsable JSON, a value of the wrong type, an unknown or duplicate field, or an unknown query parameter. |
 | `mapping_limit_reached` | **Mapping limit reached.** The issuer holds ci.mappings.max\_per\_issuer mappings, or the project's tier holds ci.mappings.max\_per\_project mappings of the issuer. |
 | `no_usable_keys` | **No usable keys.** The key set of the issuer holds no key that meets the key rules (use, key\_ops, key type, 2048-bit RSA). |
 | `non_expiring_not_allowed` | **Non-expiring token not allowed.** Only a service-account token can be non-expiring, and only while the configuration allows it. |
-| `not_applicable` | **Not applicable.** The setting does not apply to the repository's class or format. |
 | `npm_bad_publish` | **Malformed npm publish.** The publish request or its tarball is malformed or ambiguous: the envelope, the attachments, the archive rules of R-NPM-007. |
 | `npm_deploy_path` | **npm deploy at the wrong path.** A file deployed through /files/ into an npm repository is a package tarball at its canonical path, \<name\>/-/\<basename\>-\<version\>.tgz; the problem's canonicalPath names the path of the tarball that was sent, when it was read. |
 | `npm_invalid_name` | **Invalid npm package name.** The package name breaks the rules of R-NPM-002: an empty, "." or ".." segment, a control character, a percent sign left after decoding, more than one "/", or, for a name being published, npm's rules for new names or a look-alike of an existing name. |
@@ -473,7 +472,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>80 codes</summary>
+<summary>81 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -516,6 +515,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `limit_above_maximum` | **Limit above maximum.** A figure of a project's or a repository's rule is above what the instance gives the caller and above the project's maximum; errors names each figure with its cap. |
 | `mirror_unbounded` | **Mirror unbounded.** A mirror of the format's well-known upstream needs a bound: a scope (remote.mirror.include) whose patterns each have a literal prefix, or remote.mirror.maxBytes. Until it has one it is neither saved nor run. |
 | `not_a_package` | **Not a package.** The format refuses content that is not one of its packages: a deploy of another file than a package, or a copy from a repository of another format than the generic one or the target's own. |
+| `not_applicable` | **Not applicable.** The operation does not apply to a repository of this class or format, or to what the request names in it; the message says which take it. |
 | `pick_not_supported` | **Cannot be picked.** The tokens of the issuer's CI system carry no claim for what was picked, so it cannot become a pin. |
 | `principal_not_allowed` | **Principal not allowed.** A Bastion registration holds no grant, role, ownership or group membership: it owns Bastion tokens only. Nor can anonymous or authenticated be named in a policy, a role binding, a membership or an owner record: a visibility level opens content to everyone or to every internal user. |
 | `project_account_not_groupable` | **Project service account cannot join a group.** A service account of a project is no group member: a group's grants would reach the project's account. |
@@ -554,7 +554,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `too_many_rules` | **Too many rules.** The repository holds the most delivery rules it may (proxy.delivery.max\_rules), or 100 section rules. Remove rules, or allow a section instead of many packages. |
 | `too_many_syncs` | **Too many syncs.** The repository keeps as many downloads in sync as it may (proxy.downloads.max\_syncs\_per\_repository). Remove a sync first, or keep a sub-section in sync instead of many packages. |
 | `upstream_terms_required` | **Upstream terms not confirmed.** The upstream's provider attaches terms to its use, and the write would let the remote use it: a switch-on, a create, or a change of the URL onto the provider's host. The member terms names their url, note and version, preset the preset they come from. Nothing was stored. Read the terms, and send the same write again with termsAccepted set to their version to confirm them; the confirmation is audited. |
-| `validation_failed` | **Validation failed.** The request parsed but one or more fields are invalid; see errors. |
+| `validation_failed` | **Validation failed.** The request was read and one or more of its values are refused: errors names each field, query parameter or header with the rule it breaks. |
 | `virtual_cycle` | **Virtual repository cycle.** The virtual repository at the pointer contains, directly or through its own virtual members, the virtual repository being saved; a virtual repository never contains itself. |
 | `virtual_too_deep` | **Virtual repositories nested too deep.** Through the virtual member at the pointer, more virtual repositories would stand inside each other than repositories.max\_virtual\_depth allows. |
 

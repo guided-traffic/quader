@@ -131,8 +131,8 @@ func levelDirs(l discover.LevelRef) ([]string, error) {
 	}
 	dir, ok := (remoteAdapter{}).IndexLevel(l.Path)
 	if !ok {
-		return nil, errs.E(errs.Invalid, errs.CodeValidation, "A level of an apk remote is an architecture directory of its tree, the folder that "+
-			"holds an index.")
+		return nil, errs.RefusedField(errs.InvalidValue("level", errs.ReasonUnknown, "A level of an apk remote is an architecture directory of its tree, "+
+			"the folder that holds an index."))
 	}
 	return []string{dir}, nil
 }

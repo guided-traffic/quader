@@ -75,11 +75,11 @@ func TestR_API_024_CacheOperations(t *testing.T) {
 		problemOf(t, a.postJSON("stranger", invalidate, map[string]any{}), 403, "forbidden")
 		problemOf(t, a.postJSON("manager", "/api/v1/projects/it/repositories/no-such-repo/cache/invalidate", map[string]any{}), 403, "forbidden")
 	})
-	t.Run("R-API-024 a local repository answers 400 not_applicable, for the invalidation and for the list", func(t *testing.T) {
+	t.Run("R-API-024 a local repository answers 422 not_applicable, for the invalidation and for the list", func(t *testing.T) {
 		a := a.at(t)
-		problemOf(t, a.postJSON("manager", "/api/v1/projects/it/repositories/generic-local/cache/invalidate", map[string]any{}), 400, "not_applicable")
-		problemOf(t, a.get("manager", "/api/v1/projects/it/repositories/generic-local/cache/entries"), 400, "not_applicable")
-		problemOf(t, a.get("manager", "/api/v1/projects/it/repositories/npm-virtual/cache/entries"), 400, "not_applicable")
+		problemOf(t, a.postJSON("manager", "/api/v1/projects/it/repositories/generic-local/cache/invalidate", map[string]any{}), 422, "not_applicable")
+		problemOf(t, a.get("manager", "/api/v1/projects/it/repositories/generic-local/cache/entries"), 422, "not_applicable")
+		problemOf(t, a.get("manager", "/api/v1/projects/it/repositories/npm-virtual/cache/entries"), 422, "not_applicable")
 	})
 	t.Run("R-API-024 R-OPS-021 a holder of manage invalidates a remote repository and learns the covered entries", func(t *testing.T) {
 		a := a.at(t)
@@ -167,7 +167,7 @@ func TestR_API_024_CacheOperations(t *testing.T) {
 		if res.status != 200 || len(res.json(t)["items"].([]any)) != 1 {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
-		problemOf(t, a.get("manager", entries+"?kind=everything"), 400, "malformed_request")
+		violation(t, a.get("manager", entries+"?kind=everything"), "not_one_of")
 		problemOf(t, a.get("manager", entries+"?cursor=abc"), 400, "invalid_cursor")
 	})
 	t.Run("R-API-002 R-API-024 the answers of both operations were validated against the document", func(t *testing.T) {

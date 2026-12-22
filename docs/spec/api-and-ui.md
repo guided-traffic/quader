@@ -525,7 +525,7 @@ one violation. The pages name an entry by its rule: the `reason` of an `invalid_
 
 | Status | `code` | When |
 |---|---|---|
-| 400 | `malformed_request` | Unparsable JSON, wrong JSON types, unknown or duplicate field, unknown query parameter |
+| 400 | `malformed_request` | The request cannot be read: unparsable JSON, a value of another type than declared (a boolean, a number, a time, a UUID), an unknown or duplicate member or query parameter, a missing body ([architecture.md](architecture.md) Q-ARCH-1518) |
 | 400 | `invalid_path` | Item path violates R-API-004 |
 | 400 | `invalid_cursor` | Cursor not issued by the server, or issued for other filters or sort (R-API-010) |
 | 400 | `invalid_header` | A Quader request header with an invalid value, today `Quader-Authz-Min-Epoch` that is not a decimal integer between 1 and 2^63 − 1 (R-API-052, [authorization.md](authorization.md) R-AUTHZ-032); the `detail` names the header |
@@ -534,7 +534,7 @@ one violation. The pages name an entry by its rule: the `reason` of an `invalid_
 | 403 | `forbidden` | Permission missing |
 | 403 | `csrf_failed` | R-API-006 |
 | 404 | `not_found` | Target missing, or hidden (R-API-008) |
-| 405 | `method_not_allowed` | Wrong method, or the action does not apply to the repository class |
+| 405 | `method_not_allowed` | The path does not serve the method; `Allow` names those it serves, at `/files/` those of the repository's class |
 | 409 | `already_exists` | Create with a key or name that already exists where it must be unique, for every resource (users, groups, rules in the installation; repositories, policies, service accounts and CI mappings within their project, or among those of no project) |
 | 409 | `conflict` | State conflict; owning pages define specific codes (`project_not_empty`, `last_owner`, `repository_in_use`, …) |
 | 409 | `idempotency_in_progress`, `token_already_issued` | R-API-014 |
@@ -542,7 +542,8 @@ one violation. The pages name an entry by its rule: the `reason` of an `invalid_
 | 412 | `authz_epoch_unknown` | `Quader-Authz-Min-Epoch` names an authorization epoch the database has not reached, for example because a PostgreSQL failover lost the commit that returned it (R-API-052, R-AUTHZ-032); the client drops that epoch and re-reads the object it changed |
 | 413 | `payload_too_large` | R-API-017 |
 | 415 | `unsupported_media_type` | Wrong `Content-Type` |
-| 422 | `validation_failed` | Semantically invalid input; `errors[]` lists every violation with its own code and pointer, and the top-level code is `validation_failed` whatever the number of violations (Q-API-136) |
+| 422 | `validation_failed` | A value that is read and refused, a required member or parameter that is missing among them; `errors[]` has an entry per violation with its own code and the pointer to the member (`/name`), or the name of the parameter or header; the top-level code is `validation_failed` whatever the number of violations (Q-API-136, Q-ARCH-1518) |
+| 422 | `not_applicable` | The operation does not apply to the repository's class, kind or format ([architecture.md](architecture.md) Q-ARCH-1519); a member of a document that does not is `validation_failed` with the reason `not_for_kind` |
 | 422 | `idempotency_key_reused` | R-API-014 |
 | 422 | `reserved_name` | A create uses a name reserved by a route (R-API-004) |
 | 428 | `precondition_required` | `If-Match` required (R-API-012) |
@@ -577,6 +578,10 @@ Acceptance criteria:
   ([architecture.md](architecture.md) Q-ARCH-1517, `TestR_API_009_ACodeIsNamedWithAStatusItIsSentWith`,
   `TestR_API_009_AnOperationNamesAStatusItsHandlerSendsTheCodeWith`); with the limits of
   [H-4699](#h-4699--a-page-may-name-a-code-the-server-sends-elsewhere-for-what-it-refuses-with-another).
+- A refusal has the status of its kind ([architecture.md](architecture.md) Q-ARCH-1518, Q-ARCH-1519): every site sends
+  `400 malformed_request`, `422 validation_failed` with an entry in `errors[]`, `422 not_applicable`, `500 internal` and
+  `503 unavailable` (`TestR_API_009_ARefusalHasTheStatusOfItsKind`), and an operation answers each kind so on the wire
+  (`TestR_API_009_EachKindOfRefusalHasItsStatusAtTheHandler`).
 
 ### R-API-010 · Cursor pagination
 Priority: **MVP** · Covers: ADMAPI-003
@@ -663,7 +668,7 @@ Priority: **MVP** · Covers: API-001
 | `<field>From` / `<field>To` | Half-open range: `From` inclusive, `To` exclusive | `createdFrom=2026-10-01T00:00:00Z` |
 | `sort=field` / `sort=-field` | Ascending / descending, one field from the documented set | `sort=-createdAt` |
 
-An unknown query parameter or sort field answers 400 `malformed_request`. Sparse field selection
+An unknown query parameter answers 400 `malformed_request`, a sort field outside the set 422 `validation_failed` at `sort`. Sparse field selection
 is not offered in v1.
 
 Acceptance criteria:
@@ -1582,9 +1587,9 @@ of their owners:
 
 | Method | Path | Purpose | Permission | Priority | Owner |
 |---|---|---|---|---|---|
-| DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache` | Delete the cache of a disabled remote repository: 202 with the job `remote-cache-delete`; 409 `repository_enabled` for a remote that serves, 409 `cache_delete_running` naming a deletion that waits or runs, 400 `not_applicable` for another class, as [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045 and Q-REPO-505 state | `delete` | P1 | R-REPO-045 |
-| POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | Rebuild the derived metadata of a local repository from what it stores (npm, NuGet, Ansible Galaxy, Terraform, Debian; a virtual Debian repository too); 202 with a job; 409 `reindex_running` naming the job of a reindex that waits or runs; 400 `not_applicable` for a remote repository and another virtual one; 405 `not_applicable` for a format without a reindex ([Q-API-575](#q-api-575--a-reindex-refuses-a-class-with-400-and-a-format-with-405)); 400 `malformed_request` for a body that asks for anything ([Q-API-580](#q-api-580--a-reindex-refuses-a-body-that-asks-for-anything)) | `manage` | P1 | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016, format pages |
-| POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/invalidate` | Mark cached metadata (`scope` `metadata`), cached misses (`negative`) or both (`all`) of a remote or virtual repository under a path prefix as stale, on every replica within `cluster.epoch_poll_interval` plus 1 s, with or without Valkey; binaries stay cached (INV-11); `400` on a local repository | `manage`, or `admin` | MVP | R-OPS-021, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045 |
+| DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache` | Delete the cache of a disabled remote repository: 202 with the job `remote-cache-delete`; 409 `repository_enabled` for a remote that serves, 409 `cache_delete_running` naming a deletion that waits or runs, 422 `not_applicable` for another class, as [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045 and Q-REPO-505 state | `delete` | P1 | R-REPO-045 |
+| POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | Rebuild the derived metadata of a local repository from what it stores (npm, NuGet, Ansible Galaxy, Terraform, Debian; a virtual Debian repository too); 202 with a job; 409 `reindex_running` naming the job of a reindex that waits or runs; 422 `not_applicable` for a remote repository, another virtual one and a format without a reindex ([Q-API-575](#q-api-575--a-reindex-refuses-a-class-with-400-and-a-format-with-405)); 400 `malformed_request` for a body that asks for anything ([Q-API-580](#q-api-580--a-reindex-refuses-a-body-that-asks-for-anything)) | `manage` | P1 | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016, format pages |
+| POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/invalidate` | Mark cached metadata (`scope` `metadata`), cached misses (`negative`) or both (`all`) of a remote or virtual repository under a path prefix as stale, on every replica within `cluster.epoch_poll_interval` plus 1 s, with or without Valkey; binaries stay cached (INV-11); `422 not_applicable` on a local repository | `manage`, or `admin` | MVP | R-OPS-021, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045 |
 | GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/entries` | Cached metadata entries for diagnosis | `repositories:read-config` or `manage` | MVP | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-032 |
 | POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/vulnerabilities/rescan` | Re-evaluate every stored version of the repository against the advisory data; 202 with the `vuln-rescan` job, 409 with the running one | `manage`, or `settings:write` | MVP (M4b) | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-011, R-VULN-019 |
 | POST | `/api/v1/system/caches/flush` | Installation-wide: flush every registered in-process cache on every `web` and `worker` replica and invalidate the negative entries of every remote repository; deletes no Valkey key; a synchronous action, not a task of R-OPS-019 | `admin` | P1 | R-OPS-047 |
@@ -1669,8 +1674,8 @@ Owned by [storage.md](storage.md):
 |---|---|---|---|
 | PUT | `/files/{projectKey}/{repoKey}/{path}` with `Quader-Deploy-By-Checksum: ?1` and `Repr-Digest`, empty body | Create a file from content already stored; 404 when the content is unknown **or** not readable by the caller (R-STOR-008) | `deploy` on the target and `read` on an item holding the content |
 | GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&keys=` | Read properties (through a virtual repository: the serving member's, `resolvedFrom`) | `read` |
-| PATCH | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&recursive=` | Merge patch of properties; `204` | `annotate` (a virtual repository `405`) |
-| DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&keys=&recursive=` | Remove properties; `204` | `annotate` (a virtual repository `405`) |
+| PATCH | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&recursive=` | Merge patch of properties; `204` | `annotate` (a virtual repository `422 not_applicable`) |
+| DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&keys=&recursive=` | Remove properties; `204` | `annotate` (a virtual repository `422 not_applicable`) |
 | GET, POST | `/api/v1/property-sets` | List and create property sets (R-STOR-021) | `repositories:read-config`, `repositories:write-config` |
 | GET, PUT, DELETE | `/api/v1/property-sets/{name}` | Read, replace (`If-Match`), delete a set | `repositories:read-config`, `repositories:write-config` |
 | GET, PUT | `/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | A repository's sets, and its choice of them | `read`, `manage` |
@@ -1693,7 +1698,7 @@ Built: the copy, the move and the version's copy (package M8-P3) in [copy_api.go
 the result, `202` with the job above `storage.delete.max_sync_items` items), and the trash can's routes (package M8-P2) in
 [trash_api.go](../../internal/api/v1/trash_api.go): the restore answers `200` with the result or `202` with the job `trash-restore`, the
 purge `202` with the job `trash-purge`, the settings' read (package M8-P5, Q-API-539) the trash's two settings; a selection names exactly one of a deletion, entry ids and a repository's path, else
-`400 malformed_request`.
+`422 validation_failed`.
 
 Owned by [storage.md](storage.md):
 
@@ -1739,7 +1744,7 @@ stored copy, in the repository that holds it. A remote repository's files are fo
 
 - **Selective filter.** One of `name`, `checksum`, `property` or a selective `pathGlob` is required: a glob whose literal start holds a whole
   segment, with `repository`, or whose last segment holds 3 literal characters or more (`**/*.msi`). Otherwise the answer is
-  `400 malformed_request` with the field error `invalid_value`, reason `at_least_one` (pointer `name`). Dates, `repository`, `project`, `format` and `class`
+  `422 validation_failed` with the field error `invalid_value`, reason `at_least_one` (pointer `name`). Dates, `repository`, `project`, `format` and `class`
   only narrow: a date range alone is no index walk every write should pay for
   ([Q-API-503](#q-api-503--the-file-search-needs-a-name-a-checksum-or-a-selective-glob-and-sorts-by-the-ladder-the-name-or-the-last-change)).
 - **Read rule.** A row is decided as the Files listing decides an entry: a repository the caller reads whole (read shape `ReadAll`)
@@ -1926,7 +1931,7 @@ remain as their owners define them.)
   the package summary and in the version list. The patterns of the caller's grants, token scope and endpoint and the
   repository's own are compiled into the statements, which return only what the caller may read (Q-API-489). Where the
   decision point decides versions one by one in Go instead (an exposure rule with a version range or without pre-releases on a
-  format with the versions dimension, R-EP-012 Q-EP-117, a CI token), a request that would need more than 200 000 of them answers `400` and asks for a narrower filter; it never
+  format with the versions dimension, R-EP-012 Q-EP-117, a CI token), a request that would need more than 200 000 of them answers `422` and asks for a narrower filter; it never
   answers a partial set. On an
   endpoint with exposure rules (R-EP-014) the same rule applies to the exposed packages and versions, and a
   dist-tag in the `metadata` names a version only when the caller may read it. A version of a name that the
@@ -1935,7 +1940,7 @@ remain as their owners define them.)
   README the caller may not read answers the `404` of one that does not exist, and so does an id that is none.
 - The package `id` is `pkg_` and the lower-case base32 of the format, a NUL and the normalized name (Q-API-164):
   opaque to clients, no secret and no capability. `lookup` resolves a name by the format's name rule; a name the
-  rule refuses is a `404`. A sort or a filter the document does not list answers `400`; a cursor of another sort
+  rule refuses is a `404`. A sort or a filter the document does not list answers `422`; a cursor of another sort
   or filter answers `400 invalid_cursor` (R-API-010). Package names order bytewise, so the order and the keyset of
   a cursor do not depend on the locale of the database. The order and the cursor use the normalized name, the key
   the statement compares, never the display name of a format that keeps the case of a name (Q-API-170). The version list of a package
@@ -1998,7 +2003,7 @@ remain as their owners define them.)
   whose version names a content (its fetch rule is the document, R-API-079: an OCI image's tags name its manifest), one entry per content
   instead of per version, in the order of the versions, led by the content's first version there; a version that names two contents
   (two repositories with two manifests under one tag) leads or joins both. Only with `sort=-version` and without `prerelease` (else
-  `400` naming `group`); `repository`, `include`, `limit` and `cursor` work as on the plain list, the filter narrowing which repositories'
+  `422` naming `group`); `repository`, `include`, `limit` and `cursor` work as on the plain list, the filter narrowing which repositories'
   versions are grouped. An entry is the leading version's summary (`version`, `prerelease`, `publishedAt`, `sizeBytes`, `sizePartial`,
   `signatures`) with the content's `digest` always, `aliases` (the content's other visible versions in the order of the versions, at
   most 100), `aliasesMore` (it has more), and the content's `repositories` (every repository that holds one of its versions) and
@@ -2084,7 +2089,7 @@ Priority: **MVP** · Covers: UI-023
 
 `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/client-setup` returns the snippets of a repository (permission `read`;
 publish snippets only with `deploy` on the target). Query: `client` (required; the clients a format offers, for
-npm `npm`, `pnpm`, `yarn` for Yarn 2 and later, `yarn-classic`; an unknown value answers `400 malformed_request`
+npm `npm`, `pnpm`, `yarn` for Yarn 2 and later, `yarn-classic`; an unknown value answers `422 validation_failed`
 naming the clients the format serves, Q-UI-77),
 `credentials` (`placeholder`, the default, `env` or `none`), `package` and `version` (the install snippets name
 them), `scope` (an npm scope; adds the scoped registry variant), `root` (the folder the configure snippets' address names, for a format
@@ -2104,7 +2109,7 @@ on:
   `path` and `sha256` make the install snippets a file's download and its check, and a folder's path (a trailing slash) the publish
   snippets its upload, the path percent-encoded with unreserved characters only and the name quoted for the snippet's language
   ([formats/generic.md](formats/generic.md) R-GENERIC-017, ADR-290); `path` for another format, or beside `package`, answers
-  `400 malformed_request`.
+  `422 validation_failed`.
   A client may answer several install snippets, each a form of installing the package, the first the default, and `kind` (the
   version's `kind` of R-API-029: NuGet's `dotnet-tool`, `template`, `msbuild-sdk`, `chocolatey`, `powershell-script`,
   `powershell-module`) selects the forms of a kind of package ([formats/nuget.md](formats/nuget.md) R-NUGET-037, R-NUGET-048,
@@ -2127,7 +2132,7 @@ on:
 - Every snippet has a stable `id`; the human-readable explanation lives in the UI, translated per
   `id` (R-UI-045). The `id` is `<client>.<tab>[.<name>]`; the scoped variant of a configure snippet appends
   `-scoped` to its name. A scoped variant exists only for a configure template that reads the scope (the npm clients);
-  `scope` for a client without one answers `400 malformed_request` whose detail names `scope` (Q-API-235).
+  `scope` for a client without one answers `422 validation_failed` whose detail names `scope` (Q-API-235).
 - The credential mode, the package and the quoting are the API's, not the template's (Q-API-168): the template
   spells the token as `${QUADER_TOKEN}` (POSIX shell), `%QUADER_TOKEN%` (a `nuget.config` value or cmd) or
   `$env:QUADER_TOKEN` (PowerShell), whichever the syntax of its file or shell expands, and the package as `<package>`,
@@ -2146,7 +2151,7 @@ on:
   its push names; a template that writes the parts shows the example's parts, each marked (sbt's `"org.acme" % "http-client"`,
   [architecture.md](architecture.md) Q-ARCH-1380). A part that does not stand in the snippet is not named.
   A `package`, `version` or `scope` above 256 bytes, with a control character or in the shape of a token is
-  refused with `400`, and so is a `package` or `version` that starts with `-` (a client reads it as an option,
+  refused with `422`, and so is a `package` or `version` that starts with `-` (a client reads it as an option,
   quoted or not) and a `package` that the format's name rule does not take; the snippet holds the normalized
   name ([formats/npm.md](formats/npm.md) Q-NPM-50). The operation answers `503` while no base URL is configured for the endpoint, because
   an address built from the `Host` of the request would end in a file the user copies. The publish snippets and
@@ -2403,8 +2408,8 @@ R-ARCH-008, Q-ARCH-235); this page owns the operations (Q-API-175).
   no target. The guide of a virtual repository
   names its deployment target only to a caller who may deploy there and never lists the members, which are configuration
   (Q-API-179). Both operations answer `503` while no base URL is configured for the endpoint, like R-API-030.
-- An unknown format answers `404`; a client or class the format does not have, or a format without clients, `400
-  malformed_request`. No answer matches `qdr_(pat|sat|cit)_` or `hf_qdr(pat|sat|cit)`.
+- An unknown format answers `404`; a client or class the format does not have, or a format without clients, `422
+  validation_failed`. No answer matches `qdr_(pat|sat|cit)_` or `hf_qdr(pat|sat|cit)`.
 
 Acceptance criteria:
 
@@ -2981,7 +2986,7 @@ page (W-30, G4). One state, one look, one operation
 | Ansible Galaxy | the whole collection, every version of it | `ansible_collection_deprecations`: a local collection's set below, a remote's from its upstream's collection document ([R-ANS-060](formats/ansible.md#r-ans-060--a-collection-is-deprecated-as-a-whole)) | the operation below | `deprecated: true` of the collection document | no release of `ansible-galaxy` reads it: a deprecated collection installs as any other, without a warning |
 | OCI | an image: none in the format. A Helm chart: that version, without a message, when its `Chart.yaml` says `deprecated: true` | the chart's facts of `oci_manifests.config_facts` (formats/oci.md R-OCI-042), a stored tag's and a remote's cached tag's ([Q-API-444](#q-api-444--a-helm-charts-deprecation-is-one-bit-of-its-configuration-every-reader-of-the-version-sees)) | pushing the chart; the operation below refuses it | `deprecated: true` of the `Chart.yaml` in the chart's config blob | `helm install` and `helm upgrade` print `WARNING: This chart is deprecated`; `helm lint`, `helm search` and `helm pull` say nothing |
 | Helm | one chart version, without a message, when its `Chart.yaml` says `deprecated: true` or it is set below | the flag `deprecated` of the version's facts in `helm_versions.chart` ([formats/helm.md](formats/helm.md#q-helm-32--the-platforms-deprecation-is-the-flag-deprecated-of-the-facts-the-index-writes)) | pushing the chart; the operation below, with `version` and nothing else (a message is refused with `422`); a `Chart.yaml`'s cannot be cleared | `deprecated: true` of the version's entry in `index.yaml` | `helm install` and `helm upgrade` print `WARNING: This chart is deprecated` for a `Chart.yaml` that says it, which they read from the archive; the flag set below is in the index alone, which no install reads (inferred) |
-| Go | the whole module, with the text of its `Deprecated:` comment (at most 1,024 characters) | the `go.mod` facts of the module's newest version the caller may read, kept in the version's attributes ([formats/go.md](formats/go.md) R-GO-009, Q-GO-29) | publishing a version whose `go.mod` says it; the operation below answers `409 not_applicable` | the `// Deprecated:` comment of the `module` line in every version's `.mod` | `go get` and `go list -m -u` name the module deprecated with its text (inferred from the Go Modules Reference); it is built as any other |
+| Go | the whole module, with the text of its `Deprecated:` comment (at most 1,024 characters) | the `go.mod` facts of the module's newest version the caller may read, kept in the version's attributes ([formats/go.md](formats/go.md) R-GO-009, Q-GO-29) | publishing a version whose `go.mod` says it; the operation below answers `422 not_applicable` | the `// Deprecated:` comment of the `module` line in every version's `.mod` | `go get` and `go list -m -u` name the module deprecated with its text (inferred from the Go Modules Reference); it is built as any other |
 | Composer | the whole package, every version of it, with an optional package to use instead and no message | `composer_abandoned`: a local package's set below ([formats/composer.md](formats/composer.md) R-COMPOSER-012, Q-COMPOSER-16); a remote's from its upstream's entries (COMPOSER-4) | the operation below, without `version`, `message`, `reasons` or a range (each `422`) | `abandoned` (`true`, or the package to use instead) in every version's entry of both documents | Composer prints `Package <name> is abandoned, you should avoid using it. Use <other> instead.` at an install (`Installer.php` of Composer 2.11.4) and `composer audit` fails on it by default |
 | Dart and Flutter (pub) | the whole package, every version of it, with an optional package that replaces it and no message | `pub_packages.discontinued` and `replaced_by`: a local package's set below, a remote's from its upstream's listing at each fill ([formats/pub.md](formats/pub.md) R-PUB-012, Q-PUB-13) | the operation below, without `version`, `message`, `reasons` or a range (each `422`) | `isDiscontinued` and `replacedBy` of the package's listing | `dart pub` warns of a discontinued package with its replacement at a resolution (`hosted.dart`) |
 | Debian | none: a transitional package says it in its description, a convention | — | — | — | — |
@@ -3008,7 +3013,7 @@ because a retraction lives in `go.mod` alone ([formats/go.md](formats/go.md) Q-G
   `204`. A missing version and a reason over 512 characters are refused with `422 validation_failed` before the format is asked. The format
   decides as for a deprecation: `deploy` on the package, its lock, a version the caller may not read answered `404`, the rows, the
   package's revision and the audit event `package.metadata_changed` with the change `yank` or `unyank` in one transaction. A remote or virtual repository, and a
-  format that does not yank, answer `409 not_applicable`. A repeat changes nothing and records nothing.
+  format that does not yank, answer `422 not_applicable`. A repeat changes nothing and records nothing.
 - `yanks` of the format list (`GET /api/v1/formats`) says whether a format has `Yanker`
   ([Q-UI-2019](#q-ui-2019--the-versions-page-offers-the-yank-where-the-format-list-says-the-format-yanks)).
 - The mark **Yanked** (a warning badge, the reason as its title) stands beside a version wherever **Deprecated** does: the table of
@@ -3043,7 +3048,7 @@ because a retraction lives in `go.mod` alone ([formats/go.md](formats/go.md) Q-G
   and the reason (a version for Ansible Galaxy, reasons for npm, no reason for NuGet, an alternate package's range that is no NuGet range);
   the rows, the package's revision and the audit event in one transaction: `npm.deprecate` for npm, `package.metadata_changed` with the
   change `deprecate` or `undeprecate` for NuGet and Ansible Galaxy. A remote repository shows its upstream's state and a virtual one its
-  members': both answer `409 not_applicable`, as a format without deprecation does. A repeat changes nothing and records nothing.
+  members': both answer `422 not_applicable`, as a format without deprecation does. A repeat changes nothing and records nothing.
 
 **The screens** ([Q-UI-1300](#q-ui-1300--one-mark-deprecated-is-a-warning-badge-unlisted-a-plain-one)):
 - The version's page says it in a banner above its tabs: **Deprecated.**, for a collection "Every version of this collection is
@@ -3143,7 +3148,7 @@ is no path for an earlier release's data.
 - Which formats name dependencies is the format's declaration (`formats.DependencyRanges`, ADR-333): a format without it answers no
   dependents, and the filter `dependsOn` refuses it.
 - `GET /api/v1/packages?format=<one format with dependencies>&dependsOn=<name>` keeps the packages with a visible version that depends on
-  it, the same packages; a format without dependencies, or none or several, answers `400`
+  it, the same packages; a format without dependencies, or none or several, answers `422`
   ([Q-API-459](#q-api-459--the-list-filters-by-dependson-as-by-keyword-planned-for-its-values)).
 - A remote's tab **Upstream** shows none: who depends on a package at an upstream is the upstream's to know, and Quader asks it nothing.
 
@@ -3217,7 +3222,7 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
 - **The address** ([Q-API-483](#q-api-483--a-badge-is-addressed-by-its-repository-and-answers-as-the-anonymous-caller-whatever-it-is-sent)):
   `check` is `vulnerabilities`, `malware` or `signature`; the package as its format stores it, a NuGet ID in any casing; without `version`
   the newest visible version in the repository (R-API-029's `latestVersion`, an image's highest release tag). Exactly one of `package`
-  and `path`; any other parameter, a second value or a version with a path is `400`. Every format is addressed (`package` for npm, NuGet,
+  and `path`; any other parameter or a second value is `400`, a version with a path `422`. Every format is addressed (`package` for npm, NuGet,
   OCI, Debian, Ansible Galaxy and ClamAV, `path` for generic files and for VS Code extensions until their page) and reads the same members:
 
 | Format | Vulnerabilities | Malware scan | Signature |
@@ -3330,7 +3335,7 @@ Acceptance criteria:
   `TestR_API_087_EveryRefusalAnswersTheSameNotFound` (an unknown repository, a private one, a hidden package, a private file and no public
   content answer the same status, bytes and headers for every check and form, also with a token, a cookie or an Origin),
   `TestR_API_087_TheAnswerIsLoadableCacheableAndAnswers304` (the headers, `304`, `HEAD`, the age of **not found**, another route unchanged,
-  the `400`s), `TestR_API_087_AKeptBadgeCostsNoReadAndAfterAChangeOneRow` (five requests read one row; after `status_badge` one more),
+  the `400`s and `422`s), `TestR_API_087_AKeptBadgeCostsNoReadAndAfterAChangeOneRow` (five requests read one row; after `status_badge` one more),
   `TestR_API_087_NoNameReachesThePicture`, `TestR_API_087_EveryFormatIsAddressed`,
   `TestR_API_087_ANameThatNamesNothingCostsNothingTheSecondTime` (no read within the refusal's minute, read again after it and after
   `status_badge`), `TestR_API_087_TheRefusalsAreBoundedAndPushNoPictureOut`, `TestR_API_087_MaintenanceAnswersAFirstRequestWithoutKeepingIt`,
@@ -3388,7 +3393,7 @@ A link entry (`FileLink`) carries its ID, the file's path and name, the hint, it
 marked `x-quader-secret`, so the list and the read are compressed and only the creation and the reveal are not (R-API-017,
 [Q-API-576](#q-api-576--the-list-and-the-read-of-links-answer-a-schema-without-the-link)). The state is `active`, `creatorWithoutAccess` (live, but its
 creator may no longer deploy to its file, so it opens nothing until that access returns; decided once per creator of the page, [storage.md](storage.md)
-Q-STOR-645, Q-STOR-647), `revoked` or `fileDeleted`. A remote, a virtual and an OCI repository answer the creation `400 not_applicable`
+Q-STOR-645, Q-STOR-647), `revoked` or `fileDeleted`. A remote, a virtual and an OCI repository answer the creation `422 not_applicable`
 with the reason, a path without a stored file `404`. The screens are R-UI-278.
 
 Acceptance criteria:
@@ -3425,7 +3430,7 @@ the paths `/signing-keys` of [openapi.yaml](../../api/openapi.yaml). Tests: `Tes
 | `POST …/signing-keys/{fingerprint}/reinstate` (`reinstateSigningKey`) | `200`: a withheld key back to `primary` when the repository has none, else to `next` when it has none, else `409 signing_key_state` | `manage` |
 
 - A remote of a format that does not declare keys for its remotes (`signingKeys.remotes` of the format catalog, Q-HEX-4), and a
-  repository of a format that declares no keys, answer `400 not_applicable`.
+  repository of a format that declares no keys, answer `422 not_applicable`.
 - The public block a client fetches stays the format's route (`signing-key.asc` of Debian and RPM, `-/keys/<key name>` of Alpine), since a
   client reaches it with the format's credentials.
 
@@ -3468,13 +3473,13 @@ sequenceDiagram
 | The same with `?waitFor=<unit>:<changeSeq>[,…]` | waits until each named unit's `publishedSeq` reaches its value or the format's `index_wait_max` passed, at most nine tenths of the handler's time (Q-DEB-167); answers the state either way | `read` |
 
 - A remote, a repository of a format without a built index and one its format keeps no index of its own for (a virtual apk repository,
-  which merges at each request), answer `400 not_applicable`, by the rule the reindex answers with
+  which merges at each request), answer `422 not_applicable`, by the rule the reindex answers with
   ([Q-REPO-647](repositories-and-proxy.md#q-repo-647--a-remote-and-a-format-without-an-index-answer-400-not_applicable),
   [Q-REPO-682](repositories-and-proxy.md#q-repo-682--the-index-state-is-read-where-the-reindex-rebuilds)). An upload of a format with an
   index answers its `changeSeq`, so a CI job waits for its package with one read.
 - A `waitFor` entry is cut at its last `:`, so a unit may hold `/` (an RPM root `el10/x86_64`) or be empty (the root at depth 0); more than
-  64 entries, a negative or non-numeric number answer `400 validation_failed` at `/waitFor`. A virtual repository has no change number of
-  its own: `waitFor` answers `400 validation_failed`.
+  64 entries, a negative or non-numeric number answer `422 validation_failed` at `waitFor`. A virtual repository has no change number of
+  its own: `waitFor` answers `422 validation_failed`.
 - The format's members of a unit go only where the format's rules let them: Debian's `deb.memberReleases` to a caller who may read the
   repository's configuration (R-DEB-014).
 
@@ -3530,8 +3535,8 @@ The owner's task T-22 (2026-11-12): one search field with live suggestions for e
 
 | Parameter | Meaning |
 |---|---|
-| `q` | Required. The text, trimmed: 2 to 100 characters, else `400 malformed_request` with the pointer `q` |
-| `kind` | `repository`, `package`, `project`, `documentation` ([formats/ansible.md](formats/ansible.md) R-ANS-058: the modules, plugins and roles of the newest version of every collection the caller may read, whose wiki it may read), `file` (R-API-028, [Q-API-501](#q-api-501--a-file-is-suggested-by-its-name-beside-packages-only-when-its-format-has-no-package-names)), `user`, `group`, `service_account` (R-API-078); repeated or comma-separated; default `repository,package,project`. An unknown kind answers `400 malformed_request` |
+| `q` | Required. The text, trimmed: 2 to 100 characters, else `422 validation_failed` with the pointer `q` |
+| `kind` | `repository`, `package`, `project`, `documentation` ([formats/ansible.md](formats/ansible.md) R-ANS-058: the modules, plugins and roles of the newest version of every collection the caller may read, whose wiki it may read), `file` (R-API-028, [Q-API-501](#q-api-501--a-file-is-suggested-by-its-name-beside-packages-only-when-its-format-has-no-package-names)), `user`, `group`, `service_account` (R-API-078); repeated or comma-separated; default `repository,package,project`. An unknown kind answers `422 validation_failed` |
 | `limit` | Suggestions per kind, 1 to 10, default 5 |
 
 ```json
@@ -3560,8 +3565,8 @@ The owner's task T-22 (2026-11-12): one search field with live suggestions for e
 
 Acceptance criteria:
 
-- `GET /api/v1/search/suggestions?q=n` and a `q` of 101 characters answer `400 malformed_request`; `kind=folder` `400`; `limit=11`
-  `400`.
+- `GET /api/v1/search/suggestions?q=n` and a `q` of 101 characters answer `422 validation_failed`; `kind=folder` `422`; `limit=11`
+  `422`.
 - `GET /api/v1/search/suggestions?q=npm&kind=repository` answers only the member `repositories`.
 - The answer carries `RateLimit-Policy: "read";q=200;w=4` with the defaults.
 
@@ -3650,13 +3655,13 @@ Priority: **MVP** · Covers: quader-only
 ([Q-API-278](#q-api-278--the-repository-list-takes-name)). The answer holds the named repositories the caller may see, in the list's
 order, by the rules of [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-012. A name that does not exist and a name of a
 repository the caller may not see are both absent, so the answer tells them apart for nobody. A malformed name, or more than 50,
-answers `400 malformed_request`. The UI resolves the frequently visited repositories of R-UI-096 and the side bar's **Recently
+answers `422 validation_failed`. The UI resolves the frequently visited repositories of R-UI-096 and the side bar's **Recently
 opened** (R-UI-167) with one such request each.
 
 Acceptance criteria:
 
 - `name=web/npm-public&name=web/npm-private&name=web/nope` as Frank of R-API-061 lists `web/npm-public` alone.
-- 51 names answer `400`.
+- 51 names answer `422`.
 
 ### R-API-064 · The indexes and the bounds of the suggestions
 Priority: **MVP** · Covers: quader-only
@@ -5806,7 +5811,7 @@ and [search-model.ts](../../web/src/app/features/search/search-model.ts); nothin
   **Name** sorts by the name and, chosen again, returns to the best match; **Last change** sorts newest first, then oldest first
   (Q-API-503). 25 rows at a time with **Load more**.
 - **States.** A load shows the spinner with "Searching." (R-UI-217); without a name of two characters, a checksum or a path the tab says
-  "Type a name, a checksum or a path." and asks nothing, and the server's `400` with the reason `at_least_one` says the same, not an error. An empty answer
+  "Type a name, a checksum or a path." and asks nothing, and the server's `422` with the reason `at_least_one` says the same, not an error. An empty answer
   says what was searched ("Nothing you may read matches "<text>".", "No file you may read has the checksum "<text>".", "No file you
   may read lies at "<path>".", "No file you may read has the property "<key=value>".") and offers the next step: **Clear all filters** while a filter is set, else what finds a file. The tab
   reads itself again every 30 s while it is seen (R-UI-213).
@@ -6270,7 +6275,7 @@ Priority: **MVP** · Covers: UI-031
   block) is an area. A read-only member of the document that is not in the schema (`deb.upstreamKeyList`) is shown by the
   format's own panel and never written back.
 - Ansible Galaxy repositories ([formats/ansible.md](formats/ansible.md) R-ANS-009, R-ANS-012, R-ANS-026): the operations `listAnsibleImportTasks`
-  (`read`; the import tasks of a local repository, of the deployment target for a virtual one, 405 `not_applicable` for a remote one),
+  (`read`; the import tasks of a local repository, of the deployment target for a virtual one, 422 `not_applicable` for a remote one),
   `listAnsibleTombstones` and `clearAnsibleTombstone` (`manage`; local only, the clearing writes the journaled event
   `ansible.tombstone.cleared`) are in `api/openapi.yaml` and answer 501 `ansible_not_implemented` until the local class builds them; the
   `ansible` member of the repository document holds `authUrl` and `clientId` for remote repositories.
@@ -6393,7 +6398,7 @@ Priority: **MVP** · Covers: UI-032
   it adds its row. Where the stored path the explanation read (`descriptor.path`) is another document than the path asked, a line under
   it names it, "Reads `lodash`" for `lodash/1.2.0`; another spelling of the same path (a slash at either end, `%2f`) shows none
   ([Q-UI-2410](#q-ui-2410--what-the-explanation-read-and-a-refused-reads-own-sentence)). A path that names nothing a member stores
-  (`400 not_applicable`) is said in a sentence of the screen's own, "This path names no file or document that a member stores: the
+  (`422 not_applicable`) is said in a sentence of the screen's own, "This path names no file or document that a member stores: the
   virtual repository answers it without its members, …", without Retry
   ([Q-UI-2409](#q-ui-2409--a-refusal-of-the-request-as-it-was-asked-offers-no-retry)).
 - **Deployment target**, the word of the creation form ([Q-UI-2572](#q-ui-2572--the-setting-is-the-deployment-target-in-every-text-a-reader-meets)): picker over the selected local repositories, or none.
@@ -7266,14 +7271,14 @@ Acceptance criteria:
   the strip's question alike, and a chip's removal clears its filter; the strip of a spread and a burst shades the burst's cell 4 and a
   single event 1, never 0, with a legend of the counts and a summary, and no button; **24 h** is pressed by default, **30 d** goes into
   the address, **90 d** is the list's and the strip's range; counts that failed with a 503 are read again with the list, and counts
-  refused as asked (`400 malformed_request` of `?outcome=maybe`) say that the filter the server does not take reads them again, beside
+  refused as asked (`422 validation_failed` of `?outcome=maybe`) say that the filter the server does not take reads them again, beside
   a notice without Retry; a pull's target links its project, its repository, its image's namespace, the image and its tag, each in a
   new tab, and names the project once. The columns are Target, Time, Actor, Action and Outcome; the
   action holds no link; Details under the outcome opens the event in the same tab and keeps the address. The pure words
   ([audit-search-words.spec.ts](../../web/src/app/features/audit/audit-search-words.spec.ts)): an address or a network as typed, a
   count's level and the legend's ranges, a cell's interval, a resource's page.
 - API (Go, R-OPS-017): `TestR_OPS_017_PermissionAndFilters` (an auditor reads the list, the rows and the strip, a plain user is refused,
-  a malformed network or token is a 400 naming its parameter on every read and the export),
+  a malformed network or token is a 422 naming its parameter on every read and the export),
   `TestR_OPS_017_TheLogFindsAToken_AnAddressAndANetwork_AndCountsTheirEvents` (the four questions on the list, the rows and the strip,
   IPv4 and IPv6; a burst and an even spread), the search's `R-UI-037 tokens` subtest of `TestR_API_061_ASuggestionNamesOnlyWhatTheCallerMayRead`.
 - Rendered (rule 11, the screens `audit-search` and `security-audit-search` of [screens.ts](../../web/e2e/renders/screens.ts) as `admin` under the admin area and as
@@ -13244,7 +13249,7 @@ die Hauptinstanz braucht diese Felder im Helm Chart falls jemand die Hauptinstan
   changes only with the texts and `Cache-Control: no-cache`, so a poll of unchanged texts is a `304`. It is always reachable without a
   credential, also on a replica of role `api` while no level is `public`, and ignores the session cookie, as the login options do
   (R-AUTH-037, [Q-UI-1423](#q-ui-1423--the-legal-operation-is-always-open-and-ignores-the-session-cookie)); a write to its address stays
-  under the hard limit of `/api/v1` (`401`). An unknown locale is `400 malformed_request`.
+  under the hard limit of `/api/v1` (`401`). An unknown locale is `422 validation_failed`.
 - **The pages.** `/legal/imprint` and `/legal/privacy` (R-UI-003) need no session. They stand in the shell for a caller who runs the
   application (signed in, or a visitor while there is public content, R-UI-057) and alone, with the wordmark that leads to the start page,
   for everyone else ([Q-UI-1421](#q-ui-1421--a-legal-page-stands-in-the-shell-for-whoever-runs-the-application-alone-for-everyone-else)).
@@ -13255,7 +13260,7 @@ die Hauptinstanz braucht diese Felder im Helm Chart falls jemand die Hauptinstan
 Acceptance criteria:
 
 - Unit ([legal_api_test.go](../../internal/api/v1/legal_api_test.go), milliseconds): an anonymous caller reads the pages without public
-  content; the locale's own text, the other one's marked with its `lang`, `null` without any text; the ETag and its `304`; `400` for an
+  content; the locale's own text, the other one's marked with its `lang`, `null` without any text; the ETag and its `304`; `422` for an
   unknown or a missing locale.
 - Unit ([legaltext_test.go](../../internal/legaltext/legaltext_test.go), [wire_legal_test.go](../../internal/app/wire_legal_test.go),
   milliseconds): the choice of the language, a blank text is none, each text rendered once; the main installation's instance turns an image
@@ -15881,7 +15886,7 @@ it offers the acts of `manage`, `GET …/reindex` of a repository whose format h
 | `200` | `200` | the units, and the rebuild below them (Debian, RPM, a local apk repository) |
 | `200` | refused, or not asked of a reader | the units |
 | not asked (no `indexState`) | `200` | the rebuild alone (Conda, RubyGems, Ansible Galaxy, Terraform) |
-| `400` | `400` | none (a virtual apk repository, which merges at each request; a remote) |
+| `422` | `422` | none (a virtual apk repository, which merges at each request; a remote) |
 
 An npm or NuGet repository's reindex stands under **Package metadata** instead (R-NPM-035, R-NUGET-025), shown by the same `GET …/reindex`.
 
@@ -25196,7 +25201,8 @@ row, and a new reservation where package ownership is off was refused with `422 
 ### Q-API-575 · A reindex refuses a class with 400 and a format with 405
 
 Status: **Decided by the development agent** on 2026-12-15 (sweep package SW-18) — selected from the options below; it stands until the
-owner objects. Built: `reindexerOf` of [reindex.go](../../internal/api/v1/reindex.go). Test:
+owner objects. **Superseded by [Q-ARCH-1519](architecture.md#q-arch-1519--an-operation-that-does-not-apply-to-a-repository-is-422-not_applicable)**
+on 2026-12-22: both answer 422. Built: `reindexerOf` of [reindex.go](../../internal/api/v1/reindex.go). Test:
 `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed` (unit).
 
 Context: [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-603 refuses the reindex of a remote repository and of a virtual one
@@ -46896,15 +46902,32 @@ every page and the registry, per operation for the API description. Four things 
 | What | Example | Why it passes |
 |---|---|---|
 | A live code named for the wrong refusal | a member of a repository's document that does not apply written `not_applicable`; it answers `validation_failed` with the reason `not_for_kind` | the code is sent elsewhere |
-| A status a spec or manual page names for a code sent at several | `not_applicable` at 400, 405, 409 and 422 | only the description's operations are tied to a handler; the manual and `/api/v1/problems/<code>` show one status per code, the registry's |
+| A status a spec or manual page names for a code sent at several | `invalid_version`, 400 from a format's upload and 422 from a delivery rule ([H-4702](#h-4702--nine-codes-of-one-refusal-each-have-two-statuses)) | only the description's operations are tied to a handler; the manual and `/api/v1/problems/<code>` show one status per code, the registry's |
 | An operation whose handler reaches the code where the walk does not follow, or that uses the code loosely | an interface with more than three implementations, a field, a function value | the operation is not judged for that code |
 | A shape no reader knows | a plain word after a status (`404`, then `pass`), a code in running text, a code handed on through a variable | it is not read |
 
-R-API-009's table gives `validation_failed` 422 with `errors[]`; 29 sites that name no member send it at 400 (a group's name against its
-pattern, a level of a remote's catalogue, the scope of a cache invalidation), and pages name `400 validation_failed` elsewhere (an index
-state's `waitFor`, Composer's statuses), so the check per code takes both. Live wherever a client trusts
-the status a page names over the one it receives. What would end it: the specification's refusals tied to operations as the description's
-are, the handler's reach read from a type-checked call graph, and every refusal of `validation_failed` given its member.
+`malformed_request`, `validation_failed`, `not_applicable`, `internal` and `unavailable` are free of the second row: each has one status
+(Q-ARCH-1518, Q-ARCH-1519), and a page that names another fails the check. Live wherever a client trusts the status a page names over the
+one it receives. What would end it: the specification's refusals tied to operations as the description's are, and the handler's reach read
+from a type-checked call graph.
+
+### H-4702 · Nine codes of one refusal each have two statuses
+
+Stage: R-API-009, [Q-ARCH-1518](architecture.md#q-arch-1518--a-refusal-has-the-status-of-its-kind). The rule covers the five codes that name a
+kind of refusal. A code that names one refusal keeps the status of its site, and nine have two (read from the sites on 2026-12-22):
+
+| Code | Statuses | Where they differ |
+|---|---|---|
+| `invalid_ttl`, `ttl_exceeds_maximum` | 400, 422 | a token's lifetime in the management API; the confirmation of a command-line login |
+| `invalid_scope` | 400, 422 | a scope that breaks the grammar; a scope an account may not hold |
+| `username_invalid` | 400, 422 | SCIM, whose standard fixes 400; the management API |
+| `invalid_name`, `invalid_version` | 400, 422 | a package format's upload; the management API |
+| `oci_unsupported` | 400, 405, 422 | the registry's routes; a copy in the management API |
+| `invalid_grant` | 401, 403 | the Bastion's challenge; a grant refused |
+| `upload_invalid` | 400, 416 | an upload's request; its range |
+
+Live today; a client that branches on the code is not affected, one that branches on the status reads two answers for one mistake. The
+first two rows lie within the management API alone, and 422 there would end them; the other rows have a protocol on one side.
 
 ### Q-UI-2572 · The setting is the deployment target in every text a reader meets
 

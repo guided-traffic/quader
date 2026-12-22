@@ -89,7 +89,7 @@ func (s *Service) Deploy(ctx context.Context, c Caller, req DeployRequest) (Depl
 	if err != nil {
 		return DeployResult{}, err
 	}
-	if repo, err = writtenTo(repo); err != nil {
+	if repo, err = writtenTo(repo, true); err != nil {
 		return DeployResult{}, err
 	}
 	res, err := s.deployInto(ctx, c, repo, req, t.class, dec)
@@ -112,8 +112,8 @@ func (s *Service) locateWrite(ctx context.Context, key qname.Repo, path string, 
 
 // writtenTo is the repository a deploy addressed to repo writes to: a local repository itself, a virtual repository's deploy target
 // (R-REPO-021, Q-REPO-544), whose write it is in full from here on (its format's answer, its patterns, its checksum files, its items),
-// and 405 for a remote repository, with the methods /files/ serves there.
-func writtenTo(repo repository.Repository) (repository.Repository, error) {
+// and a refusal for a remote repository (notServed).
+func writtenTo(repo repository.Repository, byMethod bool) (repository.Repository, error) {
 	if repo.Class == repository.Virtual {
 		t, err := repo.WriteTarget()
 		if err != nil {
@@ -122,10 +122,19 @@ func writtenTo(repo repository.Repository) (repository.Repository, error) {
 		repo = t
 	}
 	if repo.Class != repository.Local {
-		return repository.Repository{}, errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed,
-			"A "+string(repo.Class)+" repository does not accept deploys.", errs.WithAllow(repository.FilesMethods(repo.Class)...))
+		return repository.Repository{}, notServed(repo, byMethod, "A "+string(repo.Class)+" repository does not accept deploys.")
 	}
 	return repo, nil
+}
+
+// notServed is the refusal of an operation the repository's class does not serve: 422 not_applicable in the management API
+// (Q-ARCH-1519), and at /files/, where the request's method is the operation (byMethod), 405 with the methods the repository serves
+// there.
+func notServed(repo repository.Repository, byMethod bool, detail string) error {
+	if byMethod {
+		return errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed, detail, errs.WithAllow(repository.FilesMethods(repo.Class)...))
+	}
+	return errs.E(errs.Unprocessable, errs.CodeNotApplicable, detail)
 }
 
 // deployInto is the deploy into the local repository repo, decided with dec on the path class pc.

@@ -263,7 +263,7 @@ token value it did not just receive from the creating call.
 
 - **The server never fills a token.** The setup answer carries `{{token}}`, `${<ui.client_setup.token_env_var>}` or no authentication line, by the request's
   `credentials` (R-API-030). The templates have no field a token could come from (`formats.SetupData`), a `package`, `version` or `scope` in the
-  shape of a token is refused with `400` instead of being echoed, and every snippet is checked for `qdr_(pat|sat|cit)_` and the Hub spelling `hf_qdr(pat|sat|cit)` before it is sent
+  shape of a token is refused with `422` instead of being echoed, and every snippet is checked for `qdr_(pat|sat|cit)_` and the Hub spelling `hf_qdr(pat|sat|cit)` before it is sent
   ([packages_api.go](../../internal/api/v1/packages_api.go); `TestR_API_030_ClientSetupNeverHoldsAToken`, 144 answers over every client, mode and
   caller). The addresses are built on the configured base URL, never on the `Host` of the request: without a base URL the operation answers `503`. The browser replaces the placeholder in the component (`fillToken`, a literal replacement; `fillSnippet` does the same for the snippet's `marks`, which name the placeholder's place and are substrings of the checked content) and nowhere else.
 - **One owner, no copy.** A created or pasted value is a private signal of the page component. It is in no service, no URL and no

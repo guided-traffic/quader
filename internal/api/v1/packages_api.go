@@ -272,7 +272,7 @@ func packageFilter(lq ListQuery) (view.Filter, error) {
 	case "true":
 		f.Deprecated = true
 	default:
-		return f, badParam("deprecated", "must be true or false")
+		return f, unreadParam("deprecated", errs.ReasonType, "must be true or false")
 	}
 	if ns := lq.First("namespace"); ns != "" {
 		prefix, err := namespaceFilter(f.Formats, ns, f.NamePrefix)
@@ -300,7 +300,7 @@ func packageFilter(lq ListQuery) (view.Filter, error) {
 	case "true":
 		f.Signed = true
 	default:
-		return f, badParam("signed", "must be true or false")
+		return f, unreadParam("signed", errs.ReasonType, "must be true or false")
 	}
 	for _, p := range []struct {
 		name string
@@ -309,7 +309,7 @@ func packageFilter(lq ListQuery) (view.Filter, error) {
 		if raw := lq.First(p.name); raw != "" {
 			t, err := time.Parse(time.RFC3339Nano, raw)
 			if err != nil {
-				return f, badParam(p.name, "must be an RFC 3339 date and time")
+				return f, unreadParam(p.name, errs.ReasonTime, "must be an RFC 3339 date and time")
 			}
 			*p.to = &t
 		}
@@ -325,10 +325,10 @@ const maxNames = 100
 // dependencies write, which a publisher may have written wrong.
 func namesFilter(formatNames []string, raw []string) ([]string, error) {
 	if len(formatNames) != 1 {
-		return nil, badParam("name", "needs exactly one format")
+		return nil, refusedParam(errs.InvalidValue("name", errs.ReasonNeedsOther, "needs exactly one format"))
 	}
 	if len(raw) > maxNames {
-		return nil, badParam("name", "names at most 100 packages")
+		return nil, refusedParam(errs.AtMost("name", maxNames, errs.UnitEntries))
 	}
 	out := make([]string, 0, len(raw))
 	for _, r := range raw {
@@ -345,21 +345,21 @@ func namesFilter(formatNames []string, raw []string) ([]string, error) {
 // namespaceFilter is the name prefix of the filter namespace (R-UI-220): the namespace of the one format asked, as its rule makes it.
 func namespaceFilter(formatNames []string, ns, namePrefix string) (string, error) {
 	if len(formatNames) != 1 {
-		return "", badParam("namespace", "needs exactly one format")
+		return "", refusedParam(errs.InvalidValue("namespace", errs.ReasonNeedsOther, "needs exactly one format"))
 	}
 	if namePrefix != "" {
-		return "", badParam("namespace", "cannot be combined with namePrefix")
+		return "", refusedParam(errs.InvalidValue("namespace", errs.ReasonExactlyOne, "cannot be combined with namePrefix"))
 	}
 	if len(ns) > 256 {
-		return "", badParam("namespace", "is at most 256 characters")
+		return "", refusedParam(errs.AtMost("namespace", 256, errs.UnitCharacters))
 	}
 	f, ok := formats.Lookup(formatNames[0])
 	if !ok || f.Descriptor().Namespaces == nil {
-		return "", badParam("namespace", "names a format without namespaces")
+		return "", refusedParam(errs.InvalidValue("namespace", errs.ReasonNotForKind, "names a format without namespaces"))
 	}
 	prefix, ok := f.Descriptor().Namespaces.Prefix(strings.ToLower(ns))
 	if !ok {
-		return "", badParam("namespace", "is no namespace of the format")
+		return "", refusedParam(errs.InvalidValue("namespace", errs.ReasonSyntax, "is no namespace of the format"))
 	}
 	return prefix, nil
 }
@@ -596,7 +596,7 @@ func versionListQuery(r *http.Request, cfg config.API) (ListQuery, view.VersionF
 	if raw := lq.First("prerelease"); raw != "" {
 		b, perr := strconv.ParseBool(raw)
 		if perr != nil || (raw != "true" && raw != "false") {
-			return lq, f, false, badParam("prerelease", "must be true or false")
+			return lq, f, false, unreadParam("prerelease", errs.ReasonType, "must be true or false")
 		}
 		f.Prerelease = &b
 	}
@@ -613,11 +613,11 @@ func versionListQuery(r *http.Request, cfg config.API) (ListQuery, view.VersionF
 	if g, ok := lq.Filter["group"]; ok {
 		switch {
 		case len(g) != 1 || g[0] != "content":
-			return lq, f, false, badParam("group", "must be content")
+			return lq, f, false, refusedParam(errs.NotOneOf("group", "content"))
 		case lq.Sort != "version" || !lq.Desc:
-			return lq, f, false, badParam("group", "takes sort=-version only")
+			return lq, f, false, refusedParam(errs.InvalidValue("group", errs.ReasonNeedsOther, "takes sort=-version only"))
 		case f.Prerelease != nil:
-			return lq, f, false, badParam("group", "takes no prerelease filter")
+			return lq, f, false, refusedParam(errs.InvalidValue("group", errs.ReasonExactlyOne, "takes no prerelease filter"))
 		}
 		grouped = true
 	}
@@ -1094,11 +1094,11 @@ func setupValues(p gen.GetClientSetupParams) (map[string]string, error) {
 	for name, v := range values {
 		switch {
 		case len(v) > maxSetupValue || strings.ContainsFunc(v, func(r rune) bool { return r < 0x20 || r == 0x7f }):
-			return nil, badParam(name, "is too long or holds a control character")
+			return nil, refusedParam(errs.InvalidValue(name, errs.ReasonPlainText, "is too long or holds a control character"))
 		case holdsTokenShape(v):
-			return nil, badParam(name, "must not hold a token")
+			return nil, refusedParam(errs.InvalidValue(name, errs.ReasonSecretMaterial, "must not hold a token"))
 		case (name == "package" || name == "version") && strings.HasPrefix(v, "-"):
-			return nil, badParam(name, "must not start with \"-\"")
+			return nil, refusedParam(errs.InvalidValue(name, errs.ReasonSyntax, "must not start with \"-\""))
 		}
 	}
 	return values, nil
@@ -1112,20 +1112,20 @@ func setupValues(p gen.GetClientSetupParams) (map[string]string, error) {
 func setupFile(p gen.GetClientSetupParams, f formats.Format, pkg string) (*fileTarget, error) {
 	if p.Path == nil {
 		if p.Sha256 != nil {
-			return nil, badParam("sha256", "needs the path of a file")
+			return nil, refusedParam(errs.InvalidValue("sha256", errs.ReasonNeedsOther, "needs the path of a file"))
 		}
 		return nil, nil
 	}
 	raw := *p.Path
 	switch {
 	case f.Descriptor().PatternSubject != formats.SubjectPath:
-		return nil, badParam("path", "is offered for a format whose items are paths only, such as generic")
+		return nil, refusedParam(errs.InvalidValue("path", errs.ReasonNotForKind, "is offered for a format whose items are paths only, such as generic"))
 	case pkg != "":
-		return nil, badParam("path", "and package exclude each other")
+		return nil, refusedParam(errs.InvalidValue("path", errs.ReasonExactlyOne, "and package exclude each other"))
 	case raw == "":
-		return nil, badParam("path", "is empty: / is the root")
+		return nil, refusedParam(errs.Required("path", "is empty: / is the root"))
 	case len(raw) > repository.MaxPathBytes+1 || holdsTokenShape(raw):
-		return nil, badParam("path", "is too long or holds a token")
+		return nil, refusedParam(errs.InvalidValue("path", errs.ReasonPath, "is too long or holds a token"))
 	}
 	// CleanPath decodes once; each segment is encoded first, so the value is read as written, a "%" included.
 	segs := strings.Split(raw, "/")
@@ -1140,7 +1140,7 @@ func setupFile(p gen.GetClientSetupParams, f formats.Format, pkg string) (*fileT
 	if p.Sha256 != nil {
 		sum := strings.ToLower(*p.Sha256)
 		if t.Folder || len(sum) != 64 || strings.Trim(sum, "0123456789abcdef") != "" {
-			return nil, badParam("sha256", "must be the hexadecimal SHA-256 of a file the path names")
+			return nil, refusedParam(errs.InvalidValue("sha256", errs.ReasonSHA256, "must be the hexadecimal SHA-256 of a file the path names"))
 		}
 		t.SHA256 = sum
 	}
@@ -1174,7 +1174,7 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 		creds = string(*p.Credentials)
 	}
 	if !slices.Contains([]string{credPlaceholder, credEnv, credNone}, creds) {
-		return gen.ClientSetup{}, badParam("credentials", "must be placeholder, env or none")
+		return gen.ClientSetup{}, refusedParam(errs.NotOneOf("credentials", credPlaceholder, credEnv, credNone))
 	}
 	values, err := setupValues(p)
 	if err != nil {
@@ -1184,7 +1184,7 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 	if sc := values["scope"]; sc != "" {
 		scopeName = strings.TrimPrefix(sc, "@")
 		if scopeName == "" || strings.ContainsAny(scopeName, "/@") {
-			return gen.ClientSetup{}, badParam("scope", "must be an npm scope such as @team-a")
+			return gen.ClientSetup{}, refusedParam(errs.InvalidValue("scope", errs.ReasonSyntax, "must be an npm scope such as @team-a"))
 		}
 	}
 
@@ -1194,16 +1194,16 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 	}
 	f, ok := formats.Lookup(repo.Format)
 	if !ok || len(f.SetupTemplates()) == 0 {
-		return gen.ClientSetup{}, badParam("client", "is not offered for the format of this repository")
+		return gen.ClientSetup{}, refusedParam(errs.InvalidValue("client", errs.ReasonNotForKind, "is not offered for the format of this repository"))
 	}
 	templates := formats.SetupTemplatesOf(f, repo.Class)
 	if !slices.Contains(setupClients(templates), p.Client) {
-		return gen.ClientSetup{}, badParam("client", "is not one of "+strings.Join(setupClients(templates), ", "))
+		return gen.ClientSetup{}, refusedParam(errs.NotOneOf("client", setupClients(templates)...))
 	}
 	if scopeName != "" && !clientHasScopedVariant(templates, p.Client) {
 		// A scope the client has no variant for would be ignored; the caller learns
 		// that instead of receiving the unscoped snippets (Q-API-235).
-		return gen.ClientSetup{}, badParam("scope", "is not offered for the client "+p.Client+" of the format "+repo.Format)
+		return gen.ClientSetup{}, refusedParam(errs.InvalidValue("scope", errs.ReasonNotForKind, "is not offered for the client "+p.Client+" of the format "+repo.Format))
 	}
 	if pkg := values["package"]; pkg != "" {
 		// The package is a name of the format, validated and normalized by the
@@ -1213,7 +1213,7 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 			norm, ok = names.Normalize(pkg)
 		}
 		if !ok {
-			return gen.ClientSetup{}, badParam("package", "is not a package name of the format "+repo.Format)
+			return gen.ClientSetup{}, refusedParam(errs.InvalidValue("package", errs.ReasonPackageName, "is not a package name of the format "+repo.Format))
 		}
 		values["package"] = spelled(pkg, norm)
 		if claimingPrefix(templates, p.Client, norm) != "" {
@@ -1389,13 +1389,13 @@ func registryAt(base string, f formats.Format, key qname.Repo) (registry, regist
 var bastionName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,19}$`)
 
 // setupRegistry is the registry address of a client setup and its endpoint path: on a Bastion's address with bastion (R-BAS-007,
-// R-BAS-135), on the installation's own otherwise; address without bastion answers 400.
+// R-BAS-135), on the installation's own otherwise; address without bastion is refused.
 func setupRegistry(ctx context.Context, ps PackageServices, p gen.GetClientSetupParams, f formats.Format, repoKey qname.Repo,
 	repositoryID int64,
 ) (registry, registryKey string, err error) {
 	if p.Bastion == nil {
 		if p.Address != nil {
-			return "", "", badParam("address", "is an address of a Bastion and needs the parameter bastion")
+			return "", "", refusedParam(errs.InvalidValue("address", errs.ReasonNeedsOther, "is an address of a Bastion and needs the parameter bastion"))
 		}
 		return setupAddress(ctx, f, repoKey, "The client setup")
 	}

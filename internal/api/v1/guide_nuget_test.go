@@ -80,7 +80,7 @@ func TestR_NUGET_026_TheSetupSnippetsOfEveryClient(t *testing.T) {
 		t.Error("Visual Studio has a publish snippet")
 	}
 	// A package that is no NuGet ID is refused, so no value reaches an XML attribute or a shell unchecked.
-	if w := get(setupServer(t, "https://quader.example.com", true), "/api/v1/projects/it/repositories/nuget-local/client-setup?client=visual-studio&package="+url.QueryEscape(`A"B`)); w.Code != 400 {
+	if w := get(setupServer(t, "https://quader.example.com", true), "/api/v1/projects/it/repositories/nuget-local/client-setup?client=visual-studio&package="+url.QueryEscape(`A"B`)); w.Code != 422 {
 		t.Errorf("a package that is no ID: %d", w.Code)
 	}
 }
@@ -212,7 +212,7 @@ func TestR_UI_049_TheNuGetGuideShowsTheSnippetsOfTheClientSetup(t *testing.T) {
 			t.Errorf("%s: %s", client, conf.Html)
 		}
 	}
-	if w := get(h, "/api/v1/projects/it/repositories/nuget-local/guide?client=npm"); w.Code != 400 {
+	if w := get(h, "/api/v1/projects/it/repositories/nuget-local/guide?client=npm"); w.Code != 422 {
 		t.Errorf("a client of another format: %d", w.Code)
 	}
 }

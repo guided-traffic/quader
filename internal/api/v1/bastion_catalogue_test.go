@@ -114,7 +114,7 @@ func TestR_BAS_102_TheCatalogueRoutesAnswerByTheSwitches(t *testing.T) {
 		t.Errorf("a documentation path while docs is off: %d %s", w.Code, w.Body)
 	}
 	for _, bad := range []string{"../x", "packages/a%2Fb", "index/01"} {
-		if w := asBastion(on, http.MethodGet, iface.PathCatalogueDocument+"?path="+bad, ""); w.Code != http.StatusBadRequest {
+		if w := asBastion(on, http.MethodGet, iface.PathCatalogueDocument+"?path="+bad, ""); w.Code != http.StatusUnprocessableEntity {
 			t.Errorf("the path %q: %d %s", bad, w.Code, w.Body)
 		}
 	}
@@ -132,9 +132,9 @@ func TestR_BAS_102_TheCatalogueRoutesAnswerByTheSwitches(t *testing.T) {
 	if _, _, err := iface.ReadCatalogueFrame(r, 1<<20); !errors.Is(err, io.EOF) {
 		t.Fatalf("after the last frame: %v", err)
 	}
-	for _, bad := range []string{`{"paths":[]}`, `{"paths":["state","state"]}`, `{"paths":["x"]}`, `{"paths":["state"],"x":1}`} {
-		if w := asBastion(on, http.MethodPost, iface.PathCatalogueDocuments, bad); w.Code != http.StatusBadRequest {
-			t.Errorf("the batch %s: %d %s", bad, w.Code, w.Body)
+	for bad, want := range map[string]int{`{"paths":[]}`: 422, `{"paths":["state","state"]}`: 422, `{"paths":["x"]}`: 422, `{"paths":["state"],"x":1}`: 400} {
+		if w := asBastion(on, http.MethodPost, iface.PathCatalogueDocuments, bad); w.Code != want {
+			t.Errorf("the batch %s: %d %s, want %d", bad, w.Code, w.Body, want)
 		}
 	}
 }

@@ -40,8 +40,8 @@ const (
 var errDocsTooBroad = errors.New("v1: the documentation search text is too broad")
 
 func docsTooBroad() error {
-	return errs.E(errs.Invalid, errs.CodeInvalid,
-		"The search text matches the documentation of more collections than one request decides; type more of it.")
+	const why = "matches the documentation of more collections than one request decides; type more of it"
+	return errs.E(errs.Invalid, errs.CodeValidation, "The search text "+why+".", errs.WithFields(errs.InvalidValue("q", errs.ReasonTooBroad, why)))
 }
 
 // docSearchText reads the text: trimmed, control characters removed, 2 to 100 characters, folded (textfold.Fold), at most 8 terms of at most 64
@@ -190,7 +190,7 @@ func (s *Server) SearchDocumentation(w http.ResponseWriter, r *http.Request, _ g
 	}
 	text, ok := docSearchText(lq.First("q"))
 	if !ok {
-		httpserver.Problem(w, r, badParam("q", "must hold 2 to 100 characters after trimming"))
+		httpserver.Problem(w, r, refusedParam(errs.Between("q", docSearchMinText, docSearchMaxText, errs.UnitCharacters).Saying("must hold 2 to 100 characters after trimming")))
 		return
 	}
 	after, ok := docHitAfter(lq.After)

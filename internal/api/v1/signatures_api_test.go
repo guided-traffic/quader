@@ -287,7 +287,7 @@ func TestR_SIG_034_Anchors(t *testing.T) {
 		if len(got.Items) != 2 || got.Items[0]["project"] != "web" {
 			t.Fatalf("%s", w.Body.String())
 		}
-		if w := s.get("/api/v1/signatures/anchors?scope=everything"); w.Code != 400 {
+		if w := s.get("/api/v1/signatures/anchors?scope=everything"); w.Code != 422 {
 			t.Fatalf("%d", w.Code)
 		}
 	})
@@ -528,8 +528,8 @@ func TestR_SIG_038_Findings(t *testing.T) {
 			t.Fatalf("%s", w.Body.String())
 		}
 	})
-	t.Run("R-API-011 an unknown kind answers 400", func(t *testing.T) {
-		if w := s.get("/api/v1/signatures/findings?kind=expired"); w.Code != 400 {
+	t.Run("R-API-011 an unknown kind answers 422", func(t *testing.T) {
+		if w := s.get("/api/v1/signatures/findings?kind=expired"); w.Code != 422 {
 			t.Fatalf("%d %s", w.Code, w.Body.String())
 		}
 	})

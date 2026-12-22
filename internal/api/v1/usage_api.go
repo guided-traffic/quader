@@ -93,7 +93,7 @@ func (s *Server) usagePlace(ctx context.Context, l LimitsServices, v *string) (s
 		}
 		return limits.BastionPlaceKeyPrefix + id, nil
 	}
-	return "", badParam("place", "must be installation or bastion:<name>")
+	return "", refusedParam(errs.InvalidValue("place", errs.ReasonPattern, "must be installation or bastion:<name>"))
 }
 
 // projectKeyOf finds a project's key from its ID among the repositories (a project without repositories has no rows).
@@ -151,7 +151,7 @@ func (s *Server) placeParam(ctx context.Context, l LimitsServices, v string) (pr
 	case strings.HasPrefix(v, "repository:"):
 		name, ok := parseRepoName(strings.TrimPrefix(v, "repository:"))
 		if !ok {
-			return "", nil, badParam("place", "must be project:<key> or repository:<project>/<key>")
+			return "", nil, refusedParam(errs.InvalidValue("place", errs.ReasonPattern, "must be project:<key> or repository:<project>/<key>"))
 		}
 		repo, err := l.Repos.ByName(ctx, name)
 		if err != nil {
@@ -159,7 +159,7 @@ func (s *Server) placeParam(ctx context.Context, l LimitsServices, v string) (pr
 		}
 		return name.Project, []string{"repository:" + repo.ID}, nil
 	}
-	return "", nil, badParam("place", "must be project:<key> or repository:<project>/<key>")
+	return "", nil, refusedParam(errs.InvalidValue("place", errs.ReasonPattern, "must be project:<key> or repository:<project>/<key>"))
 }
 
 func (s *Server) blockRep(ctx context.Context, l LimitsServices, n store.Names, b store.BlockRow) map[string]any {
@@ -190,7 +190,7 @@ func (s *Server) ListLimitBlocks(w http.ResponseWriter, r *http.Request, params 
 			err = errs.E(errs.Forbidden, errs.CodeForbidden, "An Owner reads the blocks of its own project only.")
 		}
 	} else if err == nil && !reader {
-		err = badParam("place", "is required for an Owner of a project")
+		err = refusedParam(errs.Required("place", "is required for an Owner of a project"))
 	}
 	active := params.Active == nil || *params.Active
 	limit := 50
@@ -367,7 +367,7 @@ func (s *Server) explain(ctx context.Context, l LimitsServices, subj limits.Subj
 	if repoParam != "" {
 		name, ok := parseRepoName(repoParam)
 		if !ok {
-			return nil, badParam("repository", "must be <projectKey>/<repoKey>")
+			return nil, refusedParam(errs.InvalidValue("repository", errs.ReasonPattern, "must be <projectKey>/<repoKey>"))
 		}
 		stored, err := l.Repos.ByName(ctx, name)
 		if err != nil {
@@ -457,7 +457,7 @@ func (s *Server) ExplainLimits(w http.ResponseWriter, r *http.Request, params ge
 	if err == nil {
 		kind, id, ok := strings.Cut(limitParam(params.Subject), "/")
 		if !ok {
-			err = badParam("subject", "must be <kind>/<id>")
+			err = refusedParam(errs.InvalidValue("subject", errs.ReasonPattern, "must be <kind>/<id>"))
 		} else {
 			subj, err = s.subjectOfParam(ctx, l, kind, id)
 		}
@@ -547,7 +547,7 @@ func (s *Server) GetMyLimits(w http.ResponseWriter, r *http.Request, params gen.
 	if err == nil && repoParam != "" {
 		name, ok := parseRepoName(repoParam)
 		if !ok {
-			err = badParam("repository", "must be <projectKey>/<repoKey>")
+			err = refusedParam(errs.InvalidValue("repository", errs.ReasonPattern, "must be <projectKey>/<repoKey>"))
 		} else if _, acc, aerr := requestHolder(ctx, s.o.FilesDecider, name); aerr != nil {
 			err = aerr
 		} else if acc != nil {
@@ -714,13 +714,13 @@ func parseUsageQuery(r *http.Request) (usageQuery, error) {
 	case "hour", "30d":
 		uq.period = usage.Period(p)
 	default:
-		return uq, badParam("period", "must be hour, day or 30d")
+		return uq, refusedParam(errs.NotOneOf("period", "hour", "day", "30d"))
 	}
 	for _, k := range v["kind"] {
 		for _, one := range strings.Split(k, ",") {
 			sk, ok := limits.ParseSubjectKind(one)
 			if !ok {
-				return uq, badParam("kind", "must be user, technicalToken, ci, anonymous or system")
+				return uq, refusedParam(errs.NotOneOf("kind", limits.KindUser, limits.KindTechnicalToken, limits.KindCI, limits.KindAnonymous, limits.KindSystem))
 			}
 			uq.kinds = append(uq.kinds, sk)
 		}
@@ -732,14 +732,14 @@ func parseUsageQuery(r *http.Request) (usageQuery, error) {
 	switch st := uq.state; st {
 	case "", "close", "limitReached", "wouldBeLimited", "blocked":
 	default:
-		return uq, badParam("state", "must be close, limitReached, wouldBeLimited or blocked")
+		return uq, refusedParam(errs.NotOneOf("state", "close", "limitReached", "wouldBeLimited", "blocked"))
 	}
 	if s := v.Get("sort"); s != "" {
 		switch s {
 		case "requests", "cachedBytes", "uncachedBytes", "upstreamRequests", "refused", "utilisation", "name":
 			uq.sort = s
 		default:
-			return uq, badParam("sort", "is not a sort field of the list")
+			return uq, refusedParam(errs.NotOneOf("sort", "requests", "cachedBytes", "uncachedBytes", "upstreamRequests", "refused", "utilisation", "name"))
 		}
 	}
 	switch o := v.Get("order"); o {
@@ -747,12 +747,15 @@ func parseUsageQuery(r *http.Request) (usageQuery, error) {
 	case "asc":
 		uq.asc = true
 	default:
-		return uq, badParam("order", "must be asc or desc")
+		return uq, refusedParam(errs.NotOneOf("order", "asc", "desc"))
 	}
 	if s := v.Get("limit"); s != "" {
 		n, err := strconv.Atoi(s)
-		if err != nil || n < 1 {
-			return uq, badParam("limit", "must be a positive integer")
+		if err != nil {
+			return uq, unreadParam("limit", errs.ReasonNumber, "must be an integer of 1 or more")
+		}
+		if n < 1 {
+			return uq, refusedParam(errs.AtLeast("limit", 1, errs.UnitNumber))
 		}
 		uq.limit = min(n, 200)
 	}

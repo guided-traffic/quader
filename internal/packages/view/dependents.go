@@ -276,7 +276,7 @@ func (s *Service) dependentVersions(ctx context.Context, sc Scope, name string, 
 		return nil, err
 	}
 	if len(out) > s.maxMatches {
-		return nil, tooBroad("The filter dependsOn")
+		return nil, tooBroad("dependsOn", "The filter dependsOn")
 	}
 	return out, nil
 }

@@ -168,8 +168,8 @@ func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	t.Run("R-PYPI-012 a yank on a remote is refused", func(t *testing.T) {
 		e := e.at(t)
 		path := "/api/v1/projects/" + project + "/repositories/py-remote/packages/six/yank"
-		if a := e.st.Do(e.r, http.MethodPut, path, e.admin, map[string]string{"version": "1.16"}); a.Status != http.StatusConflict {
-			t.Errorf("a yank on a remote: %d %s, want 409", a.Status, a.Body)
+		if a := e.st.Do(e.r, http.MethodPut, path, e.admin, map[string]string{"version": "1.16"}); a.Status != http.StatusUnprocessableEntity {
+			t.Errorf("a yank on a remote: %d %s, want 422", a.Status, a.Body)
 		}
 	})
 

@@ -223,11 +223,11 @@ func TestR_API_050_BackupRuns(t *testing.T) {
 		eq("operation=delete&state=failed")
 	})
 
-	t.Run("R-API-050 an unknown operation, state or trigger is a 400, not an empty list", func(t *testing.T) {
+	t.Run("R-API-050 an unknown operation, state or trigger is a 422, not an empty list, and an unknown parameter a 400", func(t *testing.T) {
 		e := newBakEnv(t, val, nil, nil)
-		for _, q := range []string{"operation=restore", "operation=verify", "state=running", "trigger=cron", "color=red"} {
-			if w := e.get("/api/v1/system/backups?" + q); w.Code != http.StatusBadRequest {
-				t.Errorf("%s: %d", q, w.Code)
+		for q, want := range map[string]int{"operation=restore": 422, "operation=verify": 422, "state=running": 422, "trigger=cron": 422, "color=red": 400} {
+			if w := e.get("/api/v1/system/backups?" + q); w.Code != want {
+				t.Errorf("%s: %d, want %d", q, w.Code, want)
 			}
 		}
 	})

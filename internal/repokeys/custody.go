@@ -81,7 +81,7 @@ func (c *Custody) ring() (*secrets.KeyRing, error) {
 	return c.o.Ring, nil
 }
 
-// lookup reads the repository of an operation: 404 for an unknown id, 400 not_applicable for one that has no keys (a remote of a format
+// lookup reads the repository of an operation: 404 for an unknown id, 422 not_applicable for one that has no keys (a remote of a format
 // that does not declare Remotes, a format that declares none).
 func lookup(ctx context.Context, rs rowStore, repoID int64, lock bool) (repoRef, Format, error) {
 	repo, ok, err := rs.repo(ctx, repoID, lock)
@@ -93,7 +93,7 @@ func lookup(ctx context.Context, rs rowStore, repoID int64, lock bool) (repoRef,
 	}
 	f, keyed := repo.keyed()
 	if !keyed {
-		return repoRef{}, Format{}, errs.E(errs.Invalid, errs.CodeNotApplicable, "Only a local or virtual repository of a format that "+
+		return repoRef{}, Format{}, errs.E(errs.Unprocessable, errs.CodeNotApplicable, "Only a local or virtual repository of a format that "+
 			"signs its index has signing keys, and a remote one only where its format signs what a remote serves; "+repo.Ref+" is a "+
 			repo.Class+" "+repo.Format+" repository (R-REPO-080).")
 	}

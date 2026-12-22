@@ -434,7 +434,7 @@ func TestR_AUTH_018_GroupsAndMemberships(t *testing.T) {
 		_, err = a.manager.CreateGroup(ctx, admin, principal.NewGroup{Name: "everyone"})
 		wantCode(t, err, 409, errs.CodeAlreadyExists)
 		_, err = a.manager.CreateGroup(ctx, admin, principal.NewGroup{Name: "Bad Name"})
-		wantCode(t, err, 400, errs.CodeValidation)
+		wantCode(t, err, 422, errs.CodeValidation)
 		// Auto-join gives a new user an auto membership, existing users none (R-AUTH-019).
 		bob := a.user("bob")
 		if got := groupNames(t, a, bob.ID); !slices.Equal(got, []string{"everyone"}) {
@@ -653,7 +653,7 @@ func TestR_AUTH_020_ServiceAccounts(t *testing.T) {
 	t.Run("names", func(t *testing.T) {
 		for _, n := range []string{"x", "Ci-Bot", "ci_bot", "-bot"} {
 			_, err := a.manager.CreateServiceAccount(ctx, admin, principal.NewServiceAccount{Name: n})
-			wantCode(t, err, 400, errs.CodeValidation)
+			wantCode(t, err, 422, errs.CodeValidation)
 		}
 		_, err := a.manager.CreateServiceAccount(ctx, admin, principal.NewServiceAccount{Name: "ci-bot"})
 		wantCode(t, err, 409, errs.CodeAlreadyExists)

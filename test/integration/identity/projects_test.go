@@ -84,7 +84,7 @@ func TestR_AUTH_020_ProjectServiceAccountsOfTheDomain(t *testing.T) {
 		_, err = a.manager.CreateProjectServiceAccount(ctx, admin, "web", principal.NewServiceAccount{Name: "ops", Admin: true})
 		wantCode(t, err, 422, errs.CodeRoleNotAllowed)
 		_, err = create("Bad_Name", "web")
-		wantCode(t, err, 400, errs.CodeValidation)
+		wantCode(t, err, 422, errs.CodeValidation)
 		if d := detailsOf(t, a.rec.named(audit.EventSACreated)[0]); d["project"] != "web" {
 			t.Errorf("serviceaccount.created details %v", d)
 		}

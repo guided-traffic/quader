@@ -108,7 +108,7 @@ func (s *Server) DeleteItemProperties(w http.ResponseWriter, r *http.Request, pr
 		keys, err = properties.ParseKeys(params.Keys)
 	}
 	if err == nil && len(keys) == 0 {
-		err = badParam("keys", "names at least one key to remove")
+		err = refusedParam(errs.Required("keys", "names at least one key to remove"))
 	}
 	ch := properties.Change{Remove: keys}
 	if err == nil {
@@ -355,8 +355,8 @@ func (s *Server) SetRepositoryPropertySets(w http.ResponseWriter, r *http.Reques
 		repo, err = s.repositoryOfSets(r, qname.Repo{Project: projectKey, Key: repoKey})
 	}
 	if err == nil && repo.Class == repository.Virtual {
-		err = errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed,
-			"A virtual repository's properties are read only, so it takes no property sets; assign them to its members.", errs.WithAllow("GET"))
+		err = errs.E(errs.Unprocessable, errs.CodeNotApplicable,
+			"A virtual repository's properties are read only, so it takes no property sets; assign them to its members.")
 	}
 	var in gen.RepositoryPropertySetsInput
 	if err == nil {

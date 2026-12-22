@@ -199,7 +199,7 @@ area `agent`); [agent-trail.spec.ts](../../web/src/app/core/agent-trail.spec.ts)
   token, as a local one is while it loads, is not cut by a proxy's idle timeout in front of Quader (HAProxy's 50 s by default).
 - `messages` is the conversation in the chat completion form: roles `user`, `assistant` and `tool` only, at most 500 messages and 32
   tool calls in one. A `system` or `developer` message, and a history whose last message is the assistant's, are refused
-  `400 malformed_request` at the message's pointer: the instructions are the server's
+  `422 validation_failed` at the message's pointer: the instructions are the server's
   ([Q-AGENT-30](#q-agent-30--a-refused-history-is-400-malformed_request)).
 - `view` is what the browser shows: the page's title, the registry's route with its parameters and query, the open dialog, the open
   form's id with its values without secret fields (R-AGENT-005), and the trail: the views opened since the previous turn, the current
@@ -240,7 +240,7 @@ area `agent`); [agent-trail.spec.ts](../../web/src/app/core/agent-trail.spec.ts)
 Acceptance criteria:
 
 - A turn with a session answers `200 text/event-stream` and ends with `done`.
-- The same body with a personal access token answers `403 session_required`; with a `system` message, `400 malformed_request`.
+- The same body with a personal access token answers `403 session_required`; with a `system` message, `422 validation_failed`.
 - Without a credential, the turn answers `403 agent_not_allowed` while `access.anonymous` is off; with it on, a read tool of the turn
   answers the public repository and the `401` of a repository the visitor may not read, and the turn counts in the one row of the
   visitors.
@@ -1416,7 +1416,8 @@ costlier than its worth.
 
 ### Q-AGENT-30 · A refused history is 400 malformed_request
 
-Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects. **Superseded by
+[Q-ARCH-1518](architecture.md#q-arch-1518--a-refusal-has-the-status-of-its-kind)** on 2026-12-22: `422 validation_failed` at the same pointer.
 
 R-AGENT-002 said `400 invalid_request`, which is no code of the catalogue.
 

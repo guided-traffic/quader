@@ -985,7 +985,7 @@ Priority: **MVP** · Covers: IAM-022
 | Action | Local repository | Remote repository | Virtual repository |
 |---|---|---|---|
 | `read` | Download files; read package metadata and version lists; appear in search results and listings; read item details | Serve cached content; fetch uncached content when `cacheFillAction` is `read` (R-AUTHZ-008) | Use the repository as an endpoint (R-AUTHZ-009) |
-| `annotate` | Descriptive metadata that does not change what a client resolves or installs: set and remove item properties ([storage.md](storage.md) R-STOR-020), and properties at deploy besides `deploy` (R-STOR-009) | Set and remove item properties on cached content | No effect: a virtual repository's properties are read only (`405`) |
+| `annotate` | Descriptive metadata that does not change what a client resolves or installs: set and remove item properties ([storage.md](storage.md) R-STOR-020), and properties at deploy besides `deploy` (R-STOR-009) | Set and remove item properties on cached content | No effect: a virtual repository's properties are read only (`422 not_applicable`) |
 | `deploy` | Create content that does not exist yet (a new file, a new package version), and change metadata that steers resolution: npm dist-tags and deprecation, NuGet relist | Fetch uncached content when `cacheFillAction` is `deploy` (R-AUTHZ-008) | No effect (writes are checked on the target, R-AUTHZ-009) |
 | `overwrite` | Replace an existing file with different bytes; needed together with `deploy` | No effect | No effect |
 | `delete` | Delete files, versions and whole packages (npm unpublish, NuGet delete) | Evict cached content | No effect |
@@ -1109,7 +1109,7 @@ R-REPO-048). A row that does not apply to a format, or that the format does not 
 | Dist-tag add and remove, deprecate | applies | not applicable: NuGet has neither dist-tags nor deprecation |
 | Search | applies: `read`, every name decided for the caller before it is counted (R-NPM-037, `TestR_NPM_037_TheQualifiersAndTheBoundsOfASearch`); the routes of what npm defines and Quader does not implement are decided with `read` (R-NPM-043, the fixture's `Actions`) | applies |
 | Autocomplete | not applicable | applies: `read`, filtered as the search (R-NUGET-011, `TestR_NUGET_011_AutocompleteCompletesIDsAndListsVersions`) |
-| Metadata recalculation | applies: `manage` on a local repository, the job `npm-reindex` (R-REPO-016, R-NPM-035); a remote or a virtual answers `400 not_applicable` | no row in the NuGet table; the NuGet reindex (R-NUGET-025) is covered by R-REPO-016 |
+| Metadata recalculation | applies: `manage` on a local repository, the job `npm-reindex` (R-REPO-016, R-NPM-035); a remote or a virtual answers `422 not_applicable` | no row in the NuGet table; the NuGet reindex (R-NUGET-025) is covered by R-REPO-016 |
 | `npm whoami` (and `npm ping`) | applies: an authenticated subject who may read the repository (Q-AUTHZ-167, `TestR_NPM_019_WhoamiAndPing`) | not applicable |
 | Unlist, relist, symbol package push | not applicable | applies; the delete row is tested in a repository of each `deleteMode` |
 | Push of an existing, deleted or moved-away version | applies: 409 `npm_version_exists` (`TestR_NPM_007_OnCommitRefusals`) | applies: 409 `nuget_version_exists`, `nuget_version_deleted` (`TestR_NUGET_006_*`); the `reserved` tombstone of a restore answers 409 `nuget_version_reserved`; a moved-away version arrives with P1 operations |

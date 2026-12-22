@@ -172,7 +172,7 @@ func TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes(t *testing.T) {
 		if a := e.send(http.MethodPut, raw, e.alice, []byte("x")); a.Status != http.StatusConflict || !strings.Contains(string(a.Body), base) {
 			t.Fatalf("a raw PUT: %d %s", a.Status, a.Body)
 		}
-		if a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/"+repo+"/reindex", e.alice, nil); a.Status != http.StatusMethodNotAllowed {
+		if a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/"+repo+"/reindex", e.alice, nil); a.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("the reindex: %d %s", a.Status, a.Body)
 		}
 	})

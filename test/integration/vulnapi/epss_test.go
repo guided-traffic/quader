@@ -87,7 +87,7 @@ func TestR_VULN_030_AFindingCarriesTheExploitProbabilityOfItsCVEs(t *testing.T) 
 	if got := e.epssList(e.r, q("epssFrom", "0.01")).Items; len(got) != 2 {
 		t.Errorf("epssFrom=0.01: %+v", got)
 	}
-	if a := e.get(e.r, "/api/v1/vulnerabilities/findings"+q("epssFrom", "1.5"), e.tokAlice); a.Status != 400 {
+	if a := e.get(e.r, "/api/v1/vulnerabilities/findings"+q("epssFrom", "1.5"), e.tokAlice); a.Status != 422 {
 		t.Errorf("epssFrom=1.5: %d", a.Status)
 	}
 
@@ -106,7 +106,7 @@ func TestR_VULN_030_AFindingCarriesTheExploitProbabilityOfItsCVEs(t *testing.T) 
 		t.Errorf("the source off: %+v", p)
 	}
 	for _, query := range []string{q("epssFrom", "0.1"), q("sort", "-epss")} {
-		if a := e.get(off, "/api/v1/vulnerabilities/findings"+query, e.tokAlice); a.Status != 400 || !strings.Contains(string(a.Body), "vulnerabilities.sources.epss.mode") {
+		if a := e.get(off, "/api/v1/vulnerabilities/findings"+query, e.tokAlice); a.Status != 422 || !strings.Contains(string(a.Body), "vulnerabilities.sources.epss.mode") {
 			t.Errorf("%s with the source off: %d %s", query, a.Status, a.Body)
 		}
 	}

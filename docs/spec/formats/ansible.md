@@ -583,7 +583,7 @@ Priority: **P1** · Covers: PKG-ANSIBLE-006
   every stored archive with ranged reads (the two documents only), rewrites the `ansible_collection_versions` rows from them, creates
   the rows of archives that have none (an import by copy, a restore), raises `rev_seq` of the packages it changed, checkpoints per
   package name and never changes stored bytes. A narrowed job of a restore or a copy that waits is upgraded to this whole one
-  (Q-ANS-159). A remote or virtual repository answers `400 not_applicable` (R-REPO-016). The settings of a local one offer it to a holder
+  (Q-ANS-159). A remote or virtual repository answers `422 not_applicable` (R-REPO-016). The settings of a local one offer it to a holder
   of `manage` as **Rebuild all indexes** in the section **Indexes** ([api-and-ui.md](../api-and-ui.md) R-UI-291, Q-UI-2407).
 - **Copy and move** ([storage.md](../storage.md) R-STOR-019, R-STOR-119). Built (package M8-10): `OnItemsCopied` of
   [copy.go](../../../internal/formats/ansible/copy.go). A version is its archive, at the same path in every class, so the platform's
@@ -2504,7 +2504,7 @@ on the repository's page, by the client's own publish (the owner, 2026-11-25: "d
      ([Q-ANS-141](#q-ans-141--the-dialog-reads-the-task-through-the-management-api-and-reads-a-galaxy-refusal-as-a-problem)).
 - **Refusals.** A publish refused before the archive was read answers in the Galaxy error shape; the dialog reads its first error as the problem
   of the management API's code (`version_exists` is `ansible_version_exists`) and keeps every other fact of the answer. A remote repository, a
-  virtual repository without a deployment target and a repository of another format issue no token (`405 not_applicable`, `405
+  virtual repository without a deployment target and a repository of another format issue no token (`422 not_applicable`, `405
   no_deploy_target` for a virtual repository without a target); the local administrator holds no token.
 - **An installation with split roles** (the chart: the management API on `api`, the protocols on `packages`): step 1 and step 3 reach `api`,
   step 2 reaches `packages` through the edge's path rules, all on the origin of the page. A single replica of the role `web` or `all` serves
@@ -2573,7 +2573,7 @@ Acceptance criteria:
   (`TestR_ANS_008_TheArchiveLimitCountsTheDecodedBytesOfABase64Part`, unit) and the read-only mode (R-OPS-024, integration `api`).
 - `TestR_ANS_061_TheScreensUploadLandsInALocalRepositoryOrAVirtualOnesDeploymentTarget` (unit, `internal/api/v1/upload_tokens_api_test.go`,
   milliseconds): the token of a virtual repository is held by its deployment target and its scope names both, a local repository's names
-  itself; a virtual repository without a target answers `405 no_deploy_target`, a remote and a generic repository `405 not_applicable`. The
+  itself; a virtual repository without a target answers `405 no_deploy_target`, a remote and a generic repository `422 not_applicable`. The
   publish with the token is the local case above; the task read through the virtual repository is
   `TestR_ANS_009_TheImportTasksOfADeploymentTargetNeedReadOnTheTarget` (unit); the refusal `shadows_remote_package` without manage is
   `TestR_ANS_024_AFirstPublishOfANameARemoteMemberServesIsRefusedWithoutManage` (integration `ansiblevirtual`).

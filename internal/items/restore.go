@@ -119,7 +119,8 @@ func trashSeeds(ctx context.Context, qs *q.Queries, sel TrashSelection) ([]strin
 		return []string{sel.Operation}, nil, nil
 	}
 	if len(sel.IDs) == 0 && (sel.RepoID == 0 || sel.Path == "") {
-		return nil, nil, errs.E(errs.Invalid, errs.CodeInvalid, "Name a deletion (operationId), trash entries (ids) or a repository and a path.")
+		return nil, nil, errs.E(errs.Invalid, errs.CodeValidation, "Name a deletion (operationId), trash entries (ids) or a repository and a path.",
+			errs.WithFields(errs.InvalidValue("/operationId", errs.ReasonExactlyOne, "name a deletion, trash entries or a repository and a path")))
 	}
 	ids := sel.IDs
 	if ids == nil {

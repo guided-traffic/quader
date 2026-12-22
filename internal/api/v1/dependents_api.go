@@ -76,14 +76,15 @@ func (s *Server) ListPackageVersionDependents(w http.ResponseWriter, r *http.Req
 // dependencies, read by the format's name rule.
 func dependsOnFilter(formatNames []string, raw string) (string, error) {
 	if len(formatNames) != 1 || formats.CapabilitiesFor(formats.ID(formatNames[0])).DependencyRanges == nil {
-		return "", badParam("dependsOn", "needs exactly one format whose versions name dependencies ("+strings.Join(dependencyFormats(), ", ")+")")
+		return "", refusedParam(errs.InvalidValue("dependsOn", errs.ReasonNeedsOther,
+			"needs exactly one format whose versions name dependencies ("+strings.Join(dependencyFormats(), ", ")+")"))
 	}
 	if len(raw) > 256 {
-		return "", badParam("dependsOn", "is at most 256 characters")
+		return "", refusedParam(errs.AtMost("dependsOn", 256, errs.UnitCharacters))
 	}
 	norm, ok := normalizeName(formatNames[0], raw)
 	if !ok {
-		return "", badParam("dependsOn", "is no package name of the format")
+		return "", refusedParam(errs.InvalidValue("dependsOn", errs.ReasonPackageName, "is no package name of the format"))
 	}
 	return norm, nil
 }

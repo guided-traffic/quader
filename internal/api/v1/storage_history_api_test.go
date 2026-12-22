@@ -211,13 +211,17 @@ func TestR_STOR_111_TheHistoryInTheAPI(t *testing.T) {
 		}
 	})
 
-	t.Run("R-STOR-111 a period, a kind or a state that is none, or a cursor of another list, answers 400", func(t *testing.T) {
+	t.Run("R-STOR-111 a period, a kind or a state that is none answers 422, a cursor of another list 400", func(t *testing.T) {
 		for _, p := range []string{
 			"/api/v1/storage/history?period=2w", "/api/v1/storage/overview?period=week", "/api/v1/storage/problems?kind=fallover",
 			"/api/v1/storage/findings?state=closed", "/api/v1/storage/problems?cursor=bm9wZQ", "/api/v1/storage/findings?connection=Default",
 		} {
-			if w := httpRecorder(h, http.MethodGet, p); w.Code != http.StatusBadRequest {
-				t.Errorf("%s: %d %s", p, w.Code, w.Body.String())
+			want := http.StatusUnprocessableEntity
+			if strings.Contains(p, "cursor=") {
+				want = http.StatusBadRequest
+			}
+			if w := httpRecorder(h, http.MethodGet, p); w.Code != want {
+				t.Errorf("%s: %d %s, want %d", p, w.Code, w.Body.String(), want)
 			}
 		}
 	})

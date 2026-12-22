@@ -254,7 +254,7 @@ func TestR_STOR_017_ListingsFilterWhatTheCallerMayRead(t *testing.T) {
 		if got := paths("scoped", "path=releases&files=false"); fmt.Sprint(got) != "[1.0]" {
 			t.Errorf("scoped folders of releases = %v", got)
 		}
-		if res := a.get("maint", "/api/v1/projects/it/repositories/generic-local/children?files=false&folders=false"); res.status != 400 {
+		if res := a.get("maint", "/api/v1/projects/it/repositories/generic-local/children?files=false&folders=false"); res.status != 422 {
 			t.Errorf("files=false&folders=false: %d %s", res.status, res.body)
 		}
 	})
@@ -537,7 +537,7 @@ func TestR_STOR_015_StatisticsActivityAndAudit(t *testing.T) {
 		if res := a.get("reader", "/api/v1/projects/it/repositories/generic-local/stats?path=nothing"); res.status != 404 {
 			t.Errorf("a missing file: %d", res.status)
 		}
-		if res := a.get("reader", "/api/v1/projects/it/repositories/generic-local/stats"); res.status != 400 {
+		if res := a.get("reader", "/api/v1/projects/it/repositories/generic-local/stats"); res.status != 422 {
 			t.Errorf("without a path: %d", res.status)
 		}
 	})

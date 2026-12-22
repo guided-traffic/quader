@@ -130,7 +130,7 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 	t.Run("a reindex writes the build anew", func(t *testing.T) {
 		e := e.at(t)
 		path := "/api/v1/projects/" + project + "/repositories/"
-		status(t, e.st.Do(e.r, http.MethodPost, path+remote+"/reindex", e.admin, nil), http.StatusBadRequest, "the reindex of the remote")
+		status(t, e.st.Do(e.r, http.MethodPost, path+remote+"/reindex", e.admin, nil), http.StatusUnprocessableEntity, "the reindex of the remote")
 		a := e.st.Do(e.r, http.MethodPost, path+all+"/reindex", e.admin, nil)
 		var ref struct {
 			Job struct{ ID, Kind string } `json:"job"`
@@ -149,7 +149,7 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 			latest.Job.ID != ref.Job.ID || latest.Job.State != "succeeded" {
 			t.Errorf("GET …/reindex of the virtual repository = %s, want the reindex's job, succeeded", g.Body)
 		}
-		status(t, e.st.Do(e.r, http.MethodGet, path+remote+"/reindex", e.admin, nil), http.StatusBadRequest, "the newest reindex of the remote")
+		status(t, e.st.Do(e.r, http.MethodGet, path+remote+"/reindex", e.admin, nil), http.StatusUnprocessableEntity, "the newest reindex of the remote")
 		v := e.get(all, "versions")
 		if status(t, v, http.StatusOK, "versions after the reindex"); strings.Contains(string(v.Body), "acme-new") ||
 			!strings.Contains(string(v.Body), "\nshared 9.0.0 ") {

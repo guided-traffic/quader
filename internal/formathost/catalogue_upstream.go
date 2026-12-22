@@ -59,7 +59,7 @@ func (m *MirrorHost) CatalogueUpstream(ctx context.Context, repoID int64, o Cata
 		return nil, err
 	}
 	if repo.Class != repository.Remote {
-		return nil, errs.E(errs.Invalid, errs.CodeNotApplicable, "Only a remote repository has an upstream catalogue.")
+		return nil, errs.E(errs.Unprocessable, errs.CodeNotApplicable, "Only a remote repository has an upstream catalogue.")
 	}
 	rem, err := proxy.NewRemote(repo)
 	if err != nil {

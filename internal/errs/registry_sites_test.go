@@ -44,10 +44,11 @@ func TestR_API_009_EveryCodeASiteSendsIsRegistered(t *testing.T) {
 }
 
 // sentCode is a site that sends a constant code, with the status it answers as read from the site (0 where the site hands on options
-// it does not name, so that the status cannot be read).
+// it does not name, so that the status cannot be read), and whether it names entries for errors[] (WithFields).
 type sentCode struct {
 	at, code string
 	status   int
+	fields   bool
 }
 
 // source is what the walk of internal and cmd read: the codes sent as constants, and every value a site names (a literal, or a
@@ -211,31 +212,36 @@ func walkSource() (source, error) {
 	}
 	out := source{named: map[string]bool{}, loose: map[string]bool{}, funcs: map[string]*function{}}
 	const errsDir = "../../internal/errs"
-	// errsCall reads a call of errs.E in a file: its code argument and the status its kind and options give (siteStatus); ok is false
-	// for any other call.
-	errsCall := func(fl *file, x *ast.CallExpr) (code ast.Expr, status int, ok bool) {
+	// errsCall reads a call of errs.E in a file: its code argument and the status its kind and options give (siteStatus), and whether
+	// an option is WithFields; ok is false for any other call.
+	errsCall := func(fl *file, x *ast.CallExpr) (code ast.Expr, status int, fields, ok bool) {
 		if len(x.Args) < 2 {
-			return nil, 0, false
+			return nil, 0, false, false
 		}
+		name := func(e ast.Expr) (string, bool) { return errsName(e, fl.imports, errsDir) }
 		switch fn := x.Fun.(type) {
 		case *ast.SelectorExpr:
 			if id, isID := fn.X.(*ast.Ident); isID && fl.imports[id.Name] == errsDir && fn.Sel.Name == "E" {
-				return x.Args[1], siteStatus(x, func(e ast.Expr) (string, bool) { return errsName(e, fl.imports, errsDir) }), true
+				return x.Args[1], siteStatus(x, name), withFields(x, name), true
 			}
 		case *ast.Ident:
 			if fl.dir == errsDir && fn.Name == "E" {
-				return x.Args[1], siteStatus(x, func(e ast.Expr) (string, bool) {
+				name = func(e ast.Expr) (string, bool) {
 					id, isID := e.(*ast.Ident)
 					return ident(id), isID
-				}), true
+				}
+				return x.Args[1], siteStatus(x, name), withFields(x, name), true
 			}
 		}
-		return nil, 0, false
+		return nil, 0, false, false
 	}
 	// helpers are the functions that hand a parameter to errs.E as its code (ttlErr(code, detail) of the tokens' lifetimes): a call
 	// of one with a constant is a site of that code, with the status of the helper's errs.E. Keyed by directory and function name;
 	// the calls of a helper that hands the parameter on at two statuses (-1) are sites whose status is not read.
-	type helper struct{ param, status int }
+	type helper struct {
+		param, status int
+		fields        bool
+	}
 	helpers := map[string]helper{}
 	for i := range files {
 		fl := &files[i]
@@ -260,7 +266,7 @@ func walkSource() (source, error) {
 				if !ok {
 					return true
 				}
-				code, status, ok := errsCall(fl, x)
+				code, status, fields, ok := errsCall(fl, x)
 				id, isID := code.(*ast.Ident)
 				if !ok || !isID {
 					return true
@@ -270,7 +276,7 @@ func walkSource() (source, error) {
 					if h, seen := helpers[key]; seen && (h.param != p || h.status != status) {
 						status = -1
 					}
-					helpers[key] = helper{p, status}
+					helpers[key] = helper{p, status, fields}
 				}
 				return true
 			})
@@ -331,7 +337,7 @@ func walkSource() (source, error) {
 					if c := callee(x); c != "" {
 						fn.calls = append(fn.calls, c)
 					}
-					arg, status, ok := errsCall(fl, x)
+					arg, status, fields, ok := errsCall(fl, x)
 					if !ok {
 						switch f := x.Fun.(type) {
 						case *ast.SelectorExpr:
@@ -339,18 +345,18 @@ func walkSource() (source, error) {
 								arg = x.Args[0]
 							} else if id, isID := f.X.(*ast.Ident); isID {
 								if h, isHelper := helpers[fl.imports[id.Name]+"."+f.Sel.Name]; isHelper && h.param < len(x.Args) {
-									arg, status = x.Args[h.param], max(h.status, 0)
+									arg, status, fields = x.Args[h.param], max(h.status, 0), h.fields
 								}
 							}
 						case *ast.Ident:
 							if h, isHelper := helpers[fl.dir+"."+f.Name]; isHelper && h.param < len(x.Args) {
-								arg, status = x.Args[h.param], max(h.status, 0)
+								arg, status, fields = x.Args[h.param], max(h.status, 0), h.fields
 							}
 						}
 					}
 					if arg != nil {
 						if v, ok := value(fl, arg, 0); ok {
-							s := sentCode{at(x), v, status}
+							s := sentCode{at(x), v, status, fields}
 							out.sent = append(out.sent, s)
 							fn.sent = append(fn.sent, s)
 							sends[arg] = true
@@ -430,6 +436,18 @@ func errsName(e ast.Expr, imports map[string]string, errsDir string) (string, bo
 	}
 	id, ok := sel.X.(*ast.Ident)
 	return sel.Sel.Name, ok && imports[id.Name] == errsDir
+}
+
+// withFields reports whether a call of errs.E names WithFields among its options.
+func withFields(x *ast.CallExpr, name func(ast.Expr) (string, bool)) bool {
+	return slices.ContainsFunc(x.Args[2:], func(o ast.Expr) bool {
+		call, ok := o.(*ast.CallExpr)
+		if !ok {
+			return false
+		}
+		n, ok := name(call.Fun)
+		return ok && n == "WithFields"
+	})
 }
 
 func ident(id *ast.Ident) string {

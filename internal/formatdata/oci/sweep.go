@@ -140,7 +140,7 @@ func (s *Sweeper) Run(ctx context.Context, run *jobs.Run) error {
 	var args SweepArgs
 	if len(run.Args) > 0 {
 		if err := json.Unmarshal(run.Args, &args); err != nil {
-			return errs.E(errs.Invalid, errs.CodeValidation, "oci-sweep: the arguments are no {\"dryRun\": bool}")
+			return errs.E(errs.Invalid, errs.CodeInvalid, "oci-sweep: the arguments are no {\"dryRun\": bool}")
 		}
 	}
 	res, err := s.Sweep(ctx, args)

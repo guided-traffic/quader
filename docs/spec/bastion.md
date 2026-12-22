@@ -512,7 +512,7 @@ Priority: **MVP** · Covers: quader-only
   has one address per deployment, the base URLs its replicas reported within the last 24 hours that are entries of
   `server.additional_base_urls`; `address=<base URL>` chooses one of them (compared without regard to case and a trailing slash), without
   it the lexically first answers, which stays the same whichever deployment of a pair made contact last; an `address` that is not one of
-  them answers `409 bastion_base_url_unknown`, and `address` without `bastion` `400 malformed_request`. The guide of each format (R-UI-049) and the setup page of
+  them answers `409 bastion_base_url_unknown`, and `address` without `bastion` `422 validation_failed`. The guide of each format (R-UI-049) and the setup page of
   R-UI-016 offer the Bastion as a target when a registration has reported a base URL
   ([Q-BAS-96](#q-bas-96--a-bastion-is-a-target-of-the-setup-page-and-of-the-guides-read-only-and-by-link-for-everyone)). *Amended on
   2026-11-27 (W-41's D2, [api-and-ui.md](api-and-ui.md) R-UI-271,
@@ -821,7 +821,7 @@ R-BAS-022, R-BAS-024, [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-wi
   for a read of the repository (`401` for an anonymous caller, otherwise `404` or `403` by R-AUTHZ-016 and R-AUTHZ-017). An
   unknown name, a project the caller cannot see included, answers `none` with the status of a missing repository for that
   caller, so the check reveals no more than the caller's own request would; a name without a project is refused with
-  `400 malformed_request`. The caller is decided within what the registration distributes ([authorization.md](authorization.md)
+  `422 validation_failed` at its place in `repositories`. The caller is decided within what the registration distributes ([authorization.md](authorization.md)
   R-AUTHZ-043): a repository it does not distribute answers `none` with the status of a missing repository, whoever the caller is.
 - The check writes no `authz.denied` events: it asks about repositories, not about a request a client made; the request that
   follows a `none` is the Bastion's own refusal (R-BAS-029), and its audit is the request log of the Bastion.

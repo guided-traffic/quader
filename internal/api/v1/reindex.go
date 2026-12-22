@@ -21,7 +21,7 @@ import (
 
 // Reindexer is what a format with a job-built index offers the reindex endpoint (R-REPO-016, R-ARCH-012 item 2, Q-ARCH-384). The
 // composition root offers every data port that implements it, by format ID (Options.Reindexers); a format that does not has no
-// reindex and answers 405 not_applicable; which classes it reindexes is OwnIndexer's. The Debian, Conda, RubyGems, RPM and apk data ports
+// reindex and answers 422 not_applicable; which classes it reindexes is OwnIndexer's. The Debian, Conda, RubyGems, RPM and apk data ports
 // implement it (formatdata/deb/enqueue.go, formatdata/conda/build.go, formatdata/rubygems/build.go, formatdata/rpm/index.go,
 // formatdata/apk/index.go) and the index builder's job does the work; the Ansible Galaxy, npm, NuGet and Terraform data ports implement it with a reindex job of their own
 // (formatdata/ansible/reindex.go, formatdata/npm/reindex.go, formatdata/nuget/symbols_reindex.go, formatdata/terraform/reindex.go).
@@ -88,9 +88,8 @@ func (s *Server) GetRepositoryReindex(w http.ResponseWriter, r *http.Request, pr
 }
 
 // reindexerOf resolves the repository and the reindexer of its format (R-REPO-016, Q-REPO-603, Q-REPO-681, Q-API-575): a repository
-// whose format keeps it an index of its own (keepsIndex) is reindexed; otherwise a remote repository answers 400 not_applicable, since it
-// serves the upstream's index, a virtual one 400 not_applicable, since it merges its members at each request, and a local one 405
-// not_applicable, since its format has no reindex.
+// whose format keeps it an index of its own (keepsIndex) is reindexed; any other answers 422 not_applicable: a remote repository serves
+// the upstream's index, a virtual one merges its members at each request, and the format of a local one has no reindex.
 func (s *Server) reindexerOf(ctx context.Context, name qname.Repo) (repository.Repository, Reindexer, error) {
 	repo, err := s.o.Repositories.Reader.ByName(ctx, name)
 	if err != nil {
@@ -102,15 +101,15 @@ func (s *Server) reindexerOf(ctx context.Context, name qname.Repo) (repository.R
 	}
 	switch repo.Class {
 	case repository.Remote:
-		return repository.Repository{}, nil, errs.E(errs.Invalid, errs.CodeNotApplicable,
+		return repository.Repository{}, nil, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 			"The remote repository "+name.String()+" has no index of its own to rebuild: it serves the upstream's. "+
 				"To read the upstream again, invalidate its cache.")
 	case repository.Virtual:
-		return repository.Repository{}, nil, errs.E(errs.Invalid, errs.CodeNotApplicable,
+		return repository.Repository{}, nil, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 			"The virtual repository "+name.String()+" has no index of its own to rebuild: it merges its members at each request. "+
 				"Reindex a local member, or invalidate its cache.")
 	}
-	return repository.Repository{}, nil, errs.E(errs.MethodNotAllowed, errs.CodeNotApplicable,
+	return repository.Repository{}, nil, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 		"The format of "+name.String()+" has no reindex: its metadata is read from the rows at each request.")
 }
 
@@ -126,8 +125,8 @@ func keepsIndex(rx Reindexer, r *repository.Repository) bool {
 }
 
 // ReindexRepository implements POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex (R-REPO-016) for the formats that have
-// a reindex: 202 with the job, 409 reindex_running naming the job of a reindex that waits or runs, 400 not_applicable for a remote or a
-// virtual repository without an index of its own, 405 not_applicable for a local one of a format without a reindex (reindexerOf), and
+// a reindex: 202 with the job, 409 reindex_running naming the job of a reindex that waits or runs, 422 not_applicable for a repository
+// without an index of its own to rebuild (reindexerOf), and
 // 400 malformed_request for a body that asks for anything (asksNothing). The permission, `manage`, is declared in api/openapi.yaml and
 // enforced before the handler runs.
 //

@@ -2607,9 +2607,9 @@ Priority: **P1** · Covers: ART-028, ART-042
 - `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/children?path=&recursive=false&maxDepth=&folders=true&cursor=&limit=`
   lists the untrashed children of a folder in byte order of their path, with cursor pagination
   (`limit` default 1,000, maximum 10,000). `recursive=true` walks the subtree, optionally bounded
-  by `maxDepth`: 0 (the default) is no bound, at most 2,048, the depth no path of 4,096 bytes exceeds; a larger value is a 400.
+  by `maxDepth`: 0 (the default) is no bound, at most 2,048, the depth no path of 4,096 bytes exceeds; a larger value is a 422.
 - `files=false` lists the folders alone, also recursively; a level's folders are read by the partial index `items_child_folders`, never
-  by skipping a page of files; `folders=false` lists the files alone; both false is a 400
+  by skipping a page of files; `folders=false` lists the files alone; both false is a 422
   ([Q-STOR-780](#q-stor-780--a-listing-of-folders-alone-is-a-filter-of-the-children-listing); built: `FoldersOnly` of
   [children.go](../../internal/files/children.go)).
 - Entry: `{"path": "<relative>", "kind": "file", "size": 48213, "modifiedAt": "…", "sha256": "…", "sha1": "…"}`;
@@ -2697,7 +2697,7 @@ Priority: **MVP** · Covers: ART-034, STOR-002
   lead item of its version, in the same removal and the same trash operation; one of no version, or of a version whose lead stays,
   refuses the subtree ([ADR-484](../decisions.md#adr-484--a-generated-item-of-a-version-goes-with-its-versions-lead)).
 - Remote repositories: a delete removes the cached copy permanently (no trash can); the next
-  request refetches it. Virtual repositories answer `405`.
+  request refetches it. Virtual repositories answer `405` at `/files/` and `422 not_applicable` in the management API.
 - Deleting a whole repository (operation of
   [repositories-and-proxy.md](repositories-and-proxy.md)) removes its items permanently in the
   background; their blobs are queued for collection.
@@ -2866,7 +2866,7 @@ Content-Type: application/json
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-005); a path they do not admit
   is reported per item (`not_admitted`).
 - Sources: copy from local repositories and remote caches; move from local repositories only (`422 copy_not_supported`). A
-  virtual repository holds no items: as a source it answers `405`, naming the member to copy from
+  virtual repository holds no items: as a source it answers `422 not_applicable`, naming the member to copy from
   ([Q-STOR-755](#q-stor-755--a-copy-job-plans-again-on-every-attempt-and-a-virtual-source-names-its-member)).
   Targets: a local repository, or a virtual repository with a deployment target, of the same
   format as the source or of the generic format. The target format plug-in may reject items that
@@ -2972,7 +2972,7 @@ Built (package M8-P3): `CopyPackageVersion` of [copy_api.go](../../internal/api/
 `VersionClosure` where it has one, otherwise the items of the version's `version_id`, and answers `404` for a version the source does not
 hold and `409` for a closure that names an item the source does not hold. Since M8-4 a format's closure may name an item with its refusal
 (`ClosureItem.Refusal`, an OCI remote's `oci_not_cached`), which refuses the version item by item
-([formats/oci.md](formats/oci.md) Q-OCI-336), and a version the source keeps no row of (an OCI remote's tag) is asked of the closure. A virtual source answers `405`
+([formats/oci.md](formats/oci.md) Q-OCI-336), and a version the source keeps no row of (an OCI remote's tag) is asked of the closure. A virtual source answers `422 not_applicable`
 ([Q-STOR-755](#q-stor-755--a-copy-job-plans-again-on-every-attempt-and-a-virtual-source-names-its-member)).
 
 ```http
@@ -2991,7 +2991,7 @@ Content-Type: application/json
 - `package` and `version` default to the source's; another name or version only where the format states that it renames
   (`Descriptor.CopyRenames`; OCI does: digests do not change); elsewhere `422 rename_not_supported`, decided by the platform before the
   closure is asked ([Q-STOR-771](#q-stor-771--a-format-states-whether-its-version-copy-renames)).
-- Sources: a local repository or a remote's cache (what it holds); a virtual repository answers `405` and its member is named instead
+- Sources: a local repository or a remote's cache (what it holds); a virtual repository answers `422 not_applicable` and its member is named instead
   (Q-STOR-755). Targets: a local repository of the same format, or a virtual's deploy target. A copy, never a move: the source keeps what was
   tested.
 - **The screen**: a version's page offers **Copy to…** to a holder of `read`; the dialog chooses the target among the repositories the caller
@@ -3022,7 +3022,7 @@ Priority: **P1** · Covers: ART-021, ART-022, ART-023, ART-024, ART-025
   by declaring it.
 - Writable in local repositories and remote caches. Through a virtual repository the read answers the properties of the item it
   serves: the first member the routing admits for the path (local members in order, then the remote members' caches; no upstream is
-  asked) that holds the path and whose item the caller may read, named by `resolvedFrom`; a write answers `405` with `Allow: GET`
+  asked) that holds the path and whose item the caller may read, named by `resolvedFrom`; a write answers `422 not_applicable`
   ([Q-STOR-626](#q-stor-626--a-virtual-repositorys-properties-are-its-serving-members-read-only)). A file Quader generates from rows
   answers `409 generated_item`.
 - A package version's properties are those of its lead item (`package_versions.lead_item_id`): the version page edits the lead file's
@@ -3040,10 +3040,10 @@ Priority: **P1** · Covers: ART-021, ART-022, ART-023, ART-024, ART-025
 
 - `keys` is repeated once per key (`keys=qa.status&keys=build.number`), the multi-value rule of
   [api-and-ui.md](api-and-ui.md) R-API-011 as settled in R-API-026. A comma-separated list is not
-  accepted: `,` cannot occur in a key, so `keys=a,b` answers `400`.
+  accepted: `,` cannot occur in a key, so `keys=a,b` answers `422`.
 - The operations declare `read` on the path; the files service decides `annotate` on the path and, with `recursive`, on every item
   it changes, all before a row changes (`403` naming the path the request named). Declaring `read` lets a caller who reads a virtual
-  repository learn its `405` instead of a `403`.
+  repository learn its `422` instead of a `403`.
 - A recursive change applies to the item and every item below it in one transaction, leaving the files Quader generates as they are,
   and is refused with `422 property_subtree_too_large` (members `items`, `limit`) when the subtree exceeds
   `storage.properties.max_recursive_items`; an item past the values bound rolls the change back with `422 property_values_exceeded`
@@ -3075,8 +3075,8 @@ Acceptance criteria:
 - `curl -X PATCH -H 'Content-Type: application/merge-patch+json' -d '{"stage":"qa"}' "…/properties?path=tools/widget.bin"`
   answers `204`; `GET` returns `{"properties":{"stage":["qa"]}, …}`.
 - With `stage` and `targets` set, `GET "…/properties?path=tools/widget.bin&keys=stage&keys=targets"`
-  returns both keys, and `keys=stage,targets` answers `400`.
-- Setting a property on a virtual repository path answers `405`; reading it there names the member in `resolvedFrom`.
+  returns both keys, and `keys=stage,targets` answers `422`.
+- Setting a property on a virtual repository path answers `422 not_applicable`; reading it there names the member in `resolvedFrom`.
 - `{"npm.deprecated":"x"}` answers `422 reserved_property`; a recursive change over more items than the bound changes nothing.
 
 ### R-STOR-021 · Property sets
@@ -3095,7 +3095,7 @@ Priority: **P1** · Covers: ART-026
   | `GET`, `POST` | `/api/v1/property-sets` | `repositories:read-config`, `repositories:write-config` | list, create (`409 already_exists` for a name a set has) |
   | `GET`, `PUT`, `DELETE` | `/api/v1/property-sets/{name}` | `repositories:read-config`, `repositories:write-config` | the set's body carries its `repositories` (`<projectKey>/<repoKey>`); `PUT` needs `If-Match`; `DELETE` answers `409 property_set_in_use` (member `repositories`) while repositories are assigned |
   | `GET` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `read` on the repository | the repository's sets with their definitions, for the editor |
-  | `PUT` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `manage` on the repository | `{"sets": [names]}` replaces the repository's choice; each set added or removed takes a new revision; a virtual repository answers `405` |
+  | `PUT` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `manage` on the repository | `{"sets": [names]}` replaces the repository's choice; each set added or removed takes a new revision; a virtual repository answers `422 not_applicable` |
 
 - Audit: `property_set.created`, `property_set.updated`, `property_set.deleted`, `property_set.repositories_changed` (R-OPS-016).
 - UI ([api-and-ui.md](api-and-ui.md) Q-UI-1842, Q-UI-1843): **Settings › Property sets** of the admin area with a page per set, and the
@@ -7022,7 +7022,7 @@ under `settings:read` but the acknowledgement (`settings:write`). Nothing here d
 
 - **The period** is `24h`, `7d`, `30d` (the default), `90d` or `1y`, back from now, cut into cells counted back from now and aligned to
   no calendar ([Q-STOR-527](#q-stor-527--cells-are-counted-back-from-now)): 24 cells of an hour, 28 of six hours, 30 of a day, 30 of three
-  days, 52 of a week. A year is 52 weeks. Another name answers `400`.
+  days, 52 of a week. A year is 52 weeks. Another name answers `422`.
 - **`GET /api/v1/storage/history?period=`** (`getStorageHistory`) answers per connection the period's cells and its findings' totals:
   - a cell holds how long the connection was unreachable on at least one replica (the union of the replicas' intervals within the cell)
     and on how many, the failing start checks that overlap it, the copies found damaged in it with their bytes (those beyond the day's cap
@@ -7077,7 +7077,7 @@ Acceptance criteria:
   (unit, `internal/blob/history`, records in memory; `TestR_STOR_111_ThePeriods`, `TestR_STOR_111_TheProblemsOfAPeriod`,
   `TestR_STOR_111_TheCellsOfAPeriod`, milliseconds).
 - The four operations in the document's shape: the cells of 30 days by default and of 24 hours; the problems newest first, paged by the
-  cursor and narrowed; the findings paged with their items and the filters handed on; an unknown period, kind, state or cursor `400`; the
+  cursor and narrowed; the findings paged with their items and the filters handed on; an unknown period, kind or state `422`, a foreign cursor `400`; the
   acknowledgement `200` with the caller and the note, audited in its transaction with the registered schema, `409 finding_resolved`, `404`,
   `422` for a long note, nothing audited for a refusal and no answer the audit log does not hold; `403` for a caller without the permission,
   whose request reads nothing; `503` without the services; the overview's problems of its period and its worst (unit, `internal/api/v1`;
@@ -7131,7 +7131,7 @@ revocation of a removed file's links in [items/delete.go](../../internal/items/d
   (reason `file_deleted`), and a later upload to the path is a new item that opens none of them.
 - **Where links exist** ([Q-STOR-538](#q-stor-538--links-exist-for-the-stored-files-of-local-repositories-not-for-images)): for a stored file
   of a local repository of every format but OCI, which `/files/` serves. An image is a unit of a manifest and its layers, not a file; a
-  remote repository's cache and a virtual repository's view change without their publisher. Both are refused with `400 not_applicable`
+  remote repository's cache and a virtual repository's view change without their publisher. Both are refused with `422 not_applicable`
   and the reason.
 - **Who manages them** ([Q-STOR-534](#q-stor-534--whoever-may-deploy-to-the-files-path-manages-its-links)): whoever may `deploy` to the
   file's path, decided on the coordinate the format gives the path (R-EP-014), lists and revokes them; where an administrator restricted
@@ -9269,7 +9269,8 @@ be an object. `1e9` was accepted and decoded to zero, which is "no limit"; the l
 **Rationale:** a limit someone set and mistyped is not a limit they meant to lift. The development agent would revisit it if the
 management API gains a migration that rewrites such documents.
 
-**Applied in the spec:** R-STOR-004 reads unchanged; the same change makes deleting in a virtual repository `405` in code, as R-STOR-018 already says.
+**Applied in the spec:** R-STOR-004 reads unchanged; the same change makes deleting in a virtual repository `405` in code, as R-STOR-018 already says (at `/files/`; `422 not_applicable` in the
+management API since [Q-ARCH-1519](architecture.md#q-arch-1519--an-operation-that-does-not-apply-to-a-repository-is-422-not_applicable)).
 
 ### Q-STOR-146 · A remote fill is an item with its upstream URL and no `artifact.deployed` event
 
@@ -13507,7 +13508,7 @@ Status: **Decided by the development agent** (the plan of W-STOR, 2.1); it stand
 | (b) `404` for every read through a virtual repository | Nothing to resolve | The version page of a virtual repository shows nothing |
 
 The operations declare `read` and the files service decides `annotate`, so that a caller who reads the virtual repository is told `405`,
-not `403`. **Applied in the spec:** R-STOR-020.
+not `403` (`422 not_applicable` since [Q-ARCH-1519](architecture.md#q-arch-1519--an-operation-that-does-not-apply-to-a-repository-is-422-not_applicable)). **Applied in the spec:** R-STOR-020.
 
 ### Q-STOR-627 · The header Quader-Properties is strict RFC 8941, with numbers and tokens as text
 
@@ -14227,7 +14228,8 @@ R-STOR-119 named "a virtual's member that serves the version" as a source, but a
 | (b) The plan stored in the job's arguments | Planned once | Stale after any change between attempts; large arguments |
 | (c) A virtual source resolved to the member serving each version | The source as the user sees it | A version may come from two members; the caller names the repository the items are in anyway |
 
-**Choice:** (a). **Applied in the spec:** R-STOR-019, R-STOR-119.
+**Choice:** (a). **Applied in the spec:** R-STOR-019, R-STOR-119. The virtual source's status is `422 not_applicable` since
+[Q-ARCH-1519](architecture.md#q-arch-1519--an-operation-that-does-not-apply-to-a-repository-is-422-not_applicable).
 
 ### Q-STOR-758 · The trash's settings are read where a removal decides, and the document's revision is a row of its own
 

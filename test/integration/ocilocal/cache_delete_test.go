@@ -37,7 +37,7 @@ func TestR_REPO_045_TheCacheOfADisabledRemoteIsDeletedOnRequest(t *testing.T) {
 	}
 
 	a := e.st.Do(e.r, http.MethodDelete, "/api/v1/projects/"+project+"/repositories/"+repoLocal+"/cache", e.tokAdmin, nil)
-	problem(a, http.StatusBadRequest, "not_applicable")
+	problem(a, http.StatusUnprocessableEntity, "not_applicable")
 	a = e.st.Do(e.r, http.MethodDelete, path, e.tokAdmin, nil)
 	problem(a, http.StatusConflict, "repository_enabled")
 

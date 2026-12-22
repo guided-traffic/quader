@@ -3884,6 +3884,7 @@ const (
 	FieldReasonImageDamaged             FieldReason = "image_damaged"
 	FieldReasonImageDimensions          FieldReason = "image_dimensions"
 	FieldReasonInUse                    FieldReason = "in_use"
+	FieldReasonItself                   FieldReason = "itself"
 	FieldReasonJsonObject               FieldReason = "json_object"
 	FieldReasonKey                      FieldReason = "key"
 	FieldReasonManaged                  FieldReason = "managed"
@@ -3942,6 +3943,7 @@ const (
 	FieldReasonSystemOnly               FieldReason = "system_only"
 	FieldReasonTaken                    FieldReason = "taken"
 	FieldReasonTime                     FieldReason = "time"
+	FieldReasonTooBroad                 FieldReason = "too_broad"
 	FieldReasonTooFar                   FieldReason = "too_far"
 	FieldReasonTooFrequent              FieldReason = "too_frequent"
 	FieldReasonTrustedRoot              FieldReason = "trusted_root"
@@ -4028,6 +4030,8 @@ func (e FieldReason) Valid() bool {
 	case FieldReasonImageDimensions:
 		return true
 	case FieldReasonInUse:
+		return true
+	case FieldReasonItself:
 		return true
 	case FieldReasonJsonObject:
 		return true
@@ -4144,6 +4148,8 @@ func (e FieldReason) Valid() bool {
 	case FieldReasonTaken:
 		return true
 	case FieldReasonTime:
+		return true
+	case FieldReasonTooBroad:
 		return true
 	case FieldReasonTooFar:
 		return true
@@ -20894,7 +20900,7 @@ type FieldError struct {
 	// Min On an entry of `out_of_range`, the least the figure may be, counted in `unit`; absent when there is no lower bound.
 	Min *int64 `json:"min,omitempty"`
 
-	// Pointer RFC 6901 JSON pointer into the request body.
+	// Pointer The RFC 6901 JSON pointer to the refused member of the request body (`/name`), or the name of the refused parameter (`limit`).
 	Pointer string `json:"pointer"`
 
 	// Problem On an entry of `invalid_value` with the reason `refused`: the problem code the member was refused with as a whole (an entry of
@@ -21110,7 +21116,7 @@ type FormatDescriptor struct {
 
 	// PackageNames Whether the format's content has package names (repositories-and-proxy.md Q-REPO-545). `false` for the generic format: a remote
 	// of it is narrowed by path sections of its delivery rules, has no catalogue, and answers `422 not_applicable` to what names a
-	// package (a package or version rule, a request, a download ahead, a sync); its upstream test takes a `path`.
+	// package (a request, a download ahead, a sync); its upstream test takes a `path`.
 	PackageNames bool `json:"packageNames"`
 
 	// PassThrough Whether a remote repository of this format can pass artifacts through without storing them (`remote.cache.storeArtifacts`
@@ -21207,7 +21213,7 @@ type FormatDescriptor struct {
 
 	// Yanks Whether a version of the format can be yanked (the format has a yank its clients read, PEP 592, R-API-085): a version's page
 	// offers **Yank version** only for such a format. `false` for a format whose versions are never yanked, where the yank's operation
-	// answers `409 not_applicable`.
+	// answers `422 not_applicable`.
 	Yanks bool `json:"yanks"`
 }
 
@@ -21262,7 +21268,7 @@ type FormatSigningKeys struct {
 
 	// Remotes Whether the format's remote repositories have keys as its local ones do, because a remote signs what it renders itself
 	// (formats/hex.md R-HEX-006). `false`: a remote passes its upstream's signatures through, has no keys, and the key
-	// operations answer `400 not_applicable` for it.
+	// operations answer `422 not_applicable` for it.
 	Remotes  bool                      `json:"remotes"`
 	Rotation FormatSigningKeysRotation `json:"rotation"`
 }
@@ -32379,14 +32385,14 @@ type UpstreamTestOptions struct {
 	// Path A file below the upstream URL that the probe asks in place of the URL (R-REPO-024, Q-REPO-546): the canonical path, its
 	// segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). Only a format without
 	// package names takes it, whose URL is a folder that many file servers answer with `403` or `404`; another format answers
-	// `422 not_applicable` at `/path`. The stages are the same, about the file named.
+	// `422 validation_failed` at `/path`. The stages are the same, about the file named.
 	Path *UpstreamTestPath `json:"path,omitempty"`
 }
 
 // UpstreamTestPath A file below the upstream URL that the probe asks in place of the URL (R-REPO-024, Q-REPO-546): the canonical path, its
 // segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). Only a format without
 // package names takes it, whose URL is a folder that many file servers answer with `403` or `404`; another format answers
-// `422 not_applicable` at `/path`. The stages are the same, about the file named.
+// `422 validation_failed` at `/path`. The stages are the same, about the file named.
 type UpstreamTestPath = string
 
 // UpstreamTestRequest defines model for UpstreamTestRequest.
@@ -32397,7 +32403,7 @@ type UpstreamTestRequest struct {
 	// Path A file below the upstream URL that the probe asks in place of the URL (R-REPO-024, Q-REPO-546): the canonical path, its
 	// segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). Only a format without
 	// package names takes it, whose URL is a folder that many file servers answer with `403` or `404`; another format answers
-	// `422 not_applicable` at `/path`. The stages are the same, about the file named.
+	// `422 validation_failed` at `/path`. The stages are the same, about the file named.
 	Path *UpstreamTestPath `json:"path,omitempty"`
 
 	// Remote The `remote` section of a remote repository (R-REPO-024). Every member is returned, the
@@ -35223,7 +35229,7 @@ type ListPackagesParams struct {
 
 	// Namespace A namespace of the format's names (R-UI-220, `GET /api/v1/formats` `namespaces`): an Ansible Galaxy namespace (`acme`), an
 	// npm scope (`@acme`), an OCI path prefix (`team/app`). It needs exactly one `format` that has namespaces and no `namePrefix`;
-	// otherwise `400 malformed_request`.
+	// otherwise `422 validation_failed`.
 	Namespace *string `form:"namespace,omitempty" json:"namespace,omitempty"`
 
 	// Signed `true`: only the packages whose latest visible version carries a verified signature (R-SIG-009, R-ANS-057).
@@ -35233,13 +35239,13 @@ type ListPackagesParams struct {
 	// DependsOn A package name of the one `format` asked (R-API-086): only the packages with a visible version that depends on it, or on a
 	// name it provides (Debian's `Provides`), in any kind (a development dependency too). The name is read by the format's name
 	// rule (NuGet's ID without case). It needs exactly one `format` whose versions name dependencies (`npm`, `nuget`, `deb`,
-	// `ansible`, `pypi`, `helm`); otherwise `400 malformed_request`. What `GET /api/v1/packages/{packageId}/versions/{version}/dependents` lists past its bound.
+	// `ansible`, `pypi`, `helm`); otherwise `422 validation_failed`. What `GET /api/v1/packages/{packageId}/versions/{version}/dependents` lists past its bound.
 	DependsOn *string `form:"dependsOn,omitempty" json:"dependsOn,omitempty"`
 
 	// Name Package names of the one `format` asked (R-API-029), each read by the format's name rule (NuGet's ID without case): only
 	// the packages of these names. A version's page asks with it, and with the repositories that hold the version, which of its
 	// dependencies those repositories hold (R-UI-221). A text that is no package name of the format stands for nothing. It
-	// needs exactly one `format` and names at most 100 packages; otherwise `400 malformed_request`.
+	// needs exactly one `format` and names at most 100 packages; otherwise `422 validation_failed`.
 	Name *[]string `form:"name,omitempty" json:"name,omitempty"`
 
 	// Deprecated `true` keeps the packages whose latest visible version is deprecated (R-API-085): its own deprecation or its package's
@@ -36044,7 +36050,7 @@ type ListRepositoryCleanupRuleRunsParams struct {
 
 // GetClientSetupParams defines parameters for GetClientSetup.
 type GetClientSetupParams struct {
-	// Client The client the snippets are for; the values a format offers are its own (`npm`, `pnpm`, `yarn`, `yarn-classic` for npm). An unknown value answers `400 malformed_request`.
+	// Client The client the snippets are for; the values a format offers are its own (`npm`, `pnpm`, `yarn`, `yarn-classic` for npm). An unknown value answers `422 validation_failed`.
 	Client      string                           `form:"client" json:"client"`
 	Credentials *GetClientSetupParamsCredentials `form:"credentials,omitempty" json:"credentials,omitempty"`
 
@@ -36060,7 +36066,7 @@ type GetClientSetupParams struct {
 	// answered, uploading the reader's `<file>` into it. The path goes into the address percent-encoded, every byte outside
 	// RFC 3986's unreserved characters, and the name a download is saved under is quoted as one argument of the snippet's
 	// language (single quotes for PowerShell always), with `./` before a name that starts with `-`. Any other format, or
-	// `path` with `package`, answers `400 malformed_request` naming `path`.
+	// `path` with `package`, answers `422 validation_failed` naming `path`.
 	Path *string `form:"path,omitempty" json:"path,omitempty"`
 
 	// Sha256 The SHA-256 of the file `path` names, in hexadecimal; the check of a download names it. Only with the path of a file.
@@ -36074,7 +36080,7 @@ type GetClientSetupParams struct {
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty"`
 
 	// Scope An npm scope (`@team-a`); adds the scoped variant of the registry configuration. Only a client that has a scoped
-	// variant accepts it (the npm clients); for any other client or format it answers `400 malformed_request` whose detail names `scope`
+	// variant accepts it (the npm clients); for any other client or format it answers `422 validation_failed` naming `scope`
 	// instead of returning the unscoped snippets under a scoped id.
 	Scope *string `form:"scope,omitempty" json:"scope,omitempty"`
 
@@ -36082,7 +36088,7 @@ type GetClientSetupParams struct {
 	// repository at a folder (an RPM repository's metadata root, formats/rpm.md R-RPM-025): a path below the repository that may
 	// hold the clients' variables (`el$releasever/$basearch`), slashes around it ignored. Without it the snippets name the
 	// format's choice, the first of `roots`. A folder the format does not take, or `root` for any other format, answers
-	// `400 malformed_request` whose detail names `root`.
+	// `422 validation_failed` naming `root`.
 	Root *string `form:"root,omitempty" json:"root,omitempty"`
 
 	// Bastion The name of a Bastion registration (R-BAS-007). The snippets are rendered on one of the Bastion's addresses: the base
@@ -36096,7 +36102,7 @@ type GetClientSetupParams struct {
 
 	// Address With `bastion`: the address of the Bastion's deployment the snippets are rendered on, one of its listed base URLs
 	// (R-BAS-135), compared without regard to case and a trailing slash. An address that is not one of them answers
-	// `409 bastion_base_url_unknown`; without `bastion` it answers `400 malformed_request`.
+	// `409 bastion_base_url_unknown`; without `bastion` it answers `422 validation_failed`.
 	Address *string `form:"address,omitempty" json:"address,omitempty"`
 }
 
@@ -36307,7 +36313,7 @@ type GetGenericLatestVersionParams struct {
 
 // GetRepositoryGuideParams defines parameters for GetRepositoryGuide.
 type GetRepositoryGuideParams struct {
-	// Client One of the format's `clients` (`GET /api/v1/formats`); another value answers `400 malformed_request`.
+	// Client One of the format's `clients` (`GET /api/v1/formats`); another value answers `422 validation_failed`.
 	Client string `form:"client" json:"client"`
 }
 
@@ -36815,7 +36821,7 @@ type ListRepositoriesParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
 	// Name Qualified names `<project>/<key>`, repeated or comma-separated, at most 50 (R-API-063); keeps the named repositories
-	// the caller may see, in the list's order. A malformed name, or more than 50, answers `400 malformed_request`.
+	// the caller may see, in the list's order. A malformed name, or more than 50, answers `422 validation_failed`.
 	Name  *[]string                    `form:"name,omitempty" json:"name,omitempty"`
 	State *ListRepositoriesParamsState `form:"state,omitempty" json:"state,omitempty"`
 
@@ -36900,7 +36906,7 @@ type ListScimUsersParams struct {
 
 // SearchDocumentationParams defines parameters for SearchDocumentation.
 type SearchDocumentationParams struct {
-	// Q The text, 2 to 100 characters after trimming, at most 8 terms; else `400 malformed_request`.
+	// Q The text, 2 to 100 characters after trimming, at most 8 terms; else `422 validation_failed`.
 	Q string `form:"q" json:"q"`
 
 	// Project A project key; only the collections of that project's repositories.
@@ -36920,7 +36926,7 @@ type SearchItemsParams struct {
 	Name *string `form:"name,omitempty" json:"name,omitempty"`
 
 	// Checksum A checksum of the content: hexadecimal of 32 (MD5), 40 (SHA-1), 64 (SHA-256) or 128 (SHA-512) characters in either case,
-	// `sha256:<hex>`, or an npm integrity `sha512-<base64>` or `sha1-<base64>`. Any other text answers `400 malformed_request`.
+	// `sha256:<hex>`, or an npm integrity `sha512-<base64>` or `sha1-<base64>`. Any other text answers `422 validation_failed`.
 	Checksum *string `form:"checksum,omitempty" json:"checksum,omitempty"`
 
 	// PathGlob A glob over the path, case-sensitive: `*` any characters within a segment, `**` any segments, `?` one character. It is
@@ -36986,18 +36992,18 @@ type SearchItemsParamsSort string
 
 // GetSearchSuggestionsParams defines parameters for GetSearchSuggestions.
 type GetSearchSuggestionsParams struct {
-	// Q The text. It is trimmed and must then hold 2 to 100 characters, else the answer is `400 malformed_request` with the
+	// Q The text. It is trimmed and must then hold 2 to 100 characters, else the answer is `422 validation_failed` with the
 	// pointer `q`; it is lower-cased and its terms are its parts between white space (R-API-062).
 	Q string `form:"q" json:"q"`
 
 	// Kind The kinds to suggest, repeated or comma-separated; `repository,package,project` when absent. `documentation` suggests
 	// modules, plugins and roles of the newest version of the collections the caller may read, by the rule of
 	// `GET /api/v1/search/documentation` (R-ANS-058); `file` suggests files by the rule of `GET /api/v1/search/items`. An unknown
-	// kind answers `400 malformed_request`; `user`, `group` and
+	// kind answers `422 validation_failed`; `user`, `group` and
 	// `service_account` need `identities:read`, `token` needs `tokens:read` (`403` otherwise).
 	Kind *[]GetSearchSuggestionsParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
 
-	// Limit Suggestions per kind, 1 to 10; else `400 malformed_request`.
+	// Limit Suggestions per kind, 1 to 10; else `422 validation_failed`.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 

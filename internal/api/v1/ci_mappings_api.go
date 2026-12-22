@@ -320,7 +320,7 @@ func tierParam(t *gen.CiTier) (string, error) {
 	id, ok := strings.CutPrefix(*t, ci.DelegationTier(""))
 	if !ok || id == "" {
 		return "", errs.E(errs.Invalid, errs.CodeValidation, "The tier is system or delegation:<id>; a project's mappings are under /api/v1/projects/{projectKey}/ci.",
-			errs.WithFields(errs.InvalidValue("/tier", errs.ReasonSyntax, "tier is system or delegation:<id>.")))
+			errs.WithFields(errs.InvalidValue("tier", errs.ReasonSyntax, "tier is system or delegation:<id>.")))
 	}
 	return id, nil
 }

@@ -153,7 +153,7 @@ func (w *switchWrite) removedRule(t Target, c Caller, st Stored) error {
 // that effect, replacing one of the other effect. With ResetVersions a package's version rules are removed in the same transaction.
 // Every rule written or removed records its event; the blocks added and the allows removed record one repository.narrowed.
 func (s *Store) SwitchTx(ctx context.Context, tx meta.Tx, t Target, c Caller, in SwitchInput) (Switched, error) {
-	if err := s.NamesNoPackage(t.Format, "/name"); err != nil {
+	if err := s.NamesNoPackage(t.Format); err != nil {
 		return Switched{}, err
 	}
 	kind, effect := rc.KindPackage, rc.Block
@@ -375,7 +375,7 @@ const allowStoredBatch = 10000
 // 422 too_many_rules and nothing is written. One statement inserts each batch of rules, every rule records its own event (Q-CUR-208),
 // the revision rises once. No examination row changes: the mode delivers these packages already, and a version's block stays narrower.
 func (s *Store) AllowStoredTx(ctx context.Context, tx meta.Tx, t Target, c Caller) (created int, revision int64, err error) {
-	if err := s.NamesNoPackage(t.Format, ""); err != nil {
+	if err := s.NamesNoPackage(t.Format); err != nil {
 		return 0, 0, err
 	}
 	qs, err := queries(tx)

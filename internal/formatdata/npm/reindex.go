@@ -32,7 +32,7 @@ import (
 // is saved after the step commits, so it never runs ahead of the committed writes; a step repeated after a drain or a lost worker
 // changes nothing, because the rebuild is idempotent.
 //
-// A remote or a virtual repository has no reindex (api/v1.reindexerOf answers 400).
+// A remote or a virtual repository has no reindex (api/v1.reindexerOf answers 422).
 
 // ReindexJobKind is the reindex of an npm repository (queue index, coalesce, key "index:<repository id>", the key R-REPO-016 uses for a
 // reindex, so a reindex that waits or runs is the conflict of the next request).

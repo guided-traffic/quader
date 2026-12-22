@@ -191,15 +191,15 @@ func TestR_API_053_TheGuideOfAFormat(t *testing.T) {
 	for q, want := range map[string]int{
 		"/api/v1/formats/unregistered/guide?class=local&client=x":     404,
 		"/api/v1/formats/nuget/guide?class=local&client=dotnet":       200,
-		"/api/v1/formats/npm/guide?class=bogus&client=npm":            400,
-		"/api/v1/formats/npm/guide?class=local&client=bun":            400,
+		"/api/v1/formats/npm/guide?class=bogus&client=npm":            422,
+		"/api/v1/formats/npm/guide?class=local&client=bun":            422,
 		"/api/v1/formats/generic/guide?class=local&client=curl":       200,
 		"/api/v1/formats/generic/guide?class=remote&client=curl":      200,
 		"/api/v1/formats/generic/guide?class=virtual&client=curl":     200,
-		"/api/v1/formats/generic/guide?class=local&client=npm":        400,
+		"/api/v1/formats/generic/guide?class=local&client=npm":        422,
 		"/api/v1/projects/it/repositories/files/guide?client=curl":    200,
-		"/api/v1/projects/it/repositories/files/guide?client=npm":     400,
-		"/api/v1/projects/it/repositories/npm-local/guide?client=bun": 400,
+		"/api/v1/projects/it/repositories/files/guide?client=npm":     422,
+		"/api/v1/projects/it/repositories/npm-local/guide?client=bun": 422,
 		"/api/v1/projects/it/repositories/ghost/guide?client=npm":     404,
 	} {
 		if w := get(h, q); w.Code != want {
@@ -209,12 +209,12 @@ func TestR_API_053_TheGuideOfAFormat(t *testing.T) {
 }
 
 // TestR_API_053_AFormatWithoutClientsHasNoGuide: a format without clients offers no
-// client, so its guide answers 400 whichever client is asked for.
+// client, so its guide answers 422 whichever client is asked for.
 func TestR_API_053_AFormatWithoutClientsHasNoGuide(t *testing.T) {
 	f, _ := formats.Lookup("generic")
 	for _, client := range []string{"curl", ""} {
 		e, ok := errs.As(guideClient(clientless{f}, client))
-		if !ok || e.Status() != 400 || e.Code != errs.CodeInvalid {
+		if !ok || e.Status() != 422 || e.Code != errs.CodeValidation {
 			t.Errorf("%q: %v", client, e)
 		}
 	}

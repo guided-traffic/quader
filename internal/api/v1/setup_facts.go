@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -17,14 +18,14 @@ func (s *Server) setupFacts(ctx context.Context, f formats.Format, repo reposito
 	sf := formats.CapabilitiesOf(f).SetupFacter
 	if sf == nil {
 		if root != nil {
-			return formats.SetupFacts{}, false, badParam("root", "is not offered for the format "+repo.Format)
+			return formats.SetupFacts{}, false, refusedParam(errs.InvalidValue("root", errs.ReasonNotForKind, "is not offered for the format "+repo.Format))
 		}
 		return formats.SetupFacts{}, false, nil
 	}
 	in := formats.SetupRepo{Class: repo.Class, Config: json.RawMessage(repo.Config)}
 	if root != nil {
 		if !sf.SetupRoot(*root) {
-			return formats.SetupFacts{}, false, badParam("root", "is not a folder of the repository the snippets can name")
+			return formats.SetupFacts{}, false, refusedParam(errs.InvalidValue("root", errs.ReasonPath, "is not a folder of the repository the snippets can name"))
 		}
 		in.Root = strings.Trim(*root, "/")
 	}

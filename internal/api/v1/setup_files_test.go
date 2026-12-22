@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -291,7 +292,7 @@ func TestR_GENERIC_017_AnAnonymousReadersWgetRunsWithoutAConfigurationFile(t *te
 }
 
 // TestR_GENERIC_017_AFilesPathIsHeldToThePathRules: a path the /files/ rules refuse, a path of a format named by packages, a path
-// beside a package, and a SHA-256 that is none or names a folder answer 400.
+// beside a package, and a SHA-256 that is none or names a folder answer 422, the path 400 invalid_path.
 func TestR_GENERIC_017_AFilesPathIsHeldToThePathRules(t *testing.T) {
 	h := setupServer(t, "https://quader.example.com", true)
 	sha := strings.Repeat("a", 64)
@@ -300,11 +301,12 @@ func TestR_GENERIC_017_AFilesPathIsHeldToThePathRules(t *testing.T) {
 		"path=": "files", "path=" + strings.Repeat("x", 300): "files", "path=a/qdr_pat_abcdefgh": "files",
 		"path=a&package=x": "files", "sha256=" + sha: "files", "path=a/&sha256=" + sha: "files", "path=a&sha256=xyz": "files",
 	} {
-		if w := get(h, "/api/v1/projects/it/repositories/"+repo+"/client-setup?client=curl&"+q); w.Code != 400 {
+		w := get(h, "/api/v1/projects/it/repositories/"+repo+"/client-setup?client=curl&"+q)
+		if refused := w.Code == 422 || (w.Code == 400 && strings.Contains(w.Body.String(), errs.CodeInvalidPath)); !refused {
 			t.Errorf("%s: %d %s", q, w.Code, w.Body.String())
 		}
 	}
-	if w := get(h, "/api/v1/projects/it/repositories/npm-local/client-setup?client=npm&path=a"); w.Code != 400 || !strings.Contains(w.Body.String(), `\"path\"`) {
+	if w := get(h, "/api/v1/projects/it/repositories/npm-local/client-setup?client=npm&path=a"); w.Code != 422 || !strings.Contains(w.Body.String(), `\"path\"`) {
 		t.Errorf("npm with a path: %d %s", w.Code, w.Body.String())
 	}
 	// A literal "%" is a character of the name, not an escape.

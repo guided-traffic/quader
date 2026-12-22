@@ -160,7 +160,7 @@ func TestR_API_085_AVersionIsYankedItsReasonChangedAndUnyankedThroughTheFormat(t
 }
 
 // TestR_API_085_TheYankRefusesWhatItCannotCarry: a missing version and a reason over 512 characters answer 422 and an unknown member
-// 400 before the format is asked; a remote, a virtual repository and a format whose versions are never yanked answer 409
+// 400 before the format is asked; a remote, a virtual repository and a format whose versions are never yanked answer 422
 // not_applicable; an unknown repository 404; a version the format does not hold its 404; a caller who may not deploy 403 before the
 // repository is looked up; and without the format host 503.
 func TestR_API_085_TheYankRefusesWhatItCannotCarry(t *testing.T) {
@@ -174,9 +174,9 @@ func TestR_API_085_TheYankRefusesWhatItCannotCarry(t *testing.T) {
 		"an empty version":        {"py-local", `{"version": " "}`, 422, errs.CodeValidation},
 		"a reason of 513":         {"py-local", `{"version": "1.16.0", "reason": "` + strings.Repeat("é", 513) + `"}`, 422, errs.CodeValidation},
 		"an unknown member":       {"py-local", `{"version": "1.16.0", "deprecated": true}`, 400, ""},
-		"a remote repository":     {"py-remote", `{"version": "1.16.0"}`, 409, errs.CodeNotApplicable},
-		"a virtual repository":    {"py-all", `{"version": "1.16.0"}`, 409, errs.CodeNotApplicable},
-		"a format without a yank": {"plain-local", `{"version": "1.16.0"}`, 409, errs.CodeNotApplicable},
+		"a remote repository":     {"py-remote", `{"version": "1.16.0"}`, 422, errs.CodeNotApplicable},
+		"a virtual repository":    {"py-all", `{"version": "1.16.0"}`, 422, errs.CodeNotApplicable},
+		"a format without a yank": {"plain-local", `{"version": "1.16.0"}`, 422, errs.CodeNotApplicable},
 		"an unknown repository":   {"nope", `{"version": "1.16.0"}`, 404, errs.CodeRepositoryNotFound},
 		"a version not stored":    {"py-local", `{"version": "9.9.9"}`, 404, errs.CodeNotFound},
 	} {
@@ -185,7 +185,7 @@ func TestR_API_085_TheYankRefusesWhatItCannotCarry(t *testing.T) {
 			t.Errorf("%s = %d %s", name, w.Code, w.Body)
 		}
 	}
-	if w := fx.del("py-remote", "1.16.0"); w.Code != 409 {
+	if w := fx.del("py-remote", "1.16.0"); w.Code != 422 {
 		t.Errorf("an unyank on a remote = %d %s", w.Code, w.Body)
 	}
 	if w := fx.del("py-local", ""); w.Code != 422 {

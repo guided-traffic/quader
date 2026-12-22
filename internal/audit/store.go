@@ -230,7 +230,7 @@ func (s *Store) args(f Filter, p Page) (queryArgs, error) {
 	if a.hasCursor = p.After != nil; a.hasCursor {
 		a.cursorAt, a.cursorID = p.After.OccurredAt.UTC().Format(time.RFC3339Nano), strings.ToLower(p.After.ID)
 		if _, ok := parseUUID(a.cursorID); !ok {
-			return a, errs.E(errs.Invalid, errs.CodeInvalid, "the cursor position is not an event ID")
+			return a, errs.E(errs.Invalid, errs.CodeInvalidCursor, "The cursor position is not an event ID")
 		}
 	}
 	return a, nil

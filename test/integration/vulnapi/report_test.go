@@ -127,8 +127,8 @@ func TestR_VULN_021_Trend(t *testing.T) {
 	if strings.Contains(string(a.Body), `"basis"`) {
 		t.Errorf("the trend answers a sentence: %s", a.Body)
 	}
-	for _, bad := range []string{q("from", "2020-01-01", "to", to), q("from", to, "to", from), q("from", "yesterday")} {
-		if a := e.get(e.r, "/api/v1/vulnerabilities/trend"+bad, e.tokRita); a.Status != 400 {
+	for bad, want := range map[string]int{q("from", "2020-01-01", "to", to): 422, q("from", to, "to", from): 422, q("from", "yesterday"): 400} {
+		if a := e.get(e.r, "/api/v1/vulnerabilities/trend"+bad, e.tokRita); a.Status != want {
 			t.Errorf("%s: %d %s", bad, a.Status, a.Body)
 		}
 	}

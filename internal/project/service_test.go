@@ -145,7 +145,7 @@ func TestR_AUTHZ_026_LookupBounds(t *testing.T) {
 	for _, prefix := range []string{"", "a", "ä", " a "} {
 		if _, err := s.LookupPrincipals(ctx, Lookup{Prefix: prefix}); err == nil {
 			t.Errorf("a prefix of %q was accepted", prefix)
-		} else if got := fieldsOf(t, err); got["/q"] != errs.FieldOutOfRange.String() {
+		} else if got := fieldsOf(t, err); got["q"] != errs.FieldOutOfRange.String() {
 			t.Errorf("%q: %v", prefix, got)
 		}
 	}

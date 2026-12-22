@@ -223,9 +223,9 @@ func TestR_API_062_SuggestionsAreRankedByTheirNames(t *testing.T) {
 func TestR_API_060_TheSuggestionsOperation(t *testing.T) {
 	f := newFixture(t)
 	for _, q := range []string{"q=n", "q=" + strings.Repeat("a", 101), "q=npm&kind=folder", "q=npm&limit=11"} {
-		t.Run("R-API-060 "+q[:min(len(q), 20)]+" answers 400", func(t *testing.T) {
+		t.Run("R-API-060 "+q[:min(len(q), 20)]+" answers 422", func(t *testing.T) {
 			f := f.at(t)
-			if a := f.get(f.tokFrank, q); a.Status != 400 || a.Code(t) != "malformed_request" {
+			if a := f.get(f.tokFrank, q); a.Status != 422 || a.Code(t) != "validation_failed" {
 				t.Fatalf("%d %s", a.Status, a.Body)
 			}
 		})

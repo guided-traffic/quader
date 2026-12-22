@@ -68,21 +68,21 @@ func (s *MappingService) Snippet(ctx context.Context, issuer string, req Snippet
 	var bad []errs.FieldError
 	switch {
 	case req.Tier != "" && !provisioning && delegation == "":
-		bad = append(bad, errs.InvalidValue("/tier", errs.ReasonSyntax, "A snippet names the tier provisioning or delegation:<id>; without it the snippet is of the system tier's mapping."))
+		bad = append(bad, errs.InvalidValue("tier", errs.ReasonSyntax, "A snippet names the tier provisioning or delegation:<id>; without it the snippet is of the system tier's mapping."))
 	case delegation != "" && req.Project != "":
-		bad = append(bad, errs.InvalidValue("/tier", errs.ReasonNotForKind, "A project's snippet names no delegation."))
+		bad = append(bad, errs.InvalidValue("tier", errs.ReasonNotForKind, "A project's snippet names no delegation."))
 	case provisioning && format != FormatTerraform:
 		// Q-CI-140: a provisioning choice's job runs Terraform or OpenTofu with Quader's provider.
-		bad = append(bad, errs.InvalidValue("/format", errs.ReasonNeedsOther, "The job of a provisioning choice runs Terraform: format=terraform."))
+		bad = append(bad, errs.InvalidValue("format", errs.ReasonNeedsOther, "The job of a provisioning choice runs Terraform: format=terraform."))
 	}
 	if !slices.Contains(SnippetKinds(), req.Kind) {
-		bad = append(bad, errs.NotOneOf("/kind", SnippetKinds()...))
+		bad = append(bad, errs.NotOneOf("kind", SnippetKinds()...))
 	}
 	if format != FormatNPM && format != FormatNuGet && format != FormatTerraform {
-		bad = append(bad, errs.NotOneOf("/format", FormatNPM, FormatNuGet, FormatTerraform))
+		bad = append(bad, errs.NotOneOf("format", FormatNPM, FormatNuGet, FormatTerraform))
 	}
 	if req.Mapping == "" {
-		bad = append(bad, errs.Required("/mapping", "Name the mapping the snippet is for."))
+		bad = append(bad, errs.Required("mapping", "Name the mapping the snippet is for."))
 	}
 	if err := mappingViolation(bad); err != nil {
 		return "", err

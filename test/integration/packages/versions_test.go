@@ -65,8 +65,8 @@ func TestR_API_029_VersionList(t *testing.T) {
 			}
 		}
 		for _, q := range []string{"group=content&sort=publishedAt", "group=content&sort=version", "group=content&prerelease=true", "group=tags"} {
-			if a := e.get(e.tokE, base+"?"+q); a.Status != 400 {
-				t.Errorf("%s: %d, want 400", q, a.Status)
+			if a := e.get(e.tokE, base+"?"+q); a.Status != 422 {
+				t.Errorf("%s: %d, want 422", q, a.Status)
 			}
 		}
 	})
@@ -107,10 +107,10 @@ func TestR_API_029_VersionList(t *testing.T) {
 			}
 		}
 	})
-	t.Run("a sort or a filter the document does not list answers 400", func(t *testing.T) {
+	t.Run("a filter the document does not list answers 400, a sort it does not list 422", func(t *testing.T) {
 		e := e.at(t)
-		for _, q := range []string{"sort=name", "prerelease=maybe", "stable=true", "cursor=@@"} {
-			if a := e.get(e.tokE, base+"?"+q); a.Status != 400 {
+		for q, want := range map[string]int{"sort=name": 422, "prerelease=maybe": 400, "stable=true": 400, "cursor=@@": 400} {
+			if a := e.get(e.tokE, base+"?"+q); a.Status != want {
 				t.Errorf("%s: %d %s", q, a.Status, a.Body)
 			}
 		}

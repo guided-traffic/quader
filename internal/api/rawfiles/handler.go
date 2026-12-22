@@ -660,7 +660,7 @@ func mediaType(r *http.Request) (string, error) {
 
 // delete removes a file, or a folder with its subtree (R-STOR-018).
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request, caller files.Caller, key qname.Repo, p repository.Cleaned) {
-	res, err := h.svc.Delete(r.Context(), caller, files.DeleteRequest{Repo: key, Path: p.Path, Strict: true})
+	res, err := h.svc.Delete(r.Context(), caller, files.DeleteRequest{Repo: key, Path: p.Path, Strict: true, ByMethod: true})
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return

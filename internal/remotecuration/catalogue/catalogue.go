@@ -224,7 +224,7 @@ func (e *Engine) Search(ctx context.Context, t Target, q discover.SearchQuery) (
 	q.Text = strings.TrimSpace(q.Text)
 	if n := utf8.RuneCountInString(q.Text); n < 1 || n > MaxQueryRunes {
 		return SearchPage{}, errs.E(errs.Invalid, errs.CodeValidation, fmt.Sprintf("A search's text is 1 to %d characters.", MaxQueryRunes),
-			errs.WithFields(errs.Between("/q", 1, MaxQueryRunes, errs.UnitCharacters)))
+			errs.WithFields(errs.Between("q", 1, MaxQueryRunes, errs.UnitCharacters)))
 	}
 	q.Limit = clamp(q.Limit, discover.MaxSearchHits)
 	caps, err := e.Caps(ctx, t)
@@ -342,7 +342,7 @@ func (e *Engine) Children(ctx context.Context, t Target, rq discover.LevelReques
 	rq.Limit = clamp(rq.Limit, discover.MaxLevelEntries)
 	for _, p := range rq.Level.Path {
 		if strings.TrimSpace(p) == "" || len(p) > 512 {
-			return LevelPage{}, errs.E(errs.Invalid, errs.CodeValidation, "A level's name is not empty and at most 512 bytes.")
+			return LevelPage{}, errs.RefusedField(errs.Between("level", 1, 512, errs.UnitBytes).Saying("A level's name is not empty and at most 512 bytes."))
 		}
 	}
 	caps, err := e.Caps(ctx, t)

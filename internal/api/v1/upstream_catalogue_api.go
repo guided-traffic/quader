@@ -101,7 +101,7 @@ func (s *Server) catalogueSetup(r *http.Request, projectKey, repoKey string) (ca
 	repo := st.Repository
 	rs, ok := repo.Remote()
 	if !ok || repo.Class != repository.Remote {
-		return catalogueCall{}, errs.E(errs.Invalid, errs.CodeNotApplicable,
+		return catalogueCall{}, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 			"Only a remote repository has an upstream catalogue; "+strconv.Quote(key.String())+" is a "+string(repo.Class)+" repository.")
 	}
 	id, err := parseRepositoryID(repo.ID)
@@ -194,7 +194,7 @@ func (s *Server) SearchUpstreamCatalogue(w http.ResponseWriter, r *http.Request,
 		q.NamesOnly = *p.NamesOnly
 	}
 	if err == nil && p.Level != nil {
-		q.Level, err = parseLevelParam(*p.Level)
+		q.Level, err = parseLevelParam(*p.Level, "level")
 	}
 	if err == nil {
 		q.Cursor, err = parseCatalogueCursor(p.Cursor)
@@ -225,7 +225,7 @@ func (s *Server) ListUpstreamLevel(w http.ResponseWriter, r *http.Request, proje
 	c, err := s.catalogueSetup(r, projectKey, repoKey)
 	rq := discover.LevelRequest{Limit: intOr(p.Limit, 0)}
 	if err == nil && p.Level != nil {
-		rq.Level, err = parseLevelParam(*p.Level)
+		rq.Level, err = parseLevelParam(*p.Level, "level")
 	}
 	if err == nil {
 		rq.Cursor, err = parseCatalogueCursor(p.Cursor)
@@ -373,6 +373,20 @@ func (s *Server) upstreamPackage(c catalogueCall, text string, rq discover.Versi
 	return s.packageRow(c, page)
 }
 
+// verdictsRefused refuses a request that names no package, or not 1 to 50 versions.
+func verdictsRefused(in gen.UpstreamVulnerabilitiesRequest) error {
+	switch {
+	case in.Name == "":
+		return errs.RefusedField(errs.Required("/name", "The body names a package and 1 to 50 versions."))
+	case len(in.Versions) == 0 || len(in.Versions) > maxVerdictVersions:
+		return errs.RefusedField(errs.Between("/versions", 1, maxVerdictVersions, errs.UnitEntries).Saying("The body names a package and 1 to 50 versions."))
+	}
+	return nil
+}
+
+// maxVerdictVersions is how many versions one evaluation names.
+const maxVerdictVersions = 50
+
 // EvaluateUpstreamVulnerabilities implements POST …/upstream/vulnerabilities (R-CUR-009).
 func (s *Server) EvaluateUpstreamVulnerabilities(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey string) {
 	c, err := s.catalogueSetup(r, projectKey, repoKey)
@@ -383,8 +397,8 @@ func (s *Server) EvaluateUpstreamVulnerabilities(w http.ResponseWriter, r *http.
 			err = StrictUnmarshal(body, &in)
 		}
 	}
-	if err == nil && (len(in.Versions) == 0 || len(in.Versions) > 50 || in.Name == "") {
-		err = errs.E(errs.Invalid, errs.CodeValidation, "The body names a package and 1 to 50 versions.")
+	if err == nil {
+		err = verdictsRefused(in)
 	}
 	var out map[string]any
 	if err == nil {
@@ -748,12 +762,12 @@ func canonicalName(format, name string) string {
 	return name
 }
 
-// parseLevelParam reads a level as the API spells it.
-func parseLevelParam(s string) (discover.LevelRef, error) {
+// parseLevelParam reads a level as the API spells it; pointer names the parameter or the member that carries it.
+func parseLevelParam(s, pointer string) (discover.LevelRef, error) {
 	l, err := discover.ParseLevel(s)
 	if err != nil {
 		return discover.LevelRef{}, errs.E(errs.Invalid, errs.CodeValidation, "A level is its path joined by /, each part URL-encoded and not empty.",
-			errs.WithFields(errs.InvalidValue("/level", errs.ReasonPath, "a level path")))
+			errs.WithFields(errs.InvalidValue(pointer, errs.ReasonPath, "a level path")))
 	}
 	return l, nil
 }
@@ -766,7 +780,7 @@ func parseCatalogueCursor(p *string) (discover.Cursor, error) {
 	raw, err := base64.RawURLEncoding.DecodeString(*p)
 	if err != nil || len(raw) > discover.MaxCursorBytes {
 		return nil, errs.E(errs.Invalid, errs.CodeValidation, "The cursor is not one this call answered.",
-			errs.WithFields(errs.InvalidValue("/cursor", errs.ReasonSyntax, "a nextCursor")))
+			errs.WithFields(errs.InvalidValue("cursor", errs.ReasonSyntax, "a nextCursor")))
 	}
 	return raw, nil
 }

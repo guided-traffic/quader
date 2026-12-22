@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"runtime"
 	"sort"
+	"strconv"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
@@ -256,13 +257,13 @@ type Options struct {
 	// <<< status badges
 
 	// IndexStates reads the index state of each format that builds its index, by format ID (index_state.go, R-API-090); nil answers the
-	// read with 503, and a format without a service answers it with 400 not_applicable. The catalog names them (FormatDescriptor
+	// read with 503, and a format without a service answers it with 422 not_applicable. The catalog names them (FormatDescriptor
 	// indexState).
 	IndexStates map[string]IndexStateService
 
 	// UpstreamSignatures reads what a remote repository of a format stored of its upstream's signatures that no key checks, by format ID
 	// (upstream_signatures.go, api-and-ui.md Q-UI-2379); nil answers the read with 503, and a format without a service answers it with
-	// 400 not_applicable. The catalog names them (FormatDescriptor upstreamSignatures).
+	// 422 not_applicable. The catalog names them (FormatDescriptor upstreamSignatures).
 	UpstreamSignatures map[string]UpstreamSignatureService
 
 	// >>> T-17 deb
@@ -458,25 +459,28 @@ func (s *Server) Register(r *httpserver.Router) {
 // bindError renders a parameter binding failure of the generated wrapper. A
 // missing If-Match is not a malformed request but the 428 of R-API-012: the
 // document marks the header required on PUT and PATCH, and the wrapper checks
-// that before any handler runs. A required parameter that is missing and one
-// that cannot be read name the parameter as the pointer of the 400, as a
-// handler's own check of a parameter does (R-API-060's `q`).
+// that before any handler runs. A required parameter that is missing is the
+// 422 of a missing member and one that cannot be read the 400 of a value of
+// another type; both name the parameter as the pointer (Q-ARCH-1518).
 func bindError(w http.ResponseWriter, r *http.Request, err error) {
 	var missing *gen.RequiredHeaderError
 	if errors.As(err, &missing) && missing.ParamName == "If-Match" {
 		httpserver.Problem(w, r, Precondition{}.Require())
 		return
 	}
-	opts := []errs.Option{errs.WithCause(err)}
 	var required *gen.RequiredParamError
-	var format *gen.InvalidParamFormatError
-	switch {
-	case errors.As(err, &required):
-		opts = append(opts, errs.WithBadRequest(), errs.WithFields(errs.Required(required.ParamName, "The parameter is required.")))
-	case errors.As(err, &format):
-		opts = append(opts, errs.WithBadRequest(), errs.WithFields(errs.InvalidValue(format.ParamName, errs.ReasonSyntax, "The parameter cannot be read.")))
+	if errors.As(err, &required) {
+		httpserver.Problem(w, r, errs.E(errs.Unprocessable, errs.CodeValidation, "The parameter "+strconv.Quote(required.ParamName)+" is required.", errs.WithCause(err),
+			errs.WithFields(errs.Required(required.ParamName, "The parameter is required."))))
+		return
 	}
-	httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "A request parameter is malformed.", opts...))
+	var format *gen.InvalidParamFormatError
+	if errors.As(err, &format) {
+		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "A request parameter is malformed.", errs.WithBadRequest(), errs.WithCause(err),
+			errs.WithFields(errs.InvalidValue(format.ParamName, errs.ReasonSyntax, "The parameter cannot be read."))))
+		return
+	}
+	httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "A request parameter is malformed.", errs.WithCause(err)))
 }
 
 func writeJSON(w http.ResponseWriter, r *http.Request, status int, v any) {

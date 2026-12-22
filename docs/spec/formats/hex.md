@@ -534,7 +534,7 @@ a virtual's operations (HEX-10), integration `hexvirtual`.
   and what Mix does.
 - **What clients see**: a retired release is written with `retired` in the next `Package`; Mix warns of it and `mix hex.audit` fails on
   it [V-doc]. Its tarball stays served.
-- **A remote's retirement is its upstream's** (R-HEX-016); on a remote the platform's yank answers `409 not_applicable` and Mix's routes
+- **A remote's retirement is its upstream's** (R-HEX-016); on a remote the platform's yank answers `422 not_applicable` and Mix's routes
   `405`; a virtual's go to its deploy target (R-HEX-020).
 - **Copy and move** between Hex repositories take the whole version: the tarball, the documentation and the release row with its
   retirement; the target renders and signs it with its own key. Fields of an upstream's file Quader does not know stay with the remote. A version the target holds with other bytes, or in its trash, is refused

@@ -31,7 +31,7 @@ type TerraformKeyStore interface {
 }
 
 // terraformKeyTarget resolves the repository of a key operation: the data port, then the repository of the path. A repository that is
-// not a local Terraform repository answers 400 not_applicable.
+// not a local Terraform repository answers 422 not_applicable.
 func (s *Server) terraformKeyTarget(w http.ResponseWriter, r *http.Request, project, repo, op string) (TerraformKeyStore, int64, bool) {
 	store := s.o.TerraformKeys
 	if store == nil || s.o.Repositories.Reader == nil {
@@ -41,7 +41,7 @@ func (s *Server) terraformKeyTarget(w http.ResponseWriter, r *http.Request, proj
 	name := qname.Repo{Project: project, Key: repo}
 	v, err := s.o.Repositories.Reader.ByName(r.Context(), name)
 	if err == nil && (v.Format != "terraform" || string(v.Class) != "local") {
-		err = errs.E(errs.Invalid, errs.CodeNotApplicable, "Only a local Terraform repository has a signing key; "+
+		err = errs.E(errs.Unprocessable, errs.CodeNotApplicable, "Only a local Terraform repository has a signing key; "+
 			name.String()+" is a "+string(v.Class)+" "+v.Format+" repository.")
 	}
 	if err != nil {
@@ -85,7 +85,8 @@ func (s *Server) CreateTerraformSigningKey(w http.ResponseWriter, r *http.Reques
 	generate := body.Generate != nil && *body.Generate
 	imported := body.PrivateKey != nil && strings.TrimSpace(*body.PrivateKey) != ""
 	if generate == imported {
-		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, `Give either {"generate": true} or a "privateKey" to import, not both and not neither (R-TF-021).`))
+		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeValidation, `Give either {"generate": true} or a "privateKey" to import, not both and not neither.`,
+			errs.WithFields(errs.InvalidValue("/privateKey", errs.ReasonExactlyOne, "excludes generate, and one of the two is given"))))
 		return
 	}
 	in := terraformdata.NewKey{RepoID: id, Generate: generate, Actor: terraformKeyActor(r)}

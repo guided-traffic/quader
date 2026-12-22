@@ -425,7 +425,7 @@ What else queues an indexing job (Q-NUGET-181):
   packages (below), then walks the repository's symbol packages in version order, 100 per transaction (`ReindexSymbols`); a package
   with `index_error` loses it and `indexed_at` and gets `pending_since = now()`, and every package of the step that waits gets its job.
   The checkpoint holds both cursors and the counts, the result is `{"read", "rewritten", "refused", "cleared", "queued"}`. A remote is
-  refused with 405 by the endpoint; a virtual repository's job does nothing.
+  refused with `422 not_applicable` by the endpoint; a virtual repository's job does nothing.
 
 The re-parse (Q-NUGET-182) exists for a fix of the package reader: the rows a push wrote under the old reader are written as the new one
 reads them.

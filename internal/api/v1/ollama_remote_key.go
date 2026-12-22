@@ -20,7 +20,7 @@ type OllamaRemoteKeyStore interface {
 }
 
 // GetOllamaRemoteKey implements GET /api/v1/projects/{projectKey}/repositories/{repoKey}/ollama/remote-key. A repository that is not an
-// Ollama remote answers 400 not_applicable.
+// Ollama remote answers 422 not_applicable.
 func (s *Server) GetOllamaRemoteKey(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey gen.RepoKey) {
 	const op = "api.getOllamaRemoteKey"
 	store := s.o.OllamaRemoteKeys
@@ -31,7 +31,7 @@ func (s *Server) GetOllamaRemoteKey(w http.ResponseWriter, r *http.Request, proj
 	name := qname.Repo{Project: projectKey, Key: repoKey}
 	v, err := s.o.Repositories.Reader.ByName(r.Context(), name)
 	if err == nil && (v.Format != "ollama" || string(v.Class) != "remote") {
-		err = errs.E(errs.Invalid, errs.CodeNotApplicable, "Only an Ollama remote repository has a key of its own; "+
+		err = errs.E(errs.Unprocessable, errs.CodeNotApplicable, "Only an Ollama remote repository has a key of its own; "+
 			name.String()+" is a "+string(v.Class)+" "+v.Format+" repository.")
 	}
 	if err != nil {

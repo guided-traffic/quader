@@ -292,12 +292,13 @@ func TestPaging(t *testing.T) {
 			}
 		}
 	})
-	t.Run("R-API-011 an unknown parameter or sort field answers 400 naming it", func(t *testing.T) {
+	t.Run("R-API-011 an unknown parameter answers 400 and an unknown sort field 422, each naming it", func(t *testing.T) {
 		_, err := parse("fromat=npm")
 		if st, code, _ := problemOf(t, err); st != 400 || code != "malformed_request" || !strings.Contains(err.Error(), "fromat") {
 			t.Fatalf("%v", err)
 		}
-		if _, err := parse("sort=bogus"); err == nil || !strings.Contains(err.Error(), "bogus") {
+		_, err = parse("sort=bogus")
+		if st, code, _ := problemOf(t, err); st != 422 || code != "validation_failed" || !strings.Contains(err.Error(), "sort") {
 			t.Fatalf("%v", err)
 		}
 	})

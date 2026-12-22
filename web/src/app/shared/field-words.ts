@@ -110,6 +110,8 @@ const reasonWordsTable = (): Readonly<Record<FieldReason, string>> => ({
   image_dimensions: $localize`:@@field.reason.image-dimensions:Choose an image of a size that fits the bounds.`,
   image_complex: $localize`:@@field.reason.image-complex:Choose a simpler image: this one takes too long to read.`,
   image_damaged: $localize`:@@field.reason.image-damaged:Choose another image: this one is damaged.`,
+  too_broad: $localize`:@@field.reason.too-broad:Narrow this down: it matches more than one request reads.`,
+  itself: $localize`:@@field.reason.itself:Choose another one: this is the one you are changing.`,
   refused: $localize`:@@field.reason.refused:This entry was refused.`,
   signing_malformed: $localize`:@@signing.check.malformed:This is not PEM, or a certificate in it does not parse.`,
   signing_chain_bounds: $localize`:@@signing.check.chain_bounds:The chain is too large: it holds at most 8\u00a0certificates of 16\u00a0KiB each.`,

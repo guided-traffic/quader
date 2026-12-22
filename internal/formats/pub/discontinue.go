@@ -43,29 +43,31 @@ func (*Format) DeprecatedVersions(ctx context.Context, ports formats.DataPorts, 
 // the package that replaces it, a pub name other than the package's, without a range. It returns the mark to hold, nil to clear it.
 func discontinuation(name string, c formats.DeprecationChange) (*rows.Package, error) {
 	if c.Version != "" {
-		return nil, errs.E(errs.Unprocessable, errs.CodeValidation, "pub discontinues a whole package, every version of it; name no version.")
+		return nil, errs.RefusedField(errs.InvalidValue(c.VersionAt(), errs.ReasonNotForKind,
+			"pub discontinues a whole package, every version of it; name no version."))
 	}
 	d := c.Deprecation
 	if d == nil {
 		return nil, nil
 	}
-	if strings.TrimSpace(d.Message) != "" || len(d.Reasons) > 0 {
+	if f := d.Uncarried("message", "reasons"); len(f) > 0 {
 		return nil, errs.E(errs.Unprocessable, errs.CodeValidation,
-			"pub's listing carries whether a package is discontinued and the package that replaces it, no message and no reasons.")
+			"pub's listing carries whether a package is discontinued and the package that replaces it, no message and no reasons.", errs.WithFields(f...))
 	}
 	mark := &rows.Package{Name: name, Discontinued: true}
 	if alt := d.Alternate; alt != nil {
 		if strings.TrimSpace(alt.Range) != "" {
-			return nil, errs.E(errs.Unprocessable, errs.CodeValidation,
-				"pub names the package that replaces a discontinued one without its versions; leave the range empty.")
+			return nil, errs.RefusedField(errs.InvalidValue("/alternatePackage/range", errs.ReasonNotForKind,
+				"pub names the package that replaces a discontinued one without its versions; leave the range empty."))
 		}
 		mark.ReplacedBy = strings.TrimSpace(alt.Package)
 		switch {
 		case names.Valid(mark.ReplacedBy) != nil:
-			return nil, errs.E(errs.Unprocessable, errs.CodeValidation, "The package that replaces "+name+" is no pub package name: "+
-				alt.Package+".")
+			return nil, errs.RefusedField(errs.InvalidValue("/alternatePackage/name", errs.ReasonPackageName,
+				"The package that replaces "+name+" is no pub package name: "+alt.Package+"."))
 		case names.Fold(mark.ReplacedBy) == names.Fold(name):
-			return nil, errs.E(errs.Unprocessable, errs.CodeValidation, "A package cannot name itself as the package that replaces it.")
+			return nil, errs.RefusedField(errs.InvalidValue("/alternatePackage/name", errs.ReasonItself,
+				"A package cannot name itself as the package that replaces it."))
 		}
 	}
 	return mark, nil

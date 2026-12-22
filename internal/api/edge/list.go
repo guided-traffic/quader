@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/url"
 	"sort"
@@ -77,10 +76,11 @@ func (q ListQuery) First(name string) string {
 }
 
 // ParseList reads limit, cursor, the declared filters, sort and includeTotal.
-// An unknown parameter or sort field answers 400 malformed_request, a bad
-// limit the same, and a cursor that does not decode or was issued for other
-// filters or another sort answers 400 invalid_cursor. A limit above
-// api.page_size_max is clamped to it (Q-API-16).
+// An unknown parameter and a value of another type answer 400
+// malformed_request ([UnreadParam]), an unknown sort field and a limit below 1
+// 422 validation_failed ([RefusedParam]), and a cursor that does not decode or
+// was issued for other filters or another sort 400 invalid_cursor. A limit
+// above api.page_size_max is clamped to it (Q-API-16).
 func ParseList(r *http.Request, spec ListSpec, cfg config.API) (ListQuery, error) {
 	vals, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil {
@@ -97,14 +97,17 @@ func ParseList(r *http.Request, spec ListSpec, cfg config.API) (ListQuery, error
 	sort.Strings(names)
 	for _, k := range names {
 		if !allowed[k] {
-			return ListQuery{}, errs.E(errs.Invalid, errs.CodeInvalid, fmt.Sprintf("The query parameter %q is not known to this endpoint.", k))
+			return ListQuery{}, UnreadParam(k, errs.ReasonUnknownMember, "is not known to this endpoint")
 		}
 	}
 	q := ListQuery{Limit: cfg.PageSizeDefault, Filter: map[string][]string{}}
 	if v := vals.Get("limit"); v != "" || vals.Has("limit") {
 		n, err := strconv.Atoi(v)
-		if err != nil || n < 1 {
-			return ListQuery{}, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"limit\" must be an integer of 1 or more.")
+		if err != nil {
+			return ListQuery{}, UnreadParam("limit", errs.ReasonNumber, "must be an integer of 1 or more")
+		}
+		if n < 1 {
+			return ListQuery{}, RefusedParam(errs.AtLeast("limit", 1, errs.UnitNumber))
 		}
 		q.Limit = min(n, cfg.PageSizeMax)
 	}
@@ -122,7 +125,7 @@ func ParseList(r *http.Request, spec ListSpec, cfg config.API) (ListQuery, error
 			q.IncludeTotal = true
 		case "false":
 		default:
-			return ListQuery{}, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"includeTotal\" must be true or false.")
+			return ListQuery{}, UnreadParam("includeTotal", errs.ReasonType, "must be true or false")
 		}
 	}
 	q.fingerprint = fingerprint(q)
@@ -134,6 +137,27 @@ func ParseList(r *http.Request, spec ListSpec, cfg config.API) (ListQuery, error
 		q.After = after
 	}
 	return q, nil
+}
+
+// UnreadParam is the 400 malformed_request of a query parameter that cannot be read (R-API-009, Q-ARCH-1518): one the operation does
+// not declare, or a value of another type than its own (a boolean, a number, a time, a UUID).
+// why completes the sentence "The parameter "x" …".
+func UnreadParam(name string, reason errs.Reason, why string) error {
+	return errs.E(errs.Invalid, errs.CodeInvalid, "The parameter "+strconv.Quote(name)+" "+why+".", errs.WithBadRequest(),
+		errs.WithFields(errs.InvalidValue(name, reason, why)))
+}
+
+// RepeatedParam is the 400 malformed_request of a query parameter that is given more than once and takes one value.
+func RepeatedParam(name string) error {
+	const why = "is given once"
+	return errs.E(errs.Invalid, errs.CodeInvalid, "The parameter "+strconv.Quote(name)+" "+why+".", errs.WithBadRequest(),
+		errs.WithFields(errs.Duplicate(name, why)))
+}
+
+// RefusedParam is the 422 validation_failed of a parameter whose value was read and is refused (R-API-009, Q-ARCH-1518): the entry's
+// pointer is the parameter's name, and its detail completes the sentence "The parameter "x" …".
+func RefusedParam(f errs.FieldError) error {
+	return errs.E(errs.Invalid, errs.CodeValidation, "The parameter "+strconv.Quote(f.Pointer)+" "+f.Detail+".", errs.WithFields(f))
 }
 
 func (q *ListQuery) parseSort(raw string, spec ListSpec) error {
@@ -153,7 +177,7 @@ func (q *ListQuery) parseSort(raw string, spec ListSpec) error {
 			return nil
 		}
 	}
-	return errs.E(errs.Invalid, errs.CodeInvalid, fmt.Sprintf("The sort field %q is not known to this endpoint; use one of %s.", q.Sort, strings.Join(spec.Sorts, ", ")))
+	return RefusedParam(errs.NotOneOf("sort", spec.Sorts...))
 }
 
 // fingerprint is a SHA-256 over a canonical form of the filters the request

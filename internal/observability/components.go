@@ -6,7 +6,7 @@ import (
 )
 
 // The registry of log components (R-OPS-012, Q-OPS-481): every name the code of the binary logs under, the value of the field
-// component. A temporary override names components of this list and nothing else, so a typo is refused with 400 whichever replica
+// component. A temporary override names components of this list and nothing else, so a typo is refused with 422 whichever replica
 // answers, and every replica of every role knows the same list. The archtest CheckLogComponents proves that every constant name the
 // code passes after "component" is here; a name computed at run time is added by hand below, with the place that computes it.
 var registeredComponents = []string{

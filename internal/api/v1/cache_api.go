@@ -180,7 +180,7 @@ func (s *Server) ListCacheEntries(w http.ResponseWriter, r *http.Request, projec
 		st, err = svc.Repositories.Get(ctx, repoKey)
 	}
 	if err == nil && st.Repository.Class != repository.Remote {
-		err = errs.E(errs.Invalid, errs.CodeNotApplicable, "Only a remote repository has cache entries; "+strconv.Quote(repoKey.String())+" is a "+string(st.Repository.Class)+" repository.")
+		err = errs.E(errs.Unprocessable, errs.CodeNotApplicable, "Only a remote repository has cache entries; "+strconv.Quote(repoKey.String())+" is a "+string(st.Repository.Class)+" repository.")
 	}
 	var id int64
 	if err == nil {
@@ -234,7 +234,7 @@ func (s *Server) addCacheMalware(ctx context.Context, key qname.Repo, rows []inv
 func cacheEntryFilter(lq ListQuery) (invalidation.EntryFilter, error) {
 	f := invalidation.EntryFilter{Prefix: lq.First("pathPrefix"), Limit: lq.FetchLimit()}
 	if err := invalidation.CheckPrefix(f.Prefix); err != nil {
-		return f, badParam("pathPrefix", "must be a path prefix of whole segments, without a leading or trailing slash")
+		return f, refusedParam(errs.InvalidValue("pathPrefix", errs.ReasonPath, "must be a path prefix of whole segments, without a leading or trailing slash"))
 	}
 	switch k := lq.First("kind"); k {
 	case "", invalidation.EntryKindMetadata:
@@ -242,7 +242,7 @@ func cacheEntryFilter(lq ListQuery) (invalidation.EntryFilter, error) {
 	case invalidation.EntryKindArtifact:
 		f.Kinds = []string{invalidation.EntryKindArtifact}
 	default:
-		return f, badParam("kind", "must be metadata or artifact")
+		return f, refusedParam(errs.NotOneOf("kind", invalidation.EntryKindMetadata, invalidation.EntryKindArtifact))
 	}
 	if lq.After != nil {
 		if len(lq.After) != 2 {
@@ -255,7 +255,7 @@ func cacheEntryFilter(lq ListQuery) (invalidation.EntryFilter, error) {
 
 // DeleteRepositoryCache implements DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/cache (R-REPO-045, Q-REPO-505): it
 // queues the job remote-cache-delete, which removes every cached file of a disabled remote repository in batches, and answers 202
-// with it. A repository that is not remote answers 400 not_applicable, one that serves 409 repository_enabled, and a deletion that
+// with it. A repository that is not remote answers 422 not_applicable, one that serves 409 repository_enabled, and a deletion that
 // waits or runs 409 cache_delete_running naming its job. delete on the repository, or the administrator role, was decided by the
 // shared step. The request and what the cache held are recorded as repository.cache_deleted in the transaction of the job.
 func (s *Server) DeleteRepositoryCache(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKeyText gen.RepoKey, _ gen.DeleteRepositoryCacheParams) {
@@ -290,7 +290,7 @@ func (s *Server) DeleteRepositoryCache(w http.ResponseWriter, r *http.Request, p
 func cacheDeleteRefusal(repo repository.Repository) error {
 	switch {
 	case repo.Class != repository.Remote:
-		return errs.E(errs.Invalid, errs.CodeNotApplicable, "The "+string(repo.Class)+" repository "+repo.Name.String()+
+		return errs.E(errs.Unprocessable, errs.CodeNotApplicable, "The "+string(repo.Class)+" repository "+repo.Name.String()+
 			" has no cache; only a remote repository caches.")
 	case !repo.Disabled:
 		return errs.E(errs.Conflict, errs.CodeRepositoryEnabled, "The remote repository "+repo.Name.String()+

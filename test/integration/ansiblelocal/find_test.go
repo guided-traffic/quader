@@ -62,7 +62,7 @@ func TestR_ANS_057_CollectionsAreFoundAsOnGalaxy(t *testing.T) {
 		"/api/v1/packages?namespace=acme", "/api/v1/packages?format=ansible&namespace=acme.tools",
 		"/api/v1/packages?format=nuget&namespace=acme", "/api/v1/packages?format=ansible&namespace=acme&namePrefix=a",
 	} {
-		if a := e.st.Do(e.r, "GET", bad, e.tokC, nil); a.Status != http.StatusBadRequest {
+		if a := e.st.Do(e.r, "GET", bad, e.tokC, nil); a.Status != http.StatusUnprocessableEntity {
 			t.Errorf("%s: %d %s", bad, a.Status, a.Body)
 		}
 	}
@@ -242,7 +242,7 @@ func TestR_ANS_058_TheDocumentationIsSearchedAcrossCollections(t *testing.T) {
 	if a := e.st.Do(apiRep, "GET", "/api/v1/search/suggestions?q=mod_3&kind=documentation", outsider, nil); len(a.JSON(t)["documentation"].(map[string]any)["items"].([]any)) != 0 {
 		t.Errorf("the outsider's suggestions: %s", a.Body)
 	}
-	if a := e.st.Do(apiRep, "GET", "/api/v1/search/documentation?q=m", e.tokC, nil); a.Status != http.StatusBadRequest {
+	if a := e.st.Do(apiRep, "GET", "/api/v1/search/documentation?q=m", e.tokC, nil); a.Status != http.StatusUnprocessableEntity {
 		t.Errorf("a text of one character: %d %s", a.Status, a.Body)
 	}
 }

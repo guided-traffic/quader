@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
@@ -191,13 +192,16 @@ func childrenQuery(lq ListQuery) (files.ChildrenQuery, error) {
 		return cq, err
 	}
 	if !withFiles && !cq.Folders {
-		return cq, badParam("files", "must be true when folders is false: the listing would hold nothing")
+		return cq, refusedParam(errs.InvalidValue("files", errs.ReasonOneOfTwo, "must be true when folders is false: the listing would hold nothing"))
 	}
 	cq.FoldersOnly = !withFiles
 	if v := lq.First("maxDepth"); v != "" {
 		n, perr := strconv.Atoi(v)
-		if perr != nil || n < 0 || n > items.MaxListDepth {
-			return cq, badParam("maxDepth", "must be an integer from 0 to "+strconv.Itoa(items.MaxListDepth))
+		if perr != nil {
+			return cq, unreadParam("maxDepth", errs.ReasonNumber, "must be an integer from 0 to "+strconv.Itoa(items.MaxListDepth))
+		}
+		if n < 0 || n > items.MaxListDepth {
+			return cq, refusedParam(errs.Between("maxDepth", 0, items.MaxListDepth, errs.UnitNumber))
 		}
 		cq.MaxDepth = n
 	}
@@ -220,7 +224,7 @@ func boolParam(lq ListQuery, name string, def bool) (bool, error) {
 	case "false":
 		return false, nil
 	}
-	return false, badParam(name, "must be true or false")
+	return false, unreadParam(name, errs.ReasonType, "must be true or false")
 }
 
 // ListChildren implements GET /api/v1/repositories/{repoKey}/children (R-STOR-017).

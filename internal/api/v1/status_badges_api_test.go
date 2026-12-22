@@ -289,8 +289,12 @@ func TestR_API_087_TheAnswerIsLoadableCacheableAndAnswers304(t *testing.T) {
 		t.Errorf("another route's Cache-Control is %q", other.Header().Get("Cache-Control"))
 	}
 	for _, bad := range []string{"malware.svg?package=a&path=b", "malware.svg", "malware.svg?package=a&x=1", "malware.png?package=a", "files.svg?package=a", "malware.svg?path=a&version=1"} {
-		if w := f.get(badgeBase + "npm-pub/badges/" + bad); w.Code != 400 {
-			t.Errorf("%s answers %d", bad, w.Code)
+		want := 422
+		if strings.Contains(bad, "x=1") {
+			want = 400 // a parameter the operation does not declare
+		}
+		if w := f.get(badgeBase + "npm-pub/badges/" + bad); w.Code != want {
+			t.Errorf("%s answers %d, want %d", bad, w.Code, want)
 		}
 	}
 }

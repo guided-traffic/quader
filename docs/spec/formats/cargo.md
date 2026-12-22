@@ -477,8 +477,8 @@ CARGO-10: `cargo yank` and a locked build of the yanked version in the e2e set `
   resolves and downloads as before; the `.crate` stays downloadable.
 - **A remote's yank is its upstream's**: the lines a remote serves carry the upstream's `yanked` as stored (R-CARGO-016), and each fill of
   an index file records it on the versions the remote holds for the screens, as a PyPI remote does (pypi.md Q-PYPI-63). The operation
-  answers `409 not_applicable` on a remote; a virtual's protocol yank goes to its deploy target (R-CARGO-020), its platform operation
-  answers `409 not_applicable`.
+  answers `422 not_applicable` on a remote; a virtual's protocol yank goes to its deploy target (R-CARGO-020), its platform operation
+  answers `422 not_applicable`.
 
 Acceptance criteria:
 

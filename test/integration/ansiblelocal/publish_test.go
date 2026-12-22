@@ -48,7 +48,7 @@ func TestR_ANS_009_TheImportTasksAreListedForTheRepository(t *testing.T) {
 	} else if second := e.st.Do(e.r, "GET", list+"?limit=2&cursor="+next, e.tokC, nil); len(second.JSON(t)["items"].([]any)) != 1 {
 		t.Errorf("second page: %s", second.Body)
 	}
-	if a := e.st.Do(e.r, "GET", list+"?state=weird", e.tokC, nil); a.Status != 400 {
+	if a := e.st.Do(e.r, "GET", list+"?state=weird", e.tokC, nil); a.Status != 422 {
 		t.Errorf("a state that is none: %d", a.Status)
 	}
 }

@@ -24,6 +24,8 @@ type DeleteRequest struct {
 	// the administrator's cleanup through the management API deletes such items
 	// (Q-AUTHZ-162).
 	Strict bool
+	// ByMethod is the form of /files/: the HTTP method is the operation, so a class that serves none answers 405 with Allow (notServed).
+	ByMethod bool
 }
 
 // Delete implements R-STOR-018: `delete` on the path, then on every item of the
@@ -60,8 +62,7 @@ func (s *Service) Delete(ctx context.Context, c Caller, req DeleteRequest) (item
 		return items.DeleteResult{}, err
 	}
 	if repo.Class == repository.Virtual {
-		return items.DeleteResult{}, errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed,
-			"A virtual repository holds no items; delete them in a member repository.", errs.WithAllow(repository.FilesMethods(repo.Class)...))
+		return items.DeleteResult{}, notServed(repo, req.ByMethod, "A virtual repository holds no items; delete them in a member repository.")
 	}
 	it, found, err := s.items.Live(ctx, items.RepoOf(repo), req.Path)
 	if err != nil {

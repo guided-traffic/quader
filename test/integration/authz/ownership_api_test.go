@@ -255,7 +255,7 @@ func TestR_AUTHZ_019_OwnershipOperationsOverHTTP(t *testing.T) {
 		}
 		want(t, api.do(t, api.b, "mallory", "GET", "/api/v1/package-owners?owner=group:team-web", ""), 403, errs.CodeForbidden)
 		want(t, api.do(t, api.b, "root", "GET", "/api/v1/package-owners?owner=group:team-web", ""), 200, "")
-		want(t, api.do(t, api.b, "dave", "GET", "/api/v1/package-owners", ""), 400, "")
+		want(t, api.do(t, api.b, "dave", "GET", "/api/v1/package-owners", ""), 422, "")
 	})
 	t.Run("R-API-002 every ownership operation was reached and answered as documented", func(t *testing.T) {
 		if missing := api.val.Uncovered("getPackageOwners", "addPackageOwner", "removePackageOwner", "listOwnedPackages"); len(missing) > 0 {

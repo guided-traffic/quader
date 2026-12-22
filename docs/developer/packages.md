@@ -41,7 +41,7 @@ the client setup page of the admin UI ([web-ui.md](web-ui.md#package-screens-and
 
 ## The request path of a list
 
-1. `ParseList` reads the filters, the sort and the cursor; an unknown parameter or sort is `400`, a cursor of other filters `400 invalid_cursor`.
+1. `ParseList` reads the filters, the sort and the cursor; an unknown parameter is `400`, an unknown sort `422`, a cursor of other filters `400 invalid_cursor`.
 2. `packageScope`: the anonymous gate (401 while no `public` level opens anything), the snapshot of the repositories (`Reader.List`) for the `Topology`, the request's
    index (`requestHolder`, so every question of the request is answered on one index), `ReadScopeOn` for the physical repositories (no addressed repository: a
    listing across repositories decides each on its own, Q-AUTHZ-168), `Readable` for the
@@ -352,7 +352,7 @@ the base URL plus the format's `protocolBasePath`; `endpointPath` is the same wi
 
 `scope` is accepted only for a client that has a scoped variant (Q-API-235). A configure template has one exactly when it reads `.Variant`: `hasScopedVariant`
 walks the template's parse tree for the reference, so a format declares a scoped variant by using it and has no second field to keep in step. `renderSnippets`
-adds the `-scoped` copy only for such a template; `GetClientSetup` answers `400 malformed_request` (the detail names `scope`) when no configure template of the client has one
+adds the `-scoped` copy only for such a template; `GetClientSetup` answers `422 validation_failed` (the detail names `scope`) when no configure template of the client has one
 (`clientHasScopedVariant`). Today that is the four npm clients. A new format whose client has a scope-like variant reads `.Variant` in its configure template and
 the ids, the refusal and the UI fixture follow; `TestR_API_030_RenderedSnippetIdsMatchTheUIFixture` renders every format with a scope.
 
@@ -361,7 +361,7 @@ last 24 hours, read through `PackageServices.Bastions` (`bastionBaseURLs` in [ba
 `BastionRecentBaseURLs`), that are entries of `PackageServices.AdditionalBaseURLs` (`server.additional_base_urls`; a trailing slash and the case of the host
 are ignored, and the listed entry is what the snippets carry; `listedAddresses`, which is `catalogue.ListedBaseURLs`). `address=<base URL>` picks one,
 without it the lexically first answers; `bastionBase` answers `404` for a name that is no registration, `409 bastion_base_url_unknown` for no reported
-address, none listed or an `address` that is not one of them, `400` for `address` without `bastion`, and `503` without the reader. The operation then needs no base URL of the endpoint. The publish templates are not rendered and `publishTarget` is `null`; `SetupData.Bastion` is true,
+address, none listed or an `address` that is not one of them, `422` for `address` without `bastion`, and `503` without the reader. The operation then needs no base URL of the endpoint. The publish templates are not rendered and `publishTarget` is `null`; `SetupData.Bastion` is true,
 which npm's `npm.npmrc.configure` template turns into `replace-registry-host=always`.
 
 With `path` (R-GENERIC-017, ADR-290), for a format whose `PatternSubject` is a path, `setupFile` encodes each segment, holds the path to

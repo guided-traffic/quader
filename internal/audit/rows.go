@@ -461,7 +461,7 @@ func (s *Store) GroupItems(ctx context.Context, id string, p Page) (GroupItemsRe
 }
 
 func errBadItemCursor() error {
-	return errs.E(errs.Invalid, errs.CodeInvalid, "the cursor position is not an item of this row")
+	return errs.E(errs.Invalid, errs.CodeInvalidCursor, "The cursor position is not an item of this row")
 }
 
 func errNoGroup() error {

@@ -256,11 +256,14 @@ func TestR_OPS_017_PermissionAndFilters(t *testing.T) {
 	})
 	t.Run("R-OPS-017 the filters are validated", func(t *testing.T) {
 		f := f.at(t)
-		for _, q := range []string{"category=nope", "outcome=nope", "from=yesterday", "to=tomorrow", "limit=0", "limit=x", "unknown=1", "action=a&action=b"} {
-			want(t, f.cl.Do(f.auditor.Name, "GET", events+"?"+q, nil), 400, "")
+		for q, status := range map[string]int{
+			"category=nope": 422, "outcome=nope": 422, "limit=0": 422,
+			"from=yesterday": 400, "to=tomorrow": 400, "limit=x": 400, "unknown=1": 400, "action=a&action=b": 400,
+		} {
+			want(t, f.cl.Do(f.auditor.Name, "GET", events+"?"+q, nil), status, "")
 		}
 		want(t, f.cl.Do(f.auditor.Name, "GET", events+"?from="+to+"&to="+from, nil), 400, "invalid_audit_range")
-		// A malformed network or token is a 400 that names its parameter, on the list, the rows, the strip and the export.
+		// A token that is no UUID cannot be read (400), a network that is none is refused (422); both name their parameter, on the list, the rows, the strip and the export.
 		for _, p := range []string{events, rowsPath, timelinePath, events + "/export"} {
 			for q, pointer := range map[string]string{"address=10.40.0.0/33": "address", "address=2001:db8::/129": "address", "token=abc": "token"} {
 				sep := "?"
@@ -268,7 +271,11 @@ func TestR_OPS_017_PermissionAndFilters(t *testing.T) {
 					q += "&from=" + from + "&to=" + to
 				}
 				r := f.cl.Do(f.auditor.Name, "GET", p+sep+q, nil)
-				want(t, r, 400, "")
+				status := 422
+				if pointer == "token" {
+					status = 400
+				}
+				want(t, r, status, "")
 				if !strings.Contains(string(r.Body), `"pointer":"`+pointer+`"`) {
 					t.Fatalf("%s%s%s: %s", p, sep, q, r.Body)
 				}
@@ -540,7 +547,7 @@ func TestR_OPS_017_Export(t *testing.T) {
 		} {
 			want(t, f.cl.Do(me, "GET", events+"/export"+q, nil), 400, "invalid_audit_range")
 		}
-		want(t, f.cl.Do(me, "GET", exportURL+"&format=xml", nil), 400, "")
+		want(t, f.cl.Do(me, "GET", exportURL+"&format=xml", nil), 422, "")
 		want(t, f.cl.Do(me, "GET", exportURL+"&cursor=x", nil), 400, "")
 		if n := f.e.Number("SELECT count(*) FROM audit_event WHERE action = 'audit.exported'"); n != 3 {
 			t.Fatalf("%d audit.exported events: refused requests must record none", n)

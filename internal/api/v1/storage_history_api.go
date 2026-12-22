@@ -20,7 +20,7 @@ import (
 // findings, and the acknowledgement of a finding. The records are read by internal/blob/history and the problems and cells derived
 // there at read time (Q-STOR-525), once for the overview, the list and the strips. Nothing here deletes, drains or touches a key.
 
-// parsePeriod is the period of a request's parameter, 30d when it names none; 400 for another.
+// parsePeriod is the period of a request's parameter, 30d when it names none; another is refused.
 func parsePeriod(name *string) (history.Period, error) {
 	n := ""
 	if name != nil {
@@ -28,7 +28,7 @@ func parsePeriod(name *string) (history.Period, error) {
 	}
 	p, ok := history.ParsePeriod(n)
 	if !ok {
-		return history.Period{}, malformedField(errs.NotOneOf("/period", "24h", "7d", "30d", "90d", "1y"), nil)
+		return history.Period{}, refusedParam(errs.NotOneOf("period", "24h", "7d", "30d", "90d", "1y"))
 	}
 	return p, nil
 }
@@ -138,11 +138,11 @@ func (s *Server) ListStorageProblems(w http.ResponseWriter, r *http.Request, p g
 	switch {
 	case err != nil:
 	case p.Kind != nil && !p.Kind.Valid():
-		err = malformedField(errs.NotOneOf("/kind", "unreachable", "start_check_failed", "copies_damaged", "uploads_refused", "reads_unavailable"), nil)
+		err = refusedParam(errs.NotOneOf("kind", "unreachable", "start_check_failed", "copies_damaged", "uploads_refused", "reads_unavailable"))
 	case p.State != nil && !p.State.Valid():
-		err = malformedField(errs.NotOneOf("/state", "ongoing", "ended", "all"), nil)
+		err = refusedParam(errs.NotOneOf("state", "ongoing", "ended", "all"))
 	case p.Connection != nil && !damagedConnectionPattern.MatchString(*p.Connection):
-		err = malformed("/connection", errs.ReasonSyntax, "The connection is the id of a connection.", nil)
+		err = refusedParam(errs.InvalidValue("connection", errs.ReasonSyntax, "is the id of a connection"))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -223,9 +223,9 @@ func (s *Server) ListStorageFindings(w http.ResponseWriter, r *http.Request, p g
 	switch {
 	case err != nil:
 	case p.State != nil && !p.State.Valid():
-		err = malformedField(errs.NotOneOf("/state", "open", "acknowledged", "resolved", "all"), nil)
+		err = refusedParam(errs.NotOneOf("state", "open", "acknowledged", "resolved", "all"))
 	case p.Connection != nil && !damagedConnectionPattern.MatchString(*p.Connection):
-		err = malformed("/connection", errs.ReasonSyntax, "The connection is the id of a connection.", nil)
+		err = refusedParam(errs.InvalidValue("connection", errs.ReasonSyntax, "is the id of a connection"))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -299,7 +299,7 @@ func (s *Server) AcknowledgeStorageFinding(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if id <= 0 {
-		httpserver.Problem(w, r, malformedField(errs.AtLeast("/id", 1, errs.UnitNumber).Saying("The id is a finding's id."), nil))
+		httpserver.Problem(w, r, refusedParam(errs.AtLeast("id", 1, errs.UnitNumber)))
 		return
 	}
 	in, err := s.acknowledgeInput(w, r)

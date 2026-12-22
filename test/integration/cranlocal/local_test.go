@@ -147,7 +147,7 @@ func TestR_CRAN_002_R_CRAN_006_To_R_CRAN_012_ALocalRepository(t *testing.T) {
 		if a.Status != http.StatusMethodNotAllowed || a.Header.Get("Allow") != "GET, HEAD, PUT" {
 			t.Fatalf("DELETE of a file: %d, Allow %q", a.Status, a.Header.Get("Allow"))
 		}
-		if a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/"+repo+"/reindex", e.alice, nil); a.Status != http.StatusMethodNotAllowed {
+		if a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/"+repo+"/reindex", e.alice, nil); a.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("the reindex: %d %s", a.Status, a.Body)
 		}
 	})

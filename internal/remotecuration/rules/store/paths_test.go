@@ -44,11 +44,10 @@ func TestR_CUR_001_AFormatWithoutPackageNamesTakesSectionsAlone(t *testing.T) {
 	if len(compiledAsPath) != 2 || !compiledAsPath[0] || compiledAsPath[1] {
 		t.Fatalf("compiled as path = %v, want [true false]", compiledAsPath)
 	}
-	notApplicable := func(what, pointer string, err error) {
+	notApplicable := func(what string, err error) {
 		t.Helper()
-		e, ok := errs.As(err)
-		if !ok || e.Kind != errs.Unprocessable || e.Code != errs.CodeNotApplicable || len(e.Fields) != 1 || e.Fields[0].Pointer != pointer {
-			t.Errorf("%s = %v, want 422 not_applicable at %q", what, err, pointer)
+		if e, ok := errs.As(err); !ok || e.Status() != 422 || e.Code != errs.CodeNotApplicable {
+			t.Errorf("%s = %v, want 422 not_applicable", what, err)
 		}
 	}
 	for _, in := range []Input{
@@ -57,13 +56,15 @@ func TestR_CUR_001_AFormatWithoutPackageNamesTakesSectionsAlone(t *testing.T) {
 		{Kind: rc.KindVersion, Name: "tool", Version: "1.0.0", Effect: rc.Allow},
 	} {
 		_, err := s.Canonical(files, in)
-		notApplicable(string(in.Kind)+" rule", "/kind", err)
+		if e, ok := errs.As(err); !ok || e.Status() != 422 || e.Code != errs.CodeValidation || len(e.Fields) != 1 || e.Fields[0].Pointer != "/kind" || e.Fields[0].Reason != errs.ReasonNotForKind {
+			t.Errorf("%s rule = %v, want 422 validation_failed at /kind", in.Kind, err)
+		}
 	}
 	_, err := s.SwitchTx(t.Context(), nil, files, Caller{}, SwitchInput{Name: "tool", Delivered: true})
-	notApplicable("the switch", "/name", err)
+	notApplicable("the switch", err)
 	_, _, err = s.AllowStoredTx(t.Context(), nil, files, Caller{})
-	notApplicable("the allow of the stored packages", "", err)
-	if s.NamesNoPackage("namefmt", "/name") != nil || s.NamesNoPackage("unknown", "/name") != nil {
+	notApplicable("the allow of the stored packages", err)
+	if s.NamesNoPackage("namefmt") != nil || s.NamesNoPackage("unknown") != nil {
 		t.Error("a format with package names, or one the catalog does not know, is refused as one without")
 	}
 }

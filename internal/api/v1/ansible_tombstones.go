@@ -56,7 +56,7 @@ func (s *Server) ClearAnsibleTombstone(w http.ResponseWriter, r *http.Request, p
 		return
 	}
 	if !version.Valid(ver) {
-		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "The version is not a semantic version."))
+		httpserver.Problem(w, r, refusedParam(errs.InvalidValue("version", errs.ReasonVersion, "is not a semantic version")))
 		return
 	}
 	found, err := store.ClearTombstone(r.Context(), repo.NumericID(), collection, ver, ansibleAudit(r, repo))

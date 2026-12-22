@@ -84,7 +84,7 @@ func (s *Service) IssueCITx(ctx context.Context, tx meta.Tx, r CITRequest) (CITI
 	case len(owners) == 0:
 		return CITIssued{}, principal.NotFound("The owner")
 	case owners[0].Kind != "ci_mapping":
-		return CITIssued{}, errs.E(errs.Invalid, errs.CodeValidation, "A CI token belongs to a CI identity mapping.")
+		return CITIssued{}, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithOp("token.issue_cit: the owner is no CI identity mapping"))
 	case owners[0].Status != string(principal.StatusActive):
 		return CITIssued{}, forbidden(errs.CodeForbidden, "The CI identity mapping is disabled.")
 	}
@@ -127,7 +127,7 @@ func (s *Service) checkCIT(r CITRequest) error {
 	case n < 1 || n > 1024:
 		return errs.E(errs.Invalid, errs.CodeDescriptionRequired, "A description of 1 to 1024 characters is required.")
 	case r.TTL < time.Second || (maxTTL > 0 && r.TTL > maxTTL):
-		return errs.E(errs.Invalid, errs.CodeValidation, "The lifetime of a CI token is out of range.", errs.WithOp("token.issue_cit"))
+		return errs.E(errs.Internal, errs.CodeInternal, "", errs.WithOp("token.issue_cit: the exchange asked for a lifetime out of range"))
 	}
 	if err := r.Frozen.Check(); err != nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "", errs.WithOp("token.issue_cit"), errs.WithCause(err))

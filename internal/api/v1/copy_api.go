@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"net/http"
+	"strconv"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
@@ -48,10 +49,10 @@ func contentCopyRequest(in gen.ContentCopyInput, move bool) (files.CopyRequest, 
 		CopyProperties: boolOr(in.CopyProperties, true),
 	}
 	var err error
-	if req.Source, err = copyRepoName("source.repository", in.Source.Repository); err != nil {
+	if req.Source, err = copyRepoName("/source/repository", in.Source.Repository); err != nil {
 		return req, err
 	}
-	if req.Target, err = copyRepoName("target.repository", in.Target.Repository); err != nil {
+	if req.Target, err = copyRepoName("/target/repository", in.Target.Repository); err != nil {
 		return req, err
 	}
 	if req.SourcePath, err = CheckItemPath(in.Source.Path, PathOptions{}); err != nil {
@@ -67,7 +68,7 @@ func (s *Server) CopyPackageVersion(w http.ResponseWriter, r *http.Request, proj
 	err := DecodeJSON(w, r, &in, s.bodyLimit())
 	req := files.CopyRequest{Source: qname.Repo{Project: projectKey, Key: repoKeyText}}
 	if err == nil {
-		req.Target, err = copyRepoName("target", in.Target)
+		req.Target, err = copyRepoName("/target", in.Target)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -160,11 +161,13 @@ func copyResultRep(res items.CopyResult) gen.CopyResult {
 	return out
 }
 
-// repoName reads a qualified repository name of a request body.
-func copyRepoName(field, text string) (qname.Repo, error) {
+// copyRepoName reads a qualified repository name of a request: pointer is the body's member ("/target/repository") or the name of the
+// query parameter.
+func copyRepoName(pointer, text string) (qname.Repo, error) {
 	n, err := qname.ParseRepo(text)
 	if err != nil {
-		return qname.Repo{}, errs.E(errs.Invalid, errs.CodeInvalid, "\""+field+"\" is not a repository name <projectKey>/<repoKey>.")
+		return qname.Repo{}, errs.E(errs.Invalid, errs.CodeValidation, strconv.Quote(text)+" is not a repository name <projectKey>/<repoKey>.",
+			errs.WithFields(errs.InvalidValue(pointer, errs.ReasonPattern, "is not a repository name <projectKey>/<repoKey>")))
 	}
 	return n, nil
 }

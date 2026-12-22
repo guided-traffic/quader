@@ -1640,7 +1640,7 @@ three switches; the table fixes the behavior that replaces each:
 |---|---|
 | UI access disabled | No per-user switch. Every human user has UI access. API-only automation uses a service account (R-AUTH-020), which has no login, session or UI access. |
 | Internal password disabled | Not applicable: no user has an internal password, so there is nothing to fall back to. |
-| Profile updatable | No per-user switch. Users cannot edit their profile data in Quader: email and display name come from the IdP and are overwritten at every login (R-AUTH-007). An administrator can correct them through `PATCH /api/v1/users/{username}` until the next login; a display name with a bidirectional control (R-ARCH-005) answers 400. |
+| Profile updatable | No per-user switch. Users cannot edit their profile data in Quader: email and display name come from the IdP and are overwritten at every login (R-AUTH-007). An administrator can correct them through `PATCH /api/v1/users/{username}` until the next login; a display name with a bidirectional control (R-ARCH-005) answers 422. |
 | Password change (the catalog's open point under "profile updatable") | Not applicable: users have no password to change. The only password, the local administrator's password, changes only by rotating its Kubernetes Secret (R-AUTH-014). No API changes it. |
 
 **Disable.** `POST /api/v1/users/{username}/disable` does the following:
@@ -1938,7 +1938,7 @@ API (administrator; read operations also accept `identities:read`):
 
 | Method and path | Request | Response | Status codes |
 |---|---|---|---|
-| `POST /api/v1/groups` | `{"name": "team-web", "description": "…", "autoJoin": false, "members": ["alice", "sa:ci-bot"]}` | Group | 201, 400, 404 (unknown member; nothing created), 409 |
+| `POST /api/v1/groups` | `{"name": "team-web", "description": "…", "autoJoin": false, "members": ["alice", "sa:ci-bot"]}` | Group | 201, 400, 422, 404 (unknown member; nothing created), 409 |
 | `GET /api/v1/groups?q=&origin=&limit=&cursor=` | — | Page of groups with member counts | 200 |
 | `GET /api/v1/groups/{name}` | — | Group, including `roles` (read-only) | 200, 404 |
 | `PATCH /api/v1/groups/{name}` | Any of `description`, `autoJoin`, `name` (rename), `membersExternal` (R-AUTH-044); recent authentication (R-API-007), `syncDetached` (only `false`) | Group | 200, 400, 401, 404, 409, 412, 422, 428 |
@@ -2306,7 +2306,7 @@ matched by the scanner pattern above. Consequences for the Quader tokens:
 **Attributes.** Every token carries the attributes of TOK-002, adapted:
 
 - ID (UUIDv7), type, owner principal, description: what the token's creator wrote, the name the token lists show, without a
-  bidirectional control ([architecture.md](architecture.md) R-ARCH-005, 400 `validation_failed`); a token the server makes for a purpose of its own
+  bidirectional control ([architecture.md](architecture.md) R-ARCH-005, 422 `validation_failed`); a token the server makes for a purpose of its own
   has none, and the screen words it from `createdVia` (the token of an upload from the screen, `upload`; a Bastion's declared token,
   `configuration`; the token of the npm web login, `npm-web-login`, of the device login, `device-login`, and of Terraform's login,
   `terraform-login`, with its creation time),

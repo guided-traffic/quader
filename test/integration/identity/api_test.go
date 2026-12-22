@@ -147,8 +147,8 @@ func TestAPIOperations(t *testing.T) {
 			if got := list(t, next(t).call(get, "/api/v1/users?q=car&origin=admin", admin, nil)); len(got) != 1 || str(got[0], "username") != "carol" {
 				t.Fatalf("q: %v", got)
 			}
-			want(t, next(t).call(get, "/api/v1/users?status=bogus", admin, nil), 400, "malformed_request")
-			want(t, next(t).call(get, "/api/v1/users?sort=-username", admin, nil), 400, "")
+			want(t, next(t).call(get, "/api/v1/users?status=bogus", admin, nil), 422, "validation_failed")
+			want(t, next(t).call(get, "/api/v1/users?sort=-username", admin, nil), 422, "validation_failed")
 			want(t, next(t).call(get, "/api/v1/users?cursor=zz", admin, nil), 400, "invalid_cursor")
 		})
 		t.Run("R-API-010 a walk with limit=1 visits every user once", func(t *testing.T) {
@@ -299,7 +299,7 @@ func TestAPIOperations(t *testing.T) {
 		rp := next(t).call(post, "/api/v1/service-accounts", admin, map[string]any{"name": "ci-bot", "description": "Deploy jobs"}, idemHd, "sa-1")
 		want(t, rp, 201, "")
 		want(t, next(t).call(post, "/api/v1/service-accounts", admin, map[string]any{"name": "ci-bot"}), 409, "")
-		want(t, next(t).call(post, "/api/v1/service-accounts", admin, map[string]any{"name": "X"}), 400, "")
+		want(t, next(t).call(post, "/api/v1/service-accounts", admin, map[string]any{"name": "X"}), 422, "")
 		want(t, next(t).call(post, "/api/v1/service-accounts", alicePAT, map[string]any{"name": "mine"}), 403, "")
 		want(t, next(t).call(get, "/api/v1/service-accounts/ci-bot", admin, nil), 200, "")
 		want(t, next(t).call(get, "/api/v1/service-accounts/none", admin, nil), 404, "")
@@ -350,7 +350,7 @@ func TestAPIOperations(t *testing.T) {
 			t.Fatalf("%s", rp.Body)
 		}
 		want(t, next(t).call(post, "/api/v1/groups", admin, map[string]any{"name": "team-web"}), 409, "")
-		want(t, next(t).call(post, "/api/v1/groups", admin, map[string]any{"name": "Bad"}), 400, "")
+		want(t, next(t).call(post, "/api/v1/groups", admin, map[string]any{"name": "Bad"}), 422, "")
 		for range 3 { // a membership change is visible on every replica at once
 			if got := list(t, next(t).call(get, "/api/v1/groups/team-web/members", admin, nil)); len(got) != 2 {
 				t.Fatalf("members: %v", got)
@@ -392,7 +392,7 @@ func TestAPIOperations(t *testing.T) {
 		}
 		want(t, next(t).call(patch, "/api/v1/groups/team-web/members", admin, map[string]any{"add": []string{"authenticated"}}), 404, "")
 		want(t, next(t).call(patch, "/api/v1/groups/team-web/members", admin, map[string]any{"add": []string{"bob-unknown", "alice"}}), 404, "")
-		want(t, next(t).call(patch, "/api/v1/groups/team-web/members", admin, map[string]any{"source": "scim"}), 400, "validation_failed")
+		want(t, next(t).call(patch, "/api/v1/groups/team-web/members", admin, map[string]any{"source": "scim"}), 422, "validation_failed")
 		want(t, next(t).call(patch, "/api/v1/groups/nope/members", admin, map[string]any{"add": []string{"alice"}}), 404, "")
 		want(t, next(t).call(patch, "/api/v1/users/alice/groups", admin, map[string]any{"add": []string{"team-web"}}), 200, "")
 		want(t, next(t).call(patch, "/api/v1/users/alice/groups", admin, map[string]any{"add": []string{"nope"}}), 404, "")
@@ -550,7 +550,7 @@ func TestAPIOperations(t *testing.T) {
 			if got := list(t, next(t).call(get, "/api/v1/tokens?owner=nobody", admin, nil)); len(got) != 0 {
 				t.Fatalf("owner=nobody: %v", got)
 			}
-			want(t, next(t).call(get, "/api/v1/tokens?type=x", admin, nil), 400, "")
+			want(t, next(t).call(get, "/api/v1/tokens?type=x", admin, nil), 422, "")
 			want(t, next(t).call(get, "/api/v1/tokens?expiresBefore=yesterday", admin, nil), 400, "")
 			want(t, next(t).call(get, "/api/v1/tokens?cursor=zz", admin, nil), 400, "invalid_cursor")
 			// A walk with limit=1 over all tokens ends and sees each once.
@@ -629,7 +629,7 @@ func TestAPIOperations(t *testing.T) {
 			dSecret := str(derived.json(t), "token")
 			// By value, without credentials: 202, and the child is revoked with it.
 			want(t, next(t).call(post, "/api/v1/tokens/revoke", "", map[string]any{"token": p.Secret}), 202, "")
-			want(t, next(t).call(post, "/api/v1/tokens/revoke", "", map[string]any{"token": "qdr_pat_not-a-token"}), 400, "")
+			want(t, next(t).call(post, "/api/v1/tokens/revoke", "", map[string]any{"token": "qdr_pat_not-a-token"}), 422, "")
 			want(t, next(t).call(post, "/api/v1/tokens/revoke", "", map[string]any{"token": unknownToken(t)}), 202, "") // well-formed but unknown: the same answer
 			for _, sec := range []string{p.Secret, dSecret} {
 				waitFor(t, "the revoked token", revocationBound, func() bool {

@@ -325,7 +325,7 @@ func TestR_API_050_BackupAPIOverPostgres(t *testing.T) {
 	t.Run("R-API-050 the list is newest first and the filters select in SQL", func(t *testing.T) {
 		want("/api/v1/system/backups", "05", "04", "03", "02", "01")
 		want("/api/v1/system/backups?operation=delete", "04")
-		if a := get("/api/v1/system/backups?operation=verify", admin); a.Status != 400 {
+		if a := get("/api/v1/system/backups?operation=verify", admin); a.Status != 422 {
 			t.Errorf("operation=verify: %d", a.Status)
 		}
 		want("/api/v1/system/backups?operation=create&state=failed", "02")
@@ -334,7 +334,7 @@ func TestR_API_050_BackupAPIOverPostgres(t *testing.T) {
 		to := url.QueryEscape(time.Now().Add(-30 * time.Minute).UTC().Format(time.RFC3339))
 		want("/api/v1/system/backups?startedFrom="+from, "05", "04", "03", "02")
 		want("/api/v1/system/backups?startedFrom="+from+"&startedTo="+to, "03", "02")
-		if a := get("/api/v1/system/backups?state=nonsense", admin); a.Status != 400 {
+		if a := get("/api/v1/system/backups?state=nonsense", admin); a.Status != 422 {
 			t.Errorf("unknown state: %d", a.Status)
 		}
 	})

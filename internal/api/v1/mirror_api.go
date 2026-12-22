@@ -371,7 +371,7 @@ func exposed(acc *edge.Access, key qname.Repo) error {
 	return nil
 }
 
-// mirrorRemote loads the repository and answers 400 not_applicable for a class other than remote.
+// mirrorRemote loads the repository and answers 422 not_applicable for a class other than remote.
 func (s *Server) mirrorRemote(ctx context.Context, key qname.Repo) (MirrorTarget, error) {
 	repos := s.o.Mirror.Repositories
 	if repos == nil {
@@ -386,7 +386,7 @@ func (s *Server) mirrorRemote(ctx context.Context, key qname.Repo) (MirrorTarget
 		return MirrorTarget{}, err
 	}
 	if t.Class != repository.Remote {
-		return MirrorTarget{}, errs.E(errs.Invalid, errs.CodeNotApplicable,
+		return MirrorTarget{}, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 			"Only a remote repository has a mirror; "+strconv.Quote(key.String())+" is a "+string(t.Class)+" repository.")
 	}
 	return t, nil

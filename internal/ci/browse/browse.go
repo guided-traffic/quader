@@ -79,12 +79,29 @@ const MaxSearch = 100
 
 var cursorPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 
-// ErrBadQuery is a query with a cursor or a key that no page of this package handed out, or a search text over MaxSearch.
-var ErrBadQuery = errors.New("browse: the cursor, key or search text is not one this list takes")
+// BadQuery is a query with a cursor or a key that no page of this package handed out, or a search text over MaxSearch: Param names the
+// parameter of the browse operation that is refused.
+type BadQuery struct{ Param string }
+
+// The parameters a BadQuery names.
+const (
+	ParamSearch     = "q"
+	ParamCursor     = "cursor"
+	ParamOnly       = "only"
+	ParamTenant     = "tenant"
+	ParamRepository = "repository"
+)
+
+func (e BadQuery) Error() string { return "browse: the " + e.Param + " is not one this list takes" }
 
 func (q Query) check() error {
-	if (q.Cursor != "" && !cursorPattern.MatchString(q.Cursor)) || len(q.Search) > MaxSearch || strings.ContainsAny(q.Search+q.Only, "\x00\r\n") {
-		return ErrBadQuery
+	switch {
+	case q.Cursor != "" && !cursorPattern.MatchString(q.Cursor):
+		return BadQuery{ParamCursor}
+	case len(q.Search) > MaxSearch || strings.ContainsAny(q.Search, "\x00\r\n"):
+		return BadQuery{ParamSearch}
+	case strings.ContainsAny(q.Only, "\x00\r\n"):
+		return BadQuery{ParamOnly}
 	}
 	return nil
 }
@@ -283,7 +300,7 @@ func segs(v string) string {
 func ownerName(key string) (string, error) {
 	owner, name, ok := strings.Cut(key, "/")
 	if !ok || owner == "" || name == "" || strings.Contains(name, "/") || owner == "." || owner == ".." || name == "." || name == ".." {
-		return "", ErrBadQuery
+		return "", BadQuery{ParamRepository}
 	}
 	return segs(key), nil
 }

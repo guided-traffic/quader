@@ -113,8 +113,10 @@ func SimilarRe(ctx context.Context, qs *q.Queries, text string) (string, error) 
 	return textfold.WholeWords(words), nil
 }
 
-func tooBroad(what string) error {
-	return errs.E(errs.Invalid, errs.CodeInvalid, what+" covers more versions than one request decides; narrow it by format, repository or name.")
+// tooBroad refuses a list whose parameter param matches more than one request decides.
+func tooBroad(param, what string) error {
+	return errs.E(errs.Invalid, errs.CodeValidation, what+" covers more versions than one request decides; narrow it by format, repository or name.",
+		errs.WithFields(errs.InvalidValue(param, errs.ReasonTooBroad, "covers more versions than one request decides; narrow it by format, repository or name")))
 }
 
 // Scope is what a caller may read, as the statements of the view take it.
@@ -293,7 +295,7 @@ func (s *Service) Scope(ctx context.Context, rs authz.ReadScope, topo Topology, 
 		return Scope{}, err
 	}
 	if len(cands) > s.maxRows {
-		return Scope{}, tooBroad("The repositories you may read only in part")
+		return Scope{}, tooBroad("repository", "The repositories you may read only in part")
 	}
 	for _, c := range cands {
 		if !topo.Admits(c.RepoID, c.Name) || examined[c.RepoID].Version(c.Name, c.Version) {
@@ -587,7 +589,7 @@ func (s *Service) List(ctx context.Context, sc Scope, f Filter, o Order, after *
 			return nil, err
 		}
 		if qIDs, qRanks = withWiki(qIDs, qRanks, wiki); len(qIDs) > s.maxMatches {
-			return nil, tooBroad("The search term")
+			return nil, tooBroad("q", "The search term")
 		}
 	}
 	if f.Keyword != "" {
@@ -708,7 +710,7 @@ func (s *Service) find(ctx context.Context, formats []string, f Find) ([]int64, 
 		ids = append(ids, got...)
 	}
 	if len(ids) > s.maxMatches {
-		return nil, tooBroad("The search term")
+		return nil, tooBroad("q", "The search term")
 	}
 	return ids, nil
 }
@@ -729,7 +731,7 @@ func (s *Service) deprecated(ctx context.Context, formats []string, repos []stri
 		ids = append(ids, got...)
 	}
 	if len(ids) > s.maxMatches {
-		return nil, tooBroad("The filter deprecated")
+		return nil, tooBroad("deprecated", "The filter deprecated")
 	}
 	return ids, nil
 }
@@ -762,7 +764,7 @@ func (s *Service) findRanked(ctx context.Context, formats []string, f Find) ([]i
 		rs = append(rs, make([]int32, len(got))...)
 	}
 	if len(out) > s.maxMatches {
-		return nil, nil, tooBroad("The search term")
+		return nil, nil, tooBroad("q", "The search term")
 	}
 	return out, rs, nil
 }
@@ -789,7 +791,7 @@ func (s *Service) findWiki(ctx context.Context, sc Scope, formats []string, f Fi
 		found = append(found, got...)
 	}
 	if len(found) > s.maxMatches {
-		return nil, tooBroad("The search term")
+		return nil, tooBroad("q", "The search term")
 	}
 	rows, err := s.versionsByID(ctx, found)
 	if err != nil {

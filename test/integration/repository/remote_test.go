@@ -853,7 +853,7 @@ func TestUpstreamTestAgainstThePrivateUpstream(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, err := r.svc.UpstreamTest(ctx, qr("npm-local"), "")
-		wantCode(t, err, 400, errs.CodeNotApplicable)
+		wantCode(t, err, 422, errs.CodeNotApplicable)
 		_, err = r.svc.UpstreamTest(ctx, qr("nope"), "")
 		wantCode(t, err, 404, errs.CodeRepositoryNotFound)
 	})

@@ -138,7 +138,7 @@ func TestResolutionAPI(t *testing.T) {
 		if ex.d.Path != "acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg" || ex.d.Package != "acme.widgets" || ex.d.Version != "1.2.3" {
 			t.Fatalf("descriptor %+v", ex.d)
 		}
-		problem(t, s.do("GET", resolutionURL("nuget-all", "v3/search"), "", nil), 400, "not_applicable")
+		problem(t, s.do("GET", resolutionURL("nuget-all", "v3/search"), "", nil), 422, "not_applicable")
 	})
 
 	t.Run("R-REPO-019 the answer names the stored path it read, with its package and version", func(t *testing.T) {
@@ -161,18 +161,18 @@ func TestResolutionAPI(t *testing.T) {
 				t.Fatalf("%s: %d %s (%v), want the descriptor %+v", c.path, w.Code, w.Body, err, c.want)
 			}
 		}
-		problem(t, s.do("GET", resolutionURL("npm-all", "-/external/ext-tarballs/widget-1.0.0.tgz"), "", nil), 400, "not_applicable")
+		problem(t, s.do("GET", resolutionURL("npm-all", "-/external/ext-tarballs/widget-1.0.0.tgz"), "", nil), 422, "not_applicable")
 	})
 
-	t.Run("R-REPO-019 a repository that is not virtual answers 400 not_applicable", func(t *testing.T) {
+	t.Run("R-REPO-019 a repository that is not virtual answers 422 not_applicable", func(t *testing.T) {
 		local := repository.Repository{ID: "1", Name: qr("files"), Class: repository.Local, Format: "generic", Lifecycle: repository.Active}
 		s := resolutionSetup(t, val, &actionAccess{}, &fakeExplainer{}, local)
-		problem(t, s.do("GET", resolutionURL("files", "x"), "", nil), 400, "not_applicable")
+		problem(t, s.do("GET", resolutionURL("files", "x"), "", nil), 422, "not_applicable")
 	})
 
-	t.Run("R-REPO-019 a missing or invalid path is 400", func(t *testing.T) {
+	t.Run("R-REPO-019 a missing path is 422 and an invalid one 400", func(t *testing.T) {
 		s := resolutionSetup(t, val, &actionAccess{}, &fakeExplainer{}, virtualRepo)
-		if w := s.do("GET", "/api/v1/projects/it/repositories/all/resolution", "", nil); w.Code != 400 {
+		if w := s.do("GET", "/api/v1/projects/it/repositories/all/resolution", "", nil); w.Code != 422 {
 			t.Fatalf("no path: %d %s", w.Code, w.Body)
 		}
 		problem(t, s.do("GET", resolutionURL("all", "a/../b"), "", nil), 400, "invalid_path")

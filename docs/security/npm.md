@@ -368,7 +368,7 @@ publish's reader and limits, on a `worker` and outside any transaction, and writ
 the unpacked size, the install-script and shrinkwrap flags, the README and the server's members of the stored manifest. It never writes
 an `integrity` or stored bytes; a tarball whose bytes lack their integrity, or that the reader refuses, is left as stored and reported
 ([Q-NPM-107](../spec/formats/npm.md#q-npm-107--a-reindex-writes-the-tarballs-facts-into-the-columns-and-the-stored-manifest-and-leaves-an-unreadable-version-as-stored)).
-A remote or virtual repository is refused (`400 not_applicable`). One reindex per repository waits or runs at a time
+A remote or virtual repository is refused (`422 not_applicable`). One reindex per repository waits or runs at a time
 (409 `reindex_running`), so a holder of `manage` cannot queue more than one pass of reads.
 
 ## External dependencies

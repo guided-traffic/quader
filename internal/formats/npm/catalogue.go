@@ -170,7 +170,7 @@ func (remoteAdapter) Children(ctx context.Context, u discover.Upstream, rq disco
 	}
 	scope, ok := scopeOf(rq.Level)
 	if !ok {
-		return discover.LevelPage{}, errs.E(errs.Invalid, errs.CodeValidation, "A level of the npm registry is one scope, such as @types.")
+		return discover.LevelPage{}, errs.RefusedField(errs.InvalidValue("level", errs.ReasonUnknown, "A level of the npm registry is one scope, such as @types."))
 	}
 	limit := rq.Limit
 	if limit <= 0 || limit > discover.MaxLevelEntries {

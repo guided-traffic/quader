@@ -70,9 +70,9 @@ func TestR_API_050_TheVerificationsOfTheTarget(t *testing.T) {
 		if rest := list(t, e, "limit=2&cursor="+*first.NextCursor); len(rest.Items) != 1 || rest.Items[0].Id.String() != bakID(1) || rest.NextCursor != nil {
 			t.Errorf("second page = %+v", rest)
 		}
-		for _, q := range []string{"state=running", "trigger=cron", "operation=verify"} {
-			if w := e.get("/api/v1/system/backups/verifications?" + q); w.Code != http.StatusBadRequest {
-				t.Errorf("%s: %d", q, w.Code)
+		for q, want := range map[string]int{"state=running": 422, "trigger=cron": 422, "operation=verify": 400} {
+			if w := e.get("/api/v1/system/backups/verifications?" + q); w.Code != want {
+				t.Errorf("%s: %d, want %d", q, w.Code, want)
 			}
 		}
 	})

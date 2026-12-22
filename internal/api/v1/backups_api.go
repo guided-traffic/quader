@@ -223,11 +223,11 @@ func (s *Server) ListBackupVerifications(w http.ResponseWriter, r *http.Request,
 	}
 	filter := backup.VerificationFilter{State: lq.First("state"), Trigger: lq.First("trigger")}
 	if filter.State != "" && !inSet(filter.State, "completed", "failed", "interrupted") {
-		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"state\" must be completed, failed or interrupted."))
+		httpserver.Problem(w, r, refusedParam(errs.NotOneOf("state", "completed", "failed", "interrupted")))
 		return
 	}
 	if filter.Trigger != "" && !inSet(filter.Trigger, "schedule", "manual") {
-		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"trigger\" must be schedule or manual."))
+		httpserver.Problem(w, r, refusedParam(errs.NotOneOf("trigger", "schedule", "manual")))
 		return
 	}
 	if len(lq.After) > 0 {
@@ -370,18 +370,20 @@ func backupNow(ctx context.Context, reader backup.RunReader, runs []backup.Run) 
 	return time.Time{}, nil
 }
 
-// backupFilter reads the filters of the list. An unknown operation, state or trigger is a malformed request, not an empty list.
+// backupFilter reads the filters of the list. An unknown operation, state or trigger is refused, not an empty list.
 func backupFilter(lq ListQuery, params gen.ListBackupRunsParams) (backup.ListFilter, error) {
 	f := backup.ListFilter{Operation: lq.First("operation"), State: lq.First("state"), Trigger: lq.First("trigger")}
 	if f.Operation != "" && !inSet(f.Operation, "create", "delete") {
-		return f, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"operation\" must be create or delete.")
+		return f, refusedParam(errs.NotOneOf("operation", "create", "delete"))
 	}
 	if f.Trigger != "" && !inSet(f.Trigger, "schedule", "manual") {
-		return f, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"trigger\" must be schedule or manual.")
+		return f, refusedParam(errs.NotOneOf("trigger", "schedule", "manual"))
 	}
-	if f.State != "" && !inSet(f.State, "starting", "snapshot", "copying", "finalizing", "pruning", "completed",
-		"completed_with_warnings", "failed", "interrupted", "abandoned") {
-		return f, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"state\" is not a state of a backup run.")
+	states := []string{
+		"starting", "snapshot", "copying", "finalizing", "pruning", "completed", "completed_with_warnings", "failed", "interrupted", "abandoned",
+	}
+	if f.State != "" && !inSet(f.State, states...) {
+		return f, refusedParam(errs.NotOneOf("state", states...))
 	}
 	if params.StartedFrom != nil {
 		f.StartedFrom = *params.StartedFrom

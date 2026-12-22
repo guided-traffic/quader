@@ -57,19 +57,19 @@ func (s *Server) signatureFindingsQuery(ctx context.Context, sv SignatureService
 	fq := signatures.FindingsQuery{Limit: lq.FetchLimit(), Q: lq.First("q")}
 	for _, v := range splitValues(lq.Filter["kind"]) {
 		if v != signatures.FindingInvalid && v != signatures.FindingBlocked {
-			return fq, badParam("kind", "must be invalid or blocked")
+			return fq, refusedParam(errs.NotOneOf("kind", signatures.FindingInvalid, signatures.FindingBlocked))
 		}
 		if !slices.Contains(fq.Kinds, v) {
 			fq.Kinds = append(fq.Kinds, v)
 		}
 	}
 	if utf8.RuneCountInString(fq.Q) > 256 {
-		return fq, badParam("q", "must be at most 256 characters")
+		return fq, refusedParam(errs.AtMost("q", 256, errs.UnitCharacters))
 	}
 	if name := lq.First("repository"); name != "" {
 		key, err := qname.ParseRepo(name)
 		if err != nil {
-			return fq, badParam("repository", "must be a repository name <project>/<key>")
+			return fq, refusedParam(errs.InvalidValue("repository", errs.ReasonPattern, "must be a repository name <project>/<key>"))
 		}
 		if sv.Repos == nil {
 			return fq, unavailable("The repository snapshot")
@@ -77,7 +77,7 @@ func (s *Server) signatureFindingsQuery(ctx context.Context, sv SignatureService
 		repo, err := sv.Repos.ByName(ctx, key)
 		if err != nil {
 			if errs.KindOf(err) == errs.NotFound {
-				return fq, badParam("repository", "names no repository")
+				return fq, refusedParam(errs.InvalidValue("repository", errs.ReasonUnknown, "names no repository"))
 			}
 			return fq, err
 		}

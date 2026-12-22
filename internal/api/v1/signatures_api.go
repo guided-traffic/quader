@@ -411,7 +411,7 @@ func (s *Server) ListSignatureAnchors(w http.ResponseWriter, r *http.Request, pa
 		case "shipped", "configuration", "installation", "project":
 			q.Scope = sc
 		default:
-			err = badParam("scope", "must be shipped, configuration, installation or project")
+			err = refusedParam(errs.NotOneOf("scope", "shipped", "configuration", "installation", "project"))
 		}
 	}
 	var list []signatures.AnchorRecord

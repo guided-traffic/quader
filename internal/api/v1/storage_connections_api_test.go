@@ -143,7 +143,7 @@ func TestR_STOR_061_TheConnectionsInTheAPI(t *testing.T) {
 		}
 	})
 
-	t.Run("R-STOR-061 one connection by id, 404 for an id never seen and 400 for one that is no id", func(t *testing.T) {
+	t.Run("R-STOR-061 one connection by id, 404 for an id never seen and 422 for one that is no id", func(t *testing.T) {
 		w := httpRecorder(h, http.MethodGet, "/api/v1/system/storage-connections/secondary")
 		var one gen.StorageConnection
 		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &one) != nil || one.Id != "secondary" {
@@ -152,7 +152,7 @@ func TestR_STOR_061_TheConnectionsInTheAPI(t *testing.T) {
 		if w := httpRecorder(h, http.MethodGet, "/api/v1/system/storage-connections/archive"); w.Code != http.StatusNotFound {
 			t.Errorf("unknown: %d %s", w.Code, w.Body.String())
 		}
-		if w := httpRecorder(h, http.MethodGet, "/api/v1/system/storage-connections/Archive"); w.Code != http.StatusBadRequest {
+		if w := httpRecorder(h, http.MethodGet, "/api/v1/system/storage-connections/Archive"); w.Code != http.StatusUnprocessableEntity {
 			t.Errorf("malformed: %d %s", w.Code, w.Body.String())
 		}
 	})

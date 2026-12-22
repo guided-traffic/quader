@@ -83,7 +83,7 @@ func (e *env) stubKey() *rsa.PublicKey {
 // entry won; the remote's directory the local lacks is its index signed again, its index member byte for byte; on an endpoint whose rule
 // exposes libfoo, tool and tool-doc and that fills no cache, the merge lists libfoo 1.0-r0 and the remote's stored tool 2.0-r0, not
 // tool-doc 2.0-r0, which its index lists but it never stored, signed with the virtual repository's key (R-APK-025); the virtual
-// repository's index state and reindex answer 400 not_applicable (Q-REPO-682). One installation,
+// repository's index state and reindex answer 422 not_applicable (Q-REPO-682). One installation,
 // the stub's four packages and three of about 600 bytes built here, two keys of 2048 bits.
 func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t *testing.T) {
 	e := newEnv(t)
@@ -134,11 +134,11 @@ func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t 
 			t.Errorf("a client holding the merge got %d", again.Status)
 		}
 		// The merge is made at each request: the virtual repository keeps no index of its own, so its index state and its reindex
-		// answer 400 not_applicable, and its settings show no section Indexes (Q-REPO-682, R-REPO-016).
+		// answer 422 not_applicable, and its settings show no section Indexes (Q-REPO-682, R-REPO-016).
 		for _, op := range []string{"index", "reindex"} {
 			a := e.st.Do(e.r, http.MethodGet, "/api/v1/projects/"+project+"/repositories/"+virtual+"/"+op, e.admin, nil)
-			if a.Status != http.StatusBadRequest || !strings.Contains(string(a.Body), "not_applicable") {
-				t.Errorf("GET …/%s of the virtual repository = %d %s, want 400 not_applicable", op, a.Status, a.Body)
+			if a.Status != http.StatusUnprocessableEntity || !strings.Contains(string(a.Body), "not_applicable") {
+				t.Errorf("GET …/%s of the virtual repository = %d %s, want 422 not_applicable", op, a.Status, a.Body)
 			}
 		}
 	})

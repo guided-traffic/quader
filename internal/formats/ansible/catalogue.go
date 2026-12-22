@@ -230,7 +230,7 @@ func (remoteAdapter) Children(ctx context.Context, u discover.Upstream, rq disco
 		q.Set("namespace", ns)
 		target, err = apiURL(ctx, u, q, "collections")
 	default:
-		return discover.LevelPage{}, errs.E(errs.Invalid, errs.CodeValidation, "A level of a Galaxy is one namespace.")
+		return discover.LevelPage{}, errs.RefusedField(errs.InvalidValue("level", errs.ReasonUnknown, "A level of a Galaxy is one namespace."))
 	}
 	if err != nil {
 		return discover.LevelPage{}, err

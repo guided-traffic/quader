@@ -86,7 +86,7 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 		if !slices.Contains(v.FileKeys, "terraform.os") {
 			t.Errorf("fileKeys = %v", v.FileKeys)
 		}
-		problemOf(t, r.get("reader", props+"?path=a/one.bin&keys=stage,targets"), 400, "malformed_request")
+		problemOf(t, r.get("reader", props+"?path=a/one.bin&keys=stage,targets"), 422, "validation_failed")
 		if got := events() - before; got != 2 {
 			t.Errorf("%d artifact.properties_changed for two requests", got)
 		}
@@ -189,10 +189,7 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 			t.Errorf("through the virtual repository: %v", v.Properties)
 		}
 		res := r.do("admin", "PATCH", virt+"?path=acme", strings.NewReader(`{"team":"x"}`), "Content-Type", "application/merge-patch+json")
-		problemOf(t, res, 405, "method_not_allowed")
-		if res.hdr("Allow") != "GET" {
-			t.Errorf("Allow = %q", res.hdr("Allow"))
-		}
+		problemOf(t, res, 422, "not_applicable")
 	})
 
 	t.Run("R-STOR-021 property sets: create, assign, refuse a delete while assigned, delete", func(t *testing.T) {

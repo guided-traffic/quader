@@ -78,11 +78,11 @@ func TestR_API_029_ListFiltersAndSorts(t *testing.T) {
 		}
 	})
 
-	t.Run("a sort or a filter the document does not list answers 400", func(t *testing.T) {
+	t.Run("a filter the document does not list answers 400, a sort it does not list 422", func(t *testing.T) {
 		e := e.at(t)
-		for _, q := range []string{"sort=downloads", "sort=-version", "colour=red", "createdFrom=yesterday", "cursor=%25%25"} {
+		for q, want := range map[string]int{"sort=downloads": 422, "sort=-version": 422, "colour=red": 400, "createdFrom=yesterday": 400, "cursor=%25%25": 400} {
 			a := e.get(e.tokE, "/api/v1/packages?"+q)
-			if a.Status != 400 {
+			if a.Status != want {
 				t.Errorf("%s: %d %s", q, a.Status, a.Body)
 			}
 		}

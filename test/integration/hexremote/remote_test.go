@@ -211,8 +211,8 @@ func TestR_HEX_016_And_R_HEX_017_ARemoteReadsAHexRepository(t *testing.T) {
 			t.Errorf("the release's page: %d %.500s, want the upstream's retirement", a.Status, a.Body)
 		}
 		yank := map[string]any{"version": "1.0.0", "reason": "ours"}
-		if a := e.st.Do(e.r, http.MethodPut, repos+"/"+remote+"/packages/"+osvstub.HexVuln+"/yank", e.admin, yank); a.Status != http.StatusConflict || !strings.Contains(string(a.Body), "not_applicable") {
-			t.Errorf("the retirement of a remote's release: %d %.300s, want 409 not_applicable", a.Status, a.Body)
+		if a := e.st.Do(e.r, http.MethodPut, repos+"/"+remote+"/packages/"+osvstub.HexVuln+"/yank", e.admin, yank); a.Status != http.StatusUnprocessableEntity || !strings.Contains(string(a.Body), "not_applicable") {
+			t.Errorf("the retirement of a remote's release: %d %.300s, want 422 not_applicable", a.Status, a.Body)
 		}
 		native := "/api/hex/" + project + "/" + remote + "/api/packages/" + osvstub.HexVuln + "/releases/1.0.0/retire"
 		if a := e.st.Do(e.r, http.MethodDelete, native, e.admin, nil); a.Status != http.StatusMethodNotAllowed {

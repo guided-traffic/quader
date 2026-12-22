@@ -380,7 +380,7 @@ func (s *Server) GetPackageVersionSignatures(w http.ResponseWriter, r *http.Requ
 	if err == nil && params.Repository != nil {
 		n, perr := qname.ParseRepo(*params.Repository)
 		if perr != nil {
-			err = badParam("repository", "must be a repository name <project>/<key>")
+			err = refusedParam(errs.InvalidValue("repository", errs.ReasonPattern, "must be a repository name <project>/<key>"))
 		}
 		only = &n
 	}
@@ -844,7 +844,7 @@ func (s *Server) GetSignatureObject(w http.ResponseWriter, r *http.Request, sha2
 	if err == nil {
 		var ok bool
 		if d, ok = blob.ParseDigest(sha256); !ok {
-			err = badParam("sha256", "must be 64 lower-case hexadecimal digits")
+			err = refusedParam(errs.InvalidValue("sha256", errs.ReasonSHA256, "must be 64 lower-case hexadecimal digits"))
 		}
 	}
 	if err == nil {

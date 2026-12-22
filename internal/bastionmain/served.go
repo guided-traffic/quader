@@ -55,7 +55,7 @@ func validServed(s *iface.ServedReport) error {
 		return nil
 	}
 	if err := s.Validate(); err != nil {
-		return errs.E(errs.Invalid, errs.CodeInvalid, "The batch's served downloads break a rule of the interface.",
+		return errs.E(errs.Invalid, errs.CodeValidation, "The batch's served downloads break a rule of the interface.",
 			errs.WithFields(errs.InvalidValue("/served", errs.ReasonSyntax, err.Error())))
 	}
 	return nil

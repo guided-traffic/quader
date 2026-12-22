@@ -203,14 +203,14 @@ func testInvalidateRepositoryCache(t *testing.T, val *apitest.Validator) {
 			t.Errorf("calls = %+v", fc.calls)
 		}
 	})
-	t.Run("R-API-024 a local repository answers 400 not_applicable", func(t *testing.T) {
+	t.Run("R-API-024 a local repository answers 422 not_applicable", func(t *testing.T) {
 		svc, err := invalidation.NewService(invalidation.ServiceOptions{Runner: noRunner{}, Notifier: noNotifier{}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		fc := &fakeCache{repos: map[string]repository.Stored{"npm-remote": storedRepo("3", "npm-remote", repository.Local)}, inner: svc}
 		s := cacheSetup(t, val, fc, &actionAccess{}, nil)
-		m := problem(t, s.do("POST", invalidatePath, `{"path":"@acme"}`, nil), 400, "not_applicable")
+		m := problem(t, s.do("POST", invalidatePath, `{"path":"@acme"}`, nil), 422, "not_applicable")
 		if !strings.Contains(m["detail"].(string), "local") {
 			t.Errorf("detail = %v", m["detail"])
 		}
@@ -351,12 +351,12 @@ func testListCacheEntries(t *testing.T, val *apitest.Validator) {
 	})
 	t.Run("only a remote repository has entries", func(t *testing.T) {
 		s := cacheSetup(t, val, fc(), holdsAccess{}, cacheDecider{manage: true})
-		problem(t, s.do("GET", "/api/v1/projects/it/repositories/local-one/cache/entries", "", nil), 400, "not_applicable")
+		problem(t, s.do("GET", "/api/v1/projects/it/repositories/local-one/cache/entries", "", nil), 422, "not_applicable")
 	})
-	t.Run("R-API-010 a bad kind, a bad prefix, an unknown parameter and a foreign cursor are 400", func(t *testing.T) {
+	t.Run("R-API-010 a bad kind and a bad prefix are 422, an unknown parameter and a foreign cursor 400", func(t *testing.T) {
 		s := cacheSetup(t, val, fc(), holdsAccess{}, cacheDecider{manage: true})
-		problem(t, s.do("GET", entriesPath+"?kind=all", "", nil), 400, "malformed_request")
-		problem(t, s.do("GET", entriesPath+"?pathPrefix=a//b", "", nil), 400, "malformed_request")
+		problem(t, s.do("GET", entriesPath+"?kind=all", "", nil), 422, "validation_failed")
+		problem(t, s.do("GET", entriesPath+"?pathPrefix=a//b", "", nil), 422, "validation_failed")
 		problem(t, s.do("GET", entriesPath+"?colour=red", "", nil), 400, "malformed_request")
 		problem(t, s.do("GET", entriesPath+"?cursor=AAAA", "", nil), 400, "invalid_cursor")
 		// A cursor of the right shape issued for another filter is refused as well.
@@ -398,7 +398,7 @@ func TestCacheAPI(t *testing.T) {
 	})
 }
 
-// TestR_REPO_045_OnlyADisabledRemoteHasItsCacheDeleted: a local or virtual repository has no cache (400 not_applicable), a remote that
+// TestR_REPO_045_OnlyADisabledRemoteHasItsCacheDeleted: a local or virtual repository has no cache (422 not_applicable), a remote that
 // serves would fetch the files again (409 repository_enabled), and the cache of a disabled remote is deleted.
 func TestR_REPO_045_OnlyADisabledRemoteHasItsCacheDeleted(t *testing.T) {
 	name := qname.Repo{Project: "web", Key: "npm-remote"}
@@ -408,8 +408,8 @@ func TestR_REPO_045_OnlyADisabledRemoteHasItsCacheDeleted(t *testing.T) {
 		status   int
 		code     string
 	}{
-		{repository.Local, true, 400, errs.CodeNotApplicable},
-		{repository.Virtual, true, 400, errs.CodeNotApplicable},
+		{repository.Local, true, 422, errs.CodeNotApplicable},
+		{repository.Virtual, true, 422, errs.CodeNotApplicable},
 		{repository.Remote, false, 409, errs.CodeRepositoryEnabled},
 		{repository.Remote, true, 0, ""},
 	} {

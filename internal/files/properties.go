@@ -216,7 +216,7 @@ type PropertiesRequest struct {
 }
 
 // ChangeProperties writes a change of properties (R-STOR-020): `annotate` on the path is decided first, then the repository's class
-// (a virtual one is 405), the reserved namespaces (422 reserved_property), and in the store's transaction `annotate` on every item
+// (a virtual one is 422 not_applicable), the reserved namespaces (422 reserved_property), and in the store's transaction `annotate` on every item
 // the change writes (with recursive, the subtree). The maintenance mode's refusal applies as to every write. It returns the number
 // of items changed.
 func (s *Service) ChangeProperties(ctx context.Context, c Caller, req PropertiesRequest) (int, error) {
@@ -229,9 +229,8 @@ func (s *Service) ChangeProperties(ctx context.Context, c Caller, req Properties
 		if _, err := c.decide(ctx, req.Repo, req.Path, t.class, authz.KindMetadata, authz.Read); err != nil {
 			return 0, err
 		}
-		return 0, errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed,
-			"A virtual repository holds no items, so its properties are read only; change them in the member that holds the item (resolvedFrom of the read).",
-			errs.WithAllow("GET"))
+		return 0, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
+			"A virtual repository holds no items, so its properties are read only; change them in the member that holds the item (resolvedFrom of the read).")
 	}
 	dec, err := c.decide(ctx, req.Repo, req.Path, t.class, authz.KindWrite, authz.Annotate)
 	if err != nil {

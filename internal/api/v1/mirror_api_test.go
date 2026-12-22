@@ -302,10 +302,10 @@ func TestR_REPO_056_MirrorStatusPermissions(t *testing.T) {
 			t.Fatalf("a holder of repositories:write-config was held back: %d %s", w.Code, w.Body)
 		}
 	})
-	t.Run("R-REPO-056 a local and a virtual repository answer 400 not_applicable, an unknown one 404", func(t *testing.T) {
+	t.Run("R-REPO-056 a local and a virtual repository answer 422 not_applicable, an unknown one 404", func(t *testing.T) {
 		e := get(readConfigCaller, mirrorDecider{})
-		problem(t, e.do("GET", "/api/v1/projects/it/repositories/npm-local/mirror", "", nil), 400, "not_applicable")
-		problem(t, e.do("GET", "/api/v1/projects/it/repositories/npm-virtual/mirror", "", nil), 400, "not_applicable")
+		problem(t, e.do("GET", "/api/v1/projects/it/repositories/npm-local/mirror", "", nil), 422, "not_applicable")
+		problem(t, e.do("GET", "/api/v1/projects/it/repositories/npm-virtual/mirror", "", nil), 422, "not_applicable")
 		problem(t, e.do("GET", "/api/v1/projects/it/repositories/nothing-here/mirror", "", nil), 404, "repository_not_found")
 	})
 	t.Run("an unwired database is 503", func(t *testing.T) {
@@ -652,10 +652,10 @@ func TestR_REPO_056_MirrorRun(t *testing.T) {
 			t.Errorf("enqueued %+v", e.queue.specs)
 		}
 	})
-	t.Run("R-REPO-056 a local and a virtual repository answer 400 not_applicable, an unknown one 404", func(t *testing.T) {
+	t.Run("R-REPO-056 a local and a virtual repository answer 422 not_applicable, an unknown one 404", func(t *testing.T) {
 		for _, key := range []string{"npm-local", "npm-virtual"} {
 			e, w := run(t, writeConfigCall, mirrorDecider{read: true}, "/api/v1/projects/it/repositories/"+key+"/mirror/run", "", nil)
-			problem(t, w, 400, "not_applicable")
+			problem(t, w, 422, "not_applicable")
 			if len(e.queue.specs) != 0 {
 				t.Errorf("%s: enqueued", key)
 			}
