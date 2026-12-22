@@ -76,7 +76,7 @@ Priority: **MVP** · Covers: PKG-GENERIC-001
   it creates no package or version row and does not appear in the package view
   ([storage.md](../storage.md) R-STOR-003, R-STOR-016 `package` is `null`).
 - The format has no format-specific settings: the configuration document has no `generic` member,
-  and one that is sent answers 400 `invalid_document` like any unknown member (R-REPO-008).
+  and one that is sent answers 400 `malformed_request` like any unknown member (R-REPO-008).
 - Typical uses: installers, archives, documents, media, build outputs, and content of formats Quader
   does not support natively.
 
@@ -84,7 +84,7 @@ Acceptance criteria:
 
 - `curl -s https://quader.example.com/api/v1/formats` lists `generic` with the field values above.
 - `POST /api/v1/projects/web/repositories` with `{"key":"generic-local","class":"local","format":"generic"}`
-  returns 201; a body with a `generic` member returns 400 `invalid_document`; the same create with
+  returns 201; a body with a `generic` member returns 400 `malformed_request`; the same create with
   `"class":"virtual"` returns 422 `unsupported_class` until R-GENERIC-010 ships.
 - After a deploy into `generic-local`, `GET /api/v1/projects/web/repositories/generic-local/items?path=…`
   shows `"package": null`.
@@ -288,11 +288,11 @@ Of the configuration document of R-REPO-004 a generic local repository uses:
 | `key`, `class`, `format`, `description`, `adminNotes`, `disabled`, `visibility` (the artifacts level; the format has no wiki content, [authorization.md](../authorization.md) R-AUTHZ-034), `hideExistence`, `includePatterns`, `excludePatterns` | yes | as on any repository |
 | `unlisted` | yes | R-GENERIC-018; absent is `false` |
 | `layout` | read-only | `generic` (R-GENERIC-003) |
-| `generic.moduleLayout` | yes, a detail | `none` *(default)* or `maven`: the layout the version cleanup and the latest-version lookup read modules by (R-GENERIC-012); a remote or virtual repository answers 422 `not_applicable` |
-| `priorityMember` | no | answers 422 `not_applicable` when `true` (no priority members for a format without package names) |
-| `local.packageOwnership`, `local.ownershipDomain`, `local.autoClaim` | no | 422 `not_applicable`: ownership and claims act on package names, and a generic item has none (R-AUTHZ-018) |
+| `generic.moduleLayout` | yes, a detail | `none` *(default)* or `maven`: the layout the version cleanup and the latest-version lookup read modules by (R-GENERIC-012); a remote or virtual repository answers 422 with the reason `not_for_kind` |
+| `priorityMember` | no | answers 422 with the reason `not_for_kind` when `true` (no priority members for a format without package names) |
+| `local.packageOwnership`, `local.ownershipDomain`, `local.autoClaim` | no | 422 with the reason `not_for_kind`: ownership and claims act on package names, and a generic item has none (R-AUTHZ-018) |
 | `storage` | yes | owned by [storage.md](../storage.md) |
-| `remote`, `virtual` | no | 422 `not_applicable` on a local repository |
+| `remote`, `virtual` | no | 422 with the reason `not_for_kind` on a local repository |
 
 A repository created without these members reads back without them; no default is stored for a
 member that does not apply.
@@ -472,7 +472,7 @@ by the level `public` (anyone) or `internal` (any internal subject) reads:
   decision point in memory (`mayList`), so a missing path and a refused one cost the same statements. A level reader's such `404`
   counts toward `refusedPerHour` ([Q-GENERIC-17](#q-generic-17--a-level-readers-path-that-is-no-file-is-a-refused-request)).
 - **Where it applies.** The levels `internal` and `public`; on a `private` repository it changes nothing until the level opens again,
-  and the setting stays. `true` on a format that does not declare `Unlistable` answers `422 not_applicable` at `/unlisted`.
+  and the setting stays. `true` on a format that does not declare `Unlistable` answers 422 with the reason `not_for_kind` at `/unlisted`.
 - **What it does not hide.** The path is the secret: a guessable path is found, and a file is withdrawn only by deleting or moving it,
   which a Bastion may still serve for up to ten minutes
   ([visibility.md H-2483, H-2484](../../security/visibility.md#what-this-does-not-cover)).
@@ -559,8 +559,8 @@ sequenceDiagram
   | `cache.notFoundTtlSeconds` | `1800` (`DefaultNotFoundTTLSeconds`, [generic.go](../../../internal/formats/generic/generic.go) [V]) |
   | `cache.metadataTtlSeconds` | `3600`: how long a redirect within the upstream's origin is kept as the name of a file (R-GENERIC-021, [Q-GENERIC-42](#q-generic-42--a-redirect-within-the-upstreams-origin-is-a-name-that-moves)); the format declares it as its metadata period |
   | `cache.metadataRefreshTimeoutSeconds`, `cache.maxStaleSeconds` | as R-REPO-027 says, for that redirect |
-  | `mode: mirror`, `mirror` | `422 not_applicable` at `/remote/mode`: the format declares no `mirror`, since no listing of an arbitrary HTTP server exists to mirror ([Q-GENERIC-22](#q-generic-22--no-listing-of-the-upstream-and-no-mirror)) |
-  | `delivery.examineOnRequest`, `delivery.examinedRetentionDays`, `syncs`, `mirror.include` | `422 not_applicable` at the member's pointer for a value other than the default (`examineOnRequest` `false`, `mirror.include` `[]`, the others R-REPO-024's): they act on package names, which the format has none of ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-545) |
+  | `mode: mirror`, `mirror` | 422 with the reason `not_for_kind` at `/remote/mode`: the format declares no `mirror`, since no listing of an arbitrary HTTP server exists to mirror ([Q-GENERIC-22](#q-generic-22--no-listing-of-the-upstream-and-no-mirror)) |
+  | `delivery.examineOnRequest`, `delivery.examinedRetentionDays`, `syncs`, `mirror.include` | 422 with the reason `not_for_kind` at the member's pointer for a value other than the default (`examineOnRequest` `false`, `mirror.include` `[]`, the others R-REPO-024's): they act on package names, which the format has none of ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-545) |
 
 - **A write**: `PUT` answers `405`, as on every remote (R-GENERIC-004). A `DELETE` by a holder of `delete` removes the cached file for
   good, and the next request fetches it again (storage.md R-STOR-018).
@@ -579,7 +579,7 @@ Acceptance criteria:
   saw the path `/releases/v1.2/tool.tar.gz` without the client's `?x=1`; a path with an escaped segment (`a%20b/c.bin`) reaches the stub
   as `/releases/a%20b/c.bin`; `PUT` answers `405`.
 - Unit (`internal/repository`): `mode: mirror`, `syncs`, `delivery.examineOnRequest: true`, `delivery.examinedRetentionDays: 7` and
-  `mirror.include: ["releases/**"]` on a generic remote answer `422 not_applicable` at their pointers; a create with the URL alone stores
+  `mirror.include: ["releases/**"]` on a generic remote answer 422 with the reason `not_for_kind` at their pointers; a create with the URL alone stores
   `examineOnRequest: false`, and that section written back is accepted.
 
 ### R-GENERIC-020 · A remote and a virtual generic repository are served at `/files/` by the format's route
@@ -888,7 +888,7 @@ flowchart TB
   stays refused until R-REPO-018, and a system repository is never a member. A Debian remote without `deb.upstreamKeys` is refused only
   as the member of a Debian virtual repository, which signs what it merges (R-DEB-020, R-DEB-025); a generic virtual signs nothing.
 - **No merge, no rewrite, no metadata cache**: a member's path is served as the stored file it is. `virtual.mergedMetadataTtlSeconds` acts
-  on nothing; `virtual.pinning` answers `422 not_applicable` and no claim decides a path
+  on nothing; `virtual.pinning` answers 422 with the reason `not_for_kind` and no claim decides a path
   ([Q-GENERIC-33](#q-generic-33--no-pin-rule-and-no-claim-acts-in-a-generic-virtual-repository)).
 - **The answer** carries `Quader-Resolved-From: <member>` (R-REPO-019); the resolution explanation (`…/resolution?path=`) lists each
   member's decision as its own format makes it.
@@ -1162,7 +1162,7 @@ Acceptance criteria:
 - Through the stack, in a repository with `maven`: the lookup answers `1.10` above `1.9` and a snapshot to a reader, `404` for an
   unknown module, `400` for a string that names none and `405 not_applicable` on a repository with `none`; a deleting rule
   `keepNewest: 2` leaves the newest two versions of `org.acme:app`, the one version of `org.acme:lib`, a `maven-metadata.xml` and a file
-  outside the layout; a remote with the setting is refused `422 not_applicable` (TestR_STOR_040's subtest R-GENERIC-012 in
+  outside the layout; a remote with the setting is refused with a 422 and the reason `not_for_kind` (TestR_STOR_040's subtest R-GENERIC-012 in
   `test/integration/cleanup`).
 
 ## Workflows on generic content

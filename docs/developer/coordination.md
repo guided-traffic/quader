@@ -171,7 +171,7 @@ Schedules that live in PostgreSQL (cleanup policies) implement `jobs.ScheduleSou
 `jobs.ParseSchedule` is the only parser. Five fields in UTC (minute, hour, day of month, month `1-12|JAN-DEC`, day of week
 `0-6|SUN-SAT` with 0 = Sunday), `*`, values, ascending ranges, `*/n`, `a-b/n`, lists, and the macros `@yearly @annually @monthly @weekly @daily @midnight @hourly`.
 Day matching is POSIX: when neither day field starts with `*`, either may match; otherwise both must. Rejected with
-`*jobs.ScheduleError` (`Code() == "invalid_schedule"`, text states the dialect): six or seven fields, `?`, `L`, `W`, `#`, day of week `7`,
+`*jobs.ScheduleError` (its text states the dialect; the API answers it with the reason `cron`): six or seven fields, `?`, `L`, `W`, `#`, day of week `7`,
 descending ranges, `a/n` on a single value, `@every`, `@reboot`, `TZ=` and `CRON_TZ=`, and an expression that does not fire within four years.
 
 ### Queues and the queues a process claims

@@ -559,7 +559,7 @@ flowchart LR
   upstream's (Q-APK-36). A v2 package's identity is a SHA-1, as apk's own check is (H-4025).
 - **No checksum policy but the default** (Q-APK-78): an index names a package's identity, never a digest of its file, so the gate announces
   none, and the identity is compared whatever `integrity.checksumPolicy` says. `ignore` and `pass-through` would change nothing, and
-  `require` would refuse every package before its fetch: all three answer `422 not_applicable` (`ChecksumAlwaysVerified`,
+  `require` would refuse every package before its fetch: all three answer 422 with the reason `not_for_kind` (`ChecksumAlwaysVerified`,
   `ChecksumRequireUnsupported`).
 - What the remote parses of an index is kept as rows (name, version, identity per directory) for the check, the screens and the advisories;
   the cache cleanup takes them with the index's last stored copy (R-STOR-045), and a purge of the remote's caches with the rest

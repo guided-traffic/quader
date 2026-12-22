@@ -2,9 +2,7 @@
 
 Status: built (M2). The generic engine of the remote repositories ([internal/proxy](../../internal/proxy)) serves every format that has
 a remote adapter, every format but ClamAV; [internal/formathost](../../internal/formathost) (`remote.go`) adapts a format to it and computes
-the populate check per request. Not built, and refused with `422 not_applicable` when a configuration sets them, so that no setting is
-accepted without being enforced ([validate_remote.go](../../internal/repository/validate_remote.go)): the cleanup of unused cache content
-(`cache.unusedRetentionHours` above 0, R-REPO-046), client certificates (R-REPO-034), custom upstream headers (R-REPO-036) and named outbound proxies (`outboundProxy.mode: named`, R-REPO-037).
+the populate check per request.
 The global offline mode (R-REPO-031) is the configuration key `proxy.global_offline` or the runtime switch of
 `/api/v1/system/proxy-offline` ([internal/proxy/offline](../../internal/proxy/offline/offline.go)).
 

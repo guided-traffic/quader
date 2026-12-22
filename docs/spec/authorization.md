@@ -727,7 +727,7 @@ in `internal/repository`):
 - With `defaultLevel: public`, `restrictedLevels: ["internal"]` and `web` internal, the Owner's create without a level stores
   `private/private`, the administrator's `internal/internal`; with `private` restricted as well, the Owner's create answers 403.
 - `PATCH /api/v1/settings/visibility` with `{"restrictedLevels": ["private"]}` while the default is `private` answers 422
-  `default_level_restricted`, and an `UPDATE` of the row to the same state fails.
+  with the reason `restricted_default`, and an `UPDATE` of the row to the same state fails.
 
 ### R-AUTHZ-038 · The order in which a level is refused
 Priority: **MVP** · Covers: quader-only
@@ -2115,7 +2115,7 @@ When ownership is checked:
   there fails the job and keeps what is left ([storage.md](storage.md) Q-STOR-190).
 - Ownership is recorded per ownership domain and normalized package name. In the MVP the domain is
   the repository (`repo:<repositories.id>`); P1 adds shared domains (R-AUTHZ-020), and until then
-  `ownershipDomain` is refused with 422 `not_applicable` rather than ignored (Q-AUTHZ-155). Remote
+  `ownershipDomain` is refused with a 422 and the reason `not_for_kind` rather than ignored (Q-AUTHZ-155). Remote
   and virtual repositories have no ownership; writes through a virtual repository are checked on
   its deploy target.
 - The check reads rows, so it runs in the writer's commit transaction, after the actions were

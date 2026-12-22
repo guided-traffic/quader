@@ -28,7 +28,7 @@ func repositoryFields() []field {
 			json:        "ansible",
 			kind:        kindObject,
 			block:       blockFormat,
-			description: "The settings of the Ansible Galaxy format, the `ansible` member of a repository document (R-REPO-004, R-ANS-019). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_AnsibleSettingsSchemaEqualsTheOpenAPIMember` fails on any difference between the two. Every setting is for remote repositories; local and virtual repositories have no settings of the format, and a setting that does not apply to the class of the repository answers 422 `not_applicable`. An omitted setting takes its default.",
+			description: "The settings of the Ansible Galaxy format, the `ansible` member of a repository document (R-REPO-004, R-ANS-019). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_AnsibleSettingsSchemaEqualsTheOpenAPIMember` fails on any difference between the two. Every setting is for remote repositories; local and virtual repositories have no settings of the format, and a setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. An omitted setting takes its default.",
 			fields: []field{
 				{
 					name:        "auth_url",
@@ -60,7 +60,7 @@ func repositoryFields() []field {
 			json:        "apk",
 			kind:        kindObject,
 			block:       blockFormat,
-			description: "The settings of the apk format, the `apk` member of a repository document (R-REPO-004, formats/alpine.md R-APK-016, R-APK-017). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Both settings are a remote repository's; a setting that does not apply to the class of the repository answers 422 `not_applicable`. The repository document reads back the read-only `upstreamKeyList` beside the keys.",
+			description: "The settings of the apk format, the `apk` member of a repository document (R-REPO-004, formats/alpine.md R-APK-016, R-APK-017). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Both settings are a remote repository's; a setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. The repository document reads back the read-only `upstreamKeyList` beside the keys.",
 			fields: []field{
 				{
 					name:        "mirror",
@@ -284,7 +284,7 @@ func repositoryFields() []field {
 			name:        "exclude_patterns",
 			json:        "excludePatterns",
 			kind:        kindStrings,
-			description: "Local and virtual repositories (R-REPO-005); a remote has none and answers `422 not_applicable` (R-CUR-002).",
+			description: "Local and virtual repositories (R-REPO-005); a remote has none and answers 422 with the reason `not_for_kind` (R-CUR-002).",
 			maxItems:    100,
 			item: &field{
 				kind:      kindString,
@@ -401,7 +401,7 @@ func repositoryFields() []field {
 			name:        "include_patterns",
 			json:        "includePatterns",
 			kind:        kindStrings,
-			description: "Local and virtual repositories (R-REPO-005); a remote has none and answers `422 not_applicable` (R-CUR-002).",
+			description: "Local and virtual repositories (R-REPO-005); a remote has none and answers 422 with the reason `not_for_kind` (R-CUR-002).",
 			maxItems:    100,
 			item: &field{
 				kind:      kindString,
@@ -413,7 +413,7 @@ func repositoryFields() []field {
 			json:        "local",
 			kind:        kindObject,
 			block:       blockClass,
-			description: "The `local` section of a local repository (R-REPO-004): who may publish a name. Every member applies only to a format with package names and answers `422 not_applicable` on another; `autoClaim` also needs a format with claims.",
+			description: "The `local` section of a local repository (R-REPO-004): who may publish a name. Every member applies only to a format with package names and answers 422 with the reason `not_for_kind` on another; `autoClaim` also needs a format with claims.",
 			fields: []field{
 				{
 					name:        "auto_claim",
@@ -425,7 +425,7 @@ func repositoryFields() []field {
 					name:        "ownership_domain",
 					json:        "ownershipDomain",
 					kind:        kindString,
-					description: "A shared ownership domain (R-AUTHZ-020); answers `422 not_applicable` until that is built (Q-AUTHZ-155).",
+					description: "A shared ownership domain (R-AUTHZ-020); answers 422 with the reason `not_for_kind` until that is built (Q-AUTHZ-155).",
 					maxLength:   64,
 				},
 				{
@@ -489,7 +489,7 @@ func repositoryFields() []field {
 			json:        "npm",
 			kind:        kindObject,
 			block:       blockFormat,
-			description: "The settings of the npm format, the `npm` member of a repository document (R-REPO-004). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NpmSettingsSchemaEqualsTheOpenAPIMember` fails on any difference between the two. A setting that does not apply to the class of the repository answers 422 `not_applicable`. An omitted setting takes its default.",
+			description: "The settings of the npm format, the `npm` member of a repository document (R-REPO-004). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NpmSettingsSchemaEqualsTheOpenAPIMember` fails on any difference between the two. A setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. An omitted setting takes its default.",
 			fields: []field{
 				{
 					name:        "audit",
@@ -581,7 +581,7 @@ func repositoryFields() []field {
 			json:        "nuget",
 			kind:        kindObject,
 			block:       blockFormat,
-			description: "The settings of the NuGet format, the `nuget` member of a repository document (R-REPO-004). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NugetSettingsSchemaEqualsTheOpenAPIMember` fails on any difference between the two. A setting that does not apply to the class of the repository answers 422 `not_applicable`. An omitted setting takes its default.",
+			description: "The settings of the NuGet format, the `nuget` member of a repository document (R-REPO-004). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NugetSettingsSchemaEqualsTheOpenAPIMember` fails on any difference between the two. A setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. An omitted setting takes its default.",
 			fields: []field{
 				{
 					name:        "delete_mode",
@@ -620,7 +620,7 @@ func repositoryFields() []field {
 			json:        "oci",
 			kind:        kindObject,
 			block:       blockFormat,
-			description: "The settings of the OCI format, the `oci` member of a repository document (R-REPO-004, R-OCI-026). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_OciSettingsSchemaEqualsTheOpenAPIMember` fails on any difference between the two. A local repository has `untaggedManifestRetentionDays` alone, a virtual one no setting of the format: a setting that does not apply to the class of the repository answers 422 `not_applicable`. An omitted setting takes its default.",
+			description: "The settings of the OCI format, the `oci` member of a repository document (R-REPO-004, R-OCI-026). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_OciSettingsSchemaEqualsTheOpenAPIMember` fails on any difference between the two. A local repository has `untaggedManifestRetentionDays` alone, a virtual one no setting of the format: a setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. An omitted setting takes its default.",
 			fields: []field{
 				{
 					name:        "mirror",
@@ -768,7 +768,7 @@ func repositoryFields() []field {
 							name:        "store_artifacts",
 							json:        "storeArtifacts",
 							kind:        kindBool,
-							description: "`false` is pass-through (R-REPO-044): an artifact is streamed to the client that asks for it and stored nowhere, each request is its own upstream request, metadata is cached as usual, and nothing is downloaded ahead (`downloadOnProbe`, the examination, a download ahead, a sync and the background fetch of signatures do nothing on it, Q-REPO-616). `422 not_applicable` for a format whose `passThrough` is false, for `mode: mirror`, and beside `malware.onlyChecked`, `signatures.onlyVerified` or, for images, `vulnerabilities.onMissingData` `block` (Q-REPO-595, Q-REPO-617).",
+							description: "`false` is pass-through (R-REPO-044): an artifact is streamed to the client that asks for it and stored nowhere, each request is its own upstream request, metadata is cached as usual, and nothing is downloaded ahead (`downloadOnProbe`, the examination, a download ahead, a sync and the background fetch of signatures do nothing on it, Q-REPO-616). 422 with the reason `not_for_kind` for a format whose `passThrough` is false, for `mode: mirror`, and beside `malware.onlyChecked`, `signatures.onlyVerified` or, for images, `vulnerabilities.onMissingData` `block` (Q-REPO-595, Q-REPO-617).",
 							def:         "true",
 						},
 						{
@@ -814,13 +814,13 @@ func repositoryFields() []field {
 							name:        "examine_on_request",
 							json:        "examineOnRequest",
 							kind:        kindBool,
-							description: "A new request entry starts a download for examination (R-CUR-015). The format's default: `true`, and `false` for a format without package names (generic), which has no request to examine and answers `true` with 422 `not_applicable`.",
+							description: "A new request entry starts a download for examination (R-CUR-015). The format's default: `true`, and `false` for a format without package names (generic), which has no request to examine and answers `true` with 422 with the reason `not_for_kind`.",
 						},
 						{
 							name:        "examined_retention_days",
 							json:        "examinedRetentionDays",
 							kind:        kindInt,
-							description: "What was fetched for examination and is still not delivered is removed after these days (R-CUR-016). A format without package names (generic) answers another value with 422 `not_applicable`.",
+							description: "What was fetched for examination and is still not delivered is removed after these days (R-CUR-016). A format without package names (generic) answers another value with 422 with the reason `not_for_kind`.",
 							def:         "30",
 							min:         bound(1),
 							max:         bound(365),
@@ -930,7 +930,7 @@ func repositoryFields() []field {
 							name:        "checksum_policy",
 							json:        "checksumPolicy",
 							kind:        kindString,
-							description: "`require` is refused with `not_applicable` for a format whose upstream announces no digest (NuGet), and `ignore` and `pass-through` for a format that always verifies the digest its metadata announces (npm) (R-REPO-041, Q-ARCH-269, Q-NPM-79).",
+							description: "`require` is refused with the reason `not_for_kind` for a format whose upstream announces no digest (NuGet), and `ignore` and `pass-through` for a format that always verifies the digest its metadata announces (npm) (R-REPO-041, Q-ARCH-269, Q-NPM-79).",
 							def:         "\"verify-if-available\"",
 							enum:        []string{"verify-if-available", "require", "ignore", "pass-through"},
 						},
@@ -1001,7 +1001,7 @@ func repositoryFields() []field {
 							name:        "include",
 							json:        "include",
 							kind:        kindStrings,
-							description: "The mirror's scope (remote-curation.md R-CUR-017): name patterns of R-AUTHZ-005, folded by the format's name rule; `[]` is everything the delivery rules deliver. A pass stores what the scope and the rules both admit. A format without package names (generic) answers a pattern with 422 `not_applicable`.",
+							description: "The mirror's scope (remote-curation.md R-CUR-017): name patterns of R-AUTHZ-005, folded by the format's name rule; `[]` is everything the delivery rules deliver. A pass stores what the scope and the rules both admit. A format without package names (generic) answers a pattern with 422 with the reason `not_for_kind`.",
 							maxItems:    100,
 							item: &field{
 								kind:      kindString,
@@ -1053,7 +1053,7 @@ func repositoryFields() []field {
 					name:        "mode",
 					json:        "mode",
 					kind:        kindString,
-					description: "`pullThrough` fetches what clients ask for; `mirror` also stores, in background passes on `worker`, what the upstream offers within the patterns and bounds (R-REPO-050). A format whose upstream cannot be discovered answers `422 not_applicable`; a mirror of the format's well-known upstream without a bound `422 mirror_unbounded`, of another upstream the warning `mirror_unbounded`; an Owner without `repositories:write-config` `422 admin_only` (Q-REPO-142).",
+					description: "`pullThrough` fetches what clients ask for; `mirror` also stores, in background passes on `worker`, what the upstream offers within the patterns and bounds (R-REPO-050). A format whose upstream cannot be discovered answers 422 with the reason `not_for_kind`; a mirror of the format's well-known upstream without a bound `422 mirror_unbounded`, of another upstream the warning `mirror_unbounded`; an Owner without `repositories:write-config` `422 admin_only` (Q-REPO-142).",
 					def:         "\"pullThrough\"",
 					enum:        []string{"pullThrough", "mirror"},
 				},
@@ -1091,7 +1091,7 @@ func repositoryFields() []field {
 					name:        "private_addresses",
 					json:        "privateAddresses",
 					kind:        kindBool,
-					description: "Whether a remote of a format without package names (generic) may connect to the private ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fc00::/7`, their IPv4-mapped and NAT64 forms), checked on every connection; `allow_cidrs` does not lift it, and a refused address is 502 `egress_denied` (R-GENERIC-033). Such a format stores `false` by default. Only a holder of `repositories:write-config` sets `true`; a project's Owner keeps a stored `true` only while `url` and `extraHosts` stay, otherwise 422 `outbound_path_restricted`. `null` for every other format, whose remote reaches them as R-REPO-038 says; a value there is 422 `not_applicable`.",
+					description: "Whether a remote of a format without package names (generic) may connect to the private ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fc00::/7`, their IPv4-mapped and NAT64 forms), checked on every connection; `allow_cidrs` does not lift it, and a refused address is 502 `egress_denied` (R-GENERIC-033). Such a format stores `false` by default. Only a holder of `repositories:write-config` sets `true`; a project's Owner keeps a stored `true` only while `url` and `extraHosts` stay, otherwise 422 `outbound_path_restricted`. `null` for every other format, whose remote reaches them as R-REPO-038 says; a value there is 422 with the reason `not_for_kind`.",
 				},
 				{
 					name: "read_timeout_ms",
@@ -1112,7 +1112,7 @@ func repositoryFields() []field {
 					name:        "sources",
 					json:        "sources",
 					kind:        kindObject,
-					description: "The remote's access to the sources its upstream's documents name on other hosts (Terraform's module locations, formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107). Every member is returned for a format whose catalog entry fetches such sources (Terraform); `null` for every other format, where a value is 422 `not_applicable`. Each credential is a secret field given as `{\"value\": …}`, sealed at once and read back as `{\"set\": true}`; a `secretRef` is refused (422 `secret`). Without a member a source is fetched anonymous; an SSH host without a pinned key is not fetched. `{\"set\": true}` keeps the SSH key only while `knownHosts` names no new host, and the S3 key only while no extra host with `sendCredentials` is added (422 `secret_value_required`, Q-REPO-503).",
+					description: "The remote's access to the sources its upstream's documents name on other hosts (Terraform's module locations, formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107). Every member is returned for a format whose catalog entry fetches such sources (Terraform); `null` for every other format, where a value is 422 with the reason `not_for_kind`. Each credential is a secret field given as `{\"value\": …}`, sealed at once and read back as `{\"set\": true}`; a `secretRef` is refused (422 `secret`). Without a member a source is fetched anonymous; an SSH host without a pinned key is not fetched. `{\"set\": true}` keeps the SSH key only while `knownHosts` names no new host, and the S3 key only while no extra host with `sendCredentials` is added (422 `secret_value_required`, Q-REPO-503).",
 					fields: []field{
 						{
 							name: "gcs",
@@ -1229,7 +1229,7 @@ func repositoryFields() []field {
 			json:        "rpm",
 			kind:        kindObject,
 			block:       blockFormat,
-			description: "The settings of the RPM format, the `rpm` member of a repository document (R-REPO-004, formats/rpm.md R-RPM-002, R-RPM-017, R-RPM-019). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. A setting that does not apply to the class of the repository answers 422 `not_applicable`. An omitted setting takes its default.",
+			description: "The settings of the RPM format, the `rpm` member of a repository document (R-REPO-004, formats/rpm.md R-RPM-002, R-RPM-017, R-RPM-019). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. A setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. An omitted setting takes its default.",
 			fields: []field{
 				{
 					name:        "depth",
@@ -1267,7 +1267,7 @@ func repositoryFields() []field {
 			name:        "signatures",
 			json:        "signatures",
 			kind:        kindObject,
-			description: "The member `signatures` of a repository document (R-SIG-040, R-SIG-061, R-REPO-004). `fetch`, on a remote repository, lets the background fetch ask the upstream for the signatures of what the remote stored (R-SIG-026): `false` for an upstream whose rate limits are tight (Docker Hub without an account). On a local or a virtual repository it answers `422 not_applicable` at `/signatures/fetch`. An absent member, or one without `fetch`, is the default (on). `onlyVerified` switches the repository's gate on (stage 3 of the signatures): only artifacts with a signature of their publisher or build that a trust anchor of the repository accepts are served from it, every other download answers `403 signature_not_verified` (or `503 signature_check_pending` while the signatures are checked). `anchors`, empty for any anchor of the repository's scope (the shipped public ones included), names the anchors it accepts as `<scope>/<key>`, the scope one of `shipped`, `configuration`, `installation` and `project` (the repository's own project); at most 32, none twice, each an anchor of the scope at the write (`422 invalid_value` at its index); a reference to an anchor removed later stays and matches nothing. `anchors` while `onlyVerified` is false is stored and does nothing. On a Debian repository both answer `422 not_applicable`: no package carries its publisher's signature. Every writer of the settings may narrow the gate; switching it off, accepting any anchor instead of a list, or adding a reference needs `repositories:write-config` or `vulnerabilities:triage` (`403 signature_weakening_refused` for a project Owner). It belongs in the closed section **Signatures** of a repository's settings, never in the form that creates one.",
+			description: "The member `signatures` of a repository document (R-SIG-040, R-SIG-061, R-REPO-004). `fetch`, on a remote repository, lets the background fetch ask the upstream for the signatures of what the remote stored (R-SIG-026): `false` for an upstream whose rate limits are tight (Docker Hub without an account). On a local or a virtual repository it answers 422 with the reason `not_for_kind` at `/signatures/fetch`. An absent member, or one without `fetch`, is the default (on). `onlyVerified` switches the repository's gate on (stage 3 of the signatures): only artifacts with a signature of their publisher or build that a trust anchor of the repository accepts are served from it, every other download answers `403 signature_not_verified` (or `503 signature_check_pending` while the signatures are checked). `anchors`, empty for any anchor of the repository's scope (the shipped public ones included), names the anchors it accepts as `<scope>/<key>`, the scope one of `shipped`, `configuration`, `installation` and `project` (the repository's own project); at most 32, none twice, each an anchor of the scope at the write (`422 invalid_value` at its index); a reference to an anchor removed later stays and matches nothing. `anchors` while `onlyVerified` is false is stored and does nothing. On a Debian repository both answer 422 with the reason `not_for_kind`: no package carries its publisher's signature. Every writer of the settings may narrow the gate; switching it off, accepting any anchor instead of a list, or adding a reference needs `repositories:write-config` or `vulnerabilities:triage` (`403 signature_weakening_refused` for a project Owner). It belongs in the closed section **Signatures** of a repository's settings, never in the form that creates one.",
 			fields: []field{
 				{
 					name:     "anchors",
@@ -1298,7 +1298,7 @@ func repositoryFields() []field {
 			name:        "storage",
 			json:        "storage",
 			kind:        kindObject,
-			description: "The member `storage` of a repository document (storage.md R-STOR-014, Q-STOR-283), a closed object: any other member answers `422 invalid_value` at its pointer. `downloadLinks: false` keeps every download of the repository away from a signed link of the object store, whatever the installation's switch says, also while it is off; it is taken on a format with a route whose clients all check a digest (the `formats` of `GET /api/v1/download-links/switch`) and answered `422 not_applicable` on any other. `false` records `repository.narrowed`. An absent member is the default.",
+			description: "The member `storage` of a repository document (storage.md R-STOR-014, Q-STOR-283), a closed object: any other member answers `422 invalid_value` at its pointer. `downloadLinks: false` keeps every download of the repository away from a signed link of the object store, whatever the installation's switch says, also while it is off; it is taken on a format with a route whose clients all check a digest (the `formats` of `GET /api/v1/download-links/switch`) and answered 422 with the reason `not_for_kind` on any other. `false` records `repository.narrowed`. An absent member is the default.",
 			fields: []field{
 				{
 					name: "download_links",
@@ -1317,7 +1317,7 @@ func repositoryFields() []field {
 					name:        "quota",
 					json:        "quota",
 					kind:        kindInt,
-					description: "The repository's storage quota in bytes, at least 1 MiB (R-STOR-029): an upload that would take the repository's gross size above it is refused with `507 quota_exceeded`. Taken on a local repository; `422 not_applicable` on a remote or a virtual one. Absent is none; the project's quota bounds the repository as well.",
+					description: "The repository's storage quota in bytes, at least 1 MiB (R-STOR-029): an upload that would take the repository's gross size above it is refused with `507 quota_exceeded`. Taken on a local repository; 422 with the reason `not_for_kind` on a remote or a virtual one. Absent is none; the project's quota bounds the repository as well.",
 					min:         bound(1048576),
 				},
 			},
@@ -1326,7 +1326,7 @@ func repositoryFields() []field {
 			name:        "unlisted",
 			json:        "unlisted",
 			kind:        kindBool,
-			description: "A repository of a format whose clients read no listing (`unlistable` of `GET /api/v1/formats`, the generic format) lists nothing to whoever reads it only by its level `internal` or `public`: such a reader fetches a file by its exact path, and every listing, item description, statistic and search answers the `404` of a missing path (R-GENERIC-018). Members and holders of a grant see everything. The path is the secret: a guessable path is found, and a file is withdrawn only by deleting or moving it. On a `private` repository it changes nothing until the level opens. Absent is `false`; `true` on another format answers `422 not_applicable`.",
+			description: "A repository of a format whose clients read no listing (`unlistable` of `GET /api/v1/formats`, the generic format) lists nothing to whoever reads it only by its level `internal` or `public`: such a reader fetches a file by its exact path, and every listing, item description, statistic and search answers the `404` of a missing path (R-GENERIC-018). Members and holders of a grant see everything. The path is the secret: a guessable path is found, and a file is withdrawn only by deleting or moving it. On a `private` repository it changes nothing until the level opens. Absent is `false`; `true` on another format answers 422 with the reason `not_for_kind`.",
 		},
 		{
 			name:        "virtual",
@@ -1443,7 +1443,7 @@ func repositoryFields() []field {
 			name:        "vulnerabilities",
 			json:        "vulnerabilities",
 			kind:        kindObject,
-			description: "The `vulnerabilities` member of a repository document (R-VULN-002): local and remote repositories of a format with the vulnerability adapter (npm, NuGet). Virtual repositories and other formats answer `422 not_applicable` at `/vulnerabilities`. A member that sets some fields takes the defaults of the others. A change of `enabled` or `matchPublicAdvisories` enqueues a `vuln-rescan` of the repository in the same transaction; `blockMalicious` and `onMissingData` act without a job.",
+			description: "The `vulnerabilities` member of a repository document (R-VULN-002): local and remote repositories of a format with the vulnerability adapter (npm, NuGet). Virtual repositories and other formats answer 422 with the reason `not_for_kind` at `/vulnerabilities`. A member that sets some fields takes the defaults of the others. A change of `enabled` or `matchPublicAdvisories` enqueues a `vuln-rescan` of the repository in the same transaction; `blockMalicious` and `onMissingData` act without a job.",
 			fields: []field{
 				{
 					name:        "block_malicious",

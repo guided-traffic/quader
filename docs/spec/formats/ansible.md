@@ -125,7 +125,7 @@ Format registration (R-REPO-003):
 | Priority members, pin rules, namespace claims | yes (R-ANS-022); checksum files beside a file no |
 | `packageOwnership` default of a local repository | `enforce` |
 | Package document | `collections/<ns>/<name>/collection.json`: a remote answers the shadowing check by asking for it (R-REPO-048) |
-| `ChecksumAlwaysVerified` | `true` (R-ANS-018: the archive digest is part of the protocol); the policies `ignore` and `pass-through` are refused with 422 `not_applicable` |
+| `ChecksumAlwaysVerified` | `true` (R-ANS-018: the archive digest is part of the protocol); the policies `ignore` and `pass-through` are refused with a 422 and the reason `not_for_kind` |
 | `PassThrough` | `true` ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044, Q-REPO-595): a collection's archive is answered from the remote engine's answer and never read back from the store, so a remote may pass it through; kit check 32 |
 | Data port | `internal/formatdata/ansible` (R-ANS-011) |
 | Settings | the member `ansible` of the repository document (R-ANS-019 for a remote of a hub); no setting for local and virtual repositories |

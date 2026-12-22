@@ -156,7 +156,7 @@ A move ([move.go](../../internal/project/move.go)) takes both projects' row lock
 refused with 409 `repository_in_use`, the member `references` listing each object by kind and name, while anything of the source
 project names the repository: a virtual repository's member list, pin rule or deployment target, a key selector of a project policy, an
 inline grant of a project CI mapping that names its key; a virtual repository moves only without members and deployment target. A
-shared ownership domain, which R-REPO-060 counts as well, cannot be set yet (`ownershipDomain` is 422 `not_applicable`). A
+shared ownership domain, which R-REPO-060 counts as well, cannot be set yet (`ownershipDomain` is 422 with the reason `not_for_kind`). A
 target that holds the key, also by a repository being deleted, is 409 `already_exists`. The references are read under the row locks
 the writers of those objects take as well: a policy write binds its key selectors in its own transaction, the project's row and then
 the repository's FOR SHARE (`bindKeySelectors` in [store.go](../../internal/authz/store.go)), and a virtual repository's write its

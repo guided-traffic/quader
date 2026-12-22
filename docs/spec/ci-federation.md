@@ -1466,7 +1466,7 @@ branch in `ref`. `ref_protected` describes the source branch, so R-CI-011 govern
   ([id-token-merge-request-fork-in-parent.json](../../test/oidcstub/testdata/id-token-merge-request-fork-in-parent.json))
   is refused with `fork_pipeline_refused`, also under a mapping that pins the parent and would publish.
 - A GitLab token without `job_project_id` fails `required_claim_missing`; an issuer whose required claims leave it out is
-  refused at the save (`422 invalid_claims`).
+  refused at the save (422 with the reason `must_include`).
 - A GitHub or Forgejo token with `event_name: pull_request_target` is refused with `fork_pipeline_refused`.
 - A mapping body that names `options.crossProjectSource` is refused as an unknown member (400).
 
@@ -2119,7 +2119,7 @@ Every read of a mapping carries the derived `unconfirmedProtection` (R-CI-032): 
 stored and never written; a client may send it back unchanged.
 
 A mapping carries `labels` (R-CI-038): the picker's display texts of values its condition compares, such as
-`{"812734": "acme/app"}`, at most 16, each key and text 1 to 256 characters (`422 invalid_labels`). They are never evaluated; a
+`{"812734": "acme/app"}`, at most 16, each key and text 1 to 256 characters (`422 out_of_range`). They are never evaluated; a
 change of labels alone ends no issued grant (it is a widening, as a description is).
 
 Mapping record sketch:
@@ -2894,7 +2894,7 @@ Priority: **P1** · Covers: CIOIDC-024, UI-049
 
 `GET /api/v1/ci/issuers/{issuer}/snippets/{kind}?mapping=<name>&format=npm|nuget|terraform`
 (`kind` = `gitlab-ci`, `github-actions` or `bitbucket-pipelines`, each only for an issuer of its kind, the profile's snippet; any
-other answers 422 `kind_not_available`, and a recipe's job side is a page of the manual) returns a ready-to-paste snippet as
+other answers 422 with the reason `not_for_kind`, and a recipe's job side is a page of the manual) returns a ready-to-paste snippet as
 `text/plain`:
 
 - the `id_tokens:` block (or the GitHub permission and exchange step) with the issuer's first

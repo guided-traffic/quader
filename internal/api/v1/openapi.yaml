@@ -607,7 +607,7 @@ paths:
         that switches the mode on in an incident. Every replica stops contacting upstreams within `cluster.epoch_poll_interval` plus
         1 s, also while Valkey is stopped. `enabled: false` while `proxy.global_offline` is on in the configuration answers
         `409 offline_by_configuration`: the configuration's key cannot be lifted at run time. A reason longer than 500 characters
-        answers `422 too_long`. A change writes `proxy.global_offline_changed`; switching on carries the journal entry, so a restore
+        answers `422 out_of_range`. A change writes `proxy.global_offline_changed`; switching on carries the journal entry, so a restore
         to an earlier point switches the mode on again (Q-REPO-578). Setting what is stored changes nothing, writes no event and keeps
         the `ETag`. Allowed in read-only maintenance mode, because an incident does not wait for it to end.
       x-quader-maintenance: allowed
@@ -7995,7 +7995,7 @@ paths:
         JSON merge patch of `defaultLevel` (R-API-056): the level a project takes when it is created and the upper bound of the
         levels a repository takes when it is created; and of `restrictedLevels` (R-API-075): the levels only an administrator
         may choose, a whole set that replaces the stored one. The default level is never restricted: a patch whose result
-        holds it answers `422 validation_failed` with `default_level_restricted`. While the default endpoint admits no request
+        holds it answers `422 validation_failed` with the reason `restricted_default`. While the default endpoint admits no request
         without a credential, a `defaultLevel` of `public` answers `409 public_not_allowed`. The other members of the answer are
         read-only and ignored, so a body obtained by `GET` can be sent back. A session needs a recent authentication
         (`401 reauthentication_required`). Writes `settings.visibility.changed` with both settings before and after; the change
@@ -12310,8 +12310,8 @@ paths:
       description: |
         Creates an issuer with the defaults of R-CI-001 filled in. With `validate: true` (the default) it fetches the discovery
         document and the key set first and answers `422` with a `code` (`discovery_unreachable`, `issuer_mismatch`,
-        `no_usable_keys`, `algorithms_not_offered`) when the issuer would not be usable. `pin_claim_not_immutable`,
-        `public_issuer_required` and `kind_not_available` are the other 422 codes. A name or issuer URL that exists answers
+        `no_usable_keys`, `algorithms_not_offered`) when the issuer would not be usable. `pin_claim_not_immutable` and
+        `public_issuer_required` are the other 422 codes; a kind that is none of the four is `422 not_one_of`. A name or issuer URL that exists answers
         `409`. Records `ci.issuer.created` and notifies the change area `ci_mappings`.
       x-quader-recent-auth: true
       x-quader-permission:
@@ -13685,7 +13685,7 @@ paths:
       - name: kind
         in: path
         required: true
-        description: "The CI system of the snippet, offered only for an issuer of its kind: `gitlab-ci` (gitlab), `github-actions` (github), `bitbucket-pipelines` (bitbucket); another answers `422 kind_not_available` (R-CI-027)."
+        description: "The CI system of the snippet, offered only for an issuer of its kind: `gitlab-ci` (gitlab), `github-actions` (github), `bitbucket-pipelines` (bitbucket); another answers 422 with the reason `not_for_kind` (R-CI-027)."
         schema:
           type: string
           enum: [gitlab-ci, github-actions, bitbucket-pipelines]
@@ -15029,7 +15029,7 @@ paths:
       - name: kind
         in: path
         required: true
-        description: "The CI system of the snippet, offered only for an issuer of its kind: `gitlab-ci` (gitlab), `github-actions` (github), `bitbucket-pipelines` (bitbucket); another answers `422 kind_not_available` (R-CI-027)."
+        description: "The CI system of the snippet, offered only for an issuer of its kind: `gitlab-ci` (gitlab), `github-actions` (github), `bitbucket-pipelines` (bitbucket); another answers 422 with the reason `not_for_kind` (R-CI-027)."
         schema:
           type: string
           enum: [gitlab-ci, github-actions, bitbucket-pipelines]
@@ -20941,7 +20941,7 @@ paths:
       description: |
         Sets `remote.url`, `remote.extraHosts` and, for an APT archive, `deb.upstreamKeys` (R-REPO-069): each member is optional,
         an omitted one is the product's. Validated as a remote's (R-REPO-008, R-REPO-024, the egress rules of R-REPO-038);
-        `upstreamKeys` of another format is `422 not_applicable`. The repository reads `overridden: true` while the result differs
+        `upstreamKeys` of another format is 422 with the reason `not_for_kind`. The repository reads `overridden: true` while the result differs
         from the product's address and `false` when it equals it. A stored account stays only while the hosts that receive it
         stay (R-REPO-033): a change of the origin of `url`, a new `extraHosts` entry with `sendCredentials: true`, or
         `forwardAuthOnRedirect` while an account is stored answers `422 secret_value_required` at `/account/password` unless the
@@ -21318,7 +21318,7 @@ paths:
         `content:bypass`. An owner reference is resolved as R-AUTHZ-019 resolves one: `422`
         with the reason `unknown`, `outside_project` or `outside_repository`, or the refusal
         `principal_not_allowed`, at `/claims/<i>/reservation/owners/<j>`. A new reservation in a repository
-        whose package ownership is `off` answers `422 not_applicable` at `/claims/<i>/reservation`; one
+        whose package ownership is `off` answers 422 with the reason `not_for_kind` at `/claims/<i>/reservation`; one
         stored before it was switched off may be kept. A reservation over
         names that already have other owners keeps them their owners and answers the warning
         `reservation_names_owned` with their count. Through a session the write needs recent
@@ -32779,8 +32779,8 @@ paths:
         selects (marks it); without `execute` its marks wait for `POST …/execute`; without `enabled` it is enabled. A one-time rule without
         `runAt` runs at once. A rule on a remote repository answers the warning `remote_cache`. A virtual repository and a system repository of
         the project `upstream` answer `422 not_applicable`; a key the repository has already `409 already_exists`; a schedule that is no
-        expression of R-STOR-025 `422 invalid_schedule`, one that runs more often than `cleanup.min_schedule_interval`
-        `422 too_frequent`; a condition the format does not offer `422 not_applicable`. Writes `cleanup.rule.created`. Needs
+        expression of R-STOR-025 422 with the reason `cron`, one that runs more often than `cleanup.min_schedule_interval`
+        the reason `too_frequent`; a condition the format does not offer the reason `not_for_kind`. Writes `cleanup.rule.created`. Needs
         `manage` and `delete` on the repository, or the system role `admin`.
       x-quader-permission:
         authenticated: true
@@ -39060,7 +39060,7 @@ components:
         publicIssuer: {type: boolean, default: true}
         pinClaims: {type: array, items: {type: string, maxLength: 256}, description: "Omitted: the immutable ID claims of the kind."}
         singleUseSubjectTokens: {type: boolean, description: "Omitted: the profile's (`false` for `gitlab`, `bitbucket` and a token without `jti`, `true` for `github`)."}
-        maxTtlSeconds: {type: [integer, "null"], format: int64, minimum: 1, description: "Between `ci.token.min_ttl` (30 s by default) and `ci.token.max_ttl`; below the floor answers `422 invalid_max_ttl` (R-CI-016, Q-CI-47)."}
+        maxTtlSeconds: {type: [integer, "null"], format: int64, minimum: 1, description: "Between `ci.token.min_ttl` (30 s by default) and `ci.token.max_ttl`; outside the bounds answers `422 out_of_range` (R-CI-016, Q-CI-47)."}
         caBundleRef: {type: [string, "null"], description: "A reference to a PEM bundle (file or environment variable), never key material.", maxLength: 1024}
         useOutboundProxy: {type: boolean, default: false}
         availableToProjects: {type: boolean, default: false, description: "`true`: offered to the Owners of every project, whose mappings on it then contribute. `false`: a project-tier write answers `422 issuer_not_available`; switching it off suspends the issuer's project mappings and ends the tokens they gave (R-CI-035)."}
@@ -39112,7 +39112,7 @@ components:
         publicIssuer: {type: boolean, default: true}
         pinClaims: {type: array, items: {type: string}, description: "Omitted: the immutable ID claims of the kind."}
         singleUseSubjectTokens: {type: boolean}
-        maxTtlSeconds: {type: [integer, "null"], format: int64, minimum: 1, description: "Between `ci.token.min_ttl` (30 s by default) and `ci.token.max_ttl`; below the floor answers `422 invalid_max_ttl` (R-CI-016, Q-CI-47)."}
+        maxTtlSeconds: {type: [integer, "null"], format: int64, minimum: 1, description: "Between `ci.token.min_ttl` (30 s by default) and `ci.token.max_ttl`; outside the bounds answers `422 out_of_range` (R-CI-016, Q-CI-47)."}
         caBundleRef: {type: [string, "null"], description: "A reference to a PEM bundle (file or environment variable), never key material."}
         useOutboundProxy: {type: boolean, default: false}
         availableToProjects: {type: boolean, default: false, description: "`true`: offered to the Owners of every project, whose mappings on it then contribute. `false`: a project-tier write answers `422 issuer_not_available`; switching it off suspends the issuer's project mappings and ends the tokens they gave (R-CI-035)."}
@@ -39293,7 +39293,7 @@ components:
           type: object
           additionalProperties: {type: string, minLength: 1, maxLength: 256}
           maxProperties: 16
-          description: "The picker's display texts of the values the condition compares, such as a repository's ID and its path (R-CI-038, Q-CI-84): shown beside the ID, never evaluated. At most 16, each key and text 1 to 256 characters (`422 invalid_labels`)."
+          description: "The picker's display texts of the values the condition compares, such as a repository's ID and its path (R-CI-038, Q-CI-84): shown beside the ID, never evaluated. At most 16, each key and text 1 to 256 characters (`422 out_of_range`)."
         tier: {type: string, readOnly: true, maxLength: 64}
         project: {type: string, readOnly: true, maxLength: 32}
         delegation: {type: string, readOnly: true, maxLength: 36}
@@ -42704,7 +42704,7 @@ components:
           description: |
             Whether a remote of the format fetches sources its upstream's documents name on other hosts and has `remote.sources`, the
             access to them (formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107): an SSH key with the host keys it pins, an S3 access
-            key, a Google service account's key. `true` for Terraform; every other format answers `422 not_applicable` at
+            key, a Google service account's key. `true` for Terraform; every other format answers 422 with the reason `not_for_kind` at
             `/remote/sources`.
         pathPatterns:
           type: boolean
@@ -42749,14 +42749,14 @@ components:
           type: boolean
           description: |
             Whether a remote repository of this format can run in mode `mirror` (R-REPO-050): its remote adapter can discover the
-            packages of its upstream. `false` for a format that cannot; `mode: mirror` on it answers `422 not_applicable`.
+            packages of its upstream. `false` for a format that cannot; `mode: mirror` on it answers 422 with the reason `not_for_kind`.
         # <<< M6b mirror
         passThrough:
           type: boolean
           description: |
             Whether a remote repository of this format can pass artifacts through without storing them (`remote.cache.storeArtifacts`
             `false`, R-REPO-044), the format's choice (Q-REPO-595). `false` for a format whose routes need a stored copy of every
-            artifact and for one without the class remote; the setting on it answers `422 not_applicable`, and a settings page does not
+            artifact and for one without the class remote; the setting on it answers 422 with the reason `not_for_kind`, and a settings page does not
             offer it.
         wiki:
           type: boolean
@@ -42840,7 +42840,7 @@ components:
             The JSON Schema 2020-12 of the format's settings member of a repository document (the member named
             after the format, R-REPO-004), which the create form renders and the service validates a document
             against (R-ARCH-008). Its properties may carry `x-quader-classes`, the classes the setting applies to;
-            a setting of another class answers `not_applicable`. A property with an `enum` carries `x-quader-enum-titles`,
+            a setting of another class answers 422 with the reason `not_for_kind`. A property with an `enum` carries `x-quader-enum-titles`,
             the label the form shows for each value (R-UI-088). A `title` and a `description` are the texts the form shows,
             in plain words; the member schemas of this document (`NpmSettings`, …) describe each setting for the API
             reader. `null` for a format without settings.
@@ -43583,7 +43583,7 @@ components:
           type: array
           description: |
             The whole set of restricted levels; it replaces the stored set. A level named twice counts once. A set that holds the
-            default level answers `422 validation_failed` with `default_level_restricted` (Q-AUTHZ-284).
+            default level answers `422 validation_failed` with the reason `restricted_default` (Q-AUTHZ-284).
           maxItems: 3
           items:
             $ref: "#/components/schemas/VisibilityLevel"
@@ -43753,14 +43753,14 @@ components:
         includePatterns:
           type: array
           maxItems: 100
-          description: Local and virtual repositories (R-REPO-005); a remote has none and answers `422 not_applicable` (R-CUR-002).
+          description: Local and virtual repositories (R-REPO-005); a remote has none and answers 422 with the reason `not_for_kind` (R-CUR-002).
           items:
             type: string
             maxLength: 1024
         excludePatterns:
           type: array
           maxItems: 100
-          description: Local and virtual repositories (R-REPO-005); a remote has none and answers `422 not_applicable` (R-CUR-002).
+          description: Local and virtual repositories (R-REPO-005); a remote has none and answers 422 with the reason `not_for_kind` (R-CUR-002).
           items:
             type: string
             maxLength: 1024
@@ -43781,7 +43781,7 @@ components:
             and every listing, item description, statistic and search answers the `404` of a missing path (R-GENERIC-018). Members and
             holders of a grant see everything. The path is the secret: a guessable path is found, and a file is withdrawn only by
             deleting or moving it. On a `private` repository it changes nothing until the level opens. Absent is `false`; `true` on
-            another format answers `422 not_applicable`.
+            another format answers 422 with the reason `not_for_kind`.
         local:
           $ref: "#/components/schemas/LocalSettings"
         remote:
@@ -43866,7 +43866,7 @@ components:
       additionalProperties: false
       description: |
         The `local` section of a local repository (R-REPO-004): who may publish a name. Every member applies only to a format with
-        package names and answers `422 not_applicable` on another; `autoClaim` also needs a format with claims.
+        package names and answers 422 with the reason `not_for_kind` on another; `autoClaim` also needs a format with claims.
       properties:
         packageOwnership:
           type: string
@@ -43877,7 +43877,7 @@ components:
         ownershipDomain:
           type: string
           maxLength: 64
-          description: A shared ownership domain (R-AUTHZ-020); answers `422 not_applicable` until that is built (Q-AUTHZ-155).
+          description: A shared ownership domain (R-AUTHZ-020); answers 422 with the reason `not_for_kind` until that is built (Q-AUTHZ-155).
         autoClaim:
           type: boolean
           description: A first publish of a name no claim of the repository covers claims the name for it (R-REPO-023).
@@ -43888,7 +43888,7 @@ components:
         The settings of the npm format, the `npm` member of a repository document (R-REPO-004). The document
         of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NpmSettingsSchemaEqualsTheOpenAPIMember`
         fails on any difference between the two. A setting that does not apply to the class of the repository
-        answers 422 `not_applicable`. An omitted setting takes its default.
+        answers 422 with the reason `not_for_kind`. An omitted setting takes its default.
       properties:
         latestGuard:
           type: boolean
@@ -43968,7 +43968,7 @@ components:
         The settings of the NuGet format, the `nuget` member of a repository document (R-REPO-004). The document
         of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NugetSettingsSchemaEqualsTheOpenAPIMember`
         fails on any difference between the two. A setting that does not apply to the class of the repository
-        answers 422 `not_applicable`. An omitted setting takes its default.
+        answers 422 with the reason `not_for_kind`. An omitted setting takes its default.
       properties:
         deleteMode:
           type: string
@@ -44010,7 +44010,7 @@ components:
         The settings of the OCI format, the `oci` member of a repository document (R-REPO-004, R-OCI-026). The document of the
         format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_OciSettingsSchemaEqualsTheOpenAPIMember`
         fails on any difference between the two. A local repository has `untaggedManifestRetentionDays` alone, a virtual one no
-        setting of the format: a setting that does not apply to the class of the repository answers 422 `not_applicable`. An omitted
+        setting of the format: a setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. An omitted
         setting takes its default.
       properties:
         mirror:
@@ -47387,14 +47387,14 @@ components:
             connection; `allow_cidrs` does not lift it, and a refused address is 502 `egress_denied` (R-GENERIC-033). Such a format
             stores `false` by default. Only a holder of `repositories:write-config` sets `true`; a project's Owner keeps a stored
             `true` only while `url` and `extraHosts` stay, otherwise 422 `outbound_path_restricted`. `null` for every other format,
-            whose remote reaches them as R-REPO-038 says; a value there is 422 `not_applicable`.
+            whose remote reaches them as R-REPO-038 says; a value there is 422 with the reason `not_for_kind`.
         sources:
           type: [object, "null"]
           additionalProperties: false
           description: |
             The remote's access to the sources its upstream's documents name on other hosts (Terraform's module locations,
             formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107). Every member is returned for a format whose catalog entry fetches
-            such sources (Terraform); `null` for every other format, where a value is 422 `not_applicable`. Each
+            such sources (Terraform); `null` for every other format, where a value is 422 with the reason `not_for_kind`. Each
             credential is a secret field given as `{"value": …}`, sealed at once and read back as `{"set": true}`; a `secretRef` is
             refused (422 `secret`). Without a member a source is fetched anonymous; an SSH host without a pinned key is not
             fetched. `{"set": true}` keeps the SSH key only while `knownHosts` names no new host, and the S3 key only while no extra host
@@ -47463,7 +47463,7 @@ components:
                 `false` is pass-through (R-REPO-044): an artifact is streamed to the client that asks for it and stored nowhere, each
                 request is its own upstream request, metadata is cached as usual, and nothing is downloaded ahead (`downloadOnProbe`, the
                 examination, a download ahead, a sync and the background fetch of signatures do nothing on it, Q-REPO-616).
-                `422 not_applicable` for a format whose `passThrough` is false, for `mode: mirror`, and beside `malware.onlyChecked`,
+                422 with the reason `not_for_kind` for a format whose `passThrough` is false, for `mode: mirror`, and beside `malware.onlyChecked`,
                 `signatures.onlyVerified` or, for images, `vulnerabilities.onMissingData` `block` (Q-REPO-595, Q-REPO-617).
             metadataTtlSeconds:
               type: integer
@@ -47505,7 +47505,7 @@ components:
               enum: [verify-if-available, require, ignore, pass-through]
               default: verify-if-available
               description: >-
-                `require` is refused with `not_applicable` for a format whose upstream announces no digest (NuGet), and `ignore` and
+                `require` is refused with the reason `not_for_kind` for a format whose upstream announces no digest (NuGet), and `ignore` and
                 `pass-through` for a format that always verifies the digest its metadata announces (npm) (R-REPO-041, Q-ARCH-269, Q-NPM-79).
             blockUnexpectedContentTypes:
               type: boolean
@@ -47560,7 +47560,7 @@ components:
           description: |
             `pullThrough` fetches what clients ask for; `mirror` also stores, in background passes on `worker`, what the
             upstream offers within the patterns and bounds (R-REPO-050). A format whose upstream cannot be discovered answers
-            `422 not_applicable`; a mirror of the format's well-known upstream without a bound `422 mirror_unbounded`, of
+            422 with the reason `not_for_kind`; a mirror of the format's well-known upstream without a bound `422 mirror_unbounded`, of
             another upstream the warning `mirror_unbounded`; an Owner without `repositories:write-config` `422 admin_only` (Q-REPO-142).
         mirror:
           $ref: "#/components/schemas/MirrorSettings"
@@ -48176,7 +48176,7 @@ components:
             The format's member of the repository document the section is for, as `RepositorySettings` names it (Q-API-601): apk's
             `upstreamKeys`, which the stage `signature` verifies the probe's index with. It is validated like that member at a create,
             its errors pointing below `/settings`, and a preset's URL brings the preset's member. A format without a member answers
-            `422 not_applicable` at `/settings`.
+            422 with the reason `not_for_kind` at `/settings`.
     UpstreamTestOptions:
       type: object
       additionalProperties: false
@@ -50070,7 +50070,7 @@ components:
       additionalProperties: false
       description: |
         The `vulnerabilities` member of a repository document (R-VULN-002): local and remote repositories of a format with the
-        vulnerability adapter (npm, NuGet). Virtual repositories and other formats answer `422 not_applicable` at
+        vulnerability adapter (npm, NuGet). Virtual repositories and other formats answer 422 with the reason `not_for_kind` at
         `/vulnerabilities`. A member that sets some fields takes the defaults of the others. A change of `enabled` or
         `matchPublicAdvisories` enqueues a `vuln-rescan` of the repository in the same transaction; `blockMalicious` and
         `onMissingData` act without a job.
@@ -51375,7 +51375,7 @@ components:
         The member `storage` of a repository document (storage.md R-STOR-014, Q-STOR-283), a closed object: any other member answers
         `422 invalid_value` at its pointer. `downloadLinks: false` keeps every download of the repository away from a signed link of the
         object store, whatever the installation's switch says, also while it is off; it is taken on a format with a route whose clients
-        all check a digest (the `formats` of `GET /api/v1/download-links/switch`) and answered `422 not_applicable` on any other. `false` records
+        all check a digest (the `formats` of `GET /api/v1/download-links/switch`) and answered 422 with the reason `not_for_kind` on any other. `false` records
         `repository.narrowed`. An absent member is the default.
       properties:
         maxUploadSize:
@@ -51389,7 +51389,7 @@ components:
           minimum: 1048576
           description: |
             The repository's storage quota in bytes, at least 1 MiB (R-STOR-029): an upload that would take the repository's gross size
-            above it is refused with `507 quota_exceeded`. Taken on a local repository; `422 not_applicable` on a remote or a virtual one.
+            above it is refused with `507 quota_exceeded`. Taken on a local repository; 422 with the reason `not_for_kind` on a remote or a virtual one.
             Absent is none; the project's quota bounds the repository as well.
         downloadLinks:
           type: boolean
@@ -51402,7 +51402,7 @@ components:
       description: |
         The member `signatures` of a repository document (R-SIG-040, R-SIG-061, R-REPO-004). `fetch`, on a remote repository, lets the
         background fetch ask the upstream for the signatures of what the remote stored (R-SIG-026): `false` for an upstream whose rate
-        limits are tight (Docker Hub without an account). On a local or a virtual repository it answers `422 not_applicable` at
+        limits are tight (Docker Hub without an account). On a local or a virtual repository it answers 422 with the reason `not_for_kind` at
         `/signatures/fetch`. An absent member, or one without `fetch`, is the default (on).
 
         `onlyVerified` switches the repository's gate on (stage 3 of the signatures): only artifacts with a signature of their publisher or
@@ -51411,7 +51411,7 @@ components:
         shipped public ones included), names the anchors it accepts as `<scope>/<key>`, the scope one of `shipped`, `configuration`,
         `installation` and `project` (the repository's own project); at most 32, none twice, each an anchor of the scope at the write
         (`422 invalid_value` at its index); a reference to an anchor removed later stays and matches nothing. `anchors` while `onlyVerified`
-        is false is stored and does nothing. On a Debian repository both answer `422 not_applicable`: no package carries its publisher's
+        is false is stored and does nothing. On a Debian repository both answer 422 with the reason `not_for_kind`: no package carries its publisher's
         signature. Every writer of the settings may narrow the gate; switching it off, accepting any anchor instead of a list, or adding a
         reference needs `repositories:write-config` or `vulnerabilities:triage` (`403 signature_weakening_refused` for a project Owner).
         It belongs in the closed section **Signatures** of a repository's settings, never in the form that creates one.
@@ -53994,7 +53994,7 @@ components:
           description: |
             The mirror's scope (remote-curation.md R-CUR-017): name patterns of R-AUTHZ-005, folded by the format's name rule; `[]` is
             everything the delivery rules deliver. A pass stores what the scope and the rules both admit. A format without package names
-            (generic) answers a pattern with 422 `not_applicable`.
+            (generic) answers a pattern with 422 with the reason `not_for_kind`.
     DeliverySettings:
       type: object
       additionalProperties: false
@@ -54012,7 +54012,7 @@ components:
           type: boolean
           description: |
             A new request entry starts a download for examination (R-CUR-015). The format's default: `true`, and `false` for a format
-            without package names (generic), which has no request to examine and answers `true` with 422 `not_applicable`.
+            without package names (generic), which has no request to examine and answers `true` with 422 with the reason `not_for_kind`.
         examinedRetentionDays:
           type: integer
           minimum: 1
@@ -54020,7 +54020,7 @@ components:
           default: 30
           description: |
             What was fetched for examination and is still not delivered is removed after these days (R-CUR-016). A format without
-            package names (generic) answers another value with 422 `not_applicable`.
+            package names (generic) answers another value with 422 with the reason `not_for_kind`.
     SyncSettings:
       type: object
       additionalProperties: false
@@ -54105,7 +54105,7 @@ components:
         takes an optional range of versions (R-CUR-026): `fromVersion` (included), `toVersion` (included unless `toInclusive` is false,
         then below it), or both, in the format's own order; a write without them removes the range. A bound the format does not rank (a
         tag such as `latest`) answers `422 invalid_version` at its pointer, a range that holds no version `422 validation_failed` at
-        `/toVersion` with the field code `out_of_range`, a range on another rule `422 validation_failed` with `not_applicable`.
+        `/toVersion` with the field code `out_of_range`, a range on another rule `422 validation_failed` with the reason `not_for_kind`.
       additionalProperties: false
       required: [kind, effect]
       properties:
@@ -55264,7 +55264,7 @@ components:
         The settings of the Ansible Galaxy format, the `ansible` member of a repository document (R-REPO-004, R-ANS-019). The document
         of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_AnsibleSettingsSchemaEqualsTheOpenAPIMember`
         fails on any difference between the two. Every setting is for remote repositories; local and virtual repositories have no
-        settings of the format, and a setting that does not apply to the class of the repository answers 422 `not_applicable`. An
+        settings of the format, and a setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. An
         omitted setting takes its default.
       properties:
         authUrl:
@@ -55396,7 +55396,7 @@ components:
         The settings of the RPM format, the `rpm` member of a repository document (R-REPO-004, formats/rpm.md R-RPM-002, R-RPM-017,
         R-RPM-019). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
         `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. A setting that does
-        not apply to the class of the repository answers 422 `not_applicable`. An omitted setting takes its default.
+        not apply to the class of the repository answers 422 with the reason `not_for_kind`. An omitted setting takes its default.
       properties:
         depth:
           type: integer
@@ -55434,7 +55434,7 @@ components:
         The settings of the apk format, the `apk` member of a repository document (R-REPO-004, formats/alpine.md R-APK-016,
         R-APK-017). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
         `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Both settings are a
-        remote repository's; a setting that does not apply to the class of the repository answers 422 `not_applicable`. The
+        remote repository's; a setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. The
         repository document reads back the read-only `upstreamKeyList` beside the keys.
       properties:
         upstreamKeys:

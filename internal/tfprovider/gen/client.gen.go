@@ -1716,7 +1716,7 @@ func (e GetRepositoryDefaultsParamsClass) Valid() bool {
 // AnsibleSettings The settings of the Ansible Galaxy format, the `ansible` member of a repository document (R-REPO-004, R-ANS-019). The document
 // of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_AnsibleSettingsSchemaEqualsTheOpenAPIMember`
 // fails on any difference between the two. Every setting is for remote repositories; local and virtual repositories have no
-// settings of the format, and a setting that does not apply to the class of the repository answers 422 `not_applicable`. An
+// settings of the format, and a setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. An
 // omitted setting takes its default.
 type AnsibleSettings struct {
 	// AuthUrl Remote repositories of a Galaxy-compatible hub behind single sign-on (R-ANS-019). The https URL (http only for a loopback
@@ -1738,7 +1738,7 @@ type AnsibleSettings struct {
 // ApkSettings The settings of the apk format, the `apk` member of a repository document (R-REPO-004, formats/alpine.md R-APK-016,
 // R-APK-017). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
 // `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Both settings are a
-// remote repository's; a setting that does not apply to the class of the repository answers 422 `not_applicable`. The
+// remote repository's; a setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. The
 // repository document reads back the read-only `upstreamKeyList` beside the keys.
 type ApkSettings struct {
 	// Mirror Remote (R-APK-017, Q-APK-41). What a mirror of an apk tree keeps; present in both modes and effective in mode `mirror`.
@@ -1883,7 +1883,7 @@ type CiIssuer struct {
 	Kind         CiIssuerKind  `json:"kind"`
 	MappingCount *int          `json:"mappingCount,omitempty"`
 
-	// MaxTtlSeconds Between `ci.token.min_ttl` (30 s by default) and `ci.token.max_ttl`; below the floor answers `422 invalid_max_ttl` (R-CI-016, Q-CI-47).
+	// MaxTtlSeconds Between `ci.token.min_ttl` (30 s by default) and `ci.token.max_ttl`; outside the bounds answers `422 out_of_range` (R-CI-016, Q-CI-47).
 	MaxTtlSeconds *int64 `json:"maxTtlSeconds"`
 	Name          string `json:"name"`
 
@@ -2012,7 +2012,7 @@ type CiMappingInput struct {
 	// Issuer Required to create a project mapping; the issuer routes take it from the path.
 	Issuer *string `json:"issuer,omitempty"`
 
-	// Labels The picker's display texts of the values the condition compares, such as a repository's ID and its path (R-CI-038, Q-CI-84): shown beside the ID, never evaluated. At most 16, each key and text 1 to 256 characters (`422 invalid_labels`).
+	// Labels The picker's display texts of the values the condition compares, such as a repository's ID and its path (R-CI-038, Q-CI-84): shown beside the ID, never evaluated. At most 16, each key and text 1 to 256 characters (`422 out_of_range`).
 	Labels         *map[string]string `json:"labels,omitempty"`
 	LastExchangeAt *time.Time         `json:"lastExchangeAt,omitempty"`
 
@@ -2213,11 +2213,11 @@ type DebSettingsCompression string
 // `…/delivery-rules`.
 type DeliverySettings struct {
 	// ExamineOnRequest A new request entry starts a download for examination (R-CUR-015). The format's default: `true`, and `false` for a format
-	// without package names (generic), which has no request to examine and answers `true` with 422 `not_applicable`.
+	// without package names (generic), which has no request to examine and answers `true` with 422 with the reason `not_for_kind`.
 	ExamineOnRequest *bool `json:"examineOnRequest,omitempty"`
 
 	// ExaminedRetentionDays What was fetched for examination and is still not delivered is removed after these days (R-CUR-016). A format without
-	// package names (generic) answers another value with 422 `not_applicable`.
+	// package names (generic) answers another value with 422 with the reason `not_for_kind`.
 	ExaminedRetentionDays *int `json:"examinedRetentionDays,omitempty"`
 
 	// Mode Everything is delivered unless a rule blocks it, or nothing unless a rule allows it.
@@ -2333,7 +2333,7 @@ type FormatDescriptor struct {
 	Layout     string `json:"layout"`
 
 	// Mirror Whether a remote repository of this format can run in mode `mirror` (R-REPO-050): its remote adapter can discover the
-	// packages of its upstream. `false` for a format that cannot; `mode: mirror` on it answers `422 not_applicable`.
+	// packages of its upstream. `false` for a format that cannot; `mode: mirror` on it answers 422 with the reason `not_for_kind`.
 	Mirror bool   `json:"mirror"`
 	Name   string `json:"name"`
 
@@ -2349,7 +2349,7 @@ type FormatDescriptor struct {
 
 	// PassThrough Whether a remote repository of this format can pass artifacts through without storing them (`remote.cache.storeArtifacts`
 	// `false`, R-REPO-044), the format's choice (Q-REPO-595). `false` for a format whose routes need a stored copy of every
-	// artifact and for one without the class remote; the setting on it answers `422 not_applicable`, and a settings page does not
+	// artifact and for one without the class remote; the setting on it answers 422 with the reason `not_for_kind`, and a settings page does not
 	// offer it.
 	PassThrough bool `json:"passThrough"`
 
@@ -2388,7 +2388,7 @@ type FormatDescriptor struct {
 	// SettingsSchema The JSON Schema 2020-12 of the format's settings member of a repository document (the member named
 	// after the format, R-REPO-004), which the create form renders and the service validates a document
 	// against (R-ARCH-008). Its properties may carry `x-quader-classes`, the classes the setting applies to;
-	// a setting of another class answers `not_applicable`. A property with an `enum` carries `x-quader-enum-titles`,
+	// a setting of another class answers 422 with the reason `not_for_kind`. A property with an `enum` carries `x-quader-enum-titles`,
 	// the label the form shows for each value (R-UI-088). A `title` and a `description` are the texts the form shows,
 	// in plain words; the member schemas of this document (`NpmSettings`, …) describe each setting for the API
 	// reader. `null` for a format without settings.
@@ -2407,7 +2407,7 @@ type FormatDescriptor struct {
 
 	// SourceAccess Whether a remote of the format fetches sources its upstream's documents name on other hosts and has `remote.sources`, the
 	// access to them (formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107): an SSH key with the host keys it pins, an S3 access
-	// key, a Google service account's key. `true` for Terraform; every other format answers `422 not_applicable` at
+	// key, a Google service account's key. `true` for Terraform; every other format answers 422 with the reason `not_for_kind` at
 	// `/remote/sources`.
 	SourceAccess bool `json:"sourceAccess"`
 
@@ -2647,12 +2647,12 @@ type JobTarget struct {
 }
 
 // LocalSettings The `local` section of a local repository (R-REPO-004): who may publish a name. Every member applies only to a format with
-// package names and answers `422 not_applicable` on another; `autoClaim` also needs a format with claims.
+// package names and answers 422 with the reason `not_for_kind` on another; `autoClaim` also needs a format with claims.
 type LocalSettings struct {
 	// AutoClaim A first publish of a name no claim of the repository covers claims the name for it (R-REPO-023).
 	AutoClaim *bool `json:"autoClaim,omitempty"`
 
-	// OwnershipDomain A shared ownership domain (R-AUTHZ-020); answers `422 not_applicable` until that is built (Q-AUTHZ-155).
+	// OwnershipDomain A shared ownership domain (R-AUTHZ-020); answers 422 with the reason `not_for_kind` until that is built (Q-AUTHZ-155).
 	OwnershipDomain *string `json:"ownershipDomain,omitempty"`
 
 	// PackageOwnership The first publisher of a name owns it and a later version needs an owner (`enforce`), or anyone who may publish there
@@ -2784,7 +2784,7 @@ type MirrorSettings struct {
 
 	// Include The mirror's scope (remote-curation.md R-CUR-017): name patterns of R-AUTHZ-005, folded by the format's name rule; `[]` is
 	// everything the delivery rules deliver. A pass stores what the scope and the rules both admit. A format without package names
-	// (generic) answers a pattern with 422 `not_applicable`.
+	// (generic) answers a pattern with 422 with the reason `not_for_kind`.
 	Include *[]string `json:"include,omitempty"`
 
 	// IncludePrereleases Whether the pass stores prerelease versions (R-REPO-051).
@@ -2811,7 +2811,7 @@ type MirrorSettingsDiscovery string
 // NpmSettings The settings of the npm format, the `npm` member of a repository document (R-REPO-004). The document
 // of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NpmSettingsSchemaEqualsTheOpenAPIMember`
 // fails on any difference between the two. A setting that does not apply to the class of the repository
-// answers 422 `not_applicable`. An omitted setting takes its default.
+// answers 422 with the reason `not_for_kind`. An omitted setting takes its default.
 type NpmSettings struct {
 	// Audit Every class (R-NPM-038, R-VULN-017). The security audit endpoint: answer from Quader's own advisory data, or
 	// forward the names this remote has fetched, and that nothing marks internal, to an advisory provider.
@@ -2873,7 +2873,7 @@ type NpmSettingsLatestStrategy string
 // NugetSettings The settings of the NuGet format, the `nuget` member of a repository document (R-REPO-004). The document
 // of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NugetSettingsSchemaEqualsTheOpenAPIMember`
 // fails on any difference between the two. A setting that does not apply to the class of the repository
-// answers 422 `not_applicable`. An omitted setting takes its default.
+// answers 422 with the reason `not_for_kind`. An omitted setting takes its default.
 type NugetSettings struct {
 	// DeleteMode Local repositories (R-NUGET-007, Q-NUGET-1). What the protocol `DELETE` of a package does: `unlist` keeps the
 	// version in the flat container and downloadable, `delete` removes it and writes its tombstone. A delete through
@@ -2915,7 +2915,7 @@ type NugetSettingsVulnerabilityInfo string
 // OciSettings The settings of the OCI format, the `oci` member of a repository document (R-REPO-004, R-OCI-026). The document of the
 // format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_OciSettingsSchemaEqualsTheOpenAPIMember`
 // fails on any difference between the two. A local repository has `untaggedManifestRetentionDays` alone, a virtual one no
-// setting of the format: a setting that does not apply to the class of the repository answers 422 `not_applicable`. An omitted
+// setting of the format: a setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. An omitted
 // setting takes its default.
 type OciSettings struct {
 	// Mirror Remote repositories (R-OCI-026, Q-OCI-16). Which tags a mirror of a registry keeps; present in both modes and effective in mode
@@ -3336,7 +3336,7 @@ type RemoteSettings struct {
 		// StoreArtifacts `false` is pass-through (R-REPO-044): an artifact is streamed to the client that asks for it and stored nowhere, each
 		// request is its own upstream request, metadata is cached as usual, and nothing is downloaded ahead (`downloadOnProbe`, the
 		// examination, a download ahead, a sync and the background fetch of signatures do nothing on it, Q-REPO-616).
-		// `422 not_applicable` for a format whose `passThrough` is false, for `mode: mirror`, and beside `malware.onlyChecked`,
+		// 422 with the reason `not_for_kind` for a format whose `passThrough` is false, for `mode: mirror`, and beside `malware.onlyChecked`,
 		// `signatures.onlyVerified` or, for images, `vulnerabilities.onMissingData` `block` (Q-REPO-595, Q-REPO-617).
 		StoreArtifacts *bool `json:"storeArtifacts,omitempty"`
 
@@ -3390,7 +3390,7 @@ type RemoteSettings struct {
 		AllowedContentTypes         *[]string `json:"allowedContentTypes,omitempty"`
 		BlockUnexpectedContentTypes *bool     `json:"blockUnexpectedContentTypes,omitempty"`
 
-		// ChecksumPolicy `require` is refused with `not_applicable` for a format whose upstream announces no digest (NuGet), and `ignore` and `pass-through` for a format that always verifies the digest its metadata announces (npm) (R-REPO-041, Q-ARCH-269, Q-NPM-79).
+		// ChecksumPolicy `require` is refused with the reason `not_for_kind` for a format whose upstream announces no digest (NuGet), and `ignore` and `pass-through` for a format that always verifies the digest its metadata announces (npm) (R-REPO-041, Q-ARCH-269, Q-NPM-79).
 		ChecksumPolicy *RemoteSettingsIntegrityChecksumPolicy `json:"checksumPolicy,omitempty"`
 	} `json:"integrity,omitempty"`
 	Limits *struct {
@@ -3409,7 +3409,7 @@ type RemoteSettings struct {
 
 	// Mode `pullThrough` fetches what clients ask for; `mirror` also stores, in background passes on `worker`, what the
 	// upstream offers within the patterns and bounds (R-REPO-050). A format whose upstream cannot be discovered answers
-	// `422 not_applicable`; a mirror of the format's well-known upstream without a bound `422 mirror_unbounded`, of
+	// 422 with the reason `not_for_kind`; a mirror of the format's well-known upstream without a bound `422 mirror_unbounded`, of
 	// another upstream the warning `mirror_unbounded`; an Owner without `repositories:write-config` `422 admin_only` (Q-REPO-142).
 	Mode *RemoteSettingsMode `json:"mode,omitempty"`
 
@@ -3435,7 +3435,7 @@ type RemoteSettings struct {
 	// connection; `allow_cidrs` does not lift it, and a refused address is 502 `egress_denied` (R-GENERIC-033). Such a format
 	// stores `false` by default. Only a holder of `repositories:write-config` sets `true`; a project's Owner keeps a stored
 	// `true` only while `url` and `extraHosts` stay, otherwise 422 `outbound_path_restricted`. `null` for every other format,
-	// whose remote reaches them as R-REPO-038 says; a value there is 422 `not_applicable`.
+	// whose remote reaches them as R-REPO-038 says; a value there is 422 with the reason `not_for_kind`.
 	PrivateAddresses *bool `json:"privateAddresses,omitempty"`
 	ReadTimeoutMs    *int  `json:"readTimeoutMs,omitempty"`
 
@@ -3447,7 +3447,7 @@ type RemoteSettings struct {
 
 	// Sources The remote's access to the sources its upstream's documents name on other hosts (Terraform's module locations,
 	// formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107). Every member is returned for a format whose catalog entry fetches
-	// such sources (Terraform); `null` for every other format, where a value is 422 `not_applicable`. Each
+	// such sources (Terraform); `null` for every other format, where a value is 422 with the reason `not_for_kind`. Each
 	// credential is a secret field given as `{"value": …}`, sealed at once and read back as `{"set": true}`; a `secretRef` is
 	// refused (422 `secret`). Without a member a source is fetched anonymous; an SSH host without a pinned key is not
 	// fetched. `{"set": true}` keeps the SSH key only while `knownHosts` names no new host, and the S3 key only while no extra host
@@ -3505,12 +3505,12 @@ type RemoteSettingsAvailabilityMode string
 // RemoteSettingsCacheFillAction defines model for RemoteSettings.CacheFillAction.
 type RemoteSettingsCacheFillAction string
 
-// RemoteSettingsIntegrityChecksumPolicy `require` is refused with `not_applicable` for a format whose upstream announces no digest (NuGet), and `ignore` and `pass-through` for a format that always verifies the digest its metadata announces (npm) (R-REPO-041, Q-ARCH-269, Q-NPM-79).
+// RemoteSettingsIntegrityChecksumPolicy `require` is refused with the reason `not_for_kind` for a format whose upstream announces no digest (NuGet), and `ignore` and `pass-through` for a format that always verifies the digest its metadata announces (npm) (R-REPO-041, Q-ARCH-269, Q-NPM-79).
 type RemoteSettingsIntegrityChecksumPolicy string
 
 // RemoteSettingsMode `pullThrough` fetches what clients ask for; `mirror` also stores, in background passes on `worker`, what the
 // upstream offers within the patterns and bounds (R-REPO-050). A format whose upstream cannot be discovered answers
-// `422 not_applicable`; a mirror of the format's well-known upstream without a bound `422 mirror_unbounded`, of
+// 422 with the reason `not_for_kind`; a mirror of the format's well-known upstream without a bound `422 mirror_unbounded`, of
 // another upstream the warning `mirror_unbounded`; an Owner without `repositories:write-config` `422 admin_only` (Q-REPO-142).
 type RemoteSettingsMode string
 
@@ -3529,14 +3529,14 @@ type Repository struct {
 	// Ansible The settings of the Ansible Galaxy format, the `ansible` member of a repository document (R-REPO-004, R-ANS-019). The document
 	// of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_AnsibleSettingsSchemaEqualsTheOpenAPIMember`
 	// fails on any difference between the two. Every setting is for remote repositories; local and virtual repositories have no
-	// settings of the format, and a setting that does not apply to the class of the repository answers 422 `not_applicable`. An
+	// settings of the format, and a setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. An
 	// omitted setting takes its default.
 	Ansible *AnsibleSettings `json:"ansible,omitempty"`
 
 	// Apk The settings of the apk format, the `apk` member of a repository document (R-REPO-004, formats/alpine.md R-APK-016,
 	// R-APK-017). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
 	// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Both settings are a
-	// remote repository's; a setting that does not apply to the class of the repository answers 422 `not_applicable`. The
+	// remote repository's; a setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. The
 	// repository document reads back the read-only `upstreamKeyList` beside the keys.
 	Apk *ApkSettings `json:"apk,omitempty"`
 
@@ -3578,7 +3578,7 @@ type Repository struct {
 	Description *string      `json:"description,omitempty"`
 	Disabled    *bool        `json:"disabled,omitempty"`
 
-	// ExcludePatterns Local and virtual repositories (R-REPO-005); a remote has none and answers `422 not_applicable` (R-CUR-002).
+	// ExcludePatterns Local and virtual repositories (R-REPO-005); a remote has none and answers 422 with the reason `not_for_kind` (R-CUR-002).
 	ExcludePatterns *[]string `json:"excludePatterns,omitempty"`
 
 	// Format Fixed at creation; the names of `GET /api/v1/formats`.
@@ -3608,7 +3608,7 @@ type Repository struct {
 	// one of the class remote's. An omitted setting takes its default.
 	Huggingface *HuggingfaceSettings `json:"huggingface,omitempty"`
 
-	// IncludePatterns Local and virtual repositories (R-REPO-005); a remote has none and answers `422 not_applicable` (R-CUR-002).
+	// IncludePatterns Local and virtual repositories (R-REPO-005); a remote has none and answers 422 with the reason `not_for_kind` (R-CUR-002).
 	IncludePatterns *[]string `json:"includePatterns,omitempty"`
 
 	// Key Fixed at creation; unique within the project (Q-REPO-212).
@@ -3620,7 +3620,7 @@ type Repository struct {
 	Lifecycle      *RepositoryLifecycle `json:"lifecycle,omitempty"`
 
 	// Local The `local` section of a local repository (R-REPO-004): who may publish a name. Every member applies only to a format with
-	// package names and answers `422 not_applicable` on another; `autoClaim` also needs a format with claims.
+	// package names and answers 422 with the reason `not_for_kind` on another; `autoClaim` also needs a format with claims.
 	Local *LocalSettings `json:"local,omitempty"`
 
 	// Malware The member `malware` of a repository document (R-MAL-020, R-REPO-004), on every class of every format. It only adds
@@ -3642,19 +3642,19 @@ type Repository struct {
 	// Npm The settings of the npm format, the `npm` member of a repository document (R-REPO-004). The document
 	// of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NpmSettingsSchemaEqualsTheOpenAPIMember`
 	// fails on any difference between the two. A setting that does not apply to the class of the repository
-	// answers 422 `not_applicable`. An omitted setting takes its default.
+	// answers 422 with the reason `not_for_kind`. An omitted setting takes its default.
 	Npm *NpmSettings `json:"npm,omitempty"`
 
 	// Nuget The settings of the NuGet format, the `nuget` member of a repository document (R-REPO-004). The document
 	// of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NugetSettingsSchemaEqualsTheOpenAPIMember`
 	// fails on any difference between the two. A setting that does not apply to the class of the repository
-	// answers 422 `not_applicable`. An omitted setting takes its default.
+	// answers 422 with the reason `not_for_kind`. An omitted setting takes its default.
 	Nuget *NugetSettings `json:"nuget,omitempty"`
 
 	// Oci The settings of the OCI format, the `oci` member of a repository document (R-REPO-004, R-OCI-026). The document of the
 	// format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_OciSettingsSchemaEqualsTheOpenAPIMember`
 	// fails on any difference between the two. A local repository has `untaggedManifestRetentionDays` alone, a virtual one no
-	// setting of the format: a setting that does not apply to the class of the repository answers 422 `not_applicable`. An omitted
+	// setting of the format: a setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. An omitted
 	// setting takes its default.
 	Oci            *OciSettings `json:"oci,omitempty"`
 	PriorityMember *bool        `json:"priorityMember,omitempty"`
@@ -3672,12 +3672,12 @@ type Repository struct {
 	// Rpm The settings of the RPM format, the `rpm` member of a repository document (R-REPO-004, formats/rpm.md R-RPM-002, R-RPM-017,
 	// R-RPM-019). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
 	// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. A setting that does
-	// not apply to the class of the repository answers 422 `not_applicable`. An omitted setting takes its default.
+	// not apply to the class of the repository answers 422 with the reason `not_for_kind`. An omitted setting takes its default.
 	Rpm *RpmSettings `json:"rpm,omitempty"`
 
 	// Signatures The member `signatures` of a repository document (R-SIG-040, R-SIG-061, R-REPO-004). `fetch`, on a remote repository, lets the
 	// background fetch ask the upstream for the signatures of what the remote stored (R-SIG-026): `false` for an upstream whose rate
-	// limits are tight (Docker Hub without an account). On a local or a virtual repository it answers `422 not_applicable` at
+	// limits are tight (Docker Hub without an account). On a local or a virtual repository it answers 422 with the reason `not_for_kind` at
 	// `/signatures/fetch`. An absent member, or one without `fetch`, is the default (on).
 	//
 	// `onlyVerified` switches the repository's gate on (stage 3 of the signatures): only artifacts with a signature of their publisher or
@@ -3686,7 +3686,7 @@ type Repository struct {
 	// shipped public ones included), names the anchors it accepts as `<scope>/<key>`, the scope one of `shipped`, `configuration`,
 	// `installation` and `project` (the repository's own project); at most 32, none twice, each an anchor of the scope at the write
 	// (`422 invalid_value` at its index); a reference to an anchor removed later stays and matches nothing. `anchors` while `onlyVerified`
-	// is false is stored and does nothing. On a Debian repository both answer `422 not_applicable`: no package carries its publisher's
+	// is false is stored and does nothing. On a Debian repository both answer 422 with the reason `not_for_kind`: no package carries its publisher's
 	// signature. Every writer of the settings may narrow the gate; switching it off, accepting any anchor instead of a list, or adding a
 	// reference needs `repositories:write-config` or `vulnerabilities:triage` (`403 signature_weakening_refused` for a project Owner).
 	// It belongs in the closed section **Signatures** of a repository's settings, never in the form that creates one.
@@ -3695,7 +3695,7 @@ type Repository struct {
 	// Storage The member `storage` of a repository document (storage.md R-STOR-014, Q-STOR-283), a closed object: any other member answers
 	// `422 invalid_value` at its pointer. `downloadLinks: false` keeps every download of the repository away from a signed link of the
 	// object store, whatever the installation's switch says, also while it is off; it is taken on a format with a route whose clients
-	// all check a digest (the `formats` of `GET /api/v1/download-links/switch`) and answered `422 not_applicable` on any other. `false` records
+	// all check a digest (the `formats` of `GET /api/v1/download-links/switch`) and answered 422 with the reason `not_for_kind` on any other. `false` records
 	// `repository.narrowed`. An absent member is the default.
 	Storage *RepositoryStorageSettings `json:"storage,omitempty"`
 
@@ -3704,7 +3704,7 @@ type Repository struct {
 	// and every listing, item description, statistic and search answers the `404` of a missing path (R-GENERIC-018). Members and
 	// holders of a grant see everything. The path is the secret: a guessable path is found, and a file is withdrawn only by
 	// deleting or moving it. On a `private` repository it changes nothing until the level opens. Absent is `false`; `true` on
-	// another format answers `422 not_applicable`.
+	// another format answers 422 with the reason `not_for_kind`.
 	Unlisted  *bool      `json:"unlisted,omitempty"`
 	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
 
@@ -3727,7 +3727,7 @@ type Repository struct {
 	Vsx *VsxSettings `json:"vsx,omitempty"`
 
 	// Vulnerabilities The `vulnerabilities` member of a repository document (R-VULN-002): local and remote repositories of a format with the
-	// vulnerability adapter (npm, NuGet). Virtual repositories and other formats answer `422 not_applicable` at
+	// vulnerability adapter (npm, NuGet). Virtual repositories and other formats answer 422 with the reason `not_for_kind` at
 	// `/vulnerabilities`. A member that sets some fields takes the defaults of the others. A change of `enabled` or
 	// `matchPublicAdvisories` enqueues a `vuln-rescan` of the repository in the same transaction; `blockMalicious` and
 	// `onMissingData` act without a job.
@@ -3888,7 +3888,7 @@ type RepositoryReferenceKind string
 
 // RepositorySignatureSettings The member `signatures` of a repository document (R-SIG-040, R-SIG-061, R-REPO-004). `fetch`, on a remote repository, lets the
 // background fetch ask the upstream for the signatures of what the remote stored (R-SIG-026): `false` for an upstream whose rate
-// limits are tight (Docker Hub without an account). On a local or a virtual repository it answers `422 not_applicable` at
+// limits are tight (Docker Hub without an account). On a local or a virtual repository it answers 422 with the reason `not_for_kind` at
 // `/signatures/fetch`. An absent member, or one without `fetch`, is the default (on).
 //
 // `onlyVerified` switches the repository's gate on (stage 3 of the signatures): only artifacts with a signature of their publisher or
@@ -3897,7 +3897,7 @@ type RepositoryReferenceKind string
 // shipped public ones included), names the anchors it accepts as `<scope>/<key>`, the scope one of `shipped`, `configuration`,
 // `installation` and `project` (the repository's own project); at most 32, none twice, each an anchor of the scope at the write
 // (`422 invalid_value` at its index); a reference to an anchor removed later stays and matches nothing. `anchors` while `onlyVerified`
-// is false is stored and does nothing. On a Debian repository both answer `422 not_applicable`: no package carries its publisher's
+// is false is stored and does nothing. On a Debian repository both answer 422 with the reason `not_for_kind`: no package carries its publisher's
 // signature. Every writer of the settings may narrow the gate; switching it off, accepting any anchor instead of a list, or adding a
 // reference needs `repositories:write-config` or `vulnerabilities:triage` (`403 signature_weakening_refused` for a project Owner).
 // It belongs in the closed section **Signatures** of a repository's settings, never in the form that creates one.
@@ -3910,7 +3910,7 @@ type RepositorySignatureSettings struct {
 // RepositoryStorageSettings The member `storage` of a repository document (storage.md R-STOR-014, Q-STOR-283), a closed object: any other member answers
 // `422 invalid_value` at its pointer. `downloadLinks: false` keeps every download of the repository away from a signed link of the
 // object store, whatever the installation's switch says, also while it is off; it is taken on a format with a route whose clients
-// all check a digest (the `formats` of `GET /api/v1/download-links/switch`) and answered `422 not_applicable` on any other. `false` records
+// all check a digest (the `formats` of `GET /api/v1/download-links/switch`) and answered 422 with the reason `not_for_kind` on any other. `false` records
 // `repository.narrowed`. An absent member is the default.
 type RepositoryStorageSettings struct {
 	DownloadLinks *bool `json:"downloadLinks,omitempty"`
@@ -3919,7 +3919,7 @@ type RepositoryStorageSettings struct {
 	MaxUploadSize *int64 `json:"maxUploadSize,omitempty"`
 
 	// Quota The repository's storage quota in bytes, at least 1 MiB (R-STOR-029): an upload that would take the repository's gross size
-	// above it is refused with `507 quota_exceeded`. Taken on a local repository; `422 not_applicable` on a remote or a virtual one.
+	// above it is refused with `507 quota_exceeded`. Taken on a local repository; 422 with the reason `not_for_kind` on a remote or a virtual one.
 	// Absent is none; the project's quota bounds the repository as well.
 	Quota *int64 `json:"quota,omitempty"`
 }
@@ -3958,7 +3958,7 @@ type RoleName string
 // RpmSettings The settings of the RPM format, the `rpm` member of a repository document (R-REPO-004, formats/rpm.md R-RPM-002, R-RPM-017,
 // R-RPM-019). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
 // `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. A setting that does
-// not apply to the class of the repository answers 422 `not_applicable`. An omitted setting takes its default.
+// not apply to the class of the repository answers 422 with the reason `not_for_kind`. An omitted setting takes its default.
 type RpmSettings struct {
 	// Depth Local repositories (R-RPM-002). How many folder levels below the repository are a metadata root, the folder a client's
 	// `baseurl` names: with 0 the repository is one root, with 2 every folder two levels down (`el10/x86_64`) is one. A package
@@ -4187,7 +4187,7 @@ type VsxSettings struct {
 }
 
 // VulnerabilitySettings The `vulnerabilities` member of a repository document (R-VULN-002): local and remote repositories of a format with the
-// vulnerability adapter (npm, NuGet). Virtual repositories and other formats answer `422 not_applicable` at
+// vulnerability adapter (npm, NuGet). Virtual repositories and other formats answer 422 with the reason `not_for_kind` at
 // `/vulnerabilities`. A member that sets some fields takes the defaults of the others. A change of `enabled` or
 // `matchPublicAdvisories` enqueues a `vuln-rescan` of the repository in the same transaction; `blockMalicious` and
 // `onMissingData` act without a job.

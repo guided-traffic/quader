@@ -92,7 +92,7 @@ format contract's optional `formats.VersionLiner` (release lines) and `formats.C
 sorted by kind and detail without duplicates; a new kind is added to the enum of `CleanupKeptReason` in [api/openapi.yaml](../../api/openapi.yaml) and worded in
 `keptReasonText` ([cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts)), and
 `TestR_STOR_042_ARunsKeptItemsSayWhyAsTheAPIDeclares` fails until the enum has it. A format without a `VersionLiner` has the two conditions of release lines refused with the contract's `NoVersionLine`
-sentence (`422 not_applicable`); without a protector it protects nothing of its own. `Modules(repo)` is the format's `formats.ModuleLayouter` read on the repository's
+sentence (422 with the reason `not_for_kind`); without a protector it protects nothing of its own. `Modules(repo)` is the format's `formats.ModuleLayouter` read on the repository's
 document, nil for none.
 
 ## Tests

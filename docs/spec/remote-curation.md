@@ -180,7 +180,7 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 - A remote repository has **no** `includePatterns` and `excludePatterns` (R-REPO-005): a write that sets either on a remote answers
-  `422 not_applicable` at its pointer, and a remote's document reads back without them. What they said is said by rules: an exclude
+  422 with the reason `not_for_kind` at its pointer, and a remote's document reads back without them. What they said is said by rules: an exclude
   pattern is a `section` rule with `block`; an include list is the mode `onlyAllowed` with a `section` rule with `allow` per pattern.
   The two lists are no second mechanism beside the rules (Q-CUR-4). Local and virtual repositories keep their patterns as R-REPO-005
   says.
@@ -209,8 +209,8 @@ Priority: **P1** · Covers: quader-only
 
 Acceptance criteria:
 
-- Integration (area `repository`, about 1 s): a `PATCH` of `{"excludePatterns": ["@acme/*"]}` on a remote answers `422 not_applicable`
-  at `/excludePatterns`; on a local repository it is stored.
+- Integration (area `repository`, about 1 s): a `PATCH` of `{"excludePatterns": ["@acme/*"]}` on a remote answers 422 with
+  the reason `not_for_kind` at `/excludePatterns`; on a local repository it is stored.
 - Integration (area `npm`, inside the case of R-CUR-003): a remote with `section @acme/* block` refuses `npm view @acme/util` with the
   refusal of R-CUR-004 and the counting stub records no request; after an examination download of `@acme/util@1.0.0`
   (R-CUR-014) `GET /api/v1/packages?repository=…` lists it with `available: false` and the reason `blocked`.

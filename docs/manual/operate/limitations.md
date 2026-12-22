@@ -21,7 +21,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 
 | Not done | Instead |
 |---|---|
-| CI issuers other than GitLab (`422 kind_not_available`), the `CI_JOB_TOKEN` fallback, webhooks | A narrow service-account token in a masked CI variable |
+| The `CI_JOB_TOKEN` fallback, webhooks | A narrow service-account token in a masked CI variable |
 | Checking the formats without a check ([What works with which format](../reference/formats.md#security-and-access)) and OpenWrt's packages for vulnerabilities; the other formats match advisories by name and version, their content is not analysed | Container images are analysed ([Container images](../security/vulnerability-sources.md#container-images)) |
 | Telling ClamAV's false alarm on Go programs from content made to pass a scan limit: both are **Not checkable** | Release it with a reason ([Malware scanning](../security/malware-scanning.md#could-not-be-checked)) |
 | Advisories for internal names: an audit through the claiming repository, or a virtual repository that holds it, reports the names its claims cover as clean | Watch `quader_npm_audit_names_withheld_total` |

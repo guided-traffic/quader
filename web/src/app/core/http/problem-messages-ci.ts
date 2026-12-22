@@ -20,8 +20,6 @@ export function describeCiProblem(code: string | null): string | null {
       return $localize`:@@problem.ci.pin-claim-immutable:A pin claim must be an immutable ID of the CI system, such as GitLab's project_id or GitHub's repository_id, never a name or a path.`;
     case 'public_issuer_required':
       return $localize`:@@problem.ci.public-issuer-required:This issuer URL is public by construction, so it cannot be marked as a private issuer.`;
-    case 'kind_not_available':
-      return $localize`:@@problem.ci.snippet-kind-not-available:This CI snippet is not offered for this issuer: each CI system has its own, and the manual describes the job of another CI system.`;
     case 'issuer_managed_by_configuration':
       return $localize`:@@problem.ci.issuer-managed-by-configuration:This issuer is declared in config.ci.issuers of the Helm configuration and can only be changed there.`;
     case 'unconfirmed_write_unpinned':

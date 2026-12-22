@@ -15,7 +15,7 @@ Members of the repository document of `POST /api/v1/projects/{projectKey}/reposi
 others.
 
 ```yaml
-vulnerabilities:                        # local and remote npm and NuGet repositories; a virtual repository or another format answers 422 not_applicable
+vulnerabilities:                        # local and remote npm and NuGet repositories; a virtual repository or another format answers 422, reason not_for_kind
   enabled: true                         # default; false: neither evaluated nor blocked; the open findings resolve, and return with their statuses when it is on again
   matchPublicAdvisories: auto           # default: auto | always | never (R-VULN-010)
   blockMalicious: true                  # default: refuse the versions an open malicious finding names
@@ -67,7 +67,7 @@ remote:
     discovery: auto                     # default: auto | listing (the registry's catalog) | names (the include patterns without a wildcard); OCI has no change feed
     maxBytes: null                      # default; a mirror of https://registry-1.docker.io/ needs this or include patterns with a literal prefix
 oci:
-  mirror:                               # remote repositories only (422 not_applicable for another class); read in mode mirror
+  mirror:                               # remote repositories only (422, reason not_for_kind, for another class); read in mode mirror
     tags: ["latest"]                    # default; 1 to 64 patterns with * and ?, each ^[a-zA-Z0-9_.*?-]{1,128}$; a tag without a wildcard is always kept
     excludeTags: []                     # default; at most 64 patterns
     platforms: []                       # default: every platform; at most 32 of os/arch or os/arch/variant; linux/arm64 includes linux/arm64/v8

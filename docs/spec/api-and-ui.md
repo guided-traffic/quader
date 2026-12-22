@@ -535,7 +535,6 @@ one violation. The pages name an entry by its rule: the `reason` of an `invalid_
 | 403 | `csrf_failed` | R-API-006 |
 | 404 | `not_found` | Target missing, or hidden (R-API-008) |
 | 405 | `method_not_allowed` | Wrong method, or the action does not apply to the repository class |
-| 406 | `not_acceptable` | No acceptable representation |
 | 409 | `already_exists` | Create with a key or name that already exists where it must be unique, for every resource (users, groups, rules in the installation; repositories, policies, service accounts and CI mappings within their project, or among those of no project) |
 | 409 | `conflict` | State conflict; owning pages define specific codes (`project_not_empty`, `last_owner`, `repository_in_use`, …) |
 | 409 | `idempotency_in_progress`, `token_already_issued` | R-API-014 |
@@ -569,6 +568,12 @@ Acceptance criteria:
 - `curl -s "$QUADER_URL/api/v1/problems/validation_failed"` answers 200 with a description.
 - A test injects a database error and asserts that the 500 body contains no SQL and no Go type
   names, and that the log line with the same `requestId` contains the cause.
+- The pages name only what the server sends ([architecture.md](architecture.md) Q-ARCH-1514): every code a site of `errs.E` or
+  `Answering` sends is in the registry, and every registered code is sent somewhere
+  (`TestR_API_009_EveryCodeASiteSendsIsRegistered`); a refusal or reason that the specification, the manual, the developer and
+  security pages, the API description or a case of the screens names is one the code sends
+  (`TestR_API_009_TheDocumentsNameOnlyCodesTheServerSends`), with the limits of
+  [H-4699](#h-4699--a-page-may-name-a-code-the-server-sends-elsewhere-for-what-it-refuses-with-another).
 
 ### R-API-010 · Cursor pagination
 Priority: **MVP** · Covers: ADMAPI-003
@@ -2539,12 +2544,12 @@ Q-STOR-166, Q-STOR-167.
   declared type (Q-API-208). In this order: the declared media type must be one of the three, else `415`; the body is read
   through a reader that stops at 1 MiB (1,048,576 bytes), a longer body is `413 payload_too_large` and is not held; the first
   512 bytes must sniff as PNG, JPEG or WebP, else `415`, and as the declared one, else `415` (an SVG, an HTML page, a GIF or
-  a polyglot never gets this far); an animated PNG or WebP is `422`; the size in the header is read before any pixel is
-  allocated and must be at least 32 x 32 and at most 4,194,304 pixels in all, else `422` (a header that declares 100,000 x
-  100,000 pixels in a few bytes costs nothing); a JPEG with more than 64 scans, or whose scans add up to more than 3,145,728 block visits (Q-UI-174), is `422` `too_complex`, and one whose estimated
-  decode memory (Q-API-211) is above 48 MiB is `422` `invalid_dimensions`; the image is decoded with the Go decoders
-  (`image/png`, `image/jpeg`, `golang.org/x/image/webp`, decoder only) under a deadline of 5 s, which on expiry is `422`
-  `too_complex`, and one that does not decode, a truncated one included, is `422`.
+  a polyglot never gets this far); an animated PNG or WebP is 422 with the reason `animated_image`; the size in the header is read before any pixel is
+  allocated and must be at least 32 x 32 and at most 4,194,304 pixels in all, else 422 with the reason `image_dimensions` (a header that declares 100,000 x
+  100,000 pixels in a few bytes costs nothing); a JPEG with more than 64 scans, or whose scans add up to more than 3,145,728 block visits (Q-UI-174), is 422 with the reason `image_complex`, and one whose estimated
+  decode memory (Q-API-211) is above 48 MiB is 422 with the reason `image_dimensions`; the image is decoded with the Go decoders
+  (`image/png`, `image/jpeg`, `golang.org/x/image/webp`, decoder only) under a deadline of 5 s, which on expiry is 422 with the reason
+  `image_complex`, and one that does not decode, a truncated one included, is 422 with the reason `image_damaged`.
 - **The result is a new image.** The centre square of the decoded pixels is scaled to 256 x 256 (Catmull-Rom) and encoded as a
   PNG from the pixels alone: no metadata (EXIF, GPS position, ICC profile, text chunks), nothing appended, one frame. The
   EXIF orientation of a JPEG is applied first, because the result has no EXIF to apply it later. Transparency is kept. The
@@ -2582,7 +2587,7 @@ Q-STOR-166, Q-STOR-167.
 | 404 | `not_found` | `GET`: no avatar has this digest; `DELETE` of another user: no such user |
 | 413 | `payload_too_large` | The body is longer than 1 MiB |
 | 415 | `unsupported_media_type` | The declared type is not PNG, JPEG or WebP; the content is not; the content is another of the three than declared |
-| 422 | `validation_failed` | `errors[0].code` `animated_image`, `invalid_dimensions` (under 32 x 32, over 4,194,304 pixels, or above the decode memory bound), `too_complex` (more than 64 JPEG scans, or a decode over 5 s) or `undecodable_image` (damaged or truncated) |
+| 422 | `validation_failed` | `errors[0]` is `invalid_value` with the reason `animated_image`, `image_dimensions` (under 32 x 32, over 4,194,304 pixels, or above the decode memory bound), `image_complex` (more than 64 JPEG scans, or a decode over 5 s) or `image_damaged` (damaged or truncated) |
 | 503 | `server_busy` | No decoding slot became free within 2 s; `Retry-After: 1` |
 | 503 | `unavailable`, `object_store_unavailable` | The store or the object store cannot take the request |
 
@@ -2728,7 +2733,7 @@ Acceptance criteria (`TestR_AUTHZ_037_RestrictedLevels`, `TestR_API_075_APatchOf
 
 - `PATCH` with `{"restrictedLevels": ["public", "public"]}` answers 200 with `"restrictedLevels": ["public"]` and records one
   `settings.visibility.changed` whose `before.restrictedLevels` is `[]` and `after.restrictedLevels` `["public"]`.
-- With the default `private`, `{"restrictedLevels": ["private"]}` answers 422 `default_level_restricted`; with `public` restricted,
+- With the default `private`, `{"restrictedLevels": ["private"]}` answers 422 with the reason `restricted_default`; with `public` restricted,
   `{"defaultLevel": "public"}` does too.
 
 ### R-API-076 · The levels a caller may choose
@@ -2774,7 +2779,7 @@ callers, its minimum of 2 characters, its limit of 20 and the rate limit of its 
 | Parameter | Meaning |
 |---|---|
 | `q` | Required. 2 to 128 characters after trimming; folded ([ha-and-helm.md](ha-and-helm.md) Q-HA-511) and compared as the start of the name or of one of its words in any case, never as an operator (`422 out_of_range`) |
-| `kind` | `user`, `group`, `service_account`; repeated or comma-separated; every kind when absent (`422 invalid_kind` for another) |
+| `kind` | `user`, `group`, `service_account`; repeated or comma-separated; every kind when absent (`422 not_one_of` for another) |
 | `limit` | 1 to 20, default 20 (`422 out_of_range`) |
 
 ```json
@@ -8250,8 +8255,8 @@ screens. The robot that a user without an image gets is R-UI-002. The developmen
   file, a type other than `image/png`, `image/jpeg` and `image/webp`, a file over 1,048,576 bytes, a file the browser cannot
   decode, and an image under 32 pixels on a side or over 4,194,304 pixels in all (read with `createImageBitmap`). The server
   repeats every check and decides the format from the bytes; only it can tell an animated image (Q-UI-171).
-- **The answers.** `415 unsupported_media_type`, `413 payload_too_large`, `400 malformed_request`, `422` with
-  `errors[0].code` `animated_image`, `invalid_dimensions` or `undecodable_image`, and `503 server_busy` (which the UI does not
+- **The answers.** `415 unsupported_media_type`, `413 payload_too_large`, `400 malformed_request`, 422 with
+  the reason `animated_image`, `image_dimensions`, `image_complex` or `image_damaged`, and `503 server_busy` (which the UI does not
   retry: the user chooses again) each have a sentence in English and German next to the form (R-UI-042, R-UI-045); any other
   answer, `403` included, is the general error notice with the request ID. A refused upload changes nothing on screen.
 - **The new URL.** The answer of the upload is the user record; its `avatarUrl` replaces the image everywhere in the page. The
@@ -13229,7 +13234,7 @@ die Hauptinstanz braucht diese Felder im Helm Chart falls jemand die Hauptinstan
   changes only with the texts and `Cache-Control: no-cache`, so a poll of unchanged texts is a `304`. It is always reachable without a
   credential, also on a replica of role `api` while no level is `public`, and ignores the session cookie, as the login options do
   (R-AUTH-037, [Q-UI-1423](#q-ui-1423--the-legal-operation-is-always-open-and-ignores-the-session-cookie)); a write to its address stays
-  under the hard limit of `/api/v1` (`401`). An unknown locale is `400 invalid`.
+  under the hard limit of `/api/v1` (`401`). An unknown locale is `400 malformed_request`.
 - **The pages.** `/legal/imprint` and `/legal/privacy` (R-UI-003) need no session. They stand in the shell for a caller who runs the
   application (signed in, or a visitor while there is public content, R-UI-057) and alone, with the wordmark that leads to the start page,
   for everyone else ([Q-UI-1421](#q-ui-1421--a-legal-page-stands-in-the-shell-for-whoever-runs-the-application-alone-for-everyone-else)).
@@ -46871,6 +46876,18 @@ the pull stands still, and the push's own items fold for 200 ms below it.
 
 **Choice:** (a). `mirror-failures` as plain ([Q-UI-2519](#q-ui-2519--a-walk-acts-on-what-stands-still)) needed nothing more: its panel
 stood still from the walk's reload on, at every width (traced frame by frame), and it passed 20 of 20.
+
+### H-4699 · A page may name a code the server sends elsewhere for what it refuses with another
+
+Stage: R-API-009, [Q-ARCH-1514](architecture.md#q-arch-1514--the-pages-name-only-the-codes-the-server-sends-held-by-two-unit-checks).
+The check of the pages asks whether a named code is one the server sends at all, not whether this refusal sends it. A live code named
+for the wrong refusal passes: `not_applicable` is sent by about fifty sites, while a member of a repository's document that does not
+apply answers `validation_failed` with the reason `not_for_kind`; a status beside a right code passes too (the ceilings of a repository
+that is not remote and the signature gate of a Debian repository are written `422 not_applicable` and answered with 400). The pages were
+read for these by hand on 2026-12-22 and the members of a document corrected. The check also reads only the shapes it knows: a plain word
+after a status (`404`, then `pass`), a code in running text without a status, and a code a site hands on through a variable, a parameter or a
+field are not read. What would end it: each page's refusals tied to the operation that sends them, through the API description's
+responses, and the sites' codes collected per operation.
 
 ### Q-UI-2572 · The setting is the deployment target in every text a reader meets
 

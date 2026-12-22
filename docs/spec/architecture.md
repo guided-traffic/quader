@@ -2971,7 +2971,7 @@ type ViewCurrenter interface {
 // ADR-331): VersionLine reads a version as its major, minor and patch (decimal digits without a leading zero, "0" for a number not
 // written) and its line ("" for one line; an OCI tag's variant), ok false for a string in no line. The cleanup conditions "not in the
 // current major" and "older patch of an older minor" group by line, major and minor and order within a group by Compare. A format
-// without it (Debian, generic, ClamAV) refuses both conditions with 422 not_applicable and the one text NoVersionLine; Validate refuses
+// without it (Debian, generic, ClamAV) refuses both conditions with 422, the reason not_for_kind and the one text NoVersionLine; Validate refuses
 // it on a format without a view.
 type VersionLiner interface {
 	VersionLine(version string) (major, minor, patch, line string, ok bool)
@@ -19192,6 +19192,38 @@ replayed entry reach would stop the replay again.
 parameter to its callers (`indexjob.Spec`, a format's own builder), and names a kind no declarer call declares, or one it cannot read.
 Code outside a format's packages that a replay reaches stays outside the check
 ([H-4698](../security/backup-and-restore.md#h-4698--a-replayed-entry-that-queues-an-undeclared-kind-outside-a-formats-code-stops-the-replay)).
+
+### Q-ARCH-1514 · The pages name only the codes the server sends, held by two unit checks
+
+Status: **Decided by the development agent on 2026-12-22** in building package CODES-SYNC — selected from the options below; it stands
+until the owner objects. Built: the registry of [codes.go](../../internal/errs/codes.go) with the codes that were sent and not registered
+(the limits' refusals and the rules' and profiles' conflicts, `oci_referenced`, `package_exists`) and without the codes nothing sent
+(`kind_not_available`, `invalid_schedule`, `browser_mismatch`, `flow_expired`); the avatar's texts of
+[avatar-messages.ts](../../web/src/app/features/profile/avatar-messages.ts) read the reason of a refused image. Tests:
+`TestR_API_009_EveryCodeASiteSendsIsRegistered` of [registry_sites_test.go](../../internal/errs/registry_sites_test.go),
+`TestR_API_009_TheDocumentsNameOnlyCodesTheServerSends` and `TestR_API_009_TheDocumentCheckReadsEachShape` of
+[docs_codes_test.go](../../internal/errs/docs_codes_test.go), the avatar's cases of `profile-avatar.spec.ts`.
+
+Context: the field codes of R-API-009 (Q-API-136) replaced many codes of single refusals, and pages kept naming the old ones: R-VULN-031
+named `in_past` while the server sent `future`. Read from the code on 2026-12-22: 15 codes were sent and not registered, so their problem
+URI answered 404 and the manual did not list them; four registered codes were sent by nothing; about 40 places of the pages, the API
+description and the screens named a code or reason nothing sends, about 80 named `not_applicable` for a member of a repository's document,
+which answers the reason `not_for_kind`, and the avatar's screen waited for codes the server no longer sent, so a refused image showed the
+general notice in place of its sentence.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Two unit checks: the sites' codes against the registry and back, and the pages' named refusals against what the code sends, read by their shapes (chosen) | Seconds, no stack; fails at the change that breaks it; the registry stays the manual's one source | Reads known shapes only; a code sent elsewhere passes (H-4699) |
+| (b) Generate the pages' code lists from the registry | Nothing to check | The pages say which refusal answers what; a list says nothing of that |
+| (c) An integration test per named refusal | Proves the status too | Hundreds of cases on the stack; grows with every format |
+
+**Choice:** (a). What the server sends is read from the code: the registry, the five field codes, the reasons, the CI exchange's reasons,
+the codes of the standards Quader answers in (OAuth, SCIM), every constant named `Code…`, and, for a snake_case code only, constants
+named `Reason…` and literals set as a code. A page names a refusal as `` `422 code` ``, as 422 `` `code` `` with an underscore, as
+`validation_failed` with `` `code` ``, in a table whose header names a status and then a code, or as "422 with the reason `x`". A decision record is not read: it keeps the codes of
+its time and of its options. Two codes a requirement names for what is not built stay allowed by name (`ownership_conflict`,
+`cluster_upgrade_in_progress`) and leave the list once sent. **Applied in the spec:** R-API-009's acceptance criteria;
+[api-and-ui.md](api-and-ui.md) H-4699.
 
 ### Q-ARCH-1515 · A format's own journal handler queues its follow-up work in the entry's transaction
 

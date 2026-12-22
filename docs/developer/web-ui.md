@@ -1307,7 +1307,7 @@ offers controls ([Q-UI-78](../spec/api-and-ui.md#q-ui-78--the-repository-setting
 | `type: array` of `type: string` items ([Q-UI-200](../spec/api-and-ui.md#q-ui-200--an-array-of-strings-in-a-settings-schema-is-a-list-control-a-long-string-an-area)) | a textarea, one entry per line, empty while absent ("Default: a, b" below it); when the items are an `enum`, a checkbox per option under the setting's label, without a frame, each by its label in the items' `x-quader-enum-titles` (else the option). An empty list leaves the member out, so the default applies |
 | `type: integer` or `number` | a text field with a numeric keyboard; a number is sent when the text is one as JSON writes it, otherwise the text, which the server refuses at the field |
 | `type: [<type>, "null"]` | the control of `<type>`; an empty field leaves the member out, so the default (which may be `null`) applies |
-| `x-quader-classes` | at every level, a member whose list lacks the repository's class is not rendered (the server checks it at the top level and answers `not_applicable`) |
+| `x-quader-classes` | at every level, a member whose list lacks the repository's class is not rendered (the server checks it at the top level and answers 422 with the reason `not_for_kind`) |
 | `default`, `description`, `title` | the value shown while a member is absent, the hint below the control, the label |
 | anything else (an array of anything but strings, `oneOf`, `$ref`, an object without `properties`) | the label, the description, the stored value as JSON and "Set it through the API"; the value is kept as it is |
 

@@ -621,8 +621,8 @@ flowchart LR
   (R-MVN-005).
 - A remote's POMs are read for the version's facts and never checked (R-MVN-007); one that does not read is stored without them and served
   as fetched (Q-MVN-17).
-- `integrity.checksumPolicy` keeps `verify-if-available` for a Maven remote: `require` answers `422 not_applicable` (Q-MVN-32), and so
-  do `ignore` and `pass-through`, since the check above runs whatever the policy says (`checksumAlwaysVerified`).
+- `integrity.checksumPolicy` keeps `verify-if-available` for a Maven remote: `require` answers 422 with the reason `not_for_kind`
+  (Q-MVN-32), and so do `ignore` and `pass-through`, since the check above runs whatever the policy says (`checksumAlwaysVerified`).
 
 ### R-MVN-015 · The remote's presets, probe, catalogue and mirror
 Priority: **P1** · Covers: PKG-MAVEN-017
@@ -1084,7 +1084,6 @@ flowchart LR
 - **After the deploy** a stamped build is a build as every other: the snapshot's document names it (R-MVN-010), a base-version read
   answers its files (R-MVN-008), it is an earlier build once a newer one exists and the sweep and the cleanup treat it as such (R-MVN-009,
   Q-MVN-14). Maven 3 deploying next reads that document and numbers its build above it.
-- The `400 snapshot_not_timestamped` and its code are removed (no alias, pre-alpha).
 - **Data:** the column `maven_builds.stamped` (`boolean NOT NULL DEFAULT false`, migration 00311); `rows.Build.Stamped`; the query of the
   open build reads the version's newest build by the primary key, and whether the build holds the file's kind is the row of the file's
   stamped path in `maven_files`, live or the tombstone of a removed file, so a removed file's kind is not filled again in its build.

@@ -3264,11 +3264,11 @@ The owner's decision ([Q-SIG-9](#q-sig-9--display-or-gate)): a detail setting pe
   "installation/release-key"]}}`.
 - **Where it applies:** every class (local, remote, virtual) of every format but Debian, whose packages carry no signature of their publisher
   that apt or Quader knows ([Q-SIG-80](#q-sig-80--debian-the-gate-is-not-offered)): on a Debian repository `onlyVerified` and `anchors`
-  answer 422 `not_applicable`. A system repository of `upstream` (`scanner-trivy`, `clamav`) keeps the defaults (422 `managed_by_product`);
+  answer 422 with the reason `not_for_kind`. A system repository of `upstream` (`scanner-trivy`, `clamav`) keeps the defaults (422 `managed_by_product`);
   a well-known repository of `upstream` takes the setting from an administrator, as its other narrowing settings
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-069). `fetch` stays `not_applicable` on local and virtual repositories.
 - **Pass-through** ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-044): a remote with `onlyVerified: true` refuses
-  `cache.storeArtifacts: false` at save with 422 `not_applicable`, and the member cannot be switched on while it passes through: the gate
+  `cache.storeArtifacts: false` at save with a 422 and the reason `not_for_kind`, and the member cannot be switched on while it passes through: the gate
   verifies a signature against a stored artifact
   ([Q-REPO-595](repositories-and-proxy.md#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)).
   The section shows the box read-only with the reason while the remote passes through ([api-and-ui.md](api-and-ui.md) Q-UI-2114).
@@ -4433,7 +4433,7 @@ ansible-core 2.21.6, cosign 3.1.4, Notation 1.3.2 and curl 8.14.1 (the commands,
   event carries `unexpected status from HEAD request to …: 403 Forbidden` and then `denied: <text>`, and the pod stays in
   `ImagePullBackOff`. npm prints the text after `E403`, and after `E503` once it has retried twice (146 s); curl gets the problem documents
   with `reason`, `Cache-Control: no-store` and `Retry-After: 30`. A remote's first pull waits for the fetch and is served. Debian's
-  repository refuses the member with `422 not_applicable`.
+  repository refuses the member with a 422 and the reason `not_for_kind`.
 - **Falsified:** `dotnet restore` and `ansible-galaxy` print the status and never the text (NuGet also with `-v detailed`, and after six
   503s it blames the feed); Docker's pending pull asks by `HEAD`, whose 503 has no body, and waits 50 s; NuGet retries at once, not after
   `Retry-After`. No client can sign an image in a gated repository: cosign and Notation read the manifest before they sign, and the gate

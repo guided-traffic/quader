@@ -1836,7 +1836,7 @@ storage:
 ```
 
 - Accepted on every class (local, remote, virtual) of a format with at least one route whose clients check a digest (R-STOR-071), and
-  answered `422 not_applicable` on any other repository, so that no accepted setting is ignored. An absent member is the default.
+  answered 422 with the reason `not_for_kind` on any other repository, so that no accepted setting is ignored. An absent member is the default.
 - It only takes away: with the installation's switch off it changes nothing.
 - **Who:** every writer of the repository's settings ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-061), an Owner of
   the project included, in both directions. `false` records `repository.narrowed` with the member, journaled; `true` records
@@ -1879,7 +1879,7 @@ Acceptance criteria:
   a connection to its endpoint (`TestR_STOR_014_TheSettings`).
 - Unit (`internal/repository`): `{"storage": {"downloadLinks": false}}` on `oci-local` by its Owner is stored and records
   `repository.narrowed`; `{"storage": {"presignedDownloads": true}}` answers `422` at `/storage/presignedDownloads`; `downloadLinks` on a
-  NuGet repository answers `422 not_applicable` (`TestR_STOR_014_TheRepositorysOptOut`). *As built: the validation, the narrowing with
+  NuGet repository answers 422 with the reason `not_for_kind` (`TestR_STOR_014_TheRepositorysOptOut`). *As built: the validation, the narrowing with
   its part `downloadLinks`, the Owner's write, the snapshot's reading, the replay and the well-known repository's rule each at their
   function, without a database; which formats take the member is the catalog's `ClientDigest`, derived from the routes by
   `formats.Register` like `Mirror`.*
@@ -3620,7 +3620,7 @@ schedule.
   `@hourly`, with the meanings of
   [Kubernetes CronJob schedules](https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/#schedule-syntax).
 - Evaluated in UTC. There is no time-zone setting and no `TZ=` or `CRON_TZ=` prefix.
-- Rejected (`422` `invalid_schedule` through the API; a configuration error naming the key at
+- Rejected (422 with the reason `cron` through the API; a configuration error naming the key at
   startup): six- or seven-field expressions (seconds or year field), `?`, `L`, `W`, `#`, the
   day-of-week value `7`, descending ranges, `@every` and `@reboot`, and an expression that does
   not fire within four years of the time it is saved (`0 0 30 2 *`). The error text states the
@@ -3970,7 +3970,7 @@ are this requirement's.
 **The quotas.**
 
 - **A repository's quota** is the member `quota` of its document's `storage` (bytes, at least 1 MiB; absent is none), beside
-  `maxUploadSize` (R-STOR-014). It is taken on a local repository and answered `422 not_applicable` on a remote one (a cache fill is
+  `maxUploadSize` (R-STOR-014). It is taken on a local repository and answered 422 with the reason `not_for_kind` on a remote one (a cache fill is
   never refused, [Q-STOR-575](#q-stor-575--a-remotes-cache-fill-is-never-refused-by-a-quota-and-counts)) and on a virtual one (its
   only bytes are the indexes it generates). Who writes the repository's configuration sets it: the project's Owner or
   `repositories:write-config`. It is a detail of the repository's settings, never a step of its creation.
@@ -7371,7 +7371,7 @@ Priority: **P1** · Covers: RET-003, RET-004, RET-005, RET-006, RET-007, RET-008
   [ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)): a version's major, minor and patch and its
   line (an OCI tag's variant, so `-alpine` tags are measured against `-alpine` tags). The reference of a line is its latest release,
   else its latest version; a version in no line is never selected by either condition. A rule naming either condition on a format
-  without release lines answers `422 not_applicable` with the one text of `formats.NoVersionLine` (the owner's answer "a" to O3 of
+  without release lines answers 422 with the reason `not_for_kind` with the one text of `formats.NoVersionLine` (the owner's answer "a" to O3 of
   W-82: Debian, generic and ClamAV have none). Within a line the order is the stored sort key, which orders as the format's
   `Compare` does (Q-API-429).
 - **The last download** of a version is the latest `item_download_stats.last_download_at` (R-STOR-015) of its files, its lead item
@@ -7434,7 +7434,7 @@ Priority: **P1** · Covers: RET-009, RET-010
 
 - The unit of a format with package names is the version (`package_versions`); its files are the items linked to it and its lead
   item. The unit of a format without package names (generic) is each file: age, downloads and path patterns apply, the conditions of
-  versions and package or version patterns answer `422 not_applicable`, and a path pattern on a format with versions does too.
+  versions and package or version patterns answer 422 with the reason `not_for_kind`, and a path pattern on a format with versions does too.
 - **A remote OCI or Ollama repository's tags** are cache entries, not version rows ([formats/oci.md](formats/oci.md) R-OCI-036,
   [formats/ollama.md](formats/ollama.md) R-OLL-018). There the unit is each tag the repository lists
   ([Q-OCI-342](formats/oci.md#q-oci-342--a-rule-on-a-remote-oci-repository-selects-the-tags-it-lists-and-removes-them-as-the-cache-evicts),
@@ -7490,9 +7490,9 @@ Priority: **P1** · Covers: RET-011, RET-012, RET-018
 - **Kinds.** A run is a *preview* (selects, changes nothing, records what it would remove with the bytes it would free), an *apply*
   (the rule's action) or an *execute* (the rule's marks, R-STOR-041). Each is a row of `cleanup_runs` and a job `cleanup-run` of the
   queue `default` (exclusive per run, one attempt), claimed by a `worker` (R-STOR-046).
-- **Schedules** use the dialect of R-STOR-025 (five fields, UTC, day of week 0-6 or `SUN`-`SAT`; `invalid_schedule` otherwise). A
+- **Schedules** use the dialect of R-STOR-025 (five fields, UTC, day of week 0-6 or `SUN`-`SAT`; the reason `cron` otherwise). A
   schedule two of whose fire times within the 1,461 days after the save lie closer than `cleanup.min_schedule_interval` answers
-  `422 too_frequent`. The task `cleanup-dispatch` (every minute, queue `dispatch` ([architecture.md](architecture.md) Q-ARCH-1106), mutating: none is queued in the read-only
+  422 with the reason `too_frequent`. The task `cleanup-dispatch` (every minute, queue `dispatch` ([architecture.md](architecture.md) Q-ARCH-1106), mutating: none is queued in the read-only
   maintenance mode, R-OPS-024) queues a run of every enabled rule whose `next_run_at` came, moves a permanent rule's to its next fire
   time and clears a one-time rule's; a rule with an open run skips that slot.
 - **One run per rule** (the unique index of the open runs; a second trigger answers `409 cleanup_run_active`). **At most
@@ -7532,7 +7532,7 @@ cleanup:
 
 Acceptance criteria (built, test/integration/cleanup):
 
-- `0 * * * *` answers `422 too_frequent`, `0 */6 * * *` is accepted, `0 3 * * 7` answers `invalid_schedule`.
+- `0 * * * *` answers 422 with the reason `too_frequent`, `0 */6 * * *` is accepted, `0 3 * * 7` answers the reason `cron`.
 - With `cleanup.max_concurrent_runs: 1` and a run running, a second rule's run answers `202` with `queued` and runs once the first ended.
 
 ### R-STOR-041 · Marks, Keep, execution, stop and disable all

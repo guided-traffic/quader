@@ -1225,7 +1225,7 @@ Where the specification's derived numbers stand after this measurement:
   (401 for one feed and 200 packages) for an anonymous restore, **refuted for one with a credential**: the Bastion sees twice that, every
   request first without it; `ansible-galaxy` "about 4 C", confirmed (17 for four collections); `apt-get` "10 to 15, then N" not reproduced
   with a suite of one index (2, then 6).
-- R-BAS-092's "the 17th waits 2 s and is answered `503 bastion_busy`": **confirmed, and met by one normal command**: a single anonymous
+- R-BAS-092's "the 17th waits 2 s and is answered `503 busy`": **confirmed, and met by one normal command**: a single anonymous
   restore of 200 packages got 31 to 40 such answers.
 - [R-BAS-094](../spec/bastion.md#r-bas-094--what-an-anonymous-request-may-cause-at-the-main-installation)'s planner derivation (16 slots,
   about 1,600 requests a second at 10 ms an answer): plausible for answers of a few kilobytes (an anonymous `npm ci` made 475 forwards in

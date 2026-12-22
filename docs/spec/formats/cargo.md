@@ -673,7 +673,7 @@ descriptor; integration `cargoremote`, kit `TestR_CARGO_001_Conformance`.
   first under its period when it is not stored) and announces its `cksum` as the SHA-256; the engine compares the spooled bytes and refuses
   a difference with `502 upstream_integrity_mismatch`, a security event and nothing stored.
 - **Always**: the format declares `ChecksumAlwaysVerified` ([catalog.go](../../../internal/formats/catalog/catalog.go) [V]), so a remote
-  cannot be set to `ignore` or `pass-through` (`422 not_applicable`): Cargo checks the same `cksum` of every download [V-doc], and a file
+  cannot be set to `ignore` or `pass-through` (422 with the reason `not_for_kind`): Cargo checks the same `cksum` of every download [V-doc], and a file
   that fails it would be stored, scanned and served for nothing. `require` is what the format does anyway: every line has a `cksum`.
 - A version without a line in the index file answers `404` before any request for its `.crate`.
 

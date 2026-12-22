@@ -1730,18 +1730,9 @@
         <target>Diese Aussteller-URL ist von Natur aus öffentlich und kann daher nicht als privater Aussteller markiert werden.</target>
       </segment>
     </unit>
-    <unit id="problem.ci.snippet-kind-not-available">
-      <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:24</note>
-      </notes>
-      <segment>
-        <source>This CI snippet is not offered for this issuer: each CI system has its own, and the manual describes the job of another CI system.</source>
-        <target>Dieses CI-Snippet wird für diesen Aussteller nicht angeboten: Jedes CI-System hat sein eigenes, und das Handbuch beschreibt den Job eines anderen CI-Systems.</target>
-      </segment>
-    </unit>
     <unit id="problem.ci.issuer-managed-by-configuration">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:26</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:24</note>
       </notes>
       <segment>
         <source>This issuer is declared in config.ci.issuers of the Helm configuration and can only be changed there.</source>
@@ -1750,7 +1741,7 @@
     </unit>
     <unit id="problem.ci.unconfirmed-write-unpinned">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:28</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:26</note>
       </notes>
       <segment>
         <source>This CI system does not confirm that a branch is protected. A mapping that can publish, overwrite or delete must pin the repository and the exact branch with equals (and the environment where there is one), or, where the token names no repository, its identity.</source>
@@ -1759,7 +1750,7 @@
     </unit>
     <unit id="problem.ci.every-job-on-public-issuer">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:30</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:28</note>
       </notes>
       <segment>
         <source>This issuer is public: here “every job” would be every job of every account at this CI service. Give the jobs of one group, organisation or workspace read access with a mapping that pins its ID.</source>
@@ -1768,7 +1759,7 @@
     </unit>
     <unit id="problem.ci.every-job-read-only">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:32</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:30</note>
       </notes>
       <segment>
         <source>Every job of an issuer can only read. Remove the other actions, and any policy or group that grants more than read.</source>
@@ -1777,7 +1768,7 @@
     </unit>
     <unit id="problem.ci.every-job-tier-only">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:34</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:32</note>
       </notes>
       <segment>
         <source>The condition &quot;every job&quot; belongs to the issuer&apos;s own setting for every job and to no other mapping.</source>
@@ -1786,7 +1777,7 @@
     </unit>
     <unit id="problem.ci.pin-required-any">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:36</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:34</note>
       </notes>
       <segment>
         <source>The issuer is public, so the condition must pin a repository or a group: add an equals or in condition on one of the issuer&apos;s pin claims.</source>
@@ -1795,7 +1786,7 @@
     </unit>
     <unit id="problem.ci.catch-all-condition">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:38</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:36</note>
       </notes>
       <segment>
         <source>This condition matches every job of the issuer. Narrow it down to a project, a namespace or a ref.</source>
@@ -1804,7 +1795,7 @@
     </unit>
     <unit id="problem.ci.unprotected-write-any">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:40</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:38</note>
       </notes>
       <segment>
         <source>A mapping that can publish, overwrite or delete must require protected refs: add the condition that the issuer&apos;s protection claim (ref_protected) is true, or allow unprotected refs in the options.</source>
@@ -1813,7 +1804,7 @@
     </unit>
     <unit id="problem.ci.unpinned-write-any">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:42</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:40</note>
       </notes>
       <segment>
         <source>A mapping that can publish, overwrite or delete must pin a repository or a group with an equals or in condition.</source>
@@ -1822,7 +1813,7 @@
     </unit>
     <unit id="problem.ci.empty-grant">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:44</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:42</note>
       </notes>
       <segment>
         <source>The mapping grants nothing. Add a policy, a group or an inline grant.</source>
@@ -1831,7 +1822,7 @@
     </unit>
     <unit id="problem.ci.template-invalid">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:46</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:44</note>
       </notes>
       <segment>
         <source>The template is not valid. Check the braces, the claim name and the filter names.</source>
@@ -1840,7 +1831,7 @@
     </unit>
     <unit id="problem.ci.template-unanchored">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:48</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:46</note>
       </notes>
       <segment>
         <source>A template in a repository pattern needs literal text next to the claim, for example a fixed suffix after it.</source>
@@ -1849,7 +1840,7 @@
     </unit>
     <unit id="problem.ci.condition-invalid">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:50</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:48</note>
       </notes>
       <segment>
         <source>The condition is not valid: an empty list, too deep (4 levels), too many conditions (64), too many values (256), or a pattern that does not compile.</source>
@@ -1858,7 +1849,7 @@
     </unit>
     <unit id="problem.ci.mapping-limit-reached">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:52</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:50</note>
       </notes>
       <segment>
         <source>This issuer has the maximum number of mappings. Delete one first.</source>
@@ -1867,7 +1858,7 @@
     </unit>
     <unit id="problem.ci.priority-taken">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:54</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:52</note>
       </notes>
       <segment>
         <source>Another mapping of this tier has this priority. Priorities are unique within a tier.</source>
@@ -1876,7 +1867,7 @@
     </unit>
     <unit id="problem.ci.unknown-policy">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:56</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:54</note>
       </notes>
       <segment>
         <source>A policy of the list does not exist.</source>
@@ -1885,7 +1876,7 @@
     </unit>
     <unit id="problem.ci.unknown-group">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:58</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:56</note>
       </notes>
       <segment>
         <source>A group of the list does not exist.</source>
@@ -1894,7 +1885,7 @@
     </unit>
     <unit id="problem.ci.groups-not-allowed-in-project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:60</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:58</note>
       </notes>
       <segment>
         <source>A project&apos;s mapping cannot carry groups. Groups are global grants; use the project&apos;s policies or inline grants.</source>
@@ -1903,7 +1894,7 @@
     </unit>
     <unit id="problem.ci.policy-outside-project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:62</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:60</note>
       </notes>
       <segment>
         <source>A project&apos;s mapping can carry only the project&apos;s own policies.</source>
@@ -1912,7 +1903,7 @@
     </unit>
     <unit id="problem.ci.issuer-not-available">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:64</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:62</note>
       </notes>
       <segment>
         <source>This CI system is not available to projects. An administrator of Quader makes it available; until then a project&apos;s mapping on it can be deleted, not changed.</source>
@@ -1921,7 +1912,7 @@
     </unit>
     <unit id="problem.ci.egress-denied">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:66</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:64</note>
       </notes>
       <segment>
         <source>The server may not reach this address.</source>
@@ -1930,7 +1921,7 @@
     </unit>
     <unit id="problem.ci.connect-required">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:68</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:66</note>
       </notes>
       <segment>
         <source>This sign-in has no access to your account at the provider, or the provider no longer accepts it. Connect the account again to go on.</source>
@@ -1939,7 +1930,7 @@
     </unit>
     <unit id="problem.ci.sso-required">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:70</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:68</note>
       </notes>
       <segment>
         <source>GitHub shows this organization only after you authorize the app for its single sign-on. Authorize it at GitHub, then search again.</source>
@@ -1948,7 +1939,7 @@
     </unit>
     <unit id="problem.ci.provider-rate-limited">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:72</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:70</note>
       </notes>
       <segment>
         <source>The provider limits the requests of your account for now. Search again after the time it names.</source>
@@ -1957,7 +1948,7 @@
     </unit>
     <unit id="problem.ci.pick-not-supported">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:74</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:72</note>
       </notes>
       <segment>
         <source>The tokens of this CI system carry no claim for what was picked, so it cannot become a condition.</source>
@@ -1966,7 +1957,7 @@
     </unit>
     <unit id="problem.ci.browse-provider-invalid">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:76</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:74</note>
       </notes>
       <segment>
         <source>Choose a provider connection of this CI system&apos;s kind, or none.</source>
@@ -1975,7 +1966,7 @@
     </unit>
     <unit id="problem.ci.outside-delegation">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:78</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:76</note>
       </notes>
       <segment>
         <source>This is outside what the delegation allows: its CI repositories, its repositories, its actions and its lifetime.</source>
@@ -1984,7 +1975,7 @@
     </unit>
     <unit id="problem.ci.outside-own-rights">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:80</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:78</note>
       </notes>
       <segment>
         <source>This is beyond your own rights in the project: a Maintainer&apos;s mapping grants only what the Maintainer holds itself.</source>
@@ -1993,7 +1984,7 @@
     </unit>
     <unit id="problem.ci.mappings-outside-delegation">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:82</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:80</note>
       </notes>
       <segment>
         <source>The change would leave mappings of the delegation outside it. Change or delete them first.</source>
@@ -2002,7 +1993,7 @@
     </unit>
     <unit id="problem.ci.derived-not-in-tier">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:84</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:82</note>
       </notes>
       <segment>
         <source>Not in this mapping: service accounts and groups from a claim belong to the mappings of the whole issuer, and the bound by the person who started the job to every mapping but the one every job reads with.</source>
@@ -2011,7 +2002,7 @@
     </unit>
     <unit id="problem.ci.unknown-service-account">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:86</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:84</note>
       </notes>
       <segment>
         <source>No service account has this name.</source>
@@ -2020,7 +2011,7 @@
     </unit>
     <unit id="problem.ci.claim-groups-public">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:88</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:86</note>
       </notes>
       <segment>
         <source>This issuer is public: anyone can create a group at its CI service and join it, so a claim proves no membership. Groups from a claim are not offered here.</source>
@@ -2029,7 +2020,7 @@
     </unit>
     <unit id="problem.ci.claim-groups-unanchored">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:90</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:88</note>
       </notes>
       <segment>
         <source>Each allowed pattern needs a fixed part, such as gitlab-*: a pattern of only * and ? would let the claim name any group.</source>
@@ -2038,7 +2029,7 @@
     </unit>
     <unit id="problem.ci.unknown-login-provider">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:92</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:90</note>
       </notes>
       <segment>
         <source>This installation has no login provider of this name. Choose one of the list.</source>
@@ -2047,7 +2038,7 @@
     </unit>
     <unit id="problem.ci.login-provider-mismatch">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:94</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:92</note>
       </notes>
       <segment>
         <source>This login provider belongs to another server than the CI system. A person is found only through the login provider of the same server, such as the same GitLab.</source>
@@ -2056,7 +2047,7 @@
     </unit>
     <unit id="problem.ci.invalid-snippet">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:96</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:94</note>
       </notes>
       <segment>
         <source>No snippet can be made for this mapping and client.</source>
@@ -2824,7 +2815,7 @@
     <unit id="problem.unauthenticated">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:49</note>
-        <note category="location">src/app/core/http/problem-messages.ts:285</note>
+        <note category="location">src/app/core/http/problem-messages.ts:281</note>
       </notes>
       <segment>
         <source>You are not signed in, or your session has ended.</source>
@@ -2843,7 +2834,7 @@
     <unit id="problem.forbidden">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:53</note>
-        <note category="location">src/app/core/http/problem-messages.ts:287</note>
+        <note category="location">src/app/core/http/problem-messages.ts:283</note>
       </notes>
       <segment>
         <source>You do not have the permission for this.</source>
@@ -2862,7 +2853,7 @@
     <unit id="problem.not_found">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:57</note>
-        <note category="location">src/app/core/http/problem-messages.ts:289</note>
+        <note category="location">src/app/core/http/problem-messages.ts:285</note>
       </notes>
       <segment>
         <source>This does not exist, or you may not see it.</source>
@@ -2953,7 +2944,7 @@
     <unit id="problem.payload_too_large">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:78</note>
-        <note category="location">src/app/core/http/problem-messages.ts:293</note>
+        <note category="location">src/app/core/http/problem-messages.ts:289</note>
       </notes>
       <segment>
         <source>The request is too large.</source>
@@ -3087,27 +3078,9 @@
         <target>Dieses Muster ist nicht gültig.</target>
       </segment>
     </unit>
-    <unit id="problem.invalid_document">
-      <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:115</note>
-      </notes>
-      <segment>
-        <source>The document contains a member that is unknown or misspelt.</source>
-        <target>Das Dokument enthält ein unbekanntes oder falsch geschriebenes Element.</target>
-      </segment>
-    </unit>
-    <unit id="problem.immutable_field">
-      <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:117</note>
-      </notes>
-      <segment>
-        <source>This field cannot be changed after creation.</source>
-        <target>Dieses Feld lässt sich nach dem Anlegen nicht mehr ändern.</target>
-      </segment>
-    </unit>
     <unit id="problem.not_applicable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:119</note>
+        <note category="location">src/app/core/http/problem-messages.ts:115</note>
       </notes>
       <segment>
         <source>This setting does not apply to this class or format.</source>
@@ -3116,7 +3089,7 @@
     </unit>
     <unit id="problem.unsupported_class">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:121</note>
+        <note category="location">src/app/core/http/problem-messages.ts:117</note>
       </notes>
       <segment>
         <source>This format does not support the chosen class.</source>
@@ -3125,7 +3098,7 @@
     </unit>
     <unit id="problem.invalid_path">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:123</note>
+        <note category="location">src/app/core/http/problem-messages.ts:119</note>
       </notes>
       <segment>
         <source>The path is not valid: no empty, dot or double-dot segments, no backslash or control characters.</source>
@@ -3134,7 +3107,7 @@
     </unit>
     <unit id="problem.path_conflict">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:125</note>
+        <note category="location">src/app/core/http/problem-messages.ts:121</note>
       </notes>
       <segment>
         <source>A file and a folder cannot share a path.</source>
@@ -3143,7 +3116,7 @@
     </unit>
     <unit id="problem.not_admitted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:127</note>
+        <note category="location">src/app/core/http/problem-messages.ts:123</note>
       </notes>
       <segment>
         <source>The include and exclude patterns of this repository do not admit this path.</source>
@@ -3152,7 +3125,7 @@
     </unit>
     <unit id="problem.content_unavailable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:129</note>
+        <note category="location">src/app/core/http/problem-messages.ts:125</note>
       </notes>
       <segment>
         <source>The content is temporarily unavailable. Try again later.</source>
@@ -3161,7 +3134,7 @@
     </unit>
     <unit id="problem.blob_unreadable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:132</note>
+        <note category="location">src/app/core/http/problem-messages.ts:128</note>
       </notes>
       <segment>
         <source>Every stored copy of this file is damaged in Quader&apos;s storage. This is not your fault, and trying again does not help: give the request ID to an administrator, who restores the file or has it uploaded again.</source>
@@ -3170,7 +3143,7 @@
     </unit>
     <unit id="problem.endpoint_not_configured">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:134</note>
+        <note category="location">src/app/core/http/problem-messages.ts:130</note>
       </notes>
       <segment>
         <source>This endpoint is no longer configured, so its rules cannot be created or replaced.</source>
@@ -3179,7 +3152,7 @@
     </unit>
     <unit id="problem.exposure_rule_limit_reached">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:136</note>
+        <note category="location">src/app/core/http/problem-messages.ts:132</note>
       </notes>
       <segment>
         <source>This endpoint has reached the maximum number of exposure rules.</source>
@@ -3188,7 +3161,7 @@
     </unit>
     <unit id="problem.invalid_audit_range">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:138</note>
+        <note category="location">src/app/core/http/problem-messages.ts:134</note>
       </notes>
       <segment>
         <source>The export needs a start and an end, at most 400 days apart.</source>
@@ -3197,7 +3170,7 @@
     </unit>
     <unit id="problem.key_ring_incompatible">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:140</note>
+        <note category="location">src/app/core/http/problem-messages.ts:136</note>
       </notes>
       <segment>
         <source>The replicas do not hold the same key IDs, so the secrets cannot be re-encrypted yet.</source>
@@ -3206,7 +3179,7 @@
     </unit>
     <unit id="problem.package_owned_by_other_owner">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:145</note>
+        <note category="location">src/app/core/http/problem-messages.ts:141</note>
       </notes>
       <segment>
         <source>This package name belongs to other owners. Ask one of them, or someone who manages the repository, to add you.</source>
@@ -3215,7 +3188,7 @@
     </unit>
     <unit id="problem.name_reserved">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:147</note>
+        <note category="location">src/app/core/http/problem-messages.ts:143</note>
       </notes>
       <segment>
         <source>This name lies under a reservation of the repository. Ask one of its owners, or someone who manages the repository, to publish it or to add you.</source>
@@ -3224,7 +3197,7 @@
     </unit>
     <unit id="problem.last_owner">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:149</note>
+        <note category="location">src/app/core/http/problem-messages.ts:145</note>
       </notes>
       <segment>
         <source>This is the only owner of the package. Add the new owner first, or release the name.</source>
@@ -3233,7 +3206,7 @@
     </unit>
     <unit id="problem.populate_not_permitted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:151</note>
+        <note category="location">src/app/core/http/problem-messages.ts:147</note>
       </notes>
       <segment>
         <source>This content is not in the cache, and you may not fetch it from the upstream.</source>
@@ -3242,7 +3215,7 @@
     </unit>
     <unit id="problem.quota_exceeded">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:237</note>
+        <note category="location">src/app/core/http/problem-messages.ts:233</note>
       </notes>
       <segment>
         <source>A storage quota is reached, so the upload was refused. Delete content, or ask whoever sets the quota to raise it.</source>
@@ -3251,7 +3224,7 @@
     </unit>
     <unit id="problem.quota_exceeded_system_crossing">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:245</note>
+        <note category="location">src/app/core/http/problem-messages.ts:241</note>
       </notes>
       <segment>
         <source>The upload would take the installation&apos;s storage to the level at which uploads are refused: it holds <ph id="0" equiv="used" disp="used"/>, and uploads are refused from <ph id="1" equiv="limit" disp="limit"/>. Delete content, or ask an administrator to raise the level or the capacity.</source>
@@ -3260,7 +3233,7 @@
     </unit>
     <unit id="problem.quota_exceeded_system">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:246</note>
+        <note category="location">src/app/core/http/problem-messages.ts:242</note>
       </notes>
       <segment>
         <source>The installation&apos;s storage is full: it holds <ph id="0" equiv="used" disp="used"/>, and uploads and new downloads into a cache are refused from <ph id="1" equiv="limit" disp="limit"/>. Delete content, or ask an administrator to raise the level or the capacity.</source>
@@ -3269,7 +3242,7 @@
     </unit>
     <unit id="problem.quota_exceeded_project_crossing">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:250</note>
+        <note category="location">src/app/core/http/problem-messages.ts:246</note>
       </notes>
       <segment>
         <source>The upload would take the project <ph id="0" equiv="name" disp="name"/> above its storage quota: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>. Delete content, or ask an administrator to raise the quota.</source>
@@ -3278,7 +3251,7 @@
     </unit>
     <unit id="problem.quota_exceeded_project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:251</note>
+        <note category="location">src/app/core/http/problem-messages.ts:247</note>
       </notes>
       <segment>
         <source>The storage quota of the project <ph id="0" equiv="name" disp="name"/> is reached: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>, so the upload was refused. Delete content, or ask an administrator to raise the quota.</source>
@@ -3287,7 +3260,7 @@
     </unit>
     <unit id="problem.quota_exceeded_repository_crossing">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:254</note>
+        <note category="location">src/app/core/http/problem-messages.ts:250</note>
       </notes>
       <segment>
         <source>The upload would take the repository <ph id="0" equiv="name" disp="name"/> above its storage quota: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>. Delete content, or ask whoever configures the repository to raise the quota.</source>
@@ -3296,7 +3269,7 @@
     </unit>
     <unit id="problem.quota_exceeded_repository">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:255</note>
+        <note category="location">src/app/core/http/problem-messages.ts:251</note>
       </notes>
       <segment>
         <source>The storage quota of the repository <ph id="0" equiv="name" disp="name"/> is reached: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>, so the upload was refused. Delete content, or ask whoever configures the repository to raise the quota.</source>
@@ -3305,7 +3278,7 @@
     </unit>
     <unit id="problem.rate_limited">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:260</note>
+        <note category="location">src/app/core/http/problem-messages.ts:256</note>
       </notes>
       <segment>
         <source>Too many requests. Wait a moment and try again.</source>
@@ -3314,7 +3287,7 @@
     </unit>
     <unit id="problem.rate_limited_wait_one">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:261</note>
+        <note category="location">src/app/core/http/problem-messages.ts:257</note>
       </notes>
       <segment>
         <source>Too many requests. Try again in 1 second.</source>
@@ -3323,7 +3296,7 @@
     </unit>
     <unit id="problem.rate_limited_wait">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:262</note>
+        <note category="location">src/app/core/http/problem-messages.ts:258</note>
       </notes>
       <segment>
         <source>Too many requests. Try again in <ph id="0" equiv="seconds" disp="seconds"/> seconds.</source>
@@ -3332,7 +3305,7 @@
     </unit>
     <unit id="problem.fault">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:273</note>
+        <note category="location">src/app/core/http/problem-messages.ts:269</note>
       </notes>
       <segment>
         <source>Something went wrong in this page. Try again; if it fails again, report it with the details below.</source>
@@ -3341,7 +3314,7 @@
     </unit>
     <unit id="problem.unreadable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:276</note>
+        <note category="location">src/app/core/http/problem-messages.ts:272</note>
       </notes>
       <segment>
         <source>The server answered, but its answer could not be read.</source>
@@ -3350,7 +3323,7 @@
     </unit>
     <unit id="problem.network">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:280</note>
+        <note category="location">src/app/core/http/problem-messages.ts:276</note>
       </notes>
       <segment>
         <source>The server could not be reached. Check your connection and try again.</source>
@@ -3359,7 +3332,7 @@
     </unit>
     <unit id="problem.request_timeout">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:291</note>
+        <note category="location">src/app/core/http/problem-messages.ts:287</note>
       </notes>
       <segment>
         <source>The server waited too long for the request.</source>
@@ -3368,7 +3341,7 @@
     </unit>
     <unit id="problem.gateway">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:298</note>
+        <note category="location">src/app/core/http/problem-messages.ts:294</note>
       </notes>
       <segment>
         <source>The server did not answer through the gateway in front of it. It may be restarting or overloaded.</source>
@@ -3377,7 +3350,7 @@
     </unit>
     <unit id="problem.not_ready">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:301</note>
+        <note category="location">src/app/core/http/problem-messages.ts:297</note>
       </notes>
       <segment>
         <source>The server is not ready to answer. It may be starting or in maintenance.</source>
@@ -3386,7 +3359,7 @@
     </unit>
     <unit id="problem.server_failed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:303</note>
+        <note category="location">src/app/core/http/problem-messages.ts:299</note>
       </notes>
       <segment>
         <source>The server failed to answer this request.</source>
@@ -3395,7 +3368,7 @@
     </unit>
     <unit id="problem.refused">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:304</note>
+        <note category="location">src/app/core/http/problem-messages.ts:300</note>
       </notes>
       <segment>
         <source>The server refused this request.</source>
@@ -3404,7 +3377,7 @@
     </unit>
     <unit id="problem.unexpected">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:305</note>
+        <note category="location">src/app/core/http/problem-messages.ts:301</note>
       </notes>
       <segment>
         <source>The server gave an answer this page did not expect.</source>

@@ -313,7 +313,7 @@ func Apply(before Rules, p Patch) (Rules, error) {
 
 // Update applies a merge patch of the settings (R-API-056, R-API-075) under the version check: expected is the version the
 // client saw (errs.AnyRevision is the deliberate blind write). 422 validation_failed for a value that is no level, and with the
-// field code default_level_restricted when the default would be one of the restricted levels (Q-AUTHZ-284); 409
+// reason restricted_default when the default would be one of the restricted levels (Q-AUTHZ-284); 409
 // public_not_allowed for a default that becomes public while public is unavailable; 412 for a stale version. It records
 // settings.visibility.changed with the default and the restricted levels before and after, in the same transaction; a patch that
 // changes nothing records nothing. The change is not journaled and reaches no cache: the values are read in the transaction that

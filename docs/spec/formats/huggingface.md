@@ -459,7 +459,7 @@ retryable (502 `upstream_failed`). Integration `TestR_HF_007_AFileWithOneWrongBy
   (`InspectFill`), with the same outcome on a mismatch.
 - `integrity.checksumPolicy` is `verify-if-available`: every file is verified whatever it says
   ([Q-HF-9](#q-hf-9--every-file-is-verified-lfs-files-by-sha-256-git-files-by-their-git-blob-sha-1)), so `ignore` and `pass-through` are
-  refused (422 `not_applicable`, `ChecksumAlwaysVerified`), and so is `require` (`ChecksumRequireUnsupported`): a file in git announces no
+  refused (422 with the reason `not_for_kind`, `ChecksumAlwaysVerified`), and so is `require` (`ChecksumRequireUnsupported`): a file in git announces no
   SHA-256 and would be refused, the `config.json` of every model with it
   ([Q-HF-34](#q-hf-34--checksumpolicy-require-is-not-applicable-to-the-format)).
 

@@ -632,7 +632,7 @@ COMPOSER-SAMEADDR: an address per version, `archive` of [remote.go](../../../int
   default `verify-if-available` a difference answers `502 upstream_integrity_mismatch`, a security event and nothing stored. An empty
   `shasum` (every GitHub, GitLab and Bitbucket archive [V-doc]) announces nothing: the archive is stored with the digests Quader computes
   (H-4210). Once stored, the entry states the stored archive's SHA-1. `require`, which asks for a SHA-256 or stronger, is not applicable:
-  the format declares `ChecksumRequireUnsupported` and a remote with it answers `422 not_applicable`, as Maven's (Q-MVN-32); `ignore` and
+  the format declares `ChecksumRequireUnsupported` and a remote with it answers 422 with the reason `not_for_kind`, as Maven's (Q-MVN-32); `ignore` and
   `pass-through` act as R-REPO-041 says.
 - **Immutables**: a stored archive never changes and is never fetched again (R-REPO-041). A dev branch that moved has a new `reference` and
   so a new address; the earlier archive stays stored and answers its own address, which older locks name (H-4216).

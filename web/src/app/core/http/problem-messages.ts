@@ -111,10 +111,6 @@ export function describeProblem(error: ApiError): ProblemText {
       return known($localize`:@@problem.reserved_name:This name is reserved.`);
     case 'invalid_pattern':
       return known($localize`:@@problem.invalid_pattern:This pattern is not valid.`);
-    case 'invalid_document':
-      return known($localize`:@@problem.invalid_document:The document contains a member that is unknown or misspelt.`);
-    case 'immutable':
-      return known($localize`:@@problem.immutable_field:This field cannot be changed after creation.`);
     case 'not_applicable':
       return known($localize`:@@problem.not_applicable:This setting does not apply to this class or format.`);
     case 'unsupported_class':

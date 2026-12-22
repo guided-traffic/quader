@@ -96,7 +96,7 @@ change back, R-OPS-015) and the change-log row (`Changes.Notify` on `repo_config
 | `POST /projects/{projectKey}/repositories` | `Create(ctx, caller, project, body)`, `CreateTx(ctx, tx, caller, project, body)` | the repository is created in `project` (404 if it does not exist); `409 already_exists` also for a key being deleted, in that project only (`UNIQUE (project_id, key)`); never an upsert; a `project` member of the body that names another project is 422 `invalid_value` with the reason `fixed_value` at `/project`; `CreateTx` runs in the transaction of an idempotency key |
 | `GET …/repositories/{repoKey}` | `Get(ctx, name)` | from PostgreSQL (R-API-052); the document carries `project`; `Document.WithoutAdminNotes`, `Document.ConsumerView` (with `project`) for the narrower views |
 | `PATCH` | `Patch(ctx, caller, name, pre, apply Patcher)` | `apply` turns the stored document, as JSON, into the patched one under the row lock; the handler passes `v1.MergePatcher(patch)`, the API's one RFC 7396 merge (Q-API-157), and the result is read strictly like a PUT body; `pre` is `MatchVersion(n)` or `MatchAny()`; 428 is the handler's, because the header is |
-| `PUT` | `Replace(ctx, caller, name, pre, body)` | omitted settings revert to defaults; an omitted `project`, `key`, `class` or `format` means "unchanged"; one that differs is 422 `immutable` |
+| `PUT` | `Replace(ctx, caller, name, pre, body)` | omitted settings revert to defaults; an omitted `project`, `key`, `class` or `format` means "unchanged"; one that differs is 422 with the reason `fixed_value` |
 | `GET /repositories`, `GET /projects/{projectKey}/repositories` | `List(ctx, filter)` | sorted by project key, then key, in byte order (both key columns are `COLLATE "C"`, because `After`, a `qname.Repo`, is compared in Go byte by byte; R-REPO-012), keyset paging (`After`, `Limit`, `HasMore`), filters of R-REPO-012 (`Project` keeps the repositories of one project; an unknown key keeps none); every reader fills `Repository.Name.Project` |
 | `DELETE` | `Delete(ctx, caller, name, detach)`, `DeleteTx(ctx, tx, …, pre)` | `DeleteResult{JobID, JobState, Done}`: 202 with the job for a local or remote repository, 204 for a virtual one (`Done`); `pre` is the optional `If-Match` (412 on a stale version); `detach` edits the virtual repositories of the project, the only ones that can list the repository (R-REPO-013) |
 
@@ -258,7 +258,7 @@ of them, so `priorityMember`, `local.packageOwnership`, `ownershipDomain` and `a
 `not_applicable` (R-GENERIC-008). `OwnershipDefault` is the `packageOwnership` of a format's local repositories while their
 document sets none (npm and NuGet: `enforce`): `applyOwnershipDefault` in [validate.go](../../internal/repository/validate.go)
 stores it on every create and update, so a replace or a merge patch that drops the member reverts it to the default and `off`
-is always explicit (R-AUTHZ-018, Q-AUTHZ-155). `ownershipDomain` answers `not_applicable` for every format until shared
+is always explicit (R-AUTHZ-018, Q-AUTHZ-155). `ownershipDomain` answers the reason `not_for_kind` for every format until shared
 ownership domains (R-AUTHZ-020, P1) exist.
 
 `formats.Format` is the full contract of R-ARCH-008: routes, `Classify` (the request descriptor of R-REPO-003, as `PathInfo`),

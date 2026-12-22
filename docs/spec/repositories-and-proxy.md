@@ -294,7 +294,7 @@ read (R-REPO-010) and the object body of configuration as code
 | `unlisted` | A caller who reads the repository only by its level fetches a file by its path and lists nothing; a format whose clients read no listing only (`unlistable` of the format list), `not_applicable` on any other; journaled with the authorization settings | `false` (absent) | [formats/generic.md](formats/generic.md) R-GENERIC-018 |
 | `layout` | R-REPO-006, read-only | the format's layout | this page |
 | `project` | The key of the repository's project, taken from the address of the create request (R-REPO-009); read-only, changed only by a move (R-REPO-060) | — (every repository is in one project) | [R-AUTHZ-026](authorization.md) |
-| `local` | `packageOwnership`, `ownershipDomain` ([R-AUTHZ-018](authorization.md), [R-AUTHZ-020](authorization.md)); `autoClaim` (R-REPO-023). An omitted `packageOwnership` is the format's default, stored with the document; `ownershipDomain` answers `not_applicable` until R-AUTHZ-020 (P1) is built (Q-AUTHZ-155) | see owners | mixed |
+| `local` | `packageOwnership`, `ownershipDomain` ([R-AUTHZ-018](authorization.md), [R-AUTHZ-020](authorization.md)); `autoClaim` (R-REPO-023). An omitted `packageOwnership` is the format's default, stored with the document; `ownershipDomain` answers the reason `not_for_kind` until R-AUTHZ-020 (P1) is built (Q-AUTHZ-155) | see owners | mixed |
 | `remote` | R-REPO-024; `cacheFillAction` within it is [R-AUTHZ-008](authorization.md) | — | this page |
 | `virtual` | R-REPO-017 | — | this page |
 | `storage` | Upload size, quota, the opt-out of signed download links (`downloadLinks`, R-STOR-014), client checksum policy | see owner | [storage.md](storage.md) |
@@ -337,7 +337,7 @@ Acceptance criteria:
 Priority: **MVP** · Covers: REPO-011, RMT-034
 
 - **Local and virtual repositories.** A remote repository has no include and exclude patterns: its delivery rules say what it
-  delivers, and a write that sets either list on a remote answers `422 not_applicable` ([remote-curation.md](remote-curation.md) R-CUR-002, Q-CUR-4). An
+  delivers, and a write that sets either list on a remote answers 422 with the reason `not_for_kind` ([remote-curation.md](remote-curation.md) R-CUR-002, Q-CUR-4). An
   acceptance criterion of this or another page that sets `includePatterns` or `excludePatterns` on a remote reads as its rules: an
   exclude pattern is a `section` rule with `block`, an include list the mode `onlyAllowed` with a `section` rule with `allow` per
   pattern, and an include list of a mirror also its `remote.mirror.include` (R-CUR-017). What follows is about local and virtual
@@ -2838,7 +2838,7 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
 | `password` | Password or token; secret field | unset | ≤ 8 KiB | RMT-005 | R-REPO-033 |
 | `clientCertificate` | Name of a stored client certificate whose hosts hold the upstream's host | `null` | | RMT-007 | R-REPO-034 |
 | `headers` | Extra request headers | `[]` | ≤ 32 | RMT-009 | R-REPO-036 |
-| `sources` | The access to the sources the upstream's documents name on other hosts, for a format with `sourceAccess` (Terraform): `ssh.privateKey`, `ssh.knownHosts`, `s3.accessKeyId`, `s3.secretAccessKey`, `gcs.serviceAccountKey`; each key a secret field given as a value; `null` and `422 not_applicable` for every other format | every member empty: a source is fetched anonymously, an SSH host not at all | keys ≤ 8 KiB, `knownHosts` ≤ 64 KiB and 100 lines | — | [formats/terraform.md](formats/terraform.md) Q-TF-105 to Q-TF-107 |
+| `sources` | The access to the sources the upstream's documents name on other hosts, for a format with `sourceAccess` (Terraform): `ssh.privateKey`, `ssh.knownHosts`, `s3.accessKeyId`, `s3.secretAccessKey`, `gcs.serviceAccountKey`; each key a secret field given as a value; `null` and 422 with the reason `not_for_kind` for every other format | every member empty: a source is fetched anonymously, an SSH host not at all | keys ≤ 8 KiB, `knownHosts` ≤ 64 KiB and 100 lines | — | [formats/terraform.md](formats/terraform.md) Q-TF-105 to Q-TF-107 |
 | `forwardAuthOnRedirect` | Send credentials to other origins on redirects | `false` | | RMT-012 | R-REPO-039 |
 | `outboundProxy` | `{"mode": "default"\|"named"\|"direct", "name": …}` | `{"mode": "default"}` | | RMT-016 | R-REPO-037 |
 | `connectTimeoutMs` | TCP and TLS connection establishment | `10000` | 1000–120000 | RMT-015 | here |
@@ -3059,7 +3059,7 @@ Acceptance criteria:
 - `"sourceNetwork": "10.99.0.11"` returns 422 `network`; `"10.99.0.11/32"` is stored
   with the warning `source_network_single_address`.
 - A create with `"url": "http://registry.internal.example/"` is saved with the warning
-  `plain_http_upstream`; `"clientCertificate": "mtls"` returns 422 `not_applicable`.
+  `plain_http_upstream`; `"clientCertificate": "mtls"`, which names no configured certificate, returns 422 with the reason `unknown`.
 - The upstream test of a repository in offline mode sends no request and fails its stage Address with `offline`; the test
   of a local repository returns 400 `not_applicable`.
 
@@ -5698,8 +5698,8 @@ Acceptance criteria:
   back with both at their defaults, and a `PUT` of that document with its `ETag` answers 200 and changes nothing else.
 - `"mirror": {"concurrency": 0}` answers 422 `out_of_range` at `/remote/mirror/concurrency`; `"discovery": "crawl"` 422
   `invalid_value` at `/remote/mirror/discovery`.
-- A remote of the conformance kit's test format, whose adapter does not discover, answers 422 `not_applicable` at
-  `/remote/mode` for `mode: mirror`.
+- A remote of the conformance kit's test format, whose adapter does not discover, answers 422 with the
+  reason `not_for_kind` at `/remote/mode` for `mode: mirror`.
 - A remote in mode `pullThrough` never has a `mirror-pass` job, and the counting stub upstream records no request while
   no client asks, over two dispatch intervals.
 

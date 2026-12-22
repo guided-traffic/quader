@@ -436,7 +436,7 @@ Processing:
 
 1. Authorize per R-AUTHZ-007 (`deploy` and ownership) on the target: the local repository, or a
    virtual repository's deployment target (R-NPM-029). Remote repositories answer 405. The
-   target's include patterns apply (R-REPO-005, 403 `path_not_admitted`). The first publish of a
+   target's include patterns apply (R-REPO-005, 403 `not_admitted`). The first publish of a
    name that a remote member of a containing virtual repository serves is subject to the
    shadowing check of [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048
    (403 `shadows_remote_package`, 503 `shadow_check_unavailable`); the canonical path it checks
@@ -1602,8 +1602,8 @@ Priority: **MVP** · Covers: PKG-NPM-038, PKG-NPM-062, RMT-022
   no `sha384`; the tarball is refused with 502 `upstream_digest_missing`, since storing it unchecked is what this rule forbids
   (Q-NPM-79). A mismatch refuses the tarball with 502 `upstream_integrity_mismatch` and stores nothing, whatever
   `remote.integrity.checksumPolicy` says, because clients would otherwise fail with `EINTEGRITY` on bytes Quader had cached
-  for good; for that reason the policies `ignore` and `pass-through` are refused on an npm remote with 422 `not_applicable`
-  at `/remote/integrity/checksumPolicy` (`Facts.ChecksumAlwaysVerified`). A document that announces no digest at all is stored
+  for good; for that reason the policies `ignore` and `pass-through` are refused on an npm remote, 422 with
+  the reason `not_for_kind` at `/remote/integrity/checksumPolicy` (`Facts.ChecksumAlwaysVerified`). A document that announces no digest at all is stored
   and served under every policy but `require`, which refuses it with 502 `upstream_digest_missing`; `require` also refuses a
   mismatch.
 - Hosts other than the upstream origin need `remote.extraHosts` (R-REPO-043, `foreign_host_denied`);

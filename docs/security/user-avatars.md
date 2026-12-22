@@ -25,14 +25,14 @@ answers.
 3. **The content decides the type.** The first 512 bytes are sniffed (`http.DetectContentType`). They must be a PNG, a JPEG or a
    WebP, else `415`, and the same one as declared, else `415`. An SVG, an HTML page, a GIF, a script with a GIF header and a file
    with a fake `Content-Type` are all refused here. SVG is never decoded, at any stage.
-4. **Animation** is refused with `422`: a PNG with an `acTL` chunk before its image data, a WebP with the animation flag of its
+4. **Animation** is refused with 422 and the reason `animated_image`: a PNG with an `acTL` chunk before its image data, a WebP with the animation flag of its
    extended header. The decoders would otherwise read the default image or fail in ways that differ per format.
 5. **The size comes from the header, before any pixel is allocated** (`DecodeConfig` of the format): at least 32 x 32 and at most
-   4,194,304 pixels in all, the product taken in 64 bits, else `422`. A PNG that declares 100,000 x 100,000 pixels in a few dozen
+   4,194,304 pixels in all, the product taken in 64 bits, else 422 with the reason `image_dimensions`. A PNG that declares 100,000 x 100,000 pixels in a few dozen
    bytes, a JPEG frame header of 65,535 x 65,535 and a WebP canvas of 16,000 x 16,000 are refused here, and the tests assert the
    refusal is the size and not a failed decode.
 6. **The work and the memory, from the header.** A JPEG is walked marker by marker, stepping over the entropy-coded data, and one
-   with more than 64 scans is `422` `too_complex`: the decoder walks every block of the image once per scan, so a progressive
+   with more than 64 scans is 422 with the reason `image_complex`: the decoder walks every block of the image once per scan, so a progressive
    file of 2048 x 2048 pixels with tens of thousands of tiny scans would cost minutes of CPU for under 1 MiB of upload. The number
    of scans is not the whole bound: a scan of a four-component image costs four times one of a gray image, and a scan can be a few
    bytes, so the scans are also summed in block visits (the components a scan carries times the blocks of a component, twice for
@@ -41,7 +41,7 @@ answers.
    memory of the decode is estimated from the header (`decodeCost`): the decoded image at 4 bytes a pixel for an 8-bit PNG, 8 for
    a 16-bit PNG or a WebP, the components of a baseline JPEG (3, or 4 for CMYK), 5 per component for a progressive JPEG (which
    keeps the coefficients of every block), plus the scaler's buffer of 256 x short side x 32 bytes. Above 48 MiB the answer is
-   `422` `invalid_dimensions`; a progressive three-component JPEG is therefore accepted up to about 1,600 x 1,600 pixels, a
+   422 with the reason `image_dimensions`; a progressive three-component JPEG is therefore accepted up to about 1,600 x 1,600 pixels, a
    progressive four-component one up to about 1,400 x 1,400, an 8-bit PNG or a baseline JPEG up to 2048 x 2048.
 7. **A decoding slot and the memory charge.** A replica decodes two images at a time; a request waits up to 2 s for a slot. Then
    the estimate of step 6 is charged to the replica's memory guard before a pixel is allocated, and given back when the PNG is
@@ -53,9 +53,9 @@ answers.
    `golang.org/x/image/webp` (the encoder is not imported). The decoders read their input as they go, through a reader that fails
    once the decode's context is done: 5 s after it started, or when the client leaves. The reader returns at most 16 bytes a read,
    because the decoders fill 4 KiB buffers and a file of few bytes and many scans would otherwise run all its scans after its last
-   read, without the deadline being looked at. A decode that exceeds the deadline is `422`
-   `too_complex`; a client that left gets no answer. A decoder that panics on a crafted file is recovered and counts as an image
-   that does not decode. A truncated or damaged image is `422` `undecodable_image`.
+   read, without the deadline being looked at. A decode that exceeds the deadline is 422 with the reason
+   `image_complex`; a client that left gets no answer. A decoder that panics on a crafted file is recovered and counts as an image
+   that does not decode. A truncated or damaged image is 422 with the reason `image_damaged`.
 
 ## What is stored: the pixels and nothing else
 
@@ -214,7 +214,7 @@ The deadline bounds what an upload costs the replica, which is why it is wall ti
 slot for longer. The same bound refuses a legitimate image when the process gets too little CPU. An ordinary photo (a baseline
 JPEG or a PNG of 2048 x 2048 pixels) costs 0.15 to 0.3 s of CPU, the slowest image the checks accept 0.47 s; a decode needs
 0.1 CPU on average to finish inside 5 s for the slowest, and the pod 0.2 CPU while two decode at once. Below that the user sees
-`422` `too_complex` with no hint at the cause, and a retry on a calmer node succeeds. In the measurement of Q-UI-173, hours with a
+422 with the reason `image_complex` and no hint at the cause, and a retry on a calmer node succeeds. In the measurement of Q-UI-173, hours with a
 host load of 33 to 128 on 20 cores made decodes of the same images more than 25 times slower in the worst sample (8.4 s for a PNG that
 costs 0.3 s), which is the case. The measured margin is one machine's (linux/arm64, Go 1.27.3), and the lossy WebP is not measured
 because the repository has no encoder to build one. What would make it matter is an operator who sets `api.resources.limits.cpu`

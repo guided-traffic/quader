@@ -17498,10 +17498,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-427 questions on [spec/architecture.md](spec/architecture.md).
+428 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 427 questions</summary>
+<summary>Q-ARCH: 428 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17931,6 +17931,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1511](spec/architecture.md#q-arch-1511--the-restores-item-store-binds-nothing-of-the-process-and-its-commands-bind-what-the-replay-reaches) | The restore's item store binds nothing of the process, and its commands bind what the replay reaches | Decided by the development agent on 2026-12-22 | (a) The item store binds nothing; the two commands bind the signing-key bindings and Debian's hook (`BindReplayHooks`) | — |
 | [Q-ARCH-1512](spec/architecture.md#q-arch-1512--the-replay-of-a-restore-queues-its-follow-up-work-as-declared-jobs) | The replay of a restore queues its follow-up work as declared jobs | Decided by the development agent on 2026-12-22 | (a) The replay's ports and the replay's item store get a queue that writes declared kinds with `jobs.EnqueueTx` in the entry's transaction (`jobs.DeclaredQueue`); the removal of cached files keeps the refusing queue | — |
 | [Q-ARCH-1513](spec/architecture.md#q-arch-1513--every-job-kind-a-formats-code-enqueues-is-declared) | Every job kind a format's code enqueues is declared | Decided by the development agent on 2026-12-22 | (a) Every kind a format's code (`internal/formats`, `internal/formatdata`) enqueues is declared, and an architecture test holds it | — |
+| [Q-ARCH-1514](spec/architecture.md#q-arch-1514--the-pages-name-only-the-codes-the-server-sends-held-by-two-unit-checks) | The pages name only the codes the server sends, held by two unit checks | Decided by the development agent on 2026-12-22 in building package CODES-SYNC | (a) Two unit checks: the sites' codes against the registry and back, and the pages' named refusals against what the code sends, read by their shapes | — |
 | [Q-ARCH-1515](spec/architecture.md#q-arch-1515--a-formats-own-journal-handler-queues-its-follow-up-work-in-the-entrys-transaction) | A format's own journal handler queues its follow-up work in the entry's transaction | Decided by the development agent on 2026-12-22 | (a) The handler enqueues the declared kind itself with `jobs.DeclaredQueue` in the entry's transaction | — |
 
 </details>

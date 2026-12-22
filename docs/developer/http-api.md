@@ -287,7 +287,7 @@ What the handlers decide and what they leave to the store:
   per project of those repositories, none per row; a version's state is the best of its files' signatures in every repository that holds it
   for the caller.
 - **The repository member `signatures`** (`RepositorySignatureSettings`): `fetch` on a remote repository switches the background fetch of
-  R-SIG-026; on a local or a virtual one it answers `422 not_applicable` at `/signatures/fetch` (R-SIG-040). On a well-known repository of
+  R-SIG-026; on a local or a virtual one it answers 422 with the reason `not_for_kind` at `/signatures/fetch` (R-SIG-040). On a well-known repository of
   `upstream` an administrator sets it as the narrowing members; on a system repository it is the product's (`managed_by_product`, Q-SIG-128).
 - **The format descriptor** of `listFormats` carries `signatureKinds` (`FormatSignatureKind`: `name`, `role`), read from each format's
   `Signatures().Declaration()` (`signatureKindsOf`, [repositories_api.go](../../internal/api/v1/repositories_api.go)); the details of a version
