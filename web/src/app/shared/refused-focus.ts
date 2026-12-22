@@ -26,8 +26,8 @@ const CONTROLS = [
  * lists every refused field (R-UI-086); any other to the first refused field in the page's order, whose label, control and message come
  * into view and are read together (`aria-describedby`).
  *
- * The shared fields, `[quaderSettles]` and the summary report here themselves, so no form names it. It acts once per answer, and only on
- * the answer to a save: a refusal that comes without one (a live preview's), or after the person went on typing, moves nothing.
+ * The shared fields, `[quaderSettles]` and the summary report here themselves, so no form names it. A save the form's own check stops
+ * moves the same way, to the first control marked invalid. It acts once per answer, and only on the answer to a save: a refusal that comes without one (a live preview's), or after the person went on typing, moves nothing.
  */
 @Injectable({ providedIn: 'root' })
 export class RefusedFocus {
@@ -38,9 +38,10 @@ export class RefusedFocus {
   private saved = false;
 
   constructor() {
-    const onSubmit = (): void => void (this.saved = true);
+    const onSubmit = (e: Event): void => this.save(e.target as Element);
     const onClick = (e: Event): void => {
-      if (e.target instanceof Element && e.target.closest(SUBMIT_BUTTON)) this.saved = true;
+      const button = e.target instanceof Element ? e.target.closest(SUBMIT_BUTTON) : null;
+      if (button) this.save(button);
     };
     const onEdit = (): void => void (this.saved = false);
     document.addEventListener('submit', onSubmit, true);
@@ -63,6 +64,22 @@ export class RefusedFocus {
   /** `find` gives the elements that show a refusal of `error`, read once they are drawn. */
   fields(error: ApiError, find: () => readonly HTMLElement[]): void {
     this.turnOf(error)?.fields.push(find);
+  }
+
+  private save(from: Element): void {
+    this.saved = true;
+    const form = from.closest('form') ?? from.closest('[role="dialog"]');
+    if (form) afterNextRender(() => this.stopped(form), { injector: this.injector });
+  }
+
+  /** The form's own check stopped the save: nothing is sent, and the check's errors stand in the form. */
+  private stopped(form: Element): void {
+    if (!this.saved || this.turn) return;
+    const summary = form.querySelector<HTMLElement>('quader-error-summary .summary');
+    const control = summary ?? form.querySelector<HTMLElement>(CONTROLS[0]);
+    if (!control || !show(control, control) || summary) return;
+    // The control in view may leave its message below the fold.
+    for (const id of control.getAttribute('aria-describedby')?.split(' ') ?? []) document.getElementById(id)?.scrollIntoView?.({ block: 'nearest' });
   }
 
   private turnOf(error: ApiError): Turn | null {

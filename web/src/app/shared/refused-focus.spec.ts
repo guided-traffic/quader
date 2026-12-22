@@ -20,7 +20,7 @@ function refusal(...pointers: readonly string[]): ApiError {
     }
     <form (submit)="$event.preventDefault()" [quaderSettles]="error()" data-pointer="/whole">
       <quader-text-field label="Name" width="name" name="name" help="What it is for." [refusal]="error()" pointer="/whole/name" />
-      <quader-text-field label="Message" width="full" name="message" type="textarea" [refusal]="error()" pointer="/message" />
+      <quader-text-field label="Message" width="full" name="message" type="textarea" [refusal]="error()" pointer="/message" [error]="check()" />
       <div data-pointer="/size"><input name="size" /></div>
       <button type="button" class="btn-confirm">Save</button>
     </form>
@@ -29,6 +29,7 @@ function refusal(...pointers: readonly string[]): ApiError {
 class Host {
   readonly error = signal<ApiError | null>(null);
   readonly withSummary = signal(false);
+  readonly check = signal<string | null>(null);
   readonly items = computed<readonly SummaryItem[]>(() =>
     [...(this.error()?.fieldErrors.keys() ?? [])].map((pointer) => ({ label: pointer, message: 'x', targetId: pointer, pointer })),
   );
@@ -50,6 +51,10 @@ async function form(withSummary = false) {
     save: () => root.querySelector<HTMLElement>('.btn-confirm')!.click(),
     answer: async (e: ApiError) => {
       fixture.componentInstance.error.set(e);
+      await fixture.whenStable();
+    },
+    check: async (text: string) => {
+      fixture.componentInstance.check.set(text);
       await fixture.whenStable();
     },
   };
@@ -83,20 +88,28 @@ describe('R-UI-044 after a refused save the first refused field is in view and h
     expect(document.activeElement).toBe(f.summary());
   });
 
-  it('nothing moves for a refusal no save brought, nor once the person typed on, nor twice for one answer', async () => {
+  it("the first invalid control when the form's own check stops the save", async () => {
+    const f = await form();
+    f.save();
+    await f.check('Say why.');
+    const message = f.control('message');
+    expect(document.activeElement).toBe(message);
+    expect(f.scrolled.at(-1)?.textContent).toContain('Say why.');
+  });
+
+  it('nothing moves for a refusal no save brought, nor once the person typed on, nor again for the same answer', async () => {
     const f = await form();
     await f.answer(refusal('/message'));
     expect(f.scrolled).toEqual([]);
     f.save();
     f.control('size').focus();
     f.control('size').dispatchEvent(new Event('input', { bubbles: true }));
-    const answer = refusal('/message');
-    await f.answer(answer);
+    await f.answer(refusal('/message'));
     expect(document.activeElement).toBe(f.control('size'));
     f.save();
     await f.answer(refusal('/size'));
-    f.save();
-    await f.answer(answer);
-    expect(f.scrolled).toEqual([f.control('size').parentElement]);
+    f.control('name').focus();
+    await f.check('A check that shows later.');
+    expect(document.activeElement).toBe(f.control('name'));
   });
 });

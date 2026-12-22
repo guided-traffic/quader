@@ -12,5 +12,10 @@ import { IssuanceList } from './issuance-list';
     <quader-ci-issuance-list />
   `,
   styleUrl: '../../shared/access/access.scss',
+  styles: `
+    .hint {
+      margin-block: 0 var(--quader-space-3);
+    }
+  `,
 })
 export class IssuancesPage {}

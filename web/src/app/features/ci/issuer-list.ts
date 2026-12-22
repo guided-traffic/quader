@@ -101,6 +101,9 @@ import { ciKeyErrorText } from './ci-common';
   `,
   styleUrl: '../../shared/access/access.scss',
   styles: `
+    .hint {
+      margin-block: 0 var(--quader-space-3);
+    }
     td.wrap {
       overflow-wrap: anywhere;
       max-inline-size: 18rem;

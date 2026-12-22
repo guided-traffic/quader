@@ -7068,7 +7068,7 @@ export const screens: readonly Screen[] = [
   // menu and dialog, the list Packages filtered by it (deprecations.ts).
   { id: 'deprecation-nuget-version', path: ver(O, nugetPackage, nugetPackage.versions[0]), kinds: ['power'], walk: deprecationActs, de: true, states: overlays('install', 'switch', 'acts', 'dialog') },
   { id: 'deprecation-nuget-versions', path: table(O, nugetPackage), kinds: ['plain'], de: true, tables: versionList },
-  { id: 'deprecation-npm-version', path: ver(P, longNamePackage, '0.3.0'), kinds: ['power'], walk: deprecationRefused, de: true, states: overlays('install', 'switch', 'acts', 'dialog', 'refused') },
+  { id: 'deprecation-npm-version', path: ver(P, longNamePackage, '0.3.0'), kinds: ['power'], walk: deprecationRefused, de: true, states: overlays('install', 'switch', 'acts', 'dialog', 'refused'), expected: [{ match: /^PUT \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/packages\/[^/]+\/deprecation answered 422$/, why: 'the save the walk refuses at the message' }] },
   {
     id: 'deprecation-ansible-version',
     path: ver(O, { format: 'ansible', name: `${deprecatedCollection.namespace}.${deprecatedCollection.name}` }, deprecatedCollection.versions[1]),

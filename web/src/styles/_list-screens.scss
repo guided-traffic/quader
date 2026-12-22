@@ -962,10 +962,13 @@ td.class-cell .material-icons {
   table.data {
     display: block;
 
+    // The list's own rows alone: a table in a row's content (a README opened in it) stands as a table. Its header cells were laid out as
+    // hidden sort buttons and its rows as cards, their words past their frames (Q-UI-2594).
+
     // The head keeps its sortable columns as a row of sort buttons above the blocks, so a stacked list can still be sorted
     // (Q-UI-391); a header that sorts nothing stays for assistive technology only. Clipping the whole head left every sort
     // button of a stacked list out of reach (the report beside its filter panel at 1280 px).
-    thead {
+    > thead {
       display: block;
 
       tr {
@@ -1022,7 +1025,7 @@ td.class-cell .material-icons {
 
     // The cards (Q-UI-2311): as many columns as fit at 20 rem each, the rest shared, so the last line's cards keep the others' width;
     // one column where the list is narrower than a card. Below the row of sort buttons, apart from its rule.
-    tbody {
+    > tbody {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
       gap: var(--quader-space-3);
@@ -1035,7 +1038,7 @@ td.class-cell .material-icons {
     // (Q-UI-2312): the grid reads as rows, and the hover's frame is the same box in each. A text stands 12 px inside the frame (the
     // cells' 8 px and the card's 4), and the name 12 px from the menu: with 16 and 20, a member's "Managed by platform-infrastructure"
     // broke its key's button in two at 390 px.
-    tbody tr {
+    > tbody > tr {
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
@@ -1056,7 +1059,7 @@ td.class-cell .material-icons {
 
     // A card is one hover unit (Q-UI-2272), and the keyboard's focus in it marks it the same way: the card's fill and frame, not each
     // cell's fill, which left stripes with the gaps between the lines bare.
-    tbody tr:is(:hover, :has(:focus-visible)) {
+    > tbody > tr:is(:hover, :has(:focus-visible)) {
       border-color: var(--quader-accent);
       background: var(--quader-row-hover);
 
@@ -1068,7 +1071,7 @@ td.class-cell .material-icons {
     // A row of one cell across the table (an opened row's expansion, a group's head, an act's answer) is no card: it takes the grid's
     // whole width, after the card it belongs to, and its one cell the line: sized by its content, an opened image of a system repository
     // stood 0 px wide and broke every fact of its tags from its value (R-UI-193, 2026-11-21).
-    tbody tr:is(:has(> :is(td, th)[colspan]:only-child), :has(> td[data-row-span]:only-child)) {
+    > tbody > tr:is(:has(> :is(td, th)[colspan]:only-child), :has(> td[data-row-span]:only-child)) {
       grid-column: 1 / -1;
       padding: 0;
       border: 0;
@@ -1086,13 +1089,13 @@ td.class-cell .material-icons {
 
     // A row's check box (a selection column) stands at the card's start, before its name: a native box or the shared one
     // (`<quader-checkbox>`), which as a field of its own stood on a line under the token's name (Tokens of the admin area, Q-UI-2355).
-    tbody tr > td:not([data-label]):has(> :is(input[type='checkbox'], quader-checkbox):only-child) {
+    > tbody > tr > td:not([data-label]):has(> :is(input[type='checkbox'], quader-checkbox):only-child) {
       flex: none;
       order: 0;
       align-self: flex-start;
     }
 
-    tbody tr > * {
+    > tbody > tr > * {
       display: block;
       flex: 0 1 auto;
       order: 2;
@@ -1103,7 +1106,7 @@ td.class-cell .material-icons {
 
     // One line per field (Q-UI-1050): every cell after the first line takes the block's width, whatever a column's cap in a row
     // (a CI issuer's audiences at 18 rem stood beside its URL).
-    tbody tr > td:not(.actions) {
+    > tbody > tr > td:not(.actions) {
       flex: 1 1 100%;
       max-inline-size: none;
     }
@@ -1113,7 +1116,7 @@ td.class-cell .material-icons {
     // with nothing but its own room, **Für dieses Repository freigeben** took most of the line on Signatures in German at every width,
     // and the artifact's name broke between nearly every letter and ran under the button. Half of the line instead moved a file's
     // **Download** under "README.md" at 390 px, beside which it fits.
-    tbody tr > th[scope='row'] {
+    > tbody > tr > th[scope='row'] {
       flex: 1 1 0;
       order: 0;
       align-self: flex-start;
@@ -1126,7 +1129,7 @@ td.class-cell .material-icons {
       }
     }
 
-    tbody tr > td.actions {
+    > tbody > tr > td.actions {
       flex: none;
       order: 0;
       align-self: flex-start;
@@ -1135,7 +1138,7 @@ td.class-cell .material-icons {
 
     // A person (`th.person`: the avatar, the name and the user name under it; the members and the users) keeps the avatar beside
     // the name in a block, as in a row.
-    tbody tr > th.person[scope='row'] {
+    > tbody > tr > th.person[scope='row'] {
       display: flex;
     }
 

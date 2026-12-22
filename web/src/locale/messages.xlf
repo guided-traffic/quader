@@ -14546,7 +14546,7 @@
     </unit>
     <unit id="ci.issuers.caption">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:125</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:128</note>
       </notes>
       <segment>
         <source>CI issuers</source>
@@ -14554,7 +14554,7 @@
     </unit>
     <unit id="ci.issuers.col.name">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:127</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:130</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -14562,7 +14562,7 @@
     </unit>
     <unit id="ci.issuers.col.kind">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:128</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:131</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -14570,7 +14570,7 @@
     </unit>
     <unit id="ci.issuers.col.issuer">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:129</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:132</note>
       </notes>
       <segment>
         <source>Issuer URL</source>
@@ -14578,7 +14578,7 @@
     </unit>
     <unit id="ci.issuers.col.audiences">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:130</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:133</note>
       </notes>
       <segment>
         <source>Audiences</source>
@@ -14586,7 +14586,7 @@
     </unit>
     <unit id="ci.issuers.col.projects">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:133</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:136</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -14594,7 +14594,7 @@
     </unit>
     <unit id="ci.issuers.col.projects-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:134</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:137</note>
       </notes>
       <segment>
         <source>Whether the Owners of projects may choose the issuer for the mappings of their project. Set it in the issuer&apos;s settings.</source>
@@ -14602,7 +14602,7 @@
     </unit>
     <unit id="ci.issuers.col.mappings">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:136</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:139</note>
       </notes>
       <segment>
         <source>Mappings</source>
@@ -14610,7 +14610,7 @@
     </unit>
     <unit id="ci.issuers.col.keys">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:137</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:140</note>
       </notes>
       <segment>
         <source>Signing keys</source>
@@ -14618,7 +14618,7 @@
     </unit>
     <unit id="ci.issuers.col.source">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:138</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:141</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -14626,7 +14626,7 @@
     </unit>
     <unit id="ci.issuers.col.source-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:138</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:141</note>
       </notes>
       <segment>
         <source>An issuer of the Helm configuration is changed there, not here.</source>
@@ -86336,7 +86336,7 @@
     </unit>
     <unit id="ollama-key.field.key-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:395</note>
+        <note category="location">src/app/shared/access/token-form.ts:396</note>
       </notes>
       <segment>
         <source>The line of the Ollama server&apos;s key: ~/.ollama/id_ed25519.pub on macOS, /usr/share/ollama/.ollama/id_ed25519.pub for the Linux service, <ph id="0" equiv="windows" disp="&apos;C:\\Users\\&lt;username&gt;\\.ollama\\id_ed25519.pub&apos;"/> on Windows.</source>
@@ -86344,7 +86344,7 @@
     </unit>
     <unit id="token-form.err.description">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:434</note>
+        <note category="location">src/app/shared/access/token-form.ts:435</note>
       </notes>
       <segment>
         <source>Enter a description.</source>
@@ -86352,7 +86352,7 @@
     </unit>
     <unit id="token-form.err.name">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:439</note>
+        <note category="location">src/app/shared/access/token-form.ts:440</note>
       </notes>
       <segment>
         <source>Enter the name of the system: lower-case letters, digits and -, for example nightly-mirror.</source>
@@ -86360,7 +86360,7 @@
     </unit>
     <unit id="token-form.err.date">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:443</note>
+        <note category="location">src/app/shared/access/token-form.ts:444</note>
       </notes>
       <segment>
         <source>Pick the expiry date.</source>
@@ -86368,7 +86368,7 @@
     </unit>
     <unit id="token-form.err.repositories">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:448</note>
+        <note category="location">src/app/shared/access/token-form.ts:449</note>
       </notes>
       <segment>
         <source>Name at least one repository.</source>
@@ -86376,7 +86376,7 @@
     </unit>
     <unit id="token-form.err.actions">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:451</note>
+        <note category="location">src/app/shared/access/token-form.ts:452</note>
       </notes>
       <segment>
         <source>Choose at least one action.</source>
@@ -86384,7 +86384,7 @@
     </unit>
     <unit id="token-form.life.default">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:591</note>
+        <note category="location">src/app/shared/access/token-form.ts:592</note>
       </notes>
       <segment>
         <source>Server default</source>
@@ -86392,7 +86392,7 @@
     </unit>
     <unit id="token-form.life.d7">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:592</note>
+        <note category="location">src/app/shared/access/token-form.ts:593</note>
       </notes>
       <segment>
         <source>7 days</source>
@@ -86400,7 +86400,7 @@
     </unit>
     <unit id="token-form.life.d30">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:593</note>
+        <note category="location">src/app/shared/access/token-form.ts:594</note>
       </notes>
       <segment>
         <source>30 days</source>
@@ -86408,7 +86408,7 @@
     </unit>
     <unit id="token-form.life.d90">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:594</note>
+        <note category="location">src/app/shared/access/token-form.ts:595</note>
       </notes>
       <segment>
         <source>90 days</source>
@@ -86416,7 +86416,7 @@
     </unit>
     <unit id="token-form.life.d365">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:595</note>
+        <note category="location">src/app/shared/access/token-form.ts:596</note>
       </notes>
       <segment>
         <source>1 year</source>
@@ -86424,7 +86424,7 @@
     </unit>
     <unit id="token-form.life.custom">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:596</note>
+        <note category="location">src/app/shared/access/token-form.ts:597</note>
       </notes>
       <segment>
         <source>Custom date</source>
@@ -86432,7 +86432,7 @@
     </unit>
     <unit id="token-form.life.never">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:598</note>
+        <note category="location">src/app/shared/access/token-form.ts:599</note>
       </notes>
       <segment>
         <source>Never expires</source>
@@ -86440,7 +86440,7 @@
     </unit>
     <unit id="ollama-key.err.taken">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:646</note>
+        <note category="location">src/app/shared/access/token-form.ts:647</note>
       </notes>
       <segment>
         <source>This key is registered already. A server&apos;s key belongs to one user; remove it there first.</source>

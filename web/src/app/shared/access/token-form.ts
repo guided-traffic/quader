@@ -330,6 +330,7 @@ export function ollamaKeyComment(line: string): string {
     }
     .row {
       display: flex;
+      flex-wrap: wrap;
       gap: var(--quader-space-2);
     }
     .note {

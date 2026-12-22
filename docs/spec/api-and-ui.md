@@ -47419,7 +47419,8 @@ that set none had none: the three tabs of the CI identity, an issuer's page and 
 
 Status: **Decided by the development agent on 2026-12-22** (package POLISH-5) — selected from the options below; it stands until the
 owner objects. Built: `RefusedFocus` of [refused-focus.ts](../../web/src/app/shared/refused-focus.ts), told by the shared fields
-(`standingFieldError`), by `[quaderSettles]` and by the error summary. Tests: `refused-focus.spec.ts` (web unit); rendered: the state `refused`
+(`standingFieldError`), by `[quaderSettles]` and by the error summary. Tests: `refused-focus.spec.ts` (web unit), `refused-focus.states.spec.ts` (the
+states' browser); rendered: the state `refused`
 of `deprecation-npm-version`, which also checks the focus and that the message is in the window.
 
 Context: in the German dialog of a deprecation at 390 px a refused message showed its red border alone; the sentence stood below the fold,
@@ -47433,7 +47434,8 @@ that create repositories moved to it.
 | (c) A summary in every form | One pattern | A dialog of one field gains a summary above its field (Q-UI-2562 (c)) |
 
 **Choice:** (a). It acts once per answer and only on the answer to a save: a refusal of a live preview, or one that arrives after the person
-typed on, moves nothing. **Applied in the spec:** R-UI-044.
+typed on, moves nothing. A save that the form's own check stops moves the same way, to the summary or the first control marked invalid.
+**Applied in the spec:** R-UI-044.
 
 ### Q-UI-2594 · The render check card-overflow measures every framed box
 
@@ -47449,7 +47451,15 @@ list alone. **Löschen** ran past a Bastion's card in German at 390 px and was r
 | **(a) Every box with a border seen on both sides that is no control, no table's part and scrolls or cuts nothing itself; texts, controls and framed boxes inside it are measured (chosen)** | A new card or panel is covered without a list of classes | A card without a border is not seen |
 | (b) A list of the classes (`.card`, `.panel`) | Names what is meant | The next class is missing |
 
-**Choice:** (a). MEASURED
+**Choice:** (a). Measured once on 2026-12-22 over every screen at 390 px, in English (1,531 renders, 26 min) and in German (1,071
+renders, 20 min): two findings, both real, and no false one.
+
+| Screen | Element | Past the frame | Fixed by |
+|---|---|---|---|
+| `repository-npm-upstream-readme`: a README opened in the row of a stacked list | the header cells of the README's table | 36 px | the stacked list's rules reach its own rows alone; the README's table had been laid out as cards ([_list-screens.scss](../../web/src/styles/_list-screens.scss)) |
+| A service account's **New token** in German: of the instance, a project and a repository | **Abbrechen** beside the confirm button | 13 px | the form's buttons wrap ([token-form.ts](../../web/src/app/shared/access/token-form.ts)) |
+
+**Applied in the spec:** R-UI-174.
 
 ### Q-UI-2595 · The lines of a wrapped number header end on one edge, the help sign beside the last
 
