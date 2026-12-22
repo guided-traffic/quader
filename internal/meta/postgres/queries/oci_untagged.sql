@@ -58,11 +58,16 @@ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AN
 
 -- name: OCIUntaggedTags :many
 -- The tag items of an image name, attachment tags included, with the digest of the manifest each holds: the live ones and those in the
--- trash (trashed), which reach their manifest until their entry leaves the trash (storage.md Q-STOR-744).
-SELECT substr(t.path, length(sqlc.arg(name)::text) + 8)::text AS tag, t.blob_sha256 AS digest, (t.trashed_at IS NOT NULL)::boolean AS trashed
+-- trash (trashed), which reach their manifest until their entry leaves the trash (storage.md Q-STOR-744). Each half reads its own index,
+-- items_children and items_trash; one condition over both read every item of the installation. trash: reads the trashed rows.
+SELECT substr(t.path, length(sqlc.arg(name)::text) + 8)::text AS tag, t.blob_sha256 AS digest, false::boolean AS trashed
 FROM items t
-WHERE t.repo_id = sqlc.arg(repo_id)::bigint AND t.parent_path = sqlc.arg(name)::text || '/_tags'
-  AND t.kind = 'file';
+WHERE t.repo_id = sqlc.arg(repo_id)::bigint AND t.parent_path = sqlc.arg(name)::text || '/_tags' AND t.kind = 'file' AND t.trashed_at IS NULL
+UNION ALL
+SELECT substr(t.path, length(sqlc.arg(name)::text) + 8)::text, t.blob_sha256, true
+FROM items t
+WHERE t.repo_id = sqlc.arg(repo_id)::bigint AND t.parent_path = sqlc.arg(name)::text || '/_tags' AND t.kind = 'file' AND t.trashed_at IS NOT NULL
+  AND t.path > sqlc.arg(name)::text || '/_tags/' AND t.path < sqlc.arg(name)::text || '/_tags0';
 
 -- name: OCIUntaggedMark :execrows
 -- Marks the named manifests unreachable since the sweep's time, those not marked already.

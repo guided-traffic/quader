@@ -7160,7 +7160,7 @@ export const screens: readonly Screen[] = [
   { id: 'trash-repository', path: `${P}/repositories/assets/trash`, kinds: ['power'], walk: repositoryTrash, de: true, tables: 'quader-trash-list' },
   { id: 'trash-deletion', path: `${P}/repositories/assets/trash`, kinds: ['power'], walk: deletionFiles, de: true, tables: 'quader-trash-deletion' },
   { id: 'trash-image', path: `${P}/repositories/images/trash`, kinds: ['power'], walk: imageTrash, de: true, tables: 'quader-trash-list' },
-  { id: 'trash-admin', path: '/ui/admin/trash', kinds: ['admin'], walk: adminTrash, de: true, tables: 'quader-trash-list', states: { empty: { widths: narrowAndWide, dark: [1440] } } },
+  { id: 'trash-admin', path: '/ui/admin/trash', kinds: ['admin'], walk: adminTrash, de: true, tables: 'quader-trash-list', states: { empty: { widths: narrowAndWide, dark: [1440] }, 'purge-failed': { widths: narrowAndWide, dark: narrowAndWide } } },
   { id: 'package-deb', path: pkg(O, debPackage), kinds: all, de: ['plain'], tables: versionList },
   // The cleanup rules (storage.md R-STOR-037 to R-STOR-042, the owner's #82): a repository's tab Cleanup with its rules, scheduled
   // deletions and runs; a rule's page with the question of Delete scheduled versions now, and one with its preview; the editor of npm, of

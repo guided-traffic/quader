@@ -3420,7 +3420,7 @@ page specifies how it is started and observed.
 - **One run at a time.** Both tasks share the exclusive dedup key `gc`, so a trigger of either
   while a run of either is queued or running answers `409` with that job.
 - **Result.** The job result carries the fields of [storage.md](storage.md) R-STOR-025:
-  `dryRun`, `trashPurged`, `candidates`, `kept`, `deleted`, `bytesReclaimed` and `errors`. In a
+  `dryRun`, `trashPurged`, `trashFailed`, `candidates`, `kept`, `deleted`, `bytesReclaimed` and `errors`. In a
   dry run, `deleted` and `bytesReclaimed` count what a real run would delete. These figures feed
   the `quader_gc_*` families (R-OPS-008).
 - **Observation and stop.** Runs are listed through `GET /api/v1/system/jobs?kind=gc` and

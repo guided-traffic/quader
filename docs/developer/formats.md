@@ -337,7 +337,8 @@ The item store ([items.md](items.md)) runs `items.Hooks` inside the transaction 
 3. It calls `OnCommit` (with `Origin` upload or fill, the inspection and payload of an upload, `Replaced`) or `OnItemsRemoved` (each removed item with the
    version it belonged to and the SHA-256 of its content, which the item row no longer carries when the hook runs: NuGet's tombstone reads the SHA-512 of the blob by it, Q-NUGET-39).
 
-The task `remote-cache-cleanup` removes metadata entries without the item store, so `formathost.Hooks.OnDocumentsRemoved` is called by the
+The task `remote-cache-cleanup` tries the files of a batch that fails one by one, so one its format refuses to let go keeps no other
+(Q-STOR-859). It removes metadata entries without the item store, so `formathost.Hooks.OnDocumentsRemoved` is called by the
 task itself ([cleanup.go](../../internal/remotecache/cleanup.go), `cleanEntries`): once per batch of at most 500 removed entries of one
 repository, in the batch's transaction, it binds the writer and the data port as above and calls the remote adapter's `DropDocumentRows`
 when the format has one (storage.md R-STOR-045, Q-STOR-787). A Debian index stored as a by-hash file reaches the same drop through

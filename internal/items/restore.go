@@ -201,7 +201,8 @@ type RestoredEvent struct {
 
 // Restorer is an optional interface of [Hooks]: OnItemsRestored runs in a restore's transaction after the files and their version rows
 // are live again (the format's formats.ItemsRestorer). An error of kind Conflict, Unprocessable, Forbidden or Invalid refuses the unit
-// with its code; any other error ends the restore. internal/formathost implements it.
+// with its code; any other error rolls the transaction back, and the job goes on with the other units (Q-STOR-859). internal/formathost
+// implements it.
 type Restorer interface {
 	OnItemsRestored(ctx context.Context, tx meta.Tx, e RestoredEvent) error
 }
@@ -623,45 +624,6 @@ func (s *Store) purgeUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec P
 	return n, s.leaveOperation(ctx, qs, u.Operation, n, bytes)
 }
 
-// EmptyTrash purges every trash operation of every repository, oldest first, each as the expiry's purge removes one (POST
-// /api/v1/trash-can/purge): the system's removal, counted and not recorded per file. It returns the files purged.
-func (s *Store) EmptyTrash(ctx context.Context) (int, error) {
-	purged := 0
-	for {
-		var ops []q.AllTrashOperationsRow
-		if err := s.read(ctx, func(qs *q.Queries) error {
-			var err error
-			ops, err = qs.AllTrashOperations(ctx, purgeOperations)
-			return err
-		}); err != nil {
-			return purged, err
-		}
-		left := 0
-		for _, op := range ops {
-			n, gone, err := s.purgeOperation(ctx, q.ExpiredTrashOperationsRow(op))
-			purged += n
-			if err != nil {
-				return purged, err
-			}
-			if !gone {
-				left++
-			}
-		}
-		if len(ops) < purgeOperations || left == len(ops) {
-			return purged, nil
-		}
-	}
-}
-
-// RunTrashPurgeJob is the handler of [TrashPurgeJobKind]: it empties the trash can and reports the files it purged.
-func (s *Store) RunTrashPurgeJob(ctx context.Context, run *jobs.Run) error {
-	n, err := s.EmptyTrash(ctx)
-	if err != nil {
-		return err
-	}
-	return run.SetResult(map[string]int{"purged": n})
-}
-
 // TrashOperation is one deletion of the trash can (Q-STOR-748).
 type TrashOperation struct {
 	ID        string
@@ -678,17 +640,30 @@ type TrashOperation struct {
 	// RevisedAt is the time of the revision the deletion took, in a format whose versions have revisions (a Conan recipe revision or
 	// binary, Q-UI-2432); zero for none.
 	RevisedAt time.Time
+	// Failure is why the purge could not remove the deletion, nil for none (Q-STOR-859).
+	Failure *PurgeFailure
+}
+
+// PurgeFailure is the failed purge of a deletion (Q-STOR-859): how often it failed, when it did last, when the purge tries it again, and
+// the last attempt's code and reason.
+type PurgeFailure struct {
+	Failures int
+	FailedAt time.Time
+	RetryAt  time.Time
+	Code     string
+	Reason   string
 }
 
 // TrashOperationsQuery is one page of the deletions: of a repository (RepoID 0 for every one), at a path prefix, the one deletion
-// Operation names (empty for any), after a cursor.
+// Operation names (empty for any), only those the purge could not remove (PurgeFailed), after a cursor.
 type TrashOperationsQuery struct {
-	RepoID    int64
-	Path      string
-	Operation string
-	AfterAt   time.Time
-	AfterID   string
-	Limit     int
+	PurgeFailed bool
+	RepoID      int64
+	Path        string
+	Operation   string
+	AfterAt     time.Time
+	AfterID     string
+	Limit       int
 }
 
 // TrashOperations reads one page of the deletions, newest first; the generic layer filters them by visibility.
@@ -700,7 +675,7 @@ func (s *Store) TrashOperations(ctx context.Context, in TrashOperationsQuery) ([
 	var out []TrashOperation
 	err = s.read(ctx, func(qs *q.Queries) error {
 		p := q.ListTrashOperationsParams{
-			Days: int32(st.Trash.RetentionDays), RepoID: in.RepoID, Path: in.Path, Operation: in.Operation, RowLimit: int32(max(in.Limit, 1)), //nolint:gosec // bounded
+			Days: int32(st.Trash.RetentionDays), RepoID: in.RepoID, Path: in.Path, Operation: in.Operation, Failed: in.PurgeFailed, RowLimit: int32(max(in.Limit, 1)), //nolint:gosec // bounded
 			AfterID: "00000000-0000-0000-0000-000000000000",
 		}
 		if in.AfterID != "" {
@@ -717,6 +692,11 @@ func (s *Store) TrashOperations(ctx context.Context, in TrashOperationsQuery) ([
 				ID: r.ID, Repo: RepoRef{ID: r.RepoID, Name: qname.Repo{Project: r.ProjectKey, Key: r.RepoKey}, Class: r.Class, Format: r.Format},
 				Path: r.Path, Cause: r.Cause, Package: r.Package, Version: r.Version, Items: r.Items, Bytes: r.Bytes,
 				TrashedAt: r.TrashedAt.Time, TrashedBy: r.TrashedBy, ExpiresAt: r.ExpiresAt.Time, RevisedAt: r.RevisedAt.Time,
+			}
+			if r.PurgeFailures > 0 {
+				out[i].Failure = &PurgeFailure{
+					Failures: int(r.PurgeFailures), FailedAt: r.PurgeFailedAt.Time, RetryAt: r.PurgeRetryAt.Time, Code: r.PurgeCode, Reason: r.PurgeError,
+				}
 			}
 		}
 		return nil

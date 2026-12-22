@@ -31368,6 +31368,9 @@ type TrashOperation struct {
 	// Path The path the deletion named.
 	Path string `json:"path"`
 
+	// PurgeFailure Why the purge could not remove the deletion for good (Q-STOR-859); answered to a system administrator, who acts on it, and `null` for every other caller and for a deletion whose purge did not fail.
+	PurgeFailure *TrashPurgeFailure `json:"purgeFailure,omitempty"`
+
 	// Repository The qualified name `<projectKey>/<repoKey>` of the repository the deletion was made in.
 	Repository string `json:"repository"`
 
@@ -31389,6 +31392,22 @@ type TrashOperationCause string
 type TrashOperationList struct {
 	Items      []TrashOperation `json:"items"`
 	NextCursor *string          `json:"nextCursor"`
+}
+
+// TrashPurgeFailure The failed purge of one deletion (storage.md R-STOR-022, Q-STOR-859). The purge went on with the other deletions and tries this one again after a pause that grows with each failure, at most a day.
+type TrashPurgeFailure struct {
+	// Code The code of the last failure, `internal` for one inside Quader.
+	Code     string    `json:"code"`
+	FailedAt time.Time `json:"failedAt"`
+
+	// Failures How often the purge of the deletion failed.
+	Failures int `json:"failures"`
+
+	// Reason The last failure in its own words.
+	Reason string `json:"reason"`
+
+	// RetryAt The next collection run after this time tries again.
+	RetryAt time.Time `json:"retryAt"`
 }
 
 // TrashRestoreInput What a restore takes; exactly one of `operationId`, `ids` and `source`.
@@ -37550,6 +37569,9 @@ type ListTrashOperationsParams struct {
 
 	// Path Only the deletions whose path is this path or lies below it; needs `repository`.
 	Path *string `form:"path,omitempty" json:"path,omitempty"`
+
+	// PurgeFailed `true` keeps the deletions the purge could not remove for good (Q-STOR-859).
+	PurgeFailed *bool `form:"purgeFailed,omitempty" json:"purgeFailed,omitempty"`
 
 	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -68478,6 +68500,19 @@ func (siw *ServerInterfaceWrapper) ListTrashOperations(w http.ResponseWriter, r 
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "purgeFailed" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "purgeFailed", r.URL.Query(), &params.PurgeFailed, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "purgeFailed"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "purgeFailed", Err: err})
 		}
 		return
 	}

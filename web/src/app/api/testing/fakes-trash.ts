@@ -60,7 +60,7 @@ export interface TrashCall {
 }
 
 /**
- * The trash can in memory: `deletions` are listed (filtered by repository and path prefix), `entries` by their deletion; a restore is
+ * The trash can in memory: `deletions` are listed (filtered by repository, path prefix and a failed purge), `entries` by their deletion; a restore is
  * answered by `restoreAnswer`, and a restore or a removal that answers takes its deletion off the list. `failure` makes the next call
  * that changes something fail as a refusal of the whole request does.
  */
@@ -90,6 +90,7 @@ export class FakeTrashApi extends TrashApi {
       const items = this.deletions.filter(
         (d) =>
           (!filter.repository || d.repository === filter.repository) &&
+          (!filter.purgeFailed || !!d.purgeFailure) &&
           (!filter.path || d.path === filter.path || d.path.startsWith(`${filter.path}/`)),
       );
       return { items, nextCursor: null };

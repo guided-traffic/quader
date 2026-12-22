@@ -204,7 +204,7 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [formatdata/maven/sweep.go](../../internal/formatdata/maven/sweep.go) | The kind, its schedule `30 * * * *` and `SweepJobSpec`; `Sweeper.Run` with `dryRun`; `Window`, the days or 7; `servedHold` (R-BAS-140); the deletion pause, asked per version; `dueBuilds`; at most 10,000 files a run |
+| [formatdata/maven/sweep.go](../../internal/formatdata/maven/sweep.go) | The kind, its schedule `30 * * * *` and `SweepJobSpec`; `Sweeper.Run` with `dryRun`, a version that fails keeping no other from it (`jobs.Failures`); `Window`, the days or 7; `servedHold` (R-BAS-140); the deletion pause, asked per version; `dueBuilds`; at most 10,000 files a run |
 | [maven_sweep.sql](../../internal/meta/postgres/queries/maven_sweep.sql) | The repositories that sweep, the versions of more than one live build, one version's live build files with their last download; `MavenViewBuilds`, the earlier builds of the view (at most 100, and their count) |
 | [wire_formats.go](../../internal/app/wire_formats.go) | `startMavenSweep`, the counter `quader_maven_sweep_builds_removed_total` (`SweepOptions.Removed`), the kind and the task in the registry |
 | [config/maintenance.go](../../internal/config/maintenance.go) | The task's entry in the default `maintenance.tasks` |

@@ -5,12 +5,16 @@ package mavenlocal
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
 	mavendata "github.com/guided-traffic/quader/internal/formatdata/maven"
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/packages/view"
 )
 
@@ -18,19 +22,37 @@ import (
 // the counter quader_maven_sweep_builds_removed_total.
 func (e *env) sweepAt(t *testing.T, now time.Time, dry bool) mavendata.SweepResult {
 	t.Helper()
+	res, err := e.sweepPast(t, now, dry, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+
+// sweepPast is sweepAt whose removals below the folder broken fail, as a fault in a format's hook does; "" is none.
+func (e *env) sweepPast(t *testing.T, now time.Time, dry bool, broken string) (mavendata.SweepResult, error) {
+	t.Helper()
 	sw, err := mavendata.NewSweeper(mavendata.SweepOptions{
 		Store: e.store, DB: e.db, Now: func() time.Time { return now },
-		Items:   func() mavendata.Remover { return e.r.App.Items() },
+		Items:   func() mavendata.Remover { return brokenBelow{Remover: e.r.App.Items(), dir: broken} },
 		Removed: func(n int) { e.counted += n },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := sw.Sweep(context.Background(), mavendata.SweepArgs{DryRun: dry})
-	if err != nil {
-		t.Fatal(err)
+	return sw.Sweep(context.Background(), mavendata.SweepArgs{DryRun: dry})
+}
+
+type brokenBelow struct {
+	mavendata.Remover
+	dir string
+}
+
+func (b brokenBelow) RemoveIn(ctx context.Context, tx meta.Tx, spec items.RemoveSpec) error {
+	if b.dir != "" && strings.HasPrefix(spec.Paths[0], b.dir) {
+		return errors.New("the format's rows are broken")
 	}
-	return res
+	return b.Remover.RemoveIn(ctx, tx, spec)
 }
 
 // earlierBuilds reads the earlier builds of a snapshot version's page as carol, a reader: their stamps, newest first, and their count.
@@ -155,6 +177,18 @@ func supersededBuildsAreSwept(t *testing.T, e *env) {
 	if again := e.sweepAt(t, later, false); again.FilesRemoved != 0 || again.Superseded != 2 {
 		t.Errorf("a second run %+v: want nothing more due and two superseded builds kept", again)
 	}
+	t.Run("a version whose builds cannot be removed keeps no other from the sweep", func(t *testing.T) {
+		e := e.at(t)
+		for _, v := range []string{"3.0", "4.0"} {
+			for _, b := range stamps[:2] {
+				put(dir+v+"-SNAPSHOT/swept-"+v+"-"+b+".pom", pomOf("swept", v+"-SNAPSHOT", "pom"))
+			}
+		}
+		res, err := e.sweepPast(t, later, false, dir+"3.0-SNAPSHOT/")
+		if err == nil || !strings.Contains(err.Error(), "org.acme:swept:3.0-SNAPSHOT: ") || res.BuildsRemoved != 1 {
+			t.Errorf("%+v, %v; want the build of 4.0-SNAPSHOT removed and 3.0-SNAPSHOT named", res, err)
+		}
+	})
 	t.Run("a removed build's path takes its own bytes again and no others", func(t *testing.T) {
 		e := e.at(t)
 		status(t, e.send(http.MethodPut, "/api/maven/"+project+"/"+swept+"/"+snap+stamps[0]+".jar", e.tokA, []byte("PK\x03\x04 other bytes")),

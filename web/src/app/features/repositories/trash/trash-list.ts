@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { Job, JobReference, jobActive } from '../../../api/jobs-api';
 import { Page } from '../../../api/pagination';
 import { ApiError } from '../../../api/problem';
-import { TrashApi, TrashEntry, TrashOperation } from '../../../api/trash-api';
+import { TrashApi, TrashEntry, TrashOperation, TrashPurgeFailure } from '../../../api/trash-api';
 import { LIVE_FAST_MS, LIVE_SLOW_MS, live } from '../../../core/live-refresh';
 import { Notifier } from '../../../core/notifier';
 import { fileWords } from '../../../shared/blob-name';
@@ -19,7 +19,7 @@ import { Busy } from '../../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../../shared/ui/data-table';
 import { HashDetails, HashFact } from '../../../shared/ui/hash-details';
 import { Loading } from '../../../shared/ui/loading';
-import { TimeAgo } from '../../../shared/ui/time-ago';
+import { TimeAgo, timeAgo } from '../../../shared/ui/time-ago';
 import { formatSize } from '../../packages/format-size';
 import {
   RestoreOutcome,
@@ -57,7 +57,8 @@ interface RowFiles {
  * **Delete permanently** removes it for good after a question. A row's chevron opens its files with their checksums (R-UI-283: a hash is
  * a detail). A restore that leaves files behind says why in the row, and offers **Restore and replace** where another file holds a path; a
  * restore above the synchronous bound runs as a job whose progress the row shows. The list grows the page (R-UI-215) and reads itself
- * again while it is seen, fast while a restore runs (R-UI-213). One repository's (`repository`, narrowed by `path`), or every repository's
+ * again while it is seen, fast while a restore runs (R-UI-213). A deletion the purge could not remove for good says so below its row, with
+ * the next attempt and the reason in its technical details (Q-STOR-859). One repository's (`repository`, narrowed by `path`), or every repository's
  * with the repository named in its column (the admin area's).
  */
 @Component({
@@ -175,6 +176,26 @@ interface RowFiles {
             }
           </td>
         </tr>
+        @if (op.purgeFailure; as f) {
+          <tr class="answer" data-testid="trash-purge-failure">
+            <td [attr.colspan]="columns().length">
+              <div class="fold">
+                <p class="outcome-line">
+                  <span class="material-icons warn" aria-hidden="true">warning</span>
+                  <span>{{ purgeFailedText(f) }}</span>
+                </p>
+                <quader-technical-details [text]="f.reason" [code]="f.code">
+                  <dl class="facts">
+                    <dt i18n="@@trash.purge-failed.at">Last attempt</dt>
+                    <dd><quader-time-ago [at]="f.failedAt" /></dd>
+                    <dt i18n="@@trash.purge-failed.failures">Failed attempts</dt>
+                    <dd>{{ f.failures }}</dd>
+                  </dl>
+                </quader-technical-details>
+              </div>
+            </td>
+          </tr>
+        }
         @if (state.job || state.outcome || state.failure) {
           <!-- What the row's act answered stays beside it until the next act (R-UI-214: the reason in the reader's words). -->
           <tr class="answer" data-testid="trash-answer">
@@ -327,6 +348,10 @@ interface RowFiles {
       gap: var(--quader-space-2);
       padding: var(--quader-space-2) var(--quader-space-4) var(--quader-space-3);
     }
+    /* A long reason under a row asks for no width: the columns keep what their own values need. */
+    tr.answer .fold {
+      contain: inline-size;
+    }
     /* The list of facts is the global dl.facts: two columns, its terms above their values where the content is narrow. */
     .files,
     .reasons {
@@ -354,6 +379,9 @@ interface RowFiles {
       align-items: flex-start;
       gap: var(--quader-space-1);
       margin: 0;
+    }
+    quader-technical-details .facts {
+      margin-block-end: var(--quader-space-2);
     }
     .outcome-line .material-icons {
       flex: none;
@@ -384,6 +412,8 @@ export class TrashList {
   readonly canRestore = input(false);
   /** Offer **Delete permanently** (the caller's `delete` or `manage`). */
   readonly canRemove = input(false);
+  /** Only the deletions the purge could not remove for good (an administrator's). */
+  readonly purgeFailed = input(false);
   /** A change starts the list again from its first page: an emptied trash can. */
   readonly revision = input(0);
   /** The time it is now in milliseconds; a test sets it, the page leaves it to the clock. */
@@ -435,6 +465,7 @@ export class TrashList {
     effect(() => {
       this.repository();
       this.path();
+      this.purgeFailed();
       this.revision();
       untracked(() => this.load());
     });
@@ -447,7 +478,7 @@ export class TrashList {
   protected load(): void {
     const repository = this.repository() ?? undefined;
     void this.list.start(
-      this.api.operations({ repository, path: repository ? this.path() : undefined }),
+      this.api.operations({ repository, path: repository ? this.path() : undefined, purgeFailed: this.purgeFailed() || undefined }),
     );
   }
 
@@ -584,6 +615,14 @@ export class TrashList {
 
   protected kept(op: TrashOperation): string {
     return keptText(daysLeft(op.expiresAt, this.now() ?? Date.now()));
+  }
+
+  /** That an error of Quader keeps the deletion, and when the cleanup tries again. */
+  protected purgeFailedText(f: TrashPurgeFailure): string {
+    const now = this.now() ?? Date.now();
+    return Date.parse(f.retryAt) > now
+      ? $localize`:@@trash.purge-failed.later:An error in Quader keeps it from being removed for good. The next attempt is ${timeAgo(f.retryAt, now)}:when:.`
+      : $localize`:@@trash.purge-failed.next:An error in Quader keeps it from being removed for good. The next cleanup tries again.`;
   }
 
   /** What the row's name does not say: the part of the version a deletion took, and how many files it has where that is not one. */

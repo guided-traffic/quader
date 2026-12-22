@@ -37,3 +37,6 @@ repository's patterns or its storage quota.
 
 **Admin area › Trash can** lists every repository's deletions with their repository. **Empty trash can** asks you to type `empty`,
 removes every deletion for good and shows the job's progress.
+
+A deletion Quader cannot remove for good stays and keeps no other. A notice above the list counts these, **Show only these** lists them, and
+each says when the next attempt is; **Technical details** has the reason, for a report. Quader tries again by itself, at least once a day.

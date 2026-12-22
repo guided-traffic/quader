@@ -304,7 +304,7 @@ CREATE UNIQUE INDEX items_live_path ON items (repo_id, path) WHERE trashed_at IS
 CREATE INDEX items_children ON items (repo_id, parent_path, path) WHERE trashed_at IS NULL;
 CREATE INDEX items_blob     ON items (blob_sha256);
 CREATE INDEX items_version  ON items (version_id);
-CREATE INDEX items_trash    ON items (trashed_at, repo_id, path) WHERE trashed_at IS NOT NULL;
+CREATE INDEX items_trash    ON items (repo_id, path) WHERE trashed_at IS NOT NULL; -- as items_live_path for the trash can (migration 00348, Q-STOR-860)
 -- The file search (api-and-ui.md R-API-028, migration 00214, pg_trgm in Quader's schema): name_fold is the folded last segment of a
 -- file's path (textfold.Fold, Q-HA-511), written by the writer and filled by `quader migrate` for a row without it; NULL for a folder.
 ALTER TABLE items ADD COLUMN name_fold text COLLATE "C";
@@ -3204,6 +3204,11 @@ flowchart LR
   batches with the whole operation as the hooks' scope, which queues their blobs for collection. An operation expires by its own
   `trashed_at`. It removes what the trash holds and nothing else, and journals nothing: the trash is the deletion
   ([Q-STOR-760](#q-stor-760--the-trash-is-the-deletion-a-purge-frees-what-an-operation-holds)).
+- **A deletion that cannot be purged stops no other**
+  ([Q-STOR-859](#q-stor-859--a-deletion-that-cannot-be-purged-waits-and-the-others-go)): the purge goes on with the next one and tries this one
+  again after 15 minutes, then after twice the pause before, at most a day. Each failure is a line of the log at `error` with the repository,
+  the operation's id, the code and the reason; the deletion keeps the number of failures and the last reason, which the administrators'
+  trash page shows. Its files stay stored, and a restore of it stays possible.
 - Two deletions of the same file do not touch each other. Whatever is purged, restored or removed for good in between, the file that is
   left, live or in the trash can, is whole: its version, its place in the format's documents, its signatures, its page. The item store
   tells a format's hook what another file still holds ([Q-STOR-857](#q-stor-857--the-item-store-tells-a-hook-what-another-file-still-holds)),
@@ -3243,6 +3248,9 @@ Acceptance criteria:
 - After setting `retentionDays` to `0` (a `PUT` with the current `If-Match`) and running garbage
   collection, the entry is gone, its blob is queued and the run counts it in `trashPurged`
   (`TestR_STOR_022_ADeletionGoesToTheTrash`, `TestR_STOR_022_TheCollectionRunCountsWhatItsPurgeRemoved`).
+- The oldest deletion's purge is refused by its format: the younger ones of both repositories are purged in the same run, the refused one is
+  left alone until its pause is over, an administrator reads why and a member does not, and it goes once it can
+  (`TestR_STOR_022_ADeletionThatCannotBePurgedStopsNoOther`).
 - `PUT /api/v1/settings/storage` without `If-Match` answers 428 and changes nothing; with the
   `ETag` read before another administrator's `PUT` it answers 412 with the new tag as
   `currentEtag` (`TestR_STOR_022_ADeletionGoesToTheTrash`).
@@ -3280,7 +3288,7 @@ flowchart LR
 
 | Method | Path | Body / parameters | Result | Permission |
 |---|---|---|---|---|
-| `GET` | `/api/v1/trash-can/operations` | `repository`, `path` (prefix), `operationId` (one deletion, the page of its files, [api-and-ui.md](api-and-ui.md) Q-UI-2091), `cursor`, `limit` | deletions `{id, repository, path, cause, package, version, items, bytes, trashedAt, trashedBy, expiresAt}`; `package` where the items are one package's, `version` where they are one version's, a file that names no version (an image's manifest) taking its neighbours' ([api-and-ui.md](api-and-ui.md) Q-API-540) | visibility rule of R-STOR-022, on the path the deletion named (Q-STOR-768) |
+| `GET` | `/api/v1/trash-can/operations` | `repository`, `path` (prefix), `operationId` (one deletion, the page of its files, [api-and-ui.md](api-and-ui.md) Q-UI-2091), `purgeFailed` (`true`: those that could not be purged), `cursor`, `limit` | deletions `{id, repository, path, cause, package, version, items, bytes, trashedAt, trashedBy, expiresAt}`; `package` where the items are one package's, `version` where they are one version's, a file that names no version (an image's manifest) taking its neighbours' ([api-and-ui.md](api-and-ui.md) Q-API-540); to a system administrator also `purgeFailure` `{failures, failedAt, retryAt, code, reason}` where the purge failed | visibility rule of R-STOR-022, on the path the deletion named (Q-STOR-768) |
 | `GET` | `/api/v1/trash-can/items` | `operationId` or `repository` + `path` (prefix), `cursor`, `limit` | entries `{id, repository, path, kind, size, sha256, trashedAt, trashedBy, operationId, expiresAt}` | visibility rule of R-STOR-022 |
 | `POST` | `/api/v1/trash-can/restorations` | `{"operationId": "…"}` or `{"ids": [..]}` or `{"source": {"repository": "web/generic-local", "path": "…"}}`; `"overwrite": false` | `200 {"restored": n, "skipped": n, "messages": [..]}`; `202` with job URL above `storage.delete.max_sync_items` | `deploy` and `delete` on each item's original path |
 | `DELETE` | `/api/v1/trash-can/items` | `operationId`, `ids` or `repository` + `path` | `204` | `delete` or `manage` on the original path |
@@ -3322,8 +3330,11 @@ flowchart LR
   `artifact.purged` per file (Q-STOR-748).
 - Denied permissions answer `403`, before anything changes; a selection that names nothing in the trash can answers `404`. Above
   `storage.delete.max_sync_items` files the restore runs as the job `trash-restore`, which plans the units again and decides every batch on
-  what the subject that asked holds then. `POST /api/v1/trash-can/purge` queues the job `trash-purge`, which purges every deletion as the
-  expiry's purge does (Q-STOR-760) and records no per-file event.
+  what the subject that asked holds then. A unit that fails with an error that is no refusal does not keep the others in the trash can: the
+  job restores the rest, fails with that unit's path, and its next attempt tries what is left (Q-STOR-859). `POST /api/v1/trash-can/purge`
+  queues the job `trash-purge`, which purges every deletion as the
+  expiry's purge does (Q-STOR-760), those whose pause is not over included, and records no per-file event; its result is
+  `{"purged": n, "failed": n}`.
 
 Acceptance criteria:
 
@@ -3612,7 +3623,7 @@ requirement fixes the two collection tasks, their parameters and results.
   | Method | Path | Body | Result |
   |---|---|---|---|
   | `POST` | `/api/v1/system/tasks/gc/run`, `/api/v1/system/tasks/gc-full/run` | `{"dryRun": false}` | `202 {"job": {…}}`; `409 {"job": {…}}` with the active job while any collection run is queued or running |
-  | `GET` | `/api/v1/system/jobs?kind=gc`, `?kind=gc-full` | `state`, `cursor`, `limit` | runs; each job's `result` carries `dryRun`, `trashPurged`, `candidates`, `kept`, `deleted`, `bytesReclaimed`, `errors`, and when not zero `refused`, `copiesReleased`, `releasedDeleted`, `releasedRefused` (R-STOR-057) |
+  | `GET` | `/api/v1/system/jobs?kind=gc`, `?kind=gc-full` | `state`, `cursor`, `limit` | runs; each job's `result` carries `dryRun`, `trashPurged`, `candidates`, `kept`, `deleted`, `bytesReclaimed`, `errors`, and when not zero `trashFailed` (deletions that could not be purged, counted in `errors` too), `refused`, `copiesReleased`, `releasedDeleted`, `releasedRefused` (R-STOR-057) |
   | `GET` | `/api/v1/system/jobs/{id}` | — | one run |
   | `POST` | `/api/v1/system/jobs/{id}/cancel` | — | `202`; the run stops after the current batch |
   | `GET` | `/api/v1/system/tasks` | — | `schedule`, `enabled` and `nextRunAt` of both tasks |
@@ -15609,7 +15620,66 @@ the trash can of the whole installation was not emptied. On the other side a ver
 | (b) Each format asks for the version's state first and deletes the old row itself | The writer stays strict | The same lines in every format whose versions have several files |
 | (c) The purge skips a deletion that fails and goes on | One format's fault stops no other | The files of that deletion stay for ever, and the fault with them |
 
-**Choice:** (a). **Applied in the spec:** R-STOR-022.
+**Choice:** (a). **Applied in the spec:** R-STOR-022. Since 2026-12-22 the purge also does (c), told to the administrators and tried again
+([Q-STOR-859](#q-stor-859--a-deletion-that-cannot-be-purged-waits-and-the-others-go)).
+
+### Q-STOR-859 · A deletion that cannot be purged waits, and the others go
+
+Status: **Decided by the development agent on 2026-12-22** (package TRASH-REST) — selected from the options below; it stands until the
+owner objects. **Built:** [purge.go](../../internal/items/purge.go), `Failures` of [failures.go](../../internal/jobs/failures.go), migration
+[00348_trash_purge.sql](../../internal/meta/postgres/migrations/00348_trash_purge.sql).
+
+Context: the purge of one version failed, and with it stopped the purge of every repository; the storage grew and only a warning in the
+log said so. That cause is fixed (Q-STOR-858), the reach was not.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The purge goes on; the deletion keeps its failures, the last reason and the time of the next attempt, which grows from 15 minutes to a day (chosen) | Whatever the fault, it costs one deletion; it heals by itself once the fault is fixed; the trash page names it | Five columns |
+| (b) The purge goes on and tries the failed one in every run | No column | A broken deletion costs each run its time, twice an hour, and only the log knows |
+| (c) A job per deletion, with the queue's attempts and pauses | The queue does the waiting | A thousand expired deletions are a thousand jobs; a job that gave up is tried by nobody |
+
+**Choice:** (a). The purge ends at once only where nothing else could go either: the database is not there, or the run ends. The other jobs
+that walk entries of many repositories, by the same rule:
+
+| Job | One entry that fails |
+|---|---|
+| `gc`, `gc-full`: the purge; `trash-purge` | waits; the others go. `trash-purge` succeeds and says how many failed |
+| `gc`, `gc-full`: the blobs | a refusal of the store leaves that copy, the others go; a database error ends the run |
+| `trash-restore` | the other units come back; the job fails and tries what is left |
+| `remote-cache-cleanup` | the other files and the documents go; the run fails and names the file. A batch of documents that fails ends that repository's documents |
+| a cleanup rule's run | is counted and listed in the run with its reason; the others go |
+| `cleanup-dispatch` | the other rules start; the run fails |
+| `oci-sweep`, `ollama-sweep` | the other names are swept, and both phases run; the run fails and names it |
+| `maven-sweep` | the other versions are swept; the run fails and names it |
+
+**Applied in the spec:** R-STOR-022, R-STOR-023, R-STOR-025; [api-and-ui.md](api-and-ui.md) R-UI-014.
+
+### Q-STOR-860 · The index of the trash can begins with the repository and the path
+
+Status: **Decided by the development agent on 2026-12-22** (package TRASH-REST) — selected from the options below; it stands until the
+owner objects. **Built:** migration [00348_trash_purge.sql](../../internal/meta/postgres/migrations/00348_trash_purge.sql).
+
+Context: `items_trash` was `(trashed_at, repo_id, path)`, and no statement asks for a time first: the purge walks `trash_operations`. Who
+asks whether a path lies in the trash can (`PathsInTrash`, on each file of a removal and of a purge) read the whole index. Measured on
+PostgreSQL 18.7 with 1,000,000 files, 100,000 of them in the trash can in 5,000 deletions, medians in milliseconds:
+
+| Statement | `(trashed_at, repo_id, path)` | `(repo_id, path)` |
+|---|---|---|
+| `PathsInTrash`, 1 path | 3.4 to 6.6 | 0.01 to 0.06 |
+| `PathsInTrash`, 20 paths | 7 to 8 | 0.04 to 0.05 |
+| `PathsInTrash`, 1,000 paths | 12 to 16 | 0.9 to 1.9 |
+| `OCIUntaggedTags`, one image name, before it asked live and trashed tags apart | 47 to 70, a scan of `items` | the same |
+| `OCIUntaggedTags`, since | 4 to 5 | 0.05 to 0.07 |
+| 1,000 files into the trash can | 26.4 | 24.0; both indexes 27.1 |
+| 1,000 files purged | 76.6 | 80.1; both indexes 81.9 |
+
+| Option | For | Against |
+|---|---|---|
+| (a) `(repo_id, path)` in place of the old one (chosen) | A purge of many single deletions no longer reads the whole trash can for each | The build of the index at the upgrade |
+| (b) Both indexes | Nothing is taken away | One more write for each trashed file, for an order nobody asks for |
+| (c) The old one alone | No migration | PostgreSQL 16 and 17 have no skip scan, and 18's helps only where few deletions share few times |
+
+**Choice:** (a), 12 MB as before. **Applied in the spec:** the schema above.
 
 ## What this does not cover
 

@@ -21,6 +21,7 @@ this page covers what is built on it.
 | `internal/jobs/queue.go` | `Queue`: `Enqueue` (in the caller's transaction), `EnqueueNow`, `Get`, `Cancel`; exclusive and coalesce keys. `EnqueueTx(ctx, tx, kind, e)`: the same insert of a declared kind for a caller that holds no queue and no registry (a replay handler of the restore commands, Q-HA-180, a store's wake-up, the reconcile of `quader migrate`); it sends no wake-up, so the workers find the row by polling `jobs.poll_interval`. `DeclaredQueue`: a queue (`Enqueue`, `Running`) that hands a declared kind to `EnqueueTx` and refuses any other, for ports a process without a registry composes (the restore commands' replay, Q-ARCH-1512) |
 | `internal/jobs/worker.go` | `Worker`: claim loop, handler runs, completion, heartbeat, release; the Component phases `Start`, `Drain`, `Settle`, `Quiesce`, `Stop` |
 | `internal/jobs/run.go` | `Run`, the handle a handler gets: `LoadCheckpoint`, `SaveCheckpoint`, `SaveProgress`, `SetResult`, `DB`, and the claimed `Job` with `LastAttempt` |
+| `internal/jobs/failures.go` | `Failures`: what a handler that walks many repositories collects, so that one entry's failure ends neither the walk nor hides (Q-STOR-859) |
 | `internal/jobs/unit.go` | `Unit`, what `SaveProgress` counts: the closed list the API sends as `progress.unit` and the screens translate (Q-UI-1885) |
 | `internal/jobs/reaper.go` | Reaper pass and retention of finished jobs |
 | `internal/jobs/scheduler.go` | Scheduler under the `scheduler` lease; task and schedule-source resolution; `ValidateSchedules` |

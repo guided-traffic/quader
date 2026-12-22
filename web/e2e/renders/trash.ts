@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { APIRequestContext, Page, expect } from '@playwright/test';
-import { answer } from './answer';
+import { Schema, answer, read } from './answer';
 import { expectStatus, mainProject, patient, pushImage } from './seed';
 import { settleAct } from './settle';
 
@@ -154,7 +154,11 @@ export async function* imageTrash(page: Page): AsyncGenerator<string> {
   yield 'details';
 }
 
-/** The admin area's trash can of every repository, then the question of Empty trash can, cancelled. */
+/**
+ * The admin area's trash can of every repository, then the question of Empty trash can, cancelled; then the taken path's deletion as one
+ * the purge could not remove for good (Q-STOR-859), its technical details open: the walk adds the failure to the server's own list, since
+ * no act of a user makes a purge fail.
+ */
 export async function* adminTrash(page: Page): AsyncGenerator<string> {
   await listed(page, trashSeed.folder);
   yield '';
@@ -162,4 +166,30 @@ export async function* adminTrash(page: Page): AsyncGenerator<string> {
   await expect(page.locator('.quader-dialog input')).toBeVisible();
   yield 'empty';
   await page.keyboard.press('Escape');
+  const operations = '**/api/v1/trash-can/operations*';
+  const purgeFailure: Schema<'TrashPurgeFailure'> = {
+    failures: 3,
+    failedAt: new Date(Date.now() - 25 * 60_000).toISOString(),
+    retryAt: new Date(Date.now() + 36 * 60_000).toISOString(),
+    code: 'internal',
+    reason:
+      'cannot remove the rows of assets/guides/brand-guide.pdf: ERROR: update or delete on table "items" violates foreign key constraint "generic_file_item_id_fkey" (SQLSTATE 23503)',
+  };
+  await page.route(operations, async (r) => {
+    // The server knows of no failure: it is asked for the whole list, and the failed ones are picked here.
+    const url = new URL(r.request().url());
+    const only = url.searchParams.get('purgeFailed') === 'true';
+    url.searchParams.delete('purgeFailed');
+    const list = await read<'TrashOperationList'>(await r.fetch({ url: url.href }));
+    const items = list.items.map((d) => (d.path === trashSeed.taken ? { ...d, purgeFailure } : d));
+    await answer<'TrashOperationList'>(r, { ...list, items: only ? items.filter((d) => d.purgeFailure) : items });
+  });
+  await page.reload();
+  const failure = page.locator('main [data-testid="trash-purge-failure"]').first();
+  await expect(page.locator('main [data-testid="trash-stuck"]')).toBeVisible();
+  await failure.locator('quader-technical-details button').click();
+  await expect(failure.locator('[data-testid="technical-details"]')).toBeVisible();
+  await settleAct(page);
+  yield 'purge-failed';
+  await page.unroute(operations);
 }

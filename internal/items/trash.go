@@ -11,7 +11,6 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
-	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -272,97 +271,6 @@ func (s *Store) trashReplaced(ctx context.Context, qs *q.Queries, repo RepoRef, 
 	}
 	pkg, ver := s.unitOf(repo.Format, []string{path})
 	return op.id, qs.AddToTrashOperation(ctx, q.AddToTrashOperationParams{ID: op.id, Pkg: pkg, Ver: ver, N: 1, Bytes: rows[0].Size.Int64})
-}
-
-// purgeBatch is the number of trashed items one transaction of the purge removes; purgeOperations the number of expired operations one
-// step reads.
-const (
-	purgeBatch      = 1000
-	purgeOperations = 100
-)
-
-// PurgeExpiredTrash is the purge of the collection run (R-STOR-022, R-STOR-025): it removes the trash operations whose retention has
-// passed (trashed_at before now less retentionDays, the setting in force now), oldest first, each as one: its items in transactions of at
-// most purgeBatch, with the reason "purge" for the storage hooks and the whole operation as their scope, and the operation with its last
-// item (Q-STOR-760). Their blobs are queued for collection by the statement trigger. A dry run counts what it would purge and changes
-// nothing. It returns the number of items purged (trashPurged).
-func (s *Store) PurgeExpiredTrash(ctx context.Context, dryRun bool) (int, error) {
-	st, err := s.StorageSettings(ctx)
-	if err != nil {
-		return 0, err
-	}
-	days := int32(st.Trash.RetentionDays) //nolint:gosec // 0 to 365
-	if dryRun {
-		var n int64
-		err := s.read(ctx, func(qs *q.Queries) error {
-			n, err = qs.CountExpiredTrash(ctx, days)
-			return err
-		})
-		return int(n), err
-	}
-	purged := 0
-	for {
-		var ops []q.ExpiredTrashOperationsRow
-		if err := s.read(ctx, func(qs *q.Queries) error {
-			ops, err = qs.ExpiredTrashOperations(ctx, q.ExpiredTrashOperationsParams{Days: days, RowLimit: purgeOperations})
-			return err
-		}); err != nil {
-			return purged, err
-		}
-		left := 0
-		for _, op := range ops {
-			n, gone, err := s.purgeOperation(ctx, op)
-			purged += n
-			if err != nil {
-				return purged, err
-			}
-			if !gone {
-				left++
-			}
-		}
-		// A step whose operations all stay (an item restored or removed meanwhile keeps none) ends the run rather than reading them again.
-		if len(ops) < purgeOperations || left == len(ops) {
-			return purged, nil
-		}
-	}
-}
-
-// purgeOperation purges one expired operation in transactions of at most purgeBatch items and removes it with its last item. It
-// returns the items purged and whether the operation is gone.
-func (s *Store) purgeOperation(ctx context.Context, op q.ExpiredTrashOperationsRow) (int, bool, error) {
-	repo := RepoRef{ID: op.RepoID, Name: qname.Repo{Project: op.ProjectKey, Key: op.RepoKey}, Class: op.Class, Format: op.Format}
-	purged := 0
-	for {
-		if err := ctx.Err(); err != nil {
-			return purged, false, err
-		}
-		n, more, gone := 0, false, false
-		err := s.run.InTx(ctx, func(tx meta.Tx) error {
-			n, more, gone = 0, false, false
-			qs, err := queries(tx)
-			if err != nil {
-				return err
-			}
-			batch, err := qs.TrashedItemsOfOperation(ctx, q.TrashedItemsOfOperationParams{Operation: op.ID, RowLimit: purgeBatch})
-			if err != nil {
-				return err
-			}
-			if n, err = s.purgeRows(ctx, tx, qs, repo, op.ID, batch, nil); err != nil {
-				return err
-			}
-			more = len(batch) == purgeBatch && n > 0
-			if more {
-				return nil
-			}
-			k, err := qs.DeleteEmptiedTrashOperations(ctx, []string{op.ID})
-			gone = k > 0
-			return err
-		})
-		purged += n
-		if err != nil || !more {
-			return purged, gone, err
-		}
-	}
 }
 
 // withOperation widens the scope of a removal into the trash by what its operation already holds: a file an earlier batch or event of

@@ -620,7 +620,7 @@ func (s *Service) RestoreJob(begin TrashJobAccess, st Standings) jobs.Handler {
 		}
 		res, err := s.runRestoreJob(ctx, run, a, j, begin, st)
 		if err != nil {
-			if k := errs.KindOf(err); k == errs.Forbidden || k == errs.Unauthenticated || k == errs.Unprocessable || k == errs.Invalid {
+			if endsRestore(err) {
 				return jobs.Permanent(err)
 			}
 			return err
@@ -629,7 +629,17 @@ func (s *Service) RestoreJob(begin TrashJobAccess, st Standings) jobs.Handler {
 	}
 }
 
-// runRestoreJob is one attempt of the job.
+// endsRestore reports a refusal of the whole job: the subject may not do it any more, or what it asks for cannot be done.
+func endsRestore(err error) bool {
+	switch errs.KindOf(err) {
+	case errs.Forbidden, errs.Unauthenticated, errs.Unprocessable, errs.Invalid:
+		return true
+	}
+	return false
+}
+
+// runRestoreJob is one attempt of the job. The units of a batch that fails are restored one by one, so that a unit that cannot come back
+// stays alone; the attempt goes on and fails at its end, and the next one tries what is left.
 func (s *Service) runRestoreJob(ctx context.Context, run *jobs.Run, a TrashJobArgs, j authz.JobSubject, begin TrashJobAccess, st Standings) (items.RestoreResult, error) {
 	store, err := s.trashStore()
 	if err != nil {
@@ -659,13 +669,14 @@ func (s *Service) runRestoreJob(ctx context.Context, run *jobs.Run, a TrashJobAr
 	c := Caller{Access: acc, Subject: sub, Actor: a.Actor}
 	hold := func(ctx context.Context, tx meta.Tx) error { return st.Hold(ctx, tx, j) }
 	res := items.RestoreResult{Messages: []items.CopyMessage{}}
-	batch, done := store.BatchSize(), 0
+	batch, done, alone := store.BatchSize(), 0, 0 // the units before alone are restored one by one
+	var failed jobs.Failures
 	for i := 0; i < len(plan.Units); {
 		if err := ctx.Err(); err != nil {
 			return items.RestoreResult{}, context.Cause(ctx)
 		}
 		n, end := 0, i
-		for end < len(plan.Units) && (n == 0 || n+len(plan.Units[end].Files) <= batch) {
+		for end < len(plan.Units) && (n == 0 || (i >= alone && n+len(plan.Units[end].Files) <= batch)) {
 			n += len(plan.Units[end].Files)
 			end++
 		}
@@ -674,7 +685,11 @@ func (s *Service) runRestoreJob(ctx context.Context, run *jobs.Run, a TrashJobAr
 			return items.RestoreResult{}, err
 		}
 		out, err := s.runRestore(ctx, c, store, a.Request, part, hold, run.ID)
-		if err != nil {
+		if err != nil && len(part) > 1 && ctx.Err() == nil && !endsRestore(err) {
+			alone = end
+			continue
+		}
+		if err != nil && (endsRestore(err) || !failed.Add(ctx, fmt.Errorf("%s in %s: %w", part[0].Files[0].Path, part[0].Repo.Name, err))) {
 			return items.RestoreResult{}, err
 		}
 		res.Add(out)
@@ -684,5 +699,5 @@ func (s *Service) runRestoreJob(ctx context.Context, run *jobs.Run, a TrashJobAr
 		}
 		i = end
 	}
-	return res, nil
+	return res, failed.Err()
 }

@@ -355,7 +355,7 @@ func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 		}
 	})
 
-	t.Run("the dispatch executes a mark whose time came", func(t *testing.T) {
+	t.Run("the dispatch executes a mark whose time came, past a due rule that cannot be read", func(t *testing.T) {
 		e := e.at(t)
 		e.must(e.do("POST", rules, e.tokMaint, map[string]any{
 			"key": "old-right", "lifetime": "permanent", "schedule": "0 3 * * *", "execute": map[string]any{"mode": "afterDays", "afterDays": 7},
@@ -371,6 +371,8 @@ func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 			t.Fatalf("executeAt %v", m["executeAt"])
 		}
 		e.st.Exec(`UPDATE cleanup_marks SET execute_at = now() - interval '1 minute'`)
+		e.st.Exec(`UPDATE cleanup_rules SET enabled = true, next_run_at = now(), spec = jsonb_build_object('conditions', 7, 'was', spec) WHERE key = 'keep-two'`)
+		defer e.st.Exec(`UPDATE cleanup_rules SET enabled = false, next_run_at = NULL, spec = spec -> 'was' WHERE key = 'keep-two'`)
 		e.must(e.do("POST", "/api/v1/system/tasks/cleanup-dispatch/run", e.tokA, nil), 202)
 		deadline := time.Now().Add(30 * time.Second)
 		for len(e.versions("right")) != 1 {

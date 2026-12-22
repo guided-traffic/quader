@@ -375,10 +375,14 @@ func (q *Queries) OCIUntaggedRepositories(ctx context.Context) ([]OCIUntaggedRep
 }
 
 const oCIUntaggedTags = `-- name: OCIUntaggedTags :many
-SELECT substr(t.path, length($1::text) + 8)::text AS tag, t.blob_sha256 AS digest, (t.trashed_at IS NOT NULL)::boolean AS trashed
+SELECT substr(t.path, length($1::text) + 8)::text AS tag, t.blob_sha256 AS digest, false::boolean AS trashed
 FROM items t
-WHERE t.repo_id = $2::bigint AND t.parent_path = $1::text || '/_tags'
-  AND t.kind = 'file'
+WHERE t.repo_id = $2::bigint AND t.parent_path = $1::text || '/_tags' AND t.kind = 'file' AND t.trashed_at IS NULL
+UNION ALL
+SELECT substr(t.path, length($1::text) + 8)::text, t.blob_sha256, true
+FROM items t
+WHERE t.repo_id = $2::bigint AND t.parent_path = $1::text || '/_tags' AND t.kind = 'file' AND t.trashed_at IS NOT NULL
+  AND t.path > $1::text || '/_tags/' AND t.path < $1::text || '/_tags0'
 `
 
 type OCIUntaggedTagsParams struct {
@@ -393,7 +397,8 @@ type OCIUntaggedTagsRow struct {
 }
 
 // The tag items of an image name, attachment tags included, with the digest of the manifest each holds: the live ones and those in the
-// trash (trashed), which reach their manifest until their entry leaves the trash (storage.md Q-STOR-744).
+// trash (trashed), which reach their manifest until their entry leaves the trash (storage.md Q-STOR-744). Each half reads its own index,
+// items_children and items_trash; one condition over both read every item of the installation. trash: reads the trashed rows.
 func (q *Queries) OCIUntaggedTags(ctx context.Context, arg OCIUntaggedTagsParams) ([]OCIUntaggedTagsRow, error) {
 	rows, err := q.db.Query(ctx, oCIUntaggedTags, arg.Name, arg.RepoID)
 	if err != nil {

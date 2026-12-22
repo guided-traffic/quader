@@ -132,7 +132,7 @@ func (c *Cleaner) Run(ctx context.Context, run *jobs.Run) error {
 // Clean removes, repository by repository in the order of their IDs, the files and then the metadata entries unused for the repository's
 // period, in batches of their own transactions. It reads the deletion pause before every batch and checkpoints after each batch of files,
 // so that a drained run continues on another worker; the metadata entries need no checkpoint, since a removed one is no candidate any
-// more. A repository that fails does not keep the others from being cleaned; the run fails at its end.
+// more. A repository that fails, or a file in it, does not keep the others from being cleaned; the run fails at its end.
 func (c *Cleaner) Clean(ctx context.Context, from Checkpoint, save func(Checkpoint) error) (Result, error) {
 	var res Result
 	rm := c.o.Items()
@@ -174,10 +174,12 @@ func (c *Cleaner) Clean(ctx context.Context, from Checkpoint, save func(Checkpoi
 		var paused bool
 		if err == nil {
 			n, paused, err = c.cleanRepo(ctx, rm, repo, before, after, save)
-		}
-		if err == nil && !paused {
-			// A document's recorded use trails its last use by up to proxy.UseLag (Q-REPO-600).
-			m, paused, err = c.cleanEntries(ctx, docs, repo, before.Add(-proxy.UseLag))
+			if ctx.Err() == nil && !paused {
+				// A document's recorded use trails its last use by up to proxy.UseLag (Q-REPO-600).
+				var derr error
+				m, paused, derr = c.cleanEntries(ctx, docs, repo, before.Add(-proxy.UseLag))
+				err = errors.Join(err, derr)
+			}
 		}
 		res.Removed += n
 		res.Entries += m
@@ -198,15 +200,24 @@ func (c *Cleaner) Clean(ctx context.Context, from Checkpoint, save func(Checkpoi
 	return res, errors.Join(failed...)
 }
 
+// cleanRepo removes the unused files of one repository. The files of a batch that fails are tried one by one, so that one file its format
+// refuses to let go stays alone; the walk goes on and fails at its end.
 func (c *Cleaner) cleanRepo(ctx context.Context, rm Remover, repo repository.Repository, before time.Time, after string, save func(Checkpoint) error) (int, bool, error) {
-	removed := 0
+	removed, single := 0, 0
+	var failed jobs.Failures
 	for {
+		rows := c.o.Batch
+		if single > 0 {
+			rows = 1
+			single--
+		}
 		if err := ctx.Err(); err != nil {
 			return removed, false, err
 		}
 		var paths []string
 		paused := false
 		err := c.o.DB.InTx(ctx, func(tx meta.Tx) error {
+			paths = nil
 			ptx, ok := postgres.Unwrap(tx)
 			if !ok {
 				return errors.New("remote-cache-cleanup: the transaction is not one of internal/meta/postgres")
@@ -220,18 +231,24 @@ func (c *Cleaner) cleanRepo(ctx context.Context, rm Remover, repo repository.Rep
 				return nil
 			}
 			paths, err = qs.RemoteCacheUnused(ctx, q.RemoteCacheUnusedParams{
-				RepoID: repo.NumericID(), AfterPath: after, Before: before.UTC().Format(time.RFC3339Nano), MaxRows: int32(c.o.Batch), //nolint:gosec // bounded by the option
+				RepoID: repo.NumericID(), AfterPath: after, Before: before.UTC().Format(time.RFC3339Nano), MaxRows: int32(rows), //nolint:gosec // bounded by the option
 			})
 			if err != nil || len(paths) == 0 {
 				return err
 			}
 			return rm.RemoveIn(ctx, tx, items.RemoveSpec{Repo: items.RepoOf(repo), Paths: paths, Actor: Actor})
 		})
-		if err != nil || paused {
-			return removed, paused, err
-		}
-		if len(paths) == 0 {
-			return removed, false, nil
+		switch {
+		case paused || (err == nil && len(paths) == 0):
+			return removed, paused, failed.Err()
+		case err != nil && len(paths) > 1 && ctx.Err() == nil:
+			single = len(paths)
+			continue
+		case err != nil && (len(paths) == 0 || !failed.Add(ctx, fmt.Errorf("%s: %w", paths[0], err))):
+			return removed, false, err
+		case err != nil:
+			after = paths[0]
+			continue
 		}
 		removed += len(paths)
 		if c.o.Removed != nil {
@@ -241,8 +258,8 @@ func (c *Cleaner) cleanRepo(ctx context.Context, rm Remover, repo repository.Rep
 		if err := save(Checkpoint{Repo: repo.NumericID(), Path: after}); err != nil {
 			return removed, false, err
 		}
-		if len(paths) < c.o.Batch {
-			return removed, false, nil
+		if len(paths) < rows {
+			return removed, false, failed.Err()
 		}
 	}
 }

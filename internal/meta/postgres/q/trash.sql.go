@@ -67,10 +67,11 @@ const countExpiredTrash = `-- name: CountExpiredTrash :one
 SELECT count(*)::bigint FROM items i
   JOIN trash_operations o ON o.id = i.trash_operation
  WHERE i.trashed_at IS NOT NULL AND o.trashed_at < now() - make_interval(days => $1::integer)
+   AND (o.purge_retry_at IS NULL OR o.purge_retry_at <= now())
 `
 
 // The trashed files of the operations whose retention has passed (R-STOR-022: the operation's trashed_at before now() less the retention
-// in days): what a dry run of the collection would purge. trash: counts trashed rows.
+// in days) and whose purge is not put off after a failure: what a dry run of the collection would purge. trash: counts trashed rows.
 func (q *Queries) CountExpiredTrash(ctx context.Context, days int32) (int64, error) {
 	row := q.db.QueryRow(ctx, countExpiredTrash, days)
 	var column_1 int64
@@ -111,61 +112,6 @@ type DropCleanupMarksOfTrashedParams struct {
 func (q *Queries) DropCleanupMarksOfTrashed(ctx context.Context, arg DropCleanupMarksOfTrashedParams) error {
 	_, err := q.db.Exec(ctx, dropCleanupMarksOfTrashed, arg.ItemIds, arg.VersionIds)
 	return err
-}
-
-const expiredTrashOperations = `-- name: ExpiredTrashOperations :many
-SELECT o.id::text AS id, o.repo_id, pr.key::text AS project_key, r.key::text AS repo_key, r.class::text AS class, r.format::text AS format
-  FROM trash_operations o
-  JOIN repositories r ON r.id = o.repo_id
-  JOIN project pr ON pr.id = r.project_id
- WHERE o.trashed_at < now() - make_interval(days => $1::integer)
-   AND r.lifecycle <> 'deleting'
- ORDER BY o.trashed_at, o.id
- LIMIT $2::integer
-`
-
-type ExpiredTrashOperationsParams struct {
-	Days     int32
-	RowLimit int32
-}
-
-type ExpiredTrashOperationsRow struct {
-	ID         string
-	RepoID     int64
-	ProjectKey string
-	RepoKey    string
-	Class      string
-	Format     string
-}
-
-// One step of the purge of the collection run (R-STOR-022, R-STOR-025, Q-STOR-760): the oldest operations whose retention has passed,
-// with what the storage hooks of their repository need. An operation is purged as one, its time is the deletion's. A repository being
-// deleted is left to its own deletion.
-func (q *Queries) ExpiredTrashOperations(ctx context.Context, arg ExpiredTrashOperationsParams) ([]ExpiredTrashOperationsRow, error) {
-	rows, err := q.db.Query(ctx, expiredTrashOperations, arg.Days, arg.RowLimit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ExpiredTrashOperationsRow{}
-	for rows.Next() {
-		var i ExpiredTrashOperationsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.RepoID,
-			&i.ProjectKey,
-			&i.RepoKey,
-			&i.Class,
-			&i.Format,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const insertTrashOperation = `-- name: InsertTrashOperation :exec
@@ -658,6 +604,111 @@ func (q *Queries) TrashItemsByID(ctx context.Context, arg TrashItemsByIDParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const trashOperationsToPurge = `-- name: TrashOperationsToPurge :many
+SELECT o.id::text AS id, o.repo_id, pr.key::text AS project_key, r.key::text AS repo_key, r.class::text AS class, r.format::text AS format,
+       o.path::text AS path, o.trashed_at, o.purge_failures
+  FROM trash_operations o
+  JOIN repositories r ON r.id = o.repo_id
+  JOIN project pr ON pr.id = r.project_id
+ WHERE ($1::boolean
+        OR (o.trashed_at < now() - make_interval(days => $2::integer) AND (o.purge_retry_at IS NULL OR o.purge_retry_at <= now())))
+   AND (NOT $3::boolean OR (o.trashed_at, o.id) > ($4::timestamptz, $5::text::uuid))
+   AND r.lifecycle <> 'deleting'
+ ORDER BY o.trashed_at, o.id
+ LIMIT $6::integer
+`
+
+type TrashOperationsToPurgeParams struct {
+	Every    bool
+	Days     int32
+	After    bool
+	AfterAt  pgtype.Timestamptz
+	AfterID  string
+	RowLimit int32
+}
+
+type TrashOperationsToPurgeRow struct {
+	ID            string
+	RepoID        int64
+	ProjectKey    string
+	RepoKey       string
+	Class         string
+	Format        string
+	Path          string
+	TrashedAt     pgtype.Timestamptz
+	PurgeFailures int32
+}
+
+// One step of a purge, oldest first, after the last deletion the run took: the deletions whose retention has passed and whose purge is not
+// put off after a failure (R-STOR-022, R-STOR-025, Q-STOR-760, Q-STOR-859), or every deletion for the emptying of the trash can (POST
+// /api/v1/trash-can/purge); with what the storage hooks of their repository need. A deletion is purged as one, its time is the deletion's.
+// A repository being deleted is left to its own deletion.
+func (q *Queries) TrashOperationsToPurge(ctx context.Context, arg TrashOperationsToPurgeParams) ([]TrashOperationsToPurgeRow, error) {
+	rows, err := q.db.Query(ctx, trashOperationsToPurge,
+		arg.Every,
+		arg.Days,
+		arg.After,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TrashOperationsToPurgeRow{}
+	for rows.Next() {
+		var i TrashOperationsToPurgeRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RepoID,
+			&i.ProjectKey,
+			&i.RepoKey,
+			&i.Class,
+			&i.Format,
+			&i.Path,
+			&i.TrashedAt,
+			&i.PurgeFailures,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const trashPurgeFailed = `-- name: TrashPurgeFailed :exec
+UPDATE trash_operations o
+   SET purge_failures = o.purge_failures + 1, purge_failed_at = now(),
+       purge_retry_at = now() + make_interval(secs => $1::double precision),
+       purge_code = $2::text, purge_error = $3::text, items = h.n, bytes = h.bytes
+  FROM (SELECT count(*)::bigint AS n, COALESCE(sum(i.size), 0)::bigint AS bytes
+          FROM items i WHERE i.trash_operation = $4::text::uuid AND i.trashed_at IS NOT NULL) h
+ WHERE o.id = $4::text::uuid
+`
+
+type TrashPurgeFailedParams struct {
+	PauseSeconds float64
+	Code         string
+	Reason       string
+	ID           string
+}
+
+// A deletion the purge could not remove (Q-STOR-859): the failure, the time of the next attempt, and what the deletion still holds, since
+// its earlier batches may be gone. trash: counts the trashed rows.
+func (q *Queries) TrashPurgeFailed(ctx context.Context, arg TrashPurgeFailedParams) error {
+	_, err := q.db.Exec(ctx, trashPurgeFailed,
+		arg.PauseSeconds,
+		arg.Code,
+		arg.Reason,
+		arg.ID,
+	)
+	return err
 }
 
 const trashedItemsOfOperation = `-- name: TrashedItemsOfOperation :many

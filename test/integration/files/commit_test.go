@@ -14,6 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -53,6 +54,10 @@ type hookProbe struct {
 	failRemoved error
 	// failPath fails the hook of that path only, after the hooks before it ran.
 	failPath string
+	// failPurge refuses the purge of the file at that path, as a format's hook that finds its rows broken does.
+	failPurge string
+	// failRestore fails the restore of the file at that path with an error that is no refusal, as a fault in a format's hook does.
+	failRestore string
 }
 
 func (h *hookProbe) OnCommit(ctx context.Context, tx meta.Tx, e items.CommitEvent) error {
@@ -79,7 +84,23 @@ func (h *hookProbe) OnItemsRemoved(_ context.Context, _ meta.Tx, e items.Removed
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.removed = append(h.removed, e)
+	for _, it := range e.Items {
+		if h.failPurge != "" && e.Reason == items.ReasonPurge && it.Item.Path == h.failPurge {
+			return errs.E(errs.NotFound, errs.CodeNotFound, "The version does not exist.")
+		}
+	}
 	return h.failRemoved
+}
+
+func (h *hookProbe) OnItemsRestored(_ context.Context, _ meta.Tx, e items.RestoredEvent) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, f := range e.Items {
+		if h.failRestore != "" && f.Item.Path == h.failRestore {
+			return errors.New("the format's rows of " + f.Item.Path + " are broken")
+		}
+	}
+	return nil
 }
 
 func (h *hookProbe) events() []items.CommitEvent {

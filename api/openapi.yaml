@@ -17111,6 +17111,11 @@ paths:
           description: Only the deletions whose path is this path or lies below it; needs `repository`.
           schema:
             type: string
+        - name: purgeFailed
+          in: query
+          description: "`true` keeps the deletions the purge could not remove for good (Q-STOR-859)."
+          schema:
+            type: boolean
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -17354,7 +17359,9 @@ paths:
       description: |
         Queues the job `trash-purge`, which removes every entry of every repository's trash can for good, each deletion as the
         expiry's purge removes one (storage.md R-STOR-023, Q-STOR-760): the system's removal, counted in the job's result and not
-        recorded per file. A format's version tombstones stay. The same request while the job runs answers with that job.
+        recorded per file. A format's version tombstones stay. The same request while the job runs answers with that job. The job's
+        result is `{"purged": <files>, "failed": <deletions>}`: a deletion that could not be removed stays, says why (`purgeFailure`) and
+        keeps no other (Q-STOR-859).
       x-quader-permission:
         role: admin
       responses:
@@ -37182,6 +37189,37 @@ components:
             The time of the revision the deletion took, in a format whose versions have revisions (Q-UI-2432): a Conan binary's package
             revision, or the recipe revision a deletion of a recipe revision or of its binaries took (formats/conan.md R-CONAN-015);
             `null` for every other deletion. The screens name such a deletion by this time, never by the revision's hash.
+        purgeFailure:
+          oneOf:
+            - $ref: "#/components/schemas/TrashPurgeFailure"
+            - type: "null"
+          description: >-
+            Why the purge could not remove the deletion for good (Q-STOR-859); answered to a system administrator, who acts on it, and
+            `null` for every other caller and for a deletion whose purge did not fail.
+    TrashPurgeFailure:
+      type: object
+      additionalProperties: false
+      description: >-
+        The failed purge of one deletion (storage.md R-STOR-022, Q-STOR-859). The purge went on with the other deletions and tries this
+        one again after a pause that grows with each failure, at most a day.
+      required: [failures, failedAt, retryAt, code, reason]
+      properties:
+        failures:
+          type: integer
+          description: How often the purge of the deletion failed.
+        failedAt:
+          type: string
+          format: date-time
+        retryAt:
+          type: string
+          format: date-time
+          description: The next collection run after this time tries again.
+        code:
+          type: string
+          description: The code of the last failure, `internal` for one inside Quader.
+        reason:
+          type: string
+          description: The last failure in its own words.
     TrashEntryList:
       type: object
       additionalProperties: false

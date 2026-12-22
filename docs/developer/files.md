@@ -300,8 +300,10 @@ flowchart TD
   the trash through `removeRows` with an operation of cause `overwrite`.
 - The hook is `Restorer.OnItemsRestored` (`formathost.Hooks` calls the format's `ItemsRestorer`); wrappers pass it on with `RestorerOf`,
   and `vuln/evaluate` evaluates the restored versions again (Q-STOR-769).
-- `PurgeTrash` purges whole units with `purgeRows` and records `artifact.purged`; `EmptyTrash` (the job `trash-purge`) purges every
+- `PurgeTrash` purges whole units with `purgeRows` and records `artifact.purged`; `items.EmptyTrash` (the job `trash-purge`) purges every
   operation as the expiry does and records nothing per file.
+- A batch of the job that fails is restored again unit by unit, so one that cannot come back stays alone; the attempt fails at its end
+  (`jobs.Failures`, Q-STOR-859). A refusal of the whole request ends it (`endsRestore`).
 - A listing filters rows by `trashVisible` (`deploy`, then `manage`, one `PathsAllowed` per repository and action) and reads at most
   `trashScanRounds` store pages per page (Q-STOR-768).
 

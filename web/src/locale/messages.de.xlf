@@ -59850,7 +59850,7 @@
     </unit>
     <unit id="trash.heading">
       <notes>
-        <note category="location">src/app/features/repositories/trash/admin-trash.ts:31,32</note>
+        <note category="location">src/app/features/repositories/trash/admin-trash.ts:36,37</note>
         <note category="location">src/app/features/repositories/trash/repository-trash.ts:23,24</note>
       </notes>
       <segment>
@@ -59860,7 +59860,7 @@
     </unit>
     <unit id="trash.admin.description">
       <notes>
-        <note category="location">src/app/features/repositories/trash/admin-trash.ts:33,36</note>
+        <note category="location">src/app/features/repositories/trash/admin-trash.ts:38,41</note>
       </notes>
       <segment>
         <source>What was deleted in every repository. Restore a deletion to bring it back where it was.</source>
@@ -59869,16 +59869,61 @@
     </unit>
     <unit id="trash.empty-all">
       <notes>
-        <note category="location">src/app/features/repositories/trash/admin-trash.ts:46,48</note>
+        <note category="location">src/app/features/repositories/trash/admin-trash.ts:51,53</note>
       </notes>
       <segment>
         <source> Empty trash can </source>
         <target> Papierkorb leeren </target>
       </segment>
     </unit>
+    <unit id="trash.stuck.all">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/admin-trash.ts:70,71</note>
+      </notes>
+      <segment>
+        <source>Show every deletion</source>
+        <target>Alle Löschungen anzeigen</target>
+      </segment>
+    </unit>
+    <unit id="trash.stuck.only">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/admin-trash.ts:72,74</note>
+      </notes>
+      <segment>
+        <source>Show only these</source>
+        <target>Nur diese anzeigen</target>
+      </segment>
+    </unit>
+    <unit id="trash.stuck.many">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/admin-trash.ts:112</note>
+      </notes>
+      <segment>
+        <source>More than <ph id="0" equiv="count" disp="FAILED_COUNTED"/> deletions could not be removed for good. Quader tries again by itself; each row says why.</source>
+        <target>Mehr als <ph id="0" equiv="count" disp="FAILED_COUNTED"/> Löschungen konnten nicht endgültig entfernt werden. Quader versucht es von selbst wieder; jede Zeile sagt, warum.</target>
+      </segment>
+    </unit>
+    <unit id="trash.stuck.one">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/admin-trash.ts:114</note>
+      </notes>
+      <segment>
+        <source>1 deletion could not be removed for good. Quader tries again by itself; its row says why.</source>
+        <target>1 Löschung konnte nicht endgültig entfernt werden. Quader versucht es von selbst wieder; ihre Zeile sagt, warum.</target>
+      </segment>
+    </unit>
+    <unit id="trash.stuck">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/admin-trash.ts:115</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="n"/> deletions could not be removed for good. Quader tries again by itself; each row says why.</source>
+        <target><ph id="0" equiv="count" disp="n"/> Löschungen konnten nicht endgültig entfernt werden. Quader versucht es von selbst wieder; jede Zeile sagt, warum.</target>
+      </segment>
+    </unit>
     <unit id="trash.empty-all.job">
       <notes>
-        <note category="location">src/app/features/repositories/trash/admin-trash.ts:78</note>
+        <note category="location">src/app/features/repositories/trash/admin-trash.ts:117</note>
       </notes>
       <segment>
         <source>Emptying the trash can</source>
@@ -59887,7 +59932,7 @@
     </unit>
     <unit id="trash.empty-all.title">
       <notes>
-        <note category="location">src/app/features/repositories/trash/admin-trash.ts:91</note>
+        <note category="location">src/app/features/repositories/trash/admin-trash.ts:138</note>
       </notes>
       <segment>
         <source>Empty the trash can of every repository?</source>
@@ -59896,7 +59941,7 @@
     </unit>
     <unit id="trash.empty-all.line">
       <notes>
-        <note category="location">src/app/features/repositories/trash/admin-trash.ts:93</note>
+        <note category="location">src/app/features/repositories/trash/admin-trash.ts:140</note>
       </notes>
       <segment>
         <source>Every deletion in it is removed for good and cannot be restored.</source>
@@ -59905,7 +59950,7 @@
     </unit>
     <unit id="trash.empty-all.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/trash/admin-trash.ts:95</note>
+        <note category="location">src/app/features/repositories/trash/admin-trash.ts:142</note>
       </notes>
       <segment>
         <source>Empty trash can</source>
@@ -59914,16 +59959,34 @@
     </unit>
     <unit id="trash.empty-all.type">
       <notes>
-        <note category="location">src/app/features/repositories/trash/admin-trash.ts:97</note>
+        <note category="location">src/app/features/repositories/trash/admin-trash.ts:144</note>
       </notes>
       <segment>
         <source>Type the word to confirm</source>
         <target>Geben Sie das Wort zur Bestätigung ein</target>
       </segment>
     </unit>
+    <unit id="trash.emptied.part-one">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/admin-trash.ts:165</note>
+      </notes>
+      <segment>
+        <source>The trash can is emptied but for 1 deletion, which could not be removed.</source>
+        <target>Der Papierkorb ist geleert, bis auf 1 Löschung, die nicht entfernt werden konnte.</target>
+      </segment>
+    </unit>
+    <unit id="trash.emptied.part">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/admin-trash.ts:166</note>
+      </notes>
+      <segment>
+        <source>The trash can is emptied but for <ph id="0" equiv="count" disp="failed"/> deletions, which could not be removed.</source>
+        <target>Der Papierkorb ist geleert, bis auf <ph id="0" equiv="count" disp="failed"/> Löschungen, die nicht entfernt werden konnten.</target>
+      </segment>
+    </unit>
     <unit id="trash.emptied">
       <notes>
-        <note category="location">src/app/features/repositories/trash/admin-trash.ts:115</note>
+        <note category="location">src/app/features/repositories/trash/admin-trash.ts:169</note>
       </notes>
       <segment>
         <source>The trash can is empty.</source>
@@ -59932,7 +59995,7 @@
     </unit>
     <unit id="trash.empty-all.failed">
       <notes>
-        <note category="location">src/app/features/repositories/trash/admin-trash.ts:118</note>
+        <note category="location">src/app/features/repositories/trash/admin-trash.ts:172</note>
       </notes>
       <segment>
         <source>Emptying the trash can did not finish. What it removed stays removed.</source>
@@ -60023,7 +60086,7 @@
     <unit id="trash.details.loading">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-deletion.ts:48,49</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:281,282</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:302,303</note>
       </notes>
       <segment>
         <source>Loading the files.</source>
@@ -60051,7 +60114,7 @@
     <unit id="trash.col.size">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-deletion.ts:102</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:425</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:455</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -60070,7 +60133,7 @@
     <unit id="trash.details.files">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-deletion.ts:108</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:624</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:663</note>
       </notes>
       <segment>
         <source>Files of <ph id="0" equiv="name" disp="deletionName(op)"/></source>
@@ -60098,7 +60161,7 @@
     <unit id="trash.details.checksums">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-deletion.ts:140</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:628</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:667</note>
       </notes>
       <segment>
         <source>Checksums of <ph id="0" equiv="name" disp="fileWords(path)"/></source>
@@ -60108,7 +60171,7 @@
     <unit id="trash.details.copy-sha256">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-deletion.ts:148</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:636</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:675</note>
       </notes>
       <segment>
         <source>Copy SHA-256</source>
@@ -60117,7 +60180,7 @@
     </unit>
     <unit id="trash.loading">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:85,86</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:86,87</note>
       </notes>
       <segment>
         <source>Loading the trash can.</source>
@@ -60126,7 +60189,7 @@
     </unit>
     <unit id="trash.restore">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:143,144</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:144,145</note>
       </notes>
       <segment>
         <source>Restore</source>
@@ -60135,16 +60198,34 @@
     </unit>
     <unit id="trash.remove">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:171,172</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:172,173</note>
       </notes>
       <segment>
         <source> Delete permanently </source>
         <target> Endgültig löschen </target>
       </segment>
     </unit>
+    <unit id="trash.purge-failed.at">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:189,190</note>
+      </notes>
+      <segment>
+        <source>Last attempt</source>
+        <target>Letzter Versuch</target>
+      </segment>
+    </unit>
+    <unit id="trash.purge-failed.failures">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:191,192</note>
+      </notes>
+      <segment>
+        <source>Failed attempts</source>
+        <target>Fehlgeschlagene Versuche</target>
+      </segment>
+    </unit>
     <unit id="trash.replace">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:224,225</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:245,246</note>
       </notes>
       <segment>
         <source> Restore and replace </source>
@@ -60153,7 +60234,7 @@
     </unit>
     <unit id="trash.replace.hint">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:227,229</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:248,250</note>
       </notes>
       <segment>
         <source>The files at those paths now go to the trash can in their place.</source>
@@ -60162,7 +60243,7 @@
     </unit>
     <unit id="trash.details.path">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:247,248</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:268,269</note>
       </notes>
       <segment>
         <source>Deleted path</source>
@@ -60171,7 +60252,7 @@
     </unit>
     <unit id="trash.details.until">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:252,253</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:273,274</note>
       </notes>
       <segment>
         <source>Kept until</source>
@@ -60180,7 +60261,7 @@
     </unit>
     <unit id="trash.restore.job">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:400</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:430</note>
       </notes>
       <segment>
         <source>Restore</source>
@@ -60189,7 +60270,7 @@
     </unit>
     <unit id="trash.caption.all">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:411</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:441</note>
       </notes>
       <segment>
         <source>Deletions of every repository</source>
@@ -60198,7 +60279,7 @@
     </unit>
     <unit id="trash.caption.repository">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:412</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:442</note>
       </notes>
       <segment>
         <source>Deletions of this repository</source>
@@ -60207,7 +60288,7 @@
     </unit>
     <unit id="trash.empty.path">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:416</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:446</note>
       </notes>
       <segment>
         <source>Nothing deleted at this path is in the trash can.</source>
@@ -60216,7 +60297,7 @@
     </unit>
     <unit id="trash.empty">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:417</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:447</note>
       </notes>
       <segment>
         <source>The trash can is empty.</source>
@@ -60225,7 +60306,7 @@
     </unit>
     <unit id="trash.col.name">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:420</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:450</note>
       </notes>
       <segment>
         <source>Deleted item</source>
@@ -60234,7 +60315,7 @@
     </unit>
     <unit id="trash.col.repository">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:422</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:452</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -60243,7 +60324,7 @@
     </unit>
     <unit id="trash.col.deleted">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:424</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:454</note>
       </notes>
       <segment>
         <source>Deleted</source>
@@ -60252,7 +60333,7 @@
     </unit>
     <unit id="trash.col.kept">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:426</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:456</note>
       </notes>
       <segment>
         <source>Kept for</source>
@@ -60261,7 +60342,7 @@
     </unit>
     <unit id="trash.col.actions">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:427</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:457</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -60270,8 +60351,8 @@
     </unit>
     <unit id="trash.restored">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:513</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:529</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:544</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:560</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="deletionName(op)"/> is restored.</source>
@@ -60280,7 +60361,7 @@
     </unit>
     <unit id="trash.restore.failed">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:533</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:564</note>
       </notes>
       <segment>
         <source>The restore of <ph id="0" equiv="name" disp="deletionName(op)"/> did not finish. What it restored stays restored.</source>
@@ -60289,7 +60370,7 @@
     </unit>
     <unit id="trash.remove.title">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:545</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:576</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="name" disp="name"/> permanently?</source>
@@ -60298,7 +60379,7 @@
     </unit>
     <unit id="trash.remove.line-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:548</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:579</note>
       </notes>
       <segment>
         <source>Its file is removed for good and cannot be restored.</source>
@@ -60307,7 +60388,7 @@
     </unit>
     <unit id="trash.remove.line">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:549</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:580</note>
       </notes>
       <segment>
         <source>Its <ph id="0" equiv="count" disp="op.items"/> files are removed for good and cannot be restored.</source>
@@ -60316,7 +60397,7 @@
     </unit>
     <unit id="trash.remove.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:551</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:582</note>
       </notes>
       <segment>
         <source>Delete permanently</source>
@@ -60325,16 +60406,34 @@
     </unit>
     <unit id="trash.removed">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:558</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:589</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> is deleted permanently.</source>
         <target><ph id="0" equiv="name" disp="name"/> ist endgültig gelöscht.</target>
       </segment>
     </unit>
+    <unit id="trash.purge-failed.later">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:624</note>
+      </notes>
+      <segment>
+        <source>An error in Quader keeps it from being removed for good. The next attempt is <ph id="0" equiv="when" disp="timeAgo(f.retryAt, now)"/>.</source>
+        <target>Ein Fehler in Quader verhindert, dass sie endgültig entfernt wird. Der nächste Versuch ist <ph id="0" equiv="when" disp="timeAgo(f.retryAt, now)"/>.</target>
+      </segment>
+    </unit>
+    <unit id="trash.purge-failed.next">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:625</note>
+      </notes>
+      <segment>
+        <source>An error in Quader keeps it from being removed for good. The next cleanup tries again.</source>
+        <target>Ein Fehler in Quader verhindert, dass sie endgültig entfernt wird. Die nächste Bereinigung versucht es wieder.</target>
+      </segment>
+    </unit>
     <unit id="trash.files-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:596</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:635</note>
       </notes>
       <segment>
         <source>1 file</source>
@@ -60343,7 +60442,7 @@
     </unit>
     <unit id="trash.files">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:597</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:636</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> files</source>
@@ -60352,7 +60451,7 @@
     </unit>
     <unit id="trash.more-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:602</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:641</note>
       </notes>
       <segment>
         <source>and 1 more file</source>
@@ -60361,7 +60460,7 @@
     </unit>
     <unit id="trash.more">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:603</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:642</note>
       </notes>
       <segment>
         <source>and <ph id="0" equiv="count" disp="n"/> more files</source>
@@ -60370,7 +60469,7 @@
     </unit>
     <unit id="trash.outcome.none-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:609</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:648</note>
       </notes>
       <segment>
         <source>Not restored: its file stays in the trash can.</source>
@@ -60379,7 +60478,7 @@
     </unit>
     <unit id="trash.outcome.none">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:610</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:649</note>
       </notes>
       <segment>
         <source>Not restored: its <ph id="0" equiv="count" disp="o.skipped"/> files stay in the trash can.</source>
@@ -60388,7 +60487,7 @@
     </unit>
     <unit id="trash.outcome.part">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:612</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:651</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="restored" disp="o.restored"/> restored, <ph id="1" equiv="skipped" disp="o.skipped"/> left in the trash can.</source>
@@ -60397,7 +60496,7 @@
     </unit>
     <unit id="trash.acts">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:616</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:655</note>
       </notes>
       <segment>
         <source>More actions for <ph id="0" equiv="name" disp="this.name(op)"/></source>
@@ -60406,7 +60505,7 @@
     </unit>
     <unit id="trash.details.label">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:620</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:659</note>
       </notes>
       <segment>
         <source>Details of <ph id="0" equiv="name" disp="deletionName(op)"/></source>

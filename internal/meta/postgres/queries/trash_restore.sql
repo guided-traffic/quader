@@ -3,7 +3,8 @@
 
 -- name: ListTrashOperations :many
 -- One page of the deletions of the trash can, newest first (Q-STOR-748): of one repository (repo_id 0: of every repository), whose
--- named path is the prefix or lies below it ('' for any), the one deletion an id names ('' for any, Q-UI-2091), after the cursor (the last row's time and id). expires_at is the deletion's
+-- named path is the prefix or lies below it ('' for any), the one deletion an id names ('' for any, Q-UI-2091), only those the purge could
+-- not remove (failed, Q-STOR-859), after the cursor (the last row's time and id). expires_at is the deletion's
 -- time plus the retention in force (R-STOR-022). revised_at is the time of the revision the deletion took, in a format whose versions have
 -- revisions (Q-UI-2432): of a Conan package revision where its files are one's, else of the recipe revision they lie below (formats/conan.md
 -- R-CONAN-015); NULL for every other format. A repository being deleted is left out. trash: lists the trash operations.
@@ -11,7 +12,8 @@ SELECT o.id::text AS id, o.repo_id, pr.key::text AS project_key, r.key::text AS 
        o.path::text AS path, o.cause, o.package, o.version, o.items, o.bytes, o.trashed_at,
        COALESCE(CASE tb.kind WHEN 'ci_mapping' THEN 'ci' ELSE tb.kind END || ':' || tb.name, '')::text AS trashed_by,
        (o.trashed_at + make_interval(days => sqlc.arg(days)::integer))::timestamptz AS expires_at,
-       rv.revised_at::timestamptz AS revised_at
+       rv.revised_at::timestamptz AS revised_at,
+       o.purge_failures, o.purge_failed_at, o.purge_retry_at, o.purge_code, o.purge_error
   FROM trash_operations o
   JOIN repositories r ON r.id = o.repo_id
   JOIN project pr ON pr.id = r.project_id
@@ -29,6 +31,7 @@ SELECT o.id::text AS id, o.repo_id, pr.key::text AS project_key, r.key::text AS 
  WHERE (sqlc.arg(repo_id)::bigint = 0 OR o.repo_id = sqlc.arg(repo_id)::bigint)
    AND (sqlc.arg(path)::text = '' OR o.path = sqlc.arg(path)::text OR starts_with(o.path, sqlc.arg(path)::text || '/'))
    AND (sqlc.arg(operation)::text = '' OR o.id = NULLIF(sqlc.arg(operation)::text, '')::uuid)
+   AND (NOT sqlc.arg(failed)::boolean OR o.purge_failures > 0)
    AND r.lifecycle <> 'deleting'
    AND (NOT sqlc.arg(after)::boolean OR (o.trashed_at, o.id) < (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::text::uuid))
  ORDER BY o.trashed_at DESC, o.id DESC
@@ -123,14 +126,3 @@ SELECT p.name::text AS name
   FROM packages p
  WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = ANY(sqlc.arg(names)::text[])
    AND EXISTS (SELECT 1 FROM package_versions v WHERE v.package_id = p.id AND v.trashed_at IS NULL);
-
--- name: AllTrashOperations :many
--- One step of emptying the trash can (POST /api/v1/trash-can/purge): the oldest operations, whatever their age, with what the storage
--- hooks of their repository need. trash: reads the trash operations.
-SELECT o.id::text AS id, o.repo_id, pr.key::text AS project_key, r.key::text AS repo_key, r.class::text AS class, r.format::text AS format
-  FROM trash_operations o
-  JOIN repositories r ON r.id = o.repo_id
-  JOIN project pr ON pr.id = r.project_id
- WHERE r.lifecycle <> 'deleting'
- ORDER BY o.trashed_at, o.id
- LIMIT sqlc.arg(row_limit)::integer;

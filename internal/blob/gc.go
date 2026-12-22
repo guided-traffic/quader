@@ -41,7 +41,9 @@ type Cursor struct {
 type GCResult struct {
 	DryRun bool `json:"dryRun"`
 	// TrashPurged is the trashed items the run's purge removed because their retention passed (R-STOR-022), or a dry run would.
-	TrashPurged    int   `json:"trashPurged"`
+	TrashPurged int `json:"trashPurged"`
+	// TrashFailed is the deletions the purge could not remove; the trash can shows each with its reason (Q-STOR-859).
+	TrashFailed    int   `json:"trashFailed,omitempty"`
 	Candidates     int   `json:"candidates"`
 	Kept           int   `json:"kept"`
 	Held           int   `json:"held"`
@@ -123,9 +125,9 @@ type Collector struct {
 }
 
 // TrashPurge removes the trashed items whose retention passed, through the item store with the reason "purge", and returns how many it
-// removed; a dry run counts them and changes nothing. *items.Store's PurgeExpiredTrash is one: this infrastructure package names no
-// domain package.
-type TrashPurge func(ctx context.Context, dryRun bool) (int, error)
+// removed and how many deletions it could not remove, which it logged; the error is what ended it. A dry run counts them and changes
+// nothing. The composition root makes one of *items.Store's PurgeExpiredTrash: this infrastructure package names no domain package.
+type TrashPurge func(ctx context.Context, dryRun bool) (purged, failed int, err error)
 
 // SetTrashPurge installs the purge of the trash can. The composition root sets it once the item store exists, which is built after
 // the collector; a run before that purges nothing.
@@ -306,8 +308,10 @@ func (r *run) purgeTrash(ctx context.Context) error {
 	if p == nil || *p == nil {
 		return nil
 	}
-	n, err := (*p)(ctx, r.opts.DryRun)
+	n, failed, err := (*p)(ctx, r.opts.DryRun)
 	r.res.TrashPurged += n
+	r.res.TrashFailed += failed
+	r.res.Errors += failed
 	return err
 }
 

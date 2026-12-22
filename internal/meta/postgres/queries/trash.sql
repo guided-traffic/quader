@@ -82,23 +82,39 @@ SELECT sqlc.arg(to_id)::bigint, p.key, p.value FROM item_properties p WHERE p.it
 
 -- name: CountExpiredTrash :one
 -- The trashed files of the operations whose retention has passed (R-STOR-022: the operation's trashed_at before now() less the retention
--- in days): what a dry run of the collection would purge. trash: counts trashed rows.
+-- in days) and whose purge is not put off after a failure: what a dry run of the collection would purge. trash: counts trashed rows.
 SELECT count(*)::bigint FROM items i
   JOIN trash_operations o ON o.id = i.trash_operation
- WHERE i.trashed_at IS NOT NULL AND o.trashed_at < now() - make_interval(days => sqlc.arg(days)::integer);
+ WHERE i.trashed_at IS NOT NULL AND o.trashed_at < now() - make_interval(days => sqlc.arg(days)::integer)
+   AND (o.purge_retry_at IS NULL OR o.purge_retry_at <= now());
 
--- name: ExpiredTrashOperations :many
--- One step of the purge of the collection run (R-STOR-022, R-STOR-025, Q-STOR-760): the oldest operations whose retention has passed,
--- with what the storage hooks of their repository need. An operation is purged as one, its time is the deletion's. A repository being
--- deleted is left to its own deletion.
-SELECT o.id::text AS id, o.repo_id, pr.key::text AS project_key, r.key::text AS repo_key, r.class::text AS class, r.format::text AS format
+-- name: TrashOperationsToPurge :many
+-- One step of a purge, oldest first, after the last deletion the run took: the deletions whose retention has passed and whose purge is not
+-- put off after a failure (R-STOR-022, R-STOR-025, Q-STOR-760, Q-STOR-859), or every deletion for the emptying of the trash can (POST
+-- /api/v1/trash-can/purge); with what the storage hooks of their repository need. A deletion is purged as one, its time is the deletion's.
+-- A repository being deleted is left to its own deletion.
+SELECT o.id::text AS id, o.repo_id, pr.key::text AS project_key, r.key::text AS repo_key, r.class::text AS class, r.format::text AS format,
+       o.path::text AS path, o.trashed_at, o.purge_failures
   FROM trash_operations o
   JOIN repositories r ON r.id = o.repo_id
   JOIN project pr ON pr.id = r.project_id
- WHERE o.trashed_at < now() - make_interval(days => sqlc.arg(days)::integer)
+ WHERE (sqlc.arg(every)::boolean
+        OR (o.trashed_at < now() - make_interval(days => sqlc.arg(days)::integer) AND (o.purge_retry_at IS NULL OR o.purge_retry_at <= now())))
+   AND (NOT sqlc.arg(after)::boolean OR (o.trashed_at, o.id) > (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::text::uuid))
    AND r.lifecycle <> 'deleting'
  ORDER BY o.trashed_at, o.id
  LIMIT sqlc.arg(row_limit)::integer;
+
+-- name: TrashPurgeFailed :exec
+-- A deletion the purge could not remove (Q-STOR-859): the failure, the time of the next attempt, and what the deletion still holds, since
+-- its earlier batches may be gone. trash: counts the trashed rows.
+UPDATE trash_operations o
+   SET purge_failures = o.purge_failures + 1, purge_failed_at = now(),
+       purge_retry_at = now() + make_interval(secs => sqlc.arg(pause_seconds)::double precision),
+       purge_code = sqlc.arg(code)::text, purge_error = sqlc.arg(reason)::text, items = h.n, bytes = h.bytes
+  FROM (SELECT count(*)::bigint AS n, COALESCE(sum(i.size), 0)::bigint AS bytes
+          FROM items i WHERE i.trash_operation = sqlc.arg(id)::text::uuid AND i.trashed_at IS NOT NULL) h
+ WHERE o.id = sqlc.arg(id)::text::uuid;
 
 -- name: TrashedItemsOfOperation :many
 -- One batch of an operation's purge: its trashed items, in the order of their ids. trash: reads the trashed rows.

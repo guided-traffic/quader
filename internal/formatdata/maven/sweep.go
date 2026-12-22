@@ -207,8 +207,10 @@ func (s *Sweeper) Sweep(ctx context.Context, args SweepArgs) (SweepResult, error
 }
 
 // sweepRepo walks the snapshot versions of one repository that hold more than one build, in the order of their folder, a batch per
-// statement, until the run's budget of files is spent.
+// statement, until the run's budget of files is spent. A version that fails does not keep the next one from its turn; the walk fails at
+// its end.
 func (s *Sweeper) sweepRepo(ctx context.Context, rm Remover, ref items.RepoRef, before time.Time, dry bool, total *SweepResult) error {
+	var failed jobs.Failures
 	cursor := q.MavenSweepVersionsParams{RepoID: ref.ID, MaxRows: int32(s.o.Batch)} //nolint:gosec // G115: a batch of at most a few hundred
 	for {
 		if err := ctx.Err(); err != nil {
@@ -222,13 +224,17 @@ func (s *Sweeper) sweepRepo(ctx context.Context, rm Remover, ref items.RepoRef, 
 			return err
 		}
 		for _, v := range vs {
-			if err := s.sweepVersion(ctx, rm, ref, v, before, dry, total); err != nil || total.Bounded || total.Paused {
+			err := s.sweepVersion(ctx, rm, ref, v, before, dry, total)
+			if err != nil && !failed.Add(ctx, fmt.Errorf("%s:%s:%s: %w", v.GroupID, v.ArtifactID, v.Version, err)) {
 				return err
+			}
+			if total.Bounded || total.Paused {
+				return failed.Err()
 			}
 			cursor.AfterGroup, cursor.AfterArtifact, cursor.AfterVersion = v.GroupID, v.ArtifactID, v.Version
 		}
 		if len(vs) < s.o.Batch {
-			return nil
+			return failed.Err()
 		}
 	}
 }

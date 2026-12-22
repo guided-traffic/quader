@@ -41,9 +41,10 @@ R-STOR-018](../spec/storage.md), [R-ARCH-009, R-ARCH-014, R-ARCH-019](../spec/ar
 | [journal_links.go](../../internal/items/journal_links.go) | the replay of a format whose files name each other (`formats.ItemLinker`, Q-ARCH-1533): the pointer of a push, and what comes back with it |
 | [children.go](../../internal/items/children.go) | `Children`: keyset batches, the cursor, the scan limit; visibility is a callback |
 | [delete.go](../../internal/items/delete.go) | `Delete` (at once or by the job), `RunDeleteJob`, `DeleteJobKind` / `DeleteJobSpec`, `DeleteArgs`, `versionChunks` and `wholeVersions` (a version's files in one statement and one batch, Q-STOR-800) |
-| [trash.go](../../internal/items/trash.go) | the trash can: `trashFor` (the decision), `trashOp` (one `trash_operations` row), `unitOf` (the package and the version an operation names: one package, a file of no version taking its neighbours', Q-API-540), `trashRows`, `trashReplaced` (the overwrite's entry), `PurgeExpiredTrash`, the storage settings' row (`StorageSettings`, `SetStorageSettings`, `ValidateTrash`) |
+| [trash.go](../../internal/items/trash.go) | the trash can: `trashFor` (the decision), `trashOp` (one `trash_operations` row), `unitOf` (the package and the version an operation names: one package, a file of no version taking its neighbours', Q-API-540), `trashRows`, `trashReplaced` (the overwrite's entry), the storage settings' row (`StorageSettings`, `SetStorageSettings`, `ValidateTrash`) |
+| [purge.go](../../internal/items/purge.go) | the purge of the trash can: `PurgeExpiredTrash` (the collection run), `EmptyTrash` and `RunTrashPurgeJob` (the job `trash-purge`), one walk (`purgeEach`), `purgeFailed` (the log line and the row's `purge_*` columns), `purgePause` |
 | [journal.go](../../internal/items/journal.go) | the platform's journal of a removal, an overwrite, a move and a restore (Q-STOR-792, Q-STOR-800, Q-STOR-801): `FilesEntry`, `cutEntries` (whole versions per entry, on the last file of each; a version beyond an entry's bounds in parts, Q-STOR-805), `filesPart` and `changePart` (a part's place, verified by its sum), `overwriteEntry`, `storedEntry` (Q-ARCH-1523), `ChangeEntry` (`removed`, `replaced` and `stored` of `artifact.deployed`, `artifact.copied` and `artifact.moved`), the replay handlers (`artifact.deleted` withholds, `replayChange` withholds `removed` and `replaced` and brings `stored` back, `artifact.restored` lifts), `Withhold`, `Lift` and `Stored` (the `journal.Content` a restore hands the replayer) |
-| [restore.go](../../internal/items/restore.go) | the restore and the permanent removal (R-STOR-023): `PlanTrash` and `cutUnits` (Q-STOR-767), `Restore` (a savepoint per unit, `withoutRepublished`, `clearPath`, `untrashVersions`, the `Restorer` hook, `artifact.restored`), `PurgeTrash` (`artifact.purged`), `EmptyTrash` and `RunTrashPurgeJob`, the listings `TrashOperations` and `TrashEntries`, `LivePackages` |
+| [restore.go](../../internal/items/restore.go) | the restore and the permanent removal (R-STOR-023): `PlanTrash` and `cutUnits` (Q-STOR-767), `Restore` (a savepoint per unit, `withoutRepublished`, `clearPath`, `untrashVersions`, the `Restorer` hook, `artifact.restored`), `PurgeTrash` (`artifact.purged`), the listings `TrashOperations` and `TrashEntries`, `LivePackages` |
 | [stats.go](../../internal/items/stats.go) | `Stats` (the in-memory download counter and its flush), `Served` |
 | [item.go](../../internal/items/item.go) | `Item`, `Root`, `ETag`, the kinds |
 
@@ -208,7 +209,8 @@ flowchart LR
   D -- "no" --> X["DeleteItemsByID: rows go, reason delete"]
   D -- "yes" --> T["TrashItemsByID: rows stay with trashed_at<br/>and the operation; reason trash"]
   T --> O["trash_operations: one row, written<br/>with the first file it takes"]
-  P["collection run: PurgeExpiredTrash"] --> R["per expired operation: PurgeTrashedItems,<br/>reason purge, the operation goes with its last item"]
+  P["collection run: PurgeExpiredTrash<br/>job trash-purge: EmptyTrash"] --> R["per operation: PurgeTrashedItems,<br/>reason purge, the operation goes with its last item"]
+  R -- "fails" --> F["purgeFailed: log line, purge_* of the row,<br/>next operation"]
 ```
 
 The caller states whether a removal asks for the trash (Q-STOR-745): `files.Service.Delete`, `PackageWriter.DeleteItems` and a cleanup rule
@@ -222,7 +224,8 @@ overwrite through `/files/` copies the live row as a trashed entry of the cause 
 `PurgeExpiredTrash` is installed into the collector by the composition root (`blob.Collector.SetTrashPurge`, wire_files.go) and runs at the
 start of every collection run: the expired operations oldest first, each in transactions of at most 1,000 items whose hooks see the whole
 operation as their scope (`TrashedPathOfOperation`); a purge's cascade (`RemoveIn` with `Reason: "purge"`) purges what the operation holds at
-the paths and never a live item (Q-STOR-760). Every
+the paths and never a live item (Q-STOR-760). An operation that fails is recorded, logged and passed; the collection run takes it again after its
+pause, 15 minutes doubled up to a day, `EmptyTrash` at once ([Q-STOR-859](../spec/storage.md#q-stor-859--a-deletion-that-cannot-be-purged-waits-and-the-others-go)). Every
 event of a removal answers what a format with one row per path or per version has to ask before it drops the row: `Held` (`heldPaths`:
 live files `FOR SHARE`, then trashed ones, this operation left out) and `InTrash` (`versionInTrash`). After a purge's hook
 `DeleteEmptiedVersions` deletes the trashed versions no item belongs to

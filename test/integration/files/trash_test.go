@@ -197,12 +197,12 @@ func TestR_STOR_022_ADeletionGoesToTheTrash(t *testing.T) {
 
 	t.Run("R-STOR-022 the purge removes what the retention no longer keeps, and their blobs go to the collection", func(t *testing.T) {
 		e := e.at(t)
-		n, err := web.items.PurgeExpiredTrash(t.Context(), true)
-		if err != nil || n != 4 {
-			t.Fatalf("dry run: %d, %v; want the four entries", n, err)
+		res, err := web.items.PurgeExpiredTrash(t.Context(), true)
+		if err != nil || res.Purged != 4 {
+			t.Fatalf("dry run: %+v, %v; want the four entries", res, err)
 		}
-		if n, err = web.items.PurgeExpiredTrash(t.Context(), false); err != nil || n != 4 {
-			t.Fatalf("purge: %d, %v", n, err)
+		if res, err = web.items.PurgeExpiredTrash(t.Context(), false); err != nil || res.Purged != 4 || res.Failed != 0 {
+			t.Fatalf("purge: %+v, %v", res, err)
 		}
 		if n := e.number(`SELECT count(*) FROM items WHERE trashed_at IS NOT NULL`) + e.number(`SELECT count(*) FROM trash_operations`); n != 0 {
 			t.Errorf("%d entries and operations left", n)

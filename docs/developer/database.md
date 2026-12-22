@@ -2091,3 +2091,17 @@ A restore's replay writes it (`Raiser.Left`), and its fix-up for the builds that
 item instead of its version, and `nuget_symbol_file` by the symbol package it came from (`package_item_id`, in place of `version_id`), so
 one symbol package in the trash can and one pushed after it stand side by side
 ([Q-NUGET-262](../spec/formats/nuget.md#q-nuget-262--a-symbol-package-owns-its-rows-so-one-in-the-trash-can-blocks-no-push)).
+
+## A deletion the purge could not remove (00348)
+
+[00348_trash_purge](../../internal/meta/postgres/migrations/00348_trash_purge.sql) adds to `trash_operations`
+([Q-STOR-859](../spec/storage.md#q-stor-859--a-deletion-that-cannot-be-purged-waits-and-the-others-go)):
+
+| Column | Meaning |
+|---|---|
+| `purge_failures` | How often its purge failed; 0 for nearly every row, and the partial index `trash_operations_purge_failed` holds the others |
+| `purge_failed_at`, `purge_retry_at` | When it last did, and from when the collection run tries again; both or neither |
+| `purge_code`, `purge_error` | The last failure's code and words, at most 1,000 characters |
+
+It also replaces the index `items_trash`: `(repo_id, path)` of the trashed items, where it began with the time
+([Q-STOR-860](../spec/storage.md#q-stor-860--the-index-of-the-trash-can-begins-with-the-repository-and-the-path)).

@@ -168,8 +168,8 @@ func TestR_DEB_013_DeleteRemovesTheFileAndRecordsIt(t *testing.T) {
 	// The trash holds the number; once the file is removed for good the bytes can be uploaded again as a new file.
 	e.mustUpload(e.tokA, "hello_2.10-3_amd64.deb", body, 409, []string{"stable"})
 	e.st.Exec(`UPDATE storage_settings SET trash_retention_days = 0 WHERE id = 1`)
-	if _, err := e.r.App.Items().PurgeExpiredTrash(t.Context(), false); err != nil {
-		t.Fatal(err)
+	if res, err := e.r.App.Items().PurgeExpiredTrash(t.Context(), false); err != nil || res.Err() != nil {
+		t.Fatal(err, res.Err())
 	}
 	e.mustUpload(e.tokA, "hello_2.10-3_amd64.deb", body, 201, []string{"stable"})
 }

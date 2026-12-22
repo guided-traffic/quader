@@ -94,8 +94,8 @@ func TestR_VSX_029_UnpublishRestoreCopyAndMove(t *testing.T) {
 		}
 		e.st.Exec(`UPDATE storage_settings SET trash_retention_days = 0 WHERE id = 1`)
 		defer e.st.Exec(`UPDATE storage_settings SET trash_retention_days = $1 WHERE id = 1`, days)
-		if _, err := e.r.App.Items().PurgeExpiredTrash(t.Context(), false); err != nil {
-			t.Fatalf("the purge: %v", err)
+		if res, err := e.r.App.Items().PurgeExpiredTrash(t.Context(), false); err != nil || res.Err() != nil {
+			t.Fatalf("the purge: %v, %v", err, res.Err())
 		}
 		if n := e.st.Number(`SELECT count(*) FROM items WHERE trashed_at IS NOT NULL`) + e.st.Number(`SELECT count(*) FROM package_versions WHERE trashed_at IS NOT NULL`); n != 0 {
 			t.Errorf("%d files and versions left in the trash can", n)

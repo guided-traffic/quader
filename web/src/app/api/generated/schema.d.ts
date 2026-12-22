@@ -6405,7 +6405,9 @@ export interface paths {
          * Empty the trash can of every repository
          * @description Queues the job `trash-purge`, which removes every entry of every repository's trash can for good, each deletion as the
          *     expiry's purge removes one (storage.md R-STOR-023, Q-STOR-760): the system's removal, counted in the job's result and not
-         *     recorded per file. A format's version tombstones stay. The same request while the job runs answers with that job.
+         *     recorded per file. A format's version tombstones stay. The same request while the job runs answers with that job. The job's
+         *     result is `{"purged": <files>, "failed": <deletions>}`: a deletion that could not be removed stays, says why (`purgeFailure`) and
+         *     keeps no other (Q-STOR-859).
          */
         post: operations["purgeTrash"];
         delete?: never;
@@ -15191,6 +15193,24 @@ export interface components {
              * @description The time of the revision the deletion took, in a format whose versions have revisions (Q-UI-2432): a Conan binary's package revision, or the recipe revision a deletion of a recipe revision or of its binaries took (formats/conan.md R-CONAN-015); `null` for every other deletion. The screens name such a deletion by this time, never by the revision's hash.
              */
             revisedAt?: string | null;
+            /** @description Why the purge could not remove the deletion for good (Q-STOR-859); answered to a system administrator, who acts on it, and `null` for every other caller and for a deletion whose purge did not fail. */
+            purgeFailure?: components["schemas"]["TrashPurgeFailure"] | null;
+        };
+        /** @description The failed purge of one deletion (storage.md R-STOR-022, Q-STOR-859). The purge went on with the other deletions and tries this one again after a pause that grows with each failure, at most a day. */
+        TrashPurgeFailure: {
+            /** @description How often the purge of the deletion failed. */
+            failures: number;
+            /** Format: date-time */
+            failedAt: string;
+            /**
+             * Format: date-time
+             * @description The next collection run after this time tries again.
+             */
+            retryAt: string;
+            /** @description The code of the last failure, `internal` for one inside Quader. */
+            code: string;
+            /** @description The last failure in its own words. */
+            reason: string;
         };
         TrashEntryList: {
             items: components["schemas"]["TrashEntry"][];
@@ -44840,6 +44860,8 @@ export interface operations {
                 repository?: string;
                 /** @description Only the deletions whose path is this path or lies below it; needs `repository`. */
                 path?: string;
+                /** @description `true` keeps the deletions the purge could not remove for good (Q-STOR-859). */
+                purgeFailed?: boolean;
                 /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
                 limit?: components["parameters"]["Limit"];
                 /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */

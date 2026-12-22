@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -35,7 +36,11 @@ func (s *Server) listTrashOperations(r *http.Request) (Page[gen.TrashOperation],
 	if err != nil {
 		return Page[gen.TrashOperation]{}, err
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"operationId", "repository", "path"}}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"operationId", "repository", "path", "purgeFailed"}}, s.o.API.Config)
+	if err != nil {
+		return Page[gen.TrashOperation]{}, err
+	}
+	failed, err := triBool(lq, "purgeFailed")
 	if err != nil {
 		return Page[gen.TrashOperation]{}, err
 	}
@@ -43,7 +48,12 @@ func (s *Server) listTrashOperations(r *http.Request) (Page[gen.TrashOperation],
 	if err != nil {
 		return Page[gen.TrashOperation]{}, err
 	}
-	in := items.TrashOperationsQuery{Limit: lq.Limit}
+	// Why a purge failed is the administrator's, who acts on it (Q-STOR-859).
+	admin, err := s.holds(r.Context(), authz.RolePermission(authz.RoleAdmin))
+	if err != nil {
+		return Page[gen.TrashOperation]{}, err
+	}
+	in := items.TrashOperationsQuery{Limit: lq.Limit, PurgeFailed: boolOr(failed, false)}
 	// One deletion by its id: the page of its files names it (Q-UI-2091).
 	if op := lq.First("operationId"); op != "" {
 		if _, err := uuid.Parse(op); err != nil {
@@ -65,6 +75,9 @@ func (s *Server) listTrashOperations(r *http.Request) (Page[gen.TrashOperation],
 	}
 	out := Page[gen.TrashOperation]{Items: make([]gen.TrashOperation, 0, len(page.Items))}
 	for _, op := range page.Items {
+		if !admin {
+			op.Failure = nil
+		}
 		out.Items = append(out.Items, trashOperationRep(op))
 	}
 	if n := page.Next; n != nil {
@@ -119,10 +132,14 @@ func (s *Server) trashScope(r *http.Request, svc *files.Service, repo, path, at 
 
 func trashOperationRep(op items.TrashOperation) gen.TrashOperation {
 	id, _ := uuid.Parse(op.ID)
+	var failure *gen.TrashPurgeFailure
+	if f := op.Failure; f != nil {
+		failure = &gen.TrashPurgeFailure{Failures: f.Failures, FailedAt: f.FailedAt.UTC(), RetryAt: f.RetryAt.UTC(), Code: f.Code, Reason: f.Reason}
+	}
 	return gen.TrashOperation{
 		Id: id, Repository: op.Repo.Name.String(), Path: op.Path, Cause: gen.TrashOperationCause(op.Cause), Package: optString(op.Package),
 		Version: optString(op.Version), Items: op.Items, Bytes: op.Bytes, TrashedAt: op.TrashedAt.UTC(), TrashedBy: optString(op.TrashedBy),
-		ExpiresAt: op.ExpiresAt.UTC(), RevisedAt: optTime(op.RevisedAt),
+		ExpiresAt: op.ExpiresAt.UTC(), RevisedAt: optTime(op.RevisedAt), PurgeFailure: failure,
 	}
 }
 

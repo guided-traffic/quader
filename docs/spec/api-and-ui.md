@@ -1697,7 +1697,7 @@ Priority: **P1** · Covers: API-023, API-024, API-111
 Built: the copy, the move and the version's copy (package M8-P3) in [copy_api.go](../../internal/api/v1/copy_api.go) (`200` with
 the result, `202` with the job above `storage.delete.max_sync_items` items), and the trash can's routes (package M8-P2) in
 [trash_api.go](../../internal/api/v1/trash_api.go): the restore answers `200` with the result or `202` with the job `trash-restore`, the
-purge `202` with the job `trash-purge`, the settings' read (package M8-P5, Q-API-539) the trash's two settings; a selection names exactly one of a deletion, entry ids and a repository's path, else
+purge `202` with the job `trash-purge` and its result `{purged, failed}`, the settings' read (package M8-P5, Q-API-539) the trash's two settings; a selection names exactly one of a deletion, entry ids and a repository's path, else
 `422 validation_failed`.
 
 Owned by [storage.md](storage.md):
@@ -5756,16 +5756,20 @@ flowchart LR
 - The installation's trash can across every repository is a page of the admin area, `/admin/trash`, **Trash can** in the admin
   navigation's group **System** for administrators (what the installation holds, not a setting), with **Empty trash can**, which
   requires typing `empty` and runs the job `trash-purge` with its progress on the page.
+- **Not removed for good.** A deletion whose purge failed ([Q-STOR-859](storage.md#q-stor-859--a-deletion-that-cannot-be-purged-waits-and-the-others-go))
+  says so to an administrator below its row: that the error is Quader's and when the next attempt is, with the last attempt, the failed
+  attempts, the reason and its code in the technical details. The admin page counts these deletions above the list, up to 100, and
+  **Show only these** narrows the list to them (`purgeFailed`); an emptied trash can says how many are left.
 - Settings › Storage has the section **Trash**: **Keep deletions in the trash can** (on by default) and **Keep for (days)** with 14 as
   the value in the field, 0 to 365, saved with the capacity's levels as read and the document's `If-Match` (R-STOR-022).
 
-Tests: web unit `trash.spec.ts` (13 cases: the list, the details, an image named by its tag, the count of a ninth file linking to the
+Tests: web unit `trash.spec.ts` (14 cases: the list, the details, an image named by its tag, the count of a ninth file linking to the
 deletion's page, that page with sixty entries and **Load more**, that page of a deletion that is gone, a restore, a taken path and
 **Restore and replace**, a restore's job, **Delete permanently**, a caller without delete, the trash switched off, the admin page with
-**Empty trash can**), `trash-model.spec.ts`
+**Empty trash can**, a deletion that could not be removed for good), `trash-model.spec.ts`
 (5 cases: the name, the days, the cause, the restore's outcome, the delete dialog's sentence), `trash-section.spec.ts` (2 cases) and
 the delete dialog's sentences in `repository-files.spec.ts`, together about 1.5 s with in-memory fakes of a few kilobytes; the renders
-`trash-repository` (with the states `details` and `restore-taken`), `trash-image` and `trash-admin` (`empty`) over a seed of three
+`trash-repository` (with the states `details` and `restore-taken`), `trash-image` and `trash-admin` (`empty`, `purge-failed`) over a seed of three
 deletions of a few dozen bytes each ([trash.ts](../../web/e2e/renders/trash.ts)), the delete dialogs of `files-file` and `files-folder`,
 and the section in `admin-settings-storage`.
 
@@ -5775,6 +5779,7 @@ Acceptance criteria:
 - An image deleted with its tag is listed as "app latest", never by its digest; its manifest's SHA-256 is in the row's details.
 - A restore of a file whose path another file holds now says so in the row and offers **Restore and replace**, which restores it and
   sends the other file to the trash can.
+- A deletion whose purge failed is counted on the admin page and says why in its row; a caller who is no administrator sees neither.
 
 ### R-UI-015 · Search
 Priority: **P1** · Covers: UI-019, UI-020, SRCH-048, SRCH-058

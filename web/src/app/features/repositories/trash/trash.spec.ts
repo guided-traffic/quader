@@ -5,6 +5,7 @@ import { TrashApi } from '../../../api/trash-api';
 import { FakeSessionApi } from '../../../api/testing/fakes';
 import { FakeJobsApi, sampleJob } from '../../../api/testing/fakes-catalog';
 import { FakeTrashApi, restoreResult, trashEntry, trashOperation } from '../../../api/testing/fakes-trash';
+import { Notifier } from '../../../core/notifier';
 import { answerOf, button, expectAccessible, renderScreen, settle, text, type } from '../../../testing/screen';
 import { AdminTrash } from './admin-trash';
 import { RepositoryTrash } from './repository-trash';
@@ -217,7 +218,8 @@ describe('The trash screens', () => {
     });
     await settle(fixture);
     const trash = get(TrashApi) as FakeTrashApi;
-    expect(trash.reads[0]).toEqual({ repository: undefined, path: undefined });
+    expect(trash.reads.find((r) => !r.purgeFailed)).toEqual({ repository: undefined, path: undefined });
+    expect(root.querySelector('[data-testid="trash-stuck"]')).toBeNull();
     expect([...root.querySelectorAll('td.repository a')].map((a) => a.getAttribute('href'))).toEqual([
       '/projects/web/repositories/generic-local/trash',
       '/projects/web/repositories/npm-local/trash',
@@ -232,5 +234,41 @@ describe('The trash screens', () => {
     await answerOf(fixture, () => confirmButton('Empty trash can').click());
     expect(trash.calls).toEqual([{ op: 'purge' }]);
     expect(root.querySelector('[data-testid="trash-empty-job"] quader-job-progress')).not.toBeNull();
+  });
+
+  it('R-UI-014 a deletion that could not be removed for good is counted, says why in its row, and an emptied trash can says what is left', async () => {
+    const failure = {
+      failures: 3,
+      failedAt: '2026-12-22T09:47:00Z',
+      retryAt: '2100-01-01T00:00:00Z',
+      code: 'internal',
+      reason: 'the version lib 4.3.0 has a row no file belongs to',
+    };
+    const { root, fixture, get } = await renderScreen(AdminTrash, {
+      setup: (g) => {
+        const trash = g(TrashApi) as FakeTrashApi;
+        trash.deletions = [MSI, { ...LIB, purgeFailure: failure }];
+        (g(JobsApi) as FakeJobsApi).jobList.push(sampleJob({ id: trash.purgeJob.id, kind: 'trash-purge', state: 'succeeded', result: { purged: 3, failed: 1 } }));
+      },
+    });
+    await settle(fixture);
+    const notice = root.querySelector<HTMLElement>('[data-testid="trash-stuck"]')!;
+    expect(text(notice)).toContain('1 deletion could not be removed for good.');
+    expect(root.querySelectorAll('[data-testid="trash-purge-failure"]')).toHaveLength(1);
+    expect(text(root.querySelector<HTMLElement>('[data-testid="trash-purge-failure"]')!)).toContain('An error in Quader keeps it from being removed for good. The next attempt is');
+    await expectAccessible(root);
+
+    root.querySelector<HTMLButtonElement>('[data-testid="trash-stuck-only"]')!.click();
+    await settle(fixture);
+    expect(rows(root).map((r) => text(r).includes('lib 4.3.0'))).toEqual([true]);
+    expect(text(root.querySelector<HTMLElement>('[data-testid="trash-stuck-only"]')!)).toContain('Show every deletion');
+
+    root.querySelector<HTMLButtonElement>('[data-testid="trash-empty"]')!.click();
+    await settle(fixture);
+    type(document.body.querySelector<HTMLInputElement>('#confirm-name')!, 'empty');
+    await settle(fixture);
+    await answerOf(fixture, () => confirmButton('Empty trash can').click());
+    await settle(fixture);
+    expect(get(Notifier).notices().map((n) => n.text)).toContain('The trash can is emptied but for 1\u00a0deletion, which could not be removed.');
   });
 });

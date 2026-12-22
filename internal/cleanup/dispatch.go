@@ -2,6 +2,8 @@ package cleanup
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -54,13 +56,15 @@ func (s *Service) Dispatch(ctx context.Context) (DispatchResult, error) {
 	}); err != nil {
 		return res, err
 	}
+	// A rule that fails does not keep the others from their time; the dispatch fails at its end.
+	var failed jobs.Failures
 	for _, id := range due {
-		if err := s.dispatchRule(ctx, id, now, &res); err != nil {
+		if err := s.dispatchRule(ctx, id, now, &res); err != nil && !failed.Add(ctx, fmt.Errorf("rule %s: %w", id, err)) {
 			return res, err
 		}
 	}
 	for _, id := range marks {
-		if err := s.dispatchMarks(ctx, id, &res); err != nil {
+		if err := s.dispatchMarks(ctx, id, &res); err != nil && !failed.Add(ctx, fmt.Errorf("the marks of rule %s: %w", id, err)) {
 			return res, err
 		}
 	}
@@ -78,7 +82,7 @@ func (s *Service) Dispatch(ctx context.Context) (DispatchResult, error) {
 	if err == nil && s.o.Metrics.Marked != nil {
 		s.o.Metrics.Marked(res.Marks)
 	}
-	return res, err
+	return res, errors.Join(failed.Err(), err)
 }
 
 // lost fails the runs whose job ended without them, with cleanup.run.finished.

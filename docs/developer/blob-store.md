@@ -313,7 +313,7 @@ payload checksums of a part.
 
 `blob.NewCollector(cfg, conns, db, opts...)` takes the storage section and the replica's ordered set of connections; one collector per
 worker deletes every copy on its own connection (R-STOR-057) and runs the orphan sweep ([below](#orphan-sweep-r-stor-026)).
-`Run(ctx, RunOptions{Mode, DryRun, Cursor, Checkpoint})` returns a `GCResult` (`dryRun, trashPurged, candidates, kept, held, deleted,
+`Run(ctx, RunOptions{Mode, DryRun, Cursor, Checkpoint})` returns a `GCResult` (`dryRun, trashPurged, trashFailed, candidates, kept, held, deleted,
 refused, bytesReclaimed, errors, paused, copiesReleased, releasedDeleted, releasedRefused`, and the counters of the session step:
 `uploadSessionsAborted, uploadSessionsCleaned`). A run:
 
@@ -394,7 +394,8 @@ a non-nil error ends the run at once as a process kill would, with `errors.Is(er
 
 The trash purge that R-STOR-025 puts at the start of a run is the item store's `PurgeExpiredTrash`, installed with `SetTrashPurge`
 (`TrashPurge`, a function, because this package names no domain package); `Run` calls it after the pause check and counts what it removed in
-`trashPurged`, a dry run counting what it would remove. A failure is counted in `errors` and logged, and the run goes on. The scrub (R-STOR-027) is the package
+`trashPurged`, a dry run counting what it would remove. A deletion it could not remove is counted in `trashFailed` and `errors`
+(Q-STOR-859); an error that ended the purge is counted in `errors` and logged. The run goes on after both. The scrub (R-STOR-027) is the package
 [internal/blob/scrub](../../internal/blob/scrub/) ([below](#the-scrub-r-stor-027)).
 
 ### Job registration

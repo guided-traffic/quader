@@ -8,6 +8,8 @@ import { Schema } from './types';
 
 /** One deletion: what one delete call, overwrite or cleanup rule's removal trashed (Q-STOR-748). */
 export type TrashOperation = Schema<'TrashOperation'>;
+/** Why the purge could not remove a deletion for good (Q-STOR-859); an administrator's. */
+export type TrashPurgeFailure = Schema<'TrashPurgeFailure'>;
 /** One trashed file of a deletion. */
 export type TrashEntry = Schema<'TrashEntry'>;
 export type TrashRestoreResult = Schema<'TrashRestoreResult'>;
@@ -23,6 +25,8 @@ export type TrashRestoreOutcome =
 export interface TrashFilter {
   readonly repository?: string;
   readonly path?: string;
+  /** Only the deletions the purge could not remove for good (Q-STOR-859). */
+  readonly purgeFailed?: boolean;
 }
 
 /**
@@ -58,6 +62,7 @@ export class HttpTrashApi extends TrashApi {
     return this.client.page<TrashOperation>('/api/v1/trash-can/operations', {
       repository: filter.repository,
       path: filter.path || undefined,
+      purgeFailed: filter.purgeFailed || undefined,
     });
   }
 

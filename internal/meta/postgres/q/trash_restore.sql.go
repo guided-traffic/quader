@@ -11,61 +11,14 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const allTrashOperations = `-- name: AllTrashOperations :many
-SELECT o.id::text AS id, o.repo_id, pr.key::text AS project_key, r.key::text AS repo_key, r.class::text AS class, r.format::text AS format
-  FROM trash_operations o
-  JOIN repositories r ON r.id = o.repo_id
-  JOIN project pr ON pr.id = r.project_id
- WHERE r.lifecycle <> 'deleting'
- ORDER BY o.trashed_at, o.id
- LIMIT $1::integer
-`
-
-type AllTrashOperationsRow struct {
-	ID         string
-	RepoID     int64
-	ProjectKey string
-	RepoKey    string
-	Class      string
-	Format     string
-}
-
-// One step of emptying the trash can (POST /api/v1/trash-can/purge): the oldest operations, whatever their age, with what the storage
-// hooks of their repository need. trash: reads the trash operations.
-func (q *Queries) AllTrashOperations(ctx context.Context, rowLimit int32) ([]AllTrashOperationsRow, error) {
-	rows, err := q.db.Query(ctx, allTrashOperations, rowLimit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []AllTrashOperationsRow{}
-	for rows.Next() {
-		var i AllTrashOperationsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.RepoID,
-			&i.ProjectKey,
-			&i.RepoKey,
-			&i.Class,
-			&i.Format,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listTrashOperations = `-- name: ListTrashOperations :many
 
 SELECT o.id::text AS id, o.repo_id, pr.key::text AS project_key, r.key::text AS repo_key, r.class::text AS class, r.format::text AS format,
        o.path::text AS path, o.cause, o.package, o.version, o.items, o.bytes, o.trashed_at,
        COALESCE(CASE tb.kind WHEN 'ci_mapping' THEN 'ci' ELSE tb.kind END || ':' || tb.name, '')::text AS trashed_by,
        (o.trashed_at + make_interval(days => $1::integer))::timestamptz AS expires_at,
-       rv.revised_at::timestamptz AS revised_at
+       rv.revised_at::timestamptz AS revised_at,
+       o.purge_failures, o.purge_failed_at, o.purge_retry_at, o.purge_code, o.purge_error
   FROM trash_operations o
   JOIN repositories r ON r.id = o.repo_id
   JOIN project pr ON pr.id = r.project_id
@@ -83,10 +36,11 @@ SELECT o.id::text AS id, o.repo_id, pr.key::text AS project_key, r.key::text AS 
  WHERE ($2::bigint = 0 OR o.repo_id = $2::bigint)
    AND ($3::text = '' OR o.path = $3::text OR starts_with(o.path, $3::text || '/'))
    AND ($4::text = '' OR o.id = NULLIF($4::text, '')::uuid)
+   AND (NOT $5::boolean OR o.purge_failures > 0)
    AND r.lifecycle <> 'deleting'
-   AND (NOT $5::boolean OR (o.trashed_at, o.id) < ($6::timestamptz, $7::text::uuid))
+   AND (NOT $6::boolean OR (o.trashed_at, o.id) < ($7::timestamptz, $8::text::uuid))
  ORDER BY o.trashed_at DESC, o.id DESC
- LIMIT $8::integer
+ LIMIT $9::integer
 `
 
 type ListTrashOperationsParams struct {
@@ -94,6 +48,7 @@ type ListTrashOperationsParams struct {
 	RepoID    int64
 	Path      string
 	Operation string
+	Failed    bool
 	After     bool
 	AfterAt   pgtype.Timestamptz
 	AfterID   string
@@ -101,28 +56,34 @@ type ListTrashOperationsParams struct {
 }
 
 type ListTrashOperationsRow struct {
-	ID         string
-	RepoID     int64
-	ProjectKey string
-	RepoKey    string
-	Class      string
-	Format     string
-	Path       string
-	Cause      string
-	Package    string
-	Version    string
-	Items      int64
-	Bytes      int64
-	TrashedAt  pgtype.Timestamptz
-	TrashedBy  string
-	ExpiresAt  pgtype.Timestamptz
-	RevisedAt  pgtype.Timestamptz
+	ID            string
+	RepoID        int64
+	ProjectKey    string
+	RepoKey       string
+	Class         string
+	Format        string
+	Path          string
+	Cause         string
+	Package       string
+	Version       string
+	Items         int64
+	Bytes         int64
+	TrashedAt     pgtype.Timestamptz
+	TrashedBy     string
+	ExpiresAt     pgtype.Timestamptz
+	RevisedAt     pgtype.Timestamptz
+	PurgeFailures int32
+	PurgeFailedAt pgtype.Timestamptz
+	PurgeRetryAt  pgtype.Timestamptz
+	PurgeCode     string
+	PurgeError    string
 }
 
 // The trash can's listing, restore and permanent removal (storage.md R-STOR-023, Q-STOR-747, Q-STOR-748). Every statement here reads or
 // writes trashed rows on purpose; each says so for the rule of Q-STOR-750.
 // One page of the deletions of the trash can, newest first (Q-STOR-748): of one repository (repo_id 0: of every repository), whose
-// named path is the prefix or lies below it (” for any), the one deletion an id names (” for any, Q-UI-2091), after the cursor (the last row's time and id). expires_at is the deletion's
+// named path is the prefix or lies below it (” for any), the one deletion an id names (” for any, Q-UI-2091), only those the purge could
+// not remove (failed, Q-STOR-859), after the cursor (the last row's time and id). expires_at is the deletion's
 // time plus the retention in force (R-STOR-022). revised_at is the time of the revision the deletion took, in a format whose versions have
 // revisions (Q-UI-2432): of a Conan package revision where its files are one's, else of the recipe revision they lie below (formats/conan.md
 // R-CONAN-015); NULL for every other format. A repository being deleted is left out. trash: lists the trash operations.
@@ -132,6 +93,7 @@ func (q *Queries) ListTrashOperations(ctx context.Context, arg ListTrashOperatio
 		arg.RepoID,
 		arg.Path,
 		arg.Operation,
+		arg.Failed,
 		arg.After,
 		arg.AfterAt,
 		arg.AfterID,
@@ -161,6 +123,11 @@ func (q *Queries) ListTrashOperations(ctx context.Context, arg ListTrashOperatio
 			&i.TrashedBy,
 			&i.ExpiresAt,
 			&i.RevisedAt,
+			&i.PurgeFailures,
+			&i.PurgeFailedAt,
+			&i.PurgeRetryAt,
+			&i.PurgeCode,
+			&i.PurgeError,
 		); err != nil {
 			return nil, err
 		}

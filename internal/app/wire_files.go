@@ -140,7 +140,11 @@ func (a *App) wireFiles(ctx context.Context, in infra, repo repositoryArea, id i
 	// A restore too large for its request plans and decides every batch again the same way (R-STOR-023).
 	a.restoreJob.set(svc.RestoreJob(begin, standing))
 	if gc, ok := a.gc.get(); ok {
-		gc.SetTrashPurge(store.PurgeExpiredTrash) // every collection run purges the expired trash first (storage.md R-STOR-022)
+		// every collection run purges the expired trash first (storage.md R-STOR-022)
+		gc.SetTrashPurge(func(ctx context.Context, dryRun bool) (int, int, error) {
+			res, err := store.PurgeExpiredTrash(ctx, dryRun)
+			return res.Purged, res.Failed, err
+		})
 	}
 	if err := a.startComponent(ctx, &filesComponent{stats: stats, activity: activity}); err != nil {
 		return filesArea{}, err

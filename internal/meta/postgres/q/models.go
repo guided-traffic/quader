@@ -3269,17 +3269,22 @@ type TfVersion struct {
 }
 
 type TrashOperation struct {
-	ID        pgtype.UUID
-	RepoID    int64
-	Path      string
-	Cause     string
-	Package   string
-	Version   string
-	Items     int64
-	Bytes     int64
-	TrashedAt pgtype.Timestamptz
-	TrashedBy pgtype.UUID
-	ReplayOf  pgtype.UUID
+	ID            pgtype.UUID
+	RepoID        int64
+	Path          string
+	Cause         string
+	Package       string
+	Version       string
+	Items         int64
+	Bytes         int64
+	TrashedAt     pgtype.Timestamptz
+	TrashedBy     pgtype.UUID
+	ReplayOf      pgtype.UUID
+	PurgeFailures int32
+	PurgeFailedAt pgtype.Timestamptz
+	PurgeRetryAt  pgtype.Timestamptz
+	PurgeCode     string
+	PurgeError    string
 }
 
 type UiAsset struct {
