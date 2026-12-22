@@ -21445,10 +21445,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-187 questions on [spec/formats/oci.md](spec/formats/oci.md).
+188 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 187 questions</summary>
+<summary>Q-OCI: 188 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21639,6 +21639,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-357](spec/formats/oci.md#q-oci-357--a-commit-tag-is-an-images-latest-only-where-the-image-has-no-other-tag) | A commit tag is an image's latest only where the image has no other tag | Decided by the development agent on 2026-12-19 | (a). | — |
 | [Q-OCI-358](spec/formats/oci.md#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about) | An image's files follow the platform's journal, and a push is journaled by the file it was about | Decided by the development agent on 2026-12-22 | (a) The platform's journal; a push is journaled by the tag, or by the manifest pushed by its digest, and the replay finds the rest from the manifest rows | [ADR-161](#adr-161--the-format-contract-gains-the-registry-root-the-upstream-handshake-head-revalidation-and-upload-sessions), [ADR-168](#adr-168--the-oci-data-port-reads-and-removes-for-the-deletion-the-sweep-and-the-replay), [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself), [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
 | [Q-OCI-359](spec/formats/oci.md#q-oci-359--a-replayed-removal-is-refused-by-nothing-and-a-withheld-image-takes-its-layers-with-it) | A replayed removal is refused by nothing, and a withheld image takes its layers with it | Decided by the development agent on 2026-12-22 | (a) The replay's removal refuses nothing, takes what still names the file (manifests that name a blob, indexes that list a manifest, a manifest's tags) and the layers nothing live names any more; every other file it takes stands in the entry | — |
+| [Q-OCI-360](spec/formats/oci.md#q-oci-360--the-catalog-names-an-image-only-while-a-manifest-of-it-is-live) | The catalog names an image only while a manifest of it is live | Decided by the development agent on 2026-12-22 | (a) One lookup per name on the index `items_children` of live items | — |
 
 </details>
 

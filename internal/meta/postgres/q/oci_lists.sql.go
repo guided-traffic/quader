@@ -48,10 +48,13 @@ func (q *Queries) OCIBlobStillUnreferenced(ctx context.Context, arg OCIBlobStill
 }
 
 const oCICatalogNames = `-- name: OCICatalogNames :many
-SELECT DISTINCT name::text AS name
-FROM oci_manifests
-WHERE repo_id = $1::bigint AND name > $2::text
-ORDER BY name
+SELECT m.name::text AS name
+FROM (SELECT DISTINCT name FROM oci_manifests WHERE repo_id = $1::bigint) m
+WHERE m.name > $2::text
+  AND EXISTS (SELECT 1 FROM items i
+               WHERE i.repo_id = $1::bigint AND i.parent_path = m.name || '/_manifests'
+                 AND i.kind = 'file' AND i.trashed_at IS NULL OFFSET 0)
+ORDER BY m.name
 LIMIT $3::int
 `
 
@@ -62,7 +65,8 @@ type OCICatalogNamesParams struct {
 }
 
 // The image names of a repository that hold a manifest, in byte order after a cursor name (R-OCI-017). The catalog of the registry
-// root merges these per readable repository.
+// root merges these per readable repository. A name whose manifests all lie in the trash can, which keeps their rows (R-OCI-007), is none:
+// one lookup per name in items_children, never joined to the table (OFFSET 0).
 func (q *Queries) OCICatalogNames(ctx context.Context, arg OCICatalogNamesParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, oCICatalogNames, arg.RepoID, arg.After, arg.MaxRows)
 	if err != nil {

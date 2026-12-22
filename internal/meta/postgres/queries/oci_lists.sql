@@ -25,11 +25,15 @@ SELECT EXISTS (
 
 -- name: OCICatalogNames :many
 -- The image names of a repository that hold a manifest, in byte order after a cursor name (R-OCI-017). The catalog of the registry
--- root merges these per readable repository.
-SELECT DISTINCT name::text AS name
-FROM oci_manifests
-WHERE repo_id = sqlc.arg(repo_id)::bigint AND name > sqlc.arg(after)::text
-ORDER BY name
+-- root merges these per readable repository. A name whose manifests all lie in the trash can, which keeps their rows (R-OCI-007), is none:
+-- one lookup per name in items_children, never joined to the table (OFFSET 0).
+SELECT m.name::text AS name
+FROM (SELECT DISTINCT name FROM oci_manifests WHERE repo_id = sqlc.arg(repo_id)::bigint) m
+WHERE m.name > sqlc.arg(after)::text
+  AND EXISTS (SELECT 1 FROM items i
+               WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.parent_path = m.name || '/_manifests'
+                 AND i.kind = 'file' AND i.trashed_at IS NULL OFFSET 0)
+ORDER BY m.name
 LIMIT sqlc.arg(max_rows)::int;
 
 -- name: OCITagsPointingAt :many

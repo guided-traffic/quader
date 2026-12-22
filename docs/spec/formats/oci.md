@@ -768,8 +768,8 @@ Priority: **P1** · Covers: PKG-DOCKER-003, PKG-DOCKER-022
   management API, [remote-curation.md](../remote-curation.md) R-CUR-007), in lexical
   order, with `n` capped at 1,000 and the `Link` rule of R-OCI-015 (Q-OCI-19). Virtual repositories are not expanded: their
   members appear under their own names.
-- The data port gives the registry root one page per repository: the image names that hold a manifest row, in byte order after a
-  cursor (Q-OCI-75); the root merges the pages of the repositories the caller may read and decides each name.
+- The data port gives the registry root one page per repository: the image names that hold a manifest which is not in the trash can, in byte
+  order after a cursor (Q-OCI-75, [Q-OCI-360](#q-oci-360--the-catalog-names-an-image-only-while-a-manifest-of-it-is-live)); the root merges the pages of the repositories the caller may read and decides each name.
 - On a bound host the catalog lists the names of the bound repository only, without the prefix.
 - A registry token needs the `registry:catalog:*` grant; a direct Quader token needs nothing more than its read grants. The grant
   opens the route and nothing more: the names are those the caller's Quader token may read, not only those the token's other
@@ -6650,15 +6650,29 @@ flowchart TD
 **Choice:** (a). The sweeps of R-OCI-018 and R-OCI-019 write an entry per image name and transaction, since a restored backup would serve
 again what they removed. Test: `TestR_OCI_033_AReplayedRemovalTakesWhatNamesTheFileAndTheLayersItLeavesUnnamed` (unit).
 
+### Q-OCI-360 · The catalog names an image only while a manifest of it is live
+
+Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-OLLAMA) — selected from the options below; it stands until the
+owner objects. **Built:** `OCICatalogNames` of [oci_lists.sql](../../../internal/meta/postgres/queries/oci_lists.sql). R-OCI-017.
+
+Context: the trash can keeps the manifest rows (R-OCI-007), and the catalog named every image name with a row: a deleted image stood in
+`/v2/_catalog` until its purge, with an empty tags list, and so did every image a restore's replay withheld.
+
+Measured on the integration stack with 3,000 names, 60,000 manifests and 360,000 items, every third name in the trash can; a page of 101
+names from the middle, PostgreSQL's execution time over two runs, each with a custom and a generic plan (development machine, load 50 to 70):
+
+| Option | Time | Read of `items` | For | Against |
+|---|---|---|---|---|
+| (a) One lookup per name on the index `items_children` of live items (chosen) | 0.8 to 2.1 ms | 151 lookups | Stops at the page's end; a name of many manifests costs one lookup | A long run of deleted names is walked for one page |
+| (b) One lookup per manifest, as the referrers' statement has it | 12.5 to 18.0 ms | 3,332 to 4,518 lookups | The same condition as the referrers | Reads every manifest of the names, on parallel workers |
+| (c) As it was | 0.4 to 1.0 ms | none | Cheapest | Names what is deleted |
+
+The manifests' names are read from their primary key in every option, no table is scanned.
+
+**Choice:** (a). The cursor stays the name, so a page goes on behind a deleted one. An Ollama registry has no catalog, and its package lists read
+live versions. Test: `TestTheCatalogPageOfARepositoryListsTheNamesWithAManifest` (integration, area `oci`).
+
 ## What this does not cover
-
-### H-4715 · The catalog lists an image name whose manifests all lie in the trash can
-
-`OCICatalogNames` ([oci_lists.sql](../../../internal/meta/postgres/queries/oci_lists.sql)) names every image name with a manifest row, and
-the trash can keeps the rows (R-OCI-007). A name whose last image was deleted so stands in `/v2/_catalog` until the purge, with an empty
-tags list. The caller could read the name before; no bytes are served. **Live** with the trash can on, read from the statement, not
-measured; a restore shows it for the images its replay withheld. What makes it real: a client that mirrors a registry by its catalog. It
-closes with the condition on a live item that the referrers' statement has.
 
 ### H-579 · A holder of the stored-secret key ring can mint registry tokens
 

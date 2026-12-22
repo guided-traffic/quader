@@ -218,4 +218,12 @@ func TestTheCatalogPageOfARepositoryListsTheNamesWithAManifest(t *testing.T) {
 	if none, err := e.store.CatalogNames(ctx, e.repoID, "team/zeta", 5); err != nil || len(none) != 0 {
 		t.Fatalf("%v %v", none, err)
 	}
+	// A name leaves the catalog with its last manifest that is not in the trash can, and a page goes on behind it.
+	e.st.Exec(`UPDATE items SET trashed_at = now() WHERE repo_id = $1 AND (path LIKE 'team/app/%' OR path = $2)`, e.repoID, "app/_manifests/"+dg(`{"second":"app"}`))
+	if all, err := e.store.CatalogNames(ctx, e.repoID, "", 10); err != nil || strings.Join(all, ",") != "app,team/zeta" {
+		t.Errorf("with the image team/app in the trash can: %v %v", all, err)
+	}
+	if page, err := e.store.CatalogNames(ctx, e.repoID, "app", 1); err != nil || strings.Join(page, ",") != "team/zeta" {
+		t.Errorf("the page behind app: %v %v", page, err)
+	}
 }
