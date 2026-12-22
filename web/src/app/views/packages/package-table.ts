@@ -1,8 +1,9 @@
 import { Component, computed, inject, input, output } from '@angular/core';
+import type { PackageSortKey } from '../../api/package-reads';
 import { PackageSummary } from '../../api/packages-api';
 import { PagedResource } from '../../shared/paged-resource';
 import { SignatureBadge } from '../signatures/signature-badge';
-import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { DataTable, SortableColumn, TableSort } from '../../shared/ui/data-table';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
 import { KindMark } from './kind-mark';
 import { RowDescription } from '../../shared/ui/row-description';
@@ -137,14 +138,14 @@ export class PackageTable {
   readonly list = input.required<PagedResource<PackageSummary>>();
   /** The project of the list: the rows link into it. */
   readonly project = input.required<string>();
-  readonly sort = input<TableSort | null>(null);
+  readonly sort = input<TableSort<PackageSortKey> | null>(null);
   /** What the table says without a row. */
   readonly emptyText = input.required<string>();
   /** A format's name, never its key (R-UI-006). */
   readonly formatLabel = input.required<(format: string) => string>();
   /** Whether a name's namespace links to its page; false where the application has none (Q-UI-1443). */
   readonly namespaceLinks = input(true);
-  readonly sortChange = output<TableSort>();
+  readonly sortChange = output<TableSort<PackageSortKey>>();
   /** The latest version as the column Latest names it: the name of its commands' button (R-UI-283). */
   protected readonly latestName = latestName;
   /** The list's Retry: the page reads the failed page again, and what failed with it. */
@@ -161,7 +162,7 @@ export class PackageTable {
   protected readonly malware = computed(() => malwareShown(this.malwareMarks, this.list().items()));
   /** The rows carry their newest version's grade (`include=vulnerabilities`, Q-VULN-158): the column **Vulnerabilities** (R-UI-094). */
   protected readonly graded = computed(() => gradesShown(this.list().items()));
-  protected readonly columns = computed<readonly TableColumn[]>(() => [
+  protected readonly columns = computed<readonly SortableColumn<PackageSortKey>[]>(() => [
     // 12 rem: at 11 rem "Acme.Logging.Abstractions" broke before its last letter. With the format after the name, the time under the
     // version (no columns Format and Updated) and 12 px each side of a cell, the list is a table at 1,024 px beside the side bar, in
     // German and at the Bastion too (the owner's "Paketliste bei 1024 px: Option e", 2026-12-05; Q-UI-1702).

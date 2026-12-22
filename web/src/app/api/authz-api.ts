@@ -21,6 +21,8 @@ export type Role = Schema<'Role'>;
 export type RoleName = Schema<'RoleName'>;
 export type RoleBinding = Schema<'RoleBinding'>;
 
+export type PolicySort = SortOf<'/api/v1/permission-policies'> & SortOf<'/api/v1/projects/{projectKey}/policies'>;
+
 export interface PolicyFilters {
   /** A principal reference such as `group:team-web`. */
   readonly principal?: string;
@@ -29,7 +31,7 @@ export interface PolicyFilters {
   readonly repository?: string;
   /** A project key: the policies of that project (R-AUTHZ-026). */
   readonly project?: string;
-  readonly sort?: SortOf<'/api/v1/permission-policies'> & SortOf<'/api/v1/projects/{projectKey}/policies'>;
+  readonly sort?: PolicySort;
 }
 
 export interface LoadedPolicy {

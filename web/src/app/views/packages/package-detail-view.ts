@@ -15,7 +15,7 @@ import { FormatIconView } from '../../shared/format-icon';
 import { formatName } from '../../core/format-names';
 import { failureOf, valueOf } from '../../shared/paged-resource';
 import { noneOnRefusal } from '../../shared/none-on-refusal';
-import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { DataTable, SortableColumn, TableSort } from '../../shared/ui/data-table';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { PageHeader } from '../../shared/ui/page-header';
 import { TimeAgo } from '../../shared/ui/time-ago';
@@ -31,6 +31,7 @@ import {
   repositoryLabel,
   sortVersions,
   type VersionRow,
+  type VersionSortColumn,
   versionRows,
   versionSortParam,
 } from './package-versions-model';
@@ -277,7 +278,7 @@ export class PackageDetailView {
    */
   protected readonly dated = computed(() => this.model() && this.rows().some((r) => r.committedAt !== null));
   /** The sort of the address; a model's commits by their date, never by their hash (formats/huggingface.md Q-HF-55). */
-  protected readonly sortState = computed<TableSort>(() => {
+  protected readonly sortState = computed<TableSort<VersionSortColumn>>(() => {
     const s = parseVersionSort(this.sort(), this.model());
     return s.column === 'committed' && !this.dated() ? { column: 'published', direction: s.direction } : s;
   });
@@ -337,7 +338,7 @@ export class PackageDetailView {
   /** The grades' failure that may pass: without it the column was left out as if the package were not scanned. */
   protected readonly reportFailure = failureOf(this.report);
 
-  protected readonly columns = computed<readonly TableColumn[]>(() => [
+  protected readonly columns = computed<readonly SortableColumn<VersionSortColumn>[]>(() => [
     {
       id: 'version',
       label: this.images()
@@ -359,7 +360,7 @@ export class PackageDetailView {
     ...(this.downloads()
       ? [
           {
-            id: 'fetched',
+            id: 'fetched' as const,
             label: $localize`:@@pkg.ver.last-download:Last download`,
             help: $localize`:@@pkg.help.last-download:When a client last downloaded this version through Quader. Never for a version nobody downloaded yet, such as one a mirror pass fetched.`,
             sortable: true,
@@ -551,7 +552,7 @@ export class PackageDetailView {
     void this.router.navigate([], { queryParams: { q: value.trim() === '' ? null : value }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
-  protected changeSort(next: TableSort): void {
+  protected changeSort(next: TableSort<VersionSortColumn>): void {
     void this.router.navigate([], { queryParams: { sort: versionSortParam(next, this.model()) }, queryParamsHandling: 'merge' });
   }
 

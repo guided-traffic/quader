@@ -53,7 +53,8 @@
 //    at least as wide as the shared dialog, in a screen and in its dialog state, so a failure's request ID keeps its line
 //    (dialog-width-rule.mjs).
 //  - R-UI-024: the sort of a list's filters is SortOf<'<path>'>, the values the API description names, and an address's text becomes a
-//    sort through knownSort, so a list that offers an order the server refuses does not compile (sort-rule.mjs).
+//    sort through knownSort, so a list that offers an order the server refuses does not compile; the columns of a table are typed by the
+//    keys of those sorts and sortValue puts the value together (Q-UI-2611, sort-rule.mjs).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -234,9 +235,9 @@ for (const file of sources.filter((p) => /\.(ts|scss|css)$/.test(p) && !p.endsWi
 for (const file of sources.filter((p) => p.endsWith('.ts') && !p.endsWith('.spec.ts'))) {
   const rel = relative(root, file).split(sep).join('/');
   if (rel.startsWith('src/app/api/generated/') || rel.startsWith('src/app/api/testing/')) continue;
-  for (const { line, text } of looseSorts(readFileSync(file, 'utf8'), rel.startsWith('src/app/api/'))) {
+  for (const { line, text } of looseSorts(readFileSync(file, 'utf8'), rel.startsWith('src/app/api/'), rel === 'src/app/shared/ui/data-table.ts')) {
     failed = true;
-    console.error(`R-UI-024: ${rel}:${line}: a sort the API description does not check; type it SortOf<'<path>'> and read a text with knownSort: ${text}`);
+    console.error(`R-UI-024: ${rel}:${line}: a sort the API description does not check; type it SortOf<'<path>'>, read a text with knownSort, type a table's columns SortableColumn<SortKey<…>> and send sortValue(sort): ${text}`);
   }
 }
 

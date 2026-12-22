@@ -56208,6 +56208,8 @@ export interface operations {
                 q?: string;
                 /** @description Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case. */
                 sort?: "requests" | "cachedBytes" | "uncachedBytes" | "upstreamRequests" | "refused" | "utilisation" | "name";
+                /** @description desc (default) or asc. */
+                order?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -56333,6 +56335,8 @@ export interface operations {
                 q?: string;
                 /** @description Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case. */
                 sort?: "requests" | "cachedBytes" | "uncachedBytes" | "upstreamRequests" | "refused" | "utilisation" | "name";
+                /** @description desc (default) or asc. */
+                order?: "asc" | "desc";
             };
             header?: never;
             path: {

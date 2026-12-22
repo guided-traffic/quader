@@ -302,7 +302,7 @@ func (s *Server) GetEndpoint(w http.ResponseWriter, r *http.Request, endpoint st
 // one bounded read of the endpoint's rules (at most 1,000), the filters, and the
 // keyset page over (name, id) (R-API-010).
 func (s *Server) ListExposureRules(w http.ResponseWriter, r *http.Request, endpoint string, _ gen.ListExposureRulesParams) {
-	lq, err := ParseList(r, ListSpec{Filters: []string{"repository", "package", "enabled"}, Sorts: []string{"name"}, DefaultSort: "name"}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"repository", "package", "enabled"}, Sorts: []string{"name", "-name"}}, s.o.API.Config)
 	if err == nil {
 		switch lq.First("enabled") {
 		case "", "true", "false":

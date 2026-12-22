@@ -496,7 +496,7 @@ they call `pre.Require()` themselves, where a resource behind the generated wrap
 
    ```go
    // list
-   lq, err := ParseList(r, ListSpec{Filters: []string{"color"}, Sorts: []string{"name", "createdAt"}, DefaultSort: "name"}, s.o.API.Config)
+   lq, err := ParseList(r, ListSpec{Filters: []string{"color"}, Sorts: []string{"name", "-name", "createdAt"}}, s.o.API.Config)
    rows, err := store.List(ctx, lq.Filter, lq.After, lq.FetchLimit())      // one keyset query, in the sort order, id last
    page := NewPage(lq, rows, func(r Row) []string { return []string{r.Name, r.ID} })   // the key the store compares
    WritePage(w, r, MapPage(page, toRepresentation))

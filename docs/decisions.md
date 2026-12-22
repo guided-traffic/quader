@@ -17555,10 +17555,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-454 questions on [spec/architecture.md](spec/architecture.md).
+455 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 454 questions</summary>
+<summary>Q-ARCH: 455 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18016,6 +18016,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1545](spec/architecture.md#q-arch-1545--two-registries-sweeps-share-one-frame-and-the-audit-log-says-why-a-file-went) | Two registries' sweeps share one frame, and the audit log says why a file went | Decided by the development agent on 2026-12-22 | (a) A frame `internal/formatdata/layersweep`; a format gives its statements and its repositories; the removal carries a reason, `unreferenced`, which its cascade inherits | — |
 | [Q-ARCH-1546](spec/architecture.md#q-arch-1546--every-formats-removals-follow-the-platforms-journal-and-the-descriptor-states-nothing) | Every format's removals follow the platform's journal, and the descriptor states nothing | Decided by the development agent on 2026-12-22 | (a) The field and what only it needs go | [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself), [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
 | [Q-ARCH-1548](spec/architecture.md#q-arch-1548--the-kit-holds-every-format-to-a-file-deleted-twice) | The kit holds every format to a file deleted twice | Decided by the development agent on 2026-12-22 | (a) A check of the format contract's kit, with the platform's facts for the hook to ask | — |
+| [Q-ARCH-1549](spec/architecture.md#q-arch-1549--a-lists-sorts-in-the-server-are-the-descriptions-compared-by-a-test) | A list's sorts in the server are the description's, compared by a test | Decided by the development agent on 2026-12-22 | (a). | — |
 
 </details>
 
@@ -23365,10 +23366,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1273 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1274 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1273 questions</summary>
+<summary>Q-UI: 1274 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24645,6 +24646,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2608](spec/api-and-ui.md#q-ui-2608--the-usage-lists-sort-by-the-name-they-show) | The usage lists sort by the name they show | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2609](spec/api-and-ui.md#q-ui-2609--a-radios-size-a-framed-heading-and-an-icon-before-its-sentence-each-have-one-rule) | A radio's size, a framed heading and an icon before its sentence each have one rule | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2610](spec/api-and-ui.md#q-ui-2610--the-users-are-in-the-order-of-the-names-the-list-shows) | The users are in the order of the names the list shows | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2611](spec/api-and-ui.md#q-ui-2611--a-column-that-sorts-by-what-its-list-does-not-take-does-not-compile) | A column that sorts by what its list does not take does not compile | Decided by the development agent on 2026-12-22 | (a). | — |
 
 </details>
 

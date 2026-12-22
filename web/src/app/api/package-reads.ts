@@ -1,4 +1,5 @@
 import { PageFetcher } from './pagination';
+import type { SortKey } from './types';
 import {
   ClientSetup,
   ClientSetupQuery,
@@ -25,7 +26,9 @@ import {
 } from './packages-api';
 
 /** The sorts a list of packages takes from its address; the best match is the search's own, not a column's. */
-export const PACKAGE_SORTS: readonly PackageSort[] = ['name', '-name', 'createdAt', '-createdAt', 'updatedAt', '-updatedAt', 'grade', '-grade'];
+export const PACKAGE_SORTS = ['name', '-name', 'createdAt', '-createdAt', 'updatedAt', '-updatedAt', 'grade', '-grade'] as const satisfies readonly PackageSort[];
+/** What the columns of such a list sort by. */
+export type PackageSortKey = SortKey<(typeof PACKAGE_SORTS)[number]>;
 
 /**
  * What the views of a package read (R-UI-223): the packages, a package and its versions, a version with its README, documentation and

@@ -29,6 +29,11 @@ export type RepositoryAction = NonNullable<NewRepositoryServiceAccount['actions'
 export type MembershipChange = Schema<'MembershipChange'>;
 export type UserGroupMembership = Schema<'UserGroupMembership'>;
 
+export type UserSort = SortOf<'/api/v1/users'>;
+export type GroupSort = SortOf<'/api/v1/groups'>;
+/** The sorts of the administration's list of every account. */
+export type ServiceAccountSort = SortOf<'/api/v1/service-accounts'>;
+
 export interface UserFilters {
   readonly q?: string;
   readonly status?: 'active' | 'disabled' | 'locked';
@@ -38,14 +43,14 @@ export interface UserFilters {
   /** `true` keeps the external users (own flag or a group that marks its members external), `false` the internal ones (R-AUTH-044). */
   readonly external?: boolean;
   /** The name the list shows, `name` (default) or `-name` (R-UI-024, Q-UI-2610). */
-  readonly sort?: SortOf<'/api/v1/users'>;
+  readonly sort?: UserSort;
 }
 
 export interface GroupFilters {
   readonly q?: string;
   readonly origin?: Group['origin'];
   /** `name` (default) or `-name`. */
-  readonly sort?: SortOf<'/api/v1/groups'>;
+  readonly sort?: GroupSort;
 }
 
 /** The administration's list of every account (`/api/v1/service-accounts`). */
@@ -54,7 +59,7 @@ interface EveryServiceAccount {
   readonly project?: undefined;
   readonly repository?: undefined;
   /** `name` (default) or `-name`. */
-  readonly sort?: SortOf<'/api/v1/service-accounts'>;
+  readonly sort?: ServiceAccountSort;
 }
 
 /** The accounts of one project or of one repository, whose lists have one order. */

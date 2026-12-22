@@ -1,7 +1,7 @@
 import { Component, computed, inject, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Endpoint, EndpointsApi } from '../../api/endpoints-api';
-import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { DataTable, SortableColumn, TableSort } from '../../shared/ui/data-table';
 import { IdList } from '../../shared/ui/id-list';
 import { NoValue } from '../../shared/ui/no-value';
 import { failureOf, valueOf } from '../../shared/paged-resource';
@@ -89,10 +89,10 @@ export class EndpointList {
   /** The list's failure, kept while it reads again (R-UI-216). */
   protected readonly failure = failureOf(this.endpoints);
 
-  protected readonly sort = signal<TableSort>({ column: 'name', direction: 'asc' });
+  protected readonly sort = signal<TableSort<'name' | 'rules'>>({ column: 'name', direction: 'asc' });
   protected readonly caption = $localize`:@@ep.list.caption:Endpoints`;
   protected readonly hint = $localize`:@@ep.list.hint:Endpoints come from the Helm configuration. Exposure rules decide what an endpoint in mode "rules" makes retrievable.`;
-  protected readonly columns: readonly TableColumn[] = [
+  protected readonly columns: readonly SortableColumn<'name' | 'rules'>[] = [
     { id: 'name', label: $localize`:@@ep.col.name:Name`, sortable: true },
     { id: 'baseUrl', label: $localize`:@@ep.col.base-url:Base URL` },
     { id: 'hosts', label: $localize`:@@ep.col.hosts:Hosts` },

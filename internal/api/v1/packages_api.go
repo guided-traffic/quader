@@ -376,8 +376,9 @@ func (s *Server) ListPackages(w http.ResponseWriter, r *http.Request, _ gen.List
 			"format", "project", "repository", "q", "namePrefix", "namespace", "signed", "keyword", "createdFrom", "createdTo", "include",
 			"deprecated", "dependsOn", "name",
 		},
-		Sorts:       []string{"name", "createdAt", "updatedAt", "relevance", "grade"},
-		DefaultSort: "name",
+		Sorts: []string{
+			"name", "-name", "createdAt", "-createdAt", "updatedAt", "-updatedAt", "relevance", "-relevance", "grade", "-grade",
+		},
 	}, s.o.API.Config)
 	var f view.Filter
 	if err == nil {
@@ -588,7 +589,7 @@ func (s *Server) ListPackageVersions(w http.ResponseWriter, r *http.Request, id 
 func versionListQuery(r *http.Request, cfg config.API) (ListQuery, view.VersionFilter, bool, error) {
 	var f view.VersionFilter
 	lq, err := ParseList(r, ListSpec{
-		Filters: []string{"prerelease", "repository", "include", "group"}, Sorts: []string{"publishedAt", "version"}, DefaultSort: "-version",
+		Filters: []string{"prerelease", "repository", "include", "group"}, Sorts: []string{"-version", "version", "-publishedAt", "publishedAt"},
 	}, cfg)
 	if err != nil {
 		return lq, f, false, err

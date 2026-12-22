@@ -2,7 +2,7 @@ import { Component, computed, input } from '@angular/core';
 import { PackageSummary } from '../../api/packages-api';
 import { latestName } from './commit-name';
 import { FormatIconView } from '../../shared/format-icon';
-import { TableColumn } from '../../shared/ui/data-table';
+import { SortableColumn, TableColumn } from '../../shared/ui/data-table';
 import { TimeAgo } from '../../shared/ui/time-ago';
 
 /**
@@ -76,7 +76,9 @@ export class FormatWord {
  * The column **Latest** of a list of packages. Where the list sorts by the time its latest version was published, the column is that
  * sort (`updatedAt`, the server's, R-API-029), and its help says so; the column **Updated** is gone (Option e).
  */
-export function latestColumn(sortsByTime: boolean): TableColumn {
+export function latestColumn(sortsByTime: false): TableColumn;
+export function latestColumn(sortsByTime: boolean): SortableColumn<'updatedAt'>;
+export function latestColumn(sortsByTime: boolean): SortableColumn<'updatedAt'> {
   return sortsByTime
     ? {
         id: 'updatedAt',

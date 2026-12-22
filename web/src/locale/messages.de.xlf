@@ -513,7 +513,7 @@
       <notes>
         <note category="location">src/app/app.routes.ts:198</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:66</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:166</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:167</note>
         <note category="location">src/app/features/usage/usage.routes.ts:43</note>
         <note category="location">src/app/features/usage/usage.routes.ts:61</note>
       </notes>
@@ -23251,12 +23251,12 @@
         <note category="location">src/app/features/system/job-table.ts:153</note>
         <note category="location">src/app/features/system/tasks-card.ts:134</note>
         <note category="location">src/app/views/files/folder-view.ts:241</note>
-        <note category="location">src/app/views/packages/package-detail-view.ts:370</note>
-        <note category="location">src/app/views/packages/package-table.ts:173</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:371</note>
+        <note category="location">src/app/views/packages/package-table.ts:174</note>
         <note category="location">src/app/views/packages/package-version-view.ts:969</note>
         <note category="location">src/app/views/packages/package-version-view.ts:982</note>
         <note category="location">src/app/views/repositories/repository-item-versions.ts:299</note>
-        <note category="location">src/app/views/repositories/repository-items.ts:262</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:259</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -25254,7 +25254,7 @@
     </unit>
     <unit id="group.origin.admin">
       <notes>
-        <note category="location">src/app/features/groups/group-list.ts:22</note>
+        <note category="location">src/app/features/groups/group-list.ts:23</note>
       </notes>
       <segment>
         <source>Created by an administrator</source>
@@ -25263,7 +25263,7 @@
     </unit>
     <unit id="group.origin.oidc">
       <notes>
-        <note category="location">src/app/features/groups/group-list.ts:24</note>
+        <note category="location">src/app/features/groups/group-list.ts:25</note>
       </notes>
       <segment>
         <source>Identity provider</source>
@@ -25272,7 +25272,7 @@
     </unit>
     <unit id="group.origin.scim">
       <notes>
-        <note category="location">src/app/features/groups/group-list.ts:26</note>
+        <note category="location">src/app/features/groups/group-list.ts:27</note>
       </notes>
       <segment>
         <source>SCIM</source>
@@ -25281,7 +25281,7 @@
     </unit>
     <unit id="groups.heading">
       <notes>
-        <note category="location">src/app/features/groups/group-list.ts:45</note>
+        <note category="location">src/app/features/groups/group-list.ts:46</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -25290,7 +25290,7 @@
     </unit>
     <unit id="groups.add">
       <notes>
-        <note category="location">src/app/features/groups/group-list.ts:46,47</note>
+        <note category="location">src/app/features/groups/group-list.ts:47,48</note>
       </notes>
       <segment>
         <source>New group</source>
@@ -25299,8 +25299,8 @@
     </unit>
     <unit id="groups.origin">
       <notes>
-        <note category="location">src/app/features/groups/group-list.ts:60</note>
-        <note category="location">src/app/features/groups/group-list.ts:115</note>
+        <note category="location">src/app/features/groups/group-list.ts:61</note>
+        <note category="location">src/app/features/groups/group-list.ts:116</note>
       </notes>
       <segment>
         <source>Origin</source>
@@ -25309,7 +25309,7 @@
     </unit>
     <unit id="groups.loading">
       <notes>
-        <note category="location">src/app/features/groups/group-list.ts:70,71</note>
+        <note category="location">src/app/features/groups/group-list.ts:71,72</note>
       </notes>
       <segment>
         <source>Loading the groups.</source>
@@ -25318,7 +25318,7 @@
     </unit>
     <unit id="groups.search">
       <notes>
-        <note category="location">src/app/features/groups/group-list.ts:109</note>
+        <note category="location">src/app/features/groups/group-list.ts:110</note>
       </notes>
       <segment>
         <source>Filter groups</source>
@@ -25327,7 +25327,7 @@
     </unit>
     <unit id="groups.empty-none">
       <notes>
-        <note category="location">src/app/features/groups/group-list.ts:111</note>
+        <note category="location">src/app/features/groups/group-list.ts:112</note>
       </notes>
       <segment>
         <source>There is no group yet.</source>
@@ -25336,7 +25336,7 @@
     </unit>
     <unit id="groups.empty">
       <notes>
-        <note category="location">src/app/features/groups/group-list.ts:112</note>
+        <note category="location">src/app/features/groups/group-list.ts:113</note>
       </notes>
       <segment>
         <source>No group matches.</source>
@@ -25345,7 +25345,7 @@
     </unit>
     <unit id="groups.caption">
       <notes>
-        <note category="location">src/app/features/groups/group-list.ts:118</note>
+        <note category="location">src/app/features/groups/group-list.ts:119</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -25354,7 +25354,7 @@
     </unit>
     <unit id="groups.col.name">
       <notes>
-        <note category="location">src/app/features/groups/group-list.ts:120</note>
+        <note category="location">src/app/features/groups/group-list.ts:121</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -25363,7 +25363,7 @@
     </unit>
     <unit id="groups.col.description">
       <notes>
-        <note category="location">src/app/features/groups/group-list.ts:121</note>
+        <note category="location">src/app/features/groups/group-list.ts:122</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -25372,7 +25372,7 @@
     </unit>
     <unit id="groups.col.origin">
       <notes>
-        <note category="location">src/app/features/groups/group-list.ts:124</note>
+        <note category="location">src/app/features/groups/group-list.ts:125</note>
       </notes>
       <segment>
         <source>Origin</source>
@@ -25381,7 +25381,7 @@
     </unit>
     <unit id="groups.help.origin">
       <notes>
-        <note category="location">src/app/features/groups/group-list.ts:125</note>
+        <note category="location">src/app/features/groups/group-list.ts:126</note>
       </notes>
       <segment>
         <source>Where the group comes from: created by an administrator, mapped from the identity provider, or provisioned by SCIM.</source>
@@ -25390,7 +25390,7 @@
     </unit>
     <unit id="groups.col.members">
       <notes>
-        <note category="location">src/app/features/groups/group-list.ts:127</note>
+        <note category="location">src/app/features/groups/group-list.ts:128</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -25399,7 +25399,7 @@
     </unit>
     <unit id="groups.any">
       <notes>
-        <note category="location">src/app/features/groups/group-list.ts:131</note>
+        <note category="location">src/app/features/groups/group-list.ts:132</note>
       </notes>
       <segment>
         <source>Any</source>
@@ -31483,7 +31483,7 @@
         <note category="location">src/app/features/packages/ansible-import-log.ts:37,38</note>
         <note category="location">src/app/features/system/backups/backups-page.html:282,283</note>
         <note category="location">src/app/features/system/jobs-page.ts:106,107</note>
-        <note category="location">src/app/shared/ui/data-table.ts:303,304</note>
+        <note category="location">src/app/shared/ui/data-table.ts:327,328</note>
       </notes>
       <segment>
         <source> Load more </source>
@@ -31963,7 +31963,7 @@
     <unit id="pkg.list.loading">
       <notes>
         <note category="location">src/app/features/packages/namespace-page.html:36,37</note>
-        <note category="location">src/app/views/packages/package-table.ts:40,41</note>
+        <note category="location">src/app/views/packages/package-table.ts:41,42</note>
       </notes>
       <segment>
         <source>Loading the packages.</source>
@@ -32089,9 +32089,9 @@
     </unit>
     <unit id="pkg.col.package">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:105</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:104</note>
         <note category="location">src/app/features/search/search-results.ts:523</note>
-        <note category="location">src/app/views/packages/package-table.ts:168</note>
+        <note category="location">src/app/views/packages/package-table.ts:169</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -32100,7 +32100,7 @@
     </unit>
     <unit id="projects.col.project">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:106</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:105</note>
         <note category="location">src/app/features/projects/projects-home.ts:248</note>
         <note category="location">src/app/features/search/search-results.ts:537</note>
       </notes>
@@ -32111,7 +32111,7 @@
     </unit>
     <unit id="ns.list.empty">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:112</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:111</note>
       </notes>
       <segment>
         <source>No package of this name that you may read.</source>
@@ -32120,7 +32120,7 @@
     </unit>
     <unit id="ns.claim.global">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:174</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:173</note>
       </notes>
       <segment>
         <source>in every virtual repository of the format</source>
@@ -32129,7 +32129,7 @@
     </unit>
     <unit id="ns.claim.members">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:175</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:174</note>
       </notes>
       <segment>
         <source>in the virtual repositories that contain this repository</source>
@@ -32138,7 +32138,7 @@
     </unit>
     <unit id="ns.claim.all">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:180</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:179</note>
       </notes>
       <segment>
         <source>every name of it</source>
@@ -32147,7 +32147,7 @@
     </unit>
     <unit id="ns.claim.some">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:181</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:180</note>
       </notes>
       <segment>
         <source>some names of it</source>
@@ -32156,7 +32156,7 @@
     </unit>
     <unit id="ns.claim.manual">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:208</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:207</note>
       </notes>
       <segment>
         <source>set by hand</source>
@@ -32165,7 +32165,7 @@
     </unit>
     <unit id="ns.claim.auto">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:208</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:207</note>
       </notes>
       <segment>
         <source>claimed by a first publish</source>
@@ -36002,7 +36002,7 @@
     <unit id="policies.principal">
       <notes>
         <note category="location">src/app/features/permissions/policy-list.html:15,17</note>
-        <note category="location">src/app/features/permissions/policy-list.ts:86</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:87</note>
       </notes>
       <segment>
         <source>Principal</source>
@@ -36021,7 +36021,7 @@
     <unit id="policies.repository">
       <notes>
         <note category="location">src/app/features/permissions/policy-list.html:24</note>
-        <note category="location">src/app/features/permissions/policy-list.ts:87</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:88</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -36031,7 +36031,7 @@
     <unit id="policies.project">
       <notes>
         <note category="location">src/app/features/permissions/policy-list.html:26</note>
-        <note category="location">src/app/features/permissions/policy-list.ts:88</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:89</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -36050,7 +36050,7 @@
     </unit>
     <unit id="policies.sum.users">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:33</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:34</note>
       </notes>
       <segment>
         <source>Users: <ph id="0" equiv="count" disp="count.user"/></source>
@@ -36059,7 +36059,7 @@
     </unit>
     <unit id="policies.sum.groups">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:34</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:35</note>
       </notes>
       <segment>
         <source>Groups: <ph id="0" equiv="count" disp="count.group"/></source>
@@ -36068,7 +36068,7 @@
     </unit>
     <unit id="policies.sum.sas">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:35</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:36</note>
       </notes>
       <segment>
         <source>Service accounts: <ph id="0" equiv="count" disp="count.sa"/></source>
@@ -36077,7 +36077,7 @@
     </unit>
     <unit id="policies.empty-none">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:80</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:81</note>
       </notes>
       <segment>
         <source>There is no policy yet.</source>
@@ -36086,7 +36086,7 @@
     </unit>
     <unit id="policies.empty">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:81</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:82</note>
       </notes>
       <segment>
         <source>No policy matches.</source>
@@ -36095,7 +36095,7 @@
     </unit>
     <unit id="policies.caption">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:92</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:93</note>
       </notes>
       <segment>
         <source>Permission policies</source>
@@ -36104,7 +36104,7 @@
     </unit>
     <unit id="policies.col.name">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:94</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:95</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -36113,7 +36113,7 @@
     </unit>
     <unit id="policies.col.project">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:99</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:100</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -36122,7 +36122,7 @@
     </unit>
     <unit id="policies.help.project">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:101</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:102</note>
       </notes>
       <segment>
         <source>The project a policy belongs to; a dash is a global policy. A project&apos;s policy grants on that project&apos;s repositories only.</source>
@@ -36131,7 +36131,7 @@
     </unit>
     <unit id="policies.col.description">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:103</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:104</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -36140,7 +36140,7 @@
     </unit>
     <unit id="policies.col.principals">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:106</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:107</note>
       </notes>
       <segment>
         <source>Principals</source>
@@ -36149,7 +36149,7 @@
     </unit>
     <unit id="policies.help.principals">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:107</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:108</note>
       </notes>
       <segment>
         <source>Who the policy grants to, counted by kind: users, groups and service accounts.</source>
@@ -36158,7 +36158,7 @@
     </unit>
     <unit id="policies.col.resources">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:111</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:112</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -36167,7 +36167,7 @@
     </unit>
     <unit id="policies.help.resources">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:112</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:113</note>
       </notes>
       <segment>
         <source>The repository keys or patterns the policy covers. Open the policy to see which repositories they match now.</source>
@@ -36176,7 +36176,7 @@
     </unit>
     <unit id="policies.col.actions">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.ts:114</note>
+        <note category="location">src/app/features/permissions/policy-list.ts:115</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -38384,7 +38384,7 @@
       <notes>
         <note category="location">src/app/features/projects/project-service-accounts.ts:30,31</note>
         <note category="location">src/app/features/service-accounts/repository-service-accounts.ts:35,36</note>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:185,186</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:186,187</note>
       </notes>
       <segment>
         <source>Loading the service accounts.</source>
@@ -64703,7 +64703,7 @@
     <unit id="pkg.dataset-card">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:224</note>
-        <note category="location">src/app/views/packages/package-detail-view.ts:185</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:186</note>
       </notes>
       <segment>
         <source>Dataset card</source>
@@ -64713,7 +64713,7 @@
     <unit id="pkg.model-card">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:225</note>
-        <note category="location">src/app/views/packages/package-detail-view.ts:185</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:186</note>
       </notes>
       <segment>
         <source>Model card</source>
@@ -68446,7 +68446,7 @@
     </unit>
     <unit id="sa-create.title">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:47,48</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:48,49</note>
       </notes>
       <segment>
         <source>New service account</source>
@@ -68455,7 +68455,7 @@
     </unit>
     <unit id="sa-create.name">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:57,58</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:58,59</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -68464,7 +68464,7 @@
     </unit>
     <unit id="sa-create.description-optional">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:68,70</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:69,71</note>
       </notes>
       <segment>
         <source>Description (optional)</source>
@@ -68473,7 +68473,7 @@
     </unit>
     <unit id="sa-create.description">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:77</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:78</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -68482,7 +68482,7 @@
     </unit>
     <unit id="sa-create.cancel">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:82,83</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:83,84</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -68491,7 +68491,7 @@
     </unit>
     <unit id="sa-create.submit">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:83,85</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:84,86</note>
       </notes>
       <segment>
         <source>Create service account</source>
@@ -68500,7 +68500,7 @@
     </unit>
     <unit id="sa-create.name-hint-repository">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:99</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:100</note>
       </notes>
       <segment>
         <source>Unique within the repository <ph id="0" equiv="project" disp="this.project"/>/<ph id="1" equiv="repository" disp="this.repository"/> and cannot be changed later. Lower-case letters, digits and -.</source>
@@ -68509,7 +68509,7 @@
     </unit>
     <unit id="sa-create.name-hint-project">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:101</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:102</note>
       </notes>
       <segment>
         <source>Unique within the project <ph id="0" equiv="project" disp="this.project"/> and cannot be changed later. Lower-case letters, digits and -.</source>
@@ -68518,7 +68518,7 @@
     </unit>
     <unit id="sa-create.name-hint">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:102</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:103</note>
       </notes>
       <segment>
         <source>Lower-case letters, digits and -, two to 63 characters</source>
@@ -68527,7 +68527,7 @@
     </unit>
     <unit id="sa-create.created">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:148</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:149</note>
       </notes>
       <segment>
         <source>Service account created.</source>
@@ -68536,7 +68536,7 @@
     </unit>
     <unit id="sas.heading">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:168</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:169</note>
       </notes>
       <segment>
         <source>Service accounts</source>
@@ -68545,7 +68545,7 @@
     </unit>
     <unit id="sas.add">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:169,170</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:170,171</note>
       </notes>
       <segment>
         <source>New service account</source>
@@ -68554,7 +68554,7 @@
     </unit>
     <unit id="sas.hint">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:173,176</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:174,177</note>
       </notes>
       <segment>
         <source> Use a service account for CI systems that cannot sign in through OpenID Connect and for long-running automation. Its tokens act as the account, not as a person. </source>
@@ -68563,7 +68563,7 @@
     </unit>
     <unit id="sas.active">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:218,219</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:219,220</note>
       </notes>
       <segment>
         <source>Active</source>
@@ -68572,7 +68572,7 @@
     </unit>
     <unit id="sas.disabled">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:220,221</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:221,222</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -68581,7 +68581,7 @@
     </unit>
     <unit id="sas.caption">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:238</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:239</note>
       </notes>
       <segment>
         <source>Service accounts</source>
@@ -68590,7 +68590,7 @@
     </unit>
     <unit id="sas.search">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:239</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:240</note>
       </notes>
       <segment>
         <source>Filter service accounts</source>
@@ -68599,7 +68599,7 @@
     </unit>
     <unit id="sas.empty-none">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:241</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:242</note>
       </notes>
       <segment>
         <source>There is no service account yet.</source>
@@ -68608,7 +68608,7 @@
     </unit>
     <unit id="sas.empty">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:242</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:243</note>
       </notes>
       <segment>
         <source>No service account matches.</source>
@@ -68617,7 +68617,7 @@
     </unit>
     <unit id="sas.col.name">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:244</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:245</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -68626,7 +68626,7 @@
     </unit>
     <unit id="sas.col.description">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:245</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:246</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -68635,7 +68635,7 @@
     </unit>
     <unit id="sas.col.level">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:246</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:247</note>
       </notes>
       <segment>
         <source>Level</source>
@@ -68644,7 +68644,7 @@
     </unit>
     <unit id="sas.col.project">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:248</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:249</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -68653,7 +68653,7 @@
     </unit>
     <unit id="sas.col.status">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:249</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:250</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -68662,7 +68662,7 @@
     </unit>
     <unit id="sas.level.repository">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:277</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:278</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -68671,7 +68671,7 @@
     </unit>
     <unit id="sas.level.project">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:279</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:280</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -68680,7 +68680,7 @@
     </unit>
     <unit id="sas.level.instance">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-list.ts:281</note>
+        <note category="location">src/app/features/service-accounts/service-account-list.ts:282</note>
       </notes>
       <segment>
         <source>Instance</source>
@@ -69724,7 +69724,7 @@
     </unit>
     <unit id="agent.usage.period">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:42</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:38</note>
       </notes>
       <segment>
         <source>Period</source>
@@ -69733,7 +69733,7 @@
     </unit>
     <unit id="agent.usage.range.show">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:53,56</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:49,52</note>
       </notes>
       <segment>
         <source>Show</source>
@@ -69742,7 +69742,7 @@
     </unit>
     <unit id="agent.usage.sum.turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:59,60</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:55,56</note>
       </notes>
       <segment>
         <source>Questions</source>
@@ -69751,7 +69751,7 @@
     </unit>
     <unit id="agent.usage.sum.in">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:63,64</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:59,60</note>
       </notes>
       <segment>
         <source>Tokens in</source>
@@ -69760,7 +69760,7 @@
     </unit>
     <unit id="agent.usage.sum.out">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:67,68</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:63,64</note>
       </notes>
       <segment>
         <source>Tokens out</source>
@@ -69769,7 +69769,7 @@
     </unit>
     <unit id="agent.usage.sum.tools">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:71,72</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:67,68</note>
       </notes>
       <segment>
         <source>Tool calls</source>
@@ -69778,7 +69778,7 @@
     </unit>
     <unit id="agent.usage.anonymous">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:96,98</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:92,94</note>
       </notes>
       <segment>
         <source>Visitors who are not signed in</source>
@@ -69787,7 +69787,7 @@
     </unit>
     <unit id="agent.usage.heading">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:153</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:149</note>
       </notes>
       <segment>
         <source>Assistant usage</source>
@@ -69796,7 +69796,7 @@
     </unit>
     <unit id="agent.usage.description">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:154</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:150</note>
       </notes>
       <segment>
         <source>What each user asked the assistant and how many tokens the model read and wrote for them, counted in UTC days.</source>
@@ -69805,7 +69805,7 @@
     </unit>
     <unit id="agent.usage.caption">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:155</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:151</note>
       </notes>
       <segment>
         <source>Assistant usage per user</source>
@@ -69814,7 +69814,7 @@
     </unit>
     <unit id="agent.usage.loading">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:156</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:152</note>
       </notes>
       <segment>
         <source>Loading the assistant&apos;s usage.</source>
@@ -69823,7 +69823,7 @@
     </unit>
     <unit id="agent.usage.empty">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:157</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:153</note>
       </notes>
       <segment>
         <source>Nobody used the assistant in this period.</source>
@@ -69832,7 +69832,7 @@
     </unit>
     <unit id="agent.usage.from">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:158</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:154</note>
       </notes>
       <segment>
         <source>From</source>
@@ -69841,7 +69841,7 @@
     </unit>
     <unit id="agent.usage.to">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:159</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:155</note>
       </notes>
       <segment>
         <source>To</source>
@@ -69850,7 +69850,7 @@
     </unit>
     <unit id="agent.usage.col.user">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:162</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:158</note>
       </notes>
       <segment>
         <source>User</source>
@@ -69859,7 +69859,7 @@
     </unit>
     <unit id="agent.usage.col.turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:163</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:159</note>
       </notes>
       <segment>
         <source>Questions</source>
@@ -69868,7 +69868,7 @@
     </unit>
     <unit id="agent.usage.col.in">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:166</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:162</note>
       </notes>
       <segment>
         <source>Tokens in</source>
@@ -69877,7 +69877,7 @@
     </unit>
     <unit id="agent.usage.col.in-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:169</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:165</note>
       </notes>
       <segment>
         <source>What the model read: the question, the conversation before it and what the tools returned.</source>
@@ -69886,7 +69886,7 @@
     </unit>
     <unit id="agent.usage.col.out">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:173</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:169</note>
       </notes>
       <segment>
         <source>Tokens out</source>
@@ -69895,7 +69895,7 @@
     </unit>
     <unit id="agent.usage.col.out-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:176</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:172</note>
       </notes>
       <segment>
         <source>What the model wrote: the answers and its calls of the tools.</source>
@@ -69904,7 +69904,7 @@
     </unit>
     <unit id="agent.usage.col.tools">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:178</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:174</note>
       </notes>
       <segment>
         <source>Tool calls</source>
@@ -69913,7 +69913,7 @@
     </unit>
     <unit id="agent.usage.col.last">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:179</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:175</note>
       </notes>
       <segment>
         <source>Last used</source>
@@ -69922,7 +69922,7 @@
     </unit>
     <unit id="agent.usage.range.problem">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:194</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:190</note>
       </notes>
       <segment>
         <source>Choose two days, the second not before the first.</source>
@@ -69931,7 +69931,7 @@
     </unit>
     <unit id="agent.usage.period.today">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:228</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:223</note>
       </notes>
       <segment>
         <source>Today</source>
@@ -69940,7 +69940,7 @@
     </unit>
     <unit id="agent.usage.period.7d">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:230</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:225</note>
       </notes>
       <segment>
         <source>7 days</source>
@@ -69949,7 +69949,7 @@
     </unit>
     <unit id="agent.usage.period.30d">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:232</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:227</note>
       </notes>
       <segment>
         <source>30 days</source>
@@ -69958,7 +69958,7 @@
     </unit>
     <unit id="agent.usage.period.90d">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:234</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:229</note>
       </notes>
       <segment>
         <source>90 days</source>
@@ -69967,7 +69967,7 @@
     </unit>
     <unit id="agent.usage.period.range">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:236</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:231</note>
       </notes>
       <segment>
         <source>From – to</source>
@@ -90166,7 +90166,7 @@
       <notes>
         <note category="location">src/app/features/usage/profile-usage.ts:132</note>
         <note category="location">src/app/features/usage/usage-detail.ts:203</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:221</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:222</note>
       </notes>
       <segment>
         <source>No downloads <ph id="0" equiv="period" disp="periodPhrase(this.activePeriod())"/>.</source>
@@ -90388,7 +90388,7 @@
       <notes>
         <note category="location">src/app/features/usage/usage-history.ts:373</note>
         <note category="location">src/app/features/usage/usage-history.ts:433</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:203</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:204</note>
         <note category="location">src/app/features/usage/usage-tables.ts:60</note>
         <note category="location">src/app/features/usage/usage-tables.ts:140</note>
       </notes>
@@ -90401,7 +90401,7 @@
       <notes>
         <note category="location">src/app/features/usage/usage-history.ts:374</note>
         <note category="location">src/app/features/usage/usage-history.ts:435</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:204</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:205</note>
         <note category="location">src/app/features/usage/usage-tables.ts:61</note>
         <note category="location">src/app/features/usage/usage-tables.ts:141</note>
       </notes>
@@ -90414,7 +90414,7 @@
       <notes>
         <note category="location">src/app/features/usage/usage-history.ts:375</note>
         <note category="location">src/app/features/usage/usage-history.ts:437</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:205</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:206</note>
         <note category="location">src/app/features/usage/usage-tables.ts:62</note>
         <note category="location">src/app/features/usage/usage-tables.ts:142</note>
       </notes>
@@ -90426,7 +90426,7 @@
     <unit id="usage.col.upstream">
       <notes>
         <note category="location">src/app/features/usage/usage-history.ts:378</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:206</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:207</note>
         <note category="location">src/app/features/usage/usage-tables.ts:63</note>
       </notes>
       <segment>
@@ -90437,7 +90437,7 @@
     <unit id="usage.col.refused">
       <notes>
         <note category="location">src/app/features/usage/usage-history.ts:382</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:207</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:208</note>
         <note category="location">src/app/features/usage/usage-tables.ts:64</note>
       </notes>
       <segment>
@@ -90539,7 +90539,7 @@
     <unit id="usage.col.now">
       <notes>
         <note category="location">src/app/features/usage/usage-meter.ts:103</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:210</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:211</note>
       </notes>
       <segment>
         <source>Now</source>
@@ -90558,7 +90558,7 @@
     <unit id="usage.filter.kind">
       <notes>
         <note category="location">src/app/features/usage/usage-overview.html:30</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:177</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:178</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -90568,7 +90568,7 @@
     <unit id="usage.filter.state">
       <notes>
         <note category="location">src/app/features/usage/usage-overview.html:34</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:179</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:180</note>
       </notes>
       <segment>
         <source>State</source>
@@ -90578,7 +90578,7 @@
     <unit id="usage.filter.project">
       <notes>
         <note category="location">src/app/features/usage/usage-overview.html:39,40</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:181</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:182</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -90588,7 +90588,7 @@
     <unit id="usage.filter.place">
       <notes>
         <note category="location">src/app/features/usage/usage-overview.html:47,48</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:184</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:185</note>
       </notes>
       <segment>
         <source>Place</source>
@@ -90668,7 +90668,7 @@
     </unit>
     <unit id="usage.search">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:109</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:110</note>
       </notes>
       <segment>
         <source>Filter by name or address</source>
@@ -90677,7 +90677,7 @@
     </unit>
     <unit id="usage.place.all">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:157</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:158</note>
       </notes>
       <segment>
         <source>All</source>
@@ -90686,7 +90686,7 @@
     </unit>
     <unit id="usage.place.installation">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:158</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:159</note>
         <note category="location">src/app/features/usage/usage-words.ts:92</note>
       </notes>
       <segment>
@@ -90696,7 +90696,7 @@
     </unit>
     <unit id="usage.heading-repository">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:168</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:169</note>
       </notes>
       <segment>
         <source>Usage of <ph id="0" equiv="repository" disp="repo"/></source>
@@ -90705,7 +90705,7 @@
     </unit>
     <unit id="usage.heading-project">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:170</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:171</note>
       </notes>
       <segment>
         <source>Usage of <ph id="0" equiv="project" disp="name"/></source>
@@ -90714,8 +90714,8 @@
     </unit>
     <unit id="usage.filter.any">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:190</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:259</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:191</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:260</note>
       </notes>
       <segment>
         <source>Any</source>
@@ -90724,7 +90724,7 @@
     </unit>
     <unit id="usage.col.caller">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:202</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:203</note>
       </notes>
       <segment>
         <source>Caller</source>
@@ -90733,7 +90733,7 @@
     </unit>
     <unit id="usage.empty.filtered">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:216</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:217</note>
       </notes>
       <segment>
         <source>No caller matches.</source>
@@ -90742,7 +90742,7 @@
     </unit>
     <unit id="usage.empty.project">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:219</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:220</note>
       </notes>
       <segment>
         <source>Nobody downloaded from this project in the last 24 hours.</source>
@@ -90751,7 +90751,7 @@
     </unit>
     <unit id="usage.exact-bytes-one">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:422</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:423</note>
       </notes>
       <segment>
         <source>1 byte</source>
@@ -90760,7 +90760,7 @@
     </unit>
     <unit id="usage.exact-bytes">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:422</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:423</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="bytes" disp="formatCount(n, this.locale)"/> bytes</source>
@@ -90769,7 +90769,7 @@
     </unit>
     <unit id="usage.meter-tooltip">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:430</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:431</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="figure" disp="figureName(u.figure)"/> <ph id="1" equiv="place" disp="placeText(u.place)"/>: <ph id="2" equiv="percent" disp="percent"/> % of the limit</source>
@@ -95854,7 +95854,7 @@
     </unit>
     <unit id="vuln.epss.percentile">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:217</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:219</note>
       </notes>
       <segment>
         <source>Percentile <ph id="0" equiv="percentile" disp="epssPercentile(share)"/></source>
@@ -95863,7 +95863,7 @@
     </unit>
     <unit id="security.heading">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:224</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:226</note>
       </notes>
       <segment>
         <source>Security dashboard</source>
@@ -95872,7 +95872,7 @@
     </unit>
     <unit id="vuln.heading">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:225</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:227</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -96053,7 +96053,7 @@
     </unit>
     <unit id="vuln.select-row">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:632</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:631</note>
       </notes>
       <segment>
         <source>Select <ph id="0" equiv="advisory" disp="f.advisory"/> in <ph id="1" equiv="package" disp="f.package"/>@<ph id="2" equiv="version" disp="f.version"/></source>
@@ -104781,7 +104781,7 @@
     </unit>
     <unit id="table.loading">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:334</note>
+        <note category="location">src/app/shared/ui/data-table.ts:358</note>
       </notes>
       <segment>
         <source>Loading.</source>
@@ -104790,7 +104790,7 @@
     </unit>
     <unit id="table.empty">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:339</note>
+        <note category="location">src/app/shared/ui/data-table.ts:363</note>
       </notes>
       <segment>
         <source>Nothing to show.</source>
@@ -112650,7 +112650,7 @@
     </unit>
     <unit id="pkg.ver.tag">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:344</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:345</note>
       </notes>
       <segment>
         <source>Tag</source>
@@ -112659,7 +112659,7 @@
     </unit>
     <unit id="repo.content.hf.version">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:346</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:347</note>
         <note category="location">src/app/views/repositories/content-shape.ts:239</note>
       </notes>
       <segment>
@@ -112669,7 +112669,7 @@
     </unit>
     <unit id="pkg.ver.version">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:347</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:348</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -112678,7 +112678,7 @@
     </unit>
     <unit id="pkg.ver.last-download">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:363</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:364</note>
       </notes>
       <segment>
         <source>Last download</source>
@@ -112687,7 +112687,7 @@
     </unit>
     <unit id="pkg.help.last-download">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:364</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:365</note>
       </notes>
       <segment>
         <source>When a client last downloaded this version through Quader. Never for a version nobody downloaded yet, such as one a mirror pass fetched.</source>
@@ -112696,7 +112696,7 @@
     </unit>
     <unit id="pkg.ver.repositories">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:369</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:370</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -112705,7 +112705,7 @@
     </unit>
     <unit id="pkg.ver.images">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:379</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:380</note>
       </notes>
       <segment>
         <source>Images</source>
@@ -112714,7 +112714,7 @@
     </unit>
     <unit id="repo.content.hf.versions">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:384</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:385</note>
         <note category="location">src/app/views/repositories/content-shape.ts:238</note>
       </notes>
       <segment>
@@ -112724,7 +112724,7 @@
     </unit>
     <unit id="pkg.ver.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:385</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:386</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -112733,7 +112733,7 @@
     </unit>
     <unit id="pkg.ver.filter-tags">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:389</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:390</note>
       </notes>
       <segment>
         <source>Filter tags</source>
@@ -112742,7 +112742,7 @@
     </unit>
     <unit id="pkg.ver.filter-commits">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:391</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:392</note>
       </notes>
       <segment>
         <source>Filter commits</source>
@@ -112751,7 +112751,7 @@
     </unit>
     <unit id="pkg.ver.filter">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:392</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:393</note>
       </notes>
       <segment>
         <source>Filter versions</source>
@@ -112760,7 +112760,7 @@
     </unit>
     <unit id="pkg.details">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:394</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:395</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -112769,7 +112769,7 @@
     </unit>
     <unit id="pkg.details-hint-no-repositories">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:411</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:412</note>
       </notes>
       <segment>
         <source>The package&apos;s keywords and when it was first published.</source>
@@ -112778,7 +112778,7 @@
     </unit>
     <unit id="pkg.details-hint-owners">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:414</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:415</note>
       </notes>
       <segment>
         <source>The repositories that hold the package, its keywords, its downloads and its owners.</source>
@@ -112787,7 +112787,7 @@
     </unit>
     <unit id="pkg.details-hint-owners-no-downloads">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:415</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:416</note>
       </notes>
       <segment>
         <source>The repositories that hold the package, its keywords and its owners.</source>
@@ -112796,7 +112796,7 @@
     </unit>
     <unit id="pkg.details-hint">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:418</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:419</note>
       </notes>
       <segment>
         <source>The repositories that hold the package, its keywords and its downloads.</source>
@@ -112805,7 +112805,7 @@
     </unit>
     <unit id="pkg.details-hint-no-downloads">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:419</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:420</note>
       </notes>
       <segment>
         <source>The repositories that hold the package and its keywords.</source>
@@ -112814,7 +112814,7 @@
     </unit>
     <unit id="pkg.ver.none-matching-tags">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:423</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:424</note>
       </notes>
       <segment>
         <source>No image has a tag that matches “<ph id="0" equiv="text" disp="this.draft().trim()"/>”.</source>
@@ -112823,7 +112823,7 @@
     </unit>
     <unit id="pkg.ver.none-matching-commits">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:425</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:426</note>
       </notes>
       <segment>
         <source>No commit or ref matches “<ph id="0" equiv="text" disp="this.draft().trim()"/>”.</source>
@@ -112832,7 +112832,7 @@
     </unit>
     <unit id="pkg.ver.none-matching">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:426</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:427</note>
       </notes>
       <segment>
         <source>No version matches “<ph id="0" equiv="text" disp="this.draft().trim()"/>”.</source>
@@ -112841,7 +112841,7 @@
     </unit>
     <unit id="pkg.ver.never-title">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:429</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:430</note>
         <note category="location">src/app/views/packages/package-version-view.ts:2093</note>
       </notes>
       <segment>
@@ -112851,8 +112851,8 @@
     </unit>
     <unit id="pkg.col.latest">
       <notes>
-        <note category="location">src/app/views/packages/package-list-cells.ts:83</note>
-        <note category="location">src/app/views/packages/package-list-cells.ts:89</note>
+        <note category="location">src/app/views/packages/package-list-cells.ts:85</note>
+        <note category="location">src/app/views/packages/package-list-cells.ts:91</note>
       </notes>
       <segment>
         <source>Latest</source>
@@ -112861,7 +112861,7 @@
     </unit>
     <unit id="pkg.help.latest-sorted">
       <notes>
-        <note category="location">src/app/views/packages/package-list-cells.ts:85</note>
+        <note category="location">src/app/views/packages/package-list-cells.ts:87</note>
       </notes>
       <segment>
         <source>The highest stable version you may see, and under it when it was published. A pre-release is shown only while no stable version exists. The column sorts by that time.</source>
@@ -112870,7 +112870,7 @@
     </unit>
     <unit id="pkg.help.latest-when">
       <notes>
-        <note category="location">src/app/views/packages/package-list-cells.ts:90</note>
+        <note category="location">src/app/views/packages/package-list-cells.ts:92</note>
       </notes>
       <segment>
         <source>The highest stable version you may see, and under it when it was published. A pre-release is shown only while no stable version exists.</source>
@@ -112924,7 +112924,7 @@
     </unit>
     <unit id="pkg.list.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-table.ts:153</note>
+        <note category="location">src/app/views/packages/package-table.ts:154</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -118006,7 +118006,7 @@
     </unit>
     <unit id="repo.content.col.downloads">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:261</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:258</note>
       </notes>
       <segment>
         <source>Downloads</source>
@@ -118015,7 +118015,7 @@
     </unit>
     <unit id="repo.content.open-versions">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:310</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:307</note>
       </notes>
       <segment>
         <source>Show the versions of <ph id="0" equiv="name" disp="p.name"/></source>

@@ -11,14 +11,14 @@ import {
 } from '@angular/core';
 import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { Router, RouterLink } from '@angular/router';
-import { PackageFilters, PackageSort, PackageSummary, PackagesApi } from '../../api/packages-api';
-import { PACKAGE_SORTS } from '../../api/package-reads';
+import { PackageFilters, PackageSummary, PackagesApi } from '../../api/packages-api';
+import { PACKAGE_SORTS, PackageSortKey } from '../../api/package-reads';
 import { collectAll } from '../../api/pagination';
 import { knownSort } from '../../api/query';
 import { RepositoriesApi, refOf } from '../../api/repositories-api';
 import { PagedResource, valueOf, readAgainWhileFailed } from '../../shared/paged-resource';
 import { FormatIconView } from '../../shared/format-icon';
-import { TableSort } from '../../shared/ui/data-table';
+import { TableSort, sortValue, tableSortOf } from '../../shared/ui/data-table';
 import { FilterCategory, FilterPanel } from '../../shared/ui/filter-panel';
 import { ListChip, ListHead } from '../../shared/ui/list-head';
 import { packageCommands } from './package-links';
@@ -129,10 +129,10 @@ export class PackageList {
   protected readonly formatNames = computed(() => many(this.format()));
   protected readonly repositoryNames = computed(() => many(this.repository()));
   /** The sort: the column's when one was chosen, else the best match first while a text is searched (R-ANS-057), else the name. */
-  protected readonly apiSort = computed<PackageSort>(() => knownSort(this.sort(), PACKAGE_SORTS) ?? (this.q()?.trim() ? 'relevance' : 'name'));
-  protected readonly tableSort = computed<TableSort | null>(() => {
+  protected readonly apiSort = computed<(typeof PACKAGE_SORTS)[number] | 'relevance'>(() => knownSort(this.sort(), PACKAGE_SORTS) ?? (this.q()?.trim() ? 'relevance' : 'name'));
+  protected readonly tableSort = computed<TableSort<PackageSortKey> | null>(() => {
     const s = this.apiSort();
-    return s === 'relevance' ? null : { column: s.replace('-', ''), direction: s.startsWith('-') ? 'desc' : 'asc' };
+    return s === 'relevance' ? null : tableSortOf(s);
   });
   /** The one package type chosen when it has namespaces, whose namespace the filter takes (R-UI-220). */
   protected readonly namespaceFormat = computed(() => {
@@ -405,8 +405,8 @@ export class PackageList {
     this.navigate(change);
   }
 
-  protected sortBy(sort: TableSort): void {
-    this.navigate({ sort: `${sort.direction === 'desc' ? '-' : ''}${sort.column}` });
+  protected sortBy(sort: TableSort<PackageSortKey>): void {
+    this.navigate({ sort: sortValue(sort) });
   }
 
   protected saveView(): void {

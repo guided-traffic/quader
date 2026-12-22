@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { formatSize } from '../../features/packages/format-size';
 import { VersionSize } from './version-size';
-import { TableColumn } from '../../shared/ui/data-table';
+import { SortableColumn } from '../../shared/ui/data-table';
 
 /*
  * A Hugging Face model's or dataset's commit in the rows of its page (formats/huggingface.md R-HF-014, R-HF-049): named by commit-name.ts,
@@ -77,7 +77,7 @@ export function rowsText(category: unknown): string | null {
  * The column of a commit's date in a list of a model's commits (formats/huggingface.md Q-HF-55): the upstream's date of the commit, which
  * orders the list, newest first; `sortable` where the list sorts.
  */
-export function committedColumn(sortable = true): TableColumn {
+export function committedColumn(sortable = true): SortableColumn<'committed'> {
   return {
     id: 'committed',
     label: $localize`:@@pkg.commit.committed:Committed`,

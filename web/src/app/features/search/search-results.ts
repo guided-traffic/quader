@@ -10,7 +10,7 @@ import {
 import { NoValue } from '../../shared/ui/no-value';
 import { RowDescription } from '../../shared/ui/row-description';
 import { Router, RouterLink } from '@angular/router';
-import { PackageSort, PackageSummary, PackagesApi } from '../../api/packages-api';
+import { PackageSummary, PackagesApi } from '../../api/packages-api';
 import { DocumentationHit, SearchApi } from '../../api/search-api';
 import { SignatureBadge } from '../../views/signatures/signature-badge';
 import { PackageName } from '../../views/packages/package-name';
@@ -21,7 +21,7 @@ import { RepositoriesApi, RepositorySummary, refOf } from '../../api/repositorie
 import { FormatMark } from '../../shared/format-icon';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
 import { PagedResource, valueOf, readAgainWhileFailed } from '../../shared/paged-resource';
-import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { DataTable, SortableColumn, TableColumn, TableSort, sortValue, tableSortOf } from '../../shared/ui/data-table';
 import { PageHeader } from '../../shared/ui/page-header';
 import { TabContent, TabGroup, TabPage } from '../../shared/ui/tabs';
 import { VisibilityIcon, levelName } from '../../shared/ui/visibility-level';
@@ -396,13 +396,13 @@ export class SearchResults {
   readonly kind = input<string | undefined>();
   /** The packages' sort, the query parameter `sort`: the best match first, or by grade when its header was chosen (Q-UI-373). */
   readonly sort = input<string | undefined>();
-  protected readonly packageSort = computed<PackageSort>(() => {
+  protected readonly packageSort = computed<'relevance' | 'grade' | '-grade'>(() => {
     const s = this.sort();
     return s === 'grade' || s === '-grade' ? s : 'relevance';
   });
-  protected readonly packageTableSort = computed<TableSort | null>(() => {
+  protected readonly packageTableSort = computed<TableSort<'grade'> | null>(() => {
     const s = this.packageSort();
-    return s === 'relevance' ? null : { column: 'grade', direction: s.startsWith('-') ? 'desc' : 'asc' };
+    return s === 'relevance' ? null : tableSortOf(s);
   });
 
   /** The filters of the tab Files (R-UI-015), each a parameter of the address named as the API names it. */
@@ -515,7 +515,7 @@ export class SearchResults {
   protected readonly malware = computed(() => malwareShown(this.malwareMarks, this.packages.items()));
   /** The hits carry their newest version's grade (`include=vulnerabilities`): the column **Vulnerabilities** (R-UI-094). */
   protected readonly graded = computed(() => gradesShown(this.packages.items()));
-  protected readonly packageColumns = computed<readonly TableColumn[]>(() => [
+  protected readonly packageColumns = computed<readonly SortableColumn<'grade'>[]>(() => [
     // The columns that wrap declare their least (Q-UI-563): the name 12 rem as in a project's list (PackageTable), where it is 7 rem;
     // the version and its time never break and are as wide as their values. The format stands after the name and the time under the
     // version, as in a project's list (the owner's "Paketliste bei 1024 px: Option e"); the results sort by the best match or by grade,
@@ -585,10 +585,8 @@ export class SearchResults {
   });
 
   /** The header of the grades chosen: the sort goes into the address with the text and the tab. */
-  protected sortPackages(s: TableSort): void {
-    if (s.column !== 'grade') return;
-    const sort = `${s.direction === 'desc' ? '-' : ''}grade`;
-    void this.router.navigate(['/search'], { queryParams: { q: this.term() || null, kind: 'package', sort }, replaceUrl: true });
+  protected sortPackages(s: TableSort<'grade'>): void {
+    void this.router.navigate(['/search'], { queryParams: { q: this.term() || null, kind: 'package', sort: sortValue(s) }, replaceUrl: true });
   }
 
   /** A tab chosen: its kind goes into the address, so a reload and a link show the same tab. */

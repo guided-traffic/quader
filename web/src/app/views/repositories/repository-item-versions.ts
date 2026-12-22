@@ -11,7 +11,7 @@ import { VulnerabilityGrade } from '../../api/vulnerabilities-api';
 import { VulnerabilityReads } from '../../api/vulnerability-reads';
 import { systemClosed } from '../../core/system-clients';
 import { PagedResource, readAgainWhileFailed } from '../../shared/paged-resource';
-import { DataTable, TableColumn } from '../../shared/ui/data-table';
+import { DataTable, SortableColumn } from '../../shared/ui/data-table';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
 import { GradeLabel } from '../../shared/vulnerability/grade';
 import { MalwareMark, malwareShown } from '../../shared/malware/malware-mark';
@@ -287,9 +287,9 @@ export class RepositoryItemVersions {
     arrivalColumn(this.pkg().format, this.versions.items().map((v) => v.arrivedBy), this.shape().publishedLabel),
   );
   protected readonly arrivalWord = arrivalWord;
-  protected readonly columns = computed<readonly TableColumn[]>(() => {
+  protected readonly columns = computed<readonly SortableColumn<'committed' | 'vulnerabilities'>[]>(() => {
     const s = this.shape();
-    const columns: TableColumn[] = [{ id: 'version', label: s.versionLabel, ...(this.model() ? {} : { help: versionSizeHelp() }) }];
+    const columns: SortableColumn<'committed' | 'vulnerabilities'>[] = [{ id: 'version', label: s.versionLabel, ...(this.model() ? {} : { help: versionSizeHelp() }) }];
     // A model's commits stand newest first by their date, which its own column shows (formats/huggingface.md Q-HF-55).
     if (this.dated()) columns.push(committedColumn(false));
     columns.push({ id: 'published', label: this.arrived().label });

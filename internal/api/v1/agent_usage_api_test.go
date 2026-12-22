@@ -55,38 +55,36 @@ func TestR_AGENT_009_TheUsagePagesWalkEveryCallerOnceInEverySort(t *testing.T) {
 		{PrincipalID: "d", Kind: "user", Name: "dan", PromptTokens: 20, CompletionTokens: 2, Turns: 1, LastUsedAt: at},
 	}
 	for _, sort := range agentUsageList.Sorts {
-		for _, dir := range []string{"", "-"} {
-			var seen []string
-			cursor := ""
-			for range len(rows) + 1 {
-				query := "sort=" + dir + sort + "&limit=1"
-				if cursor != "" {
-					query += "&cursor=" + cursor
-				}
-				q, err := ParseList(httptest.NewRequest("GET", "/api/v1/agent/usage?"+query, nil), agentUsageList, apiCfg())
-				if err != nil {
-					t.Fatal(err)
-				}
-				page, ok := agentUsagePage(q, slices.Clone(rows))
-				if !ok {
-					t.Fatalf("%s%s: the cursor does not read back", dir, sort)
-				}
-				for _, u := range page.Items {
-					seen = append(seen, u.PrincipalID)
-				}
-				if page.NextCursor == nil {
-					break
-				}
-				cursor = *page.NextCursor
+		var seen []string
+		cursor := ""
+		for range len(rows) + 1 {
+			query := "sort=" + sort + "&limit=1"
+			if cursor != "" {
+				query += "&cursor=" + cursor
 			}
-			// The names are the ones the list shows, Zora's (ada) last (Q-UI-2608); the visitors have none.
-			if want := []string{"c", "b", "d", "a"}; sort == "name" && dir == "" && !slices.Equal(seen, want) {
-				t.Errorf("by name: %v, want %v", seen, want)
+			q, err := ParseList(httptest.NewRequest("GET", "/api/v1/agent/usage?"+query, nil), agentUsageList, apiCfg())
+			if err != nil {
+				t.Fatal(err)
 			}
-			slices.Sort(seen)
-			if !slices.Equal(seen, []string{"a", "b", "c", "d"}) {
-				t.Errorf("sort %s%s walked %v", dir, sort, seen)
+			page, ok := agentUsagePage(q, slices.Clone(rows))
+			if !ok {
+				t.Fatalf("%s: the cursor does not read back", sort)
 			}
+			for _, u := range page.Items {
+				seen = append(seen, u.PrincipalID)
+			}
+			if page.NextCursor == nil {
+				break
+			}
+			cursor = *page.NextCursor
+		}
+		// The names are the ones the list shows, Zora's (ada) last (Q-UI-2608); the visitors have none.
+		if want := []string{"c", "b", "d", "a"}; sort == "name" && !slices.Equal(seen, want) {
+			t.Errorf("by name: %v, want %v", seen, want)
+		}
+		slices.Sort(seen)
+		if !slices.Equal(seen, []string{"a", "b", "c", "d"}) {
+			t.Errorf("sort %s walked %v", sort, seen)
 		}
 	}
 }

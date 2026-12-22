@@ -58,7 +58,7 @@ func (s *Server) ListAnsibleImportTasks(w http.ResponseWriter, r *http.Request, 
 	if !ok {
 		return
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"state", "package", "version"}, Sorts: []string{"createdAt"}, DefaultSort: "-createdAt"}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"state", "package", "version"}}, s.o.API.Config)
 	readsTarget := true
 	if err == nil && repo.Name != (qname.Repo{Project: projectKey, Key: repoKey}) {
 		readsTarget, err = s.readsRepository(r.Context(), repo.Name)

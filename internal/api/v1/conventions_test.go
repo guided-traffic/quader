@@ -274,7 +274,7 @@ func TestETag(t *testing.T) {
 }
 
 func TestPaging(t *testing.T) {
-	spec := ListSpec{Filters: []string{"format", "q"}, Sorts: []string{"name", "createdAt"}, DefaultSort: "name"}
+	spec := ListSpec{Filters: []string{"format", "q"}, Sorts: []string{"name", "-name", "createdAt", "-createdAt"}}
 	parse := func(rawQuery string) (ListQuery, error) {
 		return ParseList(httptest.NewRequest("GET", "/api/v1/things?"+rawQuery, nil), spec, apiCfg())
 	}
@@ -300,6 +300,18 @@ func TestPaging(t *testing.T) {
 		_, err = parse("sort=bogus")
 		if st, code, _ := problemOf(t, err); st != 422 || code != "validation_failed" || !strings.Contains(err.Error(), "sort") {
 			t.Fatalf("%v", err)
+		}
+		// A direction the list does not take is refused as a field is, and a list without a sort knows no such parameter.
+		one := func(spec ListSpec) (int, string) {
+			_, err := ParseList(httptest.NewRequest("GET", "/x?sort=-name", nil), spec, apiCfg())
+			st, code, _ := problemOf(t, err)
+			return st, code
+		}
+		if st, code := one(ListSpec{Sorts: []string{"name"}}); st != 422 || code != "validation_failed" {
+			t.Fatalf("a list of one order: %d %s", st, code)
+		}
+		if st, code := one(ListSpec{}); st != 400 || code != "malformed_request" {
+			t.Fatalf("a list without a sort: %d %s", st, code)
 		}
 	})
 	t.Run("R-API-011 filters may repeat and sort has a direction", func(t *testing.T) {
@@ -366,7 +378,7 @@ func TestPaging(t *testing.T) {
 		if a.EncodeCursor([]string{"k"}) != b.EncodeCursor([]string{"k"}) {
 			t.Fatal("OR values in another order must give the same fingerprint")
 		}
-		wider := ListSpec{Filters: []string{"format", "q", "newFilter"}, Sorts: spec.Sorts, DefaultSort: "name"}
+		wider := ListSpec{Filters: []string{"format", "q", "newFilter"}, Sorts: spec.Sorts}
 		c, _ := ParseList(httptest.NewRequest("GET", "/x?format=npm&format=nuget", nil), wider, apiCfg())
 		if a.EncodeCursor([]string{"k"}) != c.EncodeCursor([]string{"k"}) {
 			t.Fatal("a release that adds an optional filter must not change the fingerprint of a request that does not use it")

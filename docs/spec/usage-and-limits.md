@@ -2078,7 +2078,7 @@ Priority: **MVP** · Covers: BEYOND-030
 
 **Parameters of the lists**: `period` = `hour` (the last 60 minutes of five-minute buckets), `day` (the last 24 hours of
 five-minute buckets) or `30d` (the last 30 days of hourly buckets), default `day`; `kind` = one or more of `user`, `technicalToken`,
-`ci`, `anonymous`, `system`; `state` = `close`, `limitReached`, `wouldBeLimited`, `blocked`; `q` = a search on the subject's name or
+`ci`, `anonymous`, `certificate`, `system`, every kind without it (Q-LIM-96); `state` = `close`, `limitReached`, `wouldBeLimited`, `blocked`; `q` = a search on the subject's name or
 address; `sort` = `requests`, `cachedBytes`, `uncachedBytes`, `upstreamRequests`, `refused`, `utilisation` or `name`, `order` =
 `desc` (default) or `asc`; `limit`, `cursor`. The name is the one a row shows: a user's display name where it has one, without regard
 to case ([Q-UI-2608](api-and-ui.md#q-ui-2608--the-usage-lists-sort-by-the-name-they-show)). The order ends with the name (in `order`
@@ -3516,7 +3516,9 @@ that. The development agent would revisit (b) when an installation needs to limi
 spec:** R-LIM-001. Code: `everyOf` in [model.go](../../internal/limits/model.go); the usage store keeps the serial
 ([buffer.go](../../internal/limits/usage/buffer.go)); `UsageSubjectCertificate` in [openapi.yaml](../../api/openapi.yaml);
 [callers.ts](../../web/src/app/features/limits/callers.ts). The detail page of a caller lists the credentials of a user and, since
-2026-11-23, a certificate subject's certificates by serial (`UsageCredentialCertificate`, R-UI-184).
+2026-11-23, a certificate subject's certificates by serial (`UsageCredentialCertificate`, R-UI-184). Until 2026-12-22 the lists without
+`kind` left the certificates out; the default is now read from the one list of kinds (`limits.SubjectKinds`,
+`TestR_LIM_034_TheUsageListsNameEveryKindOfCaller`).
 
 ### Q-LIM-97 · A pace figure keeps a download in Quader, in both modes
 

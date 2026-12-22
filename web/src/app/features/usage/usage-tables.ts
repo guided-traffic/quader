@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject, input, signal } from '@angular/core';
 import { UsageByCredential, UsageByRepository } from '../../api/limits-api';
-import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { DataTable, SortableColumn, TableColumn, TableSort } from '../../shared/ui/data-table';
 import { formatBytes, formatCount } from '../limits/figures';
 
 type RepositorySortKey = 'repository' | 'requests' | 'cachedBytes' | 'uncachedBytes' | 'upstreamRequests' | 'refused';
 
 /** The rows sorted in the browser: the list is the caller's repositories in the period, complete in one answer. */
-export function sortRepositories(rows: readonly UsageByRepository[], sort: TableSort): UsageByRepository[] {
-  const key = sort.column as RepositorySortKey;
+export function sortRepositories(rows: readonly UsageByRepository[], sort: TableSort<RepositorySortKey>): UsageByRepository[] {
+  const key = sort.column;
   const dir = sort.direction === 'asc' ? 1 : -1;
   return [...rows].sort((a, b) => {
     const x = a[key];
@@ -53,9 +53,9 @@ export class UsageByRepositoryTable {
   private readonly locale = inject(LOCALE_ID);
   readonly rows = input.required<readonly UsageByRepository[]>();
   readonly emptyText = input('');
-  protected readonly sort = signal<TableSort>({ column: 'requests', direction: 'desc' });
+  protected readonly sort = signal<TableSort<RepositorySortKey>>({ column: 'requests', direction: 'desc' });
   protected readonly sorted = computed(() => sortRepositories(this.rows(), this.sort()));
-  protected readonly columns: readonly TableColumn[] = [
+  protected readonly columns: readonly SortableColumn<RepositorySortKey>[] = [
     { id: 'repository', label: $localize`:@@usage.col.repository:Repository`, width: '12rem', prefer: true, sortable: true },
     { id: 'requests', label: $localize`:@@usage.col.requests:Requests`, numeric: true, sortable: true },
     { id: 'cachedBytes', label: $localize`:@@usage.col.cached:From the cache`, numeric: true, sortable: true },

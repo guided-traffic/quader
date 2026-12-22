@@ -3,10 +3,10 @@ import { Component, computed, effect, inject, input, output, signal, untracked }
 import { RouterLink } from '@angular/router';
 import { PackageSort, PackageSummary } from '../../api/packages-api';
 import { PackageReads } from '../../api/package-reads';
-import { knownSort } from '../../api/query';
+import type { SortKey } from '../../api/types';
 import { splitRef } from '../../api/refs';
 import { PagedResource } from '../../shared/paged-resource';
-import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { DataTable, SortableColumn, TableSort, sortValue, tableSortOf } from '../../shared/ui/data-table';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
 import { breakParts } from '../../shared/break-parts';
 import { KindMark } from '../packages/kind-mark';
@@ -31,9 +31,9 @@ import { RepositoryItemVersions } from './repository-item-versions';
 export const FILTER_DEBOUNCE_MS = 250;
 
 /** The sorts of the list, all the server's: the grade too, over the whole list (Q-UI-373). */
-export type ItemSort = PackageSort;
+export type ItemSort = (typeof ITEM_SORTS)[number];
 /** The sorts of a repository's list, by its columns' headers and from its address. */
-export const ITEM_SORTS: readonly ItemSort[] = ['name', '-name', 'updatedAt', '-updatedAt', 'grade', '-grade'];
+export const ITEM_SORTS = ['name', '-name', 'updatedAt', '-updatedAt', 'grade', '-grade'] as const satisfies readonly PackageSort[];
 
 /**
  * The items of a repository of a package format (R-UI-052), a view both applications compose (R-UI-223, Q-UI-1630): its images or
@@ -234,10 +234,7 @@ export class RepositoryItems {
   protected readonly opened = signal<ReadonlySet<string>>(new Set());
   private debounce: ReturnType<typeof setTimeout> | undefined;
 
-  protected readonly sort = computed<TableSort>(() => {
-    const raw = this.sortParam();
-    return { column: raw.replace('-', ''), direction: raw.startsWith('-') ? 'desc' : 'asc' };
-  });
+  protected readonly sort = computed(() => tableSortOf(this.sortParam()));
   protected readonly caption = computed(() => this.shape().itemsLabel);
   protected readonly emptyText = computed(() => emptyContentText(this.shape(), this.fill()));
   /** The answer carries grades: a signed-in caller of an installation that scans, for a format it scans (Q-VULN-158, Q-UI-377). */
@@ -245,9 +242,9 @@ export class RepositoryItems {
   private readonly malwareMarks = inject(MalwareSignaturesStore);
   /** The rows carry the malware state of their newest version (R-MAL-039): the column **Malware scan** (R-UI-255). */
   protected readonly malware = computed(() => malwareShown(this.malwareMarks, this.list.items()));
-  protected readonly columns = computed<readonly TableColumn[]>(() => {
+  protected readonly columns = computed<readonly SortableColumn<SortKey<ItemSort>>[]>(() => {
     const s = this.shape();
-    const columns: TableColumn[] = [
+    const columns: SortableColumn<SortKey<ItemSort>>[] = [
       // The name takes 9 rem at least and wraps beyond (Q-UI-303, Q-UI-1666); it takes the room the others leave at their natural
       // widths, and its description is bounded under it (R-UI-275). The time stands under the latest version, which is the list's
       // sort by time, and the cells keep 12 px each side: the list is a table at 1,024 px (the owner's "Paketliste bei 1024 px:
@@ -320,7 +317,7 @@ export class RepositoryItems {
     this.debounce = setTimeout(() => this.filterChange.emit(value.trim()), FILTER_DEBOUNCE_MS);
   }
 
-  protected changeSort(next: TableSort): void {
-    this.sortParamChange.emit(knownSort(`${next.direction === 'desc' ? '-' : ''}${next.column}`, ITEM_SORTS) ?? 'name');
+  protected changeSort(next: TableSort<SortKey<ItemSort>>): void {
+    this.sortParamChange.emit(sortValue(next));
   }
 }

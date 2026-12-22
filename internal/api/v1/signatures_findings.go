@@ -27,7 +27,7 @@ import (
 const signatureFindingsShown = 100
 
 func signatureFindingsSpec() ListSpec {
-	return ListSpec{Filters: []string{"kind", "repository", "q"}, Sorts: []string{"foundAt"}, DefaultSort: "-foundAt"}
+	return ListSpec{Filters: []string{"kind", "repository", "q"}}
 }
 
 // ListSignatureFindings implements GET /api/v1/signatures/findings.

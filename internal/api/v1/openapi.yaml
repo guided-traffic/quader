@@ -31017,6 +31017,12 @@ paths:
           schema:
             type: string
             enum: [requests, cachedBytes, uncachedBytes, upstreamRequests, refused, utilisation, name]
+        - name: order
+          in: query
+          description: "desc (default) or asc."
+          schema:
+            type: string
+            enum: [asc, desc]
       responses:
         "200":
           description: The answer.
@@ -31223,6 +31229,12 @@ paths:
           schema:
             type: string
             enum: [requests, cachedBytes, uncachedBytes, upstreamRequests, refused, utilisation, name]
+        - name: order
+          in: query
+          description: "desc (default) or asc."
+          schema:
+            type: string
+            enum: [asc, desc]
       responses:
         "200":
           description: The answer.

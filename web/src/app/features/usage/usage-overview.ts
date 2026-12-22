@@ -24,7 +24,7 @@ import { ProjectContext } from '../../core/project-context';
 import { SelectField, SelectOption } from '../../shared/access/fields';
 import { asApiError } from '../../shared/paged-resource';
 import { Checkbox } from '../../shared/ui/checkbox';
-import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { DataTable, SortableColumn, TableSort } from '../../shared/ui/data-table';
 import { FilterCategory, FilterPanel } from '../../shared/ui/filter-panel';
 import { ListChip, ListHead } from '../../shared/ui/list-head';
 import { NoValue } from '../../shared/ui/no-value';
@@ -41,7 +41,7 @@ const KINDS: readonly UsageSubjectKind[] = ['user', 'technicalToken', 'ci', 'cer
 const SORTS: readonly UsageSort[] = ['requests', 'cachedBytes', 'uncachedBytes', 'upstreamRequests', 'refused', 'utilisation', 'name'];
 
 /** The column a sort is shown on; the caller's column sorts by name, **Now** by the utilisation. */
-const SORT_COLUMN: Readonly<Record<UsageSort, string>> = {
+const SORT_COLUMN = {
   name: 'caller',
   requests: 'requests',
   cachedBytes: 'cached',
@@ -49,7 +49,8 @@ const SORT_COLUMN: Readonly<Record<UsageSort, string>> = {
   upstreamRequests: 'upstream',
   refused: 'refused',
   utilisation: 'now',
-};
+} as const satisfies Readonly<Record<UsageSort, string>>;
+type UsageColumn = (typeof SORT_COLUMN)[UsageSort];
 
 /** A row's subject, unique among the rows: a subject whose counts grew between two pages comes again on the next and stays one row. */
 function usageRowKey(r: UsageRow): string {
@@ -193,12 +194,12 @@ export class UsageOverview {
     { value: 'blocked', label: stateFilterLabel('blocked', this.mode()) },
   ]);
 
-  protected readonly tableSort = computed<TableSort | null>(() => {
+  protected readonly tableSort = computed<TableSort<UsageColumn> | null>(() => {
     const q = this.query();
     return q.sort ? { column: SORT_COLUMN[q.sort], direction: q.order ?? 'desc' } : null;
   });
 
-  protected readonly columns = computed<readonly TableColumn[]>(() => [
+  protected readonly columns = computed<readonly SortableColumn<UsageColumn>[]>(() => [
     { id: 'caller', label: $localize`:@@usage.col.caller:Caller`, width: '9rem', prefer: true, sortable: true },
     { id: 'requests', label: $localize`:@@usage.col.requests:Requests`, numeric: true, sortable: true },
     { id: 'cached', label: $localize`:@@usage.col.cached:From the cache`, numeric: true, sortable: true },
@@ -339,7 +340,7 @@ export class UsageOverview {
     this.navigate({ q: text || null });
   }
 
-  protected setSort(sort: TableSort): void {
+  protected setSort(sort: TableSort<UsageColumn>): void {
     const entry = (Object.entries(SORT_COLUMN) as [UsageSort, string][]).find(([, c]) => c === sort.column);
     if (entry) this.navigate({ sort: entry[0], order: sort.direction });
   }

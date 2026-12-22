@@ -21,9 +21,11 @@ import (
 
 var agentUsageList = ListSpec{
 	Filters: []string{"period", "from", "to"},
-	Sorts:   []string{"promptTokens", "completionTokens", "turns", "toolCalls", "lastUsedAt", "name"},
 	// The callers who cost the most first.
-	DefaultSort: "-promptTokens",
+	Sorts: []string{
+		"-promptTokens", "promptTokens", "-completionTokens", "completionTokens", "-turns", "turns", "-toolCalls", "toolCalls",
+		"-lastUsedAt", "lastUsedAt", "name", "-name",
+	},
 }
 
 // agentPeriodDays is a period by name: the days back from today, today included; 0 for a name that is no period.

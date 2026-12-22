@@ -14128,6 +14128,24 @@ func (e ExportProjectUsageParamsSort) Valid() bool {
 	}
 }
 
+// Defines values for ExportProjectUsageParamsOrder.
+const (
+	ExportProjectUsageParamsOrderAsc  ExportProjectUsageParamsOrder = "asc"
+	ExportProjectUsageParamsOrderDesc ExportProjectUsageParamsOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ExportProjectUsageParamsOrder enum.
+func (e ExportProjectUsageParamsOrder) Valid() bool {
+	switch e {
+	case ExportProjectUsageParamsOrderAsc:
+		return true
+	case ExportProjectUsageParamsOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetProjectUsageSubjectParamsPeriod.
 const (
 	GetProjectUsageSubjectParamsPeriodDay  GetProjectUsageSubjectParamsPeriod = "day"
@@ -14845,6 +14863,24 @@ func (e ExportUsageParamsSort) Valid() bool {
 	case ExportUsageParamsSortUpstreamRequests:
 		return true
 	case ExportUsageParamsSortUtilisation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportUsageParamsOrder.
+const (
+	ExportUsageParamsOrderAsc  ExportUsageParamsOrder = "asc"
+	ExportUsageParamsOrderDesc ExportUsageParamsOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ExportUsageParamsOrder enum.
+func (e ExportUsageParamsOrder) Valid() bool {
+	switch e {
+	case ExportUsageParamsOrderAsc:
+		return true
+	case ExportUsageParamsOrderDesc:
 		return true
 	default:
 		return false
@@ -36852,6 +36888,9 @@ type ExportProjectUsageParams struct {
 
 	// Sort Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case.
 	Sort *ExportProjectUsageParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Order desc (default) or asc.
+	Order *ExportProjectUsageParamsOrder `form:"order,omitempty" json:"order,omitempty"`
 }
 
 // ExportProjectUsageParamsPeriod defines parameters for ExportProjectUsage.
@@ -36865,6 +36904,9 @@ type ExportProjectUsageParamsState string
 
 // ExportProjectUsageParamsSort defines parameters for ExportProjectUsage.
 type ExportProjectUsageParamsSort string
+
+// ExportProjectUsageParamsOrder defines parameters for ExportProjectUsage.
+type ExportProjectUsageParamsOrder string
 
 // GetProjectUsageSubjectParams defines parameters for GetProjectUsageSubject.
 type GetProjectUsageSubjectParams struct {
@@ -37734,6 +37776,9 @@ type ExportUsageParams struct {
 
 	// Sort Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case.
 	Sort *ExportUsageParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Order desc (default) or asc.
+	Order *ExportUsageParamsOrder `form:"order,omitempty" json:"order,omitempty"`
 }
 
 // ExportUsageParamsPeriod defines parameters for ExportUsage.
@@ -37747,6 +37792,9 @@ type ExportUsageParamsState string
 
 // ExportUsageParamsSort defines parameters for ExportUsage.
 type ExportUsageParamsSort string
+
+// ExportUsageParamsOrder defines parameters for ExportUsage.
+type ExportUsageParamsOrder string
 
 // GetUsageSubjectParams defines parameters for GetUsageSubject.
 type GetUsageSubjectParams struct {
@@ -63014,6 +63062,19 @@ func (siw *ServerInterfaceWrapper) ExportProjectUsage(w http.ResponseWriter, r *
 		return
 	}
 
+	// ------------- Optional query parameter "order" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "order", r.URL.Query(), &params.Order, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "order"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ExportProjectUsage(w, r, projectKey, params)
 	}))
@@ -69339,6 +69400,19 @@ func (siw *ServerInterfaceWrapper) ExportUsage(w http.ResponseWriter, r *http.Re
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "order" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "order", r.URL.Query(), &params.Order, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "order"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
 		}
 		return
 	}

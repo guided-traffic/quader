@@ -47861,3 +47861,23 @@ Measured at 20,000 users, a page of 50 [V]: a plan made for the values and a gen
 
 **Applied in the spec:** R-UI-024, R-UI-025, R-API-062, R-API-077, [identity-and-authentication.md](identity-and-authentication.md)
 R-AUTH-016 and R-AUTH-018, [ha-and-helm.md](ha-and-helm.md) Q-HA-511.
+
+### Q-UI-2611 · A column that sorts by what its list does not take does not compile
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-9) — selected from the options below; it stands until the
+owner objects. Built: `SortableColumn`, `TableSort`, `sortValue` and `tableSortOf` of
+[data-table.ts](../../web/src/app/shared/ui/data-table.ts), `SortKey` of [types.ts](../../web/src/app/api/types.ts),
+[sort-rule.mjs](../../web/scripts/sort-rule.mjs). Tests: `data-table.spec.ts`, `lint-rules.test.mjs` (R-UI-024).
+
+Context: [Q-UI-2607](#q-ui-2607--a-list-offers-only-the-orders-its-server-takes-checked-by-the-types-of-the-api-description) types what a
+list sends. A column's `id` was any text: one that was no key of the list's sorts read as unknown and the list went back to its default
+order without a word.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A table's sortable columns have the type of its list's sort keys; one function makes the value of `sort`; the lint rule refuses the ways around both (chosen)** | A wrong column does not compile; no list to keep | Every list with an arrow names its type |
+| (b) A check at run time that throws | One place | Found only where somebody clicks |
+| (c) A test that opens every list | The real screen | It grows with every list |
+
+**Choice:** (a). No list was wrong when the types came. A list sorted in the browser (endpoints, members, versions) names its own keys.
+**Applied in the spec:** none; [web-ui.md](../developer/web-ui.md#the-data-table).

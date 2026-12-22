@@ -150,14 +150,6 @@ func identityErr(err error) error {
 	return err
 }
 
-// ascending refuses a descending sort of a list that has only one order.
-func ascending(lq ListQuery) error {
-	if lq.Desc {
-		return refusedParam(errs.InvalidValue("sort", errs.ReasonFixedValue, "has one order on this list; a descending sort is not supported"))
-	}
-	return nil
-}
-
 // afterName is the name the keyset query continues after, from a cursor of one
 // sort-key value.
 func afterName(lq ListQuery) (string, error) {

@@ -108,9 +108,10 @@ func findingFilters() []string {
 
 func findingListSpec() ListSpec {
 	return ListSpec{
-		Filters:     findingFilters(),
-		Sorts:       []string{"severity", "detectedAt", "package", "advisory", "status", "epss"},
-		DefaultSort: "-severity",
+		Filters: findingFilters(),
+		Sorts: []string{
+			"-severity", "severity", "-detectedAt", "detectedAt", "package", "-package", "advisory", "-advisory", "status", "-status", "-epss", "epss",
+		},
 	}
 }
 

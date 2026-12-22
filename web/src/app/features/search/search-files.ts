@@ -11,7 +11,7 @@ import { filesCommands } from '../../core/project-links';
 import { isSystemRepository } from '../../core/upstream-project';
 import { MalwareMark, malwareColumn, malwareShown } from '../../shared/malware/malware-mark';
 import { PagedResource, readAgainWhileFailed, valueOf } from '../../shared/paged-resource';
-import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { DataTable, SortableColumn, TableSort } from '../../shared/ui/data-table';
 import { FilterCategory, FilterPanel } from '../../shared/ui/filter-panel';
 import { ListChip, ListHead } from '../../shared/ui/list-head';
 import { NoValue } from '../../shared/ui/no-value';
@@ -330,7 +330,7 @@ export class SearchFiles {
    * A folder's columns (R-UI-010) with where each file is after its name (R-UI-098); the size stands under the name with its folder, so
    * that the hits stay a table at 1,024 px with the side bar pinned.
    */
-  protected readonly columns = computed<readonly TableColumn[]>(() => [
+  protected readonly columns = computed<readonly SortableColumn<'name' | 'modified'>[]>(() => [
     {
       id: 'name',
       label: $localize`:@@repo.content.col.name:Name`,
@@ -344,7 +344,7 @@ export class SearchFiles {
     { id: 'modified', label: $localize`:@@repo.content.col.modified:Last change`, sortable: true },
     { id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true },
   ]);
-  protected readonly tableSort = computed<TableSort | null>(() => {
+  protected readonly tableSort = computed<TableSort<'name' | 'modified'> | null>(() => {
     const s = this.fileSort();
     if (s === 'name') return { column: 'name', direction: 'asc' };
     if (s === 'modifiedAt') return { column: 'modified', direction: 'asc' };
@@ -452,7 +452,7 @@ export class SearchFiles {
   }
 
   /** A header chosen (Q-API-503): the name in its order, chosen again the ladder; the last change newest first, then oldest first. */
-  protected sortBy(s: TableSort): void {
+  protected sortBy(s: TableSort<'name' | 'modified'>): void {
     const now = this.fileSort();
     const sort = s.column === 'name' ? (now === 'name' ? null : 'name') : now === '-modifiedAt' ? 'modifiedAt' : '-modifiedAt';
     this.navigate({ sort });

@@ -9,12 +9,13 @@ import { MalwareSignaturesStore } from '../../core/malware-signatures';
 import { Router, RouterLink } from '@angular/router';
 import { NamespaceClaim, NamespaceRepository, PackageSort, PackageSummary, PackagesApi } from '../../api/packages-api';
 import { knownSort } from '../../api/query';
+import type { SortKey } from '../../api/types';
 import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { formatName, namespaceDescription, namespacePublishingIntro } from '../../core/format-names';
 import { sentenceParts } from '../../shared/sentence';
 import { ErrorNotice } from '../../shared/error-notice';
 import { PagedResource, failureOf, valueOf } from '../../shared/paged-resource';
-import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { DataTable, SortableColumn, TableSort, sortValue, tableSortOf } from '../../shared/ui/data-table';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
 import { Loading } from '../../shared/ui/loading';
 import { PageHeader } from '../../shared/ui/page-header';
@@ -34,7 +35,8 @@ import { OwnerRef, ownerChoice } from './owners-model';
 import { PublishersTable } from './publishers-table';
 
 /** The sorts of the page's column headers. */
-const NAMESPACE_SORTS: readonly PackageSort[] = ['name', '-name', 'updatedAt', '-updatedAt', 'grade', '-grade'];
+const NAMESPACE_SORTS = ['name', '-name', 'updatedAt', '-updatedAt', 'grade', '-grade'] as const satisfies readonly PackageSort[];
+type NamespaceSort = (typeof NAMESPACE_SORTS)[number];
 
 /**
  * The page of a name (R-UI-220, Q-UI-1290 to Q-UI-1294): a namespace (Ansible Galaxy), a scope (npm) or a path prefix (OCI), made from
@@ -63,11 +65,8 @@ export class NamespacePage {
   /** The query parameter `sort`: a column header's, the name by default (R-UI-003). */
   readonly sort = input<string | undefined>();
   /** The sort the server applies: the name, the update or the stored grade over the whole list (Q-UI-373). */
-  protected readonly apiSort = computed<PackageSort>(() => knownSort(this.sort(), NAMESPACE_SORTS) ?? 'name');
-  protected readonly tableSort = computed<TableSort>(() => {
-    const s = this.apiSort();
-    return { column: s.replace('-', ''), direction: s.startsWith('-') ? 'desc' : 'asc' };
-  });
+  protected readonly apiSort = computed<NamespaceSort>(() => knownSort(this.sort(), NAMESPACE_SORTS) ?? 'name');
+  protected readonly tableSort = computed(() => tableSortOf(this.apiSort()));
 
   protected readonly formatLabel = formatName(() => this.format());
   protected readonly scope = computed(() => this.project() ?? null);
@@ -101,7 +100,7 @@ export class NamespacePage {
   protected readonly malware = computed(() => malwareShown(this.malwareMarks, this.list.items()));
   /** The rows carry their newest version's grade (`include=vulnerabilities`): the column **Vulnerabilities** (R-UI-094). */
   protected readonly graded = computed(() => gradesShown(this.list.items()));
-  protected readonly columns = computed<readonly TableColumn[]>(() => [
+  protected readonly columns = computed<readonly SortableColumn<SortKey<NamespaceSort>>[]>(() => [
     { id: 'name', label: $localize`:@@pkg.col.package:Package`, width: '16rem', prefer: true, sortable: true },
     ...(this.project() ? [] : [{ id: 'project', label: $localize`:@@projects.col.project:Project`, width: '10rem' }]),
     // The version with its time under it, the page's sort by time (the owner's "Paketliste bei 1024 px: Option e").
@@ -147,8 +146,8 @@ export class NamespacePage {
   }
 
   /** A column header chosen: its sort goes into the address, so a reload and a link show the same order. */
-  protected sortBy(s: TableSort): void {
-    void this.router.navigate([], { queryParams: { sort: `${s.direction === 'desc' ? '-' : ''}${s.column}` }, queryParamsHandling: 'merge', replaceUrl: true });
+  protected sortBy(s: TableSort<SortKey<NamespaceSort>>): void {
+    void this.router.navigate([], { queryParams: { sort: sortValue(s) }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   protected placeOf(row: PackageSummary): { project: string; key: string } {

@@ -22,7 +22,7 @@ import (
 // The refused downloads of the gates (R-SIG-073) and the impact of a change of anchors, blocks or the switch (R-SIG-071).
 
 func signatureRefusalsSpec() ListSpec {
-	return ListSpec{Filters: []string{"repository", "reason"}, Sorts: []string{"lastAt"}, DefaultSort: "-lastAt"}
+	return ListSpec{Filters: []string{"repository", "reason"}}
 }
 
 // gateReasons are the reasons of a refusal (R-SIG-068), the filter's values.

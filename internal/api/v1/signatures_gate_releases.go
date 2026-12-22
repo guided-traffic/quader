@@ -34,8 +34,7 @@ type SignatureReleaseLister interface {
 
 func signatureReleasesSpec() ListSpec {
 	return ListSpec{
-		Filters: []string{"repository", "signerKind", "signer", "signerIssuer", "anchor"}, Sorts: []string{"releasedAt"},
-		DefaultSort: "-releasedAt",
+		Filters: []string{"repository", "signerKind", "signer", "signerIssuer", "anchor"},
 	}
 }
 

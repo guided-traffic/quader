@@ -2,12 +2,13 @@ import { Component, DestroyRef, OnInit, computed, inject, input, signal } from '
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { Group, GroupFilters, IdentityApi } from '../../api/identity-api';
+import { Group, GroupFilters, GroupSort, IdentityApi } from '../../api/identity-api';
+import type { SortKey } from '../../api/types';
 import { SessionStore } from '../../core/session-store';
 import { SelectField, SelectOption } from '../../shared/access/fields';
 import { Needs } from '../../shared/access/needs';
 import { PagedResource } from '../../shared/paged-resource';
-import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { DataTable, SortableColumn, TableSort, sortValue } from '../../shared/ui/data-table';
 import { RowDescription } from '../../shared/ui/row-description';
 import { FilterPanel } from '../../shared/ui/filter-panel';
 import { ListChip, ListHead } from '../../shared/ui/list-head';
@@ -114,9 +115,9 @@ export class GroupList implements OnInit {
     const origin = this.applied().origin;
     return origin ? [{ key: 'origin', label: $localize`:@@groups.origin:Origin`, value: groupOriginLabel(origin) }] : [];
   });
-  protected readonly sort = signal<TableSort>({ column: 'name', direction: 'asc' });
+  protected readonly sort = signal<TableSort<SortKey<GroupSort>>>({ column: 'name', direction: 'asc' });
   protected readonly caption = $localize`:@@groups.caption:Groups`;
-  protected readonly columns: readonly TableColumn[] = [
+  protected readonly columns: readonly SortableColumn<SortKey<GroupSort>>[] = [
     { id: 'name', label: $localize`:@@groups.col.name:Name`, sortable: true },
     { id: 'description', label: $localize`:@@groups.col.description:Description` },
     {
@@ -157,11 +158,10 @@ export class GroupList implements OnInit {
       origin: (this.originField() || undefined) as GroupFilters['origin'],
     };
     this.applied.set(filters);
-    const sort = this.sort();
-    await this.list.start(this.api.groups({ ...filters, sort: sort.direction === 'desc' ? '-name' : 'name' }));
+    await this.list.start(this.api.groups({ ...filters, sort: sortValue(this.sort()) }));
   }
 
-  protected sortBy(sort: TableSort): void {
+  protected sortBy(sort: TableSort<SortKey<GroupSort>>): void {
     this.sort.set(sort);
     void this.apply();
   }

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -32,11 +33,13 @@ type ListSpec struct {
 	// repeatable), "q", "namePrefix", "createdFrom", "createdTo". A parameter
 	// not listed answers 400 malformed_request naming it.
 	Filters []string
-	// Sorts are the sortable fields. The first is the default unless
-	// DefaultSort names another. Every order ends with the item's unique
-	// identifier as the tie-breaker, which the store appends (R-API-010).
+	// Sorts are the values of sort the list takes, "field" and "-field" each on
+	// its own, as the enum of the API description lists them (Q-ARCH-1549). The
+	// first is the default unless DefaultSort names another. Every order ends
+	// with the item's unique identifier as the tie-breaker, which the store
+	// appends (R-API-010). A list without one refuses the parameter.
 	Sorts []string
-	// DefaultSort is "field" or "-field"; empty means Sorts[0] ascending.
+	// DefaultSort is one of Sorts; empty means Sorts[0].
 	DefaultSort string
 	// Total allows includeTotal=true (only for lists whose content does not
 	// depend on the caller's permissions).
@@ -77,7 +80,7 @@ func (q ListQuery) First(name string) string {
 
 // ParseList reads limit, cursor, the declared filters, sort and includeTotal.
 // An unknown parameter and a value of another type answer 400
-// malformed_request ([UnreadParam]), an unknown sort field and a limit below 1
+// malformed_request ([UnreadParam]), a sort the list does not take and a limit below 1
 // 422 validation_failed ([RefusedParam]), and a cursor that does not decode or
 // was issued for other filters or another sort 400 invalid_cursor. A limit
 // above api.page_size_max is clamped to it (Q-API-16).
@@ -172,10 +175,8 @@ func (q *ListQuery) parseSort(raw string, spec ListSpec) error {
 		s = spec.Sorts[0]
 	}
 	q.Sort, q.Desc = strings.TrimPrefix(s, "-"), strings.HasPrefix(s, "-")
-	for _, f := range spec.Sorts {
-		if f == q.Sort {
-			return nil
-		}
+	if slices.Contains(spec.Sorts, s) {
+		return nil
 	}
 	return RefusedParam(errs.NotOneOf("sort", spec.Sorts...))
 }

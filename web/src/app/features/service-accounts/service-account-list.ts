@@ -3,7 +3,8 @@ import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle, QuaderDialog } from '
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { newIdempotencyKey } from '../../api/client';
-import { IdentityApi, RepositoryAction, ServiceAccount } from '../../api/identity-api';
+import { IdentityApi, RepositoryAction, ServiceAccount, ServiceAccountSort } from '../../api/identity-api';
+import type { SortKey } from '../../api/types';
 import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
@@ -13,7 +14,7 @@ import { SettlesOnEdit } from '../../shared/field-edit';
 import { Needs } from '../../shared/access/needs';
 import { PagedResource, asApiError } from '../../shared/paged-resource';
 import { ErrorNotice } from '../../shared/error-notice';
-import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { DataTable, SortableColumn, TableSort, sortValue } from '../../shared/ui/data-table';
 import { RowDescription } from '../../shared/ui/row-description';
 import { ListHead } from '../../shared/ui/list-head';
 import { NoValue } from '../../shared/ui/no-value';
@@ -234,13 +235,13 @@ export class ServiceAccountList {
 
   protected readonly list = new PagedResource<ServiceAccount>((a) => a.id);
   protected readonly q = signal('');
-  protected readonly sort = signal<TableSort>({ column: 'name', direction: 'asc' });
+  protected readonly sort = signal<TableSort<SortKey<ServiceAccountSort>>>({ column: 'name', direction: 'asc' });
   protected readonly caption = $localize`:@@sas.caption:Service accounts`;
   protected readonly searchLabel = $localize`:@@sas.search:Filter service accounts`;
   /** An empty list says there is no service account yet; a search that finds none says so (Q-UI-565). */
   protected readonly noAccount = $localize`:@@sas.empty-none:There is no service account yet.`;
   protected readonly noMatch = $localize`:@@sas.empty:No service account matches.`;
-  protected readonly columns: readonly TableColumn[] = [
+  protected readonly columns: readonly SortableColumn<SortKey<ServiceAccountSort>>[] = [
     { id: 'name', label: $localize`:@@sas.col.name:Name`, sortable: true },
     { id: 'description', label: $localize`:@@sas.col.description:Description` },
     { id: 'level', label: $localize`:@@sas.col.level:Level` },
@@ -284,11 +285,10 @@ export class ServiceAccountList {
 
   protected async apply(): Promise<void> {
     const q = this.q().trim() || undefined;
-    const sort = this.sort();
-    await this.list.start(this.api.serviceAccounts({ q, sort: sort.direction === 'desc' ? '-name' : 'name' }));
+    await this.list.start(this.api.serviceAccounts({ q, sort: sortValue(this.sort()) }));
   }
 
-  protected sortBy(sort: TableSort): void {
+  protected sortBy(sort: TableSort<SortKey<ServiceAccountSort>>): void {
     this.sort.set(sort);
     void this.apply();
   }

@@ -1,12 +1,13 @@
 import { NoValue } from '../../shared/ui/no-value';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { PermissionPolicy, PolicyApi, PolicyFilters } from '../../api/authz-api';
+import { PermissionPolicy, PolicyApi, PolicyFilters, PolicySort } from '../../api/authz-api';
+import type { SortKey } from '../../api/types';
 import { SessionStore } from '../../core/session-store';
 import { TextField } from '../../shared/access/fields';
 import { Needs } from '../../shared/access/needs';
 import { PagedResource } from '../../shared/paged-resource';
-import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { DataTable, SortableColumn, TableSort, sortValue } from '../../shared/ui/data-table';
 import { IdList } from '../../shared/ui/id-list';
 import { aroundValue } from '../../shared/value-list';
 import { RowDescription } from '../../shared/ui/row-description';
@@ -88,9 +89,9 @@ export class PolicyList {
     if (f.project && !this.inProject()) out.push({ key: 'project', label: $localize`:@@policies.project:Project`, value: f.project });
     return out;
   });
-  protected readonly sort = signal<TableSort>({ column: 'name', direction: 'asc' });
+  protected readonly sort = signal<TableSort<SortKey<PolicySort>>>({ column: 'name', direction: 'asc' });
   protected readonly caption = $localize`:@@policies.caption:Permission policies`;
-  protected readonly columns: readonly TableColumn[] = [
+  protected readonly columns: readonly SortableColumn<SortKey<PolicySort>>[] = [
     { id: 'name', label: $localize`:@@policies.col.name:Name`, sortable: true },
     // A project's name keeps its words (R-UI-171): the cell's mark and name give the table no least width of their own, so the column
     // declares one, as every list with a column of projects does.
@@ -135,11 +136,10 @@ export class PolicyList {
       // the principal or one of its groups, as the filter says.
     };
     this.applied.set(filters);
-    const sort = this.sort();
-    await this.list.start(this.api.list({ ...filters, sort: sort.direction === 'desc' ? '-name' : 'name' }));
+    await this.list.start(this.api.list({ ...filters, sort: sortValue(this.sort()) }));
   }
 
-  protected sortBy(sort: TableSort): void {
+  protected sortBy(sort: TableSort<SortKey<PolicySort>>): void {
     this.sort.set(sort);
     void this.apply();
   }

@@ -38,10 +38,7 @@ func (s *Server) ListRepositoryServiceAccounts(w http.ResponseWriter, r *http.Re
 	if !s.identityReady(w, r) {
 		return
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"q"}, Sorts: []string{"name"}, DefaultSort: "name"}, s.o.API.Config)
-	if err == nil {
-		err = ascending(lq)
-	}
+	lq, err := ParseList(r, ListSpec{Filters: []string{"q"}, Sorts: []string{"name"}}, s.o.API.Config)
 	var after string
 	if err == nil {
 		after, err = afterName(lq)

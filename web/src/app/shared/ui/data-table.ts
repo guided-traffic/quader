@@ -3,14 +3,15 @@ import { relativeTimeWords } from '../../features/packages/format-time';
 import { isStamp, stampWords, timeFormat } from '../time-format';
 import { Help } from './help';
 import { ApiError } from '../../api/problem';
+import type { SortKey } from '../../api/types';
 import { ErrorNotice } from '../error-notice';
 import { EmptyState } from './empty-state';
 import { Loading } from './loading';
 import { Busy } from './busy';
 import { LineScope, TableExtents, TableGroups, groupWidths } from './table-group';
 
-/** One column of a `<quader-data-table>`. The label is the translated header text. */
-export interface TableColumn {
+/** What a column says of itself, whether its header sorts or not. The label is the translated header text. */
+interface ColumnFacts {
   readonly id: string;
   readonly label: string;
   /**
@@ -18,8 +19,6 @@ export interface TableColumn {
    * stack as cards, with the label in the row above them, once for every card (Q-UI-2560).
    */
   readonly help?: string;
-  /** Only where the API (or a complete client-side list) can really sort by this column. */
-  readonly sortable?: boolean;
   /** Right-aligned figures. */
   readonly numeric?: boolean;
   /**
@@ -66,13 +65,24 @@ export interface TableColumn {
   readonly pair?: 'split' | 'joined';
 }
 
+/** One column of a `<quader-data-table>` whose header sorts nothing. */
+export interface TableColumn extends ColumnFacts {
+  readonly sortable?: false;
+}
+
+/**
+ * A column of a list that sorts by the keys `K`: those its API names (`SortKey` of the list's sort), or those of a complete list sorted in
+ * the browser. A sortable column whose id is no key of the list does not compile (Q-UI-2611).
+ */
+export type SortableColumn<K extends string> = TableColumn | (ColumnFacts & { readonly id: K; readonly sortable: boolean });
+
 /** The table has a pair of columns (`TableColumn.pair`): both of its forms are among the columns. */
-export function hasPair(columns: readonly TableColumn[]): boolean {
+export function hasPair(columns: readonly SortableColumn<string>[]): boolean {
   return columns.some((c) => c.pair === 'split') && columns.some((c) => c.pair === 'joined');
 }
 
 /** How many columns a table shows in a form of its pair (Q-UI-1708): those of the other form are hidden. */
-export function shownColumns(columns: readonly TableColumn[], joined: boolean): number {
+export function shownColumns(columns: readonly SortableColumn<string>[], joined: boolean): number {
   if (!hasPair(columns)) return columns.length;
   return columns.filter((c) => c.pair !== (joined ? 'split' : 'joined')).length;
 }
@@ -82,7 +92,7 @@ export function shownColumns(columns: readonly TableColumn[], joined: boolean): 
  * at its least (`need`, its least width, `least` and `widest`, each column's width at the table's least and at its widest), joined where it
  * does not. A split value that wraps reads worse than the joined column, whose two lines each keep their line.
  */
-export function splitNeed(columns: readonly TableColumn[], need: number, least: readonly number[], widest: readonly number[]): number {
+export function splitNeed(columns: readonly SortableColumn<string>[], need: number, least: readonly number[], widest: readonly number[]): number {
   return columns.reduce((sum, c, i) => (c.pair === 'split' ? sum + Math.max(0, (widest[i] ?? 0) - (least[i] ?? 0)) : sum), need);
 }
 
@@ -166,10 +176,24 @@ function cellRole(cell: HTMLTableCellElement): 'rowheader' | 'columnheader' | 'c
   return cell.getAttribute('scope') === 'col' ? 'columnheader' : 'rowheader';
 }
 
-/** The active sort: one column and a direction. */
-export interface TableSort {
-  readonly column: string;
+/** The active sort: one column, a key the list sorts by, and a direction. */
+export interface TableSort<K extends string> {
+  readonly column: K;
   readonly direction: SortDirection;
+}
+
+/**
+ * A table's sort as the value of `sort` the API takes: the one way from a header to a request, so that a key or a direction the list does
+ * not take fails the type check (sort-rule.mjs, Q-UI-2611).
+ */
+export function sortValue<K extends string>(sort: TableSort<K>): K | `-${K}` {
+  return sort.direction === 'desc' ? `-${sort.column}` : sort.column;
+}
+
+/** The table's sort of a value of `sort`, the way back. */
+export function tableSortOf<S extends string>(sort: S): TableSort<SortKey<S>> {
+  const desc = sort.startsWith('-');
+  return { column: (desc ? sort.slice(1) : sort) as SortKey<S>, direction: desc ? 'desc' : 'asc' };
 }
 
 let nextTableId = 1;
@@ -315,11 +339,11 @@ const REMEASURE = 'quader-remeasure';
     '[attr.data-table-group]': 'group()',
   },
 })
-export class DataTable {
+export class DataTable<K extends string = string> {
   /** Accessible name of the table (rendered as a visually hidden caption). */
   readonly caption = input.required<string>();
-  readonly columns = input.required<readonly TableColumn[]>();
-  readonly sort = input<TableSort | null>(null);
+  readonly columns = input.required<readonly SortableColumn<K>[]>();
+  readonly sort = input<TableSort<K> | null>(null);
 
   /** True once the first answer has arrived. */
   readonly loaded = input(true);
@@ -339,7 +363,7 @@ export class DataTable {
   readonly emptyText = input($localize`:@@table.empty:Nothing to show.`);
   readonly hasMore = input(false);
 
-  readonly sortChange = output<TableSort>();
+  readonly sortChange = output<TableSort<K>>();
   readonly more = output<void>();
   readonly retry = output<void>();
 
@@ -382,13 +406,13 @@ export class DataTable {
    * size, not only as its least, Q-UI-330). The preferring column's size is measured (`measure`, Q-UI-1660): it takes what the others
    * leave at their natural widths, so a short value of theirs stands on one line wherever the list has the room for it.
    */
-  protected kept(c: TableColumn): string | null {
+  protected kept(c: SortableColumn<string>): string | null {
     if (c.prefer || !this.columns().some((x) => x.prefer)) return null;
     return c.width ?? null;
   }
 
   /** The header wraps (Q-UI-1666): sortable or declared so, and not hidden. */
-  protected wraps(c: TableColumn): boolean {
+  protected wraps(c: SortableColumn<string>): boolean {
     return (!!c.wrap || !!c.sortable) && !c.hideLabel;
   }
 
@@ -815,7 +839,7 @@ export class DataTable {
   }
 
   /** The size the template binds to the header cell of column `i` (`kept`), as a style value. */
-  private keptAt(columns: readonly TableColumn[], i: number): string {
+  private keptAt(columns: readonly SortableColumn<string>[], i: number): string {
     const c = columns[i];
     return (c && this.kept(c)) ?? '';
   }
@@ -859,26 +883,26 @@ export class DataTable {
 
   protected readonly sortedId = computed(() => this.sort()?.column ?? null);
 
-  protected isSorted(c: TableColumn): boolean {
+  protected isSorted(c: SortableColumn<string>): boolean {
     return this.sortedId() === c.id;
   }
 
-  protected ariaSort(c: TableColumn): 'ascending' | 'descending' | 'none' | null {
+  protected ariaSort(c: SortableColumn<string>): 'ascending' | 'descending' | 'none' | null {
     if (!c.sortable) return null;
     const s = this.sort();
     if (s?.column !== c.id) return 'none';
     return s.direction === 'asc' ? 'ascending' : 'descending';
   }
 
-  protected arrow(c: TableColumn): string {
+  protected arrow(c: SortableColumn<string>): string {
     const s = this.sort();
     if (s?.column !== c.id) return 'unfold_more';
     return s.direction === 'asc' ? 'arrow_upward' : 'arrow_downward';
   }
 
-  protected toggle(c: TableColumn): void {
+  protected toggle(c: SortableColumn<string>): void {
     const s = this.sort();
     const direction: SortDirection = s?.column === c.id && s.direction === 'asc' ? 'desc' : 'asc';
-    this.sortChange.emit({ column: c.id, direction });
+    this.sortChange.emit({ column: c.id as K, direction });
   }
 }

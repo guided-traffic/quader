@@ -125,7 +125,7 @@ func (a *widgetAPI) read(ctx context.Context, name string) (w Widget, found bool
 // query per page, the cursor carries the sort key of the last item.
 func (a *widgetAPI) list(w http.ResponseWriter, r *http.Request) {
 	lq, err := v1.ParseList(r, v1.ListSpec{
-		Filters: []string{"color", "namePrefix"}, Sorts: []string{"name", "createdAt"}, DefaultSort: "name",
+		Filters: []string{"color", "namePrefix"}, Sorts: []string{"name", "-name", "createdAt", "-createdAt"},
 	}, a.cfg)
 	if err != nil {
 		httpserver.Problem(w, r, err)

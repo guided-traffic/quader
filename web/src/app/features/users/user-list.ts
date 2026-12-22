@@ -2,13 +2,14 @@ import { Component, DestroyRef, OnInit, computed, inject, input, signal } from '
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { IdentityApi, User, UserFilters } from '../../api/identity-api';
+import { IdentityApi, User, UserFilters, UserSort } from '../../api/identity-api';
+import type { SortKey } from '../../api/types';
 import { SessionStore } from '../../core/session-store';
 import { SelectField, SelectOption } from '../../shared/access/fields';
 import { Needs } from '../../shared/access/needs';
 import { shownUserName } from '../../shared/access/local-administrator';
 import { PagedResource } from '../../shared/paged-resource';
-import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { DataTable, SortableColumn, TableSort, sortValue } from '../../shared/ui/data-table';
 import { FilterPanel } from '../../shared/ui/filter-panel';
 import { ListChip, ListHead } from '../../shared/ui/list-head';
 import { NoValue } from '../../shared/ui/no-value';
@@ -104,10 +105,10 @@ export class UserList implements OnInit {
     }
     return out;
   });
-  protected readonly sort = signal<TableSort>({ column: 'name', direction: 'asc' });
+  protected readonly sort = signal<TableSort<SortKey<UserSort>>>({ column: 'name', direction: 'asc' });
 
   protected readonly caption = $localize`:@@users.caption:Users`;
-  protected readonly columns: readonly TableColumn[] = [
+  protected readonly columns: readonly SortableColumn<SortKey<UserSort>>[] = [
     { id: 'name', label: $localize`:@@users.col.user:User`, sortable: true },
     { id: 'email', label: $localize`:@@users.col.email:Email` },
     {
@@ -172,13 +173,10 @@ export class UserList implements OnInit {
       external: this.external() === '' ? undefined : this.external() === 'true',
     };
     this.applied.set(filters);
-    const sort = this.sort();
-    await this.list.start(
-      this.api.users({ ...filters, sort: sort.direction === 'desc' ? '-name' : 'name' }),
-    );
+    await this.list.start(this.api.users({ ...filters, sort: sortValue(this.sort()) }));
   }
 
-  protected sortBy(sort: TableSort): void {
+  protected sortBy(sort: TableSort<SortKey<UserSort>>): void {
     this.sort.set(sort);
     void this.apply();
   }

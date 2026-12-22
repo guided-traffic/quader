@@ -48,8 +48,7 @@ func searchItemsSpec() ListSpec {
 			"name", "checksum", "pathGlob", "property", "repository", "project", "format", "class", "createdFrom", "createdTo", "modifiedFrom",
 			"modifiedTo", "lastDownloadedFrom", "lastDownloadedTo", "notDownloadedSince",
 		},
-		Sorts:       []string{"relevance", "name", "modifiedAt"},
-		DefaultSort: "relevance",
+		Sorts: []string{"relevance", "name", "modifiedAt", "-modifiedAt"},
 	}
 }
 
@@ -68,12 +67,10 @@ type fileSearch struct {
 // asked.
 func parseFileSearch(lq ListQuery) (fileSearch, error) {
 	fs := fileSearch{sq: items.SearchQuery{Limit: lq.Limit, After: lq.After}, project: lq.First("project")}
-	switch {
-	case lq.Sort == "modifiedAt":
+	switch lq.Sort {
+	case "modifiedAt":
 		fs.sq.Sort, fs.sq.Desc = items.SortModified, lq.Desc
-	case lq.Desc:
-		return fs, refusedParam(errs.NotOneOf("sort", "relevance", "name", "modifiedAt", "-modifiedAt"))
-	case lq.Sort == "name":
+	case "name":
 		fs.sq.Sort = items.SortName
 	}
 	if raw, ok := lq.Filter["name"]; ok {

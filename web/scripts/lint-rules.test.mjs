@@ -620,8 +620,23 @@ test('R-UI-024 a sort of an API module that is not the API description\'s fails 
   for (const line of bad) assert.deepEqual(looseSorts(line, true), [{ line: 1, text: line.trim() }]);
   assert.deepEqual(looseSorts(bad.join('\n'), false), []);
   assert.equal(looseSorts('const s = this.sort() as PackageSort;', false).length, 1);
-  const good = ["  readonly sort?: SortOf<'/api/v1/users'>;", "export type S = 1;\nexport type UsageSort = SortOf<'/a'> & SortOf<'/b'>;", '  readonly sort?: PackageSort;', 'const t = x as TableSort;'];
+  const good = ["  readonly sort?: SortOf<'/api/v1/users'>;", "export type S = 1;\nexport type UsageSort = SortOf<'/a'> & SortOf<'/b'>;", '  readonly sort?: PackageSort;'];
   for (const text of good) assert.deepEqual(looseSorts(text, true), []);
+});
+
+test('R-UI-024 a table whose columns or sort are of any text, an asserted key and a sort put together by hand fail the rule; the table itself may', () => {
+  const bad = [
+    '  protected readonly columns: readonly SortableColumn<string>[] = [',
+    '  protected readonly sort = signal<TableSort<string>>(first);',
+    '    const key = sort.column as SortKey<UserSort>;',
+    "    this.api.users({ sort: sort.direction === 'desc' ? '-name' : 'name' });",
+    "    this.navigate({ sort: `${s.direction === 'desc' ? '-' : ''}${s.column}` });",
+    '    const t = x as TableSort<UserSort>;',
+  ];
+  for (const line of bad) assert.deepEqual(looseSorts(line, false), [{ line: 1, text: line.trim() }], line);
+  assert.deepEqual(looseSorts(bad.slice(0, 5).join('\n'), false, true), []);
+  const good = ['  readonly columns: readonly SortableColumn<SortKey<UserSort>>[] = [', '    this.api.users({ sort: sortValue(this.sort()) });', "{ column: 'name', direction: 'desc' }"];
+  for (const text of good) assert.deepEqual(looseSorts(text, false), [], text);
 });
 
 test('R-UI-173 a tab strip without quaderTabStrip or without the import of TabStrip fails the check; a marked, imported one passes', () => {

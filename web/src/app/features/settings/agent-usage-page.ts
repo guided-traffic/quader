@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { AgentSettingsApi, AgentUsageList, AgentUsagePeriod, AgentUsageQuery, AgentUsageRow, AgentUsageSort } from '../../api/agent-settings-api';
 import { ApiError } from '../../api/problem';
-import { knownSort } from '../../api/query';
+import type { SortKey } from '../../api/types';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { TextField } from '../../shared/access/fields';
 import { formatCount } from '../../shared/format-count';
 import { asApiError } from '../../shared/paged-resource';
-import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { DataTable, SortableColumn, TableSort, sortValue } from '../../shared/ui/data-table';
 import { PageHeader } from '../../shared/ui/page-header';
 import { TimeAgo } from '../../shared/ui/time-ago';
 
@@ -15,10 +15,6 @@ type PeriodChoice = AgentUsagePeriod | 'range';
 
 const PERIODS: readonly PeriodChoice[] = ['today', '7d', '30d', '90d', 'range'];
 
-/** The sorts of the columns' headers, both directions of each. */
-const SORTS: readonly AgentUsageSort[] = [
-  'name', '-name', 'turns', '-turns', 'promptTokens', '-promptTokens', 'completionTokens', '-completionTokens', 'toolCalls', '-toolCalls', 'lastUsedAt', '-lastUsedAt',
-];
 
 /** A UTC day, YYYY-MM-DD. */
 function utcDay(t: Date): string {
@@ -158,7 +154,7 @@ export class AgentUsagePage {
   protected readonly fromLabel = $localize`:@@agent.usage.from:From`;
   protected readonly toLabel = $localize`:@@agent.usage.to:To`;
   protected readonly periods = PERIODS;
-  protected readonly columns: readonly TableColumn[] = [
+  protected readonly columns: readonly SortableColumn<SortKey<AgentUsageSort>>[] = [
     { id: 'name', label: $localize`:@@agent.usage.col.user:User`, sortable: true, prefer: true },
     { id: 'turns', label: $localize`:@@agent.usage.col.turns:Questions`, sortable: true, numeric: true },
     {
@@ -194,7 +190,7 @@ export class AgentUsagePage {
       ? $localize`:@@agent.usage.range.problem:Choose two days, the second not before the first.`
       : null;
   });
-  protected readonly sort = signal<TableSort>({ column: 'promptTokens', direction: 'desc' });
+  protected readonly sort = signal<TableSort<SortKey<AgentUsageSort>>>({ column: 'promptTokens', direction: 'desc' });
 
   protected readonly list = signal<AgentUsageList | null>(null);
   protected readonly rows = signal<readonly AgentUsageRow[]>([]);
@@ -205,8 +201,7 @@ export class AgentUsagePage {
   private asked = 0;
 
   private readonly query = computed<AgentUsageQuery | null>(() => {
-    const s = this.sort();
-    const sort = knownSort((s.direction === 'desc' ? '-' : '') + s.column, SORTS);
+    const sort = sortValue(this.sort());
     const p = this.period();
     if (p !== 'range') return { period: p, sort };
     const r = this.range();
@@ -253,7 +248,7 @@ export class AgentUsagePage {
     void this.reload();
   }
 
-  protected sortBy(s: TableSort): void {
+  protected sortBy(s: TableSort<SortKey<AgentUsageSort>>): void {
     this.sort.set(s);
     void this.reload();
   }

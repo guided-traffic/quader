@@ -27,6 +27,9 @@ export type SortOf<P extends keyof paths> = paths[P] extends { get: { parameters
   ? NonNullable<S>
   : never;
 
+/** The keys of a list's sort values, without their direction. */
+export type SortKey<S extends string> = S extends `-${infer K}` ? K : S;
+
 /** A JSON answer with the metadata the UI needs next to the body. */
 export interface ApiResponse<T> {
   readonly body: T;

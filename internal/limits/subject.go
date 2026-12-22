@@ -28,13 +28,18 @@ func (k SubjectKind) APIName() string {
 	return string(k)
 }
 
+// SubjectKinds are the subject kinds, in the order the usage overview offers them: what a request may name (ParseSubjectKind) and what
+// the overview shows where it names none.
+func SubjectKinds() []SubjectKind {
+	return []SubjectKind{KindUser, KindTechnicalToken, KindCI, KindCertificate, KindAnonymous, KindSystem}
+}
+
 // ParseSubjectKind reads a kind in the API's or the store's spelling.
 func ParseSubjectKind(s string) (SubjectKind, bool) {
-	switch s {
-	case "user", "ci", "certificate", "anonymous", "system":
-		return SubjectKind(s), true
-	case "technicalToken", "technical_token":
-		return KindTechnicalToken, true
+	for _, k := range SubjectKinds() {
+		if s == k.APIName() || s == string(k) {
+			return k, true
+		}
 	}
 	return "", false
 }

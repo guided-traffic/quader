@@ -1,13 +1,13 @@
 import { Component, computed, effect, inject, input, resource, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { PACKAGE_SORTS, PackageReads } from '../../app/api/package-reads';
-import { PackageSort, PackageSummary } from '../../app/api/packages-api';
+import { PACKAGE_SORTS, PackageReads, PackageSortKey } from '../../app/api/package-reads';
+import { PackageSummary } from '../../app/api/packages-api';
 import { knownSort } from '../../app/api/query';
 import { FormatCatalog } from '../../app/core/format-names';
 import { LIVE_IDLE_MS, live } from '../../app/core/live-refresh';
 import { ErrorNotice } from '../../app/shared/error-notice';
 import { PagedResource, failureOf, valueOf } from '../../app/shared/paged-resource';
-import { TableSort } from '../../app/shared/ui/data-table';
+import { TableSort, sortValue, tableSortOf } from '../../app/shared/ui/data-table';
 import { ListHead } from '../../app/shared/ui/list-head';
 import { PackageTable } from '../../app/views/packages/package-table';
 import { BastionData } from '../data/http';
@@ -122,10 +122,10 @@ export class PackageListPage {
   });
 
   /** The sort: the column's when one was chosen, else the best match first while a text is searched, else the name. */
-  private readonly apiSort = computed<PackageSort>(() => knownSort(this.sort(), PACKAGE_SORTS) ?? (this.text() ? 'relevance' : 'name'));
-  protected readonly tableSort = computed<TableSort | null>(() => {
+  private readonly apiSort = computed<(typeof PACKAGE_SORTS)[number] | 'relevance'>(() => knownSort(this.sort(), PACKAGE_SORTS) ?? (this.text() ? 'relevance' : 'name'));
+  protected readonly tableSort = computed<TableSort<PackageSortKey> | null>(() => {
     const s = this.apiSort();
-    return s === 'relevance' ? null : { column: s.replace('-', ''), direction: s.startsWith('-') ? 'desc' : 'asc' };
+    return s === 'relevance' ? null : tableSortOf(s);
   });
 
   protected readonly formatLabelOf = (format: string): string =>
@@ -151,8 +151,8 @@ export class PackageListPage {
     void this.router.navigate([], { queryParams: params, queryParamsHandling: 'merge' });
   }
 
-  protected sortBy(s: TableSort): void {
-    this.navigate({ sort: `${s.direction === 'desc' ? '-' : ''}${s.column}` });
+  protected sortBy(s: TableSort<PackageSortKey>): void {
+    this.navigate({ sort: sortValue(s) });
   }
 
   protected retry(): void {

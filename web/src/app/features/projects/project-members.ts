@@ -7,7 +7,7 @@ import { SessionStore } from '../../core/session-store';
 import { Notifier } from '../../core/notifier';
 import { SelectOption } from '../../shared/access/fields';
 import { QuaderAvatar } from '../../shared/ui/avatar';
-import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
+import { DataTable, SortableColumn, TableSort } from '../../shared/ui/data-table';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { ListHead } from '../../shared/ui/list-head';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -164,9 +164,9 @@ export class ProjectMembers {
   /** A change the server refused: shown above the list, which stays. */
   protected readonly writeError = signal<ApiError | null>(null);
   protected readonly filter = signal('');
-  protected readonly sort = signal<TableSort>({ column: 'account', direction: 'asc' });
+  protected readonly sort = signal<TableSort<'account' | 'role'>>({ column: 'account', direction: 'asc' });
   protected readonly searchLabel = $localize`:@@project-members.filter:Filter members`;
-  protected readonly columns: readonly TableColumn[] = [
+  protected readonly columns: readonly SortableColumn<'account' | 'role'>[] = [
     { id: 'account', label: $localize`:@@project-members.col.account:Account`, sortable: true, width: '16rem' },
     { id: 'source', label: $localize`:@@project-members.col.source:Source` },
     { id: 'role', label: $localize`:@@project-members.col.role:Role`, sortable: true },

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -720,13 +721,13 @@ func parseUsageQuery(r *http.Request) (usageQuery, error) {
 		for _, one := range strings.Split(k, ",") {
 			sk, ok := limits.ParseSubjectKind(one)
 			if !ok {
-				return uq, refusedParam(errs.NotOneOf("kind", limits.KindUser, limits.KindTechnicalToken, limits.KindCI, limits.KindAnonymous, limits.KindSystem))
+				return uq, refusedParam(errs.NotOneOf("kind", usageKindNames()...))
 			}
 			uq.kinds = append(uq.kinds, sk)
 		}
 	}
 	if len(uq.kinds) == 0 {
-		uq.kinds = []limits.SubjectKind{limits.KindUser, limits.KindTechnicalToken, limits.KindCI, limits.KindAnonymous, limits.KindSystem}
+		uq.kinds = limits.SubjectKinds()
 	}
 	uq.state, uq.q = v.Get("state"), textfold.Fold(v.Get("q"))
 	switch st := uq.state; st {
@@ -735,19 +736,16 @@ func parseUsageQuery(r *http.Request) (usageQuery, error) {
 		return uq, refusedParam(errs.NotOneOf("state", "close", "limitReached", "wouldBeLimited", "blocked"))
 	}
 	if s := v.Get("sort"); s != "" {
-		switch s {
-		case "requests", "cachedBytes", "uncachedBytes", "upstreamRequests", "refused", "utilisation", "name":
-			uq.sort = s
-		default:
-			return uq, refusedParam(errs.NotOneOf("sort", "requests", "cachedBytes", "uncachedBytes", "upstreamRequests", "refused", "utilisation", "name"))
+		if !slices.Contains(usageSorts(), s) {
+			return uq, refusedParam(errs.NotOneOf("sort", usageSorts()...))
 		}
+		uq.sort = s
 	}
-	switch o := v.Get("order"); o {
-	case "", "desc":
-	case "asc":
-		uq.asc = true
-	default:
-		return uq, refusedParam(errs.NotOneOf("order", "asc", "desc"))
+	if o := v.Get("order"); o != "" {
+		if !slices.Contains(usageOrders(), o) {
+			return uq, refusedParam(errs.NotOneOf("order", usageOrders()...))
+		}
+		uq.asc = o == "asc"
 	}
 	if s := v.Get("limit"); s != "" {
 		n, err := strconv.Atoi(s)
@@ -777,6 +775,23 @@ type usageRow struct {
 	text  string // what the search q= matches: every name of the subject, lower case
 	state string
 	u     usage.SubjectUsage
+}
+
+// usageSorts are the values of sort= of the usage lists and their exports, as the enum of the API description lists them (Q-ARCH-1549).
+func usageSorts() []string {
+	return []string{"requests", "cachedBytes", "uncachedBytes", "upstreamRequests", "refused", "utilisation", "name"}
+}
+
+// usageOrders are the values of order=.
+func usageOrders() []string { return []string{"asc", "desc"} }
+
+// usageKindNames are the values of kind=.
+func usageKindNames() []string {
+	var out []string
+	for _, k := range limits.SubjectKinds() {
+		out = append(out, k.APIName())
+	}
+	return out
 }
 
 // subjectNames are the name a row exports, the name the list sorts by and the text its search matches (R-LIM-034: "a search on the

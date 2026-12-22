@@ -19,7 +19,7 @@ func (s *Server) ListBastionProjects(w http.ResponseWriter, r *http.Request, nam
 	if !s.bastionsReady(w, r) {
 		return
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"q"}, Sorts: []string{"project"}}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"q"}}, s.o.API.Config)
 	if err == nil && lq.After != nil && len(lq.After) != 1 {
 		err = invalidCursor()
 	}

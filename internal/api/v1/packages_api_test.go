@@ -360,7 +360,7 @@ func TestR_API_029_DownloadURLs(t *testing.T) {
 }
 
 func TestR_API_029_FilterParsing(t *testing.T) {
-	spec := ListSpec{Filters: []string{"format", "project", "repository", "q", "namePrefix", "keyword", "createdFrom", "createdTo"}, Sorts: []string{"name", "createdAt", "updatedAt"}, DefaultSort: "name"}
+	spec := ListSpec{Filters: []string{"format", "project", "repository", "q", "namePrefix", "keyword", "createdFrom", "createdTo"}, Sorts: []string{"name", "createdAt", "-updatedAt"}}
 	parse := func(query string) (ListQuery, error) {
 		return ParseList(httptest.NewRequest("GET", "/api/v1/packages?"+query, nil), spec, apiCfg())
 	}

@@ -101,7 +101,7 @@ func (s *Server) ListProjects(w http.ResponseWriter, r *http.Request, _ gen.List
 		httpserver.Problem(w, r, err)
 		return
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"q", "membership"}, Sorts: []string{"key"}, DefaultSort: "key"}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"q", "membership"}, Sorts: []string{"key", "-key"}}, s.o.API.Config)
 	if err == nil && lq.After != nil && len(lq.After) != 1 {
 		err = invalidCursor()
 	}

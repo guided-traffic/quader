@@ -2,7 +2,8 @@ import { Component, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ApiError } from '../../api/problem';
 import { seriousViolations } from '../../testing/axe';
-import { DataTable, TableColumn, TableSort } from './data-table';
+import type { SortKey } from '../../api/types';
+import { DataTable, SortableColumn, TableColumn, TableSort, sortValue, tableSortOf } from './data-table';
 import { NoValue } from './no-value';
 import { TimeAgo } from './time-ago';
 import { TimePipe } from '../time-pipe';
@@ -34,17 +35,17 @@ import { TimePipe } from '../time-pipe';
   `,
 })
 class Host {
-  readonly columns: readonly TableColumn[] = [
+  readonly columns: readonly SortableColumn<'name'>[] = [
     { id: 'name', label: 'Name', sortable: true },
     { id: 'detail', label: 'Detail', help: 'Explains the detail column.' },
   ];
-  readonly sort = signal<TableSort | null>(null);
+  readonly sort = signal<TableSort<'name'> | null>(null);
   readonly loaded = signal(true);
   readonly loading = signal(false);
   readonly error = signal<ApiError | null>(null);
   readonly rows = signal<readonly string[]>(['alpha', 'beta']);
   readonly hasMore = signal(false);
-  readonly sorts: TableSort[] = [];
+  readonly sorts: TableSort<'name'>[] = [];
   mores = 0;
   retries = 0;
 }
@@ -114,6 +115,21 @@ describe('Data table', () => {
     expect(host.sorts.at(-1)).toEqual({ column: 'name', direction: 'desc' });
     expect(header.getAttribute('aria-sort')).toBe('descending');
     expect(header.querySelector('.th-arrow')?.textContent).toBe('arrow_downward');
+  });
+
+  it('R-UI-024 a sortable column is one of the keys its list sorts by, and a header becomes the value of `sort` the API takes', () => {
+    type Sort = 'name' | '-name' | 'createdAt';
+    const columns: readonly SortableColumn<SortKey<Sort>>[] = [
+      { id: 'name', label: 'Name', sortable: true },
+      { id: 'size', label: 'Size' },
+      // @ts-expect-error a header that sorts by no key of the list does not compile
+      { id: 'size', label: 'Size', sortable: true },
+    ];
+    expect(columns).toHaveLength(3);
+    expect(sortValue({ column: 'name', direction: 'desc' })).toBe('-name');
+    expect(sortValue({ column: 'createdAt', direction: 'asc' })).toBe('createdAt');
+    expect(tableSortOf<Sort>('-name')).toEqual({ column: 'name', direction: 'desc' });
+    expect(tableSortOf<Sort>('createdAt')).toEqual({ column: 'createdAt', direction: 'asc' });
   });
 
   it('R-UI-300 a column with help is marked to stand above the cards where the rows stack; one without help, or without a shown label, is not', async () => {
@@ -308,7 +324,7 @@ describe('Data table', () => {
       `,
     })
     class Wrapping {
-      readonly columns: readonly TableColumn[] = [
+      readonly columns: readonly SortableColumn<'count' | 'last' | 'size'>[] = [
         { id: 'name', label: 'Name' },
         { id: 'malware', label: 'Malware-Scan', help: 'Whether the files were checked.', wrap: true },
         { id: 'scan', label: 'Last malware scan', wrap: true },
@@ -371,7 +387,7 @@ describe('Data table', () => {
       `,
     })
     class Compound {
-      readonly columns: readonly TableColumn[] = [
+      readonly columns: readonly SortableColumn<'severity'>[] = [
         { id: 'name', label: 'Name' },
         { id: 'severity', label: 'Schwere\u00ADgrad', sortable: true },
       ];
@@ -1250,7 +1266,7 @@ describe('Data tables in a group', () => {
   `,
 })
 class Paired {
-  readonly columns: readonly TableColumn[] = [
+  readonly columns: readonly SortableColumn<'grade'>[] = [
     { id: 'version', label: 'Version' },
     { id: 'grade', label: 'Vulnerabilities', sortable: true, pair: 'split' },
     { id: 'malware', label: 'Malware scan', pair: 'split' },

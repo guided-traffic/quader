@@ -20031,6 +20031,27 @@ Hugging Face had faults of the same kind, and nothing would have told the next f
 **Choice:** (a). The check compares with the same history without the detour, so it needs no list of tables and no expected documents. It
 found five formats' faults on its first run. The PostgreSQL side of each is one case in the format's own integration area.
 
+### Q-ARCH-1549 · A list's sorts in the server are the description's, compared by a test
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-9) — selected from the options below; it stands until the
+owner objects. Built: `ListSpec` of [list.go](../../internal/api/edge/list.go). Test: `TestR_API_011_EveryListsSortsAreTheDescriptions`
+of [sorts_test.go](../../internal/api/v1/sorts_test.go) (Go unit, under 1 s).
+
+Context: the web is held to the API description
+([Q-UI-2607](api-and-ui.md#q-ui-2607--a-list-offers-only-the-orders-its-server-takes-checked-by-the-types-of-the-api-description)); nothing
+held the server to it. A `ListSpec` named fields and took both directions of each, so an order the description did not name was taken in
+silence.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `ListSpec` lists the values of `sort` as the description does; a test reads every handler's and compares both ways (chosen)** | A new list is held without being added anywhere; a direction the server has no statement for cannot be named by accident | The test reads the source of the package |
+| (b) The lists take their sorts from the description at start | One place | A sort without a statement behind it is then taken and ignored |
+| (c) A request per list and sort against the stack | The statement is seen to run | Seconds that grow with every list |
+
+**Choice:** (a). What it found, each removed from the server since nothing read it (`sort` there is now an unknown parameter, 400): the
+signature releases, findings and refusals, the malware finds, the Ansible import tasks and tombstones, a Bastion's projects; and the
+parameter `order` of the two usage exports, taken and used but not described. **Applied in the spec:** none.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation
