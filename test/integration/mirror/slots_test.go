@@ -15,8 +15,8 @@ import (
 
 // The slots of the workers' long queues against the real stack (architecture.md R-ARCH-016, Q-HA-583, Q-HA-585, Q-HA-586): two workers that
 // claim the download queue with a maximum of four slots, a replica that serves the API, and one npm remote whose stub counts the
-// tarballs it sends at once. The rows are single versions of a few hundred bytes; the stub holds each tarball for a moment, so what
-// runs together is seen together.
+// tarballs it sends at once. The rows are single versions of a few hundred bytes. What must run together is held at the stub until the
+// test saw it (traffic.hold), never for a time; what runs after it is held 100 ms, so that a download beside it would overlap it.
 
 // workersLoad is GET /api/v1/system/workers as the test reads it.
 type workersLoad struct {
@@ -44,8 +44,10 @@ func (r *rig) load(rep *testenv.Replica) workersLoad {
 }
 
 func TestR_ARCH_016_AnAdministratorChoosesTheSlotsOfRunningWorkers(t *testing.T) {
+	// The background share B is 2; a held tarball is no upstream that stopped answering.
 	r := newRig(t, rigOptions{mode: "pull-through", mirror: settings{"concurrency": 4}, remote: map[string]any{
-		"limits": map[string]any{"maxArtifactBytes": nil, "maxMetadataBytes": nil, "maxConcurrentFetches": 8}, // the background share B is 2
+		"limits":        map[string]any{"maxArtifactBytes": nil, "maxMetadataBytes": nil, "maxConcurrentFetches": 8},
+		"readTimeoutMs": 2 * holdBound.Milliseconds(),
 	}})
 	var versions []string
 	for i := range 12 {
@@ -80,7 +82,7 @@ func TestR_ARCH_016_AnAdministratorChoosesTheSlotsOfRunningWorkers(t *testing.T)
 
 	t.Run("two downloads of one remote run at once on one worker", func(t *testing.T) {
 		r := r.at(t)
-		hold(600)
+		release := r.traf.hold(t, 0)
 		queue(t, 2)
 		testenv.WaitFor(t, "two tarballs in flight", 10*time.Second, func() bool { return r.traf.inflight() == 2 })
 		l := r.load(web)
@@ -90,6 +92,7 @@ func TestR_ARCH_016_AnAdministratorChoosesTheSlotsOfRunningWorkers(t *testing.T)
 		if len(l.Workers) != 1 || len(l.Workers[0].Queues) != 1 || l.Workers[0].Queues[0].Busy != 2 {
 			t.Errorf("the worker while two run: %+v", l.Workers)
 		}
+		release()
 		done(t)
 	})
 
@@ -126,15 +129,16 @@ func TestR_ARCH_016_AnAdministratorChoosesTheSlotsOfRunningWorkers(t *testing.T)
 		testenv.WaitFor(t, "both workers on four slots", 10*time.Second, func() bool {
 			return slotsOf(workers[0]) == 4 && slotsOf(workers[1]) == 4
 		})
-		// The first two are held long enough to meet on a busy host; a third over the share would show beside them.
-		hold(2000)
+		// The first two are held until both are seen; a third over the share would show beside them.
+		release := r.traf.hold(t, 0)
+		hold(100)
 		r.traf.resetPeak()
 		queue(t, 7)
 		testenv.WaitFor(t, "two tarballs in flight", 10*time.Second, func() bool { return r.traf.inflight() == 2 })
-		hold(100)
 		if n := r.st.Number(`SELECT count(*) FROM remote_download WHERE state = 'running'`); n > 2 {
 			t.Errorf("%d rows of the repository run, its share is 2", n)
 		}
+		release()
 		done(t)
 		if n := r.traf.peak(); n != 2 {
 			t.Errorf("%d tarballs at once over eight slots, the remote's share is 2", n)

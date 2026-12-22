@@ -5530,9 +5530,10 @@ Acceptance criteria:
   `maintenance` have their own slots).
 - Unit (`internal/jobs`, `TestR_ARCH_016_AWorkerFollowsTheChosenSlotsLive`, milliseconds): a worker of four slots runs four jobs of a queue; set
   to one it ends none of them and starts no fifth until all but none run; set to four it fills up again.
-- Integration (area `mirror`, `TestR_ARCH_016_AnAdministratorChoosesTheSlotsOfRunningWorkers`, about 8 s with its installation, 4 s of it its own,
+- Integration (area `mirror`, `TestR_ARCH_016_AnAdministratorChoosesTheSlotsOfRunningWorkers`, about 6 s with its installation, 3 s of it its own,
   12 tarballs of some hundred bytes): one worker runs two downloads of one remote at once; one slot chosen while it runs, its next
-  downloads run one by one; two workers with four slots each never fetch more than the remote's share of two.
+  downloads run one by one; two workers with four slots each never fetch more than the remote's share of two. What must run together is
+  held at the stub until the test saw it, not for a time.
 
 ### R-ARCH-017 · Session connections, leases and advisory-lock categories
 Priority: **MVP** · Covers: HA-002, HA-006, HA-007
