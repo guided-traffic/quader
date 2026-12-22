@@ -23309,10 +23309,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1260 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1263 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1260 questions</summary>
+<summary>Q-UI: 1263 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24021,7 +24021,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1436](spec/api-and-ui.md#q-ui-1436--the-bastion-names-the-formats-from-a-table-of-its-own) | The Bastion names the formats from a table of its own | Decided by the development agent on 2026-11-26 | (a) A table in `web/src/bastion/data/formats.ts`: the names, the clients, the namespaces, the documentation, the signature kinds; a spec holds it to the fakes' catalogue | — |
 | [Q-UI-1437](spec/api-and-ui.md#q-ui-1437--what-the-bastions-bundle-holds-is-checked-over-its-builds-metafile) | What the Bastion's bundle holds is checked over its build's metafile | Decided by the development agent on 2026-11-26 | (a) `build-embed.mjs` builds the Bastion with `--stats-json` and fails for a forbidden module that put a byte into an output | — |
 | [Q-UI-1438](spec/api-and-ui.md#q-ui-1438--the-bastions-start-lists-its-projects-and-one-project-leads-into-it) | The Bastion's start lists its projects, and one project leads into it | Decided by the development agent on 2026-11-26 | (a) The projects as links; with one project its packages at once | — |
-| [Q-UI-1439](spec/api-and-ui.md#q-ui-1439--the-theme-is-kept-in-the-browser-the-language-is-the-address) | The theme is kept in the browser, the language is the address | Decided by the development agent on 2026-11-26 | (a) The theme in the browser's local storage (`quader.theme`), the language a link to the same address in the other build | — |
+| [Q-UI-1439](spec/api-and-ui.md#q-ui-1439--the-theme-is-kept-in-the-browser-the-language-is-the-address) | The theme is kept in the browser, the language is the address | Decided by the development agent on 2026-11-26 | (a) The mode in the browser's local storage, the language the same address in another build | — |
 | [Q-UI-1440](spec/api-and-ui.md#q-ui-1440--a-bastion-without-a-catalogue-to-show-says-so-in-place-of-the-page) | A Bastion without a catalogue to show says so in place of the page | Decided by the development agent on 2026-11-26 | (a) The shell shows the sentence in place of the page and reads the state again every 30 s, the footer with the imprint stays | — |
 | [Q-UI-1441](spec/api-and-ui.md#q-ui-1441--both-applications-share-one-german-file) | Both applications share one German file | Decided by the development agent on 2026-11-26 | (a) `i18n-check.mjs` extracts both projects and appends the units only the Bastion has; both builds read `messages.de.xlf` | — |
 | [Q-UI-1442](spec/api-and-ui.md#q-ui-1442--the-bastions-pages-are-measured-in-the-states-suite-against-the-fakes-until-the-profile-starts-a-bastion) | The Bastion's pages are measured in the states suite against the fakes until the profile starts a Bastion | Decided by the development agent on 2026-11-26 | (a), and (b) stays open in R-UI-230. | — |
@@ -24576,6 +24576,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2593](spec/api-and-ui.md#q-ui-2593--a-refused-save-brings-the-first-refused-field-into-view-and-gives-it-the-focus) | A refused save brings the first refused field into view and gives it the focus | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2594](spec/api-and-ui.md#q-ui-2594--the-render-check-card-overflow-measures-every-framed-box) | The render check card-overflow measures every framed box | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2595](spec/api-and-ui.md#q-ui-2595--the-lines-of-a-wrapped-number-header-end-on-one-edge-the-help-sign-beside-the-last) | The lines of a wrapped number header end on one edge, the help sign beside the last | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2596](spec/api-and-ui.md#q-ui-2596--a-visitors-mode-is-kept-while-it-differs-from-the-systems) | A visitor's mode is kept while it differs from the system's | Decided by the development agent on 2026-12-22 in building package BASTION-MENU | (a) Kept in the browser while it differs from the system, dropped when it does not: by the second click, or when the system changes to it | — |
+| [Q-UI-2597](spec/api-and-ui.md#q-ui-2597--the-bastions-list-of-languages-comes-with-the-page-their-names-from-the-browser) | The Bastion's list of languages comes with the page, their names from the browser | Decided by the development agent on 2026-12-22 in building package BASTION-MENU | (a) The page's head lists the served codes (`<meta name="quader-locales" content="en de">`), and `Intl.DisplayNames` names each in its own words | — |
+| [Q-UI-2598](spec/api-and-ui.md#q-ui-2598--a-script-of-the-bastions-head-shows-the-kept-mode-before-the-first-paint) | A script of the Bastion's head shows the kept mode before the first paint | Decided by the development agent on 2026-12-22 in building package BASTION-MENU | (a) A file of a few lines in the head, loaded before the paint; the build gives it a hashed name, so a browser fetches it once | — |
 
 </details>
 

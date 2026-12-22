@@ -7784,7 +7784,8 @@ Priority: **P1** · Covers: quader-only
 - **The same checks for both.** The nonce placeholder in every `index.html`, the hashed names of R-UI-001 (Q-UI-140), no script naming
   DiceBear's service, the compressed initial bundle within R-UI-001's 400 kB (the Bastion's: 158 kB in English, measured 2026-11-26), and
   every locale's `3rdpartylicenses.txt` with the notices of Q-UI-144 (DiceBear's only for the main installation, whose avatars the
-  Bastion does not draw).
+  Bastion does not draw). The script of the Bastion's head gets its hashed name here
+  ([Q-UI-2598](api-and-ui.md#q-ui-2598--a-script-of-the-bastions-head-shows-the-kept-mode-before-the-first-paint)).
 - **What the Bastion's bundle may hold** (R-UI-228). The Bastion's build writes its metafile (`--stats-json`) and fails when a module of
   the main installation's client, its session, a screen of its own that no page of the Bastion composes, or a dialog put a byte into an
   output file ([Q-UI-1437](api-and-ui.md#q-ui-1437--what-the-bastions-bundle-holds-is-checked-over-its-builds-metafile)).
@@ -7849,7 +7850,9 @@ Priority: **P1** · Covers: quader-only
 - **The head.** `<title>` as the application writes it ("<page> – Bastion by Quader", R-UI-231's words, [api-and-ui.md](api-and-ui.md)
   Q-UI-1617), `<meta name="description">` (the package's
   description, cut to 300 characters), `<link rel="canonical">` and `<link rel="alternate" hreflang>` for `en`, `de` and `x-default` (the
-  address without a locale, which redirects by the visitor's language), all on the Bastion's own `server.base_url`; `<meta name="robots"
+  address without a locale, which redirects by the visitor's language), all on the Bastion's own `server.base_url`; on every page
+  `<meta name="quader-locales">` with the codes of the served languages, the application's list
+  ([Q-UI-2597](api-and-ui.md#q-ui-2597--the-bastions-list-of-languages-comes-with-the-page-their-names-from-the-browser)); `<meta name="robots"
   content="noindex">` where the address is not to be indexed; JSON-LD in `<script type="application/ld+json">`: `SoftwareApplication` for
   a package's and a version's page (`name`, `softwareVersion`, `description`, `license`, `keywords`, `datePublished`, `url`), `TechArticle`
   for a documentation entry's (`?tab=documentation&doc=<type>/<name>` that the version's tree holds), `WebPage` for the start, a project's
@@ -8240,14 +8243,14 @@ The priority is the one of R-BAS-116 to R-BAS-126, whose pages these complete.
   shows it from its first paint: the application's `index.html` carries it in the root element's `data-theme`, and the page of a refusal
   (R-BAS-123, R-BAS-133) is drawn in its colours. The `state` answers it too, so an open page takes a change in place at its next read
   (api-and-ui.md R-UI-213). A theme the replica does not know is Warm.
-- **What a main installation and a Bastion of different versions do** (R-BAS-009's rule): they do not talk; the handshake answers
-  `400 bastion_interface_mismatch` with `"interfaceVersion": 10`.
-- **Nothing of the main installation** (R-BAS-120): the new document is the builder's, through the strip and the link rewrite; a
 - **The installation's language** (interface version 33). `display.defaultLocale` is `ui.default_locale` of the main installation
   ([api-and-ui.md](api-and-ui.md) R-UI-045), English where it is empty: one of `iface.Locales()`, the languages of the Bastion's pages (the
   main installation's `config.Locales()`, a test holds them equal), `en` in a replica's built-in configuration. It is set at the main
   installation alone ([Q-BAS-591](#q-bas-591--the-language-of-a-bastions-pages-is-set-once-at-the-main-installation)) and used by
   R-BAS-117. It changes with a rollout, so no feed entry announces it: the next handshake, at most a minute later, brings it.
+- **What a main installation and a Bastion of different versions do** (R-BAS-009's rule): they do not talk; the handshake answers
+  `400 bastion_interface_mismatch` with `"interfaceVersion": 10`.
+- **Nothing of the main installation** (R-BAS-120): the new document is the builder's, through the strip and the link rewrite; a
   project's names are what an anonymous reader of the main installation reads.
 
 *Built on 2026-11-27 (W35-P9e):* [catalogue.go](../../internal/bastion/iface/catalogue.go) and
@@ -8262,11 +8265,11 @@ application's reads ([reads.ts](../../web/src/bastion/data/reads.ts), [state.ts]
 interface version 32, `bastionDisplay`, the feed's mapping of `system.theme_changed`, `Options.Theme` of
 [gui.go](../../internal/bastion/gui/gui.go) (the first paint through `webui.Options.Theme`, the state), the two palettes of
 [refusal.go](../../internal/bastion/gui/page/refusal.go), and the theme the application applies ([state.ts](../../web/src/bastion/data/state.ts)).
+*The language built on 2026-12-22 (BASTION-MENU):* `display.defaultLocale`, `bastionDisplay`, `Options.Locale` of
+[gui.go](../../internal/bastion/gui/gui.go).
 
 Acceptance criteria:
 
-*The language built on 2026-12-22 (BASTION-MENU):* `display.defaultLocale`, `bastionDisplay`, `Options.Locale` of
-[gui.go](../../internal/bastion/gui/gui.go).
 - Unit (`internal/bastion/iface`, milliseconds): `TestR_BAS_009_TheInterfaceChangesOnlyWithItsVersion` with the surface at version 10;
   `TestR_BAS_103_TheCataloguePathGrammarRoundTrips` with `packages/<id>/vulnerabilities`; `TestR_BAS_093_TheConfigurationTravelsWholeAndItsRulesHold`
   (the display written and read back; no form, an unknown form, no theme, a mode for a theme, no language and an unknown one refused).
@@ -19022,9 +19025,6 @@ stays as a fallback and no second path serves an older main installation: both s
 client (RubyGems on 2026-12-19) gets a page that says so (R-BAS-129). **Applied in the spec:** R-BAS-009, R-BAS-103, R-BAS-129,
 [api-and-ui.md](api-and-ui.md) R-UI-228.
 
-## What this does not cover
-
-### H-382 · A volumetric attack on bandwidth is not absorbed by the Bastion
 ### Q-BAS-591 · The language of a Bastion's pages is set once, at the main installation
 
 Status: **Decided by the development agent** on 2026-12-22 (BASTION-MENU) — selected from the options below; it stands until the owner
@@ -19041,6 +19041,9 @@ Context: R-BAS-117. The owner's order ends in "die standard-sprache der Installa
 **Choice:** (a). The Bastion's chart refuses the value. **Applied in the spec:** R-BAS-009, R-BAS-093, R-BAS-117, R-BAS-123, R-BAS-128,
 [api-and-ui.md](api-and-ui.md) R-UI-045.
 
+## What this does not cover
+
+### H-382 · A volumetric attack on bandwidth is not absorbed by the Bastion
 
 Stage: the network in front of the Bastion's HAProxy Ingress (R-BAS-038). Subject: the availability of the Bastion for every
 caller.

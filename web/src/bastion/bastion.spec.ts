@@ -1,14 +1,16 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Type } from '@angular/core';
+import { LOCALE_ID, Type } from '@angular/core';
 import { clearTranslations, loadTranslations } from '@angular/localize';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { Router, TitleStrategy, provideRouter } from '@angular/router';
 import { ClientSetupReads, PackageReads } from '../app/api/package-reads';
 import { ApiError } from '../app/api/problem';
+import { BrowserNavigation } from '../app/core/browser-navigation';
 import { DOCS_SERVED } from '../app/core/help-topics';
 import { LIVE_IDLE_MS } from '../app/core/live-refresh';
+import { BrowserStorage } from '../app/core/storage';
 import { QuaderTitleStrategy, TITLE_SUFFIX } from '../app/core/title-strategy';
 import { BASTION_MARK } from '../app/shared/brand/mark-geometry';
 import { formatTime } from '../app/shared/time-format';
@@ -22,8 +24,10 @@ import { bastionConfig } from './app.config';
 import { seg } from '../app/api/query';
 import { bastionDataInterceptor } from './data/http';
 import { provideBastionReads } from './data/reads';
+import { SCHEME_KEY } from './data/scheme';
 import { answerFormats } from './testing/formats';
 import indexHtml from './index.html' with { loader: 'text' };
+import schemeScript from './public/scheme.js' with { loader: 'text' };
 
 // The Bastion's application (bastion.md R-BAS-116 to R-BAS-118, api-and-ui.md R-UI-227, R-UI-228) against the HTTP testing backend: the
 // reads ask the data path with the catalogue's spelling, and the shell shows the state's age, the sentence of a Bastion that is not
@@ -259,7 +263,6 @@ describe('The Bastion shell (R-UI-227)', () => {
     expect(root.querySelector('.support-note')).toBeNull();
     expect(root.textContent).not.toContain('guided-traffic.com');
     expect(root.textContent?.toLowerCase()).not.toContain('main installation');
-    expect(root.querySelector('.language-link')?.getAttribute('href')).toBe('/ui/de/');
   });
 
   it('R-UI-227 the German Stand: keeps the capital of Heute after its colon', async () => {
@@ -388,5 +391,138 @@ describe('The Bastion shell (R-UI-227)', () => {
     );
     expect(root.querySelector('.stale-band')).toBeNull();
     expect(root.querySelector('router-outlet')).not.toBeNull();
+  });
+});
+
+describe("The Bastion's top bar (R-UI-227)", () => {
+  /** The system's scheme, which a test changes as the visitor's system would. */
+  let system: { dark: boolean; change: () => void };
+  const root = document.documentElement;
+
+  beforeEach(() => {
+    const listeners: ((e: { matches: boolean }) => void)[] = [];
+    system = { dark: false, change: () => listeners.forEach((l) => l({ matches: system.dark })) };
+    vi.stubGlobal('matchMedia', () => ({
+      matches: system.dark,
+      addEventListener: (_: string, l: (e: { matches: boolean }) => void) => listeners.push(l),
+    }));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    TestBed.inject(BrowserStorage).remove('local', SCHEME_KEY);
+    root.removeAttribute('data-scheme');
+    document.head.querySelectorAll('meta[name="quader-locales"]').forEach((m) => m.remove());
+    backend = null;
+  });
+
+  /** The bar of a page whose head lists `locales`, in the build `locale`, at `url`; it loads afresh with each call. */
+  async function bar(options: { locales?: string; locale?: string; url?: string } = {}) {
+    TestBed.resetTestingModule();
+    if (options.locales) {
+      const meta = document.createElement('meta');
+      meta.name = 'quader-locales';
+      meta.content = options.locales;
+      document.head.append(meta);
+    }
+    const opened: string[] = [];
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: '**', children: [] }]),
+        provideHttpClient(withInterceptors([bastionDataInterceptor])),
+        provideHttpClientTesting(),
+        ...provideBastionReads(),
+        { provide: LOCALE_ID, useValue: options.locale ?? 'en' },
+        { provide: BrowserNavigation, useValue: { assign: (url: string) => opened.push(url) } },
+      ],
+    });
+    await TestBed.inject(Router).navigateByUrl(options.url ?? '/');
+    const fixture = TestBed.createComponent(BastionApp);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return {
+      opened,
+      settle: () => fixture.whenStable(),
+      toggle: el.querySelector<HTMLButtonElement>('.scheme-toggle')!,
+      language: el.querySelector<HTMLButtonElement>('.language-button'),
+    };
+  }
+
+  const shown = (): string | null => root.getAttribute('data-scheme');
+  const kept = (): string | null => TestBed.inject(BrowserStorage).get('local', SCHEME_KEY);
+
+  it('R-UI-227 the mode is a toggle that follows the system until it is used, and keeps a choice only while it differs from the system', async () => {
+    const { toggle, settle } = await bar();
+    expect(toggle.hasAttribute('aria-haspopup')).toBe(false);
+    expect([shown(), toggle.getAttribute('aria-label'), toggle.textContent?.trim()]).toEqual([null, 'Switch to dark mode', 'dark_mode']);
+
+    // The system changes while the page is open.
+    system.dark = true;
+    system.change();
+    await settle();
+    expect([shown(), toggle.getAttribute('aria-label'), toggle.title]).toEqual([null, 'Switch to light mode', 'Switch to light mode']);
+
+    // One click shows the other mode and keeps it; the next one is back at the system's and keeps nothing.
+    toggle.click();
+    await settle();
+    expect([shown(), kept(), toggle.getAttribute('aria-label')]).toEqual(['light', 'light', 'Switch to dark mode']);
+    toggle.click();
+    await settle();
+    expect([shown(), kept()]).toEqual([null, null]);
+
+    // A kept choice shows again at the next load, and ends once the system shows it by itself.
+    toggle.click();
+    const again = await bar();
+    expect([shown(), again.toggle.getAttribute('aria-label')]).toEqual(['light', 'Switch to dark mode']);
+    system.dark = false;
+    system.change();
+    await again.settle();
+    expect([shown(), kept(), again.toggle.getAttribute('aria-label')]).toEqual([null, null, 'Switch to dark mode']);
+  });
+
+  it("R-UI-227 the head's script shows a kept mode before the first paint, and nothing else a browser might hold there", () => {
+    const script = new DOMParser().parseFromString(indexHtml, 'text/html').querySelector('head > script');
+    // Neither deferred nor a module: the browser holds the first paint for it.
+    expect(script?.getAttributeNames()).toEqual(['src']);
+    expect(script?.getAttribute('src')).toBe('scheme.js');
+    const run = new Function(schemeScript as string) as () => void;
+    for (const [stored, want] of [['dark', 'dark'], ['light', 'light'], ['blue', null], [null, null]] as const) {
+      root.removeAttribute('data-scheme');
+      if (stored === null) TestBed.inject(BrowserStorage).remove('local', SCHEME_KEY);
+      else TestBed.inject(BrowserStorage).set('local', SCHEME_KEY, stored);
+      run();
+      expect(shown()).toBe(want);
+    }
+  });
+
+  it('R-UI-227 the language button names the language in force and lists every served one in its own words; only a choice opens another', async () => {
+    // Three languages, one more than Quader has: the list is the page's, not the application's.
+    const { language, opened, settle } = await bar({ locales: 'en de fr', locale: 'de', url: '/projects/web/packages?q=ui' });
+    expect(language?.getAttribute('aria-label')).toBe('Language: Deutsch');
+    expect(language?.querySelector('.topbar-label')?.textContent).toBe('Deutsch');
+    expect(language?.getAttribute('aria-haspopup')).toBe('menu');
+    const items = () => [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container [role="menuitemradio"]')];
+    const open = async () => {
+      language!.click();
+      await settle();
+    };
+    await open();
+    expect(items().map((i) => [i.lang, i.querySelector('span:last-child')?.textContent, i.getAttribute('aria-checked')])).toEqual([
+      ['en', 'English', 'false'],
+      ['de', 'Deutsch', 'true'],
+      ['fr', 'Français', 'false'],
+    ]);
+    expect(opened).toEqual([]);
+    items()[1]!.click();
+    await settle();
+    expect(opened).toEqual([]);
+    await open();
+    items()[2]!.click();
+    expect(opened).toEqual(['/ui/fr/projects/web/packages?q=ui']);
+  });
+
+  it('R-UI-227 a page that lists no languages offers none', async () => {
+    const { language } = await bar({ locale: 'en-US' });
+    expect(language).toBeNull();
   });
 });

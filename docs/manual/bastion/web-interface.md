@@ -62,6 +62,9 @@ or **Download** gives each client's commands on the Bastion's address, and **Set
 publish step. With **Hide repositories** a project opens on its packages. Times are in the installation's **Default time format**
 (**Admin area › Settings › General**).
 
+In the top bar a visitor picks another language from a list and switches between light and dark. Without a choice the pages follow the
+visitor's system; a choice stays in their browser until they switch back.
+
 Each page ends with **As of** and the date and time of the replica's copy ("As of today 8:49 AM" on the reader's day). Older than
 [`bastion.gui.stale_after`](../reference/configuration.md#bastion), a band says "This information is from \<date and time\>. Newer
 information is not available right now." The pages read newer information by themselves.

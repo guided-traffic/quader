@@ -319,8 +319,3 @@ quader-search-field {
 quader-root .topbar quader-search-field input:focus-visible {
   outline: none;
 }
-
-// Every item of the filter menu keeps the check's room, so the labels line up whether checked or not.
-.search-filter-menu .menu-item > .material-icons:first-child {
-  inline-size: 1.125rem;
-}

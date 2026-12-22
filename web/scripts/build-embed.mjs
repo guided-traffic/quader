@@ -25,11 +25,13 @@
 // second build that only extracts them, so every binary ships the notices of its own scripts. The mark is the main installation's;
 // the Bastion's bundle is built as in a release.
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   cpSync,
   existsSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -110,9 +112,27 @@ if (held.length > 0) {
   );
 }
 
+/**
+ * Gives the script of the Bastion's head (src/bastion/public/scheme.js, R-UI-227) a hashed name like every other script, so that a
+ * browser keeps it, and names it so in the page: Angular copies a file of a public folder under its own name, and loads its own scripts
+ * deferred, after the first paint this one has to stand before.
+ */
+function hashHeadScript(dir) {
+  const file = join(dir, 'scheme.js');
+  const index = join(dir, 'index.html');
+  const html = readFileSync(index, 'utf8');
+  const hashed = `scheme-${createHash('sha256').update(readFileSync(file)).digest('base64url').slice(0, 8)}.js`;
+  if (html.split('src="scheme.js"').length !== 2) fail(`${index} does not load scheme.js once`);
+  renameSync(file, join(dir, hashed));
+  writeFileSync(index, html.replace('src="scheme.js"', `src="${hashed}"`));
+}
+
 /** The locale directories of an application's build, each checked: the nonce, the hashed names, no name of DiceBear's service. */
 function checkedLocales(app) {
   const built = join(app.out, 'browser');
+  if (app.project === 'bastion-gui') {
+    for (const name of readdirSync(built).filter((n) => isDir(join(built, n)))) hashHeadScript(join(built, name));
+  }
   if (!checkBudget(built)) fail(`the initial bundle of ${app.project} exceeds the budget of R-UI-001`);
   const locales = readdirSync(built).filter((name) => isDir(join(built, name)));
   if (locales.length === 0) fail(`no locale directory under ${built}`);

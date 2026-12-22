@@ -96,7 +96,7 @@ func TestR_BAS_121_APagesHeadAndTextComeFromTheCatalogue(t *testing.T) {
 	rec := do(h, http.MethodGet, "/ui/de"+pkg)
 	body := rec.Body.String()
 	for _, want := range []string{
-		`<title>@acme/ui – Bastion by Quader</title>`,
+		`<title>@acme/ui – Bastion by Quader</title>`, `<meta name="quader-locales" content="en de">`,
 		`<meta name="description" content="A UI kit &lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;">`,
 		`<link rel="canonical" href="` + base + `/ui/de` + pkg + `">`,
 		`<link rel="alternate" hreflang="en" href="` + base + `/ui/en` + pkg + `">`,

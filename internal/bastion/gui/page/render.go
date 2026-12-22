@@ -80,7 +80,12 @@ func Cut(s string, n int) string {
 	return string(r) + "…"
 }
 
+// LocalesMeta is the name of the meta element of every page that lists the languages the Bastion serves, separated by spaces: the
+// list the application's language menu offers (api-and-ui.md R-UI-227), so that a language more needs no change of the application.
+const LocalesMeta = "quader-locales"
+
 const headTemplate = (`<title>{{.Title}}</title>` +
+	`<meta name="` + LocalesMeta + `" content="{{.Locales}}">` +
 	`{{if .Description}}<meta name="description" content="{{.Description}}">{{end}}` +
 	`{{if .Noindex}}<meta name="robots" content="noindex">{{end}}` +
 	`{{if .Canonical}}<link rel="canonical" href="{{.Canonical}}">{{end}}` +
@@ -109,7 +114,7 @@ func NewRenderer() *Renderer {
 	}
 }
 
-// Head writes the head's fill of a page: title, description, robots, canonical, alternates, JSON-LD and the rule that hides the text
+// Head writes the head's fill of a page: title, the served languages, description, robots, canonical, alternates, JSON-LD and the rule that hides the text
 // from a browser that runs the application. nonce is the page's (the slot is filled after the nonce went in).
 func (r *Renderer) Head(p Page, nonce string) []byte {
 	var ld template.JS
@@ -119,10 +124,11 @@ func (r *Renderer) Head(p Page, nonce string) []byte {
 	var b bytes.Buffer
 	err := r.head.Execute(&b, struct {
 		Title, Description, Canonical, Nonce string
+		Locales                              string
 		Noindex                              bool
 		Alternates                           []Alternate
 		LD                                   template.JS
-	}{FullTitle(p.Title), Cut(p.Description, MaxDescription), p.Canonical, nonce, p.Noindex, p.Alternates, ld})
+	}{FullTitle(p.Title), Cut(p.Description, MaxDescription), p.Canonical, nonce, strings.Join(Locales(), " "), p.Noindex, p.Alternates, ld})
 	if err != nil {
 		panic(err) // the template and its data are this package's own
 	}

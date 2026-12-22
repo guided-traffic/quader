@@ -107,7 +107,7 @@ found with a second word gets an entry there and its row here.
 | guide (of a format), how to use (tab) | Anleitung, Verwendung |
 | help (area), manual, contents, on this page | Hilfe, Handbuch, Inhalt, Auf dieser Seite |
 | theme (the colours: Cold, Warm; R-UI-293), Default (Warm) (the installation's theme in Preferences), Default theme | Theme (Cold, Warm: the names stay English in German too), Standard (Warm), Standard-Theme |
-| mode (Light, Dark, System; the stored scheme of Preferences; the Bastion's Follow the system), switch to dark mode temporarily (not saved) | Modus (Hell, Dunkel, System; Systemeinstellung folgen), vorübergehend zum dunklen Modus wechseln (nicht gespeichert) |
+| mode (Light, Dark, System; the stored scheme of Preferences), switch to dark mode temporarily (not saved), at the Bastion switch to dark mode | Modus (Hell, Dunkel, System), vorübergehend zum dunklen Modus wechseln (nicht gespeichert), am Bastion zum dunklen Modus wechseln |
 | Settings (the user menu), User settings, Preferences | Einstellungen, Benutzereinstellungen, Präferenzen |
 | lockfile | Lockfile |
 | unlisted (NuGet version), target framework | nicht gelistet, Zielframework |

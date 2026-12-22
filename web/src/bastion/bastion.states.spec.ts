@@ -123,6 +123,23 @@ describe("the Bastion's pages in a browser (R-UI-227, R-UI-229, R-UI-230)", () =
     );
   });
 
+  // The bar with its list open: the language in force marked, the button and the toggle beside it at 390 px too.
+  it('the top bar with the list of languages', async () => {
+    const meta = document.createElement('meta');
+    meta.name = 'quader-locales';
+    meta.content = 'en de';
+    document.head.append(meta);
+    try {
+      await expectState('bastion-language-menu', async () => {
+        await shell({ confirmedAt: '2026-11-26T09:00:00Z', staleAfterSeconds: 3600, stale: false, docs: true, timeFormat: 'dmy-weekday', theme: 'warm' }, null);
+        document.querySelector<HTMLButtonElement>('.language-button')!.click();
+        await stable();
+      });
+    } finally {
+      meta.remove();
+    }
+  });
+
   it('the shell of a Bastion that has no catalogue to show yet', async () => {
     const notReady = new ApiError(503, { type: 'about:blank', title: 'Service Unavailable', status: 503, code: 'not_ready' }, null, 30);
     await expectState('bastion-not-ready', () => shell(null, notReady));

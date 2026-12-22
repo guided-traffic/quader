@@ -810,6 +810,11 @@ quader-root {
   .material-icons {
     font-size: 1.125rem;
   }
+
+  // Every item of a menu that marks one keeps the check's room, so the labels line up whether checked or not.
+  &[role='menuitemradio'] > .material-icons:first-child {
+    inline-size: 1.125rem;
+  }
 }
 
 .menu-chevron {

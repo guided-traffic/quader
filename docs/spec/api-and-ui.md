@@ -13390,10 +13390,19 @@ main installation", for anonymous visitors from the internet who want to know wh
 - **The shell.** The Bastion's mark, the tower, and its name "Bastion" with "by Quader" beneath it in small spaced capitals (a link to
   the start; [Q-UI-1617](#q-ui-1617--every-mark-a-visitor-of-a-bastion-sees-is-the-bastions-tower)), the Bastion's favicon, every title
   ending in "– Bastion by Quader" (the token `TITLE_SUFFIX` of `core/title-strategy.ts`, which the Bastion binds), the first paint's
-  "Loading Bastion.", the other language as a link to the same address in its build
-  (`/ui/<locale>/…`), the mode (follow the system, light, dark), kept in the browser alone
-  ([Q-UI-1439](#q-ui-1439--the-theme-is-kept-in-the-browser-the-language-is-the-address)); one scrolling panel (R-UI-215); the notices
-  of the shared views.
+  "Loading Bastion."; one scrolling panel (R-UI-215); the notices of the shared views.
+- **The language and the mode**, at the end of the top bar. The owner, 2026-12-22: "Quader Bastion Top-Menü funktioniert noch nicht wie
+  erwartet. Der Light/Dark-Mode umschalter toggelt nicht wie bei Quader, soll er aber. Default auf dem Bastion ist die Systemeinstellung
+  des aufrufenden Systems. Beim klicken auf die Spache wird aktuell getoggelt, das soll so nicht sein, für das Ändern der Sprache soll
+  nach dem Klick eine Liste auf gehen, aus der der Nutzer eine Spache wählen kann."
+  - The language button names the language in force and opens a menu of every language the Bastion serves, each in its own words, the
+    current one checked ([Q-UI-2597](#q-ui-2597--the-bastions-list-of-languages-comes-with-the-page-their-names-from-the-browser)); a
+    choice opens the same address in that language's build (`/ui/<locale>/…`), nothing changes before it. Below 48 rem the button is its
+    icon and arrow, its name stays its accessible one. An address without a language is [bastion.md](bastion.md) R-BAS-117's.
+  - The mode button is R-UI-002's toggle: its icon and its name say the mode it switches to ("Switch to dark mode"). Without a choice the
+    pages follow the visitor's system, also while they are open; a choice is kept in the browser while it differs from the system
+    ([Q-UI-2596](#q-ui-2596--a-visitors-mode-is-kept-while-it-differs-from-the-systems)) and shows from the first paint
+    ([Q-UI-2598](#q-ui-2598--a-script-of-the-bastions-head-shows-the-kept-mode-before-the-first-paint)).
 - **The state** (W-35's B.2b). The shell reads `/ui/data/v1/state` and the legal pages at once and then every 60 s while seen, every
   30 s while the Bastion is not ready (R-UI-213). Older than `stale_after`, a band above the page: "This information is from <date,
   time>. Newer information is not available right now." Not ready (`503 not_ready`), the page is replaced by "Not available right now"
@@ -13410,16 +13419,23 @@ main installation", for anonymous visitors from the internet who want to know wh
 *Built on 2026-11-26 (W-35's P9):* [app.ts](../../web/src/bastion/app.ts), [app.routes.ts](../../web/src/bastion/app.routes.ts),
 [app.config.ts](../../web/src/bastion/app.config.ts), [state.ts](../../web/src/bastion/data/state.ts); the matchers of a package's
 addresses moved to [package-matchers.ts](../../web/src/app/features/packages/package-matchers.ts), which both applications import.
+*The language's list and the mode's toggle built on 2026-12-22 (BASTION-MENU):* [languages.ts](../../web/src/bastion/data/languages.ts),
+[scheme.ts](../../web/src/bastion/data/scheme.ts), [scheme.js](../../web/src/bastion/public/scheme.js).
 
 Acceptance criteria:
 
 - Unit ([bastion.spec.ts](../../web/src/bastion/bastion.spec.ts), under a second): an old state shows the band, the footer the imprint
   and "As of" with the state's date and time to the minute (its full time as the title) and no privacy link without its text; "As of
-  today 23:58" turns into the date at the first live tick after midnight, also when its read fails, the language link names the same address in German; a Bastion that is not ready
+  today 23:58" turns into the date at the first live tick after midnight, also when its read fails; a Bastion that is not ready
   shows the sentence in place of the page; a fresh state shows the page and no band; the top bar draws the tower of `BASTION_MARK` and
   names "Bastion by Quader" in two untranslated lines (`R-UI-227 the top bar shows the Bastion's tower and the name Bastion by Quader,
   not Quader's wall`); a title ends in "Bastion by Quader" and the first paint says "Loading Bastion." in both languages
   (`R-UI-227 every title ends in Bastion by Quader, …`).
+- Unit (the same file, `The Bastion's top bar (R-UI-227)`, milliseconds): one click shows the other mode and keeps it, a second gives the
+  mode back to the system, which the page then follows; the head's script shows a kept mode and nothing else; the menu lists what the page
+  names, a third language included, with the current one checked, and a choice opens the same address; a page that names no other language
+  has no language button.
+- Render state (`bastion-language-menu`, both modes, 390 and 1,440 px, English and German): the open menu.
 
 ### R-UI-228 · The Bastion's reads, and a bundle without a write, a session or a screen of the main installation
 Priority: **P1** · Covers: quader-only
@@ -36360,13 +36376,15 @@ Context: R-UI-229. Every address of a package holds its project (R-UI-003), and 
 ### Q-UI-1439 · The theme is kept in the browser, the language is the address
 
 Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
+*Amended on 2026-12-22 by the owner's words in R-UI-227:* what is kept is the mode, under `quader.scheme`, and only while it differs from
+the system's (Q-UI-2596); the language is chosen from a list, and is still the address, which nothing stores.
 
 Context: R-UI-227, W-35's B.7 ("no cookie and no per-visitor state … theme from prefers-color-scheme with a toggle kept in the browser;
 locale from the address and Accept-Language").
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The theme in the browser's local storage (`quader.theme`), the language a link to the same address in the other build (chosen) | Nothing reaches the Bastion | No cookie; a link in either language is shareable | A cleared storage follows the system again |
+| (a) The mode in the browser's local storage, the language the same address in another build (chosen) | Nothing reaches the Bastion | No cookie; a link in either language is shareable | A cleared storage follows the system again |
 | (b) A cookie | — | — | Against B.7 |
 
 **Choice:** (a).
@@ -47526,3 +47544,56 @@ Q-ARCH-1518 every such refusal has its entry; the notice would say "Some entries
 **Choice:** (a). A signature's file has no text field, so its notice says that the file is empty. The rotation of a token closes its
 dialog before it asks and checks the overlap itself, so a refusal there stays in the list's notice. **Applied in the spec:** none;
 R-UI-044 asks for it.
+
+### Q-UI-2596 · A visitor's mode is kept while it differs from the system's
+
+Status: **Decided by the development agent on 2026-12-22** in building package BASTION-MENU — selected from the options below; it stands
+until the owner objects. Built: [scheme.ts](../../web/src/bastion/data/scheme.ts). Test: `bastion.spec.ts` (web unit).
+
+Context: the owner wants the main installation's toggle and the system's mode as the default (R-UI-227). The main installation's toggle
+stores nothing, because its users have **Preferences**; a Bastion has no settings, so a visitor who prefers the other mode would switch
+again on every page they open.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Kept in the browser while it differs from the system, dropped when it does not: by the second click, or when the system changes to it (chosen) | The choice lasts over pages and visits; two clicks give the mode back to the system, without a third entry | A visitor who always wants dark, on a system that changes by the time of day, clicks again after the system was dark |
+| (b) Kept for good after the first click | Such a visitor clicks once | No click ever leads back to the system, which the owner named the default |
+| (c) Not kept, as at the main installation | Nothing is stored | Every page opened from a search engine or a new tab starts in the other mode again |
+
+**Choice:** (a). The button's name does not say "temporarily (not saved)", which would be false here. **Applied in the spec:** R-UI-227.
+
+### Q-UI-2597 · The Bastion's list of languages comes with the page, their names from the browser
+
+Status: **Decided by the development agent on 2026-12-22** in building package BASTION-MENU — selected from the options below; it stands
+until the owner objects. Built: [languages.ts](../../web/src/bastion/data/languages.ts),
+[render.go](../../internal/bastion/gui/page/render.go). Tests: `bastion.spec.ts` (web unit), `TestR_BAS_121_…` (Go unit).
+
+Context: the list has to follow the languages that are served; a third language must need no change of the top bar.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The page's head lists the served codes (`<meta name="quader-locales" content="en de">`), and `Intl.DisplayNames` names each in its own words (chosen) | One list, the server's (`iface.Locales()`); there before the first read, also while the Bastion is not ready | One meta element more in a page |
+| (b) The `hreflang` alternates of the head | No new element | They stand only on an indexable address, and carry the public address, not the one the visitor opened |
+| (c) A member of the document `state` | One read exists | The button comes after the read, and is missing while there is no state |
+| (d) A list in the application | Nothing to transport | A second list that a new language has to be added to |
+
+**Choice:** (a). A page without the element (the development server's) shows no language button. **Applied in the spec:** R-UI-227,
+[bastion.md](bastion.md) R-BAS-121.
+
+### Q-UI-2598 · A script of the Bastion's head shows the kept mode before the first paint
+
+Status: **Decided by the development agent on 2026-12-22** in building package BASTION-MENU — selected from the options below; it stands
+until the owner objects. Built: [scheme.js](../../web/src/bastion/public/scheme.js),
+[build-embed.mjs](../../web/scripts/build-embed.mjs). Test: `bastion.spec.ts` (web unit).
+
+Context: the browser alone knows the kept mode, so the server cannot write it into the page. The application applies it when it starts,
+after the first paint: a visitor who chose dark on a light system saw a light page first.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A file of a few lines in the head, loaded before the paint; the build gives it a hashed name, so a browser fetches it once (chosen) | No flash; the policy stays `script-src 'self'` | One small request more at the first visit |
+| (b) An inline script with the page's nonce or its hash | No request | A policy that admits inline script, which R-BAS-117's does not |
+| (c) A cookie the server reads | The page is right without script | A cookie, against R-BAS-117 |
+
+**Choice:** (a). The page of a refusal (R-BAS-123) runs no script and follows the system. **Applied in the spec:** R-UI-227,
+[bastion.md](bastion.md) R-BAS-119.
