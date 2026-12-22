@@ -600,6 +600,10 @@ export interface DocPages {
     | 'the-links-of-the-image-scanning'
     | 'where-quader-uses-tls'
     | 'without-cert-manager';
+  'operate/key-ring':
+    | 'a-restore-stops-for-a-missing-key'
+    | 'objects-quader-did-not-write'
+    | 'rotate-the-key-ring';
   'operate/endpoints':
     | 'accepted-credentials'
     | 'bind-a-token-to-an-endpoint'

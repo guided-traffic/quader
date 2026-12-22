@@ -78,7 +78,7 @@ kubectl -n quader create secret generic quader-oidc-corp \
 ```
 
 > [!WARNING]
-> Keep a copy of the key ring outside the cluster. Without it the secrets stored in PostgreSQL, and every blob of an encrypted connection, cannot be read again; the chart never
+> Keep a copy of [the key ring](key-ring.md) outside the cluster. Without it the secrets stored in PostgreSQL, and every blob of an encrypted connection, cannot be read again; the chart never
 > generates a new one. Whoever reads the local administrator Secret is an administrator of Quader: restrict it like the database credentials.
 
 | Secret value | Needed | Mounted in |

@@ -4769,3 +4769,18 @@ load 20 to 75 beside other sessions' runs) [V] unless marked [I].
 | Walks | `settleAct` before each section of a repository's settings, before the connection test of eleven forms and before five other acts | of the first 19 screens named, 29 renders: 516 s before and 496 s after, one run each, the second at a lower load | none | not measurable |
 
 The calls' half of the press check runs only when asked for. With 25 formats nothing grows: a format's lists are read by the one unit test.
+
+## 169. What signing the revocation journal adds (JOURNAL-SIGN, 2026-12-23)
+
+Every entry of the revocation journal is signed and a restore replays signed ones alone (ha-and-helm.md Q-HA-588 to Q-HA-591). Measured on the
+development machine (`darwin/arm64`, load 15 to 40 beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/journal`, `/replay`, `/ship`, `internal/backup/restore`, `internal/secrets`, `cmd/quader` | the signature and each reason for a refusal, a key the ring lacks, a forged version over a signed one, the time a key signed until, the flag, the status column | under 0.01 s each | entries of bytes | none measurable |
+| Web unit; chart | one row of the card "Stored-secret keys"; the key ring's mount and `postRestore.extraArgs` in the case of the post-restore Job | under 0.1 s each | | none measurable |
+| Integration, `backup` | `TestR_HA_054_AForgedEntryIsNotAppliedAndTheEntryItReplacedIs`: shipper and replayer in process, an overwritten, a planted and a deleted object in a versioned bucket | 4.0 to 6.3 s, 0.1 s of it the three replays | four objects of about 300 bytes | its shard: about 5 s [I] |
+| Integration, every area that plants or replays entries | the existing tests sign what they plant | none measurable | the same | none measurable |
+
+A measurement, run once and not kept: signing takes 7.4 µs per entry of 300 bytes (4.8 KB in 26 allocations). No e2e leg and no client image.
+With 25 formats nothing grows: a signature does not know the format.

@@ -23,11 +23,14 @@ flowchart TD
 | `packages` pods | The database, Valkey and object-store credentials, the key ring | A sign-in secret; a session cookie counts as absent |
 | `worker` pods | As `packages`, and the jobs | A client listener |
 | Scanner pods | Their TLS pair, the internal CA, one call's scan token | The database, Valkey, the object store, the key ring |
+| Restore and post-restore Jobs | The database owner's login, the object-store credentials, the key ring | Valkey, a listener |
 | Migration Job | The database login | Valkey, the object store, the key ring, a listener |
 | Kubernetes | The Secrets, mounted as files into the pods that need them | — Quader's ServiceAccount has no API token |
 
 Whoever reads the local administrator Secret or the key ring holds the installation; whoever reads the database credentials reads every record
-but the sealed secrets. Stored secrets (upstream passwords, signing keys, storage keys) are sealed under the key ring.
+but the sealed secrets. Stored secrets (upstream passwords, signing keys, storage keys) are sealed under the key ring. It also signs the
+revocation journal, so whoever holds only the object-store credential cannot plant an entry that a restore applies
+([Objects Quader did not write](key-ring.md#objects-quader-did-not-write)).
 
 ## What is exposed
 

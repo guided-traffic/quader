@@ -114,7 +114,7 @@ stops that, **Refresh now** reloads.
 | **Replicas by role** | Each replica's node, version, state (ready, starting, draining, unready, lost) with failing checks, heartbeat and Valkey state |
 | **scanner** | Each pod of `vuln-scanner-grype` (or `vuln-scanner-trivy`) and `malware-scanner-clamav` with its tool and version; an image scanner pod also with its advisory database (**Database in use**, **Older database**) |
 | **Workers** | [Background work](../administer/background-work.md) |
-| **Valkey**, **Stored-secret keys** | Mode, primary, Sentinels, disagreement between replicas; the active key ID, compatible key rings and **Re-encrypt now** |
+| **Valkey**, **Stored-secret keys** | Mode, primary, Sentinels, disagreement between replicas; [the key ring](key-ring.md): active key ID, compatibility, **Re-encrypt now** |
 | Scheduled tasks, **Recent jobs** | Each task's schedule (UTC), next and last run, **Run now**; the last ten jobs |
 
 A replica that stops shows **draining** and then disappears; one lost without a drain stays **lost** until the task

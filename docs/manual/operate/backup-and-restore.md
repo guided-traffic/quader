@@ -118,7 +118,7 @@ itself. It checks first and exits `6` naming the first check that fails:
 | Keys | `secrets.encryption` opens every key and storage key the backup needs; `restore.identity.existingSecret` holds an encrypted backup's identity |
 | Database | The schema exists, is empty and owned by the login; the server and database [fit](installation.md#the-database) |
 | Object store | Every connection's prefix is empty and reachable; the blobs go to the first connection without `drain: true` |
-| Journal | A source connection's journal can be listed, or `restore.skipRevocationJournal: true` |
+| Journal | A source connection's journal can be listed, [no key of it is missing](key-ring.md#a-restore-stops-for-a-missing-key), or `restore.skipRevocationJournal: true` |
 
 Suspend a still running old installation's backup (`backup.suspend: true`) and stop it before the switch.
 
@@ -199,7 +199,8 @@ The last upgrade applies the Helm values again: restore with them in force.
 | `applied`, `already in effect`, `subject unknown` | The removal holds | Nothing |
 | `skipped` | An update that only added access, or a removal not replayed | Grant it or repeat the removal |
 | `suspended` | Applying it could widen access: the object is disabled | Correct it and enable it ([After a restore](../administer/repositories.md#after-a-restore)) |
-| `unreadable` | A journal object could not be read | Repeat that removal by hand |
+| `unreadable` | The object could not be read | Repeat that removal |
+| `refused` | [Not written by Quader](key-ring.md#objects-quader-did-not-write), not applied | Find out who did |
 
 Entries not shipped (`QuaderRevocationJournalBacklog`), set aside (`QuaderRevocationJournalQuarantined`) or lost with the buckets
 are not replayed: repeat them from the log stream `audit`.

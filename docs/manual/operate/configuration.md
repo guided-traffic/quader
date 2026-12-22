@@ -73,7 +73,7 @@ files changes. Files that hold credentials and certificates are read again while
 | Change | Takes effect |
 |---|---|
 | A key of `quader.yaml` or a variable | At the next start; the chart rolls the pods |
-| The key ring (`secrets.encryption`) | At the next start |
+| The key ring (`secrets.encryption`) | At the next start ([Rotate it](key-ring.md#rotate-the-key-ring)) |
 | Listener certificates and client CAs | Within `reload_interval` once the kubelet updated the mount ([TLS and certificates](tls-and-certificates.md#rotate-a-listener-certificate)) |
 | PostgreSQL, Valkey and object-store credentials and CA files, the OIDC client secret, the metrics token | At the next connection or use |
 | The local administrator's password | Within `auth.break_glass.check_interval`; its sessions end |

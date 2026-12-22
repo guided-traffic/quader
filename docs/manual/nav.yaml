@@ -127,6 +127,7 @@ sections:
       - { id: installation, kind: task }
       - { id: configuration, kind: task }
       - { id: tls-and-certificates, kind: concept }
+      - { id: key-ring, kind: concept }
       - { id: endpoints, kind: task }
       - { id: storage, kind: task }
       - { id: upgrades, kind: concept }
