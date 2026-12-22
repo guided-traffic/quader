@@ -110,7 +110,14 @@ type stackState struct {
 	pairs   map[string][2]string
 	adminMu sync.Mutex // the admin connection is not safe for concurrent use
 	admin   *pgx.Conn
-	val     *apitest.Validator
+	// The loss of admin (pgloss.go): the test the stack belongs to, when the server's processes started, why the connection was lost and
+	// the tests that were told, and whether the harness closed it itself.
+	owner       testing.TB
+	serverStart string
+	lost        string
+	lostIn      []string
+	adminDone   bool
+	val         *apitest.Validator
 
 	mu   sync.Mutex
 	reps []*Replica
@@ -230,7 +237,11 @@ func NewStack(tb testing.TB, o StackOptions) *Stack {
 	if err != nil {
 		tb.Fatal(err)
 	}
-	tb.Cleanup(func() { _ = conn.Close(context.Background()) })
+	s := &Stack{tb: tb, stackState: &stackState{name: name, dir: dir, pg: cfg, valkey: o.Valkey, limiterFallback: o.LimiterFallback, tls: o.TLS, admin: conn, owner: tb, val: apitest.New(tb, v1.EmbeddedYAML())}}
+	tb.Cleanup(func() { s.closeAdmin(conn) })
+	if s.serverStart, err = serverStart(ctx, conn); err != nil {
+		tb.Fatalf("the start of PostgreSQL's processes: %v", err)
+	}
 	if o.Empty {
 		if _, err := conn.Exec(ctx, "CREATE SCHEMA quader"); err != nil {
 			tb.Fatal(err)
@@ -245,7 +256,6 @@ func NewStack(tb testing.TB, o StackOptions) *Stack {
 		}
 	}
 
-	s := &Stack{tb: tb, stackState: &stackState{name: name, dir: dir, pg: cfg, valkey: o.Valkey, limiterFallback: o.LimiterFallback, tls: o.TLS, admin: conn, val: apitest.New(tb, v1.EmbeddedYAML())}}
 	// Registered before any replica starts, so it runs after every replica has stopped (F-113).
 	RemoveObjectsAtCleanup(tb, S3Config(tb).BlobsBucket, s.ObjectPrefix())
 	var pooler []string
@@ -461,7 +471,7 @@ func (s *Stack) Exec(sql string, args ...any) {
 	s.tb.Helper()
 	s.adminMu.Lock()
 	defer s.adminMu.Unlock()
-	if _, err := s.admin.Exec(context.Background(), sql, args...); err != nil {
+	if _, err := s.admin.Exec(context.Background(), sql, args...); s.seen(err) != nil {
 		s.tb.Fatalf("%s: %v", sql, err)
 	}
 }
@@ -492,7 +502,7 @@ func (s *Stack) Text(sql string, args ...any) string {
 	s.adminMu.Lock()
 	defer s.adminMu.Unlock()
 	var v string
-	if err := s.admin.QueryRow(context.Background(), sql, args...).Scan(&v); err != nil {
+	if err := s.seen(s.admin.QueryRow(context.Background(), sql, args...).Scan(&v)); err != nil {
 		s.tb.Fatalf("%s: %v", sql, err)
 	}
 	return v
@@ -503,7 +513,7 @@ func (s *Stack) TryText(sql string, args ...any) (string, error) {
 	s.adminMu.Lock()
 	defer s.adminMu.Unlock()
 	var v string
-	err := s.admin.QueryRow(context.Background(), sql, args...).Scan(&v)
+	err := s.seen(s.admin.QueryRow(context.Background(), sql, args...).Scan(&v))
 	return v, err
 }
 
@@ -513,7 +523,7 @@ func (s *Stack) TryQuery(sql string, scan func(pgx.Rows) error, args ...any) err
 	defer s.adminMu.Unlock()
 	rows, err := s.admin.Query(context.Background(), sql, args...)
 	if err != nil {
-		return err
+		return s.seen(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -521,7 +531,7 @@ func (s *Stack) TryQuery(sql string, scan func(pgx.Rows) error, args ...any) err
 			return err
 		}
 	}
-	return rows.Err()
+	return s.seen(rows.Err())
 }
 
 // Number runs a query that returns one integer.
@@ -530,7 +540,7 @@ func (s *Stack) Number(sql string, args ...any) int64 {
 	s.adminMu.Lock()
 	defer s.adminMu.Unlock()
 	var v int64
-	if err := s.admin.QueryRow(context.Background(), sql, args...).Scan(&v); err != nil {
+	if err := s.seen(s.admin.QueryRow(context.Background(), sql, args...).Scan(&v)); err != nil {
 		s.tb.Fatalf("%s: %v", sql, err)
 	}
 	return v
@@ -542,7 +552,7 @@ func (s *Stack) TryNumber(sql string, args ...any) (int64, error) {
 	s.adminMu.Lock()
 	defer s.adminMu.Unlock()
 	var v int64
-	err := s.admin.QueryRow(context.Background(), sql, args...).Scan(&v)
+	err := s.seen(s.admin.QueryRow(context.Background(), sql, args...).Scan(&v))
 	return v, err
 }
 
@@ -552,7 +562,7 @@ func (s *Stack) Query(sql string, scan func(pgx.Rows) error, args ...any) {
 	s.adminMu.Lock()
 	defer s.adminMu.Unlock()
 	rows, err := s.admin.Query(context.Background(), sql, args...)
-	if err != nil {
+	if s.seen(err) != nil {
 		s.tb.Fatalf("%s: %v", sql, err)
 	}
 	defer rows.Close()
@@ -561,7 +571,7 @@ func (s *Stack) Query(sql string, scan func(pgx.Rows) error, args ...any) {
 			s.tb.Fatalf("%s: %v", sql, err)
 		}
 	}
-	if err := rows.Err(); err != nil {
+	if err := s.seen(rows.Err()); err != nil {
 		s.tb.Fatalf("%s: %v", sql, err)
 	}
 }
@@ -589,7 +599,7 @@ func (s *Stack) Pick() *Replica {
 }
 
 // WaitFor polls cond until it holds or the time is up and returns how long it
-// took.
+// took. It ends at once when the connection of the test's stack was lost (pgloss.go).
 func WaitFor(tb testing.TB, what string, within time.Duration, cond func() bool) time.Duration {
 	tb.Helper()
 	return WaitForExplained(tb, what, within, cond, nil)
@@ -603,6 +613,9 @@ func WaitForExplained(tb testing.TB, what string, within time.Duration, cond fun
 	for time.Since(start) < within {
 		if cond() {
 			return time.Since(start)
+		}
+		if why := lostAdminOf(tb.Name()); why != "" {
+			tb.Fatalf("%s did not happen within %s: %s", what, time.Since(start).Round(time.Millisecond), why)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}

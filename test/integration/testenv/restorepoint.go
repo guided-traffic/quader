@@ -47,7 +47,7 @@ func (s *Stack) RestorePoint(tb testing.TB) (database string, at time.Time) {
 	if err != nil {
 		tb.Fatal(err)
 	}
-	tb.Cleanup(func() { _ = conn.Close(context.Background()) })
+	tb.Cleanup(func() { s.closeAdmin(conn) })
 	if _, err := conn.Exec(ctx, "SET search_path TO quader"); err != nil {
 		tb.Fatal(err)
 	}
