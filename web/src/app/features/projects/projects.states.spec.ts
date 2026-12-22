@@ -1,7 +1,7 @@
 import { describe, it } from 'vitest';
 import { ProjectsApi } from '../../api/projects-api';
 import { FakeProjectsApi } from '../../api/testing/fakes-projects';
-import { expectState, failNext, fill, openDialog, serverFailure, submit, until } from '../../testing/states';
+import { expectState, failNext, fieldRefusal, fill, openDialog, serverFailure, submit, until } from '../../testing/states';
 import { ProjectDialog } from './project-dialog';
 import { ProjectMemberDialog } from './project-member-dialog';
 
@@ -27,6 +27,24 @@ async function addMember() {
   return state;
 }
 
+/** New project, its key and its description refused by the server under their fields. */
+async function refusedProject() {
+  const state = await newProject();
+  failNext(
+    state.get(ProjectsApi),
+    'create',
+    fieldRefusal({
+      '/key': { code: 'invalid_value', reason: 'refused', problem: 'reserved_name', detail: 'The key upstream is reserved for the product.' },
+      '/description': { code: 'out_of_range', max: 1024, unit: 'characters', detail: 'The description has at most 1024 characters.' },
+    }),
+  );
+  await fill(state.panel, 'Key', 'upstream');
+  await fill(state.panel, 'Display name', 'Platform engineering release candidates');
+  await fill(state.panel, 'Description', 'The release candidates of the platform team. '.repeat(24).trim());
+  await submit(state.panel);
+  return state;
+}
+
 describe('project dialogs in a browser (R-UI-041, R-UI-042, R-UI-150, R-UI-173, R-UI-175)', () => {
   it('New project, as it opens', async () => {
     await expectState('project-new', newProject);
@@ -46,6 +64,17 @@ describe('project dialogs in a browser (R-UI-041, R-UI-042, R-UI-150, R-UI-173, 
       await fill(panel, 'Key', 'platform-engineering-rc');
       await fill(panel, 'Display name', 'Platform engineering release candidates');
       await submit(panel);
+    });
+  });
+
+  it('New project, refused by the server at two fields: each sentence under its field', async () => {
+    await expectState('project-new-refused', refusedProject);
+  });
+
+  it('New project, its refused key corrected: the sentence under the key leaves, the one under the description stands', async () => {
+    await expectState('project-new-refused-corrected', async () => {
+      const { panel } = await refusedProject();
+      await fill(panel, 'Key', 'platform-rc');
     });
   });
 

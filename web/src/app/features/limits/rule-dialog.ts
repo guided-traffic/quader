@@ -16,7 +16,6 @@ import { Versioned } from '../../api/repositories-api';
 import { SelectField, SelectOption, TextField } from '../../shared/access/fields';
 import { ConflictResolver } from '../../shared/conflict-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
-import { fieldErrorAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../shared/ui/dialog';
 import { Disclosure } from '../../shared/ui/disclosure';
@@ -117,6 +116,8 @@ export const ADDRESS_PATTERN = /^(?:(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?|[0-9a-
                 i18n-hint="@@limits.rule.address-hint"
                 hint="An address, or a range such as 198.51.100.0/24 or 2001:db8:1::/48"
                 [error]="addressError()"
+                [refusal]="failure()"
+                pointer="/who"
               />
             }
             @case ('every') {
@@ -138,6 +139,8 @@ export const ADDRESS_PATTERN = /^(?:(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?|[0-9a-
                 (picked)="picked.set($event)"
                 [hint]="principalHint()"
                 [error]="principalError()"
+                [refusal]="failure()"
+                pointer="/who"
               />
             }
           }
@@ -152,7 +155,8 @@ export const ADDRESS_PATTERN = /^(?:(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?|[0-9a-
           [loading]="profiles() === null ? loadingProfiles : null"
           [value]="profileKey()"
           (valueChange)="chooseProfile($event)"
-          [error]="fieldError('/profile')"
+          [refusal]="failure()"
+          pointer="/profile"
         />
         <quader-agent-mark [on]="marks.has('profile')" />
         @if (profile(); as p) {
@@ -188,7 +192,8 @@ export const ADDRESS_PATTERN = /^(?:(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?|[0-9a-
           label="Note (optional)"
           name="note"
           [(value)]="note"
-          [error]="fieldError('/note')"
+          [refusal]="failure()"
+          pointer="/note"
         />
         <quader-agent-mark [on]="marks.has('note')" />
       </div>
@@ -480,25 +485,19 @@ export class LimitRuleDialog {
     }
   }
 
+  /** The check of the field before the request; the server's refusal at /who stands before it until the value changes. */
   protected principalError(): string | null {
-    const server = this.fieldError('/who');
-    if (server) return server;
     return this.attempted() && this.principal().length === 0
       ? $localize`:@@limits.rule.who-required:Choose who the rule applies to.`
       : null;
   }
 
+  /** The check of the address before the request; the server's refusal at /who or below stands before it until the value changes. */
   protected addressError(): string | null {
-    const server = this.fieldError('/who/prefix') ?? this.fieldError('/who');
-    if (server) return server;
     if (!this.attempted()) return null;
     const a = this.address().trim();
     if (a === '') return $localize`:@@limits.rule.address-required:Type an address or a range.`;
     return ADDRESS_PATTERN.test(a) ? null : $localize`:@@limits.rule.address-invalid:An IPv4 or IPv6 address, optionally with a prefix length such as /24.`;
-  }
-
-  protected fieldError(pointer: string): string | null {
-    return fieldErrorAt(this.failure(), pointer);
   }
 
   /** The "who" of a new rule from the controls, or null where it is not complete. */

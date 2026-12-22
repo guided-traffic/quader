@@ -14,7 +14,7 @@ import { AgentMark } from '../../shared/agent-fill';
 import { agentFill, text } from '../../shared/agent-fill-map';
 import { providerName } from '../../shared/ci-account-words';
 import { ErrorNotice } from '../../shared/error-notice';
-import { fieldMessage, problemsAt } from '../../shared/field-errors';
+import { problemsAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle, QuaderDialog } from '../../shared/ui/dialog';
@@ -202,7 +202,8 @@ function entries(text: string): string[] {
                 [(value)]="projects"
                 i18n-hint="@@ci.provisioning.dialog.projects-hint"
                 hint="One project key or pattern per line, for example web or team-*."
-                [error]="errorAt('/provisioning')"
+                [refusal]="error()"
+                pointer="/provisioning"
               />
             </div>
           </div>
@@ -219,6 +220,8 @@ function entries(text: string): string[] {
               (valueChange)="setName($event)"
               [hint]="nameHint()"
               [error]="nameError()"
+              [refusal]="error()"
+              pointer="/name"
             />
             <quader-agent-mark [on]="marks.has('name')" />
             @if (readsLoading()) {
@@ -233,7 +236,8 @@ function entries(text: string): string[] {
                 [(value)]="reads"
                 i18n-hint="@@ci.provisioning.dialog.reads-hint"
                 hint="One repository or pattern per line, such as the Terraform repository the job takes the provider from."
-                [error]="errorAt('/grants')"
+                [refusal]="error()"
+                pointer="/grants"
               />
               <quader-agent-mark [on]="marks.has('grants')" />
             }
@@ -245,7 +249,8 @@ function entries(text: string): string[] {
               label="Maximum token lifetime (seconds)"
               [(value)]="ttl"
               [hint]="ttlHint()"
-              [error]="errorAt('/maxTtlSeconds')"
+              [refusal]="error()"
+              pointer="/maxTtlSeconds"
             />
             <quader-agent-mark [on]="marks.has('maxTtlSeconds')" />
             <quader-text-field
@@ -255,7 +260,8 @@ function entries(text: string): string[] {
               i18n-label="@@ci.provisioning.dialog.description"
               label="Description (optional)"
               [(value)]="description"
-              [error]="errorAt('/description')"
+              [refusal]="error()"
+              pointer="/description"
             />
             <quader-agent-mark [on]="marks.has('description')" />
           </quader-disclosure>
@@ -483,7 +489,7 @@ export class ProvisioningDialog {
     const e = this.error();
     if (e?.status === 428) return $localize`:@@ci.provisioning.dialog.name-taken:The issuer has a provisioning pipeline of this name. Choose another name.`;
     if (e?.status === 409 && this.project) return $localize`:@@ci.provisioning.dialog.name-mapping:The project has a mapping of this name. Choose another name.`;
-    return this.errorAt('/name');
+    return null;
   });
   /** A refusal no field shows: of the condition (its pin), of the issuer, or of the whole write. */
   protected readonly otherError = computed(() => {
@@ -553,11 +559,6 @@ export class ProvisioningDialog {
     return null;
   }
 
-  protected errorAt(pointer: string): string | null {
-    const e = this.error();
-    const found = e ? problemsAt(e.fieldErrors, pointer) : [];
-    return found.length > 0 ? fieldMessage(found[0]!) : null;
-  }
 
   protected chooseIssuer(name: string): void {
     this.issuerName.set(name);

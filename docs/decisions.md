@@ -16436,10 +16436,10 @@ registry. The format contract gains `SettingRule` on
 entries), an addition under [ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1); the contract's version does not change. A
 form with a summary needs no wiring for the clearing; one without a summary that draws an answer's error itself marks the field's pointer
 for `[quaderSettles]`. Open:
-a refusal another check hands on with a code the census reads no list of
-([H-4671](spec/api-and-ui.md#h-4671--a-refusal-another-check-hands-on-is-worded-only-if-that-checks-code-has-a-sentence)), and an error
-a shared field hides by its sentence, not by where it came from
-([H-4672](spec/api-and-ui.md#h-4672--a-shared-field-hides-an-error-by-its-sentence-not-by-where-it-came-from)).
+a refusal that reaches a batch's entry from another package with a code without a sentence
+([H-4671](spec/api-and-ui.md#h-4671--a-refusal-handed-on-from-outside-the-batchs-package-is-worded-only-if-its-code-has-a-sentence)),
+and an error a shared field given no pointer hides by its sentence
+([H-4672](spec/api-and-ui.md#h-4672--a-shared-field-given-no-pointer-hides-an-error-by-its-sentence)).
 
 **Alternatives considered.** A localised detail (the server does not know the page's language). One code per setting (hundreds of
 codes). Clearing per form against its draft (every form wired).

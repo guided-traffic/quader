@@ -3,7 +3,6 @@ import { ApiError } from '../../../api/problem';
 import { StorageApi, StorageFinding } from '../../../api/storage-api';
 import { TextField } from '../../../shared/access/fields';
 import { ErrorNotice } from '../../../shared/error-notice';
-import { fieldErrorAt } from '../../../shared/field-errors';
 import { asApiError } from '../../../shared/paged-resource';
 import { TimePipe } from '../../../shared/time-pipe';
 import { Busy } from '../../../shared/ui/busy';
@@ -31,7 +30,7 @@ export const ACKNOWLEDGE_NOTE_MAX = 500;
     <form data-agent-form="acknowledgeStorageFinding" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         @if (error(); as e) {
-          @if (noteError() === null) {
+          @if (noteError() === null && !e.refusedFields.has('/note')) {
             <quader-error-notice [error]="e" />
           }
         }
@@ -54,6 +53,8 @@ export const ACKNOWLEDGE_NOTE_MAX = 500;
           type="textarea"
           [(value)]="note"
           [error]="noteError()"
+          [refusal]="error()"
+          pointer="/note"
           [hint]="noteHint"
         />
         <quader-agent-mark [on]="marks.has('note')" />
@@ -98,10 +99,10 @@ export class AcknowledgeDialog {
   protected readonly error = signal<ApiError | null>(null);
 
   protected readonly noteHint = $localize`:@@storage.ack.note-hint:Optional, at most 500\u00a0characters. Every reader of this page sees it.`;
-  protected readonly noteError = computed(() => {
-    if (this.note().trim().length > ACKNOWLEDGE_NOTE_MAX) return $localize`:@@storage.ack.note-long:The note is longer than 500\u00a0characters.`;
-    return fieldErrorAt(this.error(), '/note');
-  });
+  /** The check of the note before the request; the server's refusal stands at the field by its pointer until the note changes. */
+  protected readonly noteError = computed(() =>
+    this.note().trim().length > ACKNOWLEDGE_NOTE_MAX ? $localize`:@@storage.ack.note-long:The note is longer than 500\u00a0characters.` : null,
+  );
 
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();

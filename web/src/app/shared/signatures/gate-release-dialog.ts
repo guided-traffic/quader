@@ -3,7 +3,6 @@ import { ApiError } from '../../api/problem';
 import { SignatureGateRefusedReason, SignatureRelease, SignaturesApi } from '../../api/signatures-api';
 import { TextField } from '../access/fields';
 import { ErrorNotice } from '../error-notice';
-import { fieldErrorAt } from '../field-errors';
 import { asApiError } from '../paged-resource';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../ui/dialog';
 import { gateReasonSentence } from '../../views/signatures/gate-words';
@@ -66,6 +65,8 @@ export interface GateReleaseData {
           type="textarea"
           [(value)]="reason"
           [error]="reasonError()"
+          [refusal]="error()"
+          pointer="/reason"
           [hint]="reasonHint"
         />
         <quader-agent-mark [on]="marks.has('reason')" />
@@ -121,11 +122,12 @@ export class GateReleaseDialog {
   protected readonly checksums = checksumsOf(this.data.artifact);
   protected readonly reasonHint = $localize`:@@sig.release.reason-hint:Why this artifact may be downloaded from this repository without a verified signature, for example a vendor who signs from the next release on. At most 1,000\u00a0characters; kept with the release.`;
   protected readonly title = computed(() => $localize`:@@sig.release.title:Release ${this.data.artifact}:artifact: for this repository?`);
+  /** The checks of the reason before the request; the server's refusal stands at the field by its pointer until the reason changes. */
   protected readonly reasonError = computed(() => {
     const text = this.reason().trim();
     if (this.submitted() && text === '') return $localize`:@@sig.release.reason-required:A release needs a reason.`;
     if (text.length > GATE_RELEASE_REASON_MAX) return $localize`:@@sig.release.reason-long:The reason is longer than 1,000\u00a0characters.`;
-    return fieldErrorAt(this.error(), '/reason');
+    return null;
   });
   /** The two conflicts in the gate's words. */
   protected readonly conflict = computed(() => {

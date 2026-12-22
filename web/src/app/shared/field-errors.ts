@@ -1,8 +1,22 @@
-import { Component, DestroyRef, ElementRef, Injector, LOCALE_ID, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  LOCALE_ID,
+  Signal,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { ApiError, FieldProblem } from '../api/problem';
 import { describeProblem } from '../core/http/problem-messages';
 import { failureReport } from './failure-report';
-import { listMemberUnchanged, onSubmitAttempt } from './field-edit';
+import { editedAway, listMemberUnchanged, onSubmitAttempt, settleEdit } from './field-edit';
 import { fieldWords } from './field-words';
 import { TechnicalDetails } from './technical-details';
 
@@ -53,6 +67,42 @@ export function fieldMessage(problem: FieldProblem): string {
 export function fieldErrorAt(error: ApiError | null, pointer: string): string | null {
   const problem = error?.fieldErrors.get(pointer);
   return problem ? fieldMessage(problem) : null;
+}
+
+/**
+ * The error a shared field shows (R-UI-044, Q-UI-2558, Q-UI-2562), read in the field's injection context. A field that names the refused
+ * answer and its member (`refusal`, `pointer`) shows the answer's problem at the pointer or below it until the person changes the
+ * field's value: the change settles it on the answer, so the summary and every view built from the answer follow, and only the next
+ * refused save brings one back. The field's `check` is then the screen's own check of the current value, shown as it stands, never
+ * hidden for its sentence. A field that names no pointer takes its error as one sentence and keeps the rule of `editedAway`: the
+ * sentence leaves after an edit until the next attempt to submit.
+ */
+export function standingFieldError(
+  check: Signal<string | null>,
+  refusal: Signal<ApiError | null | undefined>,
+  pointer: Signal<string | null>,
+  shown: Signal<boolean> = signal(true),
+): Signal<string | null> {
+  const host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+  const away = editedAway(check, shown);
+  const onEdit = (event: Event): void => {
+    const e = untracked(refusal);
+    const p = untracked(pointer);
+    if (e && p && event.target instanceof Element) settleEdit(e, p, event.target);
+  };
+  host.addEventListener('input', onEdit);
+  host.addEventListener('change', onEdit);
+  inject(DestroyRef).onDestroy(() => {
+    host.removeEventListener('input', onEdit);
+    host.removeEventListener('change', onEdit);
+  });
+  return computed(() => {
+    const p = pointer();
+    if (p === null) return away();
+    const e = refusal();
+    const problem = e ? problemsAt(e.fieldErrors, p)[0] : undefined;
+    return problem ? fieldMessage(problem) : check();
+  });
 }
 
 /** The problems at a pointer or below it (`/includePatterns` also matches `/includePatterns/3`). */

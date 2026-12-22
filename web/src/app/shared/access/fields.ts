@@ -1,5 +1,7 @@
 import { Component, ElementRef, Signal, computed, inject, input, model, signal } from '@angular/core';
-import { editedAway, onSubmitAttempt } from '../field-edit';
+import type { ApiError } from '../../api/problem';
+import { onSubmitAttempt } from '../field-edit';
+import { standingFieldError } from '../field-errors';
 import { GrowArea } from '../ui/grow-area';
 import { Help } from '../ui/help';
 import { Spinner } from '../ui/spinner';
@@ -13,7 +15,7 @@ let nextFieldId = 1;
  * button, so a form saved by a button's click is covered too). An error that is there before, from a live check or a preview of
  * an untouched field, waits. A field outside any form shows its error at once: there is no submit to wait for. Every
  * `<quader-text-field>` and `<quader-select-field>` uses it, so every form follows the rule without its own state. Once the person
- * changes the value, the error leaves until the next submit (`editedAway`, Q-UI-2558).
+ * changes the value, the answer's refusal leaves (`standingFieldError`, Q-UI-2558, Q-UI-2562).
  */
 function revealRule(): { readonly touched: () => void; readonly reveal: Signal<boolean> } {
   const host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
@@ -138,7 +140,15 @@ export class TextField {
   readonly hint = input('');
   /** What the setting does, behind the help sign after the label (R-UI-267); empty shows no sign. */
   readonly help = input('');
+  /**
+   * The screen's own check of the value, or, where the form names no `pointer`, also the answer's refusal as a sentence (which then
+   * leaves after an edit until the next submit, `editedAway`).
+   */
   readonly error = input<string | null>(null);
+  /** The refused answer whose problem at `pointer` the field shows until its value changes (Q-UI-2562); null while there is none. */
+  readonly refusal = input<ApiError | null | undefined>(null);
+  /** The member of the request the field edits, `/description`: the answer's problem there or below it is the field's. */
+  readonly pointer = input<string | null>(null);
   readonly required = input(false);
   readonly readonly = input(false);
   /**
@@ -160,8 +170,8 @@ export class TextField {
 
   protected readonly id = `quader-field-${nextFieldId++}`;
   protected readonly rule = revealRule();
-  /** The error once the field was touched or its form submitted (`revealRule`), until its value changes (`editedAway`). */
-  private readonly standing = editedAway(this.error, this.rule.reveal);
+  /** The error once the field was touched or its form submitted (`revealRule`); the answer's until the value changes (`standingFieldError`). */
+  private readonly standing = standingFieldError(this.error, this.refusal, this.pointer, this.rule.reveal);
   protected readonly shownError = computed(() => (this.rule.reveal() ? this.standing() : null));
   protected readonly describedBy = computed(() => {
     const ids: string[] = [];
@@ -265,7 +275,12 @@ export class SelectField {
   readonly options = input.required<readonly SelectOption[]>();
   readonly value = model('');
   readonly name = input('');
+  /** The screen's own check, or the answer's refusal as a sentence where no `pointer` is named (as the text field's). */
   readonly error = input<string | null>(null);
+  /** The refused answer whose problem at `pointer` the select shows until its value changes (Q-UI-2562). */
+  readonly refusal = input<ApiError | null | undefined>(null);
+  /** The member of the request the select edits. */
+  readonly pointer = input<string | null>(null);
   /**
    * The field width (Q-UI-334): a choice is `name`; `full` where the select fills its line; `fit` as wide as its longest option and the
    * arrow, for a short choice that stands alone (a lifetime of "30 days", Q-UI-1793), never wider than its column.
@@ -280,8 +295,8 @@ export class SelectField {
 
   protected readonly id = `quader-select-${nextFieldId++}`;
   protected readonly rule = revealRule();
-  /** The error once the field was touched or its form submitted (`revealRule`), until its value changes (`editedAway`). */
-  private readonly standing = editedAway(this.error, this.rule.reveal);
+  /** The error once the field was touched or its form submitted (`revealRule`); the answer's until the value changes (`standingFieldError`). */
+  private readonly standing = standingFieldError(this.error, this.refusal, this.pointer, this.rule.reveal);
   protected readonly shownError = computed(() => (this.rule.reveal() ? this.standing() : null));
   protected readonly describedBy = computed(
     () => [this.hint() ? this.id + '-hint' : '', this.shownError() ? this.id + '-error' : ''].filter((s) => s !== '').join(' ') || null,

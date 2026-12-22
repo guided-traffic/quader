@@ -8,7 +8,6 @@ import { TextField } from '../../shared/access/fields';
 import { AgentMark, lacks } from '../../shared/agent-fill';
 import { agentFill, whole } from '../../shared/agent-fill-map';
 import { ErrorNotice } from '../../shared/error-notice';
-import { fieldErrorAt } from '../../shared/field-errors';
 import { failureOf, valueOf } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
@@ -65,7 +64,9 @@ import { LongQueue, busyFigure, queueWords, runningFigure, speedFigure, waitingF
                       [value]="fields[q.queue]()"
                       (valueChange)="fields[q.queue].set($event)"
                       [hint]="atMost(q.maximum)"
-                      [error]="serverError(q.queue) ?? localError(q)"
+                      [error]="localError(q)"
+                      [refusal]="saveFailure()"
+                      [pointer]="'/slots/' + q.queue"
                     />
                     <quader-agent-mark [on]="marks.has('slots.' + q.queue)" />
                   } @else {
@@ -159,7 +160,8 @@ export class WorkerLoadSection {
   protected readonly dirty = computed(() => this.queues.some((q) => this.known()[q] !== undefined && this.fields[q]().trim() !== this.known()[q]));
   protected readonly busy = signal(false);
   protected readonly saveFailure = signal<ApiError | null>(null);
-  protected readonly fieldFailed = computed(() => this.queues.some((q) => this.serverError(q) !== null));
+  /** The save refused a queue's figure: its problem stands at the field (by its pointer, until the figure changes), so no notice beside it. */
+  protected readonly fieldFailed = computed(() => [...(this.saveFailure()?.refusedFields.keys() ?? [])].some((p) => p.startsWith('/slots/')));
 
   protected readonly marks = agentFill(
     'putWorkerSlots',
@@ -217,10 +219,6 @@ export class WorkerLoadSection {
   protected busyOf(w: WorkerLoad['workers'][number], q: LongQueue): Figure | null {
     const slots = w.queues.find((s) => s.queue === q);
     return slots ? busyFigure(slots) : null;
-  }
-
-  protected serverError(q: LongQueue): string | null {
-    return fieldErrorAt(this.saveFailure(), '/slots/' + q);
   }
 
   protected localError(q: WorkerQueue): string | null {

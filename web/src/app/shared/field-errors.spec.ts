@@ -99,6 +99,27 @@ class OwnErrorsHost {
   }
 }
 
+/**
+ * A form without a summary whose shared fields are given the answer and their pointers (Q-UI-2562): the name with a check of the
+ * screen, the description with none.
+ */
+@Component({
+  imports: [TextField],
+  template: `
+    <form (submit)="$event.preventDefault()">
+      <quader-text-field label="Name" width="name" [(value)]="name" [error]="check()" [refusal]="error()" pointer="/name" />
+      <quader-text-field label="Description" width="full" [(value)]="description" [refusal]="error()" pointer="/description" />
+      <button type="submit">Save</button>
+    </form>
+  `,
+})
+class RefusalHost {
+  readonly error = signal<ApiError | null>(null);
+  readonly name = signal('web');
+  readonly description = signal('');
+  readonly check = computed(() => (/^[a-z]*$/.test(this.name()) ? null : 'Lower case only.'));
+}
+
 async function mount<T>(type: Type<T>) {
   TestBed.resetTestingModule();
   await TestBed.configureTestingModule({ imports: [type] }).compileComponents();
@@ -251,3 +272,49 @@ describe('A refused field after its correction (R-UI-044)', () => {
   });
 });
 
+describe('A shared field given the answer and its pointer (R-UI-044)', () => {
+  async function mountRefusal() {
+    const fixture = await mount(RefusalHost);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const [name, description] = [...root.querySelectorAll('quader-text-field')] as HTMLElement[];
+    const errorOf = (field: HTMLElement): string | null => field.querySelector('.field-error')?.textContent?.trim() ?? null;
+    const submit = (): void => {
+      root.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+      fixture.detectChanges();
+    };
+    return { fixture, name: name!, description: description!, errorOf, submit, input: name!.querySelector('input')! };
+  }
+
+  it('R-UI-044 an edit settles the answer\'s refusal, the check of the screen shows at once, and a stopped submit brings nothing back', async () => {
+    const { fixture, name, description, errorOf, submit, input } = await mountRefusal();
+    const problem: FieldProblem = { pointer: '/name', code: 'required' };
+    const e = refusal([problem, { pointer: '/description', code: 'required' }]);
+    submit();
+    fixture.componentInstance.error.set(e);
+    fixture.detectChanges();
+    expect(errorOf(name)).toBe(fieldMessage(problem));
+    expect(errorOf(description)).toBe(fieldMessage(problem));
+    typeInto(fixture, input, 'Web');
+    expect(e.settled('/name')).toBe(true);
+    expect(errorOf(name)).toBe('Lower case only.');
+    typeInto(fixture, input, 'web');
+    expect(errorOf(name)).toBeNull();
+    // The submit sends nothing here, as one a check stops: the settled refusal stays away, the other field's stands.
+    submit();
+    expect(errorOf(name)).toBeNull();
+    expect(errorOf(description)).toBe(fieldMessage(problem));
+    fixture.nativeElement.remove();
+  });
+
+  it('R-UI-044 a check of the screen whose sentence stays the same through the next values stands at each of them', async () => {
+    const { fixture, name, errorOf, submit, input } = await mountRefusal();
+    submit();
+    typeInto(fixture, input, 'Web');
+    expect(errorOf(name)).toBe('Lower case only.');
+    typeInto(fixture, input, 'Webs');
+    expect(errorOf(name)).toBe('Lower case only.');
+    fixture.nativeElement.remove();
+  });
+});

@@ -5,7 +5,6 @@ import { Notifier } from '../../../core/notifier';
 import { SessionStore } from '../../../core/session-store';
 import { TextField } from '../../../shared/access/fields';
 import { ErrorNotice } from '../../../shared/error-notice';
-import { fieldErrorAt } from '../../../shared/field-errors';
 import { failureOf, valueOf } from '../../../shared/paged-resource';
 import { Busy } from '../../../shared/ui/busy';
 import { Loading } from '../../../shared/ui/loading';
@@ -32,7 +31,7 @@ import { agentFill, whole } from '../../../shared/agent-fill-map';
       } @else if (settings(); as s) {
         <form data-agent-form="putOciSettings" (submit)="save($event)" novalidate>
           @if (saveFailure(); as e) {
-            @if (!fieldError()) {
+            @if (!fieldRefused()) {
               <quader-error-notice [error]="e" />
             }
           }
@@ -46,7 +45,9 @@ import { agentFill, whole } from '../../../shared/agent-fill-map';
             (valueChange)="days.set($event)"
             [readonly]="!canWrite()"
             [unavailable]="s.declared ? declaredReason : ''"
-            [error]="fieldError() ?? localError()"
+            [error]="localError()"
+            [refusal]="saveFailure()"
+            pointer="/untaggedManifestRetentionDays"
           />
           <quader-agent-mark [on]="marks.has('untaggedManifestRetentionDays')" />
           @if (canWrite() && !s.declared) {
@@ -83,7 +84,8 @@ export class UntaggedImagesSection {
   protected readonly busy = signal(false);
   protected readonly saveFailure = signal<ApiError | null>(null);
   protected readonly dirty = computed(() => this.days().trim() !== String(this.settings()?.untaggedManifestRetentionDays ?? ''));
-  protected readonly fieldError = computed(() => fieldErrorAt(this.saveFailure(), '/untaggedManifestRetentionDays'));
+  /** The save refused the field: its problem stands there (by its pointer, until the value changes), so no notice beside it. */
+  protected readonly fieldRefused = computed(() => this.saveFailure()?.refusedFields.has('/untaggedManifestRetentionDays') ?? false);
   protected readonly localError = computed(() => {
     const n = Number(this.days().trim());
     return Number.isInteger(n) && n >= 1 && n <= 3650 ? null : $localize`:@@storage.untagged.range:Enter a whole number of days from 1 to 3,650.`;

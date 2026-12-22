@@ -6,7 +6,6 @@ import { Notifier } from '../../../core/notifier';
 import { SessionStore } from '../../../core/session-store';
 import { TextField } from '../../../shared/access/fields';
 import { ErrorNotice } from '../../../shared/error-notice';
-import { fieldErrorAt } from '../../../shared/field-errors';
 import { Busy } from '../../../shared/ui/busy';
 import { Help } from '../../../shared/ui/help';
 import { Loading } from '../../../shared/ui/loading';
@@ -74,7 +73,7 @@ import { fillFields, guarded, whole } from '../../../shared/agent-fill-map';
           }
           <form data-agent-form="putStorageSettings" (submit)="save($event)" novalidate>
             @if (saveFailure(); as e) {
-              @if (!warnError() && !limitError()) {
+              @if (!levelsRefused()) {
                 <quader-error-notice [error]="e" />
               }
             }
@@ -91,7 +90,9 @@ import { fillFields, guarded, whole } from '../../../shared/agent-fill-map';
                   (valueChange)="warn.set($event)"
                   [readonly]="!canWrite()"
                   [unavailable]="c.declared?.warnPercent ? warnDeclared : ''"
-                  [error]="warnError() ?? localWarn()"
+                  [error]="localWarn()"
+                  [refusal]="saveFailure()"
+                  pointer="/capacity/warnPercent"
                 />
                 <quader-agent-mark [on]="marks.has('capacity.warnPercent')" />
               </div>
@@ -106,7 +107,9 @@ import { fillFields, guarded, whole } from '../../../shared/agent-fill-map';
                   (valueChange)="limit.set($event)"
                   [readonly]="!canWrite()"
                   [unavailable]="c.declared?.limitPercent ? limitDeclared : ''"
-                  [error]="limitError() ?? localLimit()"
+                  [error]="localLimit()"
+                  [refusal]="saveFailure()"
+                  pointer="/capacity/limitPercent"
                 />
                 <quader-agent-mark [on]="marks.has('capacity.limitPercent')" />
               </div>
@@ -170,8 +173,11 @@ export class CapacitySection {
     const c = this.settings()?.capacity;
     return !!c && (this.warn().trim() !== String(c.warnPercent) || this.limit().trim() !== String(c.limitPercent));
   });
-  protected readonly warnError = computed(() => fieldErrorAt(this.saveFailure(), '/capacity/warnPercent'));
-  protected readonly limitError = computed(() => fieldErrorAt(this.saveFailure(), '/capacity/limitPercent'));
+  /** The save refused a level: its problem stands at its field (by its pointer, until the value changes), so no notice beside it. */
+  protected readonly levelsRefused = computed(() => {
+    const refused = this.saveFailure()?.refusedFields;
+    return !!refused && (refused.has('/capacity/warnPercent') || refused.has('/capacity/limitPercent'));
+  });
   protected readonly localWarn = computed(() => {
     const w = level(this.warn());
     if (w === null) return range();

@@ -677,9 +677,18 @@
         <target>VS Code-Erweiterungen</target>
       </segment>
     </unit>
+    <unit id="format.name.pub">
+      <notes>
+        <note category="location">src/app/core/format-names.ts:52</note>
+      </notes>
+      <segment>
+        <source>Dart and Flutter (pub)</source>
+        <target>Dart und Flutter (pub)</target>
+      </segment>
+    </unit>
     <unit id="format.modifier.vsx">
       <notes>
-        <note category="location">src/app/core/format-names.ts:67</note>
+        <note category="location">src/app/core/format-names.ts:69</note>
       </notes>
       <segment>
         <source>VS Code extension</source>
@@ -688,7 +697,7 @@
     </unit>
     <unit id="format.modifier.clamav">
       <notes>
-        <note category="location">src/app/core/format-names.ts:69</note>
+        <note category="location">src/app/core/format-names.ts:71</note>
       </notes>
       <segment>
         <source>ClamAV definition</source>
@@ -697,7 +706,7 @@
     </unit>
     <unit id="repo.create.heading.generic">
       <notes>
-        <note category="location">src/app/core/format-names.ts:84</note>
+        <note category="location">src/app/core/format-names.ts:86</note>
       </notes>
       <segment>
         <source>New generic repository</source>
@@ -706,7 +715,7 @@
     </unit>
     <unit id="repo.create.heading">
       <notes>
-        <note category="location">src/app/core/format-names.ts:85</note>
+        <note category="location">src/app/core/format-names.ts:87</note>
       </notes>
       <segment>
         <source>New <ph id="0" equiv="format" disp="formatModifier(name, label)"/> repository</source>
@@ -715,7 +724,7 @@
     </unit>
     <unit id="repo.set.heading.generic">
       <notes>
-        <note category="location">src/app/core/format-names.ts:91</note>
+        <note category="location">src/app/core/format-names.ts:93</note>
       </notes>
       <segment>
         <source>New generic repository set</source>
@@ -724,7 +733,7 @@
     </unit>
     <unit id="repo.set.heading">
       <notes>
-        <note category="location">src/app/core/format-names.ts:92</note>
+        <note category="location">src/app/core/format-names.ts:94</note>
       </notes>
       <segment>
         <source>New <ph id="0" equiv="format" disp="formatModifier(name, label)"/> repository set</source>
@@ -733,7 +742,7 @@
     </unit>
     <unit id="repo.settings.format-heading.generic">
       <notes>
-        <note category="location">src/app/core/format-names.ts:98</note>
+        <note category="location">src/app/core/format-names.ts:100</note>
       </notes>
       <segment>
         <source>Generic repository settings</source>
@@ -742,7 +751,7 @@
     </unit>
     <unit id="repo.settings.format-heading">
       <notes>
-        <note category="location">src/app/core/format-names.ts:99</note>
+        <note category="location">src/app/core/format-names.ts:101</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="format" disp="formatModifier(name, label)"/> settings</source>
@@ -751,7 +760,7 @@
     </unit>
     <unit id="guides.format.heading.generic">
       <notes>
-        <note category="location">src/app/core/format-names.ts:105</note>
+        <note category="location">src/app/core/format-names.ts:107</note>
       </notes>
       <segment>
         <source>Generic repositories</source>
@@ -760,7 +769,7 @@
     </unit>
     <unit id="guides.format.heading">
       <notes>
-        <note category="location">src/app/core/format-names.ts:106</note>
+        <note category="location">src/app/core/format-names.ts:108</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="format" disp="formatModifier(name, label)"/> repositories</source>
@@ -929,9 +938,36 @@
         <target>Dieses Objekt ist in der Helm-Konfiguration festgelegt und kann nur dort geändert werden.</target>
       </segment>
     </unit>
-    <unit id="problem.auto_join_admin_conflict">
+    <unit id="problem.managed_by_product">
       <notes>
         <note category="location">src/app/core/http/problem-messages-access.ts:42</note>
+      </notes>
+      <segment>
+        <source>Quader maintains this itself. Nothing is created, moved or deleted in the project upstream.</source>
+        <target>Quader pflegt dies selbst. Im Projekt upstream wird nichts angelegt, verschoben oder gelöscht.</target>
+      </segment>
+    </unit>
+    <unit id="problem.upstream_retired">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-access.ts:44</note>
+      </notes>
+      <segment>
+        <source>Quader no longer offers this registry. Remove it from the members of the virtual repository.</source>
+        <target>Quader bietet diese Registry nicht mehr an. Entfernen Sie sie aus den Mitgliedern des virtuellen Repositorys.</target>
+      </segment>
+    </unit>
+    <unit id="problem.upstream_terms_required">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-access.ts:46</note>
+      </notes>
+      <segment>
+        <source>The upstream&apos;s provider attaches terms to its use. Read them and confirm them to save.</source>
+        <target>Der Anbieter des Upstreams knüpft Bedingungen an seine Nutzung. Lesen und bestätigen Sie sie, um zu speichern.</target>
+      </segment>
+    </unit>
+    <unit id="problem.auto_join_admin_conflict">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-access.ts:48</note>
       </notes>
       <segment>
         <source>An auto-join group cannot hold the administrator role.</source>
@@ -940,7 +976,7 @@
     </unit>
     <unit id="problem.auto_join_member_conflict">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:44</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:50</note>
       </notes>
       <segment>
         <source>A group that is a member of a project cannot be an auto-join group. Remove it from the projects first.</source>
@@ -949,7 +985,7 @@
     </unit>
     <unit id="problem.role_binding_managed_by_configuration">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:46</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:52</note>
       </notes>
       <segment>
         <source>This role binding is declared in config.authz.role_bindings of the Helm configuration and can only be removed there.</source>
@@ -958,7 +994,7 @@
     </unit>
     <unit id="problem.role_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:48</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:54</note>
       </notes>
       <segment>
         <source>This role cannot be bound to this kind of principal.</source>
@@ -967,7 +1003,7 @@
     </unit>
     <unit id="problem.invalid_ttl">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:50</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:56</note>
       </notes>
       <segment>
         <source>The lifetime is not valid.</source>
@@ -976,7 +1012,7 @@
     </unit>
     <unit id="problem.ttl_exceeds_maximum">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:52</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:58</note>
       </notes>
       <segment>
         <source>The lifetime is longer than the maximum for this kind of token.</source>
@@ -985,7 +1021,7 @@
     </unit>
     <unit id="problem.default_above_maximum">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:54</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:60</note>
       </notes>
       <segment>
         <source>The default lifetime cannot be longer than the maximum.</source>
@@ -994,7 +1030,7 @@
     </unit>
     <unit id="problem.exceeds_ceiling">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:56</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:62</note>
       </notes>
       <segment>
         <source>The value is above the ceiling set in the Helm configuration.</source>
@@ -1003,7 +1039,7 @@
     </unit>
     <unit id="problem.non_expiring_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:58</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:64</note>
       </notes>
       <segment>
         <source>A token without an expiry is not allowed here.</source>
@@ -1012,7 +1048,7 @@
     </unit>
     <unit id="problem.non_expiring_restricted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:60</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:66</note>
       </notes>
       <segment>
         <source>Only a service-account token can be created without an expiry.</source>
@@ -1021,7 +1057,7 @@
     </unit>
     <unit id="problem.invalid_scope">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:62</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:68</note>
       </notes>
       <segment>
         <source>The scope is not valid.</source>
@@ -1030,7 +1066,7 @@
     </unit>
     <unit id="problem.derivation_exceeds_parent">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:64</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:70</note>
       </notes>
       <segment>
         <source>A token cannot grant more than the token that creates it.</source>
@@ -1039,7 +1075,7 @@
     </unit>
     <unit id="problem.description_required">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:66</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:72</note>
       </notes>
       <segment>
         <source>Enter a description.</source>
@@ -1048,7 +1084,7 @@
     </unit>
     <unit id="problem.token_limit_reached">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:68</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:74</note>
       </notes>
       <segment>
         <source>The limit of tokens for this owner is reached. Revoke a token first.</source>
@@ -1057,7 +1093,7 @@
     </unit>
     <unit id="problem.pat_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:70</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:76</note>
       </notes>
       <segment>
         <source>A personal token cannot be created with this credential.</source>
@@ -1066,7 +1102,7 @@
     </unit>
     <unit id="problem.ci_token_restricted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:72</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:78</note>
       </notes>
       <segment>
         <source>A token issued to a pipeline cannot do this.</source>
@@ -1075,7 +1111,7 @@
     </unit>
     <unit id="problem.not_a_token">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:74</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:80</note>
       </notes>
       <segment>
         <source>The current credential is not a token.</source>
@@ -1084,7 +1120,7 @@
     </unit>
     <unit id="problem.action_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:76</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:82</note>
       </notes>
       <segment>
         <source>This principal cannot hold this action.</source>
@@ -1093,7 +1129,7 @@
     </unit>
     <unit id="problem.repository_outside_project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:78</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:84</note>
       </notes>
       <segment>
         <source>A repository named here does not belong to this project, or does not exist.</source>
@@ -1102,7 +1138,7 @@
     </unit>
     <unit id="problem.project_account_not_groupable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:80</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:86</note>
       </notes>
       <segment>
         <source>A service account of a project cannot be a member of a group.</source>
@@ -1111,7 +1147,7 @@
     </unit>
     <unit id="problem.project_not_empty">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:82</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:88</note>
       </notes>
       <segment>
         <source>The project still has repositories or service accounts. Move or delete the repositories and delete the service accounts first.</source>
@@ -1120,7 +1156,7 @@
     </unit>
     <unit id="problem.public_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:84</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:90</note>
       </notes>
       <segment>
         <source>The Helm configuration admits no request without a credential (endpoints.default.auth.anonymous), so nothing can be public.</source>
@@ -1129,7 +1165,7 @@
     </unit>
     <unit id="problem.visibility_level_restricted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:86</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:92</note>
       </notes>
       <segment>
         <source>Only an administrator of Quader can choose this visibility level. A level that is already set may be kept or lowered.</source>
@@ -1138,7 +1174,7 @@
     </unit>
     <unit id="problem.principal_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:88</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:94</note>
       </notes>
       <segment>
         <source>Only users and groups can be members of a project. A service account, a CI mapping and the principals anonymous and authenticated cannot: a visibility level opens content to everyone instead.</source>
@@ -1147,7 +1183,7 @@
     </unit>
     <unit id="problem.secret_value_required">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:90</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:96</note>
       </notes>
       <segment>
         <source>Enter the password or token of this upstream again.</source>
@@ -1156,7 +1192,7 @@
     </unit>
     <unit id="problem.hex_upstream_key_required">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:92</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:98</note>
       </notes>
       <segment>
         <source>A Hex remote reads only what its upstream signed. Paste the upstream&apos;s public key, the file it serves at public_key.</source>
@@ -1165,7 +1201,7 @@
     </unit>
     <unit id="problem.outbound_path_restricted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:94</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:100</note>
       </notes>
       <segment>
         <source>The outbound path of this repository is set by an administrator of Quader.</source>
@@ -7974,7 +8010,7 @@
     <unit id="principal-field.failed">
       <notes>
         <note category="location">src/app/features/audit/audit-search.ts:420</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:604</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:609</note>
       </notes>
       <segment>
         <source>The search failed. Change the text to try again.</source>
@@ -7984,7 +8020,7 @@
     <unit id="principal-field.searching">
       <notes>
         <note category="location">src/app/features/audit/audit-search.ts:421</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:605</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:610</note>
       </notes>
       <segment>
         <source>Searching…</source>
@@ -7994,7 +8030,7 @@
     <unit id="principal-field.one-match">
       <notes>
         <note category="location">src/app/features/audit/audit-search.ts:428</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:627</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:632</note>
       </notes>
       <segment>
         <source>1 match.</source>
@@ -8004,7 +8040,7 @@
     <unit id="principal-field.matches">
       <notes>
         <note category="location">src/app/features/audit/audit-search.ts:428</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:627</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:632</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> matches.</source>
@@ -9019,7 +9055,7 @@
     </unit>
     <unit id="bastion-create.title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-dialogs.ts:27,28</note>
+        <note category="location">src/app/features/bastions/bastion-dialogs.ts:26,27</note>
       </notes>
       <segment>
         <source>New Bastion</source>
@@ -9028,7 +9064,7 @@
     </unit>
     <unit id="bastion-create.name">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-dialogs.ts:37,38</note>
+        <note category="location">src/app/features/bastions/bastion-dialogs.ts:36,37</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -9037,7 +9073,7 @@
     </unit>
     <unit id="bastion-create.description">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-dialogs.ts:47,49</note>
+        <note category="location">src/app/features/bastions/bastion-dialogs.ts:48,50</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -9046,7 +9082,7 @@
     </unit>
     <unit id="bastion-create.cancel">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-dialogs.ts:55,56</note>
+        <note category="location">src/app/features/bastions/bastion-dialogs.ts:56,57</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -9055,7 +9091,7 @@
     </unit>
     <unit id="bastion-create.submit">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-dialogs.ts:56,59</note>
+        <note category="location">src/app/features/bastions/bastion-dialogs.ts:57,60</note>
       </notes>
       <segment>
         <source>Create Bastion</source>
@@ -9064,7 +9100,7 @@
     </unit>
     <unit id="bastion-create.name-hint">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-dialogs.ts:68</note>
+        <note category="location">src/app/features/bastions/bastion-dialogs.ts:69</note>
       </notes>
       <segment>
         <source>Lower-case letters, digits and -, starting with a letter, one to 20 characters. It cannot be changed later.</source>
@@ -9073,7 +9109,7 @@
     </unit>
     <unit id="bastion-create.name-invalid">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-dialogs.ts:86</note>
+        <note category="location">src/app/features/bastions/bastion-dialogs.ts:88</note>
       </notes>
       <segment>
         <source>The name must start with a lower-case letter and hold lower-case letters, digits and - only, at most 20 characters.</source>
@@ -9082,7 +9118,7 @@
     </unit>
     <unit id="bastion-create.created">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-dialogs.ts:102</note>
+        <note category="location">src/app/features/bastions/bastion-dialogs.ts:100</note>
       </notes>
       <segment>
         <source>Bastion created. Issue a token for it next.</source>
@@ -9091,7 +9127,7 @@
     </unit>
     <unit id="bastion.token.rotate-title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-dialogs.ts:147,148</note>
+        <note category="location">src/app/features/bastions/bastion-dialogs.ts:145,146</note>
       </notes>
       <segment>
         <source>Rotate the token of <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.name }}"/></pc></source>
@@ -9100,7 +9136,7 @@
     </unit>
     <unit id="bastion-token.title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-dialogs.ts:149,151</note>
+        <note category="location">src/app/features/bastions/bastion-dialogs.ts:147,149</note>
       </notes>
       <segment>
         <source>Issue a token for the Bastion</source>
@@ -9109,7 +9145,7 @@
     </unit>
     <unit id="bastion.token.rotate-text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-dialogs.ts:155,158</note>
+        <note category="location">src/app/features/bastions/bastion-dialogs.ts:153,156</note>
       </notes>
       <segment>
         <source> The new token works beside the old one. Put it into the Bastion&apos;s Secret, and invalidate the old one once the new one shows a recent Last used. </source>
@@ -9118,7 +9154,7 @@
     </unit>
     <unit id="bastion-token.text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-dialogs.ts:161,163</note>
+        <note category="location">src/app/features/bastions/bastion-dialogs.ts:159,161</note>
       </notes>
       <segment>
         <source> The token goes into the Secret of the Bastion&apos;s chart. It is shown once, when you create it. </source>
@@ -9127,7 +9163,7 @@
     </unit>
     <unit id="bastion-token.description">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-dialogs.ts:170,172</note>
+        <note category="location">src/app/features/bastions/bastion-dialogs.ts:168,170</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -9136,7 +9172,7 @@
     </unit>
     <unit id="bastion-token.days">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-dialogs.ts:183,185</note>
+        <note category="location">src/app/features/bastions/bastion-dialogs.ts:181,183</note>
       </notes>
       <segment>
         <source>Lifetime in days</source>
@@ -9190,7 +9226,7 @@
     </unit>
     <unit id="bastion-token.days-invalid">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-dialogs.ts:287</note>
+        <note category="location">src/app/features/bastions/bastion-dialogs.ts:279</note>
       </notes>
       <segment>
         <source>Enter a number of days greater than zero.</source>
@@ -9199,7 +9235,7 @@
     </unit>
     <unit id="bastion-token.days-above-max">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-dialogs.ts:291</note>
+        <note category="location">src/app/features/bastions/bastion-dialogs.ts:283</note>
       </notes>
       <segment>
         <source>Enter at most <ph id="0" equiv="max" disp="formatDuration(max, this.locale)"/>.</source>
@@ -10563,7 +10599,7 @@
         <note category="location">src/app/features/limits/limit-mode.ts:112,113</note>
         <note category="location">src/app/features/limits/limits-rules-tab.ts:58,60</note>
         <note category="location">src/app/features/limits/maximum-dialog.ts:84,85</note>
-        <note category="location">src/app/features/limits/rule-dialog.ts:199,200</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:204,205</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -19213,7 +19249,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.projects-hint">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:204,205</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:204,206</note>
       </notes>
       <segment>
         <source>One project key or pattern per line, for example web or team-*.</source>
@@ -19222,7 +19258,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.more">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:212,213</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:213,214</note>
       </notes>
       <segment>
         <source>More settings</source>
@@ -19231,7 +19267,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.name">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:218,219</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:219,220</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -19240,7 +19276,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.reads-loading">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:225,227</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:228,230</note>
       </notes>
       <segment>
         <source>Loading the Terraform repositories.</source>
@@ -19249,7 +19285,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.reads">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:232,234</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:235,237</note>
       </notes>
       <segment>
         <source>Also reads (optional)</source>
@@ -19258,7 +19294,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.reads-hint">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:235,237</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:238,240</note>
       </notes>
       <segment>
         <source>One repository or pattern per line, such as the Terraform repository the job takes the provider from.</source>
@@ -19267,7 +19303,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.ttl">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:245,247</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:249,251</note>
       </notes>
       <segment>
         <source>Maximum token lifetime (seconds)</source>
@@ -19276,7 +19312,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.description">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:256,258</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:261,263</note>
       </notes>
       <segment>
         <source>Description (optional)</source>
@@ -19285,7 +19321,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.cancel">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:264,265</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:270,271</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -19294,7 +19330,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.save">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:265,268</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:271,274</note>
       </notes>
       <segment>
         <source>Choose</source>
@@ -19303,7 +19339,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.choose-issuer">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:364</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:370</note>
       </notes>
       <segment>
         <source>Choose an issuer…</source>
@@ -19312,7 +19348,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.issuer-disabled">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:367</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:373</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="issuer" disp="i.name"/> (disabled)</source>
@@ -19321,7 +19357,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.pick">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:377</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:383</note>
       </notes>
       <segment>
         <source>Pick from <ph id="0" equiv="provider" disp="providerName(kind)"/>…</source>
@@ -19330,7 +19366,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.project-name-hint">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:469</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:475</note>
       </notes>
       <segment>
         <source>The audit log names the pipeline ci:<ph id="0" equiv="issuer" disp="issuer"/>/<ph id="1" equiv="project" disp="this.project"/>/<ph id="2" equiv="name" disp="name"/>.</source>
@@ -19339,7 +19375,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.name-hint">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:470</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:476</note>
       </notes>
       <segment>
         <source>The audit log names the pipeline ci:<ph id="0" equiv="issuer" disp="issuer"/>/provisioning:<ph id="1" equiv="name" disp="name"/>.</source>
@@ -19348,7 +19384,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.ttl-hint">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:475</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:481</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="lifetime" disp="formatDuration(ttl, this.locale)"/>, within the limits of the issuer and of the installation.</source>
@@ -19357,7 +19393,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.ttl-empty">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:476</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:482</note>
       </notes>
       <segment>
         <source>Empty: the limits of the issuer and of the installation.</source>
@@ -19366,7 +19402,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.name-taken">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:484</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:490</note>
       </notes>
       <segment>
         <source>The issuer has a provisioning pipeline of this name. Choose another name.</source>
@@ -19375,7 +19411,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.name-mapping">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:485</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:491</note>
       </notes>
       <segment>
         <source>The project has a mapping of this name. Choose another name.</source>
@@ -19384,7 +19420,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.connect-denied">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:500</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:506</note>
       </notes>
       <segment>
         <source>The provider was not allowed to connect your account, so nothing can be picked.</source>
@@ -19393,7 +19429,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.connect-failed">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:502</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:508</note>
       </notes>
       <segment>
         <source>Your account could not be connected, so nothing can be picked. Try again.</source>
@@ -19402,7 +19438,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.project-saved">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:671</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:672</note>
       </notes>
       <segment>
         <source>The project <ph id="0" equiv="project" disp="this.project"/> is now administered by <ph id="1" equiv="pipeline" disp="w.pipeline"/>.</source>
@@ -19411,7 +19447,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.saved">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:672</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:673</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="pipeline" disp="w.pipeline"/> provisions this installation now.</source>
@@ -19420,7 +19456,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.pick-first">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:684</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:685</note>
       </notes>
       <segment>
         <source>Pick the pipeline first.</source>
@@ -24627,7 +24663,7 @@
     </unit>
     <unit id="group-create.title">
       <notes>
-        <note category="location">src/app/features/groups/group-create-dialog.ts:21,22</note>
+        <note category="location">src/app/features/groups/group-create-dialog.ts:20,21</note>
       </notes>
       <segment>
         <source>New group</source>
@@ -24636,7 +24672,7 @@
     </unit>
     <unit id="group-create.name">
       <notes>
-        <note category="location">src/app/features/groups/group-create-dialog.ts:31,32</note>
+        <note category="location">src/app/features/groups/group-create-dialog.ts:30,31</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -24645,7 +24681,7 @@
     </unit>
     <unit id="group-create.name-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-create-dialog.ts:36,38</note>
+        <note category="location">src/app/features/groups/group-create-dialog.ts:35,37</note>
       </notes>
       <segment>
         <source>Lower-case letters, digits and . _ -</source>
@@ -24654,7 +24690,7 @@
     </unit>
     <unit id="group-create.description">
       <notes>
-        <note category="location">src/app/features/groups/group-create-dialog.ts:39</note>
+        <note category="location">src/app/features/groups/group-create-dialog.ts:38</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -24663,7 +24699,7 @@
     </unit>
     <unit id="group-create.auto-join">
       <notes>
-        <note category="location">src/app/features/groups/group-create-dialog.ts:42,43</note>
+        <note category="location">src/app/features/groups/group-create-dialog.ts:41,42</note>
       </notes>
       <segment>
         <source>Every user joins this group automatically</source>
@@ -24672,7 +24708,7 @@
     </unit>
     <unit id="group-create.cancel">
       <notes>
-        <note category="location">src/app/features/groups/group-create-dialog.ts:47,48</note>
+        <note category="location">src/app/features/groups/group-create-dialog.ts:46,47</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -24681,7 +24717,7 @@
     </unit>
     <unit id="group-create.submit">
       <notes>
-        <note category="location">src/app/features/groups/group-create-dialog.ts:48,50</note>
+        <note category="location">src/app/features/groups/group-create-dialog.ts:47,49</note>
       </notes>
       <segment>
         <source>Create group</source>
@@ -24690,7 +24726,7 @@
     </unit>
     <unit id="group-create.created">
       <notes>
-        <note category="location">src/app/features/groups/group-create-dialog.ts:89</note>
+        <note category="location">src/app/features/groups/group-create-dialog.ts:84</note>
       </notes>
       <segment>
         <source>Group created.</source>
@@ -28510,7 +28546,7 @@
     <unit id="limits.profile.name">
       <notes>
         <note category="location">src/app/features/limits/figures.ts:87</note>
-        <note category="location">src/app/features/limits/profile-editor.ts:68,69</note>
+        <note category="location">src/app/features/limits/profile-editor.ts:67,68</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -28520,7 +28556,7 @@
     <unit id="limits.profile.description">
       <notes>
         <note category="location">src/app/features/limits/figures.ts:88</note>
-        <note category="location">src/app/features/limits/profile-editor.ts:96,98</note>
+        <note category="location">src/app/features/limits/profile-editor.ts:99,101</note>
       </notes>
       <segment>
         <source>Description (optional)</source>
@@ -28531,7 +28567,7 @@
       <notes>
         <note category="location">src/app/features/limits/figures.ts:89</note>
         <note category="location">src/app/features/limits/maximum-dialog.ts:69,70</note>
-        <note category="location">src/app/features/limits/rule-dialog.ts:150,151</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:153,154</note>
       </notes>
       <segment>
         <source>Profile</source>
@@ -28541,7 +28577,7 @@
     <unit id="limits.rule.note">
       <notes>
         <note category="location">src/app/features/limits/figures.ts:90</note>
-        <note category="location">src/app/features/limits/rule-dialog.ts:188,190</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:192,194</note>
       </notes>
       <segment>
         <source>Note (optional)</source>
@@ -29954,7 +29990,7 @@
     <unit id="limits.save-changes">
       <notes>
         <note category="location">src/app/features/limits/limits-rules-tab.ts:57,58</note>
-        <note category="location">src/app/features/limits/profile-editor.ts:114,116</note>
+        <note category="location">src/app/features/limits/profile-editor.ts:118,120</note>
         <note category="location">src/app/features/limits/repository-limits-section.ts:108,109</note>
       </notes>
       <segment>
@@ -30010,7 +30046,7 @@
     <unit id="limits.profile.new-title">
       <notes>
         <note category="location">src/app/features/limits/limits.routes.ts:10</note>
-        <note category="location">src/app/features/limits/profile-editor.ts:50</note>
+        <note category="location">src/app/features/limits/profile-editor.ts:49</note>
       </notes>
       <segment>
         <source>New profile</source>
@@ -30084,7 +30120,7 @@
     <unit id="limits.rule.single">
       <notes>
         <note category="location">src/app/features/limits/maximum-dialog.ts:78,79</note>
-        <note category="location">src/app/features/limits/rule-dialog.ts:176,177</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:180,181</note>
       </notes>
       <segment>
         <source>Change single figures</source>
@@ -30103,7 +30139,7 @@
     <unit id="limits.rule.loading-profiles">
       <notes>
         <note category="location">src/app/features/limits/maximum-dialog.ts:112</note>
-        <note category="location">src/app/features/limits/rule-dialog.ts:250</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:255</note>
       </notes>
       <segment>
         <source>Loading profiles…</source>
@@ -30122,7 +30158,7 @@
     <unit id="limits.rule.choose-profile">
       <notes>
         <note category="location">src/app/features/limits/maximum-dialog.ts:122</note>
-        <note category="location">src/app/features/limits/rule-dialog.ts:287</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:292</note>
       </notes>
       <segment>
         <source>Choose a profile</source>
@@ -30140,7 +30176,7 @@
     </unit>
     <unit id="limits.profile.badge">
       <notes>
-        <note category="location">src/app/features/limits/profile-editor.ts:53,54</note>
+        <note category="location">src/app/features/limits/profile-editor.ts:52,53</note>
       </notes>
       <segment>
         <source>Download limit profile</source>
@@ -30149,8 +30185,8 @@
     </unit>
     <unit id="limits.profile.key">
       <notes>
-        <note category="location">src/app/features/limits/profile-editor.ts:81,82</note>
-        <note category="location">src/app/features/limits/profile-editor.ts:90</note>
+        <note category="location">src/app/features/limits/profile-editor.ts:82,83</note>
+        <note category="location">src/app/features/limits/profile-editor.ts:93</note>
       </notes>
       <segment>
         <source>Key</source>
@@ -30159,7 +30195,7 @@
     </unit>
     <unit id="limits.profile.key-hint">
       <notes>
-        <note category="location">src/app/features/limits/profile-editor.ts:85,87</note>
+        <note category="location">src/app/features/limits/profile-editor.ts:86,88</note>
       </notes>
       <segment>
         <source>Lower case letters, digits and hyphens. It cannot be changed.</source>
@@ -30168,7 +30204,7 @@
     </unit>
     <unit id="limits.profile.unlimited">
       <notes>
-        <note category="location">src/app/features/limits/profile-editor.ts:105,107</note>
+        <note category="location">src/app/features/limits/profile-editor.ts:109,111</note>
       </notes>
       <segment>
         <source>Unlimited is always unlimited.</source>
@@ -30177,7 +30213,7 @@
     </unit>
     <unit id="limits.profile.create">
       <notes>
-        <note category="location">src/app/features/limits/profile-editor.ts:112,113</note>
+        <note category="location">src/app/features/limits/profile-editor.ts:116,117</note>
       </notes>
       <segment>
         <source>Create profile</source>
@@ -30186,7 +30222,7 @@
     </unit>
     <unit id="limits.loading.profile">
       <notes>
-        <note category="location">src/app/features/limits/profile-editor.ts:120,123</note>
+        <note category="location">src/app/features/limits/profile-editor.ts:124,127</note>
       </notes>
       <segment>
         <source>Loading the profile.</source>
@@ -30195,7 +30231,7 @@
     </unit>
     <unit id="limits.profile.name-invalid">
       <notes>
-        <note category="location">src/app/features/limits/profile-editor.ts:264</note>
+        <note category="location">src/app/features/limits/profile-editor.ts:263</note>
       </notes>
       <segment>
         <source>A name of 1 to 64 characters.</source>
@@ -30204,7 +30240,7 @@
     </unit>
     <unit id="limits.profile.key-invalid">
       <notes>
-        <note category="location">src/app/features/limits/profile-editor.ts:271</note>
+        <note category="location">src/app/features/limits/profile-editor.ts:268</note>
       </notes>
       <segment>
         <source>2 to 32 lower case letters, digits and hyphens, starting with a letter.</source>
@@ -30213,7 +30249,7 @@
     </unit>
     <unit id="limits.profile.created">
       <notes>
-        <note category="location">src/app/features/limits/profile-editor.ts:286</note>
+        <note category="location">src/app/features/limits/profile-editor.ts:283</note>
       </notes>
       <segment>
         <source>Profile created.</source>
@@ -30222,7 +30258,7 @@
     </unit>
     <unit id="limits.profile.saved">
       <notes>
-        <note category="location">src/app/features/limits/profile-editor.ts:302</note>
+        <note category="location">src/app/features/limits/profile-editor.ts:299</note>
       </notes>
       <segment>
         <source>Profile saved.</source>
@@ -30376,8 +30412,8 @@
     </unit>
     <unit id="limits.rule.applies-to">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:97,98</note>
-        <note category="location">src/app/features/limits/rule-dialog.ts:103,105</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:96,97</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:102,104</note>
       </notes>
       <segment>
         <source>Applies to</source>
@@ -30386,7 +30422,7 @@
     </unit>
     <unit id="limits.rule.address">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:114,116</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:113,115</note>
       </notes>
       <segment>
         <source>Address or range</source>
@@ -30395,7 +30431,7 @@
     </unit>
     <unit id="limits.rule.address-hint">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:118,119</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:117,118</note>
       </notes>
       <segment>
         <source>An address, or a range such as 198.51.100.0/24 or 2001:db8:1::/48</source>
@@ -30404,7 +30440,7 @@
     </unit>
     <unit id="limits.rule.kind">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:125,126</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:126,127</note>
       </notes>
       <segment>
         <source>Kind of caller</source>
@@ -30413,7 +30449,7 @@
     </unit>
     <unit id="limits.rule.cap-maximum">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:165,166</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:169,170</note>
       </notes>
       <segment>
         <source>You can set up to the instance&apos;s values for this caller, or up to the project&apos;s maximum (<ph id="0" equiv="INTERPOLATION" disp="{{ data.maximum }}"/>).</source>
@@ -30422,7 +30458,7 @@
     </unit>
     <unit id="limits.rule.cap">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:168,170</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:172,174</note>
       </notes>
       <segment>
         <source>You can set up to the instance&apos;s values for this caller.</source>
@@ -30431,7 +30467,7 @@
     </unit>
     <unit id="limits.token.remove-confirm">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:197,199</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:202,204</note>
         <note category="location">src/app/features/limits/technical-token-limit.ts:171</note>
       </notes>
       <segment>
@@ -30441,7 +30477,7 @@
     </unit>
     <unit id="limits.rule.change-limit-title">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:240</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:245</note>
       </notes>
       <segment>
         <source>Change limit</source>
@@ -30450,7 +30486,7 @@
     </unit>
     <unit id="limits.rule.change-title">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:241</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:246</note>
       </notes>
       <segment>
         <source>Change rule</source>
@@ -30459,7 +30495,7 @@
     </unit>
     <unit id="limits.rule.set-title">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:243</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:248</note>
       </notes>
       <segment>
         <source>Set limit</source>
@@ -30468,7 +30504,7 @@
     </unit>
     <unit id="limits.rule.add-title">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:244</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:249</note>
       </notes>
       <segment>
         <source>Add rule</source>
@@ -30477,7 +30513,7 @@
     </unit>
     <unit id="limits.rule.save">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:246</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:251</note>
       </notes>
       <segment>
         <source>Save rule</source>
@@ -30486,7 +30522,7 @@
     </unit>
     <unit id="limits.rule.set">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:248</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:253</note>
       </notes>
       <segment>
         <source>Set limit</source>
@@ -30495,7 +30531,7 @@
     </unit>
     <unit id="limits.rule.add">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:249</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:254</note>
       </notes>
       <segment>
         <source>Add rule</source>
@@ -30504,7 +30540,7 @@
     </unit>
     <unit id="limits.rule.who-user">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:254</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:259</note>
       </notes>
       <segment>
         <source>A user</source>
@@ -30513,7 +30549,7 @@
     </unit>
     <unit id="limits.rule.who-group">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:255</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:260</note>
       </notes>
       <segment>
         <source>A group</source>
@@ -30522,7 +30558,7 @@
     </unit>
     <unit id="limits.rule.who-token">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:256</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:261</note>
       </notes>
       <segment>
         <source>A technical token</source>
@@ -30531,7 +30567,7 @@
     </unit>
     <unit id="limits.rule.who-ci">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:257</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:262</note>
       </notes>
       <segment>
         <source>A CI project</source>
@@ -30540,7 +30576,7 @@
     </unit>
     <unit id="limits.rule.who-address">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:258</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:263</note>
       </notes>
       <segment>
         <source>An address or range</source>
@@ -30549,7 +30585,7 @@
     </unit>
     <unit id="limits.rule.who-every">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:259</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:264</note>
       </notes>
       <segment>
         <source>Every caller of a kind</source>
@@ -30558,7 +30594,7 @@
     </unit>
     <unit id="limits.rule.one-changed">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:301</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:306</note>
       </notes>
       <segment>
         <source>1 changed</source>
@@ -30567,7 +30603,7 @@
     </unit>
     <unit id="limits.rule.n-changed">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:301</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:306</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> changed</source>
@@ -30576,7 +30612,7 @@
     </unit>
     <unit id="limits.rule.group">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:460</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:465</note>
       </notes>
       <segment>
         <source>Group</source>
@@ -30585,7 +30621,7 @@
     </unit>
     <unit id="limits.rule.token">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:462</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:467</note>
       </notes>
       <segment>
         <source>Technical token</source>
@@ -30594,7 +30630,7 @@
     </unit>
     <unit id="limits.rule.ci">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:464</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:469</note>
       </notes>
       <segment>
         <source>CI project</source>
@@ -30603,7 +30639,7 @@
     </unit>
     <unit id="limits.rule.user">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:466</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:471</note>
       </notes>
       <segment>
         <source>User</source>
@@ -30612,7 +30648,7 @@
     </unit>
     <unit id="limits.rule.token-hint">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:473</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:478</note>
       </notes>
       <segment>
         <source>Type the token&apos;s name or its account.</source>
@@ -30621,7 +30657,7 @@
     </unit>
     <unit id="limits.rule.ci-hint">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:475</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:480</note>
       </notes>
       <segment>
         <source>Type the project&apos;s path.</source>
@@ -30630,7 +30666,7 @@
     </unit>
     <unit id="limits.rule.group-hint">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:477</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:482</note>
       </notes>
       <segment>
         <source>Type the group&apos;s name.</source>
@@ -30639,7 +30675,7 @@
     </unit>
     <unit id="limits.rule.user-hint">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:479</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:484</note>
       </notes>
       <segment>
         <source>Type a name or a username.</source>
@@ -30648,7 +30684,7 @@
     </unit>
     <unit id="limits.rule.who-required">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:487</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:491</note>
       </notes>
       <segment>
         <source>Choose who the rule applies to.</source>
@@ -30657,7 +30693,7 @@
     </unit>
     <unit id="limits.rule.address-required">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:496</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:499</note>
       </notes>
       <segment>
         <source>Type an address or a range.</source>
@@ -30666,7 +30702,7 @@
     </unit>
     <unit id="limits.rule.address-invalid">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:497</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:500</note>
       </notes>
       <segment>
         <source>An IPv4 or IPv6 address, optionally with a prefix length such as /24.</source>
@@ -30675,7 +30711,7 @@
     </unit>
     <unit id="limits.rule.at-most">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:585</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:584</note>
       </notes>
       <segment>
         <source>At most <ph id="0" equiv="limit" disp="limitText(figure, problem.max, this.locale)"/> here.</source>
@@ -37792,7 +37828,7 @@
     </unit>
     <unit id="project-dialog.title-new">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:38,39</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:37,38</note>
       </notes>
       <segment>
         <source>New project</source>
@@ -37801,7 +37837,7 @@
     </unit>
     <unit id="project-dialog.key">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:51,52</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:50,51</note>
       </notes>
       <segment>
         <source>Key</source>
@@ -37810,7 +37846,7 @@
     </unit>
     <unit id="project-dialog.key-hint">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:56,58</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:57,59</note>
       </notes>
       <segment>
         <source>Lower-case letters, digits and -, two to 32 characters, starting with a letter and ending with a letter or digit. Cannot be changed later.</source>
@@ -37819,9 +37855,9 @@
     </unit>
     <unit id="project-dialog.display-name">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:62,64</note>
-        <note category="location">src/app/features/projects/project-settings.ts:92,94</note>
-        <note category="location">src/app/features/projects/project-settings.ts:615</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:63,65</note>
+        <note category="location">src/app/features/projects/project-settings.ts:91,93</note>
+        <note category="location">src/app/features/projects/project-settings.ts:611</note>
       </notes>
       <segment>
         <source>Display name</source>
@@ -37830,7 +37866,7 @@
     </unit>
     <unit id="project-dialog.description">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:72,74</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:75,77</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -37839,7 +37875,7 @@
     </unit>
     <unit id="project-dialog.visibility">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:82,84</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:86,88</note>
       </notes>
       <segment>
         <source>Visibility level</source>
@@ -37848,7 +37884,7 @@
     </unit>
     <unit id="project-dialog.owners">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:92,94</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:96,98</note>
       </notes>
       <segment>
         <source>First Owners</source>
@@ -37857,7 +37893,7 @@
     </unit>
     <unit id="project-dialog.owners-hint">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:99,101</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:103,105</note>
       </notes>
       <segment>
         <source>Users and groups can own a project; members are added on the project&apos;s screen.</source>
@@ -37866,7 +37902,7 @@
     </unit>
     <unit id="project-dialog.cancel">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:104,105</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:108,109</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -37875,7 +37911,7 @@
     </unit>
     <unit id="project-dialog.create">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:105,108</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:109,112</note>
       </notes>
       <segment>
         <source>Create project</source>
@@ -37884,7 +37920,7 @@
     </unit>
     <unit id="project-dialog.key-invalid">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:186</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:189</note>
       </notes>
       <segment>
         <source>The key does not match the pattern.</source>
@@ -37893,8 +37929,8 @@
     </unit>
     <unit id="project-dialog.display-name-invalid">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:194</note>
-        <note category="location">src/app/features/projects/project-settings.ts:588</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:195</note>
+        <note category="location">src/app/features/projects/project-settings.ts:584</note>
       </notes>
       <segment>
         <source>The display name is required, 1 to 128 characters.</source>
@@ -38438,7 +38474,7 @@
     </unit>
     <unit id="project.settings">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:75</note>
+        <note category="location">src/app/features/projects/project-settings.ts:74</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -38447,7 +38483,7 @@
     </unit>
     <unit id="project.key">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:100</note>
+        <note category="location">src/app/features/projects/project-settings.ts:101</note>
       </notes>
       <segment>
         <source>Key</source>
@@ -38456,8 +38492,8 @@
     </unit>
     <unit id="project.description-optional">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:105,107</note>
-        <note category="location">src/app/features/projects/project-settings.ts:616</note>
+        <note category="location">src/app/features/projects/project-settings.ts:106,108</note>
+        <note category="location">src/app/features/projects/project-settings.ts:612</note>
       </notes>
       <segment>
         <source>Description (optional)</source>
@@ -38466,8 +38502,8 @@
     </unit>
     <unit id="project.save-changes">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:114,116</note>
-        <note category="location">src/app/features/projects/project-settings.ts:146,147</note>
+        <note category="location">src/app/features/projects/project-settings.ts:116,118</note>
+        <note category="location">src/app/features/projects/project-settings.ts:148,149</note>
         <note category="location">src/app/features/projects/project-storage-quota.ts:50,51</note>
       </notes>
       <segment>
@@ -38477,7 +38513,7 @@
     </unit>
     <unit id="project.visibility">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:122,123</note>
+        <note category="location">src/app/features/projects/project-settings.ts:124,125</note>
       </notes>
       <segment>
         <source>Visibility</source>
@@ -38486,7 +38522,7 @@
     </unit>
     <unit id="project.visibility-level">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:135,137</note>
+        <note category="location">src/app/features/projects/project-settings.ts:137,139</note>
       </notes>
       <segment>
         <source>Visibility level</source>
@@ -38495,7 +38531,7 @@
     </unit>
     <unit id="project.save-visibility">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:147,149</note>
+        <note category="location">src/app/features/projects/project-settings.ts:149,151</note>
       </notes>
       <segment>
         <source> (visibility)</source>
@@ -38504,7 +38540,7 @@
     </unit>
     <unit id="project.visibility-read-only">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:150,153</note>
+        <note category="location">src/app/features/projects/project-settings.ts:152,155</note>
       </notes>
       <segment>
         <source>Only an administrator of Quader sets the visibility of a project.</source>
@@ -38513,7 +38549,7 @@
     </unit>
     <unit id="project.details">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:159</note>
+        <note category="location">src/app/features/projects/project-settings.ts:161</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -38522,7 +38558,7 @@
     </unit>
     <unit id="project.details-hint">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:160,162</note>
+        <note category="location">src/app/features/projects/project-settings.ts:162,164</note>
       </notes>
       <segment>
         <source>Who owns the project, your role in it and what it holds.</source>
@@ -38531,7 +38567,7 @@
     </unit>
     <unit id="project.owners">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:164,166</note>
+        <note category="location">src/app/features/projects/project-settings.ts:166,168</note>
       </notes>
       <segment>
         <source>Owners</source>
@@ -38540,7 +38576,7 @@
     </unit>
     <unit id="project.no-owners">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:167,169</note>
+        <note category="location">src/app/features/projects/project-settings.ts:169,171</note>
       </notes>
       <segment>
         <source>None yet.</source>
@@ -38549,7 +38585,7 @@
     </unit>
     <unit id="project.your-role">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:176,177</note>
+        <note category="location">src/app/features/projects/project-settings.ts:178,179</note>
       </notes>
       <segment>
         <source>Your role</source>
@@ -38558,7 +38594,7 @@
     </unit>
     <unit id="project.counts">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:178,179</note>
+        <note category="location">src/app/features/projects/project-settings.ts:180,181</note>
       </notes>
       <segment>
         <source>Contents</source>
@@ -38567,7 +38603,7 @@
     </unit>
     <unit id="project.count-members">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:182,184</note>
+        <note category="location">src/app/features/projects/project-settings.ts:184,186</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 member} other {<ph id="0" equiv="INTERPOLATION"/> members}}</source>
@@ -38576,7 +38612,7 @@
     </unit>
     <unit id="project.count-repositories">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:184,185</note>
+        <note category="location">src/app/features/projects/project-settings.ts:186,187</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 repository} other {<ph id="0" equiv="INTERPOLATION"/> repositories}}</source>
@@ -38585,7 +38621,7 @@
     </unit>
     <unit id="project.count-policies">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:186,188</note>
+        <note category="location">src/app/features/projects/project-settings.ts:188,190</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 policy} other {<ph id="0" equiv="INTERPOLATION"/> policies}}</source>
@@ -38594,7 +38630,7 @@
     </unit>
     <unit id="project.count-service-accounts">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:190,191</note>
+        <note category="location">src/app/features/projects/project-settings.ts:192,193</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 service account} other {<ph id="0" equiv="INTERPOLATION"/> service accounts}}</source>
@@ -38603,7 +38639,7 @@
     </unit>
     <unit id="project.size">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:194,195</note>
+        <note category="location">src/app/features/projects/project-settings.ts:196,197</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -38612,7 +38648,7 @@
     </unit>
     <unit id="project.quota.reached">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:209,210</note>
+        <note category="location">src/app/features/projects/project-settings.ts:211,212</note>
       </notes>
       <segment>
         <source>Quota reached</source>
@@ -38621,7 +38657,7 @@
     </unit>
     <unit id="project.quota.refused">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:212,213</note>
+        <note category="location">src/app/features/projects/project-settings.ts:214,215</note>
       </notes>
       <segment>
         <source>Uploads to the project&apos;s repositories are refused.</source>
@@ -38630,7 +38666,7 @@
     </unit>
     <unit id="project.quota.cached">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:216,217</note>
+        <note category="location">src/app/features/projects/project-settings.ts:218,219</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ c }}"/> of it is cached content of the project&apos;s remote repositories, which a quota does not refuse.</source>
@@ -38639,7 +38675,7 @@
     </unit>
     <unit id="project.quota.field">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:225,226</note>
+        <note category="location">src/app/features/projects/project-settings.ts:227,228</note>
         <note category="location">src/app/features/projects/project-storage-quota.ts:38,40</note>
       </notes>
       <segment>
@@ -38649,7 +38685,7 @@
     </unit>
     <unit id="project.quota.set-by-admin">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:226,227</note>
+        <note category="location">src/app/features/projects/project-settings.ts:228,229</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ size(q) }}"/>, set by an administrator</source>
@@ -38658,7 +38694,7 @@
     </unit>
     <unit id="project.updated">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:228,229</note>
+        <note category="location">src/app/features/projects/project-settings.ts:230,231</note>
       </notes>
       <segment>
         <source>Last changed</source>
@@ -38667,7 +38703,7 @@
     </unit>
     <unit id="project.advanced">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:250,251</note>
+        <note category="location">src/app/features/projects/project-settings.ts:252,253</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -38676,7 +38712,7 @@
     </unit>
     <unit id="project.advanced-hint">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:252,254</note>
+        <note category="location">src/app/features/projects/project-settings.ts:254,256</note>
       </notes>
       <segment>
         <source>Delete this project.</source>
@@ -38685,7 +38721,7 @@
     </unit>
     <unit id="project.delete-note-empty">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:256,258</note>
+        <note category="location">src/app/features/projects/project-settings.ts:258,260</note>
       </notes>
       <segment>
         <source>The project&apos;s policies are deleted with it.</source>
@@ -38694,7 +38730,7 @@
     </unit>
     <unit id="project.delete-note">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:259,261</note>
+        <note category="location">src/app/features/projects/project-settings.ts:261,263</note>
       </notes>
       <segment>
         <source>A project can be deleted when no repository and no service account belongs to it. Move or delete the repositories and delete the service accounts first.</source>
@@ -38703,7 +38739,7 @@
     </unit>
     <unit id="project.delete">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:271,272</note>
+        <note category="location">src/app/features/projects/project-settings.ts:273,274</note>
       </notes>
       <segment>
         <source> Delete project </source>
@@ -38712,7 +38748,7 @@
     </unit>
     <unit id="settings.loading">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:277,280</note>
+        <note category="location">src/app/features/projects/project-settings.ts:279,282</note>
         <note category="location">src/app/features/settings/auth-settings.html:236,238</note>
         <note category="location">src/app/features/settings/malware-settings.html:220,222</note>
         <note category="location">src/app/features/settings/signature-settings.html:205,207</note>
@@ -38724,7 +38760,7 @@
     </unit>
     <unit id="project.visibility-summary-internal">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:374</note>
+        <note category="location">src/app/features/projects/project-settings.ts:376</note>
       </notes>
       <segment>
         <source>This project is internal.</source>
@@ -38733,7 +38769,7 @@
     </unit>
     <unit id="project.visibility-summary-public">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:376</note>
+        <note category="location">src/app/features/projects/project-settings.ts:378</note>
       </notes>
       <segment>
         <source>This project is public.</source>
@@ -38742,7 +38778,7 @@
     </unit>
     <unit id="project.visibility-summary-private">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:378</note>
+        <note category="location">src/app/features/projects/project-settings.ts:380</note>
       </notes>
       <segment>
         <source>This project is private.</source>
@@ -38751,7 +38787,7 @@
     </unit>
     <unit id="project.size-title-one">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:442</note>
+        <note category="location">src/app/features/projects/project-settings.ts:444</note>
       </notes>
       <segment>
         <source>1 byte, gross: every file in the project&apos;s repositories in full, also where the store keeps one copy for several.</source>
@@ -38760,7 +38796,7 @@
     </unit>
     <unit id="project.size-title">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:443</note>
+        <note category="location">src/app/features/projects/project-settings.ts:445</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="bytes" disp="bytes"/> bytes, gross: every file in the project&apos;s repositories in full, also where the store keeps one copy for several.</source>
@@ -38769,7 +38805,7 @@
     </unit>
     <unit id="project.visibility-saved">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:541</note>
+        <note category="location">src/app/features/projects/project-settings.ts:543</note>
       </notes>
       <segment>
         <source>Visibility saved.</source>
@@ -38778,7 +38814,7 @@
     </unit>
     <unit id="project.visibility-saved-lowered-one">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:543</note>
+        <note category="location">src/app/features/projects/project-settings.ts:545</note>
       </notes>
       <segment>
         <source>Visibility saved. 1 repository was lowered with it.</source>
@@ -38787,7 +38823,7 @@
     </unit>
     <unit id="project.visibility-saved-lowered">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:544</note>
+        <note category="location">src/app/features/projects/project-settings.ts:546</note>
       </notes>
       <segment>
         <source>Visibility saved. <ph id="0" equiv="count" disp="result.lowered.length"/> repositories were lowered with it.</source>
@@ -38796,7 +38832,7 @@
     </unit>
     <unit id="project.lower-title">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:559</note>
+        <note category="location">src/app/features/projects/project-settings.ts:561</note>
       </notes>
       <segment>
         <source>Lower project <ph id="0" equiv="key" disp="project.key"/> to <ph id="1" equiv="level" disp="levelName(level)"/>?</source>
@@ -38805,7 +38841,7 @@
     </unit>
     <unit id="project.lower-none">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:563</note>
+        <note category="location">src/app/features/projects/project-settings.ts:565</note>
       </notes>
       <segment>
         <source>No repository is above the new level. Anyone who reads the project only through its visibility loses access.</source>
@@ -38814,7 +38850,7 @@
     </unit>
     <unit id="project.lower-text">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:564</note>
+        <note category="location">src/app/features/projects/project-settings.ts:566</note>
       </notes>
       <segment>
         <source>These repositories are lowered with the project. Anyone who reads them only through their visibility loses access.</source>
@@ -38823,7 +38859,7 @@
     </unit>
     <unit id="project.lower-confirm">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:574</note>
+        <note category="location">src/app/features/projects/project-settings.ts:576</note>
       </notes>
       <segment>
         <source>Lower the visibility</source>
@@ -38832,7 +38868,7 @@
     </unit>
     <unit id="project.saved">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:627</note>
+        <note category="location">src/app/features/projects/project-settings.ts:623</note>
       </notes>
       <segment>
         <source>Project saved.</source>
@@ -38841,7 +38877,7 @@
     </unit>
     <unit id="project.delete-title">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:642</note>
+        <note category="location">src/app/features/projects/project-settings.ts:638</note>
       </notes>
       <segment>
         <source>Delete project <ph id="0" equiv="key" disp="p.key"/>?</source>
@@ -38850,7 +38886,7 @@
     </unit>
     <unit id="project.delete-text">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:644</note>
+        <note category="location">src/app/features/projects/project-settings.ts:640</note>
       </notes>
       <segment>
         <source>The project, its permission policies and its member entries are deleted. The policies stop granting at once on every replica. This cannot be undone.</source>
@@ -38859,7 +38895,7 @@
     </unit>
     <unit id="project.delete-confirm">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:646</note>
+        <note category="location">src/app/features/projects/project-settings.ts:642</note>
       </notes>
       <segment>
         <source>Delete project</source>
@@ -38868,7 +38904,7 @@
     </unit>
     <unit id="project.deleted">
       <notes>
-        <note category="location">src/app/features/projects/project-settings.ts:654</note>
+        <note category="location">src/app/features/projects/project-settings.ts:650</note>
       </notes>
       <segment>
         <source>Project deleted.</source>
@@ -54373,7 +54409,7 @@
     <unit id="archive-keys.no-user-id">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:703</note>
-        <note category="location">src/app/shared/archive-keys.ts:120</note>
+        <note category="location">src/app/shared/archive-keys.ts:125</note>
       </notes>
       <segment>
         <source>Key without a user ID</source>
@@ -71925,7 +71961,7 @@
     </unit>
     <unit id="malware.rescans.heading">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:73</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:72</note>
       </notes>
       <segment>
         <source>Rescans</source>
@@ -71934,7 +71970,7 @@
     </unit>
     <unit id="malware.rescans.hint">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:74,76</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:73,75</note>
       </notes>
       <segment>
         <source>When a checked artifact is checked again, in days.</source>
@@ -71943,8 +71979,8 @@
     </unit>
     <unit id="malware.rescans.cycle">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:86,88</note>
-        <note category="location">src/app/features/settings/malware-rescans.ts:335</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:85,87</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:343</note>
       </notes>
       <segment>
         <source>Check again at the latest after</source>
@@ -71953,7 +71989,7 @@
     </unit>
     <unit id="malware.rescans.cycle-hint">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:93,95</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:94,96</note>
       </notes>
       <segment>
         <source>Days; 30 by default. Sooner the more an artifact is downloaded.</source>
@@ -71962,8 +71998,8 @@
     </unit>
     <unit id="malware.rescans.shortest">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:99,101</note>
-        <note category="location">src/app/features/settings/malware-rescans.ts:337</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:100,102</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:345</note>
       </notes>
       <segment>
         <source>Check the most downloaded again after</source>
@@ -71972,7 +72008,7 @@
     </unit>
     <unit id="malware.rescans.shortest-hint">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:106,108</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:109,111</note>
       </notes>
       <segment>
         <source>Days; 1 by default.</source>
@@ -71981,8 +72017,8 @@
     </unit>
     <unit id="malware.rescans.step">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:112,114</note>
-        <note category="location">src/app/features/settings/malware-rescans.ts:339</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:115,117</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:347</note>
       </notes>
       <segment>
         <source>Each doubling of the downloads brings the check forward by</source>
@@ -71991,7 +72027,7 @@
     </unit>
     <unit id="malware.rescans.step-hint">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:119,121</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:124,126</note>
       </notes>
       <segment>
         <source>Days; 6 by default. 0 ignores downloads.</source>
@@ -72000,8 +72036,8 @@
     </unit>
     <unit id="malware.rescans.overdue">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:125,127</note>
-        <note category="location">src/app/features/settings/malware-rescans.ts:341</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:130,132</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:349</note>
       </notes>
       <segment>
         <source>A due check is overdue after</source>
@@ -72010,7 +72046,7 @@
     </unit>
     <unit id="malware.rescans.overdue-hint">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:132,134</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:139,141</note>
       </notes>
       <segment>
         <source>Days; 7 by default.</source>
@@ -72019,8 +72055,8 @@
     </unit>
     <unit id="malware.rescans.recent">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:138,140</note>
-        <note category="location">src/app/features/settings/malware-rescans.ts:343</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:145,147</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:351</note>
       </notes>
       <segment>
         <source>At every new signature set, check again what was downloaded within</source>
@@ -72029,7 +72065,7 @@
     </unit>
     <unit id="malware.rescans.recent-hint">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:145,147</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:154,156</note>
       </notes>
       <segment>
         <source>Days; 7 by default. 0 switches it off. It costs the most checks.</source>
@@ -72038,7 +72074,7 @@
     </unit>
     <unit id="malware.settings.save">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:151,152</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:160,161</note>
         <note category="location">src/app/features/settings/malware-settings.html:52,53</note>
       </notes>
       <segment>
@@ -72048,7 +72084,7 @@
     </unit>
     <unit id="malware.rescans.save-for">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:152,155</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:161,164</note>
       </notes>
       <segment>
         <source> (rescans)</source>
@@ -72057,7 +72093,7 @@
     </unit>
     <unit id="malware.rescans.not-a-number">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:272</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:281</note>
       </notes>
       <segment>
         <source>Enter a number of days, 0 or more.</source>
@@ -72066,7 +72102,7 @@
     </unit>
     <unit id="malware.rescans.saved">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:298</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:306</note>
       </notes>
       <segment>
         <source>The rescan settings are saved.</source>
@@ -75016,7 +75052,7 @@
     </unit>
     <unit id="storage.ack.title">
       <notes>
-        <note category="location">src/app/features/settings/storage/acknowledge-dialog.ts:30,31</note>
+        <note category="location">src/app/features/settings/storage/acknowledge-dialog.ts:29,30</note>
       </notes>
       <segment>
         <source>Acknowledge the damaged copy?</source>
@@ -75025,7 +75061,7 @@
     </unit>
     <unit id="storage.ack.copy">
       <notes>
-        <note category="location">src/app/features/settings/storage/acknowledge-dialog.ts:39,41</note>
+        <note category="location">src/app/features/settings/storage/acknowledge-dialog.ts:38,40</note>
       </notes>
       <segment>
         <source>Copy</source>
@@ -75034,7 +75070,7 @@
     </unit>
     <unit id="storage.ack.found">
       <notes>
-        <note category="location">src/app/features/settings/storage/acknowledge-dialog.ts:45,46</note>
+        <note category="location">src/app/features/settings/storage/acknowledge-dialog.ts:44,45</note>
       </notes>
       <segment>
         <source>Found</source>
@@ -75043,7 +75079,7 @@
     </unit>
     <unit id="storage.ack.effect">
       <notes>
-        <note category="location">src/app/features/settings/storage/acknowledge-dialog.ts:48,50</note>
+        <note category="location">src/app/features/settings/storage/acknowledge-dialog.ts:47,49</note>
       </notes>
       <segment>
         <source>Acknowledging records that you know of it. It repairs nothing: the finding stays open until its copy is written again, found again or deleted.</source>
@@ -75052,7 +75088,7 @@
     </unit>
     <unit id="storage.ack.note">
       <notes>
-        <note category="location">src/app/features/settings/storage/acknowledge-dialog.ts:53,54</note>
+        <note category="location">src/app/features/settings/storage/acknowledge-dialog.ts:52,53</note>
       </notes>
       <segment>
         <source>Note</source>
@@ -75061,7 +75097,7 @@
     </unit>
     <unit id="storage.ack.cancel">
       <notes>
-        <note category="location">src/app/features/settings/storage/acknowledge-dialog.ts:62,63</note>
+        <note category="location">src/app/features/settings/storage/acknowledge-dialog.ts:63,64</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -75070,7 +75106,7 @@
     </unit>
     <unit id="storage.ack.submit">
       <notes>
-        <note category="location">src/app/features/settings/storage/acknowledge-dialog.ts:63,65</note>
+        <note category="location">src/app/features/settings/storage/acknowledge-dialog.ts:64,66</note>
       </notes>
       <segment>
         <source>Acknowledge</source>
@@ -75079,7 +75115,7 @@
     </unit>
     <unit id="storage.ack.note-hint">
       <notes>
-        <note category="location">src/app/features/settings/storage/acknowledge-dialog.ts:100</note>
+        <note category="location">src/app/features/settings/storage/acknowledge-dialog.ts:101</note>
       </notes>
       <segment>
         <source>Optional, at most 500 characters. Every reader of this page sees it.</source>
@@ -75088,7 +75124,7 @@
     </unit>
     <unit id="storage.ack.note-long">
       <notes>
-        <note category="location">src/app/features/settings/storage/acknowledge-dialog.ts:102</note>
+        <note category="location">src/app/features/settings/storage/acknowledge-dialog.ts:104</note>
       </notes>
       <segment>
         <source>The note is longer than 500 characters.</source>
@@ -75462,8 +75498,8 @@
     </unit>
     <unit id="storage.capacity.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:34</note>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:150</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:33</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:153</note>
       </notes>
       <segment>
         <source>Capacity</source>
@@ -75472,7 +75508,7 @@
     </unit>
     <unit id="storage.capacity.use">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:44,45</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:43,44</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ size(used) }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ size(cap) }}"/></source>
@@ -75481,7 +75517,7 @@
     </unit>
     <unit id="storage.capacity.state.limit">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:49,51</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:48,50</note>
       </notes>
       <segment>
         <source>Uploads refused</source>
@@ -75490,7 +75526,7 @@
     </unit>
     <unit id="storage.capacity.state.warning">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:54,56</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:53,55</note>
       </notes>
       <segment>
         <source>Nearly full</source>
@@ -75499,7 +75535,7 @@
     </unit>
     <unit id="storage.capacity.none">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:59,61</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:58,60</note>
       </notes>
       <segment>
         <source>No connection states a capacity, so nothing is guarded.</source>
@@ -75508,7 +75544,7 @@
     </unit>
     <unit id="storage.capacity.not-stated">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:69,71</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:68,70</note>
       </notes>
       <segment>
         <source>not stated</source>
@@ -75517,7 +75553,7 @@
     </unit>
     <unit id="storage.capacity.save">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:117,118</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:120,121</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -75526,7 +75562,7 @@
     </unit>
     <unit id="storage.capacity.save-for">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:118,120</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:121,123</note>
       </notes>
       <segment>
         <source> (capacity)</source>
@@ -75535,7 +75571,7 @@
     </unit>
     <unit id="storage.capacity.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:124,126</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:127,129</note>
       </notes>
       <segment>
         <source>Loading the capacity.</source>
@@ -75544,7 +75580,7 @@
     </unit>
     <unit id="storage.capacity.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:151</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:154</note>
       </notes>
       <segment>
         <source>Each connection&apos;s capacity is set in the Helm configuration; the smallest of the connections without drain counts.</source>
@@ -75553,7 +75589,7 @@
     </unit>
     <unit id="storage.capacity.warn">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:152</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:155</note>
       </notes>
       <segment>
         <source>Warn at (%)</source>
@@ -75562,7 +75598,7 @@
     </unit>
     <unit id="storage.capacity.warn.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:153</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:156</note>
       </notes>
       <segment>
         <source>From this share administrators see a notice, and mirrors, syncs and bulk downloads add nothing.</source>
@@ -75571,7 +75607,7 @@
     </unit>
     <unit id="storage.capacity.limit">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:154</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:157</note>
       </notes>
       <segment>
         <source>Refuse uploads at (%)</source>
@@ -75580,7 +75616,7 @@
     </unit>
     <unit id="storage.capacity.limit.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:155</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:158</note>
       </notes>
       <segment>
         <source>From this share every upload and every new download into a cache is refused. What is stored stays readable.</source>
@@ -75589,7 +75625,7 @@
     </unit>
     <unit id="storage.capacity.warn.declared">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:156</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:159</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.storage.capacity.warn_percent).</source>
@@ -75598,7 +75634,7 @@
     </unit>
     <unit id="storage.capacity.limit.declared">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:157</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:160</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.storage.capacity.limit_percent).</source>
@@ -75607,7 +75643,7 @@
     </unit>
     <unit id="storage.capacity.use-label">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:163</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:166</note>
       </notes>
       <segment>
         <source>Stored bytes of the capacity</source>
@@ -75616,7 +75652,7 @@
     </unit>
     <unit id="storage.capacity.order">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:179</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:185</note>
       </notes>
       <segment>
         <source>Warn below the share at which uploads are refused.</source>
@@ -75625,7 +75661,7 @@
     </unit>
     <unit id="storage.capacity.saved">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:240</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:246</note>
       </notes>
       <segment>
         <source>The levels of the capacity are saved.</source>
@@ -75634,7 +75670,7 @@
     </unit>
     <unit id="storage.capacity.range">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:257</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:263</note>
       </notes>
       <segment>
         <source>Enter a whole number of percent from 1 to 100.</source>
@@ -77918,8 +77954,8 @@
     </unit>
     <unit id="storage.offline.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:45</note>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:120</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:44</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:121</note>
       </notes>
       <segment>
         <source>Offline</source>
@@ -77928,7 +77964,7 @@
     </unit>
     <unit id="storage.offline.status.config">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:54,55</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:53,54</note>
       </notes>
       <segment>
         <source>On, by the Helm configuration</source>
@@ -77937,7 +77973,7 @@
     </unit>
     <unit id="storage.offline.status.config-text">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:55,56</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:54,55</note>
       </notes>
       <segment>
         <source>No remote repository contacts its upstream. The Helm configuration sets proxy.global_offline, so it cannot be switched off here.</source>
@@ -77946,7 +77982,7 @@
     </unit>
     <unit id="storage.offline.status.on">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:59,60</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:58,59</note>
       </notes>
       <segment>
         <source>On</source>
@@ -77955,7 +77991,7 @@
     </unit>
     <unit id="storage.offline.status.on-text">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:60,62</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:59,61</note>
       </notes>
       <segment>
         <source>No remote repository contacts its upstream: what is cached is served, everything else is not found.</source>
@@ -77964,7 +78000,7 @@
     </unit>
     <unit id="storage.offline.status.off">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:64,65</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:63,64</note>
       </notes>
       <segment>
         <source>Off</source>
@@ -77973,7 +78009,7 @@
     </unit>
     <unit id="storage.offline.status.off-text">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:65,68</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:64,67</note>
       </notes>
       <segment>
         <source>Remote repositories fetch from their upstreams.</source>
@@ -77982,7 +78018,7 @@
     </unit>
     <unit id="storage.offline.changed">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:70,71</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:69,70</note>
       </notes>
       <segment>
         <source>Switched on <ph id="0" equiv="INTERPOLATION" disp="{{ s.changedAt | time }}"/> by <ph id="1" equiv="INTERPOLATION_1" disp="{{ person(s.changedBy) }}"/>.</source>
@@ -77991,7 +78027,7 @@
     </unit>
     <unit id="storage.offline.enabled">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:81,82</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:80,81</note>
       </notes>
       <segment>
         <source>Stop every remote repository from contacting its upstream</source>
@@ -78000,7 +78036,7 @@
     </unit>
     <unit id="storage.offline.save">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:96,97</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:97,98</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -78009,7 +78045,7 @@
     </unit>
     <unit id="storage.offline.save-for">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:97,99</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:98,100</note>
       </notes>
       <segment>
         <source> (offline)</source>
@@ -78018,8 +78054,8 @@
     </unit>
     <unit id="storage.offline.reason">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:103,104</note>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:122</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:104,105</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:123</note>
       </notes>
       <segment>
         <source>Reason</source>
@@ -78028,7 +78064,7 @@
     </unit>
     <unit id="storage.offline.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:108,110</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:109,111</note>
       </notes>
       <segment>
         <source>Loading the offline mode.</source>
@@ -78037,7 +78073,7 @@
     </unit>
     <unit id="storage.offline.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:121</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:122</note>
       </notes>
       <segment>
         <source>The emergency stop for an upstream incident: remote repositories serve only what they have cached and fetch nothing. Every replica follows within seconds. A repository can also be set offline on its own.</source>
@@ -78046,7 +78082,7 @@
     </unit>
     <unit id="storage.offline.reason-hint">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:123</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:124</note>
       </notes>
       <segment>
         <source>Shown here and in the audit log, for example the incident it answers.</source>
@@ -78055,7 +78091,7 @@
     </unit>
     <unit id="storage.offline.reason-long">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:141</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:143</note>
       </notes>
       <segment>
         <source>Enter at most 500 characters.</source>
@@ -78064,7 +78100,7 @@
     </unit>
     <unit id="storage.offline.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:189</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:191</note>
       </notes>
       <segment>
         <source>Remote repositories are offline.</source>
@@ -78073,7 +78109,7 @@
     </unit>
     <unit id="storage.offline.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:190</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:192</note>
       </notes>
       <segment>
         <source>Remote repositories fetch from their upstreams again.</source>
@@ -78082,7 +78118,7 @@
     </unit>
     <unit id="storage.offline.confirm-title">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:205</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:207</note>
       </notes>
       <segment>
         <source>Stop every remote repository?</source>
@@ -78091,7 +78127,7 @@
     </unit>
     <unit id="storage.offline.confirm-1">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:207</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:209</note>
       </notes>
       <segment>
         <source>Every remote repository stops fetching from its upstream: clients get what is cached, and everything else is not found until you switch this off again.</source>
@@ -78100,7 +78136,7 @@
     </unit>
     <unit id="storage.offline.confirm-2">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:208</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:210</note>
       </notes>
       <segment>
         <source>Every replica follows within seconds. Local repositories and what the remote repositories have cached stay available.</source>
@@ -78109,7 +78145,7 @@
     </unit>
     <unit id="storage.offline.confirm">
       <notes>
-        <note category="location">src/app/features/settings/storage/offline-section.ts:210</note>
+        <note category="location">src/app/features/settings/storage/offline-section.ts:212</note>
       </notes>
       <segment>
         <source>Stop remote repositories</source>
@@ -79905,7 +79941,7 @@
     </unit>
     <unit id="storage.untagged.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/untagged-images-section.ts:29,31</note>
+        <note category="location">src/app/features/settings/storage/untagged-images-section.ts:28,30</note>
       </notes>
       <segment>
         <source>Untagged images</source>
@@ -79914,7 +79950,7 @@
     </unit>
     <unit id="storage.untagged.save">
       <notes>
-        <note category="location">src/app/features/settings/storage/untagged-images-section.ts:55,56</note>
+        <note category="location">src/app/features/settings/storage/untagged-images-section.ts:56,57</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -79923,7 +79959,7 @@
     </unit>
     <unit id="storage.untagged.save-for">
       <notes>
-        <note category="location">src/app/features/settings/storage/untagged-images-section.ts:56,58</note>
+        <note category="location">src/app/features/settings/storage/untagged-images-section.ts:57,59</note>
       </notes>
       <segment>
         <source> (untagged images)</source>
@@ -79932,7 +79968,7 @@
     </unit>
     <unit id="storage.untagged.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/untagged-images-section.ts:62,64</note>
+        <note category="location">src/app/features/settings/storage/untagged-images-section.ts:63,65</note>
       </notes>
       <segment>
         <source>Loading the retention of untagged images.</source>
@@ -79941,7 +79977,7 @@
     </unit>
     <unit id="storage.untagged.label">
       <notes>
-        <note category="location">src/app/features/settings/storage/untagged-images-section.ts:73</note>
+        <note category="location">src/app/features/settings/storage/untagged-images-section.ts:74</note>
       </notes>
       <segment>
         <source>Keep untagged images (days)</source>
@@ -79950,7 +79986,7 @@
     </unit>
     <unit id="storage.untagged.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/untagged-images-section.ts:74</note>
+        <note category="location">src/app/features/settings/storage/untagged-images-section.ts:75</note>
       </notes>
       <segment>
         <source>An image that lost its last tag stays this long for pulls by its digest, counted from its last such pull; then it is removed. A repository can set its own value.</source>
@@ -79959,7 +79995,7 @@
     </unit>
     <unit id="storage.untagged.declared">
       <notes>
-        <note category="location">src/app/features/settings/storage/untagged-images-section.ts:75</note>
+        <note category="location">src/app/features/settings/storage/untagged-images-section.ts:76</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.oci.untagged_manifest_retention).</source>
@@ -79968,7 +80004,7 @@
     </unit>
     <unit id="storage.untagged.range">
       <notes>
-        <note category="location">src/app/features/settings/storage/untagged-images-section.ts:89</note>
+        <note category="location">src/app/features/settings/storage/untagged-images-section.ts:91</note>
       </notes>
       <segment>
         <source>Enter a whole number of days from 1 to 3,650.</source>
@@ -79977,7 +80013,7 @@
     </unit>
     <unit id="storage.untagged.saved">
       <notes>
-        <note category="location">src/app/features/settings/storage/untagged-images-section.ts:122</note>
+        <note category="location">src/app/features/settings/storage/untagged-images-section.ts:124</note>
       </notes>
       <segment>
         <source>The retention of untagged images is saved.</source>
@@ -86975,7 +87011,7 @@
     </unit>
     <unit id="system.workers.heading">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:34,35</note>
+        <note category="location">src/app/features/system/worker-load.ts:33,34</note>
       </notes>
       <segment>
         <source>Workers</source>
@@ -86984,7 +87020,7 @@
     </unit>
     <unit id="system.workers.lead">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:36,38</note>
+        <note category="location">src/app/features/system/worker-load.ts:35,37</note>
       </notes>
       <segment>
         <source> Workers do the work that takes long: each does several pieces of it at once, so that one large download does not hold up the others. </source>
@@ -86993,7 +87029,7 @@
     </unit>
     <unit id="system.workers.none-runs">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:57,58</note>
+        <note category="location">src/app/features/system/worker-load.ts:56,57</note>
       </notes>
       <segment>
         <source>No worker does this work.</source>
@@ -87002,7 +87038,7 @@
     </unit>
     <unit id="system.workers.chosen">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:72,73</note>
+        <note category="location">src/app/features/system/worker-load.ts:73,74</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ q.slots }}"/> of at most <ph id="1" equiv="INTERPOLATION_1" disp="{{ q.maximum }}"/></source>
@@ -87011,7 +87047,7 @@
     </unit>
     <unit id="system.workers.note">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:80,82</note>
+        <note category="location">src/app/features/system/worker-load.ts:81,83</note>
       </notes>
       <segment>
         <source> Workers take a new number over within seconds. A lower one ends nothing: what already runs finishes, and nothing new starts above the number. The most a worker can do at once is set in the Helm chart (worker.slots). </source>
@@ -87020,7 +87056,7 @@
     </unit>
     <unit id="system.workers.save">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:85,86</note>
+        <note category="location">src/app/features/system/worker-load.ts:86,87</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -87029,7 +87065,7 @@
     </unit>
     <unit id="system.workers.save-for">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:86,88</note>
+        <note category="location">src/app/features/system/worker-load.ts:87,89</note>
       </notes>
       <segment>
         <source> (work at once on each worker)</source>
@@ -87038,7 +87074,7 @@
     </unit>
     <unit id="system.workers.empty">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:92,94</note>
+        <note category="location">src/app/features/system/worker-load.ts:93,95</note>
       </notes>
       <segment>
         <source>No worker is running, so nothing of this is done.</source>
@@ -87047,7 +87083,7 @@
     </unit>
     <unit id="system.workers.worker">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:98</note>
+        <note category="location">src/app/features/system/worker-load.ts:99</note>
       </notes>
       <segment>
         <source>Worker <ph id="0" equiv="INTERPOLATION" disp="{{ n + 1 }}"/></source>
@@ -87056,7 +87092,7 @@
     </unit>
     <unit id="system.workers.loading">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:115,117</note>
+        <note category="location">src/app/features/system/worker-load.ts:116,118</note>
       </notes>
       <segment>
         <source>Loading the workers.</source>
@@ -87065,7 +87101,7 @@
     </unit>
     <unit id="system.workers.work.caption">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:128</note>
+        <note category="location">src/app/features/system/worker-load.ts:129</note>
       </notes>
       <segment>
         <source>Long-running work by kind</source>
@@ -87074,7 +87110,7 @@
     </unit>
     <unit id="system.workers.caption">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:129</note>
+        <note category="location">src/app/features/system/worker-load.ts:130</note>
       </notes>
       <segment>
         <source>The workers and what each one does now</source>
@@ -87083,7 +87119,7 @@
     </unit>
     <unit id="system.workers.col.work">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:131</note>
+        <note category="location">src/app/features/system/worker-load.ts:132</note>
       </notes>
       <segment>
         <source>Work</source>
@@ -87092,7 +87128,7 @@
     </unit>
     <unit id="system.workers.col.running">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:132</note>
+        <note category="location">src/app/features/system/worker-load.ts:133</note>
       </notes>
       <segment>
         <source>Running</source>
@@ -87101,7 +87137,7 @@
     </unit>
     <unit id="system.workers.col.waiting">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:133</note>
+        <note category="location">src/app/features/system/worker-load.ts:134</note>
       </notes>
       <segment>
         <source>Waiting</source>
@@ -87110,7 +87146,7 @@
     </unit>
     <unit id="system.workers.col.slots">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:134</note>
+        <note category="location">src/app/features/system/worker-load.ts:135</note>
       </notes>
       <segment>
         <source>At once on each worker</source>
@@ -87119,7 +87155,7 @@
     </unit>
     <unit id="system.workers.col.worker">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:137</note>
+        <note category="location">src/app/features/system/worker-load.ts:138</note>
       </notes>
       <segment>
         <source>Worker</source>
@@ -87128,7 +87164,7 @@
     </unit>
     <unit id="system.workers.col.speed">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:138</note>
+        <note category="location">src/app/features/system/worker-load.ts:139</note>
       </notes>
       <segment>
         <source>Download speed</source>
@@ -87137,7 +87173,7 @@
     </unit>
     <unit id="system.workers.field">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:210</note>
+        <note category="location">src/app/features/system/worker-load.ts:212</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="work" disp="name"/> at once</source>
@@ -87146,7 +87182,7 @@
     </unit>
     <unit id="system.workers.at-most">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:214</note>
+        <note category="location">src/app/features/system/worker-load.ts:216</note>
       </notes>
       <segment>
         <source>At most <ph id="0" equiv="maximum" disp="maximum"/></source>
@@ -87155,7 +87191,7 @@
     </unit>
     <unit id="system.workers.range">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:230</note>
+        <note category="location">src/app/features/system/worker-load.ts:228</note>
       </notes>
       <segment>
         <source>Enter a whole number from 1 to <ph id="0" equiv="maximum" disp="q.maximum"/>.</source>
@@ -87164,7 +87200,7 @@
     </unit>
     <unit id="system.workers.saved">
       <notes>
-        <note category="location">src/app/features/system/worker-load.ts:243</note>
+        <note category="location">src/app/features/system/worker-load.ts:241</note>
       </notes>
       <segment>
         <source>The numbers are saved. The workers take them over within seconds.</source>
@@ -92864,7 +92900,7 @@
     <unit id="malware.tripped-in">
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:158</note>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:47</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:46</note>
         <note category="location">src/app/shared/malware/malware-mark.ts:375</note>
         <note category="location">src/app/shared/malware/malware-status.ts:82</note>
       </notes>
@@ -93049,7 +93085,7 @@
     </unit>
     <unit id="malware.release.false-alarm-link">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:56,60</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:55,59</note>
       </notes>
       <segment>
         <source>What content that could not be checked means</source>
@@ -93058,7 +93094,7 @@
     </unit>
     <unit id="malware.release.unchecked-warning">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:63,66</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:62,65</note>
       </notes>
       <segment>
         <source>Nothing has checked these bytes. A release serves them whatever they hold.</source>
@@ -93067,7 +93103,7 @@
     </unit>
     <unit id="malware.release.serves">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:66,67</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:65,66</note>
       </notes>
       <segment>
         <source>Releasing serves these bytes from every repository that holds them.</source>
@@ -93076,7 +93112,7 @@
     </unit>
     <unit id="malware.release.more-repositories">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:73,75</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:72,74</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {and 1 more repository} other {and <ph id="0" equiv="INTERPOLATION"/> more repositories}}</source>
@@ -93085,7 +93121,7 @@
     </unit>
     <unit id="malware.release.reason">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:79,80</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:78,79</note>
       </notes>
       <segment>
         <source>Reason</source>
@@ -93094,7 +93130,7 @@
     </unit>
     <unit id="malware.release.bytes">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:89,90</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:90,91</note>
       </notes>
       <segment>
         <source>The release holds for these bytes, whichever file holds them.</source>
@@ -93103,7 +93139,7 @@
     </unit>
     <unit id="malware.release.cancel">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:96,97</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:97,98</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -93112,7 +93148,7 @@
     </unit>
     <unit id="malware.release.submit">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:97,100</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:98,101</note>
       </notes>
       <segment>
         <source>Release</source>
@@ -93121,7 +93157,7 @@
     </unit>
     <unit id="malware.release.reason-hint">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:137</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:138</note>
       </notes>
       <segment>
         <source>Why these bytes may be downloaded, for example a signature that ClamAV withdrew. At most 1,000 characters; kept with the release.</source>
@@ -93130,7 +93166,7 @@
     </unit>
     <unit id="malware.release.title">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:138</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:139</note>
       </notes>
       <segment>
         <source>Release <ph id="0" equiv="file" disp="findName(this.find)"/>?</source>
@@ -93139,7 +93175,7 @@
     </unit>
     <unit id="malware.release.reason-required">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:152</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:154</note>
       </notes>
       <segment>
         <source>A release needs a reason.</source>
@@ -93148,7 +93184,7 @@
     </unit>
     <unit id="malware.release.reason-long">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:153</note>
+        <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:155</note>
       </notes>
       <segment>
         <source>The reason is longer than 1,000 characters.</source>
@@ -94111,7 +94147,7 @@
     </unit>
     <unit id="vuln.triage.term">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:176,177</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:178,179</note>
       </notes>
       <segment>
         <source>Dismissed for</source>
@@ -94120,7 +94156,7 @@
     </unit>
     <unit id="vuln.triage.until">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:188,189</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:190,191</note>
       </notes>
       <segment>
         <source>Dismissed until</source>
@@ -94129,7 +94165,7 @@
     </unit>
     <unit id="vuln.triage.until-hint">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:195,198</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:197,200</note>
       </notes>
       <segment>
         <source>Until the end of this day.</source>
@@ -94138,7 +94174,7 @@
     </unit>
     <unit id="vuln.triage.comment">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:204,205</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:206,207</note>
       </notes>
       <segment>
         <source>Comment</source>
@@ -94147,7 +94183,7 @@
     </unit>
     <unit id="vuln.triage.cancel">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:213,214</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:217,218</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -94156,7 +94192,7 @@
     </unit>
     <unit id="vuln.triage.term-help">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:297</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:301</note>
       </notes>
       <segment>
         <source>When the time is over, the finding returns to the status it had before the dismissal and counts again.</source>
@@ -94165,7 +94201,7 @@
     </unit>
     <unit id="vuln.triage.term-permanent">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:299</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:303</note>
       </notes>
       <segment>
         <source>Permanently</source>
@@ -94174,7 +94210,7 @@
     </unit>
     <unit id="vuln.triage.term-d30">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:300</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:304</note>
       </notes>
       <segment>
         <source>30 days</source>
@@ -94183,7 +94219,7 @@
     </unit>
     <unit id="vuln.triage.term-d90">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:301</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:305</note>
       </notes>
       <segment>
         <source>90 days</source>
@@ -94192,7 +94228,7 @@
     </unit>
     <unit id="vuln.triage.term-d365">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:302</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:306</note>
       </notes>
       <segment>
         <source>1 year</source>
@@ -94201,7 +94237,7 @@
     </unit>
     <unit id="vuln.triage.term-date">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:303</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:307</note>
       </notes>
       <segment>
         <source>Until a date</source>
@@ -94210,7 +94246,7 @@
     </unit>
     <unit id="vuln.triage.until-required">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:309</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:313</note>
       </notes>
       <segment>
         <source>Choose the day the dismissal ends.</source>
@@ -94219,8 +94255,8 @@
     </unit>
     <unit id="vuln.triage.until-past">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:310</note>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:316</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:314</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:320</note>
       </notes>
       <segment>
         <source>The end of a dismissal lies in the future.</source>
@@ -94229,8 +94265,8 @@
     </unit>
     <unit id="vuln.triage.until-far">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:312</note>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:317</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:316</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:321</note>
       </notes>
       <segment>
         <source>The end of a dismissal lies at most 365 days ahead.</source>
@@ -94239,7 +94275,7 @@
     </unit>
     <unit id="vuln.triage.comment-hint">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:321</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:325</note>
       </notes>
       <segment>
         <source>Optional, at most 4,000 characters. The comment is kept in the history of the finding.</source>
@@ -94248,7 +94284,7 @@
     </unit>
     <unit id="vuln.triage.reason-choose">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:327</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:331</note>
       </notes>
       <segment>
         <source>Choose a reason</source>
@@ -94257,7 +94293,7 @@
     </unit>
     <unit id="vuln.triage.reason-required">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:332</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:336</note>
       </notes>
       <segment>
         <source>A dismissal needs a reason.</source>
@@ -94266,7 +94302,7 @@
     </unit>
     <unit id="vuln.triage.comment-long">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:337</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:339</note>
       </notes>
       <segment>
         <source>The comment is longer than 4,000 characters.</source>
@@ -94275,7 +94311,7 @@
     </unit>
     <unit id="vuln.triage.title-bulk">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:347</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:348</note>
       </notes>
       <segment>
         <source>Change the status of the selected findings</source>
@@ -94284,7 +94320,7 @@
     </unit>
     <unit id="vuln.triage.title-block">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:350</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:351</note>
       </notes>
       <segment>
         <source>Block downloads</source>
@@ -94293,7 +94329,7 @@
     </unit>
     <unit id="vuln.triage.title-dismiss">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:352</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:353</note>
       </notes>
       <segment>
         <source>Dismiss the finding</source>
@@ -94302,7 +94338,7 @@
     </unit>
     <unit id="vuln.triage.title-confirm">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:354</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:355</note>
       </notes>
       <segment>
         <source>Confirm the finding</source>
@@ -94311,7 +94347,7 @@
     </unit>
     <unit id="vuln.triage.title-reopen">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:356</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:357</note>
       </notes>
       <segment>
         <source>Mark the finding as needing triage</source>
@@ -94320,7 +94356,7 @@
     </unit>
     <unit id="vuln.triage.submit-block">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:361</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:362</note>
       </notes>
       <segment>
         <source>Block downloads</source>
@@ -94329,7 +94365,7 @@
     </unit>
     <unit id="vuln.triage.submit-dismiss">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:362</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:363</note>
       </notes>
       <segment>
         <source>Dismiss</source>
@@ -94338,7 +94374,7 @@
     </unit>
     <unit id="vuln.triage.submit">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:363</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:364</note>
       </notes>
       <segment>
         <source>Save</source>
@@ -94347,7 +94383,7 @@
     </unit>
     <unit id="vuln.triage.selected-one">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:369</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:370</note>
       </notes>
       <segment>
         <source>One finding is selected.</source>
@@ -94356,7 +94392,7 @@
     </unit>
     <unit id="vuln.triage.selected-many">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:370</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:371</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> findings are selected.</source>
@@ -94365,7 +94401,7 @@
     </unit>
     <unit id="vuln.triage.block-warning">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:377</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:378</note>
       </notes>
       <segment>
         <source>Every client of <ph id="0" equiv="repositories" disp="repositories"/>, and of the virtual repositories that contain it, will be refused this version. Lift the block to allow the downloads again.</source>
@@ -94374,7 +94410,7 @@
     </unit>
     <unit id="vuln.triage.block-warning-bulk">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:378</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:379</note>
       </notes>
       <segment>
         <source>Every client of <ph id="0" equiv="repositories" disp="repositories"/>, and of the virtual repositories that contain them, will be refused the versions of the findings that become blocked. A finding that is not confirmed cannot be blocked and is reported below.</source>
@@ -94383,7 +94419,7 @@
     </unit>
     <unit id="vuln.triage.summary">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:399</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:400</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="changed" disp="changed"/> changed, <ph id="1" equiv="failed" disp="failed"/> failed, <ph id="2" equiv="unchanged" disp="r.length - changed - failed"/> unchanged.</source>
@@ -97337,7 +97373,7 @@
     </unit>
     <unit id="wellknown.keys.none">
       <notes>
-        <note category="location">src/app/shared/archive-keys.ts:28,30</note>
+        <note category="location">src/app/shared/archive-keys.ts:29,31</note>
       </notes>
       <segment>
         <source>No key is stored.</source>
@@ -97346,7 +97382,7 @@
     </unit>
     <unit id="archive-keys.created">
       <notes>
-        <note category="location">src/app/shared/archive-keys.ts:38</note>
+        <note category="location">src/app/shared/archive-keys.ts:39</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -97355,7 +97391,7 @@
     </unit>
     <unit id="wellknown.keys.replace">
       <notes>
-        <note category="location">src/app/shared/archive-keys.ts:49,50</note>
+        <note category="location">src/app/shared/archive-keys.ts:50,51</note>
       </notes>
       <segment>
         <source>Replace the keys</source>
@@ -97364,7 +97400,7 @@
     </unit>
     <unit id="wellknown.keys.block">
       <notes>
-        <note category="location">src/app/shared/archive-keys.ts:51,53</note>
+        <note category="location">src/app/shared/archive-keys.ts:52,54</note>
       </notes>
       <segment>
         <source>Armored public keys</source>
@@ -97373,7 +97409,7 @@
     </unit>
     <unit id="wellknown.keys.block-hint">
       <notes>
-        <note category="location">src/app/shared/archive-keys.ts:64,65</note>
+        <note category="location">src/app/shared/archive-keys.ts:65,66</note>
       </notes>
       <segment>
         <source>Paste the archive&apos;s public keys as one armored block. Empty keeps the keys above.</source>
@@ -98270,7 +98306,7 @@
     </unit>
     <unit id="problem.no-package-paths">
       <notes>
-        <note category="location">src/app/shared/field-errors.ts:33</note>
+        <note category="location">src/app/shared/field-errors.ts:47</note>
       </notes>
       <segment>
         <source>A path pattern cannot narrow <ph id="0" equiv="repository" disp="repository"/>: its packages have no path of their own. Narrow it by package names instead, or leave the paths empty.</source>
@@ -98279,7 +98315,7 @@
     </unit>
     <unit id="field.not-accepted">
       <notes>
-        <note category="location">src/app/shared/field-errors.ts:49</note>
+        <note category="location">src/app/shared/field-errors.ts:63</note>
       </notes>
       <segment>
         <source>This value is not accepted. Check it and try again.</source>
@@ -98288,7 +98324,7 @@
     </unit>
     <unit id="field-errors.title">
       <notes>
-        <note category="location">src/app/shared/field-errors.ts:78,80</note>
+        <note category="location">src/app/shared/field-errors.ts:128,130</note>
       </notes>
       <segment>
         <source>Some entries are not valid</source>
@@ -100929,7 +100965,7 @@
     </unit>
     <unit id="quota.field.unit">
       <notes>
-        <note category="location">src/app/shared/quota/size-field.ts:93</note>
+        <note category="location">src/app/shared/quota/size-field.ts:98</note>
       </notes>
       <segment>
         <source>Unit</source>
@@ -102054,7 +102090,7 @@
     </unit>
     <unit id="sig.release.refuses">
       <notes>
-        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:53,55</note>
+        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:52,54</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.repository }}"/></pc> serves only artifacts with a verified signature and refuses <pc id="2" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="4" equiv="INTERPOLATION_1" disp="{{ data.artifact }}"/></pc>.</pc></source>
@@ -102063,7 +102099,7 @@
     </unit>
     <unit id="sig.release.effect">
       <notes>
-        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:58,61</note>
+        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:57,60</note>
       </notes>
       <segment>
         <source> A release serves it from this repository only, whatever its signatures say, until it is withdrawn. Every other repository keeps its own decision. </source>
@@ -102072,7 +102108,7 @@
     </unit>
     <unit id="sig.release.reason">
       <notes>
-        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:65,66</note>
+        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:64,65</note>
       </notes>
       <segment>
         <source>Reason</source>
@@ -102081,7 +102117,7 @@
     </unit>
     <unit id="sig.release.bytes">
       <notes>
-        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:75</note>
+        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:76</note>
       </notes>
       <segment>
         <source>The release holds for these bytes alone.</source>
@@ -102090,7 +102126,7 @@
     </unit>
     <unit id="sig.release.cancel">
       <notes>
-        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:82,83</note>
+        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:83,84</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -102099,7 +102135,7 @@
     </unit>
     <unit id="sig.release.submit">
       <notes>
-        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:83,85</note>
+        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:84,86</note>
       </notes>
       <segment>
         <source>Release for this repository</source>
@@ -102108,7 +102144,7 @@
     </unit>
     <unit id="sig.release.reason-hint">
       <notes>
-        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:122</note>
+        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:123</note>
       </notes>
       <segment>
         <source>Why this artifact may be downloaded from this repository without a verified signature, for example a vendor who signs from the next release on. At most 1,000 characters; kept with the release.</source>
@@ -102117,7 +102153,7 @@
     </unit>
     <unit id="sig.release.title">
       <notes>
-        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:123</note>
+        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:124</note>
       </notes>
       <segment>
         <source>Release <ph id="0" equiv="artifact" disp="this.data.artifact"/> for this repository?</source>
@@ -102126,7 +102162,7 @@
     </unit>
     <unit id="sig.release.reason-required">
       <notes>
-        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:126</note>
+        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:128</note>
       </notes>
       <segment>
         <source>A release needs a reason.</source>
@@ -102135,7 +102171,7 @@
     </unit>
     <unit id="sig.release.reason-long">
       <notes>
-        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:127</note>
+        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:129</note>
       </notes>
       <segment>
         <source>The reason is longer than 1,000 characters.</source>
@@ -102144,7 +102180,7 @@
     </unit>
     <unit id="sig.release.nothing">
       <notes>
-        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:134</note>
+        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:136</note>
       </notes>
       <segment>
         <source>There is nothing to release: this repository&apos;s gate lets the artifact pass now.</source>
@@ -102153,7 +102189,7 @@
     </unit>
     <unit id="sig.release.already">
       <notes>
-        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:136</note>
+        <note category="location">src/app/shared/signatures/gate-release-dialog.ts:138</note>
       </notes>
       <segment>
         <source>This artifact is released for this repository already. Load the page again to see the release.</source>
@@ -105060,7 +105096,7 @@
     </unit>
     <unit id="principal-field.none-member">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:611</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:616</note>
       </notes>
       <segment>
         <source>No member of the project matches “<ph id="0" equiv="text" disp="text"/>”.</source>
@@ -105069,7 +105105,7 @@
     </unit>
     <unit id="principal-field.none-user">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:613</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:618</note>
       </notes>
       <segment>
         <source>Nobody matches “<ph id="0" equiv="text" disp="text"/>”. A person can be found after their first sign-in.</source>
@@ -105078,7 +105114,7 @@
     </unit>
     <unit id="principal-field.none">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:614</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:619</note>
       </notes>
       <segment>
         <source>Nothing matches “<ph id="0" equiv="text" disp="text"/>”.</source>
@@ -105087,7 +105123,7 @@
     </unit>
     <unit id="principal-field.more">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:618</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:623</note>
       </notes>
       <segment>
         <source>More match. Type more of the name.</source>
@@ -105096,7 +105132,7 @@
     </unit>
     <unit id="principal-field.list">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:680</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:685</note>
       </notes>
       <segment>
         <source>Matches for <ph id="0" equiv="field" disp="this.label()"/></source>
@@ -105105,7 +105141,7 @@
     </unit>
     <unit id="principal-field.chosen">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:684</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:689</note>
       </notes>
       <segment>
         <source>Chosen for <ph id="0" equiv="field" disp="this.label()"/></source>
@@ -105114,7 +105150,7 @@
     </unit>
     <unit id="principal-field.remove">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:688</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:693</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="name" disp="this.primaryOf(c)"/></source>
@@ -105312,7 +105348,7 @@
     </unit>
     <unit id="visibility.public-unavailable">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:20</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:21</note>
       </notes>
       <segment>
         <source>The Helm configuration admits no request without a credential (endpoints.default.auth.anonymous).</source>
@@ -105321,7 +105357,7 @@
     </unit>
     <unit id="visibility.restricted">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:52</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:53</note>
       </notes>
       <segment>
         <source>Only an administrator of Quader can choose this level.</source>
@@ -105330,7 +105366,7 @@
     </unit>
     <unit id="visibility.restricted-admin">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:70</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:71</note>
       </notes>
       <segment>
         <source>Restricted: only administrators can choose this level.</source>
@@ -105339,7 +105375,7 @@
     </unit>
     <unit id="visibility.restricted-kept">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:72</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:73</note>
       </notes>
       <segment>
         <source>Restricted: kept while it is set; only an administrator can choose it again.</source>
@@ -105348,7 +105384,7 @@
     </unit>
     <unit id="visibility.above-project">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:99</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:100</note>
       </notes>
       <segment>
         <source>The project is <ph id="0" equiv="project" disp="p"/>, so this repository cannot be <ph id="1" equiv="level" disp="l"/>.</source>
@@ -105357,7 +105393,7 @@
     </unit>
     <unit id="visibility.new-projects.private">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:110</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:111</note>
       </notes>
       <segment>
         <source>Only members and the principals a policy names read new projects.</source>
@@ -105366,7 +105402,7 @@
     </unit>
     <unit id="visibility.new-projects.internal">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:112</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:113</note>
       </notes>
       <segment>
         <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, reads new projects; external users do not.</source>
@@ -105375,7 +105411,7 @@
     </unit>
     <unit id="visibility.new-projects.public">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:114</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:115</note>
       </notes>
       <segment>
         <source>Anyone, also without signing in, reads new projects.</source>
@@ -105384,7 +105420,7 @@
     </unit>
     <unit id="visibility.project.private">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:120</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:121</note>
       </notes>
       <segment>
         <source>Only members and the principals a policy names read the project&apos;s repositories.</source>
@@ -105393,7 +105429,7 @@
     </unit>
     <unit id="visibility.project.internal">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:122</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:123</note>
       </notes>
       <segment>
         <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, can find the project and read what its repositories make internal; external users only as members or through a policy.</source>
@@ -105402,7 +105438,7 @@
     </unit>
     <unit id="visibility.project.public">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:124</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:125</note>
       </notes>
       <segment>
         <source>Anyone, also without signing in, can find the project and read what its repositories make public.</source>
@@ -105411,7 +105447,7 @@
     </unit>
     <unit id="visibility.artifacts.private">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:130</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:131</note>
       </notes>
       <segment>
         <source>Only members of the project and the principals a policy names.</source>
@@ -105420,7 +105456,7 @@
     </unit>
     <unit id="visibility.artifacts.internal">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:132</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:133</note>
       </notes>
       <segment>
         <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included; external users only as members or through a policy.</source>
@@ -105429,7 +105465,7 @@
     </unit>
     <unit id="visibility.artifacts.public">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:134</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:135</note>
       </notes>
       <segment>
         <source>Anyone, also without signing in.</source>
@@ -105438,7 +105474,7 @@
     </unit>
     <unit id="visibility.wiki.private">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:140</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:141</note>
       </notes>
       <segment>
         <source>Only members of the project and the principals a policy names.</source>
@@ -105447,7 +105483,7 @@
     </unit>
     <unit id="visibility.wiki.internal">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:142</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:143</note>
       </notes>
       <segment>
         <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included; external users only as members or through a policy.</source>
@@ -105456,7 +105492,7 @@
     </unit>
     <unit id="visibility.wiki.public">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:144</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:145</note>
       </notes>
       <segment>
         <source>Anyone, also without signing in.</source>
@@ -105465,7 +105501,7 @@
     </unit>
     <unit id="visibility.upstream.private">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:152</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:153</note>
       </notes>
       <segment>
         <source>Only administrators and the principals a global policy names. Teams&apos; virtual repositories skip a private registry.</source>
@@ -105474,7 +105510,7 @@
     </unit>
     <unit id="visibility.upstream.internal">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:154</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:155</note>
       </notes>
       <segment>
         <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, directly and through every virtual repository that lists it; external users only where a global policy names them.</source>
@@ -105483,7 +105519,7 @@
     </unit>
     <unit id="visibility.upstream.public">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:156</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:157</note>
       </notes>
       <segment>
         <source>Anyone, also without signing in, on this installation&apos;s bandwidth and the registry&apos;s pull allowance.</source>
@@ -105492,7 +105528,7 @@
     </unit>
     <unit id="visibility.restrict.private">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:307</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:312</note>
       </notes>
       <segment>
         <source>Only an administrator can make a project or a repository private.</source>
@@ -105501,7 +105537,7 @@
     </unit>
     <unit id="visibility.restrict.internal">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:309</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:314</note>
       </notes>
       <segment>
         <source>Only an administrator can make a project or a repository internal.</source>
@@ -105510,7 +105546,7 @@
     </unit>
     <unit id="visibility.restrict.public">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:311</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:316</note>
       </notes>
       <segment>
         <source>Only an administrator can make a project or a repository public.</source>

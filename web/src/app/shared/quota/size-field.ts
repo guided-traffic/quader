@@ -1,5 +1,6 @@
 import { Component, computed, input, model } from '@angular/core';
-import { editedAway } from '../field-edit';
+import { standingFieldError } from '../field-errors';
+import type { ApiError } from '../../api/problem';
 import { Help } from '../ui/help';
 import { SIZE_UNITS, SizeUnit } from './quota-model';
 
@@ -83,8 +84,12 @@ export class SizeField {
   readonly readonly = input(false);
   /** The field's error, shown at once: the form that holds it decides when (after a save was attempted). */
   readonly error = input<string | null>(null);
-  /** The error until the person changes the value (`editedAway`, Q-UI-2558). */
-  protected readonly standingError = editedAway(this.error);
+  /** The refused answer whose problem at `pointer` the field shows until its value changes (Q-UI-2562); null while there is none. */
+  readonly refusal = input<ApiError | null | undefined>(null);
+  /** The member of the request the field edits; without it `error` is the whole error, the answer's as a sentence included. */
+  readonly pointer = input<string | null>(null);
+  /** The answer's refusal until the person changes the value, else the error given (`standingFieldError`, Q-UI-2558). */
+  protected readonly standingError = standingFieldError(this.error, this.refusal, this.pointer);
   /** What an empty field means. */
   readonly emptyText = input('');
 

@@ -24,7 +24,6 @@ import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { ConflictResolver } from '../../shared/conflict-dialog';
-import { fieldErrorAt } from '../../shared/field-errors';
 import { TextField } from '../../shared/access/fields';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { formatSize } from '../packages/format-size';
@@ -95,6 +94,8 @@ import { agentFill, oneOf } from '../../shared/agent-fill-map';
               [required]="true"
               [readonly]="!canEdit()"
               [error]="displayNameError()"
+              [refusal]="saveError()"
+              pointer="/displayName"
             />
             <quader-agent-mark [on]="marks.has('displayName')" />
             <quader-text-field width="name" i18n-label="@@project.key" label="Key" name="key" [value]="p.key" [readonly]="true" />
@@ -107,7 +108,8 @@ import { agentFill, oneOf } from '../../shared/agent-fill-map';
             type="textarea"
             [(value)]="description"
             [readonly]="!canEdit()"
-            [error]="serverError('/description')"
+            [refusal]="saveError()"
+            pointer="/description"
           />
           <quader-agent-mark [on]="marks.has('description')" />
           @if (canEdit()) {
@@ -576,14 +578,8 @@ export class ProjectSettings {
     return answer !== null;
   }
 
-  protected serverError(pointer: string): string | null {
-    return fieldErrorAt(this.saveError(), pointer);
-  }
-
-  /** The display name is required and at most 128 characters (R-UI-041); the server's word wins when it refused. */
+  /** The display name is required and at most 128 characters (R-UI-041); the server's refusal stands before it until the name changes. */
   protected displayNameError(): string | null {
-    const server = this.serverError('/displayName');
-    if (server) return server;
     return this.attempted() && !this.displayNameValid()
       ? $localize`:@@project-dialog.display-name-invalid:The display name is required, 1 to 128\u00a0characters.`
       : null;

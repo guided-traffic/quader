@@ -14,7 +14,6 @@ import { PROJECT_KEY_PATTERN, Project, ProjectsApi } from '../../api/projects-ap
 import { Versioned } from '../../api/repositories-api';
 import { ProjectContext } from '../../core/project-context';
 import { ErrorNotice } from '../../shared/error-notice';
-import { fieldErrorAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { TextField } from '../../shared/access/fields';
 import { PrincipalField } from '../../shared/ui/principal-field';
@@ -38,7 +37,7 @@ import { agentFill, oneOf, texts } from '../../shared/agent-fill-map';
     <h2 quaderDialogTitle data-agent-form="createProject" i18n="@@project-dialog.title-new">New project</h2>
     <form data-agent-form="createProject" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
-        @if (error(); as e) {
+        @if (notice(); as e) {
           <quader-error-notice [error]="e" />
         }
         @if (choicesError(); as e) {
@@ -52,6 +51,8 @@ import { agentFill, oneOf, texts } from '../../shared/agent-fill-map';
           [(value)]="key"
           [required]="true"
           [error]="keyError()"
+          [refusal]="error()"
+          pointer="/key"
           i18n-hint="@@project-dialog.key-hint"
           hint="Lower-case letters, digits and -, two to 32&nbsp;characters, starting with a letter and ending with a letter or digit. Cannot be changed later."
         />
@@ -64,6 +65,8 @@ import { agentFill, oneOf, texts } from '../../shared/agent-fill-map';
           [(value)]="displayName"
           [required]="true"
           [error]="displayNameError()"
+          [refusal]="error()"
+          pointer="/displayName"
         />
         <quader-agent-mark [on]="marks.has('displayName')" />
         <quader-text-field
@@ -73,7 +76,8 @@ import { agentFill, oneOf, texts } from '../../shared/agent-fill-map';
           name="description"
           type="textarea"
           [(value)]="description"
-          [error]="fieldError('/description')"
+          [refusal]="error()"
+          pointer="/description"
         />
         <quader-agent-mark [on]="marks.has('description')" />
 
@@ -132,6 +136,12 @@ export class ProjectDialog {
   protected readonly levelNotes = computed(() => restrictedNotes(this.choices()));
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
+  /** A refusal of the key, the display name or the description alone stands under those fields and is no notice besides them. */
+  protected readonly notice = computed(() => {
+    const e = this.error();
+    const pointers = e ? [...e.refusedFields.keys()] : [];
+    return pointers.length > 0 && pointers.every((p) => ['/key', '/displayName', '/description'].includes(p)) ? null : e;
+  });
   private readonly attempted = signal(false);
 
   /** The failed read of the levels the installation offers, shown in the dialog and read again by its notice (R-UI-216). */
@@ -177,19 +187,16 @@ export class ProjectDialog {
 
   protected readonly ownerKinds = ['user', 'group'] as const;
 
+  /** The check of the key before the first request; the server's refusal stands at the field by its pointer until the key changes. */
   protected keyError(): string | null {
-    const server = fieldErrorAt(this.error(), '/key');
-    if (server) return server;
     if (this.created() || !this.attempted()) return null;
     return PROJECT_KEY_PATTERN.test(this.key().trim())
       ? null
       : $localize`:@@project-dialog.key-invalid:The key does not match the pattern.`;
   }
 
-  /** The display name is required and at most 128 characters (R-UI-041); the server's word wins when it refused. */
+  /** The display name is required and at most 128 characters (R-UI-041); the server's refusal stands before it until the name changes. */
   protected displayNameError(): string | null {
-    const server = fieldErrorAt(this.error(), '/displayName');
-    if (server) return server;
     return this.attempted() && !this.displayNameValid()
       ? $localize`:@@project-dialog.display-name-invalid:The display name is required, 1 to 128\u00a0characters.`
       : null;
@@ -198,10 +205,6 @@ export class ProjectDialog {
   private displayNameValid(): boolean {
     const length = this.displayName().trim().length;
     return length >= 1 && length <= 128;
-  }
-
-  protected fieldError(pointer: string): string | null {
-    return fieldErrorAt(this.error(), pointer);
   }
 
   protected async submit(event: Event): Promise<void> {

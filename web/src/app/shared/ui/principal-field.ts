@@ -14,7 +14,8 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { editedAway } from '../field-edit';
+import { standingFieldError } from '../field-errors';
+import type { ApiError } from '../../api/problem';
 import { CiApi } from '../../api/ci-api';
 import { LimitsApi } from '../../api/limits-api';
 import { ProjectsApi } from '../../api/projects-api';
@@ -533,8 +534,12 @@ export class PrincipalField {
   /** What the field decides, behind the help sign after the label (R-UI-267); empty shows no sign. */
   readonly help = input('');
   readonly error = input<string | null>(null);
-  /** The error until the person changes the value (`editedAway`, Q-UI-2558). */
-  protected readonly standingError = editedAway(this.error);
+  /** The refused answer whose problem at `pointer` the field shows until its value changes (Q-UI-2562); null while there is none. */
+  readonly refusal = input<ApiError | null | undefined>(null);
+  /** The member of the request the field edits; without it `error` is the whole error, the answer's as a sentence included. */
+  readonly pointer = input<string | null>(null);
+  /** The answer's refusal until the person changes the value, else the error given (`standingFieldError`, Q-UI-2558). */
+  protected readonly standingError = standingFieldError(this.error, this.refusal, this.pointer);
   readonly readonly = input(false);
   /** The kinds the field names; users only by default. */
   readonly kinds = input<readonly PrincipalKind[]>(['user']);

@@ -6,7 +6,6 @@ import { Group, IdentityApi } from '../../api/identity-api';
 import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
 import { TextField } from '../../shared/access/fields';
-import { fieldErrorAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { ErrorNotice } from '../../shared/error-notice';
 import { Busy } from '../../shared/ui/busy';
@@ -31,12 +30,12 @@ import { agentFill } from '../../shared/agent-fill-map';
           name="name"
           [(value)]="name"
           [required]="true"
-          [error]="fieldError('/name')"
+          [refusal]="error()" pointer="/name"
           i18n-hint="@@group-create.name-hint"
           hint="Lower-case letters, digits and . _ -"
         />
         <quader-agent-mark [on]="marks.has('name')" />
-        <quader-text-field width="name" i18n-label="@@group-create.description" label="Description" name="description" [(value)]="description" [error]="fieldError('/description')" />
+        <quader-text-field width="name" i18n-label="@@group-create.description" label="Description" name="description" [(value)]="description" [refusal]="error()" pointer="/description" />
         <quader-agent-mark [on]="marks.has('description')" />
         <quader-checkbox [checked]="autoJoin()" (checkedChange)="autoJoin.set($event)">
           <ng-container i18n="@@group-create.auto-join">Every user joins this group automatically</ng-container>
@@ -74,10 +73,6 @@ export class GroupCreateDialog {
 
   private body(): { name: string; description: string; autoJoin: boolean } {
     return { name: this.name().trim(), description: this.description().trim(), autoJoin: this.autoJoin() };
-  }
-
-  protected fieldError(pointer: string): string | null {
-    return fieldErrorAt(this.error(), pointer);
   }
 
   protected async submit(event: Event): Promise<void> {

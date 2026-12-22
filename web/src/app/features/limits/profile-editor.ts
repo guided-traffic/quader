@@ -10,7 +10,6 @@ import { TextField } from '../../shared/access/fields';
 import { limitConflictFields } from './figures';
 import { ConflictResolver } from '../../shared/conflict-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
-import { fieldErrorAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { PageHeader } from '../../shared/ui/page-header';
 import { FigureFields, FigureTexts, readTexts, textsOf } from './figure-fields';
@@ -71,6 +70,8 @@ export function keyFromName(name: string): string {
           [required]="true"
           [readonly]="readonly()"
           [error]="nameError()"
+          [refusal]="failure()"
+          pointer="/name"
         />
         <quader-agent-mark [on]="marks.has('name')" />
         @if (isNew()) {
@@ -84,6 +85,8 @@ export function keyFromName(name: string): string {
             i18n-hint="@@limits.profile.key-hint"
             hint="Lower case letters, digits and hyphens. It cannot be changed."
             [error]="keyError()"
+            [refusal]="failure()"
+            pointer="/key"
           />
           <quader-agent-mark [on]="marks.has('key')" />
         } @else {
@@ -97,7 +100,8 @@ export function keyFromName(name: string): string {
           name="description"
           [(value)]="description"
           [readonly]="readonly()"
-          [error]="fieldError('/description')"
+          [refusal]="failure()"
+          pointer="/description"
         />
         <quader-agent-mark [on]="marks.has('description')" />
 
@@ -253,20 +257,13 @@ export class LimitProfileEditor {
     this.keyText.set(value);
   }
 
-  protected fieldError(pointer: string): string | null {
-    return fieldErrorAt(this.failure(), pointer);
-  }
-
+  /** The checks before the request; the server's refusal stands at the field by its pointer until the value changes. */
   protected nameError(): string | null {
-    const server = this.fieldError('/name');
-    if (server) return server;
     const n = this.name().trim().length;
     return this.attempted() && (n < 1 || n > 64) ? $localize`:@@limits.profile.name-invalid:A name of 1 to 64\u00a0characters.` : null;
   }
 
   protected keyError(): string | null {
-    const server = this.fieldError('/key');
-    if (server) return server;
     return this.attempted() && !PROFILE_KEY_PATTERN.test(this.keyText())
       ? $localize`:@@limits.profile.key-invalid:2 to 32\u00a0lower case letters, digits and hyphens, starting with a letter.`
       : null;

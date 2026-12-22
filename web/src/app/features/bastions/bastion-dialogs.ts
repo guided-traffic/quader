@@ -8,7 +8,6 @@ import { Notifier } from '../../core/notifier';
 import { DraftStore } from '../../shared/drafts';
 import { TextField } from '../../shared/access/fields';
 import { formatDuration, fromDays, toDays } from '../../shared/access/duration';
-import { fieldErrorAt } from '../../shared/field-errors';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
@@ -38,6 +37,8 @@ import { agentFill } from '../../shared/agent-fill-map';
           [(value)]="name"
           [required]="true"
           [error]="nameError()"
+          [refusal]="error()"
+          pointer="/name"
           [hint]="nameHint"
         />
         <quader-agent-mark [on]="marks.has('name')" />
@@ -47,7 +48,7 @@ import { agentFill } from '../../shared/agent-fill-map';
           label="Description"
           name="description"
           [(value)]="description"
-          [error]="fieldError('/description')"
+          [refusal]="error()" pointer="/description"
         />
         <quader-agent-mark [on]="marks.has('description')" />
       </div>
@@ -80,16 +81,13 @@ export class BastionCreateDialog {
     },
   );
 
+  /** The check of the name as it is typed; the server's refusal stands at the field by its pointer until the name changes. */
   protected nameError(): string | null {
     const typed = this.name().trim();
     if (typed !== '' && !BASTION_NAME_PATTERN.test(typed)) {
       return $localize`:@@bastion-create.name-invalid:The name must start with a lower-case letter and hold lower-case letters, digits and - only, at most 20\u00a0characters.`;
     }
-    return fieldErrorAt(this.error(), '/name');
-  }
-
-  protected fieldError(pointer: string): string | null {
-    return fieldErrorAt(this.error(), pointer);
+    return null;
   }
 
   protected async submit(event: Event): Promise<void> {
@@ -170,7 +168,7 @@ export interface BastionTokenDialogData {
           label="Description"
           name="description"
           [(value)]="description"
-          [error]="fieldError('/description')"
+          [refusal]="error()" pointer="/description"
           [hint]="descriptionHint"
         />
         <quader-agent-mark [on]="marks.has('description')" />
@@ -185,7 +183,9 @@ export interface BastionTokenDialogData {
             type="number"
             [(value)]="days"
             [required]="true"
-            [error]="daysError()"
+            [error]="localDaysError()"
+            [refusal]="error()"
+            pointer="/ttlSeconds"
             [hint]="daysHint()"
           />
           <quader-agent-mark [on]="marks.has('ttlSeconds')" />
@@ -229,7 +229,7 @@ export class BastionTokenDialog {
   });
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
-  private readonly localDaysError = signal<string | null>(null);
+  protected readonly localDaysError = signal<string | null>(null);
   /** The assistant's fill (R-AGENT-011): the lifetime in seconds as whole days within the installation's maximum; nothing is submitted. */
   protected readonly marks = agentFill(
     'createBastionToken',
@@ -269,14 +269,6 @@ export class BastionTokenDialog {
     } catch (e) {
       this.readFailure.set(asApiError(e));
     }
-  }
-
-  protected daysError(): string | null {
-    return this.localDaysError() ?? fieldErrorAt(this.error(), '/ttlSeconds');
-  }
-
-  protected fieldError(pointer: string): string | null {
-    return fieldErrorAt(this.error(), pointer);
   }
 
   private request(): NewBastionToken | null {

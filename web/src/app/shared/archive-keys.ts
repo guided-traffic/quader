@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
-import { editedAway } from './field-edit';
+import { standingFieldError } from './field-errors';
+import type { ApiError } from '../api/problem';
 import { TimePipe } from './time-pipe';
 import { Disclosure } from './ui/disclosure';
 import { GrowArea } from './ui/grow-area';
@@ -108,8 +109,12 @@ export class ArchiveKeys {
   readonly fieldId = input('archive-keys-block');
   /** The server's refusal of the replacement, under the field. */
   readonly error = input<string | null>(null);
-  /** The error until the person changes the value (`editedAway`, Q-UI-2558). */
-  protected readonly standingError = editedAway(this.error);
+  /** The refused answer whose problem at `pointer` the field shows until its value changes (Q-UI-2562); null while there is none. */
+  readonly refusal = input<ApiError | null | undefined>(null);
+  /** The member of the request the field edits; without it `error` is the whole error, the answer's as a sentence included. */
+  readonly pointer = input<string | null>(null);
+  /** The answer's refusal until the person changes the value, else the error given (`standingFieldError`, Q-UI-2558). */
+  protected readonly standingError = standingFieldError(this.error, this.refusal, this.pointer);
   /** The armored block that replaces the keys; empty keeps them. */
   readonly replacement = model('');
   /** The fold is open. */

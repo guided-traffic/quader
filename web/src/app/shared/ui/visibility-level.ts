@@ -1,5 +1,6 @@
 import { Component, computed, input, model } from '@angular/core';
-import { editedAway } from '../field-edit';
+import { standingFieldError } from '../field-errors';
+import type { ApiError } from '../../api/problem';
 import { Schema } from '../../api/types';
 import { VISIBILITY_ICONS, VisibilityLevel, levelName } from './visibility-icon';
 
@@ -263,8 +264,12 @@ export class VisibilityLevelControl {
   readonly labelHidden = input(false);
   /** What the server answered for this level when it refused the save (a field problem at the level's member), under the options. */
   readonly error = input<string | null>(null);
-  /** The error until the person changes the value (`editedAway`, Q-UI-2558). */
-  protected readonly standingError = editedAway(this.error);
+  /** The refused answer whose problem at `pointer` the field shows until its value changes (Q-UI-2562); null while there is none. */
+  readonly refusal = input<ApiError | null | undefined>(null);
+  /** The member of the request the field edits; without it `error` is the whole error, the answer's as a sentence included. */
+  readonly pointer = input<string | null>(null);
+  /** The answer's refusal until the person changes the value, else the error given (`standingFieldError`, Q-UI-2558). */
+  protected readonly standingError = standingFieldError(this.error, this.refusal, this.pointer);
   readonly subject = input<VisibilitySubject>('project');
   readonly value = model.required<VisibilityLevel>();
   /** While set, nothing is chosen yet: no option is checked and the note says what is applied instead (the server's default). */

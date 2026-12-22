@@ -168,6 +168,8 @@ export function dismissalEnd(term: DismissalTerm, day: string, now: number = Dat
               [options]="reasonOptions()"
               [value]="reason()"
               [error]="reasonError()"
+              [refusal]="error()"
+              pointer="/dismissalReason"
               (valueChange)="reason.set($any($event))"
             />
             <quader-agent-mark [on]="marks.has('dismissalReason')" />
@@ -205,6 +207,8 @@ export function dismissalEnd(term: DismissalTerm, day: string, now: number = Dat
             type="textarea"
             [(value)]="comment"
             [error]="commentError()"
+            [refusal]="error()"
+            pointer="/comment"
             [hint]="commentHint"
           />
           <quader-agent-mark [on]="marks.has('comment')" />
@@ -327,15 +331,12 @@ export class TriageDialog {
     { value: '', label: $localize`:@@vuln.triage.reason-choose:Choose a reason` },
     ...DISMISSAL_REASONS.map((r) => ({ value: r, label: dismissalLabel(r) })),
   ]);
+  /** The checks before the request; the server's refusal of the reason or the comment stands at its field until the value changes. */
   protected readonly reasonError = computed(() =>
-    this.missingReason() && this.reason() === ''
-      ? $localize`:@@vuln.triage.reason-required:A dismissal needs a reason.`
-      : fieldErrorAt(this.error(), '/dismissalReason'),
+    this.missingReason() && this.reason() === '' ? $localize`:@@vuln.triage.reason-required:A dismissal needs a reason.` : null,
   );
   protected readonly commentError = computed(() =>
-    this.comment().length > 4000
-      ? $localize`:@@vuln.triage.comment-long:The comment is longer than 4,000\u00a0characters.`
-      : fieldErrorAt(this.error(), '/comment'),
+    this.comment().length > 4000 ? $localize`:@@vuln.triage.comment-long:The comment is longer than 4,000\u00a0characters.` : null,
   );
 
   /** A dismissal's reason and end are fields of a dismissal only, as the fill's refusal reads it. */

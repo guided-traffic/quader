@@ -7,7 +7,6 @@ import { SessionStore } from '../../../core/session-store';
 import { TextField } from '../../../shared/access/fields';
 import { Confirm } from '../../../shared/confirm-dialog';
 import { ErrorNotice } from '../../../shared/error-notice';
-import { fieldErrorAt } from '../../../shared/field-errors';
 import { failureOf, valueOf } from '../../../shared/paged-resource';
 import { personName } from '../../../shared/person-name';
 import { TimePipe } from '../../../shared/time-pipe';
@@ -73,7 +72,7 @@ export const MAX_REASON = 500;
           @if (canWrite() && !s.fromConfiguration) {
             <form data-agent-form="putProxyOffline" (submit)="save($event)" novalidate>
               @if (saveFailure(); as e) {
-                @if (!reasonError()) {
+                @if (!reasonRefused()) {
                   <quader-error-notice [error]="e" />
                 }
               }
@@ -88,7 +87,9 @@ export const MAX_REASON = 500;
                 name="offline-reason"
                 [value]="reason()"
                 (valueChange)="reason.set($event)"
-                [error]="reasonError() ?? localReason()"
+                [error]="localReason()"
+                [refusal]="saveFailure()"
+                pointer="/reason"
               />
               <quader-agent-mark [on]="marks.has('reason')" />
               <div class="row-actions">
@@ -136,7 +137,8 @@ export class OfflineSection {
     const s = this.state();
     return !!s && (this.enabled() !== s.enabled || this.reason().trim() !== s.reason);
   });
-  protected readonly reasonError = computed(() => fieldErrorAt(this.saveFailure(), '/reason'));
+  /** The save refused the reason: its problem stands at the field (by its pointer, until the reason changes), so no notice beside it. */
+  protected readonly reasonRefused = computed(() => this.saveFailure()?.refusedFields.has('/reason') ?? false);
   protected readonly localReason = computed(() =>
     this.reason().trim().length > MAX_REASON ? $localize`:@@storage.offline.reason-long:Enter at most 500\u00a0characters.` : null,
   );
