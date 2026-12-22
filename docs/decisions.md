@@ -22022,10 +22022,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-367 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+369 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 367 questions</summary>
+<summary>Q-REPO: 369 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22396,6 +22396,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-730](spec/repositories-and-proxy.md#q-repo-730--a-plan-that-leaves-versions-out-asks-the-bounds-which-is-a-pre-release) | A plan that leaves versions out asks the bounds which is a pre-release | Decided by the development agent on 2026-12-22 in building package MIRROR-PRE | (a) `discover.Bounded` returns `discover.Bounds` with the view adapter's answer; a plan asks `LeavesOut(version, flagged)` | [ADR-916](#adr-916--the-mirror-engine-marks-a-plans-pre-releases-and-a-plan-leaves-out-by-the-bounds-answer) |
 | [Q-REPO-731](spec/repositories-and-proxy.md#q-repo-731--a-client-waits-at-most-two-seconds-for-a-background-fetch-that-is-almost-done) | A client waits at most two seconds for a background fetch that is almost done | Decided by the development agent on 2026-12-22 (package TAKEOVER) | (a) A fetch that will be received **and stored** within a fixed bound is waited for (chosen, 2 s) | — |
 | [Q-REPO-732](spec/repositories-and-proxy.md#q-repo-732--the-process-that-runs-the-fetch-decides-and-its-lock-expires-soon) | The process that runs the fetch decides, and its lock expires soon | Decided by the development agent on 2026-12-22 (package TAKEOVER) | (a) The worker decides on `flight_takeover`: it cuts, or goes on with a timer of its own, and lets its lock expire 1 s after each renewal | — |
+| [Q-REPO-733](spec/repositories-and-proxy.md#q-repo-733--a-client-that-gets-no-byte-early-waits-as-long-as-the-background-fetch-moves) | A client that gets no byte early waits as long as the background fetch moves | Decided by the development agent on 2026-12-22 (package HELD-WAIT) | (a), which is twice the window the pace is read over. | — |
+| [Q-REPO-734](spec/repositories-and-proxy.md#q-repo-734--the-signal-says-that-its-client-is-held-and-the-lock-that-its-holder-knows) | The signal says that its client is held, and the lock that its holder knows | Decided by the development agent on 2026-12-22 (package HELD-WAIT) | (a) The payload is the flight's key, with `.held` behind it for a held client; (d) The holder marks its lock's token when it shortens the lock; the waiter reads it when its bound is over, asks again and waits on | — |
 
 </details>
 

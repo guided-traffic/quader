@@ -468,7 +468,7 @@ func (f *fetcher) artifact(ctx context.Context, resp *http.Response, idle *atomi
 		if passesThrough(f.rq) {
 			res = f.passBody(ctx, resp, idle)
 		} else {
-			resp.Body = f.measure(resp.Body, resp.ContentLength)
+			resp.Body = f.measure(resp)
 			res = f.artifactBody(ctx, resp, idle)
 		}
 		endDownload(ctx, dl, res)

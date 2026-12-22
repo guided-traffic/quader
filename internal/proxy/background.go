@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -190,34 +191,32 @@ func (e *Engine) listenSignals() {
 
 // preemptFlight is rule 1 on this replica: a client's request that joins the flight of a background request pre-empts that request's
 // fetch while its exchange runs.
-func (e *Engine) preemptFlight(rq Request, fl *flight) {
+func (e *Engine) preemptFlight(rq Request, st *reqState, fl *flight) {
 	if rq.background() || fl.bg == nil {
 		return
 	}
-	e.takeOver(fl)
+	e.takeOver(fl, heldClient(rq, st))
 }
 
-// onTakeover is the handler of flight_takeover: a payload is a flight's key, and the background fetch that leads that flight on this
-// process is taken over ([Engine.takeOver]); a key of no such flight does nothing. A coarse batch, whose keys did not fit into one
-// message, takes over every background fetch of this process that leads a flight in its exchange: a client waits for one of them.
-func (e *Engine) onTakeover(payloads []string, coarse bool) {
-	var taken []*flight
-	e.fmu.Lock()
-	if coarse {
-		for _, fl := range e.flights {
-			if fl.bg != nil {
-				taken = append(taken, fl)
-			}
-		}
+// onTakeover is the handler of flight_takeover: a payload is a flight's key, marked when the client is held, and the background fetch
+// that leads that flight on this process is taken over ([Engine.takeOver]). Anything else does nothing, a batch without payloads
+// included: it names no flight, and no replica raises one.
+func (e *Engine) onTakeover(payloads []string, _ bool) {
+	type take struct {
+		fl   *flight
+		held bool
 	}
-	for _, key := range payloads {
+	var takes []take
+	e.fmu.Lock()
+	for _, p := range payloads {
+		key, held := strings.CutSuffix(p, heldMark)
 		if fl, ok := e.flights[key]; ok && fl.bg != nil {
-			taken = append(taken, fl)
+			takes = append(takes, take{fl, held})
 		}
 	}
 	e.fmu.Unlock()
-	for _, fl := range taken {
-		e.takeOver(fl)
+	for _, t := range takes {
+		e.takeOver(t.fl, t.held)
 	}
 }
 
@@ -239,16 +238,35 @@ func (e *Engine) acquireFlight(ctx context.Context, f kv.FlightKey, rq Request) 
 }
 
 // raiseTakeover is rule 1 across replicas: a client's request that is about to wait for a flight another process holds for a background
-// fetch raises flight_takeover with the flight's key, at most once a second per flight. The holder pre-empts that fetch unless it is
+// fetch raises flight_takeover with the flight's key, at most once a second per flight, marked when its client is held. The holder pre-empts that fetch unless it is
 // past its exchange, and releases the flight failed, which ends the wait. A lock that cannot be read raises nothing: the request waits
 // as R-REPO-026 says.
-func (e *Engine) raiseTakeover(ctx context.Context, f kv.FlightKey, rq Request) {
+func (e *Engine) raiseTakeover(ctx context.Context, f kv.FlightKey, rq Request, st *reqState) {
 	if rq.background() || e.o.Signals == nil {
 		return
 	}
-	if bg, err := e.o.Flights.HeldInBackground(ctx, f); err == nil && bg && e.throttle("flight_takeover\x00"+f.String(), yieldEvery) {
-		e.o.Signals.Publish(cluster.AreaFlightTakeover, f.String())
+	payload := takeoverPayload(f, heldClient(rq, st))
+	if bg, err := e.o.Flights.HeldInBackground(ctx, f); err == nil && bg && e.throttle("flight_takeover\x00"+payload, yieldEvery) {
+		e.o.Signals.Publish(cluster.AreaFlightTakeover, payload)
 	}
+}
+
+// watched says that the holder of a flight answers for a client's wait: it let the client wait and renews its lock for as long as the
+// fetch moves (Q-REPO-734). The wait then goes on past proxy.fetch_wait_timeout_seconds, which would fetch the whole file beside it.
+func (e *Engine) watched(ctx context.Context, f kv.FlightKey) bool {
+	ok, err := e.o.Flights.Watched(ctx, f)
+	return err == nil && ok
+}
+
+// heldMark ends the payload of a flight_takeover whose client is held ([heldClient]).
+const heldMark = ".held"
+
+// takeoverPayload is the payload of flight_takeover: the flight's key, and the mark of a held client.
+func takeoverPayload(f kv.FlightKey, held bool) string {
+	if held {
+		return f.String() + heldMark
+	}
+	return f.String()
 }
 
 // bgSlot is the background slot a pass's request holds while it goes through the flights of R-REPO-026 (Q-REPO-179). It is taken
@@ -284,12 +302,12 @@ func (b *bgSlot) takeWait() time.Duration {
 	return b.hold.wait
 }
 
-// joined reports whether a follower of this replica joined a flight the slot's request leads.
+// joined reports whether a client waits for a flight the slot's request leads.
 func (b *bgSlot) joined() bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for _, fl := range b.fls {
-		if fl.joined.Load() > 0 {
+		if fl.awaited() {
 			return true
 		}
 	}
@@ -304,7 +322,7 @@ func (b *bgSlot) link(ctx context.Context, fl *flight) (context.Context, func())
 	b.mu.Unlock()
 	stop := context.AfterFunc(b.ctx, func() {
 		cause := context.Cause(b.ctx)
-		if errors.Is(cause, ErrPreempted) || fl.joined.Load() == 0 {
+		if errors.Is(cause, ErrPreempted) || !fl.awaited() {
 			cancel(cause)
 		}
 	})

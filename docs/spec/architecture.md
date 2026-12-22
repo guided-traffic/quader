@@ -5940,7 +5940,7 @@ The owning page may move one of its areas to the other class. Until it does, thi
 | `upstream_state` | [repositories-and-proxy.md](repositories-and-proxy.md) | change | Circuit state, the global offline switch (R-REPO-031) and the reload of one repository's gone packages (R-REPO-029). Moved from the hot-path class: its transitions are rare, and R-REPO-029's 2 s bound then holds without Valkey. |
 | `metadata_changed` | [repositories-and-proxy.md](repositories-and-proxy.md) | signal | Early merged-metadata eviction after a remote refresh; R-ARCH-015's `rev_seq` check keeps local members exact without it |
 | `mirror_yield` | [repositories-and-proxy.md](repositories-and-proxy.md) (R-REPO-055) | signal | A client fetch of a remote repository waits for a fetch slot: every process that runs background fetches of it (a mirror's pass) pre-empts those no follower of its own joined and starts none for 30 s. The payload is the repository's numeric id; a replica raises it at most once a second per repository. A lost signal costs only the early yield: the pass keeps within its share (Q-ARCH-286, Q-ARCH-309). |
-| `flight_takeover` | [repositories-and-proxy.md](repositories-and-proxy.md) (R-REPO-078) | signal | A client's request finds the flight of its artifact held by a background fetch of another process: that process pre-empts the fetch while its exchange runs and releases the flight, or lets the client wait at most 2 s for one that is almost done (Q-REPO-731); no yield window. The payload is the flight's key (64 hex digits); a replica raises it at most once a second per flight. A burst reaches the holder key by key in several messages; only a coarse message, which no replica sends in this area, would pre-empt every background fetch in its exchange. A lost signal leaves the client waiting for the flight (R-REPO-026, Q-REPO-604). |
+| `flight_takeover` | [repositories-and-proxy.md](repositories-and-proxy.md) (R-REPO-078) | signal | A client's request finds the flight of its artifact held by a background fetch of another process: that process pre-empts the fetch while its exchange runs and releases the flight, or lets the client wait: at most 2 s for one that is almost done (Q-REPO-731), as long as it moves where the client is held (Q-REPO-733); no yield window. The payload is the flight's key (64 hex digits), with `.held` behind it for a held client; anything else does nothing; a replica raises it at most once a second per flight. A burst reaches the holder key by key in several messages; a coarse message, which no replica sends in this area, names no flight and does nothing. A lost signal leaves the client waiting for the flight (R-REPO-026, Q-REPO-604). |
 | `support`, `webhooks` | [operations-and-observability.md](operations-and-observability.md) | change | Support bundles, webhook configuration. The read-only mode and the banner travel in the area `cache` with the kind `system_state` ([Q-OPS-207](operations-and-observability.md#q-ops-207--the-banner-and-the-maintenance-mode-propagate-through-the-change-area-cache-and-no-migration-adds-an-area)), the log-level override with the kind `log_levels` ([Q-OPS-482](operations-and-observability.md#q-ops-482--the-override-travels-in-the-area-cache-and-its-expiry-is-the-databases-time)), the flush of every in-process cache with the kind `flush` ([Q-OPS-483](operations-and-observability.md#q-ops-483--a-flush-entry-carries-an-id-and-a-resynchronised-area-cache-flushes-every-cache)) |
 | `events` | [operations-and-observability.md](operations-and-observability.md) | signal | Outbox dispatch wake-up (R-OPS-035, P1); outbox rows are written in publish and cache-fill transactions, and a five-second poll covers lost signals |
 | `deliveries` | [operations-and-observability.md](operations-and-observability.md) | signal | Wakes the delivery-log follow stream (R-OPS-044, P1); the payload carries delivery record IDs. The stream's own poll covers lost signals ([api-and-ui.md](api-and-ui.md) R-API-051). |
@@ -6428,6 +6428,7 @@ type FlightLock interface {
 func (h *FlightHold) Release(ctx context.Context, o Outcome, traceparent string) error
 
 // Shorten gives the lock the expiry ttl from now on, never a longer one; only the first call counts.
+// The token is marked with it, which FlightLock.Watched reads.
 func (h *FlightHold) Shorten(ttl time.Duration)
 
 // Lost reports that an extension found the key gone or owned by another token.
@@ -6443,7 +6444,8 @@ func (h *FlightHold) Lost() bool
   of the TTL with `SET <key> <token> IFEQ <token> PX <ttl>`. If an extension finds the key gone or
   owned by another token, the holder carries on, because its fetch stays correct. It stops
   extending, counts `quader_flight_lock_lost_total`, and never deletes the other holder's key. A holder that lets a client wait for
-  it shortens the TTL to 1 s, renewed every third of it (`Shorten`; [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-732).
+  it shortens the TTL to 1 s, renewed every third of it (`Shorten`; [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-732),
+  and marks its token with `.watched`, which tells the waiter that its holder knows of it (`Watched`, Q-REPO-734).
 - **Release.** After the entry has committed, after an upstream `404` or `410` has been recorded
   as a negative entry, or after the fetch has failed, the hold runs `DELIFEQ <key> <token>` and then
   `PUBLISH quader:<ks>:fill:v1:<f> <stored|failed>`, in that order, so a woken waiter finds the lock gone. A recorded
@@ -17236,7 +17238,7 @@ its comma, so 14 fit and a 15th made the batch coarse (measured on the code befo
 
 | Area | A coarse message at the consumer | A payload in JSON |
 |---|---|---|
-| `flight_takeover` | pre-empts every background fetch of the process in its exchange, not the one a client takes over | 67 bytes |
+| `flight_takeover` | pre-empts every background fetch of the process in its exchange, not the one a client takes over (nothing since Q-REPO-734) | 67 bytes, 72 for a held client |
 | `mirror_yield` | opens the 30 s yield window for every repository of the process | 4–22 bytes |
 | `metadata_changed` | flushes the whole merged-metadata cache (a remote's refresh or an npm document drop names one package each) | 69–87 bytes |
 | `malware_verdict`, `signature_verdict` | wakes every waiting download, which reads its row again | 67 bytes |

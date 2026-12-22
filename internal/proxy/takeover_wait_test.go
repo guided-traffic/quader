@@ -194,19 +194,17 @@ func TestR_REPO_078_AClientWaitsForABackgroundFetchThatIsAlmostDone(t *testing.T
 	for _, c := range []struct {
 		name   string
 		first  int
-		length bool
 		before func(*waitWorld)
 	}{
-		{"R-REPO-078 one that is not almost done is cut at once", begun, true, nil},
-		{"R-REPO-078 one whose upstream announced no length is cut at once", almost, false, nil},
-		{"R-REPO-078 one that stands still when the client asks is cut at once", almost, true, func(w *waitWorld) { w.clk.advance(time.Hour) }},
-		{"R-REPO-078 one whose file takes longer to store than the client waits is cut at once", almost, true, func(w *waitWorld) {
+		{"R-REPO-078 one that is not almost done is cut at once", begun, nil},
+		{"R-REPO-078 one that stands still when the client asks is cut at once", almost, func(w *waitWorld) { w.clk.advance(time.Hour) }},
+		{"R-REPO-078 one whose file takes longer to store than the client waits is cut at once", almost, func(w *waitWorld) {
 			w.e.settling.perByte = map[string]float64{"": takeoverGrace.Seconds() / waitSize}
 		}},
-		{"R-REPO-078 one of a replica that shuts down is cut at once", almost, true, func(w *waitWorld) { w.e.Drain(context.Background()) }},
+		{"R-REPO-078 one of a replica that shuts down is cut at once", almost, func(w *waitWorld) { w.e.Drain(context.Background()) }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			w := newWaitWorld(t, c.first, c.length)
+			w := newWaitWorld(t, c.first, true)
 			if c.before != nil {
 				c.before(w)
 			}

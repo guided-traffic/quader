@@ -1,0 +1,222 @@
+package proxy
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
+	"github.com/guided-traffic/quader/internal/items"
+)
+
+// A client whose own fetch would send it no byte before the commit waits for a background fetch of its file as long as that fetch moves
+// (R-REPO-078 rule 1, Q-REPO-733), in the world of takeover_wait_test.go: its clock and timer, bodies of 80 KiB, no wait for a time to
+// pass.
+
+// holdingAdapter is a format whose fill hook reads a file before a client gets it.
+type holdingAdapter struct{ sharingAdapter }
+
+func (holdingAdapter) InspectsFill(string) bool { return true }
+func (holdingAdapter) InspectFill(context.Context, string, *items.Spooled) (any, error) {
+	return nil, nil
+}
+
+// heldAsks starts a held client's request, one for a range, as the fetch's n-th follower.
+func (w *waitWorld) heldAsks(t *testing.T, n int64) <-chan flightResult {
+	t.Helper()
+	results := make(chan flightResult, 1)
+	go func() {
+		res, _ := w.e.collapse(context.Background(), w.artifact("file"), &reqState{role: roleLeader, get: true})
+		results <- res
+	}()
+	waitFor(t, func() bool { return w.fl.joined.Load() == n })
+	return results
+}
+
+// waits waits for the n-th look at the fetch to be set and returns the time to it.
+func (w *waitWorld) waits(t *testing.T, n int) time.Duration {
+	t.Helper()
+	waitFor(t, func() bool { return len(w.timers.started()) == n })
+	return w.timers.started()[n-1]
+}
+
+func isStored(t *testing.T, what string, results <-chan flightResult) {
+	t.Helper()
+	if res := within(t, what, 5*time.Second, results); !res.stored {
+		t.Fatalf("%s: %+v", what, res)
+	}
+}
+
+func TestR_REPO_078_AClientThatIsHeldAnywayIsToldFromOneThatStreams(t *testing.T) {
+	stream := &reqState{stream: &stream{}}
+	for _, c := range []struct {
+		name string
+		rq   Request
+		st   *reqState
+		held bool
+	}{
+		{"a whole file of a format without a hook streams", Request{Kind: Artifact, Adapter: sharingAdapter{}}, stream, false},
+		{"a range is served from the store", Request{Kind: Artifact, Adapter: sharingAdapter{}}, &reqState{}, true},
+		{"a format's hook reads the file first", Request{Kind: Artifact, Adapter: holdingAdapter{}}, stream, true},
+		{"a gate judges the stored item", Request{Kind: Artifact, Adapter: sharingAdapter{}, HoldFill: true}, stream, true},
+		{"a document is no artifact", Request{Kind: Metadata, Adapter: sharingAdapter{}}, &reqState{}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := heldClient(c.rq, c.st); got != c.held {
+				t.Fatalf("held = %v, want %v", got, c.held)
+			}
+		})
+	}
+}
+
+func TestR_REPO_078_AHeldClientWaitsForABackgroundFetchAsLongAsItMoves(t *testing.T) {
+	const begun, almost = 8 << 10, waitSize - 2<<10
+
+	t.Run("R-REPO-078 a held client waits for a fetch that has just begun, and the upstream is asked once", func(t *testing.T) {
+		w := newWaitWorld(t, begun, true)
+		results := w.heldAsks(t, 1)
+		w.waits(t, 1)
+		w.rest()
+		isStored(t, "the client's answer", results)
+		w.ends(t, 1, takeoverFinished, 0)
+	})
+
+	for _, c := range []struct {
+		name   string
+		length bool
+		before func(*waitWorld)
+	}{
+		{"R-REPO-078 any client waits for one without a length, which streams to nobody", false, func(*waitWorld) {}},
+		{"R-REPO-078 any client waits for one whose stage its own fetch would continue", true, func(w *waitWorld) {
+			tr := w.fl.transfer.Load()
+			tr.ranges = true
+			tr.keep()
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := newWaitWorld(t, begun, c.length)
+			c.before(w)
+			_, results := w.asks(t, 1)
+			w.waits(t, 1)
+			w.rest()
+			isStored(t, "the client's answer", results)
+			w.ends(t, 1, takeoverFinished, 0)
+		})
+	}
+
+	for _, c := range []struct {
+		name   string
+		before func(*waitWorld)
+	}{
+		{"R-REPO-078 a held client cuts one that stands still", func(w *waitWorld) { w.clk.advance(takeoverGrace) }},
+		{"R-REPO-078 a held client cuts one without an answer yet", func(w *waitWorld) { w.fl.transfer.Store(nil) }},
+		{"R-REPO-078 a held client cuts one of a replica that shuts down", func(w *waitWorld) { w.e.Drain(context.Background()) }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := newWaitWorld(t, begun, true)
+			c.before(w)
+			isStored(t, "the client's answer", w.heldAsks(t, 1))
+			if d := w.timers.started(); len(d) != 0 {
+				t.Errorf("the client waited: %v", d)
+			}
+			w.ends(t, 2, takeoverCut, begun)
+		})
+	}
+
+	for _, c := range []struct {
+		name   string
+		change func(*waitWorld)
+		reason error
+	}{
+		{"R-REPO-078 one that stops moving is cut two seconds after its last byte", func(w *waitWorld) { w.clk.advance(takeoverGrace / 2) }, errStalled},
+		{"R-REPO-078 one whose replica begins to shut down is cut at the next look", func(w *waitWorld) { w.e.Drain(context.Background()) }, errStalled},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := newWaitWorld(t, begun, true)
+			w.clk.advance(takeoverGrace / 4)
+			results := w.heldAsks(t, 1)
+			if d := w.waits(t, 1); d != takeoverGrace*3/4 {
+				t.Errorf("the first look comes after %v, want two seconds after the last byte", d)
+			}
+			w.clk.advance(takeoverGrace / 4)
+			w.timers.run(0)
+			if d := w.waits(t, 2); d != takeoverGrace/2 {
+				t.Errorf("the second look comes after %v, want two seconds after the last byte", d)
+			}
+			c.change(w)
+			w.timers.run(1)
+			isStored(t, "the client's answer", results)
+			w.ends(t, 2, takeoverOverdue, begun)
+			if rec := w.log.record(t, "a background fetch was cut"); rec == nil || rec["reason"] != c.reason.Error() {
+				t.Errorf("the log says %v, want %q", rec, c.reason)
+			}
+		})
+	}
+
+	t.Run("R-REPO-078 a client that streams cuts the fetch a held one waits for", func(t *testing.T) {
+		w := newWaitWorld(t, begun, true)
+		held := w.heldAsks(t, 1)
+		w.waits(t, 1)
+		_, streams := w.asks(t, 2)
+		isStored(t, "the held client's answer", held)
+		isStored(t, "the other client's answer", streams)
+		w.ends(t, 2, takeoverCut, begun)
+	})
+
+	t.Run("R-REPO-078 a client that streams waits at most two seconds with a held one", func(t *testing.T) {
+		w := newWaitWorld(t, almost, true)
+		held := w.heldAsks(t, 1)
+		w.waits(t, 1)
+		_, streams := w.asks(t, 2)
+		w.waits(t, 2)
+		w.timers.run(0) // the held client's look does nothing any more
+		w.timers.run(1)
+		isStored(t, "the held client's answer", held)
+		isStored(t, "the other client's answer", streams)
+		w.ends(t, 2, takeoverOverdue, almost)
+	})
+}
+
+func TestR_REPO_078_TheSignalOfATakeOverSaysThatItsClientIsHeld(t *testing.T) {
+	const begun = 8 << 10
+	w := newWaitWorld(t, begun, true)
+	f := kv.NewFlightKey(w.rem.id, "file", "")
+
+	sig := &raised{}
+	clients := &Engine{o: Options{Signals: sig, Flights: heldFlights{}, Now: w.clk.now}, throttled: map[string]time.Time{}}
+	clients.raiseTakeover(t.Context(), f, w.artifact("file"), &reqState{})
+	clients.raiseTakeover(t.Context(), f, w.artifact("file"), &reqState{stream: &stream{}})
+	if got, want := sig.all(), cluster.AreaFlightTakeover+" "+f.String(); len(got) != 2 || got[0] != want+".held" || got[1] != want {
+		t.Fatalf("signals %q, want the flight's key with the mark and without", got)
+	}
+
+	// What names no flight does nothing, a batch without payloads included.
+	w.e.onTakeover([]string{f.String() + ".held.held", f.String() + ".other", ".held", ""}, false)
+	w.e.onTakeover(nil, true)
+	w.e.onTakeover([]string{f.String() + ".held"}, false)
+	if n := len(w.timers.started()); n != 1 {
+		t.Fatalf("%d waits began, want the marked key's", n)
+	}
+	// A client of another replica waits for it: neither a client short of a slot nor the end of its pass ends it now.
+	w.e.onYield([]string{"7"}, false)
+	w.rest()
+	isStored(t, "the background fetch", w.bg)
+	w.ends(t, 1, takeoverFinished, 0)
+}
+
+// A read that waits for the upstream is silence; the time in which the fetch stores a part and reads nothing is not (Q-REPO-733).
+func TestR_REPO_078_OnlyAReadThatWaitsForTheUpstreamIsSilence(t *testing.T) {
+	clk := newFakeClock()
+	tr := newTransfer(clk.now, clk.now(), 1000, 1000, "")
+	tr.ask()
+	clk.advance(3 * time.Second)
+	if got := tr.silence(); got != 3*time.Second {
+		t.Errorf("silence of a read of 3 s = %v", got)
+	}
+	tr.add(10)
+	clk.advance(time.Minute)
+	if got := tr.silence(); got != 0 {
+		t.Errorf("silence while nothing is read = %v, want none", got)
+	}
+}

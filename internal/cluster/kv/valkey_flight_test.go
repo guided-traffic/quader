@@ -328,7 +328,14 @@ func TestR_REPO_078_AShortenedLockFreesItsWaiterSoonAfterTheHoldersDeath(t *test
 	if err != nil || !ok {
 		t.Fatalf("AcquireBackground = %v, %v", ok, err)
 	}
+	watched := func(want bool) {
+		t.Helper()
+		if got, err := fx.lock.Watched(t.Context(), testFlight); err != nil || got != want {
+			t.Fatalf("Watched = %v, %v, want %v", got, err, want)
+		}
+	}
 	h.Shorten(time.Minute) // longer than it is: nothing
+	watched(false)
 	h.Shorten(short)
 	h.Shorten(short / 2) // a second client's: nothing
 	eventually(t, "the short expiry", waitGuard, func() bool { return len(expiries()) == 2 })
@@ -337,8 +344,13 @@ func TestR_REPO_078_AShortenedLockFreesItsWaiterSoonAfterTheHoldersDeath(t *test
 	if got := expiries(); got[0] != "30000" || got[1] != "900" || got[2] != "900" {
 		t.Fatalf("the lock's expiries: %v, want 30000 and then 900 twice", got)
 	}
+	watched(true)
+	if bg, err := fx.lock.HeldInBackground(t.Context(), testFlight); err != nil || !bg {
+		t.Fatalf("HeldInBackground of a shortened hold = %v, %v", bg, err)
+	}
+	looks := fx.srv.count("GET")
 	res := startWait(t.Context(), fx.lock, testFlight)
-	eventually(t, "the first look at the key", waitGuard, func() bool { return fx.srv.count("GET") == 1 })
+	eventually(t, "the first look at the key", waitGuard, func() bool { return fx.srv.count("GET") == looks+1 })
 	h.stop() // the holder dies: no renewal, no release
 	<-h.done
 	fx.clk.Advance(short + fixturePoll)
@@ -349,6 +361,28 @@ func TestR_REPO_078_AShortenedLockFreesItsWaiterSoonAfterTheHoldersDeath(t *test
 		t.Fatalf("the waiter's Acquire = %v, %v", ok, err)
 	} else {
 		_ = h.Release(t.Context(), OutcomeFailed, "")
+	}
+}
+
+// A hold whose end crosses the call that shortens and marks its lock gives the lock back under either token (Q-REPO-734): the server
+// applied the SET, and its reply comes after the hold gave up on it.
+func TestR_REPO_078_AReleaseThatCrossesTheMarkOfAShortenedLockLeavesNoLock(t *testing.T) {
+	fx := newFlightFixture(t, 30*time.Second, fixturePoll)
+	h, ok, err := fx.lock.AcquireBackground(t.Context(), testFlight)
+	if err != nil || !ok {
+		t.Fatalf("AcquireBackground = %v, %v", ok, err)
+	}
+	held := fx.srv.holdReply("SET", lockKeyName(testFlight))
+	h.Shorten(900 * time.Millisecond)
+	closedWithin(t, "the SET that marks the lock", held.applied)
+	h.stop()
+	<-h.done
+	close(held.release)
+	if err := h.Release(t.Context(), OutcomeStored, ""); err != nil {
+		t.Fatal(err)
+	}
+	if token, found := fx.srv.value(lockKeyName(testFlight)); found {
+		t.Fatalf("the lock %q stayed after its release", token)
 	}
 }
 

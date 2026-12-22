@@ -3712,13 +3712,13 @@ PostgreSQL advisory lock. The protocol:
     write the security event `proxy.upstream_digest_changed`.
   - No client completes a download whose bytes differ from the stored artifact.
 - **A take-over is a second request, by design.** A client that asks for an artifact while a background fetch transfers it cuts that
-  fetch, unless it is almost done, and leads its own (R-REPO-078 rule 1). The upstream then sees two requests, the cut one and the
-  client's; one copy is stored. What the cut request had transferred is lost as far as nothing continues it:
+  fetch, unless it is almost done or the client would get no byte before the commit anyway, and leads its own (R-REPO-078 rule 1). The
+  upstream then sees two requests, the cut one and the client's; one copy is stored. What the cut request had transferred is lost as far as nothing continues it:
 
   | The artifact | Lost |
   |---|---|
   | at most one part (`storage.uploads.part_size`, 16 MiB) | what had arrived |
-  | larger, staged ([storage.md](storage.md) R-STOR-118) | at most the part in flight: the client's fetch asks for the rest |
+  | larger, staged ([storage.md](storage.md) R-STOR-118) | at most the part in flight: the client's fetch asks for the rest. Once a part is staged the client waits instead, as long as the fetch moves (Q-REPO-733) |
   | larger, and its format reads the whole file before it stores it, or its upstream allows no continuation | what had arrived, up to the whole file ([H-4742](#h-4742--a-take-over-of-a-large-file-that-is-not-staged-fetches-it-from-its-first-byte-again)) |
 - **Detached fetch.** The leader's fetch runs detached from its initiating client: a client that
   disconnects does not abort a fetch others wait for, and a client that left after the status line is logged at `INFO` ("the client went
@@ -4949,7 +4949,7 @@ timeouts.
 
 | Rule | Where it is built |
 |---|---|
-| 1 | `preemptFlight`, `acquireFlight`, `raiseTakeover` and `onTakeover` of [background.go](../../internal/proxy/background.go), `slots.preemptRun` of [slots.go](../../internal/proxy/slots.go); the signal area `flight_takeover` of [areas.go](../../internal/cluster/areas.go), whose bursts `encodeSignal` of [signal_coalescer.go](../../internal/cluster/signal_coalescer.go) sends key by key; the lock's mark `AcquireBackground` and `HeldInBackground` of [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go); a pre-emption while the lock is taken, `takeLock` of [valkey_ops.go](../../internal/cluster/kv/valkey_ops.go) and `lead` of [flight.go](../../internal/proxy/flight.go); the wait for a fetch that is almost done, `takeOver` and `almostDone` of [takeover.go](../../internal/proxy/takeover.go), and `FlightHold.Shorten` of [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go) |
+| 1 | `preemptFlight`, `acquireFlight`, `raiseTakeover` and `onTakeover` of [background.go](../../internal/proxy/background.go), `slots.preemptRun` of [slots.go](../../internal/proxy/slots.go); the signal area `flight_takeover` of [areas.go](../../internal/cluster/areas.go), whose bursts `encodeSignal` of [signal_coalescer.go](../../internal/cluster/signal_coalescer.go) sends key by key; the lock's mark `AcquireBackground` and `HeldInBackground` of [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go); a pre-emption while the lock is taken, `takeLock` of [valkey_ops.go](../../internal/cluster/kv/valkey_ops.go) and `lead` of [flight.go](../../internal/proxy/flight.go); the wait for a fetch that is almost done or whose client is held, `takeOver`, `almostDone`, `heldClient` and `moving` of [takeover.go](../../internal/proxy/takeover.go), and `FlightHold.Shorten` and `Watched` of [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go) |
 | 2 | `tailAtVerification` of [artifact.go](../../internal/proxy/artifact.go); the format declares the address with `formats.DigestAddressed` (Debian's by-hash paths, OCI's blobs and manifests by digest, a Hugging Face file of a commit) |
 | 3 | `formats.RefusalReader` of [remote.go](../../internal/formats/remote.go) ([ADR-357](../decisions.md#adr-357--the-format-contract-gains-the-reader-of-an-upstreams-refusal)), read by `respond` of [fetch.go](../../internal/proxy/fetch.go), the HEAD of [artifact.go](../../internal/proxy/artifact.go) and the probe of [probe.go](../../internal/proxy/probe.go); implemented by Hugging Face ([refusal.go](../../internal/formats/huggingface/refusal.go)) |
 | 4 | `RateLimitWait` of [ratelimit.go](../../internal/proxy/upstream/ratelimit.go), read by `RateLimitOf` for a mirror pass and a background download and by `retryAfterOf` of [classify.go](../../internal/proxy/classify.go) for the circuit a client's request opens, there capped at `availability.circuitOpenSeconds` as `Retry-After` is |
@@ -4962,9 +4962,16 @@ sequenceDiagram
   W->>V: AcquireBackground (token ends in .bg)
   C->>V: Acquire: held
   C->>V: HeldInBackground: yes
-  C-->>W: flight_takeover (the flight's key)
+  C-->>W: flight_takeover (the flight's key, .held for a client that gets no byte early)
   alt received and stored within 2 s at its pace
     W->>V: the lock expires 1 s after its last renewal
+    W->>V: Release stored
+    C->>C: served from the store
+  else the client is held
+    W->>V: the lock expires 1 s after its last renewal
+    loop as long as the upstream sends
+      W->>W: goes on, cut once nothing came for 2 s
+    end
     W->>V: Release stored
     C->>C: served from the store
   else not, or not done when the 2 s are over
@@ -4977,15 +4984,15 @@ sequenceDiagram
 1. **A client's request takes an artifact from a background fetch**
    ([Q-REPO-510](#q-repo-510--a-clients-request-pre-empts-a-background-fetch-of-the-artifact-it-asks-for)). A client's request that finds
    the flight of the artifact it asks for led by a background fetch (a pass, a background download, a run of R-REPO-055) whose upstream
-   exchange has not ended pre-empts that fetch at once, unless it is almost done (below), and waits only for that flight's release: the
+   exchange has not ended pre-empts that fetch at once, unless it is almost done or the client is held (below), and waits only for that flight's release: the
    pre-empted flight is released with `failed`, also when the pre-emption lands while it takes the lock (R-REPO-026 step 3, Q-REPO-618),
    and the client's request leads a
    fetch of its own and streams it (R-REPO-041). Where the pre-empted fetch left a stage, the client's fetch continues it and the client is
    answered once the file is committed ([storage.md](storage.md) Q-STOR-856, H-4632). On the background fetch's own replica the
    client's request pre-empts it directly, a follower of another background request notwithstanding; on another replica it reads the flight
-   lock's mark of a background holder and raises the signal `flight_takeover` with the flight's key, at most once a second per flight, and
+   lock's mark of a background holder and raises the signal `flight_takeover` with the flight's key, marked `.held` for a held client, at most once a second per flight, and
    the holder's process pre-empts that fetch alone. The take-overs of one coalescing window reach it key by key, in as many messages as
-   they need, never as a coarse signal that would pre-empt every background fetch of the process
+   they need; a batch that names no flight does nothing
    ([Q-ARCH-1299](architecture.md#q-arch-1299--a-batch-of-signals-too-large-for-one-message-is-sent-as-several)). A take-over opens no yield window and pre-empts no other background fetch
    ([Q-REPO-604](#q-repo-604--a-clients-take-over-of-a-background-fetch-opens-no-yield-window)): the client waits for no slot, and its own
    fetch takes one as any client fetch does, raising `mirror_yield` if it has to wait (R-REPO-055). A background
@@ -5002,8 +5009,25 @@ sequenceDiagram
    |---|---|
    | almost done | waits; a second client waits with it, to the same end |
    | almost done, and its exchange does not end in the time left for it | takes it over then |
-   | not almost done; no answer yet; an answer without a length; its replica shuts down | takes it over at once |
+   | not almost done; no answer yet; its replica shuts down | takes it over at once |
    | almost done, and its process dies | fetches for itself once the lock expired, 1 s after its last renewal, and the waiter's poll (`proxy.lock_poll_interval_ms`) saw it ([Q-REPO-732](#q-repo-732--the-process-that-runs-the-fetch-decides-and-its-lock-expires-soon)) |
+
+   **A held client waits as long as the fetch moves** ([Q-REPO-733](#q-repo-733--a-client-that-gets-no-byte-early-waits-as-long-as-the-background-fetch-moves)). Its own fetch would send it no byte before the commit
+   either, so a take-over would only fetch the file again.
+
+   | Held | Who knows it |
+   |---|---|
+   | a request with a `Range`, or a `HEAD` | the client's replica: the signal's mark `.held` |
+   | a format whose hook reads the file before a client gets it (Ansible Galaxy, Hex, NuGet, pub, Terraform) | the client's replica |
+   | a strict malware gate or a signature gate | the client's replica |
+   | any client of a fetch that has staged a part, whose upstream answers `Accept-Ranges: bytes` or has answered a range: a take-over would continue the stage (H-4632) | the fetch's replica |
+   | any client of a fetch whose answer has no length: it is streamed to nobody (R-REPO-040) | the fetch's replica |
+
+   The fetch moves as long as no read waits 2 s for the upstream; the time in which it stores a part does not count. Then, or when its
+   replica shuts down, it is cut and the client fetches for itself. A fetch without an answer yet is cut at once: it has nothing to lose. A
+   client that is not held keeps the rule above for a fetch a held one waits for. While a client of any replica waits, neither a client
+   short of a slot nor the end of the pass ends the fetch. A waiter of another replica waits past `proxy.fetch_wait_timeout_seconds`
+   as long as the lock says that its holder knows of it ([Q-REPO-734](#q-repo-734--the-signal-says-that-its-client-is-held-and-the-lock-that-its-holder-knows)).
 
    A cut fetch is logged by its replica as `a background fetch was cut` with the reason (a client took it over, or needed its slot), the
    bytes received and those discarded; `quader_remote_takeovers_total{outcome}` and `quader_remote_takeover_discarded_bytes_total` count.
@@ -5038,6 +5062,11 @@ Acceptance criteria:
   clients of a fetch that is almost done wait to one end and the upstream is asked once; one that is not, that has no length, that
   stands still, whose file takes too long to store or whose replica shuts down is cut at once; one that stalls is cut when the wait is
   over. The log names the client and the discarded bytes, the counters count each once.
+- Unit (`internal/proxy`, `TestR_REPO_078_AHeldClientWaitsForABackgroundFetchAsLongAsItMoves`), on the same clock: a held client waits for
+  a fetch that has just begun, any client for one without a length or with a staged part; a fetch that stands still, has no answer yet or
+  whose replica shuts down is cut, at once or at the next look; a client that is not held cuts it, or waits at most 2 s.
+- Integration (`proxy`, `TestR_REPO_078_ARangeOfAFileAWorkerDownloadsWaitsForTheDownload`): a range asked of one replica while a worker
+  downloads the file waits past the wait's bound and is served from the store; the upstream is asked once.
 - Integration (`proxy`, `TestR_REPO_078_AWorkerThatDiesWhileAClientWaitsHoldsItNoLonger`): a worker that let a client wait loses its
   Valkey client; the client is served by a fetch of its own long before `cluster.flight_lock_ttl`.
 - Unit (`internal/proxy`, `TestR_REPO_078_AFetchPreemptedWhileItTakesTheLockStopsThere`): a background fetch pre-empted while its
@@ -5058,7 +5087,7 @@ Acceptance criteria:
   verified against the SHA-256 its address fixes.
 
 Tests: `TestR_REPO_078_*` of [largefiles_test.go](../../internal/proxy/largefiles_test.go), of
-[takeover_wait_test.go](../../internal/proxy/takeover_wait_test.go) and of
+[takeover_wait_test.go](../../internal/proxy/takeover_wait_test.go), [takeover_held_test.go](../../internal/proxy/takeover_held_test.go) and of
 [signal_coalescer_test.go](../../internal/cluster/signal_coalescer_test.go), `TestR_REPO_055_AClientsTakeOver…` of
 [takeover_test.go](../../internal/proxy/takeover_test.go),
 [ratelimit_test.go](../../internal/proxy/upstream/ratelimit_test.go), [valkey_flight_test.go](../../internal/cluster/kv/valkey_flight_test.go)
@@ -15344,6 +15373,72 @@ Context: the client's replica knows neither how far the fetch is nor how fast. A
 as soon. A worker that died before the client asked is seen after `cluster.flight_lock_ttl`, as before. **Applied in the spec:** R-REPO-078
 rule 1; [architecture.md](architecture.md) R-ARCH-033.
 
+### Q-REPO-733 · A client that gets no byte early waits as long as the background fetch moves
+
+Status: **Decided by the development agent** on 2026-12-22 (package HELD-WAIT) — selected from the options below; it stands until the
+owner objects. It amends [Q-REPO-731](#q-repo-731--a-client-waits-at-most-two-seconds-for-a-background-fetch-that-is-almost-done) and
+closes H-4743. Built: `heldClient`, `takeOver`, `watch` and `moving` of [takeover.go](../../internal/proxy/takeover.go). Tests:
+`TestR_REPO_078_AHeldClientWaitsForABackgroundFetchAsLongAsItMoves`, `TestR_REPO_078_AClientThatIsHeldAnywayIsToldFromOneThatStreams`,
+`TestR_REPO_078_OnlyAReadThatWaitsForTheUpstreamIsSilence` (unit, `internal/proxy`).
+
+Context: a take-over buys the client an early first byte. A client whose own fetch is held back gets none, and waited for the whole file
+again instead of the rest of it.
+
+When does such a fetch no longer move?
+
+| Option | For | Against |
+|---|---|---|
+| (a) No read of it was answered for 2 s, the bound of Q-REPO-731 (chosen) | One bound for every wait: a client loses at most 2 s to a fetch that is dead | A pause of the upstream of more than 2 s throws the received bytes away, as every take-over did before |
+| (b) The remote's `readTimeoutMs`, which ends the fetch itself | No timer | The client waits up to that long, 15 s by default, before its own fetch begins |
+| (c) A least pace, in bytes a second | Finds a connection that trickles | A slow upstream is as slow for the client's own fetch, and the number would be a guess ([H-4747](#h-4747--a-held-client-waits-for-a-background-fetch-whose-connection-trickles)) |
+
+**Choice:** (a), which is twice the window the pace is read over. A read counts, not the time since the last byte: a staged fetch stops
+reading while the object store takes a part.
+
+- **Not held is still first.** A client that streams cuts a fetch held ones wait for, unless it is almost done; the held ones then wait for
+  its fetch (H-2927).
+- **A stage counts once it is sure to be continued:** a part is recorded, and the upstream said or showed that it answers ranges. One
+  that ignores them gives the client the whole file from its first byte, which streams.
+- **A file of up to 64 KiB** is held back too (the withheld tail), and has no rule of its own: it is almost done by Q-REPO-731.
+- **No answer yet:** cut, as before. Nothing is received that could be lost.
+- **A replica that shuts down:** cut, since it may end the fetch at any moment.
+- **A fetch that breaks off** while a client of its own replica waits answers that client with its failure, as any flight does (R-REPO-026).
+
+**Applied in the spec:** R-REPO-078 rule 1.
+
+### Q-REPO-734 · The signal says that its client is held, and the lock that its holder knows
+
+Status: **Decided by the development agent** on 2026-12-22 (package HELD-WAIT) — selected from the options below; it stands until the
+owner objects. Built: `takeoverPayload`, `onTakeover` and `watched` of [background.go](../../internal/proxy/background.go), `Watched` of
+[valkey_flight.go](../../internal/cluster/kv/valkey_flight.go). Tests: `TestR_REPO_078_TheSignalOfATakeOverSaysThatItsClientIsHeld` (unit,
+`internal/proxy`), `TestR_REPO_078_AShortenedLockFreesItsWaiterSoonAfterTheHoldersDeath`,
+`TestR_REPO_078_AReleaseThatCrossesTheMarkOfAShortenedLockLeavesNoLock` (unit, `internal/cluster/kv`),
+`TestR_REPO_078_ARangeOfAFileAWorkerDownloadsWaitsForTheDownload` (integration, `proxy`).
+
+Context: only the client's replica knows of a range and of a gate; only the fetch's replica knows of a stage and of a missing length. And
+a waiter that gives up after `proxy.fetch_wait_timeout_seconds` (120 s) fetches the whole file beside the background fetch: a held client
+of a file that takes longer would be worse off than by taking over.
+
+How the holder learns it:
+
+| Option | For | Against |
+|---|---|---|
+| (a) The payload is the flight's key, with `.held` behind it for a held client (chosen) | One message; the holder adds what it knows itself | A second form to check |
+| (b) A signal area of its own | The old payload stays | Two areas for one question, whose messages may cross |
+| (c) The holder derives it from its own request | No payload | It cannot know a range or a gate |
+
+How a waiter learns that it may go on waiting:
+
+| Option | For | Against |
+|---|---|---|
+| (d) The holder marks its lock's token when it shortens the lock; the waiter reads it when its bound is over, asks again and waits on (chosen) | The mark is there only while the holder lives and knows of the client; a signal that was lost leaves the bound as it is | The token changes once in the lock's life, so a release gives back either |
+| (e) The waiter reads the lock's remaining time (`PTTL`) | No mark | Quader's Valkey user has no `PTTL` (R-ARCH-031): every installation's ACL would grow |
+| (f) No bound for a held client | Nothing to read | A lost signal makes a client wait for a fetch that nobody watches |
+
+**Choice:** (a) and (d). A payload that is no key of a flight of the process, marked or not, does nothing. Neither does a batch without
+payloads: no replica raises one, and it used to cut every background fetch of the process. **Applied in the spec:** R-REPO-078 rule 1;
+[architecture.md](architecture.md) R-ARCH-018, R-ARCH-033; [isolation-and-coordination.md](../security/isolation-and-coordination.md).
+
 ### Q-REPO-727 · A format marks the single revisions a deleted document took with it
 
 Status: **Decided by the development agent** on 2026-12-22 in building package CONAN-13 — selected from the options below; it stands until
@@ -15533,9 +15628,10 @@ pointed at a registry whose images are private. The first pull answers the regis
 
 Component: the flights of R-REPO-026. Subject: a client that asks for an artifact while another client's fetch of it runs (a follower on
 the same replica, a waiter on another), or while any fetch of it commits. Live for every format. The client receives nothing until the
-entry has committed, or for `proxy.fetch_wait_timeout_seconds` (120 s), after which it fetches the whole artifact again; a resume after a
+entry has committed, or, on another replica, for `proxy.fetch_wait_timeout_seconds` (120 s), after which it fetches the whole artifact again
+(not beside a background fetch whose lock says that it knows of the client, Q-REPO-734); a resume after a
 dropped connection is such a request while the first fetch runs on, detached; a drain cancels a fill still running 5 s before its deadline
-(R-STOR-004 step 8). R-REPO-078 rule 1 closes it for a background fetch whose upstream exchange runs, and rule 2 gives the leader's own client its last bytes before the commit where the address fixes the digest; a follower, a waiter and a client of a fetch past its exchange still wait. What makes it real: an artifact whose transfer or commit lasts longer
+(R-STOR-004 step 8). R-REPO-078 rule 1 closes it for a background fetch whose upstream exchange runs, except for a client that is held anyway, and rule 2 gives the leader's own client its last bytes before the commit where the address fixes the digest; a follower, a waiter and a client of a fetch past its exchange still wait. What makes it real: an artifact whose transfer or commit lasts longer
 than a client's read timeout (a model file of tens of GB, `huggingface_hub`'s seconds); the client's retry after the commit is served from
 the store.
 
@@ -15544,7 +15640,7 @@ the store.
 Component: the remote request path (R-REPO-025). Subject: a client that resumes with `Range` an artifact the remote has not stored. Live for
 every format. The whole artifact is fetched first, then the range is served: the client receives no byte for the whole transfer and the
 commit. What makes it real: a resume of a large file after a fill failed or was cut; `huggingface_hub` and llama.cpp resume with
-`Range: bytes=<n>-` ([formats/huggingface.md](formats/huggingface.md)). R-REPO-078 leaves it as it is: a ranged request takes over a background fetch (rule 1) and then waits for its own whole transfer and commit; the tail released at verification (rule 2) serves a whole body only.
+`Range: bytes=<n>-` ([formats/huggingface.md](formats/huggingface.md)). R-REPO-078 leaves it as it is: a ranged request waits for a background fetch as long as it moves (rule 1), else for its own whole transfer and commit; the tail released at verification (rule 2) serves a whole body only.
 
 ### H-4010 · After the update that brings R-REPO-080 a Debian repository has no signing key until a manager rotates
 
@@ -15562,10 +15658,12 @@ transfers when a client asks for it, whose fill leaves no stage to continue, and
 ([Q-REPO-731](#q-repo-731--a-client-waits-at-most-two-seconds-for-a-background-fetch-that-is-almost-done)). The cut fetch's bytes are lost
 and the client's request fetches the whole file: at most twice its size from the upstream, one copy stored. Live where
 
-- the format's fill hook reads the whole file, so it is spooled and not staged ([storage.md](storage.md) R-STOR-118): the package files of
-  Alpine, Ansible Galaxy, Conan, Conda, CRAN, Debian, Go, Hex, NuGet, pub, PyPI, RubyGems, Terraform and VS Code extensions, and Maven's main
-  JAR;
-- the upstream refuses ranges, or its answer has no length, or neither a strong validator nor a digest the format knows (Q-STOR-854).
+- the format's fill hook reads the whole file, so it is spooled and not staged ([storage.md](storage.md) R-STOR-118), and streams it to the
+  client: the package files of Alpine, Conan, Conda, CRAN, Debian, Go, PyPI, RubyGems and VS Code extensions, and Maven's main JAR;
+- the upstream refuses ranges or does not say that it answers them, or its answer has neither a strong validator nor a digest the format
+  knows (Q-STOR-854).
+
+A held client waits for the fetch instead ([Q-REPO-733](#q-repo-733--a-client-that-gets-no-byte-early-waits-as-long-as-the-background-fetch-moves)).
 
 OCI's layers and the files of Hugging Face, Ollama and the formats without a hook are staged, so a take-over costs them at most the part in
 flight. What makes it real: a wheel of a few GB that a mirror pass has almost transferred when `pip` asks for it: storing such a file takes
@@ -15574,13 +15672,10 @@ longer than the 2 s, so it is cut at any point. It closes when a staged part can
 
 `quader_remote_takeover_discarded_bytes_total` says what an installation loses to it.
 
-### H-4743 · A client that is held anyway takes a background fetch over and gains nothing
+### H-4747 · A held client waits for a background fetch whose connection trickles
 
-Component: R-REPO-078 rule 1. Subject: a client whose own fetch would send it no byte before the commit. It waits for the whole file again
-instead of the rest of it. **Live** for the package files of Ansible Galaxy, Hex, NuGet, pub and Terraform, whose hook holds them back
-(`inspectedHeld` of [artifact.go](../../internal/proxy/artifact.go)); for every format behind a strict malware or a signature gate
-(`HoldFill`); for a request with a `Range`; and for a file whose stage the client continues (H-4632), which loses the part in flight only.
-What makes it real: such a file that takes longer than the 2 s of
-[Q-REPO-731](#q-repo-731--a-client-waits-at-most-two-seconds-for-a-background-fetch-that-is-almost-done), a NuGet package of 200 MB from a
-slow feed. The bytes stored and the checks are the same either way. It closes when the client's request says that it is held and the
-holder goes on as long as its fetch moves; a fetch that stalls late would then cost that client more than the 2 s.
+Component: R-REPO-078 rule 1, `moving` of [takeover.go](../../internal/proxy/takeover.go). Subject: a client that is held
+([Q-REPO-733](#q-repo-733--a-client-that-gets-no-byte-early-waits-as-long-as-the-background-fetch-moves)) while a background fetch transfers its file over a connection that still sends, but far slower than a new one would.
+**Live**, and rare: it needs one bad connection to an upstream that is otherwise fast. The client waits for the slow transfer, where a
+take-over used to begin anew. What makes it real: a lossy path to one address of a content network. Nothing wrong is stored. It closes with a
+least pace measured against the remote's other transfers.

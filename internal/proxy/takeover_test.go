@@ -164,12 +164,12 @@ func TestR_REPO_055_AClientsTakeOverOfABackgroundFetchOpensNoYieldWindow(t *test
 
 		clk := newFakeClock()
 		clients := &Engine{o: Options{Signals: bus, Flights: heldFlights{}, Now: clk.now}, throttled: map[string]time.Time{}}
-		f := kv.NewFlightKey(w.rem.id, "trickle-a", "")
-		clients.raiseTakeover(t.Context(), f, w.artifact("trickle-a"))
-		clients.raiseTakeover(t.Context(), f, w.artifact("trickle-a")) // a second round within the second raises nothing
+		f, st := kv.NewFlightKey(w.rem.id, "trickle-a", ""), &reqState{stream: &stream{}}
+		clients.raiseTakeover(t.Context(), f, w.artifact("trickle-a"), st)
+		clients.raiseTakeover(t.Context(), f, w.artifact("trickle-a"), st) // a second round within the second raises nothing
 		bgRq := w.artifact("trickle-a")
 		bgRq.Priority = PriorityBackground
-		clients.raiseTakeover(t.Context(), f, bgRq) // a background request takes nothing over
+		clients.raiseTakeover(t.Context(), f, bgRq, st) // a background request takes nothing over
 		if got := bus.all(); len(got) != 1 || got[0] != cluster.AreaFlightTakeover+" "+f.String() {
 			t.Fatalf("signals %v, want one flight_takeover with the flight's key", got)
 		}
@@ -184,14 +184,14 @@ func TestR_REPO_055_AClientsTakeOverOfABackgroundFetchOpensNoYieldWindow(t *test
 			t.Fatalf("the remote's next background request started %v (%v) after the take-over, want at once", ok, waited)
 		}
 
-		// A key of no flight of this process does nothing; a coarse batch pre-empts every background fetch of it in its exchange.
+		// A key of no flight of this process does nothing, nor does a batch that names none.
 		w.e.onTakeover([]string{kv.NewFlightKey(w.rem.id, "elsewhere", "").String(), "not a key"}, false)
 		if preempted(beside.ctx) {
 			t.Fatal("a key of another flight pre-empted the fetch")
 		}
 		w.e.onTakeover(nil, true)
-		if sctx := within(t, "the fetch beside's end", 2*time.Second, beside.ended); !errors.Is(context.Cause(sctx), ErrPreempted) {
-			t.Fatalf("a coarse batch left the fetch beside: %v", context.Cause(sctx))
+		if preempted(beside.ctx) {
+			t.Fatal("a batch that names no flight pre-empted the fetch")
 		}
 	})
 }

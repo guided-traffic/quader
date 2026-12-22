@@ -308,8 +308,8 @@ const AreaMirrorYield = "mirror_yield"
 
 // AreaFlightTakeover is the signal a client-serving replica raises when a client's request finds the flight of the artifact it asks
 // for held by a background fetch of another process (R-REPO-078 rule 1, Q-REPO-604): at most once per second and flight, the payload
-// is the flight's key (64 hex digits). The process whose background fetch leads that flight pre-empts it while its exchange runs and
-// releases the flight, or lets the client wait for a fetch that is almost done (Q-REPO-731); it opens no yield window, so the remote's other background fetches go on. Delivery is at most once: without it
+// is the flight's key (64 hex digits), with ".held" behind it for a client that gets no byte before the commit (Q-REPO-734). The process whose background fetch leads that flight pre-empts it while its exchange runs and
+// releases the flight, or lets the client wait for a fetch that is almost done (Q-REPO-731) or, held, for one that moves (Q-REPO-733); it opens no yield window, so the remote's other background fetches go on. Delivery is at most once: without it
 // the client waits for the flight (R-REPO-026).
 const AreaFlightTakeover = "flight_takeover"
 

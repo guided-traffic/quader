@@ -95,6 +95,10 @@ type flight struct {
 	cancel    context.CancelCauseFunc // the fetch's context, set by runFlight
 }
 
+// awaited says that a client waits for the flight: a follower of this replica, or one of another that the flight's background fetch let
+// wait ([Engine.takeOver]).
+func (fl *flight) awaited() bool { return fl.joined.Load() > 0 || fl.watched.Load() }
+
 // errAbandoned ends a fetch whose every waiter left before it held its slot: an outcome of the flight's own, so a request that
 // joins it late finds it empty and fetches for itself.
 var errAbandoned = errors.New("proxy: every request that waited for the fetch has gone")
@@ -274,7 +278,7 @@ func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flight
 			return flightResult{}, end
 		}
 		st.collapsed = true
-		e.preemptFlight(rq, fl)
+		e.preemptFlight(rq, st, fl)
 		fl.joined.Add(1)
 		if end := e.awaitOrLeave(ctx, fl, deadline); end != endDone {
 			return flightResult{}, end
@@ -444,10 +448,14 @@ loop:
 			break loop
 		}
 		st.role = roleWaiter // another replica holds the flight: whatever follows, we waited
-		e.raiseTakeover(ctx, f, rq)
+		e.raiseTakeover(ctx, f, rq, st)
 		res, decided, stop := e.waitOnce(ctx, f, rq, st, waitUntil)
 		if decided {
 			return res
+		}
+		if stop == bypassWaitTimeout && e.watched(ctx, f) {
+			waitUntil = time.Now().Add(e.o.Config.FetchWaitTimeout()) // the holder answers for the wait; ask it again
+			continue
 		}
 		if stop != "" {
 			bypass = stop

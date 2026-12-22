@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/cluster/kv"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/proxy/proxytest"
 	"github.com/guided-traffic/quader/internal/remotecuration"
@@ -144,6 +146,81 @@ func (r *receivedBytes) Hold(string) proxy.DownloadHold           { return nil }
 func (r *receivedBytes) End(string, *remotecuration.Failure)      {}
 func (r *receivedBytes) Reader(rd io.Reader) io.Reader            { return io.TeeReader(rd, r) }
 func (r *receivedBytes) Write(p []byte) (int, error)              { r.n.Add(int64(len(p))); return len(p), nil }
+
+// watchedFlights counts the times a waiter found that the holder answers for its wait.
+type watchedFlights struct {
+	kv.FlightLock
+	n atomic.Int64
+}
+
+func (w *watchedFlights) Watched(ctx context.Context, f kv.FlightKey) (bool, error) {
+	ok, err := w.FlightLock.Watched(ctx, f)
+	if ok {
+		w.n.Add(1)
+	}
+	return ok, err
+}
+
+// R-REPO-078 rule 1 across two replicas (Q-REPO-733, Q-REPO-734): a client that asks for a range gets no byte before the file is stored,
+// so it leaves the worker's download alone while that moves, past proxy.fetch_wait_timeout_seconds (1 s here), and is served from the
+// store. The download sends 256 bytes every 50 ms until the client's wait was renewed, then the rest. 96 KiB.
+func TestR_REPO_078_ARangeOfAFileAWorkerDownloadsWaitsForTheDownload(t *testing.T) {
+	e := newEnv(t)
+	up := e.upstream()
+	const path = "pkg/ranged/-/ranged-1.tgz"
+	body := bytes.Repeat([]byte("0123456789abcdef"), 6*1024)
+	renewed := make(chan struct{})
+	up.Set("/"+path, proxytest.Route{Handler: func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+		rest := body
+		for len(rest) > 256 {
+			_, _ = w.Write(rest[:256])
+			w.(http.Flusher).Flush()
+			rest = rest[256:]
+			select {
+			case <-renewed:
+				_, _ = w.Write(rest)
+				return
+			case <-r.Context().Done():
+				return
+			case <-time.After(50 * time.Millisecond):
+			}
+		}
+		_, _ = w.Write(rest)
+	}})
+	rem := e.remote("ranged", up)
+	flights := &watchedFlights{}
+	clients := e.newReplica("clients", replicaOpts{
+		signals: true, proxy: func(p *config.Proxy) { p.FetchWaitTimeoutSeconds = 1 },
+		flights: func(l kv.FlightLock) kv.FlightLock { flights.FlightLock = l; return flights },
+	})
+	got := &receivedBytes{}
+	worker := e.newReplica("worker", replicaOpts{signals: true, downloads: got})
+	background := make(chan error, 1)
+	go func() { _, err := worker.fill(rem, path, 1); background <- err }()
+	waitFor(t, "the worker's download to begin", 5*time.Second, func() bool { return got.n.Load() > 0 })
+
+	w := newStreamed()
+	done := make(chan error, 1)
+	go func() {
+		r := httptest.NewRequest(http.MethodGet, "/"+path, nil)
+		r.Header.Set("Range", "bytes=16-31")
+		rq := clients.request(rem, path, proxy.Artifact, func(rq *proxy.Request) { rq.Serve = clients.serveFunc() })
+		done <- clients.engine.Artifact(context.Background(), rq, w, r)
+	}()
+	waitFor(t, "the client's wait to be renewed", 10*time.Second, func() bool { return flights.n.Load() > 0 })
+	close(renewed)
+	if err := <-background; err != nil {
+		t.Fatalf("the worker's download: %v", err)
+	}
+	// The rig's serve point answers the stored item whole; the range is cut out of it by the host's (internal/api/edge).
+	if err := <-done; err != nil || w.code != http.StatusOK || !bytes.Equal(w.body.Bytes(), body) {
+		t.Fatalf("the client: %v, %d, %d bytes", err, w.code, w.body.Len())
+	}
+	if n := up.Count("GET", "/"+path); n != 1 {
+		t.Fatalf("the upstream saw %d downloads, want the worker's alone", n)
+	}
+}
 
 // A client that waits for a worker's almost finished download is not held by the worker's death (Q-REPO-732): the worker shortened its
 // lock's expiry when it let the client wait, so the client fetches for itself a second and a poll after the last renewal, and not after

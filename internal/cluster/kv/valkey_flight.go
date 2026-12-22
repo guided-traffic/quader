@@ -90,6 +90,9 @@ type FlightLock interface {
 	AcquireBackground(ctx context.Context, f FlightKey) (h *FlightHold, ok bool, err error)
 	// HeldInBackground reports whether the holder of the flight took it with AcquireBackground; false when nobody holds it.
 	HeldInBackground(ctx context.Context, f FlightKey) (bool, error)
+	// Watched reports whether the background holder of the flight shortened its lock ([FlightHold.Shorten]): it knows of the client
+	// that waits, and lives. False when nobody holds it.
+	Watched(ctx context.Context, f FlightKey) (bool, error)
 	// Wait returns when the holder publishes an outcome, when the lock is
 	// gone, or when ctx ends. The caller then repeats the proxy's checks and
 	// may call Acquire again.
@@ -232,6 +235,9 @@ func (l *flightLock) fail(ctx context.Context, err error) error {
 // that holds no dot, so no other token ends with it.
 const backgroundMark = ".bg"
 
+// watchedMark follows it once the hold was shortened.
+const watchedMark = ".watched"
+
 func (l *flightLock) Acquire(ctx context.Context, f FlightKey) (*FlightHold, bool, error) {
 	return l.acquire(ctx, f, "")
 }
@@ -241,21 +247,32 @@ func (l *flightLock) AcquireBackground(ctx context.Context, f FlightKey) (*Fligh
 }
 
 func (l *flightLock) HeldInBackground(ctx context.Context, f FlightKey) (bool, error) {
+	token, err := l.holder(ctx, f)
+	return strings.HasSuffix(strings.TrimSuffix(token, watchedMark), backgroundMark), err
+}
+
+func (l *flightLock) Watched(ctx context.Context, f FlightKey) (bool, error) {
+	token, err := l.holder(ctx, f)
+	return strings.HasSuffix(token, backgroundMark+watchedMark), err
+}
+
+// holder returns the token of the flight's holder, "" when nobody holds it.
+func (l *flightLock) holder(ctx context.Context, f FlightKey) (string, error) {
 	if l.v == nil {
-		return false, ErrUnavailable
+		return "", ErrUnavailable
 	}
 	if !f.valid() {
-		return false, errInvalidFlightKey
+		return "", errInvalidFlightKey
 	}
 	k, _, err := l.keys(f)
 	if err != nil {
-		return false, l.fail(ctx, err)
+		return "", l.fail(ctx, err)
 	}
-	token, found, err := l.v.get(ctx, k)
+	token, _, err := l.v.get(ctx, k)
 	if err != nil {
-		return false, l.fail(ctx, err)
+		return "", l.fail(ctx, err)
 	}
-	return found && strings.HasSuffix(token, backgroundMark), nil
+	return token, nil
 }
 
 // acquire is Acquire with mark appended to the hold's token.
@@ -287,7 +304,7 @@ func (l *flightLock) acquire(ctx context.Context, f FlightKey, mark string) (*Fl
 	// The extension outlives ctx: the fetch is detached from its client
 	// (R-REPO-026). Closing the Valkey client ends it.
 	extCtx, stop := context.WithCancel(l.v.ctx)
-	h := &FlightHold{l: l, key: k, ch: ch, token: token, stop: stop, done: make(chan struct{}), short: make(chan time.Duration, 1)}
+	h := &FlightHold{l: l, key: k, ch: ch, token: token, next: token, stop: stop, done: make(chan struct{}), short: make(chan time.Duration, 1)}
 	go h.extend(extCtx)
 	return h, true, nil
 }
@@ -300,12 +317,15 @@ func randomToken() string {
 
 // FlightHold is the lock of one flight, held until [FlightHold.Release].
 type FlightHold struct {
-	l     *flightLock
-	key   Key
-	ch    Channel
-	token string
-	stop  context.CancelFunc
-	done  chan struct{}
+	l   *flightLock
+	key Key
+	ch  Channel
+	// token is the lock's value and next the one the next extension writes; marking says that they differ until a call of it was
+	// answered. They are the extension's alone until done is closed.
+	token, next string
+	marking     bool
+	stop        context.CancelFunc
+	done        chan struct{}
 	// short carries the expiry [FlightHold.Shorten] asks for to the extension.
 	short chan time.Duration
 
@@ -331,11 +351,14 @@ func (h *FlightHold) extend(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case ttl := <-h.short:
-			k.ttl = ttl
+			k.ttl, h.next, h.marking = ttl, h.token+watchedMark, true
 			t.reset(ttl / 3)
 		case <-t.ch():
 		}
-		ok, err := h.l.v.setIfEq(ctx, k, h.token, h.token)
+		ok, err := h.l.v.setIfEq(ctx, k, h.token, h.next)
+		if err == nil && !ok && h.marking { // an earlier call failed here and marked the token there all the same
+			ok, err = h.l.v.setIfEq(ctx, k, h.next, h.next)
+		}
 		if err != nil || ctx.Err() != nil {
 			continue
 		}
@@ -344,12 +367,13 @@ func (h *FlightHold) extend(ctx context.Context) {
 			h.l.lost.Inc()
 			return
 		}
+		h.token, h.marking = h.next, false
 	}
 }
 
 // Shorten gives the lock the expiry ttl from now on, renewed every third of it like the one it was taken with: a client waits for the
-// end of this hold, and must not wait cluster.flight_lock_ttl for a holder that died (R-REPO-078 rule 1). It neither blocks nor
-// lengthens the expiry; only its first call counts.
+// end of this hold, and must not wait cluster.flight_lock_ttl for a holder that died (R-REPO-078 rule 1). The token is marked with it,
+// which [FlightLock.Watched] reads. It neither blocks nor lengthens the expiry; only its first call counts.
 func (h *FlightHold) Shorten(ttl time.Duration) {
 	if ttl <= 0 || ttl >= h.l.ttl {
 		return
@@ -373,7 +397,10 @@ func (h *FlightHold) Release(ctx context.Context, o Outcome, traceparent string)
 		h.stop()
 		<-h.done
 		ctx := context.WithoutCancel(ctx)
-		_, derr := h.l.v.delIfEq(ctx, h.key, h.token)
+		ok, derr := h.l.v.delIfEq(ctx, h.key, h.token)
+		if derr == nil && !ok && h.marking { // the marking crossed the release
+			_, derr = h.l.v.delIfEq(ctx, h.key, h.next)
+		}
 		perr := h.l.v.publish(ctx, h.ch, outcomeMessage(o, traceparent))
 		h.releaseErr = errors.Join(derr, perr)
 	})

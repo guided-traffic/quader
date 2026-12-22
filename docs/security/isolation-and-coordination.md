@@ -100,7 +100,7 @@ signal areas like `jobs`: a message on Valkey Pub/Sub, at most once, nothing wri
 | Signal | Raised when | The receiving process | Payload |
 |---|---|---|---|
 | `mirror_yield` ([R-REPO-055](../spec/repositories-and-proxy.md), Q-ARCH-286, Q-ARCH-309) | a client fetch of a remote waits for a slot (`raiseYield`) | cancels the remote's background fetches no follower of its own joined and starts none of them for 30 s; the fetch of the remote's signatures ignores it ([Q-SIG-501](../spec/signatures.md#q-sig-501--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield)) | the repository's numeric id; anything else is ignored |
-| `flight_takeover` ([R-REPO-078](../spec/repositories-and-proxy.md) rule 1, [Q-REPO-604](../spec/repositories-and-proxy.md#q-repo-604--a-clients-take-over-of-a-background-fetch-opens-no-yield-window)) | a client's request finds its artifact's flight held by another process's background fetch (`raiseTakeover`) | cancels the background fetch that leads that flight, if its exchange runs and its file is not stored within 2 s; opens no window | the flight's key, 64 hex digits; a key of no flight does nothing |
+| `flight_takeover` ([R-REPO-078](../spec/repositories-and-proxy.md) rule 1, [Q-REPO-604](../spec/repositories-and-proxy.md#q-repo-604--a-clients-take-over-of-a-background-fetch-opens-no-yield-window)) | a client's request finds its artifact's flight held by another process's background fetch (`raiseTakeover`) | cancels the background fetch that leads that flight, if its exchange runs, its file is not stored within 2 s and its client is not held ([Q-REPO-733](../spec/repositories-and-proxy.md#q-repo-733--a-client-that-gets-no-byte-early-waits-as-long-as-the-background-fetch-moves)); opens no window | the flight's key, 64 hex digits, with `.held` behind it for a client that gets no byte before the commit; anything else, a batch without payloads included, does nothing |
 
 A client reaches either only through a fetch: `mirror_yield` by making one wait, which the fetch slots of R-REPO-040 bound per replica,
 `flight_takeover` by asking for an artifact a background fetch of another process transfers; a replica raises each at most once a second
@@ -158,8 +158,8 @@ installation, like every signal ([R-ARCH-018](../spec/architecture.md)). A holde
 of that repository cancels them, and starts none for 30 seconds after the last message. Repeating the message at any rate keeps the
 window open, so the pass makes no progress while it lasts. A forged `flight_takeover` with the key of a flight (the SHA-256 of the
 repository's id, a path and a variant, which anyone who knows the path computes) cancels the background fetch that leads it, unless it is
-almost done, and repeated
-every few seconds keeps that one item from being fetched; it opens no window. Subject: the progress of a mirror (R-REPO-053) and of a
+almost done, and repeated every few seconds keeps that one item from being fetched; it opens no window. With `.held` behind the key it cancels nothing that moves: it keeps that one fetch from yielding to a
+client short of a slot until it ends. Subject: the progress of a mirror (R-REPO-053) and of a
 background download (R-REPO-065), not their content and not the clients: they are served as before.
 
 A yield used to make a pass record a failure when the signal cancelled one of its discovery requests; the engine now reads a pre-emption of
