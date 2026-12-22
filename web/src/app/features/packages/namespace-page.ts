@@ -9,7 +9,8 @@ import { MalwareSignaturesStore } from '../../core/malware-signatures';
 import { Router, RouterLink } from '@angular/router';
 import { NamespaceClaim, NamespaceRepository, PackageSort, PackageSummary, PackagesApi } from '../../api/packages-api';
 import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
-import { formatModifier, formatName } from '../../core/format-names';
+import { formatName, namespaceDescription, namespacePublishingIntro } from '../../core/format-names';
+import { sentenceParts } from '../../shared/sentence';
 import { ErrorNotice } from '../../shared/error-notice';
 import { PagedResource, failureOf, valueOf } from '../../shared/paged-resource';
 import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
@@ -82,20 +83,15 @@ export class NamespacePage {
   protected readonly list = new PagedResource<PackageSummary>((p) => p.id);
 
   protected readonly heading = computed(() => namespaceHeading(valueOf(this.facts)?.kind ?? this.rule()?.kind ?? 'namespace', this.name()));
-  /** The format's name before a noun, "VS Code extension" (formatModifier, Q-UI-2513): the description and the sentence of who may publish. */
-  protected readonly formatModifierLabel = computed(() => formatModifier(this.format(), this.formatLabel()));
-  protected readonly description = computed(() => {
-    const where = this.project();
-    const format = this.formatModifierLabel();
-    return where
-      ? $localize`:@@ns.description.project:The ${format}:format: packages of the name in ${where}:project: that you may read.`
-      : $localize`:@@ns.description.all:The ${format}:format: packages of the name in every project that you may read.`;
-  });
+  /** The description under the heading: the format's name before or, in German, after the noun (Q-UI-2513, Q-UI-2579). */
+  protected readonly description = computed(() => namespaceDescription(this.format(), this.formatLabel(), this.project() ?? null));
   /** The namespaces that hold this one (`team` of `team/app`), outermost first, each with its page. */
   protected readonly parents = computed(() => namespacesOf(this.rule(), this.name() + (this.rule()?.separator ?? '') + 'x').slice(0, -1));
   /** What every name of the namespace starts with: `acme.`, `@acme/`, `team/app/`. */
   protected readonly prefix = computed(() => this.name() + (this.rule()?.separator ?? ''));
   protected readonly publishing = computed(() => valueOf(this.facts)?.publishing ?? null);
+  /** The lead of who may publish into the name, its prefix shown as code. */
+  protected readonly publishingIntro = computed(() => sentenceParts(namespacePublishingIntro(this.format(), this.formatLabel(), this.prefix())));
   /**
    * **Upload collection** in the head of an Ansible namespace's page (R-ANS-061, Q-UI-1324): the dialog with the repositories of the
    * page's scope (its project, or every project) the reader may publish into; none for another format.

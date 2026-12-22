@@ -1,6 +1,7 @@
 import { DestroyRef, Signal, computed, effect, inject, resource, untracked } from '@angular/core';
 import type { FormatDescriptor } from '../api/repositories-api';
 import { valueOf } from '../shared/paged-resource';
+import { typedName } from '../shared/sentence';
 import { ReadAgain } from './read-again';
 import { wellKnownName } from './upstream-project';
 
@@ -119,6 +120,37 @@ export function formatRepositoriesHeading(name: string, label: string): string {
   return nameOfWords(name, label)
     ? $localize`:@@guides.format.heading.words:${label}:format: repositories`
     : $localize`:@@guides.format.heading:${formatModifier(name, label)}:format: repositories`;
+}
+
+/*
+ * The sentences of a namespace's page that name its format (R-UI-220, Q-UI-2579): as the titles, a name of several words or with a
+ * parenthesis stands after the noun in German ("Die Pakete für OCI (Docker) des Namens …", "… in ein lokales Repository für Ansible
+ * Galaxy …"), by a unit of its own whose English is the same sentence; every other name is the first part of the compound.
+ */
+
+/** "The npm packages of the name in acme that you may read": the description under a namespace's heading, in a project or across all. */
+export function namespaceDescription(name: string, label: string, project: string | null): string {
+  const format = formatModifier(name, label);
+  if (nameOfWords(name, label)) {
+    return project
+      ? $localize`:@@ns.description.project.words:The ${format}:format: packages of the name in ${project}:project: that you may read.`
+      : $localize`:@@ns.description.all.words:The ${format}:format: packages of the name in every project that you may read.`;
+  }
+  return project
+    ? $localize`:@@ns.description.project:The ${format}:format: packages of the name in ${project}:project: that you may read.`
+    : $localize`:@@ns.description.all:The ${format}:format: packages of the name in every project that you may read.`;
+}
+
+/**
+ * "Whoever may publish into a local npm repository may publish a package whose name starts with @acme/ there. …": the lead of who may
+ * publish into the name. `prefix` stands in it as a typed name (`typedName`), which the page shows as code.
+ */
+export function namespacePublishingIntro(name: string, label: string, prefix: string): string {
+  const format = formatModifier(name, label);
+  const start = typedName(prefix);
+  return nameOfWords(name, label)
+    ? $localize`:@@ns.publishing.intro.words:Whoever may publish into a local ${format}:format: repository may publish a package whose name starts with ${start}:prefix: there. Claims decide which repository a virtual repository serves such a name from.`
+    : $localize`:@@ns.publishing.intro:Whoever may publish into a local ${format}:format: repository may publish a package whose name starts with ${start}:prefix: there. Claims decide which repository a virtual repository serves such a name from.`;
 }
 
 /**

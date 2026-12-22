@@ -109,10 +109,7 @@
        owners, and a caller the effective read admits opens who may publish a new name (R-AUTHZ-024). -->
   <section class="ns-publishing" aria-labelledby="ns-publishing-heading" data-testid="namespace-publishing">
     <h2 id="ns-publishing-heading" i18n="@@ns.publishing.heading">Who may publish into the name</h2>
-    <p class="hint" i18n="@@ns.publishing.intro">
-      Whoever may publish into a local {{ formatModifierLabel() }} repository may publish a package whose name starts with
-      <code translate="no">{{ prefix() }}</code> there. Claims decide which repository a virtual repository serves such a name from.
-    </p>
+    <p class="hint">@for (part of publishingIntro(); track $index) {@if (part.name) {<code translate="no">{{ part.text }}</code>} @else {{{ part.text }}}}</p>
     @if (pub.repositories.length === 0) {
       <p class="empty" i18n="@@ns.publishing.none">No local repository of this format whose settings you may read.</p>
     }

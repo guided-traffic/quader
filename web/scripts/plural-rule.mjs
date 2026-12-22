@@ -28,6 +28,8 @@ export const NO_COUNT = new Map([
   ['key-failure.security', 'a host name, no count'],
   ['ns.description.project', "a format's name, no count"],
   ['ns.description.all', "a format's name, no count"],
+  ['ns.description.project.words', "a format's name, no count"],
+  ['ns.description.all.words', "a format's name, no count"],
   ['repo.settings.format-heading', "a format's name, no count"],
   ['repo.settings.format-heading.words', "a format's name, no count"],
   ['repo.links.not-applicable', "a format's name, no count"],

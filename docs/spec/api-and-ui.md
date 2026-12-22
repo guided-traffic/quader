@@ -14626,9 +14626,11 @@ Set up client "Docker CLI (with Buildx)" ([Q-UI-1638](#q-ui-1638--the-products-o
   sentence in an error notice (the server's words, `lang="en"`, beside the reader's sentence, R-UI-216); the comments inside a set-up
   snippet (code a reader pastes, English by the project's rule); advisory summaries, signers, licences and packages' descriptions
   (content, not the product's text).
-- **A format's name in a German title** joins the noun as a compound where it is one word ("Neues npm-Repository") and stands after it
-  where it has several words or a parenthesis ("Neues Repository für Dart und Flutter (pub)", "Einstellungen für OCI (Docker)"),
-  so the name stays as written ([Q-UI-2565](#q-ui-2565--a-german-title-names-a-format-of-several-words-after-the-noun)).
+- **A format's name in a German title or sentence** joins the noun as a compound where it is one word ("Neues npm-Repository") and stands
+  after it where it has several words or a parenthesis ("Neues Repository für Dart und Flutter (pub)", "Einstellungen für OCI (Docker)",
+  "Die Pakete für OCI (Docker) des Namens …" on a namespace's page), so the name stays as written
+  ([Q-UI-2565](#q-ui-2565--a-german-title-names-a-format-of-several-words-after-the-noun),
+  [Q-UI-2579](#q-ui-2579--a-namespaces-page-names-a-format-of-several-words-after-the-noun-in-german)).
 - **The filter of the repository list** matches the stored description, as the server's `q` does (R-REPO-012): a German reader finds
   `upstream/debian-security` by "debian" or "security", not by "Sicherheit".
 
@@ -46951,6 +46953,26 @@ picker after its chip was gone, in the mapping editor too.
 **Choice:** (a). The principal field had the same gap (a removed chip, Backspace on an empty text) and announces too. The form's notice
 repeated the sentence, also once corrected: it follows Q-UI-2564's rule by `everyJobNotice`, which counts `/grants` itself as said at the
 policies, but no member below `/grants` the form does not edit (a group the API set). **Applied in the spec:** R-UI-044.
+
+### Q-UI-2579 · A namespace's page names a format of several words after the noun in German
+
+Status: **Decided by the development agent on 2026-12-22** (package WORDS-4) — selected from the options below; it stands until the
+owner objects. Built: `namespaceDescription` and `namespacePublishingIntro` of [format-names.ts](../../web/src/app/core/format-names.ts),
+the units `ns.description.*.words` and `ns.publishing.intro.words`; test `format-titles.spec.ts` (web unit, every format's three
+sentences in German).
+
+Context: the page of a name read "Die OCI (Docker)-Pakete des Namens …" and "Wer in ein lokales Ansible Galaxy-Repository
+veröffentlichen darf …": the fault [Q-UI-2565](#q-ui-2565--a-german-title-names-a-format-of-several-words-after-the-noun) fixed in the
+titles. A search of `messages.de.xlf` for a placeholder or a format's name joined to a noun by a hyphen found no other sentence; the
+compounds of `formatModifier` ("VS Code-Erweiterungs-Pakete") stay by Q-UI-2513.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Q-UI-2565's form: such a name after the noun ("Die Pakete für OCI (Docker) des Namens in web, …", "in ein lokales Repository für Ansible Galaxy"), by units `.words` whose English is the same sentence (chosen)** | One rule for titles and sentences; the name stays as written | Two units per sentence |
+| (b) "des Formats X" in every sentence | One unit | Longer where the compound reads right ("npm-Pakete") |
+
+**Choice:** (a). The lead of who may publish moved from the template to `$localize`, its prefix a typed name shown as code, so the
+test reads it in both languages. Dart and Flutter (pub) has no namespaces, so no page of a name names it. **Applied in the spec:** R-UI-272.
 
 ### Q-UI-2580 · The mapping editor says a refusal of the whole condition once
 
