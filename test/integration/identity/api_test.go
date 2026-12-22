@@ -65,7 +65,8 @@ func (e *env) insertBreakGlass(name string) string {
 	e.t.Helper()
 	id := fmt.Sprintf("00000000-0000-7000-8000-%012d", 77)
 	e.exec(`INSERT INTO principal (id, kind, name) VALUES ($1::uuid, 'user', $2)`, id, name)
-	e.exec(`INSERT INTO app_user (principal_id, origin, is_break_glass, display_name) VALUES ($1::uuid, 'system', true, 'Break-glass administrator')`, id)
+	e.exec(`INSERT INTO app_user (principal_id, origin, is_break_glass, display_name, display_fold)
+		VALUES ($1::uuid, 'system', true, 'Break-glass administrator', 'break-glass administrator')`, id)
 	return id
 }
 
@@ -145,7 +146,7 @@ func TestAPIOperations(t *testing.T) {
 				t.Fatalf("admin=true: %v", got)
 			}
 			// The second click on a column's arrow asks for the other direction (R-UI-024, R-UI-025).
-			if got := list(t, next(t).call(get, "/api/v1/users?admin=true&sort=-username", admin, nil)); len(got) != 2 || str(got[0], "username") != "root" || str(got[1], "username") != "breakglass" {
+			if got := list(t, next(t).call(get, "/api/v1/users?admin=true&sort=-name", admin, nil)); len(got) != 2 || str(got[0], "username") != "root" || str(got[1], "username") != "breakglass" {
 				t.Fatalf("admins, descending: %+v", got)
 			}
 			want(t, next(t).call(get, "/api/v1/groups?sort=-name", admin, nil), 200, "")
@@ -153,7 +154,7 @@ func TestAPIOperations(t *testing.T) {
 				t.Fatalf("q: %v", got)
 			}
 			want(t, next(t).call(get, "/api/v1/users?status=bogus", admin, nil), 422, "validation_failed")
-			want(t, next(t).call(get, "/api/v1/users?sort=-email", admin, nil), 422, "validation_failed")
+			want(t, next(t).call(get, "/api/v1/users?sort=username", admin, nil), 422, "validation_failed")
 			want(t, next(t).call(get, "/api/v1/users?cursor=zz", admin, nil), 400, "invalid_cursor")
 		})
 		t.Run("R-API-010 a walk with limit=1 visits every user once", func(t *testing.T) {

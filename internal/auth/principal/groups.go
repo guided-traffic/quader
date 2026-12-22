@@ -470,12 +470,14 @@ type MemberPage struct {
 	// display name and the digest of its uploaded avatar, empty for none and for a service account (R-UI-151). Only the read
 	// of a page fills them.
 	ID, DisplayName, AvatarSHA256 string
+	// ListKey is the member's place among those of its kind, the cursor's value: a user's app_user.list_key, a service account's name.
+	ListKey string
 }
 
-// ListMemberPage lists the members of a group ordered by kind and name, each with
-// all its sources, optionally only those that hold source. afterKind and afterName
-// are the last member of the previous page.
-func (m *Manager) ListMemberPage(ctx context.Context, group, source, afterKind, afterName string, limit int) ([]MemberPage, error) {
+// ListMemberPage lists the members of a group ordered by kind and by the name a row shows (Q-UI-2610), each with
+// all its sources, optionally only those that hold source. afterKind and afterKey
+// are the kind and the ListKey of the last member of the previous page.
+func (m *Manager) ListMemberPage(ctx context.Context, group, source, afterKind, afterKey string, limit int) ([]MemberPage, error) {
 	var out []MemberPage
 	err := m.db.Read(ctx, func(db q.DBTX) error {
 		qs := q.New(db)
@@ -487,7 +489,7 @@ func (m *Manager) ListMemberPage(ctx context.Context, group, source, afterKind, 
 			return ErrNotFound
 		}
 		rows, err := qs.IdentityGroupMemberPage(ctx, q.IdentityGroupMemberPageParams{
-			GroupID: g[0].ID, AfterKind: afterKind, AfterName: afterName, Source: source, MaxRows: int32(clampLimit(limit)), //nolint:gosec // bounded
+			GroupID: g[0].ID, AfterKind: afterKind, AfterKey: afterKey, Source: source, MaxRows: int32(clampLimit(limit)), //nolint:gosec // bounded
 		})
 		if err != nil {
 			return err
@@ -496,7 +498,7 @@ func (m *Manager) ListMemberPage(ctx context.Context, group, source, afterKind, 
 		for _, r := range rows {
 			out = append(out, MemberPage{
 				Member: memberName(r.MemberKind, r.MemberName), Kind: Kind(r.MemberKind), Sources: r.Sources,
-				ID: r.MemberID, DisplayName: r.DisplayName, AvatarSHA256: r.AvatarSha256,
+				ID: r.MemberID, DisplayName: r.DisplayName, AvatarSHA256: r.AvatarSha256, ListKey: r.ListKey,
 			})
 		}
 		return nil

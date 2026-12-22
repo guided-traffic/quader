@@ -324,12 +324,12 @@ export class FakeIdentityApi extends IdentityApi {
         sorted(
           this.userList.map((u) => this.derived(u)).filter(
             (u) =>
-              (!filters.q || u.username.includes(filters.q)) &&
+              (!filters.q || [u.username, u.displayName, u.email].some((v) => v?.toLowerCase().includes(filters.q!.toLowerCase()))) &&
               (!filters.status || u.status === filters.status) &&
               (!filters.origin || u.origin === filters.origin) &&
               (filters.external === undefined || u.isExternal === filters.external),
           ),
-          (u) => u.username,
+          (u) => u.displayName || u.username,
           filters.sort,
         ),
       )(cursor, Math.min(limit, this.pageSize));

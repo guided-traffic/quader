@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/guided-traffic/quader/internal/auth/principal"
 	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
 	npmdata "github.com/guided-traffic/quader/internal/formatdata/npm"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
@@ -28,6 +29,7 @@ type textFold struct {
 func textFolds() []textFold {
 	return []textFold{
 		{"package names", packages.FillFolds},
+		{"display names of users", principal.FillDisplayFolds},
 		{"Ansible collection search vectors", ansibledata.FillCollectionSearch},
 		{"Ansible role search vectors", ansibledata.FillRoleSearch},
 		{"NuGet search fields", nugetdata.FillSearchFields},

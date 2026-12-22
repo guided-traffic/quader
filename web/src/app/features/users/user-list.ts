@@ -23,12 +23,11 @@ import { Tooltip } from '../../shared/ui/tooltip';
 import { AgentForms, lacks, openWhen } from '../../shared/agent-fill';
 
 /**
- * Users (R-UI-024): username, display name, email (marked when the identity provider did not verify it, R-AUTH-007), origin,
- * status and last sign-in; the search by name or email above the list,
- * the filters status, origin, group, administrator and external in the drawer, the ones that are set as chips (Q-UI-420), and the badge External next to the name of an external user,
- * whose tooltip says why (R-UI-056, R-AUTH-044); the user name column sorts through
- * the API's `sort` parameter; cursor paging with "Load more". "Add user"
- * pre-provisions a user linked to an identity-provider identity; there are no password fields.
+ * Users (R-UI-024): the shown name with the username under it, email (marked when the identity provider did not verify it, R-AUTH-007),
+ * origin, status and last sign-in. The column **User** sorts by the name it shows (Q-UI-2610, the API's `sort`); the search above the
+ * list finds a username, a display name or an email. The filters status, origin, group, administrator and external stand in the drawer,
+ * the ones that are set as chips (Q-UI-420); an external user carries the badge External, whose tooltip says why (R-UI-056, R-AUTH-044).
+ * Cursor paging with "Load more". "Add user" pre-provisions a user linked to an identity-provider identity; there are no password fields.
  */
 @Component({
   selector: 'quader-user-list',
@@ -105,11 +104,11 @@ export class UserList implements OnInit {
     }
     return out;
   });
-  protected readonly sort = signal<TableSort>({ column: 'username', direction: 'asc' });
+  protected readonly sort = signal<TableSort>({ column: 'name', direction: 'asc' });
 
   protected readonly caption = $localize`:@@users.caption:Users`;
   protected readonly columns: readonly TableColumn[] = [
-    { id: 'username', label: $localize`:@@users.col.user:User`, sortable: true },
+    { id: 'name', label: $localize`:@@users.col.user:User`, sortable: true },
     { id: 'email', label: $localize`:@@users.col.email:Email` },
     {
       id: 'origin',
@@ -175,7 +174,7 @@ export class UserList implements OnInit {
     this.applied.set(filters);
     const sort = this.sort();
     await this.list.start(
-      this.api.users({ ...filters, sort: sort.direction === 'desc' ? '-username' : 'username' }),
+      this.api.users({ ...filters, sort: sort.direction === 'desc' ? '-name' : 'name' }),
     );
   }
 

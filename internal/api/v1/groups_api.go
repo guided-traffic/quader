@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"strings"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/auth/principal"
@@ -196,12 +195,12 @@ func (s *Server) ListGroupMembers(w http.ResponseWriter, r *http.Request, name s
 		return
 	}
 	lq, err := ParseList(r, ListSpec{Filters: []string{"source"}}, s.o.API.Config)
-	var afterKind, afterMember string
+	var afterKind, afterKey string
 	if err == nil {
 		switch len(lq.After) {
 		case 0:
 		case 2:
-			afterKind, afterMember = lq.After[0], lq.After[1]
+			afterKind, afterKey = lq.After[0], lq.After[1]
 		default:
 			err = invalidCursor()
 		}
@@ -210,14 +209,13 @@ func (s *Server) ListGroupMembers(w http.ResponseWriter, r *http.Request, name s
 		httpserver.Problem(w, r, err)
 		return
 	}
-	rows, err := s.o.Auth.Manager.ListMemberPage(r.Context(), name, lq.First("source"), afterKind, afterMember, lq.FetchLimit())
+	rows, err := s.o.Auth.Manager.ListMemberPage(r.Context(), name, lq.First("source"), afterKind, afterKey, lq.FetchLimit())
 	if err != nil {
 		failIdentity(w, r, err)
 		return
 	}
-	// The cursor holds the kind and the bare name the query compares.
 	page := NewPage(lq, rows, func(m principal.MemberPage) []string {
-		return []string{string(m.Kind), strings.TrimPrefix(m.Member, "sa:")}
+		return []string{string(m.Kind), m.ListKey}
 	})
 	WritePage(w, r, MapPage(page, toMember))
 }

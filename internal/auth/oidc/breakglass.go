@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // LockoutKey is the auth_lockout row of the break-glass account (R-AUTH-038).
@@ -292,7 +293,7 @@ func ensureUser(ctx context.Context, db *postgres.DB, name string) (string, erro
 				return fmt.Errorf("renaming the local administrator to %q (is the name taken by another user?): %w", name, err)
 			}
 			_ = n
-			return qs.SetBreakGlassDisplayName(ctx, q.SetBreakGlassDisplayNameParams{PrincipalID: id, DisplayName: DisplayName})
+			return qs.SetBreakGlassDisplayName(ctx, q.SetBreakGlassDisplayNameParams{PrincipalID: id, DisplayName: DisplayName, DisplayFold: textfold.Fold(DisplayName)})
 		}
 		created, err := qs.InsertBreakGlassPrincipal(ctx, q.InsertBreakGlassPrincipalParams{ID: session.NewID(), Name: name})
 		if err != nil {
@@ -311,7 +312,7 @@ func ensureUser(ctx context.Context, db *postgres.DB, name string) (string, erro
 			return fmt.Errorf("auth.break_glass.username %q is the name of an existing user; choose another", name)
 		}
 		id = created[0]
-		return qs.InsertBreakGlassUser(ctx, q.InsertBreakGlassUserParams{PrincipalID: id, DisplayName: DisplayName})
+		return qs.InsertBreakGlassUser(ctx, q.InsertBreakGlassUserParams{PrincipalID: id, DisplayName: DisplayName, DisplayFold: textfold.Fold(DisplayName)})
 	})
 	return id, err
 }

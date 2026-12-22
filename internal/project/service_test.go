@@ -161,8 +161,8 @@ func TestR_AUTHZ_026_LookupBounds(t *testing.T) {
 }
 
 // R-API-077: the kinds of a lookup are ranked and cut together: an exact name first, then a name that starts with the text,
-// then a word that does; within a rank users before groups before service accounts, then by name. The reference of a service
-// account is sa:<stored name>.
+// then a word that does; within a rank users before groups before service accounts, each kind in the order of its statement. The
+// reference of a service account is sa:<stored name>.
 func TestR_API_077_LookupRanksTheKindsTogether(t *testing.T) {
 	found := []Found{
 		{Kind: KindServiceAccount, Name: "web/swa-sync", Project: "web", rank: 1},

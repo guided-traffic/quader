@@ -673,8 +673,7 @@ is not offered in v1.
 
 Acceptance criteria:
 
-- `GET /api/v1/repositories?format=npm&class=remote&sort=-createdAt` returns only remote npm
-  repositories, newest first.
+- `GET /api/v1/repositories?format=npm&class=remote` returns only remote npm repositories.
 - `GET /api/v1/repositories?fromat=npm` answers 400 naming `fromat`.
 
 ### R-API-012 · Optimistic concurrency with ETag and If-Match
@@ -2801,7 +2800,8 @@ callers, its minimum of 2 characters, its limit of 20 and the rate limit of its 
 - **Matches.** A user matches when its username starts with `q`, or a word of its display name (split at white space) or of its
   username (split at every character that is no letter or digit) does; a group by its name or a word of it; a service account by
   its stored name, its name within the project, or a word of it. Ranked together: the name equal to `q`, then a name that starts with
-  it, then a word that does; within a rank users, groups, service accounts; then by name.
+  it, then a word that does; within a rank users, groups, service accounts; then by the name shown (a user's display name where it has one,
+  [Q-UI-2610](#q-ui-2610--the-users-are-in-the-order-of-the-names-the-list-shows)).
 - **What is never offered.** A disabled principal, the local administrator (an emergency sign-in, not a person to grant to), and an
   auto-join group, which a project neither takes as a member nor names in a policy (R-AUTHZ-026, Q-AUTHZ-200).
 - **Service accounts** are the project's own, which its Owner lists anyway (`GET /api/v1/projects/{projectKey}/service-accounts`),
@@ -3626,7 +3626,7 @@ matches in either case; its **terms** are its parts between white space.
 | project | every term is part of the key or of the display name | 0 the key equals `q`; 1 the key starts with `q`; 2 the display name or one of its words starts with `q`; 3 any other | key |
 | package | the folded name starts with `q`; every **word** of `q` begins a word of the name (a word is a run of letters, marks and digits of the folded text, `textfold.Words`); the name or display name holds `q` (3 characters or more); or it holds, as a whole word, one of the 8 words of all names most like `q` (`q` one word of 4 characters or more, pg_trgm's similarity of at least 0.4) ([Q-API-274](#q-api-274--names-are-matched-on-trigrams-pg_trgm-beside-the-name-prefix-and-the-word-prefixes), [Q-API-500](#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar)); or a version's wiki text matches `q`, as its format decides, for a caller who may read that wiki ([Q-API-569](#q-api-569--a-suggestion-found-by-a-versions-wiki-text-ranks-below-every-match-of-a-name)) | 0 the name equals `q`; 1 the name starts with `q`; 2 by words; 3 holds `q`; 4 a word like `q`, the most similar first; 5 by wiki text | the name, byte order; then the format |
 | file | the ladder of R-API-028: equal, prefix, a word that starts with `q`, a part (3 characters or more), a word like `q` (one word of 4 or more); a checksum-shaped `q` the files with that content | the rung | the folded name, byte order (a similar one by its similarity first) |
-| user | every term is part of the username or of the display name | 0 the username equals `q`; 1 the username starts with `q`; 2 the display name or one of its words starts with `q`; 3 any other | username |
+| user | every term is part of the username or of the display name | 0 the username equals `q`; 1 the username starts with `q`; 2 the display name or one of its words starts with `q`; 3 any other | the name shown: the display name, else the username, then the username ([Q-UI-2610](#q-ui-2610--the-users-are-in-the-order-of-the-names-the-list-shows)) |
 | group | every term is part of the name | 0 equal; 1 starts with `q`; 3 any other | name |
 | service account | every term is part of the stored name; active accounts only (R-API-078) | 0 equal; 1 starts with `q`; 3 any other | name |
 
@@ -6466,9 +6466,10 @@ Acceptance criteria:
 Priority: **MVP** · Covers: UI-035, UI-036
 
 - List: username, display name, email, origin (identity provider, administrator-created, SCIM,
-  local administrator), status, the badge External (R-UI-056), last sign-in (relative, R-UI-103); the search by name or email in the
-  list's head, the filters status, origin, group, administrator and external in its drawer (R-UI-100, R-UI-101); the user name
-  column sorts (`sort=username`, `-username`). `/admin/users?origin=<origin>` opens the list filtered by that origin, its chip shown
+  local administrator), status, the badge External (R-UI-056), last sign-in (relative, R-UI-103); the search in the list's head finds a username, a display
+  name or an email; the filters status, origin, group, administrator and external in its drawer (R-UI-100, R-UI-101). The column **User**
+  shows the display name with the username under it and sorts by the name it shows (`sort=name`, `-name`,
+  [Q-UI-2610](#q-ui-2610--the-users-are-in-the-order-of-the-names-the-list-shows)). `/admin/users?origin=<origin>` opens the list filtered by that origin, its chip shown
   ([Q-UI-1803](#q-ui-1803--the-lists-of-users-and-groups-open-filtered-by-the-origin-the-address-names)).
 - An address with `emailVerified: false` carries the warning badge **Not verified** in the list and on the user page, its
   tooltip saying that the identity provider did not confirm the user owns it (R-AUTH-007). The search still finds it: providers that
@@ -6509,7 +6510,7 @@ Priority: **MVP** · Covers: UI-037
 - List: name, description, origin, member count; the search by name in the list's head, the origin in its drawer (R-UI-100,
   R-UI-101); the name column sorts (`sort=name`, `-name`). `/admin/groups?origin=<origin>` opens the list filtered by that origin
   ([Q-UI-1803](#q-ui-1803--the-lists-of-users-and-groups-open-filtered-by-the-origin-the-address-names)).
-- Editor: name (rename allowed where the owner allows it), description, auto-join, members with
+- Editor: name (rename allowed where the owner allows it), description, auto-join, members in the order of the names they show with
   their sources (manual, identity provider, SCIM) where only manual ones are editable, role bindings
   of the group (read-only with link to `/admin/roles`), the policies naming the group (read-only
   links), "Explain" (P1).
@@ -47815,3 +47816,48 @@ size; a render shows the other two.
 | (b) A line in each form | No other screen can move | It is what brought the faults |
 
 **Choice:** (a). **Applied in the spec:** none; [ui-style-guide.md](../developer/ui-style-guide.md) has the rules.
+
+### Q-UI-2610 · The users are in the order of the names the list shows
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-9) — selected from the options below; it stands until the
+owner objects. Built: `IdentityListUsers`, `IdentityListUsersDesc` and `IdentityGroupMemberPage` of
+[identity.sql](../../internal/meta/postgres/queries/identity.sql), the columns `display_fold` and `list_key` of `app_user`
+([00349](../../internal/meta/postgres/migrations/00349_user_list_order.sql)). Tests:
+`TestR_UI_024_UsersAreInTheOrderOfTheNamesTheyShow`, `TestAPIOperations` (integration `identity`).
+
+Context: the administrators' list shows a user's display name and sorted by the username, as the lists of
+[Q-UI-2604](#q-ui-2604--a-list-of-every-projects-policies-or-accounts-is-in-the-order-of-the-names-it-shows) and
+[Q-UI-2608](#q-ui-2608--the-usage-lists-sort-by-the-name-they-show) did before. The two names stand in two tables.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) By the name shown, without regard to case, then by the username; its place is a column with an index, kept by triggers (chosen)** | The arrow is true; a page reads the index in both directions; no writer can forget the column | Two triggers, and a column to keep |
+| (b) The same order, sorted at each read | No schema change | 23 ms a page of 20,000 users instead of under 1 (below), growing with them |
+| (c) Two sorts, name and username | Both orders | A second arrow for what the search answers better: a username is looked for, not browsed to |
+
+**Choice:** (a). `list_key` is the first 256 characters of the shown name, U+0001 and the username, so equal or missing display names keep
+one order and no two users share a place. The case is folded in Go (Q-HA-511); `quader migrate` fills the fold of rows stored before. A
+username is found by the search above the list, which matches it, the display name and the email, and by its address
+`/admin/users/<username>`; it stands under every name. The local administrator stands under its stored English name in every language.
+
+Measured at 20,000 users, a page of 50 [V]: a plan made for the values and a generic one take the same index, 206 pages read:
+
+| Page | Plan | Time |
+|---|---|---|
+| First, A to Z | `Index Scan using app_user_list` | 0.4 to 0.7 ms |
+| From the middle, A to Z | the same | 0.4 to 0.8 ms |
+| First, Z to A | `Index Scan Backward using app_user_list` | 0.3 to 0.4 ms |
+| From the middle, Z to A | the same | 0.3 to 0.4 ms |
+| First, without the index | two sequential scans and a sort | 23 ms, generic 142 ms |
+| The search for one username | the users read whole, as before | 42 ms, generic 70 ms |
+
+| Where people are listed or picked | Order before | Now |
+|---|---|---|
+| Users, the members of a group | Username | Name shown |
+| The suggestions of users (the principal field of policies, groups, role bindings and filters) | Rank, then username | Rank, then name shown |
+| The lookup in a project (new members, entries of its policies) | Rank, then username | Rank, then name shown |
+| The members of a project | Name shown, sorted in the browser | Unchanged; the API's answer, read whole, stays by username |
+| Who has access to a repository | Kind, then username | Unchanged: no arrow and no page to page through |
+
+**Applied in the spec:** R-UI-024, R-UI-025, R-API-062, R-API-077, [identity-and-authentication.md](identity-and-authentication.md)
+R-AUTH-016 and R-AUTH-018, [ha-and-helm.md](ha-and-helm.md) Q-HA-511.

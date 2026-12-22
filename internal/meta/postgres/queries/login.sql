@@ -361,14 +361,14 @@ ON CONFLICT (kind, name) DO NOTHING
 RETURNING id::text AS id;
 
 -- name: InsertBreakGlassUser :exec
-INSERT INTO app_user (principal_id, origin, is_break_glass, display_name)
-VALUES (sqlc.arg(principal_id)::text::uuid, 'system', true, sqlc.arg(display_name)::text)
+INSERT INTO app_user (principal_id, origin, is_break_glass, display_name, display_fold)
+VALUES (sqlc.arg(principal_id)::text::uuid, 'system', true, sqlc.arg(display_name)::text, sqlc.arg(display_fold)::text)
 ON CONFLICT DO NOTHING;
 
 -- name: SetBreakGlassDisplayName :exec
 -- The product's name for its own system account (R-AUTH-014), written at every start, so a renamed product name reaches a row
 -- written before; no change when it is the name already.
-UPDATE app_user SET display_name = sqlc.arg(display_name)::text
+UPDATE app_user SET display_name = sqlc.arg(display_name)::text, display_fold = sqlc.arg(display_fold)::text
  WHERE principal_id = sqlc.arg(principal_id)::text::uuid AND is_break_glass
    AND display_name IS DISTINCT FROM sqlc.arg(display_name)::text;
 

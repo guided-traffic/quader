@@ -596,6 +596,38 @@ func (q *Queries) IdentityDeleteTechnicalToken(ctx context.Context, id string) (
 	return result.RowsAffected(), nil
 }
 
+const identityDisplayFoldsPending = `-- name: IdentityDisplayFoldsPending :many
+SELECT principal_id::text AS id, display_name::text AS display_name FROM app_user
+ WHERE display_name <> '' AND display_fold IS NULL ORDER BY principal_id LIMIT $1::int
+`
+
+type IdentityDisplayFoldsPendingRow struct {
+	ID          string
+	DisplayName string
+}
+
+// The users whose display name is not folded yet (rows of before 00349, or a fixture inserted by SQL), at most max_rows: the fill of
+// `quader migrate` (TextFolds, Q-HA-511) folds them in Go and writes them with IdentitySetDisplayFolds.
+func (q *Queries) IdentityDisplayFoldsPending(ctx context.Context, maxRows int32) ([]IdentityDisplayFoldsPendingRow, error) {
+	rows, err := q.db.Query(ctx, identityDisplayFoldsPending, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IdentityDisplayFoldsPendingRow{}
+	for rows.Next() {
+		var i IdentityDisplayFoldsPendingRow
+		if err := rows.Scan(&i.ID, &i.DisplayName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const identityDormantUsers = `-- name: IdentityDormantUsers :many
 
 SELECT p.id::text AS id, p.name
@@ -1003,22 +1035,22 @@ const identityGroupMemberPage = `-- name: IdentityGroupMemberPage :many
 
 SELECT mp.kind AS member_kind, mp.name AS member_name, array_agg(m.source ORDER BY m.source)::text[] AS sources,
        mp.id::text AS member_id, coalesce(u.display_name, '')::text AS display_name,
-       coalesce(encode(a.blob_sha256, 'hex'), '')::text AS avatar_sha256
+       coalesce(encode(a.blob_sha256, 'hex'), '')::text AS avatar_sha256, coalesce(u.list_key, mp.name)::text AS list_key
   FROM group_membership m JOIN principal mp ON mp.id = m.member_id
   LEFT JOIN app_user u ON u.principal_id = mp.id
   LEFT JOIN user_avatars a ON a.user_id = mp.id
  WHERE m.group_id = $1::text::uuid
- GROUP BY mp.kind, mp.name, mp.id, u.display_name, a.blob_sha256
-HAVING (mp.kind, mp.name) > ($2::text, $3::text)
+ GROUP BY mp.kind, mp.name, mp.id, u.display_name, u.list_key, a.blob_sha256
+HAVING (mp.kind, coalesce(u.list_key, mp.name)) > ($2::text, $3::text)
    AND ($4::text = '' OR $4::text = ANY(array_agg(m.source)))
- ORDER BY mp.kind, mp.name
+ ORDER BY mp.kind, coalesce(u.list_key, mp.name)
  LIMIT $5::int
 `
 
 type IdentityGroupMemberPageParams struct {
 	GroupID   string
 	AfterKind string
-	AfterName string
+	AfterKey  string
 	Source    string
 	MaxRows   int32
 }
@@ -1030,18 +1062,19 @@ type IdentityGroupMemberPageRow struct {
 	MemberID     string
 	DisplayName  string
 	AvatarSha256 string
+	ListKey      string
 }
 
 // Group members, one row per member (R-AUTH-018) --------------------------------
-// The members of a group ordered by kind and name, each with all its sources; the
-// optional source keeps the members that hold it. after_kind and after_name are the
-// last member of the previous page (” on the first). A user comes with what its row shows (R-UI-151): the ID (the seed of the
+// The members of a group ordered by kind and by the name a row shows (a user's app_user.list_key, a service account's name,
+// Q-UI-2610), each with all its sources; the optional source keeps the members that hold it. after_kind and after_key are the kind
+// and the list_key of the last member of the previous page (” on the first). A user comes with what its row shows (R-UI-151): the ID (the seed of the
 // generated avatar), the display name and the avatar's digest.
 func (q *Queries) IdentityGroupMemberPage(ctx context.Context, arg IdentityGroupMemberPageParams) ([]IdentityGroupMemberPageRow, error) {
 	rows, err := q.db.Query(ctx, identityGroupMemberPage,
 		arg.GroupID,
 		arg.AfterKind,
-		arg.AfterName,
+		arg.AfterKey,
 		arg.Source,
 		arg.MaxRows,
 	)
@@ -1059,6 +1092,7 @@ func (q *Queries) IdentityGroupMemberPage(ctx context.Context, arg IdentityGroup
 			&i.MemberID,
 			&i.DisplayName,
 			&i.AvatarSha256,
+			&i.ListKey,
 		); err != nil {
 			return nil, err
 		}
@@ -1489,11 +1523,11 @@ func (q *Queries) IdentityInsertToken(ctx context.Context, arg IdentityInsertTok
 
 const identityInsertUser = `-- name: IdentityInsertUser :exec
 
-INSERT INTO app_user (principal_id, email, email_verified, display_name, origin, last_login_at, last_interactive_auth_at, external)
+INSERT INTO app_user (principal_id, email, email_verified, display_name, display_fold, origin, last_login_at, last_interactive_auth_at, external)
 VALUES ($1::text::uuid, NULLIF($2::text, ''), $3::boolean,
-        NULLIF($4::text, ''), $5::text,
-        CASE WHEN $6::boolean THEN now() END, CASE WHEN $6::boolean THEN now() END,
-        $7::boolean)
+        NULLIF($4::text, ''), NULLIF($5::text, ''), $6::text,
+        CASE WHEN $7::boolean THEN now() END, CASE WHEN $7::boolean THEN now() END,
+        $8::boolean)
 `
 
 type IdentityInsertUserParams struct {
@@ -1501,19 +1535,22 @@ type IdentityInsertUserParams struct {
 	Email         string
 	EmailVerified bool
 	DisplayName   string
+	DisplayFold   string
 	Origin        string
 	LoggedIn      bool
 	External      bool
 }
 
 // Users ----------------------------------------------------------------------
-// external is the user's own flag (R-AUTH-044): true only when an administrator names it in POST /users, false otherwise.
+// external is the user's own flag (R-AUTH-044): true only when an administrator names it in POST /users, false otherwise. display_fold,
+// here and wherever a display name is written, is textfold.Fold of the display name (Q-HA-511), of which the user's place in the list is made.
 func (q *Queries) IdentityInsertUser(ctx context.Context, arg IdentityInsertUserParams) error {
 	_, err := q.db.Exec(ctx, identityInsertUser,
 		arg.ID,
 		arg.Email,
 		arg.EmailVerified,
 		arg.DisplayName,
+		arg.DisplayFold,
 		arg.Origin,
 		arg.LoggedIn,
 		arg.External,
@@ -2158,15 +2195,15 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
        u.last_login_at, coalesce(u.scim_external_id, '')::text AS scim_external_id, u.external,
        array(SELECT g.name FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id JOIN principal g ON g.id = m.group_id
               WHERE m.member_id = p.id AND ug.members_external AND NOT u.is_break_glass GROUP BY g.name ORDER BY g.name)::text[] AS external_groups,
-       'null'::text AS group_claim_missing
-  FROM principal p JOIN app_user u ON u.principal_id = p.id
+       u.list_key::text AS list_key
+  FROM app_user u JOIN principal p ON p.id = u.principal_id
  WHERE p.kind = 'user'
-   AND p.name > $1::text
+   AND u.list_key > $1::text
    AND ($2::text = '' OR ($2::text = 'true') = (
           u.external OR (NOT u.is_break_glass AND EXISTS (
             SELECT 1 FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id
              WHERE m.member_id = p.id AND ug.members_external))))
-   AND ($3::text = '' OR p.name ~ $3::text OR u.email ~ $3::text)
+   AND ($3::text = '' OR p.name ~ $3::text OR u.display_name ~ $3::text OR u.email ~ $3::text)
    AND ($4::text = ''
         OR ($4::text = 'locked' AND u.is_break_glass
             AND EXISTS (SELECT 1 FROM auth_lockout l WHERE l.account_key = 'break-glass' AND l.locked_until > now()))
@@ -2181,7 +2218,7 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
              WHERE b.role = 'admin'
                AND (b.principal_id = p.id
                     OR b.principal_id IN (SELECT m.group_id FROM group_membership m WHERE m.member_id = p.id)))))
- ORDER BY p.name
+ ORDER BY u.list_key
  LIMIT $8::int
 `
 
@@ -2197,30 +2234,31 @@ type IdentityListUsersParams struct {
 }
 
 type IdentityListUsersRow struct {
-	ID                string
-	Name              string
-	Status            string
-	CreatedAt         pgtype.Timestamptz
-	Revision          int64
-	Email             string
-	EmailVerified     bool
-	DisplayName       string
-	Origin            string
-	IsBreakGlass      bool
-	DisabledReason    string
-	LastLoginAt       pgtype.Timestamptz
-	ScimExternalID    string
-	External          bool
-	ExternalGroups    []string
-	GroupClaimMissing string
+	ID             string
+	Name           string
+	Status         string
+	CreatedAt      pgtype.Timestamptz
+	Revision       int64
+	Email          string
+	EmailVerified  bool
+	DisplayName    string
+	Origin         string
+	IsBreakGlass   bool
+	DisabledReason string
+	LastLoginAt    pgtype.Timestamptz
+	ScimExternalID string
+	External       bool
+	ExternalGroups []string
+	ListKey        string
 }
 
-// Keyset order by name. status is active, disabled, locked (the break-glass account
+// Keyset order by the name the list shows, then the username (app_user.list_key, index app_user_list, Q-UI-2610): after is the list_key
+// of the last user of the previous page, ” on the first. status is active, disabled, locked (the break-glass account
 // while its lockout is in force, R-AUTH-038) or ”; origin and group are ” for any;
 // external_filter is 'true', 'false' or ” and compares the user's status (its own flag or a group that marks its members
 // external, R-AUTH-044); admin is 'true', 'false' or ” (the user holds the role admin directly or through
 // a group, or is the break-glass account). query, here and in the other lists of principals, is textfold.Pattern of the text
-// (Q-HA-511): a fragment of the name, or here of the e-mail address, in any case, each code point a bracket of escapes.
+// (Q-HA-511): a fragment of the name, or here of the display name or the e-mail address, in any case, each code point a bracket of escapes.
 func (q *Queries) IdentityListUsers(ctx context.Context, arg IdentityListUsersParams) ([]IdentityListUsersRow, error) {
 	rows, err := q.db.Query(ctx, identityListUsers,
 		arg.After,
@@ -2255,7 +2293,7 @@ func (q *Queries) IdentityListUsers(ctx context.Context, arg IdentityListUsersPa
 			&i.ScimExternalID,
 			&i.External,
 			&i.ExternalGroups,
-			&i.GroupClaimMissing,
+			&i.ListKey,
 		); err != nil {
 			return nil, err
 		}
@@ -2274,15 +2312,15 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
        u.last_login_at, coalesce(u.scim_external_id, '')::text AS scim_external_id, u.external,
        array(SELECT g.name FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id JOIN principal g ON g.id = m.group_id
               WHERE m.member_id = p.id AND ug.members_external AND NOT u.is_break_glass GROUP BY g.name ORDER BY g.name)::text[] AS external_groups,
-       'null'::text AS group_claim_missing
-  FROM principal p JOIN app_user u ON u.principal_id = p.id
+       u.list_key::text AS list_key
+  FROM app_user u JOIN principal p ON p.id = u.principal_id
  WHERE p.kind = 'user'
-   AND p.name < COALESCE(NULLIF($1::text, ''), '~')
+   AND u.list_key < COALESCE(NULLIF($1::text, ''), repeat(chr(1114111), 257))
    AND ($2::text = '' OR ($2::text = 'true') = (
           u.external OR (NOT u.is_break_glass AND EXISTS (
             SELECT 1 FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id
              WHERE m.member_id = p.id AND ug.members_external))))
-   AND ($3::text = '' OR p.name ~ $3::text OR u.email ~ $3::text)
+   AND ($3::text = '' OR p.name ~ $3::text OR u.display_name ~ $3::text OR u.email ~ $3::text)
    AND ($4::text = ''
         OR ($4::text = 'locked' AND u.is_break_glass
             AND EXISTS (SELECT 1 FROM auth_lockout l WHERE l.account_key = 'break-glass' AND l.locked_until > now()))
@@ -2297,7 +2335,7 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
              WHERE b.role = 'admin'
                AND (b.principal_id = p.id
                     OR b.principal_id IN (SELECT m.group_id FROM group_membership m WHERE m.member_id = p.id)))))
- ORDER BY p.name DESC
+ ORDER BY u.list_key DESC
  LIMIT $8::int
 `
 
@@ -2313,25 +2351,25 @@ type IdentityListUsersDescParams struct {
 }
 
 type IdentityListUsersDescRow struct {
-	ID                string
-	Name              string
-	Status            string
-	CreatedAt         pgtype.Timestamptz
-	Revision          int64
-	Email             string
-	EmailVerified     bool
-	DisplayName       string
-	Origin            string
-	IsBreakGlass      bool
-	DisabledReason    string
-	LastLoginAt       pgtype.Timestamptz
-	ScimExternalID    string
-	External          bool
-	ExternalGroups    []string
-	GroupClaimMissing string
+	ID             string
+	Name           string
+	Status         string
+	CreatedAt      pgtype.Timestamptz
+	Revision       int64
+	Email          string
+	EmailVerified  bool
+	DisplayName    string
+	Origin         string
+	IsBreakGlass   bool
+	DisabledReason string
+	LastLoginAt    pgtype.Timestamptz
+	ScimExternalID string
+	External       bool
+	ExternalGroups []string
+	ListKey        string
 }
 
-// The same list backwards; '~' sorts after every username.
+// The same list backwards; 257 times the last code point sorts after every list_key, whose first part has at most 256 characters.
 func (q *Queries) IdentityListUsersDesc(ctx context.Context, arg IdentityListUsersDescParams) ([]IdentityListUsersDescRow, error) {
 	rows, err := q.db.Query(ctx, identityListUsersDesc,
 		arg.After,
@@ -2366,7 +2404,7 @@ func (q *Queries) IdentityListUsersDesc(ctx context.Context, arg IdentityListUse
 			&i.ScimExternalID,
 			&i.External,
 			&i.ExternalGroups,
-			&i.GroupClaimMissing,
+			&i.ListKey,
 		); err != nil {
 			return nil, err
 		}
@@ -3071,15 +3109,16 @@ func (q *Queries) IdentityProjectShare(ctx context.Context, key string) ([]Ident
 
 const identityRecordLogin = `-- name: IdentityRecordLogin :exec
 UPDATE app_user SET email = NULLIF($1::text, ''), email_verified = $2::boolean,
-                    display_name = NULLIF($3::text, ''),
+                    display_name = NULLIF($3::text, ''), display_fold = NULLIF($4::text, ''),
                     last_login_at = now(), last_interactive_auth_at = now()
- WHERE principal_id = $4::text::uuid
+ WHERE principal_id = $5::text::uuid
 `
 
 type IdentityRecordLoginParams struct {
 	Email         string
 	EmailVerified bool
 	DisplayName   string
+	DisplayFold   string
 	ID            string
 }
 
@@ -3088,6 +3127,7 @@ func (q *Queries) IdentityRecordLogin(ctx context.Context, arg IdentityRecordLog
 		arg.Email,
 		arg.EmailVerified,
 		arg.DisplayName,
+		arg.DisplayFold,
 		arg.ID,
 	)
 	return err
@@ -3423,6 +3463,23 @@ func (q *Queries) IdentityRevokeCascade(ctx context.Context, arg IdentityRevokeC
 		return nil, err
 	}
 	return items, nil
+}
+
+const identitySetDisplayFolds = `-- name: IdentitySetDisplayFolds :exec
+UPDATE app_user u SET display_fold = f.display_fold
+  FROM (SELECT unnest($1::text[])::uuid AS id, unnest($2::text[]) AS display_fold) f
+ WHERE u.principal_id = f.id
+`
+
+type IdentitySetDisplayFoldsParams struct {
+	Ids          []string
+	DisplayFolds []string
+}
+
+// The folded display names of the users by id, the arrays side by side.
+func (q *Queries) IdentitySetDisplayFolds(ctx context.Context, arg IdentitySetDisplayFoldsParams) error {
+	_, err := q.db.Exec(ctx, identitySetDisplayFolds, arg.Ids, arg.DisplayFolds)
+	return err
 }
 
 const identitySetLastClaims = `-- name: IdentitySetLastClaims :exec
@@ -4305,8 +4362,9 @@ const identityUpdateUserFields = `-- name: IdentityUpdateUserFields :exec
 UPDATE app_user SET email = CASE WHEN $1::boolean THEN NULLIF($2::text, '') ELSE email END,
                     email_verified = email_verified AND (NOT $1::boolean
                                                          OR email IS NOT DISTINCT FROM NULLIF($2::text, '')),
-                    display_name = CASE WHEN $3::boolean THEN NULLIF($4::text, '') ELSE display_name END
- WHERE principal_id = $5::text::uuid
+                    display_name = CASE WHEN $3::boolean THEN NULLIF($4::text, '') ELSE display_name END,
+                    display_fold = CASE WHEN $3::boolean THEN NULLIF($5::text, '') ELSE display_fold END
+ WHERE principal_id = $6::text::uuid
 `
 
 type IdentityUpdateUserFieldsParams struct {
@@ -4314,6 +4372,7 @@ type IdentityUpdateUserFieldsParams struct {
 	Email          string
 	SetDisplayName bool
 	DisplayName    string
+	DisplayFold    string
 	ID             string
 }
 
@@ -4325,6 +4384,7 @@ func (q *Queries) IdentityUpdateUserFields(ctx context.Context, arg IdentityUpda
 		arg.Email,
 		arg.SetDisplayName,
 		arg.DisplayName,
+		arg.DisplayFold,
 		arg.ID,
 	)
 	return err

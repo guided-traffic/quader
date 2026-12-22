@@ -147,10 +147,10 @@ func lookupKinds(ctx context.Context, qs *q.Queries, query Lookup, text string, 
 }
 
 // rankFound orders the matches of every kind together, best first (rank, then users before groups before service accounts,
-// then by name), and cuts them at the limit.
+// then in the order of their statement: a user by the name a match shows, Q-UI-2610), and cuts them at the limit.
 func rankFound(found []Found, limit int) []Found {
 	slices.SortStableFunc(found, func(a, b Found) int {
-		return cmp.Or(cmp.Compare(a.rank, b.rank), cmp.Compare(kindOrder(a.Kind), kindOrder(b.Kind)), strings.Compare(a.Name, b.Name))
+		return cmp.Or(cmp.Compare(a.rank, b.rank), cmp.Compare(kindOrder(a.Kind), kindOrder(b.Kind)))
 	})
 	return found[:min(limit, len(found))]
 }

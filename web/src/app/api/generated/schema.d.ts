@@ -1446,10 +1446,11 @@ export interface paths {
         };
         /**
          * List users
-         * @description Users ordered by username (R-AUTH-016). `status=locked` lists the local administrator while its lockout is
+         * @description Users in the order of the name a list shows, the display name or else the username, without regard to case, then the
+         *     username (R-AUTH-016). `status=locked` lists the local administrator while its lockout is
          *     in force (R-AUTH-038); `admin=true` keeps the users that hold the role `admin` directly or through a group;
          *     `external=true` keeps the external users, by their own flag or a group that marks its members external (R-AUTH-044).
-         *     Cursor pagination (R-API-010) over `username`.
+         *     Cursor pagination (R-API-010).
          */
         get: operations["listUsers"];
         put?: never;
@@ -1767,8 +1768,8 @@ export interface paths {
         };
         /**
          * List the members of a group
-         * @description Users and service accounts, ordered by kind and name, each with all its sources (`manual`, `auto`,
-         *     `oidc:<provider>`, `scim`). `source` keeps the members that hold that source (R-AUTH-018). Cursor pagination
+         * @description Users and service accounts, ordered by kind and by the name a list shows (a user's display name where it has
+         *     one), each with all its sources (`manual`, `auto`, `oidc:<provider>`, `scim`). `source` keeps the members that hold that source (R-AUTH-018). Cursor pagination
          *     (R-API-010).
          */
         get: operations["listGroupMembers"];
@@ -34151,7 +34152,7 @@ export interface operations {
     listUsers: {
         parameters: {
             query?: {
-                /** @description Case-insensitive substring of the name or the email. */
+                /** @description Case-insensitive substring of the username, the display name or the email. */
                 q?: string;
                 status?: "active" | "disabled" | "locked";
                 origin?: "jit" | "admin" | "scim" | "system";
@@ -34160,8 +34161,8 @@ export interface operations {
                 admin?: boolean;
                 /** @description `true` keeps the external users (own flag or a marked group), `false` the internal ones (R-AUTH-044). */
                 external?: boolean;
-                /** @description `username` is the default; a leading `-` reverses the order. */
-                sort?: "username" | "-username";
+                /** @description `name` is the default, the name a list shows, the display name where there is one; a leading `-` reverses the order. */
+                sort?: "name" | "-name";
                 /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
                 limit?: components["parameters"]["Limit"];
                 /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */

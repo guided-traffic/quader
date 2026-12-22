@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The writes of SCIM 2.0 provisioning (R-AUTH-039). The identity provider owns the users and groups of origin scim: it creates,
@@ -350,7 +351,7 @@ func (m *Manager) scimProfile(ctx context.Context, tx meta.Tx, qs *q.Queries, c 
 		fields = append(fields, "email")
 	}
 	if in.DisplayName != cur.DisplayName {
-		arg.SetDisplayName, arg.DisplayName = true, in.DisplayName
+		arg.SetDisplayName, arg.DisplayName, arg.DisplayFold = true, in.DisplayName, textfold.Fold(in.DisplayName)
 		fields = append(fields, "displayName")
 	}
 	if len(fields) == 0 {

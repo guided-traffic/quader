@@ -211,7 +211,7 @@ is in a group with **Members are external**. Tick it on the provider's partners 
 
 | Screen | What you do |
 |---|---|
-| **Users** | An address the provider did not verify shows **Not verified**. **New user** pre-provisions an account with a pending link; a user's page corrects name and e-mail, has **Add to group** and **End all sessions**, and under **Advanced** disables (**Also revoke all tokens of this user**), unlocks or deletes |
+| **Users** | Sorted by shown name; search also finds username and email. An unverified address shows **Not verified**. **New user** pre-provisions an account with a pending link; a user's page corrects name and e-mail, has **Add to group** and **End all sessions**, and under **Advanced** disables (**Also revoke all tokens of this user**), unlocks or deletes |
 | **Groups** | **New group**; **Add a member** from a search. A group with **Every user joins this group automatically** holds no role and joins no project |
 | **Service accounts** | Accounts of no project, `sa:<name>`, with their technical tokens ([Tokens](tokens.md#tokens-of-users-and-service-accounts)); project accounts are their Owners' ([Projects](projects.md#policies-and-service-accounts-of-a-project)) |
 
@@ -220,13 +220,13 @@ restore marks **detached** is no longer filled by the provider until **Attach to
 
 For recovery, `quader admin` works on the database: `break-glass unlock`, `sessions end`, `service-account create`, `user disable`.
 
-Every sign-in is recorded as `auth.login.succeeded` or `auth.login.failed`, whose reason the page **Sign-in failed** shows too:
+Every sign-in is recorded as `auth.login.succeeded` or `auth.login.failed`, whose reason the page **Sign-in failed** shows:
 
 | Reason | Cause |
 |---|---|
-| `flow_expired`, `browser_mismatch`, `provider_mismatch`, `issuer_mismatch` | The sign-in took over 10 minutes, or its callback belongs to another browser's sign-in |
+| `flow_expired`, `browser_mismatch`, `provider_mismatch`, `issuer_mismatch` | The sign-in took over 10 minutes, or its callback is another browser's |
 | `id_token_invalid`, `id_token_expired`, `nonce_mismatch`, `userinfo_mismatch` | Compare `allowed_signing_algs`, `clock_skew` and the clocks |
 | `username_invalid`, `username_taken`, `not_provisioned` | A missing or reserved username, another user's name, or `jit` off without a pre-provisioned user |
 | `pending_link_unverified` | See [Users from claims](#users-from-claims) |
 | `email_unverified`, `not_in_allowed_group`, `groups_claim_missing` | `require_verified_email`, `login_requires_groups`, `on_missing_claim: deny` |
-| `idp_error`, `token_exchange_failed`, `userinfo_failed`, `provider_unavailable` | The provider answered with an error, or not at all |
+| `idp_error`, `token_exchange_failed`, `userinfo_failed`, `provider_unavailable` | The provider answered an error or nothing |

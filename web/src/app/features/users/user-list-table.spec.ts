@@ -3,6 +3,7 @@ import { buttonByText, choosePrincipal, openFilters, renderScreen, settle, text,
 import { IdentityApi } from '../../api/identity-api';
 import { FakeIdentityApi } from '../../api/testing/access-fakes';
 import { UserList } from './user-list';
+import { TestBed } from '@angular/core/testing';
 
 describe('Users list table and filter panel (R-UI-024, R-UI-020)', () => {
   it('R-UI-024 the user name header sorts through the API and flips the order', async () => {
@@ -15,6 +16,16 @@ describe('Users list table and filter panel (R-UI-024, R-UI-020)', () => {
     await settle(fixture);
     expect(root.querySelector('th[aria-sort]')!.getAttribute('aria-sort')).toBe('descending');
     expect(text(root.querySelector('tbody tr')!)).toContain('bob');
+  });
+
+  it('R-UI-024 the list is asked for in the order of the shown names, up and down', async () => {
+    const { fixture, root } = await renderScreen(UserList);
+    const users = vi.spyOn(TestBed.inject(IdentityApi), 'users');
+    root.querySelector<HTMLButtonElement>('th button.th-sort')!.click();
+    await settle(fixture);
+    root.querySelector<HTMLButtonElement>('th button.th-sort')!.click();
+    await settle(fixture);
+    expect(users.mock.calls.map(([f]) => f.sort)).toEqual(['-name', 'name']);
   });
 
   it('R-UI-024 only the column the API can sort is a sort control', async () => {

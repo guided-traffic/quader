@@ -62,7 +62,7 @@ func (s *Server) ListUsers(w http.ResponseWriter, r *http.Request, _ gen.ListUse
 		return
 	}
 	lq, err := ParseList(r, ListSpec{
-		Filters: []string{"q", "status", "origin", "group", "admin", "external"}, Sorts: []string{"username"}, DefaultSort: "username",
+		Filters: []string{"q", "status", "origin", "group", "admin", "external"}, Sorts: []string{"name"}, DefaultSort: "name",
 	}, s.o.API.Config)
 	if err == nil {
 		err = firstErr(oneOf("status", lq.First("status"), "active", "disabled", "locked"),
@@ -84,7 +84,7 @@ func (s *Server) ListUsers(w http.ResponseWriter, r *http.Request, _ gen.ListUse
 		failIdentity(w, r, err)
 		return
 	}
-	page := NewPage(lq, rows, func(u principal.User) []string { return []string{u.Name} })
+	page := NewPage(lq, rows, func(u principal.User) []string { return []string{u.ListKey} })
 	WritePage(w, r, MapPage(page, toUser))
 }
 

@@ -443,7 +443,7 @@ long reader).
 | Table | Purpose | Key columns other areas reference | Class |
 |---|---|---|---|
 | `principal` | Every principal kind in one table (R-AUTH-016): `user`, `group`, `service_account`, `anonymous`, `ci_mapping`, `bastion` | `id uuid`, `kind`, `name` (`UNIQUE (kind, name)`), `status`; the built-in row of `anonymous` is seeded, the row and the kind `authenticated` went with 00075 (a trigger refuses any grant, role, membership or owner record that names `anonymous`, `AI009`). Every other table that names a principal references `principal (id)` | data (`CycleBreak created_by`) |
-| `app_user` | The user record | `principal_id` (PK, kind `user`), `origin`, `is_break_glass` (at most one true), `external` (the user's own flag, R-AUTH-044, 00074), `scim_external_id`, `last_interactive_auth_at`, `disabled_reason` | data |
+| `app_user` | The user record | `principal_id` (PK, kind `user`), `origin`, `is_break_glass` (at most one true), `external` (the user's own flag, R-AUTH-044, 00074), `display_fold` and `list_key` (00349), `scim_external_id`, `last_interactive_auth_at`, `disabled_reason` | data |
 | `user_group` | The group record | `principal_id` (PK, kind `group`), `auto_join`, `sync_detached` (set by the replay of a rename, cleared by `PATCH` with `false`; migration 00052), `members_external` (marks every member external, R-AUTH-044, 00166), `origin` | data |
 | `group_membership` | Memberships with a source | `(group_id, member_id, source)`; member is a user or a service account; source `manual`, `auto`, `scim` or `oidc:<providerId>` | data |
 | `service_account` | The service account record | `principal_id` (PK, kind `service_account`) | data |
@@ -2105,3 +2105,15 @@ one symbol package in the trash can and one pushed after it stand side by side
 
 It also replaces the index `items_trash`: `(repo_id, path)` of the trashed items, where it began with the time
 ([Q-STOR-860](../spec/storage.md#q-stor-860--the-index-of-the-trash-can-begins-with-the-repository-and-the-path)).
+
+## The place of a user in the lists (00349)
+
+[00349_user_list_order](../../internal/meta/postgres/migrations/00349_user_list_order.sql) orders the users by the name a list shows
+([Q-UI-2610](../spec/api-and-ui.md#q-ui-2610--the-users-are-in-the-order-of-the-names-the-list-shows)):
+
+| Column of `app_user` | Meaning | Written by |
+|---|---|---|
+| `display_fold` | The display name folded (`textfold.Fold`, Q-HA-511) | Every writer of `display_name`; `quader migrate` for a row without it (entry "display names of users" of [text_folds.go](../../internal/app/text_folds.go)) |
+| `list_key` | `user_list_key`: the first 256 characters of the shown name, U+0001, the username; unique (`app_user_list`) | The triggers `app_user_list_key` and `principal_user_list_key`, never a statement |
+
+A test fixture that inserts a user by SQL writes both `display_name` and `display_fold`.

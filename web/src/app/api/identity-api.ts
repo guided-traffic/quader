@@ -37,7 +37,7 @@ export interface UserFilters {
   readonly admin?: boolean;
   /** `true` keeps the external users (own flag or a group that marks its members external), `false` the internal ones (R-AUTH-044). */
   readonly external?: boolean;
-  /** `username` (default) or `-username` (R-API-010, R-UI-024). */
+  /** The name the list shows, `name` (default) or `-name` (R-UI-024, Q-UI-2610). */
   readonly sort?: SortOf<'/api/v1/users'>;
 }
 

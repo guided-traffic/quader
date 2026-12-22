@@ -88,7 +88,7 @@ SELECT p.key, p.display_name, p.visibility
 
 -- name: SearchUsers :many
 -- The users of which every term is part of the username or of the display name, best first by the ranks of R-API-062: 0 the username
--- equals the text, 1 it starts with it, 2 the display name or one of its words starts with it, 3 any other; then by username. A
+-- equals the text, 1 it starts with it, 2 the display name or one of its words starts with it, 3 any other; then by the name a match shows (app_user.list_key, Q-UI-2610). A
 -- username holds no capital letter (R-AUTH-007), so it is compared with the folded terms and text; the display name is matched by the
 -- patterns of textfold (terms side by side with their patterns, text_pattern the text's), so a letter outside ASCII matches in either
 -- case (Q-HA-511). At most max_rows; the caller asks for one more than it shows. The avatar's digest is what a field that names a
@@ -106,7 +106,7 @@ SELECT p.id::text AS id, p.name AS username, u.display_name, (p.status = 'disabl
                WHEN starts_with(p.name, sqlc.arg(text)::text) THEN 1
                WHEN coalesce(u.display_name, '') ~ ('(^|[\u0020\u0009\u000a\u000d])' || sqlc.arg(text_pattern)::text) THEN 2
                ELSE 3 END,
-          p.name COLLATE "C"
+          u.list_key
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: SearchGroups :many

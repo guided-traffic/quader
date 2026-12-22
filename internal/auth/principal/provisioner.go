@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // ProvisionerOptions configure [NewProvisioner].
@@ -135,7 +136,7 @@ func (p *PGProvisioner) signInOnce(ctx context.Context, c LoginClaims) (Principa
 			}
 		}
 		if err := qs.IdentityRecordLogin(ctx, q.IdentityRecordLoginParams{
-			ID: userID, Email: c.Email, EmailVerified: c.EmailVerified, DisplayName: c.DisplayName,
+			ID: userID, Email: c.Email, EmailVerified: c.EmailVerified, DisplayName: c.DisplayName, DisplayFold: textfold.Fold(c.DisplayName),
 		}); err != nil {
 			return err
 		}
@@ -211,7 +212,8 @@ func (p *PGProvisioner) resolveUser(ctx context.Context, tx meta.Tx, qs *q.Queri
 		return "", false, errRetry
 	}
 	if err := qs.IdentityInsertUser(ctx, q.IdentityInsertUserParams{
-		ID: id, Email: c.Email, EmailVerified: c.EmailVerified, DisplayName: c.DisplayName, Origin: "jit", LoggedIn: true,
+		ID: id, Email: c.Email, EmailVerified: c.EmailVerified, DisplayName: c.DisplayName, DisplayFold: textfold.Fold(c.DisplayName),
+		Origin: "jit", LoggedIn: true,
 	}); err != nil {
 		return "", false, err
 	}

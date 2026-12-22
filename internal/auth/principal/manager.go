@@ -198,6 +198,8 @@ type User struct {
 	// DeclaredRoles are the system roles authz.role_bindings of the values file binds to the user itself (R-AUTHZ-010): while one
 	// is there, the user is not deleted through the API (Q-AUTHZ-235). Filled by GetUser and GetUserByID.
 	DeclaredRoles []string
+	// ListKey is the user's place in ListUsers, the cursor's value (app_user.list_key). Filled by ListUsers.
+	ListKey string
 }
 
 // setExternal fills the user's own flag and the derived status from its row.
@@ -356,7 +358,7 @@ func (m *Manager) createUser(ctx context.Context, tx meta.Tx, c Caller, in NewUs
 		return User{}, errs.E(errs.Conflict, errs.CodeAlreadyExists, "A user with this name exists.")
 	}
 	if err := qs.IdentityInsertUser(ctx, q.IdentityInsertUserParams{
-		ID: id, Email: in.Email, EmailVerified: in.EmailVerified, DisplayName: in.DisplayName, Origin: origin,
+		ID: id, Email: in.Email, EmailVerified: in.EmailVerified, DisplayName: in.DisplayName, DisplayFold: textfold.Fold(in.DisplayName), Origin: origin,
 		External: in.External,
 	}); err != nil {
 		return User{}, err
@@ -578,16 +580,17 @@ type UserFilter struct {
 	// Admin is "true" or "false" to keep the users that hold the role admin or do
 	// not.
 	Admin string
-	// After is the name of the last user of the previous page.
+	// After is the ListKey of the last user of the previous page.
 	After string
-	// Desc lists the names backwards.
+	// Desc lists the users backwards.
 	Desc bool
 	// Limit is the number of users to return at most; the caller asks for one
 	// more than its page size to know whether another page follows.
 	Limit int
 }
 
-// ListUsers lists users ordered by name.
+// ListUsers lists users ordered by the name the list shows, the display name or else the username, without regard to case, then by
+// the username (Q-UI-2610).
 func (m *Manager) ListUsers(ctx context.Context, f UserFilter) ([]User, error) {
 	var out []User
 	err := m.db.Read(ctx, func(db q.DBTX) error {
@@ -602,6 +605,7 @@ func (m *Manager) ListUsers(ctx context.Context, f UserFilter) ([]User, error) {
 		for _, r := range rows {
 			u := userFrom(r.ID, r.Name, r.Status, r.Email, r.EmailVerified, r.DisplayName, r.Origin, r.IsBreakGlass, r.DisabledReason,
 				r.ScimExternalID, r.LastLoginAt.Time, r.CreatedAt.Time, r.Revision, "")
+			u.ListKey = r.ListKey
 			u.setExternal(r.External, r.ExternalGroups)
 			if err := fillUser(ctx, qs, &u); err != nil {
 				return err
@@ -717,7 +721,7 @@ func (m *Manager) UpdateUser(ctx context.Context, c Caller, name string, p UserP
 				fields = append(fields, "email")
 			}
 			if p.DisplayName != nil {
-				arg.SetDisplayName, arg.DisplayName = true, *p.DisplayName
+				arg.SetDisplayName, arg.DisplayName, arg.DisplayFold = true, *p.DisplayName, textfold.Fold(*p.DisplayName)
 				fields = append(fields, "displayName")
 			}
 			if err := qs.IdentityUpdateUserFields(ctx, arg); err != nil {

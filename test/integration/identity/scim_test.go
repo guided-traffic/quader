@@ -160,12 +160,16 @@ func TestR_AUTH_039_SCIMProvisioning(t *testing.T) {
 		sa := sa.at(t)
 		sb := sb.at(t)
 		a := a.at(t)
+		e := e.at(t)
 		u := scimWant(t, sa.scimCall(post, "/Users", tok, `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],
 			"externalId":"e-bob","userName":"Bob","active":true,"displayName":"Bob Builder",
 			"emails":[{"primary":true,"type":"work","value":"bob@corp.example"}],"name":{"givenName":"Bob","familyName":"Builder"}}`), 201, "")
 		bobID, _ = u["id"].(string)
 		if u["userName"] != "bob" || u["externalId"] != "e-bob" {
 			t.Fatalf("created %v", u)
+		}
+		if n := e.scalar(`SELECT count(*) FROM app_user WHERE display_fold = 'bob builder'`); n != 1 {
+			t.Fatal("bob's display name is not stored folded, so the list of users does not stand him by it")
 		}
 		scimWant(t, sb.scimCall(post, "/Users", tok, `{"userName":"bob"}`), 409, "uniqueness")
 		l := scimWant(t, sb.scimCall(http.MethodGet, "/Users?filter="+url.QueryEscape(`userName eq "Bob"`), tok, ""), 200, "")

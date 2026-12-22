@@ -186,16 +186,16 @@ func (e AuditGroupAct) Valid() bool {
 
 // Defines values for AuthSettingsScimLinkBy.
 const (
-	AuthSettingsScimLinkByExternalIdClaim AuthSettingsScimLinkBy = "external_id_claim"
-	AuthSettingsScimLinkByUsername        AuthSettingsScimLinkBy = "username"
+	ExternalIdClaim AuthSettingsScimLinkBy = "external_id_claim"
+	Username        AuthSettingsScimLinkBy = "username"
 )
 
 // Valid indicates whether the value is a known member of the AuthSettingsScimLinkBy enum.
 func (e AuthSettingsScimLinkBy) Valid() bool {
 	switch e {
-	case AuthSettingsScimLinkByExternalIdClaim:
+	case ExternalIdClaim:
 		return true
-	case AuthSettingsScimLinkByUsername:
+	case Username:
 		return true
 	default:
 		return false
@@ -14919,16 +14919,16 @@ func (e ListUsersParamsOrigin) Valid() bool {
 
 // Defines values for ListUsersParamsSort.
 const (
-	ListUsersParamsSortMinusUsername ListUsersParamsSort = "-username"
-	ListUsersParamsSortUsername      ListUsersParamsSort = "username"
+	ListUsersParamsSortMinusName ListUsersParamsSort = "-name"
+	ListUsersParamsSortName      ListUsersParamsSort = "name"
 )
 
 // Valid indicates whether the value is a known member of the ListUsersParamsSort enum.
 func (e ListUsersParamsSort) Valid() bool {
 	switch e {
-	case ListUsersParamsSortMinusUsername:
+	case ListUsersParamsSortMinusName:
 		return true
-	case ListUsersParamsSortUsername:
+	case ListUsersParamsSortName:
 		return true
 	default:
 		return false
@@ -37759,7 +37759,7 @@ type GetUsageSubjectParamsPeriod string
 
 // ListUsersParams defines parameters for ListUsers.
 type ListUsersParams struct {
-	// Q Case-insensitive substring of the name or the email.
+	// Q Case-insensitive substring of the username, the display name or the email.
 	Q      *string                `form:"q,omitempty" json:"q,omitempty"`
 	Status *ListUsersParamsStatus `form:"status,omitempty" json:"status,omitempty"`
 	Origin *ListUsersParamsOrigin `form:"origin,omitempty" json:"origin,omitempty"`
@@ -37771,7 +37771,7 @@ type ListUsersParams struct {
 	// External `true` keeps the external users (own flag or a marked group), `false` the internal ones (R-AUTH-044).
 	External *bool `form:"external,omitempty" json:"external,omitempty"`
 
-	// Sort `username` is the default; a leading `-` reverses the order.
+	// Sort `name` is the default, the name a list shows, the display name where there is one; a leading `-` reverses the order.
 	Sort *ListUsersParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
 
 	// Limit Page size, 1 to `api.page_size_max` (R-API-010).

@@ -1687,8 +1687,11 @@ CREATE TABLE app_user (
   disabled_reason           text CHECK (disabled_reason IN ('admin', 'dormant', 'scim')),
   disabled_at               timestamptz,
   dormancy_warned_at        timestamptz,                 -- R-AUTH-021 (P1): last user.dormancy_warning
-  external                  boolean     NOT NULL DEFAULT false   -- R-AUTH-044, migration 00074
+  external                  boolean     NOT NULL DEFAULT false,  -- R-AUTH-044, migration 00074
+  display_fold              text COLLATE "C",            -- the display name folded in Go (Q-HA-511), migration 00349
+  list_key                  text COLLATE "C" NOT NULL DEFAULT ''  -- the place in the list of users, set by triggers (api-and-ui.md Q-UI-2610)
 );
+CREATE UNIQUE INDEX app_user_list ON app_user (list_key);
 CREATE UNIQUE INDEX app_user_one_break_glass ON app_user (is_break_glass) WHERE is_break_glass;
 ```
 
@@ -1707,7 +1710,7 @@ API (administrator unless stated; read operations also accept the system scope
 
 | Method and path | Request | Response | Status codes |
 |---|---|---|---|
-| `GET /api/v1/users?q=&status=&origin=&group=&admin=&external=&sort=&limit=&cursor=` | — | Page of users (paging per [api-and-ui.md](api-and-ui.md)), by `username` or `-username` | 200 |
+| `GET /api/v1/users?q=&status=&origin=&group=&admin=&external=&sort=&limit=&cursor=` | — | Page of users (paging per [api-and-ui.md](api-and-ui.md)) by the name shown, `name` or `-name` ([Q-UI-2610](api-and-ui.md#q-ui-2610--the-users-are-in-the-order-of-the-names-the-list-shows)); `q` matches the username, the display name and the email | 200 |
 | `GET /api/v1/users/{username}` | — | User record (below) | 200, 404 |
 | `GET /api/v1/users/me` | — | Own record; any authenticated user | 200, 401 |
 | `POST /api/v1/users` | `{"username", "email", "displayName", "external", "identities": [{"provider": "corp", "subject": null}]}`; `external` is `false` when absent (R-AUTH-044) | User with origin `admin`; a `subject` links the identity at once, `null` or none is a pending link (R-AUTH-007) | 201, 400, 409 `already_exists`, 409 `identity_already_linked` (the subject is another user's), 422 `reserved_name` (reserved username, R-AUTH-007), 422 `subject_or_email_required` (a pending link at a public issuer for a user without `email`, Q-AUTH-667) |
@@ -1943,7 +1946,7 @@ API (administrator; read operations also accept `identities:read`):
 | `GET /api/v1/groups/{name}` | — | Group, including `roles` (read-only) | 200, 404 |
 | `PATCH /api/v1/groups/{name}` | Any of `description`, `autoJoin`, `name` (rename), `membersExternal` (R-AUTH-044); recent authentication (R-API-007), `syncDetached` (only `false`) | Group | 200, 400, 401, 404, 409, 412, 422, 428 |
 | `DELETE /api/v1/groups/{name}` | — | — | 204, 404, 409 (`managed_by_scim`) |
-| `GET /api/v1/groups/{name}/members?source=&limit=&cursor=` | — | `{"items": [{"principal": "alice", "kind": "user", "sources": ["manual", "oidc:corp"]}]}` | 200, 404 |
+| `GET /api/v1/groups/{name}/members?source=&limit=&cursor=` | — | `{"items": [{"principal": "alice", "kind": "user", "sources": ["manual", "oidc:corp"]}]}`, by kind, then by the name shown | 200, 404 |
 | `PATCH /api/v1/groups/{name}/members` | `{"add": ["bob"], "remove": ["sa:old-bot"]}`; recent authentication (R-API-007) | Resulting member page | 200, 404 (unknown member; nothing applied), 409 |
 
 Acceptance criteria:

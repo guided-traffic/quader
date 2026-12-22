@@ -434,8 +434,9 @@ func TestR_AUTH_014_EveryStartNamesTheLocalAdministrator(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.addReplica("web-upgraded", auth)
-	var name string
-	if err := e.admin.QueryRow(ctx, `SELECT display_name FROM app_user WHERE is_break_glass`).Scan(&name); err != nil || name != "Local administrator" {
-		t.Fatalf("display name %q, %v; want Local administrator", name, err)
+	var name, fold string
+	if err := e.admin.QueryRow(ctx, `SELECT display_name, coalesce(display_fold, '') FROM app_user WHERE is_break_glass`).Scan(&name, &fold); err != nil ||
+		name != "Local administrator" || fold != "local administrator" {
+		t.Fatalf("display name %q, folded %q, %v; want Local administrator", name, fold, err)
 	}
 }

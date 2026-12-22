@@ -62,10 +62,11 @@ SELECT role FROM authz_role_binding
 -- Users ----------------------------------------------------------------------
 
 -- name: IdentityInsertUser :exec
--- external is the user's own flag (R-AUTH-044): true only when an administrator names it in POST /users, false otherwise.
-INSERT INTO app_user (principal_id, email, email_verified, display_name, origin, last_login_at, last_interactive_auth_at, external)
+-- external is the user's own flag (R-AUTH-044): true only when an administrator names it in POST /users, false otherwise. display_fold,
+-- here and wherever a display name is written, is textfold.Fold of the display name (Q-HA-511), of which the user's place in the list is made.
+INSERT INTO app_user (principal_id, email, email_verified, display_name, display_fold, origin, last_login_at, last_interactive_auth_at, external)
 VALUES (sqlc.arg(id)::text::uuid, NULLIF(sqlc.arg(email)::text, ''), sqlc.arg(email_verified)::boolean,
-        NULLIF(sqlc.arg(display_name)::text, ''), sqlc.arg(origin)::text,
+        NULLIF(sqlc.arg(display_name)::text, ''), NULLIF(sqlc.arg(display_fold)::text, ''), sqlc.arg(origin)::text,
         CASE WHEN sqlc.arg(logged_in)::boolean THEN now() END, CASE WHEN sqlc.arg(logged_in)::boolean THEN now() END,
         sqlc.arg(external)::boolean);
 
@@ -98,27 +99,28 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
  WHERE p.kind = 'user' AND p.id = sqlc.arg(id)::text::uuid;
 
 -- name: IdentityListUsers :many
--- Keyset order by name. status is active, disabled, locked (the break-glass account
+-- Keyset order by the name the list shows, then the username (app_user.list_key, index app_user_list, Q-UI-2610): after is the list_key
+-- of the last user of the previous page, '' on the first. status is active, disabled, locked (the break-glass account
 -- while its lockout is in force, R-AUTH-038) or ''; origin and group are '' for any;
 -- external_filter is 'true', 'false' or '' and compares the user's status (its own flag or a group that marks its members
 -- external, R-AUTH-044); admin is 'true', 'false' or '' (the user holds the role admin directly or through
 -- a group, or is the break-glass account). query, here and in the other lists of principals, is textfold.Pattern of the text
--- (Q-HA-511): a fragment of the name, or here of the e-mail address, in any case, each code point a bracket of escapes.
+-- (Q-HA-511): a fragment of the name, or here of the display name or the e-mail address, in any case, each code point a bracket of escapes.
 SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
        coalesce(u.email, '')::text AS email, u.email_verified, coalesce(u.display_name, '')::text AS display_name,
        u.origin, u.is_break_glass, coalesce(u.disabled_reason, '')::text AS disabled_reason,
        u.last_login_at, coalesce(u.scim_external_id, '')::text AS scim_external_id, u.external,
        array(SELECT g.name FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id JOIN principal g ON g.id = m.group_id
               WHERE m.member_id = p.id AND ug.members_external AND NOT u.is_break_glass GROUP BY g.name ORDER BY g.name)::text[] AS external_groups,
-       'null'::text AS group_claim_missing
-  FROM principal p JOIN app_user u ON u.principal_id = p.id
+       u.list_key::text AS list_key
+  FROM app_user u JOIN principal p ON p.id = u.principal_id
  WHERE p.kind = 'user'
-   AND p.name > sqlc.arg(after)::text
+   AND u.list_key > sqlc.arg(after)::text
    AND (sqlc.arg(external_filter)::text = '' OR (sqlc.arg(external_filter)::text = 'true') = (
           u.external OR (NOT u.is_break_glass AND EXISTS (
             SELECT 1 FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id
              WHERE m.member_id = p.id AND ug.members_external))))
-   AND (sqlc.arg(query)::text = '' OR p.name ~ sqlc.arg(query)::text OR u.email ~ sqlc.arg(query)::text)
+   AND (sqlc.arg(query)::text = '' OR p.name ~ sqlc.arg(query)::text OR u.display_name ~ sqlc.arg(query)::text OR u.email ~ sqlc.arg(query)::text)
    AND (sqlc.arg(status)::text = ''
         OR (sqlc.arg(status)::text = 'locked' AND u.is_break_glass
             AND EXISTS (SELECT 1 FROM auth_lockout l WHERE l.account_key = 'break-glass' AND l.locked_until > now()))
@@ -133,26 +135,26 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
              WHERE b.role = 'admin'
                AND (b.principal_id = p.id
                     OR b.principal_id IN (SELECT m.group_id FROM group_membership m WHERE m.member_id = p.id)))))
- ORDER BY p.name
+ ORDER BY u.list_key
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: IdentityListUsersDesc :many
--- The same list backwards; '~' sorts after every username.
+-- The same list backwards; 257 times the last code point sorts after every list_key, whose first part has at most 256 characters.
 SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
        coalesce(u.email, '')::text AS email, u.email_verified, coalesce(u.display_name, '')::text AS display_name,
        u.origin, u.is_break_glass, coalesce(u.disabled_reason, '')::text AS disabled_reason,
        u.last_login_at, coalesce(u.scim_external_id, '')::text AS scim_external_id, u.external,
        array(SELECT g.name FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id JOIN principal g ON g.id = m.group_id
               WHERE m.member_id = p.id AND ug.members_external AND NOT u.is_break_glass GROUP BY g.name ORDER BY g.name)::text[] AS external_groups,
-       'null'::text AS group_claim_missing
-  FROM principal p JOIN app_user u ON u.principal_id = p.id
+       u.list_key::text AS list_key
+  FROM app_user u JOIN principal p ON p.id = u.principal_id
  WHERE p.kind = 'user'
-   AND p.name < COALESCE(NULLIF(sqlc.arg(after)::text, ''), '~')
+   AND u.list_key < COALESCE(NULLIF(sqlc.arg(after)::text, ''), repeat(chr(1114111), 257))
    AND (sqlc.arg(external_filter)::text = '' OR (sqlc.arg(external_filter)::text = 'true') = (
           u.external OR (NOT u.is_break_glass AND EXISTS (
             SELECT 1 FROM group_membership m JOIN user_group ug ON ug.principal_id = m.group_id
              WHERE m.member_id = p.id AND ug.members_external))))
-   AND (sqlc.arg(query)::text = '' OR p.name ~ sqlc.arg(query)::text OR u.email ~ sqlc.arg(query)::text)
+   AND (sqlc.arg(query)::text = '' OR p.name ~ sqlc.arg(query)::text OR u.display_name ~ sqlc.arg(query)::text OR u.email ~ sqlc.arg(query)::text)
    AND (sqlc.arg(status)::text = ''
         OR (sqlc.arg(status)::text = 'locked' AND u.is_break_glass
             AND EXISTS (SELECT 1 FROM auth_lockout l WHERE l.account_key = 'break-glass' AND l.locked_until > now()))
@@ -167,8 +169,20 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision,
              WHERE b.role = 'admin'
                AND (b.principal_id = p.id
                     OR b.principal_id IN (SELECT m.group_id FROM group_membership m WHERE m.member_id = p.id)))))
- ORDER BY p.name DESC
+ ORDER BY u.list_key DESC
  LIMIT sqlc.arg(max_rows)::int;
+
+-- name: IdentityDisplayFoldsPending :many
+-- The users whose display name is not folded yet (rows of before 00349, or a fixture inserted by SQL), at most max_rows: the fill of
+-- `quader migrate` (TextFolds, Q-HA-511) folds them in Go and writes them with IdentitySetDisplayFolds.
+SELECT principal_id::text AS id, display_name::text AS display_name FROM app_user
+ WHERE display_name <> '' AND display_fold IS NULL ORDER BY principal_id LIMIT sqlc.arg(max_rows)::int;
+
+-- name: IdentitySetDisplayFolds :exec
+-- The folded display names of the users by id, the arrays side by side.
+UPDATE app_user u SET display_fold = f.display_fold
+  FROM (SELECT unnest(sqlc.arg(ids)::text[])::uuid AS id, unnest(sqlc.arg(display_folds)::text[]) AS display_fold) f
+ WHERE u.principal_id = f.id;
 
 -- name: IdentityAdminVia :many
 -- Why the given users hold the role admin (R-AUTH-016 isAdmin and adminVia): "direct"
@@ -227,12 +241,13 @@ SELECT p.name AS group_name, m.source
 UPDATE app_user SET email = CASE WHEN sqlc.arg(set_email)::boolean THEN NULLIF(sqlc.arg(email)::text, '') ELSE email END,
                     email_verified = email_verified AND (NOT sqlc.arg(set_email)::boolean
                                                          OR email IS NOT DISTINCT FROM NULLIF(sqlc.arg(email)::text, '')),
-                    display_name = CASE WHEN sqlc.arg(set_display_name)::boolean THEN NULLIF(sqlc.arg(display_name)::text, '') ELSE display_name END
+                    display_name = CASE WHEN sqlc.arg(set_display_name)::boolean THEN NULLIF(sqlc.arg(display_name)::text, '') ELSE display_name END,
+                    display_fold = CASE WHEN sqlc.arg(set_display_name)::boolean THEN NULLIF(sqlc.arg(display_fold)::text, '') ELSE display_fold END
  WHERE principal_id = sqlc.arg(id)::text::uuid;
 
 -- name: IdentityRecordLogin :exec
 UPDATE app_user SET email = NULLIF(sqlc.arg(email)::text, ''), email_verified = sqlc.arg(email_verified)::boolean,
-                    display_name = NULLIF(sqlc.arg(display_name)::text, ''),
+                    display_name = NULLIF(sqlc.arg(display_name)::text, ''), display_fold = NULLIF(sqlc.arg(display_fold)::text, ''),
                     last_login_at = now(), last_interactive_auth_at = now()
  WHERE principal_id = sqlc.arg(id)::text::uuid;
 
@@ -1007,21 +1022,21 @@ RETURNING revision;
 -- Group members, one row per member (R-AUTH-018) --------------------------------
 
 -- name: IdentityGroupMemberPage :many
--- The members of a group ordered by kind and name, each with all its sources; the
--- optional source keeps the members that hold it. after_kind and after_name are the
--- last member of the previous page ('' on the first). A user comes with what its row shows (R-UI-151): the ID (the seed of the
+-- The members of a group ordered by kind and by the name a row shows (a user's app_user.list_key, a service account's name,
+-- Q-UI-2610), each with all its sources; the optional source keeps the members that hold it. after_kind and after_key are the kind
+-- and the list_key of the last member of the previous page ('' on the first). A user comes with what its row shows (R-UI-151): the ID (the seed of the
 -- generated avatar), the display name and the avatar's digest.
 SELECT mp.kind AS member_kind, mp.name AS member_name, array_agg(m.source ORDER BY m.source)::text[] AS sources,
        mp.id::text AS member_id, coalesce(u.display_name, '')::text AS display_name,
-       coalesce(encode(a.blob_sha256, 'hex'), '')::text AS avatar_sha256
+       coalesce(encode(a.blob_sha256, 'hex'), '')::text AS avatar_sha256, coalesce(u.list_key, mp.name)::text AS list_key
   FROM group_membership m JOIN principal mp ON mp.id = m.member_id
   LEFT JOIN app_user u ON u.principal_id = mp.id
   LEFT JOIN user_avatars a ON a.user_id = mp.id
  WHERE m.group_id = sqlc.arg(group_id)::text::uuid
- GROUP BY mp.kind, mp.name, mp.id, u.display_name, a.blob_sha256
-HAVING (mp.kind, mp.name) > (sqlc.arg(after_kind)::text, sqlc.arg(after_name)::text)
+ GROUP BY mp.kind, mp.name, mp.id, u.display_name, u.list_key, a.blob_sha256
+HAVING (mp.kind, coalesce(u.list_key, mp.name)) > (sqlc.arg(after_kind)::text, sqlc.arg(after_key)::text)
    AND (sqlc.arg(source)::text = '' OR sqlc.arg(source)::text = ANY(array_agg(m.source)))
- ORDER BY mp.kind, mp.name
+ ORDER BY mp.kind, coalesce(u.list_key, mp.name)
  LIMIT sqlc.arg(max_rows)::int;
 
 -- User preferences (R-API-021) ----------------------------------------------------

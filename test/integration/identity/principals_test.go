@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/meta"
 )
 
 func claims(username, sub string, mut ...func(*principal.LoginClaims)) principal.LoginClaims {
@@ -630,54 +632,142 @@ func TestR_AUTH_016_DisableEnableDelete(t *testing.T) {
 		if got := names(principal.UserFilter{Query: "dav"}); !slices.Equal(got, []string{"dave"}) {
 			t.Fatalf("%v", got)
 		}
-		all := names(principal.UserFilter{Limit: 2})
-		if len(all) != 2 {
-			t.Fatalf("%v", all)
-		}
-		if next := names(principal.UserFilter{After: all[1], Limit: 2}); len(next) == 0 || next[0] <= all[1] {
-			t.Fatalf("keyset %v after %v", next, all)
+		// The search finds the name the list shows, in any case (Q-UI-2610).
+		if got := names(principal.UserFilter{Query: "DAVE d."}); !slices.Equal(got, []string{"dave"}) {
+			t.Fatalf("by the display name: %v", got)
 		}
 	})
-	t.Run("the lists of users and of groups page in both directions", func(t *testing.T) {
+	t.Run("the list of groups pages in both directions", func(t *testing.T) {
 		if _, err := a.manager.CreateGroup(ctx, admin, principal.NewGroup{Name: "qa"}); err != nil {
 			t.Fatal(err)
 		}
-		users := func(after string, desc bool, limit int) (out []string, err error) {
-			page, err := a.manager.ListUsers(ctx, principal.UserFilter{After: after, Desc: desc, Limit: limit})
-			for _, u := range page {
-				out = append(out, u.Name)
-			}
-			return out, err
-		}
-		groups := func(after string, desc bool, limit int) (out []string, err error) {
+		list := func(after string, desc bool, limit int) (out []string, err error) {
 			page, err := a.manager.ListGroups(ctx, principal.GroupFilter{After: after, Desc: desc, Limit: limit})
 			for _, g := range page {
 				out = append(out, g.Name)
 			}
 			return out, err
 		}
-		for kind, list := range map[string]func(string, bool, int) ([]string, error){"users": users, "groups": groups} {
-			want, err := list("", false, 100)
-			if err != nil || len(want) < 2 || !slices.IsSorted(want) {
-				t.Fatalf("%s: %v %v", kind, want, err)
+		want, err := list("", false, 100)
+		if err != nil || len(want) < 2 || !slices.IsSorted(want) {
+			t.Fatalf("%v %v", want, err)
+		}
+		slices.Reverse(want)
+		var got []string
+		for after := ""; len(got) <= len(want); after = got[len(got)-1] {
+			page, err := list(after, true, 1)
+			if err != nil {
+				t.Fatal(err)
 			}
-			slices.Reverse(want)
-			var got []string
-			for after := ""; len(got) <= len(want); after = got[len(got)-1] {
-				page, err := list(after, true, 1)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if len(page) == 0 {
-					break
-				}
-				got = append(got, page...)
+			if len(page) == 0 {
+				break
 			}
-			if !slices.Equal(got, want) {
-				t.Fatalf("%s descending in pages of one: %v, want %v", kind, got, want)
-			}
+			got = append(got, page...)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("descending in pages of one: %v, want %v", got, want)
 		}
 	})
+}
+
+// TestR_UI_024_UsersAreInTheOrderOfTheNamesTheyShow walks the list of users and the members of a group in pages of one (Q-UI-2610):
+// by the display name or else the username, without regard to case, then by the username. Every writer of a name moves the user to its
+// new place, and leaves the display name folded.
+func TestR_UI_024_UsersAreInTheOrderOfTheNamesTheyShow(t *testing.T) {
+	e := newEnv(t)
+	a := e.newReplica("a", replicaOpts{valkey: vkDead})
+	ctx := context.Background()
+	for name, display := range map[string]string{
+		"u1": "Zoe", "u2": "anna", "u3": "Anna", "bert": "", "u4": "Örjan", "u5": "Anna B", "u6": strings.Repeat("\U0010FFFF", 300),
+	} {
+		if _, err := a.manager.CreateUser(ctx, admin, principal.NewUser{Name: name, DisplayName: display}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := a.manager.CreateGroup(ctx, admin, principal.NewGroup{Name: "all", Members: []string{"u1", "u2", "u3", "u4", "bert"}}); err != nil {
+		t.Fatal(err)
+	}
+	walk := func(desc bool) (out []string) {
+		t.Helper()
+		for after := ""; ; {
+			page, err := a.manager.ListUsers(ctx, principal.UserFilter{After: after, Desc: desc, Limit: 1})
+			if err != nil || len(out) > 20 {
+				t.Fatalf("%v %v", out, err)
+			}
+			if len(page) == 0 {
+				return out
+			}
+			out, after = append(out, page[0].Name), page[0].ListKey
+		}
+	}
+	want := func(names ...string) {
+		t.Helper()
+		if got := walk(false); !slices.Equal(got, names) {
+			t.Fatalf("ascending: %v, want %v", got, names)
+		}
+		slices.Reverse(names)
+		if got := walk(true); !slices.Equal(got, names) {
+			t.Fatalf("descending: %v, want %v", got, names)
+		}
+		if n := e.scalar(`SELECT count(*) FROM app_user WHERE display_name <> '' AND display_fold IS NULL`); n != 0 {
+			t.Fatalf("%d display names are not folded", n)
+		}
+	}
+	want("u2", "u3", "u5", "bert", "u1", "u4", "u6")
+
+	var members []string
+	for kind, key := "", ""; ; {
+		page, err := a.manager.ListMemberPage(ctx, "all", "", kind, key, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page) == 0 {
+			break
+		}
+		members, kind, key = append(members, page[0].Member), string(page[0].Kind), page[0].ListKey
+	}
+	if !slices.Equal(members, []string{"u2", "u3", "bert", "u1", "u4"}) {
+		t.Fatalf("the members: %v", members)
+	}
+
+	// An administrator's change, a sign-in that brings another username and another display name, and a deletion between two pages.
+	if _, err := a.manager.UpdateUser(ctx, admin, "u6", principal.UserPatch{Expected: errs.AnyRevision, DisplayName: ptr("")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.provisioner.SignIn(ctx, claims("carl", "sub-carl", func(c *principal.LoginClaims) { c.DisplayName = "ÅKE" })); err != nil {
+		t.Fatal(err)
+	}
+	want("u2", "u3", "u5", "bert", "u6", "u1", "carl", "u4")
+	if _, err := a.provisioner.SignIn(ctx, claims("aaron", "sub-carl", func(c *principal.LoginClaims) { c.DisplayName = "" })); err != nil {
+		t.Fatal(err)
+	}
+	want("aaron", "u2", "u3", "u5", "bert", "u6", "u1", "u4")
+	page, err := a.manager.ListUsers(ctx, principal.UserFilter{Limit: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.manager.DeleteUser(ctx, admin, "u2"); err != nil {
+		t.Fatal(err)
+	}
+	if next, err := a.manager.ListUsers(ctx, principal.UserFilter{After: page[1].ListKey, Limit: 1}); err != nil || len(next) != 1 || next[0].Name != "u3" {
+		t.Fatalf("after a user deleted between two pages: %+v %v", next, err)
+	}
+
+	// A row of before the fold stands by its display name as stored until `quader migrate` folds it.
+	e.exec(`UPDATE app_user SET display_name = 'Abel', display_fold = NULL WHERE principal_id = (SELECT id FROM principal WHERE name = 'u1')`)
+	if got := walk(false); got[0] != "u1" {
+		t.Fatalf("a row without its fold: %v", got)
+	}
+	if err := a.db.InTx(ctx, func(tx meta.Tx) error {
+		n, err := principal.FillDisplayFolds(ctx, tx, 10)
+		if n != 1 {
+			t.Errorf("%d filled", n)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	want("aaron", "u1", "u3", "u5", "bert", "u6", "u4")
 }
 
 func TestR_AUTH_020_ServiceAccounts(t *testing.T) {

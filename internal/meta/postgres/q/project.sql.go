@@ -491,7 +491,7 @@ SELECT p.id::text AS id, p.name, coalesce(u.display_name, '')::text AS display_n
    AND (starts_with(p.name, $1::text)
         OR coalesce(u.display_name, '') ~ ('(^|[\u0020\u0009\u000a\u000d])' || $2::text)
         OR strpos(' ' || regexp_replace(p.name, '[^a-z0-9]+', ' ', 'g'), ' ' || $1::text) > 0)
- ORDER BY rank, p.name COLLATE "C"
+ ORDER BY rank, u.list_key
  LIMIT $3::int
 `
 
@@ -514,7 +514,7 @@ type ProjectLookupUsersRow struct {
 // character that is no letter or digit) starts with it; the text is folded by the caller (textfold.Fold, Q-HA-511) and compared with
 // the username, which holds no capital letter (R-AUTH-007), and text_pattern (textfold.Pattern of the text, each of its code points a
 // bracket of escapes, so nothing of it is an operator) finds a word of the display name in any case. rank 0 the username equals the
-// text, 1 it starts with it, 2 a word does. The answer holds what
+// text, 1 it starts with it, 2 a word does; within a rank by the name a match shows (app_user.list_key, Q-UI-2610). The answer holds what
 // a member's row shows: the ID (the seed of the generated avatar), the username, the display name and the avatar's digest; never
 // the e-mail address, the status, the origin or a sign-in time (H-392). At most max_rows; the caller asks for one more.
 func (q *Queries) ProjectLookupUsers(ctx context.Context, arg ProjectLookupUsersParams) ([]ProjectLookupUsersRow, error) {

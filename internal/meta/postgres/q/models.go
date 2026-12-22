@@ -324,6 +324,8 @@ type AppUser struct {
 	DisabledAt            pgtype.Timestamptz
 	DormancyWarnedAt      pgtype.Timestamptz
 	External              bool
+	DisplayFold           pgtype.Text
+	ListKey               string
 }
 
 type ArtifactOrigin struct {
