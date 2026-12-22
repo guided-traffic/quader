@@ -174,7 +174,7 @@ undetermined shadowing check (`audit.PublishGuards`), and writes `repository.rem
 `DELETE pool/<file>` and every other removal (items API, `/files/`, trash) end in `OnItemsRemoved`. The item store has deleted a permanently removed
 item before the hook runs, so `deb_binaries` no longer references `items` (migration
 [00063](../../internal/meta/postgres/migrations/00063_deb_binaries_detached.sql)): the hook reads the row, raises the suites, deletes the row with a
-purge and writes `deb.package.deleted`, for a move (reason `move`) too (Q-DEB-159); the journal entry is the item store's ([items.md](items.md)). A file in the trash can keeps its rows; `OnItemsRestored` raises the suites again.
+purge and writes `deb.package.deleted`, for a move (reason `move`) too (Q-DEB-159); the journal entry is the item store's ([items.md](items.md)). A file in the trash can keeps its rows, and a version its row while a file of it lies there (`ItemsEvent.ForGood`); `OnItemsRestored` raises the suites again.
 
 ### Copy and move
 

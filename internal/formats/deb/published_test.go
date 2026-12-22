@@ -28,7 +28,7 @@ func TestR_REPO_048_ADebianUploadRecordsTheGuardsOfItsFirstVersion(t *testing.T)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := uploadDeb(h, "hello", v, "stable", d.Bytes); err != nil {
+		if err := uploadDeb(h, "hello", v, "stable", "amd64", d.Bytes); err != nil {
 			t.Fatal(err)
 		}
 	}

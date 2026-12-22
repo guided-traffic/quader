@@ -25,7 +25,23 @@ func upload(version, suite string) func(h *formattest.Host) error {
 		if err != nil {
 			return err
 		}
-		return uploadDeb(h, "hello", version, suite, d.Bytes)
+		return uploadDeb(h, "hello", version, suite, "amd64", d.Bytes)
+	}
+}
+
+// uploadBoth stores the version of hello in the suite for amd64 and for arm64: two files of one version, each of which holds it alone.
+func uploadBoth(version, suite string) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		for _, arch := range []string{"amd64", "arm64"} {
+			d, err := debgen.Build(debgen.Hello("hello", version, arch))
+			if err != nil {
+				return err
+			}
+			if err := uploadDeb(h, "hello", version, suite, arch, d.Bytes); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
 }
 
@@ -36,13 +52,15 @@ func uploadOther(t testing.TB) func(h *formattest.Host) error {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return func(h *formattest.Host) error { return uploadDeb(h, "libxml2-utils", "2.9.14-1", "stable", d.Bytes) }
+	return func(h *formattest.Host) error {
+		return uploadDeb(h, "libxml2-utils", "2.9.14-1", "stable", "amd64", d.Bytes)
+	}
 }
 
-// uploadDeb stores a package file in the suite through the upload route of the Host.
-func uploadDeb(h *formattest.Host, name, version, suite string, deb []byte) error {
+// uploadDeb stores a package file of the architecture in the suite through the upload route of the Host.
+func uploadDeb(h *formattest.Host, name, version, suite, arch string, deb []byte) error {
 	q := url.Values{"distribution": {suite}, "component": {"main"}}
-	r, err := h.Serve(context.Background(), http.MethodPut, "upload/"+name+"_"+version+"_amd64.deb", bytes.NewReader(deb), false,
+	r, err := h.Serve(context.Background(), http.MethodPut, "upload/"+name+"_"+version+"_"+arch+".deb", bytes.NewReader(deb), false,
 		func(r *http.Request) { r.URL.RawQuery = q.Encode() })
 	if err == nil && r.Code != http.StatusCreated && r.Code != http.StatusOK {
 		err = fmt.Errorf("upload %s %s: status %d: %s", name, version, r.Code, r.Body.String())
@@ -161,6 +179,7 @@ func conformance(t testing.TB) formattest.Fixture {
 			{Name: "index", Path: "dists/stable/main/binary-amd64/Packages.gz", Status: http.StatusNotFound},
 			{Name: "by-hash file", Path: "dists/stable/main/binary-amd64/by-hash/SHA256/" + strings.Repeat("0", 64), Status: http.StatusNotFound},
 			{Name: "package file", Path: poolPath("1.0-1"), Seed: upload("1.0-1", "stable")},
+			{Name: "package file of a version of two architectures", Path: poolPath("1.0-2"), Seed: uploadBoth("1.0-2", "stable")},
 			{Name: "package file that is not stored", Path: poolPath("9.9-9"), Status: http.StatusNotFound},
 			{Name: "signing key", Path: "signing-key.asc", Status: http.StatusOK},
 			{Name: "release document of a flat directory", Path: "binary/InRelease", Status: http.StatusNotFound},

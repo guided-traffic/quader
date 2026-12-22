@@ -701,6 +701,8 @@ Priority: **P2** · Covers: PKG-DEB-006
 - The deletion writes the audit event `deb.package.deleted` in its transaction; so does a move to another repository, whose removal
   takes the file out of every suite of the source. The journal entry is the file's own event's (R-DEB-032)
   ([Q-DEB-159](#q-deb-159--a-move-out-of-a-local-repository-is-journaled-as-a-deletion)).
+- Two architectures of a version deleted apart are independent: the version stays in the trash can until its last file there is purged
+  ([Q-STOR-857](../storage.md#q-stor-857--the-item-store-tells-a-hook-what-another-file-still-holds)).
 - Removing the last file of an architecture leaves that architecture's index while the architecture is in `deb.architectures`
   or another file has it.
 - A generated item cannot be deleted (409 `generated_item`, Q-STOR-181); a virtual repository answers 405 (R-STOR-018).

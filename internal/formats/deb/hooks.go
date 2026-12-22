@@ -357,7 +357,11 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 			switch {
 			case it.Version != 0 && took[it.Version]:
 			case gone.VersionFiles == 0 && it.Version != 0:
-				if err := e.Packages.TrashOrDeleteVersion(ctx, it.Version, purge); err != nil {
+				forGood, err := e.ForGood(ctx, it.Version)
+				if err != nil {
+					return err
+				}
+				if err := e.Packages.TrashOrDeleteVersion(ctx, it.Version, forGood); err != nil {
 					return err
 				}
 				took[it.Version] = true
