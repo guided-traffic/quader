@@ -10,23 +10,26 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 - **Chain 75** is released (v0.392.0): every job of its run green, the owner's installation checked on it, its 16 packages' worktrees and
   branches swept.
-- **Chain 76** is released (v0.392.1: ANSIBLE-TOMB, CODES-SYNC, STATUS-422). Left: the end of its run, the installation, the sweep.
+- **Chain 76** is released (v0.392.1: ANSIBLE-TOMB, CODES-SYNC, STATUS-422): every job of its run green, the owner's installation checked on
+  it, its packages' worktrees and branches swept.
 - **Chain 77**: branch `landing-chain77`, worktree `.claude/worktrees/landing76`. Picked: ANSIBLE-JOURNAL (after a restore every local
   Ansible version is listed, served or withheld as at the source, unless the backup holds no copy of its bytes; it ends H-4700 and adds
-  H-4704 and H-4705; ADR-917). Its gate runs once the packages in work have joined.
-- **In work**, for chain 77:
-  - RENDER-CHECKS (worktree `render-checks`): the header check, the press check and the scanners of `up.sh`;
+  H-4704 and H-4705; ADR-917) and RENDER-CHECKS (the header check, the press check, the renders' configuration without scanners; it ends
+  H-4682 and H-4689 and adds H-4701). Its gate runs once STATUS-RULES and POLISH-4 have joined, with JOURNAL-NPM if it is ready.
+- **In work**, for chain 77, JOURNAL-DEB for the one after it:
   - STATUS-RULES (worktree `status-rules`): one status per kind of refusal in the management API;
   - POLISH-4 (worktree `polish-4`): nine follow-ups of item 7 (the avatar's hint, the mark beside a CI issuer's name, the chip of a job
     grant, German compounds with a format's name, the badge of a registry's signature, the render state of `vsx_registry_absent`, an
-    example per format for a mirror's patterns, two points of the manual and spec, two tests that skip);
+    example per format for a mirror's patterns, two points of the manual and spec, two tests that skip) and the acts of a Bastion's
+    card that leave the card at 390 px in German (live since chain 76);
   - JOURNAL-NPM (worktree `journal-npm`, on ANSIBLE-JOURNAL): npm's files on the platform's trash journal. A version restored from the
-    trash after the backup answers 404 after a restore (H-4705, measured for npm). After it one package each for Debian, OCI, Ollama and
-    NuGet, and the decision per format of H-4704 (a file deleted and stored again stays in the trash after a restore).
+    trash after the backup answers 404 after a restore (H-4705, measured for npm);
+  - JOURNAL-DEB (worktree `journal-deb`, on JOURNAL-NPM's first three commits): the same for Debian, measured first. After it one package
+    each for OCI, Ollama and NuGet, and the decision per format of H-4704 (a file deleted and stored again stays in the trash after a restore).
 - **Item 9** starts only on the owner's word.
-- **Free identifiers:** Q-ARCH from 1526, H from 4709, Q-UI from 2591, Q-ANS from 173, ADR from 918, migrations from 00341
-  (JOURNAL-NPM may take it); unused below those: H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, Q-UI-2549, Q-UI-2556
-  and Q-UI-2561.
+- **Free identifiers:** Q-ARCH from 1528, H from 4711, Q-UI from 2591, Q-ANS from 173, Q-DEB from 304, ADR from 918, migrations from
+  00341 (JOURNAL-NPM may take it, JOURNAL-DEB 00342); unused below those: H-4666, H-4667, H-4668, H-4670, H-4676,
+  H-4683, H-4690 to H-4692, Q-UI-2549, Q-UI-2556 and Q-UI-2561.
 
 1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
    chain 57 (v0.374.0) to chain 61 (v0.378.0): Conan whole, CRAN-1 to CRAN-4, OLL-FACTS, DEB-QUAD, HEX-2, RED-59, README-1; SW-14 in
