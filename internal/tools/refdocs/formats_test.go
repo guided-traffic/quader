@@ -218,3 +218,28 @@ func TestR_UI_050_TheFormatsPages(t *testing.T) {
 		t.Error("an upload of an unknown format passed")
 	}
 }
+
+// TestR_ANS_061_TheScreensUploadIsOfferedForEveryFormatThatPublishesByTheScreen: the set UPLOAD_FORMATS of the UI, which the content
+// screen offers the upload of a package for, names every registered format that declares formats.ScreenPublisher, which issues the
+// upload's token, and no other: the set is kept by hand in the UI's source, and a format the server lets publish by the screen would
+// otherwise have no upload, one without the token an upload that fails. Milliseconds; the UI's source file and the registered formats.
+func TestR_ANS_061_TheScreensUploadIsOfferedForEveryFormatThatPublishesByTheScreen(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", "..", filepath.FromSlash(uploadSource)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	uploads, err := uploadFormats(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range formats.List() {
+		id := string(f.Descriptor().ID)
+		publishes := formats.CapabilitiesOf(f).ScreenPublisher != nil
+		switch {
+		case publishes && !uploads[id]:
+			t.Errorf("%s publishes by the screen (formats.ScreenPublisher) and is not in UPLOAD_FORMATS of %s", id, uploadSource)
+		case !publishes && uploads[id]:
+			t.Errorf("UPLOAD_FORMATS of %s names %s, which does not publish by the screen (no formats.ScreenPublisher)", uploadSource, id)
+		}
+	}
+}

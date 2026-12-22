@@ -93,7 +93,7 @@ const SORTS: readonly ItemSort[] = ['name', '-name', 'updatedAt', '-updatedAt', 
 /**
  * The formats whose page has the screen's upload of a package (R-ANS-061, R-NUGET-006, R-NPM-036, R-DEB-006, R-GO-006, R-MVN-006, R-RPM-026,
  * formats/composer.md R-COMPOSER-025, formats/rubygems.md R-GEMS-011, formats/pub.md R-PUB-025, formats/alpine.md R-APK-022,
- * formats/conda.md R-CONDA-022, formats/cran.md R-CRAN-013, formats/vsx.md R-VSX-029, formats/hex.md R-HEX-011). Every format here declares `formats.ScreenPublisher`, which issues the upload's token; refdocs reads this
+ * formats/conda.md R-CONDA-022, formats/cran.md R-CRAN-013, formats/vsx.md R-VSX-029, formats/hex.md R-HEX-011). The formats here are those that declare `formats.ScreenPublisher`, which issues the upload's token (a refdocs test holds it); refdocs reads this
  * set for the generated pages (format-capabilities.md, the manual's formats.md).
  */
 const UPLOAD_FORMATS: ReadonlySet<string> = new Set([

@@ -218,7 +218,7 @@ Version line: major and minor for the cleanup conditions over them. Dependency r
 | `terraform` | – | – | – | – | – |
 | `vsx` | yes | yes | – | – | – |
 
-Upload on its page: the set `UPLOAD_FORMATS` of the UI, and the generic format's folders. Upload token: `formats.ScreenPublisher`, the operation `createUploadToken`.
+Upload on its page: the set `UPLOAD_FORMATS` of the UI, which names the formats with an upload token and no other (a unit test of refdocs holds it), and the generic format's folders. Upload token: `formats.ScreenPublisher`, the operation `createUploadToken`.
 
 ## Access
 

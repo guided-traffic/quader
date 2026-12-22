@@ -462,8 +462,9 @@ func capabilityReference(all []formatFacts) ([]byte, error) {
 		column{"Deploy through `/files/`", deploys},
 		caps("Checksum files", func(f formatFacts) bool { return f.d.ChecksumSidecars }),
 		caps("Matrix parameters", func(f formatFacts) bool { return f.d.MatrixParameters }))
-	d.para("Upload on its page: the set `UPLOAD_FORMATS` of the UI, and the generic format's folders. Upload token: " +
-		"`formats.ScreenPublisher`, the operation `createUploadToken`.")
+	d.para("Upload on its page: the set `UPLOAD_FORMATS` of the UI, which names the formats with an upload token and no other (a unit " +
+		"test of refdocs holds it), and the generic format's folders. Upload token: `formats.ScreenPublisher`, the operation " +
+		"`createUploadToken`.")
 
 	d.heading("Access")
 	d.formatTable(all, id,
