@@ -568,8 +568,11 @@ Priority: **P1** · Covers: PKG-ANSIBLE-006
   archive item (to the trash, R-STOR-022), the version row, and leaves a **tombstone** `(name, version, sha256)`.
 - **A tombstoned version number cannot be published again** (409 `version_tombstoned`): clients and caches that saw the version must not
   meet other bytes under it ([Q-ANS-9](#q-ans-9--a-published-version-is-immutable-a-deleted-one-leaves-a-tombstone)). `DELETE …/ansible/tombstones/{name}/{version}` of the management API (action `manage`) clears one
-  and writes an audit event. Restoring the archive from the trash drops the tombstone of its bytes with the journaled event
-  `ansible.tombstone.cleared` and queues `ansible-reindex` narrowed to what is missing (`{"missing": true}`), which writes the version's
+  and writes an audit event; where an archive of the number is stored live, which only a restore's replay leaves (H-4700), it queues
+  the narrowed reindex, which lists it. Restoring the archive from the trash drops the tombstone of its bytes with the journaled event
+  `ansible.tombstone.cleared`, whose entry names the restored archive
+  ([Q-ANS-170](#q-ans-170--the-replay-of-a-restores-clearing-lifts-the-withholding-of-the-bytes-it-names)), and queues `ansible-reindex`
+  narrowed to what is missing (`{"missing": true}`), also when an administrator cleared the tombstone before; the job writes the version's
   row and documentation from the restored archive and reads no other
   ([Q-STOR-756](../storage.md#q-stor-756--a-restore-whose-rows-the-removal-deleted-queues-the-formats-reindex), [Q-ANS-159](#q-ans-159--a-restore-and-a-copy-queue-the-reindex-narrowed-to-what-is-missing)).
   Once the restore committed, its request writes them itself for its first versions, so the version is served when the restore answers
@@ -1155,11 +1158,28 @@ Priority: **P1** · Covers: quader-only
 - **Tombstones are journaled.** The deletion of a version writes the revocation journal entry `ansible.version.deleted`
   (`{repoId, name, version}`) in the transaction of the deletion; a restore replays it and **withholds** the version number again, so a
   restore from an older backup cannot make a deleted number publishable (R-BAK-024). The clearing of a tombstone is journaled the same
-  way (`ansible.tombstone.cleared`).
+  way (`ansible.tombstone.cleared`), and its replay lifts what the clearing lifted, never the deleted bytes an administrator's clearing
+  left in the trash ([Q-ANS-170](#q-ans-170--the-replay-of-a-restores-clearing-lifts-the-withholding-of-the-bytes-it-names),
+  [Q-ANS-171](#q-ans-171--the-replay-of-an-administrators-clearing-keeps-the-deleted-bytes-withheld), `clearingOf` of
+  [journal_replay.go](../../../internal/formatdata/ansible/journal_replay.go)):
+
+  | Clearing | The restored database holds | Replay |
+  |---|---|---|
+  | none: the tombstone is gone | — | `already in effect` |
+  | a restore's, of the bytes `X` | `X` live | the tombstone goes, the narrowed reindex is queued (`applied`) |
+  | a restore's, of the bytes `X` | `X` only in the trash can | the tombstone stays until `X` is restored from it (`skipped`, H-4700) |
+  | a restore's, of the bytes `X` | a tombstone of other bytes | nothing (`subject unknown`) |
+  | an administrator's, of a tombstone of `X` | `X` live | the tombstone stays (`skipped`, H-4700) |
+  | an administrator's, of a tombstone of `X` | other bytes live | the tombstone goes, the narrowed reindex is queued (`applied`) |
+  | an administrator's, of a tombstone of `X` | no archive of the number live | the tombstone goes (`applied`) |
 
 Acceptance criteria:
 
 - A restore from a backup that predates a deletion keeps the tombstone (the version number is 409 on publish) after the replay.
+- A version deleted into the trash and restored from it after the backup is listed, its document and its download answer, after the
+  replay of both entries, once the narrowed reindex has run. Built: unit `TestR_ANS_029_TheReplayOfAClearingLiftsWhatTheClearingLifted`;
+  integration `TestR_ANS_029_TheReplayOfARestoresClearingListsTheVersionAgain` (`ansiblelocal`, 3.3 to 4.3 s, one archive of a kilobyte)
+  and `TestR_ANS_029_AReplayWithholdsADeletedVersionAgain` (`ansiblelocal`, 1.7 to 1.8 s, one archive of a kilobyte).
 
 ### R-ANS-030 · Audit events and metrics
 Priority: **P1** · Covers: quader-only
@@ -1871,7 +1891,7 @@ The engine, the bounds and the throttling are the core's; this is what the forma
 | R-ANS-025, R-ANS-026 (setup, screens) | templates render, kit check 8 | view API | `ansible` (rendered snippets), browser journey of the package screen |
 | R-ANS-027 (import) | plan and held over the stub | `importer`: `ansible_test.go` | — |
 | R-ANS-033 to R-ANS-046 (documentation) | `docgen` over crafted sources, the markup converter and its fuzz target, the tree and entry builders, `Rewrite` of the stored document, the wiki gate registry | `ansiblelocal`, `ansibleremote`, `ansiblevirtual`: generation, job, rows, tree, entry, file, search, `docs-blob/`, the denying gate | `ansible`: a built collection published, the Documentation tab on local, remote and virtual |
-| R-ANS-028 to R-ANS-032 | crafted inputs (kit) | Valkey stopped, journal replay of deletions, metric series | `ansible` in `scatter`; the closing run |
+| R-ANS-028 to R-ANS-032 | crafted inputs (kit); the decision of a clearing's replay | Valkey stopped, journal replay of deletions and clearings, metric series | `ansible` in `scatter`; the closing run |
 
 ## Catalog coverage
 
@@ -4918,6 +4938,54 @@ Tested by `TestR_CUR_007_ALookupOfARolesNameFindsTheRole`, `TestR_ANS_056_ARoleL
 (unit, milliseconds, recorded Galaxy answers of 2 KB), `TestR_CUR_009_ALookupHidesWhatTheRulesDoNotDeliverUnderTheNameTheAnswerStores`
 (unit, milliseconds) and the spec of the tab (`R-ANS-056 a role is titled by its owner and name`).
 
+### Q-ANS-170 · The replay of a restore's clearing lifts the withholding of the bytes it names
+
+Status: **Decided by the development agent on 2026-12-22** (package ANSIBLE-TOMB) — selected from the options below; it stands until the
+owner objects. **Built:** `replayTombstoneCleared`, `clearingOf` of [journal_replay.go](../../../internal/formatdata/ansible/journal_replay.go),
+the entry of `clearRestored` of [local_store.go](../../../internal/formatdata/ansible/local_store.go), the query
+`AnsibleLiveArchivesOfNumber` of [ansible_local.sql](../../../internal/meta/postgres/queries/ansible_local.sql). R-ANS-012, R-ANS-029,
+[Q-ARCH-1515](../architecture.md#q-arch-1515--a-formats-own-journal-handler-queues-its-follow-up-work-in-the-entrys-transaction).
+
+Context: measured on 2026-12-22 through `quader admin post-restore` (integration instance 4, the database at the restore point holding the
+versions live). A version deleted into the trash and restored from it was listed and served at the source; after the replay of
+`ansible.version.deleted` and `ansible.tombstone.cleared` its tombstone was gone, its row too, no job was queued, and so its document was
+404 while its download answered 200. A copy of the same bytes onto it reported `unchanged` and listed nothing. The clearing's replay deleted
+the tombstone and nothing else, and its entry did not say which of the two clearings wrote it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The restore's entry names the restored archive (`restored`, its SHA-256); its replay deletes a tombstone of those bytes and queues the narrowed reindex in the entry's transaction while they are stored live, and keeps the tombstone while they lie only in the trash (chosen)** | The version is listed and served as at the source once the reindex ran; the lift is bound to the bytes the backup holds; a version in the trash comes back by its restore, which clears the tombstone as at the source | A field more in the entry |
+| (b) Every clearing's replay deletes the tombstone and queues the reindex | No new field | An administrator's clearing would list and serve the deleted bytes, which the source kept in the trash (Q-ANS-171) |
+| (c) Delete the tombstone only, as before | Nothing to build | The version is served and in no document until a reindex runs, which nothing queues after `post-restore` |
+| (d) The replay writes the row itself | No job | The replay's process reads no archive; the reindex is the one place that writes a row from an archive |
+
+**Choice:** (a). The reindex rebuilds only archives without a row and skips a tombstoned number, so a lift that comes too early or twice
+lists nothing that is withheld. A restore after an administrator's clearing queues the reindex as well; it writes no clearing, so its
+replay keeps the version withheld (H-4700). Tested by `TestR_ANS_029_TheReplayOfAClearingLiftsWhatTheClearingLifted` (unit,
+microseconds) and `TestR_ANS_029_TheReplayOfARestoresClearingListsTheVersionAgain` (`ansiblelocal`, 3.3 to 4.3 s, one archive of a
+kilobyte).
+
+### Q-ANS-171 · The replay of an administrator's clearing keeps the deleted bytes withheld
+
+Status: **Decided by the development agent on 2026-12-22** (package ANSIBLE-TOMB) — selected from the options below; it stands until the
+owner objects. **Built:** `clearingOf` of [journal_replay.go](../../../internal/formatdata/ansible/journal_replay.go). R-ANS-029.
+
+Context: an administrator clears a tombstone to free its number; the deleted archive stays in the trash and is not served. A restore from
+a backup that predates the deletion holds that archive live. Measured on 2026-12-22 through `quader admin post-restore`: the replay of
+the clearing deleted the tombstone, and the deleted archive's download answered 200 while the source answered 404; a publish of other bytes
+under the number was 409 `version_exists`. What the source did after the clearing (publish the same bytes again, other bytes, or nothing)
+is not journaled, so the replay cannot tell these apart.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The tombstone stays while the restored database holds the deleted bytes live; it goes when it does not, and a live archive of other bytes is listed by the narrowed reindex (chosen)** | The replay never serves bytes the source deleted; the number is free exactly where the source's state can be reproduced | A version published again with the same bytes after the clearing stays withheld until an administrator clears its tombstone (H-4700) |
+| (b) Delete the tombstone and queue the reindex | Reproduces a source that published the same bytes again | Serves and lists bytes a person deleted, possibly for their content, where the source served nothing |
+| (c) Move the deleted archive into the trash, then delete the tombstone | The source's state exactly | Needs the item store's removal from a format's handler and a trash operation the platform's replay owns; the hooks would journal a deletion inside the replay |
+
+**Choice:** (a). The replay restricts where the journal cannot say what the source showed (R-HA-054); the administrator's recovery is the
+clearing the source already did. Tested by `TestR_ANS_029_TheReplayOfAClearingLiftsWhatTheClearingLifted` (unit, microseconds) and
+`TestR_ANS_029_AReplayWithholdsADeletedVersionAgain` (`ansiblelocal`, 1.7 to 1.8 s, one archive of a kilobyte).
+
 ## What this does not cover
 
 ### H-2182 · The screen's upload needs the packages family on the UI's own endpoint
@@ -5100,6 +5168,22 @@ Subject: a copied version without generated documentation in its source (a remot
 request's bound, as for H-3505. Live, narrowed by LO-88. The version is served and installs at once; its pages show no documentation until
 the queued reindex has run. What makes it real: the promotion of a whole package out of a remote and a busy `index` queue. A copy reads no
 byte in its transaction (ADR-496), so the transaction is not where to close it.
+
+### H-4700 · A restore keeps a version withheld that the source served again
+
+Component: the replay of `ansible.tombstone.cleared` (R-ANS-029, [Q-ANS-170](#q-ans-170--the-replay-of-a-restores-clearing-lifts-the-withholding-of-the-bytes-it-names),
+[Q-ANS-171](#q-ans-171--the-replay-of-an-administrators-clearing-keeps-the-deleted-bytes-withheld)). Live since ANSIBLE-TOMB. After a restore
+from a backup that predates a deletion, the number stays tombstoned and the version is neither listed nor served, where the source served it,
+in three cases:
+
+| Subject at the source after the deletion | What the replay sees | What brings the version back |
+|---|---|---|
+| an administrator cleared the tombstone and the same bytes were published again | the administrator's clearing, the deleted bytes live | the administrator clears the tombstone again; its narrowed reindex lists the version |
+| an administrator cleared the tombstone and the archive was restored from the trash | the same: that restore clears no tombstone and writes no entry | the same |
+| the archive was restored from the trash, and the backup was taken while it lay there | the restore's clearing, its bytes only in the trash | the archive's restore from the trash can |
+
+What makes it real: a deletion corrected after the fact, then a restore of the database from before it. The cost is the availability of one
+version until an administrator acts, never data or access: the replay serves no byte the source did not.
 
 ### H-853 · A version without a stored README row is read by streaming the archive
 

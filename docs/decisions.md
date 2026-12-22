@@ -17016,10 +17016,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ANS
 
-130 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+132 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 130 questions</summary>
+<summary>Q-ANS: 132 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17153,6 +17153,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-167](spec/formats/ansible.md#q-ans-167--an-archive-without-documentation-records-an-empty-set-that-reads-as-none) | An archive without documentation records an empty set that reads as none | Decided by the development agent on 2026-12-15 | (a). | — |
 | [Q-ANS-168](spec/formats/ansible.md#q-ans-168--a-caller-whose-grants-name-roles-or-collections-reads-a-remotes-api-root-role-lookup-and-role-search) | A caller whose grants name roles or collections reads a remote's API root, role lookup and role search | Decided by the development agent on 2026-12-18 | (a). | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
 | [Q-ANS-169](spec/formats/ansible.md#q-ans-169--the-tab-upstream-names-a-role-by-its-owner-and-name-and-the-rules-keep-its-id) | The tab Upstream names a role by its owner and name, and the rules keep its ID | Decided by the development agent on 2026-12-19 | (a). | [ADR-757](#adr-757--a-package-of-the-upstream-catalogue-carries-the-name-a-person-knows-beside-the-name-the-rules-see) |
+| [Q-ANS-170](spec/formats/ansible.md#q-ans-170--the-replay-of-a-restores-clearing-lifts-the-withholding-of-the-bytes-it-names) | The replay of a restore's clearing lifts the withholding of the bytes it names | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-ANS-171](spec/formats/ansible.md#q-ans-171--the-replay-of-an-administrators-clearing-keeps-the-deleted-bytes-withheld) | The replay of an administrator's clearing keeps the deleted bytes withheld | Decided by the development agent on 2026-12-22 | (a). | — |
 
 </details>
 
@@ -17496,10 +17498,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-426 questions on [spec/architecture.md](spec/architecture.md).
+427 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 426 questions</summary>
+<summary>Q-ARCH: 427 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17929,6 +17931,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1511](spec/architecture.md#q-arch-1511--the-restores-item-store-binds-nothing-of-the-process-and-its-commands-bind-what-the-replay-reaches) | The restore's item store binds nothing of the process, and its commands bind what the replay reaches | Decided by the development agent on 2026-12-22 | (a) The item store binds nothing; the two commands bind the signing-key bindings and Debian's hook (`BindReplayHooks`) | — |
 | [Q-ARCH-1512](spec/architecture.md#q-arch-1512--the-replay-of-a-restore-queues-its-follow-up-work-as-declared-jobs) | The replay of a restore queues its follow-up work as declared jobs | Decided by the development agent on 2026-12-22 | (a) The replay's ports and the replay's item store get a queue that writes declared kinds with `jobs.EnqueueTx` in the entry's transaction (`jobs.DeclaredQueue`); the removal of cached files keeps the refusing queue | — |
 | [Q-ARCH-1513](spec/architecture.md#q-arch-1513--every-job-kind-a-formats-code-enqueues-is-declared) | Every job kind a format's code enqueues is declared | Decided by the development agent on 2026-12-22 | (a) Every kind a format's code (`internal/formats`, `internal/formatdata`) enqueues is declared, and an architecture test holds it | — |
+| [Q-ARCH-1515](spec/architecture.md#q-arch-1515--a-formats-own-journal-handler-queues-its-follow-up-work-in-the-entrys-transaction) | A format's own journal handler queues its follow-up work in the entry's transaction | Decided by the development agent on 2026-12-22 | (a) The handler enqueues the declared kind itself with `jobs.DeclaredQueue` in the entry's transaction | — |
 
 </details>
 

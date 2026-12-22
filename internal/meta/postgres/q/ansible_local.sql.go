@@ -1048,6 +1048,42 @@ func (q *Queries) AnsibleListVersions(ctx context.Context, arg AnsibleListVersio
 	return items, nil
 }
 
+const ansibleLiveArchivesOfNumber = `-- name: AnsibleLiveArchivesOfNumber :many
+SELECT COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256
+  FROM items i
+ WHERE i.repo_id = $1::bigint AND i.kind = 'file' AND i.trashed_at IS NULL AND i.blob_sha256 IS NOT NULL
+   AND (i.path = $2::text
+        OR (starts_with(i.path, $3::text) AND right(i.path, 7) = '.tar.gz'))
+`
+
+type AnsibleLiveArchivesOfNumberParams struct {
+	RepoID      int64
+	Path        string
+	BuildPrefix string
+}
+
+// The digests of the live archives of a local repository whose version is the number, with or without build metadata: the replay of a
+// clearing checks whether the archive its tombstone names is stored again (R-ANS-029, Q-ANS-170).
+func (q *Queries) AnsibleLiveArchivesOfNumber(ctx context.Context, arg AnsibleLiveArchivesOfNumberParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, ansibleLiveArchivesOfNumber, arg.RepoID, arg.Path, arg.BuildPrefix)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]byte{}
+	for rows.Next() {
+		var sha256 []byte
+		if err := rows.Scan(&sha256); err != nil {
+			return nil, err
+		}
+		items = append(items, sha256)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ansibleLockVersion = `-- name: AnsibleLockVersion :many
 SELECT v.item_id, v.sha256, v.size, i.path::text AS path
   FROM ansible_collection_versions v

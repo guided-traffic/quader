@@ -314,7 +314,8 @@ func TestR_ANS_012_ADeletedVersionIsTombstonedUntilTheTombstoneIsCleared(t *test
 
 // TestR_ANS_012_TheRestoreOfATrashedArchiveDropsItsTombstoneAndQueuesTheReindex: the trash removes the version as a delete does and
 // leaves the tombstone; the restore of the archive drops the tombstone of its bytes and queues the reindex that writes the row again
-// (storage.md R-STOR-023), and a restore of other bytes leaves a tombstone alone.
+// (storage.md R-STOR-023), a restore of other bytes leaves a tombstone alone, and a restore after an administrator cleared the tombstone
+// queues the reindex all the same.
 func TestR_ANS_012_TheRestoreOfATrashedArchiveDropsItsTombstoneAndQueuesTheReindex(t *testing.T) {
 	ctx := context.Background()
 	h := newHost(t)
@@ -342,14 +343,27 @@ func TestR_ANS_012_TheRestoreOfATrashedArchiveDropsItsTombstoneAndQueuesTheReind
 	if _, found, _ := st.Version(ctx, h.Ref().ID, "acme.tools", "1.0.0"); found || tombs() != 1 {
 		t.Fatalf("after the trash: row found %v, %d tombstones; want the row gone and one tombstone", found, tombs())
 	}
-	if _, err := st.RestoreVersion(ctx, nil, h.Ref().ID, "acme.tools", "1.0.0", make([]byte, 32), rowsAudit()); err != nil || tombs() != 1 {
-		t.Fatalf("a restore of other bytes: %v, %d tombstones; want the tombstone kept", err, tombs())
+	if cleared, err := st.RestoreVersion(ctx, nil, h.Ref().ID, "acme.tools", "1.0.0", make([]byte, 32), rowsAudit()); err != nil || cleared || tombs() != 1 {
+		t.Fatalf("a restore of other bytes: %v %v, %d tombstones; want the tombstone kept", cleared, err, tombs())
 	}
 	if err := h.Restore(ctx, rq, path); err != nil {
 		t.Fatal(err)
 	}
-	if tombs() != 0 || len(st.Reindexes) != 1 || st.Reindexes[0] != h.Ref().ID {
-		t.Errorf("after the restore: %d tombstones, reindexes %v; want none and one reindex of the repository", tombs(), st.Reindexes)
+	if tombs() != 0 || len(st.Reindexes) != 2 || st.Reindexes[1] != h.Ref().ID {
+		t.Errorf("after the restore: %d tombstones, reindexes %v; want none and a reindex of the repository", tombs(), st.Reindexes)
+	}
+	other := ArtifactPath("acme", "tools", "1.1.0")
+	if err := h.Remove(ctx, rq, "trash", other); err != nil {
+		t.Fatal(err)
+	}
+	if found, err := st.ClearTombstone(ctx, h.Ref().ID, "acme.tools", "1.1.0", rowsAudit()); err != nil || !found {
+		t.Fatalf("the clearing: %v %v", found, err)
+	}
+	if err := h.Restore(ctx, rq, other); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Reindexes) != 3 {
+		t.Errorf("a restore after the clearing queued no reindex: %v", st.Reindexes)
 	}
 }
 

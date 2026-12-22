@@ -33,7 +33,8 @@ func (c *captured) Record(context.Context, audit.Event) {}
 // TestR_ANS_012_TheRestoreOfATrashedArchiveBringsItsVersionBack: the removal of a trashed archive deletes the version's row and leaves the
 // tombstone, as a deletion does; the restore drops the tombstone of the archive's bytes with ansible.tombstone.cleared and queues the job
 // ansible-reindex narrowed to the archives without a row, which writes the row from the archive again and reads no other archive, so
-// the version's document answers again (storage.md R-STOR-023, Q-STOR-756, Q-ANS-159). The store's two calls run in the test's
+// the version's document answers again (storage.md R-STOR-023, Q-STOR-756, Q-ANS-159); a restore after an administrator cleared the
+// tombstone queues it all the same. The store's calls run in the test's
 // transactions with the archive's item put into and out of the trash by SQL, as the platform's trash and restore leave it. A third
 // version whose archive yields no documentation records an empty set, which the documentation step does not read again (Q-ANS-167).
 // Integration, area ansiblelocal, three archives of about a kilobyte; a few seconds with the job.
@@ -112,6 +113,27 @@ func TestR_ANS_012_TheRestoreOfATrashedArchiveBringsItsVersionBack(t *testing.T)
 	if got := job(); got != `{"missing": true} 1` {
 		t.Errorf("the restore's reindex: %q, want the narrowed job that read one archive", got)
 	}
+	// A restore after an administrator cleared the tombstone writes no clearing and still queues the reindex, which lists the version.
+	path11 := archivePath("1.1.0")
+	sum11, err := hex.DecodeString(e.st.Text(`SELECT encode(blob_sha256, 'hex') FROM items WHERE repo_id = $1 AND path = $2`, id, path11))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.st.Exec(`UPDATE items SET trashed_at = now() WHERE repo_id = $1 AND path = $2`, id, path11)
+	if err := db.InTx(ctx, func(tx meta.Tx) error { return st.RemoveVersion(ctx, tx, id, "acme.tools", "1.1.0", sum11, true, au) }); err != nil {
+		t.Fatal(err)
+	}
+	if found, err := st.ClearTombstone(ctx, id, "acme.tools", "1.1.0", au); err != nil || !found {
+		t.Fatalf("the clearing: %v %v", found, err)
+	}
+	e.st.Exec(`UPDATE items SET trashed_at = NULL WHERE repo_id = $1 AND path = $2`, id, path11)
+	if err := db.InTx(ctx, func(tx meta.Tx) (err error) {
+		restored, err = st.RestoreVersion(ctx, tx, id, "acme.tools", "1.1.0", sum11, au)
+		return err
+	}); err != nil || restored {
+		t.Fatalf("RestoreVersion after the clearing = %v, %v; want no tombstone cleared", restored, err)
+	}
+	waitFor(t, "the reindex to list 1.1.0 again", 30*time.Second, func() bool { return e.versionRows() == 2 })
 	// An archive that yields no documentation records an empty set of the current generator: the documentation step reads no archive
 	// again, and the version has no documentation to serve (Q-ANS-167).
 	bare := spec("2.0.0")

@@ -217,11 +217,13 @@ func (s localStore) RemoveVersion(ctx context.Context, tx meta.Tx, repoID int64,
 	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventAnsibleVersionDeleted, a, name, number, details, entry))
 }
 
-// RestoreVersion drops the tombstone of a restored archive's number with the journaled event ansible.tombstone.cleared, so that a restore
-// from an older backup does not withhold it again (R-ANS-029), and queues the repository's reindex, which writes the version's row and
-// documentation from the archive (R-ANS-012, Q-STOR-756), as the request does first within its bound (Q-ANS-166). The reindex
-// coalesces: a run that has passed the archive leaves one to wait.
-func (s localStore) RestoreVersion(ctx context.Context, tx meta.Tx, repoID int64, name, stored string, sha256 []byte, a rows.Audit) (bool, error) {
+// RestoreVersion brings back the version of an archive restored from the trash can (R-ANS-012): it queues the repository's narrowed
+// reindex, which writes the version's row and documentation from the archive (Q-STOR-756), as the request does first within its bound
+// (Q-ANS-166), and drops a tombstone of the archive's bytes with the journaled event ansible.tombstone.cleared, so that a restore from an
+// older backup does not withhold it again (R-ANS-029). The reindex is queued also when no tombstone was left, after an administrator
+// cleared it: the removal deleted the row either way. A tombstone of other bytes stays, and the reindex leaves its number alone. The
+// reindex coalesces: a run that has passed the archive leaves one to wait. cleared reports whether a tombstone went.
+func (s localStore) RestoreVersion(ctx context.Context, tx meta.Tx, repoID int64, name, stored string, sha256 []byte, a rows.Audit) (cleared bool, err error) {
 	qs, err := txQueries(tx)
 	if err != nil {
 		return false, err
@@ -231,27 +233,39 @@ func (s localStore) RestoreVersion(ctx context.Context, tx meta.Tx, repoID int64
 	}
 	number := version.Number(stored)
 	t, err := qs.AnsibleGetTombstone(ctx, q.AnsibleGetTombstoneParams{RepoID: repoID, Name: name, Version: number})
-	if err != nil || len(t) == 0 || !bytes.Equal(t[0].Sha256, sha256) {
-		return false, err
-	}
-	if _, err := qs.AnsibleDeleteTombstone(ctx, q.AnsibleDeleteTombstoneParams{RepoID: repoID, Name: name, Version: number}); err != nil {
-		return false, err
-	}
-	details, err := json.Marshal(map[string]any{"name": name, "version": number})
 	if err != nil {
 		return false, err
 	}
-	entry, err := json.Marshal(map[string]any{"repository": repoID, "name": name, "version": number, "actorId": a.Actor.ID})
-	if err != nil {
-		return false, err
-	}
-	if err := s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventAnsibleTombstoneCleared, a, name, number, details, entry)); err != nil {
-		return false, err
+	if len(t) > 0 && bytes.Equal(t[0].Sha256, sha256) {
+		if err := s.clearRestored(ctx, tx, qs, repoID, name, stored, sha256, a); err != nil {
+			return false, err
+		}
+		cleared = true
 	}
 	// The narrowed reindex writes the row and the documentation of the restored archive and reads no other (Q-ANS-159); the request
 	// writes them itself within its bound once the restore committed (Q-ANS-166).
-	err = s.queueMissing(ctx, tx, repoID, name, stored, a.Actor.ID)
-	return err == nil, err
+	return cleared, s.queueMissing(ctx, tx, repoID, name, stored, a.Actor.ID)
+}
+
+// clearRestored drops the tombstone of a restored archive's number and writes ansible.tombstone.cleared, journaled, in tx.
+func (s localStore) clearRestored(ctx context.Context, tx meta.Tx, qs *q.Queries, repoID int64, name, stored string, sha256 []byte, a rows.Audit) error {
+	number := version.Number(stored)
+	if _, err := qs.AnsibleDeleteTombstone(ctx, q.AnsibleDeleteTombstoneParams{RepoID: repoID, Name: name, Version: number}); err != nil {
+		return err
+	}
+	details, err := json.Marshal(map[string]any{"name": name, "version": number})
+	if err != nil {
+		return err
+	}
+	// The entry names the archive the restore brought back, so the replay lifts the withholding of exactly these bytes and tells this
+	// clearing from an administrator's (Q-ANS-170).
+	entry, err := json.Marshal(map[string]any{
+		"repository": repoID, "name": name, "version": number, "stored": stored, "restored": hex.EncodeToString(sha256), "actorId": a.Actor.ID,
+	})
+	if err != nil {
+		return err
+	}
+	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventAnsibleTombstoneCleared, a, name, number, details, entry))
 }
 
 // Version reads the row of a version.
@@ -327,7 +341,8 @@ func (s localStore) Tombstoned(ctx context.Context, repoID int64, name, ver stri
 	return sum, ok, err
 }
 
-// ClearTombstone deletes a tombstone and writes the journaled event ansible.tombstone.cleared in the same transaction.
+// ClearTombstone deletes a tombstone and writes the journaled event ansible.tombstone.cleared in the same transaction, and queues the
+// narrowed reindex when an archive of the number is stored live.
 func (s localStore) ClearTombstone(ctx context.Context, repoID int64, name, ver string, a rows.Audit) (bool, error) {
 	found := false
 	number := version.Number(ver)
@@ -349,7 +364,17 @@ func (s localStore) ClearTombstone(ctx context.Context, repoID int64, name, ver 
 		if err != nil {
 			return err
 		}
-		return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventAnsibleTombstoneCleared, a, name, number, details, entry))
+		if err := s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventAnsibleTombstoneCleared, a, name, number, details, entry)); err != nil {
+			return err
+		}
+		// An archive of the number that is stored live, which a restore's replay withheld (H-4700), is served again from now on and
+		// listed by the narrowed reindex. A deleted archive lies in the trash can and is not live.
+		live, err := liveArchivesOf(ctx, qs, repoID, name, number)
+		if err != nil || len(live) == 0 || s.o.Jobs == nil {
+			return err
+		}
+		_, err = s.o.Jobs.Enqueue(ctx, tx, missingSpec(repoID, a.Actor.ID, 0))
+		return err
 	})
 	if err != nil {
 		found = false

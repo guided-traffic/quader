@@ -67,11 +67,16 @@ func (s localStore) queueMissing(ctx context.Context, tx meta.Tx, repoID int64, 
 		delay = nowBudget
 		s.note(ctx, tx, nowVersion{repoID: repoID, name: name, version: version})
 	}
-	_, err := s.o.Jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{
+	_, err := s.o.Jobs.Enqueue(ctx, tx, missingSpec(repoID, by, delay))
+	return err
+}
+
+// missingSpec is the narrowed reindex of a repository (Q-ANS-159): what a restore, a copy and the replay of a restore's clearing queue.
+func missingSpec(repoID int64, by string, delay time.Duration) jobs.EnqueueSpec {
+	return jobs.EnqueueSpec{
 		Kind: ReindexJobKind, Args: ReindexArgs{Missing: true}, DedupKey: ReindexDedupKey(repoID), TargetKind: "repository",
 		TargetKey: strconv.FormatInt(repoID, 10), CreatedBy: by, Delay: delay,
-	})
-	return err
+	}
 }
 
 // note lists a version in the transaction's slot; the first registers the reindex that runs once the transaction committed. A retried

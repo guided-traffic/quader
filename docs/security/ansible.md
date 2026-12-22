@@ -63,14 +63,19 @@ A version is never accepted again with other bytes: the same bytes are a repeat 
 `version_exists`, and two versions that differ only in build metadata are one number. A deletion removes the item, the row and the generic version, and
 leaves a tombstone keyed by the number with the digest that was deleted; a tombstoned number is 409 `version_tombstoned` whatever the bytes, and is checked
 before the stored version, so a number a restore's replay withheld is refused as withheld. Only `manage` clears a tombstone, and the clearing is an audit
-event.
+event; clearing the tombstone of an archive a restore's replay withheld serves that archive again and lists it.
 
 **The journal.** `ansible.version.deleted` and `ansible.tombstone.cleared` are written in the transaction of the change and flagged for the revocation
 journal. A restore from an older backup brings a deleted version back; the replay of the journaled deletion withholds its number again, drops the restored
 row and deletes nothing from the store, and the serve check refuses the archive that stayed (it is one statement by primary key on a download of a local
 repository). An entry is a claim, not a fact: it acts only on a local Ansible Galaxy repository the entry names and on a collection name, a version and a digest of
 the valid forms; an entry about another repository finds nothing, an incomplete one is skipped. A forged entry can cost the availability of one version until an
-administrator clears its tombstone, never data or access. The replay of the clearing frees the number as the administrator did.
+administrator clears its tombstone, never data or access. The replay of a clearing lifts what it lifted at the source
+([Q-ANS-170](../spec/formats/ansible.md#q-ans-170--the-replay-of-a-restores-clearing-lifts-the-withholding-of-the-bytes-it-names),
+[Q-ANS-171](../spec/formats/ansible.md#q-ans-171--the-replay-of-an-administrators-clearing-keeps-the-deleted-bytes-withheld)): a restore's
+clearing names the archive it brought back, and its replay serves and lists those bytes again only while they are stored live, which is the
+backup's state; an administrator's clearing frees the number and never serves the deleted bytes again. A forged clearing in a restore's form
+therefore brings back at most the version the backup holds, as if the deletion's entry were missing, never other bytes.
 
 ## What the management API adds
 
@@ -139,4 +144,5 @@ audit event `package.metadata_changed`; the collection document carries the flag
 - [H-843](../spec/formats/ansible.md#h-843--a-publish-inspects-the-archive-inside-the-request) - the publish inspects the archive inside the request, under the core's 30-second deadline.
 - [H-845](../spec/formats/ansible.md#h-845--galaxy-namespaces-are-not-entities-of-quader) - Galaxy namespaces are not entities of Quader.
 - [H-851](../spec/formats/ansible.md#h-851--a-collection-archive-beyond-the-cores-reader-bounds-is-refused) - an archive beyond the core's reader bounds is refused.
+- [H-4700](../spec/formats/ansible.md#h-4700--a-restore-keeps-a-version-withheld-that-the-source-served-again) - a restore keeps a version withheld that the source served again, until an administrator acts.
 - [H-853](../spec/formats/ansible.md#h-853--a-version-without-a-stored-readme-row-is-read-by-streaming-the-archive) - a version without a stored README row is read by streaming the archive.

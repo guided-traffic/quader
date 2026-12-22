@@ -97,18 +97,18 @@ func (s *Store) RemoveVersion(_ context.Context, _ formats.Tx, repoID int64, nam
 	return nil
 }
 
-// RestoreVersion drops the tombstone of the number when it holds the restored archive's digest and records the reindex the store queues
-// (Reindexes); the twin rebuilds no row, as the PostgreSQL store leaves that to the reindex job.
+// RestoreVersion records the reindex the store queues for every restored archive (Reindexes) and drops the tombstone of the number when
+// it holds the archive's digest; the twin rebuilds no row, as the PostgreSQL store leaves that to the reindex job.
 func (s *Store) RestoreVersion(_ context.Context, _ formats.Tx, repoID int64, name, stored string, sha256 []byte, a rows.Audit) (bool, error) {
 	defer s.lock()()
 	k := key{repoID, name, version.Number(stored)}
+	s.Reindexes = append(s.Reindexes, repoID)
 	t, ok := s.tombstones[k]
 	if !ok || !bytes.Equal(t.SHA256[:], sha256) {
 		return false, nil
 	}
 	delete(s.tombstones, k)
 	s.Audits = append(s.Audits, a)
-	s.Reindexes = append(s.Reindexes, repoID)
 	return true, nil
 }
 

@@ -1,14 +1,18 @@
 package ansible
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
 	"regexp"
+	"slices"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection"
 	"github.com/guided-traffic/quader/internal/formats/ansible/version"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -34,7 +38,10 @@ type entry struct {
 	Version    string `json:"version"`
 	Stored     string `json:"stored"`
 	SHA256     string `json:"sha256"`
-	ActorID    string `json:"actorId"`
+	// Restored is the digest of the archive a restore from the trash can brought back, in its clearing's entry; an administrator's
+	// clearing has none (Q-ANS-170).
+	Restored string `json:"restored"`
+	ActorID  string `json:"actorId"`
 }
 
 var (
@@ -116,11 +123,21 @@ func replayVersionDeleted(ctx context.Context, tx meta.Tx, _ journal.Env, o jour
 	return res, err
 }
 
-// replayTombstoneCleared applies one ansible.tombstone.cleared entry: a restore from a backup that still holds the tombstone clears it
-// again, as the administrator did.
+// replayTombstoneCleared applies one ansible.tombstone.cleared entry (Q-ANS-170). The replay of the deletion withheld the number, so the
+// clearing lifts what it lifted at the source and nothing more:
+//   - a restore's clearing names the archive it brought back (restored): the tombstone of those bytes goes and the narrowed reindex is
+//     queued in the entry's transaction (jobs.DeclaredQueue, Q-ARCH-1515), whose run writes the version's row and documentation, so the
+//     version is listed and served as at the source. Where the restored database holds those bytes only in the trash can, the tombstone
+//     stays: the version waits there, and its restore from the trash can clears the tombstone as at the source.
+//   - an administrator's clearing freed the number while the deleted archive lay in the trash can: the tombstone goes, unless the
+//     restored database holds the deleted bytes live again, which the clearing never served; that archive stays withheld (Q-ANS-171). A
+//     live archive of other bytes, published after the clearing, is listed again by the narrowed reindex.
 func replayTombstoneCleared(ctx context.Context, tx meta.Tx, _ journal.Env, o journal.Object) (journal.Result, error) {
 	res := journal.Result{ID: o.ID, Event: o.Event}
 	e, why := decode(o.Entry, false)
+	if why == "" && e.Restored != "" && !sha256Text.MatchString(e.Restored) {
+		why = "the entry is incomplete: no digest of the restored archive"
+	}
 	if why != "" {
 		return skipped(res, why), nil
 	}
@@ -139,14 +156,100 @@ func replayTombstoneCleared(ctx context.Context, tx meta.Tx, _ journal.Env, o jo
 	}
 	ref := repos[0].Ref
 	res.Subject = ref + " " + e.Name + " " + e.Version
-	n, err := qs.AnsibleDeleteTombstone(ctx, q.AnsibleDeleteTombstoneParams{RepoID: e.Repository, Name: e.Name, Version: e.Version})
+	tomb, err := qs.AnsibleGetTombstone(ctx, q.AnsibleGetTombstoneParams{RepoID: e.Repository, Name: e.Name, Version: e.Version})
 	if err != nil {
 		return res, err
 	}
-	res.Outcome = journal.AlreadyInEffect
-	if n > 0 {
-		res.Outcome = journal.Applied
-		res.Detail, err = json.Marshal(map[string]string{"cleared": "true", "repository": ref, "name": e.Name, "version": e.Version})
+	if len(tomb) == 0 {
+		res.Outcome = journal.AlreadyInEffect
+		return res, nil
 	}
+	live, err := liveArchivesOf(ctx, qs, e.Repository, e.Name, e.Version)
+	if err != nil {
+		return res, err
+	}
+	act := clearingOf(e.restoredSum(), tomb[0].Sha256, live)
+	detail := map[string]string{"repository": ref, "name": e.Name, "version": e.Version}
+	switch act {
+	case clearForeign:
+		res.Outcome = journal.SubjectUnknown
+		detail["reason"] = "the tombstone holds other bytes than the restore brought back"
+	case clearKeepTrashed:
+		res.Outcome = journal.Skipped
+		detail["reason"] = "the restored archive is in the trash can: the number stays withheld until the archive is restored from it"
+	case clearKeepDeleted:
+		res.Outcome = journal.Skipped
+		detail["reason"] = "the deleted archive is stored again: it stays withheld until an administrator clears the tombstone"
+	case clearFree, clearLift:
+		if _, err := qs.AnsibleDeleteTombstone(ctx, q.AnsibleDeleteTombstoneParams{RepoID: e.Repository, Name: e.Name, Version: e.Version}); err != nil {
+			return res, err
+		}
+		res.Outcome = journal.Applied
+		detail["cleared"] = "true"
+		if act == clearLift {
+			// The narrowed reindex writes the row and the documentation of the archive without a row and reads no other (Q-ANS-159). The
+			// replay's process has no registry: the declared kind is written in the entry's transaction, and a replica's worker runs it.
+			if _, err := (jobs.DeclaredQueue{}).Enqueue(ctx, tx, missingSpec(e.Repository, "", 0)); err != nil {
+				return res, err
+			}
+			detail["reindex"] = "queued"
+		}
+	}
+	res.Detail, err = json.Marshal(detail)
 	return res, err
+}
+
+// liveArchivesOf reads the digests of the live archives of a number, at its path or at a path with build metadata.
+func liveArchivesOf(ctx context.Context, qs *q.Queries, repoID int64, name, number string) ([][]byte, error) {
+	ns, coll, _ := collection.SplitName(name)
+	path := archivePath(ns, coll, number)
+	return qs.AnsibleLiveArchivesOfNumber(ctx, q.AnsibleLiveArchivesOfNumberParams{
+		RepoID: repoID, Path: path, BuildPrefix: strings.TrimSuffix(path, collection.ArchiveSuffix) + "+",
+	})
+}
+
+// restoredSum is the digest of the archive a restore's clearing brought back, nil for an administrator's clearing.
+func (e entry) restoredSum() []byte {
+	if e.Restored == "" {
+		return nil
+	}
+	sum, _ := hex.DecodeString(e.Restored) // the handler admits only 64 hexadecimal digits
+	return sum
+}
+
+// clearing is what the replay of a clearing does with the tombstone the restored database holds (Q-ANS-170, Q-ANS-171).
+type clearing int
+
+const (
+	// clearFree deletes the tombstone: no archive of the number is stored live, so the number is free as at the source.
+	clearFree clearing = iota
+	// clearLift deletes the tombstone and queues the narrowed reindex: the live archive comes back into the documents.
+	clearLift
+	// clearKeepTrashed keeps the tombstone of a restore's clearing whose archive the restored database holds only in the trash can.
+	clearKeepTrashed
+	// clearKeepDeleted keeps the tombstone of an administrator's clearing while the deleted bytes are stored live again.
+	clearKeepDeleted
+	// clearForeign leaves a tombstone of other bytes than the restore's clearing names.
+	clearForeign
+)
+
+// clearingOf decides the replay of a clearing from the digest of the archive a restore brought back (nil for an administrator's
+// clearing), the digest the tombstone holds, and the digests of the live archives of the number.
+func clearingOf(restored, tomb []byte, live [][]byte) clearing {
+	holds := func(sum []byte) bool {
+		return slices.ContainsFunc(live, func(l []byte) bool { return bytes.Equal(l, sum) })
+	}
+	switch {
+	case restored != nil && !bytes.Equal(restored, tomb):
+		return clearForeign
+	case restored != nil && holds(restored):
+		return clearLift
+	case restored != nil:
+		return clearKeepTrashed
+	case holds(tomb):
+		return clearKeepDeleted
+	case len(live) > 0:
+		return clearLift
+	}
+	return clearFree
 }

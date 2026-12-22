@@ -200,7 +200,9 @@ job `ansible-reindex` steps through the archives by path, reads each manifest th
 through `MergeArgs` (Q-ANS-159). With `Options.Archives` set, the job is queued five seconds later and the request runs both steps itself
 for its first versions once its transaction committed: a rewindable slot of the transaction lists them and a `tx.After` hook reads them
 within the bound of [reindex_now.go](../../internal/formatdata/ansible/reindex_now.go) (Q-ANS-166). The task
-`ansible-import-task-sweep` deletes tasks older than `ansible.import_task_keep`. The replay handlers are in [journal_replay.go](../../internal/formatdata/ansible/journal_replay.go).
+`ansible-import-task-sweep` deletes tasks older than `ansible.import_task_keep`. The replay handlers are in [journal_replay.go](../../internal/formatdata/ansible/journal_replay.go):
+a clearing's replay decides with `clearingOf` from the archive a restore's entry names, the tombstone's digest and the live archives of the
+number, and a lift queues the narrowed reindex with `jobs.DeclaredQueue` in the entry's transaction (Q-ANS-170, Q-ANS-171, Q-ARCH-1515).
 
 **How the other classes hook in.** A class file registers `registerClass`, its handlers with `registerHandler(class, route, build)` and `registerBinder` (per-replica metrics), all from `init`.
 The remote adapter implements `FillCommitter` (the commit of a cached archive) and `RemovalHook` (the removal of its items), which `OnCommit` and

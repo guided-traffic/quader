@@ -182,6 +182,15 @@ SELECT i.id AS item_id, i.path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha
  WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.path = sqlc.arg(path)::text AND i.kind = 'file' AND i.trashed_at IS NULL
    AND i.blob_sha256 IS NOT NULL;
 
+-- name: AnsibleLiveArchivesOfNumber :many
+-- The digests of the live archives of a local repository whose version is the number, with or without build metadata: the replay of a
+-- clearing checks whether the archive its tombstone names is stored again (R-ANS-029, Q-ANS-170).
+SELECT COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256
+  FROM items i
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.kind = 'file' AND i.trashed_at IS NULL AND i.blob_sha256 IS NOT NULL
+   AND (i.path = sqlc.arg(path)::text
+        OR (starts_with(i.path, sqlc.arg(build_prefix)::text) AND right(i.path, 7) = '.tar.gz'));
+
 -- name: AnsibleBumpPackage :execrows
 -- Raises the revision of a package whose rows the reindex changed (R-ANS-012), so the documents' validators change.
 UPDATE packages SET rev_seq = rev_seq + 1 WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text;

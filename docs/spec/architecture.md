@@ -19130,7 +19130,8 @@ hooks: the formats' signing-key bindings (R-REPO-080's replay of a promotion or 
 
 Status: **Decided by the development agent on 2026-12-22** (package RESTORE-KEYS) — selected from the options below; it stands until the
 owner objects. Extended by [Q-ARCH-1513](#q-arch-1513--every-job-kind-a-formats-code-enqueues-is-declared): every kind a format's code
-enqueues is declared. Built: `jobs.DeclaredQueue` of [queue.go](../../internal/jobs/queue.go), the queue of `BindReplayHooks`
+enqueues is declared, and by [Q-ARCH-1515](#q-arch-1515--a-formats-own-journal-handler-queues-its-follow-up-work-in-the-entrys-transaction):
+a format's own journal handler queues through the same queue. Built: `jobs.DeclaredQueue` of [queue.go](../../internal/jobs/queue.go), the queue of `BindReplayHooks`
 ([wire_repokeys.go](../../internal/app/wire_repokeys.go)) and of `ReplayContent` ([wire_restore_items.go](../../internal/app/wire_restore_items.go));
 unit `TestR_ARCH_016_ADeclaredQueueEnqueuesOnlyADeclaredKind`, `TestR_HA_054_TheReplaysQueueTakesTheIndexBuildOfEveryFormatWithKeys`;
 integration `TestR_DEB_032_APostRestoreReplaysAKeyPromotionWithTheCommand` (the binary) of `deblocal`, the subtest "the replay of the delete
@@ -19191,6 +19192,26 @@ replayed entry reach would stop the replay again.
 parameter to its callers (`indexjob.Spec`, a format's own builder), and names a kind no declarer call declares, or one it cannot read.
 Code outside a format's packages that a replay reaches stays outside the check
 ([H-4698](../security/backup-and-restore.md#h-4698--a-replayed-entry-that-queues-an-undeclared-kind-outside-a-formats-code-stops-the-replay)).
+
+### Q-ARCH-1515 · A format's own journal handler queues its follow-up work in the entry's transaction
+
+Status: **Decided by the development agent on 2026-12-22** (package ANSIBLE-TOMB) — selected from the options below; it stands until the
+owner objects. Built: the replay of a restore's `ansible.tombstone.cleared` ([journal_replay.go](../../internal/formatdata/ansible/journal_replay.go),
+[formats/ansible.md](formats/ansible.md) Q-ANS-170) enqueues `ansible-reindex` with `jobs.DeclaredQueue` in the transaction the replayer
+gives it; unit `TestR_ANS_029_TheReplayOfAClearingLiftsWhatTheClearingLifted`, integration
+`TestR_ANS_029_TheReplayOfARestoresClearingListsTheVersionAgain` (`ansiblelocal`).
+
+Context: Q-ARCH-1513 found that the own journals of npm, NuGet, OCI, Ollama, Ansible and Debian queue nothing; their handlers write rows.
+The replay of a restore's Ansible clearing needs the version's row back, which only the reindex writes from the archive. A handler gets
+the entry's transaction and `journal.Env`, and no port of its format.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The handler enqueues the declared kind itself with `jobs.DeclaredQueue` in the entry's transaction (chosen) | The job exists exactly when the entry commits (Q-ARCH-1512); no new field of `journal.Env`; the declared kinds are already the replay's whole vocabulary | A handler names the queue type rather than a port |
+| (b) `journal.Env` carries a job queue | One place to swap the queue | Every caller of the replay sets it; a field that only one handler reads |
+| (c) Leave it to a replica: a task finds archives without a row | No queue in the replay | `post-restore` starts no such task, and the describe task looks only at versions that have a row |
+
+**Choice:** (a). The kind stays declared by its package (Q-ARCH-1513), so `CheckEnqueuedKindsDeclared` holds the handler too.
 
 ## What this does not cover
 
