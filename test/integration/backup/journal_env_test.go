@@ -27,6 +27,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/journal/journaltest"
 	"github.com/guided-traffic/quader/internal/journal/replay"
 	"github.com/guided-traffic/quader/internal/journal/ship"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -117,6 +118,7 @@ type jenv struct {
 	prefix  string
 	client  *s3.Client
 	store   *flaky
+	auth    *journal.Authenticator
 	outbox  *ship.Outbox
 	shipper *ship.Shipper
 	// claims records the calls of post-restore's ClaimMarkers, installation/incarnation each.
@@ -197,16 +199,21 @@ func newJEnv(t *testing.T) *jenv {
 		t.Fatalf("object store client: %v", err)
 	}
 	store := &flaky{Store: s3.NewJournalStore(client, false)}
-	outbox := ship.NewOutbox(db)
+	outbox, auth := ship.NewOutbox(db), stack.JournalAuth(t)
 	return &jenv{
-		t: t, stack: stack, db: db, rec: rec, changes: changes, tokens: tokens, manager: manager, prefix: cfg.Prefix, client: client, store: store,
-		outbox: outbox, shipper: ship.New(ship.Options{Outbox: outbox, Targets: []ship.Target{{Connection: "default", Store: store, Prefix: cfg.Prefix}}}),
+		t: t, stack: stack, db: db, rec: rec, changes: changes, tokens: tokens, manager: manager, prefix: cfg.Prefix, client: client, store: store, auth: auth,
+		outbox: outbox, shipper: ship.New(ship.Options{Outbox: outbox, Signer: signer(auth), Targets: []ship.Target{{Connection: "default", Store: store, Prefix: cfg.Prefix}}}),
 	}
+}
+
+// signer hands a shipper its authenticator.
+func signer(a *journal.Authenticator) func(context.Context) (*journal.Authenticator, error) {
+	return func(context.Context) (*journal.Authenticator, error) { return a, nil }
 }
 
 // shipperWith is a shipper over the test's outbox and store that reports the rows it sets aside.
 func (e *jenv) shipperWith(onQuarantine func(journal.OutboxRow, error)) *ship.Shipper {
-	return ship.New(ship.Options{Outbox: e.outbox, Targets: []ship.Target{{Connection: "default", Store: e.store, Prefix: e.prefix}}, OnQuarantine: onQuarantine})
+	return ship.New(ship.Options{Outbox: e.outbox, Signer: signer(e.auth), Targets: []ship.Target{{Connection: "default", Store: e.store, Prefix: e.prefix}}, OnQuarantine: onQuarantine})
 }
 
 // freshTokens is a token service with empty caches over the same database: the replica that starts after a restore.
@@ -231,7 +238,7 @@ func (e *jenv) freshTokens() *token.Service {
 // replayer builds a replayer over the given store.
 func (e *jenv) replayer(store journal.Store, rec audit.Recorder) *replay.Replayer {
 	return replay.New(replay.Options{
-		DB: e.db, Reader: replay.NewReader(store, e.prefix), Recorder: rec, AdminBinding: authz.HasAdminBinding, Log: quietLog,
+		DB: e.db, Reader: replay.NewReader(e.auth, store, e.prefix), Recorder: rec, AdminBinding: authz.HasAdminBinding, Log: quietLog,
 	})
 }
 
@@ -251,7 +258,7 @@ type stringsBuilder struct{ b []byte }
 func (s *stringsBuilder) Write(p []byte) (int, error) { s.b = append(s.b, p...); return len(p), nil }
 func (s *stringsBuilder) String() string              { return string(s.b) }
 
-// put writes a hand-built journal object, as anybody with the runtime credential could.
+// put writes a hand-built entry, signed as the installation signs its own.
 func (e *jenv) put(store journal.Store, at time.Time, event, entry string) string {
 	e.t.Helper()
 	var id [16]byte
@@ -260,10 +267,7 @@ func (e *jenv) put(store journal.Store, at time.Time, event, entry string) strin
 	id[8] = id[8]&0x3f | 0x80
 	uuid := fmt.Sprintf("%x-%x-%x-%x-%x", id[0:4], id[4:6], id[6:8], id[8:10], id[10:])
 	o := journal.Object{V: journal.Version, ID: uuid, At: at.UTC(), Event: event, Entry: []byte(entry)}
-	body, err := o.Encode()
-	if err != nil {
-		e.t.Fatalf("encode: %v", err)
-	}
+	body := journaltest.Sign(e.t, e.auth, o)
 	if err := store.Put(context.Background(), journal.Key(e.prefix, o), body); err != nil {
 		e.t.Fatalf("put: %v", err)
 	}

@@ -3878,7 +3878,11 @@ keyspace.
    - runs `quader admin storage verify` over every live blob (no `--since`, Q-HA-213) and prints the
      number of referenced blobs whose objects are missing;
    - re-applies the revocation journal entries newer than *t* (R-HA-054) and prints one line per
-     entry, including every object it suspended;
+     entry, including every object it suspended, and one per object it did not apply because it carries no signature of this
+     installation. It needs the key ring for this and exits `2` before its first transaction without one; an entry signed with a key the ring
+     lacks ends the run with exit `6`, and the same command continues once the key is back
+     ([Q-HA-589](#q-ha-589--the-replay-applies-signed-entries-alone-reports-every-other-object-and-stops-only-for-a-key),
+     [Q-HA-591](#q-ha-591--the-post-restore-job-mounts-the-key-ring-when-it-replays-the-journal));
    - writes the audit event `system.restored` with *t*, records *t* in `system_state.post_restore_done` and deletes the
      marker; a run for a *t* that is recorded changes nothing (no session ends, no revision offset, no new keyspace), a
      run after a failed one with the same *t* resumes at the replay, and a run for another *t* while one is unfinished
@@ -4063,8 +4067,10 @@ lists the key files, the file name without `.key` is the key ID, `secrets.active
 sealing key, and the `secret_key_canary` table stops a replica whose ring cannot open a key ID that
 sealed rows still reference. This requirement covers what HA and the chart add:
 
-- **Same keys on every replica.** All Deployments, the migration Job and the restore Job mount the
-  same Secret (`secrets.encryption.existingSecret`). The backup CronJob does not mount it
+- **Same keys on every replica.** The Deployments of the roles that open sealed values, the restore Job and the post-restore Job that
+  replays the revocation journal
+  ([Q-HA-591](#q-ha-591--the-post-restore-job-mounts-the-key-ring-when-it-replays-the-journal)) mount the
+  same Secret (`secrets.encryption.existingSecret`). The migration Job and the backup CronJob do not mount it
   (R-HA-060). `secrets.encryption.keys` is the ordered list of key files
   of that Secret. The chart renders `secrets.encryption_key_files` from the whole list and
   `secrets.active_key_id` from the first entry.
@@ -4103,8 +4109,11 @@ sealed rows still reference. This requirement covers what HA and the chart add:
      `key_ring_incompatible` while a live replica's ring lacks a key ID that is active somewhere or
      still referenced, and `409` with the running job while one runs.
   4. When `quader admin secrets status` or `GET /api/v1/system/encryption` (R-API-049) reports no
-     values under the old key ID, remove it from the list, `helm upgrade`, then remove it from the
-     Secret.
+     values under the old key ID, and no restore may go to a point in time before the newest journal entry the key signed
+     (`JOURNAL ENTRIES UNTIL`, `journalEntriesUntil`;
+     [Q-HA-590](#q-ha-590--a-retired-key-stays-until-no-restore-reaches-behind-the-newest-entry-it-signed)), remove it from the list,
+     `helm upgrade`, then remove it from the Secret. Keep the key file in escrow as long as a backup lists it
+     ([backup-and-restore.md](backup-and-restore.md) R-BAK-028).
 
   The chart adds a checksum of `secrets.encryption.keys` (names only) to the pod template, so a
   change to the list rolls the pods.
@@ -4129,6 +4138,8 @@ Q-HA-9). A restore of a Quader backup replays the journal the same way, with *t*
 snapshot time ([backup-and-restore.md](backup-and-restore.md), R-HA-060). Replay never grants
 access and never deletes content; it may destroy a storage key that was destroyed after *t*
 ([storage.md](storage.md) R-STOR-097, [Q-HA-416](#q-ha-416--a-destruction-of-storage-keys-is-journaled-and-replayed-after-a-restore)).
+Every entry is signed with a key of the key ring, and only an entry whose signature holds is replayed
+([Q-HA-588](#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)).
 
 **What is journaled.** Transactional audit events (R-OPS-015) whose entry in the event registry
 (R-OPS-014) declares `journal: revocation`. When the audit writer inserts such an event, it inserts
@@ -4183,7 +4194,7 @@ to this mechanism. At least these events are flagged:
 [wire_storage_keys.go](../../internal/app/wire_storage_keys.go)). `system.storage.keys_destroyed` ([storage.md](storage.md) R-STOR-097,
 R-STOR-099) is in the table above. Its replay, per identifier of the entry `{connection, keyIds, destroyedAt}`:
 an entry whose connection the restoring installation's configuration names is `skipped` and changes nothing: a configured connection is not
-retired, so the entry is forged or stale; its reason ("connection archive is in this installation's configuration; its keys are not
+retired, so the entry is older than the configuration; its reason ("connection archive is in this installation's configuration; its keys are not
 destroyed") is the entry's note, which the replay prints as a warning line and lists among its warnings, and the restore goes on
 ([Q-HA-417](#q-ha-417--the-replay-destroys-the-keys-only-of-a-connection-the-restoring-configuration-does-not-name)). The restore and
 `quader admin post-restore` hand the replay the ids of their configuration's `storage.connections`; a replay that was handed none skips
@@ -4212,7 +4223,7 @@ restore does not revive it and it is not journaled.
 - Removals (revoke, disable, delete, remove) are applied as recorded. Each is idempotent: a subject
   already in the recorded state is reported `already in effect`, one missing from the restored
   database `subject unknown`. A deleted user, service account, Bastion registration, CI issuer,
-  mapping or repository is disabled rather than deleted, so a mistaken or forged entry stays
+  mapping or repository is disabled rather than deleted, so a mistaken entry stays
   reversible and replay never deletes content; disabling already makes its tokens fail, and a
   disabled repository takes no part in resolution, download or deploy (R-AUTH-016, R-AUTH-020,
   R-BAS-004, R-CI-017, R-REPO-004). The tokens such a principal lost carry entries of their own,
@@ -4233,25 +4244,22 @@ restore does not revive it and it is not journaled.
   older state could keep access the narrowing removed, so replay fails closed instead. Comparators
   MUST be conservative: an emptied include list, for example, is unrestricted under R-AUTHZ-005, so
   removing the last include pattern never counts as narrowing.
-- **Forged entries cannot escalate.** Whoever holds the runtime S3 credential can write journal
-  objects. A removal only removes; a forged `system.storage.keys_destroyed` does not escalate either, and the replay applies it only to
-  a connection the restoring configuration does not name (Q-HA-417), so at worst it destroys the keys of a connection that is already
-  retired before the operator did, which cuts off a recovery of its leftovers through the offline tool
-  ([H-1375](../security/stored-content-keys.md#h-1375--a-forged-journal-entry-can-destroy-a-retired-connections-keys-at-a-restore-before-the-operator-does)). Where removing one object can widen what another grants, the
+- **Handlers check a signed entry all the same.** The signature says that this installation wrote an entry, not that the entry fits the
+  restored database: the entry may be older than the configuration, two entries may come from replicas whose clocks differ, and whoever
+  holds the key ring as well can sign what they like
+  ([H-553](backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)). So no entry grants anything.
+  A removal only removes. A `system.storage.keys_destroyed` is applied only to a connection the restoring configuration does not name
+  (Q-HA-417). Where removing one object can widen what another grants, the
   owning page adds a fail-closed step: a disabled CI mapping would let its jobs fall through to the
   next mapping of its tier, so replay suspends those mappings too (R-CI-020, Q-CI-11); a virtual
   member whose claims would leave effect, and a pin rule or a claim that would route a name to
   another member, disable the repository instead ([repositories-and-proxy.md](repositories-and-proxy.md)
-  R-REPO-061); a group rename only detaches the group from synchronization (Q-AUTH-206). The order
-  of the entries is the writers' choice (`at` is part of the object), so where the order of two
+  R-REPO-061); a group rename only detaches the group from synchronization (Q-AUTH-206). Where the order of two
   entries would decide what a restriction admits, the end state does not depend on it: two NuGet
-  additions of one version the restored database does not hold that name different bytes leave its number refusing every package, so an
-  entry with an earlier time cannot take the number for its bytes ([formats/nuget.md](formats/nuget.md)
-  R-NUGET-033, Q-NUGET-112); that holds where the replay sees the genuine object (every version of
-  a key read, or a bucket that refuses both overwrites and deletions of journal objects, for example by object lock), and with the default `source: runtime` the same
-  credential overwrites or deletes it instead (H-553). An update is
+  additions of one version the restored database does not hold that name different bytes leave its number refusing every package
+  ([formats/nuget.md](formats/nuget.md) R-NUGET-033, Q-NUGET-112). An update is
   applied only when it grants nothing beyond the
-  object's current state, and the forgeable before-state only chooses between skipping and
+  object's current state, and its before-state only chooses between skipping and
   suspending. An entry of an unknown event type is reported and skipped. An entry that holds a value the database refuses (SQLSTATE class 22, 23 or 54: a NUL byte, a text beyond a limit, a constraint) is rolled back and reported `skipped` with its subject, and the replay goes on; a lost connection or a serialization failure still ends it. The subject of a printed line comes from the entry and is printed quoted.
 - Within the replay margin (below), an update that is already reflected in the restored database
   can undo a broadening made shortly before *t*. Replay then fails closed, too.
@@ -4267,13 +4275,45 @@ restore does not revive it and it is not journaled.
   replay restores from the trash queues the reindex that signs it with the keys that sign then
   ([Q-HA-587](#q-ha-587--a-backups-replay-queues-the-terraform-reindex-for-a-provider-version-it-restores)).
 
+**Signed entries** ([internal/journal](../../internal/journal/authenticator.go)). Whoever holds the runtime S3 credential can write any
+object below `_journal/`, but only a holder of the key ring can sign one.
+
+- The key: HMAC-SHA-256 with a key derived from a key of the key ring for this purpose alone (`KeyRing.Derive`, [architecture.md](architecture.md)
+  R-ARCH-021). The active key signs; every key of the ring verifies.
+- The stored object holds the entry as one text, the signature over exactly that text, and the key's ID. The replay checks the signature first
+  and decodes that same text afterwards. The text carries the format version, the installation, the audit event's ID, its time, its event
+  and the producer's entry. The reader reads version 2 and nothing older.
+- The object's key follows from the ID and the time, so a signed entry copied to another key is refused.
+- The shipper records the time of the newest entry each key signed, before the row leaves the outbox
+  (`secret_key_canary.journal_signed_until`,
+  [Q-HA-590](#q-ha-590--a-retired-key-stays-until-no-restore-reaches-behind-the-newest-entry-it-signed)).
+
+What the replay does with an object below the prefix
+([Q-HA-589](#q-ha-589--the-replay-applies-signed-entries-alone-reports-every-other-object-and-stops-only-for-a-key)):
+
+| The object | Reason | Applied | The replay |
+|---|---|---|---|
+| A signed entry of this installation, in any version of the object and on any connection | | yes, once | goes on |
+| No signature | `unsigned` | never | goes on |
+| A signature that its key did not make | `signature_mismatch` | never | goes on |
+| A signed entry of another installation with the same key ring | `other_installation` | never | goes on |
+| A signed entry under another entry's key | `misplaced` | never | goes on |
+| Signed with a key the ring lacks | `unknown_key` | no | stops before its first entry, unless `--without-journal-key <key id>` names the key |
+| Signed with a key whose ID the ring holds, and that key authenticates no object at all | `wrong_key` | no | stops in the same way |
+| Unreadable, or signed with an unknown version | the error | no | goes on |
+
+Every object that is not applied is printed on a line of its own with its reason, says whether the signed entry of the same key was found,
+is counted `skipped`, and is part of the closing `WARNING`, the last line of both commands. The audit event
+`system.restore.journal_replayed` carries the counts per reason (`refused`), and the log a line at level `ERROR`.
+
 **Outbox and shipping.**
 
-- A worker job ships the rows in `id` order to
+- A worker job signs the rows and ships them in `id` order to
   `<prefix>/_journal/revocations/<yyyy>/<mm>/<dd>/<id>.json` of every connection that is not draining ([storage.md](storage.md) R-STOR-059), one object per entry, through each
   connection's guarded client, and deletes each row once every such connection holds its object (`revocation_outbox_shipped` records the
   ones that do, [Q-STOR-241](storage.md#q-stor-241--the-journal-goes-to-every-connection-and-an-outbox-row-waits-for-each)). A row whose object was written but whose deletion
-  did not commit is shipped again under the same key with identical content, which is harmless.
+  did not commit is shipped again under the same key with the same entry, which is harmless, also when the active key changed in between:
+  the replay compares the entries, not the bytes.
   Quader never deletes a journal object. `_journal/` is a key family of
   [storage.md](storage.md) R-STOR-001, so the orphan sweep leaves it alone.
 - Shipping is triggered by a signal ([architecture.md](architecture.md) R-ARCH-018) and runs at
@@ -4292,9 +4332,15 @@ restore does not revive it and it is not journaled.
   margin, so a `--restored-to` that lies later than the database does not skip revocations (Q-HA-158).
 - The replay reads the journal on every reachable connection of the source and merges by key; identical bytes under one key on two
   connections are one copy ([storage.md](storage.md) R-STOR-059).
-- Every readable copy of an entry is replayed: an ID that appears under two keys and a key whose versions differ are
-  somebody else's writes, each copy is replayed (the handlers only remove or narrow) and the output flags them
-  (Q-HA-158). With version listing the replay reads every version of a key.
+- Every object is read on its own, on every connection and, with version listing, in every version of a key. A forged object therefore
+  hides nothing: the entry it replaced is replayed when an older version or another connection still has it, and the forgery is
+  reported (Q-HA-589).
+- Signed entries of one ID that differ can only come from a holder of the key ring. Each is replayed, since the handlers only remove or
+  narrow, and the output flags them (Q-HA-158).
+- An object that does not authenticate, lies under the first day of the replay window and has an ID made more than an hour before the window
+  concerns no replay: it neither stops the replay nor is reported. Under a later day it is reported whatever its ID says.
+- The replay needs the key ring. `quader admin post-restore` without one exits `2` before it changes anything, unless
+  `--skip-revocation-journal` is given ([Q-HA-591](#q-ha-591--the-post-restore-job-mounts-the-key-ring-when-it-replays-the-journal)).
 - An act cut into several entries for the audit writer's bound is applied once the replay holds every part, in one transaction; a
   group it does not hold whole is `skipped`, each part ([backup-and-restore.md](backup-and-restore.md) Q-BAK-138).
 - It prints one line per entry (`applied`, `already in effect`, `subject unknown`, `skipped`,
@@ -4303,9 +4349,10 @@ restore does not revive it and it is not journaled.
 - The margin covers transactions that started before *t* and committed after it (`at` is the
   transaction's `now()`).
 - With bucket versioning and the restore credential of R-HA-025 step 5 (`--credentials-file`),
-  replay lists object versions as well, so a delete marker set with the runtime credential cannot
+  replay lists object versions as well, so neither a delete marker nor an overwrite with the runtime credential can
   hide an entry. Without versioning, a holder of the runtime credential can delete journal objects
-  and so revive what they recorded.
+  and so revive what they recorded; an overwritten one is reported, its content is lost
+  ([H-553](backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)).
 - If replay leaves no `admin` role binding, the output says so. The local administrator
   (R-AUTH-014) is the way back in.
 
@@ -4316,23 +4363,30 @@ the update rule grant nothing until an administrator reviews them.
 
 **Retention.** Journal objects are kept until the operator expires them, for example with a bucket
 lifecycle rule on the `_journal/` prefix that is longer than `backup.recovery_window`. An entry is a
-few hundred bytes, an update entry a few kilobytes.
+few hundred bytes, an update entry a few kilobytes; the signature adds about 150 bytes and the quoting of the entry's text.
 
 ```sql
 CREATE TABLE revocation_outbox (
   id     uuid        PRIMARY KEY,        -- the audit event's ID (UUIDv7)
   at     timestamptz NOT NULL,           -- the audit event's occurred_at, the transaction's now()
   event  text        NOT NULL,           -- registry name, e.g. 'token.revoked'
-  entry  jsonb       NOT NULL            -- the journal object body; no secrets, no token hashes
+  entry  jsonb       NOT NULL            -- the producer's entry; no secrets, no token hashes
 );
 ```
 
-Journal objects (examples, one object per line). The envelope is `v`, `id`, `at` and `event`; `entry` is the object the
-producer passed with the audit event, verbatim (Q-HA-140). The names inside `entry` are the owning page's:
+A journal object (example; one line in the bucket). `signed` is a JSON text inside the object, `mac` the signature over its bytes in
+Base64, `keyId` the key of the key ring that made it:
 
 ```json
-{"v": 1, "id": "0192f0c4-7a1e-7c3b-9d2e-5b8f1a2c3d4e", "at": "2026-10-28T12:00:03.114Z", "event": "token.revoked", "entry": {"tokenId": "0192f0a1-…", "reason": "admin"}}
-{"v": 1, "id": "0192f0d2-…", "at": "2026-10-28T12:04:41.902Z", "event": "authz.policy.updated", "entry": {"policyId": "0191aa07-…", "name": "team-web-publish", "before": {"entries": [{"principal": "group:team-web", "actions": ["deploy", "read"]}]}, "after": {"entries": [{"principal": "group:team-web", "actions": ["read"]}]}}}
+{"keyId": "2026-10", "mac": "q0Zy…w4E=", "signed": "{\"v\":2,\"installation\":\"0192e000-…\",\"id\":\"0192f0c4-7a1e-7c3b-9d2e-5b8f1a2c3d4e\",\"at\":\"2026-10-28T12:00:03.114Z\",\"event\":\"token.revoked\",\"entry\":{\"tokenId\":\"0192f0a1-…\",\"reason\":\"admin\"}}"}
+```
+
+The signed texts of two entries, one per line. `entry` is the object the producer passed with the audit event, verbatim (Q-HA-140); the
+names inside it are the owning page's:
+
+```json
+{"v": 2, "installation": "0192e000-…", "id": "0192f0c4-7a1e-7c3b-9d2e-5b8f1a2c3d4e", "at": "2026-10-28T12:00:03.114Z", "event": "token.revoked", "entry": {"tokenId": "0192f0a1-…", "reason": "admin"}}
+{"v": 2, "installation": "0192e000-…", "id": "0192f0d2-…", "at": "2026-10-28T12:04:41.902Z", "event": "authz.policy.updated", "entry": {"policyId": "0191aa07-…", "name": "team-web-publish", "before": {"entries": [{"principal": "group:team-web", "actions": ["deploy", "read"]}]}, "after": {"entries": [{"principal": "group:team-web", "actions": ["read"]}]}}}
 ```
 
 Configuration:
@@ -4356,9 +4410,15 @@ Acceptance criteria:
   `suspended` and grants nothing.
 - With the S3 store stopped, revoking a token takes effect at once; its journal object appears
   within `ship_interval` after the store returns.
-- Three hand-written journal objects (one with an unknown event type, one whose after-state adds an
-  action to a policy, one whose before-state is forged so that the addition looks like a
+- Three signed entries that fit nothing (one with an unknown event type, one whose after-state adds an
+  action to a policy, one whose before-state makes the addition look like a
   narrowing) are reported `skipped` or `suspended`, and no principal gains access.
+- On a versioned bucket, overwrite the object of a revoked token with the runtime credential and plant a second one, then restore to before
+  the revocation with the restore credential: the token is rejected with `401`, neither forged object is applied, and both are listed
+  with their reason and in the closing warning.
+- Restore with a key ring that lacks the key that signed an entry of the replay window: `quader backup restore` exits `6` at check 8, and
+  nothing is changed; `quader admin post-restore` exits `6` and the replicas stay not ready. Both name the key, and both go through once
+  the key is back in the ring.
 
 ## Helm chart
 
@@ -4588,7 +4648,7 @@ R-AUTH-014: a replica that still holds a rotated local administrator password re
 | `secrets.breakGlass` (the same pods as `secrets.oidc[]`, R-AUTH-014, R-AUTH-042) | `password` | `/var/run/secrets/quader/break-glass/` | `auth.break_glass.password_file`; empty value → `auth.break_glass.enabled: false` |
 | `secrets.ciProviders[]` (one entry per connection name; the same pods as `secrets.oidc[]`, [ci-federation.md](ci-federation.md) R-CI-037) | `client-secret` | `/var/run/secrets/quader/ci-provider-<name>/` | `client_secret_file` of the entry with that `name` in `config.ci.providers`; the chart renders the whole list |
 | `secrets.upstreamAccounts.<key>` (the pods of `api`, `packages` and `worker`, R-HA-073; one projected volume, each source optional) | `username` (`basic` only), `password` (`usernameKey`, `passwordKey`) | `/var/run/secrets/quader/upstream-accounts/<key>/` | `repositories.upstream_accounts.<key>.username_file`, `password_file`, `auth_mode`, `secret_name` (R-REPO-077) |
-| `secrets.encryption` | `secrets.encryption.keys` | `/var/run/secrets/quader/encryption/` | `secrets.encryption_key_files` (ordered) and `secrets.active_key_id` (the first entry) |
+| `secrets.encryption` (every Deployment of a role, the restore Job, and the post-restore Job unless `postRestore.skipRevocationJournal` is set; R-HA-027, Q-HA-591) | `secrets.encryption.keys` | `/var/run/secrets/quader/encryption/` | `secrets.encryption_key_files` (ordered) and `secrets.active_key_id` (the first entry) |
 | `secrets.metricsToken` | `token` | `/var/run/secrets/quader/metrics/` | `metrics.bearer_token_file` (R-OPS-006) |
 | `trustedCA.*` (Secret or ConfigMap) | listed keys | `/etc/quader/ca/` | `proxy.outbound.tls.ca_files` (R-REPO-035); optionally the `ca_file` of the connections it names |
 | the docs search's TLS Secret (`docsSearch.enabled`, [agent.md](agent.md) R-AGENT-019) | `docsSearch.tls.caKey` (`ca.crt`) | `/var/run/secrets/quader/docs-search-ca/` | `agent.docs_search_ca_file`, read by the docs search's client alone |
@@ -5765,7 +5825,8 @@ postRestore:
   hold: false                           # R-HA-025 step 1: every role and pool may be at zero (replicaCount 0 and autoscaling off are required), the backup CronJob is suspended, no Job is rendered
   enabled: false                        # renders the post-restore hook Job once
   restoredTo: ""                        # required with enabled, the time t the platform restore went to, RFC 3339; example: "2026-10-28T09:15:00Z"
-  skipRevocationJournal: false          # only when the source's bucket is gone (R-BAK-024)
+  skipRevocationJournal: false          # only when the source's bucket is gone (R-BAK-024); the Job then mounts no key ring
+  extraArgs: []                         # appended to quader admin post-restore; example: [--without-journal-key=2026-10] when that key of the key ring is lost for good (Q-HA-591)
   journalCredentials:
     source: runtime                     # runtime (the blob store's credential, a plain listing) | default (the identity of the Job's ServiceAccount lists object versions) | static (the `journalReader` of each entry of secrets.storageConnections, R-HA-072) (Q-HA-150)
   backoffLimit: 2                       # a retry applies the clean-up again; its steps are safe to repeat
@@ -5783,7 +5844,7 @@ postRestore:
       memory: 512Mi
   podAnnotations: {}                    # safe-to-evict: "false" is always added
   extraEnv: []
-  extraVolumes: []                      # the post-restore Job's own, like extraEnv: it holds the owner login, the blob store and the journal reader, never the target (R-BAK-015); see backup.extraVolumes
+  extraVolumes: []                      # the post-restore Job's own, like extraEnv: it holds the owner login, the blob store, the journal reader and the key ring, never the target (R-BAK-015); see backup.extraVolumes
   extraVolumeMounts: []
 
 # ── Backup CronJob and restore Job (R-HA-060, backup-and-restore.md R-BAK-012) ──
@@ -10390,6 +10451,9 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (b).
 
+**Amended:** the envelope is signed and carries the installation's ID since 2026-12-23
+([Q-HA-588](#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)).
+
 **Rationale:** The audit writer already stores the producer's entry in `revocation_outbox.entry`, and the outbox row has the other four values. Wrapping them keeps the producers independent of the journal's format and gives the reader a version to refuse (`ErrUnknownVersion`). The development agent would revisit this if an entry needs a value that the outbox row does not have.
 
 **Applied:** R-HA-054 examples; `internal/journal/object.go`.
@@ -10505,7 +10569,7 @@ Status: Decided by the development agent — selected from the options below; it
 | (c) Refuse a restore that finds a duplicate | Loud | The holder of the runtime credential can block every restore |
 
 **Choice:** (a). The alert on the counter is the chart's (`deploy/` is not edited here).
-**Rationale:** Handlers are fail-closed: a removal only removes and an update is applied only when the comparator proves it narrows, so replaying more copies cannot grant. Revisit when the journal objects are signed.
+**Rationale:** Handlers are fail-closed: a removal only removes and an update is applied only when the comparator proves it narrows, so replaying more copies cannot grant. Since the entries are signed, only a signed copy is replayed ([Q-HA-589](#q-ha-589--the-replay-applies-signed-entries-alone-reports-every-other-object-and-stops-only-for-a-key)).
 **Applied:** R-HA-054 "Replay run"; `internal/journal/replay/reader.go`, `replayer.go`, `internal/blob/s3/journalstore.go` (`GetAll`), `internal/journal/ship`.
 
 ### Q-HA-163 · A red post-release check leaves the release published and is a finding, not a withdrawal
@@ -13745,7 +13809,7 @@ agent's, not the owner's.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `system.storage.keys_destroyed` carries the journal flag; the replay destroys the keys again, per identifier, before any replica starts (chosen) | A handler of the domain `storage_keys` with three outcomes: a sealed row destroyed (`applied`), a destroyed row (`already in effect`), no row: a destroyed row inserted from the identifier with `created_at` = `destroyedAt` (`applied`) | The journal exists for exactly this, and both restore paths replay it; an inserted row keeps a later import and the connection id from bringing the key back | It bends "never deletes content": a replay may destroy a key that was destroyed after *t*; a journal entry forged with the runtime credential could destroy the keys of a live connection at a restore, which [Q-HA-417](#q-ha-417--the-replay-destroys-the-keys-only-of-a-connection-the-restoring-configuration-does-not-name) keeps to connections the restoring configuration does not name ([H-1375](../security/stored-content-keys.md#h-1375--a-forged-journal-entry-can-destroy-a-retired-connections-keys-at-a-restore-before-the-operator-does)) |
+| (a) `system.storage.keys_destroyed` carries the journal flag; the replay destroys the keys again, per identifier, before any replica starts (chosen) | A handler of the domain `storage_keys` with three outcomes: a sealed row destroyed (`applied`), a destroyed row (`already in effect`), no row: a destroyed row inserted from the identifier with `created_at` = `destroyedAt` (`applied`) | The journal exists for exactly this, and both restore paths replay it; an inserted row keeps a later import and the connection id from bringing the key back | It bends "never deletes content": a replay may destroy a key that was destroyed after *t*; an entry could destroy the keys of a live connection at a restore, which [Q-HA-417](#q-ha-417--the-replay-destroys-the-keys-only-of-a-connection-the-restoring-configuration-does-not-name) keeps to connections the restoring configuration does not name; since [Q-HA-588](#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry) only a holder of the key ring can write one |
 | (b) The keys come back, and the operator runs `destroy` again | No journal entry | Replay stays as it was | Silent: a restore undoes the destruction until someone remembers |
 | (c) The restore reads the `destroyed` lists of newer manifests | From the backup's target | No journal | Covers no point-in-time restore, and no destruction after the newest backup |
 
@@ -13767,13 +13831,17 @@ retired, and the command refuses such a connection ([storage.md](storage.md) R-S
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Skip an entry whose connection the restoring configuration names: outcome `skipped` with its reason as a warning, the restore goes on (chosen) | One check against the configuration the restore already holds | A forged or stale entry cannot destroy a key Quader still uses; the restore is not held up by an entry anyone with a runtime credential can write | A forged entry can still destroy a retired connection's keys before the operator did ([H-1375](../security/stored-content-keys.md#h-1375--a-forged-journal-entry-can-destroy-a-retired-connections-keys-at-a-restore-before-the-operator-does)) |
+| (a) Skip an entry whose connection the restoring configuration names: outcome `skipped` with its reason as a warning, the restore goes on (chosen) | One check against the configuration the restore already holds | A forged or stale entry cannot destroy a key Quader still uses; the restore is not held up by an entry anyone with a runtime credential can write | A forged entry can still destroy a retired connection's keys before the operator did |
 | (b) Refuse the whole replay | A suspicious entry stops the restore | Nothing applied from a journal that holds a forgery | Whoever can write a journal object can block every restore, and the revocations of the same journal are not applied either |
 | (c) Apply everything as Q-HA-416 first stood | No check | Simplest | A forged entry destroys the keys of a live connection, and its blobs are lost |
 
+**Amended:** since 2026-12-23 only a holder of the key ring can write an entry the replay applies
+([Q-HA-588](#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). The rule stays for an entry that is older than the
+configuration.
+
 **Choice:** (a). `skipped` is the replay's word for an entry it does not apply (R-HA-054 "Replay run"); the entry's note carries the
 reason, which the replay prints as a warning line and lists among the summary's warnings. **Applied in the spec:** R-HA-054;
-[storage.md](storage.md) R-STOR-099; [security/stored-content-keys.md](../security/stored-content-keys.md) H-1375.
+[storage.md](storage.md) R-STOR-099.
 
 ### Q-HA-425 · The replay of a destruction that knows no configured connection destroys nothing
 
@@ -15189,6 +15257,128 @@ they are, so queuing it for a version that holds every signature costs a read an
 [formats/terraform.md](formats/terraform.md) R-TF-021; [H-3800](../security/terraform.md#h-3800--after-a-backup-restore-a-version-that-lay-in-the-trash-across-a-promotion-names-the-retired-key)
 narrowed to the time until that reindex.
 
+### Q-HA-588 · An object of the revocation journal is the signed text of its entry
+
+Status: **Decided by the owner on 2026-12-22** that every journal object is authenticated with a key derived from the key ring; the form below
+is **decided by the development agent on 2026-12-23** (package JOURNAL-SIGN), selected from the options; it stands until the owner objects.
+Amends [Q-HA-140](#q-ha-140--a-journal-object-is-an-envelope-around-the-producers-entry): the producer's entry stays verbatim, the
+envelope around it is signed.
+
+Context: whoever holds the runtime S3 credential can put any object below `_journal/`, and a restore replayed it. A handler only removes or
+narrows, but a forged entry could disable accounts, destroy the keys of a retired connection or take a package's version number, and a
+forgery was not told apart from an entry.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A JSON object `{keyId, mac, signed}`; `signed` is the entry's JSON as a string, `mac` HMAC-SHA-256 over exactly that string (chosen)** | What is checked and what is decoded are the same bytes; still one line of JSON that a person can read | The entry's text is quoted, which adds a backslash per quote |
+| (b) The members of today with a member `mac` over a canonical form | Reads best | Verifying needs a canonicalisation, and two readers that disagree about it are how such formats are broken |
+| (c) A JWS | A standard | A header whose algorithm must be ignored, a Base64 payload nobody can read, a library's surface for one fixed algorithm |
+| (d) The signature in the object's metadata | The body stays as it is | A copy between stores or a sync tool may drop it, and the reader needs a second call |
+| (e) Ed25519, with only the public key at the restore | A reader could not forge | A key pair to generate, keep and rotate beside the key ring, for a reader that is the restore, which holds the key ring already |
+
+**Choice:** (a). The key is `KeyRing.Derive("quader revocation journal v1", 32)`, a purpose of its own, so no other use of the ring's keys makes
+or checks a journal signature.
+
+| | Signed | Why |
+|---|---|---|
+| Format version, ID, time, event, entry | yes | The ID and the time give the object's key, so an entry copied under another key is refused (`misplaced`) |
+| The installation's ID | yes | Two installations may share a key ring, a restored copy for example (`other_installation`) |
+| The connection | no | Every connection holds the same entries, and the reconciliation copies the objects between them unchanged |
+| The incarnation | no | A restore replays the entries of the incarnations before it ([H-4749](#h-4749--an-entry-of-a-copy-with-the-same-installation-id-is-replayed)) |
+
+A row shipped twice while the active key changes gives two objects of different bytes and one entry: the reader compares the entries. The
+reader reads version 2 alone. Measured once on a loaded host: 7.4 µs per entry of 300 bytes.
+
+**Applied in the spec:** R-HA-054; [architecture.md](architecture.md) R-ARCH-021. Code: [authenticator.go](../../internal/journal/authenticator.go),
+[object.go](../../internal/journal/object.go).
+
+### Q-HA-589 · The replay applies signed entries alone, reports every other object, and stops only for a key
+
+Status: **Decided by the development agent on 2026-12-23** (package JOURNAL-SIGN) — selected from the options below; it stands until the
+owner objects. Supersedes in part
+[Q-HA-158](#q-ha-158--what-the-replay-reads-every-copy-from-the-databases-own-clock-and-what-the-shipper-does-with-a-row-it-cannot-encode):
+a copy is replayed only when it is signed.
+
+Context: an object that does not authenticate has two very different causes. Somebody wrote it, or the ring lacks the key it was signed with.
+The first must not stop a restore: anybody with the runtime credential could then block every restore. The second must not pass: every
+revocation of a retired key would be missing, and the restore would look complete.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Report a forgery and go on; stop before the first entry when the key ring cannot tell (`unknown_key`, `wrong_key`) (chosen)** | Each cause gets the answer that is safe for it. Nothing is applied before the operator knows | An object with an invented key ID stops a restore until the operator names that ID |
+| (b) Report both and go on | Never stops | A forgotten key file silently brings every access back that its entries removed |
+| (c) Stop for both | Loud | One planted object blocks every restore |
+
+**Choice:** (a). The parts of it:
+
+- **Where it stops.** `quader backup restore` reads the journal at check 8, before it changes anything, and exits `6`
+  (`key_ring_mismatch`); it reads it again at step 8. `quader admin post-restore` stops at the replay: the marker of Q-HA-157 stays, so no
+  replica gets ready, and a run with the key continues there.
+- **The way on.** `--without-journal-key <key id>`, which may be repeated, leaves the entries of that key out. Without it, a planted object with an
+  invented key ID would leave `--skip-revocation-journal` as the only way on, which drops every revocation.
+- **`wrong_key`.** A signature that does not match is a forgery, unless the ring's key of that ID authenticates no object at all: then the key file
+  probably holds another key under a familiar name. The replay cannot tell the two apart and stops.
+- **The entry under a forgery.** Every version of a key (with a credential that lists versions) and every connection is read on its own. The
+  signed entry is applied, and the forgery is reported with the words that the entry was found.
+- **Old objects.** The first day of the window is listed whole, so it holds objects from before the window. A refused object there whose ID was made
+  more than an hour before the window is passed over: its key may have left the ring in good order. The hour is the distance between two
+  clocks, the replica's that made the ID and the database's. Under a later day no entry is that old, so an object there is always reported.
+- **The report.** A line per object, a closing `WARNING` as the last line, the counts per reason in `system.restore.journal_replayed`, a log line
+  at level `ERROR`.
+
+**Applied in the spec:** R-HA-054, R-HA-025 step 4; [backup-and-restore.md](backup-and-restore.md) R-BAK-020 check 8, R-BAK-024. Code:
+[refusal.go](../../internal/journal/refusal.go), [reader.go](../../internal/journal/replay/reader.go),
+[replayer.go](../../internal/journal/replay/replayer.go).
+
+### Q-HA-590 · A retired key stays until no restore reaches behind the newest entry it signed
+
+Status: **Decided by the development agent on 2026-12-23** (package JOURNAL-SIGN) — selected from the options below; it stands until the
+owner objects.
+
+Context: a key was free to go once no sealed value was left under it. The entries it signed stay in the bucket, and a restore to a point
+before them needs the key to authenticate them.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The shipper records per key the time of the newest entry it signed; the key ring's status shows it, and the operator keeps the key as long as a restore may go to an earlier point (chosen)** | One column; the time is exact; the rule is the one the operator already has for the backups that list a key (R-BAK-028) | The operator compares two times: Quader does not know how far back the platform's own recovery reaches |
+| (b) `activated_at` of the key that followed | No column | Late by the time a rollout and the outbox take, and wrong after a restore |
+| (c) Read the bucket when the status is asked | Always true | Lists the whole journal for a page |
+| (d) A job signs the old entries again with the new key | A key is free after the job | Rewrites objects that are to be written once, needs the right to overwrite them, and a bucket with object lock refuses it |
+
+**Choice:** (a), `secret_key_canary.journal_signed_until`. The shipper writes it before a row leaves the outbox, so an entry in the bucket is
+never one the status does not know of, except after a restore
+([H-4750](#h-4750--after-a-restore-the-status-of-a-key-does-not-know-the-entries-signed-after-the-restore-point)). Removing a key too early is never silent: the
+restore stops and names it (Q-HA-589), and the key comes back from the escrow.
+
+**Applied in the spec:** R-HA-027 step 4, R-HA-054; [architecture.md](architecture.md) R-ARCH-021; [api-and-ui.md](api-and-ui.md) R-API-049,
+R-UI-038; [backup-and-restore.md](backup-and-restore.md) R-BAK-028. Code: [ship.go](../../internal/journal/ship/ship.go),
+[report.go](../../internal/secrets/report.go).
+
+### Q-HA-591 · The post-restore Job mounts the key ring when it replays the journal
+
+Status: **Decided by the development agent on 2026-12-23** (package JOURNAL-SIGN) — selected from the options below; it stands until the
+owner objects. The owner named the consequence with his choice of 2026-12-22: the Job needs the key ring.
+
+Context: the post-restore Job held no key ring, and the replay cannot authenticate an entry without one.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The Job mounts the Secret of the key ring, unless `postRestore.skipRevocationJournal` is set; the command derives the journal's keys at its start and hands only those on (chosen)** | The Secret and the mount every replica has; nothing new to keep in step | The Job's pod holds the key ring beside the database's owner login while it runs |
+| (b) A Secret with the derived keys alone | Least privilege | The operator derives and rotates a second Secret by hand; a forgotten rotation shows at the restore |
+| (c) An init container derives the keys into a shared volume | The main container never holds the ring | The same pod mounts it all the same |
+| (d) `quader admin post-restore` only as a command inside a replica | No Job with the ring | The replicas are at zero until it has run |
+
+**Choice:** (a). The Job runs once, after a platform restore, and already holds the owner login of a database whose sealed values the ring opens; what
+it can read besides grows by those values. Without a key ring the command exits `2` before it changes anything and names both ways on, so a
+missing mount never looks like a journal full of forgeries.
+
+`postRestore.extraArgs` (default `[]`) is appended to the command. The chart writes the hook's arguments itself, so without it
+`--without-journal-key` could not be given to the Job, and a lost key would leave only `skipRevocationJournal`.
+
+**Applied in the spec:** R-HA-025 step 4, R-HA-027; [backup-and-restore.md](backup-and-restore.md) R-BAK-015. Code:
+[admin_postrestore.go](../../cmd/quader/admin_postrestore.go), [post-restore.yaml](../../deploy/helm/quader/templates/post-restore.yaml),
+[_secrets.tpl](../../deploy/helm/quader/templates/_secrets.tpl).
+
 ### H-37 · A database restore revives revoked credentials and removed grants
 
 Restoring PostgreSQL to time *t*, from the platform layer (R-HA-025) or from a Quader backup taken at
@@ -15205,11 +15395,31 @@ stream and in the revocation journal.
   been shipped when the old database stopped (normally less than one shipping interval, default 5 s:
   the shipper waits for no other job, [Q-HA-544](#q-ha-544--the-revocation-journals-shipper-has-a-queue-of-its-own)), every removal made while `backup.revocation_journal.enabled` was false, the whole journal
   when the blob bucket that holds it is lost together with the database, and, without bucket
-  versioning, journal objects deleted with the runtime S3 credential. Access granted after *t* is
+  versioning, journal objects deleted or overwritten with the runtime S3 credential
+  ([H-553](backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)). Access granted after *t* is
   lost rather than revived, and objects whose history replay cannot reproduce exactly are
   suspended; both fail closed.
 - The manual fallback for what stays live: read the `log: audit` stream from *t* to the restore,
   and repeat each revocation and removal through `quader admin token revoke` and the API.
+
+### H-4749 · An entry of a copy with the same installation ID is replayed
+
+Component: the signature of a journal entry
+([Q-HA-588](#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). It names the installation, not the
+incarnation, because a restore replays the entries of the incarnations before it. A copy restored from a backup keeps the installation's ID and its key
+ring, so its entries authenticate at the original too. Whoever may write to the original's bucket and read the copy's can copy such an entry,
+and the next restore of the original repeats a revocation that only the copy made. It can remove or narrow access, never grant it.
+Live wherever a restored copy runs beside the original with the same key ring. Mitigation: a drill's copy gets a bucket and a credential of
+its own (R-BAK-015).
+
+### H-4750 · After a restore the status of a key does not know the entries signed after the restore point
+
+Component: `secret_key_canary.journal_signed_until`
+([Q-HA-590](#q-ha-590--a-retired-key-stays-until-no-restore-reaches-behind-the-newest-entry-it-signed)). The time comes back as it was at the
+restore point, while the entries signed after it stay in the bucket. For a key that was retired since, the status names too early a time, or none.
+Live after a restore that is followed by the removal of a retired key and by a second restore to a point before those entries. Nothing is lost
+in silence: the second restore stops before it applies anything and names the key. Mitigation: keep every retired key in escrow as long as the
+journal keeps its objects.
 
 ### H-38 · Plain HTTP between the edge proxy and the replicas
 

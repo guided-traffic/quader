@@ -27,8 +27,7 @@ func TestR_CI_020_TheReplayPrintsTheFurtherResultsOfAnEntry(t *testing.T) {
 	s := &memStore{objs: map[string][]byte{}}
 	now := time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC)
 	put(t, s, 1, now.Add(time.Second), "alsotest.disable")
-	rd := NewReader(s, prefix)
-	rd.now = func() time.Time { return now.Add(time.Minute) }
+	rd := reader(s, now)
 	var out bytes.Buffer
 	sum, err := New(Options{DB: &fakeRunner{}, Reader: rd}).Replay(t.Context(), journal.ReplayOptions{RestoredTo: now, Out: &out})
 	if err != nil {

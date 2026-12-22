@@ -12,8 +12,8 @@ import (
 
 // Replay of file.link.revoked (R-HA-054, R-STOR-112): a restore revokes again the links the journal names that the restored database
 // holds alive, so a link revoked after the restore point, or whose file was deleted after it, does not open its file again. It removes
-// and never grants: a link created after the restore point is not in the restored database ("subject unknown"). An entry is untrusted
-// input; one that does not read as a list of IDs is skipped as malformed.
+// and never grants: a link created after the restore point is not in the restored database ("subject unknown"). The entries are
+// signed; one that does not read as a list of IDs is skipped as malformed.
 func init() {
 	journal.Register(journal.Handler{Domain: "storage", Events: []string{audit.EventFileLinkRevoked}, Apply: replayRevoked})
 }

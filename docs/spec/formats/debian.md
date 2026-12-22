@@ -1913,8 +1913,8 @@ Priority: **P2** · Covers: quader-only
     already is `already in effect`; a key the restored repository does not hold is `subject unknown`.
   - A withheld key neither signs nor is served in `signing-key.asc`, and keeps its sealed private key. An administrator confirms the
     retirement (`DELETE …/signing-keys/{fingerprint}`, which erases the private key and writes `repository.signing_key.retired`) or
-    reinstates the key (`POST …/signing-keys/{fingerprint}/reinstate`, R-DEB-015), so a forged entry costs availability until an
-    administrator acts, never a key ([H-629](#h-629--a-forged-journal-entry-can-withhold-a-repositorys-signing-key-until-an-administrator-acts)).
+    reinstates the key (`POST …/signing-keys/{fingerprint}/reinstate`, R-DEB-015), so an entry costs availability until an
+    administrator acts, never a key ([H-4751](../../security/backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies)).
     Each change raises `change_seq` of every suite of the repository, so the next build re-signs with what is left. The replay
     output lists every repository with a withheld key or without a primary.
 - **Trust narrowings come back too** (Q-DEB-34).
@@ -2328,8 +2328,8 @@ the hook deletes the version once (a later file of the same version finds it gon
   key stays known to whoever imported it ([H-627](#h-627--an-imported-signing-key-stays-known-to-whoever-imported-it)).
 - **Rotation fails closed.** After a promotion, a client that kept only the old key refuses the repository instead of accepting
   anything; the overlap in which both keys sign is the window for replacing keyring files (R-DEB-017).
-- **A restore cannot revive a retired key, and a forged journal entry cannot destroy one.** The replay withholds keys whose
-  retirement or promotion it finds and never erases a private key; an administrator confirms or reinstates (R-DEB-032, H-629).
+- **A restore cannot revive a retired key, and no journal entry can destroy one.** The replay withholds keys whose
+  retirement or promotion it finds and never erases a private key; an administrator confirms or reinstates (R-DEB-032).
 - **Times trail the database clock.** Release dates and signature times lie a minute behind the database's clock and keys an
   hour behind it, so clients whose clocks trail a little still verify, and `sqv` never sees a signature from its future
   (R-DEB-010, R-DEB-015, R-DEB-016).
@@ -5416,7 +5416,7 @@ index, each pool file) differs from the source's, replay margin 1 s / 10 min.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The platform's journal moves the files; one event of Debian's names every coordinate a file has after a change, and its replay sets them (chosen) | Each entry states the result, so order and repetition do no harm; the hooks keep rows, suites and properties right; a withdrawn file is seen in the trash can | A forged entry lists a stored file in another suite ([H-4709](#h-4709--a-forged-journal-entry-can-list-a-stored-package-file-in-another-suite)) |
+| (a) The platform's journal moves the files; one event of Debian's names every coordinate a file has after a change, and its replay sets them (chosen) | Each entry states the result, so order and repetition do no harm; the hooks keep rows, suites and properties right; a withdrawn file is seen in the trash can | A made-up entry lists a stored file in another suite ([H-4751](../../security/backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies)) |
 | (b) The platform's journal alone | No handler of Debian's | A package pulled out of `stable` is back in it after a restore |
 | (c) Entries of added and removed coordinates | Smaller by some bytes | A lost or repeated entry leaves a wrong sum; a file can end in no suite |
 | (d) The platform's entry carries a format's data | One entry per act | The platform's journal learns suites, which only Debian has |
@@ -5449,15 +5449,6 @@ each, and one `GET` each for a replay whose window holds them.
 [H-4704](../storage.md#h-4704--a-file-stored-again-after-its-deletion-stays-in-the-trash-can-after-a-restore).
 
 ## What this does not cover
-
-### H-4709 · A forged journal entry can list a stored package file in another suite
-
-Component: the replay of `deb.coordinates.changed` (R-DEB-032, Q-DEB-302). Subject: the package files of a local Debian repository and the
-APT clients of its suites. The journal lies in the object store, which the runtime S3 credential can write (R-HA-054). A forged entry
-that names a stored file by its path and digest lists it in another suite of the signed index, for example a package of `testing` in
-`stable`, or takes it out of one. It brings in no byte the repository does not hold, and nothing outside the grammar and the bounds of
-R-DEB-009. The replay's output and the coordinates of the version's page show it. **Live**; it takes a holder of the credential and a
-restore.
 
 ### H-2170 · A package's maintainer scripts are not read, so its page cannot say that it runs code on install
 
@@ -5549,13 +5540,6 @@ A mirror keeps `Packages`, the chosen translations and, on request, `Sources` of
 asks for `dep11` metadata, and Ubuntu's `command-not-found` for `cnf` files; while the upstream is unreachable those requests fail,
 and `apt-get update` reports errors although every package the mirror keeps installs. Live once the mirror is built; real for
 desktop and Ubuntu clients that use a mirror offline.
-
-### H-629 · A forged journal entry can withhold a repository's signing key until an administrator acts
-
-The revocation journal lives in the object store, which the runtime S3 credential can write (R-HA-054). A forged
-`repository.signing_key.retired` or `repository.signing_key.promoted` entry makes the replay after a restore withhold the named key (R-DEB-032).
-Nothing is erased, and an administrator reinstates the key, but until then the repository publishes no new generation. The
-replay is the shared custody's (R-REPO-080), so the same holds for every format with keys. Live; real for a holder of the runtime S3 credential combined with a restore.
 
 ### H-630 · A restore without remote caches forgets the newest upstream release a remote had seen
 

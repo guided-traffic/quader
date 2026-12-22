@@ -25,7 +25,7 @@ import (
 //
 // An entry is a claim to be checked against the restored database, not a fact: it acts only on a file a local Debian repository holds at
 // the path with exactly the digest, and only within the grammar and the bounds of R-DEB-009. It serves no byte the repository does not
-// serve already; a forged one can list a stored file elsewhere or take it out of a suite (H-4709).
+// serve already. The signature (R-HA-054) keeps anybody without the key ring from listing a stored file elsewhere through it.
 
 func init() {
 	journal.Register(journal.Handler{Domain: "deb", Events: []string{audit.EventDebCoordinatesChanged}, Apply: replayCoordinatesChanged})

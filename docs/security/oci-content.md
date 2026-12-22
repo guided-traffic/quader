@@ -97,14 +97,6 @@ The blob phase runs on the frame [layersweep](../../internal/formatdata/layerswe
 - [H-645](../spec/formats/oci.md#h-645--a-list-with-more-than-10000-consecutive-tags-or-names-the-caller-may-not-read-is-refused): a list with more than 10,000 consecutive tags or catalog names the caller may not read is refused.
 - [H-653](../spec/formats/oci.md#h-653--the-cascade-of-a-retention-run-is-not-held-to-a-subjects-grants): the cascade of a retention run is not held to a subject's grants.
 
-### H-606 · A forged journal entry withholds a manifest until an administrator acts
-
-The journal bucket is outside Quader's own trust: whoever can write an object into it can name files of a local OCI repository that the
-restored database holds, and the replay moves them to the trash can. This costs availability of that image (404 on every route) until an
-administrator restores it, within the trash can's retention; nothing is deleted and no other bytes are served. **Dormant until a restore
-runs with a journal that somebody else wrote to.** What makes it real is a credential for the journal bucket that is not Quader's own;
-the replay's output lists every entry.
-
 ### H-643 · A blob reused after the grace can be swept before its manifest arrives
 
 The grace of `oci.unreferenced_blob_grace` is measured from the creation of the blob item. A blob that was created long ago, stayed
@@ -121,16 +113,6 @@ image answers 404 `MANIFEST_UNKNOWN` until it is pushed again, a model is served
 run. **Dormant**: the one fault known to lose a row, an image deleted twice with one deletion purged and the other restored, is fixed. What
 makes it real: an installation where that happened before 2026-12-22, or a fault not known. It closes with a comparison of every stored
 manifest with its row (Q-OCI-362 (b)).
-
-### H-4714 · A forged journal entry can point a tag at another stored image of its name
-
-Component: the replay of a push by tag (Q-OCI-358). Subject: a tag of a local repository, the example being `prod`. An entry that names the
-tag and the digest of another manifest the restored database holds under the same image name, live or in the trash can, moves the tag
-there, also to an image that was deleted because it was malicious. It serves no bytes the repository never held, and a client that pulls by
-digest or checks a signature of the image is not misled. Until 2026-12-22 a forged entry could only withhold. **Dormant until a restore runs with a journal that
-somebody else wrote to**, as H-606. The same credential can already bring back a deleted version of Ansible Galaxy and Debian
-([backup-and-restore.md](backup-and-restore.md)). The replay's output lists each linked tag; the way back is a push of the tag. It closes when the journal's objects are
-authenticated.
 
 ### H-756 · The memory bound of the crafted manifests is measured on the heap of the test process
 

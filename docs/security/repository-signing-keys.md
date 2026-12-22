@@ -159,9 +159,8 @@ whose key file is older than the promotion fails with "Signing key not found" or
 A restore returns the database to a snapshot, so a key that was retired or replaced afterwards is live again. The journal records
 `repository.signing_key.promoted` and `repository.signing_key.retired`, and the replay of a restore applies them with the rules every replay has: it
 only restricts and deletes nothing. It sets the key `withheld`: it neither signs nor is served in `signing-key.asc`, and its sealed
-private key stays. The entries come from the journal in the object store, which a holder of the runtime S3 credential could write
-([H-629](../spec/formats/debian.md#h-629--a-forged-journal-entry-can-withhold-a-repositorys-signing-key-until-an-administrator-acts)), so an
-entry is a claim checked against the restored database:
+private key stays. Only a signed entry is replayed ([backup-and-restore.md](backup-and-restore.md#the-revocation-journal)), and it is
+checked against the restored database, which may hold another state than the source did:
 
 | Entry | The restored repository holds | The replay does | Result |
 |---|---|---|---|
@@ -176,7 +175,7 @@ entry is a claim checked against the restored database:
 A repository without a primary key publishes nothing new (the build fails with `no_signing_key`) while the generation published before
 stays served, except where the replay took a file out: that index answers 503 and says that the repository has no usable signing key
 ([Q-ARCH-1534](../spec/architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index)). An administrator then confirms the retirement (`DELETE …/signing-keys/{fingerprint}`, which erases the private key) or
-reinstates the key (`POST …/reinstate`). A forged entry therefore costs availability until an administrator acts, never a key; the
+reinstates the key (`POST …/reinstate`). An entry therefore costs availability at most until an administrator acts, never a key; the
 common case (a key created before the snapshot and promoted after it) is repaired by the replay itself. The entry's transaction raises
 the format's index sequence and queues the build (Debian, RPM, Alpine), which the first replica runs, so no generation signed by the
 withheld key is published after it; the restore's process holds no job registry and writes the declared index kind
@@ -194,7 +193,7 @@ withheld key is published after it; the restore's process holds no job registry 
 - [H-4192](../spec/formats/alpine.md#h-4192--a-client-cannot-tell-an-endpoints-cut-from-the-whole-directory-by-its-signature): an apk client cannot tell an endpoint's cut from the whole directory by its signature.
 - [H-622](../spec/formats/debian.md#h-622--a-signing-key-created-after-the-newest-backup-is-lost-by-a-restore): a signing key created after the newest backup is lost by a restore.
 - [H-627](../spec/formats/debian.md#h-627--an-imported-signing-key-stays-known-to-whoever-imported-it): an imported signing key stays known to whoever imported it.
-- [H-629](../spec/formats/debian.md#h-629--a-forged-journal-entry-can-withhold-a-repositorys-signing-key-until-an-administrator-acts): a forged journal entry can withhold a repository's signing key until an administrator acts.
+- [H-4751](backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies): whoever holds the key ring can sign a journal entry that withholds a repository's signing key at the next restore, until an administrator acts.
 
 ### H-735 · The secret key of an import and its passphrase stay in process memory until the collector frees them
 

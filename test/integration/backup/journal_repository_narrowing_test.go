@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/journal/journaltest"
 	"github.com/guided-traffic/quader/internal/journal/replay"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -865,7 +866,7 @@ func TestR_HA_054_AnEntryTheDatabaseRefusesDoesNotStopTheReplay(t *testing.T) {
 		// A unique violation is a handler that disagrees with the schema: the replay stops with the error.
 		dup := newMemStore()
 		forged(t, dup, "refusetest.exec", map[string]any{"SQL": "INSERT INTO project (id, key, display_name) VALUES (gen_random_uuid(), 'web', 'x')"})
-		r := replay.New(replay.Options{DB: rst.db, Reader: replay.NewReader(dup, twinPrefix), Notifier: rst.changes, Log: testenv.Quiet()})
+		r := replay.New(replay.Options{DB: rst.db, Reader: replay.NewReader(journaltest.Auth(), dup, twinPrefix), Notifier: rst.changes, Log: testenv.Quiet()})
 		if _, err := r.Replay(context.Background(), journal.ReplayOptions{RestoredTo: w.tw.copied, Margin: 5 * time.Minute, Out: io.Discard}); err == nil {
 			t.Error("a unique violation was skipped: it must stop the replay")
 		}

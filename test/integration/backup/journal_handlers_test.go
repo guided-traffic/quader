@@ -207,19 +207,19 @@ func TestR_HA_054_ForgedEntriesCannotEscalate(t *testing.T) {
 	}
 }
 
-// TestR_HA_054_UnreadableObjectsAreReported: an object that does not decode, one whose key differs from its ID, a newer version
-// and a key that is no journal key never stop the replay and are listed.
+// TestR_HA_054_UnreadableObjectsAreReported: an object that does not decode, two entries without a signature and a key that is no
+// journal key never stop the replay and are listed.
 func TestR_HA_054_UnreadableObjectsAreReported(t *testing.T) {
 	e := newJEnv(t)
 	store := newMemStore()
 	now := time.Now().Add(-time.Minute)
 	day := now.UTC().Format("2006/01/02")
 	base := journal.ListPrefix(e.prefix) + day + "/"
-	_ = store.Put(context.Background(), base+"0192f0d2-0000-7000-8000-00000000000a.json", []byte("not json"))
-	_ = store.Put(context.Background(), base+"0192f0d2-0000-7000-8000-00000000000b.json", []byte(fmt.Sprintf(
-		`{"v":1,"id":"0192f0d2-0000-7000-8000-00000000000c","at":%q,"event":"token.revoked","entry":{}}`, now.UTC().Format(time.RFC3339Nano))))
-	_ = store.Put(context.Background(), base+"0192f0d2-0000-7000-8000-00000000000d.json", []byte(fmt.Sprintf(
-		`{"v":99,"id":"0192f0d2-0000-7000-8000-00000000000d","at":%q,"event":"token.revoked","entry":{}}`, now.UTC().Format(time.RFC3339Nano))))
+	_ = store.Put(context.Background(), base+"0192f0d2-0000-4000-8000-00000000000a.json", []byte("not json"))
+	_ = store.Put(context.Background(), base+"0192f0d2-0000-4000-8000-00000000000b.json", []byte(fmt.Sprintf(
+		`{"v":1,"id":"0192f0d2-0000-4000-8000-00000000000c","at":%q,"event":"token.revoked","entry":{}}`, now.UTC().Format(time.RFC3339Nano))))
+	_ = store.Put(context.Background(), base+"0192f0d2-0000-4000-8000-00000000000d.json", []byte(fmt.Sprintf(
+		`{"v":99,"id":"0192f0d2-0000-4000-8000-00000000000d","at":%q,"event":"token.revoked","entry":{}}`, now.UTC().Format(time.RFC3339Nano))))
 	_ = store.Put(context.Background(), base+"junk.txt", []byte("x"))
 	id := e.put(store, now, "made.up.event", `{}`)
 	sum, _ := e.replayAt(e.replayer(store, nil), time.Now().Add(-time.Hour))

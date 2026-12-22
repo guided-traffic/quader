@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"io"
-	"slices"
 	"sort"
 	"sync"
 
@@ -150,31 +149,34 @@ func (s *JournalStore) Get(ctx context.Context, key string) ([]byte, error) {
 	return s.read(ctx, key, version)
 }
 
-// GetAll returns every distinct content the key held in a version that is not a delete marker, oldest first, when the store
-// was listed with versions; otherwise the one content. quader rewrites a key only with the same bytes, so a second content is
-// a write of somebody else, and the reader replays each (R-HA-054, audit finding H2).
-func (s *JournalStore) GetAll(ctx context.Context, key string) ([][]byte, error) {
+// GetAll hands fn every distinct content the key held in a version that is not a delete marker, oldest first, when the store was
+// listed with versions; otherwise the one content. A version that cannot be read (too large, or written with a key of its own, which
+// anybody with the runtime credential can do) is handed over as its error, and the versions after it are read all the same, so that
+// it hides none of them (R-HA-054, audit finding H2). An error fn returns ends it.
+func (s *JournalStore) GetAll(ctx context.Context, key string, fn func(body []byte, err error) error) error {
 	s.mu.Lock()
 	ids := append([]string(nil), s.all[key]...)
 	s.mu.Unlock()
 	if len(ids) == 0 {
-		b, err := s.Get(ctx, key)
-		if err != nil {
-			return nil, err
-		}
-		return [][]byte{b}, nil
+		return fn(s.Get(ctx, key))
 	}
-	var out [][]byte
+	seen := map[[sha256.Size]byte]bool{}
 	for _, id := range ids {
 		b, err := s.read(ctx, key, id)
 		if err != nil {
-			return nil, err
+			err = fmt.Errorf("version %s: %w", id, err)
+		} else {
+			h := sha256.Sum256(b)
+			if seen[h] {
+				continue
+			}
+			seen[h] = true
 		}
-		if !slices.ContainsFunc(out, func(o []byte) bool { return bytes.Equal(o, b) }) {
-			out = append(out, b)
+		if err := fn(b, err); err != nil {
+			return err
 		}
 	}
-	return out, nil
+	return nil
 }
 
 func (s *JournalStore) read(ctx context.Context, key, version string) ([]byte, error) {

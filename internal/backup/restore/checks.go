@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
 
@@ -21,6 +22,7 @@ type state struct {
 	inspect  postgres.RestoreInspection
 	anchored bool
 	journal  Journal
+	leftOut  []journal.Unreadable // what the replay leaves out of the journal: as check 8 found it, then as step 8 did
 	// keys are the backup's storage keys and opened those that are not destroyed, opened with the key ring by check 3 (R-BAK-031);
 	// drawn are the keys the restore drew for an encrypted sink whose id the backup holds none of (Q-BAK-82).
 	keys   backup.SealedKeys
@@ -320,8 +322,9 @@ func sourceJournals(conns []format.ConnectionRef) string {
 	return strings.Join(out, ", ")
 }
 
-// checkJournal is check 8: the source's revocation journal can be listed on at least one of its connections, unless the
-// restore skips it.
+// checkJournal is check 8, unless the restore skips the journal: the source's revocation journal can be listed on at least one of its
+// connections, and the key ring authenticates every entry of the replay window that names a key (ha-and-helm.md Q-HA-589). It runs
+// before anything is changed, so a missing key costs a second start and not a restored installation without its revocations.
 func (r *Restorer) checkJournal(ctx context.Context, st *state, opts backup.RestoreOptions) error {
 	if !st.m.Source.RevocationJournal || opts.SkipRevocationJournal {
 		return nil
@@ -335,13 +338,24 @@ func (r *Restorer) checkJournal(ctx context.Context, st *state, opts backup.Rest
 	}
 	j, err := r.d.Journal(ctx, r.journalEnv(st, opts, rec))
 	if err == nil {
-		err = j.Reachable(ctx)
+		st.leftOut, err = j.Check(ctx, r.replayOptions(st, opts))
 	}
-	if err != nil {
+	var ke *journal.KeysError
+	switch {
+	case errors.As(err, &ke):
+		return checkFailure(8, "revocation journal", backup.CodeKeyRingMismatch, err)
+	case err != nil:
 		return checkFailure(8, "revocation journal", backup.CodeJournalUnavailable, fmt.Errorf(
 			"the revocation journal of the source (%s) cannot be listed on any of its connections: %w; give --journal-credentials-file, or --skip-revocation-journal if no source connection is left",
 			sourceJournals(st.m.Source.Connections), err))
 	}
 	st.journal = j
 	return nil
+}
+
+// replayOptions are the window and the flags of the journal's replay, the same for check 8 and step 8.
+func (r *Restorer) replayOptions(st *state, opts backup.RestoreOptions) journal.ReplayOptions {
+	return journal.ReplayOptions{
+		RestoredTo: st.m.SnapshotAt, Margin: r.d.Config.RevocationJournal.ReplayMargin, WithoutKeys: opts.WithoutJournalKeys, Out: r.d.Out,
+	}
 }

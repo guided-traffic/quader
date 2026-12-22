@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/journal/journaltest"
 	"github.com/guided-traffic/quader/internal/journal/replay"
 	"github.com/guided-traffic/quader/internal/journal/ship"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -198,7 +199,7 @@ func (s *twinSide) number(sql string, args ...any) int64 {
 // ship writes the side's outbox to the store with the journal's shipper and returns the number of objects.
 func (s *twinSide) ship(store journal.Store) int {
 	s.t.Helper()
-	n, err := ship.New(ship.Options{Outbox: ship.NewOutbox(s.db), Targets: []ship.Target{{Connection: "default", Store: store, Prefix: twinPrefix}}, Log: testenv.Quiet()}).Ship(context.Background())
+	n, err := ship.New(ship.Options{Outbox: ship.NewOutbox(s.db), Signer: journaltest.Signer(), Targets: []ship.Target{{Connection: "default", Store: store, Prefix: twinPrefix}}, Log: testenv.Quiet()}).Ship(context.Background())
 	if err != nil {
 		s.t.Fatalf("ship: %v", err)
 	}
@@ -209,7 +210,7 @@ func (s *twinSide) ship(store journal.Store) int {
 // log as the notifier (nil leaves it out, as a restore without one), and returns the summary and the printed lines.
 func (s *twinSide) replay(store journal.Store, restoredTo time.Time, notifier journal.Notifier) (*journal.Summary, string) {
 	s.t.Helper()
-	r := replay.New(replay.Options{DB: s.db, Reader: replay.NewReader(store, twinPrefix), Notifier: notifier, Log: testenv.Quiet()})
+	r := replay.New(replay.Options{DB: s.db, Reader: replay.NewReader(journaltest.Auth(), store, twinPrefix), Notifier: notifier, Log: testenv.Quiet()})
 	var out strings.Builder
 	sum, err := r.Replay(context.Background(), journal.ReplayOptions{RestoredTo: restoredTo, Margin: 5 * time.Minute, Out: &out})
 	if err != nil {
@@ -218,7 +219,8 @@ func (s *twinSide) replay(store journal.Store, restoredTo time.Time, notifier jo
 	return sum, out.String()
 }
 
-// handWritten writes a journal object as anybody with the runtime credential could and returns its ID.
+// handWritten writes a signed entry whose content no producer would write, and returns its ID: the handlers check an entry against the
+// restored database whoever signed it.
 func handWritten(t *testing.T, store journal.Store, event string, entry []byte) string {
 	t.Helper()
 	return handWrittenAt(t, store, event, entry, time.Now())
@@ -232,11 +234,7 @@ func handWrittenAt(t *testing.T, store journal.Store, event string, entry []byte
 	b[6], b[8] = b[6]&0x0f|0x70, b[8]&0x3f|0x80
 	id := fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
 	o := journal.Object{V: journal.Version, ID: id, At: at.UTC(), Event: event, Entry: entry}
-	raw, err := o.Encode()
-	if err != nil {
-		t.Fatalf("encode: %v", err)
-	}
-	if err := store.Put(context.Background(), journal.Key(twinPrefix, o), raw); err != nil {
+	if err := store.Put(context.Background(), journal.Key(twinPrefix, o), journaltest.Sign(t, journaltest.Auth(), o)); err != nil {
 		t.Fatal(err)
 	}
 	return id

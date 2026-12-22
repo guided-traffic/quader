@@ -3,7 +3,7 @@ The Secret mounts of a pod (R-HA-030) as a YAML list. Argument: dict "root" . "s
 (the pods of the roles), "migrate" (the migration Job), "backup" (the backup CronJob's pods), "backup-verify" (the verify CronJob's
 pods: the replicas' database login, the target's reader and the CAs; no key ring, no Valkey, no object-store connection, no age
 identity, Q-BAK-85) or "restore" (the
-restore Job's pod) or "post-restore" (the hook Job after a platform restore: the database login of the migration Job, the object-store connections, and the journal credential). Each entry names one existing Secret,
+restore Job's pod) or "post-restore" (the hook Job after a platform restore: the database login of the migration Job, the object-store connections, the journal credential and, unless it skips the journal, the key ring). Each entry names one existing Secret,
 the keys that are projected and the file name each key gets. Secrets mount read-only with
 defaultMode 0440, with items and without subPath, so a rotated Secret reaches the files.
 Secrets never become environment variables. The login secrets (secrets.oidc, secrets.breakGlass) and the provider connections'
@@ -12,8 +12,8 @@ mounted into the pods of role api (the main Deployment, its pools and its endpoi
 worker or a Job. The target of the backup (secrets.backupTarget, secrets.backupTargetReader,
 secrets.backupTargetCA) mounts into the backup, verify and restore pods only (R-HA-060, R-BAK-011), the reader, where one is given,
 into the verify and restore pods instead of the writer (R-BAK-015); Valkey into none of the Jobs
-(R-BAK-012, R-BAK-022); the key ring into the replicas and the restore Job, which checks that it opens every key ID of the
-backup (R-BAK-020).
+(R-BAK-012, R-BAK-022); the key ring into the replicas, the restore Job, which checks that it opens every key ID of the
+backup (R-BAK-020), and the post-restore Job that replays the revocation journal, whose entries it authenticates (Q-HA-591).
 */}}
 {{- define "quader.secretMounts" -}}
 {{- $s := .root.Values.secrets -}}
@@ -50,8 +50,8 @@ backup (R-BAK-020).
 {{- if $s.databaseClientCert.existingSecret -}}
 {{- $out = append $out (dict "name" "database-client" "secret" $s.databaseClientCert.existingSecret "path" "/var/run/secrets/quader/database-client" "items" (list (dict "key" $s.databaseClientCert.certKey "path" "tls.crt") (dict "key" $s.databaseClientCert.keyKey "path" "tls.key"))) -}}
 {{- end -}}
-{{- if or (eq .scope "runtime") (eq .scope "restore") -}}
-{{- /* The key ring is mounted into replicas and the restore Job only: the migration Job and the backup pods never seal or open a value (R-HA-030, R-BAK-012). */ -}}
+{{- if or (eq .scope "runtime") (eq .scope "restore") (and (eq .scope "post-restore") (not .root.Values.postRestore.skipRevocationJournal)) -}}
+{{- /* The key ring is mounted into the replicas and the two Jobs that open sealed values or authenticate the revocation journal, never elsewhere: the migration Job and the backup pods need no key (R-HA-030, R-BAK-012, Q-HA-591). */ -}}
 {{- $encItems := list -}}
 {{- range $s.encryption.keys -}}
 {{- $encItems = append $encItems (dict "key" . "path" .) -}}

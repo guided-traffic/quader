@@ -899,9 +899,8 @@ sequenceDiagram
 - **No model is served without a file it names**: the replay and a person's restore from the trash can bring a model back whole or not at all
   ([Q-OLL-79](#q-oll-79--a-restore-that-would-serve-a-model-without-a-file-it-names-is-refused)). The replay deletes nothing.
 - A manifest is **served** when its own item is live, or when a live list names it and its blob is live: a list's children are blobs (R-OLL-013).
-- A forged or mistaken entry is a claim that the replay checks against the stored files
-  ([H-3203](../../security/ollama-content.md#h-3203--a-forged-journal-entry-withholds-a-model-until-an-administrator-acts),
-  [H-4723](../../security/ollama-content.md#h-4723--a-forged-journal-entry-can-point-a-tag-at-another-stored-model-of-its-name)).
+- Only signed entries are replayed (R-HA-054), and the replay checks each against the stored files: an entry may withhold a model or move a tag to
+  another stored one, never bring in other bytes ([H-4751](../../security/backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies)).
 
 Acceptance criteria:
 
@@ -971,8 +970,8 @@ a mirror pass over a whole upstream namespace (no upstream lists a namespace's m
   ([H-3116](../endpoints.md#h-3116--a-blobs-grant-is-a-bearer-url-for-24-hours)).
 - The remote's private key is sealed with the stored-secret key ring and is used only to sign a token request to its own upstream's
   host (R-OLL-011).
-- A model deleted after a backup is moved to the trash can by the restore's replay, never deleted by it; a forged journal entry can withhold a
-  model or point its tag at another stored one ([security/ollama-content.md](../../security/ollama-content.md), H-3203, H-4723).
+- A model deleted after a backup is moved to the trash can by the restore's replay, never deleted by it; whoever holds the key ring can sign an entry that withholds a
+  model or points its tag at another stored one at the next restore ([H-4751](../../security/backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies)).
 - Model files are the upstream's or the pusher's content: the template, the system prompt and the licence are shown as text and never
   run by Quader; a GGUF is checked by the model check (R-OLL-017). Ollama's `from` of a layer can name a file path of the machine that
   built the model; it is stored as it came and shown nowhere.

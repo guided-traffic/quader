@@ -2777,12 +2777,8 @@ flowchart LR
   every package (a number that nothing names stays free). In the old installation one number
   never holds two packages, so two SHA-512s for one number mean an entry that somebody else wrote,
   or a number that a restore without the journal let take other bytes (H-50). An entry with an
-  earlier time therefore cannot take a number for other bytes than another entry names. That
-  holds where the replay sees the genuine journal object: where it reads every version of a key (a
-  versioned bucket with `journalCredentials` other than `runtime`) or the bucket refuses
-  both overwrites and deletions of journal objects (for example object lock). With the chart default the runtime credential overwrites or deletes the genuine
-  object instead, and the one forged entry that is left reserves the number for the forger
-  ([H-553](../backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)).
+  earlier time therefore cannot take a number for other bytes than another entry names. Only signed entries
+  are replayed (R-HA-054), so such an entry takes a holder of the key ring.
 
   A `reserved` tombstone refuses a push of other bytes with 409 `nuget_version_reserved` and admits
   the identical `.nupkg` (R-NUGET-006). A pipeline that rebuilds a lost version byte-identically
@@ -4044,17 +4040,9 @@ below the patch by the version order and forms no group of its own, and a pre-re
   absent after a restore, and while the journal replay runs, its number stays reserved for the
   identical bytes (R-NUGET-033, Q-NUGET-10), so a rebuild cannot silently replace what clients
   cached from the old installation. A version published and deleted after the snapshot stays
-  refused. Whoever holds the runtime object-store credential can forge journal entries. A forged
-  entry can reserve a version number that no version holds for good or refuse it for every package, and
-  nothing gives a refused number back
-  ([nuget-publish.md](../../security/nuget-publish.md#h-585--a-forged-nuget-journal-entry-takes-a-version-number-out-of-use-for-good) H-585);
-  it can move a stored version into the trash can or bring back one that lies there, with its own bytes
-  (Q-NUGET-259 lists every entry). It cannot give a number to bytes the source did not serve under it: a
-  forged entry with an earlier time cannot take a number while another entry names other bytes for it,
-  since two SHA-512s leave the number refusing every
-  package (Q-NUGET-112). That holds only where the replay sees the genuine object: with the chart
-  default the runtime credential can overwrite or delete it instead
-  ([H-553](../backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)). A
+  refused. Only signed entries are replayed (R-HA-054). Whoever holds the key ring can sign one that reserves a version number no version
+  holds, or refuses it for every package, and nothing gives a refused number back ([H-4751](../../security/backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies)). Two entries that name different bytes for one number leave
+  it refusing every package (Q-NUGET-112). A
   restore without the journal serves again what was deleted after the snapshot and reserves nothing (H-50).
 - **A v2 query is parsed, never forwarded as text** (R-NUGET-042, R-NUGET-045). A client's `$filter` reaches neither the store nor an
   upstream as it was written: the parser of the forms the clients send turns it into a predicate (bounded at 4 KiB and 32 levels of
@@ -6658,8 +6646,8 @@ and a replayed claim that would take names from another repository disables its 
 The removals keep their rows: a `reserved` tombstone becomes `removed` whatever digest the removal names, and an absent version without
 a tombstone gets a `removed` one. A removal that turns a reservation for other bytes into a removal carries the same warning as the
 addition of row 4. Which entry is reported depends on the order, because the warning belongs to the entry that meets the reservation:
-an addition that arrives after the number is `removed` (a genuine addition, its removal, then a forged addition) is `already in
-effect` and silent, while the forged addition first is reported. The end state does not depend on it; the report does. A number's end state is then the same in every order of its entries: free without entries, `reserved`
+an addition that arrives after the number is `removed` (an addition, its removal, then a second addition for other bytes) is `already in
+effect` and silent, while the second addition first is reported. The end state does not depend on it; the report does. A number's end state is then the same in every order of its entries: free without entries, `reserved`
 for one SHA-512 when every addition names it and no removal names the number, `removed` otherwise. Only the SHA-512 a `removed` tombstone
 records can differ by order, and a `removed` tombstone refuses every package whatever it records. A second pass reports every entry
 `already in effect` and prints no warning. The 0-rows case of the statement that turns a reservation into a removal (a concurrent writer
@@ -6667,13 +6655,10 @@ changed the tombstone between the read and the update) is reported `already in e
 marker of the restore rules a concurrent writer out during the restore, and the rule of Q-HA-161, which refuses the post-restore Job while
 replicas run, does after it; a manual `quader admin post-restore` while replicas serve is the exception.
 
-**Precondition:** the rule holds where the replay sees the genuine journal object. With the chart default (`source: runtime` for the
-restore and post-restore Jobs) the reader takes one body per key and no object versions, and the runtime credential can overwrite the
-genuine `package.published` object at its key with the forger's SHA-512, or delete it. One entry is then left and the number is reserved
-for the forger, the end state of F-75 without the time trick. The rule holds where the replay reads every version of a key (a versioned
-bucket with `journalCredentials` other than `runtime`) or the bucket refuses both overwrites and deletions of journal objects (for example object lock)
-([H-553](../backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential), H-585, H-50). This decision
-closes the order of entries, not the authenticity of objects (option (f)).
+**Amended:** since 2026-12-23 only a signed entry is replayed ([Q-HA-588](../ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)), option (f) of this decision for every format. An overwritten object can
+no longer reserve a number for its writer's bytes; the entry it replaced is lost where the replay reads no object versions
+([H-553](../backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)), and the number is then free (H-50). The rule
+of this decision stays for two signed entries that disagree.
 
 **Rationale:**
 - The reservation exists so that one number keeps one content across a restore (Q-NUGET-10). When the entries disagree, the restore
@@ -6685,15 +6670,13 @@ closes the order of entries, not the authenticity of objects (option (f)).
   A refused number costs a version bump, never data, and nothing is deleted.
 - (d) would only change the words of the 409. Both answers tell the publisher to take a new version number, and the administrator who
   restored reads the dispute in the replay output.
-- The development agent would revisit this when journal entries carry an authentication that the runtime S3 credential cannot produce
-  (the replay could then believe the authenticated entry), or when the trash can (P1) or a reviewed release of a tombstone the replay
-  wrote gives an administrator a reversible way to give a disputed number to the package they confirm
-  ([nuget-publish.md](../../security/nuget-publish.md#h-585--a-forged-nuget-journal-entry-takes-a-version-number-out-of-use-for-good) H-585).
+- The development agent would revisit this when the trash can (P1) or a reviewed release of a tombstone the replay
+  wrote gives an administrator a reversible way to give a disputed number to the package they confirm.
 
 **Applied in the spec:** R-NUGET-033 (the replay table, the paragraph on the order, the acceptance criterion through the replayer, and the
-fourth case of H-50), the Security notes; [ha-and-helm.md](../ha-and-helm.md) R-HA-054 (the table row and "Forged entries cannot
-escalate"); [nuget-publish.md](../../security/nuget-publish.md) (the `reserved` tombstone; H-581 is closed and removed, H-585 is new),
-[backup-and-restore.md](../../security/backup-and-restore.md) (the format handlers, the table of what a forged entry can deny) and the gap
+fourth case of H-50), the Security notes; [ha-and-helm.md](../ha-and-helm.md) R-HA-054 (the table row and "Handlers check a
+signed entry all the same"); [nuget-publish.md](../../security/nuget-publish.md) (the `reserved` tombstone; H-581 is closed and removed),
+[backup-and-restore.md](../../security/backup-and-restore.md) (the format handlers, the table of what a wrong entry can do) and the gap
 index of [docs/security/README.md](../../security/README.md). Code: `numberStep` in
 [journal_replay.go](../../../internal/formatdata/nuget/journal_replay.go); tests
 `TestR_NUGET_033_TheEndStateOfANumberDoesNotDependOnTheOrderOfItsEntries` in
@@ -8725,11 +8708,8 @@ Live in four cases (R-NUGET-033):
 - an installation that ran with `backup.revocation_journal.enabled: false` during the interval;
 - publishes whose entries had not been shipped when the old database stopped (normally less than
   one `backup.revocation_journal.ship_interval`);
-- publishes whose entry the holder of the runtime object-store credential deleted, or overwrote
-  with an entry that names other bytes, where the replay reads no object versions
-  ([backup-and-restore.md](../backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential) H-553): the number is free, or reserved for the bytes the
-  overwrite names, which the overwriting entry is then the only one to name (Q-NUGET-112 needs both
-  entries to refuse it).
+- publishes whose entry the holder of the runtime object-store credential deleted or overwrote, where the replay reads no object versions
+  ([backup-and-restore.md](../backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential) H-553): the number is free.
 
 What makes it real: a pipeline that runs again after the restore and builds the lost version with
 other bytes. Projects with lock files fail with a content-hash mismatch; projects without them, and

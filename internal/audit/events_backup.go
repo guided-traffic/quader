@@ -15,7 +15,7 @@ package audit
 //     with --skip-revocation-journal. A restore of a backup adds existingBlobs (refuse, reuse) and step 3's blobs counts; with
 //     reuse also deletionsPaused and the adoption walk's counts per connection (R-BAK-025).
 //   - system.restore.journal_replayed: the revocation journal was replayed after a restore (R-BAK-024, R-HA-054); the data are
-//     the counts per outcome.
+//     the counts per outcome, and in refused the objects that did not authenticate, per refusal (Q-HA-589).
 
 // Names of the backup events, for the producers.
 const (
@@ -62,7 +62,8 @@ func init() {
 		Name: EventJournalReplayed, Category: CategorySystem, Mode: Transactional,
 		Schema: `{"type":"object","properties":{` +
 			`"applied":{"type":"integer"},"alreadyInEffect":{"type":"integer"},"subjectUnknown":{"type":"integer"},` +
-			`"skipped":{"type":"integer"},"suspended":{"type":"integer"},"unreadable":{"type":"integer"}},` +
+			`"skipped":{"type":"integer"},"suspended":{"type":"integer"},"unreadable":{"type":"integer"},` +
+			`"refused":{"type":"object","maxProperties":6,"additionalProperties":{"type":"integer","minimum":1}}},` +
 			`"required":["applied","alreadyInEffect","subjectUnknown","skipped","suspended"],"additionalProperties":false}`,
 	})
 }

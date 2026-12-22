@@ -6004,6 +6004,12 @@
         "skipRevocationJournal": {
           "type": "boolean"
         },
+        "extraArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "backoffLimit": {
           "type": "integer",
           "minimum": 0

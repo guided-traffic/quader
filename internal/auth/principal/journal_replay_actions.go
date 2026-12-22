@@ -61,7 +61,7 @@ func replayAccountActions(ctx context.Context, tx meta.Tx, env journal.Env, o jo
 	}
 	after, invalid := NormalizeActions(e.Actions.After)
 	if invalid != nil {
-		// An untrusted entry whose set is no set of actions is skipped as malformed (R-HA-054); it is no failure of the replay.
+		// An entry whose set is no set of actions is skipped as malformed (R-HA-054); it is no failure of the replay.
 		return o.Malformed("actions.after is no set of repository actions"), nil //nolint:nilerr // the refusal is the entry's, not the replay's
 	}
 	current, err := loadServiceAccount(ctx, qs, sa.Name)

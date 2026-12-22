@@ -170,7 +170,9 @@ func (a *App) wireBlob(ctx context.Context, keys keysArea, pg postgresArea, au a
 		area.gc = blob.NewCollector(cfg, conns, db, blob.WithCollectorLogger(log), blob.WithCollectorMetrics(bm), blob.WithUploadSessions(cfg.Uploads),
 			blob.WithFillStages(a.cfg.Proxy.StagedFills.StageMaxAge), blob.WithInstallation(opts.Installation), blob.WithIncarnation(opts.Incarnation))
 		a.gc.set(area.gc)
-		a.wireJournalShipper(conns, pg.db)
+		if err := a.wireJournalShipper(conns, pg.db, keys.ring); err != nil {
+			return blobArea{}, err
+		}
 		a.wireBackupCheck(conns, clients)
 		// The usage fold of every worker replica (R-STOR-003): no lease, the folds of several replicas take disjoint rows.
 		fold, err := blob.NewUsageFolder(blob.UsageFolderOptions{

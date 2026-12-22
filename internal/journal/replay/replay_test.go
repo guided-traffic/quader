@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/journal/journaltest"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -42,16 +43,25 @@ func (m *memStore) Get(_ context.Context, k string) ([]byte, error) {
 
 const prefix = "quader"
 
-func id(n int) string { return fmt.Sprintf("0192f0c4-0000-7000-8000-%012d", n) }
+// id is an entry ID that carries noon of 2026-10-28, the time the tests of this package replay from.
+func id(n int) string { return idAt(time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC), n) }
+
+func idAt(at time.Time, n int) string {
+	ms := at.UnixMilli()
+	return fmt.Sprintf("%08x-%04x-7000-8000-%012d", ms>>16, ms&0xffff, n)
+}
+
+// reader reads the store as an installation whose key ring holds the default key, one minute after the tests' point in time.
+func reader(s journal.Store, now time.Time) *Reader {
+	r := NewReader(journaltest.Auth(), s, prefix)
+	r.now = func() time.Time { return now.Add(time.Minute) }
+	return r
+}
 
 func put(t *testing.T, s *memStore, n int, at time.Time, event string) journal.Object {
 	t.Helper()
-	o := journal.Object{V: 1, ID: id(n), At: at, Event: event, Entry: []byte(`{}`)}
-	b, err := o.Encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.objs[journal.Key(prefix, o)] = b
+	o := journal.Object{ID: id(n), At: at, Event: event, Entry: []byte(`{}`)}
+	s.objs[journal.Key(prefix, o)] = journaltest.Sign(t, journaltest.Auth(), o)
 	return o
 }
 
@@ -62,8 +72,7 @@ func TestR_HA_054_ReaderSortsByTimeAndIdAndDropsOlderEntries(t *testing.T) {
 	put(t, s, 2, now.Add(time.Second), "a.b")
 	put(t, s, 1, now.Add(time.Second), "a.b") // same time as 2: id decides
 	put(t, s, 9, now.Add(-time.Hour), "a.b")  // not newer than the point in time
-	r := NewReader(s, prefix)
-	r.now = func() time.Time { return now.Add(time.Minute) }
+	r := reader(s, now)
 	got, bad, err := r.Entries(t.Context(), now)
 	if err != nil || len(bad) != 0 {
 		t.Fatalf("Entries = %v, %v, %v", got, bad, err)
@@ -73,36 +82,8 @@ func TestR_HA_054_ReaderSortsByTimeAndIdAndDropsOlderEntries(t *testing.T) {
 	}
 }
 
-func TestR_HA_054_ReaderReportsForgedObjects(t *testing.T) {
-	s := &memStore{objs: map[string][]byte{}}
-	now := time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC)
-	good := put(t, s, 1, now.Add(time.Second), "a.b")
-	// An object under another entry's key.
-	other := put(t, s, 2, now.Add(time.Second), "a.b")
-	s.objs[journal.Key(prefix, other)] = s.objs[journal.Key(prefix, good)]
-	// An object under the key of another day than its time.
-	late := journal.Object{V: 1, ID: id(3), At: now.Add(48 * time.Hour), Event: "a.b", Entry: []byte(`{}`)}
-	b, _ := late.Encode()
-	s.objs[journal.ListPrefix(prefix)+"2026/10/28/"+id(3)+".json"] = b
-	// Garbage and a key that is no journal key.
-	s.objs[journal.ListPrefix(prefix)+"2026/10/28/"+id(4)+".json"] = []byte("{")
-	s.objs[journal.ListPrefix(prefix)+"2026/10/28/readme.txt"] = []byte("x")
-	r := NewReader(s, prefix)
-	r.now = func() time.Time { return now.Add(time.Minute) }
-	got, bad, err := r.Entries(t.Context(), now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1 || got[0].ID != id(1) {
-		t.Errorf("readable = %v, want only the genuine entry", got)
-	}
-	if len(bad) != 4 {
-		t.Errorf("unreadable = %v, want 4", bad)
-	}
-}
-
 func TestR_HA_054_ReaderFailsOnAListingError(t *testing.T) {
-	r := NewReader(&memStore{objs: map[string][]byte{}, listErr: errors.New("denied")}, prefix)
+	r := NewReader(journaltest.Auth(), &memStore{objs: map[string][]byte{}, listErr: errors.New("denied")}, prefix)
 	if _, _, err := r.Entries(t.Context(), time.Now()); err == nil {
 		t.Fatal("a journal that cannot be listed must fail the read, not return an empty journal")
 	}
@@ -138,8 +119,7 @@ func TestR_HA_054_ReplayAppliesInOrderAndFailsClosed(t *testing.T) {
 	put(t, s, 1, now.Add(time.Second), "replaytest.ok")
 	put(t, s, 3, now.Add(3*time.Second), "no.handler.here")
 	put(t, s, 4, now.Add(4*time.Second), "replaytest.ok")
-	rd := NewReader(s, prefix)
-	rd.now = func() time.Time { return now.Add(time.Minute) }
+	rd := reader(s, now)
 	db := &fakeRunner{}
 	var out bytes.Buffer
 	sum, err := New(Options{DB: db, Reader: rd}).Replay(t.Context(), journal.ReplayOptions{RestoredTo: now, Out: &out})
@@ -160,64 +140,5 @@ func TestR_HA_054_ReplayAppliesInOrderAndFailsClosed(t *testing.T) {
 	put(t, s, 5, now.Add(5*time.Second), "replaytest.fail")
 	if _, err := New(Options{DB: db, Reader: rd}).Replay(t.Context(), journal.ReplayOptions{RestoredTo: now}); err == nil {
 		t.Fatal("a failing handler must end the replay with an error")
-	}
-}
-
-// TestR_HA_054_ReaderReplaysEveryCopyOfADuplicatedID: a copy of an entry planted under another day, with a time before the
-// restore point, must not hide the genuine entry (audit finding H2). Both copies are returned, each flagged.
-func TestR_HA_054_ReaderReplaysEveryCopyOfADuplicatedID(t *testing.T) {
-	s := &memStore{objs: map[string][]byte{}}
-	now := time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC)
-	genuine := put(t, s, 1, now.Add(25*time.Hour), "a.b") // the day after the restore point
-	planted := journal.Object{V: 1, ID: genuine.ID, At: now.Add(-25 * time.Hour), Event: "a.b", Entry: []byte(`{}`)}
-	b, _ := planted.Encode()
-	s.objs[journal.Key(prefix, planted)] = b
-	r := NewReader(s, prefix)
-	r.now = func() time.Time { return now.Add(48 * time.Hour) }
-	got, _, err := r.Entries(t.Context(), now.Add(-48*time.Hour))
-	if err != nil || len(got) != 2 {
-		t.Fatalf("Entries = %v, %v; want both copies", got, err)
-	}
-	for _, o := range got {
-		if !strings.Contains(o.Warning, "also under") {
-			t.Errorf("copy at %s is not flagged: %q", o.At, o.Warning)
-		}
-	}
-	// A copy before the restore point is dropped by the time filter on its own, the genuine one stays.
-	got, _, err = r.Entries(t.Context(), now)
-	if err != nil || len(got) != 1 || !got[0].At.Equal(genuine.At) {
-		t.Fatalf("Entries since the restore point = %v, %v; want the genuine entry", got, err)
-	}
-}
-
-type versionedStore struct {
-	*memStore
-	versions map[string][][]byte
-}
-
-func (v *versionedStore) GetAll(_ context.Context, key string) ([][]byte, error) {
-	return v.versions[key], nil
-}
-
-// TestR_HA_054_ReaderReplaysDivergingVersions: with version listing, an overwrite of a key shows up as a second content and
-// both are replayed (audit finding H2).
-func TestR_HA_054_ReaderReplaysDivergingVersions(t *testing.T) {
-	now := time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC)
-	genuine := journal.Object{V: 1, ID: id(1), At: now.Add(time.Second), Event: "token.revoked", Entry: []byte(`{"tokenId":"x"}`)}
-	forged := genuine
-	forged.Event, forged.Entry = "made.up", []byte(`{}`)
-	g, _ := genuine.Encode()
-	f, _ := forged.Encode()
-	key := journal.Key(prefix, genuine)
-	vs := &versionedStore{memStore: &memStore{objs: map[string][]byte{key: f}}, versions: map[string][][]byte{key: {g, f}}}
-	r := NewReader(vs, prefix)
-	r.now = func() time.Time { return now.Add(time.Minute) }
-	got, bad, err := r.Entries(t.Context(), now)
-	if err != nil || len(bad) != 0 || len(got) != 2 {
-		t.Fatalf("Entries = %v, %v, %v; want both versions", got, bad, err)
-	}
-	events := got[0].Event + "," + got[1].Event
-	if !strings.Contains(events, "token.revoked") || !strings.Contains(got[0].Warning+got[1].Warning, "diverge") {
-		t.Errorf("events %s, warnings %q %q", events, got[0].Warning, got[1].Warning)
 	}
 }

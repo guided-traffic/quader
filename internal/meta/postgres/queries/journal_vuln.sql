@@ -76,7 +76,7 @@ RETURNING revision;
 
 -- name: JournalVulnFindingRaise :execrows
 -- Raises the kind and the severity of a finding that a replay created to the stronger of its own and the entry's (Q-VULN-131): every
--- replayed copy can only make such a finding block more, so an earlier forged copy that named weaker facts is corrected by a later
+-- replayed copy can only make such a finding block more, so an earlier copy that named weaker facts is corrected by a later
 -- genuine one. A finding restored from the backup is never raised: its facts are the evaluation's, and only a replay's creation (the
 -- history row `detected` that names a journal entry, newer than the last restore's `restored_at`) marks the finding as the entries' own, so a finding an earlier restore created and the evaluation has owned since is not raised. Nothing changes, and no row counts, when
 -- the finding is as strong already.

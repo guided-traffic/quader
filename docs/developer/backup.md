@@ -90,7 +90,9 @@ internal/api/v1/system_deletions_api.go  GET /system/maintenance/deletions and P
 | [ports.go](../../internal/backup/ports.go) | `Snapshotter`/`Snapshot`, `Facts`, `BlobSource`, `BlobStateReader`, `BlobSink` |
 | [runner.go](../../internal/backup/runner.go) | `Creator`, `Lister`, `Verifier`, `Deleter`, `Pruner`, `PruneStage`, `Restorer`, `PostRestorer`, options, results, `NotBuilt` |
 | [metrics.go](../../internal/backup/metrics.go) | the families of R-BAK-014, all set by the replicas |
-| [journal/object.go](../../internal/journal/object.go) | `Object` (with `Parts`, set by the replayer), `Part`, `Encode`, `Decode`, `Key`, `ParseKey`, `DayPrefixes` |
+| [journal/object.go](../../internal/journal/object.go) | `Object` (with `Parts`, set by the replayer), `Part`, `Key`, `ParseKey`, `DayPrefixes` |
+| [journal/authenticator.go](../../internal/journal/authenticator.go) | `Authenticator` over the keys derived from the key ring: `Sign` gives the stored bytes, `Open` checks the signature and then decodes the same text ([Q-HA-588](../spec/ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)) |
+| [journal/refusal.go](../../internal/journal/refusal.go) | why an object is not replayed (`Refusal`, `Unreadable`), the closing warning, and `NeedKeys`, which stops a replay the key ring cannot authenticate ([Q-HA-589](../spec/ha-and-helm.md#q-ha-589--the-replay-applies-signed-entries-alone-reports-every-other-object-and-stops-only-for-a-key)) |
 | [journal/ports.go](../../internal/journal/ports.go) | `Store`, `Outbox`, `Shipper`, `Reader` |
 | [journal/replay.go](../../internal/journal/replay.go) | outcomes, `Handler` registry, `Narrower[T]`, `ApplyUpdate[T]`, `Summary`, `Replayer` |
 
@@ -105,8 +107,8 @@ forward, runs the fix-ups of `fixup.Fixups()` in one transaction, the purgers of
 connection through a `journal.Replayer`, verifies and finishes. Both read the same `format` package.
 
 The revocation journal is independent of the backup: the audit writer inserts a `revocation_outbox` row in the transaction of the
-change, a worker job (`journal.Shipper`) writes `journal.Object`s to every connection without drain through its guard, and a replay
-(`journal.Replayer`) applies the handlers that the domains registered to the entries of every connection, merged by key. `quader backup
+change, a worker job (`journal.Shipper`) signs each row and writes it to every connection without drain through its guard, and a replay
+(`journal.Replayer`) applies the handlers that the domains registered to the signed entries of every connection, merged by entry. `quader backup
 restore` and `quader admin post-restore` run the same replay.
 
 ### The S3 target adapter
@@ -231,8 +233,9 @@ Tests: `reuse_test.go` (unit), `test/integration/backup/restore_reuse_test.go`.
 
 **The journal.** `restoreJournal` in `cmd/quader/backup_restore.go` points a client at each connection of `manifest.source.connections`
 (`sourceLocations`: the client settings of the restoring connection of the same id, or of its first, at the source's bucket, prefix and
-endpoint), opens them with `replay.OpenJournal` and builds the replayer over the restore's session; `Reachable` (check 8) lists today's
-day prefix and fails only when no connection can be listed. `app.BindReplayHooks` binds the process hooks the replay reaches (the
+endpoint), opens them with `replay.OpenJournal` and the keys derived from the restore's key ring, and builds the replayer over the restore's
+session. `Check` (check 8) reads the whole replay window without applying anything: it fails when no connection can be listed and when the
+key ring cannot authenticate an entry, before the restore changes anything. `app.BindReplayHooks` binds the process hooks the replay reaches (the
 signing-key bindings, Debian's hook of removed keys); the item store binds none, so a test process keeps its replica's
 ([Q-ARCH-1511](../spec/architecture.md#q-arch-1511--the-restores-item-store-binds-nothing-of-the-process-and-its-commands-bind-what-the-replay-reaches)).
 Their ports and `app.ReplayContent`'s item store queue through `jobs.DeclaredQueue`: an index build of Debian, RPM or Alpine is a job row
@@ -432,10 +435,10 @@ link them (`internal/backup/fixup` imports both, `internal/app` binds them).
 
 | File | Responsibility |
 |---|---|
-| [journal/ship/ship.go](../../internal/journal/ship/ship.go), [outbox.go](../../internal/journal/ship/outbox.go) | `Shipper` over the `Target`s, every connection without drain (R-STOR-059): one walk of the outbox in id order per run (`Claim(after, limit)`), each row written to every target that does not hold it, a target that fails left out for the rest of the run (Q-STOR-270), a row deleted once every target holds it and its partial marks written to `revocation_outbox_shipped` otherwise (`MarkShipped`), `Discard` when the journal is off; a guard's `blob.ErrDisplaced` stops the shipper for the process's life with one `ERROR` line (`Stopped`, which the trigger of [wire_journal.go](../../internal/app/wire_journal.go) reads, Q-BAK-139); the `Outbox` over the queries of `backup.sql` |
+| [journal/ship/ship.go](../../internal/journal/ship/ship.go), [outbox.go](../../internal/journal/ship/outbox.go) | `Shipper` over the `Target`s, every connection without drain (R-STOR-059): one walk of the outbox in id order per run (`Claim(after, limit)`), each row written to every target that does not hold it, a target that fails left out for the rest of the run (Q-STOR-270), a row deleted once every target holds it and its partial marks written to `revocation_outbox_shipped` otherwise (`MarkShipped`), `Discard` when the journal is off; `Options.Signer` signs each row, and the newest entry each key signed is recorded (`RecordSigned`) before a row leaves the outbox; a guard's `blob.ErrDisplaced` stops the shipper for the process's life with one `ERROR` line (`Stopped`, which the trigger of [wire_journal.go](../../internal/app/wire_journal.go) reads, Q-BAK-139); the `Outbox` over the queries of `backup.sql` |
 | [journal/ship/store.go](../../internal/journal/ship/store.go) | `ConnectionStore`: the journal's store over a connection's guard, with the connection's payload checksum on every write |
-| [journal/replay/reader.go](../../internal/journal/replay/reader.go) | `Reader` over one `Source` per connection (`ReaderOf`; `NewReader` for one store): day prefixes, forged-key checks, the contents merged by the key below each prefix (the same bytes on two connections are one copy, different bytes each replayed and flagged with their connections), a connection that cannot be listed reported and left out, none listed an error (Q-STOR-271), sorted by time and ID |
-| [journal/replay/replayer.go](../../internal/journal/replay/replayer.go) | `Replayer`: one transaction per entry, panic and unknown event become `skipped`, summary event |
+| [journal/replay/reader.go](../../internal/journal/replay/reader.go) | `Reader` over one `Source` per connection (`ReaderOf`; `NewReader` for one store): day prefixes, every version of every object opened by the `Authenticator`, the signed entries merged by ID (the same entry on two connections is one), every other object returned with its reason and whether its key's entry was found, a connection that cannot be listed reported and left out, none listed an error (Q-STOR-271), sorted by time and ID |
+| [journal/replay/replayer.go](../../internal/journal/replay/replayer.go) | `Replayer`: `NeedKeys` before the first entry, one transaction per entry, panic and unknown event become `skipped`, summary event, the closing warning as the last line |
 | [journal/replay/parts.go](../../internal/journal/replay/parts.go) | the groups of an act cut into parts (Q-BAK-138): held until every place is there, applied once with `Object.Parts`, a line per part; an incomplete group `skipped` |
 | [journal/replay/open.go](../../internal/journal/replay/open.go) | `CredentialsFile` and `LoadCredentials` (one element per connection, Q-BAK-73), `Location` and `OpenJournal` (shared by the restore and the post-restore): a client per connection, with its element of the file and the version listing, or with the blob-store credential |
 | [blob/s3/journalstore.go](../../internal/blob/s3/journalstore.go) | `JournalStore`: put, list (with versions on request), get; the reader's store |
@@ -445,7 +448,10 @@ link them (`internal/backup/fixup` imports both, `internal/app` binds them).
 | [maintenance](../../internal/maintenance/deletions.go), [cmd/quader/admin_maintenance.go](../../cmd/quader/admin_maintenance.go), [queries/maintenance.sql](../../internal/meta/postgres/queries/maintenance.sql) | the deletion pause in `system_state` (with what a restore onto existing blob stores left for the sweep, `SetRestore`): `quader admin maintenance pause-deletions` and `resume-deletions`, `State` and `ResumeAs` behind `GET` and `POST /api/v1/system/maintenance/deletions[/resume]`, the gauge `quader_deletions_paused_since_timestamp_seconds` ([gauge.go](../../internal/maintenance/gauge.go)); one audit event per change |
 | [backup/postrestore](../../internal/backup/postrestore/postrestore.go), [cmd/quader/admin_postrestore.go](../../cmd/quader/admin_postrestore.go) | `quader admin post-restore`: replica rows, deletion pause, sessions, the fix-ups of orders jobs, system state, revisions, formats and index holds (`pitrOrders`, Q-ARCH-1543), `restored_at`, replay, `system.restored` |
 
-After the audit of the journal: the reader returns every copy and every version (`journal.AllVersions`, `Object.Warning`), the replayer
+A test that plants or reads an entry signs it: a unit test with [journaltest](../../internal/journal/journaltest/journaltest.go), an
+integration test with `Stack.JournalAuth` or `Stack.Journal` of [testenv](../../test/integration/testenv/journal.go).
+
+The reader reads every version of a key (`journal.AllVersions`), the replayer
 starts at `min(t, newest audit event) - margin` (`Options.Newest`), the shipper quarantines a row that cannot be encoded
 (`ship.Quarantiner`, `OnQuarantine`), and `postrestore` keeps two `system_state` keys: `post_restore_in_progress` (the gate,
 `postgres.PostRestoreMarkerKey`) and `post_restore_done` (the last restore point that completed). Marks of declared bindings are
@@ -522,7 +528,7 @@ works only together with the restore package's fix-ups.
   [journal_ci_replay_test.go](../../test/integration/backup/journal_ci_replay_test.go)): a source database changed after *t* through the
   services the API uses, its outbox shipped by the journal's shipper, and the replayer applying the entries to a copy of the database made
   at *t* with `CREATE DATABASE … TEMPLATE` ([journal_ci_twin_test.go](../../test/integration/backup/journal_ci_twin_test.go)); a second
-  replay, hand-written forged entries and a replay without a notifier. The restore-level runs (an `npm view` on every replica, a merge
+  replay, hand-written signed entries that say something wrong and a replay without a notifier. The restore-level runs (an `npm view` on every replica, a merge
   request pipeline exchanging against the restored installation) are the end-to-end suite's.
 
 ## The platform layer and the point-in-time drill

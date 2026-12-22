@@ -20,11 +20,11 @@ type Store interface {
 	Get(ctx context.Context, key string) ([]byte, error)
 }
 
-// AllVersions is an optional capability of a Store listed with versions: GetAll returns every distinct content the key ever
-// held that is not a delete marker, oldest first. quader only ever rewrites a key with the same bytes, so more than one
-// content is somebody else's write; the reader replays each (R-HA-054).
+// AllVersions is an optional capability of a Store listed with versions: GetAll hands fn every distinct content the key ever held
+// that is not a delete marker, oldest first, and the error of a version that cannot be read; it goes on after one, so that a version
+// somebody made unreadable cannot hide the others (R-HA-054). An error fn returns ends it.
 type AllVersions interface {
-	GetAll(ctx context.Context, key string) ([][]byte, error)
+	GetAll(ctx context.Context, key string, fn func(body []byte, err error) error) error
 }
 
 // Outbox is revocation_outbox (R-HA-054), the transactional queue the audit writer fills, with revocation_outbox_shipped, the
@@ -39,6 +39,12 @@ type Outbox interface {
 	Delete(ctx context.Context, ids []string) error
 	// Pending returns the number of rows and the age of the oldest.
 	Pending(ctx context.Context) (rows int64, oldest time.Duration, err error)
+}
+
+// SignedRecorder is an optional capability of an Outbox: RecordSigned keeps, per key ID, the time of the newest entry that was
+// written signed with it, so that the key ring's status says how long a retired key is still needed (architecture.md R-ARCH-021).
+type SignedRecorder interface {
+	RecordSigned(ctx context.Context, newest map[string]time.Time) error
 }
 
 // Shipped is a connection that holds the object of an outbox row.
@@ -58,14 +64,8 @@ type Shipper interface {
 
 // Reader lists the journal entries a replay applies.
 type Reader interface {
-	// Entries returns the objects with at > since, sorted by at and id (R-HA-054 "Replay run"). The caller passes
-	// snapshotAt minus backup.revocation_journal.replay_margin. An object that cannot be decoded is returned in Skipped
-	// with its key and the reason, and the replay reports it; it never stops the replay.
+	// Entries returns the entries with at > since that authenticate, sorted by at and id (R-HA-054 "Replay run"). The caller passes
+	// snapshotAt minus backup.revocation_journal.replay_margin. Every other object of the window is returned in the second result with
+	// its key and the reason, and stops nothing here; [NeedKeys] decides whether the replay may go on.
 	Entries(ctx context.Context, since time.Time) (entries []Object, skipped []Unreadable, err error)
-}
-
-// Unreadable is a journal object that could not be read or decoded.
-type Unreadable struct {
-	Key    string
-	Reason string
 }

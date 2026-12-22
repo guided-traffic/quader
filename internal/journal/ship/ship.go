@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"sync/atomic"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/journal"
@@ -32,6 +33,9 @@ type Options struct {
 	// Targets are the connections without drain: true of the shipper's configuration (storage.md R-STOR-059). Empty with
 	// Discard set is the journal switched off.
 	Targets []Target
+	// Signer returns what signs the objects (ha-and-helm.md Q-HA-588); a run that ships rows asks once. While it fails the rows stay in
+	// the outbox. Nil only with Discard.
+	Signer func(ctx context.Context) (*journal.Authenticator, error)
 	// Discard deletes the rows without writing an object: backup.revocation_journal.enabled is false, and a row must not
 	// pile up for a journal nobody reads.
 	Discard bool
@@ -59,10 +63,10 @@ type Shipper struct {
 
 var _ journal.Shipper = (*Shipper)(nil)
 
-// New builds a shipper. It panics without an outbox or, when not discarding, without a target: both are wiring errors.
+// New builds a shipper. It panics without an outbox or, when not discarding, without a target or a signer: all are wiring errors.
 func New(o Options) *Shipper {
-	if o.Outbox == nil || (len(o.Targets) == 0 && !o.Discard) {
-		panic("ship: New needs an outbox and a target")
+	if o.Outbox == nil || ((len(o.Targets) == 0 || o.Signer == nil) && !o.Discard) {
+		panic("ship: New needs an outbox, a target and a signer")
 	}
 	if o.Batch <= 0 {
 		o.Batch = DefaultBatch
@@ -92,7 +96,8 @@ var errDisplacedRun = errors.New("journal: the replica is displaced")
 // run is the state of one Ship call.
 type run struct {
 	s       *Shipper
-	failing map[string]error // the targets whose write failed in this run: they are not asked again until the next run
+	auth    *journal.Authenticator // nil until the run meets a row, and with Discard
+	failing map[string]error       // the targets whose write failed in this run: they are not asked again until the next run
 	total   int
 }
 
@@ -100,7 +105,7 @@ type run struct {
 // whose write fails is left out for the rest of the run, so one connection that is down delays only its own copies (storage.md
 // R-STOR-059, Q-STOR-241). A row that every target holds is deleted; a row that a target still lacks stays, with the targets
 // that hold it recorded, and is written to the others by a later run. A row whose object was written and whose deletion did not
-// commit is written again under the same key with the same bytes. Ship returns the number of rows deleted and an error when a
+// commit is written again under the same key with the same entry. Ship returns the number of rows deleted and an error when a
 // target failed; it never deletes an object.
 //
 // A replica a restore displaced (Q-BAK-134) ships nothing: the first write its guard refuses stops the shipper for good, and every
@@ -118,6 +123,11 @@ func (s *Shipper) Ship(ctx context.Context) (int, error) {
 		}
 		if len(rows) == 0 {
 			return r.total, r.err()
+		}
+		if r.auth == nil && !s.o.Discard {
+			if r.auth, err = s.o.Signer(ctx); err != nil {
+				return r.total, fmt.Errorf("journal: the entries cannot be signed: %w", err)
+			}
 		}
 		if err := r.batch(ctx, rows); errors.Is(err, errDisplacedRun) {
 			return r.total, nil
@@ -141,13 +151,14 @@ func (r *run) batch(ctx context.Context, rows []journal.OutboxRow) error {
 	done := make([]string, 0, len(rows))
 	var marks []journal.Shipped
 	var stop error
+	newest := map[string]time.Time{} // the newest entry written per signing key
 	for _, row := range rows {
 		if o.Discard {
 			done = append(done, row.ID)
 			continue
 		}
 		obj := journal.NewObject(row)
-		body, err := obj.Encode()
+		body, keyID, err := r.auth.Sign(obj)
 		if err != nil {
 			if err := r.quarantine(ctx, row, fmt.Errorf("journal: row %s cannot be encoded: %w", row.ID, err)); err != nil {
 				stop = err
@@ -174,6 +185,9 @@ func (r *run) batch(ctx context.Context, rows []journal.OutboxRow) error {
 			}
 			wrote = append(wrote, t.Connection)
 			holds = append(holds, t.Connection)
+			if obj.At.After(newest[keyID]) {
+				newest[keyID] = obj.At
+			}
 		}
 		if stop != nil {
 			for _, c := range wrote { // a connection that took the object before the fence was set holds it
@@ -187,6 +201,12 @@ func (r *run) batch(ctx context.Context, rows []journal.OutboxRow) error {
 		}
 		for _, c := range wrote {
 			marks = append(marks, journal.Shipped{ID: row.ID, Connection: c})
+		}
+	}
+	// Before a row leaves the outbox: an entry nobody can sign again must be one the key ring's status knows of.
+	if rec, ok := o.Outbox.(journal.SignedRecorder); ok && len(newest) > 0 {
+		if err := rec.RecordSigned(ctx, newest); err != nil {
+			return fmt.Errorf("journal: recording the key that signed the entries: %w", err)
 		}
 	}
 	if len(marks) > 0 {

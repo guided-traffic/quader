@@ -14,8 +14,8 @@ import (
 
 // Replay of the token events of the revocation journal (R-HA-054, R-AUTH-029, R-AUTH-030, R-AUTH-037, R-CI-017). Every
 // handler removes or narrows and nothing else: a token is revoked, a predecessor's expiry is brought forward, the anonymous
-// switch is turned off, a lifetime maximum is lowered. An entry is untrusted input; a malformed one is skipped, a token the restored database does not hold
-// is "subject unknown".
+// switch is turned off, a lifetime maximum is lowered. The entries are signed (R-HA-054) and still checked against the restored
+// database: a malformed one is skipped, a token the database does not hold is "subject unknown".
 func init() {
 	journal.Register(journal.Handler{
 		Domain: "identity",
@@ -24,8 +24,8 @@ func init() {
 	})
 }
 
-// validReplayReason reports whether the column revocation_reason accepts the reason. A journaled reason outside the list (a
-// forged entry, or a reason of a later release) is stored as "admin": the token is revoked either way.
+// validReplayReason reports whether the column revocation_reason accepts the reason. A journaled reason outside the list (one
+// of a later release) is stored as "admin": the token is revoked either way.
 func validReplayReason(s string) bool {
 	switch s {
 	case ReasonOwner, ReasonAdmin, ReasonRotated, ReasonNPMLogout, ReasonLeaked, ReasonPrincipalDisabled, "scim", "mapping_deleted", ReasonParentRevoked:
@@ -154,7 +154,7 @@ func replayRotated(ctx context.Context, tx meta.Tx, env journal.Env, o journal.O
 	}
 	at, perr := time.Parse(time.RFC3339, *e.ExpiresAt)
 	if perr != nil {
-		return o.Malformed("expiresAt is no time"), nil //nolint:nilerr // an unreadable time in an untrusted entry is a skipped entry, not a failed replay
+		return o.Malformed("expiresAt is no time"), nil //nolint:nilerr // an unreadable time in an entry is a skipped entry, not a failed replay
 	}
 	qs := principal.Queries(tx)
 	state, err := qs.JournalTokenState(ctx, e.Predecessor)

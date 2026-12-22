@@ -32,7 +32,7 @@ import (
 //   - ci.issuer.updated and ci.mapping.updated go through the update rule of R-HA-054 with the comparators of
 //     R-CI-020 ([issuerNarrower], [mappingNarrower]); a suspension disables the object as above.
 //
-// A journal object is untrusted input (R-HA-054 "Forged entries cannot escalate"): the handlers find the subject by
+// An entry is signed and still a claim to be checked (R-HA-054 "Handlers check a signed entry all the same"): the handlers find the subject by
 // its ID and act only when the restored object is the entry's (the mapping's issuer and tier). A record the
 // comparator cannot read in full proves no narrowing (R-CI-020 "a field the comparator does not know"). Every write
 // goes through the same helpers as the API's writes, with the replay's notifier (journal.Env), so it notifies the

@@ -2780,10 +2780,11 @@ type SearchWord struct {
 }
 
 type SecretKeyCanary struct {
-	KeyID       string
-	Ciphertext  string
-	CreatedAt   pgtype.Timestamptz
-	ActivatedAt pgtype.Timestamptz
+	KeyID              string
+	Ciphertext         string
+	CreatedAt          pgtype.Timestamptz
+	ActivatedAt        pgtype.Timestamptz
+	JournalSignedUntil pgtype.Timestamptz
 }
 
 type ServiceAccount struct {

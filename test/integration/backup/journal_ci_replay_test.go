@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/journal/journaltest"
 )
 
 // R-CI-020: the issuer and mapping entries of the revocation journal replayed into the database a restore brings back,
@@ -426,7 +427,7 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 			if err != nil {
 				return err
 			}
-			o, err := journal.Decode(raw)
+			o, err := journaltest.Auth().Open(raw)
 			var e struct {
 				Name  string          `json:"name"`
 				After json.RawMessage `json:"after"`

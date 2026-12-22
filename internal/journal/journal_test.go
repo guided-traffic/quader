@@ -20,22 +20,12 @@ func row() OutboxRow {
 	}
 }
 
+type oneKey struct{}
+
+func (oneKey) Active() (string, []byte)     { return "k", []byte("key") }
+func (oneKey) Key(id string) ([]byte, bool) { return []byte("key"), id == "k" }
+
 func TestObject(t *testing.T) {
-	t.Run("R-HA-054 an object wraps the outbox row and round-trips", func(t *testing.T) {
-		o := NewObject(row())
-		raw, err := o.Encode()
-		if err != nil {
-			t.Fatal(err)
-		}
-		again, _ := NewObject(row()).Encode()
-		if string(raw) != string(again) {
-			t.Fatal("shipping a row twice must produce identical bytes")
-		}
-		got, err := Decode(raw)
-		if err != nil || got.ID != id1 || got.Event != "token.revoked" || !got.At.Equal(o.At) {
-			t.Fatalf("Decode = %+v, %v", got, err)
-		}
-	})
 	t.Run("R-HA-054 the key is the UTC day and the entry ID", func(t *testing.T) {
 		k := Key("quader", NewObject(row()))
 		if k != "quader/_journal/revocations/2026/10/28/"+id1+".json" {
@@ -53,14 +43,16 @@ func TestObject(t *testing.T) {
 			t.Fatalf("Key without prefix = %q", got)
 		}
 	})
-	t.Run("R-HA-054 a forged or newer object is refused", func(t *testing.T) {
-		for _, raw := range []string{`{"v":1,"id":"x","at":"2026-10-28T00:00:00Z","event":"a.b","entry":{}}`, `{"v":1,"id":"` + id1 + `","at":"2026-10-28T00:00:00Z","event":"a.b","entry":[]}`, `not json`} {
-			if _, err := Decode([]byte(raw)); err == nil {
-				t.Errorf("Decode(%s) succeeded", raw)
-			}
+	t.Run("R-HA-054 a signed entry of another version is not read", func(t *testing.T) {
+		o := NewObject(row())
+		o.V, o.Installation = Version+1, "i"
+		text, _ := plainJSON(o)
+		raw, _ := plainJSON(envelope{KeyID: "k", MAC: mac([]byte("key"), string(text)), Signed: string(text)})
+		a, err := NewAuthenticator(oneKey{}, "i")
+		if err != nil {
+			t.Fatal(err)
 		}
-		_, err := Decode([]byte(`{"v":2,"id":"` + id1 + `","at":"2026-10-28T00:00:00Z","event":"a.b","entry":{}}`))
-		if !errors.Is(err, ErrUnknownVersion) {
+		if _, err := a.Open(raw); !errors.Is(err, ErrUnknownVersion) {
 			t.Fatalf("err = %v", err)
 		}
 	})

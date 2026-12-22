@@ -275,7 +275,7 @@ func (r *Restorer) run(ctx context.Context, opts backup.RestoreOptions) (*backup
 	}
 	if opts.Check {
 		rep.Checked = true
-		rep.Journal = ""
+		rep.Journal, rep.JournalLeftOut = "", st.leftOut
 		return rep, nil
 	}
 	if opts.SkipRevocationJournal || !m.Source.RevocationJournal {
@@ -473,7 +473,10 @@ func (r *Restorer) recorder() (audit.Recorder, error) {
 
 // journalEnv is what the journal of the backup's source is built from.
 func (r *Restorer) journalEnv(st *state, opts backup.RestoreOptions, rec audit.Recorder) JournalEnv {
-	return JournalEnv{Runner: r.d.Session, Sources: st.m.Source.Connections, CredentialsFile: opts.JournalCredentialsFile, Recorder: rec}
+	return JournalEnv{
+		Runner: r.d.Session, Sources: st.m.Source.Connections, Installation: st.m.InstallationID, Keys: r.d.Keys,
+		CredentialsFile: opts.JournalCredentialsFile, Recorder: rec,
+	}
 }
 
 func randomUUID() string {
@@ -547,13 +550,16 @@ func (r *Restorer) stepJournal(ctx context.Context, st *state, opts backup.Resto
 		}
 		st.journal = j
 	}
-	sum, err := st.journal.Replay(ctx, journal.ReplayOptions{
-		RestoredTo: st.m.SnapshotAt, Margin: r.d.Config.RevocationJournal.ReplayMargin, Out: r.d.Out,
-	})
+	sum, err := st.journal.Replay(ctx, r.replayOptions(st, opts))
 	if err != nil {
+		var ke *journal.KeysError
+		if errors.As(err, &ke) { // the journal changed since check 8, or the restored database widened the window
+			return backup.Fail(backup.ExitPrecondition, backup.CodeKeyRingMismatch, fmt.Errorf("revocation journal replay: %w", err))
+		}
 		return fmt.Errorf("revocation journal replay: %w", err)
 	}
 	if sum != nil {
+		st.leftOut = sum.Unreadable
 		if rep.Replay, err = json.Marshal(sum); err != nil {
 			return err
 		}
@@ -741,6 +747,9 @@ func (r *Restorer) summary(st *state, rep *backup.RestoreReport) {
   - review the access changes made after the snapshot (H-37, R-BAK-024)
   - run the final helm upgrade with the normal values (restore.enabled off) to start web and worker
 `)
+	if w := journal.ClosingWarning(st.leftOut); w != "" {
+		_, _ = fmt.Fprintln(r.d.Out, w)
+	}
 }
 
 func sortedKeys[V any](m map[string]V) []string {

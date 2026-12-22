@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/journal/ship"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/secrets"
 )
 
 // The wiring of the revocation journal's shipper (R-HA-054 "Outbox and shipping"). It is not an area of its own: the shipper
@@ -18,25 +20,37 @@ import (
 // its client to wireJournalShipper and the second starts the trigger.
 //
 //   - wireJournalShipper (worker and all, from wireBlob) builds the shipper over every connection without drain: true, each
-//     through its guard under its runtime credential (storage.md R-STOR-059), and makes it available to the job handler (a late
-//     value, because the registry is frozen first).
+//     through its guard under its runtime credential (storage.md R-STOR-059), with the signer over the key ring (Q-HA-588), and makes
+//     it available to the job handler (a late value, because the registry is frozen first).
 //   - registerJournalJobs adds the job kind revocation-journal-ship to the registry.
 //   - startJournalShipTrigger (worker and all, from the coordination step) enqueues the job every ship_interval while the
 //     outbox holds a row. A change never waits for it. Once a restore displaced the replica and the shipper stopped, it neither
 //     reads the outbox nor enqueues (backup-and-restore.md Q-BAK-139).
 
 // wireJournalShipper builds the shipper for a replica that claims jobs.
-func (a *App) wireJournalShipper(conns *blob.Connections, db *postgres.DB) {
+func (a *App) wireJournalShipper(conns *blob.Connections, db *postgres.DB, ring *secrets.KeyRing) error {
 	j := a.cfg.Backup.RevocationJournal
+	keys, err := ring.Derive(journal.KeyPurpose, journal.KeySize)
+	if err != nil {
+		return fmt.Errorf("the keys of the revocation journal: %w", err)
+	}
 	o := ship.Options{
 		Outbox: ship.NewOutbox(db), Discard: !j.Enabled,
 		Log:          a.log.With("component", "journal"),
 		OnQuarantine: func(journal.OutboxRow, error) { a.laneMetrics().jrnl.Quarantined.Inc() },
+		Signer: func(ctx context.Context) (*journal.Authenticator, error) {
+			f, err := db.SystemFacts(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return journal.NewAuthenticator(keys, f.InstallationID)
+		},
 	}
 	if j.Enabled {
 		o.Targets = journalTargets(conns)
 	}
 	a.shipper.set(ship.New(o))
+	return nil
 }
 
 // journalTargets are the connections the journal goes to: every one without drain: true, in the order of the configuration.

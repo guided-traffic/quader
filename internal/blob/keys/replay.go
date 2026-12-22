@@ -10,9 +10,9 @@ import (
 )
 
 // The journal's replay of a destruction (ha-and-helm.md R-HA-054, Q-HA-416, Q-HA-417): a restore of a backup taken before the
-// destruction, or a point-in-time restore to before it, loads the keys again, and the replay destroys them again. The entry comes from
-// a journal object anybody with a connection's runtime credential can write, so it is a claim checked against the restored database
-// and the restoring configuration: a connection the configuration names is not retired, and its keys stay. The handler that
+// destruction, or a point-in-time restore to before it, loads the keys again, and the replay destroys them again. The entry is
+// signed with a key of the key ring and still checked against the restored database and the restoring configuration, because a
+// destruction cannot be taken back: a connection the configuration names is not retired, and its keys stay. The handler that
 // internal/app registers with internal/journal calls ReplayDestroyed; this package may not import the journal (a domain package).
 
 // DestroyedEntry is the journal entry of system.storage.keys_destroyed.

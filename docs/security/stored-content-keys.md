@@ -107,7 +107,7 @@ its page of the connections ([storage.md](../spec/storage.md) R-STOR-090):
 > and the ciphertext itself stays at the provider until you empty the bucket.
 
 What it does not hold is in the gaps below: [H-1370](#h-1370--an-export-made-before-the-destruction-opens-what-the-provider-keeps) to
-[H-1375](#h-1375--a-forged-journal-entry-can-destroy-a-retired-connections-keys-at-a-restore-before-the-operator-does), and
+[H-1374](#h-1374--a-data-key-handed-to-a-bastion-outlives-its-storage-key), and
 [H-1308](#h-1308--leaving-a-provider-leaves-ciphertext-there-readable-until-the-connections-keys-are-destroyed) for the time before the
 command runs.
 
@@ -285,15 +285,3 @@ H-1340) reads that object from the provider's leftovers after the destruction. T
 the destruction's report counts the files and the handovers within the audit trail's retention and names the day the audit log goes back to
 (R-STOR-099, Q-STOR-475); a file handed before that day is not counted. Dormant while no Bastion registration has the handover on; live for
 every object of a destroyed encrypted connection that was handed, since both are built (2026-11-23).
-
-### H-1375 · A forged journal entry can destroy a retired connection's keys at a restore before the operator does
-
-Component: the replay of `system.storage.keys_destroyed` ([ha-and-helm.md](../spec/ha-and-helm.md) R-HA-054, Q-HA-416, Q-HA-417).
-Subject: the keys of a connection that is retired and that the operator has not destroyed yet. Whoever holds a connection's runtime
-credential can write journal objects ([H-553](../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)).
-The replay skips an entry whose connection the restoring configuration names (Q-HA-417), so a configured connection's keys stay; but an
-entry forged with the identifiers of a retired connection destroys its keys at the next restore, before the operator decided to, and with
-them the recovery of its leftovers through an export and the offline tool (R-STOR-089). What makes it real: a retired encrypted connection
-whose keys the operator keeps on purpose (to read the provider's leftovers once more), a holder of a runtime credential who writes such an
-entry, and a restore of a backup or a point-in-time restore after it. Nothing Quader serves is lost, since a retired connection holds no
-copy. Live wherever a retired encrypted connection's keys are kept on purpose.

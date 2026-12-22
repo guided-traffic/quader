@@ -194,7 +194,7 @@ type BackupNPMReplayRepositoryRow struct {
 // R-NPM-047, R-NUGET-033, R-BAK-008): the journal replay of unpublishes, publishes and deletes, `quader admin npm
 // reinstate` and the purge of remote caches. The packages are domain packages and import no driver types, so a time
 // travels as text and is cast to timestamptz here, a principal id as text cast to uuid.
-// The npm local repository a journal entry names. An entry about any other repository (a forged one included) finds
+// The npm local repository a journal entry names. An entry about any other repository finds
 // nothing and is "subject unknown".
 func (q *Queries) BackupNPMReplayRepository(ctx context.Context, repoID int64) ([]BackupNPMReplayRepositoryRow, error) {
 	rows, err := q.db.Query(ctx, backupNPMReplayRepository, repoID)

@@ -23,7 +23,10 @@ type DB interface {
 // shipper job holds a singleton lease, so a plain read in id order is enough (queries/backup.sql, ClaimRevocationOutbox).
 type Outbox struct{ db DB }
 
-var _ journal.Outbox = (*Outbox)(nil)
+var (
+	_ journal.Outbox         = (*Outbox)(nil)
+	_ journal.SignedRecorder = (*Outbox)(nil)
+)
 
 // NewOutbox builds the outbox over a database.
 func NewOutbox(db DB) *Outbox { return &Outbox{db: db} }
@@ -86,6 +89,22 @@ func (o *Outbox) Delete(ctx context.Context, ids []string) error {
 		return fmt.Errorf("deleting revocation_outbox rows: %w", err)
 	}
 	return nil
+}
+
+// RecordSigned implements [journal.SignedRecorder] in secret_key_canary, the table of the key ring's key IDs.
+func (o *Outbox) RecordSigned(ctx context.Context, newest map[string]time.Time) error {
+	return o.db.InTx(ctx, func(tx meta.Tx) error {
+		ptx, ok := postgres.Unwrap(tx)
+		if !ok {
+			return errors.New("the transaction is not a PostgreSQL transaction")
+		}
+		for id, at := range newest {
+			if err := q.New(ptx).RecordJournalSigned(ctx, q.RecordJournalSignedParams{KeyID: id, SignedUntil: at.UTC().Format(time.RFC3339Nano)}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // Quarantine implements [Quarantiner]: the row is recorded in system_state journal_quarantined and leaves the outbox in one

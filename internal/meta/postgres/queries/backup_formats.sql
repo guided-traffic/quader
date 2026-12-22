@@ -4,7 +4,7 @@
 -- travels as text and is cast to timestamptz here, a principal id as text cast to uuid.
 
 -- name: BackupNPMReplayRepository :many
--- The npm local repository a journal entry names. An entry about any other repository (a forged one included) finds
+-- The npm local repository a journal entry names. An entry about any other repository finds
 -- nothing and is "subject unknown".
 SELECT r.id, (p.key || '/' || r.key)::text AS ref
   FROM repositories r

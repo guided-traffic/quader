@@ -32,7 +32,7 @@ func (e *env) replay(event string, entry map[string]any) journal.Result {
 	id := r[:8] + "-" + r[8:12] + "-4" + r[13:16] + "-8" + r[17:20] + "-" + r[20:]
 	at := time.Now().Add(-time.Minute)
 	o := journal.Object{V: journal.Version, ID: id, At: at.UTC(), Event: event, Entry: raw}
-	if _, err := o.Encode(); err != nil {
+	if err := o.Validate(); err != nil {
 		e.t.Fatalf("object: %v", err)
 	}
 	var res journal.Result

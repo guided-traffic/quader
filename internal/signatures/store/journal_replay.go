@@ -149,7 +149,7 @@ func replayBlock(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Obj
 		return o.Malformed("is not a signature.signer.blocked entry"), nil
 	}
 	if checkBlock(blockInput(e)) != nil {
-		return o.Malformed("names no valid block"), nil //nolint:nilerr // a forged or broken entry is skipped, not an error of the replay
+		return o.Malformed("names no valid block"), nil //nolint:nilerr // a broken entry is skipped, not an error of the replay
 	}
 	qs, err := queries(tx)
 	if err != nil {
@@ -200,7 +200,7 @@ func replayReleaseWithdrawn(ctx context.Context, tx meta.Tx, _ journal.Env, o jo
 	}
 	d, err := hex.DecodeString(e.SHA256)
 	if err != nil || len(d) != 32 || hex.EncodeToString(d) != e.SHA256 {
-		return o.Malformed("names no SHA-256"), nil //nolint:nilerr // a forged or broken entry is skipped, not an error of the replay
+		return o.Malformed("names no SHA-256"), nil //nolint:nilerr // a broken entry is skipped, not an error of the replay
 	}
 	qs, err := queries(tx)
 	if err != nil {

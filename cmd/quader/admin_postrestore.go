@@ -19,9 +19,13 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/outbound"
+	"github.com/guided-traffic/quader/internal/secrets"
 )
 
-const postRestoreUsage = "usage: quader admin post-restore --restored-to <RFC 3339 time> [--credentials-file <path>] [--skip-revocation-journal] [--json] [--config <file>]"
+// withoutJournalKeyHelp is the help of --without-journal-key, the same for a restore and for post-restore (Q-HA-589).
+const withoutJournalKeyHelp = "a key ID the key ring cannot authenticate journal entries with because the key is lost: go on without these entries, whose revocations are then not repeated; may be repeated"
+
+const postRestoreUsage = "usage: quader admin post-restore --restored-to <RFC 3339 time> [--credentials-file <path>] [--without-journal-key <key id>]... [--skip-revocation-journal] [--json] [--config <file>]"
 
 // postRestoreCmd is quader admin post-restore (R-HA-025 step 4): the clean-up after a platform (PITR) restore. Owned by the
 // journal work package: it replaces newPostRestorer.
@@ -30,6 +34,8 @@ func postRestoreCmd(args []string, s streams) error {
 	at := c.fs.String("restored-to", "", "t, the time the platform restore went to, as RFC 3339")
 	creds := c.fs.String("credentials-file", "", "credentials that may list object versions, so a delete marker cannot hide a journal entry")
 	skip := c.fs.Bool("skip-revocation-journal", false, "skip the journal replay, for the disaster in which the source bucket is gone")
+	var without stringList
+	c.fs.Var(&without, "without-journal-key", withoutJournalKeyHelp)
 	_, flags, names, err := parseBackup(c, args, 0)
 	if err != nil {
 		return backupExit(err)
@@ -49,7 +55,7 @@ func postRestoreCmd(args []string, s streams) error {
 	}
 	ctx, stop := env.context()
 	defer stop()
-	rep, err := pr.PostRestore(ctx, backup.PostRestoreOptions{RestoredTo: t, CredentialsFile: *creds, SkipJournal: *skip})
+	rep, err := pr.PostRestore(ctx, backup.PostRestoreOptions{RestoredTo: t, CredentialsFile: *creds, SkipJournal: *skip, WithoutJournalKeys: without})
 	if err != nil {
 		return backupExit(err)
 	}
@@ -87,6 +93,19 @@ func newPostRestorer(env *backupEnv) (backup.PostRestorer, error) {
 // PostRestore implements backup.PostRestorer.
 func (r postRestoreRunner) PostRestore(ctx context.Context, opts backup.PostRestoreOptions) (*backup.PostRestoreReport, error) {
 	cfg := r.env.cfg
+	// Before anything is changed: a replay without the key ring would refuse every entry (Q-HA-591).
+	var keys *secrets.DerivedKeys
+	if !opts.SkipJournal {
+		ring, err := secrets.Load(cfg.Secrets)
+		if err == nil {
+			keys, err = ring.Derive(journal.KeyPurpose, journal.KeySize)
+		}
+		if err != nil {
+			return nil, backup.Fail(backup.ExitUsage, backup.CodeConfig, fmt.Errorf(
+				"the revocation journal cannot be authenticated without the key ring (secrets.encryption_key_files): %w; nothing was changed. "+
+					"--skip-revocation-journal goes on without the journal, and the revocations newer than the restore point are not repeated", err))
+		}
+	}
 	db, err := postgres.Open(ctx, cfg.Database, r.env.instance, meta.RoleWeb, r.env.log)
 	if err != nil {
 		return nil, err
@@ -132,7 +151,15 @@ func (r postRestoreRunner) PostRestore(ctx context.Context, opts backup.PostRest
 			if err != nil {
 				return nil, err
 			}
-			reader, err := replay.OpenJournal(ctx, locs, out, credentialsFile)
+			facts, err := db.SystemFacts(ctx)
+			if err != nil {
+				return nil, err
+			}
+			auth, err := journal.NewAuthenticator(keys, facts.InstallationID)
+			if err != nil {
+				return nil, err
+			}
+			reader, err := replay.OpenJournal(ctx, auth, locs, out, credentialsFile)
 			if err != nil {
 				return nil, err
 			}

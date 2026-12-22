@@ -6831,13 +6831,15 @@ the assistant's model endpoint (`agent_settings.api_key`, [agent.md](agent.md) R
   - the key IDs;
   - the sealed values per key ID;
   - the canary state;
+  - per key ID the time of the newest entry of the revocation journal it signed: a restore to an earlier point in time needs the key
+    ([Q-HA-590](ha-and-helm.md#q-ha-590--a-retired-key-stays-until-no-restore-reaches-behind-the-newest-entry-it-signed));
   - the key IDs of every live replica.
 
   It never reports key material, fingerprints, ciphertext or plaintext. The implementation is `KeyRing.BuildReport`
   ([report.go](../../internal/secrets/report.go)), which also decides whether the rings are compatible (below). The command
   (built on 2026-11-23, [admin_secrets.go](../../cmd/quader/admin_secrets.go)) reads it with the key ring of the pod it runs in and
   prints the active key, a line per key ID (`KEY ID`, `ACTIVE`, `IN THIS RING`, `SEALED VALUES`, `CANARY` with `ok`, `failed` or
-  `absent`), a line per live replica (`REPLICA`, `ROLE`, `ACTIVE KEY`, `KEY IDS`) and `rings compatible yes|no`; `--json` prints the
+  `absent`, `JOURNAL ENTRIES UNTIL` with a time or `none`), a line per live replica (`REPLICA`, `ROLE`, `ACTIVE KEY`, `KEY IDS`) and `rings compatible yes|no`; `--json` prints the
   report as one document (`activeKeyId`, `keys`, `replicas`, `ringsCompatible`). It changes nothing.
 - Each replica publishes the key IDs of its ring and its active key ID with its heartbeat in the
   replica registry ([operations-and-observability.md](operations-and-observability.md) R-OPS-003).
@@ -6848,6 +6850,8 @@ the assistant's model endpoint (`agent_settings.api_key`, [agent.md](agent.md) R
   HKDF-SHA-256 ([RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)) from the active key, with info
   `quader fingerprint v1`. After a key rotation, fingerprints change once, so the next diff reports
   every secret as changed.
+- Revocation journal: the entries in object storage are signed with HMAC-SHA-256 under a key derived in the same way, with info
+  `quader revocation journal v1`. The active key signs, every key of the ring verifies ([Q-HA-588](ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)).
 - Rotation. Every replica must be able to decrypt with a key before any replica seals with it.
   Rotation therefore takes two roll-outs before the re-encryption; the chart side is in
   [ha-and-helm.md](ha-and-helm.md) R-HA-027.
@@ -6865,7 +6869,8 @@ the assistant's model endpoint (`agent_settings.api_key`, [agent.md](agent.md) R
        that a sealed value references. Running then would seal values that replica cannot open.
      - While a run is queued or running, the trigger answers `409` with that job.
   4. When `quader admin secrets status` or `GET /api/v1/system/encryption` reports no values under
-     the old ID, remove its file and roll out again.
+     the old ID, and no restore may go to a point in time before the newest journal entry the key signed
+     ([Q-HA-590](ha-and-helm.md#q-ha-590--a-retired-key-stays-until-no-restore-reaches-behind-the-newest-entry-it-signed)), remove its file and roll out again.
 
   HA-016 describes a single key without a rotation path. Key IDs from day one avoid that problem.
 - Start-up canary: for each key ID, `secret_key_canary` holds a known plaintext sealed with that key.
@@ -6902,7 +6907,9 @@ the assistant's model endpoint (`agent_settings.api_key`, [agent.md](agent.md) R
 CREATE TABLE secret_key_canary (
     key_id     text        PRIMARY KEY,
     ciphertext text        NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    activated_at         timestamptz,   -- when the key became the active one
+    journal_signed_until timestamptz    -- the time of the newest entry of the revocation journal the key signed
 );
 ```
 
@@ -6928,6 +6935,7 @@ Acceptance criteria:
   replica seals is opened by an old replica without error.
 - `pg_dump` of a database with sealed upstream passwords contains none of the plaintext passwords.
 - A replica started with an unrelated key ring exits non-zero with the mismatch message.
+- After a rotation and a revocation under each key, the status names for each key the time of its entry.
 
 ### R-ARCH-022 · Outbound HTTP client factory
 Priority: **MVP** · Covers: HA-019, RMT-015

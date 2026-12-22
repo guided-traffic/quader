@@ -7,18 +7,19 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/journal/journaltest"
 )
 
-// TestR_STOR_059_TheReplayReadsEveryConnection merges the journal of two in-memory stores by key (unit, about 0.01 s, entries of
+// TestR_STOR_059_TheReplayReadsEveryConnection merges the journal of two in-memory stores by entry (unit, about 0.01 s, entries of
 // a few bytes).
 func TestR_STOR_059_TheReplayReadsEveryConnection(t *testing.T) {
 	now := time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC)
 	newReader := func(srcs ...Source) *Reader {
-		r := ReaderOf(srcs...)
+		r := ReaderOf(journaltest.Auth(), srcs...)
 		r.now = func() time.Time { return now.Add(time.Minute) }
 		return r
 	}
-	t.Run("identical objects of one key are one copy, an entry only one connection holds is read too", func(t *testing.T) {
+	t.Run("the same object on two connections is one entry, an entry only one connection holds is read too", func(t *testing.T) {
 		a, b := &memStore{objs: map[string][]byte{}}, &memStore{objs: map[string][]byte{}}
 		o := put(t, a, 1, now.Add(time.Second), "token.revoked")
 		body := a.objs[journal.Key(prefix, o)]
@@ -32,20 +33,16 @@ func TestR_STOR_059_TheReplayReadsEveryConnection(t *testing.T) {
 			t.Fatalf("entries = %+v, want the two entries once each, unflagged", got)
 		}
 	})
-	t.Run("different objects under one key are each replayed and flagged", func(t *testing.T) {
+	t.Run("a forged object on one connection does not hide the entry on another", func(t *testing.T) {
 		a, b := &memStore{objs: map[string][]byte{}}, &memStore{objs: map[string][]byte{}}
 		o := put(t, a, 1, now.Add(time.Second), "token.revoked")
-		forged := journal.Object{V: 1, ID: o.ID, At: o.At, Event: "user.disabled", Entry: []byte(`{}`)}
-		fb, _ := forged.Encode()
-		b.objs[journal.Key(prefix, o)] = fb
-		got, _, err := newReader(Source{"default", a, prefix}, Source{"secondary", b, prefix}).Entries(t.Context(), now)
-		if err != nil || len(got) != 2 {
-			t.Fatalf("Entries = %+v, %v; want both contents", got, err)
+		b.objs[journal.Key(prefix, o)] = []byte(`{"v":2,"id":"` + o.ID + `","event":"user.disabled","entry":{}}`)
+		got, bad, err := newReader(Source{"default", a, prefix}, Source{"secondary", b, prefix}).Entries(t.Context(), now)
+		if err != nil || len(got) != 1 || got[0].Event != "token.revoked" || got[0].Warning != "" {
+			t.Fatalf("Entries = %+v, %v; want the signed entry alone", got, err)
 		}
-		for _, g := range got {
-			if !strings.Contains(g.Warning, "diverge") || !strings.Contains(g.Warning, "secondary") {
-				t.Errorf("entry %s %s is not flagged with the connections: %q", g.ID, g.Event, g.Warning)
-			}
+		if len(bad) != 1 || bad[0].Refusal != journal.RefusedUnsigned || !bad[0].EntryFound || !strings.HasPrefix(bad[0].Key, "secondary: ") {
+			t.Errorf("refused = %+v, want the object of the second connection", bad)
 		}
 	})
 	t.Run("a connection that cannot be listed is reported and the others are read; none listed fails", func(t *testing.T) {

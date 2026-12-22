@@ -2820,7 +2820,7 @@ Status: Decided by the development agent — selected from the options below; it
 
 Its entry in the decision log: [ADR-158](../decisions.md#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers).
 
-Context: a journal object is untrusted input (R-HA-054); an update entry of a rule that the restored database holds may still carry a
+Context: a journal object was untrusted input when this was decided, and since [Q-HA-588](ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry) it is signed, which does not make it readable; an update entry of a rule that the restored database holds may still carry a
 before- or after-state the comparator cannot read: a member it does not know, a missing member, another type, an invalid pattern or a
 range the format refuses. Q-HA-142 reports an object that does not decode as `skipped`; this is an object that decodes and names its
 rule.

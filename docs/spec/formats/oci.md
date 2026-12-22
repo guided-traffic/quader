@@ -1386,8 +1386,8 @@ Priority: **P1** · Covers: quader-only
   brings an image back with everything it names, or not at all.
 - **The replay deletes nothing** and no manifest is ever served over a missing layer: while it runs, each entry's transaction takes or
   brings back a file with all that names it or all it names, and the sweeps count what the trash can keeps (R-OCI-019).
-- A forged or mistaken entry is a claim that the replay checks against the stored files ([H-606](../../security/oci-content.md#h-606--a-forged-journal-entry-withholds-a-manifest-until-an-administrator-acts),
-  [H-4714](../../security/oci-content.md#h-4714--a-forged-journal-entry-can-point-a-tag-at-another-stored-image-of-its-name)).
+- Only signed entries are replayed (R-HA-054), and the replay checks each against the stored files: an entry may withhold an image or move a tag to
+  another stored one, never bring in other bytes ([H-4751](../../security/backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies)).
 - The serve check (`ServeCheck`) refuses a manifest or a tag item whose manifest row is missing with 404 `MANIFEST_UNKNOWN`, on `/v2/` and on
   `/files/`, from the fact the item lookup read (R-ARCH-027, Q-OCI-33).
 

@@ -11,7 +11,7 @@ default). The specification is
 | `backup` pod | the target writer credential, a read-only login of its own per connection (the `backupSource` of the connection's entry of `secrets.storageConnections`, or the backup ServiceAccount's workload identity), the `backup` database role (`SELECT` everywhere, writes on `backup_run`, `backup_blob_pin` and `backup_pool_damage`; it cannot write `backup_verification`) | Valkey credentials, the key ring, the age identity (it holds the recipients' public keys only, R-BAK-027), the runtime credential of a connection, any right to write or delete there |
 | verify pod (CronJob `<fullname>-backup-verify`, Q-BAK-85) | the target reader (`secrets.backupTargetReader`, else the writer's keys; or its own ServiceAccount's workload identity), the replicas' runtime database login, which writes `backup_verification` | the key ring, the age identity and recipients, Valkey credentials, every object-store connection credential, a listener |
 | restore Job | the target reader, a blob writer (the runtime credential), the journal reader (`restore.journalCredentials`: a credential that lists object versions), the owner database credential, the key ring, the age identity of `restore.identity` | Valkey credentials |
-| post-restore Job | the owner database credential, the blob store's keys, the journal reader (`postRestore.journalCredentials`) | Valkey credentials, the key ring, any target credential |
+| post-restore Job | the owner database credential, the blob store's keys, the journal reader (`postRestore.journalCredentials`), the key ring, which authenticates the journal's entries (none with `postRestore.skipRevocationJournal`) | Valkey credentials, any target credential |
 | `api`, `packages` and `worker` replicas | `backup.expected_interval`, `backup.verify_expected_interval` and `backup.manual_run`, read access to `backup_run` and `backup_verification` through the API | any target credential |
 
 The configuration keeps the split: `backup.target.credentials` is a section the chart renders into backup and restore pods only
@@ -36,9 +36,9 @@ The chart gives each Job its own pod template and the Secrets of its scope only 
 | `secrets.backupTarget` and `secrets.backupTargetCA` mount in the scopes `backup`, `backup-verify` and `restore`, `secrets.backupTargetReader` in place of the writer in the last two | no `api`, `packages` or `worker` pod and not the migration Job has a file or a variable with the target's credentials; the shared `quader.yaml` names the paths and nothing exists under them there; with a reader the verify and restore pods cannot write the target | `TestR_HA_030_BackupSecrets` (every value set), `TestR_HA_060_BackupVerifyCronJob` |
 | the verify pod mounts the replicas' database login, never `secrets.databaseBackup`, and no key, no Valkey and no connection Secret | the record of a verification is written with a login the backup's own login is not, and the backup login may only read it, so a compromised backup pod cannot record that its target is fine (H-555); the verify pod holds nothing a replica does not | `TestR_HA_060_BackupVerifyCronJob`, `TestR_BAK_019_AScheduledVerificationIsRecordedWhereTheBackupLoginCannotWrite` |
 | the `backupSource` of a connection's entry replaces the connection's runtime keys in the backup scope (the volume `secret-s3-<id>-backup`); the chart names it in the connection's element of `backup.source.connections`, with which `quader backup create` reads that connection (R-BAK-030), and refuses static keys without one on any connection while `backup.enabled` (Q-BAK-64) | a compromised backup pod cannot write blobs or the journal on any connection (R-BAK-015); with a workload identity there is nothing to mount | `TestR_HA_030_BackupSecrets`, `TestR_HA_072_SeveralConnectionsAndAProvisioner` |
-| `restore.journalCredentials` and `postRestore.journalCredentials` render the credentials file that turns the listing of object versions on | a deletion or delete marker set with the runtime credential cannot hide a journal entry from a restore | `TestR_HA_060_RestoreJob`, `TestR_HA_025_PostRestoreJob` |
+| `restore.journalCredentials` and `postRestore.journalCredentials` render the credentials file that turns the listing of object versions on | neither a delete marker nor an overwrite with the runtime credential hides a journal entry from a restore | `TestR_HA_060_RestoreJob`, `TestR_HA_025_PostRestoreJob` |
 | the replica rule of `restore.enabled` also holds for `postRestore.enabled` | no replica serves the restored database before the clean-up has replayed the journal | `TestR_HA_025_PostRestoreJob` |
-| Valkey Secrets mount in neither Job; the key ring only in the restore Job | a compromised backup pod holds no Valkey credential and no key ring (R-BAK-012) | `TestR_HA_030_BackupSecrets` |
+| Valkey Secrets mount in no Job; the key ring only in the restore Job and, while it replays the journal, in the post-restore Job ([Q-HA-591](../spec/ha-and-helm.md#q-ha-591--the-post-restore-job-mounts-the-key-ring-when-it-replays-the-journal)) | a compromised backup or verify pod holds no Valkey credential and no key ring (R-BAK-012), so it can sign no journal entry | `TestR_HA_030_BackupSecrets`, `TestR_HA_025_PostRestoreJob` |
 | `backup.encryption` (public keys) only in the backup pod, `restore.identity` only in the restore Job | the pod that writes encrypted table files cannot read them back; a compromised backup pod learns no identity (R-BAK-027, R-BAK-028) | `TestR_BAK_027_ChartKeys` |
 | `secrets.databaseBackup` for the backup pod, the migration login for the restore Job | the backup pod can use the `backup` role (`database.backup_role`) and the owner credential reaches only the Job that needs it | `TestR_HA_030_BackupSecrets` |
 | a ServiceAccount per Job, no token mounted | a workload identity maps each Job to a cloud role of its own; neither Job can call the Kubernetes API | `TestR_HA_060_BackupCronJob`, `TestR_HA_060_RestoreJob` |
@@ -161,8 +161,31 @@ are small enough for one `CopyObject`).
 
 A restore undoes every access removal made after its point in time. The journal records them a second time outside PostgreSQL, in the
 transaction of the change (`revocation_outbox`, [audit.sql](../../internal/meta/postgres/queries/audit.sql)), and a replay re-applies the
-removals. A journal object is untrusted input: anyone who holds the runtime S3 credential can write one ([object.go](../../internal/journal/object.go)
-decodes and validates it; the handlers check it against the restored database). Replay never grants access: a removal only removes, an
+removals.
+
+Anyone who holds the runtime S3 credential can write an object below `_journal/`, but only a holder of the key ring can sign one
+([authenticator.go](../../internal/journal/authenticator.go), [Q-HA-588](../spec/ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). The replay checks the signature before it decodes anything:
+
+```mermaid
+flowchart LR
+  c["change in PostgreSQL"] --> o["revocation_outbox"] --> s["shipper signs<br/>with the active key"] --> b[("bucket<br/>_journal/")]
+  t["holder of the runtime<br/>S3 credential"] -.->|forged object| b
+  b --> r{"replay: signature<br/>holds?"}
+  r -->|yes| h["handler checks the entry<br/>against the restored database"]
+  r -->|no| w["never applied:<br/>listed, counted, WARNING"]
+  r -->|the ring lacks the key| x["stops before<br/>the first entry"]
+```
+
+| With the runtime S3 credential | Result at a restore |
+|---|---|
+| Plant an entry, or change one | Never applied; reported with its reason |
+| Overwrite an entry | The entry is applied from the older version where the bucket is versioned and the reader lists versions; otherwise it is lost, and the overwrite is reported ([H-553](../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)) |
+| Delete an entry | The same without a report where the reader lists no versions |
+| Plant an object that names an unknown key | The restore stops until the operator names that key ID with `--without-journal-key` |
+| Copy a signed entry to another key, or from another installation | Refused (`misplaced`, `other_installation`) |
+
+A handler checks a signed entry all the same, because the entry may not fit the restored database and because whoever holds the key ring can
+sign any ([H-4751](#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies)). Replay never grants access: a removal only removes, an
 update is applied only when the comparator proves that it grants nothing beyond the current state, and the generic rule fails closed
 ([replay.go](../../internal/journal/replay.go), `ApplyUpdate`, tested in `TestApplyUpdate`).
 
@@ -183,39 +206,36 @@ IDs only and says nothing about whether the key is in escrow. The listing prints
 
 The npm, NuGet and Debian handlers ([npm](../../internal/formatdata/npm/journal_replay.go), [NuGet](../../internal/formatdata/nuget/journal_replay.go), [Debian](../../internal/formatdata/deb/journal_replay.go))
 treat an entry as a claim about the restored database and act only on a local repository of their format, with a complete entry:
-a missing member, an oversized value or a digest that is not the expected shape is skipped before any statement runs.
+a missing member, an oversized value or a digest that is not the expected shape is skipped before any statement runs. "A wrong entry" below is
+one that is signed and does not say what the source did: only a holder of the key ring can write it
+([H-4751](#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies)).
 
 - **npm takes and frees numbers** ([R-NPM-047](../spec/formats/npm.md#r-npm-047--npm-data-in-backups-and-restores),
-  [Q-NPM-134](../spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)). A forged
-  `npm.unpublish` can take any number of a local npm repository, for good where no version holds it
-  ([H-4708](../spec/formats/npm.md#h-4708--a-forged-npm-journal-entry-takes-a-version-number-out-of-use-for-good)); a stored version then stays
+  [Q-NPM-134](../spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)). A wrong
+  `npm.unpublish` can take any number of a local npm repository, for good where no version holds it; a stored version then stays
   stored below its tombstone, refused on every road that would serve it ([servecheck.go](../../internal/formats/npm/servecheck.go),
   `TestR_NPM_047_AnUnpublishWithoutItsFilesIsServedOnNoRoute`), until an administrator deletes its tarball and restores it from the trash
-  can. A forged `npm.version.restored` removes a tombstone only of exactly the integrity it names, so it admits no other bytes to a taken
+  can. A wrong `npm.version.restored` removes a tombstone only of exactly the integrity it names, so it admits no other bytes to a taken
   number that is still stored; it frees the number of a version that is gone. The actor an entry names is stored only when it is a UUID.
 - **NuGet reserves and keeps removed numbers removed** ([R-NUGET-033](../spec/formats/nuget.md#r-nuget-033--nuget-data-in-backups-and-restores)).
   Its files follow the item store's entries below; its own act only on a version number that no version of the restored database has, live or
   in the trash can ([Q-NUGET-259](../spec/formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file),
-  which lists what each forged entry does). A forged `package.published` entry can burn such a number (a `reserved` tombstone), and a forged
+  which lists what each wrong entry does). A wrong `package.published` entry can burn such a number (a `reserved` tombstone), and a wrong
   `package.deleted` can turn a reservation into a removal or write a `removed` tombstone; both cost the number, never data.
   A reserved number admits only the identical `.nupkg`. The end state of such a number does not depend on
-  the order of its entries, whose times the writer chooses: an addition that meets a reservation for other bytes turns it into a removal and
-  prints a warning naming both SHA-512s, so a forged entry with an earlier time cannot reserve a number for its bytes while the journal holds a
-  genuine entry of it, where the replay sees the genuine object: it reads every version of a key (a versioned bucket with `journalCredentials`
-  other than `runtime`) or the bucket refuses both overwrites and deletions of journal objects (for example object lock), whereas with the chart default the runtime credential overwrites or deletes the
-  genuine object and the one forged entry left reserves the number for the forger ([H-553](../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)) ([Q-NUGET-112](../spec/formats/nuget.md#q-nuget-112--two-replayed-additions-of-one-version-that-name-different-bytes-leave-its-number-refusing-every-package)).
-  A refused number does not come back
-  ([H-585](nuget-publish.md#h-585--a-forged-nuget-journal-entry-takes-a-version-number-out-of-use-for-good)). The
+  the order of its entries: an addition that meets a reservation for other bytes turns it into a removal and
+  prints a warning naming both SHA-512s
+  ([Q-NUGET-112](../spec/formats/nuget.md#q-nuget-112--two-replayed-additions-of-one-version-that-name-different-bytes-leave-its-number-refusing-every-package)).
+  A refused number does not come back. The
   system principal of the restore (the nil UUID) is the actor of what the replay writes.
 - **Debian lists a file where the entry says** ([R-DEB-032](../spec/formats/debian.md#r-deb-032--debian-data-in-backups-and-restores),
   [Q-DEB-302](../spec/formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed)). A
   `deb.coordinates.changed` entry sets the suites and components of a stored package file, by path and digest, within the grammar and the
-  bounds an upload has. A forged one lists a stored file in another suite of the signed index or takes it out of one
-  ([H-4709](../spec/formats/debian.md#h-4709--a-forged-journal-entry-can-list-a-stored-package-file-in-another-suite)); it adds no byte.
+  bounds an upload has. A wrong one lists a stored file in another suite of the signed index or takes it out of one; it adds no byte.
 - **No index names a file the replay took out** ([Q-ARCH-1534](../spec/architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index)). The
   Debian suite, RPM root or Alpine directory a file left answers 503 until its next build published, here and in every virtual repository
   above. So does one whose build was outstanding in the backup, which no journal entry says
-  ([Q-ARCH-1535](../spec/architecture.md#q-arch-1535--a-restore-also-withholds-every-index-whose-build-was-outstanding-in-the-backup)). A forged deletion therefore also costs that index until the build; without a usable signing key, until an administrator acts.
+  ([Q-ARCH-1535](../spec/architecture.md#q-arch-1535--a-restore-also-withholds-every-index-whose-build-was-outstanding-in-the-backup)). A wrong deletion therefore also costs that index until the build; without a usable signing key, until an administrator acts.
 - **The item store withholds into the trash can** ([journal.go](../../internal/items/journal.go),
   [Q-STOR-792](../spec/storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)).
   An `artifact.deleted` entry, an overwrite's and each part of a move's `artifact.moved`
@@ -225,32 +245,32 @@ a missing member, an oversized value or a digest that is not the expected shape 
   statement runs. The parts of a version too large for one entry are withheld together, and a part joins its group only when its files
   hold the SHA-256 that every part names for its place
   ([Q-STOR-805](../spec/storage.md#q-stor-805--a-version-too-large-for-one-entry-is-journaled-in-parts-that-the-replay-withholds-together)),
-  so a forged part cannot hold a genuine group back; it is replayed alone. A forged entry can move such files into the trash can, through the
+  so a wrong part cannot hold a group back; it is replayed alone. A wrong entry can move such files into the trash can, through the
   format's hooks; the replay's output lists each one and an administrator restores them from the trash can, but once the trash can's
-  retention (14 days by default) has passed they go for good, as any deletion does. It adds nothing to what the same credential does to the blobs directly
-  ([H-11](../spec/storage.md#h-11--object-store-principals-bypass-quaders-authorization-and-integrity-checks)). An `artifact.restored` entry
+  retention (14 days by default) has passed they go for good, as any deletion does. An `artifact.restored` entry
   brings back only files the deletion it names put into the trash can, or what the replay itself withheld, with the digests it names; a
   `stored` entry one file of the trash can by its path and digest, and only in a repository of a format that journals stored files (Ansible
   Galaxy, Debian, OCI, Ollama). For an OCI or Ollama tag it links the tag to the manifest it names, which the repository holds, and brings back
-  what that names (Q-ARCH-1533, [H-4714](oci-content.md#h-4714--a-forged-journal-entry-can-point-a-tag-at-another-stored-image-of-its-name),
-  [H-4723](ollama-content.md#h-4723--a-forged-journal-entry-can-point-a-tag-at-another-stored-model-of-its-name)). A forged one of either can so make a deleted version readable again, never other bytes, to whoever may read the repository
+  what that names (Q-ARCH-1533). A wrong one of either can so make a deleted version readable again, never other bytes, to whoever may read the repository
   ([Q-ARCH-1522](../spec/architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too),
   [Q-ARCH-1523](../spec/architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)); the replay's output lists it, and
-  a deleted Ansible version also needs a forged clearing of its tombstone.
+  a deleted Ansible version also needs a wrong clearing of its tombstone.
 - **Remote-cache purgers** ([fixup](../../internal/backup/fixup/npm.go)) delete the cached items of the remote repositories of their format
   through the storage delete path and the cache entries and index rows of those repositories; they read the remote repositories of the
   format and nothing else, so a local repository, its tombstones and its reservations survive a purge.
 
 ### Replay rules by mechanism
 
-- **Unreadable or forged objects.** [reader.go](../../internal/journal/replay/reader.go) lists the days from the restore point, reads every
-  object and refuses one that does not decode, whose key is not its ID, whose key names another day than its time, or a newer version: it
-  is listed in the output as unreadable and never replayed. An ID under two keys, and a key whose versions differ, are not
-  dropped: every copy is replayed and flagged, because the handlers only remove or narrow, whereas dropping a copy lets the
-  writer of a planted one choose which is believed (`TestR_HA_054_ReaderReplaysEveryCopyOfADuplicatedID`,
-  `TestR_HA_054_APlantedCopyUnderAnotherDayDoesNotHideTheGenuineEntry`). A listing that fails ends the replay. The replay starts at
+- **Objects that are no entry.** [reader.go](../../internal/journal/replay/reader.go) lists the days from the restore point, reads every
+  object and opens it with the key ring. An object that does not open is listed with its reason and never replayed; one signed with a key the
+  ring lacks stops the replay before its first entry ([Q-HA-589](../spec/ha-and-helm.md#q-ha-589--the-replay-applies-signed-entries-alone-reports-every-other-object-and-stops-only-for-a-key),
+  `TestR_HA_054_AnObjectThatDoesNotAuthenticateIsReportedAndNotReplayed`,
+  `TestR_HA_054_AKeyTheRingLacksStopsTheReplayBeforeItsFirstEntry`). Every version and every connection is read on its own, so a forgery
+  never hides the entry it replaced (`TestR_HA_054_TheSignedEntryUnderAForgedVersionIsReplayed`; on a versioned bucket with PostgreSQL,
+  `TestR_HA_054_AForgedEntryIsNotAppliedAndTheEntryItReplacedIs`). Signed entries of one ID that differ are each replayed and flagged. A listing
+  that fails ends the replay. The replay starts at
   the earlier of the operator's restore point and the newest audit event of the restored database, so a wrong `--restored-to`
-  cannot skip revocations (`TestR_HA_054_TheReplayStartsAtTheNewestAuditEventWhenTheRestorePointLiesLater`).
+  cannot skip revocations (`TestR_HA_054_ReplayStartsAtTheEarlierOfTheRestorePointAndTheNewestAuditEvent`).
 - **Unknown events and panics.** An event without a handler is reported `skipped`; a handler that panics is rolled back and reported
   `skipped` ([replayer.go](../../internal/journal/replay/replayer.go)).
 - **Comparators.** The policy, settings, role and anonymous-switch comparators answer true only when they can prove the after-state
@@ -273,17 +293,16 @@ a missing member, an oversized value or a digest that is not the expected shape 
   every token refused. The entries are written in batches, so a principal with thousands of tokens cannot make the disable slow
   enough to hold its lock for long (14 statements for one token, 18 for 1,200).
 - **Auto-join.** `group.updated` journals the flag before and after on every update; the replay clears a cleared flag and never sets
-  one, so a forged entry can only stop new users from joining a group (Q-AUTH-198).
+  one, so an entry can only stop new users from joining a group (Q-AUTH-198).
 - **Narrowings of identity and repositories** (F-72; [principal](../../internal/auth/principal/journal_replay.go),
   [token](../../internal/auth/token/journal_replay.go) and [repository](../../internal/repository/journal_replay.go) replay handlers).
   Every replay of this group only removes or narrows, reads its entry strictly (a missing key, a wrong type or an over-long list is
-  `skipped`) and, where re-applying a part could widen, fails closed. The journal objects live under the blob prefix, so whoever holds the
-  runtime credential of the blob store can write them (R-HA-054); what such an entry can do is bounded by what the replay does,
-  which is to deny or narrow, never to widen. [What a forged entry can deny](#what-a-forged-entry-can-deny-and-how-an-administrator-recovers)
+  `skipped`) and, where re-applying a part could widen, fails closed.
+  [What a wrong entry can do](#what-a-wrong-entry-can-do-and-how-an-administrator-recovers)
   lists it per handler. An entry that holds a value the database refuses (a NUL byte, a text beyond a limit) is rolled back and
   reported `skipped` with its subject quoted, and the replay goes on.
   - *Identity.* `user.updated` names the providers whose pending link the update removed; the replay deletes the pending link of each
-    from the user of the journaled ID and never a linked identity, so a forged entry can remove a pending link (which only withholds a
+    from the user of the journaled ID and never a linked identity, so an entry can remove a pending link (which only withholds a
     login) and nothing else (Q-AUTH-205). `group.updated` with `renamedFrom` detaches the group of the journaled ID from group
     synchronization and deletes its `oidc:*` memberships; it never writes the name, so no entry can hand a group's grants to the members
     of a provider group of that name (Q-AUTH-206). That detach can lock out administrators who hold `admin` only through a provider
@@ -292,8 +311,8 @@ a missing member, an oversized value or a digest that is not the expected shape 
     administrator is left` otherwise. Remaining limit: a service account counts as a holder (it can act, nobody signs in as it), and a
     holder without a usable identity still counts, so the check can stay silent although no person can sign in.
     Recovery: the local administrator sign-in, then `PATCH /api/v1/groups/<name>` with `{"syncDetached": false}`. Every string of these
-    entries is checked before a statement runs (a provider ID against the syntax of the configuration, a group name), so a forged
-    object cannot make a statement fail and stop the replay. `settings.auth.changed` carries both runtime token maxima; each is set to
+    entries is checked before a statement runs (a provider ID against the syntax of the configuration, a group name), so an entry
+    cannot make a statement fail and stop the replay. `settings.auth.changed` carries both runtime token maxima; each is set to
     the smaller of the restored and the journaled value, `null` and a longer value change nothing, and the parts are read
     independently: a maximum under 60 seconds or over 100 years narrows nothing, and an entry without a readable part is skipped as malformed (Q-AUTH-207).
   - *Repositories* (R-REPO-061). `repository.narrowed` carries only the parts of an update that narrow (include and exclude patterns,
@@ -315,11 +334,11 @@ a missing member, an oversized value or a digest that is not the expected shape 
   `prereleases` never switched on, excludes kept, includes only shrunk and never emptied, a range only added or kept as text (Q-EP-79).
   The entry acts only on the rule whose endpoint, name, rule ID and repository ID it names (Q-EP-77), and a state that does not read
   exactly as the rule service writes it, or that the API would refuse for the rule's repository, proves nothing and disables the rule
-  (Q-EP-78). A forged entry can therefore disable or delete a rule, which withholds content, and never widen one. Tested in
+  (Q-EP-78). An entry can therefore disable or delete a rule, which withholds content, and never widen one. Tested in
   `TestR_EP_020_TheComparator` and, through the shipper and the replayer against PostgreSQL, `TestR_EP_020_ExposureEntriesReplayIntoTheRestoredDatabase`.
 - **CI issuers and mappings** ([journal_replay.go](../../internal/ci/journal_replay.go), R-CI-020). A disable or deletion disables, never
   deletes, and revokes the object's unexpired CI tokens as the API does. Disabling a mapping that was enabled also disables every later
-  enabled mapping of its tier, so no job falls through to a mapping that grants more (Q-CI-11): without that step a forged deletion of a
+  enabled mapping of its tier, so no job falls through to a mapping that grants more (Q-CI-11): without that step the deletion of a
   read-only mapping placed above a publish mapping would grant merge request pipelines a deploy. An update is applied only when the
   comparator proves a pure narrowing over a record read in full; a change of a condition, a priority, `enabled` or the subject kinds,
   which decide a tier's first match, is never one. Tested in `TestR_CI_020_TheIssuerComparator`, `TestR_CI_020_TheMappingComparator` and
@@ -363,27 +382,26 @@ a missing member, an oversized value or a digest that is not the expected shape 
   nothing. The reader of a restore uses, per connection, its element of the credentials file of
   [open.go](../../internal/journal/replay/open.go) and lists object versions with it; a connection the file does not name is read with
   the blob-store credential and a plain listing, which is why the chart requires a `journalReader` for every connection without drain
-  when the source is `static` (Q-HA-399). The replay merges the connections by key and replays every differing content, so a forged or
-  deleted object on one connection does not hide the genuine copy on another (storage.md R-STOR-059).
+  when the source is `static` (Q-HA-399). The replay reads every connection on its own, so a forged or
+  deleted object on one connection does not hide the entry on another (storage.md R-STOR-059).
 
 Not verified, for the exposure and CI handlers: the restore-level runs (`npm view` on every replica of a restored installation, an
 exchange against it), which are the end-to-end suite's; the handlers' outcomes, writes and change-area notes are verified against
 PostgreSQL through the real shipper and replayer.
 
-Not verified: that a delete marker is read through on a versioned bucket. The store implements it
-([journalstore.go](../../internal/blob/s3/journalstore.go)); the integration stack's bucket is not versioned, so only the listing
-path runs there.
+The replay of an entry that was overwritten, and of one below a delete marker, runs on the integration stack's versioned bucket
+(`TestR_HA_054_AForgedEntryIsNotAppliedAndTheEntryItReplacedIs`). Not verified: an object store other than the stack's.
 
-### What a forged entry can deny, and how an administrator recovers
+### What a wrong entry can do, and how an administrator recovers
 
-An entry written by a holder of the runtime blob credential is replayed like a genuine one. None of the handlers below widens
-access; each can deny something. The replay prints one line per entry with its outcome; it prints the detail of a result only when the
+Only a holder of the key ring can sign an entry ([H-4751](#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies)). The handlers below
+bound what such an entry does: none grants a permission; each can deny something. The replay prints one line per entry with its outcome; it prints the detail of a result only when the
 result is `suspended` (for a repository: the repository, the parts, the part that suspended it and the whole entry).
 An `applied` repository or claims result prints no detail beyond the names of the parts in the result itself, so the administrator
 reads what an applied entry changed from the audit trail of the source and from the repository, not from the output. A line prints
 the event name and the subject quoted, because both come from the object. Every recovery is a change that widens, which is never journaled, so a later restore does not undo it.
 
-| Handler | The most a forged entry does | Recovery |
+| Handler | The most a wrong entry does | Recovery |
 |---|---|---|
 | `repository.narrowed` `excludeAdded` | Adds any exclude pattern (up to 100 per repository), for example `**`: the repository serves, fetches and resolves no name that matches | Remove the pattern with a repository update |
 | `repository.narrowed` `include` | Replaces the restored include list by its intersection with the entry's, or disables the repository when none is shared: names outside both lists become unreachable | Edit the list; enable the repository |
@@ -394,13 +412,16 @@ the event name and the subject quoted, because both come from the object. Every 
 | `user.updated` | Removes the pending identity link of any user for any provider: the provider's login no longer takes the user over | Add the link again with `PATCH /api/v1/users/<username>` |
 | `settings.auth.changed` | Lowers each token lifetime maximum, to 60 seconds at the least: new tokens live that long | Raise the maxima in the settings |
 | `vulnerability.finding.*` with `block: set` | Blocks any version of a repository of the restored database, creating the finding when it is missing: the version is refused until the finding is triaged. An entry is found by its ID only when repository, package version and advisory match; a finding that a replay created takes the stronger kind and severity of every later copy (each raise has a history row), a finding restored from the backup is never raised | Triage the finding; the first complete import after a restore also reconciles it |
-| `package.published`, `package.deleted` of a local NuGet repository | Takes a version number that the restored database does not hold out of use: reserves it for the bytes the entry names, or refuses it for every package (a removal, or an addition that names other bytes than another entry of the version, Q-NUGET-112); the genuine package cannot come back under that number, not even byte-identically | None: no operation removes a tombstone, the package takes a new version number ([H-585](nuget-publish.md#h-585--a-forged-nuget-journal-entry-takes-a-version-number-out-of-use-for-good)) |
+| `package.published`, `package.deleted` of a local NuGet repository | Takes a version number that the restored database does not hold out of use: reserves it for the bytes the entry names, or refuses it for every package (a removal, or an addition that names other bytes than another entry of the version, Q-NUGET-112); the genuine package cannot come back under that number, not even byte-identically | None: no operation removes a tombstone, the package takes a new version number |
 | `proxy.global_offline_changed` | Switches the global offline switch on with any reason of up to 500 characters: every remote repository answers from its cache and `404 not_cached_offline` for the rest (R-REPO-031) | `PUT /api/v1/system/proxy-offline` with `enabled: false`, or **Offline** in Settings › Storage |
 | `token.*`, `user.*`, `serviceaccount.*`, `bastion.*`, `ci.*`, `authz.*`, `endpoint.exposure.*`, `repository.disabled`, `repository.deleted` | Revokes, disables, deletes or narrows the object the entry names, if the restored database holds it | Create the token again, enable the object, restore the grant |
-| `npm.unpublish` | Takes a version number of a local npm repository, whether the restored database holds it or not | A stored version: delete its tarball and restore it from the trash can. A number no version holds: none ([H-4708](../spec/formats/npm.md#h-4708--a-forged-npm-journal-entry-takes-a-version-number-out-of-use-for-good)) |
+| `npm.unpublish` | Takes a version number of a local npm repository, whether the restored database holds it or not | A stored version: delete its tarball and restore it from the trash can. A number no version holds: none, the package takes the next one |
 | `npm.version.restored` | Frees a taken version number of a local npm repository when it names the integrity of its tombstone: who may publish the package can store other bytes under it | Publish the number once and unpublish it, which takes it again |
-| `deb.coordinates.changed` | Lists a stored package file of a local Debian repository in other suites and components of its signed index, for example a package of `testing` in `stable`, or takes it out of one ([H-4709](../spec/formats/debian.md#h-4709--a-forged-journal-entry-can-list-a-stored-package-file-in-another-suite)) | Set the coordinates again (`PUT …/deb/coordinates`) |
-| `artifact.deployed` of an OCI or Ollama tag | Points a tag of a local repository at another manifest the restored database holds under its name, live or in the trash can ([H-4714](oci-content.md#h-4714--a-forged-journal-entry-can-point-a-tag-at-another-stored-image-of-its-name), [H-4723](ollama-content.md#h-4723--a-forged-journal-entry-can-point-a-tag-at-another-stored-model-of-its-name)) | Push the tag again; delete the image or model that came back |
+| `deb.coordinates.changed` | Lists a stored package file of a local Debian repository in other suites and components of its signed index, for example a package of `testing` in `stable`, or takes it out of one | Set the coordinates again (`PUT …/deb/coordinates`) |
+| `artifact.deployed` of an OCI or Ollama tag | Points a tag of a local repository at another manifest the restored database holds under its name, live or in the trash can, also at one that was deleted because it was malicious. No byte comes in that the repository never held | Push the tag again; delete the image or model that came back |
+| `artifact.deleted` | Moves the files it names of a local repository of any format to the trash can: the version, image or model answers 404 | Restore it from the trash can within its retention |
+| `repository.signing_key.promoted`, `repository.signing_key.retired` | Withholds the signing key it names: the repository publishes no new index | Reinstate the key ([repository-signing-keys.md](repository-signing-keys.md#the-withheld-state-and-the-replay-of-a-restore)) |
+| `system.storage.keys_destroyed` | Destroys the storage keys of a retired connection that the operator still kept, never of a configured one (Q-HA-417): what the provider still holds of it cannot be read any more | An export or a backup that holds the keys, read with the offline tool |
 
 ## What a restore trusts
 
@@ -504,8 +525,10 @@ The mechanisms of this page add:
 - [H-37](../spec/ha-and-helm.md#h-37--a-database-restore-revives-revoked-credentials-and-removed-grants): a database restore revives revoked credentials and removed grants where the journal does not reach.
 - [H-50](../spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers): a restore that misses the journal's entry serves a deleted NuGet version again and frees a lost version number.
 - [H-51](../spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot): a restore reverts npm metadata changes made after the backup's snapshot.
-- [H-585](nuget-publish.md#h-585--a-forged-nuget-journal-entry-takes-a-version-number-out-of-use-for-good): a forged NuGet journal entry takes a version number out of use for good.
-- [H-553](../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential): a journal object can be overwritten with the runtime credential.
+- [H-553](../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential): a journal object can be overwritten or deleted with the runtime credential; a forged one is never replayed.
+- [H-4749](../spec/ha-and-helm.md#h-4749--an-entry-of-a-copy-with-the-same-installation-id-is-replayed): an entry of a copy with the same installation ID is replayed.
+- [H-4750](../spec/ha-and-helm.md#h-4750--after-a-restore-the-status-of-a-key-does-not-know-the-entries-signed-after-the-restore-point): after a restore the status of a key does not know the entries signed after the restore point.
+- [H-4751](#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies): whoever holds the key ring can sign an entry that a later restore applies.
 - [H-554](../spec/backup-and-restore.md#h-554--a-compromised-backup-pod-can-hold-garbage-collection): a compromised backup pod can hold garbage collection.
 - [H-557](../spec/backup-and-restore.md#h-557--a-replay-writes-no-audit-event-per-changed-object): a replay writes no audit event per changed object.
 - [H-564](../spec/ha-and-helm.md#h-564--the-platform-check-does-not-show-that-a-base-backup-exists-or-a-restore-works): the platform check does not show that a base backup exists or a restore works.
@@ -521,6 +544,18 @@ The mechanisms of this page add:
   original's Quader tokens.
 - [H-4698](#h-4698--a-replayed-entry-that-queues-an-undeclared-kind-outside-a-formats-code-stops-the-replay): a replayed entry that queues
   an undeclared kind outside a format's code stops the replay.
+
+### H-4751 · Whoever holds the key ring can sign an entry that a later restore applies
+
+Component: the signature of the journal's entries ([Q-HA-588](../spec/ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). Subject: the accounts, tokens, repositories, tags, version numbers and signing keys
+of the restored database. Every replica holds the key ring and the runtime S3 credential, so whoever took over a running pod can sign an entry and store
+it. What it can do is [the table above](#what-a-wrong-entry-can-do-and-how-an-administrator-recovers): it denies, narrows or withholds, and it grants no permission. The same intruder
+can do more at once with the pod's database login. What the journal adds is the time: the entry acts at the next restore, and it may
+name a time after the intrusion ended. **Dormant until a restore replays such an entry.**
+
+Mitigation after an intrusion: rotate the key ring. From then on every replica signs with the new key, so an object that names the old key
+(`keyId`, readable in every object) and lies under a later day is the intruder's: delete it. Compare the entries of the intrusion's own days with the
+`log: audit` stream before the next restore.
 
 ### H-569 · Upstream, storage and format settings of a repository come back with a restore
 

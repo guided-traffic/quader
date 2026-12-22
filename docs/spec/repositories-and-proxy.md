@@ -10505,7 +10505,7 @@ Status: Decided by the development agent — selected from the options below; it
 Context: a claim of scope `members` is in effect only in the virtual repositories that contain the claiming repository
 (R-REPO-023). Taking a local member out of a virtual repository therefore takes its claims out of effect there, and the claimed
 names resolve from the remaining members: a remote one, and also another local one that does not hold them, whose name resolution
-the claim had kept off the names. A journal object can be forged by a holder of the runtime S3 credential (R-HA-054), and the
+the claim had kept off the names. The
 entry cannot say whether another member's claim covers the same names.
 
 | Option | What it means | For | Against |

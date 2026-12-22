@@ -38,7 +38,15 @@ func realJournal(cfg *config.Config) func(context.Context, restore.JournalEnv) (
 			s3cfg.Bucket, s3cfg.Prefix = s.Bucket, s.Prefix
 			locs = append(locs, replay.Location{Connection: s.ID, Client: s3cfg})
 		}
-		reader, err := replay.OpenJournal(ctx, locs, outbound.New(cfg.Proxy.Outbound), e.CredentialsFile)
+		keys, err := e.Keys.Derive(journal.KeyPurpose, journal.KeySize)
+		if err != nil {
+			return nil, err
+		}
+		auth, err := journal.NewAuthenticator(keys, e.Installation)
+		if err != nil {
+			return nil, err
+		}
+		reader, err := replay.OpenJournal(ctx, auth, locs, outbound.New(cfg.Proxy.Outbound), e.CredentialsFile)
 		if err != nil {
 			return nil, err
 		}
@@ -46,29 +54,16 @@ func realJournal(cfg *config.Config) func(context.Context, restore.JournalEnv) (
 		if err != nil {
 			return nil, err
 		}
-		return realJournalSource{reader: reader, Replayer: replay.New(replay.Options{DB: e.Runner, Reader: reader, Recorder: e.Recorder, Content: content, AdminBinding: authz.HasAdminBinding})}, nil
+		return replay.New(replay.Options{DB: e.Runner, Reader: reader, Recorder: e.Recorder, Content: content, AdminBinding: authz.HasAdminBinding}), nil
 	}
-}
-
-type realJournalSource struct {
-	reader *replay.Reader
-	journal.Replayer
-}
-
-func (j realJournalSource) Reachable(ctx context.Context) error {
-	_, _, err := j.reader.Entries(ctx, time.Now())
-	return err
 }
 
 // cancelAfter interrupts a replay once a line has been printed: the pod is killed between two entries.
 type cancelAfter struct {
-	journal.Replayer
-	reachable func(context.Context) error
-	cancel    func()
-	fired     bool
+	restore.Journal
+	cancel func()
+	fired  bool
 }
-
-func (c *cancelAfter) Reachable(ctx context.Context) error { return c.reachable(ctx) }
 
 func (c *cancelAfter) Replay(ctx context.Context, o journal.ReplayOptions) (*journal.Summary, error) {
 	o.Out = lineHook{w: o.Out, on: func(line string) {
@@ -78,7 +73,7 @@ func (c *cancelAfter) Replay(ctx context.Context, o journal.ReplayOptions) (*jou
 			time.Sleep(50 * time.Millisecond)
 		}
 	}}
-	return c.Replayer.Replay(ctx, o)
+	return c.Journal.Replay(ctx, o)
 }
 
 type lineHook struct {
@@ -160,8 +155,7 @@ func TestR_BAK_029_RevocationsSurviveTheRestore(t *testing.T) {
 		if err != nil {
 			return nil, err
 		}
-		js := inner.(realJournalSource)
-		hold = &cancelAfter{Replayer: js.Replayer, reachable: js.Reachable, cancel: cancel}
+		hold = &cancelAfter{Journal: inner, cancel: cancel}
 		return hold, nil
 	}})
 	if _, err := r1.Restore(rctx, backup.RestoreOptions{ID: src.id}); err == nil || backup.ExitCode(err) != backup.ExitTemporary {
@@ -208,7 +202,7 @@ func TestR_BAK_029_RevocationsSurviveTheRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db2.Close()
-	again, err := replay.New(replay.Options{DB: db2, Reader: replay.NewReader(e.store, e.prefix), AdminBinding: authz.HasAdminBinding}).
+	again, err := replay.New(replay.Options{DB: db2, Reader: replay.NewReader(e.auth, e.store, e.prefix), AdminBinding: authz.HasAdminBinding}).
 		Replay(ctx, journal.ReplayOptions{RestoredTo: src.m.SnapshotAt, Margin: 5 * time.Minute, Out: io.Discard})
 	if err != nil {
 		t.Fatal(err)

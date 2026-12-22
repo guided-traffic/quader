@@ -46,8 +46,9 @@ R-HA-072). The chart never creates a Secret ([values.yaml](../../deploy/helm/qua
 
 The chart mounts each Secret into the pods that need it and nowhere else ([_secrets.tpl](../../deploy/helm/quader/templates/_secrets.tpl)):
 
-- the key ring (`encryption`) in the pods of every role but `scanner` and in the restore Job, which checks that it opens every key ID of
-  the backup; never in the migration Job or the backup pods, which never seal or open a value;
+- the key ring (`encryption`) in the pods of every role but `scanner`, in the restore Job, which checks that it opens every key ID of
+  the backup, and in the post-restore Job, which authenticates the revocation journal with it (not with `postRestore.skipRevocationJournal`;
+  [Q-HA-591](../spec/ha-and-helm.md#q-ha-591--the-post-restore-job-mounts-the-key-ring-when-it-replays-the-journal)); never in the migration Job or the backup pods, which never seal, open or check a value;
 - the TLS pair of each kind of pod (`api`, `packages`, `worker`, `scanner`; Secret `<fullname>-tls-<kind>`, which the chart's Certificate
   makes, or `tls.existingSecrets.<kind>`) in the pods of that kind only, and its `ca.crt` beside it where a link verifies with it
   ([R-HA-063](../spec/ha-and-helm.md#r-ha-063--chart-tls-wiring)); a pod holds no other kind's pair;
@@ -239,6 +240,10 @@ A key ring holds the keys with which the database's sealed columns are encrypted
   as active ([_helpers.tpl](../../deploy/helm/quader/templates/_helpers.tpl)).
 - **Fingerprint.** `Fingerprint` is an HMAC-SHA-256 under a key derived with HKDF-SHA-256 from the active key, info
   `quader fingerprint v1`. It has no call site.
+- **Journal signature.** The entries of the revocation journal in object storage are signed with HMAC-SHA-256 under a key derived in the
+  same way, info `quader revocation journal v1`, with the key's ID beside the signature
+  ([authenticator.go](../../internal/journal/authenticator.go), [Q-HA-588](../spec/ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). What it protects
+  is on [backup-and-restore.md](backup-and-restore.md#the-revocation-journal).
 - **Canary.** `SealCanary` and `CheckCanary` seal and open a known text in the `secret_key_canary` row of a key. Every role checks
   them at start, before it serves ([wire_api.go](../../internal/app/wire_api.go), `wireKeyRing`, `verifyKeyRingCanaries`): a replica
   refuses to start when sealed rows reference a key ID its ring lacks (`RequireKeys`, which names the missing IDs; the session-bound
@@ -267,7 +272,8 @@ A sealed value is stored as `v1:<key ID>:<base64(nonce ‖ ciphertext ‖ tag)>`
 
 Rotation: a value under a key other than the active one is re-sealed (`Reseal`, `NeedsReseal`), a value under the active key is
 left as it is, so the re-encryption job is idempotent. The procedure in [R-ARCH-021](../spec/architecture.md#r-arch-021--encryption-of-stored-secrets-and-the-stored-secret-key)
-adds the new key first (decrypt-only on every replica), makes it active, re-seals, and removes the old key last. The first start of a replica
+adds the new key first (decrypt-only on every replica), makes it active, re-seals, and removes the old key last, once no restore can go to a
+point in time before the newest journal entry it signed (`journal_signed_until`, [Q-HA-590](../spec/ha-and-helm.md#q-ha-590--a-retired-key-stays-until-no-restore-reaches-behind-the-newest-entry-it-signed)). The first start of a replica
 with the new key active records when it became active in the key's canary row (`activated_at`, `MarkSecretKeyActivated`), which the
 encryption status and the storage page show as **Active since**.
 

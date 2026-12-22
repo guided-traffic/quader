@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/secrets"
 )
 
 // Session is the restore's one database connection, which holds the migration lock (R-BAK-021 step 1).
@@ -87,6 +88,10 @@ type JournalEnv struct {
 	Runner meta.Runner
 	// Sources are manifest.source.connections, below whose prefixes the journal lives (R-BAK-030).
 	Sources []format.ConnectionRef
+	// Installation is the backup's installation id, which the entries of its journal are signed with (ha-and-helm.md Q-HA-588).
+	Installation string
+	// Keys is the restore's key ring, whose keys authenticate the entries.
+	Keys *secrets.KeyRing
 	// CredentialsFile is --journal-credentials-file, empty to use the blob-store credentials.
 	CredentialsFile string
 	// Recorder writes the audit events of the replay, in transactions of the restore's session.
@@ -114,7 +119,8 @@ type AdoptReport struct {
 
 // Journal is the revocation journal of the source as the restore needs it.
 type Journal interface {
-	// Reachable lists the journal prefix with the credentials of the restore (R-BAK-020 check 8).
-	Reachable(ctx context.Context) error
+	// Check reads the entries a replay would apply with the credentials and the key ring of the restore, and returns the objects it
+	// would leave out (R-BAK-020 check 8). A *journal.KeysError says that the key ring cannot authenticate all of them.
+	Check(ctx context.Context, opts journal.ReplayOptions) ([]journal.Unreadable, error)
 	journal.Replayer
 }

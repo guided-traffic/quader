@@ -36,7 +36,7 @@ func init() {
 // and claims.
 const replayPayloadVersion = 1
 
-// The bounds of an entry that the reader enforces: the lists a valid update can write. An entry beyond them is forged.
+// The bounds of an entry that the reader enforces: the lists a valid update can write. No update writes an entry beyond them.
 const (
 	maxEntryRefs = 10000                        // repositories.max_virtual_members at its highest
 	maxEntryPins = MaxPinRules * MaxPinPatterns // every pattern of every rule
@@ -473,7 +473,7 @@ func (r *replayer) virtualParts(e narrowedEntry) error {
 
 // membersRemoved is step 4: each member is taken out of the member list, every pin rule and the deploy target, unless it is
 // a local repository that holds a claim of scope members while the repository keeps any other member: the claim would leave
-// effect in it, and its names would reach a remote member or, with a forged entry, another local one that does not hold them,
+// effect in it, and its names would reach a remote member or another local one that does not hold them,
 // so the repository is disabled instead (Q-REPO-248).
 func (r *replayer) membersRemoved(next *virtualRel, list []repoRef) error {
 	ids, _ := refIDs(list) // read strictly

@@ -3191,9 +3191,9 @@ item store, which unpublishes it as a person's delete does (R-NPM-017: the tombs
   every package whose files it removes, in the removing transaction, before the removal hook unpublishes the versions (Q-NPM-27, [authorization.md](../authorization.md) Q-AUTHZ-161).
   `/files/` takes no file and no folder into an npm repository ([architecture.md](../architecture.md) Q-ARCH-223), so no raw path can block a version's tarball path.
 - **Takedowns and restores.** Unpublishes made after a backup's snapshot are re-applied from the
-  journal after a restore: the number is taken and the files go to the trash can, so a forged journal
-  entry destroys no restored content while the trash can keeps it; it can take a number for good
-  (R-NPM-047, H-4708). With `serveRemovedVersions: false`, upstream withdrawals made
+  journal after a restore: the number is taken and the files go to the trash can. Only signed entries are replayed (R-HA-054); one that a
+  holder of the key ring made up can take a number for good
+  (R-NPM-047, [H-4751](../../security/backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies)). With `serveRemovedVersions: false`, upstream withdrawals made
   after the snapshot are re-checked against the upstream before a cached tarball is served (Q-NPM-13). What a restore still
   reverts is H-51.
 
@@ -6293,7 +6293,7 @@ the source, whatever the tombstone's `source`; replay margin 1 s / 10 min):
 
 | Option | For | Against |
 |---|---|---|
-| (a) The platform's journal moves the files; npm's two events set and remove the tombstone and apply the tags, also for a number the backup never held (chosen) | Each entry repeats one act of the source; the hooks write and drop the rows as they always do; a withdrawn version leaves the store with the trash can's retention | A forged entry takes a number for good ([H-4708](#h-4708--a-forged-npm-journal-entry-takes-a-version-number-out-of-use-for-good)); two entries per unpublish |
+| (a) The platform's journal moves the files; npm's two events set and remove the tombstone and apply the tags, also for a number the backup never held (chosen) | Each entry repeats one act of the source; the hooks write and drop the rows as they always do; a withdrawn version leaves the store with the trash can's retention | A made-up entry takes a number for good ([H-4751](../../security/backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies)); two entries per unpublish |
 | (b) The platform's journal alone | No handler of npm's | A number unpublished after the backup is free where the backup never held it; the platform knows no dist-tag |
 | (c) npm's own journal, which moves the files itself | The item store unchanged | A second removal path beside the platform's |
 | (d) (a), but a number the backup never held stays free | No number can be forged away | A number the source kept taken is accepted with other bytes: the reuse R-NPM-008 rules out |
@@ -6418,17 +6418,6 @@ unpublish, followed by a restore to a snapshot older than the withdrawal; or a r
 upstream is unreachable. Mitigation: withdraw a harmful version by unpublishing it; after a
 restore, repeat the `npm.dist_tag.set`, `npm.dist_tag.delete` and `npm.deprecate` events of the
 audit log stream between the snapshot and the restore.
-
-### H-4708 · A forged npm journal entry takes a version number out of use for good
-
-Component: the replay of `npm.unpublish` (R-NPM-047, Q-NPM-134). Subject: any number of a local npm repository, published or not. **Live**
-whenever a restore replays a journal that somebody else could write: the runtime S3 credential writes journal objects
-([ha-and-helm.md](../ha-and-helm.md) R-HA-054). A stored version comes back through the trash can; a number that was never published has no
-way back, because nothing removes a tombstone (Q-NPM-8), and the package takes the next number. What makes it real: a leaked object-store
-credential, which can delete every blob as well. NuGet has the same gap
-([H-585](../../security/nuget-publish.md#h-585--a-forged-nuget-journal-entry-takes-a-version-number-out-of-use-for-good)). The replay's
-output lists every number it takes or frees. The other direction is open too: a forged `npm.version.restored` that names a tombstone's
-integrity frees its number, and whoever may publish the package can then store other bytes under it.
 
 ### H-2091 · The row of a cached version is written seconds after its fill
 

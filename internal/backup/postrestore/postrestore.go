@@ -35,7 +35,7 @@ type Options struct {
 	DB meta.Runner
 	// Fixups are the registered fix-ups; nil means fixup.Fixups(). The subset of [pitrOrders] runs.
 	Fixups []fixup.Fixup
-	// Replayer replays the revocation journal; a call to OpenReplayer builds it with the credentials of the file the
+	// OpenReplayer builds the replayer of the revocation journal with the credentials of the file the
 	// operator passed, or the runtime credential when empty.
 	OpenReplayer func(ctx context.Context, credentialsFile string) (journal.Replayer, error)
 	// VerifyStorage checks that the object of every live blob is in the object store (`quader admin storage verify`, R-HA-025 step 4);
@@ -117,7 +117,7 @@ type doneValue struct {
 //
 // The marker makes every replica, running or started later, not ready until step 3 has committed, so no pod serves the
 // restored database's old access between the restore and the end of the replay (audit finding H1). The command is safe to run
-// again: a failed run is resumed at the replay (the first transaction is not repeated), and a run for a restore point that
+// again: a failed run, one the key ring stopped included (Q-HA-589), is resumed at the replay (the first transaction is not repeated), and a run for a restore point that
 // already completed changes nothing (audit finding L3). A run for another restore point while one is unfinished is refused.
 func (p *PostRestorer) PostRestore(ctx context.Context, opts backup.PostRestoreOptions) (*backup.PostRestoreReport, error) {
 	fx, err := p.pitrFixups()
@@ -158,7 +158,7 @@ func (p *PostRestorer) PostRestore(ctx context.Context, opts backup.PostRestoreO
 	p.verifyStorage(ctx, step)
 	p.reportQuarantine(ctx, step)
 
-	journalState := "skipped"
+	journalState, warning := "skipped", ""
 	if opts.SkipJournal {
 		step("revocation journal skipped (--skip-revocation-journal): revocations newer than the restore point are undone, and NuGet version numbers published after it are not reserved (R-HA-054)")
 	} else {
@@ -168,15 +168,16 @@ func (p *PostRestorer) PostRestore(ctx context.Context, opts backup.PostRestoreO
 		}
 		journalState = "replayed"
 		rep.Replay = mustJSON(sum)
-		step(fmt.Sprintf("revocation journal replayed: %d applied, %d already in effect, %d subject unknown, %d skipped, %d suspended, %d unreadable",
+		step(fmt.Sprintf("revocation journal replayed: %d applied, %d already in effect, %d subject unknown, %d skipped, %d suspended, %d unreadable or refused",
 			sum.Counts[journal.Applied], sum.Counts[journal.AlreadyInEffect], sum.Counts[journal.SubjectUnknown], sum.Counts[journal.Skipped],
 			sum.Counts[journal.Suspended], len(sum.Unreadable)))
 		for _, r := range sum.Results {
 			step("  " + r.Line())
 		}
 		for _, u := range sum.Unreadable {
-			step("  unreadable " + u.Key + ": " + u.Reason)
+			step("  " + u.Line())
 		}
+		warning = journal.ClosingWarning(sum.Unreadable)
 		for _, w := range sum.Warnings {
 			step("  warning: " + w)
 		}
@@ -210,6 +211,9 @@ func (p *PostRestorer) PostRestore(ctx context.Context, opts backup.PostRestoreO
 	step("system.restored written; the marker is gone and the replicas may become ready")
 	step("reminder: a backup of Quader into the target it used before exits 4 until the target is adopted once: backup.adoptTarget: true (`quader backup create --adopt-target`)")
 	step("reminder: access granted after the restore point is gone, and revocations newer than the last shipped journal entry are undone (H-37)")
+	if warning != "" {
+		step(warning)
+	}
 	return rep, nil
 }
 
@@ -376,7 +380,12 @@ func (p *PostRestorer) replay(ctx context.Context, opts backup.PostRestoreOption
 	if err != nil {
 		return nil, backup.Fail(backup.ExitPrecondition, backup.CodeJournalUnavailable, fmt.Errorf("the revocation journal cannot be opened: %w", err))
 	}
-	sum, err := r.Replay(ctx, journal.ReplayOptions{RestoredTo: opts.RestoredTo, Margin: p.o.Margin})
+	sum, err := r.Replay(ctx, journal.ReplayOptions{RestoredTo: opts.RestoredTo, Margin: p.o.Margin, WithoutKeys: opts.WithoutJournalKeys})
+	var ke *journal.KeysError
+	if errors.As(err, &ke) {
+		return nil, backup.Fail(backup.ExitPrecondition, backup.CodeKeyRingMismatch, fmt.Errorf(
+			"replaying the revocation journal: %w. The replicas stay not ready until a run of this command ends", err))
+	}
 	if err != nil {
 		return nil, backup.Fail(backup.ExitPrecondition, backup.CodeJournalUnavailable, fmt.Errorf("replaying the revocation journal: %w", err))
 	}

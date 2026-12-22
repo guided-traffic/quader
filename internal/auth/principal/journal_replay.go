@@ -18,7 +18,7 @@ import (
 // R-AUTH-021, R-AUTH-039). The handlers remove or disable and nothing else (a Bastion registration's disable and deletion are
 // replayed by internal/bastionmain, R-BAS-133):
 //
-//   - a deleted user or service account is disabled, not deleted, so a mistaken or forged entry stays reversible and the
+//   - a deleted user or service account is disabled, not deleted, so a mistaken entry stays reversible and the
 //     account's tokens fail all the same (R-AUTH-016, R-AUTH-020);
 //   - a deleted group is deleted, which removes its memberships and the role bindings and policy entries that named it;
 //   - a removed membership is removed with its source; added members are never replayed;
@@ -27,7 +27,7 @@ import (
 //     never cleared (R-AUTH-044).
 //
 // Every entry names its principals by ID. The break-glass account lives in the configuration, is never journaled and is never
-// touched by a replay (a forged entry naming it is skipped).
+// touched by a replay (an entry that names it is skipped).
 func init() {
 	journal.Register(journal.Handler{
 		Domain: "identity",
@@ -283,7 +283,7 @@ type userUpdatedEntry struct {
 }
 
 // providerIDPattern is the syntax of a provider ID in the configuration (auth.oidc.providers, it is part of the redirect URI).
-// A forged entry names no other string: a value with a control character or NUL would fail the statement that carries it,
+// Quader writes no other string: a value with a control character or NUL would fail the statement that carries it,
 // and a failing statement stops the replay.
 var providerIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 

@@ -254,7 +254,7 @@ never as an environment variable, not even a provisioner's bucket, region and en
 | `secrets.databaseBackup` | `username`, `password` | `/var/run/secrets/quader/database/` (the backup pods' mount of the database login) | `database.username_file`, `database.password_file` | the backup pods only; empty means `secrets.database` |
 | `secrets.databaseCA` | `ca.crt` | `/var/run/secrets/quader/database-ca/` | `database.ssl_root_cert_file` | all |
 | `secrets.databaseClientCert` | `tls.crt`, `tls.key` | `/var/run/secrets/quader/database-client/` | `database.ssl_cert_file`, `database.ssl_key_file` | all |
-| `secrets.encryption` | the names in `secrets.encryption.keys` | `/var/run/secrets/quader/encryption/` | `secrets.encryption_key_files` (ordered), `secrets.active_key_id` (first entry without `.key`) | every Deployment, the same Secret (R-HA-027) and the restore Job, which checks that it opens every key ID of the backup (R-BAK-020); the migration Job and the backup pods never mount it (R-HA-030, R-BAK-012) |
+| `secrets.encryption` | the names in `secrets.encryption.keys` | `/var/run/secrets/quader/encryption/` | `secrets.encryption_key_files` (ordered), `secrets.active_key_id` (first entry without `.key`) | every Deployment, the same Secret (R-HA-027), the restore Job, which checks that it opens every key ID of the backup (R-BAK-020), and the post-restore Job without `postRestore.skipRevocationJournal`, which authenticates the journal ([Q-HA-591](../spec/ha-and-helm.md#q-ha-591--the-post-restore-job-mounts-the-key-ring-when-it-replays-the-journal)); the migration Job and the backup pods never mount it (R-HA-030, R-BAK-012) |
 | `secrets.storageConnections[]` `existingSecret` (element with `credentials_source: static`) | `access-key-id`, `secret-access-key`, `session-token` (with `sessionTokenKey`) | `/var/run/secrets/quader/s3-<id>/` | the element's `access_key_id_file`, `secret_access_key_file`, `session_token_file` (always refused inside `config`) | the role Deployments, the restore Job (it writes the bucket) and the post-restore Job; not the backup pods |
 | `secrets.storageConnections[]` `bucketKey`, `regionKey`, `endpointKey` | `bucket`, `region`, `endpoint` | `/var/run/secrets/quader/s3-<id>-location/` | the element's `bucket_file`, `region_file`, `endpoint_file` (refused inside `config` while the entry sets them) | the same pods and the backup pods |
 | `secrets.storageConnections[]` `ca` | `ca.crt` (the field's `key`) | `/var/run/secrets/quader/s3-<id>-ca/` | the element's `ca_file` (refused inside `config` while set) | the same pods and the backup pods; never the migration Job |
@@ -748,7 +748,8 @@ keeps the old keyspace until it restarts.
 | Value | Effect |
 |---|---|
 | `postRestore.restoredTo` | required, RFC 3339; the argument `--restored-to` |
-| `postRestore.skipRevocationJournal` | `--skip-revocation-journal`; refused together with a `journalCredentials.source` other than `runtime` |
+| `postRestore.skipRevocationJournal` | `--skip-revocation-journal`; the Job then mounts no key ring; refused together with a `journalCredentials.source` other than `runtime` |
+| `postRestore.extraArgs` | appended to the command; the one use today is `--without-journal-key=<key id>` for a key of the key ring that is lost for good |
 | `restore.journalCredentials.source` | the same three sources for the restore Job (`--journal-credentials-file /etc/quader/restore/credentials.yaml`, ConfigMap `<fullname>-restore`), Q-HA-159 |
 | `postRestore.journalCredentials.source` | `runtime`: no file, the replay lists with the blob store's credential. `default`: the chart renders `credentials.yaml` (`connections:` with an element `credentials_source: default` per connection, Q-BAK-73) into the ConfigMap `<fullname>-post-restore` and passes `--credentials-file`, so the identity of the Job's ServiceAccount lists object versions (`postRestore.serviceAccount.annotations`). `static`: the same file names the `journalReader` of each connection's entry of `secrets.storageConnections` (`/var/run/secrets/quader/s3-<id>-journal/`), one element per connection that has one, mounted in the restore and post-restore Jobs only; every connection without drain needs one (Q-HA-399) |
 | `postRestore.backoffLimit`, `activeDeadlineSeconds`, `terminationGracePeriodSeconds`, `resources`, `podAnnotations`, `extraEnv`, `serviceAccount.*` | as for the restore Job |
@@ -756,7 +757,8 @@ keeps the old keyspace until it restarts.
 The Job is named `<fullname>-post-restore-<8 hex digits of the sha256 of restoredTo>` and carries the annotation `quader/restored-to`, so the Jobs of two restore points stay visible side by side; a repeat of the same point is a Job of the same name, which Helm replaces and the command answers without running its steps again (Q-HA-161), and NOTES prints a reminder to set `postRestore.enabled` back to false. Every role, pool and endpoint pool must be at zero (the rule of `restore.enabled`, H1 of the audit): the hook runs after the Deployments are applied, so a replica would serve the restored database before the journal replay.
 
 The scope `post-restore` of `quader.secretMounts` mounts the owner login (`secrets.databaseMigration`, else `secrets.database`), the CA and
-client certificate of the database, the blob store's keys and CA, and the journal credential; no Valkey Secret, no key ring, nothing of the
+client certificate of the database, the blob store's keys and CA, the journal credential and the key ring, which authenticates the journal's entries
+([Q-HA-591](../spec/ha-and-helm.md#q-ha-591--the-post-restore-job-mounts-the-key-ring-when-it-replays-the-journal); not with `skipRevocationJournal`); no Valkey Secret, nothing of the
 backup target. Validation: `postRestore.restoredTo` must be an RFC 3339 time, `postRestore.enabled` with `restore.enabled` is refused (a
 backup restore runs the clean-up itself), `static` needs the `journalReader` of the entry of every connection without drain. Test: `TestR_HA_025_PostRestoreJob`.
 
@@ -1424,13 +1426,13 @@ Security notes ([backup and restore](../security/backup-and-restore.md#who-holds
   destroy what the lock keeps.
 - **The restore Job** holds the key ring (`secrets.encryption`, which check 3 opens against the backup), the owner login
   (`secrets.databaseMigration`, else `secrets.database`), the blob store's credential, the target and, with `journalCredentials.source:
-  static`, the journal reader. It is the only Job with the key ring.
+  static`, the journal reader.
 - **The post-restore Job** holds the owner login, the blob store's credential and, with `journalCredentials.source: static`, the journal
-  reader; no key ring and nothing of the target.
+  reader; the key ring unless `skipRevocationJournal` is set, and nothing of the target.
 - **The replicas** never receive a target credential: the shared `quader.yaml` names the paths, and nothing exists under them outside the
   backup and restore pods. The API shows what the runs recorded, never the target itself.
 - **`journalCredentials.source: runtime`** lists the journal with the blob store's own credential, which can also delete there: a deletion
-  or a delete marker made with it hides an entry from the replay. `default` or `static` lists object versions, which the runtime
+  made with it hides an entry from the replay, and an overwrite is reported but the entry is lost. `default` or `static` lists object versions, which the runtime
   credential deliberately lacks.
 - **`skipRevocationJournal`** restores without the replay: tokens revoked, users disabled and permissions removed after the snapshot come
   back until an administrator removes them again.

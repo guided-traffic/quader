@@ -263,14 +263,20 @@ func (b *fakeBlobs) ClaimMarker(_ context.Context, installation, connection, inc
 
 // fakeJournal is a revocation journal.
 type fakeJournal struct {
-	reach  error
-	replay int
+	reach   error
+	leftOut []journal.Unreadable
+	checked journal.ReplayOptions
+	replay  int
 }
 
-func (j *fakeJournal) Reachable(context.Context) error { return j.reach }
+func (j *fakeJournal) Check(_ context.Context, opts journal.ReplayOptions) ([]journal.Unreadable, error) {
+	j.checked = opts
+	return j.leftOut, j.reach
+}
+
 func (j *fakeJournal) Replay(context.Context, journal.ReplayOptions) (*journal.Summary, error) {
 	j.replay++
-	return &journal.Summary{}, nil
+	return &journal.Summary{Unreadable: j.leftOut}, nil
 }
 
 type env struct {
@@ -603,6 +609,38 @@ func TestR_BAK_020_Checks(t *testing.T) {
 		e.putManifest()
 		if err := e.check(backup.RestoreOptions{}); err != nil {
 			t.Fatalf("a source without a journal: %v", err)
+		}
+	})
+	t.Run("R-BAK-020 check 8: a key the key ring lacks exits 6 before anything is written, --without-journal-key reaches the journal", func(t *testing.T) {
+		e := newEnv(t)
+		e.jrn.reach = journal.NeedKeys([]journal.Unreadable{{Key: "k", Refusal: journal.RefusedUnknownKey, KeyID: "2027-01"}}, nil)
+		_, err := e.restorer().Restore(context.Background(), backup.RestoreOptions{ID: e.id})
+		wantExit(t, err, backup.ExitPrecondition, "check 8", "2027-01", "--without-journal-key 2027-01")
+		var ee *backup.ExitError
+		if !errors.As(err, &ee) || ee.Failure != backup.CodeKeyRingMismatch || e.sess.called("anchor") {
+			t.Fatalf("failure = %+v, anchored %v", ee, e.sess.called("anchor"))
+		}
+		_ = e.check(backup.RestoreOptions{WithoutJournalKeys: []string{"2027-01"}})
+		if got := e.jrn.checked; len(got.WithoutKeys) != 1 || !got.RestoredTo.Equal(e.m.SnapshotAt) {
+			t.Errorf("the journal was checked with %+v", got)
+		}
+	})
+	t.Run("R-BAK-020 check 8 hands the objects the replay leaves out to the report, a restore closes with the warning about them", func(t *testing.T) {
+		e := newEnv(t)
+		e.jrn.leftOut = []journal.Unreadable{{Key: "k", Reason: "unsigned: it carries no signature", Refusal: journal.RefusedUnsigned}}
+		rep, err := e.restorer().Restore(context.Background(), backup.RestoreOptions{ID: e.id, Check: true})
+		if err != nil || len(rep.JournalLeftOut) != 1 || e.jrn.replay != 0 {
+			t.Fatalf("--check = %+v, %v", rep, err)
+		}
+		r, st := e.restorer(), &state{id: e.id, m: e.m, journal: e.jrn}
+		rep.Journal = "replayed"
+		if err := r.stepJournal(context.Background(), st, backup.RestoreOptions{}, rep); err != nil {
+			t.Fatal(err)
+		}
+		r.summary(st, rep)
+		lines := strings.Split(strings.TrimSpace(e.out.String()), "\n")
+		if last := lines[len(lines)-1]; !strings.HasPrefix(last, "WARNING: 1 object ") {
+			t.Errorf("the restore ends with %q", last)
 		}
 	})
 	t.Run("R-BAK-020 the first failed check is the one named", func(t *testing.T) {

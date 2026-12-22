@@ -11,9 +11,8 @@ import (
 
 // The replay of the key events after a restore (R-REPO-080, Q-DEB-22, Q-DEB-31). The restore returned the repository to the backup's
 // snapshot, so a key that was retired or replaced afterwards is live again. The replay only restricts: it sets such a key withheld (it
-// neither signs nor is served), keeps its sealed private key and deletes nothing, because the entries come from the journal in the
-// object store, which a holder of the runtime S3 credential could write (R-HA-054). A forged entry costs availability until an
-// administrator reinstates the key, never a key. The entry is a claim to be checked against the restored database, not a fact: it acts
+// neither signs nor is served), keeps its sealed private key and deletes nothing, so a wrong entry costs availability until an
+// administrator reinstates the key, never a key. The entry is signed (R-HA-054) and still checked against the restored database: it acts
 // on the key the restored repository holds with that fingerprint, in the state the entry assumes, and on a repository with keys only.
 // Every change raises the format's index sequence through its hook, so the next build signs with what is left.
 
@@ -62,7 +61,7 @@ func applyEntry(ctx context.Context, tx meta.Tx, _ journal.Env, o journal.Object
 	}
 	f, keyed := repo.keyed()
 	if !ok || !keyed {
-		// An entry about any other repository, a forged one included, finds nothing.
+		// An entry about any other repository finds nothing.
 		res.Outcome = journal.SubjectUnknown
 		return res, nil
 	}

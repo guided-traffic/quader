@@ -123,7 +123,7 @@ error, so one cannot be silently ignored either. The writer checks that the entr
 hashes out of it ([H-121](#h-121--a-secret-the-scrubber-does-not-recognise-is-stored-in-event-details)).
 The shipper reads the outbox and writes its rows to the journal in object storage: the job `revocation-journal-ship`, which a
 `worker` enqueues every `backup.revocation_journal.ship_interval` while the outbox holds a row and runs under a singleton lease with the
-runtime credential of the blob bucket ([internal/journal/ship](../../internal/journal/ship), [wire_journal.go](../../internal/app/wire_journal.go)).
+runtime credential of the blob bucket; it signs each row with a key derived from the key ring ([internal/journal/ship](../../internal/journal/ship), [wire_journal.go](../../internal/app/wire_journal.go)).
 What a restore trusts of that journal is on [backup-and-restore.md](backup-and-restore.md).
 
 ## What the writer does with attacker-influenced text

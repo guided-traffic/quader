@@ -6677,7 +6677,7 @@ A replay handler of a format (npm withholds a version, NuGet reserves a number) 
 
 **Choice:** (b).
 
-**Rationale:** The entry is untrusted input, so a handler stores from it only what it can verify: an identifier of the shape the column takes, a digest of the expected length, and a subject the restored database holds. The entry's own ID is not a claim about the world, only a pointer to the object, so it can be stored. (c) would feed the journal from the journal. The development agent would revisit this if the replay output is kept as an audit record of its own (then the ID is redundant with it).
+**Rationale:** The signature of an entry (R-HA-054) says who wrote it, not that it fits the restored database, so a handler stores from it only what it can verify: an identifier of the shape the column takes, a digest of the expected length, and a subject the restored database holds. The entry's own ID is not a claim about the world, only a pointer to the object, so it can be stored. (c) would feed the journal from the journal. The development agent would revisit this if the replay output is kept as an audit record of its own (then the ID is redundant with it).
 
 **Applied:** R-NPM-047, R-NUGET-033; `internal/formatdata/npm/journal_replay.go`, `internal/formatdata/nuget/journal_replay.go`.
 

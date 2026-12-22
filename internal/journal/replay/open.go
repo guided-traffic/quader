@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/outbound"
 )
 
@@ -70,12 +71,12 @@ type Location struct {
 	Client     config.StorageS3
 }
 
-// OpenJournal builds the reader of the journal on every location, merged by key (storage.md R-STOR-059). A connection that the
+// OpenJournal builds the reader of the journal on every location, merged by entry (storage.md R-STOR-059), which auth authenticates. A connection that the
 // credentials file names is read with that credential and lists object versions as well, so a delete marker set with the runtime
 // credential cannot hide an entry (R-HA-054); any other, and every connection without a file, is read with the blob-store
 // credential of its client configuration and the plain listing, because the runtime credential deliberately lacks
 // s3:ListBucketVersions (R-HA-023).
-func OpenJournal(ctx context.Context, locs []Location, out *outbound.Factory, credentialsFile string) (*Reader, error) {
+func OpenJournal(ctx context.Context, auth *journal.Authenticator, locs []Location, out *outbound.Factory, credentialsFile string) (*Reader, error) {
 	if len(locs) == 0 {
 		return nil, errors.New("journal store: no connection to read the journal from")
 	}
@@ -100,5 +101,5 @@ func OpenJournal(ctx context.Context, locs []Location, out *outbound.Factory, cr
 		}
 		sources = append(sources, Source{Connection: l.Connection, Store: s3.NewJournalStore(client, versions), Prefix: cfg.Prefix})
 	}
-	return ReaderOf(sources...), nil
+	return ReaderOf(auth, sources...), nil
 }

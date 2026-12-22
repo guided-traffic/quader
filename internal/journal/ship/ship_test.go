@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/journal/journaltest"
 )
 
 type fakeOutbox struct {
@@ -98,7 +99,7 @@ func rows(n int) []journal.OutboxRow {
 
 func TestR_HA_054_ShipWritesInIdOrderAndDeletesAfterTheObject(t *testing.T) {
 	ob, st := &fakeOutbox{rows: rows(3)}, &fakeStore{}
-	n, err := New(Options{Outbox: ob, Targets: one(st, "quader")}).Ship(t.Context())
+	n, err := New(Options{Outbox: ob, Signer: journaltest.Signer(), Targets: one(st, "quader")}).Ship(t.Context())
 	if err != nil || n != 3 {
 		t.Fatalf("Ship = %d, %v; want 3", n, err)
 	}
@@ -117,7 +118,7 @@ func TestR_HA_054_ShipWritesInIdOrderAndDeletesAfterTheObject(t *testing.T) {
 
 func TestR_HA_054_ShipStopsAtTheFirstFailureAndKeepsTheRest(t *testing.T) {
 	ob, st := &fakeOutbox{rows: rows(3)}, &fakeStore{failAt: 2}
-	n, err := New(Options{Outbox: ob, Targets: one(st, "quader")}).Ship(t.Context())
+	n, err := New(Options{Outbox: ob, Signer: journaltest.Signer(), Targets: one(st, "quader")}).Ship(t.Context())
 	if err == nil || n != 1 {
 		t.Fatalf("Ship = %d, %v; want one shipped and an error", n, err)
 	}
@@ -125,7 +126,7 @@ func TestR_HA_054_ShipStopsAtTheFirstFailureAndKeepsTheRest(t *testing.T) {
 		t.Errorf("the rows from the failed one on must stay: %v", ob.rows)
 	}
 	st.failAt = 0
-	if n, err := New(Options{Outbox: ob, Targets: one(st, "quader")}).Ship(t.Context()); err != nil || n != 2 {
+	if n, err := New(Options{Outbox: ob, Signer: journaltest.Signer(), Targets: one(st, "quader")}).Ship(t.Context()); err != nil || n != 2 {
 		t.Fatalf("Ship after the store returned = %d, %v; want 2", n, err)
 	}
 }
@@ -134,7 +135,7 @@ func TestR_HA_054_ShipIsIdempotentInBytes(t *testing.T) {
 	st := &fakeStore{}
 	for range 2 {
 		ob := &fakeOutbox{rows: rows(1)}
-		if _, err := New(Options{Outbox: ob, Targets: one(st, "")}).Ship(t.Context()); err != nil {
+		if _, err := New(Options{Outbox: ob, Signer: journaltest.Signer(), Targets: one(st, "")}).Ship(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -148,5 +149,53 @@ func TestR_HA_054_DiscardDeletesWithoutObjects(t *testing.T) {
 	n, err := New(Options{Outbox: ob, Discard: true}).Ship(t.Context())
 	if err != nil || n != 2 || len(ob.rows) != 0 {
 		t.Fatalf("Ship = %d, %v, rows left %d; want the journal switched off to drain the outbox", n, err, len(ob.rows))
+	}
+}
+
+// recordingOutbox is an outbox that keeps what [journal.SignedRecorder] was told.
+type recordingOutbox struct {
+	*fakeOutbox
+	signed map[string]time.Time
+	fail   error
+}
+
+func (o *recordingOutbox) RecordSigned(_ context.Context, newest map[string]time.Time) error {
+	if o.fail != nil {
+		return o.fail
+	}
+	for id, at := range newest {
+		o.signed[id] = at
+	}
+	return nil
+}
+
+// TestR_ARCH_021_TheOutboxLearnsWhichKeySignedUntilWhen: the time of the newest entry per signing key is recorded before a row leaves
+// the outbox, so no entry is in the journal alone whose key the status does not know (Q-HA-590). Unit, milliseconds, entries of a few
+// bytes.
+func TestR_ARCH_021_TheOutboxLearnsWhichKeySignedUntilWhen(t *testing.T) {
+	ob, st := &recordingOutbox{fakeOutbox: &fakeOutbox{rows: rows(3)}, signed: map[string]time.Time{}, fail: errors.New("database down")}, &fakeStore{}
+	last := ob.rows[2].At
+	if n, err := New(Options{Outbox: ob, Signer: journaltest.Signer(), Targets: one(st, "quader")}).Ship(t.Context()); err == nil || n != 0 || len(ob.rows) != 3 {
+		t.Fatalf("Ship = %d, %v with %d rows left; want no row deleted while the key is not recorded", n, err, len(ob.rows))
+	}
+	ob.fail = nil
+	// The active key changed before the rows went out for good: they are signed again, under the same keys of the bucket.
+	if n, err := New(Options{Outbox: ob, Signer: journaltest.Signer("2027-01", "2026-10"), Targets: one(st, "quader")}).Ship(t.Context()); err != nil || n != 3 {
+		t.Fatalf("Ship = %d, %v; want 3", n, err)
+	}
+	if len(ob.signed) != 1 || !ob.signed["2027-01"].Equal(last) {
+		t.Errorf("recorded %v, want 2027-01 until %s", ob.signed, last)
+	}
+	if len(st.puts) != 6 || len(st.bodies) != 3 {
+		t.Errorf("%d puts to %d keys, want 6 to 3", len(st.puts), len(st.bodies))
+	}
+}
+
+// TestR_HA_054_NothingIsShippedUnsigned: without the installation's id or its keys the rows wait in the outbox. Unit, milliseconds.
+func TestR_HA_054_NothingIsShippedUnsigned(t *testing.T) {
+	ob, st := &fakeOutbox{rows: rows(2)}, &fakeStore{}
+	signer := func(context.Context) (*journal.Authenticator, error) { return nil, errors.New("database down") }
+	if n, err := New(Options{Outbox: ob, Signer: signer, Targets: one(st, "")}).Ship(t.Context()); err == nil || n != 0 || len(st.puts) != 0 || len(ob.rows) != 2 {
+		t.Fatalf("Ship = %d, %v, %d puts, %d rows left", n, err, len(st.puts), len(ob.rows))
 	}
 }

@@ -11511,10 +11511,11 @@ Its entry in the decision log: [ADR-244](../decisions.md#adr-244--encrypted-conn
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Plain (chosen) | As stage 1 | The journal is read by a restore that replaces the database where the storage keys lie; the marker is read before any key; the probes live for a check | The provider reads the journal's identifiers (H-1316) |
-| (b) The journal encrypted under the storage key | Sealed entries | Hides identifiers and would authenticate entries against a bucket writer (H-553) | A restore from a backup older than a generation could not read the newest entries, which are the ones the journal exists for |
+| (b) The journal encrypted under the storage key | Sealed entries | Hides identifiers and would authenticate entries against a bucket writer | A restore from a backup older than a generation could not read the newest entries, which are the ones the journal exists for |
 
 **Choice:** (a). **Rationale:** the journal's integrity wants a signature under a key outside the database, a topic of its own; encryption under
-a key from the database it replaces would break the one case it is for.
+a key from the database it replaces would break the one case it is for. That signature is built
+since 2026-12-23, under a key derived from the key ring ([Q-HA-588](ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)).
 
 **Applied in the spec:** R-STOR-088.
 

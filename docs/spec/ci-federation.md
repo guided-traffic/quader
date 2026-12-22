@@ -3891,7 +3891,7 @@ Notes on the examples:
   issuers and mappings that were revoked, disabled or narrowed after the restore point
   ([ha-and-helm.md](ha-and-helm.md) H-37). The revocation journal replays those changes (R-CI-020).
   Replay disables but never deletes, and it suspends the later mappings of a disabled mapping's
-  tier, so a forged journal entry can deny CI access but cannot lift a first-match shadow and
+  tier, so a journal entry can deny CI access but cannot lift a first-match shadow and
   grant more (Q-CI-11). Signing keys are not restored (R-CI-003), and single-use issuers refuse
   subject tokens issued before the restore finished (R-CI-018), so a restore cannot bring back a key
   the issuer removed or reopen a token used after the snapshot. The one exception is an old

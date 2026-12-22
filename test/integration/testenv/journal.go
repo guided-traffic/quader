@@ -26,6 +26,21 @@ type JournalEntry struct {
 	Shipped bool
 }
 
+// JournalAuth signs and opens the journal entries of the stack's installation with its default key ring, as its worker does (R-HA-054): a
+// test that ships or replays them, or plants a signed one.
+func (s *Stack) JournalAuth(tb testing.TB) *journal.Authenticator {
+	tb.Helper()
+	keys, err := s.KeyRing(tb).Derive(journal.KeyPurpose, journal.KeySize)
+	if err != nil {
+		tb.Fatalf("the journal's keys: %v", err)
+	}
+	a, err := journal.NewAuthenticator(keys, s.Text(`SELECT value #>> '{}' FROM system_state WHERE key = 'installation_id'`))
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return a
+}
+
 // Journal returns the entries of the revocation journal with the event, every entry for an empty event, in id order, wherever each stands
 // when it is read: a row of revocation_outbox, or the object the shipper wrote below <prefix>/_journal/revocations/ of the stack's
 // connection.
@@ -56,6 +71,7 @@ func (s *Stack) Journal(tb testing.TB, event string) []JournalEntry {
 	}, event)
 
 	c, prefix := s.objects(tb)
+	auth := s.JournalAuth(tb)
 	store := ship.NewConnectionStore(c, "")
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -68,7 +84,7 @@ func (s *Stack) Journal(tb testing.TB, event string) []JournalEntry {
 		if err != nil {
 			return err
 		}
-		o, err := journal.Decode(body)
+		o, err := auth.Open(body)
 		if err != nil {
 			return fmt.Errorf("%s: %w", key, err)
 		}

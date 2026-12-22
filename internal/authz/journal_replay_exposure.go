@@ -21,8 +21,8 @@ import (
 //   - endpoint.exposure.updated goes through the update rule of R-HA-054 (journal.ApplyUpdate) with the comparator
 //     of R-EP-020 ([exposureNarrower]); a suspension disables the rule.
 //
-// A journal object is untrusted input: whoever holds the runtime S3 credential can write one (R-HA-054 "Forged entries
-// cannot escalate"). The handler therefore takes the entry as a claim about the restored database: it finds the rule
+// An entry is signed with a key of the key ring, and the handler still takes it as a claim about the restored database (R-HA-054
+// "Handlers check a signed entry all the same"): it finds the rule
 // by its endpoint and name, which never change, and acts only when the restored rule has the entry's ID and repository
 // ID (Q-EP-77). A journaled state that does not read as a rule's state, or an after-state that is no rule the API would
 // accept, proves no narrowing, so the update rule suspends the rule (Q-EP-78). Every write notifies the change area

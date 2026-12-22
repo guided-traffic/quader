@@ -77,9 +77,10 @@ clearing serves and lists that archive.
 Nothing is deleted from the store. The serve check refuses an archive that is live below a tombstone (one statement by primary key on a
 download of a local repository): one restored below the tombstone of a later deletion, or one whose deletion could not be replayed. An
 entry is a claim, not a fact: it acts only on a local Ansible Galaxy repository the entry names and on a collection name, a version and a
-digest of the valid forms; an entry about another repository finds nothing, an incomplete one is skipped. A forged deletion costs the
-availability of one version until an administrator restores it. To make a deleted version readable again takes a forged clearing and a
-forged restore or publish of exactly its bytes; other bytes never come in by the journal.
+digest of the valid forms; an entry about another repository finds nothing, an incomplete one is skipped. Only a signed entry is replayed,
+so a wrong one takes a holder of the key ring ([H-4751](backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies)):
+a deletion costs the availability of one version until an administrator restores it, and to make a deleted version readable again takes a
+clearing and a restore or publish of exactly its bytes; other bytes never come in by the journal.
 
 ## What the management API adds
 

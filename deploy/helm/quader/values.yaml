@@ -1168,7 +1168,8 @@ postRestore:
   hold: false                           # R-HA-025 step 1: every role and pool may be at zero (replicaCount 0 and autoscaling off are required, nothing else of the role minimums applies) and the backup CronJob is suspended, with no Job; the upgrade of the steps after it keeps it until the final one without it
   enabled: false
   restoredTo: ""                        # required with enabled, the time t the platform restore went to, RFC 3339; example: "2026-10-28T09:15:00Z"
-  skipRevocationJournal: false          # only when the source's bucket is gone (R-BAK-024)
+  skipRevocationJournal: false          # only when the source's bucket is gone (R-BAK-024); the Job then mounts no key ring
+  extraArgs: []                         # appended to quader admin post-restore; example: [--without-journal-key=2026-10] when that key of the key ring is lost for good
   journalCredentials:
     source: runtime                     # runtime (the blob store's credential, a plain listing) | default (the identity of the Job's ServiceAccount lists object versions) | static (the journalReader of each entry of secrets.storageConnections)
   backoffLimit: 2                       # a retry applies the clean-up again; its steps are safe to repeat
@@ -1186,7 +1187,7 @@ postRestore:
       memory: 512Mi
   podAnnotations: {}                    # safe-to-evict: "false" is always added
   extraEnv: []
-  extraVolumes: []                      # the post-restore Job's own, like extraEnv: it holds the owner login, the blob store and the journal reader, never the target (R-BAK-015); see backup.extraVolumes
+  extraVolumes: []                      # the post-restore Job's own, like extraEnv: it holds the owner login, the blob store, the journal reader and the key ring, never the target (R-BAK-015); see backup.extraVolumes
   extraVolumeMounts: []
 
 # ── Backup CronJob and restore Job (R-HA-060, R-BAK-012) ──────────────────────

@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/journal"
 )
@@ -74,38 +75,77 @@ func TestR_HA_054_TheReplayStartsAtTheNewestAuditEventWhenTheRestorePointLiesLat
 	}
 }
 
-// TestR_HA_054_APlantedCopyUnderAnotherDayDoesNotHideTheGenuineEntry: the holder of the runtime credential copies the entry of
-// a revoked token under the day before the restore point; the genuine entry is still replayed and the copy flagged (audit
-// finding H2), against the real object store.
-func TestR_HA_054_APlantedCopyUnderAnotherDayDoesNotHideTheGenuineEntry(t *testing.T) {
+// TestR_HA_054_AForgedEntryIsNotAppliedAndTheEntryItReplacedIs: the holder of the runtime credential overwrites the entry of a revoked
+// token and plants one that would revoke another. With object versions the replay finds the signed entry under the forged one and applies
+// it, also below a delete marker; without them the forgery is still reported, as one with no signed entry under its key. Integration:
+// PostgreSQL and the stack's versioned bucket, four objects of a few hundred bytes, about 5 s with its environment.
+func TestR_HA_054_AForgedEntryIsNotAppliedAndTheEntryItReplacedIs(t *testing.T) {
 	e := newJEnv(t)
-	alice := e.stack.User("alice")
-	tokenID := e.tokenID(e.stack.Token(alice, scope.Default()))
 	ctx := context.Background()
+	alice, bob := e.stack.User("alice"), e.stack.User("bob")
+	revoked, other := e.tokenID(e.stack.Token(alice, scope.Default())), e.tokenID(e.stack.Token(bob, scope.Default()))
 	restorePoint := time.Now().Add(-30 * time.Minute)
-	entry := fmt.Sprintf(`{"tokenId":%q,"reason":"admin"}`, tokenID)
-	genuineAt := time.Now().Add(-time.Minute)
-	id := e.put(e.store, genuineAt, "token.revoked", entry)
-	// The planted copy: the same ID, a time two days before the restore point, so its key names another day.
-	planted := journal.Object{V: journal.Version, ID: id, At: restorePoint.Add(-48 * time.Hour), Event: "token.revoked", Entry: []byte(entry)}
-	body, err := planted.Encode()
-	if err != nil {
+	e.stack.Exec(`INSERT INTO secret_key_canary (key_id, ciphertext) VALUES ('2026-10', 'canary') ON CONFLICT DO NOTHING`)
+	if _, err := e.tokens.Revoke(ctx, principal.Caller{Actor: audit.Actor{Kind: "admin-cli", Name: "test"}}, revoked, token.ReasonAdmin); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.store.Put(ctx, journal.Key(e.prefix, planted), body); err != nil {
+	rows, err := e.outbox.Claim(ctx, "", 10)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("Claim = %v, %v", rows, err)
+	}
+	if _, err := e.shipper.Ship(ctx); err != nil {
 		t.Fatal(err)
 	}
-	// The window reaches back over the planted day, as the margin of a long restore would.
-	var out stringsBuilder
-	sum, err := e.replayer(e.store, nil).Replay(ctx, journal.ReplayOptions{RestoredTo: restorePoint, Margin: 72 * time.Hour, Out: &out})
-	if err != nil {
-		t.Fatal(err)
+	// The key ring's status knows until when the key signed (R-ARCH-021, Q-HA-590).
+	if n := e.stack.Text(`SELECT count(*)::text FROM secret_key_canary WHERE key_id = '2026-10' AND journal_signed_until = $1`, rows[0].At); n != "1" {
+		t.Error("the shipper did not record the time of the newest entry the key signed")
 	}
-	if !e.revokedAt(tokenID) {
-		t.Fatalf("the genuine entry was hidden:\n%s", out.String())
+
+	genuine := journal.NewObject(rows[0])
+	planted := journal.Object{ID: "0192f0c4-0000-4000-8000-0000000000bb", At: genuine.At}
+	forge := func(o journal.Object, tokenID string) {
+		body := fmt.Sprintf(`{"v":2,"id":%q,"at":%q,"event":"token.revoked","entry":{"tokenId":%q,"reason":"admin"}}`, o.ID, o.At.Format(time.RFC3339Nano), tokenID)
+		if err := e.store.Put(ctx, journal.Key(e.prefix, o), []byte(body)); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if len(sum.Warnings) == 0 || !strings.Contains(out.String(), "also under") {
-		t.Errorf("the duplicate must be flagged: %v\n%s", sum.Warnings, out.String())
+	forge(genuine, other)
+	forge(planted, other)
+
+	for _, c := range []struct {
+		name          string
+		store         journal.Store
+		deleted       bool
+		applied, lost int
+	}{
+		{"listed without versions", e.store, false, 0, 2},
+		{"listed with versions", s3.NewJournalStore(e.client, true), false, 1, 1},
+		{"deleted and listed with versions", s3.NewJournalStore(e.client, true), true, 1, 1},
+	} {
+		t.Run("R-HA-054 "+c.name, func(t *testing.T) {
+			e := e.at(t)
+			if c.deleted {
+				for _, o := range []journal.Object{genuine, planted} {
+					if err := e.client.Delete(ctx, journal.Key(e.prefix, o)); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			e.unrevoke(revoked)
+			sum, out := e.replayAt(e.replayer(c.store, e.rec), restorePoint)
+			if sum.Counts[journal.Applied] != c.applied || e.revokedAt(revoked) != (c.applied == 1) {
+				t.Errorf("applied %d, the token revoked %v; want %d applied", sum.Counts[journal.Applied], e.revokedAt(revoked), c.applied)
+			}
+			if e.revokedAt(other) {
+				t.Error("a forged entry revoked a token")
+			}
+			if got := journal.Refusals(sum.Unreadable); len(got) != 1 || got[journal.RefusedUnsigned] != 2 {
+				t.Errorf("refused = %v, want 2 unsigned", got)
+			}
+			if !strings.Contains(out, fmt.Sprintf("For %d no signed entry was found", c.lost)) {
+				t.Errorf("the closing warning does not say that %d forgeries hide what they replaced:\n%s", c.lost, out)
+			}
+		})
 	}
 }
 

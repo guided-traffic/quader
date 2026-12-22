@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
 	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/journal/journaltest"
 )
 
 // TestR_STOR_059_TheJournalGoesToEveryConnection ships over two in-memory stores through the connection store (unit, about
@@ -33,7 +34,7 @@ func TestR_STOR_059_TheJournalGoesToEveryConnection(t *testing.T) {
 	ob := &fakeOutbox{rows: rows(1)}
 	key := "_journal/revocations/2026/10/28/0192f0c4-0000-7000-8000-000000000001.json"
 
-	n, err := New(Options{Outbox: ob, Targets: targets}).Ship(t.Context())
+	n, err := New(Options{Outbox: ob, Signer: journaltest.Signer(), Targets: targets}).Ship(t.Context())
 	if n != 0 || !errors.Is(err, down) || !strings.Contains(err.Error(), "secondary") {
 		t.Fatalf("Ship with the second store failing = %d, %v; want nothing deleted and the second connection named", n, err)
 	}
@@ -49,7 +50,7 @@ func TestR_STOR_059_TheJournalGoesToEveryConnection(t *testing.T) {
 
 	second.SetFault(nil)
 	puts := first.Count("put")
-	if n, err := New(Options{Outbox: ob, Targets: targets}).Ship(t.Context()); n != 1 || err != nil {
+	if n, err := New(Options{Outbox: ob, Signer: journaltest.Signer(), Targets: targets}).Ship(t.Context()); n != 1 || err != nil {
 		t.Fatalf("Ship after the fault was lifted = %d, %v; want the row deleted", n, err)
 	}
 	a, _ := first.Data("quader/" + key)
@@ -67,7 +68,7 @@ func TestR_STOR_059_TheJournalGoesToEveryConnection(t *testing.T) {
 func TestR_STOR_059_AConnectionThatIsDownDelaysOnlyItsOwnCopies(t *testing.T) {
 	up, down := &fakeStore{}, &fakeStore{failAt: 1}
 	ob := &fakeOutbox{rows: rows(3)}
-	_, err := New(Options{Outbox: ob, Targets: []Target{
+	_, err := New(Options{Outbox: ob, Signer: journaltest.Signer(), Targets: []Target{
 		{Connection: "default", Store: down, Prefix: "quader"}, {Connection: "secondary", Store: up, Prefix: "quader"},
 	}, Batch: 2}).Ship(t.Context())
 	if err == nil {
@@ -92,7 +93,7 @@ func TestR_BAK_025_ADisplacedReplicaShipsNoJournalEntry(t *testing.T) {
 	g := blob.NewGuard(m, config.StorageS3Breaker{FailureThreshold: 1, OpenDuration: time.Minute}, blob.WithGuardFence(fence))
 	ob := &fakeOutbox{rows: rows(1)}
 
-	s := New(Options{Outbox: ob, Targets: []Target{{Connection: "default", Store: NewConnectionStore(g, "sha256"), Prefix: "quader"}}})
+	s := New(Options{Outbox: ob, Signer: journaltest.Signer(), Targets: []Target{{Connection: "default", Store: NewConnectionStore(g, "sha256"), Prefix: "quader"}}})
 	n, err := s.Ship(t.Context())
 	if n != 0 || err != nil || !s.Stopped() {
 		t.Fatalf("Ship on a displaced replica = %d, %v, stopped %v; want nothing shipped, no error, the shipper stopped", n, err, s.Stopped())
@@ -136,7 +137,7 @@ func TestR_BAK_025_ADisplacedShipperLogsOnceAndStopsRetrying(t *testing.T) {
 	ob := &fakeOutbox{rows: rows(3)}
 	var logs bytes.Buffer
 	s := New(Options{
-		Outbox: ob, Targets: []Target{{Connection: "default", Store: &displacingStore{ConnectionStore: NewConnectionStore(g, "sha256"), fence: fence, after: 1}, Prefix: "quader"}},
+		Outbox: ob, Signer: journaltest.Signer(), Targets: []Target{{Connection: "default", Store: &displacingStore{ConnectionStore: NewConnectionStore(g, "sha256"), fence: fence, after: 1}, Prefix: "quader"}},
 		Log: slog.New(slog.NewTextHandler(&logs, nil)),
 	})
 

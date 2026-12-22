@@ -58,13 +58,6 @@ The job `ollama-sweep` runs hourly on a `worker` replica ([sweep.go](../../inter
 - [H-4735](oci-content.md#h-4735--a-manifest-without-its-row-waits-for-a-person): a model whose row is lost and cannot be read
   again keeps its name from the sweep until somebody pushes it again.
 
-### H-3203 · A forged journal entry withholds a model until an administrator acts
-
-The journal bucket is outside Quader's own trust: whoever can write an object into it can name files of a local Ollama repository that the
-restored database holds, and the replay moves them to the trash can. This costs availability of that model (404 on every route) until an
-administrator restores it, within the trash can's retention; nothing is deleted and no other bytes are served. **Dormant until a restore
-runs with a journal that somebody else wrote to.** The replay's output lists every entry.
-
 ### H-4731 · A layer reused after the grace can be swept before its manifest arrives
 
 As [H-643](oci-content.md#h-643--a-blob-reused-after-the-grace-can-be-swept-before-its-manifest-arrives) of OCI images, by the same rule: the
@@ -72,12 +65,3 @@ grace counts from the creation of the file. `ollama push` asks with `HEAD` for a
 hears yes and skips the upload; a sweep in the moment before the manifest takes the layer. The push answers `MANIFEST_BLOB_UNKNOWN`, stores
 nothing, and the next one uploads the layer. **Live today**, for seconds around minute 45 of an hour. What makes it real: a model pushed
 again more than a day after a push that broke off, or after its last deletion was purged.
-
-### H-4723 · A forged journal entry can point a tag at another stored model of its name
-
-Component: the replay of a push by tag (Q-OLL-77). Subject: a tag of a local repository, the example being `latest`. An entry that names the
-tag and the digest of another model the restored database holds under the same name, live, in the trash can or as a list's child, moves the
-tag there, also to a model that was deleted because it was malicious. It serves no bytes the repository never held. Ollama checks no
-signature and pulls by tag, so the client does not notice. **Dormant until a restore runs with a journal that somebody else wrote to**, as
-[H-4714](oci-content.md#h-4714--a-forged-journal-entry-can-point-a-tag-at-another-stored-image-of-its-name) of OCI images. The replay's
-output lists each linked tag; the way back is a push of the tag. It closes when the journal's objects are authenticated.

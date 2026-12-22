@@ -65,8 +65,10 @@ func New(o Options) *Replayer {
 // Replay lists the entries with at > RestoredTo - Margin, sorts them by at and id and applies each to the state its
 // predecessors left, every entry in a transaction of its own (R-HA-054 "Replay run"). It fails closed:
 //
-//   - an entry whose event has no handler, an object that cannot be read and a handler that panics are reported
-//     [journal.Skipped] and change nothing;
+//   - an entry whose event has no handler, an object that cannot be read or does not authenticate, and a handler that panics are
+//     reported [journal.Skipped] and change nothing;
+//   - an entry the key ring cannot authenticate, because it lacks the key or holds another under its ID, ends the replay before the
+//     first entry with a [*journal.KeysError], unless opts.WithoutKeys names the key (Q-HA-589);
 //   - an entry whose value the database refuses (SQLSTATE class 22 or 54, or not_null or check_violation) is rolled back and reported [journal.Skipped]
 //     with its subject, and the replay goes on;
 //   - a handler that returns an error (the database failed) ends the replay with that error; the entries applied so far
@@ -83,7 +85,7 @@ func (r *Replayer) Replay(ctx context.Context, opts journal.ReplayOptions) (*jou
 		line(opts, fmt.Sprintf("the newest audit event of the database (%s) is older than the restore point (%s): replaying from it",
 			newest.UTC().Format(time.RFC3339), opts.RestoredTo.UTC().Format(time.RFC3339)))
 	}
-	entries, unreadable, err := r.o.Reader.Entries(ctx, from.Add(-opts.Margin))
+	entries, unreadable, err := r.entries(ctx, from, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +93,7 @@ func (r *Replayer) Replay(ctx context.Context, opts journal.ReplayOptions) (*jou
 	for _, u := range unreadable {
 		sum.Unreadable = append(sum.Unreadable, u)
 		sum.Counts[journal.Skipped]++
-		line(opts, fmt.Sprintf("unreadable %q skipped: %s", u.Key, u.Reason))
+		line(opts, u.Line())
 	}
 	env := journal.Env{
 		Now: r.o.Now(), RestoredTo: opts.RestoredTo, Notifier: r.o.Notifier, StorageConnections: r.o.StorageConnections, Content: r.o.Content,
@@ -118,10 +120,30 @@ func (r *Replayer) Replay(ctx context.Context, opts journal.ReplayOptions) (*jou
 	if err := r.finish(ctx, sum); err != nil {
 		return sum, err
 	}
+	if w := journal.ClosingWarning(sum.Unreadable); w != "" {
+		r.o.Log.Error("journal: the replay left objects out", "refused", journal.Refusals(sum.Unreadable), "objects", len(sum.Unreadable))
+		line(opts, w)
+	}
 	if sum.NoAdminBinding {
 		line(opts, "no enabled administrator is left (a service account that holds the role counts as one, though nobody can sign in as it): sign in with the local administrator (R-AUTH-014), then bind the admin role again or re-attach or fill the group that holds it")
 	}
 	return sum, nil
+}
+
+// Check reads the journal as a replay of a database restored to opts.RestoredTo would and applies nothing: it returns the objects the
+// replay would leave out, or the error that would stop it, a [*journal.KeysError] among them.
+func (r *Replayer) Check(ctx context.Context, opts journal.ReplayOptions) ([]journal.Unreadable, error) {
+	_, bad, err := r.entries(ctx, opts.RestoredTo, opts)
+	return bad, err
+}
+
+// entries reads the replay window that starts opts.Margin before from, and fails when the key ring cannot authenticate all of it.
+func (r *Replayer) entries(ctx context.Context, from time.Time, opts journal.ReplayOptions) ([]journal.Object, []journal.Unreadable, error) {
+	entries, bad, err := r.o.Reader.Entries(ctx, from.Add(-opts.Margin))
+	if err == nil {
+		err = journal.NeedKeys(bad, opts.WithoutKeys)
+	}
+	return entries, bad, err
 }
 
 // emit records the result of an entry and prints its lines.
@@ -183,9 +205,9 @@ func (r *Replayer) apply(ctx context.Context, env journal.Env, o journal.Object)
 	if errors.Is(err, errRollback) {
 		return res, nil
 	}
-	if code, bad := postgres.ForgedValueErrorCode(err); bad {
-		// The entry holds a value the database refuses (a NUL byte, a text too long, a constraint): a forged or damaged
-		// entry, not a database that failed. It rolled back with its transaction and must not stop the entries after it.
+	if code, bad := postgres.EntryValueErrorCode(err); bad {
+		// The entry holds a value the database refuses (a NUL byte, a text too long, a constraint): an entry that does not fit this
+		// database, not a database that failed. It rolled back with its transaction and must not stop the entries after it.
 		r.o.Log.Error("journal entry refused by the database", "event", o.Event, "id", o.ID, "domain", h.Domain, "sqlstate", code)
 		out := o.Malformed("the database refused a value of the entry (SQLSTATE " + code + ")")
 		out.Subject = entrySubject(o)
@@ -232,15 +254,22 @@ func (r *Replayer) finish(ctx context.Context, sum *journal.Summary) error {
 		if r.o.Recorder == nil {
 			return nil
 		}
-		c := sum.Counts
+		c, refused := sum.Counts, journal.Refusals(sum.Unreadable)
+		unreadable := len(sum.Unreadable)
+		for _, n := range refused {
+			unreadable -= n
+		}
+		details := map[string]any{
+			"applied": c[journal.Applied], "alreadyInEffect": c[journal.AlreadyInEffect], "subjectUnknown": c[journal.SubjectUnknown],
+			"skipped": c[journal.Skipped], "suspended": c[journal.Suspended], "unreadable": unreadable,
+		}
+		if refused != nil {
+			details["refused"] = refused
+		}
 		return r.o.Recorder.RecordTx(ctx, tx, audit.Event{
 			Type: audit.EventJournalReplayed, Outcome: audit.Success,
-			Actor: audit.Actor{Kind: "system", Name: "restore"},
-			Details: mustJSON(map[string]int{
-				"applied": c[journal.Applied], "alreadyInEffect": c[journal.AlreadyInEffect], "subjectUnknown": c[journal.SubjectUnknown],
-				"skipped": c[journal.Skipped], "suspended": c[journal.Suspended],
-				"unreadable": len(sum.Unreadable),
-			}),
+			Actor:   audit.Actor{Kind: "system", Name: "restore"},
+			Details: mustJSON(details),
 		})
 	})
 }

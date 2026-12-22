@@ -148,7 +148,10 @@ func (s *source) destinationOn(t *testing.T, dst *testenv.Stack, env ...string) 
 // testJournal is a revocation journal that lists and replays nothing.
 type testJournal struct{ reach error }
 
-func (j testJournal) Reachable(context.Context) error { return j.reach }
+func (j testJournal) Check(context.Context, journal.ReplayOptions) ([]journal.Unreadable, error) {
+	return nil, j.reach
+}
+
 func (testJournal) Replay(context.Context, journal.ReplayOptions) (*journal.Summary, error) {
 	return &journal.Summary{}, nil
 }

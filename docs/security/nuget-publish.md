@@ -71,17 +71,17 @@ A version number of a local repository is immutable for the life of the reposito
   hold, live or in the trash can. It refuses other bytes
   with `nuget_version_reserved`, and it admits the one package whose SHA-512 it holds, deleting itself in that push's transaction. A protocol delete of
   that number in a `delete` repository turns it into a `removed` tombstone, so the journaled bytes are refused as well. The replay takes the entries in
-  the order of their time, which the writer of an object chooses, and its end state does not depend on that order: a `package.published` or `package.deleted` entry that meets
+  the order of their time, and its end state does not depend on that order: a `package.published` or `package.deleted` entry that meets
   a `reserved` tombstone for other bytes turns it into a `removed` tombstone and prints a warning naming both SHA-512s, so a number stays reserved only
   for a digest that no other entry of the version contradicts, and an entry with an earlier time cannot take the number for its bytes
   ([Q-NUGET-112](../spec/formats/nuget.md#q-nuget-112--two-replayed-additions-of-one-version-that-name-different-bytes-leave-its-number-refusing-every-package);
-  `TestR_NUGET_033_TheEndStateOfANumberDoesNotDependOnTheOrderOfItsEntries`). What such an entry still costs is the number
-  ([H-585](#h-585--a-forged-nuget-journal-entry-takes-a-version-number-out-of-use-for-good)).
+  `TestR_NUGET_033_TheEndStateOfANumberDoesNotDependOnTheOrderOfItsEntries`). Only a signed entry is replayed; a wrong one, which takes a holder of the key
+  ring, costs the number for good ([H-4751](backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies)).
 - **A version the restored database holds** follows the item store's entries, by their order: a deletion moves it into the trash can and
   its number refuses every package, a restore brings back its own bytes. No order can give its number to other bytes, because the
   database holds the one package it has, and no entry of the two package events changes it
   ([Q-NUGET-259](../spec/formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file) lists every
-  forged entry and what it does; `TestR_NUGET_033_NoEntryAboutANumberChangesOneWhoseVersionTheDatabaseHolds`,
+  wrong entry and what it does; `TestR_NUGET_033_NoEntryAboutANumberChangesOneWhoseVersionTheDatabaseHolds`,
   `TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid`).
 
 ## Unlist, relist and delete
@@ -165,35 +165,3 @@ What makes it real: a principal with `deploy` on the repository but no right to 
 replica the spool up to the repository's upload limit, the read of the central directory and the `.nuspec`, and ends in a 403, without a stored blob and
 without a row. The cost is bounded by the upload size limit and the spool budget (503 with `Retry-After` of at most 30 s when it is exhausted); a repository where
 `deploy` is granted to many principals widens it.
-
-### H-585 · A forged NuGet journal entry takes a version number out of use for good
-
-Stage: the replay of `package.published` and `package.deleted` entries of local NuGet repositories after a restore
-([formatdata/nuget/journal_replay.go](../../internal/formatdata/nuget/journal_replay.go), `numberStep`;
-[R-NUGET-033](../spec/formats/nuget.md#r-nuget-033--nuget-data-in-backups-and-restores), Q-NUGET-10, Q-NUGET-112), and the push's
-tombstone check ([hooks.go](../../internal/formats/nuget/hooks.go), `tombstoneVerdict`).
-
-Subject: every local NuGet repository after a restore; the version numbers no version of the restored database has, live or in the trash can:
-those published after the restore point (which the restore lost) and those never published. Live whenever a restore replays the journal.
-
-A journal object is untrusted input: whoever holds the runtime S3 credential can write one (R-HA-054). A forged `package.deleted` turns a
-reservation into a `removed` tombstone or writes one, and a forged `package.published` that names other bytes than the genuine entry of the same
-version, in either order of their times, leaves the number refusing every package (Q-NUGET-112). Either way the genuine package can no longer
-come back under its number, not even as the byte-identical rebuild that a reservation admits, and a client that pinned the version (a lock file,
-an exact reference) gets 404 until it moves to a new version. A forged `package.published` for a number that no entry and no row names reserves
-it for the forger's bytes; a holder of `deploy` and the ownership of the ID could push those under that unused number without the entry as well,
-so it costs the number, not the content of a number clients resolved. Nothing removes a tombstone except the identical push against a `reserved` one, the restore
-from the trash can (P1) and the deletion of the repository (R-NUGET-006), so there is no recovery short of a new version number. The replay
-prints a line for every entry and a warning where an addition or a removal meets a `reserved` tombstone for other bytes; an addition that
-arrives after the number is already `removed` is silent, so the order decides whether a forged addition is reported, not what the number ends
-as. A forged entry about a stored version costs no number for good: an `artifact.deleted` moves it into the trash can, and an administrator
-restores it from there (Q-NUGET-259). Nothing replaces bytes.
-
-What makes it real: the runtime S3 credential of the installation (every replica holds it), a restore that replays the journal, and a pipeline
-that rebuilds a version the restore lost byte-identically and expects its number back. Where the genuine entry is missing from the journal the
-replay reads (not shipped when the old database stopped, or deleted or overwritten with the runtime credential where the replay reads no object
-versions), a forged entry is the only one for the number and reserves it for its bytes; the number would otherwise be free, which
-[H-50](../spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers)
-and [H-553](../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential) record. What would close it: journal entries
-authenticated with a key the runtime S3 credential does not give, or a reversible, reviewed way for an administrator to give a refused number
-back to the package they confirm.

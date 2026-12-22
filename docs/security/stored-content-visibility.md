@@ -76,7 +76,7 @@ where an operator set `keyed_names: false`; the default is `true`.
 
 Component: the key families other than the blobs ([storage.md](../spec/storage.md) R-STOR-088, Q-STOR-315). Subject: the revocation journal's
 entries. The journal lies plain on every connection: a provider reads which tokens were revoked and which principals they belonged to, by
-identifier, and when; a holder of a runtime credential can still overwrite an entry
+identifier, and when; its entries are signed, not encrypted, and a holder of a runtime credential can still overwrite or delete one
 ([H-553](../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)). The marker names the
 installation and the connection; the probes are random. Live on every encrypted connection; the journal holds identifiers, no content. The
 destruction of a retired connection's keys is journaled ([storage.md](../spec/storage.md) R-STOR-099, built with package 7): its entry tells

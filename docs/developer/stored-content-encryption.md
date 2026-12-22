@@ -504,7 +504,7 @@ the whole connection) and [Q-HA-425](../spec/ha-and-helm.md#q-ha-425--the-replay
 (the replay without the restoring configuration). The pool's part, R-BAK-032 with Q-BAK-74 to Q-BAK-76, is package 4's
 ([above](#package-4-as-built)); R-STOR-100's check reads the `retained[].poolKeyIds` its runs record, and refuses for a retained backup older
 than it, whose entry is `null` (it fails closed; an installation without a backup target and without a run passes). The gaps are H-1308
-and H-1370 to H-1375 of [stored-content-keys.md](../security/stored-content-keys.md#destroying-a-retired-connections-keys).
+and H-1370 to H-1374 of [stored-content-keys.md](../security/stored-content-keys.md#destroying-a-retired-connections-keys).
 
 | File | Responsibility |
 |---|---|

@@ -3,7 +3,6 @@
 package replay
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -24,13 +23,12 @@ type Source struct {
 
 // Reader is the [journal.Reader] over the journal of one or more connections (storage.md R-STOR-059).
 //
-// Whoever holds the runtime credential of a connection can write objects below its journal prefix, so every object is
-// untrusted: one that does not decode, whose ID differs from its key, or whose key names another day than its time is reported
-// unreadable and never replayed. An ID that appears under a second key, and a key whose contents diverge (between versions or
-// between connections), are not dropped either: every content is replayed and flagged, because a handler only removes or narrows
-// and checks the entry against the database, whereas dropping a copy would let the writer of the planted one hide the genuine one
-// (audit finding H2). The same bytes under one key on two connections are one copy.
+// Whoever holds the runtime credential of a connection can write objects below its journal prefix, so nothing there is an entry
+// until its signature holds ([journal.Authenticator], ha-and-helm.md Q-HA-588). Every other object is returned with the reason and
+// never replayed. A forged object hides nothing: every version of a key and every connection is read on its own, so the signed entry
+// under the same key is found where the bucket still has it (audit finding H2).
 type Reader struct {
+	auth    *journal.Authenticator
 	sources []Source
 	now     func() time.Time
 }
@@ -38,37 +36,24 @@ type Reader struct {
 var _ journal.Reader = (*Reader)(nil)
 
 // NewReader builds a reader of the journal below blobPrefix of one store.
-func NewReader(store journal.Store, blobPrefix string) *Reader {
-	return ReaderOf(Source{Connection: "default", Store: store, Prefix: blobPrefix})
+func NewReader(auth *journal.Authenticator, store journal.Store, blobPrefix string) *Reader {
+	return ReaderOf(auth, Source{Connection: "default", Store: store, Prefix: blobPrefix})
 }
 
-// ReaderOf builds a reader of the journal of every source, merged by key (storage.md R-STOR-059).
-func ReaderOf(sources ...Source) *Reader {
-	return &Reader{sources: sources, now: time.Now}
+// ReaderOf builds a reader of the journal of every source, merged by entry (storage.md R-STOR-059).
+func ReaderOf(auth *journal.Authenticator, sources ...Source) *Reader {
+	return &Reader{auth: auth, sources: sources, now: time.Now}
 }
 
-// content is one distinct content found under a key, with the connections that hold it.
-type content struct {
-	body  []byte
-	obj   journal.Object
-	conns []string
-}
-
-// keyed is what the sources hold under one journal key relative to their prefixes.
-type keyed struct {
-	contents []*content
-}
-
-// Entries lists the days from since to now on every source that can be listed, reads every object of them and returns the
-// readable contents with at > since, sorted by at and id. An object that cannot be read or decoded, and a source that cannot be
-// listed, are returned in the second result and stop nothing as long as one source was listed. A journal of which no source can
-// be listed is a journal that is not known at all, and the caller refuses the restore (R-BAK-020 check 8) or reports the failure.
+// Entries lists the days from since to now on every source that can be listed, reads every object of them and returns the entries
+// that authenticate with at > since, sorted by at and id. An object that cannot be read or does not authenticate, and a source that
+// cannot be listed, are returned in the second result and stop nothing as long as one source was listed. A journal of which no source
+// can be listed is a journal that is not known at all, and the caller refuses the restore (R-BAK-020 check 8) or reports the failure.
 func (r *Reader) Entries(ctx context.Context, since time.Time) ([]journal.Object, []journal.Unreadable, error) {
 	var (
-		unreadable []journal.Unreadable
-		byKey      = map[string]*keyed{}
-		listed     int
-		lastErr    error
+		f       = findings{byID: map[string][]*journal.Object{}, keys: map[string]bool{}, signers: map[string]bool{}}
+		listed  int
+		lastErr error
 	)
 	for _, src := range r.sources {
 		keys, err := r.list(ctx, src, since)
@@ -77,31 +62,20 @@ func (r *Reader) Entries(ctx context.Context, since time.Time) ([]journal.Object
 				return nil, nil, ctx.Err()
 			}
 			lastErr = err
-			unreadable = append(unreadable, journal.Unreadable{Key: src.Connection + ": " + journal.ListPrefix(src.Prefix), Reason: "the connection cannot be listed: " + err.Error()})
+			f.bad = append(f.bad, refused{Unreadable: journal.Unreadable{Key: src.Connection + ": " + journal.ListPrefix(src.Prefix), Reason: "the connection cannot be listed: " + err.Error()}})
 			continue
 		}
 		listed++
 		for _, key := range keys {
-			rel, objs, bad, err := r.read(ctx, src, key)
-			if err != nil {
+			if err := r.read(ctx, src, key, since, &f); err != nil {
 				return nil, nil, err
 			}
-			unreadable = append(unreadable, bad...)
-			if rel == "" {
-				continue
-			}
-			k := byKey[rel]
-			if k == nil {
-				k = &keyed{}
-				byKey[rel] = k
-			}
-			k.add(src.Connection, objs)
 		}
 	}
 	if listed == 0 && len(r.sources) > 0 {
 		return nil, nil, lastErr
 	}
-	return merge(byKey, since), unreadable, nil
+	return f.entries(since), f.unreadable(), nil
 }
 
 // list returns the keys of the days from since to a day after now on one source.
@@ -118,131 +92,108 @@ func (r *Reader) list(ctx context.Context, src Source, since time.Time) ([]strin
 	return keys, nil
 }
 
-// read reads one key of a source: its key relative to the source's prefix (empty when nothing of it is readable), the readable
-// contents, and what is not readable. Only a cancelled context is an error.
-func (r *Reader) read(ctx context.Context, src Source, key string) (string, []content, []journal.Unreadable, error) {
+// read reads every content of one key of a source into f. Only a cancelled context is an error.
+func (r *Reader) read(ctx context.Context, src Source, key string, since time.Time, f *findings) error {
 	where := key
 	if len(r.sources) > 1 {
 		where = src.Connection + ": " + key
 	}
+	rel := strings.TrimPrefix(key, strings.TrimSuffix(journal.ListPrefix(src.Prefix), journal.Dir+"/"))
 	id, ok := journal.ParseKey(src.Prefix, key)
 	if !ok {
-		return "", nil, []journal.Unreadable{{Key: where, Reason: "the key is not a journal key"}}, nil
+		f.bad = append(f.bad, refused{Unreadable: journal.Unreadable{Key: where, Reason: "the key is not a journal key"}})
+		return nil
 	}
-	bodies, err := bodiesOf(ctx, src.Store, key)
-	if err != nil {
+	return contentsOf(ctx, src.Store, key, func(body []byte, err error) error {
 		if ctx.Err() != nil {
-			return "", nil, nil, ctx.Err()
+			return ctx.Err()
 		}
-		return "", nil, []journal.Unreadable{{Key: where, Reason: "read: " + err.Error()}}, nil
-	}
-	var (
-		out []content
-		bad []journal.Unreadable
-		rel string
-	)
-	for _, body := range bodies {
-		o, err := journal.Decode(body)
+		var o journal.Object
 		if err != nil {
-			reason := err.Error()
-			if errors.Is(err, journal.ErrUnknownVersion) {
-				reason = "unknown version: " + reason
+			err = fmt.Errorf("read: %w", err)
+		} else if o, err = r.auth.Open(body); err == nil && journal.Key("", o) != rel {
+			err = &journal.RefusedError{Refusal: journal.RefusedMisplaced, KeyID: o.KeyID}
+		}
+		if err == nil {
+			f.add(o)
+			return nil
+		}
+		u := journal.Unreadable{Key: where, Reason: err.Error()}
+		var re *journal.RefusedError
+		if errors.As(err, &re) {
+			if journal.Older(rel, id, since) {
+				return nil
 			}
-			bad = append(bad, journal.Unreadable{Key: where, Reason: reason})
-			continue
+			u.Refusal, u.KeyID = re.Refusal, re.KeyID
 		}
-		if o.ID != id || journal.Key(src.Prefix, o) != key {
-			bad = append(bad, journal.Unreadable{Key: where, Reason: "the object does not belong under this key"})
-			continue
-		}
-		rel = journal.Key("", o)
-		out = append(out, content{body: body, obj: o})
-	}
-	return rel, out, bad, nil
+		f.bad = append(f.bad, refused{Unreadable: u, rel: rel})
+		return nil
+	})
 }
 
-// add records the contents one connection holds under the key; the same bytes on another connection are the same copy.
-func (k *keyed) add(conn string, objs []content) {
-	for _, o := range objs {
-		i := slices.IndexFunc(k.contents, func(c *content) bool { return bytes.Equal(c.body, o.body) })
-		if i < 0 {
-			c := o
-			c.conns = []string{conn}
-			k.contents = append(k.contents, &c)
-			continue
-		}
-		if !slices.Contains(k.contents[i].conns, conn) {
-			k.contents[i].conns = append(k.contents[i].conns, conn)
-		}
+// findings is what the sources hold.
+type findings struct {
+	byID map[string][]*journal.Object // the entries that authenticate, by ID: more than one only when they differ
+	keys map[string]bool              // the keys, relative to a prefix, under which an entry was found
+	// signers are the keys of the key ring that authenticated an object.
+	signers map[string]bool
+	bad     []refused
+}
+
+// refused is an object that is not replayed, with its key relative to the prefix.
+type refused struct {
+	journal.Unreadable
+	rel string
+}
+
+// add records an entry. The same entry on another connection, in another version of the object, or signed again after the active key
+// changed is one entry.
+func (f *findings) add(o journal.Object) {
+	f.keys[journal.Key("", o)], f.signers[o.KeyID] = true, true
+	if !slices.ContainsFunc(f.byID[o.ID], func(p *journal.Object) bool { return p.Same(o) }) {
+		f.byID[o.ID] = append(f.byID[o.ID], &o)
 	}
 }
 
-// merge flattens the contents of every key, flags a key whose contents diverge and an ID under more than one key, and keeps the
-// objects newer than since, sorted by at and id.
-func merge(byKey map[string]*keyed, since time.Time) []journal.Object {
-	rels := make([]string, 0, len(byKey))
-	for rel := range byKey {
-		rels = append(rels, rel)
-	}
-	sort.Strings(rels)
+// entries returns the entries newer than since, sorted by at and id. Quader signs one entry per ID, so signed entries of one ID that
+// differ were written by somebody who holds the key ring: every one is replayed, because a handler only removes or narrows, and
+// carries a warning.
+func (f *findings) entries(since time.Time) []journal.Object {
 	var out []journal.Object
-	keysOf := map[string][]string{} // entry ID -> the keys it was read under
-	for _, rel := range rels {
-		k := byKey[rel]
-		// quader writes a key only with the same bytes (R-HA-054), so a second content is somebody else's write.
-		for _, c := range k.contents {
-			o := c.obj
-			if len(k.contents) > 1 {
-				o.Warning = "the contents of " + rel + " diverge (" + strings.Join(connsOf(k.contents), "; ") + "); every content is replayed"
+	for _, same := range f.byID {
+		for _, o := range same {
+			if len(same) > 1 {
+				o.Warning = fmt.Sprintf("%d signed entries with this ID differ, which only a holder of the key ring can write; every one is replayed", len(same))
 			}
-			out = append(out, o)
-		}
-		if len(k.contents) > 0 {
-			id := k.contents[0].obj.ID
-			keysOf[id] = append(keysOf[id], rel)
+			if o.At.After(since) {
+				out = append(out, *o)
+			}
 		}
 	}
-	kept := out[:0]
-	for _, o := range out {
-		if ks := keysOf[o.ID]; len(ks) > 1 {
-			o.Warning = strings.TrimSpace(o.Warning + " the entry " + o.ID + " is also under " +
-				strings.Join(without(ks, journal.Key("", o)), ", ") + "; every copy is replayed")
-		}
-		if o.At.After(since) {
-			kept = append(kept, o)
-		}
-	}
-	sort.Slice(kept, func(i, j int) bool { return kept[i].Less(kept[j]) })
-	return kept
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Less(out[j]) })
+	return out
 }
 
-// connsOf names, for each content, the connections that hold it.
-func connsOf(contents []*content) []string {
-	out := make([]string, 0, len(contents))
-	for _, c := range contents {
-		out = append(out, strings.Join(c.conns, ", "))
+// unreadable returns the objects that are not replayed. An object whose signature does not match a key that authenticated no object
+// at all is a question of the key ring, not a forgery for certain ([journal.RefusedWrongKey]).
+func (f *findings) unreadable() []journal.Unreadable {
+	var out []journal.Unreadable
+	for _, b := range f.bad {
+		u := b.Unreadable
+		if u.Refusal == journal.RefusedMismatch && !f.signers[u.KeyID] {
+			e := journal.RefusedError{Refusal: journal.RefusedWrongKey, KeyID: u.KeyID}
+			u.Refusal, u.Reason = e.Refusal, e.Error()
+		}
+		u.EntryFound = f.keys[b.rel]
+		out = append(out, u)
 	}
 	return out
 }
 
-// bodiesOf returns the contents to read for a key: every version when the store was listed with versions, else the one.
-func bodiesOf(ctx context.Context, store journal.Store, key string) ([][]byte, error) {
+// contentsOf hands fn the contents to read for a key: every version when the store was listed with versions, else the one.
+func contentsOf(ctx context.Context, store journal.Store, key string, fn func(body []byte, err error) error) error {
 	if av, ok := store.(journal.AllVersions); ok {
-		return av.GetAll(ctx, key)
+		return av.GetAll(ctx, key, fn)
 	}
-	b, err := store.Get(ctx, key)
-	if err != nil {
-		return nil, err
-	}
-	return [][]byte{b}, nil
-}
-
-func without(keys []string, drop string) []string {
-	var out []string
-	for _, k := range keys {
-		if k != drop {
-			out = append(out, k)
-		}
-	}
-	return out
+	return fn(store.Get(ctx, key))
 }

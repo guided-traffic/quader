@@ -1176,7 +1176,8 @@ Priority: **MVP** · Covers: OPS-033
   reader rows above ([ha-and-helm.md](ha-and-helm.md) R-HA-060, Q-HA-18): the backup account may
   not write blobs, and the replicas' account has no access to the target. The verify CronJob's
   ServiceAccount `<fullname>-backup-verify` maps to a target reader of its own (Q-BAK-85). No such
-  pod holds Valkey credentials, and the backup and verify pods hold no key ring (R-BAK-012).
+  pod holds Valkey credentials, and the backup and verify pods hold no key ring (R-BAK-012). The restore pod holds it (R-BAK-020), and so does
+  the post-restore Job of R-HA-025 when it replays the journal ([Q-HA-591](ha-and-helm.md#q-ha-591--the-post-restore-job-mounts-the-key-ring-when-it-replays-the-journal)).
 - **Database role.** The backup pod's database credential is `secrets.databaseBackup`
   ([ha-and-helm.md](ha-and-helm.md) R-HA-030, R-HA-060). In two-role mode, the database
   administrator creates the login role behind it once (Quader never creates roles, R-HA-014;
@@ -1412,15 +1413,20 @@ but check 7's probe object, MUST check, and exit `6` naming the first failed che
    `<prefix>/_journal/revocations/` of at least one of `manifest.source.connections` can be
    listed, with the blob-store credentials or those of `--journal-credentials-file` (journal
    reader, R-BAK-015). Otherwise the restore refuses unless `--skip-revocation-journal` is given
-   (R-BAK-024).
+   (R-BAK-024). The check also reads the entries a replay would apply and refuses with `key_ring_mismatch` when the key ring cannot
+   authenticate one of them: the message names the key ID, how many entries name it, and the way on without them,
+   `--without-journal-key <key id>` ([Q-HA-589](ha-and-helm.md#q-ha-589--the-replay-applies-signed-entries-alone-reports-every-other-object-and-stops-only-for-a-key)).
 
-`--check` runs these checks (it takes the lock too) and exits `0` or `6`, without changes.
+`--check` runs these checks (it takes the lock too) and exits `0` or `6`, without changes. It lists the journal's objects that carry no
+signature of this installation (`journalLeftOut` with `--json`).
 
 Acceptance criteria:
 
 - Restoring into a database with one row in `repositories` exits `6` and names check 4.
 - Restoring with a key ring that lacks the backup's key ID exits `6` with the message above, and
   the database is still empty.
+- Restoring with a key ring that lacks the key that signed an entry of the journal exits `6` and names the key at check 8, and the
+  database is still empty.
 - A blob bucket with one foreign object under the prefix makes the restore exit `6` (check 5).
 - A database anchored by a restore of another backup ID makes the restore exit `6` and name both
   IDs.
@@ -1713,12 +1719,15 @@ be weaker than a PITR restore.
   entries that are newer than `manifest.snapshotAt − backup.revocation_journal.replay_margin`,
   with R-HA-054's replay rules and output, and writes `system.restore.journal_replayed` with the
   counts.
+- **Only signed entries.** An entry is applied only when its signature holds under a key of the restore's key ring and it names the
+  installation of the manifest ([Q-HA-588](ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). Every other object below the prefix is listed with its reason, and the summary at the end of
+  the restore repeats the warning ([Q-HA-589](ha-and-helm.md#q-ha-589--the-replay-applies-signed-entries-alone-reports-every-other-object-and-stops-only-for-a-key)).
 - **Where the journal is.** Under `<prefix>/_journal/revocations/` of each of `manifest.source.connections`
   (R-BAK-003, R-BAK-030), not in the backup: it lives outside the database on purpose,
   and entries newer than the snapshot exist only there. The restore reads it with the journal
   reader of R-BAK-015: the blob-store credentials when they reach the source bucket, otherwise
   `--journal-credentials-file`. With bucket versioning and a credential that may list versions,
-  delete markers do not hide entries (R-HA-054).
+  neither delete markers nor overwritten objects hide entries (R-HA-054).
 - **Version entries.** Besides access removals, the journal carries the version entries that
   format pages flag, and the replay applies them by each format's rules: NuGet's publishes and
   deletions on local repositories reserve lost version numbers for their journaled bytes or refuse
@@ -2225,6 +2234,10 @@ Priority: **MVP** · Covers: OPS-033
 - **Every key a retained backup needs.** The manifest lists `secrets.keyIds`; `quader backup list
   --json | jq -r '.[].keyIds[]' | sort -u` prints every key ID that retained backups need.
   After a rotation (R-HA-027) a retired key stays in escrow until no retained backup lists it.
+- **Every key the journal needs.** A restore to a point in time also replays the journal's entries newer than it, and needs the keys that signed
+  them. `quader admin secrets status` names per key the time of the newest entry it signed: the key is needed as long as a restore may
+  go to an earlier point ([Q-HA-590](ha-and-helm.md#q-ha-590--a-retired-key-stays-until-no-restore-reaches-behind-the-newest-entry-it-signed)). A backup made while the key was in use lists it anyway; the rule matters for the platform's
+  own point-in-time recovery (R-HA-025). A key that is missing stops the restore, which names it.
 - The same rule covers the age identity of R-BAK-027 and the database and S3 credentials the
   restore needs; the restore itself needs no secret that the release does not already have.
 - `quader backup create` warns once per run when a retained backup lists a key ID that its own
@@ -4038,7 +4051,22 @@ Component: the target marker and `--adopt-target` (R-BAK-002). Subject: the line
 
 ### H-553 · A journal object can be overwritten with the runtime credential
 
-Component: the revocation journal in the blob bucket (R-HA-054, R-BAK-024). Subject: the access removals and version reservations recorded after the last backup. The runtime S3 credential may put objects under `_journal/`, so a holder can overwrite an entry with other content or with bytes that do not decode. The replay reports an object it cannot decode and skips it; it applies a forged removal only as a removal, so no access is granted, but the genuine entry is lost: the revocation it recorded is undone by the restore. Live in the MVP in every installation whose journal bucket has no versioning; with versioning and a credential that lists versions, the original version remains and an administrator can recover it by hand. The replay no longer lets a copy or an overwrite choose which entry is believed: it replays every copy of an ID and, with version listing, every version of a key, and flags both (Q-HA-158). What remains is a deletion or an overwrite on a bucket that is not versioned, or a restore that has no credential that lists versions (the chart's restore and post-restore Jobs get one with `restore.journalCredentials` and `postRestore.journalCredentials` set to `default` or `static`; the default `runtime` lists no versions). Mitigation: bucket versioning with noncurrent expiry longer than `backup.recovery_window` on the journal prefix, and a bucket policy that denies `s3:PutObject` over an existing key where the store supports it.
+Component: the revocation journal in the blob bucket (R-HA-054, R-BAK-024). Subject: the access removals and version reservations recorded
+after the restore point. The runtime S3 credential may write and delete objects below `_journal/`. Since every entry is signed
+([Q-HA-588](ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)), its holder can no longer make one that is replayed. They can still destroy one:
+
+| The holder of the runtime S3 credential | With versioning and a credential that lists versions | Otherwise (the default) |
+|---|---|---|
+| Overwrites an entry | The entry is replayed from the older version; the overwrite is reported as a forgery | The entry is lost and its revocation is not repeated; the overwrite is reported for certain, with the object's key, which holds the day and the audit event's ID |
+| Deletes an entry | The entry is replayed from the version below the delete marker | The entry is lost and **nothing reports it** |
+| Took over a running pod | They also hold the key ring and can sign an entry; it removes or narrows access, never grants it | The same |
+
+The chart's restore and post-restore Jobs list versions with `restore.journalCredentials` and `postRestore.journalCredentials` set to
+`default` or `static`; the default `runtime` does not. A post-restore run that has ended does not replay again for the same point in
+time, so set the credential before the first run. Live in every installation whose journal bucket has no versioning. Mitigation: bucket versioning with
+noncurrent expiry longer than `backup.recovery_window` on the journal prefix, a bucket policy that denies the runtime credential
+`s3:DeleteObject` and `s3:PutObject` over an existing key where the store supports it, and a comparison with the `log: audit` stream after the restore
+([H-37](ha-and-helm.md#h-37--a-database-restore-revives-revoked-credentials-and-removed-grants)).
 
 ### H-554 · A compromised backup pod can hold garbage collection
 
@@ -4058,7 +4086,11 @@ Component: the end-to-end suite and the dev profile (R-BAK-015, R-BAK-029). Subj
 
 ### H-567 · Hand-written journal objects are tried at replay level, not through the restore Job on a cluster
 
-Component: the end-to-end suite (E5.12, R-BAK-024, R-HA-054, R-AUTHZ-031). Subject: the claim that objects written into the journal by hand grant no principal any access. `TestR_HA_054_ForgedEntriesCannotEscalate` and the handler tests run forged entries through the replayer against PostgreSQL; the cluster drill replays only entries the shipper wrote. A Job that reads a bucket in which somebody planted an entry is not run on kind. Mitigation: the replayer applies a handler only to IDs it finds and never grants (ADR-158); the cluster run of the case waits for the planting of an entry from outside the pods.
+Component: the end-to-end suite (E5.12, R-BAK-024, R-HA-054, R-AUTHZ-031). Subject: the claim that an object written into the journal by
+hand is not replayed and that no entry grants access. `TestR_HA_054_AForgedEntryIsNotAppliedAndTheEntryItReplacedIs` overwrites and plants objects in
+a versioned bucket and runs the command against PostgreSQL; `TestR_HA_054_ForgedEntriesCannotEscalate` and the handler tests replay signed
+entries whose content is wrong. The cluster drill replays only entries the shipper wrote. Mitigation: what the cluster would add is the
+Job's mount of the key ring, which the chart tests hold and every drill uses.
 
 ### H-568 · The restore across releases and across PostgreSQL major versions is not run by the drill
 

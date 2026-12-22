@@ -7,6 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/backup/format"
 	storagekeys "github.com/guided-traffic/quader/internal/blob/keys"
+	"github.com/guided-traffic/quader/internal/journal"
 )
 
 // The operation interfaces of the backup commands. cmd/quader builds one implementation of each and calls it; the work
@@ -161,6 +162,9 @@ type RestoreOptions struct {
 	Check                  bool
 	SkipRevocationJournal  bool
 	JournalCredentialsFile string
+	// WithoutJournalKeys are the key IDs of --without-journal-key: journal entries the key ring cannot authenticate because of one of
+	// them are left out instead of refusing the restore (ha-and-helm.md Q-HA-589).
+	WithoutJournalKeys []string
 	// Identities are the age identities of --identity-file, which open a backup encrypted client-side (R-BAK-027); nil restores
 	// only a backup that is not.
 	Identities *format.Identities
@@ -228,6 +232,9 @@ type RestoreReport struct {
 	Journal string `json:"journal"`
 	// Replay holds the outcome counts of the journal replay, and the objects it suspended.
 	Replay json.RawMessage `json:"replay,omitempty"`
+	// JournalLeftOut are the objects below the journal's prefix that check 8 found and the replay leaves out: unreadable, or without a
+	// signature of this installation (R-BAK-020, Q-HA-589). Only --check fills it; a restore reports them with its replay.
+	JournalLeftOut []journal.Unreadable `json:"journalLeftOut,omitempty"`
 	// Phases holds the duration of each restore phase in seconds, for the drill (R-BAK-029 scenario 9).
 	Phases map[string]float64 `json:"phasesSeconds,omitempty"`
 	// Checked is true for --check, which changed nothing.
@@ -258,6 +265,8 @@ type PostRestoreOptions struct {
 	CredentialsFile string
 	// SkipJournal skips the replay, for the disaster in which the source bucket is gone.
 	SkipJournal bool
+	// WithoutJournalKeys are the key IDs of --without-journal-key (ha-and-helm.md Q-HA-589).
+	WithoutJournalKeys []string
 }
 
 // PostRestoreReport is what post-restore prints.

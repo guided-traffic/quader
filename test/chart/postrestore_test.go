@@ -74,6 +74,10 @@ func TestR_HA_025_PostRestoreJob(t *testing.T) {
 		if got := strings.Join(containerArgs(postRestorePod(d)), " "); got != "admin post-restore --restored-to "+restoredTo+" --skip-revocation-journal" {
 			t.Errorf("args = %q", got)
 		}
+		_, d = render(t, required(), postRestoreSets("postRestore.extraArgs[0]=--without-journal-key=2026-10")...)
+		if got := strings.Join(containerArgs(postRestorePod(d)), " "); got != "admin post-restore --restored-to "+restoredTo+" --without-journal-key=2026-10" {
+			t.Errorf("args = %q", got)
+		}
 	})
 
 	t.Run("a ServiceAccount of its own, a policy that admits nothing, no disruption budget", func(t *testing.T) {
@@ -105,7 +109,7 @@ func TestR_HA_025_PostRestoreJob(t *testing.T) {
 		}
 	})
 
-	t.Run("the Secrets of its scope: the owner login, the blob store; no Valkey, no key ring, nothing of the target", func(t *testing.T) {
+	t.Run("the Secrets of its scope: the owner login, the blob store, the key ring for the journal; no Valkey, nothing of the target", func(t *testing.T) {
 		t.Parallel()
 		_, d := render(t, required(), postRestoreSets(append(staticTarget(), "secrets.storageConnections[0].journalReader.existingSecret=quader-journal", "postRestore.journalCredentials.source=static")...)...)
 		v := secretVolumes(postRestorePod(d))
@@ -117,15 +121,20 @@ func TestR_HA_025_PostRestoreJob(t *testing.T) {
 			}
 			return false
 		}
-		for _, want := range []string{"quader-db-owner", "quader-s3", "quader-journal"} {
+		for _, want := range []string{"quader-db-owner", "quader-s3", "quader-journal", "quader-encryption-keys"} {
 			if !has(want) {
 				t.Errorf("secrets = %v, want %s", v, want)
 			}
 		}
-		for _, no := range []string{"quader-db-app", "quader-db-backup", "quader-valkey", "quader-encryption-keys", "quader-tls-api", "quader-tls-packages", "quader-tls-worker", "quader-backup-keys", "quader-backup-ca"} {
+		for _, no := range []string{"quader-db-app", "quader-db-backup", "quader-valkey", "quader-tls-api", "quader-tls-packages", "quader-tls-worker", "quader-backup-keys", "quader-backup-ca"} {
 			if has(no) {
 				t.Errorf("the post-restore Job mounts %s", no)
 			}
+		}
+		// Without the journal there is nothing to authenticate, and the Job holds no key.
+		_, d2 := render(t, required(), postRestoreSets("postRestore.skipRevocationJournal=true")...)
+		if has2(secretVolumes(postRestorePod(d2)), "quader-encryption-keys") {
+			t.Error("the Job that skips the journal mounts the key ring")
 		}
 		// The journal credential reaches this Job and no other pod.
 		for name, p := range podSpecs(d) {

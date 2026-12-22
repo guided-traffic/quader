@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/journal/journaltest"
 )
 
 func (e *jenv) tokenID(raw string) string {
@@ -160,10 +161,7 @@ func TestR_HA_054_ShippingTwiceWritesTheSameObject(t *testing.T) {
 		t.Fatalf("Claim = %v, %v", rows, err)
 	}
 	obj := journal.NewObject(rows[0])
-	first, err := obj.Encode()
-	if err != nil {
-		t.Fatal(err)
-	}
+	first := journaltest.Sign(t, e.auth, obj)
 	key := journal.Key(e.prefix, obj)
 	if err := e.store.Put(ctx, key, first); err != nil { // the object was written, the deletion did not commit
 		t.Fatal(err)
@@ -183,7 +181,7 @@ func TestR_HA_054_ShippingTwiceWritesTheSameObject(t *testing.T) {
 }
 
 // TestR_HA_054_VersionListingOnTheBlobStore: the store lists with versions on request and reads what it listed (the path a
-// restore with --credentials-file takes); the bucket of the stack is not versioned, so every object is its only version.
+// restore with --credentials-file takes); an object written once is its only version.
 func TestR_HA_054_VersionListingOnTheBlobStore(t *testing.T) {
 	e := newJEnv(t)
 	ctx := context.Background()
@@ -197,7 +195,7 @@ func TestR_HA_054_VersionListingOnTheBlobStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	o, err := journal.Decode(body)
+	o, err := e.auth.Open(body)
 	if err != nil || o.ID != id {
 		t.Fatalf("Get with versions returned %v, %v; want entry %s", o, err, id)
 	}

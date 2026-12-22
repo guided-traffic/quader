@@ -701,6 +701,23 @@ func (q *Queries) NewestJobViewOfTarget(ctx context.Context, arg NewestJobViewOf
 	return items, nil
 }
 
+const recordJournalSigned = `-- name: RecordJournalSigned :exec
+UPDATE secret_key_canary SET journal_signed_until = $1::text::timestamptz
+ WHERE key_id = $2::text
+   AND (journal_signed_until IS NULL OR journal_signed_until < $1::text::timestamptz)
+`
+
+type RecordJournalSignedParams struct {
+	SignedUntil string
+	KeyID       string
+}
+
+// The shipper records the time of the newest entry of the revocation journal a key signed (R-ARCH-021, Q-HA-590).
+func (q *Queries) RecordJournalSigned(ctx context.Context, arg RecordJournalSignedParams) error {
+	_, err := q.db.Exec(ctx, recordJournalSigned, arg.SignedUntil, arg.KeyID)
+	return err
+}
+
 const setLocalLockTimeout = `-- name: SetLocalLockTimeout :one
 
 SELECT set_config('lock_timeout', $1::text, true)::text AS lock_timeout

@@ -120,7 +120,7 @@ re-encryption (R-ARCH-021, R-HA-027):
 | 1 | add the new key file to the ring, `active_key_id` unchanged, roll out; the key is decrypt-only everywhere | `GET /api/v1/system/encryption`: the new ID in every replica's `keyIds`, `ringsCompatible: true` |
 | 2 | set `active_key_id` to the new key, roll out; old and new replicas run side by side and open each other's values | |
 | 3 | `POST /api/v1/system/tasks/secrets-reencrypt/run`: reseals every value not under the active key, idempotent | |
-| 4 | when the status shows no values under the old ID, remove its file and roll out | |
+| 4 | when the status shows no values under the old ID, and no restore may go to a point before the newest journal entry the key signed ([Q-HA-590](../spec/ha-and-helm.md#q-ha-590--a-retired-key-stays-until-no-restore-reaches-behind-the-newest-entry-it-signed)), remove its file and roll out | `quader admin secrets status`: `SEALED VALUES` 0, `JOURNAL ENTRIES UNTIL`; the API's `journalEntriesUntil` |
 
 The API's side of the steps is built ([encryption_api.go](../../internal/api/v1/encryption_api.go)): the answer of step 1
 holds every live replica's key IDs from the replica registry, the sealed counts per key and `ringsCompatible`, and the
@@ -145,6 +145,14 @@ secrets, so it never counts as a sealed value.
 `ring.Fingerprint(value)` is HMAC-SHA-256 under a key derived with HKDF-SHA-256 from the active key (info
 `quader fingerprint v1`), for configuration-as-code diffs. After a rotation of the active key every fingerprint
 changes once.
+
+## Derived keys
+
+`ring.Derive(purpose, size)` gives one key per key of the ring, by HKDF-SHA-256 with the purpose as info ([keyring.go](../../internal/secrets/keyring.go)):
+the active key's derivation signs, every key's verifies. A purpose is a constant of the package that uses it, and no two uses share one. The
+revocation journal's is `quader revocation journal v1` ([authenticator.go](../../internal/journal/authenticator.go), [Q-HA-588](../spec/ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). It
+is the one whose signatures outlive a rotation in a bucket: `secret_key_canary.journal_signed_until` holds, per key, the time of the
+newest entry it signed. A new purpose whose signatures are stored needs such a rule too, or its data is lost with the key file.
 
 ## What is deliberately not here
 

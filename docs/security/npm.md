@@ -408,13 +408,14 @@ The state changes are written in the transaction of the change ([R-NPM-044](../s
 | `npm.dist_tag.set`, `npm.dist_tag.delete` (with the previous version) | a tag write | no |
 | `npm.remote.version_removed` | a fill that unlists a version | no |
 
-A restore's replay treats both entries as claims to be checked ([journal_replay.go](../../internal/formatdata/npm/journal_replay.go),
+A restore's replay applies only signed entries
+([backup-and-restore.md](backup-and-restore.md#the-revocation-journal)) and checks both against the restored database ([journal_replay.go](../../internal/formatdata/npm/journal_replay.go),
 [R-NPM-047](../spec/formats/npm.md#r-npm-047--npm-data-in-backups-and-restores),
 [Q-NPM-134](../spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)):
 
-| Entry | Acts on | A forged one costs |
+| Entry | Acts on | A wrong one costs |
 |---|---|---|
-| `npm.unpublish` | a local npm repository; takes the number, unless it is stored with other bytes than the entry names | the number, for good where no version holds it ([H-4708](../spec/formats/npm.md#h-4708--a-forged-npm-journal-entry-takes-a-version-number-out-of-use-for-good)); a stored version until an administrator deletes its tarball and restores it from the trash can |
+| `npm.unpublish` | a local npm repository; takes the number, unless it is stored with other bytes than the entry names | the number, for good where no version holds it; a stored version until an administrator deletes its tarball and restores it from the trash can |
 | `npm.version.restored` | the tombstone of exactly the integrity it names | a number that is free, or the bytes stored below it served again; never other bytes |
 
 The files follow the platform's entries ([backup-and-restore.md](backup-and-restore.md#what-the-format-handlers-of-the-journal-do-with-an-entry)).
@@ -427,7 +428,7 @@ Dist-tag moves are not journaled; what a restore reverts is H-51.
 - [H-33](../spec/formats/npm.md#h-33--takedown-delay-and-earlier-downloads): with the default, an upstream's takedown never reaches the cache and a malicious version none of the gates knows stays served; with `serveRemovedVersions` false a takedown takes effect after the metadata period; earlier downloads stay.
 - [H-34](../spec/formats/npm.md#h-34--audit-forwarding-discloses-the-dependency-set): audit forwarding discloses the dependency set.
 - [H-51](../spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot): a restore reverts npm metadata changes made after the backup's snapshot.
-- [H-4708](../spec/formats/npm.md#h-4708--a-forged-npm-journal-entry-takes-a-version-number-out-of-use-for-good): a forged npm journal entry takes a version number out of use for good.
+- [H-4751](backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies): whoever holds the key ring can sign a journal entry that takes or frees a version number at the next restore.
 - [H-3531](../spec/formats/npm.md#h-3531--a-search-whose-hits-are-decided-name-by-name-reads-at-most-50000-matches): a search whose hits are decided name by name reads at most 50,000 matches.
 - [H-3571](../spec/formats/npm.md#h-3571--a-tarball-whose-bytes-lack-their-integrity-is-reported-only-in-the-reindexs-result): a tarball whose bytes lack their integrity is reported only in the reindex's result.
 - [H-3603](../spec/formats/npm.md#h-3603--yarn-4-fetches-a-rewritten-external-dependency-without-a-credential): Yarn 4 fetches a rewritten external dependency without a credential.

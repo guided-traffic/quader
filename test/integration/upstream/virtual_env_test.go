@@ -23,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/journal/journaltest"
 	"github.com/guided-traffic/quader/internal/journal/replay"
 	"github.com/guided-traffic/quader/internal/journal/ship"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -357,10 +358,10 @@ func (e *virtEnv) virtReplay(restoredTo time.Time) *journal.Summary {
 	defer db.Close()
 	store := &virtStore{objs: map[string][]byte{}}
 	const prefix = "quader"
-	if _, err := ship.New(ship.Options{Outbox: ship.NewOutbox(db), Targets: []ship.Target{{Connection: "default", Store: store, Prefix: prefix}}, Log: testenv.Quiet()}).Ship(ctx); err != nil {
+	if _, err := ship.New(ship.Options{Outbox: ship.NewOutbox(db), Signer: journaltest.Signer(), Targets: []ship.Target{{Connection: "default", Store: store, Prefix: prefix}}, Log: testenv.Quiet()}).Ship(ctx); err != nil {
 		t.Fatalf("ship: %v", err)
 	}
-	sum, err := replay.New(replay.Options{DB: db, Reader: replay.NewReader(store, prefix), Log: testenv.Quiet()}).
+	sum, err := replay.New(replay.Options{DB: db, Reader: replay.NewReader(journaltest.Auth(), store, prefix), Log: testenv.Quiet()}).
 		Replay(ctx, journal.ReplayOptions{RestoredTo: restoredTo, Margin: 5 * time.Minute, Out: io.Discard})
 	if err != nil {
 		t.Fatalf("replay: %v", err)

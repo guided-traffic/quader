@@ -78,16 +78,16 @@ or takeover costs the others. Encryption of the stored content is stage 2 and de
 | Slow answers within the timeouts | Reads wait up to `response_header_timeout` on it before they fall over (R-STOR-055); no other connection is affected |
 | Its credential stolen | The thief reads every blob there (no encryption in stage 1); writes and deletes there are found by reads and repaired from the others; at a provider whose credentials are project-wide, the thief may also reach other buckets of that project (H-1253) |
 | Its bucket emptied by its provider or a lifecycle rule | Every copy there is found missing by reads and the scrub and rewritten from the others; the drain's check before a deletion keeps the last copy (R-STOR-056) |
-| Its journal objects forged or deleted | The replay reads every connection that can be listed and replays every differing copy, flagged with the connections that hold it; an entry only it holds and that cannot be listed is not replayed ([H-1284](backup-and-restore.md#h-1284--an-entry-only-a-connection-that-cannot-be-listed-holds-is-not-replayed)) ([ha-and-helm.md](../spec/ha-and-helm.md) R-HA-054, [H-553](../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)) |
+| Its journal objects forged or deleted | The replay reads every connection that can be listed, applies the signed entry from any of them and reports a forged object with the connection that holds it; an entry only it holds and that cannot be listed is not replayed ([H-1284](backup-and-restore.md#h-1284--an-entry-only-a-connection-that-cannot-be-listed-holds-is-not-replayed)) ([ha-and-helm.md](../spec/ha-and-helm.md) R-HA-054, [H-553](../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)) |
 
 ## What this does not cover
 
 - [H-11](../spec/storage.md#h-11--object-store-principals-bypass-quaders-authorization-and-integrity-checks): object-store principals
   bypass Quader's authorization and integrity checks; with several connections, at every connection's provider.
 - [H-553](../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential): a journal object can be
-  overwritten with the runtime credential; with several connections, with any connection's. A journal object written under a key that
-  the other connections lack is copied to them by the journal pass of the reconciliation (R-STOR-056), which reads no digest of it; the
-  replay reads every connection anyway, so the copy shows the replay nothing it would not have read.
+  overwritten or deleted with the runtime credential; with several connections, with any connection's. A journal object written under a key that
+  the other connections lack is copied to them by the journal pass of the reconciliation (R-STOR-056), which checks no signature; the
+  replay refuses the copy as it refuses the original.
 - [H-591](upload-sessions.md#h-591--the-staging-object-is-copied-without-being-read-back): the staging object is copied without being
   read back; the scrub reads the copy within its first run (R-STOR-054).
 

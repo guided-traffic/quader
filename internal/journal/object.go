@@ -1,6 +1,7 @@
 package journal
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,24 +10,27 @@ import (
 	"time"
 )
 
-// Version is the format number of a journal object.
-const Version = 1
+// Version is the format number of an entry, which its signature covers. A reader reads this version alone.
+const Version = 2
 
 // Dir is the key family of the journal below the blob prefix (R-STOR-001); the orphan sweep leaves it alone.
 const Dir = "_journal/revocations"
 
-// Object is one journal object: the envelope of R-HA-054 around the producer's entry. ID is the audit event's ID (a
-// UUIDv7, so ids sort by time), At the transaction's now(), Event the registry name. Entry is the producer's JSON object
-// verbatim; for an update it carries the object's state before and after the change (the update rule), for a removal the
-// IDs of the subject.
+// Object is one entry of the journal: what R-HA-054 records around the producer's entry, and what the signature of its stored form
+// covers ([Authenticator]). ID is the audit event's ID (a UUIDv7, so ids sort by time), At the transaction's now(), Event the
+// registry name. Entry is the producer's JSON object verbatim; for an update it carries the object's state before and after the
+// change (the update rule), for a removal the IDs of the subject. V and Installation are set by [Authenticator.Sign].
 type Object struct {
-	V     int             `json:"v"`
-	ID    string          `json:"id"`
-	At    time.Time       `json:"at"`
-	Event string          `json:"event"`
-	Entry json.RawMessage `json:"entry"`
-	// Warning is set by the reader, never stored: the entry exists in more than one copy, or one object diverges between
-	// its versions. Every copy is replayed (the handlers fail closed) and the warning is printed (R-HA-054).
+	V            int             `json:"v"`
+	Installation string          `json:"installation"`
+	ID           string          `json:"id"`
+	At           time.Time       `json:"at"`
+	Event        string          `json:"event"`
+	Entry        json.RawMessage `json:"entry"`
+	// KeyID is the key of the key ring that signed the object it was read from; set by [Authenticator.Open], never signed.
+	KeyID string `json:"-"`
+	// Warning is set by the reader, never stored: the entry exists in more than one signed copy that differ. Every copy is replayed
+	// (the handlers fail closed) and the warning is printed (R-HA-054).
 	Warning string `json:"-"`
 	// Parts is set by the replayer, never stored, on the object it applies for an entry cut into parts ([Part]): every object of
 	// the group, this one included, in the replay's order. The handler acts on the group as on one entry (backup-and-restore.md
@@ -60,13 +64,10 @@ func NewObject(r OutboxRow) Object {
 	return Object{V: Version, ID: r.ID, At: r.At.UTC(), Event: r.Event, Entry: r.Entry}
 }
 
-// Encode is the JSON form of an object. The bytes depend only on the row, so a row shipped twice (its object written, its
-// deletion not committed) produces the same object under the same key (R-HA-054).
-func (o Object) Encode() ([]byte, error) {
-	if err := o.validate(); err != nil {
-		return nil, err
-	}
-	return json.Marshal(o)
+// Same reports whether two signed objects hold the same entry. A row that was shipped twice while the active key changed gives two
+// objects of different bytes, each signed with its key, and the same entry (R-HA-054).
+func (o Object) Same(p Object) bool {
+	return o.ID == p.ID && o.At.Equal(p.At) && o.Event == p.Event && bytes.Equal(o.Entry, p.Entry)
 }
 
 // IsUUID reports whether s is a lowercase UUID, the form of every ID an entry names.
@@ -74,11 +75,9 @@ func IsUUID(s string) bool { return uuidPattern.MatchString(s) }
 
 var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
-func (o Object) validate() error {
+// Validate checks the form of an entry: its ID, its time, its event and that its content is a JSON object.
+func (o Object) Validate() error {
 	var errs []error
-	if o.V < 1 {
-		errs = append(errs, errors.New("v must be at least 1"))
-	}
 	if !uuidPattern.MatchString(o.ID) {
 		errs = append(errs, fmt.Errorf("id %q is not a lowercase UUID", o.ID))
 	}
@@ -90,26 +89,6 @@ func (o Object) validate() error {
 		errs = append(errs, errors.New("entry must be a JSON object"))
 	}
 	return errors.Join(errs...)
-}
-
-// ErrUnknownVersion is an object of a higher version than this binary reads. The replay reports it and skips the object.
-var ErrUnknownVersion = errors.New("journal: object has a newer version than this Quader reads")
-
-// Decode parses and validates an object. Anyone who holds the runtime S3 credential can write journal objects, so a
-// decoded object is untrusted input: the handlers treat it as a claim to be checked against the restored database
-// (R-HA-054 "Forged entries cannot escalate").
-func Decode(raw []byte) (Object, error) {
-	var o Object
-	if err := json.Unmarshal(raw, &o); err != nil {
-		return Object{}, fmt.Errorf("journal: %w", err)
-	}
-	if o.V > Version {
-		return Object{}, fmt.Errorf("%w: v %d", ErrUnknownVersion, o.V)
-	}
-	if err := o.validate(); err != nil {
-		return Object{}, fmt.Errorf("journal: %w", err)
-	}
-	return o, nil
 }
 
 // Less orders objects as the replay applies them: by at, then by id (R-HA-054).
@@ -157,8 +136,8 @@ func DayPrefixes(blobPrefix string, from, to time.Time) []string {
 	return out
 }
 
-// Into decodes the entry into dst and reports whether it could. The entry is untrusted (R-HA-054): a handler treats a
-// failure as a malformed entry and reports it [Skipped].
+// Into decodes the entry into dst and reports whether it could. The signature says who wrote the entry, not that the handler can read
+// it: a handler treats a failure as a malformed entry and reports it [Skipped] (R-HA-054).
 func (o Object) Into(dst any) bool { return json.Unmarshal(o.Entry, dst) == nil }
 
 // Result builds the line of an outcome for this object.
@@ -167,7 +146,7 @@ func (o Object) Result(outcome Outcome, subject string) Result {
 }
 
 // Malformed is the result of an entry a handler cannot read or whose IDs are not IDs: it is skipped and the reason is the
-// detail, so nothing a forged entry names is acted on.
+// detail, so nothing it names is acted on.
 func (o Object) Malformed(why string) Result {
 	r := o.Result(Skipped, "")
 	r.Detail, _ = json.Marshal(map[string]string{"malformed": why})

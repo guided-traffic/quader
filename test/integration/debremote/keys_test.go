@@ -361,7 +361,7 @@ func TestR_DEB_032_TheReplayOfARemovalTakesTheFingerprintsOutOfTheRestoredDocume
 	apply := func(removed ...string) journal.Result {
 		entry, _ := json.Marshal(map[string]any{"repositoryId": strconv.FormatInt(id, 10), "key": project + "/kc-replay", "debUpstreamKeysRemoved": removed})
 		o := journal.Object{V: journal.Version, ID: "11111111-2222-4333-8444-555555555555", At: time.Now().Add(-time.Minute).UTC(), Event: audit.EventRepositoryNarrowed, Entry: entry}
-		if _, err := o.Encode(); err != nil {
+		if err := o.Validate(); err != nil {
 			t.Fatal(err)
 		}
 		db, err := postgres.Open(context.Background(), e.st.DatabaseConfig(), "debremote", meta.RoleWeb, testenv.Quiet())

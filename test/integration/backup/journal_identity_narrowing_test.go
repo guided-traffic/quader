@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/journal/journaltest"
 	"github.com/guided-traffic/quader/internal/journal/replay"
 )
 
@@ -182,7 +183,7 @@ func TestR_AUTH_016_ARemovedPendingLinkStaysRemovedAfterARestore(t *testing.T) {
 func (s *twinSide) replayChecked(store journal.Store, restoredTo time.Time) (*journal.Summary, string) {
 	s.t.Helper()
 	r := replay.New(replay.Options{
-		DB: s.db, Reader: replay.NewReader(store, twinPrefix), Notifier: s.changes, AdminBinding: authz.HasAdminBinding, Log: quietLog,
+		DB: s.db, Reader: replay.NewReader(journaltest.Auth(), store, twinPrefix), Notifier: s.changes, AdminBinding: authz.HasAdminBinding, Log: quietLog,
 	})
 	var out strings.Builder
 	sum, err := r.Replay(context.Background(), journal.ReplayOptions{RestoredTo: restoredTo, Margin: 5 * time.Minute, Out: &out})

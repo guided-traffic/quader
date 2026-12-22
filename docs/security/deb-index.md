@@ -72,14 +72,14 @@ holds for a suite whose build was outstanding in the backup ([Q-ARCH-1535](../sp
 [Q-ARCH-1526](../spec/architecture.md#q-arch-1526--an-index-a-replay-left-behind-answers-503-until-its-build),
 [Q-ARCH-1534](../spec/architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index)).
 A suite whose build fails, for want of a
-usable key for example, stays at 503 rather than show the backup's list. A forged entry can change the suites a stored file is listed in
-([H-4709](../spec/formats/debian.md#h-4709--a-forged-journal-entry-can-list-a-stored-package-file-in-another-suite)).
+usable key for example, stays at 503 rather than show the backup's list. The replay lists a stored file in the suites a signed entry names
+([H-4751](backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies)).
 
 ## What this does not cover
 
 - [H-624](../spec/formats/debian.md#h-624--quaders-own-release-files-carry-no-valid-until): Quader's own Release files carry no Valid-Until.
 - [H-721](../spec/formats/debian.md#h-721--the-index-of-a-deleted-package-stays-fetchable-by-hash-for-the-keep-time): the index of a deleted package stays fetchable by hash for the keep time.
-- [H-4709](../spec/formats/debian.md#h-4709--a-forged-journal-entry-can-list-a-stored-package-file-in-another-suite): a forged journal entry can list a stored package file in another suite.
+- [H-4751](backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies): whoever holds the key ring can sign a journal entry that lists a stored package file in another suite at the next restore.
 - [H-722](../spec/formats/debian.md#h-722--a-repository-whose-builds-fail-keeps-serving-its-last-generation): a repository whose builds fail keeps serving its last generation.
 
-The gaps of the signing keys and of their restore (H-620, H-621, H-622, H-627, H-629, H-735) are on [repository-signing-keys.md](repository-signing-keys.md#what-this-does-not-cover).
+The gaps of the signing keys and of their restore (H-620, H-621, H-622, H-627, H-735) are on [repository-signing-keys.md](repository-signing-keys.md#what-this-does-not-cover).

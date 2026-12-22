@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/app"
 	"github.com/guided-traffic/quader/internal/authz"
@@ -34,6 +33,8 @@ func backupRestoreCmd(args []string, s streams) error {
 	identity := c.fs.String("identity-file", "", "a file of age identities (age-keygen's output), one of which opens a backup encrypted client-side (R-BAK-027)")
 	existing := c.fs.String("existing-blobs", backup.ExistingBlobsRefuse, "refuse: restore into empty blob prefixes only; reuse: restore onto this installation's blob prefixes once the installation that wrote them is stopped (R-BAK-025)")
 	deep := c.fs.Bool("deep", false, "read and hash every object the restore keeps, and write again one that is not its blob (R-BAK-025)")
+	var without stringList
+	c.fs.Var(&without, "without-journal-key", withoutJournalKeyHelp)
 	pos, flags, names, err := parseBackup(c, args, 1)
 	if err != nil {
 		return err
@@ -65,7 +66,7 @@ func backupRestoreCmd(args []string, s streams) error {
 	defer stop()
 	rep, err := restorer.Restore(ctx, backup.RestoreOptions{
 		ID: id, Check: *check, SkipRevocationJournal: *skip, JournalCredentialsFile: *journalCreds, Identities: ids,
-		ExistingBlobs: *existing, Deep: *deep,
+		ExistingBlobs: *existing, Deep: *deep, WithoutJournalKeys: without,
 	})
 	if err != nil {
 		return err
@@ -81,7 +82,10 @@ func backupRestoreCmd(args []string, s streams) error {
 		if _, err = fmt.Fprintf(s.stdout, "restore of %s: every precondition holds\n", rep.BackupID); err != nil {
 			return err
 		}
-		return printLocations(s, rep)
+		if err := printLocations(s, rep); err != nil {
+			return err
+		}
+		return printLeftOut(s, rep)
 	}
 	_, err = fmt.Fprintf(s.stdout, "restored %s (snapshot %s), journal %s\n", rep.BackupID, rep.SnapshotAt.UTC().Format("2006-01-02T15:04:05Z"), rep.Journal)
 	return err
@@ -100,6 +104,20 @@ func printLocations(s streams, rep *backup.RestoreReport) error {
 		}
 	}
 	return nil
+}
+
+// printLeftOut prints the objects of the journal that check 8 found and a replay leaves out, and the warning about them (Q-HA-589).
+func printLeftOut(s streams, rep *backup.RestoreReport) error {
+	if len(rep.JournalLeftOut) == 0 {
+		return nil
+	}
+	for _, u := range rep.JournalLeftOut {
+		if _, err := fmt.Fprintln(s.stdout, "  journal: "+u.Line()); err != nil {
+			return err
+		}
+	}
+	_, err := fmt.Fprintln(s.stdout, journal.ClosingWarning(rep.JournalLeftOut))
+	return err
 }
 
 // newRestorer builds the Restorer of R-BAK-021: the database session (it takes the migration lock when the restore starts and
@@ -172,7 +190,7 @@ func restoreConnections(ctx context.Context, cfg *config.Config, out *outbound.F
 
 // restoreJournal builds the revocation journal of a source for the restore (R-BAK-020 check 8, R-BAK-024): the reader of the
 // journal on every connection of the source (R-BAK-030), each with the blob-store credentials or with its element of
-// --journal-credentials-file, and the replayer over the restore's session, with the item store it withholds and lifts files through
+// --journal-credentials-file, which authenticates the entries with the restore's key ring (ha-and-helm.md Q-HA-588), and the replayer over the restore's session, with the item store it withholds and lifts files through
 // (storage.md Q-STOR-792).
 func restoreJournal(cfg *config.Config, out *outbound.Factory, log *slog.Logger) func(context.Context, restore.JournalEnv) (restore.Journal, error) {
 	return func(ctx context.Context, e restore.JournalEnv) (restore.Journal, error) {
@@ -180,7 +198,15 @@ func restoreJournal(cfg *config.Config, out *outbound.Factory, log *slog.Logger)
 		if err != nil {
 			return nil, err
 		}
-		reader, err := replay.OpenJournal(ctx, locs, out, e.CredentialsFile)
+		keys, err := e.Keys.Derive(journal.KeyPurpose, journal.KeySize)
+		if err != nil {
+			return nil, err
+		}
+		auth, err := journal.NewAuthenticator(keys, e.Installation)
+		if err != nil {
+			return nil, err
+		}
+		reader, err := replay.OpenJournal(ctx, auth, locs, out, e.CredentialsFile)
 		if err != nil {
 			return nil, err
 		}
@@ -192,10 +218,10 @@ func restoreJournal(cfg *config.Config, out *outbound.Factory, log *slog.Logger)
 		if err := app.BindReplayHooks(e.Runner, e.Recorder, log); err != nil {
 			return nil, err
 		}
-		return journalSource{reader: reader, Replayer: replay.New(replay.Options{
+		return replay.New(replay.Options{
 			DB: e.Runner, Reader: reader, Recorder: e.Recorder, StorageConnections: storageConnectionIDs(cfg), Content: content,
 			AdminBinding: authz.HasAdminBinding, Log: log,
-		})}, nil
+		}), nil
 	}
 }
 
@@ -228,16 +254,4 @@ func sourceLocations(cfg *config.Config, sources []format.ConnectionRef) ([]repl
 		locs = append(locs, replay.Location{Connection: s.ID, Client: cc})
 	}
 	return locs, nil
-}
-
-// journalSource is the journal of the source: the check lists it, the replay applies it.
-type journalSource struct {
-	reader *replay.Reader
-	journal.Replayer
-}
-
-// Reachable lists the journal prefix for the entries of today and later, which needs the same permission as a replay.
-func (j journalSource) Reachable(ctx context.Context) error {
-	_, _, err := j.reader.Entries(ctx, time.Now())
-	return err
 }

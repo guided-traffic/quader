@@ -205,7 +205,7 @@ func (e *fenv) tryReplay(event string, entry any, at time.Time) (journal.Result,
 	h32 := testenv.RandHex(16)
 	id := h32[:8] + "-" + h32[8:12] + "-4" + h32[13:16] + "-8" + h32[17:20] + "-" + h32[20:]
 	o := journal.Object{V: journal.Version, ID: id, At: at.UTC(), Event: event, Entry: raw}
-	if _, err := o.Encode(); err != nil {
+	if err := o.Validate(); err != nil {
 		e.t.Fatalf("object: %v", err)
 	}
 	var res journal.Result

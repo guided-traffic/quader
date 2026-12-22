@@ -2548,7 +2548,7 @@ name a retired connection's key for as long as the blob lives.
 - Replicas destroy the keys at the change; a read meeting a destroyed key answers `destroyed_key`, marks the copy and repairs it
   (R-STOR-101, Q-STOR-406, Q-STOR-407). An import skips a destroyed key and inserts the destroyed rows it lacks (Q-STOR-409).
 - The destruction is journaled, and a restore to before it destroys the keys again, except for a connection the restoring configuration
-  names, whose entry is skipped as forged or stale (R-HA-054, Q-HA-416, Q-HA-417).
+  names, whose entry is skipped as stale (R-HA-054, Q-HA-416, Q-HA-417).
 - **What it costs in the backup's pool** (package 4): an encrypted pool object is named `pool/sha256/<hex>.<key id>`, the blob list names
   each digest's pool object and is written after the copies, a blob pooled under a departing connection's key is copied again from a
   connection that stays, a draining connection's copy is read after every other, and every retained backup records which keys its pool and
@@ -2558,8 +2558,8 @@ name a retired connection's key for as long as the blob lives.
 **Consequences.** What the promise holds: after the destruction neither the provider nor whoever obtains its objects nor Quader can read what
 the retired connection left. What it does not hold: an export made before, a Quader backup still in retention and PostgreSQL's old row
 versions, log and archive still open the keys with the key ring (H-1370 to H-1372); backups the check does not see lose their encrypted pool
-objects (H-1373); a data key handed to a Bastion opens its object without the storage key (H-1374); a journal entry forged with a runtime
-credential can destroy a retired connection's keys at a restore before the operator does (H-1375), not a configured one's (Q-HA-417); the ciphertext stays at the provider until the bucket is emptied. About 0.3 s of unit tests, 0.1 s in `blob`, about 0.1 s in `backup` and about
+objects (H-1373); a data key handed to a Bastion opens its object without the storage key (H-1374); a journal entry made up by a holder of the key ring can destroy a retired connection's
+keys at a restore before the operator does (H-4751), not a configured one's (Q-HA-417); the ciphertext stays at the provider until the bucket is emptied. About 0.3 s of unit tests, 0.1 s in `blob`, about 0.1 s in `backup` and about
 2 s in `api` (measured, [stored-content-encryption.md](developer/stored-content-encryption.md#package-7-destroying-a-retired-connections-keys-as-built)).
 
 **Alternatives considered.** Keys never deleted (Q-STOR-309 (a)); keys deleted when a connection retires (c); one generation or one key
@@ -2568,15 +2568,14 @@ a pool object overwritten in place; a confirmation by the connection id, `--yes`
 lazily; an import that refuses or resurrects; an API operation or a chart Job; vacuuming from the command.
 
 **Revisit condition:** an installation that must shred one generation without replacing the connection (then a re-wrap job, Q-STOR-400 (b));
-a target moved often enough that H-1373 bites; a forged destruction entry met in practice (H-1375), which an authenticated journal would
-close.
+a target moved often enough that H-1373 bites.
 
 **Spec:** [storage.md](spec/storage.md) R-STOR-097 to R-STOR-103, Q-STOR-400 to Q-STOR-413, Q-STOR-309, and the edits of R-STOR-051,
 R-STOR-077, R-STOR-078, R-STOR-082, R-STOR-083, R-STOR-085, R-STOR-087 to R-STOR-091, Q-STOR-310, Q-STOR-311, Q-STOR-325;
 [backup-and-restore.md](spec/backup-and-restore.md) R-BAK-032, Q-BAK-74 to Q-BAK-76, and the edits of R-BAK-002, R-BAK-003, R-BAK-006,
 R-BAK-007, R-BAK-016, R-BAK-017, R-BAK-019, R-BAK-024, R-BAK-030, R-BAK-031, Q-BAK-62, Q-BAK-65; [ha-and-helm.md](spec/ha-and-helm.md)
 R-HA-054, Q-HA-416, Q-HA-417; [operations-and-observability.md](spec/operations-and-observability.md) R-OPS-014;
-[security/stored-content-keys.md](security/stored-content-keys.md) H-1308, H-1309, H-1370 to H-1375;
+[security/stored-content-keys.md](security/stored-content-keys.md) H-1308, H-1309, H-1370 to H-1374;
 [security/stored-content-visibility.md](security/stored-content-visibility.md) H-1314, H-1316;
 [developer/stored-content-encryption.md](developer/stored-content-encryption.md) package 7.
 
@@ -9728,7 +9727,7 @@ deleting the items or reverses it with `quader admin npm reinstate` ([Q-NPM-12](
 A version the restored database does not hold is left alone.
 
 **Consequences.** A withdrawn version stops installing at once after the replay, on both restore
-paths, without a manual step. A mistaken or forged entry costs availability until an administrator
+paths, without a manual step. A mistaken entry costs availability until an administrator
 reinstates the version, never data. A withheld version occupies storage until it is deleted, and
 its bytes stay readable to object-store principals meanwhile. Dist-tag moves, deprecations and
 versions published after the snapshot stay reverted or lost; the npm page records them as
@@ -10014,7 +10013,7 @@ shipped).
 **Consequences.** One ID and version keep one content across a restore. A pipeline that rebuilds
 byte-identically restores its version, and any other build has to take a new number
 (`nuget_version_reserved`). A forged entry can reserve a number for good, which costs availability
-only; the credential needed to forge one can already delete blobs. A deleted version is served again only where the journal misses its
+only; since 2026-12-23 forging one takes the key ring ([Q-HA-588](spec/ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). A deleted version is served again only where the journal misses its
 entry ([H-50](spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers)). npm reserves no lost numbers
 ([ADR-118](#adr-118--a-restore-withholds-npm-versions-unpublished-after-the-snapshot)).
 
@@ -12149,8 +12148,17 @@ The reader lists the UTC days of the window and reports an object it cannot read
 ([Q-HA-142](spec/ha-and-helm.md#q-ha-142--the-replay-reads-the-journal-by-day-prefixes-and-reports-what-it-cannot-read)).
 
 **Consequences.** The identity, authorization, CI, exposure, npm and NuGet parts are added by separate owners without a shared
-switch; an event type without a handler is reported `skipped`. The gap that a journal object can be overwritten with the runtime
-credential stays open ([H-553](spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)).
+switch; an event type without a handler is reported `skipped`.
+
+**Amended on 2026-12-23.** The owner decided on 2026-12-22 that every journal object is authenticated with a key derived from the key ring. The envelope is
+`{keyId, mac, signed}`: `signed` is the text of `{v, installation, id, at, event, entry}`, `mac` an HMAC-SHA-256 over it
+([Q-HA-588](spec/ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). A restore applies signed entries alone, reports
+every other object, and stops before the first entry when the ring lacks a key
+([Q-HA-589](spec/ha-and-helm.md#q-ha-589--the-replay-applies-signed-entries-alone-reports-every-other-object-and-stops-only-for-a-key)). A retired key therefore stays in the ring as long as a restore may go behind the newest entry it signed
+([Q-HA-590](spec/ha-and-helm.md#q-ha-590--a-retired-key-stays-until-no-restore-reaches-behind-the-newest-entry-it-signed)), and the post-restore Job holds the key ring
+([Q-HA-591](spec/ha-and-helm.md#q-ha-591--the-post-restore-job-mounts-the-key-ring-when-it-replays-the-journal)). Whoever holds only the runtime S3 credential can still overwrite or delete an entry
+([H-553](spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)). Rejected: leaving the journal as it
+was, and numbering the entries so that a missing one shows.
 
 **Alternatives considered.** The entry as the object; one replay function with a switch on the event; one comparator package.
 
@@ -12618,7 +12626,7 @@ of them; a key outside Quader would need a signing service. The verifiers of Deb
   restore's replay of `deb.signing_key.promoted` and `deb.signing_key.retired` withholds a key (state `withheld`, the sealed key kept) and never
   erases one; an administrator confirms the retirement or reinstates the key.
 
-**Consequences.** A forged journal entry costs availability until an administrator acts, never a key. A holder of the key ring and a
+**Consequences.** A journal entry costs availability until an administrator acts, never a key. A holder of the key ring and a
 database copy can sign for every repository ([H-620](spec/formats/debian.md#h-620--a-holder-of-the-stored-secret-key-ring-and-a-database-copy-can-sign-for-every-debian-repository)).
 `secrets-reencrypt` walks the column, so a key-ring rotation covers the keys.
 
@@ -20177,10 +20185,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-308 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+312 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 308 questions</summary>
+<summary>Q-HA: 312 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20492,6 +20500,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-585](spec/ha-and-helm.md#q-ha-585--the-workers-divide-a-remotes-background-share-by-the-jobs-they-run-of-it) | The workers divide a remote's background share by the jobs they run of it | Decided by the development agent on 2026-12-21 | (a), `jobs.BackgroundRuns` ([background.go](../internal/jobs/background.go)), asked by the slots of the remote engine ([slots.go](../internal/proxy/slots.go)). | — |
 | [Q-HA-586](spec/ha-and-helm.md#q-ha-586--no-more-rows-of-a-repository-run-than-its-upstream-may-be-asked-at-once) | No more rows of a repository run than its upstream may be asked at once | Decided by the development agent on 2026-12-21 | (a), `queue.Options.Share` ([service.go](../internal/remotecuration/queue/service.go)). | — |
 | [Q-HA-587](spec/ha-and-helm.md#q-ha-587--a-backups-replay-queues-the-terraform-reindex-for-a-provider-version-it-restores) | A backup's replay queues the Terraform reindex for a provider version it restores | Decided by the development agent on 2026-12-22 | (a) The replay queues `terraform-reindex` in the entry's transaction for every provider version it restores; the first replica's worker runs it | — |
+| [Q-HA-588](spec/ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry) | An object of the revocation journal is the signed text of its entry | Decided by the owner on 2026-12-22 that every journal object is authenticated with a key derived from the key ring | (a). | [ADR-122](#adr-122--a-restore-replays-nuget-publishes-and-deletes-into-tombstones), [ADR-158](#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers) |
+| [Q-HA-589](spec/ha-and-helm.md#q-ha-589--the-replay-applies-signed-entries-alone-reports-every-other-object-and-stops-only-for-a-key) | The replay applies signed entries alone, reports every other object, and stops only for a key | Decided by the development agent on 2026-12-23 | (a). | [ADR-158](#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers) |
+| [Q-HA-590](spec/ha-and-helm.md#q-ha-590--a-retired-key-stays-until-no-restore-reaches-behind-the-newest-entry-it-signed) | A retired key stays until no restore reaches behind the newest entry it signed | Decided by the development agent on 2026-12-23 | (a), `secret_key_canary.journal_signed_until`. | [ADR-158](#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers) |
+| [Q-HA-591](spec/ha-and-helm.md#q-ha-591--the-post-restore-job-mounts-the-key-ring-when-it-replays-the-journal) | The post-restore Job mounts the key ring when it replays the journal | Decided by the development agent on 2026-12-23 | (a). | [ADR-158](#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers) |
 
 </details>
 

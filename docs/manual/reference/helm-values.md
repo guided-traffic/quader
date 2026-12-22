@@ -1074,7 +1074,7 @@ customers:                           # example: the endpoint name, ^[a-z][a-z0-9
 </details>
 
 <details>
-<summary>Post-restore Job · 18 values</summary>
+<summary>Post-restore Job · 19 values</summary>
 
 The clean-up after a platform (point-in-time) restore: a post-install and post-upgrade hook that Helm waits for. Run it while every role is at zero. A restore with restore.enabled runs the same clean-up itself.
 
@@ -1083,7 +1083,8 @@ The clean-up after a platform (point-in-time) restore: a post-install and post-u
 | `postRestore.hold` | `false`; R-HA-025 step 1: every role and pool may be at zero (replicaCount 0 and autoscaling off are required, nothing else of the role minimums applies) and the backup CronJob is suspended, with no Job; the upgrade of the steps after it keeps it until the final one without it |
 | `postRestore.enabled` | `false` |
 | `postRestore.restoredTo` | `""`; required with enabled, the time t the platform restore went to, RFC 3339; example: "2026-10-28T09:15:00Z" |
-| `postRestore.skipRevocationJournal` | `false`; only when the source's bucket is gone |
+| `postRestore.skipRevocationJournal` | `false`; only when the source's bucket is gone; the Job then mounts no key ring |
+| `postRestore.extraArgs` | `[]`; appended to quader admin post-restore; example: \[--without-journal-key=2026-10\] when that key of the key ring is lost for good |
 | `postRestore.journalCredentials.source` | `runtime`; runtime (the blob store's credential, a plain listing) \| default (the identity of the Job's ServiceAccount lists object versions) \| static (the journalReader of each entry of secrets.storageConnections) |
 | `postRestore.backoffLimit` | `2`; a retry applies the clean-up again; its steps are safe to repeat |
 | `postRestore.activeDeadlineSeconds` | `0`; 0 = not rendered |
@@ -1096,7 +1097,7 @@ The clean-up after a platform (point-in-time) restore: a post-install and post-u
 | `postRestore.resources.limits.memory` | `512Mi` |
 | `postRestore.podAnnotations` | `{}`; safe-to-evict: "false" is always added |
 | `postRestore.extraEnv` | `[]` |
-| `postRestore.extraVolumes` | `[]`; the post-restore Job's own, like extraEnv: it holds the owner login, the blob store and the journal reader, never the target; see backup.extraVolumes |
+| `postRestore.extraVolumes` | `[]`; the post-restore Job's own, like extraEnv: it holds the owner login, the blob store, the journal reader and the key ring, never the target; see backup.extraVolumes |
 | `postRestore.extraVolumeMounts` | `[]` |
 
 </details>

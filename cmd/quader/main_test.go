@@ -248,8 +248,14 @@ func TestBackupCommands(t *testing.T) {
 			}
 		}
 	})
-	t.Run("R-HA-025 admin post-restore opens the database and fails with exit 1 when it is not there", func(t *testing.T) {
+	t.Run("R-HA-025 admin post-restore without the key ring exits 2 before it opens the database and says what to do", func(t *testing.T) {
 		code, _, stderr := runCmd(t, env, "admin", "post-restore", "--restored-to", "2026-10-28T12:00:00Z")
+		if code != 2 || !strings.Contains(stderr, "secrets.encryption_key_files") || !strings.Contains(stderr, "nothing was changed") || !strings.Contains(stderr, "--skip-revocation-journal") {
+			t.Fatalf("code %d stderr %q", code, stderr)
+		}
+	})
+	t.Run("R-HA-025 admin post-restore opens the database and fails with exit 1 when it is not there; without the journal it needs no key ring", func(t *testing.T) {
+		code, _, stderr := runCmd(t, env, "admin", "post-restore", "--restored-to", "2026-10-28T12:00:00Z", "--skip-revocation-journal")
 		if code != 1 || !strings.Contains(stderr, "database") {
 			t.Fatalf("code %d stderr %q", code, stderr)
 		}

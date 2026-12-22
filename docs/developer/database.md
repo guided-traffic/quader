@@ -475,7 +475,7 @@ counters in Valkey with per-replica fallback buckets (R-AUTH-038, Q-AUTH-11).
 |---|---|---|---|
 | `api_idempotency_keys` | The stored outcome of an idempotent create (R-API-014), inserted in the transaction of the change | `(principal_id, idem_key)`, `method`, `route`, `request_sha256`, `response_*`, `secret_issued_id`, `expires_at` | transient |
 | `user_preferences` | UI preferences of a user (R-API-021) | `user_id` (to `app_user`), `revision` (ETag, registered) | data |
-| `secret_key_canary` | The known text sealed under each key ID, for the key-ring status (R-API-049) | `key_id`, `ciphertext` | data |
+| `secret_key_canary` | The known text sealed under each key ID, for the key-ring status (R-API-049); when the key became active, and the time of the newest journal entry it signed (00350) | `key_id`, `ciphertext`, `activated_at`, `journal_signed_until` | data |
 
 Beyond the tables, 00009 adds to `job` the column `ran_by` (uuid, no foreign key: the replica row may be pruned) and the
 indexes `job_created (created_at, id)` and `job_kind_created (kind, created_at, id)`. `ClaimJobs` copies `locked_by` into
@@ -2117,3 +2117,9 @@ It also replaces the index `items_trash`: `(repo_id, path)` of the trashed items
 | `list_key` | `user_list_key`: the first 256 characters of the shown name, U+0001, the username; unique (`app_user_list`) | The triggers `app_user_list_key` and `principal_user_list_key`, never a statement |
 
 A test fixture that inserts a user by SQL writes both `display_name` and `display_fold`.
+
+## Until when a key signed the journal (00350)
+
+[00350_secret_key_journal_signed](../../internal/meta/postgres/migrations/00350_secret_key_journal_signed.sql) adds `journal_signed_until` to
+`secret_key_canary`. The journal's shipper writes the time of the newest entry each key signed, before a row leaves the outbox
+([Q-HA-590](../spec/ha-and-helm.md#q-ha-590--a-retired-key-stays-until-no-restore-reaches-behind-the-newest-entry-it-signed)); the key-ring status reads it.

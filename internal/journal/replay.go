@@ -108,8 +108,8 @@ type Handler struct {
 	Apply  func(ctx context.Context, tx meta.Tx, env Env, o Object) (Result, error)
 	// PartOf says which part of a group an entry is, for a domain whose act can be cut into several entries (Q-BAK-138); nil, or
 	// false, for an entry that stands alone. The replayer holds a group's parts until it holds every place, then applies the group
-	// once, in one transaction, with Object.Parts set. It is handed untrusted entries: it verifies what it can, and an entry it does
-	// not answer for is applied alone.
+	// once, in one transaction, with Object.Parts set. It verifies what it can of an entry, and one it does not answer for is applied
+	// alone.
 	PartOf func(o Object) (Part, bool)
 }
 
@@ -189,7 +189,7 @@ type UpdateActions struct {
 //  3. otherwise the object is suspended: Suspended, with the after-state in the detail.
 //
 // Rule 3 is a narrowing on top of a broadening that the restored database lacks; applying it to the older state could keep
-// access the narrowing removed, so replay fails closed. A forged before-state can only choose between rules 2 and 3.
+// access the narrowing removed, so replay fails closed. The before-state can only choose between rules 2 and 3.
 func ApplyUpdate[T any](cmp Narrower[T], current, before, after T, act UpdateActions) (Outcome, json.RawMessage, error) {
 	switch {
 	case cmp.Narrows(current, after):
@@ -205,10 +205,10 @@ func ApplyUpdate[T any](cmp Narrower[T], current, before, after T, act UpdateAct
 type Summary struct {
 	Counts  map[Outcome]int `json:"counts"`
 	Results []Result        `json:"results"`
-	// Warnings lists the entries that exist in more than one copy and the objects whose versions diverge: somebody wrote to
-	// the journal, and every copy was replayed.
+	// Warnings lists the entries that exist in more than one signed copy that differ, every one of which was replayed, and the notes
+	// of the handlers.
 	Warnings []string `json:"warnings,omitempty"`
-	// Unreadable lists the objects that could not be decoded.
+	// Unreadable lists the objects that were not applied because they could not be read or did not authenticate ([ClosingWarning]).
 	Unreadable []Unreadable `json:"unreadable,omitempty"`
 	// NoAdminBinding is true when the replay left no admin role binding: the break-glass account is the way back in.
 	NoAdminBinding bool `json:"noAdminBinding,omitempty"`
@@ -234,6 +234,9 @@ type ReplayOptions struct {
 	RestoredTo time.Time
 	// Margin is backup.revocation_journal.replay_margin: entries with at > RestoredTo - Margin are replayed.
 	Margin time.Duration
+	// WithoutKeys are the key IDs of --without-journal-key: entries the key ring cannot authenticate because of one of these keys are
+	// reported and left out instead of stopping the replay (Q-HA-589).
+	WithoutKeys []string
 	// Out receives one line per entry; nil prints nothing.
 	Out io.Writer
 }
@@ -246,8 +249,8 @@ type Replayer interface {
 
 // Line formats a result as the line a replay prints.
 func (r Result) Line() string {
-	// The event name and the subject come from a journal object, which anybody with the runtime credential can write: both are
-	// quoted, so a line break or a control character in them cannot forge a line of the output.
+	// The subject is a name a user chose: it is quoted, as the event is, so a line break or a control character in it cannot forge a
+	// line of the output.
 	s := fmt.Sprintf("%q %s %s", r.Event, r.ID, r.Outcome)
 	if r.Subject != "" {
 		s = fmt.Sprintf("%q %q %s %s", r.Event, r.Subject, r.ID, r.Outcome)

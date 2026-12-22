@@ -69,7 +69,7 @@ func readBlockEntry(o journal.Object) (vuln.BlockEntry, bool) {
 	return e, journal.IsUUID(e.Finding) && e.Block == vuln.BlockSet && advisory.Severity(e.Severity).Valid()
 }
 
-// The longest value of a text member of an entry. The columns have no limit, the replay does: an object is untrusted input and one
+// The longest value of a text member of an entry. The columns have no limit, the replay does: an entry
 // that cannot be stored must be skipped, not stop the replay.
 const (
 	maxRepository = 256

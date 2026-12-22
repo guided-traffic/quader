@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/journal/journaltest"
 )
 
 type quarantineOutbox struct {
@@ -24,12 +25,12 @@ func (o *quarantineOutbox) Quarantine(_ context.Context, r journal.OutboxRow, re
 // revocations behind it (audit finding L4); it is set aside where it stays visible, and counted.
 func TestR_HA_054_AnUnencodableRowIsQuarantinedAndTheRestShips(t *testing.T) {
 	rs := rows(3)
-	rs[1].Entry = json.RawMessage(`[1]`) // not a JSON object: Encode refuses it
+	rs[1].Entry = json.RawMessage(`[1]`) // not a JSON object: it is not signed
 	badID := rs[1].ID
 	ob := &quarantineOutbox{fakeOutbox: &fakeOutbox{rows: rs}}
 	st := &fakeStore{}
 	var seen []string
-	sh := New(Options{Outbox: ob, Targets: one(st, "quader"), OnQuarantine: func(r journal.OutboxRow, _ error) { seen = append(seen, r.ID) }})
+	sh := New(Options{Outbox: ob, Signer: journaltest.Signer(), Targets: one(st, "quader"), OnQuarantine: func(r journal.OutboxRow, _ error) { seen = append(seen, r.ID) }})
 	n, err := sh.Ship(t.Context())
 	if err != nil || n != 2 {
 		t.Fatalf("Ship = %d, %v; want the two good rows shipped", n, err)
@@ -48,7 +49,7 @@ func TestR_HA_054_AnUnencodableRowWithoutQuarantineStillStopsLoudly(t *testing.T
 	rs := rows(2)
 	rs[0].Entry = json.RawMessage(`[1]`)
 	ob := &fakeOutbox{rows: rs}
-	if _, err := New(Options{Outbox: ob, Targets: one(&fakeStore{}, "")}).Ship(t.Context()); err == nil || len(ob.rows) != 2 {
+	if _, err := New(Options{Outbox: ob, Signer: journaltest.Signer(), Targets: one(&fakeStore{}, "")}).Ship(t.Context()); err == nil || len(ob.rows) != 2 {
 		t.Fatalf("Ship = %v with %d rows left; want an error and nothing dropped", err, len(ob.rows))
 	}
 }

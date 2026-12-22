@@ -697,7 +697,7 @@ func replaySettings(ctx context.Context, qs *q.Queries, env journal.Env, tx meta
 	}
 	id, perr := strconv.ParseInt(e.RepositoryID, 10, 64)
 	if perr != nil {
-		return o.Malformed("repositoryId is not an ID"), nil //nolint:nilerr // an unreadable ID in an untrusted entry is a skipped entry, not a failed replay
+		return o.Malformed("repositoryId is not an ID"), nil //nolint:nilerr // an unreadable ID in an entry is a skipped entry, not a failed replay
 	}
 	before, after, ok := e.values()
 	if !ok {

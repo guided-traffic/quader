@@ -133,6 +133,13 @@ UPDATE secret_key_canary SET activated_at = now() WHERE key_id = sqlc.arg(key_id
 SELECT key_id, activated_at FROM secret_key_canary WHERE activated_at IS NOT NULL ORDER BY key_id;
 
 
+-- name: RecordJournalSigned :exec
+-- The shipper records the time of the newest entry of the revocation journal a key signed (R-ARCH-021, Q-HA-590).
+UPDATE secret_key_canary SET journal_signed_until = sqlc.arg(signed_until)::text::timestamptz
+ WHERE key_id = sqlc.arg(key_id)::text
+   AND (journal_signed_until IS NULL OR journal_signed_until < sqlc.arg(signed_until)::text::timestamptz);
+
+
 -- name: CurrentLockTimeout :one
 -- The lock_timeout of the session, to restore it after the short wait of an
 -- idempotent request on the row of the first one (R-API-014).

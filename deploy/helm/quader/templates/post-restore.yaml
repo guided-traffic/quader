@@ -5,7 +5,8 @@ platform (point-in-time) restore. It is a post-install and post-upgrade hook, so
 when it fails; the roles are at zero at that point (step 1), and a replica that started before it would keep the old
 keyspace until it restarts (R-HA-026). It runs as a ServiceAccount of its own with the owner login of the migration Job (it
 resets the revision counters and the keyspace), the blob store, and, for the journal replay, the credential that lists
-object versions (postRestore.journalCredentials). It mounts no Valkey Secret, no key ring and nothing of the backup target.
+object versions (postRestore.journalCredentials) and the key ring, whose keys authenticate the journal's entries (Q-HA-591); with
+postRestore.skipRevocationJournal neither. It mounts no Valkey Secret and nothing of the backup target.
 */ -}}
 {{- $fullname := include "quader.fullname" . }}
 {{- $r := .Values.postRestore }}
@@ -18,6 +19,7 @@ object versions (postRestore.journalCredentials). It mounts no Valkey Secret, no
 {{- else if ne $r.journalCredentials.source "runtime" }}
 {{- $args = concat $args (list "--credentials-file" $credFile) }}
 {{- end }}
+{{- $args = concat $args $r.extraArgs }}
 {{- if $r.serviceAccount.create }}
 ---
 apiVersion: v1
