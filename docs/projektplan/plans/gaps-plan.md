@@ -245,7 +245,7 @@ A restore withholds a NuGet version deleted for cause and keeps Debian's rollbac
 
 - **Closes:** [H-630](../../spec/formats/debian.md#h-630--a-restore-without-remote-caches-forgets-the-newest-upstream-release-a-remote-had-seen).
 - **Narrows** (the heading stays with its rest): [H-50](../../spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers).
-- **Change:** NuGet's replay withholds a version a journaled deletion names (a mark the serve check refuses, lifted by a new `quader admin nuget reinstate` or confirmed by a delete), as npm, OCI and Ollama did until chains 77 and 79 moved them to the platform's journal (JOURNAL-NUGET does the same for NuGet and changes this package); the stale reason "the trash can is P1" leaves the code and R-NUGET-033. H-50 keeps its accepted rest (numbers freed by an unshipped, disabled or skipped journal). Debian's rollback floor (`floor_date`) moves from the cache table `deb_remote_releases`, which the purger drops after a restore without remote caches, to a table the restore keeps; the remote reads it when it stores a release.
+- **Change:** NuGet's replay withholds a version a journaled deletion names (a mark the serve check refuses, lifted by a new `quader admin nuget reinstate` or confirmed by a delete), as npm, OCI and Ollama did until chains 77 and 79 moved them to the platform's journal (JOURNAL-NUGET did the same for NuGet with chain 80: its half of this package is done without the mark and the command, and H-630 is left); the stale reason "the trash can is P1" leaves the code and R-NUGET-033. H-50 keeps its accepted rest (numbers freed by an unshipped, disabled or skipped journal). Debian's rollback floor (`floor_date`) moves from the cache table `deb_remote_releases`, which the purger drops after a restore without remote caches, to a table the restore keeps; the remote reads it when it stores a release.
 - **Files:** `internal/formatdata/nuget/journal_replay.go`, `internal/formats/nuget/servecheck.go`, the admin command beside `quader admin oci reinstate`, a migration, `internal/formatdata/deb/` (the release record), `internal/backup/fixup/deb.go`; spec `formats/nuget.md`, `formats/debian.md`; security `nuget-publish.md`, `deb-remote.md`.
 - **Tests:** unit, about 0.2 s; integration `nuget` (a restore case, about 1 s) and `debremote` (the floor after a purge, about 1 s), bytes.
 - **What CI gains:** `make test` +0.2 s; integration +2 s on the legs of `nuget` and `debremote`.
@@ -1739,6 +1739,11 @@ The count is 1,451.
 Chain 79 (JOURNAL-OCI, INDEX-WAIT-2, PG-INIT, POLISH-6, RESTORE-FULL, JOURNAL-OLLAMA) changes six headings [V]. Removed, their rows deleted:
 H-644 and H-3204 of GAP-3, which keeps H-51 (JOURNAL-OCI, JOURNAL-OLLAMA), and H-4716 (INDEX-WAIT-2). Added: H-4714 and H-4723 DUP of H-553
 and H-4722 PLANNED in [G5.md](gaps-triage/G5.md). H-4715 (JOURNAL-OCI) came and went inside the chain. The count is 1,451.
+
+Chain 80 (JOURNAL-NUGET, POLISH-7, SHARED-LAYER, POLISH-8, SYMBOL-PUSH, FILL-TWICE) changes seven headings [V]. Removed, their rows deleted: H-4705
+(JOURNAL-NUGET) and H-4722 (SHARED-LAYER). Added: H-4725 PLANNED for GAP-3 (NuGet's counterpart of H-51), H-4731 (Ollama's counterpart of
+H-643), H-4732 and H-4735 in [G5.md](gaps-triage/G5.md). H-4726 (JOURNAL-NUGET) came and went inside the chain. Added too: H-4742
+PLANNED for TAKEOVER, its row with the other gaps of repositories-and-proxy.md. The count is 1,454.
 
 Headings otherwise added, removed or retitled: none [V]. The first package's builder takes the count again
 ([step 5](#continue-in-a-separate-session)).

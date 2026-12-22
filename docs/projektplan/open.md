@@ -14,21 +14,29 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   it, its packages' worktrees and branches swept.
 - **Chain 77** is released (v0.392.2: ANSIBLE-JOURNAL, JOURNAL-NPM, RENDER-CHECKS, STATUS-RULES, POLISH-4): every job of its run green, its
   packages' worktrees and branches swept. Its images and charts came with the second attempt of the run "Release Docker & Helm" (item 2).
-- **Chain 78** is released (v0.393.0: JOURNAL-DEB, CLIENT-KEYS, POLISH-5, INDEX-WAIT, BASTION-MENU): the owner's installation checked on it,
-  its packages' worktrees and branches swept. Left: the end of its run, then the eight sets the nightly run 51018129943 did not check:
-  `gh workflow run performance.yml -f sets=terraform,huggingface,ollama,pypi,rubygems,cargo,vsx,hex`.
-- **Chain 79** lands with this commit: JOURNAL-OCI, INDEX-WAIT-2, PG-INIT, POLISH-6, RESTORE-FULL and JOURNAL-OLLAMA (item 4). Left: its
-  release (the first whose images `.github/scripts/image-meta.sh` tags), the installation, the sweep.
-- **In work**, for chain 80:
-  - JOURNAL-NUGET (worktree `journal-nuget`): the same for NuGet; its replay is a function of the set of entries, not of their order
-    (Q-NUGET-112, against a forged entry), which the package keeps or it ends with a recommendation; with the decision of H-4704;
-  - POLISH-7 (worktree `polish-7`): the sort of the list of all policies, group headings 2 px too far right (one reset for 34 files), the
-    Bastion's top bar in Firefox and WebKit.
+- **Chain 78** is released (v0.393.0: JOURNAL-DEB, CLIENT-KEYS, POLISH-5, INDEX-WAIT, BASTION-MENU): every job of its run green, the
+  owner's installation checked on it, its packages' worktrees and branches swept. The eight sets the nightly run 51018129943 did not check
+  are green in the dispatch 51134052561.
+- **Chain 79** is released (v0.394.0: JOURNAL-OCI, INDEX-WAIT-2, PG-INIT, POLISH-6, RESTORE-FULL, JOURNAL-OLLAMA): the owner's
+  installation checked on it, its packages' worktrees and branches swept, the publishing run green at its first attempt with the tags of
+  `.github/scripts/image-meta.sh`. One job of its run was red, `e2e (oci)`: the check counted a layer's downloads at a remote whose
+  background download the client took over (R-REPO-078 rule 1); FILL-TWICE fixed the check with chain 80 (item 2).
+- **Chain 80** lands with this commit: JOURNAL-NUGET, POLISH-7, SHARED-LAYER, POLISH-8, SYMBOL-PUSH and FILL-TWICE (item 4). Left: its
+  release, `e2e (oci)` green in its run, the installation (the log of the hourly sweeps names an image or model whose record was lost:
+  "push the image again"), the sweep.
+- **Chain 81** (worktree `landing81`) holds TRASH-TWICE: a file deleted twice comes back whole in every format (kit check 36), and the
+  purge of the trash can no longer stops for the whole installation at two files of one version deleted on different days.
+- **In work**, for chain 81:
+  - POLISH-9 (worktree `polish-9`): the users list sorts by the name it shows, certificates in the usage overview's default view, the
+    description's sorts against the server's, the press check waits for open calls (H-4701);
+  - TAKEOVER (worktree `takeover`): a background download that is almost done is not thrown away when a client asks for the file (H-4742);
+  - TRASH-REST (worktree `trash-rest`): one entry that fails does not stop the trash can's purge, H-4736, H-4735, two queries.
 - **Item 9** starts only on the owner's word.
-- **Free identifiers:** Q-ARCH from 1545, H from 4731, Q-NUGET from 262, Q-OLL from 80, Q-UI from 2607, Q-BAS from 592, Q-NPM from 136, Q-ANS from 173, Q-DEB from 305,
-  Q-OCI from 361, Q-RPM from 205, Q-APK from 81, ADR from 918, migrations from 00348 (JOURNAL-NUGET may take 00346, POLISH-7 00347); unused below those:
+- **Free identifiers:** Q-ARCH from 1552, H from 4747, Q-NUGET from 263, Q-OLL from 82, Q-UI from 2613, Q-STOR from 861, Q-REPO from 733,
+  Q-BAS from 592, Q-NPM from 137, Q-ANS from 173, Q-DEB from 305, Q-OCI from 364, Q-RPM from 205, Q-APK from 81, ADR from 918, migrations
+  from 00348 (POLISH-9 and TRASH-REST may take it); unused below those:
   Q-ARCH-1520, 1521, 1525 and 1527, H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707, H-4712,
-  H-4713, H-4717 to H-4721, H-4724, H-4727, H-4728, Q-ARCH-1538, Q-ARCH-1540, Q-DEB-304, Q-UI-2549, Q-UI-2556, Q-UI-2561, Q-UI-2599 and Q-UI-2603.
+  H-4713, H-4717 to H-4721, H-4724, H-4727 to H-4730, H-4733, H-4734, Q-ARCH-1547, Q-ARCH-1538, Q-ARCH-1540, Q-DEB-304, Q-UI-2549, Q-UI-2556, Q-UI-2561, Q-UI-2599 and Q-UI-2603.
 
 1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
    chain 57 (v0.374.0) to chain 61 (v0.378.0): Conan whole, CRAN-1 to CRAN-4, OLL-FACTS, DEB-QUAD, HEX-2, RED-59, README-1; SW-14 in
@@ -56,6 +64,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    Chain 77's release had no chart for 45 minutes: GitHub's API refused one request of "Release Docker & Helm", the chart's job was
    skipped, and `hack/lander/watch.sh` follows Test and Release only. A rerun of the failed jobs published it, and since chain
    79 the script follows that run too.
+   Chain 79's run had `e2e (oci)` red: a client took a layer over from the worker's background download of the same image, which the
+   upstream sees as two requests; the product did what Q-REPO-510 decides, and the check now counts where only clients fetch (Q-OCI-361).
+   The logs of the pods that served are in the leg's artifact under `evidence/kept-pod-logs/`, not in the cluster state, whose pods had
+   been replaced since.
 3. **DL-WHY** ([plans/dl-why-plan.md](plans/dl-why-plan.md), ordered by the owner on 2026-12-20: "Es muss möglich sein, am Fehler zu
    erkennen, was das Problem war … wichtige und hilfreiche technische details zu downloads von Remote-Servern in Browser zu erfahren"):
    DL-WHY-1 to DL-WHY-8 landed (chains 62 to 66); DL-WHY-9 (one sentence for a failure in every place, a bound named by a key of a
@@ -97,7 +109,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    build every package index in full and withhold an index whose build was pending; Quader's own backups adopt their target again after a
    point-in-time restore; H-4716 ended), PG-INIT (the PostgreSQL of a Compose setup no longer restarts itself when a health check outlives
    its time) and POLISH-6 (the watcher follows the publishing run, whose tags need no answer of GitHub's API; the endpoints as a table; the
-   list of all policies shows two projects' policies of one name). **Shown to the owner to
+   list of all policies shows two projects' policies of one name). **Chain 80:**
+   JOURNAL-NUGET (after a restore a local NuGet repository shows every version the backup holds as the source did; H-4705 ended, H-4725
+   new), SYMBOL-PUSH (a symbol package in the trash can no longer blocks the push of the next one; every format's deletions follow the one
+   journal and `Descriptor.RemovalJournal` is gone, format contract 35; migration 00347), SHARED-LAYER (a layer only deleted Ollama models
+   shared leaves with the hourly task `ollama-sweep`; an image or a model deleted twice comes back whole after one deletion was purged; no
+   sweep removes a layer below a name that holds a manifest without its record, and a push repairs that record; H-4722 ended, H-4731,
+   H-4732 and H-4735 new), FILL-TWICE (the image e2e checks count at a remote only the clients fetch through; what a take-over costs
+   is written down; H-4742 new), POLISH-7 and POLISH-8 (the lists of policies, service accounts, users, groups and usage sort by what they show
+   and in both directions, an order the API does not have does not compile, a second click closes a menu in Safari, headings and radios
+   line up; the nightly's drill `backup-pitr` ends with a backup into its old target; migration 00346). **Shown to the owner to
    know:** renv sends a package's name and version to `crandb.r-pkg.org` on a restore of an archived version, a private package's
    too; Quader cannot stop a client's own request (H-4613, accepted).
 5. **The owner's answers of 2026-12-21**, every question of the night answered: a failure's address follows the consumer view
@@ -139,18 +160,17 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    control manifest goes to the owner with VSX-9's screens; the manual's page of remote downloads is at its word limit; Mix behind a
    Bastion still hears the challenge on a private Hex repository (H-4673: the Bastion's interface carries no constant route);
    DebRemoteHoldsName and RpmRemoteHoldsName are tested offline only; the manual's page of upstream registries does not name the two
-   figures (at its word limit); from chain 74: the `nightlyMinutes` of format-hex and its test cost are corrected after its first nightly;
+   figures (at its word limit); from chain 74:
    a streamed fill's cut answer is not checked per real client, nor behind a Bastion; the plan's rest of a suite whose release expired
    (with H-744). From chain 75: the SEC- identifiers of `SECURITY_REPORT.md` collide with the catalogue's (for the review's own run); the
    dialog-width lint rule reads the source only. From chain 77:
    the press check judges animations only (H-4701, one measured pass over every screen first); a token rotation's and the
    download preview's refusals stand in the general notice, left so.
    From chain 78: the check of a card's edge does not see a card without a border, left so until one exists; the
-   Bastion's top bar is checked in Chromium only. From chain 79: a layer two deleted models shared stays stored until one
-   of them is purged, and for a GGUF that is much (H-4722: the purge of the last manifest that names a blob takes the blob too, its own
-   package); the nightly's drill `backup-pitr` takes no backup with `--adopt-target` after its restore; no test shows that the stored builds
-   of Conda and RubyGems are checked again after a point-in-time restore; forged journal entries (H-4714, H-4723, with H-553) end together
-   when the journal's objects are authenticated, not per format.
+   Bastion's top bar is checked in Chromium only. From chain 79:
+   forged journal entries (H-4714, H-4723, with H-553) end together
+   when the journal's objects are authenticated, not per format. From chain 80:
+   nothing beyond what TRASH-REST and TAKEOVER build.
 8. **Long downloads, resumable and beside each other** (the owner, 2026-12-21: "Besonders die langläufer transaktionen müssen so gebaut
    sein, dass der Zustand des Downloads ohne viel Verlust wieder aufgenommen werden kann. Es wäre mir auch wichtig, dass ein Worker
    mehrere Threads sollcher Downloads ausführen kann, um nicht durch ein Downlaod blockiert werden zu können. Max Threads soll im Helm
@@ -1301,7 +1321,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
    PgBouncer's `bouncer config error` at connect is retried (Q-HA-564). SW-1: a restore onto existing object stores writes a new
    incarnation into each connection marker; the installation it replaced stops deleting, its next start is refused, and **Resume
    deletions** waits while its sign of life is fresh (Q-BAK-133 to Q-BAK-135; H-2750, H-2800 closed). SW-3: every format's removal
-   and restore from the trash is journaled, the formats with a journal of their own keep it (`Descriptor.RemovalJournal`; six then, four since chain 77), and a
+   and restore from the trash is journaled, the formats with a journal of their own keep it (`Descriptor.RemovalJournal`; six then, four since chain 77, none since chain 80), and a
    backup's replay withholds and lifts through the trash can (migration 00275; Q-STOR-792, ADR-569; H-3665 closed). SW-12: the
    nightly vulnerability measurement seeds its versions as the product stores them and files its regression issue through the REST
    API; an npm login of the e2e tests ends with its client or its time limit; the object store's readiness probe logs its own
