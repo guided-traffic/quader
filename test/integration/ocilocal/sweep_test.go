@@ -144,7 +144,7 @@ func TestR_OCI_019_TheSweepRemovesOnlyUnreferencedBlobsAfterTheGrace(t *testing.
 		}
 		serves(e, "twice", "1=A A")
 	})
-	t.Run("an image without its row keeps every layer of its name until it is pushed again", func(t *testing.T) {
+	t.Run("an image without its row keeps every layer of its name, and the run writes the row again", func(t *testing.T) {
 		e := e.at(t)
 		loose := func(name string) string { return put(repoLocal, name, "loose layer of "+name) }
 		lose := func(name, letter string) {
@@ -160,10 +160,11 @@ func TestR_OCI_019_TheSweepRemovesOnlyUnreferencedBlobsAfterTheGrace(t *testing.
 		lose("rowless-index", "I")
 		kept, indexKept, gone := loose("rowless"), loose("rowless-index"), loose("rowless-not")
 		var log bytes.Buffer
+		var record layersweep.Record
 		sweep := func(dry bool) ocidata.SweepResult {
 			t.Helper()
 			sw, err := ocidata.NewSweeper(ocidata.SweepOptions{
-				Store: e.store, DB: e.db, Grace: 24 * time.Hour, Now: later, Batch: 2, Log: slog.New(slog.NewJSONHandler(&log, nil)),
+				Store: e.store, DB: e.db, Grace: 24 * time.Hour, Now: later, Batch: 2, Log: slog.New(slog.NewJSONHandler(&log, nil)), Record: record,
 				Items: func() layersweep.Remover { return e.r.App.Items() },
 				Retention: func(context.Context) (ocidata.UntaggedRetention, error) {
 					return ocidata.UntaggedRetention{Days: 90}, nil
@@ -192,18 +193,20 @@ func TestR_OCI_019_TheSweepRemovesOnlyUnreferencedBlobsAfterTheGrace(t *testing.
 			t.Errorf("held %+v, want the repository with its two names", res.Held)
 		}
 		for _, name := range []string{"rowless", "rowless-index"} {
-			if line := `"name":"` + name + `","manifests":1,`; strings.Count(log.String(), line) != 1 || !strings.Contains(log.String(), `"level":"WARN"`) {
+			if line := `"name":"` + name + `","manifests":1}`; strings.Count(log.String(), line) != 1 || !strings.Contains(log.String(), `"level":"WARN"`) {
 				t.Errorf("the log does not name %s once:\n%s", name, log.String())
 			}
 		}
 
-		e.history("rowless", "pA:1")
-		e.history("rowless-index", "pI:1")
+		record = e.r.App.RecordStored(e.db)
+		if res := sweep(false); res.Removed != 0 || len(res.Held) != 1 || !strings.Contains(res.Held[0].Reason, "Its row is written again") {
+			t.Errorf("the run that reads the manifests again: %+v", res)
+		}
 		if res := sweep(false); res.Removed != 2 || res.Kept != 0 || len(res.Held) != 0 || e.itemCount(repoLocal, indexKept) != 0 {
-			t.Errorf("after the pushes %+v, want the two loose layers removed", res)
+			t.Errorf("the run after it %+v, want the two loose layers removed", res)
 		}
 		if n := marked(); n != 0 {
-			t.Errorf("%d images of the pushed index are marked", n)
+			t.Errorf("%d images of the index are marked", n)
 		}
 		serves(e, "rowless", "1=A A")
 		serves(e, "rowless-index", "1=I A B I")

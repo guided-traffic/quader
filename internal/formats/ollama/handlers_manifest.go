@@ -236,7 +236,7 @@ func (f *Format) handleManifestPut(ctx context.Context, addr *formats.Request, w
 			return err
 		}
 	}
-	children, err := readChildren(ctx, rq, name, m)
+	children, err := readChildren(ctx, name, m, manifestReader(rq))
 	if err != nil {
 		return err
 	}
@@ -372,9 +372,21 @@ func (f *Format) recordStored(ctx context.Context, rq *formats.Request, st Store
 	})
 }
 
-// readChildren reads each child of a list from the blob of the name it is stored as (Q-OLL-8): it must be a model, whose own blobs
+// manifestReader reads a small file of the request's repository; found is false for one that is not there or larger than a manifest.
+func manifestReader(rq *formats.Request) func(ctx context.Context, path string) ([]byte, bool, error) {
+	return func(ctx context.Context, path string) ([]byte, bool, error) {
+		it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: path})
+		if err != nil || !found || it.Folder || it.Size > MaxManifestBytes {
+			return nil, false, err
+		}
+		body, err := readItem(ctx, rq, it)
+		return body, true, err
+	}
+}
+
+// readChildren reads, with read, each child of a list from the blob of the name it is stored as (Q-OLL-8): it must be a model, whose own blobs
 // checkReferences then requires. A child that is not stored, or that is no model, is MANIFEST_BLOB_UNKNOWN naming it.
-func readChildren(ctx context.Context, rq *formats.Request, name string, m *Manifest) ([]*Manifest, error) {
+func readChildren(ctx context.Context, name string, m *Manifest, read func(ctx context.Context, path string) ([]byte, bool, error)) ([]*Manifest, error) {
 	if !m.IsList() {
 		return nil, nil
 	}
@@ -382,16 +394,12 @@ func readChildren(ctx context.Context, rq *formats.Request, name string, m *Mani
 	for _, c := range m.Children {
 		missing := errs.E(errs.Invalid, errs.CodeOllamaManifestBlobUnknown,
 			"The model list names the child "+c.Digest+", which is no model stored under "+name+".")
-		it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: BlobPath(name, c.Digest)})
+		data, found, err := read(ctx, BlobPath(name, c.Digest))
 		if err != nil {
 			return nil, err
 		}
-		if !found || it.Folder || it.Size > MaxManifestBytes {
+		if !found {
 			return nil, missing
-		}
-		data, err := readItem(ctx, rq, it)
-		if err != nil {
-			return nil, err
 		}
 		child, err := Parse(data, TypeModel)
 		if err != nil || child.Sum != c.Sum {

@@ -153,7 +153,8 @@ of [hooks_remove.go](../../internal/formats/ollama/hooks_remove.go)).
 **What nobody names any more** goes with the task `ollama-sweep` ([sweep.go](../../internal/formatdata/ollama/sweep.go), Q-OLL-80): the
 statements `OllamaSweepRepositories`, `OllamaUnnamedBlobs`, `OllamaUnrecordedManifests` and `OllamaBlobStillUnnamed` of
 [ollama.sql](../../internal/meta/postgres/queries/ollama.sql) under the frame [layersweep](../../internal/formatdata/layersweep/layersweep.go),
-wired by `startOllamaSweep` ([wire_formats.go](../../internal/app/wire_formats.go)). The rest is [OCI's](oci.md), which runs on the same frame.
+wired by `startOllamaSweep` ([wire_formats.go](../../internal/app/wire_formats.go)). A row a stored manifest lost is written again by
+`Format.RecordStored` ([hooks.go](../../internal/formats/ollama/hooks.go)), a list's child from its blob. The rest is [OCI's](oci.md), which runs on the same frame.
 
 Every manifest that leaves its name writes `ollama.manifest.deleted` (`recordDeleted`), an audit event without a journal entry.
 

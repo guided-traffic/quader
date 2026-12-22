@@ -877,7 +877,9 @@ Priority: **P1** · Covers: PKG-DOCKER-019, PKG-DOCKER-031
   removes anything and the run ends with `paused`.
 - **A name that holds a manifest without its row keeps every file** ([Q-OCI-71](#q-oci-71--the-sweep-removes-one-blob-item-per-transaction-under-the-lock-of-the-names-package-and-reads-the-references-again)):
   the row says which layers the image names, so without it neither phase removes or marks anything below the name. The run logs the name once
-  at `warn` and lists the repository in `held`; a push of the image writes the row, and the next run sweeps the name again.
+  at `warn` and lists the repository in `held`. At its end it **reads the stored manifest again and writes the row its bytes say**
+  ([Q-OCI-362](#q-oci-362--the-sweep-writes-the-row-a-stored-manifest-lost)), and the next run sweeps the name again. A manifest it cannot read
+  again, or whose layers are gone, is logged with the reason; a push of the image writes its row.
 - The blob object itself is collected by the garbage collection of R-STOR-024 once no item references it.
 - A remote's cached blobs are not swept: they are cache entries, evicted by R-STOR-045.
 - The same task's first phase is the retention of untagged manifests (R-OCI-018): the manifests it removes free their layers for the
@@ -890,7 +892,7 @@ Acceptance criteria:
 - A blob uploaded and never referenced is gone from `<name>/_blobs/` after the grace and a sweep (fake clock), and the object
   after the next collection; a blob referenced by a manifest stays.
 - An image, or an index, without its row keeps every layer and every image of its name through a dry run and a run, the neighbour name is
-  swept, and after a push of the image the name is swept as before; an image deleted twice whose one deletion was purged and whose other
+  swept, and the run that reads the image again leaves the name to the next one, which sweeps it as before; an image deleted twice whose one deletion was purged and whose other
   one was restored is served whole after a sweep (`TestR_OCI_019_TheSweepRemovesOnlyUnreferencedBlobsAfterTheGrace`, `ocilocal`).
 - An untagged manifest marked and created longer than the window ago is removed with its layer in one run; one pulled by digest within
   the window stays and counts as kept; a tag pushed again clears the mark; a dry run changes nothing; a repository's own value wins
@@ -4148,7 +4150,7 @@ it is, must not cost data either.
 |---|---|---|
 | (a) The sweep leaves the name and says so (chosen) | Holds for every cause, known or not; asked in the transaction that removes, under the lock every writer and remover of a row takes first, so nothing changes between the answer and the removal | The name's loose layers stay until the image is pushed again or purged ([H-4735](../../security/oci-content.md#h-4735--a-manifest-without-its-row-waits-for-a-person)) |
 | (b) A count by hand before a rollout | Nothing to build | Holds once, for one fault |
-| (c) The run reads the stored manifest and writes its row | Heals | The parser is the format's, the sweep its data port's, which may not import it: a new hook through the composition root. **The next step**, if a row is ever lost again |
+| (c) The run reads the stored manifest and writes its row | Heals | The parser is the format's, the sweep its data port's, which may not import it: a new hook through the composition root. Built beside (a): [Q-OCI-362](#q-oci-362--the-sweep-writes-the-row-a-stored-manifest-lost) |
 
 - **What counts:** a file under `<name>/_manifests` whose digest has no row in `oci_manifests`. Before a layer goes, one in the trash can counts
   too: its restore brings back the manifest, not the layers. The first phase asks for live ones only: the images of an index without its row
@@ -4160,7 +4162,7 @@ it is, must not cost data either.
   [handlers_manifest.go](../../../internal/formats/oci/handlers_manifest.go) writes the row beside it, by tag and by digest
   (`TestR_OCI_007_APushWritesTheRowAStoredManifestLost`, unit).
 - **Cost** [V, PostgreSQL 18, 860,000 items, 100,000 of them in the trash can]: 0.1 ms for a name of 20 manifests, 7 ms where the trash can is
-  asked too, 27 to 31 ms for a name of 20,000. Once per name that has something to remove, not per layer.
+  asked too (before [Q-STOR-860](../storage.md#q-stor-860--the-index-of-the-trash-can-begins-with-the-repository-and-the-path)), 27 to 31 ms for a name of 20,000. Once per name that has something to remove, not per layer.
 
 **Applied in the spec:** R-OCI-019.
 
@@ -6741,6 +6743,33 @@ The test upstream counted two deliveries where the test wants one: it had answer
 The take-over itself, the two requests and the one stored copy, is held with its order forced:
 `TestR_REPO_078_AClientTakesALargeArtifactFromTheWorkersBackgroundDownload` and
 `TestR_STOR_118_APreemptedBackgroundFillIsContinuedByTheClient` (integration, area `proxy`).
+
+### Q-OCI-362 · The sweep writes the row a stored manifest lost
+
+Status: **Decided by the development agent on 2026-12-22** (package TRASH-REST) — selected from the options below; it stands until the
+owner objects. **Built** for OCI and Ollama: `Holds.Heal` of [layersweep.go](../../../internal/formatdata/layersweep/layersweep.go),
+`RecordStored` of [hooks.go](../../../internal/formats/oci/hooks.go) and of Ollama's.
+
+Context: an image whose row was lost answered 404 until somebody pushed it again. The sweep knows such a name (Q-OCI-71) and leaves it whole.
+
+```mermaid
+flowchart LR
+  S["oci-sweep, ollama-sweep"] -->|"a stored manifest has no row"| L["the name stays whole"]
+  L --> R["end of the run:<br/>read the bytes, checked<br/>against their digest"]
+  R -->|"the parser and the checks of a push"| W["row written:<br/>the image is served again"]
+  R -->|"no manifest, or a layer is gone"| H["log line with the reason:<br/>a person pushes the image"]
+  W --> N["next run sweeps the name"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) The run hands each manifest without its row to the format, which reads it with the push's parser and writes the row (chosen) | One parser; the row says what the bytes say; it heals within the hour | Only a name the sweep asks about: one with a loose layer or an untagged image |
+| (b) A task that compares every stored manifest with its row | Finds each | Reads every manifest item of the installation, for a fault that is fixed |
+| (c) A pull that finds the file without its row writes it | Heals at the first pull | A read that writes, on every replica, asked by anybody who may read |
+
+**Choice:** (a). It claims no name, publishes no version, changes no file and moves no tag; the row's configuration is read by `oci-describe` and
+the image is scanned as every manifest without a scan is. One in the trash can is written once it is restored. Not in a dry run and not
+while deletions are paused. **Applied in the spec:** R-OCI-019, [ollama.md](ollama.md) R-OLL-020.
 
 ## What this does not cover
 

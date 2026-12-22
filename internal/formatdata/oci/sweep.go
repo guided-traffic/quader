@@ -56,6 +56,8 @@ type SweepOptions struct {
 	// quader_oci_sweep_manifests_removed_total; nil is ignored.
 	ManifestsRemoved func(n int)
 	Log              *slog.Logger
+	// Record writes the row of a stored manifest again that lost it (Q-OCI-362); nil leaves the name to a person.
+	Record layersweep.Record
 }
 
 // Sweeper is the job oci-sweep.
@@ -142,7 +144,8 @@ func (s *Sweeper) Run(ctx context.Context, run *jobs.Run) error {
 // Sweep runs both phases in every local OCI repository: first the manifests no tag reached for the repository's retention
 // (sweep_untagged.go, R-OCI-018), then the blob items older than the grace that no manifest of their name references (R-OCI-019), which the
 // frame internal/formatdata/layersweep removes. While deletions are paused the run removes nothing and ends (ha-and-helm.md R-HA-025). A
-// repository that fails does not keep the others from being swept; the run fails at its end.
+// repository that fails, or a name in it, does not keep the others from being swept, nor the first phase the second; the run fails at its
+// end.
 func (s *Sweeper) Sweep(ctx context.Context, args SweepArgs) (SweepResult, error) {
 	rm := s.o.Items()
 	if rm == nil {
@@ -172,7 +175,7 @@ func (s *Sweeper) Sweep(ctx context.Context, args SweepArgs) (SweepResult, error
 			break
 		}
 		ref := items.RepoRef{ID: r.ID, Name: qname.Repo{Project: r.ProjectKey, Key: r.RepoKey}, Class: "local", Format: "oci"}
-		holds := &layersweep.Holds{Source: s.o.Store, Repo: ref, Task: SweepJobKind, Thing: "image", Log: s.o.Log}
+		holds := &layersweep.Holds{Source: s.o.Store, Repo: ref, Task: SweepJobKind, Thing: "image", Log: s.o.Log, Record: s.o.Record}
 		var err error
 		if s.o.Retention != nil {
 			window := instance.Window()
@@ -189,15 +192,18 @@ func (s *Sweeper) Sweep(ctx context.Context, args SweepArgs) (SweepResult, error
 				total.add(got)
 			}
 		}
-		if err == nil && !total.Paused {
-			var got layersweep.Result
-			got, err = layersweep.Sweep{
+		if ctx.Err() == nil && !total.Paused {
+			got, lerr := layersweep.Sweep{
 				DB: s.o.DB, Items: rm, Source: s.o.Store, Referenced: errs.CodeOCIReferenced, Holds: holds, Batch: s.o.Batch,
 			}.Run(ctx, ref, before, args.DryRun)
+			err = errors.Join(err, lerr)
 			total.add(SweepResult{Scanned: got.Scanned, Removed: got.Removed, Kept: got.Kept, Paused: got.Paused})
 			if got.Removed > 0 && s.o.Removed != nil && !args.DryRun {
 				s.o.Removed(got.Removed)
 			}
+		}
+		if !args.DryRun && !total.Paused {
+			holds.Heal(ctx)
 		}
 		total.Held = append(total.Held, holds.Held()...)
 		if err != nil {

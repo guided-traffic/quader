@@ -328,18 +328,19 @@ func (q *Queries) OCITagsPointingAt(ctx context.Context, arg OCITagsPointingAtPa
 	return items, nil
 }
 
-const oCIUnrecordedManifests = `-- name: OCIUnrecordedManifests :one
-SELECT count(*)::bigint AS n
-FROM (SELECT i.blob_sha256 FROM items i
+const oCIUnrecordedManifests = `-- name: OCIUnrecordedManifests :many
+SELECT f.path::text AS path, f.trashed::boolean AS trashed
+FROM (SELECT i.blob_sha256, i.path, false AS trashed FROM items i
        WHERE i.repo_id = $1::bigint AND i.parent_path = $2::text || '/_manifests' AND i.kind = 'file'
          AND i.trashed_at IS NULL
-      UNION
-      SELECT i.blob_sha256 FROM items i
+      UNION ALL
+      SELECT i.blob_sha256, i.path, true FROM items i
        WHERE $3::boolean AND i.repo_id = $1::bigint AND i.kind = 'file' AND i.trashed_at IS NOT NULL
          AND i.parent_path = $2::text || '/_manifests'
          AND i.path > $2::text || '/_manifests/' AND i.path < $2::text || '/_manifests0') f
 WHERE NOT EXISTS (SELECT 1 FROM oci_manifests m
                   WHERE m.repo_id = $1::bigint AND m.name = $2::text AND m.digest = f.blob_sha256)
+ORDER BY f.path, f.trashed
 `
 
 type OCIUnrecordedManifestsParams struct {
@@ -348,14 +349,32 @@ type OCIUnrecordedManifestsParams struct {
 	Trash  bool
 }
 
+type OCIUnrecordedManifestsRow struct {
+	Path    string
+	Trashed bool
+}
+
 // The manifests stored under an image name that have no row (Q-OCI-71): nobody knows which files they name, so oci-sweep leaves the name.
 // With trash those in the trash can count, since a restore brings them back; the range of the path is what the index items_trash filters by.
 // trash: reads the trashed rows.
-func (q *Queries) OCIUnrecordedManifests(ctx context.Context, arg OCIUnrecordedManifestsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, oCIUnrecordedManifests, arg.RepoID, arg.Name, arg.Trash)
-	var n int64
-	err := row.Scan(&n)
-	return n, err
+func (q *Queries) OCIUnrecordedManifests(ctx context.Context, arg OCIUnrecordedManifestsParams) ([]OCIUnrecordedManifestsRow, error) {
+	rows, err := q.db.Query(ctx, oCIUnrecordedManifests, arg.RepoID, arg.Name, arg.Trash)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OCIUnrecordedManifestsRow{}
+	for rows.Next() {
+		var i OCIUnrecordedManifestsRow
+		if err := rows.Scan(&i.Path, &i.Trashed); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const oCIUnreferencedBlobs = `-- name: OCIUnreferencedBlobs :many

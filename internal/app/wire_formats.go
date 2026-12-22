@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/files"
 	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
 	apkdata "github.com/guided-traffic/quader/internal/formatdata/apk"
@@ -199,6 +200,7 @@ func (a *App) startOCISweep(in infra, ports map[formats.ID]any) error {
 	sw, err := ocidata.NewSweeper(ocidata.SweepOptions{
 		Store: st, DB: in.db, Grace: a.cfg.OCI.UnreferencedBlobGrace, Log: a.log.With("component", "oci-sweep"),
 		Retention:        st.UntaggedRetention,
+		Record:           a.RecordStored(in.db),
 		ManifestsRemoved: func(n int) { manifests.Add(float64(n)) },
 		Items: func() layersweep.Remover {
 			if s, ok := a.itemStore.get(); ok {
@@ -215,6 +217,22 @@ func (a *App) startOCISweep(in infra, ports map[formats.ID]any) error {
 	return nil
 }
 
+// RecordStored writes the row of a stored manifest again that lost it (formats/oci.md Q-OCI-362): the format reads the bytes with the
+// parser of a push. The hooks and the item store are built after the sweeps, so they are asked for when a run needs them.
+func (a *App) RecordStored(db meta.Runner) layersweep.Record {
+	formatOf := map[string]formathost.RecordStored{
+		string(ociformat.ID): ociformat.New().RecordStored, string(ollamaformat.ID): ollamaformat.New().RecordStored,
+	}
+	return func(ctx context.Context, repo items.RepoRef, path string) error {
+		h, okHooks := a.formatHooks.get()
+		store, okItems := a.itemStore.get()
+		if !okHooks || !okItems {
+			return errs.E(errs.Internal, errs.CodeInternal, "this replica has not wired the item store")
+		}
+		return h.RecordStored(ctx, db, store, formatOf[repo.Format], repo, path)
+	}
+}
+
 // startOllamaSweep builds the sweeper of the task ollama-sweep (formats/ollama.md R-OLL-020, Q-OLL-80) on a replica that claims jobs. It
 // removes through the item store, which the files area builds later, so it asks for it when a run starts.
 func (a *App) startOllamaSweep(in infra, ports map[formats.ID]any) error {
@@ -226,7 +244,7 @@ func (a *App) startOllamaSweep(in infra, ports map[formats.ID]any) error {
 		"Files no manifest of their model name names, removed by ollama-sweep.").WithLabelValues()
 	sw, err := ollamadata.NewSweeper(ollamadata.SweepOptions{
 		Store: st, DB: in.db, Grace: a.cfg.OCI.UnreferencedBlobGrace, Log: a.log.With("component", "ollama-sweep"),
-		Removed: func(n int) { removed.Add(float64(n)) },
+		Removed: func(n int) { removed.Add(float64(n)) }, Record: a.RecordStored(in.db),
 		Items: func() layersweep.Remover {
 			if s, ok := a.itemStore.get(); ok {
 				return s

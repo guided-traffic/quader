@@ -63,6 +63,9 @@ The blob phase runs on the frame [layersweep](../../internal/formatdata/layerswe
 - **A name that holds a manifest without its row is left whole**: the row alone says which layers and images it names. The question is asked in the
   transaction of the removal, under the name's lock, and before a layer goes also for the trash can. The run warns in the log and lists the
   repository in `held` (Q-OCI-71).
+- **The run then writes the lost row again, from the stored bytes alone** (Q-OCI-362): they are read against the item's digest, must be the
+  manifest their file name says, and pass the parser and the reference check of a push, under the name's lock. It grants nobody anything: no
+  claim, no version, no tag, no file changes, and who may read the repository is asked as before.
 - The sweep never deletes an object of the blob store: it removes items, and the garbage collection of R-STOR-024 collects the object
   once no item references it.
 
@@ -112,12 +115,12 @@ the manifest, and pushes it again after more than the grace.
 
 ### H-4735 · A manifest without its row waits for a person
 
-Component: `oci-sweep` and `ollama-sweep` (Q-OCI-71). Subject: an image or a model whose manifest is stored and whose row is lost. Its bytes are
-safe, since the sweep leaves the name whole, but nothing writes the row until the image is pushed again: an image answers 404
-`MANIFEST_UNKNOWN`, a model is served, and the name's loose layers stay stored and readable by digest for who may read the repository. In the
-trash can it ends with a push of the same image or the purge. **Dormant**: the one fault known to lose a row, an image deleted twice with
-one deletion purged and the other restored, is fixed. What makes it real: an installation where that happened before 2026-12-22, or a
-fault not known. The log line of the hourly run names each case. It closes when the run reads the stored manifest and writes its row.
+Component: `oci-sweep` and `ollama-sweep` (Q-OCI-362). Subject: an image or a model whose manifest is stored, whose row is lost, and whose name
+the sweep has nothing to remove from, because another image of the name names all its layers; or whose manifest cannot be read again. An
+image answers 404 `MANIFEST_UNKNOWN` until it is pushed again, a model is served; no bytes are lost. Every other case ends with the hourly
+run. **Dormant**: the one fault known to lose a row, an image deleted twice with one deletion purged and the other restored, is fixed. What
+makes it real: an installation where that happened before 2026-12-22, or a fault not known. It closes with a comparison of every stored
+manifest with its row (Q-OCI-362 (b)).
 
 ### H-4714 · A forged journal entry can point a tag at another stored image of its name
 

@@ -399,7 +399,10 @@ replica that claims jobs and handed the item store late (`a.itemStore`), like th
 its hourly task are registered in `registerFormatJobs`. The blob phase is the frame
 [layersweep](../../internal/formatdata/layersweep/layersweep.go), which `ollama-sweep` shares (Q-ARCH-1545); OCI gives it `UnnamedLayers`,
 `StillUnnamed` and `Unrecorded` of [store_sweep.go](../../internal/formatdata/oci/store_sweep.go). Both phases ask one `layersweep.Holds` per
-repository, which leaves a name whole where a manifest has no row (`OCIUnrecordedManifests`), logs it once and gives the run's `held`. Both phases ask the deletion pause in each transaction
+repository, which leaves a name whole where a manifest has no row (`OCIUnrecordedManifests`), logs it once and gives the run's `held`. At the
+end of a repository `Holds.Heal` hands each live one to `SweepOptions.Record`, which `App.RecordStored` builds over `formathost.Hooks.RecordStored`:
+the bytes from the item store, a transaction with a hook's writer, and the format's `RecordStored`, which parses as a push does and calls the
+commit hook's `putManifest` ([Q-OCI-362](../spec/formats/oci.md#q-oci-362--the-sweep-writes-the-row-a-stored-manifest-lost)). Both phases ask the deletion pause in each transaction
 (`layersweep.Paused`). The blobs of a batch that belong to one name are removed in one transaction, with one
 journal entry (`RemoveSpec.Journal`, Q-OCI-359); a refusal sends each to a transaction of its own. The transaction locks the package row
 of the name when it has one (a name that holds only blobs has none and gets none: the blob rows arbitrate, a push holds them `FOR SHARE`)

@@ -51,6 +51,8 @@ type SweepOptions struct {
 	// ignored. A dry run counts nothing.
 	Removed func(n int)
 	Log     *slog.Logger
+	// Record writes the row of a stored manifest again that lost it (Q-OCI-362); nil leaves the name to a person.
+	Record layersweep.Record
 }
 
 // Sweeper is the job ollama-sweep.
@@ -133,10 +135,13 @@ func (s *Sweeper) Sweep(ctx context.Context, args SweepArgs) (SweepResult, error
 	var failed []error
 	for _, r := range repos {
 		ref := items.RepoRef{ID: r.ID, Name: qname.Repo{Project: r.ProjectKey, Key: r.RepoKey}, Class: "local", Format: "ollama"}
-		holds := &layersweep.Holds{Source: s.o.Store, Repo: ref, Task: SweepJobKind, Thing: "model", Log: s.o.Log}
+		holds := &layersweep.Holds{Source: s.o.Store, Repo: ref, Task: SweepJobKind, Thing: "model", Log: s.o.Log, Record: s.o.Record}
 		got, err := layersweep.Sweep{
 			DB: s.o.DB, Items: rm, Source: s.o.Store, Referenced: errs.CodeOllamaReferenced, Holds: holds, Batch: s.o.Batch,
 		}.Run(ctx, ref, before, args.DryRun)
+		if !args.DryRun && !got.Paused {
+			holds.Heal(ctx)
+		}
 		total.Held = append(total.Held, holds.Held()...)
 		total.Scanned += got.Scanned
 		total.Removed += got.Removed
@@ -186,12 +191,16 @@ func (s *Store) UnnamedLayers(ctx context.Context, repoID int64, before time.Tim
 }
 
 // Unrecorded implements [layersweep.Source].
-func (s *Store) Unrecorded(ctx context.Context, tx meta.Tx, repoID int64, name string, trash bool) (n int64, err error) {
+func (s *Store) Unrecorded(ctx context.Context, tx meta.Tx, repoID int64, name string, trash bool) (out []layersweep.Manifest, err error) {
 	err = s.read(ctx, tx, func(qs *q.Queries) error {
-		n, err = qs.OllamaUnrecordedManifests(ctx, q.OllamaUnrecordedManifestsParams{RepoID: repoID, Name: name, Trash: trash})
+		rs, err := qs.OllamaUnrecordedManifests(ctx, q.OllamaUnrecordedManifestsParams{RepoID: repoID, Name: name, Trash: trash})
+		out = make([]layersweep.Manifest, len(rs))
+		for i, r := range rs {
+			out[i] = layersweep.Manifest(r)
+		}
 		return err
 	})
-	return n, err
+	return out, err
 }
 
 // StillUnnamed implements [layersweep.Source].

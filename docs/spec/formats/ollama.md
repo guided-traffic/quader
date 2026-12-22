@@ -846,7 +846,8 @@ Status: **Built** (OL-7; on the platform's journal since 2026-12-22, package JOU
   Until then the layer stays stored and readable by its digest under the name.
 - **A name that holds a model without its row keeps every file**, as OCI's does
   ([Q-OCI-71](oci.md#q-oci-71--the-sweep-removes-one-blob-item-per-transaction-under-the-lock-of-the-names-package-and-reads-the-references-again)):
-  a manifest, live or in the trash can, or a list's child. The run logs the name once at `warn`; a push of the model writes the row.
+  a manifest, live or in the trash can, or a list's child. The run logs the name once at `warn` and writes the row of a live one again from
+  its stored bytes ([Q-OCI-362](oci.md#q-oci-362--the-sweep-writes-the-row-a-stored-manifest-lost)); a push of the model writes it too.
 
 ```mermaid
 flowchart LR

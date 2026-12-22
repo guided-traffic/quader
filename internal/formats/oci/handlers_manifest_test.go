@@ -389,6 +389,40 @@ func TestTheRowKeepsAtMost64KiBOfAnnotationsAndSaysSoWhenItCutsThem(t *testing.T
 	}
 }
 
+// TestR_OCI_007_AStoredManifestWritesItsLostRowAgain: the row a stored manifest lost is written from its bytes; bytes that are not those of
+// the digest, or that a push is refused for, write none, and neither does a manifest that is not stored any more.
+func TestR_OCI_007_AStoredManifestWritesItsLostRowAgain(t *testing.T) {
+	fx := newFixture(t, formattest.HostOptions{})
+	m, d := fx.image("app", "1", "layer")
+	repo := fx.h.Ref()
+	record := func(name string, body []byte) error {
+		return New().RecordStored(t.Context(), repo, ManifestPath(name, d), fx.twin,
+			func(context.Context, string, int64) ([]byte, string, bool, error) { return body, ctImage, true, nil },
+			func(ctx context.Context, fn func(formats.Tx, formats.PackageWriter) error) error {
+				return fx.h.Write(ctx, nil, fn)
+			})
+	}
+	if err := fx.twin.RemoveManifest(t.Context(), nil, repo.ID, "app", hexOf(d)); err != nil {
+		t.Fatal(err)
+	}
+	for what, body := range map[string][]byte{"other bytes": append([]byte(" "), m...), "no manifest": []byte("{}")} {
+		if err := record("app", body); err == nil {
+			t.Errorf("%s are taken for the stored manifest", what)
+		}
+	}
+	if err := record("elsewhere", m); err != nil {
+		t.Errorf("a manifest removed meanwhile: %v", err)
+	}
+	fx.wantStatus(fx.get("app/manifests/1"), http.StatusNotFound, "MANIFEST_UNKNOWN")
+	if err := record("app", m); err != nil {
+		t.Fatal(err)
+	}
+	fx.wantStatus(fx.get("app/manifests/1"), http.StatusOK, "")
+	if refs, _ := fx.twin.References(t.Context(), nil, repo.ID, "app", hexOf(d)); len(refs) != 2 {
+		t.Errorf("the row names %d files, want the configuration and the layer", len(refs))
+	}
+}
+
 // Mechanism of R-OCI-014, not a proof of its criteria: its criteria run Buildx, Podman and docker manifest against the registry
 // (e2e set oci); this checks the index handling without a client.
 func TestAnIndexIsPushedAfterItsChildrenAndRecordsTheirPlatforms(t *testing.T) {

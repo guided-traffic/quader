@@ -34,12 +34,16 @@ func (s *Store) UnnamedLayers(ctx context.Context, repoID int64, before time.Tim
 }
 
 // Unrecorded implements [layersweep.Source].
-func (s *Store) Unrecorded(ctx context.Context, tx meta.Tx, repoID int64, name string, trash bool) (n int64, err error) {
+func (s *Store) Unrecorded(ctx context.Context, tx meta.Tx, repoID int64, name string, trash bool) (out []layersweep.Manifest, err error) {
 	err = s.read(ctx, tx, func(qs *q.Queries) error {
-		n, err = qs.OCIUnrecordedManifests(ctx, q.OCIUnrecordedManifestsParams{RepoID: repoID, Name: name, Trash: trash})
+		rs, err := qs.OCIUnrecordedManifests(ctx, q.OCIUnrecordedManifestsParams{RepoID: repoID, Name: name, Trash: trash})
+		out = make([]layersweep.Manifest, len(rs))
+		for i, r := range rs {
+			out[i] = layersweep.Manifest(r)
+		}
 		return err
 	})
-	return n, err
+	return out, err
 }
 
 // StillUnnamed implements [layersweep.Source]: no manifest of the name references the digest, the item is the one the scan saw and an

@@ -5,6 +5,7 @@ package ocilocal
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/oci"
+	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecache"
@@ -29,10 +31,15 @@ const days = 24 * time.Hour
 
 // untaggedSweeper is a sweeper with the manifest phase and a 90-day installation value; now is its clock.
 func (e *env) untaggedSweeper(now func() time.Time) *ocidata.Sweeper {
+	return e.untaggedSweeperPast(now, "")
+}
+
+// untaggedSweeperPast is untaggedSweeper whose removals of a manifest of the name broken fail, as a fault in a format's hook does; "" is none.
+func (e *env) untaggedSweeperPast(now func() time.Time, broken string) *ocidata.Sweeper {
 	e.t.Helper()
 	sw, err := ocidata.NewSweeper(ocidata.SweepOptions{
 		Store: e.store, DB: e.db, Grace: 24 * time.Hour, Now: now,
-		Items: func() layersweep.Remover { return e.r.App.Items() },
+		Items: func() layersweep.Remover { return brokenName{Remover: e.r.App.Items(), name: broken} },
 		Retention: func(context.Context) (ocidata.UntaggedRetention, error) {
 			return ocidata.UntaggedRetention{Days: 90}, nil
 		},
@@ -41,6 +48,18 @@ func (e *env) untaggedSweeper(now func() time.Time) *ocidata.Sweeper {
 		e.t.Fatal(err)
 	}
 	return sw
+}
+
+type brokenName struct {
+	layersweep.Remover
+	name string
+}
+
+func (b brokenName) RemoveIn(ctx context.Context, tx meta.Tx, spec items.RemoveSpec) error {
+	if b.name != "" && strings.HasPrefix(spec.Paths[0], b.name+"/_manifests/") {
+		return errors.New("the format's rows are broken")
+	}
+	return b.Remover.RemoveIn(ctx, tx, spec)
 }
 
 // markedLongAgo sets the mark of the manifests back by d, as a sweep that ran then would have left it.
@@ -177,6 +196,35 @@ func TestR_OCI_018_AnUntaggedImageGoesAfterTheWindowUnlessPulledByDigest(t *test
 			t.Errorf("oci.settings.changed %s", details)
 		}
 	})
+}
+
+// TestR_OCI_018_ANameThatFailsKeepsNoOtherFromTheSweep: two names each hold an untagged image past its window and a layer no manifest names.
+// The first name's image cannot be removed: the run removes the second's and, in its second phase, both layers; it fails and names the
+// first. Bytes of data.
+func TestR_OCI_018_ANameThatFailsKeepsNoOtherFromTheSweep(t *testing.T) {
+	e := newEnv(t)
+	push := func(name string) image {
+		im := e.manifestOf(repoLocal, name, `{"of":"`+name+`"}`, manifest, nil, "")
+		e.st.Exec(`INSERT INTO packages (repo_id, name, display_name) VALUES ($1, $2, $2) ON CONFLICT DO NOTHING`, e.repoID(repoLocal), name)
+		e.age(repoLocal, 100*days, im.path())
+		return im
+	}
+	first, second := push("fails-1"), push("fails-2")
+	_, err := e.untaggedSweeper(nil).Sweep(t.Context(), ocidata.SweepArgs{})
+	must(t, err)
+	e.markedLongAgo(repoLocal, 100*days, first, second)
+	for _, name := range []string{"fails-1", "fails-2"} {
+		e.put(repoLocal, blobPath(name, "a layer of "+name), "a layer of "+name, "application/octet-stream")
+		e.age(repoLocal, 100*days, blobPath(name, "a layer of "+name))
+	}
+	res, err := e.untaggedSweeperPast(nil, "fails-1").Sweep(t.Context(), ocidata.SweepArgs{})
+	if err == nil || !strings.Contains(err.Error(), "fails-1: ") || strings.Contains(err.Error(), "fails-2") {
+		t.Errorf("the run's error: %v", err)
+	}
+	if e.itemCount(repoLocal, first.path()) != 1 || e.itemCount(repoLocal, second.path()) != 0 ||
+		e.itemCount(repoLocal, blobPath("fails-1", "a layer of fails-1"))+e.itemCount(repoLocal, blobPath("fails-2", "a layer of fails-2")) != 0 {
+		t.Errorf("%+v: want the first image left alone", res)
+	}
 }
 
 // TestR_OCI_018_WhatTheTrashHoldsIsReachable: a tag in the trash still reaches its manifest, and a manifest in the trash is neither marked

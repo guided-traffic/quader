@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formatdata/layersweep"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -39,9 +41,11 @@ type untaggedBudget struct{ left int }
 
 func (b *untaggedBudget) spent() bool { return b.left <= 0 }
 
-// sweepUntagged runs the manifest phase in one repository with its window.
+// sweepUntagged runs the manifest phase in one repository with its window. A name that fails does not keep the next one from its turn; the
+// phase fails at its end.
 func (s *Sweeper) sweepUntagged(ctx context.Context, rm layersweep.Remover, ref items.RepoRef, window time.Duration, holds *layersweep.Holds, dry bool, budget *untaggedBudget) (SweepResult, error) {
 	var res SweepResult
+	var failed jobs.Failures
 	after := ""
 	for {
 		if err := ctx.Err(); err != nil {
@@ -58,16 +62,16 @@ func (s *Sweeper) sweepUntagged(ctx context.Context, rm layersweep.Remover, ref 
 		for _, name := range names {
 			got, err := s.untaggedName(ctx, rm, ref, name, window, holds, dry, budget)
 			res.add(got)
-			if err != nil {
+			if err != nil && !failed.Add(ctx, fmt.Errorf("%s: %w", name, err)) {
 				return res, err
 			}
 			if res.Paused {
-				return res, nil
+				return res, failed.Err()
 			}
 			after = name
 		}
 		if len(names) < untaggedNamesBatch {
-			return res, nil
+			return res, failed.Err()
 		}
 	}
 }

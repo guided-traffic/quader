@@ -11,13 +11,16 @@ package layersweep
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -42,14 +45,20 @@ type Layer struct {
 	Path   string
 }
 
+// Manifest is a stored manifest that has no row: its item's path, and whether it lies in the trash can.
+type Manifest struct {
+	Path    string
+	Trashed bool
+}
+
 // Source says which files of a repository no manifest of their name names. A manifest in the trash can counts, since a restore brings it
 // back, and so does an upload session of the name that is not finished.
 type Source interface {
 	// UnnamedLayers lists up to limit of them that are older than before, in path order after the path after.
 	UnnamedLayers(ctx context.Context, repoID int64, before time.Time, after string, limit int) ([]Layer, error)
-	// Unrecorded counts the live manifests stored under the name that have no row, with trash also those in the trash can. With a
+	// Unrecorded lists the live manifests stored under the name that have no row, with trash also those in the trash can. With a
 	// transaction it reads in it.
-	Unrecorded(ctx context.Context, tx meta.Tx, repoID int64, name string, trash bool) (int64, error)
+	Unrecorded(ctx context.Context, tx meta.Tx, repoID int64, name string, trash bool) ([]Manifest, error)
 	// StillUnnamed asks the same of one of them in the transaction that removes it, under the lock of its name.
 	StillUnnamed(ctx context.Context, tx meta.Tx, repoID int64, l Layer, before time.Time) (bool, error)
 }
@@ -83,50 +92,92 @@ type Result struct {
 	Paused bool
 }
 
+// Record reads a stored manifest without a row again and writes the row its bytes say (formathost.Hooks.RecordStored).
+type Record func(ctx context.Context, repo items.RepoRef, path string) error
+
 // Holds are the names of one repository a run leaves whole: a manifest stored there has no row, so nobody knows which files it names, and the
-// sweep would remove them for good (Q-OCI-71, Q-OLL-80). Every phase of a run asks the same Holds, so a name is logged once.
+// sweep would remove them for good (Q-OCI-71, Q-OLL-80). Every phase of a run asks the same Holds, so a name is logged once. At its end the
+// run reads those manifests again ([Holds.Heal], Q-OCI-362).
 type Holds struct {
 	Source Source
 	Repo   items.RepoRef
 	// Task is the job the log line names, Thing what a person pushes again: "image" or "model".
 	Task, Thing string
 	Log         *slog.Logger
+	// Record writes the lost rows; nil leaves them to a person.
+	Record Record
 
-	names map[string]bool
-	first string
+	names map[string][]Manifest
 }
 
 // Check reports whether the run leaves the name. In the transaction of a removal, after the lock of the name's package row, the answer holds
 // until the transaction ends: every writer and every remover of a manifest's row takes that lock first. A nil transaction is a dry run. With
 // trash a manifest in the trash can counts, which a removal of layers asks: its restore brings back a manifest, not the layers.
 func (h *Holds) Check(ctx context.Context, tx meta.Tx, name string, trash bool) (bool, error) {
-	if h.names[name] {
+	if h.names[name] != nil {
 		return true, nil
 	}
-	n, err := h.Source.Unrecorded(ctx, tx, h.Repo.ID, name, trash)
-	if err != nil || n == 0 {
+	lost, err := h.Source.Unrecorded(ctx, tx, h.Repo.ID, name, trash)
+	if err != nil || len(lost) == 0 {
 		return false, err
 	}
 	if h.names == nil {
-		h.names, h.first = map[string]bool{}, name
+		h.names = map[string][]Manifest{}
 	}
-	h.names[name] = true
+	h.names[name] = lost
 	h.Log.Warn(h.Task+" left every file of a name: manifests stored there have no row, so the files they name are not known",
-		"repository", h.Repo.Name.String(), "name", name, "manifests", n, "help", "push the "+h.Thing+" again")
+		"repository", h.Repo.Name.String(), "name", name, "manifests", len(lost))
 	return true, nil
 }
 
-// Held is the entry of the run's result, none where no name was left.
+// Heal reads the live manifests again that made the run leave a name and writes their rows, so the next run sweeps the name. One in the
+// trash can waits for its restore, and one that cannot be read again, or names a file that is gone, for a person.
+func (h *Holds) Heal(ctx context.Context) {
+	if h.Record == nil {
+		return
+	}
+	for name, lost := range h.names {
+		healed := ""
+		h.names[name] = slices.DeleteFunc(lost, func(m Manifest) bool {
+			if m.Trashed || ctx.Err() != nil {
+				return m.Path == healed // the row of a live file is its trashed twin's too
+			}
+			log := h.Log.With("repository", h.Repo.Name.String(), "name", name, "manifest", m.Path)
+			if err := h.Record(ctx, h.Repo, m.Path); err != nil {
+				log.Warn(h.Task+" could not write the lost row of a stored manifest again", "help", "push the "+h.Thing+" again", "error", err)
+				return false
+			}
+			log.Info(h.Task + " wrote the lost row of a stored manifest again")
+			healed = m.Path
+			return true
+		})
+	}
+}
+
+// Held is the entry of the run's result, none where no name was left. It names the names a person must act on, before those [Holds.Heal]
+// left to the next run.
 func (h *Holds) Held() []HeldRepository {
 	if len(h.names) == 0 {
 		return nil
 	}
-	where := h.first
-	if n := len(h.names); n > 1 {
-		where = strconv.Itoa(n) + " names, the first of them " + h.first
+	var open, healed []string
+	for name, lost := range h.names {
+		if len(lost) == 0 {
+			healed = append(healed, name)
+		} else {
+			open = append(open, name)
+		}
 	}
-	return []HeldRepository{{Repository: h.Repo.Name.String(), Reason: "No file removed below " + where +
-		": a manifest stored there has no row, so the files it names are not known. Push the " + h.Thing + " again; the log names each."}}
+	names, reason := open, ": a manifest stored there has no row, so the files it names are not known. Push the "+h.Thing+" again; the log names each."
+	if len(open) == 0 {
+		names, reason = healed, ": a manifest stored there had no row. Its row is written again, and the next run removes what no manifest names."
+	}
+	slices.Sort(names)
+	where := names[0]
+	if n := len(names); n > 1 {
+		where = strconv.Itoa(n) + " names, the first of them " + names[0]
+	}
+	return []HeldRepository{{Repository: h.Repo.Name.String(), Reason: "No file removed below " + where + reason}}
 }
 
 // Paused reports the deletion pause in the transaction of a removal (ha-and-helm.md R-HA-025).
@@ -143,9 +194,10 @@ func Paused(ctx context.Context, tx meta.Tx) (bool, error) {
 // row of the name, as a manifest push does, and asks the source again: a push that committed a manifest between the scan and the
 // removal keeps its files. The transaction writes one entry of the revocation journal for all of them, so a restored backup does not
 // serve what the sweep took (Q-ARCH-1532). A name where a manifest has no row keeps every file ([Holds]). A dry run counts the
-// candidates and removes nothing.
+// candidates and removes nothing. A name that fails does not keep the next one from being swept; the sweep fails at its end.
 func (s Sweep) Run(ctx context.Context, repo items.RepoRef, before time.Time, dry bool) (Result, error) {
 	var res Result
+	var failed jobs.Failures
 	limit := s.Batch
 	if limit <= 0 {
 		limit = Batch
@@ -172,19 +224,26 @@ func (s Sweep) Run(ctx context.Context, repo items.RepoRef, before time.Time, dr
 				if held, err = s.Holds.Check(ctx, nil, batch[i].Name, true); err == nil && !held {
 					removed = n - i
 				}
-			} else if !s.Holds.names[batch[i].Name] {
+			} else if s.Holds.names[batch[i].Name] == nil {
 				removed, paused, err = s.remove(ctx, repo, batch[i:n], before)
 			}
 			res.Removed += removed
-			if err != nil || paused {
-				res.Paused = paused
-				return res, err
+			if paused {
+				res.Paused = true
+				return res, failed.Err()
+			}
+			if err != nil {
+				if !failed.Add(ctx, fmt.Errorf("%s: %w", batch[i].Name, err)) {
+					return res, err
+				}
+				i = n
+				continue
 			}
 			res.Kept += n - i - removed
 			i = n
 		}
 		if len(batch) < limit {
-			return res, nil
+			return res, failed.Err()
 		}
 		after = batch[len(batch)-1].Path
 	}

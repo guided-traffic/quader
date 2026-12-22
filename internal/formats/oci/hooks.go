@@ -219,17 +219,61 @@ func (f *Format) commitManifestItem(ctx context.Context, tx formats.Tx, c format
 			}
 		}
 	}
+	return putManifest(ctx, tx, st, c.Packages, pkg, c.Repo.ID, p)
+}
+
+// putManifest writes the row of a manifest whose package row is locked.
+func putManifest(ctx context.Context, tx formats.Tx, st Store, pw formats.PackageWriter, pkg formats.PackageRef, repoID int64, p *pushed) error {
 	// The references again, on rows held against a removal: a blob or a child cannot go between the check and the row.
-	if err := checkReferences(ctx, st, tx, c.Repo.ID, p.name, p.m); err != nil {
+	if err := checkReferences(ctx, st, tx, repoID, p.name, p.m); err != nil {
 		return err
 	}
-	in := manifestInput(c.Repo.ID, p.name, p.m, p.config)
+	in := manifestInput(repoID, p.name, p.m, p.config)
 	in.ChartFiles = p.chart
 	if err := st.PutManifest(ctx, tx, in); err != nil {
 		return err
 	}
-	_, _, err = c.Packages.BumpRevision(ctx, pkg)
+	_, _, err := pw.BumpRevision(ctx, pkg)
 	return err
+}
+
+// RecordStored writes the row of a stored manifest again that lost it (Q-OCI-362): read gives the bytes at a path, which are read as a push's
+// body is, and write runs a transaction. It claims no name, publishes nothing and changes no file. The manifest's configuration and chart
+// are read by the job PutManifest queues.
+func (f *Format) RecordStored(ctx context.Context, repo formats.RepoRef, path string, data any,
+	read func(ctx context.Context, path string, limit int64) (body []byte, mediaType string, found bool, err error),
+	write func(ctx context.Context, fn func(formats.Tx, formats.PackageWriter) error) error,
+) error {
+	name, kind, digest, ok := splitLayout(path)
+	if !ok || kind != dirManifests {
+		return errs.E(errs.Invalid, errs.CodeInvalid, path+" is no manifest.")
+	}
+	st, err := portOf(data)
+	if err != nil {
+		return err
+	}
+	body, mediaType, found, err := read(ctx, path, MaxManifestBytes)
+	if err != nil || !found {
+		return err
+	}
+	m, err := f.parseCharged(ctx, body, mediaType)
+	if err != nil {
+		return err
+	}
+	if m.Digest != digest {
+		return errDigestInvalid("The stored manifest is " + m.Digest + ", not " + digest + ".")
+	}
+	return write(ctx, func(tx formats.Tx, pw formats.PackageWriter) error {
+		pkg, _, err := pw.EnsureLocked(ctx, repo, name, name)
+		if err != nil {
+			return err
+		}
+		live, err := st.ExistingItems(ctx, tx, repo.ID, []string{path})
+		if err != nil || len(live) == 0 {
+			return err // removed meanwhile: nothing lacks its row
+		}
+		return putManifest(ctx, tx, st, pw, pkg, repo.ID, &pushed{name: name, m: m})
+	})
 }
 
 func portOf(data any) (Store, error) {

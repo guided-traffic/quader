@@ -354,7 +354,7 @@ func linkFromMembers(ctx context.Context, addr, rq *formats.Request, st Store, n
 	if err := linkMissing(ctx, addr, rq, st, name, digests); err != nil || !m.IsList() {
 		return err
 	}
-	children, err := readChildren(ctx, rq, name, m)
+	children, err := readChildren(ctx, name, m, manifestReader(rq))
 	if err != nil {
 		return nil //nolint:nilerr // a child that is not stored, or no model, is the reference check's answer
 	}

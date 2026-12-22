@@ -21124,10 +21124,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-119 questions on [spec/formats/npm.md](spec/formats/npm.md).
+120 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 119 questions</summary>
+<summary>Q-NPM: 120 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21250,6 +21250,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-133](spec/formats/npm.md#q-npm-133--a-copy-refused-until-the-remote-has-described-the-version-answers-a-code-of-its-own) | A copy refused until the remote has described the version answers a code of its own | Decided by the development agent on 2026-12-19 (package COPY-CODE) | (a) `not_described_yet`, kind `Conflict` (409), for both formats | — |
 | [Q-NPM-134](spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags) | npm's files follow the platform's journal, and its own events mirror the numbers and the tags | Decided by the development agent on 2026-12-22 | (a) The platform's journal moves the files; npm's two events set and remove the tombstone and apply the tags, also for a number the backup never held | [ADR-067](#adr-067--npm-and-nuget-versions-are-immutable-guarded-by-tombstones), [ADR-118](#adr-118--a-restore-withholds-npm-versions-unpublished-after-the-snapshot), [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself) |
 | [Q-NPM-135](spec/formats/npm.md#q-npm-135--npm-journals-no-stored-tarball) | npm journals no stored tarball | Decided by the development agent on 2026-12-22 | (a) Not set | — |
+| [Q-NPM-136](spec/formats/npm.md#q-npm-136--a-provenance-bundle-alone-brings-no-version-back) | A provenance bundle alone brings no version back | Decided by the development agent on 2026-12-22 | (a) The bundle comes back as a file, its version goes back into the trash can | — |
 
 </details>
 
@@ -21466,10 +21467,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-189 questions on [spec/formats/oci.md](spec/formats/oci.md).
+190 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 189 questions</summary>
+<summary>Q-OCI: 190 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21662,6 +21663,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-359](spec/formats/oci.md#q-oci-359--a-replayed-removal-is-refused-by-nothing-and-a-withheld-image-takes-its-layers-with-it) | A replayed removal is refused by nothing, and a withheld image takes its layers with it | Decided by the development agent on 2026-12-22 | (a) The replay's removal refuses nothing, takes what still names the file (manifests that name a blob, indexes that list a manifest, a manifest's tags) and the layers nothing live names any more; every other file it takes stands in the entry | — |
 | [Q-OCI-360](spec/formats/oci.md#q-oci-360--the-catalog-names-an-image-only-while-a-manifest-of-it-is-live) | The catalog names an image only while a manifest of it is live | Decided by the development agent on 2026-12-22 | (a) One lookup per name on the index `items_children` of live items | — |
 | [Q-OCI-361](spec/formats/oci.md#q-oci-361--the-layers-of-a-pull-are-counted-at-a-remote-without-the-probes-download) | The layers of a pull are counted at a remote without the probe's download | Decided by the development agent on 2026-12-22 | (a) The test's remote has `downloadOnProbe` off | — |
+| [Q-OCI-362](spec/formats/oci.md#q-oci-362--the-sweep-writes-the-row-a-stored-manifest-lost) | The sweep writes the row a stored manifest lost | Decided by the development agent on 2026-12-22 | (a) The run hands each manifest without its row to the format, which reads it with the push's parser and writes the row | — |
 
 </details>
 
@@ -22823,10 +22825,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-379 questions on [spec/storage.md](spec/storage.md).
+381 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 379 questions</summary>
+<summary>Q-STOR: 381 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23209,6 +23211,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-856](spec/storage.md#q-stor-856--the-client-that-leads-a-continued-fill-is-served-from-the-store) | The client that leads a continued fill is served from the store | Decided by the development agent on 2026-12-21 | (a) Hold the client and serve the committed file, as every request that waits for a fill | [ADR-894](#adr-894--a-cut-staged-fill-keeps-its-stage-and-the-next-fill-continues-it) |
 | [Q-STOR-857](spec/storage.md#q-stor-857--the-item-store-tells-a-hook-what-another-file-still-holds) | The item store tells a hook what another file still holds | Decided by the development agent on 2026-12-22 | (a) The item store answers two questions in the event: which of these paths does another file hold, live or trashed, and does a trashed file belong to this version | — |
 | [Q-STOR-858](spec/storage.md#q-stor-858--a-versions-row-goes-with-its-last-file) | A version's row goes with its last file | Decided by the development agent on 2026-12-22 | (a) To trash a trashed version changes nothing, and after a purge's hook the item store deletes the trashed versions of the purged files that no file belongs to | — |
+| [Q-STOR-859](spec/storage.md#q-stor-859--a-deletion-that-cannot-be-purged-waits-and-the-others-go) | A deletion that cannot be purged waits, and the others go | Decided by the development agent on 2026-12-22 | (a) The purge goes on; the deletion keeps its failures, the last reason and the time of the next attempt, which grows from 15 minutes to a day | — |
+| [Q-STOR-860](spec/storage.md#q-stor-860--the-index-of-the-trash-can-begins-with-the-repository-and-the-path) | The index of the trash can begins with the repository and the path | Decided by the development agent on 2026-12-22 | (a), 12 MB as before. | — |
 
 </details>
 

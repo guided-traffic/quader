@@ -4736,3 +4736,20 @@ the development machine (`darwin/arm64`, load about 26 beside other sessions' ru
 | Integration, `pypilocal`, `mavenlocal`, `vsxlocal`, `huggingfacelocal` | a case each inside the area's existing test: no installation of its own | 0.1 to 0.5 s each | files of bytes | its shard: below 1 s [I] |
 
 No e2e leg and no client image. A new format adds its own run of the check, on average 0.3 s, and nothing to another format's.
+
+## 169. What entries that fail alone and a manifest that finds its row again add (TRASH-REST, 2026-12-22)
+
+The purge and its sibling jobs pass an entry that fails (storage.md Q-STOR-859), the sweeps write a lost manifest row again (formats/oci.md
+Q-OCI-362), and a bundle without its tarball brings back no npm version (formats/npm.md Q-NPM-136). Measured on the development machine
+(`darwin/arm64`, load 20 to 45 beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `items`, `jobs`, `blob`, `formatdata/layersweep`, `formats/npm`, `formats/oci` | the pause and the stored reason; `Failures`; the count of a run; a name that fails and a manifest read again; the bundle; the row from stored bytes | milliseconds each | none, or fixtures of bytes | none measurable |
+| Integration, `files` | `TestR_STOR_022_ADeletionThatCannotBePurgedStopsNoOther` and `TestR_STOR_023_AFileThatCannotComeBackStaysAlone`, over the store and the test's hook | 3 to 4 s each | files of one byte | its shard: about 7 s [I] |
+| Integration, `cleanup` | `TestR_STOR_045_AFileThatCannotBeRemovedKeepsNoOtherInTheCache`; the dispatch's existing case with a rule that cannot be read | 1.4 s idle, 6.8 s loaded | five rows, files of one byte | its shard: about 2 s [I] |
+| Integration, `ocilocal`, `mavenlocal`, `ollamalocal`, `npm` | a name that fails, a version that fails; the lost row healed by the sweep in place of the second push; one publish more | 1.4 to 3 s for `ocilocal`, below 1 s for the others | files of bytes | its shard: about 3 s in all [I] |
+| Web unit, `trash.spec.ts` | the notice, the row, the emptied trash can that is not empty | 0.05 s | fakes | none measurable |
+| Render, `trash-admin` | the state `purge-failed`: two widths, two schemes, answered in the browser | a few seconds [I] | none | the part that holds the screen: a few seconds [I] |
+
+No e2e leg and no client image. A new format adds nothing: the walks are shared, and the case per sweep belongs to the sweep.

@@ -94,21 +94,22 @@ SELECT COALESCE(NOT EXISTS (SELECT 1 FROM oci_references r
                      AND s.digest = sqlc.arg(digest)::bytea AND s.state IN ('open', 'completing', 'assembled')), false)::boolean
   AS unreferenced;
 
--- name: OCIUnrecordedManifests :one
+-- name: OCIUnrecordedManifests :many
 -- The manifests stored under an image name that have no row (Q-OCI-71): nobody knows which files they name, so oci-sweep leaves the name.
 -- With trash those in the trash can count, since a restore brings them back; the range of the path is what the index items_trash filters by.
 -- trash: reads the trashed rows.
-SELECT count(*)::bigint AS n
-FROM (SELECT i.blob_sha256 FROM items i
+SELECT f.path::text AS path, f.trashed::boolean AS trashed
+FROM (SELECT i.blob_sha256, i.path, false AS trashed FROM items i
        WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.parent_path = sqlc.arg(name)::text || '/_manifests' AND i.kind = 'file'
          AND i.trashed_at IS NULL
-      UNION
-      SELECT i.blob_sha256 FROM items i
+      UNION ALL
+      SELECT i.blob_sha256, i.path, true FROM items i
        WHERE sqlc.arg(trash)::boolean AND i.repo_id = sqlc.arg(repo_id)::bigint AND i.kind = 'file' AND i.trashed_at IS NOT NULL
          AND i.parent_path = sqlc.arg(name)::text || '/_manifests'
          AND i.path > sqlc.arg(name)::text || '/_manifests/' AND i.path < sqlc.arg(name)::text || '/_manifests0') f
 WHERE NOT EXISTS (SELECT 1 FROM oci_manifests m
-                  WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.name = sqlc.arg(name)::text AND m.digest = f.blob_sha256);
+                  WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.name = sqlc.arg(name)::text AND m.digest = f.blob_sha256)
+ORDER BY f.path, f.trashed;
 
 -- name: OCIRemoteHeldTags :many
 -- The tags of an image name a remote repository holds: its stored tag documents (`<name>/_tags/<tag>`, R-OCI-007), also those whose

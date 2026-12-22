@@ -30,6 +30,8 @@ type sweepEnv struct {
 	store *ollamadata.Store
 	grace time.Duration
 	log   *slog.Logger
+	// record writes a lost row again; nil leaves it.
+	record layersweep.Record
 }
 
 func newSweepEnv(t *testing.T) *sweepEnv {
@@ -59,7 +61,7 @@ func (e *sweepEnv) at(t *testing.T) *sweepEnv {
 func (e *sweepEnv) sweep(late time.Duration, dry bool, during func()) ollamadata.SweepResult {
 	e.t.Helper()
 	sw, err := ollamadata.NewSweeper(ollamadata.SweepOptions{
-		Store: e.store, DB: e.db, Log: e.log, Grace: e.grace, Batch: 2, Now: func() time.Time { return time.Now().Add(25*time.Hour - late) },
+		Store: e.store, DB: e.db, Log: e.log, Record: e.record, Grace: e.grace, Batch: 2, Now: func() time.Time { return time.Now().Add(25*time.Hour - late) },
 		Items: func() layersweep.Remover { return duringRemoval{Remover: e.r.App.Items(), during: during} },
 	})
 	if err != nil {
@@ -300,7 +302,7 @@ func TestR_OLL_020_ALayerOnlyDeletedModelsSharedLeavesWithTheSweep(t *testing.T)
 		e.serves(name, "1=A A")
 	})
 
-	t.Run("a model without its row keeps every file of its name until it is pushed again", func(t *testing.T) {
+	t.Run("a model without its row keeps every file of its name, and the run writes the row again", func(t *testing.T) {
 		e := e.at(t)
 		var log bytes.Buffer
 		e.log = slog.New(slog.NewJSONHandler(&log, nil))
@@ -325,18 +327,20 @@ func TestR_OLL_020_ALayerOnlyDeletedModelsSharedLeavesWithTheSweep(t *testing.T)
 			t.Errorf("held %+v, want the repository with its three names", res.Held)
 		}
 		for name, manifests := range map[string]string{"rowless": "1", "rowless-child": "1", "rowless-trash": "2"} {
-			line := `"name":"m/` + name + `","manifests":` + manifests + `,`
+			line := `"name":"m/` + name + `","manifests":` + manifests + `}`
 			if strings.Count(log.String(), line) != 1 || !strings.Contains(log.String(), `"level":"WARN"`) {
 				t.Errorf("the log does not name %s once with its %s manifests:\n%s", name, manifests, log.String())
 			}
 		}
 
 		e.serves("rowless", "1=A A") // still whole
-		e.steps("rowless", "pA:1")
-		e.steps("rowless-child", "pL:1")
-		e.steps("rowless-trash", "R U pB:2")
+		e.steps("rowless-trash", "R U")
 		e.upload("rowless", "B")
-		e.expect("after the pushes", e.sweep(0, false, nil), 3, 0)
+		e.record = e.r.App.RecordStored(e.db)
+		if res := e.sweep(0, false, nil); res.Removed != 0 || len(res.Held) != 1 || !strings.Contains(res.Held[0].Reason, "Its row is written again") {
+			t.Errorf("the run that reads the models again: %+v", res)
+		}
+		e.expect("the run after it", e.sweep(0, false, nil), 3, 0)
 		e.serves("rowless", "1=A A")
 		e.serves("rowless-child", "1=L A B L")
 		e.serves("rowless-trash", "2=B B")

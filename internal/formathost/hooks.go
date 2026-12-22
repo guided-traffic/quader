@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -297,6 +298,39 @@ func (h *Hooks) formatRestored(ctx context.Context, tx meta.Tx, f formats.Format
 		ev.Items[i] = formats.RemovedItem{Item: itemRef(it.Item), Version: formats.VersionID(it.Version), SHA256: slices.Clone(it.Digest[:])}
 	}
 	return r.OnItemsRestored(ctx, tx, ev)
+}
+
+// RecordStored writes the row a stored manifest says (oci.Format.RecordStored, ollama.Format.RecordStored).
+type RecordStored func(ctx context.Context, repo formats.RepoRef, path string, data any,
+	read func(ctx context.Context, path string, limit int64) (body []byte, mediaType string, found bool, err error),
+	write func(ctx context.Context, fn func(formats.Tx, formats.PackageWriter) error) error,
+) error
+
+// RecordStored hands record a live manifest whose row is lost, with the format's data port (formats/oci.md Q-OCI-362). The bytes are checked
+// against the item's digest while they are read (storage.md R-STOR-013), and the row is written with the writer of a hook, of no request.
+func (h *Hooks) RecordStored(ctx context.Context, db meta.Runner, store *items.Store, record RecordStored, repo items.RepoRef, path string) error {
+	ref := refOf(repo)
+	return record(ctx, ref, path, h.d.Bindings.Get(formats.ID(repo.Format)), func(ctx context.Context, path string, limit int64) ([]byte, string, bool, error) {
+		it, found, err := store.Live(ctx, repo, path)
+		if err != nil || !found || it.Kind != "file" {
+			return nil, "", false, err
+		}
+		r, err := store.Open(ctx, it, nil)
+		if err != nil {
+			return nil, "", false, err
+		}
+		defer func() { _ = r.Close() }()
+		body, err := untrusted.ReadAll(r, limit)
+		return body, it.MediaType, err == nil, err
+	}, func(ctx context.Context, fn func(formats.Tx, formats.PackageWriter) error) error {
+		return db.InTx(ctx, func(tx meta.Tx) error {
+			w, err := h.d.writerForEvent(tx, ref, repo.Format)
+			if err != nil {
+				return err
+			}
+			return fn(tx, w)
+		})
+	})
 }
 
 // OnDocumentsRemoved is the format's [formats.DocumentRowsDropper] for the metadata entries the task remote-cache-cleanup removed, or an
