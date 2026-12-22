@@ -153,13 +153,13 @@
         @switch (st.breakGlass.passwordStatus) {
           @case ('not_configured') {
             <p class="bad">
-              <span class="material-icons" aria-hidden="true">error</span>
+              <span class="material-icons inline" aria-hidden="true">error</span>
               <ng-container i18n="@@auth-settings.break-glass-no-password">No password is configured: <code translate="no">secrets.breakGlass</code> of the Helm configuration names no Secret. Every local sign-in is refused.</ng-container>
             </p>
           }
           @case ('unusable') {
             <p class="bad">
-              <span class="material-icons" aria-hidden="true">error</span>
+              <span class="material-icons inline" aria-hidden="true">error</span>
               <ng-container i18n="@@auth-settings.break-glass-bad-password">The password file is not usable on this replica, for example after a rotation to an empty or too short password. Every local sign-in is refused until the file is fixed.</ng-container>
             </p>
           }

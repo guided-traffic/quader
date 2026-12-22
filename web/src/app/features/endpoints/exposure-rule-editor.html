@@ -171,7 +171,7 @@
 
       @if (byName()) {
         <fieldset class="dimension">
-          <legend i18n="@@ep.dim.packages">Package names</legend>
+          <legend class="in-frame" i18n="@@ep.dim.packages">Package names</legend>
           <div class="pair">
             <div class="field">
               <label class="field-label" for="f-packages-include" i18n="@@ep.field.include"
@@ -236,7 +236,7 @@
         </fieldset>
 
         <fieldset class="dimension">
-          <legend i18n="@@ep.dim.versions">Versions</legend>
+          <legend class="in-frame" i18n="@@ep.dim.versions">Versions</legend>
           <div class="field">
             <label class="field-label" for="f-versions-range" i18n="@@ep.field.range"
               >Version range</label
@@ -301,7 +301,7 @@
         </fieldset>
 
         <fieldset class="dimension">
-          <legend i18n="@@ep.dim.tags">Tags (formats with tags only)</legend>
+          <legend class="in-frame" i18n="@@ep.dim.tags">Tags (formats with tags only)</legend>
           <div class="pair">
             <div class="field">
               <label class="field-label" for="f-distTags-include" i18n="@@ep.field.include"
@@ -339,14 +339,14 @@
         </fieldset>
       } @else if (!offerPaths()) {
         <fieldset class="dimension">
-          <legend i18n="@@ep.dim.paths">Paths</legend>
+          <legend class="in-frame" i18n="@@ep.dim.paths">Paths</legend>
           <p class="hint" role="note" i18n="@@ep.paths.none">
             Paths cannot narrow this repository: its packages have no path of their own. A rule exposes it whole.
           </p>
         </fieldset>
       } @else {
         <fieldset class="dimension">
-          <legend><span class="help-anchor" i18n="@@ep.dim.paths">Paths</span><quader-help [text]="pathsHelp" [about]="pathsName" /></legend>
+          <legend class="in-frame"><span class="help-anchor" i18n="@@ep.dim.paths">Paths</span><quader-help [text]="pathsHelp" [about]="pathsName" /></legend>
           <div class="pair">
             <div class="field">
               <label class="field-label" for="f-paths-include" i18n="@@ep.field.include"

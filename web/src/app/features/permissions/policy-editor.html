@@ -97,7 +97,7 @@
         }
         @for (e of entries(); track e.id; let i = $index) {
           <fieldset class="entry">
-            <legend i18n="@@policy.entry">Entry {{ i + 1 }}</legend>
+            <legend class="in-frame" i18n="@@policy.entry">Entry {{ i + 1 }}</legend>
             <quader-principal-field
               i18n-label="@@policy.entry-principal"
               label="Principal"
@@ -229,8 +229,7 @@
           </div>
           @if (testVerdict(); as v) {
             <p role="status" [class]="verdictOk(v) ? 'ok' : 'bad'">
-              <span class="material-icons" aria-hidden="true">{{ verdictOk(v) ? 'check_circle' : 'cancel' }}</span>
-              {{ verdictText(v) }}
+              <span class="material-icons inline" aria-hidden="true">{{ verdictOk(v) ? 'check_circle' : 'cancel' }}</span>{{ verdictText(v) }}
             </p>
           }
         </quader-disclosure>
@@ -265,9 +264,9 @@
         } @else if (validation(); as v) {
           <!-- A problem shows once its field holds a value or a save was tried, as next to the field (UI-A-42). -->
           @if (v.valid) {
-            <p class="ok"><span class="material-icons" aria-hidden="true">check_circle</span> <ng-container i18n="@@policy.valid">No problems found.</ng-container></p>
+            <p class="ok"><span class="material-icons inline" aria-hidden="true">check_circle</span><ng-container i18n="@@policy.valid">No problems found.</ng-container></p>
           } @else if (previewProblems().length > 0) {
-            <p class="bad" role="status"><span class="material-icons" aria-hidden="true">error</span> <ng-container i18n="@@policy.invalid">The policy has problems:</ng-container></p>
+            <p class="bad" role="status"><span class="material-icons inline" aria-hidden="true">error</span><ng-container i18n="@@policy.invalid">The policy has problems:</ng-container></p>
             <ul class="problems">
               @for (p of previewProblems(); track $index) {
                 <li><strong>{{ pointerLabel(p.pointer) }}</strong>: {{ problemText(p) }}</li>
@@ -320,7 +319,7 @@
         @if (explanation(); as x) {
           <div role="status">
             <p [class]="x.decision === 'allowed' ? 'ok' : 'bad'">
-              <span class="material-icons" aria-hidden="true">{{ x.decision === 'allowed' ? 'check_circle' : 'cancel' }}</span>
+              <span class="material-icons inline" aria-hidden="true">{{ x.decision === 'allowed' ? 'check_circle' : 'cancel' }}</span>
               @if (x.decision === 'allowed') {
                 <strong i18n="@@policy.allowed">Allowed by this draft</strong>
               } @else {

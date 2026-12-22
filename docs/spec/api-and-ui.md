@@ -47790,3 +47790,23 @@ Context: the usage overview and the assistant's usage show a user's display name
 **Choice:** (a). No SQL changes. Measured in memory: a page of the overview from 5,000 callers sorts in 2.3 ms, the assistant's in 10 ms
 (1 ms before). The export keeps the username in its column `subject`. **Applied in the spec:** R-UI-183,
 [usage-and-limits.md](usage-and-limits.md) R-LIM-034, [agent.md](agent.md) R-AGENT-009.
+
+### Q-UI-2609 · A radio's size, a framed heading and an icon before its sentence each have one rule
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-8) — selected from the options below; it stands until the
+owner objects. Built: the check box and the radio of [_controls.scss](../../web/src/styles/_controls.scss), `legend.in-frame` of
+[main.scss](../../web/src/styles/main.scss), `.material-icons.inline` in the templates. Test: `layout-rules.spec.ts` (R-UI-145) for the
+size; a render shows the other two.
+
+| Fault | Cause | Rule |
+|---|---|---|
+| A radio of the token form at 390 px was narrower beside a label of two lines, its text about 2 px left of its neighbours' | Only `.check-row > input` kept its size | `flex: none` on the control itself, for every row |
+| The headings of the CLI login's and the exposure rule's groups stood 4 and 8 px right of their fields; a repository account's "Rights on this repository" touched the frame's line | Each form gave its framed legend a padding of its own, or none | `<legend class="in-frame">`: 4 px to the line, the words on the fields' edge, in all five forms |
+| The policy's preview set the icon against "No problems found." | Angular drops the space between two elements | The class `inline`, which has the gap of 4 px, there and at eight more sentences |
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One rule where the thing is defined, the copies removed (chosen)** | The next form is right from the start | It touches every form with a radio |
+| (b) A line in each form | No other screen can move | It is what brought the faults |
+
+**Choice:** (a). **Applied in the spec:** none; [ui-style-guide.md](../developer/ui-style-guide.md) has the rules.

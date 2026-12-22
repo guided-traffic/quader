@@ -86,9 +86,15 @@ time {
 }
 
 // A group's heading starts where the group's content does: the browser gives a legend 2 px of padding at either side (Q-UI-2605). One that
-// stands in its group's frame takes the padding that parts the line from its words itself.
+// stands in the line of its group's frame (`<legend class="in-frame">`) parts the line from its words by 4 px, and the words still start
+// where the group's fields do (Q-UI-2609).
 legend {
   padding: 0;
+
+  &.in-frame {
+    margin-inline-start: calc(-1 * var(--quader-space-1));
+    padding-inline: var(--quader-space-1);
+  }
 }
 
 h1 {

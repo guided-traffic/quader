@@ -47,7 +47,7 @@ export function actionLabel(a: RepositoryAction): string {
   imports: [Checkbox],
   template: `
     <fieldset class="rights">
-      <legend i18n="@@sa-rights.legend">Rights on this repository</legend>
+      <legend class="in-frame" i18n="@@sa-rights.legend">Rights on this repository</legend>
       @for (a of all; track a) {
         <div class="right">
           <quader-checkbox

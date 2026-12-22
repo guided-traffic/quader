@@ -22,7 +22,7 @@
     }
     @if (g.syncDetached) {
       <p role="status" class="warn">
-        <span class="material-icons" aria-hidden="true">link_off</span>
+        <span class="material-icons inline" aria-hidden="true">link_off</span>
         <ng-container i18n="@@group.detached-note">The identity provider no longer fills this group: a restore found it renamed after the restore point and detached it from group synchronization, and removed its members from the identity provider.</ng-container>
       </p>
       @if (canWrite() && !readOnly()) {

@@ -54,8 +54,8 @@ describe('Shared layout rules (R-UI-145)', () => {
     expect(block(listScss, /^td:is\(\.level, \.level-cell\) \{/m)).toContain('white-space: nowrap');
   });
 
-  it('R-UI-145 a check box keeps its size beside a label of several lines', () => {
-    expect(block(catalogScss, /> input \{/)).toContain('flex: none');
+  it('R-UI-145 a check box and a radio keep their size beside a label of several lines, whatever row they stand in', () => {
+    expect(block(controlsScss, /^input\[type='checkbox'\],\ninput\[type='radio'\] \{/m)).toContain('flex: none');
   });
 
   it('R-UI-145 the policy editor\'s save bar takes the content\'s bottom padding into itself, so nothing shows below it', () => {

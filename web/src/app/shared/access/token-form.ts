@@ -202,7 +202,7 @@ export function ollamaKeyComment(line: string): string {
       }
 
       <fieldset class="scope">
-        <legend i18n="@@token-form.scope">Scope</legend>
+        <legend class="in-frame" i18n="@@token-form.scope">Scope</legend>
         @if (offerAdmin()) {
           <label class="radio">
             <input type="radio" name="scope" [checked]="scopeChoice() === 'admin'" (change)="scopeChoice.set('admin')" />
@@ -242,7 +242,7 @@ export function ollamaKeyComment(line: string): string {
             hint="One pattern per line, for example @team-a/*. Empty means every package."
           />
           <fieldset class="actions" data-pointer="/scope/actions">
-            <legend i18n="@@token-form.actions">Actions</legend>
+            <legend class="in-frame" i18n="@@token-form.actions">Actions</legend>
             @for (a of actionList; track a) {
               <quader-checkbox [checked]="actions().includes(a)" (checkedChange)="toggle(a, $event)">{{ a }}</quader-checkbox>
             }
@@ -273,7 +273,7 @@ export function ollamaKeyComment(line: string): string {
       }
       @if (endpointNames().length > 0) {
         <fieldset class="endpoints">
-          <legend i18n="@@token-form.endpoints">Endpoints</legend>
+          <legend class="in-frame" i18n="@@token-form.endpoints">Endpoints</legend>
           <p class="hint" i18n="@@token-form.endpoints-hint">
             Valid only on the endpoints you tick. Tick none and the token is accepted wherever its type is
             accepted. A further endpoint accepts only service-account tokens bound to it.
@@ -307,11 +307,6 @@ export function ollamaKeyComment(line: string): string {
       border-radius: var(--quader-radius-m);
       inline-size: 100%;
       box-sizing: border-box;
-    }
-    /* The heading stands in the frame's line: 4 px part the two, and its words start where the group's fields do. */
-    legend {
-      margin-inline-start: calc(-1 * var(--quader-space-1));
-      padding-inline: var(--quader-space-1);
     }
     .hint {
       flex-basis: 100%;

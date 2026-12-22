@@ -68,12 +68,6 @@
   align-items: flex-start;
   gap: var(--quader-space-2);
 
-  // The box keeps its 16 px beside a label of several lines: as a flex item it shrank, so a long label made a smaller box than
-  // its neighbours' (the CI issuer's **Public issuer**, 2026-11-18, Q-UI-575).
-  > input {
-    flex: none;
-  }
-
   // The label of an unavailable box (quaderUnavailable, R-UI-270) is in the disabled colour too: a faded unticked box alone was hard to
   // tell from one that can change among its neighbours (a delegated manager's actions, R-AUTHZ-025).
   > input[aria-disabled='true'] + span {

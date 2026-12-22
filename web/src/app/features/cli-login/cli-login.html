@@ -154,7 +154,7 @@
             <h2 class="token-heading" i18n="@@cli-login.token.heading">The token</h2>
             @if (npm()) {
               <fieldset class="access">
-                <legend i18n="@@cli-login.access.legend">Access</legend>
+                <legend class="in-frame" i18n="@@cli-login.access.legend">Access</legend>
                 <label class="radio">
                   <input type="radio" name="access" [checked]="!onlyRegistry()" (change)="onlyRegistry.set(false)" />
                   <span i18n="@@cli-login.access.all">All your repository permissions, without administration</span>

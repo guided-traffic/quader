@@ -72,7 +72,7 @@ export interface IssuanceDetailData {
           } @else if (data.issuance.state === 'removed') {
             <span class="bad"><span class="material-icons" aria-hidden="true">block</span> <ng-container i18n="@@ci.issuance.removed">Removed with its mapping</ng-container></span>
           } @else {
-            <span class="muted"><span class="material-icons" aria-hidden="true">schedule</span> <ng-container i18n="@@ci.issuance.expired">Expired</ng-container></span>
+            <span class="muted"><span class="material-icons inline" aria-hidden="true">schedule</span><ng-container i18n="@@ci.issuance.expired">Expired</ng-container></span>
           }
         </dd>
         <dt i18n="@@ci.issuance.token-id">Token ID</dt>

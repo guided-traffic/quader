@@ -395,9 +395,10 @@ The button has `aria-expanded` and `aria-controls`. A closed region is `visibili
 - The selects of a panel (the install panel's client and repository) stack and take the panel's width, so they line up whatever
   their options say ([Q-UI-320](../spec/api-and-ui.md#q-ui-320--every-value-to-copy-of-one-line-is-a-field-with-its-joined-copy-button-a-page-shows-one-client-address-and-a-panels-selects-share-one-width)).
 - A choice among the values of a list (the version of a package) is a select, so it looks like the choice it is.
-- A check box is `<quader-checkbox>`, its box a direct child of `.check-row`, which keeps it at 16 px beside a label of several
-  lines ([Q-UI-575](../spec/api-and-ui.md#q-ui-575--a-check-box-keeps-its-size-beside-a-long-label)); so does a radio of
-  `<quader-visibility-level>` beside a sentence of two lines (its box shrank to 13 px and pulled its option 3 px left, 2026-11-25).
+- A check box is `<quader-checkbox>`. A check box and a radio keep their 16 px beside a label of several lines in every row: the control's
+  own rule in [_controls.scss](../../web/src/styles/_controls.scss) says `flex: none`, a form says nothing
+  ([Q-UI-575](../spec/api-and-ui.md#q-ui-575--a-check-box-keeps-its-size-beside-a-long-label),
+  [Q-UI-2609](../spec/api-and-ui.md#q-ui-2609--a-radios-size-a-framed-heading-and-an-icon-before-its-sentence-each-have-one-rule)).
   What the box does is its `help` (with `about`, the label's words), behind the sign after the label; the line under it is only one
   that stays visible: why the box is off or does not act now, what it gives away ([Q-UI-1628](../spec/api-and-ui.md#q-ui-1628--the-help-sign-on-every-settings-page-and-no-info-icon-beside-a-status)).
 - The controls of a form stand 12 px apart, one under the other: a field keeps that room below itself; a check box and a group in a
@@ -405,7 +406,7 @@ The button has `aria-expanded` and `aria-controls`. A closed region is `visibili
   gives them the field's room where a field follows ([Q-UI-2451](../spec/api-and-ui.md#q-ui-2451--a-check-box-or-a-group-that-a-field-follows-keeps-a-fields-room-before-it)).
   A screen does not space them by hand; the layout check `field-apart` finds two controls less than 12 px apart ([Q-UI-2566](../spec/api-and-ui.md#q-ui-2566--field-apart-holds-the-forms-rhythm-of-12-px)).
 - A group's `<legend>` needs no line of its own for its edge: `main.scss` takes the browser's 2 px away, so it starts where the group's
-  fields do. One in the group's frame keeps 4 px to the line on both sides and a margin of -4 px ([Q-UI-2605](../spec/api-and-ui.md#q-ui-2605--a-groups-heading-starts-where-its-content-does-by-one-rule)).
+  fields do. One in the line of the group's frame is `<legend class="in-frame">`: 4 px to the line, its words on the same edge ([Q-UI-2605](../spec/api-and-ui.md#q-ui-2605--a-groups-heading-starts-where-its-content-does-by-one-rule)).
 - A thing that is on or off and changes at once, without a save (a public registry of **Upstream registries**), is a switch,
   `<quader-switch [checked] [label] (checkedChange)>` ([switch.ts](../../web/src/app/shared/ui/switch.ts),
   [Q-UI-830](../spec/api-and-ui.md#q-ui-830--upstream-registries-is-one-list-grouped-by-format-with-a-switch-and-a-level-in-each-row)).

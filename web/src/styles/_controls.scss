@@ -630,6 +630,9 @@ input[type='checkbox'],
 input[type='radio'] {
   inline-size: 1rem;
   block-size: 1rem;
+  // It keeps its size beside a label of several lines: as a flex item it shrank, and its text started left of its neighbours' (the CI
+  // issuer's **Public issuer**, Q-UI-575; the token form's radios at 390 px, Q-UI-2609).
+  flex: none;
   // Centred on the line of its label (R-UI-175): 2.5 px above and below on a line of 21 px, none on a table's 16 px.
   margin: calc((var(--quader-line) - 1rem) / 2) 0;
   vertical-align: top;

@@ -513,7 +513,7 @@
       <notes>
         <note category="location">src/app/app.routes.ts:198</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:66</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:165</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:166</note>
         <note category="location">src/app/features/usage/usage.routes.ts:43</note>
         <note category="location">src/app/features/usage/usage.routes.ts:61</note>
       </notes>
@@ -23256,7 +23256,7 @@
         <note category="location">src/app/views/packages/package-version-view.ts:969</note>
         <note category="location">src/app/views/packages/package-version-view.ts:982</note>
         <note category="location">src/app/views/repositories/repository-item-versions.ts:299</note>
-        <note category="location">src/app/views/repositories/repository-items.ts:259</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:262</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -31619,7 +31619,7 @@
     <unit id="files.delete.confirm">
       <notes>
         <note category="location">src/app/features/packages/conan-delete-act.ts:119</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:882</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:878</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -32089,7 +32089,7 @@
     </unit>
     <unit id="pkg.col.package">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:107</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:105</note>
         <note category="location">src/app/features/search/search-results.ts:523</note>
         <note category="location">src/app/views/packages/package-table.ts:168</note>
       </notes>
@@ -32100,7 +32100,7 @@
     </unit>
     <unit id="projects.col.project">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:108</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:106</note>
         <note category="location">src/app/features/projects/projects-home.ts:248</note>
         <note category="location">src/app/features/search/search-results.ts:537</note>
       </notes>
@@ -32111,7 +32111,7 @@
     </unit>
     <unit id="ns.list.empty">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:114</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:112</note>
       </notes>
       <segment>
         <source>No package of this name that you may read.</source>
@@ -32120,7 +32120,7 @@
     </unit>
     <unit id="ns.claim.global">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:176</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:174</note>
       </notes>
       <segment>
         <source>in every virtual repository of the format</source>
@@ -32129,7 +32129,7 @@
     </unit>
     <unit id="ns.claim.members">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:177</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:175</note>
       </notes>
       <segment>
         <source>in the virtual repositories that contain this repository</source>
@@ -32138,7 +32138,7 @@
     </unit>
     <unit id="ns.claim.all">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:182</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:180</note>
       </notes>
       <segment>
         <source>every name of it</source>
@@ -32147,7 +32147,7 @@
     </unit>
     <unit id="ns.claim.some">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:183</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:181</note>
       </notes>
       <segment>
         <source>some names of it</source>
@@ -32156,7 +32156,7 @@
     </unit>
     <unit id="ns.claim.manual">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:210</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:208</note>
       </notes>
       <segment>
         <source>set by hand</source>
@@ -32165,7 +32165,7 @@
     </unit>
     <unit id="ns.claim.auto">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:210</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:208</note>
       </notes>
       <segment>
         <source>claimed by a first publish</source>
@@ -32497,7 +32497,7 @@
     <unit id="pkg.filter.type">
       <notes>
         <note category="location">src/app/features/packages/package-list.html:149,150</note>
-        <note category="location">src/app/features/packages/package-list.ts:183</note>
+        <note category="location">src/app/features/packages/package-list.ts:180</note>
       </notes>
       <segment>
         <source>Package type</source>
@@ -32507,7 +32507,7 @@
     <unit id="pkg.filter.repository">
       <notes>
         <note category="location">src/app/features/packages/package-list.html:161,163</note>
-        <note category="location">src/app/features/packages/package-list.ts:198</note>
+        <note category="location">src/app/features/packages/package-list.ts:195</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -32518,7 +32518,7 @@
       <notes>
         <note category="location">src/app/features/packages/package-list.html:176,178</note>
         <note category="location">src/app/features/packages/package-list.html:181,182</note>
-        <note category="location">src/app/features/packages/package-list.ts:211</note>
+        <note category="location">src/app/features/packages/package-list.ts:208</note>
       </notes>
       <segment>
         <source>Namespace</source>
@@ -32529,7 +32529,7 @@
       <notes>
         <note category="location">src/app/features/packages/package-list.html:189,191</note>
         <note category="location">src/app/features/packages/package-list.html:195</note>
-        <note category="location">src/app/features/packages/package-list.ts:236</note>
+        <note category="location">src/app/features/packages/package-list.ts:233</note>
       </notes>
       <segment>
         <source>Keyword</source>
@@ -32539,8 +32539,8 @@
     <unit id="pkg.filter.state">
       <notes>
         <note category="location">src/app/features/packages/package-list.html:203</note>
-        <note category="location">src/app/features/packages/package-list.ts:223</note>
-        <note category="location">src/app/features/packages/package-list.ts:244</note>
+        <note category="location">src/app/features/packages/package-list.ts:220</note>
+        <note category="location">src/app/features/packages/package-list.ts:241</note>
       </notes>
       <segment>
         <source>State</source>
@@ -32569,7 +32569,7 @@
       <notes>
         <note category="location">src/app/features/packages/package-list.html:214,216</note>
         <note category="location">src/app/features/packages/package-list.html:218</note>
-        <note category="location">src/app/features/packages/package-list.ts:253</note>
+        <note category="location">src/app/features/packages/package-list.ts:250</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -32623,7 +32623,7 @@
     </unit>
     <unit id="pkg.filter.depends-on">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:218</note>
+        <note category="location">src/app/features/packages/package-list.ts:215</note>
       </notes>
       <segment>
         <source>Depends on</source>
@@ -32632,7 +32632,7 @@
     </unit>
     <unit id="pkg.filter.verified">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:224</note>
+        <note category="location">src/app/features/packages/package-list.ts:221</note>
       </notes>
       <segment>
         <source>Verified</source>
@@ -32641,7 +32641,7 @@
     </unit>
     <unit id="pkg.filter.source-package">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:235</note>
+        <note category="location">src/app/features/packages/package-list.ts:232</note>
       </notes>
       <segment>
         <source>Source package</source>
@@ -32650,7 +32650,7 @@
     </unit>
     <unit id="pkg.filter.deprecated-chip">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:245</note>
+        <note category="location">src/app/features/packages/package-list.ts:242</note>
       </notes>
       <segment>
         <source>Deprecated</source>
@@ -32659,7 +32659,7 @@
     </unit>
     <unit id="pkg.list.empty">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:269</note>
+        <note category="location">src/app/features/packages/package-list.ts:266</note>
       </notes>
       <segment>
         <source>No package has been published yet.</source>
@@ -32668,7 +32668,7 @@
     </unit>
     <unit id="pkg.list.empty-filtered">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:270</note>
+        <note category="location">src/app/features/packages/package-list.ts:267</note>
       </notes>
       <segment>
         <source>No package matches the filters.</source>
@@ -32677,7 +32677,7 @@
     </unit>
     <unit id="pkg.list.search">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:271</note>
+        <note category="location">src/app/features/packages/package-list.ts:268</note>
       </notes>
       <segment>
         <source>Filter packages</source>
@@ -32686,7 +32686,7 @@
     </unit>
     <unit id="pkg.period.7">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:276</note>
+        <note category="location">src/app/features/packages/package-list.ts:273</note>
       </notes>
       <segment>
         <source>Last 7 days</source>
@@ -32695,7 +32695,7 @@
     </unit>
     <unit id="pkg.period.30">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:277</note>
+        <note category="location">src/app/features/packages/package-list.ts:274</note>
       </notes>
       <segment>
         <source>Last 30 days</source>
@@ -32704,7 +32704,7 @@
     </unit>
     <unit id="pkg.period.90">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:278</note>
+        <note category="location">src/app/features/packages/package-list.ts:275</note>
       </notes>
       <segment>
         <source>Last 90 days</source>
@@ -32713,7 +32713,7 @@
     </unit>
     <unit id="pkg.period.custom">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:279</note>
+        <note category="location">src/app/features/packages/package-list.ts:276</note>
       </notes>
       <segment>
         <source>Custom period</source>
@@ -32722,7 +32722,7 @@
     </unit>
     <unit id="pkg.views.actions-of">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:437</note>
+        <note category="location">src/app/features/packages/package-list.ts:434</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="name" disp="name"/></source>
@@ -35432,7 +35432,7 @@
     </unit>
     <unit id="policy.advanced">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:243,244</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:242,243</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -35441,7 +35441,7 @@
     </unit>
     <unit id="policy.advanced-hint">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:245,247</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:244,246</note>
       </notes>
       <segment>
         <source>Delete this policy.</source>
@@ -35450,7 +35450,7 @@
     </unit>
     <unit id="policy.delete-note">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:247,248</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:246,247</note>
       </notes>
       <segment>
         <source>Deleting the policy removes every grant it gives, at once on every replica.</source>
@@ -35459,7 +35459,7 @@
     </unit>
     <unit id="policy.delete">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:248,249</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:247,248</note>
       </notes>
       <segment>
         <source>Delete policy</source>
@@ -35468,7 +35468,7 @@
     </unit>
     <unit id="policy.preview">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:254,255</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:253,254</note>
       </notes>
       <segment>
         <source>Preview</source>
@@ -35477,7 +35477,7 @@
     </unit>
     <unit id="policy.preview-hide">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:257,259</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:256,258</note>
       </notes>
       <segment>
         <source>Hide preview</source>
@@ -35486,7 +35486,7 @@
     </unit>
     <unit id="policy.preview-show">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:259,261</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:258,260</note>
       </notes>
       <segment>
         <source>Show preview</source>
@@ -35495,7 +35495,7 @@
     </unit>
     <unit id="policy.preview-denied">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:264,265</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:263,264</note>
       </notes>
       <segment>
         <source>The preview needs the permission to read policies.</source>
@@ -35504,7 +35504,7 @@
     </unit>
     <unit id="policy.valid">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:268,269</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:267,268</note>
       </notes>
       <segment>
         <source>No problems found.</source>
@@ -35513,7 +35513,7 @@
     </unit>
     <unit id="policy.invalid">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:270,271</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:269,270</note>
       </notes>
       <segment>
         <source>The policy has problems:</source>
@@ -35522,7 +35522,7 @@
     </unit>
     <unit id="policy.warnings">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:278,279</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:277,278</note>
       </notes>
       <segment>
         <source>Warnings</source>
@@ -35531,7 +35531,7 @@
     </unit>
     <unit id="policy.covered">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:285,286</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:284,285</note>
       </notes>
       <segment>
         <source>Covered repositories</source>
@@ -35540,7 +35540,7 @@
     </unit>
     <unit id="policy.covers-none">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:287,289</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:286,288</note>
       </notes>
       <segment>
         <source>No repository is covered.</source>
@@ -35549,7 +35549,7 @@
     </unit>
     <unit id="policy.preview-loading">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:296,299</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:295,298</note>
       </notes>
       <segment>
         <source>Checking the policy.</source>
@@ -35558,7 +35558,7 @@
     </unit>
     <unit id="policy.try">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:299,300</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:298,299</note>
       </notes>
       <segment>
         <source>Try it</source>
@@ -35567,7 +35567,7 @@
     </unit>
     <unit id="policy.try-help">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:300,301</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:299,300</note>
       </notes>
       <segment>
         <source>Ask why a principal can or cannot do something. Only this draft is evaluated.</source>
@@ -35576,7 +35576,7 @@
     </unit>
     <unit id="policy.try-principal">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:304,306</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:303,305</note>
       </notes>
       <segment>
         <source>Principal</source>
@@ -35585,7 +35585,7 @@
     </unit>
     <unit id="policy.try-repository">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:310</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:309</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -35594,7 +35594,7 @@
     </unit>
     <unit id="policy.try-action">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:311</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:310</note>
       </notes>
       <segment>
         <source>Action</source>
@@ -35603,7 +35603,7 @@
     </unit>
     <unit id="policy.try-ask">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:312,314</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:311,313</note>
       </notes>
       <segment>
         <source>Explain</source>
@@ -35612,7 +35612,7 @@
     </unit>
     <unit id="policy.try-missing">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:315,317</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:314,316</note>
       </notes>
       <segment>
         <source>Name a principal and a repository first.</source>
@@ -35621,7 +35621,7 @@
     </unit>
     <unit id="policy.allowed">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:325,326</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:324,325</note>
       </notes>
       <segment>
         <source>Allowed by this draft</source>
@@ -35630,7 +35630,7 @@
     </unit>
     <unit id="policy.denied">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:327,329</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:326,328</note>
       </notes>
       <segment>
         <source>Not granted by this draft</source>
@@ -35639,7 +35639,7 @@
     </unit>
     <unit id="policy.mine-yes">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:341,342</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:340,341</note>
       </notes>
       <segment>
         <source>For comparison, you yourself may do this under the stored policies.</source>
@@ -35648,7 +35648,7 @@
     </unit>
     <unit id="policy.mine-no">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:343,344</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:342,343</note>
       </notes>
       <segment>
         <source>For comparison, you yourself may not do this under the stored policies.</source>
@@ -35657,7 +35657,7 @@
     </unit>
     <unit id="policy.create">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:356,357</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:355,356</note>
       </notes>
       <segment>
         <source>Create policy</source>
@@ -35666,7 +35666,7 @@
     </unit>
     <unit id="policy.review">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:358,360</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:357,359</note>
       </notes>
       <segment>
         <source>Review and save</source>
@@ -35675,7 +35675,7 @@
     </unit>
     <unit id="policy.test">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:364,366</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:363,365</note>
       </notes>
       <segment>
         <source>Test this policy</source>
@@ -35684,7 +35684,7 @@
     </unit>
     <unit id="policy.fix-first">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:367,369</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:366,368</note>
       </notes>
       <segment>
         <source>Fix the problems in the preview first.</source>
@@ -35693,7 +35693,7 @@
     </unit>
     <unit id="policy.loading">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:372,374</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:371,373</note>
       </notes>
       <segment>
         <source>Loading the policy.</source>
@@ -45225,7 +45225,7 @@
     <unit id="repo.content.loading">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:134,136</note>
-        <note category="location">src/app/views/repositories/repository-items.ts:74,75</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:77,78</note>
       </notes>
       <segment>
         <source>Loading the repository&apos;s content.</source>
@@ -45339,7 +45339,7 @@
     </unit>
     <unit id="repo.content.sentence.remote">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:273</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:272</note>
       </notes>
       <segment>
         <source>A cache of another registry. It lists what clients have fetched through it.</source>
@@ -45348,7 +45348,7 @@
     </unit>
     <unit id="repo.content.sentence.virtual">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:275</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:274</note>
       </notes>
       <segment>
         <source>Combines other repositories behind one address. It lists what they resolve to.</source>
@@ -45357,7 +45357,7 @@
     </unit>
     <unit id="repo.content.sentence.local2">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:277</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:276</note>
       </notes>
       <segment>
         <source>Holds what is published to it.</source>
@@ -45366,7 +45366,7 @@
     </unit>
     <unit id="repo.badge.bound-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:356</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:355</note>
       </notes>
       <segment>
         <source>Bound host: clients read this repository at the root of this host, without its project and key in the address.</source>
@@ -45375,7 +45375,7 @@
     </unit>
     <unit id="repo.badge.no-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:357</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:356</note>
       </notes>
       <segment>
         <source>Terraform and OpenTofu read a registry only at the root of a host. An operator binds a host to this repository in the installation&apos;s endpoints; publishing works without one.</source>
@@ -45384,7 +45384,7 @@
     </unit>
     <unit id="repo.content.files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:460</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:459</note>
       </notes>
       <segment>
         <source>Address for downloads by path (curl, wget)</source>
@@ -45393,7 +45393,7 @@
     </unit>
     <unit id="repo.content.copy-files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:461</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:460</note>
       </notes>
       <segment>
         <source>Copy address for downloads by path</source>
@@ -45402,7 +45402,7 @@
     </unit>
     <unit id="repo.content.more">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:474</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:473</note>
       </notes>
       <segment>
         <source>More actions</source>
@@ -45411,7 +45411,7 @@
     </unit>
     <unit id="repo.item.invalid-path">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:506</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:502</note>
       </notes>
       <segment>
         <source>The address of this page names no file or folder: its path is not one a repository can hold. Open the repository&apos;s files and choose one.</source>
@@ -45420,7 +45420,7 @@
     </unit>
     <unit id="repo.content.upload-collection">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:597</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:593</note>
       </notes>
       <segment>
         <source>Upload collection</source>
@@ -45429,7 +45429,7 @@
     </unit>
     <unit id="repo.content.upload-chart">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:599</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:595</note>
       </notes>
       <segment>
         <source>Upload chart</source>
@@ -45438,7 +45438,7 @@
     </unit>
     <unit id="repo.content.upload-module">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:601</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:597</note>
       </notes>
       <segment>
         <source>Upload module</source>
@@ -45447,7 +45447,7 @@
     </unit>
     <unit id="repo.content.upload-model-files">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:603</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:599</note>
       </notes>
       <segment>
         <source>Upload files</source>
@@ -45456,7 +45456,7 @@
     </unit>
     <unit id="repo.content.upload-gem">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:605</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:601</note>
       </notes>
       <segment>
         <source>Upload gem</source>
@@ -45465,7 +45465,7 @@
     </unit>
     <unit id="repo.content.upload-extension">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:607</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:603</note>
       </notes>
       <segment>
         <source>Upload extension</source>
@@ -45474,7 +45474,7 @@
     </unit>
     <unit id="repo.content.upload-package">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:608</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:604</note>
       </notes>
       <segment>
         <source>Upload package</source>
@@ -45483,7 +45483,7 @@
     </unit>
     <unit id="repo.content.gem-push">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:627</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:623</note>
       </notes>
       <segment>
         <source>Push command</source>
@@ -45492,7 +45492,7 @@
     </unit>
     <unit id="repo.content.gem-push-copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:628</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:624</note>
       </notes>
       <segment>
         <source>Copy the push command</source>
@@ -45501,7 +45501,7 @@
     </unit>
     <unit id="repo.content.pub-publish-to">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:644</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:640</note>
       </notes>
       <segment>
         <source>Line for pubspec.yaml</source>
@@ -45510,7 +45510,7 @@
     </unit>
     <unit id="repo.content.pub-publish-to-copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:645</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:641</note>
       </notes>
       <segment>
         <source>Copy the line for pubspec.yaml</source>
@@ -45519,7 +45519,7 @@
     </unit>
     <unit id="repo.content.cargo-publish">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:646</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:642</note>
       </notes>
       <segment>
         <source>Publish command</source>
@@ -45528,7 +45528,7 @@
     </unit>
     <unit id="repo.content.cargo-publish-copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:647</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:643</note>
       </notes>
       <segment>
         <source>Copy the publish command</source>
@@ -45537,7 +45537,7 @@
     </unit>
     <unit id="files.file-actions">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:711</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:707</note>
       </notes>
       <segment>
         <source>More actions for this file</source>
@@ -45546,7 +45546,7 @@
     </unit>
     <unit id="files.copy.pending">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:727</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:723</note>
       </notes>
       <segment>
         <source>The operation goes on in the background.</source>
@@ -45555,7 +45555,7 @@
     </unit>
     <unit id="files.moved">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:729</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:725</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> moved to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -45564,7 +45564,7 @@
     </unit>
     <unit id="files.copied">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:732</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:728</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> copied to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -45573,7 +45573,7 @@
     </unit>
     <unit id="files.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:742</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:738</note>
       </notes>
       <segment>
         <source>Deleting items</source>
@@ -45582,7 +45582,7 @@
     </unit>
     <unit id="files.delete.folder-many-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:855</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:851</note>
       </notes>
       <segment>
         <source>The folder holds more than <ph id="0" equiv="limit" disp="TYPE_TO_CONFIRM_ABOVE"/> items.</source>
@@ -45591,7 +45591,7 @@
     </unit>
     <unit id="files.delete.folder-one-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:857</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:853</note>
       </notes>
       <segment>
         <source>The folder holds 1 item.</source>
@@ -45600,7 +45600,7 @@
     </unit>
     <unit id="files.delete.folder-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:858</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:854</note>
       </notes>
       <segment>
         <source>The folder holds <ph id="0" equiv="count" disp="count"/> items.</source>
@@ -45609,7 +45609,7 @@
     </unit>
     <unit id="files.delete.mirror">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:875</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:871</note>
       </notes>
       <segment>
         <source>This repository mirrors its upstream: the mirror&apos;s next pass fetches again what it covers. To keep it out, narrow what the mirror covers.</source>
@@ -45618,7 +45618,7 @@
     </unit>
     <unit id="files.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:880</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:876</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="path" disp="path"/>?</source>
@@ -45627,7 +45627,7 @@
     </unit>
     <unit id="files.delete.mirror-settings">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:885</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:881</note>
       </notes>
       <segment>
         <source>Change what the mirror covers</source>
@@ -45636,8 +45636,8 @@
     </unit>
     <unit id="files.deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:893</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:903</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:889</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:899</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> deleted.</source>
@@ -45646,7 +45646,7 @@
     </unit>
     <unit id="files.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:904</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:900</note>
       </notes>
       <segment>
         <source>The deletion failed. Some items may be gone.</source>
@@ -69616,7 +69616,7 @@
     </unit>
     <unit id="agent.usage.period">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:36</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:42</note>
       </notes>
       <segment>
         <source>Period</source>
@@ -69625,7 +69625,7 @@
     </unit>
     <unit id="agent.usage.range.show">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:47,50</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:53,56</note>
       </notes>
       <segment>
         <source>Show</source>
@@ -69634,7 +69634,7 @@
     </unit>
     <unit id="agent.usage.sum.turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:53,54</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:59,60</note>
       </notes>
       <segment>
         <source>Questions</source>
@@ -69643,7 +69643,7 @@
     </unit>
     <unit id="agent.usage.sum.in">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:57,58</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:63,64</note>
       </notes>
       <segment>
         <source>Tokens in</source>
@@ -69652,7 +69652,7 @@
     </unit>
     <unit id="agent.usage.sum.out">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:61,62</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:67,68</note>
       </notes>
       <segment>
         <source>Tokens out</source>
@@ -69661,7 +69661,7 @@
     </unit>
     <unit id="agent.usage.sum.tools">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:65,66</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:71,72</note>
       </notes>
       <segment>
         <source>Tool calls</source>
@@ -69670,7 +69670,7 @@
     </unit>
     <unit id="agent.usage.anonymous">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:90,92</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:96,98</note>
       </notes>
       <segment>
         <source>Visitors who are not signed in</source>
@@ -69679,7 +69679,7 @@
     </unit>
     <unit id="agent.usage.heading">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:147</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:153</note>
       </notes>
       <segment>
         <source>Assistant usage</source>
@@ -69688,7 +69688,7 @@
     </unit>
     <unit id="agent.usage.description">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:148</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:154</note>
       </notes>
       <segment>
         <source>What each user asked the assistant and how many tokens the model read and wrote for them, counted in UTC days.</source>
@@ -69697,7 +69697,7 @@
     </unit>
     <unit id="agent.usage.caption">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:149</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:155</note>
       </notes>
       <segment>
         <source>Assistant usage per user</source>
@@ -69706,7 +69706,7 @@
     </unit>
     <unit id="agent.usage.loading">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:150</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:156</note>
       </notes>
       <segment>
         <source>Loading the assistant&apos;s usage.</source>
@@ -69715,7 +69715,7 @@
     </unit>
     <unit id="agent.usage.empty">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:151</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:157</note>
       </notes>
       <segment>
         <source>Nobody used the assistant in this period.</source>
@@ -69724,7 +69724,7 @@
     </unit>
     <unit id="agent.usage.from">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:152</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:158</note>
       </notes>
       <segment>
         <source>From</source>
@@ -69733,7 +69733,7 @@
     </unit>
     <unit id="agent.usage.to">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:153</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:159</note>
       </notes>
       <segment>
         <source>To</source>
@@ -69742,7 +69742,7 @@
     </unit>
     <unit id="agent.usage.col.user">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:156</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:162</note>
       </notes>
       <segment>
         <source>User</source>
@@ -69751,7 +69751,7 @@
     </unit>
     <unit id="agent.usage.col.turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:157</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:163</note>
       </notes>
       <segment>
         <source>Questions</source>
@@ -69760,7 +69760,7 @@
     </unit>
     <unit id="agent.usage.col.in">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:160</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:166</note>
       </notes>
       <segment>
         <source>Tokens in</source>
@@ -69769,7 +69769,7 @@
     </unit>
     <unit id="agent.usage.col.in-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:163</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:169</note>
       </notes>
       <segment>
         <source>What the model read: the question, the conversation before it and what the tools returned.</source>
@@ -69778,7 +69778,7 @@
     </unit>
     <unit id="agent.usage.col.out">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:167</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:173</note>
       </notes>
       <segment>
         <source>Tokens out</source>
@@ -69787,7 +69787,7 @@
     </unit>
     <unit id="agent.usage.col.out-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:170</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:176</note>
       </notes>
       <segment>
         <source>What the model wrote: the answers and its calls of the tools.</source>
@@ -69796,7 +69796,7 @@
     </unit>
     <unit id="agent.usage.col.tools">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:172</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:178</note>
       </notes>
       <segment>
         <source>Tool calls</source>
@@ -69805,7 +69805,7 @@
     </unit>
     <unit id="agent.usage.col.last">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:173</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:179</note>
       </notes>
       <segment>
         <source>Last used</source>
@@ -69814,7 +69814,7 @@
     </unit>
     <unit id="agent.usage.range.problem">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:188</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:194</note>
       </notes>
       <segment>
         <source>Choose two days, the second not before the first.</source>
@@ -69823,7 +69823,7 @@
     </unit>
     <unit id="agent.usage.period.today">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:222</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:228</note>
       </notes>
       <segment>
         <source>Today</source>
@@ -69832,7 +69832,7 @@
     </unit>
     <unit id="agent.usage.period.7d">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:224</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:230</note>
       </notes>
       <segment>
         <source>7 days</source>
@@ -69841,7 +69841,7 @@
     </unit>
     <unit id="agent.usage.period.30d">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:226</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:232</note>
       </notes>
       <segment>
         <source>30 days</source>
@@ -69850,7 +69850,7 @@
     </unit>
     <unit id="agent.usage.period.90d">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:228</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:234</note>
       </notes>
       <segment>
         <source>90 days</source>
@@ -69859,7 +69859,7 @@
     </unit>
     <unit id="agent.usage.period.range">
       <notes>
-        <note category="location">src/app/features/settings/agent-usage-page.ts:230</note>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:236</note>
       </notes>
       <segment>
         <source>From – to</source>
@@ -90058,7 +90058,7 @@
       <notes>
         <note category="location">src/app/features/usage/profile-usage.ts:132</note>
         <note category="location">src/app/features/usage/usage-detail.ts:203</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:220</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:221</note>
       </notes>
       <segment>
         <source>No downloads <ph id="0" equiv="period" disp="periodPhrase(this.activePeriod())"/>.</source>
@@ -90280,7 +90280,7 @@
       <notes>
         <note category="location">src/app/features/usage/usage-history.ts:373</note>
         <note category="location">src/app/features/usage/usage-history.ts:433</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:202</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:203</note>
         <note category="location">src/app/features/usage/usage-tables.ts:60</note>
         <note category="location">src/app/features/usage/usage-tables.ts:140</note>
       </notes>
@@ -90293,7 +90293,7 @@
       <notes>
         <note category="location">src/app/features/usage/usage-history.ts:374</note>
         <note category="location">src/app/features/usage/usage-history.ts:435</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:203</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:204</note>
         <note category="location">src/app/features/usage/usage-tables.ts:61</note>
         <note category="location">src/app/features/usage/usage-tables.ts:141</note>
       </notes>
@@ -90306,7 +90306,7 @@
       <notes>
         <note category="location">src/app/features/usage/usage-history.ts:375</note>
         <note category="location">src/app/features/usage/usage-history.ts:437</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:204</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:205</note>
         <note category="location">src/app/features/usage/usage-tables.ts:62</note>
         <note category="location">src/app/features/usage/usage-tables.ts:142</note>
       </notes>
@@ -90318,7 +90318,7 @@
     <unit id="usage.col.upstream">
       <notes>
         <note category="location">src/app/features/usage/usage-history.ts:378</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:205</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:206</note>
         <note category="location">src/app/features/usage/usage-tables.ts:63</note>
       </notes>
       <segment>
@@ -90329,7 +90329,7 @@
     <unit id="usage.col.refused">
       <notes>
         <note category="location">src/app/features/usage/usage-history.ts:382</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:206</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:207</note>
         <note category="location">src/app/features/usage/usage-tables.ts:64</note>
       </notes>
       <segment>
@@ -90431,7 +90431,7 @@
     <unit id="usage.col.now">
       <notes>
         <note category="location">src/app/features/usage/usage-meter.ts:103</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:209</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:210</note>
       </notes>
       <segment>
         <source>Now</source>
@@ -90450,7 +90450,7 @@
     <unit id="usage.filter.kind">
       <notes>
         <note category="location">src/app/features/usage/usage-overview.html:30</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:176</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:177</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -90460,7 +90460,7 @@
     <unit id="usage.filter.state">
       <notes>
         <note category="location">src/app/features/usage/usage-overview.html:34</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:178</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:179</note>
       </notes>
       <segment>
         <source>State</source>
@@ -90470,7 +90470,7 @@
     <unit id="usage.filter.project">
       <notes>
         <note category="location">src/app/features/usage/usage-overview.html:39,40</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:180</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:181</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -90480,7 +90480,7 @@
     <unit id="usage.filter.place">
       <notes>
         <note category="location">src/app/features/usage/usage-overview.html:47,48</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:183</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:184</note>
       </notes>
       <segment>
         <source>Place</source>
@@ -90560,7 +90560,7 @@
     </unit>
     <unit id="usage.search">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:108</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:109</note>
       </notes>
       <segment>
         <source>Filter by name or address</source>
@@ -90569,7 +90569,7 @@
     </unit>
     <unit id="usage.place.all">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:156</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:157</note>
       </notes>
       <segment>
         <source>All</source>
@@ -90578,7 +90578,7 @@
     </unit>
     <unit id="usage.place.installation">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:157</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:158</note>
         <note category="location">src/app/features/usage/usage-words.ts:92</note>
       </notes>
       <segment>
@@ -90588,7 +90588,7 @@
     </unit>
     <unit id="usage.heading-repository">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:167</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:168</note>
       </notes>
       <segment>
         <source>Usage of <ph id="0" equiv="repository" disp="repo"/></source>
@@ -90597,7 +90597,7 @@
     </unit>
     <unit id="usage.heading-project">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:169</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:170</note>
       </notes>
       <segment>
         <source>Usage of <ph id="0" equiv="project" disp="name"/></source>
@@ -90606,8 +90606,8 @@
     </unit>
     <unit id="usage.filter.any">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:189</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:258</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:190</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:259</note>
       </notes>
       <segment>
         <source>Any</source>
@@ -90616,7 +90616,7 @@
     </unit>
     <unit id="usage.col.caller">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:201</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:202</note>
       </notes>
       <segment>
         <source>Caller</source>
@@ -90625,7 +90625,7 @@
     </unit>
     <unit id="usage.empty.filtered">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:215</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:216</note>
       </notes>
       <segment>
         <source>No caller matches.</source>
@@ -90634,7 +90634,7 @@
     </unit>
     <unit id="usage.empty.project">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:218</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:219</note>
       </notes>
       <segment>
         <source>Nobody downloaded from this project in the last 24 hours.</source>
@@ -90643,7 +90643,7 @@
     </unit>
     <unit id="usage.exact-bytes-one">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:421</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:422</note>
       </notes>
       <segment>
         <source>1 byte</source>
@@ -90652,7 +90652,7 @@
     </unit>
     <unit id="usage.exact-bytes">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:421</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:422</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="bytes" disp="formatCount(n, this.locale)"/> bytes</source>
@@ -90661,7 +90661,7 @@
     </unit>
     <unit id="usage.meter-tooltip">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:429</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:430</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="figure" disp="figureName(u.figure)"/> <ph id="1" equiv="place" disp="placeText(u.place)"/>: <ph id="2" equiv="percent" disp="percent"/> % of the limit</source>
@@ -94906,7 +94906,7 @@
     <unit id="vuln.col.severity">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-advisory.ts:106</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:346</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:344</note>
         <note category="location">src/app/views/vulnerabilities/version-findings.ts:136</note>
       </notes>
       <segment>
@@ -94927,7 +94927,7 @@
     <unit id="vuln.col.package">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-advisory.ts:108</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:348</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:346</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -94946,7 +94946,7 @@
     <unit id="vuln.col.detected">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-advisory.ts:110</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:350</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:348</note>
       </notes>
       <segment>
         <source>Detected</source>
@@ -95451,7 +95451,7 @@
     <unit id="vuln.filter.project">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:68,70</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:477</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:475</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -95461,7 +95461,7 @@
     <unit id="vuln.filter.severity">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:79,80</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:490</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:488</note>
       </notes>
       <segment>
         <source>Severity</source>
@@ -95471,7 +95471,7 @@
     <unit id="vuln.filter.status">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:88</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:492</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:490</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -95482,7 +95482,7 @@
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:96</note>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:96</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:494</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:492</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -95505,7 +95505,7 @@
     <unit id="vuln.filter.repository">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:103,105</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:480</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:478</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -95515,7 +95515,7 @@
     <unit id="vuln.filter.format">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:114</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:482</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:480</note>
       </notes>
       <segment>
         <source>Format</source>
@@ -95525,7 +95525,7 @@
     <unit id="vuln.filter.package">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:121,123</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:484</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:482</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -95544,7 +95544,7 @@
     <unit id="vuln.filter.version">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:127,128</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:486</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:484</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -95555,7 +95555,7 @@
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:132,133</note>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:133</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:489</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:487</note>
       </notes>
       <segment>
         <source>Advisory</source>
@@ -95583,7 +95583,7 @@
     <unit id="vuln.filter.exploited">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:142,143</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:497</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:495</note>
       </notes>
       <segment>
         <source>Known exploited</source>
@@ -95604,7 +95604,7 @@
     <unit id="vuln.filter.fix">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:149,150</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:503</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:501</note>
       </notes>
       <segment>
         <source>Fix available</source>
@@ -95624,7 +95624,7 @@
     <unit id="vuln.filter.blocked">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:157,158</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:504</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:502</note>
       </notes>
       <segment>
         <source>Blocks downloads</source>
@@ -95634,7 +95634,7 @@
     <unit id="vuln.filter.block-reason">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:165,166</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:505</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:503</note>
       </notes>
       <segment>
         <source>Block reason</source>
@@ -95662,7 +95662,7 @@
     <unit id="vuln.sort.epss-desc">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-report.html:184,186</note>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:500</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:498</note>
       </notes>
       <segment>
         <source>Highest exploit probability first</source>
@@ -95746,7 +95746,7 @@
     </unit>
     <unit id="vuln.epss.percentile">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:216</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:217</note>
       </notes>
       <segment>
         <source>Percentile <ph id="0" equiv="percentile" disp="epssPercentile(share)"/></source>
@@ -95755,7 +95755,7 @@
     </unit>
     <unit id="security.heading">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:223</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:224</note>
       </notes>
       <segment>
         <source>Security dashboard</source>
@@ -95764,7 +95764,7 @@
     </unit>
     <unit id="vuln.heading">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:224</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:225</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -95773,7 +95773,7 @@
     </unit>
     <unit id="security.search">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:293</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:291</note>
       </notes>
       <segment>
         <source>Search by advisory, alias, package or summary</source>
@@ -95782,7 +95782,7 @@
     </unit>
     <unit id="vuln.list.search">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:294</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:292</note>
       </notes>
       <segment>
         <source>Filter findings</source>
@@ -95791,7 +95791,7 @@
     </unit>
     <unit id="security.scope.filtered">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:324</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:322</note>
       </notes>
       <segment>
         <source>The counts and the trend cover the projects, repositories and formats of the filters. The search and the other filters narrow the list of findings only.</source>
@@ -95800,7 +95800,7 @@
     </unit>
     <unit id="security.scope.all">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:325</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:323</note>
       </notes>
       <segment>
         <source>The counts and the trend cover every project. A project, repository or format filter narrows them too; the search and the other filters narrow the list of findings only.</source>
@@ -95809,7 +95809,7 @@
     </unit>
     <unit id="vuln.col.select">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:342</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:340</note>
       </notes>
       <segment>
         <source>Select</source>
@@ -95818,7 +95818,7 @@
     </unit>
     <unit id="vuln.col.identifier">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:347</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:345</note>
         <note category="location">src/app/views/vulnerabilities/version-findings.ts:137</note>
       </notes>
       <segment>
@@ -95828,7 +95828,7 @@
     </unit>
     <unit id="vuln.col.fixed-in">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:349</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:347</note>
       </notes>
       <segment>
         <source>Fixed in</source>
@@ -95837,7 +95837,7 @@
     </unit>
     <unit id="vuln.list.caption">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:353</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:351</note>
       </notes>
       <segment>
         <source>Vulnerability findings</source>
@@ -95846,7 +95846,7 @@
     </unit>
     <unit id="vuln.list.empty">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:354</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:352</note>
       </notes>
       <segment>
         <source>No open findings. Nothing in the repositories you can read is affected by a known advisory.</source>
@@ -95855,7 +95855,7 @@
     </unit>
     <unit id="vuln.list.empty-filtered">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:355</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:353</note>
       </notes>
       <segment>
         <source>No finding matches the filters.</source>
@@ -95864,7 +95864,7 @@
     </unit>
     <unit id="security.project-filter">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:430</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:428</note>
       </notes>
       <segment>
         <source>Show only the findings of project <ph id="0" equiv="project" disp="project"/></source>
@@ -95873,7 +95873,7 @@
     </unit>
     <unit id="vuln.fix.none">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:444</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:442</note>
       </notes>
       <segment>
         <source>None yet</source>
@@ -95882,7 +95882,7 @@
     </unit>
     <unit id="vuln.filter.yes">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:495</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:493</note>
       </notes>
       <segment>
         <source>yes</source>
@@ -95891,7 +95891,7 @@
     </unit>
     <unit id="vuln.filter.no">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:496</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:494</note>
       </notes>
       <segment>
         <source>no</source>
@@ -95900,7 +95900,7 @@
     </unit>
     <unit id="vuln.filter.epss-from">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:498</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:496</note>
       </notes>
       <segment>
         <source>Exploit probability at least</source>
@@ -95909,7 +95909,7 @@
     </unit>
     <unit id="vuln.sort.epss-asc">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:500</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:498</note>
       </notes>
       <segment>
         <source>Lowest exploit probability first</source>
@@ -95918,7 +95918,7 @@
     </unit>
     <unit id="vuln.sort.label">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:501</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:499</note>
       </notes>
       <segment>
         <source>Sort</source>
@@ -95927,7 +95927,7 @@
     </unit>
     <unit id="vuln.filter.detected-from">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:506</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:504</note>
       </notes>
       <segment>
         <source>Detected from</source>
@@ -95936,7 +95936,7 @@
     </unit>
     <unit id="vuln.filter.detected-to">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:507</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:505</note>
       </notes>
       <segment>
         <source>Detected until</source>
@@ -95945,7 +95945,7 @@
     </unit>
     <unit id="vuln.select-row">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:634</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-report.ts:632</note>
       </notes>
       <segment>
         <source>Select <ph id="0" equiv="advisory" disp="f.advisory"/> in <ph id="1" equiv="package" disp="f.package"/>@<ph id="2" equiv="version" disp="f.version"/></source>
@@ -96948,7 +96948,7 @@
     </unit>
     <unit id="ollama-key.field.key-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:401</note>
+        <note category="location">src/app/shared/access/token-form.ts:396</note>
       </notes>
       <segment>
         <source>The line of the Ollama server&apos;s key: ~/.ollama/id_ed25519.pub on macOS, /usr/share/ollama/.ollama/id_ed25519.pub for the Linux service, <ph id="0" equiv="windows" disp="&apos;C:\\Users\\&lt;username&gt;\\.ollama\\id_ed25519.pub&apos;"/> on Windows.</source>
@@ -96957,7 +96957,7 @@
     </unit>
     <unit id="token-form.err.description">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:440</note>
+        <note category="location">src/app/shared/access/token-form.ts:435</note>
       </notes>
       <segment>
         <source>Enter a description.</source>
@@ -96966,7 +96966,7 @@
     </unit>
     <unit id="token-form.err.name">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:445</note>
+        <note category="location">src/app/shared/access/token-form.ts:440</note>
       </notes>
       <segment>
         <source>Enter the name of the system: lower-case letters, digits and -, for example nightly-mirror.</source>
@@ -96975,7 +96975,7 @@
     </unit>
     <unit id="token-form.err.date">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:449</note>
+        <note category="location">src/app/shared/access/token-form.ts:444</note>
       </notes>
       <segment>
         <source>Pick the expiry date.</source>
@@ -96984,7 +96984,7 @@
     </unit>
     <unit id="token-form.err.repositories">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:454</note>
+        <note category="location">src/app/shared/access/token-form.ts:449</note>
       </notes>
       <segment>
         <source>Name at least one repository.</source>
@@ -96993,7 +96993,7 @@
     </unit>
     <unit id="token-form.err.actions">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:457</note>
+        <note category="location">src/app/shared/access/token-form.ts:452</note>
       </notes>
       <segment>
         <source>Choose at least one action.</source>
@@ -97002,7 +97002,7 @@
     </unit>
     <unit id="token-form.life.default">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:597</note>
+        <note category="location">src/app/shared/access/token-form.ts:592</note>
       </notes>
       <segment>
         <source>Server default</source>
@@ -97011,7 +97011,7 @@
     </unit>
     <unit id="token-form.life.d7">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:598</note>
+        <note category="location">src/app/shared/access/token-form.ts:593</note>
       </notes>
       <segment>
         <source>7 days</source>
@@ -97020,7 +97020,7 @@
     </unit>
     <unit id="token-form.life.d30">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:599</note>
+        <note category="location">src/app/shared/access/token-form.ts:594</note>
       </notes>
       <segment>
         <source>30 days</source>
@@ -97029,7 +97029,7 @@
     </unit>
     <unit id="token-form.life.d90">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:600</note>
+        <note category="location">src/app/shared/access/token-form.ts:595</note>
       </notes>
       <segment>
         <source>90 days</source>
@@ -97038,7 +97038,7 @@
     </unit>
     <unit id="token-form.life.d365">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:601</note>
+        <note category="location">src/app/shared/access/token-form.ts:596</note>
       </notes>
       <segment>
         <source>1 year</source>
@@ -97047,7 +97047,7 @@
     </unit>
     <unit id="token-form.life.custom">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:602</note>
+        <note category="location">src/app/shared/access/token-form.ts:597</note>
       </notes>
       <segment>
         <source>Custom date</source>
@@ -97056,7 +97056,7 @@
     </unit>
     <unit id="token-form.life.never">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:604</note>
+        <note category="location">src/app/shared/access/token-form.ts:599</note>
       </notes>
       <segment>
         <source>Never expires</source>
@@ -97065,7 +97065,7 @@
     </unit>
     <unit id="ollama-key.err.taken">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:652</note>
+        <note category="location">src/app/shared/access/token-form.ts:647</note>
       </notes>
       <segment>
         <source>This key is registered already. A server&apos;s key belongs to one user; remove it there first.</source>
@@ -117898,7 +117898,7 @@
     </unit>
     <unit id="repo.content.col.downloads">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:258</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:261</note>
       </notes>
       <segment>
         <source>Downloads</source>
@@ -117907,7 +117907,7 @@
     </unit>
     <unit id="repo.content.open-versions">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:307</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:310</note>
       </notes>
       <segment>
         <source>Show the versions of <ph id="0" equiv="name" disp="p.name"/></source>
@@ -120793,8 +120793,8 @@
     </unit>
     <unit id="bastion.list.files">
       <notes>
-        <note category="location">src/bastion/pages/package-list-page.ts:38</note>
-        <note category="location">src/bastion/pages/package-list-page.ts:38,40</note>
+        <note category="location">src/bastion/pages/package-list-page.ts:37</note>
+        <note category="location">src/bastion/pages/package-list-page.ts:37,39</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -120803,7 +120803,7 @@
     </unit>
     <unit id="bastion.list.search">
       <notes>
-        <note category="location">src/bastion/pages/package-list-page.ts:111</note>
+        <note category="location">src/bastion/pages/package-list-page.ts:110</note>
       </notes>
       <segment>
         <source>Search packages</source>
@@ -120812,7 +120812,7 @@
     </unit>
     <unit id="bastion.list.empty">
       <notes>
-        <note category="location">src/bastion/pages/package-list-page.ts:112</note>
+        <note category="location">src/bastion/pages/package-list-page.ts:111</note>
       </notes>
       <segment>
         <source>No package is published in this project.</source>
@@ -120821,7 +120821,7 @@
     </unit>
     <unit id="bastion.list.empty-search">
       <notes>
-        <note category="location">src/bastion/pages/package-list-page.ts:113</note>
+        <note category="location">src/bastion/pages/package-list-page.ts:112</note>
       </notes>
       <segment>
         <source>No package matches the search.</source>
