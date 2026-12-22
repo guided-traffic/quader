@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
 // What the trash can holds of a name, beside what is live (Q-OLL-81): who keeps a manifest's rows, and who refuses the removal of a file two
@@ -166,4 +167,43 @@ func TestR_OLL_005_APermanentRemovalLeavesWhatADeletionInTheTrashNeeds(t *testin
 		}
 		fx.must(fx.h.Restore(t.Context(), nil, TagPath(name, "1")))
 	})
+}
+
+// TestR_OLL_005_APushWritesTheRowAStoredModelLost: a push of a model or a list whose manifest is stored without its row, or whose child's row
+// is gone, writes the row, by the tag it has, by a new tag and by digest. The stored file is what the push sends, so the commit changes no
+// item and runs no hook: without the row written beside it the push answered 201 and the sweep still saw files no manifest names.
+func TestR_OLL_005_APushWritesTheRowAStoredModelLost(t *testing.T) {
+	const name = "team/llama"
+	cfg, layers := model("x")
+	child := manifestOf(cfg, layers)
+	list := listOf(child)
+	for _, c := range []struct {
+		what, mediaType string
+		body            []byte
+		push            func(h *formattest.Host) error
+		lost            string
+		rows            []string
+	}{
+		{"a model", TypeModel, child, pushModel(name, "1", "x"), digest(child), []string{digest(child)}},
+		{"a list", TypeList, list, pushList(name, "1", "x"), digest(list), []string{digest(list), digest(child)}},
+		{"a list's child", TypeList, list, pushList(name, "1", "x"), digest(child), []string{digest(list), digest(child)}},
+	} {
+		for _, ref := range []string{"1", "2", "digest"} {
+			t.Run(c.what+" by "+ref, func(t *testing.T) {
+				fx := newFixture(t)
+				if ref == "digest" {
+					ref = digest(c.body)
+				}
+				fx.must(c.push(fx.h))
+				fx.must(fx.twin.RemoveManifest(t.Context(), nil, fx.h.Ref().ID, name, mustDigest(t, c.lost)))
+				fx.push(name, ref, c.mediaType, c.body, http.StatusCreated)
+				if got := fx.twin.rowsOf(name); !slices.Equal(got, sortedText(c.rows...)) {
+					t.Fatalf("rows %v after the push, want %v", got, c.rows)
+				}
+				if refs, err := fx.twin.References(t.Context(), nil, fx.h.Ref().ID, name, mustDigest(t, digest(child))); err != nil || len(refs) != 3 {
+					t.Errorf("the model's row names %d files (%v), want its configuration and two layers", len(refs), err)
+				}
+			})
+		}
+	}
 }

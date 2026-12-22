@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -332,9 +333,13 @@ func (f *Format) handleManifestPut(ctx context.Context, addr *formats.Request, w
 		config: readStoredConfig(ctx, rq, name, m), chart: readStoredChart(ctx, rq, name, m),
 	}
 	if byDigest {
-		_, err = rq.Host.Ingest().Commit(ctx, rq, sp, formats.Commit{
+		var done formats.Committed
+		done, err = rq.Host.Ingest().Commit(ctx, rq, sp, formats.Commit{
 			Path: formats.Path{Path: path}, MediaType: m.MediaType, Payload: &manifestCommit{p},
 		})
+		if err == nil && done.Identical {
+			err = f.recordStored(ctx, rq, st, p)
+		}
 	} else {
 		err = f.commitTag(ctx, rq, st, sp, p, data)
 	}
@@ -361,16 +366,15 @@ const maxTagAttempts = 3
 func (f *Format) commitTag(ctx context.Context, rq *formats.Request, st Store, sp formats.Spooled, p *pushed, data []byte) error {
 	repo, m := rq.RepoRef(), p.m
 	tagPath, mPath := TagPath(p.name, p.tag), ManifestPath(p.name, m.Digest)
-	// The manifest is stored when its item is live and its row is recorded: the tag is then linked to it, without a second copy.
+	// The tag of a manifest that is stored is linked to it, without a second copy.
 	linkable := false
 	if it, found, err := rq.Host.Items().Stat(ctx, repo, formats.Path{Path: mPath}); err != nil {
 		return err
 	} else if found && !it.Folder {
-		_, row, err := st.Manifest(ctx, repo.ID, p.name, m.Sum)
-		if err != nil {
+		if err := f.recordStored(ctx, rq, st, p); err != nil {
 			return err
 		}
-		linkable = row
+		linkable = true
 	}
 	var last error
 	for range maxTagAttempts {
@@ -429,6 +433,30 @@ func (f *Format) commitTag(ctx context.Context, rq *formats.Request, st Store, s
 		return err
 	}
 	return last
+}
+
+// recordStored writes the row of a stored manifest that has none (Q-OCI-71). A commit of the bytes that are stored changes no item and runs no
+// hook, so the push of such an image answered 201 and left it unknown to every pull. Where the row is there, nothing is written.
+func (f *Format) recordStored(ctx context.Context, rq *formats.Request, st Store, p *pushed) error {
+	repo, path := rq.RepoRef(), ManifestPath(p.name, p.m.Digest)
+	if _, row, err := st.Manifest(ctx, repo.ID, p.name, p.m.Sum); err != nil || row {
+		return err
+	}
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: p.name, Path: path, Actions: []formats.Action{formats.ActionDeploy}}); err != nil {
+		return err
+	}
+	return rq.Host.Write(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
+		if err := f.commitManifestItem(ctx, tx, formats.CommitEvent{
+			Origin: formats.OriginUpload, Repo: repo, Path: formats.Path{Path: path}, Actor: rq.Subject.ID, Packages: w, Data: st,
+		}, p); err != nil {
+			return err
+		}
+		have, err := st.ExistingItems(ctx, tx, repo.ID, []string{path})
+		if err == nil && len(have) == 0 {
+			err = errs.E(errs.Unavailable, errs.CodeUnavailable, "The manifest was removed while this push ran; try again.", errs.WithRetryAfter(time.Second))
+		}
+		return err
+	})
 }
 
 // moveDecision decides what a push by tag needs beyond deploy for the tag item cur it found (R-OCI-006, R-OCI-055): nothing for a new

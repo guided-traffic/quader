@@ -6,9 +6,12 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -250,9 +253,13 @@ func (f *Format) handleManifestPut(ctx context.Context, addr *formats.Request, w
 	}
 	p := &pushed{name: name, tag: tag, m: m, children: children, shadowSkipped: skipped, shadow: shadow}
 	if byDigest {
-		_, err = rq.Host.Ingest().Commit(ctx, rq, sp, formats.Commit{Path: formats.Path{Path: path}, MediaType: m.MediaType, Payload: &manifestCommit{p}})
+		var done formats.Committed
+		done, err = rq.Host.Ingest().Commit(ctx, rq, sp, formats.Commit{Path: formats.Path{Path: path}, MediaType: m.MediaType, Payload: &manifestCommit{p}})
+		if err == nil && done.Identical {
+			err = f.recordStored(ctx, rq, st, p)
+		}
 	} else {
-		err = commitTag(ctx, rq, st, sp, p)
+		err = f.commitTag(ctx, rq, st, sp, p)
 	}
 	if err != nil {
 		return err
@@ -271,17 +278,18 @@ const maxTagAttempts = 3
 // commitTag commits the tag item of a push by tag. A new tag, or one that names the same digest, needs deploy; one that names another
 // digest also overwrite (R-OLL-003). A concurrent push of the same tag can make the decision stale between the read and the commit; the
 // item store then refuses the overwrite the decision did not cover, and the tag is read and decided again.
-func commitTag(ctx context.Context, rq *formats.Request, st Store, sp formats.Spooled, p *pushed) error {
+func (f *Format) commitTag(ctx context.Context, rq *formats.Request, st Store, sp formats.Spooled, p *pushed) error {
 	repo, m := rq.RepoRef(), p.m
 	tagPath, mPath := TagPath(p.name, p.tag), ManifestPath(p.name, m.Digest)
-	// The manifest is stored when its item is live and its row recorded: the tag is then linked to it, without a second copy.
+	// The tag of a manifest that is stored is linked to it, without a second copy.
 	linkable := false
 	if it, found, err := rq.Host.Items().Stat(ctx, repo, formats.Path{Path: mPath}); err != nil {
 		return err
 	} else if found && !it.Folder {
-		if linkable, err = st.HasManifest(ctx, nil, repo.ID, p.name, m.Sum); err != nil {
+		if err := f.recordStored(ctx, rq, st, p); err != nil {
 			return err
 		}
+		linkable = true
 	}
 	var last error
 	for range maxTagAttempts {
@@ -332,6 +340,36 @@ func commitTag(ctx context.Context, rq *formats.Request, st Store, sp formats.Sp
 		return err
 	}
 	return last
+}
+
+// recordStored writes the row of a stored manifest that has none, and those of a list's children (Q-OLL-80). A commit of the bytes that are
+// stored changes no item and runs no hook, so the push of such a model answered 201 and left files no manifest names. Where every row is
+// there, nothing is written.
+func (f *Format) recordStored(ctx context.Context, rq *formats.Request, st Store, p *pushed) error {
+	repo, path := rq.RepoRef(), ManifestPath(p.name, p.m.Digest)
+	need := map[[32]byte]bool{p.m.Sum: true}
+	for _, c := range p.children {
+		need[c.Sum] = true
+	}
+	have, err := st.ManifestsAmong(ctx, nil, repo.ID, p.name, slices.Collect(maps.Keys(need)))
+	if err != nil || len(have) == len(need) {
+		return err
+	}
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: p.name, Path: path, Actions: []formats.Action{formats.ActionDeploy}}); err != nil {
+		return err
+	}
+	return rq.Host.Write(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
+		if err := f.commitManifestItem(ctx, tx, formats.CommitEvent{
+			Origin: formats.OriginUpload, Repo: repo, Path: formats.Path{Path: path}, Actor: rq.Subject.ID, Packages: w, Data: st,
+		}, p); err != nil {
+			return err
+		}
+		live, err := st.ExistingItems(ctx, tx, repo.ID, []string{path})
+		if err == nil && len(live) == 0 {
+			err = errs.E(errs.Unavailable, errs.CodeUnavailable, "The manifest was removed while this push ran; try again.", errs.WithRetryAfter(time.Second))
+		}
+		return err
+	})
 }
 
 // readChildren reads each child of a list from the blob of the name it is stored as (Q-OLL-8): it must be a model, whose own blobs

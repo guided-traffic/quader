@@ -1009,6 +1009,11 @@ func (i ingestor) Commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 				return errs.E(errs.Internal, errs.CodeInternal, "The body was not spooled by this host.")
 			}
 			h.mu.Lock()
+			if old := h.items[comp.Path.Path]; old != nil && !old.removed && bytes.Equal(old.digests.SHA256, cs.d.SHA256) {
+				h.mu.Unlock()
+				out.Companions = append(out.Companions, old.ref) // an identical companion runs no hook either
+				continue
+			}
 			crec := h.putLocked(comp.Path.Path, comp.MediaType, cs.data, &mt.undo)
 			h.mu.Unlock()
 			out.Companions = append(out.Companions, crec.ref)

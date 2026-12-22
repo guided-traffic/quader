@@ -435,6 +435,31 @@ func TestAnIndexIsPushedAfterItsChildrenAndRecordsTheirPlatforms(t *testing.T) {
 	fx.wantStatus(fx.get("multi/manifests/"+sha(idx)), http.StatusOK, "")
 }
 
+// TestR_OCI_007_APushWritesTheRowAStoredManifestLost: a push of an image whose manifest is stored without its row writes the row, by the tag it
+// has, by a new tag and by digest. The stored file is what the push sends, so the commit changes no item and runs no hook: without the row
+// written beside it the push answered 201 and the image stayed unknown to every pull.
+func TestR_OCI_007_APushWritesTheRowAStoredManifestLost(t *testing.T) {
+	for _, ref := range []string{"1", "2", "digest"} {
+		t.Run("by "+ref, func(t *testing.T) {
+			fx := newFixture(t, formattest.HostOptions{})
+			m, d := fx.image("app", "1", "layer")
+			if ref == "digest" {
+				ref = d
+			}
+			if err := fx.twin.RemoveManifest(t.Context(), nil, fx.h.Ref().ID, "app", hexOf(d)); err != nil {
+				t.Fatal(err)
+			}
+			fx.wantStatus(fx.get("app/manifests/1"), http.StatusNotFound, "MANIFEST_UNKNOWN")
+			fx.wantStatus(fx.put("app/manifests/"+ref, m, ctImage), http.StatusCreated, "")
+			fx.wantStatus(fx.get("app/manifests/"+ref), http.StatusOK, "")
+			fx.wantStatus(fx.get("app/manifests/1"), http.StatusOK, "")
+			if refs, _ := fx.twin.References(t.Context(), nil, fx.h.Ref().ID, "app", hexOf(d)); len(refs) != 2 {
+				t.Errorf("the row names %d files, want the configuration and the layer", len(refs))
+			}
+		})
+	}
+}
+
 // Mechanism of R-OCI-014, not a proof of its criteria: its criteria run Buildx, Podman and docker manifest against the registry
 // (e2e set oci); this checks the index handling without a client.
 func TestADockerManifestListIsAcceptedAsItIs(t *testing.T) {
