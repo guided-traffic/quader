@@ -50,6 +50,11 @@ const SCRUB_STATE: readonly [RegExp, string] = [/\bIntegrity (?:Checking|Verifie
  * masked; what the shot documents is the screen, not the seed's size.
  */
 const REPOSITORY_COUNT: readonly [RegExp, string] = [/\b(Repositories|read) \d+\b/g, '$1 <count>'];
+/**
+ * What a project or a repository stores: on a reused render instance a remote holds what earlier passes fetched ("upstream" read 0 B in
+ * the committed shot and 107.6 MiB later), so the shots that list projects or remotes with their size mask it.
+ */
+const STORED_SIZE: readonly [RegExp, string] = [/\b\d+(?:\.\d+)? (?:B|KiB|MiB|GiB|TiB)\b/g, '<size>'];
 /** How many records an advisory source holds, which the seed of every format with advisories or runtimes adds to. */
 const SOURCE_RECORDS: readonly [RegExp, string] = [/\bRecords [\d,]+/g, 'Records <count>'];
 const PROJECT_REPOSITORY_BUTTONS: readonly [RegExp, string] = [
@@ -103,7 +108,7 @@ export const docsShots: readonly DocsShot[] = [
   // Get started and Use (docs/manual/get-started/, docs/manual/use/).
   { id: 'sign-in', screen: 'login', kind: 'anonymous', state: '', region: 'main', height: 548 },
   { id: 'shell-project', screen: 'repository-npm-local', kind: 'plain', state: '', region: 'body' },
-  { id: 'search-open', screen: 'search-field', kind: 'power', state: 'search-empty', region: 'body', height: 520, masks: [REPOSITORY_COUNT] },
+  { id: 'search-open', screen: 'search-field', kind: 'power', state: 'search-empty', region: 'body', height: 520, masks: [REPOSITORY_COUNT, STORED_SIZE] },
   // The tab Files for `setup` (R-UI-015): the seed's files of search-files.ts on every rung of the ladder; sizes and ages masked.
   // Bounded to its first rows: the manual's shots share 6 MiB (internal/manual).
   { id: 'search-files', screen: 'search-results-files', kind: 'plain', state: '', region: 'main quader-search-files', maskNumbers: true, height: 250 },
@@ -271,7 +276,7 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'virtual-members', screen: 'repository-settings-npm-virtual', kind: 'power', state: '', region: 'main quader-virtual-members' },
   { id: 'remote-upstream-test', screen: 'upstream-oci', kind: 'power', state: 'test-accepted', region: 'main quader-upstream-settings' },
   { id: 'remote-downloads', screen: 'repository-npm-remote-downloads', kind: 'power', state: 'queue', region: 'main quader-remote-downloads' },
-  { id: 'upstream-registries', screen: 'admin-upstream', kind: 'admin', state: '', region: 'main quader-upstream-registries' },
+  { id: 'upstream-registries', screen: 'admin-upstream', kind: 'admin', state: '', region: 'main quader-upstream-registries', masks: [STORED_SIZE] },
   { id: 'download-limits-rules', screen: 'admin-limits', kind: 'admin', state: '', region: 'main quader-limits-frame' },
   { id: 'download-links', screen: 'admin-settings-storage-links', kind: 'admin', state: '', region: 'main quader-storage-download-links' },
   // Outbound proxies (docs/manual/administer/outbound-proxies.md): the list with both defaults set, and the editor of a proxy with its details open.

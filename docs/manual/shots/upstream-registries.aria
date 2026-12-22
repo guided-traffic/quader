@@ -17,7 +17,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "Alpine (apk) 0 of 2 on" [level=2]
 - list "Alpine (apk) 0 of 2 on":
   - listitem:
@@ -30,7 +30,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "OpenWrt":
       - /url: /ui/admin/upstream/openwrt
@@ -41,7 +41,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "Cargo 0 of 1 on" [level=2]
 - list "Cargo 0 of 1 on":
   - listitem:
@@ -54,7 +54,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "Composer 0 of 2 on" [level=2]
 - list "Composer 0 of 2 on":
   - listitem:
@@ -67,7 +67,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "Drupal":
       - /url: /ui/admin/upstream/drupal
@@ -78,7 +78,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "Conan 0 of 1 on" [level=2]
 - list "Conan 0 of 1 on":
   - listitem:
@@ -91,7 +91,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "Conda 0 of 5 on" [level=2]
 - list "Conda 0 of 5 on":
   - listitem:
@@ -104,7 +104,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "bioconda":
       - /url: /ui/admin/upstream/bioconda
@@ -115,7 +115,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "Anaconda main":
       - /url: /ui/admin/upstream/anaconda-main
@@ -129,7 +129,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "Anaconda R":
       - /url: /ui/admin/upstream/anaconda-r
@@ -143,7 +143,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "Anaconda MSYS2":
       - /url: /ui/admin/upstream/anaconda-msys2
@@ -157,7 +157,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "CRAN 0 of 4 on" [level=2]
 - list "CRAN 0 of 4 on":
   - listitem:
@@ -170,7 +170,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "Bioconductor":
       - /url: /ui/admin/upstream/bioconductor
@@ -181,7 +181,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "Bioconductor annotation":
       - /url: /ui/admin/upstream/bioconductor-annotation
@@ -192,7 +192,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "Bioconductor experiment":
       - /url: /ui/admin/upstream/bioconductor-experiment
@@ -203,7 +203,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "Debian (APT) 2 of 5 on" [level=2]
 - list "Debian (APT) 2 of 5 on":
   - listitem:
@@ -216,7 +216,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "Debian security updates":
       - /url: /ui/admin/upstream/debian-security
@@ -227,7 +227,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "Ubuntu":
       - /url: /ui/admin/upstream/ubuntu
@@ -238,7 +238,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
     - img "Also distributed through the Bastion dmz-berlin (packages.dmz-berlin.example.com)": fort
   - listitem:
     - link "Ubuntu security updates":
@@ -250,7 +250,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "Ubuntu ports":
       - /url: /ui/admin/upstream/ubuntu-ports
@@ -261,7 +261,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "Generic 0 of 1 on" [level=2]
 - list "Generic 0 of 1 on":
   - listitem:
@@ -274,7 +274,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "Go 0 of 1 on" [level=2]
 - list "Go 0 of 1 on":
   - listitem:
@@ -287,7 +287,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "Helm 0 of 1 on" [level=2]
 - list "Helm 0 of 1 on":
   - listitem:
@@ -300,7 +300,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "Hex 0 of 1 on" [level=2]
 - list "Hex 0 of 1 on":
   - listitem:
@@ -313,7 +313,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "Hugging Face 0 of 1 on" [level=2]
 - list "Hugging Face 0 of 1 on":
   - listitem:
@@ -326,7 +326,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "Maven 0 of 3 on" [level=2]
 - list "Maven 0 of 3 on":
   - listitem:
@@ -339,7 +339,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "Google Maven":
       - /url: /ui/admin/upstream/google
@@ -350,7 +350,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "Gradle Plugin Portal":
       - /url: /ui/admin/upstream/gradle-plugins
@@ -361,7 +361,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "npm 0 of 1 on" [level=2]
 - list "npm 0 of 1 on":
   - listitem:
@@ -374,7 +374,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "NuGet 0 of 3 on" [level=2]
 - list "NuGet 0 of 3 on":
   - listitem:
@@ -387,7 +387,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "PowerShell Gallery":
       - /url: /ui/admin/upstream/powershell-gallery
@@ -398,7 +398,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "Chocolatey community":
       - /url: /ui/admin/upstream/chocolatey
@@ -412,7 +412,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "OCI (Docker) 2 of 4 on" [level=2]
 - list "OCI (Docker) 2 of 4 on":
   - listitem:
@@ -425,7 +425,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B 1 virtual repository gets nothing while it is off
+    - text: <size> 1 virtual repository gets nothing while it is off
   - listitem:
     - link "Quay":
       - /url: /ui/admin/upstream/quay
@@ -436,7 +436,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "GitHub (ghcr.io)":
       - /url: /ui/admin/upstream/ghcr
@@ -447,7 +447,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "GitLab":
       - /url: /ui/admin/upstream/gitlab
@@ -458,7 +458,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "Ollama 0 of 2 on" [level=2]
 - list "Ollama 0 of 2 on":
   - listitem:
@@ -474,7 +474,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "Hugging Face GGUF":
       - /url: /ui/admin/upstream/huggingface-gguf
@@ -485,7 +485,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "Dart and Flutter (pub) 0 of 1 on" [level=2]
 - list "Dart and Flutter (pub) 0 of 1 on":
   - listitem:
@@ -498,7 +498,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "PyPI 0 of 1 on" [level=2]
 - list "PyPI 0 of 1 on":
   - listitem:
@@ -511,7 +511,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "RPM (YUM/DNF) 0 of 6 on" [level=2]
 - list "RPM (YUM/DNF) 0 of 6 on":
   - listitem:
@@ -524,7 +524,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "AlmaLinux":
       - /url: /ui/admin/upstream/almalinux
@@ -535,7 +535,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "CentOS Stream":
       - /url: /ui/admin/upstream/centos-stream
@@ -546,7 +546,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "Fedora":
       - /url: /ui/admin/upstream/fedora
@@ -557,7 +557,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "EPEL":
       - /url: /ui/admin/upstream/epel
@@ -568,7 +568,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "openSUSE":
       - /url: /ui/admin/upstream/opensuse
@@ -579,7 +579,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "RubyGems 0 of 1 on" [level=2]
 - list "RubyGems 0 of 1 on":
   - listitem:
@@ -592,7 +592,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "Terraform 0 of 2 on" [level=2]
 - list "Terraform 0 of 2 on":
   - listitem:
@@ -605,7 +605,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
   - listitem:
     - link "OpenTofu Registry":
       - /url: /ui/admin/upstream/opentofu-registry
@@ -616,7 +616,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "VS Code extensions 0 of 1 on" [level=2]
 - list "VS Code extensions 0 of 1 on":
   - listitem:
@@ -629,7 +629,7 @@
       - option "Private"
       - option "Internal" [selected]
       - option "Public"
-    - text: 0 B
+    - text: <size>
 - heading "Registries of this installation" [level=2]
 - paragraph: "Your organization's own registries. The form of a new remote repository offers them as buttons in every project, after the well-known registries. A preset holds no credential: each project enters its own."
 - paragraph:
