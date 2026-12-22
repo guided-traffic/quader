@@ -30,8 +30,7 @@ const maxClosureManifests = 4096
 //
 // A local repository holds every item its manifests name. A remote holds what its clients pulled: an item of the closure its cache does
 // not hold is refused with ollama_not_cached, and so is the copy (Q-OLL-62). A remote's tag is a cached document, no item: the target's
-// tag item is linked to the manifest item the document names. A manifest the journal replay withheld is refused with
-// ollama_manifest_unknown, as a pull of it is.
+// tag item is linked to the manifest item the document names.
 func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, repo formats.RepoRef, v formats.CopyVersion) ([]formats.ClosureItem, error) {
 	name, tag, err := copySource(v)
 	if err != nil {
@@ -152,14 +151,6 @@ func (w *closureWalk) manifestPath(name string, d [32]byte) string {
 // the source cannot give.
 func (w *closureWalk) items(ctx context.Context, srcTag string, root [32]byte, toName, toTag string) ([]formats.ClosureItem, error) {
 	remote := w.repo.Class != formats.Local
-	withheld, err := w.st.WithheldAmong(ctx, nil, w.repo.ID, w.name, w.held)
-	if err != nil {
-		return nil, err
-	}
-	refused := make(map[[32]byte]bool, len(withheld))
-	for _, d := range withheld {
-		refused[d] = true
-	}
 	var paths []string
 	for _, d := range w.held {
 		paths = append(paths, w.manifestPath(w.name, d))
@@ -191,11 +182,7 @@ func (w *closureWalk) items(ctx context.Context, srcTag string, root [32]byte, t
 		out = append(out, formats.ClosureItem{Source: srcTag, Target: TagPath(toName, toTag)})
 	}
 	for _, d := range w.held {
-		ci := item(w.manifestPath(w.name, d), w.manifestPath(toName, d))
-		if refused[d] {
-			ci.Refusal = errs.E(errs.NotFound, errs.CodeOllamaManifestUnknown, "The manifest "+DigestText(d)+" is withheld since a restore and is not served; it is not copied.")
-		}
-		out = append(out, ci)
+		out = append(out, item(w.manifestPath(w.name, d), w.manifestPath(toName, d)))
 	}
 	for _, d := range w.missing {
 		p := w.manifestPath(w.name, d)
@@ -248,15 +235,6 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 	pkg, _, err := e.Packages.EnsureLocked(ctx, e.Target, name, name)
 	if err != nil {
 		return err
-	}
-	// A digest the target withholds since a restore is refused as its push is (R-OLL-020): an administrator reinstates it first.
-	withheld, err := st.WithheldAmong(ctx, tx, e.Target.ID, name, digests)
-	if err != nil {
-		return err
-	}
-	if len(withheld) > 0 {
-		return errs.E(errs.Conflict, errs.CodeConflict,
-			"The manifest "+DigestText(withheld[0])+" was deleted in the target and is withheld after a restore; an administrator reinstates it before it is copied there.")
 	}
 	from, _ := FoldName(e.Package)
 	if err := st.CopyManifests(ctx, tx, rows.ManifestCopy{FromRepoID: e.Source.ID, FromName: from, ToRepoID: e.Target.ID, ToName: name, Digests: digests}); err != nil {

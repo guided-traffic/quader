@@ -134,9 +134,10 @@ func (f *Format) Descriptor() formats.Descriptor {
 		VersionFetch:     formats.FetchDocument,
 		MaxDocumentBytes: MaxManifestBytes,
 		// A manifest is read within 4 MiB, 32 levels of nesting and 100,000 JSON values (R-OLL-004).
-		Limits:         untrusted.Limits{JSONDepth: maxDepth, JSONMembers: maxValues},
-		DataPort:       reflect.TypeFor[Store](),
-		RemovalJournal: "a manifest's deletion is journaled as ollama.manifest.deleted and its restore as ollama.manifest.restored; the replay marks the manifest in ollama_tombstones and keeps its items (R-OLL-020)",
+		Limits:   untrusted.Limits{JSONDepth: maxDepth, JSONMembers: maxValues},
+		DataPort: reflect.TypeFor[Store](),
+		// The tag or the manifest a push, a copy or a move was about is journaled; its layers are found from it (linker.go, Q-OLL-77).
+		StoredJournal: true,
 		// The manifest of a tag, by GET or HEAD, names one version (R-REPO-065, R-OLL-016); probe.go.
 		Probes: probes(),
 		// The upstream catalogue: the lookup by exact name, no search and no levels (R-OLL-016); catalogue.go.

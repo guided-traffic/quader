@@ -69,8 +69,7 @@ type ManifestCopy struct {
 // ShadowPair names a virtual repository and its remote member, both "<project>/<key>".
 type ShadowPair struct{ Virtual, Remote string }
 
-// ManifestDeleted is the event ollama.manifest.deleted of a manifest whose row a removal dropped, with its journal entry (R-OLL-020): the
-// model or the list is gone from the name, so a restore that brings it back withholds it.
+// ManifestDeleted is the event ollama.manifest.deleted of a manifest a removal took from a name (R-OLL-020).
 type ManifestDeleted struct {
 	RepoID int64
 	// RepoKey is "<projectKey>/<repoKey>".
@@ -81,17 +80,5 @@ type ManifestDeleted struct {
 	// only it named.
 	Deleted int
 	// Actor is the principal id behind the removal, "" for a removal that no principal asked for (a retention run, a job).
-	Actor string
-}
-
-// ManifestRestored is the event ollama.manifest.restored of a manifest a restore brought back from the trash can, with its journal entry (R-OLL-020,
-// storage.md R-STOR-023): the replay after a backup restore lifts the mark the deletion's entry wrote.
-type ManifestRestored struct {
-	RepoID int64
-	// RepoKey is "<projectKey>/<repoKey>".
-	RepoKey string
-	Name    string
-	Digest  [32]byte
-	// Actor is the principal id behind the restore.
 	Actor string
 }

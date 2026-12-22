@@ -2078,3 +2078,9 @@ A restore's replay writes it (`Raiser.Left`), and its fix-up for the builds that
 [00344_oci_replay_trash](../../internal/meta/postgres/migrations/00344_oci_replay_trash.sql) drops `oci_tombstones` and its row of
 `cluster_epoch`: a restore's replay moves the files of a local OCI repository through the trash can (Q-OCI-358). The serve-facts kind
 `oci_local_blob` and the statement of a blob's holders go with it, and `upstream_repository_purge` is replaced without the dropped table.
+
+## No mark of a withheld model (00345)
+
+[00345_ollama_replay_trash](../../internal/meta/postgres/migrations/00345_ollama_replay_trash.sql) drops `ollama_tombstones` and its row of
+`cluster_epoch`, as 00344 did for OCI: a restore's replay moves the files of a local Ollama repository through the trash can (Q-OLL-77).
+`upstream_repository_purge` is replaced without the dropped table; `live_item` never read it and stays.

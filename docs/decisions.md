@@ -4852,7 +4852,7 @@ two segments on the host of the name, and a token handshake signed with the serv
 The block's plan proposed a parser shared with the OCI format.
 
 **Decision.** A format `ollama` (`internal/formats/ollama`) with the classes local, remote and virtual, its own tables
-(`ollama_manifests`, `ollama_references`, `ollama_tombstones`, `ollama_remote_keys`) and its own reader of a manifest and a list on
+(`ollama_manifests`, `ollama_references`, `ollama_remote_keys`) and its own reader of a manifest and a list on
 `internal/formats/untrusted`. It stands on the platform's services, not on the OCI format's code: the token service, the registry tokens
 and their enforcement point, upload sessions, grants and the bound host's `/v2/` (ADR-381 to ADR-383). The architecture test keeps it from
 importing `internal/formats/oci`.
@@ -13595,7 +13595,8 @@ know, the version numbers, npm's dist-tags and Debian's suites
 [Q-NPM-134](spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags),
 [Q-DEB-302](spec/formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed)).
 OCI states none either and has no event of its own in the journal
-([Q-OCI-358](spec/formats/oci.md#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about)). Ollama and NuGet state one.
+([Q-OCI-358](spec/formats/oci.md#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about)), and neither has Ollama
+([Q-OLL-77](spec/formats/ollama.md#q-oll-77--a-models-files-follow-the-platforms-journal-and-a-push-is-journaled-by-its-tag)). NuGet alone states one.
 
 **Alternatives considered.** A boolean: it would not say why, and the reason is what a reviewer checks. Both journals for the six formats:
 two replays of one removal, a trash operation beside a tombstone. An optional interface on the format: a descriptor field is declarative
@@ -16954,12 +16955,15 @@ after the backup is withheld by the replay of its deletion, for good (H-4704).
 - `Descriptor.StoredJournal`: the item store writes each file a person publishes, copies or moves in as `stored` into the one entry of
   `artifact.deployed`, `artifact.copied` or `artifact.moved`, beside `removed` and `replaced`.
 - The replay brings such a file back from the trash can by its path and digest, and never one the restored database does not hold.
-- `Validate` refuses it beside a journal of the format's own. Ansible, Debian and OCI set it.
+- `Validate` refuses it beside a journal of the format's own. Ansible, Debian, OCI and Ollama set it.
 - **Extended on 2026-12-22** (package JOURNAL-OCI, [Q-ARCH-1533](spec/architecture.md#q-arch-1533--the-journal-names-what-a-push-was-about-and-the-replay-asks-the-format-for-the-rest)): the optional
   interface `ItemLinker` (with `NamedFile`) lets a format whose files name each other by digest journal one file per push; the replay links a
   pointer again and brings back what a file names. `CommitEvent.Replay` and `ItemsEvent.Replay` tell the hooks that a replay acts
   ([Q-ARCH-1532](spec/architecture.md#q-arch-1532--the-entry-of-a-removal-names-its-cascade-and-a-sweep-asks-for-one)). `ServeFactsKeyer.ServeFactsKey` loses
   the data ports and `ServeOCILocalBlob` goes, both of which only OCI's mark used: `ContractVersion` is 33.
+- **Extended on 2026-12-22** (package JOURNAL-OLLAMA, [Q-ARCH-1539](spec/architecture.md#q-arch-1539--a-pointers-target-may-lie-at-a-second-path)): `ItemLinker.PointsAt` answers a
+  `PointedFile`, the target with a second path that may hold its bytes: a model of an Ollama list is a blob until a tag names it.
+  `WalkNamed`, the walk over what files name, is shared. `ContractVersion` is 34.
 
 **Consequences.** One journal object per stored file of a format that sets it. `internal/formats/testdata/contract.txt` records the field.
 No other format changes.
@@ -16968,7 +16972,8 @@ No other format changes.
 commit, blind with the trash can off). The format journals its publish itself (its handler would move files out of the trash can).
 
 **Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1522, Q-ARCH-1523; [storage.md](spec/storage.md) H-4704;
-[formats/ansible.md](spec/formats/ansible.md) Q-ANS-172; [formats/oci.md](spec/formats/oci.md) Q-OCI-358.
+[formats/ansible.md](spec/formats/ansible.md) Q-ANS-172; [formats/oci.md](spec/formats/oci.md) Q-OCI-358;
+[formats/ollama.md](spec/formats/ollama.md) Q-OLL-77.
 
 ## Decisions by the development agent
 
@@ -17544,10 +17549,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-448 questions on [spec/architecture.md](spec/architecture.md).
+449 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 448 questions</summary>
+<summary>Q-ARCH: 449 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17997,6 +18002,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1535](spec/architecture.md#q-arch-1535--a-restore-also-withholds-every-index-whose-build-was-outstanding-in-the-backup) | A restore also withholds every index whose build was outstanding in the backup | Decided by the development agent on 2026-12-22 | (a) A fix-up withholds the units whose rows say so: a local one with `change_seq` above `built_seq`, a virtual one whose recorded merge names a generation a local member no longer publishes | — |
 | [Q-ARCH-1536](spec/architecture.md#q-arch-1536--the-lander-watches-a-pushs-release-to-its-end-not-its-tests-alone) | The lander watches a push's release to its end, not its tests alone | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-ARCH-1537](spec/architecture.md#q-arch-1537--a-releases-tags-and-labels-come-from-the-checkout-not-from-githubs-api) | A release's tags and labels come from the checkout, not from GitHub's API | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-ARCH-1539](spec/architecture.md#q-arch-1539--a-pointers-target-may-lie-at-a-second-path) | A pointer's target may lie at a second path | Decided by the development agent on 2026-12-22 | (a) The format names the second path with the target; the platform stores the target from it, then links the pointer | [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
 | [Q-ARCH-1541](spec/architecture.md#q-arch-1541--postgresql-is-never-pid-1-of-a-compose-files-container-and-a-test-says-that-its-connection-was-lost) | PostgreSQL is never PID 1 of a compose file's container, and a test says that its connection was lost | Decided by the development agent on 2026-12-22 | (a) `init: true` and a check without a shell | — |
 | [Q-ARCH-1543](spec/architecture.md#q-arch-1543--post-restore-runs-every-fix-up-that-does-not-repair-the-export-the-full-index-builds-included) | post-restore runs every fix-up that does not repair the export, the full index builds included | Decided by the development agent on 2026-12-22 | (a) The full build of every index, in the first transaction, once per restore point | — |
 
@@ -21645,10 +21651,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OLL
 
-43 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
+46 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
 
 <details>
-<summary>Q-OLL: 43 questions</summary>
+<summary>Q-OLL: 46 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21695,6 +21701,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-74](spec/formats/ollama.md#q-oll-74--the-four-further-reads-of-a-lookup-go-to-cloud-tags-then-lists-then-tags-without-a-mark) | The four further reads of a lookup go to cloud tags, then lists, then tags without a mark | Decided by the development agent on 2026-12-20 (package OLL-FACTS, revising Q-OLL-67) | (a) The bound of four stays; what it buys is ordered by what a person would miss most, and a filter leaves out the tags it hides | — |
 | [Q-OLL-75](spec/formats/ollama.md#q-oll-75--ollamacoms-tags-page-is-read-at-a-persons-lookup-and-nowhere-else) | ollama.com's tags page is read at a person's lookup and nowhere else | Decided by the owner on 2026-12-20, option 2 of the three the development agent put to him (1: no reading on a schedule, the push's check stays; 2: literally only at a lookup, the push's check goes too; 3: as before) | — | [ADR-758](#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads), [ADR-816](#adr-816--the-format-contract-loses-the-list-page-ollamacom-is-read-at-a-persons-lookup-alone) |
 | [Q-OLL-76](spec/formats/ollama.md#q-oll-76--a-lookups-tags-are-kept-per-model-in-a-table-of-the-formats-own) | A lookup's tags are kept per model in a table of the format's own | Decided by the development agent on 2026-12-20 (package OLL-FACTS), building Q-OLL-75 | (a) A table of the format: one row per model, the page's rows as JSON, at most 1,000 tags and 1,000 models per repository, a 404 forgets the row | [ADR-816](#adr-816--the-format-contract-loses-the-list-page-ollamacom-is-read-at-a-persons-lookup-alone) |
+| [Q-OLL-77](spec/formats/ollama.md#q-oll-77--a-models-files-follow-the-platforms-journal-and-a-push-is-journaled-by-its-tag) | A model's files follow the platform's journal, and a push is journaled by its tag | Decided by the development agent on 2026-12-22 | (a) The platform's journal; a push is journaled by its tag, or by the manifest pushed by its digest, and the replay finds the rest from the manifest rows | [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself), [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
+| [Q-OLL-78](spec/formats/ollama.md#q-oll-78--a-replayed-removal-is-refused-by-nothing-and-a-withheld-model-takes-its-layers-with-it) | A replayed removal is refused by nothing, and a withheld model takes its layers with it | Decided by the development agent on 2026-12-22 | (a) The replay's removal refuses nothing, takes what still names the file (a manifest's tags, the served manifests that name a blob) and the layers no served manifest names any more; a child the list leaves behind is taken only where the entry names it | — |
+| [Q-OLL-79](spec/formats/ollama.md#q-oll-79--a-restore-that-would-serve-a-model-without-a-file-it-names-is-refused) | A restore that would serve a model without a file it names is refused | Decided by the development agent on 2026-12-22 | (a) for a person; the replay does (c), because the journal says that the source served the model. | — |
 
 </details>
 

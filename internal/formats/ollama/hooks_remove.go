@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/ollama/rows"
 )
 
 // removedName groups what an event removed below one name.
@@ -94,14 +95,15 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 //   - A removed blob item is refused while a manifest of the name names it; a child's blob takes the child's row and the blobs no other
 //     manifest names.
 //
-// Every manifest whose row goes is journaled as ollama.manifest.deleted, so that a restore withholds it (R-OLL-020, delete.go).
+// Every manifest whose row goes is recorded as ollama.manifest.deleted. The restore journal's entry is the item store's, with every file the
+// removal took, its cascade included (R-OLL-020, Q-OLL-77); a removal a backup's replay repeats is hooks_replay.go's.
 //
 // The hook cascades through [formats.ItemsEvent.Cascade], which runs it again for what it removes. A manifest or a blob that another
 // removal of the same delete takes as well, or that an event this removal cascaded from took, is no reference that refuses.
 //
 // Every reason takes the same items (storage.md Q-STOR-744): a tag or a model that goes to the trash takes its manifest, its blobs and its
-// children into the same trash operation, and a restore brings them back together. The trash keeps the rows and journals the deletion,
-// which the trash is (storage.md Q-STOR-760); the purge removes the rows and journals nothing more. A purge leaves the rows of a manifest or a blob whose path holds a live item again (the same model
+// children into the same trash operation, and a restore brings them back together. The trash keeps the rows and records the deletion,
+// which the trash is (storage.md Q-STOR-760); the purge removes the rows and records nothing more. A purge leaves the rows of a manifest or a blob whose path holds a live item again (the same model
 // pushed while the old item lay in the trash): they are that item's.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
@@ -158,28 +160,38 @@ func onRemoved(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEven
 			}
 			changed = true
 		}
+		if e.Replay {
+			continue
+		}
 		if err := cascade.tagRemoved(it.SHA256); err != nil {
 			return err
 		}
 	}
-	if err := cascade.blobsRemoved(sortedDigests(g.blobs)); err != nil {
+	if err := cascade.complete(); err != nil {
 		return err
 	}
-	for _, d := range sortedDigests(g.manifests) {
-		if err := cascade.manifestRemoved(d); err != nil {
-			return err
-		}
-		changed = true
-	}
-	if err := cascade.run(); err != nil {
-		return err
-	}
-	if changed {
+	if changed || len(g.manifests) > 0 {
 		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// complete removes what the removed blobs and manifests take with them.
+func (c *cascader) complete() error {
+	if c.e.Replay {
+		return c.replayed()
+	}
+	if err := c.blobsRemoved(sortedDigests(c.g.blobs)); err != nil {
+		return err
+	}
+	for _, d := range sortedDigests(c.g.manifests) {
+		if err := c.manifestRemoved(d); err != nil {
+			return err
+		}
+	}
+	return c.run()
 }
 
 // cascader decides the removals one event of one name causes and runs them at the end, once.
@@ -385,15 +397,15 @@ func (c *cascader) manifestRemoved(d [32]byte) error {
 			return err
 		}
 		if len(blob) > 0 {
-			return nil // the model stays stored as the list's child, and nothing is journaled
+			return nil // the model stays stored as the list's child, and nothing is recorded
 		}
 	}
 	return c.dropRow(d, before)
 }
 
 // dropRow removes a manifest's row, cascades to the blobs and the children it named that no kept manifest of the name names, and
-// journals the manifest's deletion (R-OLL-020); before is the number of paths the cascade held before this manifest's removal. A trash
-// cascades the same, keeps the row and journals; the purge drops the row and journals nothing more (storage.md Q-STOR-760).
+// records the manifest's deletion (R-OLL-020); before is the number of paths the cascade held before this manifest's removal. A trash
+// cascades the same, keeps the row and records; the purge drops the row and records nothing more (storage.md Q-STOR-760).
 func (c *cascader) dropRow(d [32]byte, before int) error {
 	refs, err := c.st.References(c.ctx, c.tx, c.e.Repo.ID, c.name, d)
 	if err != nil {
@@ -429,6 +441,14 @@ func (c *cascader) dropRow(d [32]byte, before int) error {
 		return nil
 	}
 	return c.recordDeleted(d, len(c.paths)-before)
+}
+
+// recordDeleted writes ollama.manifest.deleted for a manifest that left the name (R-OLL-020); deleted is the number of items the cascade
+// removes for it.
+func (c *cascader) recordDeleted(d [32]byte, deleted int) error {
+	return c.st.RecordManifestDeleted(c.ctx, c.tx, rows.ManifestDeleted{
+		RepoID: c.e.Repo.ID, RepoKey: c.e.Repo.Name.String(), Name: c.name, Digest: d, Deleted: deleted, Actor: c.e.Actor,
+	})
 }
 
 func sortedDigests(m map[[32]byte]bool) [][32]byte {

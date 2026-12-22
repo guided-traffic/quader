@@ -22,26 +22,26 @@ import (
 // a file with the digest.
 
 // pointsAt is [Linker.PointsAt], false for a format without one.
-func (s *Store) pointsAt(repo RepoRef, f EntryFile) (EntryFile, bool) {
+func (s *Store) pointsAt(repo RepoRef, f EntryFile) (PointedFile, bool) {
 	if l, ok := s.hooks.(Linker); ok {
 		return l.PointsAt(repo, f)
 	}
-	return EntryFile{}, false
+	return PointedFile{}, false
 }
 
-// withNamed completes a unit the replay brings back with the files its files name that no live file holds, from whichever deletion the
-// trash has them in ([liftSeeds] picks the copy). What the trash does not hold stays missing, and the format's restore hook refuses the
-// unit.
-func (s *Store) withNamed(ctx context.Context, tx meta.Tx, qs *q.Queries, u TrashUnit) (TrashUnit, error) {
+// withNamed completes a unit the replay brings back with the files its files and those of also name that no live file holds, from whichever
+// deletion the trash has them in ([liftSeeds] picks the copy). What the trash does not hold stays missing, and the format's hook refuses
+// the unit.
+func (s *Store) withNamed(ctx context.Context, tx meta.Tx, qs *q.Queries, u TrashUnit, also ...EntryFile) (TrashUnit, error) {
 	l, ok := s.hooks.(Linker)
-	if !ok || len(u.Files) == 0 {
+	if !ok || len(u.Files)+len(also) == 0 {
 		return u, nil
 	}
 	have := make(map[string]bool, len(u.Files))
-	files := make([]EntryFile, len(u.Files))
-	for i, f := range u.Files {
+	files := slices.Clone(also)
+	for _, f := range u.Files {
 		have[f.Path] = true
-		files[i] = EntryFile{Path: f.Path, SHA256: hex.EncodeToString(f.SHA256)}
+		files = append(files, EntryFile{Path: f.Path, SHA256: hex.EncodeToString(f.SHA256)})
 	}
 	named, err := l.NamedBy(ctx, tx, u.Repo, files)
 	if err != nil {
@@ -57,6 +57,9 @@ func (s *Store) withNamed(ctx context.Context, tx meta.Tx, qs *q.Queries, u Tras
 	}
 	seeds, _ := liftSeeds(m, "", false)
 	u.Files = append(slices.Clone(u.Files), trashFiles(m, seeds)...)
+	if u.Operation == "" && len(u.Files) > 0 {
+		u.Operation = u.Files[0].Operation
+	}
 	return u, nil
 }
 
@@ -88,7 +91,7 @@ func (s *Store) lostPointers(ctx context.Context, qs *q.Queries, repo RepoRef, e
 		if !ok {
 			continue
 		}
-		at, err := s.match(ctx, qs, repo, FilesEntry{Files: []EntryFile{target}})
+		at, err := s.match(ctx, qs, repo, FilesEntry{Files: []EntryFile{target.EntryFile}})
 		if err != nil {
 			return nil, err
 		}
@@ -100,30 +103,40 @@ func (s *Store) lostPointers(ctx context.Context, qs *q.Queries, repo RepoRef, e
 }
 
 // linkPointer replays the entry of a stored pointer: its target comes back from the trash with every file it names, and the path is linked
-// to it as the source's write linked it. A target the restored database does not hold was stored after the backup and is lost with it: the
-// pointer stays as the backup has it.
-func (s *Store) linkPointer(ctx context.Context, tx meta.Tx, qs *q.Queries, res journal.Result, repo RepoRef, f, target EntryFile) (journal.Result, error) {
-	m, err := s.match(ctx, qs, repo, FilesEntry{Files: []EntryFile{f, target}})
+// to it as the source's write linked it. A target the restored database holds at its twin's path alone is stored from there first (Q-ARCH-1539).
+// One it does not hold was stored after the backup and is lost with it: the pointer stays as the backup has it.
+func (s *Store) linkPointer(ctx context.Context, tx meta.Tx, qs *q.Queries, res journal.Result, repo RepoRef, f EntryFile, target PointedFile) (journal.Result, error) {
+	files := []EntryFile{f, target.EntryFile}
+	if target.Twin != "" {
+		files = append(files, EntryFile{Path: target.Twin, SHA256: target.SHA256})
+	}
+	m, err := s.match(ctx, qs, repo, FilesEntry{Files: files})
 	if err != nil {
 		return journal.Result{}, err
 	}
-	live := map[string]bool{}
-	for _, r := range m.live {
-		live[r.Path] = true
+	at := map[string]q.ReplayFilesAtRow{}
+	for _, r := range append(m.trashed, m.live...) {
+		at[r.Path] = r // a live file before a trashed one
 	}
-	if live[f.Path] && live[target.Path] {
+	live := func(path string) bool { r, ok := at[path]; return ok && !r.Trashed }
+	if live(f.Path) && live(target.Path) {
 		res.Outcome = journal.AlreadyInEffect
 		return res, nil
 	}
 	unit := TrashUnit{Key: f.Path, Repo: repo}
-	if !live[target.Path] {
+	var twin *q.ReplayFilesAtRow
+	if !live(target.Path) {
 		m.trashed = slices.DeleteFunc(m.trashed, func(r q.ReplayFilesAtRow) bool { return r.Path != target.Path })
 		seeds, _ := liftSeeds(m, "", false)
-		if unit.Files = trashFiles(m, seeds); len(unit.Files) == 0 {
+		var also []EntryFile
+		if unit.Files = trashFiles(m, seeds); len(unit.Files) > 0 {
+			unit.Operation = unit.Files[0].Operation
+		} else if t, ok := at[target.Twin]; ok {
+			twin, also = &t, []EntryFile{target.EntryFile}
+		} else {
 			return res, nil
 		}
-		unit.Operation = unit.Files[0].Operation
-		if unit, err = s.withNamed(ctx, tx, qs, unit); err != nil {
+		if unit, err = s.withNamed(ctx, tx, qs, unit, also...); err != nil {
 			return journal.Result{}, err
 		}
 	}
@@ -133,7 +146,19 @@ func (s *Store) linkPointer(ctx context.Context, tx meta.Tx, qs *q.Queries, res 
 		if lifted, _, err = s.restoreUnit(ctx, tx, qs, RestoreSpec{Actor: replayActor, replay: true}, unit, map[string]bool{}); err != nil {
 			return err
 		}
-		return asRefusal(s.link(ctx, tx, qs, repo, f, target), f.Path)
+		if twin != nil {
+			if err := asRefusal(s.link(ctx, tx, repo, target.EntryFile, twin.Size, target.MediaType), f.Path); err != nil {
+				return err
+			}
+		}
+		it, found, err := liveItem(ctx, qs, repo, target.Path)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return asRefusal(errs.E(errs.Conflict, errs.CodeConflict, fmt.Sprintf("%s points at %s, which is not stored.", f.Path, target.Path)), f.Path)
+		}
+		return asRefusal(s.link(ctx, tx, repo, f, it.Size, it.MediaType), f.Path)
 	})
 	if err != nil {
 		return journal.Result{}, err
@@ -148,21 +173,17 @@ func (s *Store) linkPointer(ctx context.Context, tx meta.Tx, qs *q.Queries, res 
 	return res, err
 }
 
-// link writes the pointer's path with its target's bytes through the link step of a commit, with the format's hook. The target is live, so
-// its bytes are stored and referenced.
-func (s *Store) link(ctx context.Context, tx meta.Tx, qs *q.Queries, repo RepoRef, f, target EntryFile) error {
-	it, found, err := liveItem(ctx, qs, repo, target.Path)
-	if err != nil {
-		return err
-	}
-	digest, ok := blob.ParseDigest(target.SHA256)
-	if !found || !ok {
-		return errs.E(errs.Conflict, errs.CodeConflict, fmt.Sprintf("%s points at %s, which is not stored.", f.Path, target.Path))
+// link writes f through the link step of a commit, with the format's hook. An item of the repository, live or in the trash can, holds the
+// bytes, so they are stored and referenced.
+func (s *Store) link(ctx context.Context, tx meta.Tx, repo RepoRef, f EntryFile, size int64, mediaType string) error {
+	digest, ok := blob.ParseDigest(f.SHA256)
+	if !ok {
+		return errs.E(errs.Conflict, errs.CodeConflict, f.Path+" names no SHA-256.")
 	}
 	var out linkOutcome
 	return s.linkFile(ctx, tx, repo, CommitSpec{
 		Repo: repository.Repository{Format: repo.Format}, Path: repository.Cleaned{Path: f.Path},
-		Spooled:   &Spooled{Digests: blob.Digests{SHA256: digest, Size: it.Size}},
-		MediaType: it.MediaType, Origin: OriginUpload, MayOverwrite: true, Actor: replayActor, replay: true,
+		Spooled:   &Spooled{Digests: blob.Digests{SHA256: digest, Size: size}},
+		MediaType: mediaType, Origin: OriginUpload, MayOverwrite: true, Actor: replayActor, replay: true,
 	}, &out)
 }

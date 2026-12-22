@@ -15,7 +15,7 @@ var registeredComponents = []string{
 	"download-links", "downloads", "engine", "files", "formathost", "formats", "guard", "gui", "health", "http", "invalidation",
 	"jobs", "journal", "leases", "limits", "link", "log-levels", "login", "malware", "malware-database", "malware-model-check",
 	"malware-scan-controller", "malware-scanner-clamav", "malware-updater-freshclam", "marker-watch", "markup", "maven-sweep", "metrics", "migrate", "migrate-documents",
-	"mirror", "mirror-host", "npm-external", "nuget-nuspec-extract", "nuget-symbol-index", "oci-sweep", "ollama-withheld-names", "outbound",
+	"mirror", "mirror-host", "npm-external", "nuget-nuspec-extract", "nuget-symbol-index", "oci-sweep", "outbound",
 	"outbound-proxies", "postgres", "property-sets", "proxy", "proxy-view", "quader-docs", "quader-docs-search", "quota", "registry", "registry-token",
 	"remote-cache-cleanup", "remote-cache-delete", "remote-downloads", "repository", "restore-adopt", "restore-items", "routing", "rpm-index",
 	"scan-listener", "scrub", "session", "shared", "signals", "signature-gate", "signatures-job", "signing", "storage-history",

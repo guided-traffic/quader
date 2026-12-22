@@ -2,19 +2,19 @@ package ollama
 
 import (
 	"context"
+	"encoding/hex"
 	"sort"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/ollama/rows"
 )
 
 var _ formats.ItemsRestorer = (*Format)(nil)
 
-// OnItemsRestored runs in the transaction that brought a model's files back from the trash can (storage.md R-STOR-023, Q-OLL-60): the
-// trash kept the manifest rows, and the item store made the tags' version rows live again. The trash journaled each manifest's deletion
-// (Q-STOR-760), whose item is its own or the blob a list's child is stored as, so the restore records ollama.manifest.restored for every
-// manifest that came back: a replay after a backup restore would otherwise withhold the model the person brought back (R-OLL-020). The
-// package's revision rises.
+// OnItemsRestored runs in the transaction that brought a model's files back from the trash can (storage.md R-STOR-023): the trash kept the
+// manifest rows, and the item store made the tags' version rows live again, so the package's revision rises and nothing is rebuilt. A unit
+// that would serve a model without a file it names is refused and stays in the trash can (Q-OLL-79). A backup's replay brings a unit back
+// through this hook with everything it names (Q-OLL-77).
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
 		return nil
@@ -33,40 +33,43 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		if err := restoredName(ctx, tx, st, e, name, groups[name]); err != nil {
+		if g := groups[name]; len(g.tags) == 0 && len(g.manifests) == 0 {
+			continue // blobs alone serve no model
+		}
+		pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, name, name)
+		if err != nil {
+			return err
+		}
+		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
 			return err
 		}
 	}
-	return nil
+	files := make([]formats.NamedFile, 0, len(e.Items))
+	for _, it := range e.Items {
+		files = append(files, formats.NamedFile{Path: it.Item.Path, SHA256: hex.EncodeToString(it.SHA256)})
+	}
+	return f.wholeWith(ctx, tx, st, e.Repo, files)
 }
 
-func restoredName(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, name string, g *removedName) error {
-	manifests := map[[32]byte]bool{}
-	for d := range g.manifests {
-		manifests[d] = true
+// wholeWith refuses files that name one the repository does not hold.
+func (f *Format) wholeWith(ctx context.Context, tx formats.Tx, st Store, repo formats.RepoRef, files []formats.NamedFile) error {
+	named, err := f.NamedBy(ctx, tx, st, repo, files)
+	if err != nil || len(named) == 0 {
+		return err
 	}
-	for d := range g.blobs {
-		// A list's child is stored as a blob of the name; its row says it is a manifest.
-		if ok, err := st.HasManifest(ctx, tx, e.Repo.ID, name, d); err != nil {
-			return err
-		} else if ok {
-			manifests[d] = true
-		}
+	paths := make([]string, len(named))
+	for i, x := range named {
+		paths[i] = x.Path
 	}
-	if len(g.tags) == 0 && len(manifests) == 0 {
-		return nil
-	}
-	pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, name, name)
+	live, err := st.ExistingItems(ctx, tx, repo.ID, paths)
 	if err != nil {
 		return err
 	}
-	for _, d := range sortedDigests(manifests) {
-		if err := st.RecordManifestRestored(ctx, tx, rows.ManifestRestored{
-			RepoID: e.Repo.ID, RepoKey: e.Repo.Name.String(), Name: name, Digest: d, Actor: e.Actor,
-		}); err != nil {
-			return err
+	for _, p := range paths {
+		if _, ok := live[p]; !ok {
+			return errs.E(errs.Invalid, errs.CodeOllamaManifestBlobUnknown,
+				"The model needs "+p+", which is not in the repository; restore it from the trash can first.")
 		}
 	}
-	_, _, err = e.Packages.BumpRevision(ctx, pkg)
-	return err
+	return nil
 }

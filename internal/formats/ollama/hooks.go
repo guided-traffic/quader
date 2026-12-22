@@ -2,6 +2,7 @@ package ollama
 
 import (
 	"context"
+	"encoding/hex"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -17,7 +18,8 @@ import (
 // (Q-OLL-8). Everything the push wrote commits together, so a tag item and a version row that disagree cannot be seen.
 //
 // A blob is a plain item: an upload or a mount writes no row here, and an item under _blobs whose content is not the digest its name
-// says is refused. A manifest or a tag that reaches the repository any other way is refused: the only door is the registry protocol.
+// says is refused. A manifest or a tag that reaches the repository any other way is refused: the only doors are the registry protocol and
+// a backup's replay, which links a tag to a manifest the repository holds (CommitEvent.Replay, Q-OLL-77).
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	switch p := c.Payload.(type) {
 	case *tagCommit:
@@ -25,7 +27,17 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 	case *manifestCommit:
 		return f.commitManifestItem(ctx, tx, c, p.pushed)
 	}
-	if _, kind, tail, ok := splitLayout(c.Path.Path); ok && kind == dirBlobs {
+	name, kind, tail, ok := splitLayout(c.Path.Path)
+	if ok && c.Replay && len(c.Digests.SHA256) == 32 {
+		m := &Manifest{Digest: digestOf(c.Digests.SHA256), Sum: [32]byte(c.Digests.SHA256)}
+		switch {
+		case kind == dirTags && tail != "":
+			return f.commitTagItem(ctx, tx, c, &pushed{name: name, tag: tail, m: m, linked: true, replay: true})
+		case kind == dirManifests && tail == m.Digest:
+			return f.storedAgain(ctx, tx, c, name, m)
+		}
+	}
+	if ok && kind == dirBlobs {
 		d := c.Digests.SHA256
 		if len(d) != 32 || !ValidDigest(tail) || digestOf(d) != tail {
 			return errs.E(errs.Conflict, errs.CodeConflict, "The content of a blob is not the content its digest names.")
@@ -77,7 +89,7 @@ func (f *Format) commitTagItem(ctx context.Context, tx formats.Tx, c formats.Com
 		return err
 	}
 	first := len(live) == 0
-	if first && p.shadowSkipped {
+	if first && p.shadowSkipped && !p.replay {
 		return retryShadow(p.name)
 	}
 	var existing *formats.VersionRow
@@ -92,6 +104,16 @@ func (f *Format) commitTagItem(ctx context.Context, tx formats.Tx, c formats.Com
 			return err
 		}
 		existing = nil
+	}
+	if p.replay {
+		// The push claimed and published when it ran: the replay gives the tag its version again and no more.
+		if existing == nil {
+			if _, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: p.tag, DisplayVersion: p.tag, LeadItem: &c.Item, CreatedBy: c.Actor}); err != nil {
+				return err
+			}
+		}
+		_, _, err = c.Packages.BumpRevision(ctx, pkg)
+		return err
 	}
 	// A tag that moved is a change by an owner or a writer and never a claim; a new tag publishes a version.
 	target := formats.Target{Package: p.name, Version: p.tag, Path: TagPath(p.name, p.tag), Actions: []formats.Action{formats.ActionDeploy}}
@@ -115,6 +137,30 @@ func (f *Format) commitTagItem(ctx context.Context, tx formats.Tx, c formats.Com
 		if err := recordPublished(ctx, tx, c, p, p.tag, claim, first); err != nil {
 			return err
 		}
+	}
+	_, _, err = c.Packages.BumpRevision(ctx, pkg)
+	return err
+}
+
+// storedAgain takes the manifest item a backup's replay stores from the blob a list's child is (formats.PointedFile.Twin): the name records
+// the model already, and everything it names must be stored.
+func (f *Format) storedAgain(ctx context.Context, tx formats.Tx, c formats.CommitEvent, name string, m *Manifest) error {
+	st, err := portOf(c.Data)
+	if err != nil {
+		return err
+	}
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, name, name)
+	if err != nil {
+		return err
+	}
+	if known, err := st.HasManifest(ctx, tx, c.Repo.ID, name, m.Sum); err != nil {
+		return err
+	} else if !known {
+		return errs.E(errs.NotFound, errs.CodeNotFound, name+" records no model "+m.Digest+".")
+	}
+	file := formats.NamedFile{Path: c.Path.Path, SHA256: hex.EncodeToString(c.Digests.SHA256)}
+	if err := f.wholeWith(ctx, tx, st, c.Repo, []formats.NamedFile{file}); err != nil {
+		return err
 	}
 	_, _, err = c.Packages.BumpRevision(ctx, pkg)
 	return err

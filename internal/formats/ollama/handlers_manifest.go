@@ -133,6 +133,8 @@ type pushed struct {
 	children []*Manifest
 	// linked says the tag item is committed as a link to the stored manifest, which the hook checks again in the transaction.
 	linked bool
+	// replay says a backup's replay links the tag again (CommitEvent.Replay): nothing is claimed or published.
+	replay bool
 	// shadowSkipped says that the shadowing check asked nothing because the name held a live version; a commit that finds the push
 	// to be the name's first version then asks the client to retry (R-REPO-048).
 	shadowSkipped bool
@@ -225,9 +227,6 @@ func (f *Format) handleManifestPut(ctx context.Context, addr *formats.Request, w
 	}
 	if byDigest && ref != m.Digest {
 		return errDigestInvalid("The digest of the manifest is " + m.Digest + ", not the one in the request.")
-	}
-	if err := refuseWithheld(ctx, st, repo.ID, name, m); err != nil {
-		return err
 	}
 	if addr.Repo.Class == formats.Virtual {
 		if err := linkFromMembers(ctx, addr, rq, st, name, m); err != nil {

@@ -118,7 +118,7 @@ Built since (the formats after Ansible Galaxy; each page says which classes are 
 
 - 🟪 **Terraform and OpenTofu.** Module and provider registries with discovery on a bound host, the download grant, a signing key per repository and the provider mirror. See [Terraform](terraform.md).
 - 🤗 **Hugging Face.** Models and datasets through `hf`, `huggingface_hub`, `datasets` and llama.cpp: a remote of the Hub, local repositories with commits, branches, tags, LFS and Xet uploads, and virtual repositories. See [Hugging Face security](../security/huggingface.md) and the [manual](../manual/formats/hugging-face.md).
-- 🦙 **Ollama.** `ollama push` and `ollama pull` on a bound host and by path, a remote of `registry.ollama.ai` and of Hugging Face's GGUF models, virtual repositories. See [Ollama](ollama.md).
+- 🦙 **Ollama.** `ollama push` and `ollama pull` on a bound host and by path, a remote of `registry.ollama.ai` and of Hugging Face's GGUF models, virtual repositories; a restore after which every model and tag is served as before, a deleted model from the trash can only. See [Ollama](ollama.md).
 - 🐍 **PyPI.** Twine uploads with checked PEP 740 attestations, the simple index in HTML and JSON for pip, uv and Poetry, yank, remote and virtual repositories. See [PyPI](pypi.md).
 - ⛵ **Helm.** ChartMuseum's upload and the push plugin, `index.yaml` from rows, provenance files, remote and virtual repositories. See [Helm](helm.md).
 - 🐹 **Go modules.** The module proxy protocol, a remote checked against the checksum database, virtual repositories. See [Go](go.md).

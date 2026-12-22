@@ -1,8 +1,7 @@
 // Package ollama is the data port of the ollama format (Q-ARCH-193, formats/ollama.md R-OLL-005, R-OLL-009, R-OLL-011, R-OLL-020): the
-// statements on ollama_manifests, ollama_references and ollama_tombstones (internal/meta/postgres/queries/ollama.sql) and on the remotes'
+// statements on ollama_manifests and ollama_references (internal/meta/postgres/queries/ollama.sql) and on the remotes'
 // own keys (ollama_remote.sql, migration 00242, remote.go) behind the Store interface that internal/formats/ollama declares, the events
-// package.published of a push and ollama.manifest.deleted of a removal, the journal replay that withholds a deleted manifest after a
-// restore and the reinstate that puts it back. The format runs no SQL; this package holds it, and the
+// package.published of a push and ollama.manifest.deleted of a removal. The format runs no SQL; this package holds it, and the
 // composition root binds one value per replica. The values that cross it are those of internal/formats/ollama/rows, a leaf.
 package ollama
 
@@ -13,11 +12,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup/tables"
-	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/ollama/rows"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -27,10 +24,10 @@ import (
 )
 
 // The tables are data (R-BAK-004): a restore brings back the rows of the stored manifests with their items, so that a removal after it
-// knows what each manifest names, a remote's own key, which an upstream may hold as a user's key, and the marks of the manifests a replay
-// withheld before the backup (R-OLL-020), and the tags the last lookup read of a model's page, from which a run plans (Q-OLL-76).
+// or a restore's replay (R-OLL-020) knows what each manifest names, a remote's own key, which an upstream may hold as a user's key, and
+// the tags the last lookup read of a model's page, from which a run plans (Q-OLL-76).
 func init() {
-	for _, t := range []string{"ollama_manifests", "ollama_references", "ollama_remote_keys", "ollama_tombstones", "ollama_listed_tags"} {
+	for _, t := range []string{"ollama_manifests", "ollama_references", "ollama_remote_keys", "ollama_listed_tags"} {
 		tables.Register(t, tables.Data, tables.Options{})
 	}
 }
@@ -39,21 +36,13 @@ func init() {
 type Options struct {
 	// DB reads outside a transaction.
 	DB meta.Runner
-	// Recorder records package.published in the transaction of a push, ollama.manifest.deleted in that of a removal and ollama.reinstate
-	// in that of the command; nil records none.
+	// Recorder records package.published in the transaction of a push and ollama.manifest.deleted in that of a removal; nil records none.
 	Recorder audit.Recorder
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
 	// Ring seals and opens the remotes' own keys (R-OLL-011); nil: a remote's key can be neither made nor used.
 	Ring *secrets.KeyRing
-	// Caches is the replica's registry, which holds the set of names with a withheld mark (withheld.go); nil keeps none, and every read
-	// of a local repository's manifest, tag or blob then asks the rows.
-	Caches *cache.Registry
-	// Notifier records the change area ollama_tombstones in the transaction of a reinstate; nil records none.
-	Notifier Notifier
-	// Log receives what the read of the set in the background logs; nil discards it.
-	Log *slog.Logger
 	// Blobs reads the stored content the package view shows of a model (R-OLL-018); nil: the view reads none.
 	Blobs BlobReader
 }
@@ -65,8 +54,7 @@ type BlobReader interface {
 
 // Store implements the data port of the format.
 type Store struct {
-	o        Options
-	withheld *withheldNames
+	o Options
 }
 
 // New creates the store.
@@ -74,7 +62,7 @@ func New(o Options) (*Store, error) {
 	if o.DB == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "ollama: the data port needs a database")
 	}
-	return &Store{o: o, withheld: newWithheldNames(o.Caches)}, nil
+	return &Store{o: o}, nil
 }
 
 var errForeignTx = errors.New("ollama: the transaction is not one of internal/meta/postgres")

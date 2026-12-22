@@ -34,7 +34,7 @@ func TestR_HA_054_ARestoreOrAReplayTakesOverNoHookOfTheProcess(t *testing.T) {
 	ctx := context.Background()
 	log := slog.New(slog.DiscardHandler)
 	ports, custody, err := formatPorts(noRunner{}, audit.Nop{}, nil, jobs.NewQueue(jobs.QueueOptions{}), nil, formatConfigs{}, signaturePorts{},
-		log, nil, nil)
+		log, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestR_HA_054_ARestoreOrAReplayTakesOverNoHookOfTheProcess(t *testing.T) {
 func TestR_HA_054_TheReplaysQueueTakesTheIndexBuildOfEveryFormatWithKeys(t *testing.T) {
 	ctx := context.Background()
 	ports, _, err := formatPorts(noRunner{}, audit.Nop{}, nil, jobs.DeclaredQueue{}, nil, formatConfigs{}, signaturePorts{},
-		slog.New(slog.DiscardHandler), nil, nil)
+		slog.New(slog.DiscardHandler), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

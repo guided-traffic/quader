@@ -44,8 +44,6 @@ func conformance() formattest.Fixture {
 	const uploadNoRow = "an upload session and the blob it commits are no package row and no row of the format's tables: no document the revision keys changes"
 	return formattest.Fixture{
 		Host: hostOptions,
-		// The journal of a removal is ollama.manifest.deleted, one per manifest (R-OLL-020).
-		Journaled: func(h *formattest.Host) []string { return h.FormatData(ID).(*twin).journaled() },
 		Rejects: []string{
 			"v2/team/llama/manifests/%2e%2e", "v2/team/ll%41ma/manifests/1", "v2/team/llama/manifests/1%00", "team/llama/manifests/1",
 			"v2/team/sub/llama/manifests/1", "v2/team/llama/tags/list", "v2/_catalog",

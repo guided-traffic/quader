@@ -95,8 +95,10 @@ import (
 // Version 33 is the image whose files follow the platform's journal (architecture.md Q-ARCH-1533, ADR-917): [ServeFactsKeyer.ServeFactsKey]
 // takes the repository and the path alone, since no format's key depends on what its port keeps in memory any more, and ServeOCILocalBlob
 // goes. [ItemLinker], [CommitEvent.Replay] and [ItemsEvent.Replay] are additions.
+// Version 34 is the model whose files follow the journal (architecture.md Q-ARCH-1539): [ItemLinker.PointsAt] answers a [PointedFile], which
+// can name a second path that holds the target's bytes. [WalkNamed] is an addition.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 33
+const ContractVersion = 34
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and

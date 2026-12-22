@@ -229,8 +229,9 @@ a missing member, an oversized value or a digest that is not the expected shape 
   ([H-11](../spec/storage.md#h-11--object-store-principals-bypass-quaders-authorization-and-integrity-checks)). An `artifact.restored` entry
   brings back only files the deletion it names put into the trash can, or what the replay itself withheld, with the digests it names; a
   `stored` entry one file of the trash can by its path and digest, and only in a repository of a format that journals stored files (Ansible
-  Galaxy, Debian, OCI). For an OCI tag it links the tag to the manifest it names, which the repository holds, and brings back what that
-  names (Q-ARCH-1533, [H-4714](oci-content.md#h-4714--a-forged-journal-entry-can-point-a-tag-at-another-stored-image-of-its-name)). A forged one of either can so make a deleted version readable again, never other bytes, to whoever may read the repository
+  Galaxy, Debian, OCI, Ollama). For an OCI or Ollama tag it links the tag to the manifest it names, which the repository holds, and brings back
+  what that names (Q-ARCH-1533, [H-4714](oci-content.md#h-4714--a-forged-journal-entry-can-point-a-tag-at-another-stored-image-of-its-name),
+  [H-4723](ollama-content.md#h-4723--a-forged-journal-entry-can-point-a-tag-at-another-stored-model-of-its-name)). A forged one of either can so make a deleted version readable again, never other bytes, to whoever may read the repository
   ([Q-ARCH-1522](../spec/architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too),
   [Q-ARCH-1523](../spec/architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)); the replay's output lists it, and
   a deleted Ansible version also needs a forged clearing of its tombstone.
@@ -397,7 +398,7 @@ the event name and the subject quoted, because both come from the object. Every 
 | `npm.unpublish` | Takes a version number of a local npm repository, whether the restored database holds it or not | A stored version: delete its tarball and restore it from the trash can. A number no version holds: none ([H-4708](../spec/formats/npm.md#h-4708--a-forged-npm-journal-entry-takes-a-version-number-out-of-use-for-good)) |
 | `npm.version.restored` | Frees a taken version number of a local npm repository when it names the integrity of its tombstone: who may publish the package can store other bytes under it | Publish the number once and unpublish it, which takes it again |
 | `deb.coordinates.changed` | Lists a stored package file of a local Debian repository in other suites and components of its signed index, for example a package of `testing` in `stable`, or takes it out of one ([H-4709](../spec/formats/debian.md#h-4709--a-forged-journal-entry-can-list-a-stored-package-file-in-another-suite)) | Set the coordinates again (`PUT …/deb/coordinates`) |
-| `artifact.deployed` of an OCI tag | Points a tag of a local OCI repository at another manifest the restored database holds under its name, live or in the trash can ([H-4714](oci-content.md#h-4714--a-forged-journal-entry-can-point-a-tag-at-another-stored-image-of-its-name)) | Push the tag again; delete the image that came back |
+| `artifact.deployed` of an OCI or Ollama tag | Points a tag of a local repository at another manifest the restored database holds under its name, live or in the trash can ([H-4714](oci-content.md#h-4714--a-forged-journal-entry-can-point-a-tag-at-another-stored-image-of-its-name), [H-4723](ollama-content.md#h-4723--a-forged-journal-entry-can-point-a-tag-at-another-stored-model-of-its-name)) | Push the tag again; delete the image or model that came back |
 
 ## What a restore trusts
 

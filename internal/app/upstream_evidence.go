@@ -39,7 +39,7 @@ func upstreamChanged(inv *invalidation.Service, docs func() (remotecache.Documen
 // (bindProcessHooks): they hold no key ring, and a repository with keys that the same run creates after them would fail its creation.
 func migrationDocuments(db meta.Runner, rec audit.Recorder, log *slog.Logger) func() (remotecache.Documents, error) {
 	return sync.OnceValues(func() (remotecache.Documents, error) {
-		ports, _, err := formatPorts(db, rec, nil, refusedJobs{}, nil, formatConfigs{}, signaturePorts{}, log, nil, nil)
+		ports, _, err := formatPorts(db, rec, nil, refusedJobs{}, nil, formatConfigs{}, signaturePorts{}, log, nil)
 		if err != nil {
 			return nil, err
 		}

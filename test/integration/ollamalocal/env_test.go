@@ -4,13 +4,14 @@
 // request sequences on a host bound to the repository, sent by the client of them (test/ollamaclient): the token handshake it signs
 // with its server's key (R-OLL-006), the blob's Location whose grant authorizes the parts it reads without a credential (R-OLL-007), its
 // pushes through the bound host (R-OLL-008, R-OLL-009) and the session's bound (R-OLL-010); what the package view reads of a model and
-// its size through PostgreSQL (R-OLL-018, view_test.go); the malware gate on a model's blobs (R-OLL-017, R-MAL-045); the deletion, the
-// journal replay of a restore and the reinstate (R-OLL-020, replay_test.go). The grammar, the reader, the hooks and the push sequences by
+// its size through PostgreSQL (R-OLL-018, view_test.go); the malware gate on a model's blobs (R-OLL-017, R-MAL-045); what a client
+// sees after a restore and the replay of the journal (R-OLL-020, replay_test.go). The grammar, the reader, the hooks and the push sequences by
 // path are the unit tests' and the kit's. Payloads of bytes to kilobytes, and one blob just above one part of the smallest part size the
 // configuration admits.
 //
 // The tests of the bound host share one installation (shared_test.go), started by the first of them and stopped after the last; each
-// keeps its own user, key and model names. The malware gate runs on a stack of its own, with the scanner beside it.
+// keeps its own user, key and model names. The malware gate runs on a stack of its own, with the scanner beside it, and so does the restore,
+// whose replicas change the database.
 package ollamalocal
 
 import (
@@ -47,8 +48,6 @@ const (
 	boundHost  = "ollama.quader.test"
 	publicHost = "models.quader.test"
 	endpoint   = "ollama"
-	// oci is a repository of another format, which the reinstate refuses (R-OLL-020).
-	oci = "docker-local"
 
 	// A session takes more than one request may (storage.upload.max_size), in parts of the least part size, up to its own bound
 	// (R-STOR-117), each at the least the configuration admits; every other upload of the area is far below all three. npm's tarball
@@ -56,9 +55,9 @@ const (
 	partSize, sessionBound = 5 << 20, 6 << 20
 )
 
-// env is one test's view of the shared installation: the two repositories in the public project team, alice, bob and carol who may read and
+// env is one test's view of the shared installation: the two repositories in the public project team, alice and carol who may read and
 // deploy both and have each registered their Ollama server's key with their token, and the administrator ops. Beside the default
-// endpoint the replica serves the endpoint "ollama". alice is TestR_OLL_006's, bob TestR_OLL_020's, carol TestR_STOR_119's.
+// endpoint the replica serves the endpoint "ollama". alice is TestR_OLL_006's, carol TestR_STOR_119's.
 type env struct {
 	t   *testing.T
 	st  *testenv.Stack
@@ -68,9 +67,6 @@ type env struct {
 	// key is alice's Ollama server's key, registered through the API as keyID.
 	key   ssh.Signer
 	keyID string
-	// bob and bobKey are the token and the registered key of the replay's test.
-	bob    string
-	bobKey ssh.Signer
 	// carol and carolKey are the token and the registered key of the copy's test.
 	carol    string
 	carolKey ssh.Signer
@@ -107,14 +103,13 @@ func start(tb testing.TB, t *testing.T) *env {
 		"QUADER_STORAGE_UPLOADS_PART_SIZE=" + strconv.Itoa(partSize), "QUADER_STORAGE_UPLOADS_MAX_SIZE=" + strconv.Itoa(sessionBound),
 	}})
 	e := &env{st: st}
-	alice, bob, carol := st.User("alice"), st.User("bob"), st.User("carol")
+	alice, carol := st.User("alice"), st.User("carol")
 	st.RepositoryIn(project, private, "local", "ollama", "")
 	st.RepositoryIn(project, public, "local", "ollama", "")
-	st.RepositoryIn(project, oci, "local", "oci", "")
 	st.Exec("UPDATE project SET visibility = 'public' WHERE key = $1", project)
 	st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = $1", public)
-	st.Policy("ollama-writers", []string{"read", "deploy"}, []string{project + "/" + private, project + "/" + public}, alice, bob, carol)
-	e.alice, e.bob, e.carol = st.Token(alice, scope.Default()), st.Token(bob, scope.Default()), st.Token(carol, scope.Default())
+	st.Policy("ollama-writers", []string{"read", "deploy"}, []string{project + "/" + private, project + "/" + public}, alice, carol)
+	e.alice, e.carol = st.Token(alice, scope.Default()), st.Token(carol, scope.Default())
 	ops := st.User("ops")
 	st.Bind("admin", ops)
 	e.admin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})
@@ -124,8 +119,6 @@ func start(tb testing.TB, t *testing.T) *env {
 		`"host_roots":{"` + boundHost + `":"` + project + `/` + private + `","` + publicHost + `":"` + project + `/` + public + `"}}}`})
 	e.key = ollamaclient.ServerKey(t, "alice's gpu server")
 	e.keyID = register(tb, st, e.rep, e.alice, e.key)
-	e.bobKey = ollamaclient.ServerKey(t, "bob's gpu server")
-	register(tb, st, e.rep, e.bob, e.bobKey)
 	e.carolKey = ollamaclient.ServerKey(t, "carol's gpu server")
 	register(tb, st, e.rep, e.carol, e.carolKey)
 	return e

@@ -28,8 +28,7 @@ func refusals(items []formats.ClosureItem) map[string]string {
 
 // TestR_STOR_119_TheClosureOfAnOllamaTag: a list's tag copied under another name and tag takes the tag, the list, its child stored as a
 // blob and the child's config and layers, each at the same place under the target name (Q-OLL-61); the target's name and tag are
-// folded, and one outside the grammar is refused with invalid_name or invalid_version. A withheld child is refused with
-// ollama_manifest_unknown; a remote's tag whose layers its cache does not hold is refused item by item with ollama_not_cached (Q-OLL-62);
+// folded, and one outside the grammar is refused with invalid_name or invalid_version. A remote's tag whose layers its cache does not hold is refused item by item with ollama_not_cached (Q-OLL-62);
 // a list of more than 4096 manifests is refused whole. Unit tier on the kit's memory host, blobs of a few bytes.
 func TestR_STOR_119_TheClosureOfAnOllamaTag(t *testing.T) {
 	fx := newFixture(t)
@@ -66,15 +65,6 @@ func TestR_STOR_119_TheClosureOfAnOllamaTag(t *testing.T) {
 		if _, err := fx.closureOf(local, name, "latest", c.to, c.tag); !hasCode(err, c.code) {
 			t.Errorf("the target %s:%s: %v, want %s", c.to, c.tag, err, c.code)
 		}
-	}
-
-	fx.twin.withhold(name, sha256.Sum256(child))
-	got, err = fx.closureOf(local, name, "latest", name, "latest")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if r := refusals(got); len(r) != 1 || r[BlobPath(name, digest(child))] != errs.CodeOllamaManifestUnknown {
-		t.Errorf("a withheld child: the refusals %v", r)
 	}
 
 	// A remote's tag: its document and its model's manifest item and row, without the layers no client pulled.

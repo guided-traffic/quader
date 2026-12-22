@@ -74,8 +74,8 @@ func TestR_ARCH_008_ValidateRefusesAStoredJournalBesideAnOwnJournal(t *testing.T
 // linked is a format with the hook of files that name each other (Q-ARCH-1533).
 type linked struct{ fake }
 
-func (linked) JournalsStored(string, bool) bool     { return true }
-func (linked) PointsAt(NamedFile) (NamedFile, bool) { return NamedFile{}, false }
+func (linked) JournalsStored(string, bool) bool       { return true }
+func (linked) PointsAt(NamedFile) (PointedFile, bool) { return PointedFile{}, false }
 func (linked) NamedBy(context.Context, Tx, any, RepoRef, []NamedFile) ([]NamedFile, error) {
 	return nil, nil
 }

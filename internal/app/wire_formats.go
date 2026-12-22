@@ -15,7 +15,6 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/cache"
-	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/files"
 	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
@@ -107,7 +106,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	if err := requireInputs(AreaFormatPorts, given("database", in.db), given("audit recorder", in.rec)); err != nil {
 		return formatPortsArea{}, err
 	}
-	ports, keys, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, formatConfigs{Deb: a.cfg.Deb, OCI: a.cfg.OCI, Apk: a.cfg.Apk, RPM: a.cfg.RPM}, a.signaturePorts(), a.log, in.caches, in.changes)
+	ports, keys, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, formatConfigs{Deb: a.cfg.Deb, OCI: a.cfg.OCI, Apk: a.cfg.Apk, RPM: a.cfg.RPM}, a.signaturePorts(), a.log, in.caches)
 	if err != nil {
 		return formatPortsArea{}, err
 	}
@@ -398,11 +397,10 @@ type formatConfigs struct {
 	Replay bool
 }
 
-// caches and changes are the replica's: the Ollama port keeps the set of model names with a withheld mark in a registered cache, and its
-// reinstate notifies the change area ollama_tombstones (R-OLL-020, Q-OLL-35); a restore passes neither. It binds nothing of the process: a
+// caches is the replica's registry, nil for a restore. It binds nothing of the process: a
 // replica then makes the process's hooks follow the ports (bindProcessHooks), a restore's command what the replay reaches
 // (BindReplayHooks).
-func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, cfg formatConfigs, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, *repokeys.Custody, error) {
+func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, cfg formatConfigs, sig signaturePorts, log *slog.Logger, caches *cache.Registry) (map[formats.ID]any, *repokeys.Custody, error) {
 	debCfg, ociCfg := cfg.Deb, cfg.OCI
 	// The custody of the signing keys of every format that declares them (R-REPO-080); the formats' ports read the keys through it.
 	custody, err := repokeys.New(repokeys.Options{
@@ -520,17 +518,11 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	})
 	// A push of a tag is recorded as package.published in its transaction (formats/ollama.md R-OLL-009).
-	// The Ollama port keeps the set of model names with a withheld mark (R-OLL-020); a remote's own key is sealed
-	// with the stored-secret key ring (formats/ollama.md R-OLL-011).
-	ollamaOpts := ollamadata.Options{
+	// A remote's own key is sealed with the stored-secret key ring (formats/ollama.md R-OLL-011).
+	ollama, err := ollamadata.New(ollamadata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Ring: ring, Blobs: ansibleBlobs(blobs),
-		Actor:  func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
-		Caches: caches, Log: log.With("component", "ollama-withheld-names"),
-	}
-	if changes != nil {
-		ollamaOpts.Notifier = changes
-	}
-	ollama, err := ollamadata.New(ollamaOpts)
+		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: ollama data port: %w", err)
 	}

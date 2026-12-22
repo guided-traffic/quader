@@ -12,29 +12,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const ollamaBlobServed = `-- name: OllamaBlobServed :one
-SELECT (NOT EXISTS (SELECT 1 FROM ollama_tombstones t WHERE t.repo_id = $1::bigint AND t.name = $2::text)
-     OR EXISTS (
-        SELECT 1 FROM ollama_references r
-         WHERE r.repo_id = $1::bigint AND r.name = $2::text AND r.target = $3::bytea
-           AND NOT EXISTS (SELECT 1 FROM ollama_tombstones t WHERE t.repo_id = r.repo_id AND t.name = r.name AND t.digest = r.manifest)))::boolean
-`
-
-type OllamaBlobServedParams struct {
-	RepoID int64
-	Name   string
-	Target []byte
-}
-
-// Whether a blob of the name is served: the name carries no mark, or a manifest of it that is not withheld names the blob (as a config, a
-// layer or a list's child).
-func (q *Queries) OllamaBlobServed(ctx context.Context, arg OllamaBlobServedParams) (bool, error) {
-	row := q.db.QueryRow(ctx, ollamaBlobServed, arg.RepoID, arg.Name, arg.Target)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const ollamaCopyManifests = `-- name: OllamaCopyManifests :execrows
 INSERT INTO ollama_manifests (repo_id, name, digest, media_type, size, content_size)
 SELECT $1::bigint, $2::text, m.digest, m.media_type, m.size, m.content_size
@@ -93,26 +70,6 @@ func (q *Queries) OllamaCopyReferences(ctx context.Context, arg OllamaCopyRefere
 		arg.FromName,
 		arg.Digests,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const ollamaDeleteTombstone = `-- name: OllamaDeleteTombstone :execrows
-DELETE FROM ollama_tombstones
-WHERE repo_id = $1::bigint AND name = $2::text AND digest = $3::bytea
-`
-
-type OllamaDeleteTombstoneParams struct {
-	RepoID int64
-	Name   string
-	Digest []byte
-}
-
-// Reinstates a withheld manifest: removes the mark.
-func (q *Queries) OllamaDeleteTombstone(ctx context.Context, arg OllamaDeleteTombstoneParams) (int64, error) {
-	result, err := q.db.Exec(ctx, ollamaDeleteTombstone, arg.RepoID, arg.Name, arg.Digest)
 	if err != nil {
 		return 0, err
 	}
@@ -198,28 +155,6 @@ func (q *Queries) OllamaIsChild(ctx context.Context, arg OllamaIsChildParams) (b
 	return child, err
 }
 
-const ollamaItemWithheld = `-- name: OllamaItemWithheld :one
-SELECT EXISTS (
-  SELECT 1 FROM items i
-  JOIN ollama_tombstones t ON t.repo_id = i.repo_id AND t.name = $1::text AND t.digest = i.blob_sha256
-  WHERE i.repo_id = $2::bigint AND i.path = $3::text AND i.kind = 'file' AND i.trashed_at IS NULL
-)::boolean AS withheld
-`
-
-type OllamaItemWithheldParams struct {
-	Name   string
-	RepoID int64
-	Path   string
-}
-
-// Whether the live item at the path holds a manifest that a mark of the name withholds: a manifest item or a tag item.
-func (q *Queries) OllamaItemWithheld(ctx context.Context, arg OllamaItemWithheldParams) (bool, error) {
-	row := q.db.QueryRow(ctx, ollamaItemWithheld, arg.Name, arg.RepoID, arg.Path)
-	var withheld bool
-	err := row.Scan(&withheld)
-	return withheld, err
-}
-
 const ollamaLockExistingItems = `-- name: OllamaLockExistingItems :many
 SELECT path::text AS path, size
 FROM items
@@ -257,38 +192,6 @@ func (q *Queries) OllamaLockExistingItems(ctx context.Context, arg OllamaLockExi
 		return nil, err
 	}
 	return items, nil
-}
-
-const ollamaManifestStored = `-- name: OllamaManifestStored :one
-SELECT (EXISTS (
-  SELECT 1 FROM ollama_manifests m
-   WHERE m.repo_id = $1::bigint AND m.name = $2::text AND m.digest = $3::bytea
-) AND EXISTS (
-  SELECT 1 FROM items
-   WHERE repo_id = $1::bigint AND path = ANY($4::text[])
-     AND kind = 'file' AND trashed_at IS NULL AND blob_sha256 = $3::bytea
-))::boolean AS stored
-`
-
-type OllamaManifestStoredParams struct {
-	RepoID int64
-	Name   string
-	Digest []byte
-	Paths  []string
-}
-
-// Whether a manifest of the name is stored with exactly the digest: its row, and a live item at one of the paths (the manifest's own, or
-// the blob a list's child is stored as) whose content is the digest. The replay withholds and the command reinstates only such a manifest.
-func (q *Queries) OllamaManifestStored(ctx context.Context, arg OllamaManifestStoredParams) (bool, error) {
-	row := q.db.QueryRow(ctx, ollamaManifestStored,
-		arg.RepoID,
-		arg.Name,
-		arg.Digest,
-		arg.Paths,
-	)
-	var stored bool
-	err := row.Scan(&stored)
-	return stored, err
 }
 
 const ollamaManifestsAmong = `-- name: OllamaManifestsAmong :many
@@ -384,36 +287,6 @@ func (q *Queries) OllamaPutReferences(ctx context.Context, arg OllamaPutReferenc
 		arg.Refs,
 	)
 	return err
-}
-
-const ollamaPutTombstone = `-- name: OllamaPutTombstone :execrows
-INSERT INTO ollama_tombstones (repo_id, name, digest, withheld_at, deleted_by)
-VALUES ($1::bigint, $2::text, $3::bytea, $4::text::timestamptz,
-        NULLIF($5::text, '')::uuid)
-ON CONFLICT (repo_id, name, digest) DO NOTHING
-`
-
-type OllamaPutTombstoneParams struct {
-	RepoID     int64
-	Name       string
-	Digest     []byte
-	WithheldAt string
-	DeletedBy  string
-}
-
-// The mark of a manifest the journal replay withheld; a mark that is there stays.
-func (q *Queries) OllamaPutTombstone(ctx context.Context, arg OllamaPutTombstoneParams) (int64, error) {
-	result, err := q.db.Exec(ctx, ollamaPutTombstone,
-		arg.RepoID,
-		arg.Name,
-		arg.Digest,
-		arg.WithheldAt,
-		arg.DeletedBy,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const ollamaReferencedByAny = `-- name: OllamaReferencedByAny :many
@@ -519,79 +392,35 @@ func (q *Queries) OllamaRemoveManifest(ctx context.Context, arg OllamaRemoveMani
 	return err
 }
 
-const ollamaReplayRepository = `-- name: OllamaReplayRepository :many
-SELECT r.id, (p.key || '/' || r.key)::text AS ref
-FROM repositories r
-JOIN project p ON p.id = r.project_id
-WHERE r.id = $1::bigint AND r.format = 'ollama' AND r.class = 'local'
-`
-
-type OllamaReplayRepositoryRow struct {
-	ID  int64
-	Ref string
-}
-
-// The local Ollama repository a journal entry names (R-OLL-020). An entry about any other repository (a forged one included) finds
-// nothing and is "subject unknown".
-func (q *Queries) OllamaReplayRepository(ctx context.Context, repoID int64) ([]OllamaReplayRepositoryRow, error) {
-	rows, err := q.db.Query(ctx, ollamaReplayRepository, repoID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []OllamaReplayRepositoryRow{}
-	for rows.Next() {
-		var i OllamaReplayRepositoryRow
-		if err := rows.Scan(&i.ID, &i.Ref); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const ollamaStoredFile = `-- name: OllamaStoredFile :many
 WITH v AS (
-  SELECT p.repo_id, p.name::text AS name, NULL::bytea AS doc, ''::text AS doc_path
+  SELECT p.repo_id, NULL::bytea AS doc, ''::text AS doc_path
     FROM package_versions pv
     JOIN packages p ON p.id = pv.package_id
-   WHERE pv.id = $2::bigint
+   WHERE pv.id = $1::bigint
   UNION ALL
-  SELECT e.repo_id, e.tag_name::text, e.blob_sha256, e.path::text
+  SELECT e.repo_id, e.blob_sha256, e.path::text
     FROM remote_cache_entries e
-   WHERE $2::bigint < 0 AND e.id = -$2::bigint
+   WHERE $1::bigint < 0 AND e.id = -$1::bigint
      AND e.tag_name IS NOT NULL AND e.kind = 'metadata' AND e.variant = ''
 ), f AS (
-  SELECT v.repo_id, v.name, i.blob_sha256
+  SELECT i.blob_sha256
     FROM v
-    JOIN items i ON i.repo_id = v.repo_id AND i.path = $1::text AND i.kind = 'file' AND i.trashed_at IS NULL
+    JOIN items i ON i.repo_id = v.repo_id AND i.path = $2::text AND i.kind = 'file' AND i.trashed_at IS NULL
   UNION ALL
-  SELECT v.repo_id, v.name, v.doc
+  SELECT v.doc
     FROM v
-   WHERE v.doc IS NOT NULL AND v.doc_path = $1::text
+   WHERE v.doc IS NOT NULL AND v.doc_path = $2::text
 )
 SELECT f.blob_sha256, b.size
 FROM f
 JOIN blobs b ON b.sha256 = f.blob_sha256
-  -- What the serve check refuses (R-OLL-020, ServeCheck of delete.go) is not read either: a file that holds a manifest a mark of the name
-  -- withholds, and a blob of a name with a mark that no manifest of the name that is not withheld names. Only a local repository's
-  -- replay writes a mark.
-WHERE NOT EXISTS (SELECT 1 FROM ollama_tombstones t WHERE t.repo_id = f.repo_id AND t.name = f.name AND t.digest = f.blob_sha256)
-  AND (NOT starts_with($1::text, f.name || '/_blobs/')
-       OR NOT EXISTS (SELECT 1 FROM ollama_tombstones t WHERE t.repo_id = f.repo_id AND t.name = f.name)
-       OR EXISTS (
-          SELECT 1 FROM ollama_references r
-           WHERE r.repo_id = f.repo_id AND r.name = f.name AND r.target = f.blob_sha256
-             AND NOT EXISTS (SELECT 1 FROM ollama_tombstones t WHERE t.repo_id = r.repo_id AND t.name = r.name AND t.digest = r.manifest)))
 LIMIT 1
 `
 
 type OllamaStoredFileParams struct {
-	Path      string
 	VersionID int64
+	Path      string
 }
 
 type OllamaStoredFileRow struct {
@@ -603,7 +432,7 @@ type OllamaStoredFileRow struct {
 // At most one row. A version is a row of package_versions or, with a negative id, a remote's tag entry of ollama_remote_tags (00245),
 // whose path is the entry's: its document is the manifest, and the remote's other files are its items.
 func (q *Queries) OllamaStoredFile(ctx context.Context, arg OllamaStoredFileParams) ([]OllamaStoredFileRow, error) {
-	rows, err := q.db.Query(ctx, ollamaStoredFile, arg.Path, arg.VersionID)
+	rows, err := q.db.Query(ctx, ollamaStoredFile, arg.VersionID, arg.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -628,7 +457,6 @@ FROM package_versions pv
 JOIN packages p ON p.id = pv.package_id
 JOIN items i ON i.id = pv.lead_item_id
 WHERE p.repo_id = $1::bigint AND p.name = $2::text AND pv.trashed_at IS NULL AND i.trashed_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM ollama_tombstones t WHERE t.repo_id = p.repo_id AND t.name = p.name AND t.digest = i.blob_sha256)
 ORDER BY pv.id DESC
 LIMIT $3::int
 `
@@ -639,7 +467,7 @@ type OllamaStoredTagsParams struct {
 	MaxRows int32
 }
 
-// The tags a local repository serves of a name, newest push first: live versions whose manifest the replay did not withhold.
+// The tags a local repository serves of a name, newest push first.
 func (q *Queries) OllamaStoredTags(ctx context.Context, arg OllamaStoredTagsParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, ollamaStoredTags, arg.RepoID, arg.Name, arg.MaxRows)
 	if err != nil {
@@ -786,102 +614,6 @@ func (q *Queries) OllamaVersionSizes(ctx context.Context, versionIds []int64) ([
 			return nil, err
 		}
 		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const ollamaWithheldAmong = `-- name: OllamaWithheldAmong :many
-SELECT digest
-FROM ollama_tombstones
-WHERE repo_id = $1::bigint AND name = $2::text AND digest = ANY($3::bytea[])
-ORDER BY digest
-`
-
-type OllamaWithheldAmongParams struct {
-	RepoID  int64
-	Name    string
-	Digests [][]byte
-}
-
-// The digests among the given ones that a mark of the name withholds.
-func (q *Queries) OllamaWithheldAmong(ctx context.Context, arg OllamaWithheldAmongParams) ([][]byte, error) {
-	rows, err := q.db.Query(ctx, ollamaWithheldAmong, arg.RepoID, arg.Name, arg.Digests)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := [][]byte{}
-	for rows.Next() {
-		var digest []byte
-		if err := rows.Scan(&digest); err != nil {
-			return nil, err
-		}
-		items = append(items, digest)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const ollamaWithheldNames = `-- name: OllamaWithheldNames :many
-SELECT DISTINCT repo_id, name FROM ollama_tombstones ORDER BY repo_id, name
-`
-
-type OllamaWithheldNamesRow struct {
-	RepoID int64
-	Name   string
-}
-
-// The names that carry a mark: the set every replica keeps in memory.
-func (q *Queries) OllamaWithheldNames(ctx context.Context) ([]OllamaWithheldNamesRow, error) {
-	rows, err := q.db.Query(ctx, ollamaWithheldNames)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []OllamaWithheldNamesRow{}
-	for rows.Next() {
-		var i OllamaWithheldNamesRow
-		if err := rows.Scan(&i.RepoID, &i.Name); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const ollamaWithheldVersions = `-- name: OllamaWithheldVersions :many
-SELECT pv.id
-FROM package_versions pv
-JOIN packages p ON p.id = pv.package_id
-JOIN repositories r ON r.id = p.repo_id
-JOIN project rp ON rp.id = r.project_id
-JOIN items i ON i.id = pv.lead_item_id
-JOIN ollama_tombstones t ON t.repo_id = p.repo_id AND t.name = p.name AND t.digest = i.blob_sha256
-WHERE pv.trashed_at IS NULL AND r.format = 'ollama' AND (rp.key || '/' || r.key) = ANY($1::text[])
-`
-
-// The live versions (tags) of the repositories (by "<project>/<repository>") that point at a manifest the replay withheld.
-func (q *Queries) OllamaWithheldVersions(ctx context.Context, repos []string) ([]int64, error) {
-	rows, err := q.db.Query(ctx, ollamaWithheldVersions, repos)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []int64{}
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

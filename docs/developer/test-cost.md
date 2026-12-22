@@ -4645,7 +4645,7 @@ What it takes from the pipeline: 21 of the 31 commits that changed an input of a
 every set; one would have [V, replayed over `main`]. No e2e leg gains time on a hit; a loss costs the leg that set's build, 26 to 231 s
 with its save in two runs of 2026-12-22 [V]. With 25 formats the key test costs the same.
 
-## 162. What the replay that serves every image as before adds (JOURNAL-OCI, 2026-12-22)
+## 163. What the replay that serves every image as before adds (JOURNAL-OCI, 2026-12-22)
 
 OCI's files follow the platform's journal (formats/oci.md Q-OCI-358, Q-OCI-359, architecture.md Q-ARCH-1532, Q-ARCH-1533). Measured on the
 development machine (`darwin/arm64`, load about 40 beside other sessions' runs) [V] unless marked [I].
@@ -4657,3 +4657,18 @@ development machine (`darwin/arm64`, load about 40 beside other sessions' runs) 
 
 The 87 sequences of the measurement (four runs of 5 to 7 min after the change, as many before it) are no test. No e2e leg and no client image. With
 25 formats nothing grows: the case is OCI's own, and Ollama's would replace the one it has.
+
+## 164. What the replay that serves every model as before adds (JOURNAL-OLLAMA, 2026-12-22)
+
+Ollama's files follow the platform's journal as OCI's do (formats/ollama.md Q-OLL-77 to Q-OLL-79, architecture.md Q-ARCH-1539), and the catalog
+leaves out what lies in the trash can (formats/oci.md Q-OCI-360). Measured on the development machine (`darwin/arm64`, load 12 to 35 beside
+other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/ollama` | `TestR_OLL_020_ATagNamesEveryFileOfItsModel`, `TestR_OLL_020_AReplayedRemovalTakesWhatNamesTheFileAndTheLayersItLeavesUnnamed`, `TestR_OLL_020_AReplayedTagGetsItsVersionAndPublishesNothing`, `TestR_OLL_020_ARestoredModelNeedsEveryFileItNames`, `TestR_OLL_005_RemovingANameTakesAListWithItsChildren`; two older ones of the mark rewritten; kit check 9 replays Ollama's removals too | under 0.01 s each | the twin, files of bytes | none measurable |
+| Integration, `ollamalocal` | `TestR_OLL_020_APostRestoreServesEveryModelAsTheSourceDid`: 13 model names in one run of `quader admin post-restore` on a copy of the database, in place of the two tests of the mark (0.5 s and about 2 s without the installation's start) | 11.5 s, 29.4 s with a build of the binary; the area 19.2 s, 9.8 s before | files of a few hundred bytes | its shard: about 10 s [I] |
+| Integration, `oci` | an image in the trash can in `TestTheCatalogPageOfARepositoryListsTheNamesWithAManifest` | two statements | rows only | none measurable |
+
+The 88 sequences of the measurement (two runs of about 2 to 3 min before the change, as many after it) are no test. No e2e leg and no client
+image. With 25 formats nothing grows: the case is Ollama's own.

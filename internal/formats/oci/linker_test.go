@@ -36,7 +36,7 @@ func TestR_OCI_033_ATagNamesEveryFileOfItsImage(t *testing.T) {
 	file := func(path string, d [32]byte) formats.NamedFile {
 		return formats.NamedFile{Path: path, SHA256: strings.TrimPrefix(digestText(d), "sha256:")}
 	}
-	if to, ok := f.PointsAt(file(TagPath("app", "latest"), digestN(1))); !ok || to != file(mpath(1), digestN(1)) {
+	if to, ok := f.PointsAt(file(TagPath("app", "latest"), digestN(1))); !ok || to != (formats.PointedFile{NamedFile: file(mpath(1), digestN(1))}) {
 		t.Errorf("a tag points at %+v, %t", to, ok)
 	}
 	if to, ok := f.PointsAt(file(mpath(1), digestN(1))); ok {

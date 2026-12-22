@@ -1,4 +1,4 @@
-contract version 33
+contract version 34
 formats.AWSKey: field ID string
 formats.AWSKey: field Secret string
 formats.AWSKey: field Token string
@@ -406,7 +406,7 @@ formats.Item: field Size int64
 formats.Item: field Version VersionID
 formats.ItemLinker: method JournalsStored(string, bool) bool
 formats.ItemLinker: method NamedBy(context.Context, Tx, any, RepoRef, []NamedFile) ([]NamedFile, error)
-formats.ItemLinker: method PointsAt(NamedFile) (NamedFile, bool)
+formats.ItemLinker: method PointsAt(NamedFile) (PointedFile, bool)
 formats.ItemRef: field Facts ServeFacts
 formats.ItemRef: field ID int64
 formats.ItemRef: field Path string
@@ -546,6 +546,9 @@ formats.PlannedMember: field MayFill bool
 formats.PlannedMember: field Member RepoRef
 formats.PlannedMember: field Position int
 formats.PlannedMember: field Tier Tier
+formats.PointedFile: embedded NamedFile
+formats.PointedFile: field MediaType string
+formats.PointedFile: field Twin string
 formats.Prepared: field Aliases []Path
 formats.Prepared: field Data any
 formats.Prepared: field Mappings []URLMapping
@@ -1123,6 +1126,7 @@ formats.Template: func(string) (func(string) (Params, bool))
 formats.Undelivered: func(*Request, string, string, rules.RefusalKind) error
 formats.UnreachedHost: func(error, *url.URL) (string, bool)
 formats.Validate: func(Format) error
+formats.WalkNamed: func([]NamedFile, func([]NamedFile) ([]NamedFile, error)) ([]NamedFile, error)
 formats.WithRefusal: func(*http.Request, Refusal) *http.Request
 formats.WithSignatureFetchLimits: func(context.Context, SignatureFetchLimits) context.Context
 formats.WithSourceAccess: func(context.Context, SourceAccess) context.Context
@@ -1138,7 +1142,7 @@ formats.AuthSchemeNone: value AuthScheme = ""
 formats.AuthSchemeToken: value AuthScheme = "token"
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 33
+formats.ContractVersion: value = 34
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"

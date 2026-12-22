@@ -155,9 +155,16 @@ type RemovalLocker interface {
 type Linker interface {
 	// PointsAt is the file a pointer, a path that names another file's bytes (an OCI tag), points at with the digest; false for any
 	// other path.
-	PointsAt(repo RepoRef, f EntryFile) (EntryFile, bool)
+	PointsAt(repo RepoRef, f EntryFile) (PointedFile, bool)
 	// NamedBy lists the files that files name, directly or through one another: without one of them they are not served.
 	NamedBy(ctx context.Context, tx meta.Tx, repo RepoRef, files []EntryFile) ([]EntryFile, error)
+}
+
+// PointedFile is the file a pointer points at; Twin is another path that may hold its bytes, "" for none, and MediaType the media type of the
+// file the replay then stores at Path (formats.PointedFile, Q-ARCH-1539).
+type PointedFile struct {
+	EntryFile
+	Twin, MediaType string
 }
 
 // NoHooks is the Hooks of a store without formats: it does nothing.

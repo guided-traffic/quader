@@ -69,7 +69,7 @@ func bindProcessHooks(ports map[formats.ID]any, custody *repokeys.Custody) error
 // The ports' job queue writes declared kinds in the entry's transaction (jobs.DeclaredQueue, Q-ARCH-1512): the index build a key change
 // or a removed upstream key queues waits for the first replica's worker.
 func BindReplayHooks(db meta.Runner, rec audit.Recorder, log *slog.Logger) error {
-	ports, _, err := formatPorts(db, rec, nil, jobs.DeclaredQueue{}, nil, formatConfigs{}, signaturePorts{}, log, nil, nil)
+	ports, _, err := formatPorts(db, rec, nil, jobs.DeclaredQueue{}, nil, formatConfigs{}, signaturePorts{}, log, nil)
 	if err != nil {
 		return err
 	}

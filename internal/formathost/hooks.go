@@ -331,13 +331,13 @@ func (h *Hooks) OnDocumentsRemoved(ctx context.Context, tx meta.Tx, repo items.R
 var _ items.Linker = (*Hooks)(nil)
 
 // PointsAt implements [items.Linker] (formats.ItemLinker, architecture.md Q-ARCH-1533).
-func (h *Hooks) PointsAt(repo items.RepoRef, e items.EntryFile) (items.EntryFile, bool) {
+func (h *Hooks) PointsAt(repo items.RepoRef, e items.EntryFile) (items.PointedFile, bool) {
 	l := h.linker(repo)
 	if l == nil {
-		return items.EntryFile{}, false
+		return items.PointedFile{}, false
 	}
 	to, ok := l.PointsAt(formats.NamedFile(e))
-	return items.EntryFile(to), ok
+	return items.PointedFile{EntryFile: items.EntryFile(to.NamedFile), Twin: to.Twin, MediaType: to.MediaType}, ok
 }
 
 // NamedBy implements [items.Linker].

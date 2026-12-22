@@ -101,22 +101,9 @@ func storedCloud(ctx context.Context, st Store, v formats.ViewVersion) (bool, er
 	return ok, nil
 }
 
-// Withheld returns the tags of the repositories that name a manifest the journal replay withheld (R-OLL-020): the screens list none of
-// them.
-func (viewAdapter) Withheld(ctx context.Context, ports formats.DataPorts, repos []string) ([]formats.VersionID, error) {
-	if len(repos) == 0 {
-		return nil, nil
-	}
-	st, err := hostPort(ports)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := st.WithheldVersions(ctx, repos)
-	out := make([]formats.VersionID, len(ids))
-	for i, id := range ids {
-		out[i] = formats.VersionID(id)
-	}
-	return out, err
+// Withheld returns nothing: a restore's replay withholds a model through the trash can, whose versions the generic lists leave out (R-OLL-020).
+func (viewAdapter) Withheld(context.Context, formats.DataPorts, []string) ([]formats.VersionID, error) {
+	return nil, nil
 }
 
 // Find has nothing to search beyond the name: a model has no description and no keywords.

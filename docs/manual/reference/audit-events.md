@@ -220,7 +220,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `content`
 
 <details>
-<summary>56 events</summary>
+<summary>54 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -264,8 +264,6 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `npm.version.restored` | with the change | `integrity`, `package`, `unit`, `version` |
 | `oci.manifest.deleted` | with the change | `deleted`, `digest`, `job`, `name`, `unit` |
 | `ollama.manifest.deleted` | with the change | `deleted`, `digest`, `name`, `unit` |
-| `ollama.manifest.restored` | with the change | `digest`, `name`, `unit` |
-| `ollama.reinstate` | with the change | `digest`, `name` |
 | `package.deleted` | with the change | `job`, `package`, `unit`, `version` |
 | `package.metadata_changed` | with the change | `alternatePackage`, `change`, `message`, `package`, `reason`, `reasons`, `version` |
 | `package.published` | with the change | `claim`, `copiedFrom`, `files`, `format`, `leftOut`, `modHash`, `package`, `shadowCheck`, `unit`, `version`, `zipHash` |

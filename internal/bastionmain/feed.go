@@ -85,8 +85,7 @@ func noFeedEntry() map[string]string {
 		audit.EventAnsibleTombstoneCleared: "frees the number of a deleted Ansible Galaxy version, which widens what may be published and changes no byte a Bastion holds (Q-BAS-175)",
 		// A restore from the trash (storage.md R-STOR-023) serves again the bytes a deletion withheld: it widens what is read, as a publish
 		// does, and a Bastion's negative entry for the name ends after negative_period (R-BAS-024, H-384).
-		audit.EventOllamaManifestRestored: "lifts the withholding of a deleted model manifest whose same bytes are stored, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
-		audit.EventNPMVersionRestored:     "frees the number of a deleted npm version whose same integrity came back, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
+		audit.EventNPMVersionRestored: "frees the number of a deleted npm version whose same integrity came back, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
 		// The item store's journal of a person's removal and restore (storage.md Q-STOR-792) exists for the replay after a restore: the flag
 		// changes what a restore replays, not what a Bastion is told of a removal, which reaches it as it did before the flag.
 		audit.EventArtifactDeleted:  "journaled so that a restore's replay withholds the files again (Q-STOR-792); a Bastion learns of a removal as before, by the format's own withdrawal events and its revalidation after artifact_revalidate_after (Q-BAS-31)",

@@ -2035,14 +2035,6 @@ type OllamaRemoteTag struct {
 	Prerelease     bool
 }
 
-type OllamaTombstone struct {
-	RepoID     int64
-	Name       string
-	Digest     []byte
-	WithheldAt pgtype.Timestamptz
-	DeletedBy  pgtype.UUID
-}
-
 type OutboundProxy struct {
 	Name          string
 	ProxyUrl      string
