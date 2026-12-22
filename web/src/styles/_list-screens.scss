@@ -754,7 +754,12 @@ td.class-cell .material-icons {
     // A list of identifiers (`<quader-id-list>`: an endpoint's surface, a policy's actions) wraps between its items, never inside one
     // (R-UI-171, Q-UI-2348): each identifier with its comma is a piece that keeps its line, so the column's least width is its widest
     // piece. As text the cell's whole value was one identifier: on a card at 1,100 px "ui, api, ci_exchange, packages," / "files" was
-    // an identifier in two lines.
+    // an identifier in two lines. The list wraps in a cell of an identifier (`translate="no"`, above) too: it took that cell's nowrap,
+    // so an endpoint's surface asked for its whole length and the list stood as cards at 1,440 px, 66 px short (Q-UI-2600).
+    quader-id-list {
+      white-space: normal;
+    }
+
     .id-item {
       display: inline-block;
       white-space: nowrap;

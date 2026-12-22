@@ -10612,11 +10612,12 @@ value has the whole line and breaks inside itself only where it is longer than t
 A list of identifiers in a list's cell (an endpoint's surface, a policy's repositories and actions, a delegation's IDs and actions, a
 token's system capabilities, a replica's key IDs) wraps between its items and never inside one: each item with the comma after it is one
 piece (`<quader-id-list>`), so no line starts with a comma; on a card an item breaks inside itself only where it is longer than its
-field's column of values, and in a table the column is at least as wide as its widest item. As one text the whole list was one
-identifier, so "ui, api, ci_exchange, packages," / "files" on the endpoints' card at 1,100 px was an identifier in two lines
-([Q-UI-2348](#q-ui-2348--a-list-of-identifiers-in-a-cell-is-one-piece-per-item),
+field's column of values, and in a table the column is at least as wide as its widest item, never as the whole list. As one text the
+whole list was one identifier, so "ui, api, ci_exchange, packages," / "files" on the endpoints' card at 1,100 px was an identifier in
+two lines ([Q-UI-2348](#q-ui-2348--a-list-of-identifiers-in-a-cell-is-one-piece-per-item),
 [Q-UI-2349](#q-ui-2349--the-lists-of-identifiers-that-take-the-pieces-and-those-that-stay-text),
-[Q-UI-2350](#q-ui-2350--a-tables-column-of-a-list-of-identifiers-holds-its-widest-item)).
+[Q-UI-2350](#q-ui-2350--a-tables-column-of-a-list-of-identifiers-holds-its-widest-item),
+[Q-UI-2600](#q-ui-2600--a-list-of-identifiers-wraps-in-every-cell-so-it-never-asks-for-its-whole-length)).
 
 A heading wraps between its words, after a hyphen, or at a soft hyphen, where the browser draws the hyphen; never between two letters
 of a word (the German heading of the authentication settings read "Authentifizierungseinstellung" / "en" at 390 px). A German word
@@ -10917,8 +10918,11 @@ button and the name shared some height. The owner had objected to this class of 
   a control with a word of its own (a badge, a status, a chip), which may wrap to a line of its own as a word does.
 - The shared rule that does it is one of the global styles
   ([Q-UI-720](#q-ui-720--a-control-is-centred-on-the-line-by-margins-of-half-the-difference-read-from-the-lines-height));
-  a screen does not centre a control by hand. A page header's actions stand on the middle of the heading's first line at every width,
-  also where the heading's line is lower than a button ([Q-UI-2344](#q-ui-2344--a-page-headers-actions-are-centred-on-the-headings-line-also-where-a-button-is-higher-than-the-line)).
+  a screen does not centre a control by hand. A link of a line of text that begins with an icon stays text around it, so the words
+  alone are underlined and stand on the line's baseline
+  ([Q-UI-2601](#q-ui-2601--a-link-that-begins-with-an-icon-is-text-with-an-inline-icon-not-a-flex-box)). A page header's
+  actions stand on the middle of the heading's first line at every width, also where the heading's line is lower than a button
+  ([Q-UI-2344](#q-ui-2344--a-page-headers-actions-are-centred-on-the-headings-line-also-where-a-button-is-higher-than-the-line)).
 
 Acceptance criteria:
 
@@ -44171,7 +44175,8 @@ Status: **Decided by the development agent on 2026-12-17** (package UI-7) — it
 [_list-screens.scss](../../web/src/styles/_list-screens.scss).
 
 Context: in a table a column that wraps takes its least width from its longest word (Q-UI-563); a policy's repository "web/generic-local"
-broke at its hyphen there. A column that never wraps (an endpoint's surface) keeps its whole list on one line.
+broke at its hyphen there. A column that never wraps (an endpoint's surface) kept its whole list on one line until
+[Q-UI-2600](#q-ui-2600--a-list-of-identifiers-wraps-in-every-cell-so-it-never-asks-for-its-whole-length).
 
 | Option | For | Against |
 |---|---|---|
@@ -47601,3 +47606,53 @@ after the first paint: a visitor who chose dark on a light system saw a light pa
 
 **Choice:** (a). The page of a refusal (R-BAS-123) runs no script and follows the system. **Applied in the spec:** R-UI-227,
 [bastion.md](bastion.md) R-BAS-119.
+
+### Q-UI-2600 · A list of identifiers wraps in every cell, so it never asks for its whole length
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-6) — selected from the options below; it stands until the
+owner objects. Amends [Q-UI-2350](#q-ui-2350--a-tables-column-of-a-list-of-identifiers-holds-its-widest-item). Built: `quader-id-list` of
+[_list-screens.scss](../../web/src/styles/_list-screens.scss). Test: `data-table.states.spec.ts` (Chromium, no stack). Rendered:
+`admin-endpoints`, `policies`.
+
+Context: the list of endpoints stood as cards at 1,440 px. Its cell of the surface is marked `translate="no"`, which keeps an identifier on
+one line, and `<quader-id-list>` in it took that over: the list that wraps between its items did not wrap, and the table counted its whole
+length as the column's least width.
+
+| List of endpoints at 1,440 px | Surface, least | All columns, least | Room | Form |
+|---|---|---|---|---|
+| Before | 269 px | 1,179 px | 1,113 px | Cards |
+| After | 118 px | 1,028 px | 1,113 px | Table |
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The component's own rule: it wraps whatever cell it stands in (chosen)** | Every list of identifiers has it, a new one too; the same cause was in a project's policies (Actions) and the key IDs per replica of the system's status | None found |
+| (b) The class `wrap` on the endpoints' cell, as the policies' cells have it | One word | The next screen forgets it, as these three did |
+| (c) A narrower Hosts or Base URL | No change of a rule | Cuts what is read to make room for what need not take it |
+
+**Choice:** (a). At 1,280 px the list still stands as cards: its columns need 1,028 px and have 953. **Applied in the spec:** R-UI-171.
+
+### Q-UI-2601 · A link that begins with an icon is text with an inline icon, not a flex box
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-6) — selected from the options below; it stands until the
+owner objects. Built: the links below, with `.material-icons.inline` of
+[_catalog-screens.scss](../../web/src/styles/_catalog-screens.scss). Rendered: `bastion-packages`, `bastion-terraform-provider-docs`,
+`bastion-terraform-provider-doc-page`.
+
+Context: on a Bastion's **Packages**, "Files" and the link "downloads" stood on two baselines, 3.5 px apart, and the folder before the link
+had an underline of its own, lower than the link's. The link was an `inline-flex` box: a browser underlines each item of one by itself, and
+the box's baseline is its first item's, the icon's. Each of these places had written the box itself:
+
+| Link | Where |
+|---|---|
+| A generic repository's files | The Bastion's **Packages** |
+| **All pages**, **Overview** | A Terraform provider's documentation (Quader and Bastion) |
+| The way back to the views | A Terraform module's submodules, examples and tests (Quader and Bastion) |
+| The way back to the packages | A repository's raw files |
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The link is text; its icon is the one of running text, an inline box centred on its line (chosen)** | The rule exists (Q-UI-720); an inline box takes no underline of the text around it; the styles of the boxes go | An icon could stay alone on a line before a name with no break in it that is as wide as the page |
+| (b) A shared class for the box, the underline moved to the words | Keeps the icon in a column of its own | A second rule for one job, and a wrapper around every text |
+| (c) No underline on these links | One declaration | A link of running text is underlined (style guide) |
+
+**Choice:** (a). An icon before a name in a list stays `.icon-name`, outside the link. **Applied in the spec:** R-UI-175.

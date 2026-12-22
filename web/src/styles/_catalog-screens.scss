@@ -208,7 +208,9 @@ dl.facts {
 
 // An icon in a line of text: a status before its sentence, a notice's mark, a visibility level before its name. Centred on the
 // line it stands in and no taller than it (R-UI-175, Q-UI-720), in running text and as the first item of a row whose items stand at
-// its top (a notice, `p.banner-warning`); an icon of a paragraph is one of these whether it carries the class or not.
+// its top (a notice, `p.banner-warning`); an icon of a paragraph is one of these whether it carries the class or not. A link of a line
+// of text that begins with an icon stays text around it: made a flex box, its icon got an underline of its own, apart from the words',
+// and the line's baseline was the icon's (Q-UI-2601).
 // A code in a cell or a fact (a digest, a fingerprint) stands on the middle of its line: on the baseline the monospace face,
 // whose ascent and descent are not Inter's, stood 2 to 3 px under the middle of the text and the copy button beside it.
 :is(td, th, dd) > code {

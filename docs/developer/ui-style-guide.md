@@ -117,6 +117,9 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   An icon never stands directly in a table cell: a status is the badge, an icon before a text that may wrap is `.icon-name`
   (`status-rule.mjs` fails the lint otherwise; [Q-UI-560](../spec/api-and-ui.md#q-ui-560--an-icon-in-a-table-cell-is-one-element-with-its-word),
   [Q-UI-564](../spec/api-and-ui.md#q-ui-564--a-status-word-starts-with-a-capital)).
+  A link of a line of text that begins with an icon is text with `<span class="material-icons inline">` in it, never a flex box, which
+  underlines the icon by itself and moves the baseline
+  ([Q-UI-2601](../spec/api-and-ui.md#q-ui-2601--a-link-that-begins-with-an-icon-is-text-with-an-inline-icon-not-a-flex-box)).
 - **A cell without a value** is `<quader-no-value />`: the en dash, heard as "None", never an empty cell and never a bare "–"
   ([Q-UI-561](../spec/api-and-ui.md#q-ui-561--a-cell-without-a-value-is-the-en-dash-heard-as-none)).
 - **A count or a size** stands at its column's end: `numeric: true` in a data table, `num` on a raw table's header and cells

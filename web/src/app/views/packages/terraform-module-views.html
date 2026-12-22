@@ -1,9 +1,8 @@
 @if (open(); as o) {
   <nav class="tfviews-trail" aria-label="Views" i18n-aria-label="@@tfviews.trail.label">
     <a [routerLink]="[]" [queryParams]="{ doc: null }" queryParamsHandling="merge" data-testid="tfviews-list-link">
-      <span class="material-icons" aria-hidden="true">arrow_back</span>
-      {{ allLabel() }}
-    </a>
+      <span class="material-icons inline" aria-hidden="true">arrow_back</span>{{ allLabel() }}</a
+    >
   </nav>
   <article class="tfviews-view" data-testid="tfviews-view" [attr.data-path]="o.path">
     <header class="tfviews-head">

@@ -23326,10 +23326,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1263 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1265 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1263 questions</summary>
+<summary>Q-UI: 1265 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24596,6 +24596,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2596](spec/api-and-ui.md#q-ui-2596--a-visitors-mode-is-kept-while-it-differs-from-the-systems) | A visitor's mode is kept while it differs from the system's | Decided by the development agent on 2026-12-22 in building package BASTION-MENU | (a) Kept in the browser while it differs from the system, dropped when it does not: by the second click, or when the system changes to it | — |
 | [Q-UI-2597](spec/api-and-ui.md#q-ui-2597--the-bastions-list-of-languages-comes-with-the-page-their-names-from-the-browser) | The Bastion's list of languages comes with the page, their names from the browser | Decided by the development agent on 2026-12-22 in building package BASTION-MENU | (a) The page's head lists the served codes (`<meta name="quader-locales" content="en de">`), and `Intl.DisplayNames` names each in its own words | — |
 | [Q-UI-2598](spec/api-and-ui.md#q-ui-2598--a-script-of-the-bastions-head-shows-the-kept-mode-before-the-first-paint) | A script of the Bastion's head shows the kept mode before the first paint | Decided by the development agent on 2026-12-22 in building package BASTION-MENU | (a) A file of a few lines in the head, loaded before the paint; the build gives it a hashed name, so a browser fetches it once | — |
+| [Q-UI-2600](spec/api-and-ui.md#q-ui-2600--a-list-of-identifiers-wraps-in-every-cell-so-it-never-asks-for-its-whole-length) | A list of identifiers wraps in every cell, so it never asks for its whole length | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2601](spec/api-and-ui.md#q-ui-2601--a-link-that-begins-with-an-icon-is-text-with-an-inline-icon-not-a-flex-box) | A link that begins with an icon is text with an inline icon, not a flex box | Decided by the development agent on 2026-12-22 | (a). | — |
 
 </details>
 

@@ -295,8 +295,8 @@
     @if (!isGeneric()) {
       <!-- A package format's raw files are a detail on demand (Q-UI-511): the packages stay its main view. -->
       <p class="content-note raw-note">
-        <a class="back-link" [routerLink]="['/projects', project(), 'repositories', key()]"
-          ><span class="material-icons" aria-hidden="true">arrow_back</span>{{ shape().itemsLabel }}</a
+        <a [routerLink]="['/projects', project(), 'repositories', key()]"
+          ><span class="material-icons inline" aria-hidden="true">arrow_back</span>{{ shape().itemsLabel }}</a
         >
         @if (r.class === 'virtual') {
           <span i18n="@@files.virtual-note">A virtual repository stores only what it generates itself, such as an index; the files of its members are on their pages.</span>

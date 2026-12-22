@@ -64403,7 +64403,7 @@
     <unit id="upstream.docs.license">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.html:46</note>
-        <note category="location">src/app/views/packages/terraform-docs.html:128</note>
+        <note category="location">src/app/views/packages/terraform-docs.html:127</note>
       </notes>
       <segment>
         <source>License</source>
@@ -108636,7 +108636,7 @@
     <unit id="docs.source.repository">
       <notes>
         <note category="location">src/app/views/packages/ansible-docs.html:191</note>
-        <note category="location">src/app/views/packages/terraform-docs.html:139</note>
+        <note category="location">src/app/views/packages/terraform-docs.html:138</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -115671,7 +115671,7 @@
     </unit>
     <unit id="tfdocs.filter.none">
       <notes>
-        <note category="location">src/app/views/packages/terraform-docs.html:112,113</note>
+        <note category="location">src/app/views/packages/terraform-docs.html:111,112</note>
       </notes>
       <segment>
         <source>No page matches the filter.</source>
@@ -115680,7 +115680,7 @@
     </unit>
     <unit id="tfdocs.filter.clear">
       <notes>
-        <note category="location">src/app/views/packages/terraform-docs.html:113,115</note>
+        <note category="location">src/app/views/packages/terraform-docs.html:112,114</note>
       </notes>
       <segment>
         <source>Clear the filter</source>
@@ -115689,7 +115689,7 @@
     </unit>
     <unit id="tfdocs.source.registry">
       <notes>
-        <note category="location">src/app/views/packages/terraform-docs.html:119,121</note>
+        <note category="location">src/app/views/packages/terraform-docs.html:118,120</note>
       </notes>
       <segment>
         <source>Taken from the upstream registry</source>
@@ -115698,7 +115698,7 @@
     </unit>
     <unit id="tfdocs.source.publish">
       <notes>
-        <note category="location">src/app/views/packages/terraform-docs.html:121,122</note>
+        <note category="location">src/app/views/packages/terraform-docs.html:120,121</note>
       </notes>
       <segment>
         <source>Published with the provider</source>
@@ -115925,7 +115925,7 @@
     </unit>
     <unit id="tfviews.source">
       <notes>
-        <note category="location">src/app/views/packages/terraform-module-views.html:16</note>
+        <note category="location">src/app/views/packages/terraform-module-views.html:15</note>
       </notes>
       <segment>
         <source>Source after the module&apos;s address</source>
@@ -115934,7 +115934,7 @@
     </unit>
     <unit id="tfviews.loading">
       <notes>
-        <note category="location">src/app/views/packages/terraform-module-views.html:22,23</note>
+        <note category="location">src/app/views/packages/terraform-module-views.html:21,22</note>
       </notes>
       <segment>
         <source>Loading the README.</source>
@@ -120821,7 +120821,7 @@
     </unit>
     <unit id="bastion.list.search">
       <notes>
-        <note category="location">src/bastion/pages/package-list-page.ts:116</note>
+        <note category="location">src/bastion/pages/package-list-page.ts:111</note>
       </notes>
       <segment>
         <source>Search packages</source>
@@ -120830,7 +120830,7 @@
     </unit>
     <unit id="bastion.list.empty">
       <notes>
-        <note category="location">src/bastion/pages/package-list-page.ts:117</note>
+        <note category="location">src/bastion/pages/package-list-page.ts:112</note>
       </notes>
       <segment>
         <source>No package is published in this project.</source>
@@ -120839,7 +120839,7 @@
     </unit>
     <unit id="bastion.list.empty-search">
       <notes>
-        <note category="location">src/bastion/pages/package-list-page.ts:118</note>
+        <note category="location">src/bastion/pages/package-list-page.ts:113</note>
       </notes>
       <segment>
         <source>No package matches the search.</source>

@@ -12,16 +12,6 @@
 
 .tfdocs-overview {
   margin: 0 0 var(--quader-space-4);
-
-  a {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--quader-space-1);
-  }
-
-  .material-icons {
-    font-size: 1.25rem;
-  }
 }
 
 .tfdocs-group {
@@ -74,16 +64,6 @@
 
 .tfdocs-trail {
   margin-block-end: var(--quader-space-3);
-
-  a {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--quader-space-1);
-  }
-
-  .material-icons {
-    font-size: 1.125rem;
-  }
 }
 
 .tfdocs-page-head {

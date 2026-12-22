@@ -40,7 +40,7 @@ const KNOWN_SORTS: readonly string[] = ['name', '-name', 'createdAt', '-createdA
           @for (r of fileRepositories(); track r) {
             <li>
               <a [routerLink]="['/projects', project(), 'repositories', r]"
-                ><span class="material-icons" aria-hidden="true">folder</span><span translate="no">{{ r }}</span></a
+                ><span class="material-icons inline" aria-hidden="true">folder</span><span translate="no">{{ r }}</span></a
               >
             </li>
           }
@@ -82,15 +82,10 @@ const KNOWN_SORTS: readonly string[] = ['name', '-name', 'createdAt', '-createdA
       list-style: none;
     }
     .file-repositories a {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--quader-space-1);
       overflow-wrap: anywhere;
     }
     .file-repositories .material-icons {
-      flex: none;
       color: var(--quader-text-muted);
-      font-size: 1.125rem;
     }
   `,
 })

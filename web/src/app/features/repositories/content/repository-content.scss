@@ -42,16 +42,6 @@
   gap: var(--quader-space-1) var(--quader-space-3);
 }
 
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--quader-space-1);
-
-  .material-icons {
-    font-size: 1.125rem;
-  }
-}
-
 .deleting {
   display: flex;
   flex-wrap: wrap;

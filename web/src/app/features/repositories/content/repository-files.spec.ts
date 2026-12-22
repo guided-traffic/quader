@@ -472,7 +472,7 @@ describe('The files of a repository', () => {
 
     const raw = await open('npm-local', '');
     expect(text(raw.root)).toContain('The raw files of the repository, as Quader stores them.');
-    expect(raw.root.querySelector('.back-link')?.getAttribute('href')).toBe('/projects/web/repositories/npm-local');
+    expect(raw.root.querySelector('.raw-note a')?.getAttribute('href')).toBe('/projects/web/repositories/npm-local');
     expect(names(raw.root)).toEqual(['@team-a']);
     expect(raw.root.querySelector('.files-actions')).toBeNull();
     await expectAccessible(raw.root);

@@ -6,9 +6,9 @@
   @if (open(); as o) {
     <nav class="tfdocs-trail" aria-label="Documentation" i18n-aria-label="@@tfdocs.trail.label">
       <a [routerLink]="[]" [queryParams]="{ doc: null }" queryParamsHandling="merge" data-testid="tfdocs-index-link">
-        <span class="material-icons" aria-hidden="true">arrow_back</span>
-        <ng-container i18n="@@tfdocs.trail.index">All pages</ng-container>
-      </a>
+        <span class="material-icons inline" aria-hidden="true">arrow_back</span
+        ><ng-container i18n="@@tfdocs.trail.index">All pages</ng-container></a
+      >
     </nav>
     @if (pageFailure(); as pf) {
       <quader-error-notice [error]="pf" (retry)="pageFailure.retry()" />
@@ -74,9 +74,8 @@
           <p class="tfdocs-overview" data-kind="overview">
             <a [routerLink]="[]" [queryParams]="{ doc: overviewDoc }" queryParamsHandling="merge"
               [attr.data-doc]="overviewDoc">
-              <span class="material-icons" aria-hidden="true">description</span>
-              {{ kindLabel(g.kind) }}
-            </a>
+              <span class="material-icons inline" aria-hidden="true">description</span>{{ kindLabel(g.kind) }}</a
+            >
           </p>
         } @else {
         <section class="tfdocs-group" [attr.data-kind]="g.kind">

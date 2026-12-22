@@ -2,6 +2,7 @@ import { Component, input, signal } from '@angular/core';
 import { describe, expect, it } from 'vitest';
 import { openInPage, quiet, stable } from '../../testing/states';
 import { DataTable, TableColumn } from './data-table';
+import { IdList } from './id-list';
 
 /** Three rows, each with its details in a row below it that a button opens, in a room their columns do not fit: the list stands as cards. */
 @Component({
@@ -153,5 +154,37 @@ describe('the help of a column while the list stands as cards (R-UI-300)', () =>
     const sign = heads[0]!.querySelector('button.help-sign')!.getBoundingClientRect();
     const card = list.querySelector('tbody tr')!.getBoundingClientRect();
     expect(sign.bottom).toBeLessThanOrEqual(card.top);
+  });
+});
+
+/** An endpoint with its surface, a list of identifiers in a cell of identifiers (`translate="no"`), in a room the list on one line does not fit. */
+@Component({
+  selector: 'quader-table-with-identifiers',
+  imports: [DataTable, IdList],
+  template: `
+    <div style="inline-size: 300px">
+      <quader-data-table caption="Endpoints" [columns]="columns">
+        <tr>
+          <th scope="row">default</th>
+          <td translate="no"><quader-id-list [ids]="surface" /></td>
+        </tr>
+      </quader-data-table>
+    </div>
+  `,
+})
+class TableWithIdentifiers {
+  readonly columns: readonly TableColumn[] = [{ id: 'name', label: 'Name' }, { id: 'surface', label: 'Surface' }];
+  readonly surface = ['ui', 'api', 'ci_exchange', 'packages', 'files'];
+}
+
+describe('a list of identifiers in a table (R-UI-171, R-UI-174)', () => {
+  it('R-UI-174 a list of identifiers asks for its widest item, not for its length: the table stands, and the list wraps between its items', async () => {
+    const fixture = await openInPage(TableWithIdentifiers);
+    await quiet();
+    const list = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('quader-data-table')!;
+    expect(list.classList.contains('stacked')).toBe(false);
+    const items = Array.from(list.querySelectorAll<HTMLElement>('.id-item'));
+    expect(new Set(items.map((i) => Math.round(i.getBoundingClientRect().top))).size, 'the lines of the list').toBeGreaterThan(1);
+    for (const i of items) expect(i.getClientRects().length, `${i.textContent} in two lines`).toBe(1);
   });
 });
