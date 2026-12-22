@@ -673,6 +673,21 @@ export async function* everyJobStates(page: Page): AsyncGenerator<string> {
   await section.locator('.row-actions button').first().click();
   await expect(section.locator('textarea[name="every-job-repositories"]')).toBeVisible();
   yield 'editor';
+  // Emptied and saved: the server refuses the grant as a whole (empty_grant at /grants), said at the policies; a repository typed
+  // corrects it, and the sentence leaves before the next save (Q-UI-2578).
+  const area = section.locator('textarea[name="every-job-repositories"]');
+  await area.fill('');
+  const chips = section.locator('quader-ci-name-picker .chip-remove');
+  for (let left = await chips.count(); left > 0; left--) {
+    await chips.first().click();
+    await expect(chips).toHaveCount(left - 1);
+  }
+  await section.locator('button[type="submit"]').click();
+  await expect(section.locator('quader-ci-name-picker .field-error')).toBeVisible();
+  yield 'refused';
+  await area.fill('upstream/*');
+  await expect(section.locator('quader-ci-name-picker .field-error')).toHaveCount(0);
+  yield 'refused-corrected';
   const read = '**/api/v1/ci/issuers/*/every-job';
   await page.route(read, (route) =>
     route.request().method() === 'GET'

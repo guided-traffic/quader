@@ -355,6 +355,8 @@ The button has `aria-expanded` and `aria-controls`. A closed region is `visibili
   [Q-UI-2564](../spec/api-and-ui.md#q-ui-2564--a-shared-fields-error-is-its-check-as-it-stands-a-refusal-reaches-it-only-with-its-pointer));
   the check is never hidden by a sentence the person saw before. An error a form draws in its own
   markup leaves the same way: the summary settles it, or `[quaderSettles]` with the field's `data-pointer` where the form shows none.
+  A click that changes a value (a chip removed) is an edit as typing is (`announceEdit`,
+  [Q-UI-2578](../spec/api-and-ui.md#q-ui-2578--a-pickers-click-is-an-edit-and-a-grant-refused-as-a-whole-leaves-on-an-edit-of-either-part)).
 - A field is as wide as its kind of input, by one of six widths, so the fields of one column line up whatever their content says
   ([Q-UI-334](../spec/api-and-ui.md#q-ui-334--a-picker-is-one-control-from-the-start-held-while-its-list-loads-and-a-field-is-as-wide-as-its-kind-of-input)).
   The tokens are in [_tokens.scss](../../web/src/styles/_tokens.scss), the classes in [_controls.scss](../../web/src/styles/_controls.scss).

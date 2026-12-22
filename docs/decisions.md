@@ -23246,10 +23246,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1239 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1240 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1239 questions</summary>
+<summary>Q-UI: 1240 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24492,6 +24492,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2575](spec/api-and-ui.md#q-ui-2575--new-user-takes-the-shared-dialogs-width) | New user takes the shared dialog's width | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) The shared width, 40 rem | — |
 | [Q-UI-2576](spec/api-and-ui.md#q-ui-2576--a-current-mark-names-its-repository) | A Current mark names its repository | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) The API names each Current version's repositories; the tip names them always, a secondary "in <repository>" beside the badge where more than one version is Current | — |
 | [Q-UI-2577](spec/api-and-ui.md#q-ui-2577--a-revision-its-upstream-no-longer-lists-carries-the-versions-mark-in-its-row) | A revision its upstream no longer lists carries the version's mark in its row | Decided by the development agent on 2026-12-22 in building package CONAN-13 | (a) The mark of Q-UI-2196 after the revision's name and **Latest**, and among a binary's marks; its title names the revision | — |
+| [Q-UI-2578](spec/api-and-ui.md#q-ui-2578--a-pickers-click-is-an-edit-and-a-grant-refused-as-a-whole-leaves-on-an-edit-of-either-part) | A picker's click is an edit, and a grant refused as a whole leaves on an edit of either part | Decided by the development agent on 2026-12-22 | (a). | — |
 
 </details>
 

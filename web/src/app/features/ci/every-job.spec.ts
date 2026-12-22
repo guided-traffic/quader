@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { CiApi } from '../../api/ci-api';
 import { FakeCiApi, sampleIssuer, sampleMapping } from '../../api/testing/fakes-ci';
 import { answerOf, buttonByText, expectAccessible, renderScreen, settle, text, type } from '../../testing/screen';
-import { everyJobInput, everyJobReads } from './every-job';
+import { ApiError } from '../../api/problem';
+import { everyJobInput, everyJobNotice, everyJobReads } from './every-job';
 import { IssuerDetail } from './issuer-detail';
 
 type Get = <A>(token: abstract new (...args: never[]) => A) => A;
@@ -81,6 +82,61 @@ describe('What every job of an issuer reads (R-CI-039, R-UI-035)', () => {
     await answerOf(fixture, () => buttonByText(ask, 'Stop').click());
     expect(api.calls).toContain('deleteEveryJob gitlab-com');
     expect(root.querySelector('[data-testid="every-job-off"]')).toBeTruthy();
+  });
+
+  it('R-UI-044 a grant refused as a whole leaves on an edit of either part, a refused policy once its chip is removed', async () => {
+    const { root, fixture } = await renderScreen(IssuerDetail, { inputs: { issuer: 'gitlab-com' } });
+    await settle(fixture);
+    buttonByText(root, 'Let every job read').click();
+    await settle(fixture);
+    const area = root.querySelector('textarea[name="every-job-repositories"]') as HTMLTextAreaElement;
+    const picker = root.querySelector('quader-ci-name-picker') as HTMLElement;
+    const pickerError = (): string | null => picker.querySelector('.field-error')?.textContent?.trim() ?? null;
+    const empty = 'The mapping grants nothing. Add a policy, a group or an inline grant.';
+    const unknown = 'A policy of the list does not exist.';
+
+    // Nothing to read: refused at /grants, said at the policies; typing a repository corrects it.
+    type(area, '');
+    await settle(fixture);
+    await answerOf(fixture, () => buttonByText(root, 'Save').click());
+    expect(pickerError()).toBe(empty);
+    // Said at the field, so no notice repeats it.
+    expect(root.querySelector('quader-ci-every-job form quader-error-notice')).toBeNull();
+    type(area, 'upstream/*');
+    await settle(fixture);
+    expect(pickerError()).toBeNull();
+
+    // Again, corrected by adding a policy in the picker: an edit of the other part.
+    type(area, '');
+    await settle(fixture);
+    await answerOf(fixture, () => buttonByText(root, 'Save').click());
+    expect(pickerError()).toBe(empty);
+    type(picker.querySelector('input') as HTMLInputElement, 'nope');
+    await settle(fixture);
+    buttonByText(picker, 'Add').click();
+    await settle(fixture);
+    expect(pickerError()).toBeNull();
+
+    // An unknown policy is refused at /grants/policies/0: removing its chip, a click that types nothing, settles it.
+    await answerOf(fixture, () => buttonByText(root, 'Save').click());
+    expect(pickerError()).toBe(unknown);
+    (picker.querySelector('.chip-remove') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(pickerError()).toBeNull();
+  });
+
+  it('R-UI-044 the form shows no notice for a refusal it says at its fields, also once corrected, and one for any other', () => {
+    const refusedAt = (...pointers: string[]): ApiError =>
+      new ApiError(422, { code: 'validation_failed', errors: pointers.map((pointer) => ({ pointer, code: 'invalid_value', reason: 'refused', problem: 'x' })) }, 'r');
+    const atFields = refusedAt('/grants', '/grants/policies/0', '/grants/inline/0/repositories/1');
+    expect(everyJobNotice(atFields)).toBeNull();
+    atFields.settle('/grants');
+    expect(everyJobNotice(atFields)).toBeNull();
+    const group = refusedAt('/grants/groups/0');
+    expect(everyJobNotice(group)).toBe(group);
+    const conflict = new ApiError(412, { code: 'precondition_failed' }, 'r');
+    expect(everyJobNotice(conflict)).toBe(conflict);
+    expect(everyJobNotice(null)).toBeNull();
   });
 
   it('R-CI-039 a public issuer says why and points to the mappings below, where one pins one group', async () => {

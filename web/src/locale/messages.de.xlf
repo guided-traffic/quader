@@ -8046,7 +8046,7 @@
     <unit id="principal-field.failed">
       <notes>
         <note category="location">src/app/features/audit/audit-search.ts:420</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:612</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:613</note>
       </notes>
       <segment>
         <source>The search failed. Change the text to try again.</source>
@@ -8056,7 +8056,7 @@
     <unit id="principal-field.searching">
       <notes>
         <note category="location">src/app/features/audit/audit-search.ts:421</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:613</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:614</note>
       </notes>
       <segment>
         <source>Searching…</source>
@@ -8066,7 +8066,7 @@
     <unit id="principal-field.one-match">
       <notes>
         <note category="location">src/app/features/audit/audit-search.ts:428</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:635</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:636</note>
       </notes>
       <segment>
         <source>1 match.</source>
@@ -8076,7 +8076,7 @@
     <unit id="principal-field.matches">
       <notes>
         <note category="location">src/app/features/audit/audit-search.ts:428</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:635</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:636</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> matches.</source>
@@ -14244,7 +14244,7 @@
     </unit>
     <unit id="ci.every-job.heading">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:117,118</note>
+        <note category="location">src/app/features/ci/every-job.ts:134,135</note>
       </notes>
       <segment>
         <source>Every job of this issuer</source>
@@ -14253,7 +14253,7 @@
     </unit>
     <unit id="ci.every-job.public">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:120,123</note>
+        <note category="location">src/app/features/ci/every-job.ts:137,140</note>
       </notes>
       <segment>
         <source> This issuer is public: here “every job” would be every job of every account at this CI service. Give the jobs of one group, organisation or workspace read access with a mapping below that pins its ID. </source>
@@ -14262,7 +14262,7 @@
     </unit>
     <unit id="ci.every-job.loading">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:126,127</note>
+        <note category="location">src/app/features/ci/every-job.ts:143,144</note>
       </notes>
       <segment>
         <source>Loading what every job reads.</source>
@@ -14271,7 +14271,7 @@
     </unit>
     <unit id="ci.every-job.editor-lead">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:129,131</note>
+        <note category="location">src/app/features/ci/every-job.ts:155,157</note>
       </notes>
       <segment>
         <source>Every valid job of this issuer receives a token that reads these repositories and what these policies grant.</source>
@@ -14280,7 +14280,7 @@
     </unit>
     <unit id="ci.every-job.repositories">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:135,137</note>
+        <note category="location">src/app/features/ci/every-job.ts:161,163</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -14289,7 +14289,7 @@
     </unit>
     <unit id="ci.every-job.repositories-hint">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:139,141</note>
+        <note category="location">src/app/features/ci/every-job.ts:165,167</note>
       </notes>
       <segment>
         <source>One repository or pattern per line, for example upstream/*.</source>
@@ -14298,7 +14298,7 @@
     </unit>
     <unit id="ci.every-job.policies">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:146,147</note>
+        <note category="location">src/app/features/ci/every-job.ts:171,172</note>
       </notes>
       <segment>
         <source>Policies</source>
@@ -14307,7 +14307,7 @@
     </unit>
     <unit id="ci.every-job.policies-add">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:148,149</note>
+        <note category="location">src/app/features/ci/every-job.ts:173,174</note>
       </notes>
       <segment>
         <source>Add a policy</source>
@@ -14316,7 +14316,7 @@
     </unit>
     <unit id="ci.every-job.read-only">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:156,157</note>
+        <note category="location">src/app/features/ci/every-job.ts:183,184</note>
       </notes>
       <segment>
         <source>Every job only reads: it is never granted to publish, overwrite or delete.</source>
@@ -14325,7 +14325,7 @@
     </unit>
     <unit id="ci.every-job.save">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:161,162</note>
+        <note category="location">src/app/features/ci/every-job.ts:188,189</note>
       </notes>
       <segment>
         <source>Save</source>
@@ -14334,7 +14334,7 @@
     </unit>
     <unit id="ci.every-job.cancel">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:162,164</note>
+        <note category="location">src/app/features/ci/every-job.ts:189,191</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -14343,7 +14343,7 @@
     </unit>
     <unit id="ci.every-job.on">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:168,169</note>
+        <note category="location">src/app/features/ci/every-job.ts:195,196</note>
       </notes>
       <segment>
         <source>Every valid job of this issuer receives a token that reads:</source>
@@ -14352,7 +14352,7 @@
     </unit>
     <unit id="ci.every-job.disabled">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:170,172</note>
+        <note category="location">src/app/features/ci/every-job.ts:197,199</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -14361,7 +14361,7 @@
     </unit>
     <unit id="ci.every-job.reads-repositories">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:175,177</note>
+        <note category="location">src/app/features/ci/every-job.ts:202,204</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -14370,7 +14370,7 @@
     </unit>
     <unit id="ci.every-job.reads-policies">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:185,187</note>
+        <note category="location">src/app/features/ci/every-job.ts:212,214</note>
       </notes>
       <segment>
         <source>Policies</source>
@@ -14379,7 +14379,7 @@
     </unit>
     <unit id="ci.every-job.reads-groups">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:195,197</note>
+        <note category="location">src/app/features/ci/every-job.ts:222,224</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -14388,7 +14388,7 @@
     </unit>
     <unit id="ci.every-job.internal">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:206,209</note>
+        <note category="location">src/app/features/ci/every-job.ts:233,236</note>
       </notes>
       <segment>
         <source> Like every token of your organization&apos;s own CI, it also reads every repository whose visibility is internal, and a job of a project created later reads the same. </source>
@@ -14397,7 +14397,7 @@
     </unit>
     <unit id="ci.every-job.edit">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:213,214</note>
+        <note category="location">src/app/features/ci/every-job.ts:240,241</note>
       </notes>
       <segment>
         <source>Edit</source>
@@ -14406,7 +14406,7 @@
     </unit>
     <unit id="ci.every-job.stop">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:214,216</note>
+        <note category="location">src/app/features/ci/every-job.ts:241,243</note>
       </notes>
       <segment>
         <source>Stop</source>
@@ -14415,7 +14415,7 @@
     </unit>
     <unit id="ci.every-job.off">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:218,219</note>
+        <note category="location">src/app/features/ci/every-job.ts:245,246</note>
       </notes>
       <segment>
         <source>Only jobs that a mapping matches receive a token.</source>
@@ -14424,7 +14424,7 @@
     </unit>
     <unit id="ci.every-job.start">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:219,220</note>
+        <note category="location">src/app/features/ci/every-job.ts:246,247</note>
       </notes>
       <segment>
         <source>Let every job read</source>
@@ -14433,7 +14433,7 @@
     </unit>
     <unit id="ci.every-job.policies-loading">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:270</note>
+        <note category="location">src/app/features/ci/every-job.ts:298</note>
       </notes>
       <segment>
         <source>Loading policies…</source>
@@ -14442,7 +14442,7 @@
     </unit>
     <unit id="ci.every-job.created">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:388</note>
+        <note category="location">src/app/features/ci/every-job.ts:416</note>
       </notes>
       <segment>
         <source>Every job of the issuer reads now.</source>
@@ -14451,7 +14451,7 @@
     </unit>
     <unit id="ci.every-job.saved">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:389</note>
+        <note category="location">src/app/features/ci/every-job.ts:417</note>
       </notes>
       <segment>
         <source>What every job reads is saved.</source>
@@ -14460,7 +14460,7 @@
     </unit>
     <unit id="ci.every-job.stop-title">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:402</note>
+        <note category="location">src/app/features/ci/every-job.ts:430</note>
       </notes>
       <segment>
         <source>Stop letting every job of <ph id="0" equiv="name" disp="name"/> read?</source>
@@ -14469,7 +14469,7 @@
     </unit>
     <unit id="ci.every-job.stop-text">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:404</note>
+        <note category="location">src/app/features/ci/every-job.ts:432</note>
       </notes>
       <segment>
         <source>The tokens already issued lose what it gave them at once. From then on only jobs that a mapping matches receive a token.</source>
@@ -14478,7 +14478,7 @@
     </unit>
     <unit id="ci.every-job.stop-confirm">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:406</note>
+        <note category="location">src/app/features/ci/every-job.ts:434</note>
       </notes>
       <segment>
         <source>Stop</source>
@@ -14487,7 +14487,7 @@
     </unit>
     <unit id="ci.every-job.stopped">
       <notes>
-        <note category="location">src/app/features/ci/every-job.ts:415</note>
+        <note category="location">src/app/features/ci/every-job.ts:443</note>
       </notes>
       <segment>
         <source>Only jobs that a mapping matches receive a token now.</source>
@@ -17745,7 +17745,7 @@
     </unit>
     <unit id="ci.picker.none">
       <notes>
-        <note category="location">src/app/features/ci/name-picker.ts:34,36</note>
+        <note category="location">src/app/features/ci/name-picker.ts:38,40</note>
       </notes>
       <segment>
         <source>None.</source>
@@ -17754,7 +17754,7 @@
     </unit>
     <unit id="ci.picker.add">
       <notes>
-        <note category="location">src/app/features/ci/name-picker.ts:64,66</note>
+        <note category="location">src/app/features/ci/name-picker.ts:68,70</note>
       </notes>
       <segment>
         <source>Add</source>
@@ -17763,7 +17763,7 @@
     </unit>
     <unit id="ci.picker.remove">
       <notes>
-        <note category="location">src/app/features/ci/name-picker.ts:169</note>
+        <note category="location">src/app/features/ci/name-picker.ts:182</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="name" disp="name"/></source>
@@ -105141,7 +105141,7 @@
     </unit>
     <unit id="principal-field.none-member">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:619</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:620</note>
       </notes>
       <segment>
         <source>No member of the project matches “<ph id="0" equiv="text" disp="text"/>”.</source>
@@ -105150,7 +105150,7 @@
     </unit>
     <unit id="principal-field.none-user">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:621</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:622</note>
       </notes>
       <segment>
         <source>Nobody matches “<ph id="0" equiv="text" disp="text"/>”. A person can be found after their first sign-in.</source>
@@ -105159,7 +105159,7 @@
     </unit>
     <unit id="principal-field.none">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:622</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:623</note>
       </notes>
       <segment>
         <source>Nothing matches “<ph id="0" equiv="text" disp="text"/>”.</source>
@@ -105168,7 +105168,7 @@
     </unit>
     <unit id="principal-field.more">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:626</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:627</note>
       </notes>
       <segment>
         <source>More match. Type more of the name.</source>
@@ -105177,7 +105177,7 @@
     </unit>
     <unit id="principal-field.list">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:688</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:689</note>
       </notes>
       <segment>
         <source>Matches for <ph id="0" equiv="field" disp="this.label()"/></source>
@@ -105186,7 +105186,7 @@
     </unit>
     <unit id="principal-field.chosen">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:692</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:693</note>
       </notes>
       <segment>
         <source>Chosen for <ph id="0" equiv="field" disp="this.label()"/></source>
@@ -105195,7 +105195,7 @@
     </unit>
     <unit id="principal-field.remove">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:696</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:697</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="name" disp="this.primaryOf(c)"/></source>

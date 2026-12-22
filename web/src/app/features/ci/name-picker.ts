@@ -1,4 +1,7 @@
-import { Component, computed, input, model, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, input, model, signal } from '@angular/core';
+import { ApiError } from '../../api/problem';
+import { announceEdit } from '../../shared/field-edit';
+import { ProblemWords, standingFieldError } from '../../shared/field-errors';
 import { Spinner } from '../../shared/ui/spinner';
 
 let nextPickerId = 1;
@@ -9,7 +12,8 @@ let nextPickerId = 1;
  * the `options` as the user types (a combobox through the platform's `datalist`, so a long list stays usable) and **Add**.
  * While the options load, the field is held and says so; a name picked from the suggestions is added at once. A name that is
  * not among the options can still be typed, because the server is the one that knows whether it exists (`unknown_policy`);
- * where the options could not be read (`options` null) that is the only way.
+ * where the options could not be read (`options` null) that is the only way. An add or a remove is an edit of the field: the picker
+ * announces it (`announceEdit`), so the refusal at its `pointer` leaves, and with it a summary's line (Q-UI-2578).
  */
 @Component({
   selector: 'quader-ci-name-picker',
@@ -64,7 +68,7 @@ let nextPickerId = 1;
           <button class="btn btn-default" type="button" [attr.aria-describedby]="id + '-label'" [disabled]="loading() !== null || typed().trim() === ''" (click)="add(field)" i18n="@@ci.picker.add">Add</button>
         </div>
       }
-      @if (error(); as text) {
+      @if (standing(); as text) {
         <p class="field-error">{{ text }}</p>
       }
     </div>
@@ -159,7 +163,16 @@ export class NamePicker {
   readonly loading = input<string | null>(null);
   readonly value = model<readonly string[]>([]);
   readonly readonly = input(false);
+  /** The screen's own check of the names, shown as it stands; a refusal of the answer is `refusal` with its `pointer` (Q-UI-2564). */
   readonly error = input<string | null>(null);
+  /** The refused answer whose problem at `pointer` the picker shows until its names change (Q-UI-2562); null while there is none. */
+  readonly refusal = input<ApiError | null | undefined>(null);
+  /** The member of the request the names are, such as `/grants/policies`; a problem at it or below it (`/grants/policies/0`) is the picker's. */
+  readonly pointer = input<string | null>(null);
+  /** The form's own sentence of the answer's problem at `pointer`, as a text field's (Q-UI-2563). */
+  readonly words = input<ProblemWords | null>(null);
+  protected readonly standing = standingFieldError(this.error, this.refusal, this.pointer, this.words);
+  private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
 
   protected readonly id = `quader-ci-picker-${nextPickerId++}`;
   protected readonly typed = signal('');
@@ -171,6 +184,7 @@ export class NamePicker {
 
   protected remove(name: string): void {
     this.value.set(this.value().filter((v) => v !== name));
+    announceEdit(this.host);
   }
 
   /** A name taken from the suggestions is added at once; a typed one waits for **Add** or Enter. */
@@ -181,7 +195,10 @@ export class NamePicker {
   /** Adds the field's name and empties the field. */
   protected add(field: HTMLInputElement): void {
     const name = field.value.trim();
-    if (name && !this.value().includes(name)) this.value.set([...this.value(), name]);
+    if (name && !this.value().includes(name)) {
+      this.value.set([...this.value(), name]);
+      announceEdit(this.host);
+    }
     field.value = '';
     this.typed.set('');
   }

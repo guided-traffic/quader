@@ -26,6 +26,8 @@ import { PRINCIPAL_DEBOUNCE_MS, PrincipalChoice, PrincipalField, PrincipalKind, 
         [help]="help()"
         [(value)]="value"
         (picked)="picked.set($event)"
+        [refusal]="refusal()"
+        pointer="/groups"
       />
     </form>
   `,
@@ -40,6 +42,7 @@ class Host {
   readonly exclude = signal<readonly string[]>([]);
   readonly value = signal<readonly string[]>([]);
   readonly picked = signal<PrincipalChoice | null>(null);
+  readonly refusal = signal<ApiError | null>(null);
 }
 
 async function render(setup: (h: Host) => void = () => undefined) {
@@ -152,6 +155,31 @@ describe('The principal field (R-UI-150)', () => {
     await settle(fixture);
     await key('Backspace');
     expect(host.value()).toEqual(['group:web-leads']);
+  });
+
+  it('R-UI-044 a chip removed by a click or by Backspace settles the refusal at the field, as a typed edit does', async () => {
+    const { fixture, root, host, key } = await render((h) => {
+      h.multiple.set(true);
+      h.value.set(['group:web-leads', 'group:ops']);
+    });
+    const error = (): string | null => root.querySelector('.field-error')?.textContent?.trim() ?? null;
+    const refuse = async (): Promise<ApiError> => {
+      const e = new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/groups/1', code: 'invalid_value', reason: 'refused', problem: 'unknown_group' }] }, 'r');
+      host.refusal.set(e);
+      await settle(fixture);
+      return e;
+    };
+    const first = await refuse();
+    expect(error()).not.toBeNull();
+    (root.querySelectorAll<HTMLButtonElement>('.chip-remove')[1]!).click();
+    await settle(fixture);
+    expect(first.settled('/groups')).toBe(true);
+    expect(error()).toBeNull();
+    const second = await refuse();
+    expect(error()).not.toBeNull();
+    await key('Backspace');
+    expect(second.settled('/groups')).toBe(true);
+    expect(error()).toBeNull();
   });
 
   it('R-UI-150 says when nothing matches, and that a person is found after the first sign-in', async () => {

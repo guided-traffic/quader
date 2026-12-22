@@ -95,6 +95,23 @@ export function everyJobReads(g: CiGrants): EveryJobReads {
 }
 
 /** The lines of a textarea: one repository or pattern per line, blank lines dropped. */
+/**
+ * Whether the form says the refused member at one of its fields (R-UI-044, Q-UI-2564): the repositories, the policies, and the grant
+ * refused as a whole, `/grants` itself, at the policies. A member it does not edit, such as a group the API set, is not.
+ */
+export function everyJobSaysAtField(pointer: string): boolean {
+  return pointer === '/grants' || ['/grants/inline', '/grants/policies'].some((f) => pointer === f || pointer.startsWith(`${f}/`));
+}
+
+/**
+ * The failure the form shows as a notice: none where the answer refused members it says at its fields, also once corrected
+ * (`refusedFields`, as `noticeBeside`); else the failure.
+ */
+export function everyJobNotice(error: ApiError | null): ApiError | null {
+  const refused = error ? [...error.refusedFields.keys()] : [];
+  return refused.length > 0 && refused.every(everyJobSaysAtField) ? null : error;
+}
+
 function lines(text: string): string[] {
   return text
     .split('\n')
@@ -125,7 +142,16 @@ function lines(text: string): string[] {
       } @else if (!loaded()) {
         <quader-loading i18n="@@ci.every-job.loading">Loading what every job reads.</quader-loading>
       } @else if (editing()) {
-        <form data-agent-form="putCiEveryJob" class="editor" (submit)="$event.preventDefault(); save()" novalidate [quaderSettles]="saveError()">
+        <!-- A grant refused as a whole (/grants, empty_grant) leaves on an edit of either part: the form's pointer is the nearest of every
+             control in it, and each field settles its own member besides (Q-UI-2578). -->
+        <form
+          data-agent-form="putCiEveryJob"
+          class="editor"
+          (submit)="$event.preventDefault(); save()"
+          novalidate
+          [quaderSettles]="saveError()"
+          data-pointer="/grants"
+        >
           <p class="muted" i18n="@@ci.every-job.editor-lead">Every valid job of this issuer receives a token that reads these repositories and what these policies grant.</p>
           <quader-text-field
             width="full"
@@ -141,7 +167,6 @@ function lines(text: string): string[] {
             pointer="/grants/inline"
           />
           <quader-ci-name-picker
-            data-pointer="/grants/policies"
             i18n-label="@@ci.every-job.policies"
             label="Policies"
             i18n-addLabel="@@ci.every-job.policies-add"
@@ -150,11 +175,13 @@ function lines(text: string): string[] {
             [loading]="policiesLoading() ? loadingPolicies : null"
             [value]="policies()"
             (valueChange)="policies.set($event)"
-            [error]="fieldError('/grants/policies') ?? fieldError('/grants')"
+            [refusal]="saveError()"
+            pointer="/grants/policies"
+            [error]="fieldError('/grants')"
           />
           <quader-agent-mark [on]="marks.has('grants')" />
           <p class="muted" i18n="@@ci.every-job.read-only">Every job only reads: it is never granted to publish, overwrite or delete.</p>
-          @if (saveError(); as e) {
+          @if (notice(); as e) {
             <quader-error-notice [error]="e" />
           }
           <div class="row-actions">
@@ -260,6 +287,7 @@ export class EveryJob {
   protected readonly loaded = signal(false);
   protected readonly loadError = signal<ApiError | null>(null);
   protected readonly saveError = signal<ApiError | null>(null);
+  protected readonly notice = computed(() => everyJobNotice(this.saveError()));
   protected readonly actionError = signal<ApiError | null>(null);
   protected readonly busy = signal(false);
   protected readonly editing = signal(false);

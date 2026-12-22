@@ -30,6 +30,15 @@ export function onSubmitAttempt(host: HTMLElement, attempt: () => void, outside:
 }
 
 /**
+ * A field whose value a click changes rather than typing (a chip removed, a suggestion added) says so to its page: a bubbling `change`
+ * from its host (R-UI-044, Q-UI-2578). The field's own refusal (`standingFieldError`), `[quaderSettles]` and the error summary settle on
+ * it as on a typed edit; without it a refusal stood at the field until the next save.
+ */
+export function announceEdit(host: HTMLElement): void {
+  host.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+/**
  * The person changed the value at `pointer`, in the control `target`: the refusal there leaves (R-UI-044, Q-UI-2558). A refused member of
  * a list the textarea `target` holds one per line (`/includePatterns/3`) leaves only when its line differs from the one the refused
  * request sent; the other members' stand.

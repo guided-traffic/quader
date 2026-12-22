@@ -14,6 +14,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { announceEdit } from '../field-edit';
 import { ProblemWords, standingFieldError } from '../field-errors';
 import type { ApiError } from '../../api/problem';
 import { CiApi } from '../../api/ci-api';
@@ -768,6 +769,7 @@ export class PrincipalField {
       case 'Backspace':
         if (this.text() === '' && this.multiple() && this.value().length > 0) {
           this.value.set(this.value().slice(0, -1));
+          announceEdit(this.host.nativeElement);
         }
         return;
       case 'Tab':
@@ -781,6 +783,7 @@ export class PrincipalField {
     this.known.update((m) => new Map(m).set(match.ref, match));
     this.value.set(this.multiple() ? [...this.value().filter((r) => r !== match.ref), match.ref] : [match.ref]);
     this.picked.emit(match);
+    announceEdit(this.host.nativeElement);
     this.text.set('');
     this.open.set(false);
     this.active.clear();
@@ -794,6 +797,8 @@ export class PrincipalField {
   protected remove(c: PrincipalChoice, event: Event): void {
     event.stopPropagation();
     this.value.set(this.value().filter((r) => r !== c.ref));
+    // A chip removed by a click is an edit as a typed one is: the refusal at the field's pointer leaves (Q-UI-2578).
+    announceEdit(this.host.nativeElement);
     queueMicrotask(() => this.focusInput());
   }
 

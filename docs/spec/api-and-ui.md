@@ -46927,3 +46927,27 @@ nowhere (R-UI-300). **Key created** is the card's name, which carries no label t
 
 **Choice:** (a). A header whose label is for assistive technology only shows no sign. **Applied in the spec:** R-UI-300, the stacked
 list's head in R-UI-002.
+
+### Q-UI-2578 · A picker's click is an edit, and a grant refused as a whole leaves on an edit of either part
+
+Status: **Decided by the development agent on 2026-12-22** (package WORDS-4) — selected from the options below; it stands until the
+owner objects. Built: `announceEdit` of [field-edit.ts](../../web/src/app/shared/field-edit.ts), called by the CI name picker
+([name-picker.ts](../../web/src/app/features/ci/name-picker.ts), which takes `refusal`, `pointer` and `words` as the other shared fields)
+and the principal field on an add, a removed chip and Backspace; the form of **Every job of this issuer**
+([every-job.ts](../../web/src/app/features/ci/every-job.ts)) with `data-pointer="/grants"` on the form and `everyJobNotice`. Tests: `every-job.spec.ts`,
+`principal-field.spec.ts` (web unit); rendered: `admin-ci-issuer-every-job` (`refused`, `refused-corrected`).
+
+Context: on **Every job of this issuer**, a save with no repository and no policy is refused at `/grants` (`empty_grant`) and said at the
+policies. A settle is hierarchical: settling `/grants/policies` or `/grants/inline` leaves `/grants` standing, so the sentence stayed until
+the next save. And a chip removed by a click fires no `input` or `change`, so no listener saw that edit: a refused policy stayed at the
+picker after its chip was gone, in the mapping editor too.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A picker announces a change it makes by a click (a bubbling `change` from its host); the form's own pointer `/grants` is the nearest of every control in it, so an edit of either part settles the whole grant, and each field settles its own member besides (chosen)** | Every listener (the field, `[quaderSettles]`, the summary) sees the edit as a typed one; nothing new in the settling | The form names a pointer on itself |
+| (b) A settle of a member also settles every pointer above it | No form names anything | A refusal of a section (`/match`, `/scope`) would leave on an edit of any one member that cannot correct it |
+| (c) The form settles `/grants` in its value handlers | Local | Each handler remembers it; a click of the picker still fires nothing |
+
+**Choice:** (a). The principal field had the same gap (a removed chip, Backspace on an empty text) and announces too. The form's notice
+repeated the sentence, also once corrected: it follows Q-UI-2564's rule by `everyJobNotice`, which counts `/grants` itself as said at the
+policies, but no member below `/grants` the form does not edit (a group the API set). **Applied in the spec:** R-UI-044.
