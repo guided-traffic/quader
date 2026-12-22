@@ -1230,7 +1230,7 @@ and writes its row there.
    step 5 (`FormatName`, or `RemoteFormatName` for an upstream's words) through [per-format.ts](../../web/src/app/shared/per-format.ts),
    so the web's build fails until each names the format: `FORMAT_CLIENTS` of `features/setup/clients.ts`, `shared/format-icon.ts`,
    `formatAccent` of `shared/format-accent.ts`, `EXAMPLES` of `features/repositories/repository-names.ts`, `capsOf` of
-   `features/cleanup/cleanup-model.ts`, `notCoveredText` and `sectionExample` of `features/repositories/upstream/upstream-words.ts`, the
+   `features/cleanup/cleanup-model.ts`, `notCoveredText`, `sectionExample` and `mirrorExample` of `features/repositories/upstream/upstream-words.ts`, the
    README table and the dependencies' headings of `features/repositories/upstream/upstream-docs.ts`, `notScannedText` of
    `views/repositories/content-shape.ts`, `CLIENTS` of `views/packages/used-by.ts`, the linked dependencies, the dependencies and the
    facts of `views/packages/package-version-view.ts`, `views/repositories/leads-with-documentation.ts`, `CASE_FOLDED` of

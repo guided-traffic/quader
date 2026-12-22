@@ -31,6 +31,7 @@ import {
   receiptIntegrityWords,
   receiptMalwareWords,
   receiptVulnerabilityWords,
+  registryEntryMark,
   servedReasonWords,
   servedWords,
   signatureStateSentence,
@@ -182,6 +183,7 @@ export class SignatureReport {
   protected readonly externalRel = EXTERNAL_REL;
   protected readonly entrySentence = entrySentence;
   protected readonly badgeOf = entryBadgeState;
+  protected readonly registryMark = registryEntryMark;
   protected readonly time = signatureTime;
   protected readonly proof = timeProofWords;
   protected readonly scopeWords = anchorScopeWords;

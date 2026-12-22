@@ -388,8 +388,9 @@ address shared with other clients, and a mirror of many tags of Docker Hub.
 ### H-1174 · "Signed · signer not trusted" can stand for a signature whose match was not checked
 
 Component: the state `no_key` ([Q-SIG-24](../spec/signatures.md#q-sig-24--a-signature-without-a-key-or-with-a-blocked-signer-reads-signed--signer-not-trusted)).
-Subject: readers of OpenPGP, npm-registry and raw-key signatures, and of Sigstore bundles and older cosign signatures made with a key and no
-certificate, whose key neither an anchor nor the upstream announces. Live from stage 1. The
+Subject: readers of publishers' OpenPGP and raw-key signatures, and of Sigstore bundles and older cosign signatures made with a key and no
+certificate, whose key neither an anchor nor the upstream announces; a registry's signature says **Registry signature, key unavailable**
+([Q-UI-2590](../spec/api-and-ui.md#q-ui-2590--a-registrys-signature-says-at-its-own-entry-what-its-check-found)). Live from stage 1. The
 badge reads like that of a matching signature by an unknown signer, although the bytes were not matched; anyone can write a well-formed
 OpenPGP packet. The details say "could not be matched with the content: no key of this signer is known". What makes it real: a reader who
 takes "Signed" for "signed by someone, unchanged since".

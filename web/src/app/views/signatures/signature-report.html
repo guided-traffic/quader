@@ -100,7 +100,10 @@
     <article class="sig-entry" [attr.aria-labelledby]="entryId(e, i)" data-testid="signature-entry">
       <p class="sig-kind" role="heading" [attr.aria-level]="entryLevel()" [id]="entryId(e, i)">
         <span class="sig-kind-name">{{ kind(e) }}</span>
-        @if (badgeOf(e); as b) {
+        @if (registryMark(e); as m) {
+          <!-- A registry's signature: what its check found, in the words of the file's fact (Q-UI-2590). -->
+          &ngsp;<span [class]="m.tone" data-testid="signature-registry-entry"><span class="material-icons" aria-hidden="true">{{ m.icon }}</span>{{ m.word }}</span>
+        } @else if (badgeOf(e); as b) {
           &ngsp;<quader-signature-badge [state]="b" [stale]="e.trust?.stale ?? false" />
         }
       </p>

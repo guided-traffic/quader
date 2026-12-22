@@ -604,10 +604,10 @@ integration `signatures` and `vsxremote` (`remote_test.go`)).
   [V-live]; the key comes from the same upstream, so it proves nothing against that upstream itself (H-4511).
 - **The store**: a signature object of the scheme `openvsx-ed25519`, role `registry`, subject the `.vsix` by its SHA-256 (R-SIG-003). The
   store's check reads it with the key the remote stored for the version, an upstream's key: **Valid**, no trust anchor knowing it
-  (Q-VSX-66). The section **Signatures** of the stored `.vsix`'s page shows it as **Origin confirmed by registry**, **Signed**, "signer
-  not trusted", with the sentence of its verdict, and the key's ID and fingerprint in the technical details (R-UI-283); a version whose
-  key the remote has not stored says that no key of the signer is known, until the remote stores the key, which has the signature checked
-again (Q-VSX-70). The version page's tab **Signatures** shows the same
+  (Q-VSX-66). The section **Signatures** of the stored `.vsix`'s page shows it as **Origin confirmed by registry**, **Registry
+  signature verified** (Q-UI-2590), with the sentence of its verdict, and the key's ID and fingerprint in the technical details
+  (R-UI-283); a version whose key the remote has not stored reads **Registry signature, key unavailable**, until the remote stores the key,
+  which has the signature checked again (Q-VSX-70). The version page's tab **Signatures** shows the same
   report, and its table **Platforms** names each platform's file **Registry signature verified**, **Registry signature, key
   unavailable**, **No signature** or **Not stored yet** (Q-VSX-78, Q-VSX-102). R-SIG-002's row.
 - **What the editors get**: the REST answers carry `signature` and `publicKey` as stored; the gallery's answers list neither (Q-VSX-13),

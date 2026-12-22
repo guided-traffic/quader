@@ -60,14 +60,14 @@ export function formatDisplayName(name: string, served: string | null | undefine
  * A format's name where it stands before a noun in a title or a sentence ("New npm repository", "npm settings", "The npm packages of
  * the name"): the name itself, but for the formats whose name is a plural, which name the thing in the singular there (formats/vsx.md
  * R-VSX-025, Q-UI-2513): "New VS Code extension repository", "Neues VS Code-Erweiterungs-Repository", and never "VS Code
- * extensions-Einstellungen". `label` is the name a screen already shows (`formatDisplayName`), kept for every other format. Generic's
- * name is an adjective, which no title puts before a noun this way: its titles are units of their own (`newRepositoryHeading` and the
- * others below, Q-UI-2573).
+ * extensions-Einstellungen". A no-break space holds "VS Code" together, so no title breaks inside it. `label` is the name a screen
+ * already shows (`formatDisplayName`), kept for every other format. Generic's name is an adjective, which no title puts before a noun
+ * this way: its titles are units of their own (`newRepositoryHeading` and the others below, Q-UI-2573).
  */
 export function formatModifier(name: string, label: string): string {
   switch (name) {
     case 'vsx':
-      return $localize`:@@format.modifier.vsx:VS Code extension`;
+      return $localize`:@@format.modifier.vsx:VS\u00a0Code extension`;
     case 'clamav':
       return $localize`:@@format.modifier.clamav:ClamAV definition`;
     default:

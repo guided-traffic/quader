@@ -28,3 +28,25 @@ export const SERVED_FORMAT_NAMES: Readonly<Record<string, string>> = {
   terraform: 'Terraform',
   vsx: 'VS Code extensions',
 };
+
+// The formats whose remote repositories can mirror their upstream (`mirror: true` of GET /api/v1/formats).
+export const MIRRORED_FORMATS: readonly string[] = [
+  'ansible',
+  'apk',
+  'cargo',
+  'composer',
+  'conan',
+  'cran',
+  'deb',
+  'go',
+  'helm',
+  'hex',
+  'maven',
+  'npm',
+  'nuget',
+  'oci',
+  'pub',
+  'pypi',
+  'rubygems',
+  'vsx',
+];

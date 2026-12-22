@@ -447,6 +447,43 @@ export function sectionExample(format: string): string {
 }
 
 /**
+ * An example of a line of **Mirror only these packages** in the format's names (R-UI-021, Q-UI-2589); null for a format that cannot
+ * mirror. Where the mirror reads the registry's list or its changes the example is the start of names, as in the rule list; where it only
+ * takes the names the lines spell out (`discover.MethodNames`: no list to match a `*` against), it is a whole name. Each bounds a mirror
+ * (R-REPO-052).
+ */
+const MIRROR_EXAMPLES: Readonly<Record<RemoteFormatName, string | null>> = {
+  npm: '@acme/*',
+  nuget: 'Contoso.*',
+  oci: 'library/nginx',
+  ansible: 'community.*',
+  deb: 'nginx',
+  apk: 'nginx',
+  generic: null,
+  terraform: null,
+  huggingface: null,
+  ollama: null,
+  pypi: 'django-*',
+  helm: 'kube-*',
+  go: 'golang.org/x/sync',
+  maven: 'org.apache.commons:commons-lang3',
+  conda: null,
+  cargo: 'serde',
+  composer: 'symfony/console',
+  rpm: null,
+  rubygems: 'rails',
+  pub: 'http',
+  conan: 'zlib',
+  vsx: 'redhat.vscode-yaml',
+  cran: 'ggplot2',
+  hex: 'phoenix_*',
+};
+
+export function mirrorExample(format: string): string | null {
+  return perFormat(MIRROR_EXAMPLES, format, null);
+}
+
+/**
  * The upstream credential of a format whose upstream takes one token and nothing else (formats/huggingface.md R-HF-014): the form offers
  * that token as one optional field in place of **Authentication**, under the upstream's own name for it, with the sentence of what it
  * gives every reader (Q-HF-15).

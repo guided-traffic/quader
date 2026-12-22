@@ -156,6 +156,17 @@ export function registrySignatureMark(state: SignatureEntry['state']): RegistryS
 }
 
 /**
+ * The mark of a registry's signature at its own entry of the details (Q-UI-2590), or null where its verdict is the badge's: this
+ * installation's own signature, one whose signer an anchor knows or an administrator blocked, and one the check gave no verdict of, which
+ * its sentence says. The trust in a signer is the publisher's question (Q-SIG-1): "signer not trusted" beside a registry's signature that
+ * matches read as a failed check.
+ */
+export function registryEntryMark(e: Pick<SignatureEntry, 'state' | 'trust' | 'issuedBy' | 'role'>): RegistrySignatureMark | null {
+  if (e.role !== 'registry' || e.issuedBy || (e.trust && e.trust.state !== 'untrusted')) return null;
+  return e.state === 'valid' || e.state === 'no_key' || e.state === 'invalid' ? registrySignatureMark(e.state) : null;
+}
+
+/**
  * Whose a registry's signature is, after its mark (Q-UI-2582): the registry by name where the scheme is one registry's own (Open VSX,
  * npm), and always that it is not the publisher's, which the badge of a file stands for (Q-SIG-1).
  */
@@ -446,6 +457,8 @@ export function entrySentence(e: SignatureEntry): string {
       if (e.trust?.state === 'public' || e.trust?.state === 'internal') {
         return $localize`:@@sig.entry.trusted:The signature matches the content. A trust anchor knows the signer.`;
       }
+      // The match is what the check of a registry signature found; that no anchor knows the key is the fact Trust anchor below it.
+      if (e.role === 'registry') return $localize`:@@sig.entry.registry:The signature matches the content.`;
       return $localize`:@@sig.entry.untrusted:The signature matches the content. No trust anchor knows this signer.`;
     case 'no_key':
       return $localize`:@@sig.entry.no-key:No key of this signer is known, so the signature cannot be matched with the content yet.`;

@@ -8,6 +8,7 @@ import { JsonObject } from '../../shared/merge-patch';
 import { GrowArea } from '../../shared/ui/grow-area';
 import { MirrorDefaults, RemoteMode, RepositoryForm, lines } from './repository-model';
 import { defaultPreset, normalizedUrl } from './upstream-model';
+import { mirrorExample, sectionExample } from './upstream/upstream-words';
 import { controlIdOf, numberOrText } from './settings-schema';
 
 /** The id of the section; a server error at a pointer the section does not render lands here. */
@@ -220,7 +221,7 @@ interface NumberMember {
             <span class="material-icons inline warn" aria-hidden="true">warning</span>
             <span i18n="@@mirror.unbounded.refused"
               >A mirror of a well-known public registry needs a bound: packages to mirror whose
-              patterns each start with a literal part (such as <span class="with-stop"><code translate="no">&#64;types/*</code>)</span>,
+              patterns each start with a literal part (such as <span class="with-stop"><code translate="no">{{ example() }}</code>)</span>,
               or a storage limit. Without either the server refuses to save it, and a mirror stored
               without either does not run.</span
             >
@@ -251,9 +252,8 @@ interface NumberMember {
             (input)="setScope($any($event.target).value)"
           ></textarea>
           <p id="d-mirror-include" class="hint" i18n="@@mirror.include.hint">
-            One name pattern per line, such as <span class="with-stop"><code translate="no">&#64;types/*</code>;</span>
-            <code translate="no">*</code> matches any characters. Empty mirrors every package the
-            repository delivers.
+            One name pattern per line, such as <span class="with-stop"><code translate="no">{{ example() }}</code>;</span>
+            a <code translate="no">*</code> matches any characters. Empty mirrors every package the repository delivers.
           </p>
           @for (e of problems('/remote/mirror/include'); track $index) {
             <p class="field-error">{{ message(e) }}</p>
@@ -455,6 +455,9 @@ export class MirrorSettings {
     const v = this.valueOf('discovery');
     return typeof v === 'string' ? v : 'auto';
   });
+
+  /** A line of the scope in the format's own names (Q-UI-2589). */
+  protected readonly example = computed(() => mirrorExample(this.format().name) ?? sectionExample(this.format().name));
 
   /** The scope, `remote.mirror.include` (R-CUR-017), one pattern per line. */
   protected readonly scope = computed(() => {

@@ -6297,7 +6297,8 @@ Priority: **MVP** · Covers: UI-031
   `GET /api/v1/formats`, from the format's registration; the UI holds no list of such formats): a **Mirror**
   section with the mode (`pullThrough` or `mirror`) and the members of `remote.mirror`
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-050), first among them **Mirror only these packages** (`remote.mirror.include`, R-CUR-018, one name
-  pattern per line; empty means every package the repository delivers, [remote-curation.md](remote-curation.md) R-CUR-017), the warning or refusal `mirror_unbounded` at the
+  pattern per line, its hint with an example in the format's names that its mirror can use
+  ([Q-UI-2589](#q-ui-2589--a-mirrors-scope-shows-an-example-the-formats-mirror-can-use)); empty means every package the repository delivers, [remote-curation.md](remote-curation.md) R-CUR-017), the warning or refusal `mirror_unbounded` at the
   mode with the sentence of R-REPO-052, and for an Owner without `repositories:write-config` the section read-only except
   **Pause** and **Turn off** (Q-REPO-142). The section is the group **Mirror** in **Advanced settings** of the creation form
   (R-UI-083) and the closed section **Mirror** of the settings page (R-UI-087, Q-UI-117); the members show in mode `mirror` and are written only where they differ from their defaults, and a create in
@@ -46335,7 +46336,8 @@ plurals, "VS Code extensions" and "ClamAV definitions": the title read "New VS C
 | (c) A title of its own for these formats ("New repository for VS Code extensions") | Reads well | Titles of one screen built two ways |
 
 **Choice:** (a). The class's refusal names the format as "The format … does not implement the class …", a name that is no modifier.
-**Applied in the spec:** R-VSX-025 ([vsx.md](formats/vsx.md)).
+**Applied in the spec:** R-VSX-025 ([vsx.md](formats/vsx.md)). Since package POLISH-4 the space inside "VS Code" is a no-break space in both
+languages: a title could break between "VS" and "Code".
 
 ### Q-UI-2519 · A walk acts on what stands still
 
@@ -47292,3 +47294,48 @@ condition after a condition was added or removed. The buttons fire no event, and
 
 **Choice:** (a). An edit inside a condition settles that condition alone: a condition refused as a whole is corrected by another condition,
 not by another value. **Applied in the spec:** R-UI-044.
+
+### Q-UI-2589 · A mirror's scope shows an example the format's mirror can use
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-4) — selected from the options below; it stands until the
+owner objects. Built: `mirrorExample` of [upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts), shown by the
+hint of **Mirror only these packages** and the notice of an unbounded mirror
+([mirror-settings.ts](../../web/src/app/features/repositories/mirror-settings.ts)); `MIRRORED_FORMATS` of `format-names.fixture.ts`, which
+`TestR_UI_272_EveryFormatOfTheServerIsInTheUIFixture` writes from the server's formats. Tests: `mirror-settings.spec.ts` (web unit);
+rendered: `repository-settings-vsx-mirror`, `repository-settings-deb-mirror`, `repository-settings-oci-mirror`.
+
+Context: both texts showed `@types/*` for every format. The delivery rules have an example per format (`sectionExample`), always the start
+of names. Ten of the eighteen formats that mirror (Alpine without `apk.mirror.directories`, Cargo, Composer, Conan, CRAN, Go, Maven, pub,
+RubyGems, VS Code extensions) and an image registry without a catalog take only the names the lines spell out (the method `names`,
+R-REPO-051) and pass over a line with `*`: `serde*` mirrors nothing.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A table of its own: the start of names where the mirror reads a list or a change feed, a whole name where it only takes names; a format that cannot mirror has none (chosen)** | Every example works as it stands | A second table beside the delivery rules' |
+| (b) The delivery rules' examples | One table | In ten formats the example mirrors nothing |
+| (c) An example in each format's descriptor | The server's own | An API field for one hint |
+
+**Choice:** (a). The hint's two values ran together in English ("`@types/*`;`*` matches"); a word stands between them now. The table is typed by
+the API's enum of remote formats, so a new format fails the build until it says its value, and the test
+fails for a format that mirrors and has none, or whose example bounds no mirror (R-REPO-052). **Applied in the spec:** R-UI-021.
+
+### Q-UI-2590 · A registry's signature says at its own entry what its check found
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-4) — selected from the options below; it stands until the
+owner objects. Built: `registryEntryMark` and `entrySentence` of
+[signature-words.ts](../../web/src/app/views/signatures/signature-words.ts), shown by
+[signature-report.html](../../web/src/app/views/signatures/signature-report.html). Test: `signatures.spec.ts` (web unit); rendered:
+`files-vsx-signatures`.
+
+Context: the page of a `.vsix` said **Registry signature verified** in its fact (Q-UI-2582) and, at the same signature's entry below,
+**Signed** "signer not trusted" with "No trust anchor knows this signer.". Both were true of different questions: the fact says what the
+check found, the entry whether an anchor knows the signer. Read together they contradict each other.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The entry of a registry's signature carries the fact's mark: verified, key unavailable or does not match; the sentence says the match alone, and the fact "Trust anchor" below it stays (chosen)** | One verdict in one set of words; the trust stays readable as the fact it is | A registry's entry has other words than a publisher's |
+| (b) The fact also says "signer not trusted" | One word more | A matching signature reads as a warning; the registry's key is no publisher's to trust (Q-SIG-1) |
+| (c) An anchor for Open VSX's key | **Verified · public** | The key comes from the same upstream and is replaced there; an anchor would claim more than was checked |
+
+**Choice:** (a). An entry keeps the trust's badge where an anchor knows the signer or an administrator blocked it, and this installation's own
+signature keeps its words. **Applied in the spec:** R-SIG-009, R-SIG-035, [formats/vsx.md](formats/vsx.md).

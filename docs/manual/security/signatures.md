@@ -19,8 +19,8 @@ A signed version carries a badge beside its number and in its page's head; a sig
 | **Invalid signature** | The only signatures do not match the content or the named publisher |
 
 Without a badge the details say **Not checked yet**, **Scheme not supported**, **No signature** or, beside a registry's signature
-or a receipt, **No signature of the publisher**. A registry's signature is no badge; a file's **Signature** names it:
-**Registry signature verified** from Open VSX.
+or a receipt, **No signature of the publisher**. A registry's signature is no badge; a file's **Signature** and
+the signature's entry name it: **Registry signature verified**.
 
 The tab **Signatures** names the origin, then each signature with signer, time, certificate, anchor and CI job
 (**Published from**). A virtual repository lists each readable member.

@@ -24551,6 +24551,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2584](spec/api-and-ui.md#q-ui-2584--a-walks-click-whose-target-moves-between-its-press-and-its-release-fails-its-screen) | A walk's click whose target moves between its press and its release fails its screen | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2587](spec/api-and-ui.md#q-ui-2587--a-rows-name-and-its-marks-share-one-line-with-one-gap-held-by-the-lint) | A row's name and its marks share one line with one gap, held by the lint | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2588](spec/api-and-ui.md#q-ui-2588--a-click-that-changes-a-mappings-grants-or-condition-settles-what-the-server-refused-of-them) | A click that changes a mapping's grants or condition settles what the server refused of them | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2589](spec/api-and-ui.md#q-ui-2589--a-mirrors-scope-shows-an-example-the-formats-mirror-can-use) | A mirror's scope shows an example the format's mirror can use | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2590](spec/api-and-ui.md#q-ui-2590--a-registrys-signature-says-at-its-own-entry-what-its-check-found) | A registry's signature says at its own entry what its check found | Decided by the development agent on 2026-12-22 | (a). | — |
 
 </details>
 

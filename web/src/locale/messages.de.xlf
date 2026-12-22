@@ -691,8 +691,8 @@
         <note category="location">src/app/core/format-names.ts:70</note>
       </notes>
       <segment>
-        <source>VS Code extension</source>
-        <target>VS Code-Erweiterungs</target>
+        <source>VS Code extension</source>
+        <target>VS Code-Erweiterungs</target>
       </segment>
     </unit>
     <unit id="format.modifier.clamav">
@@ -8522,7 +8522,7 @@
     </unit>
     <unit id="bastion.source.helm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:609</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:612</note>
       </notes>
       <segment>
         <source>Helm configuration</source>
@@ -8531,7 +8531,7 @@
     </unit>
     <unit id="bastion.source.helm-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:610</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:613</note>
       </notes>
       <segment>
         <source>Its description, its addresses and its token are set in bastions.declared of the Helm configuration and changed there.</source>
@@ -8540,7 +8540,7 @@
     </unit>
     <unit id="bastion.delete.helm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:612</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:615</note>
       </notes>
       <segment>
         <source>Set in bastions.declared of the Helm configuration: remove it there first, then delete it here.</source>
@@ -8549,7 +8549,7 @@
     </unit>
     <unit id="bastion.token.rotate.helm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:614</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:617</note>
       </notes>
       <segment>
         <source>Its token is set in bastions.declared of the Helm configuration: put a new value into its Secret.</source>
@@ -8558,7 +8558,7 @@
     </unit>
     <unit id="bastion.token.helm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:618</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:621</note>
       </notes>
       <segment>
         <source>Token of the Helm configuration</source>
@@ -8567,7 +8567,7 @@
     </unit>
     <unit id="bastion.contacts-caption">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:624</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:627</note>
       </notes>
       <segment>
         <source>Replicas of <ph id="0" equiv="name" disp="this.bastion().name"/></source>
@@ -8576,7 +8576,7 @@
     </unit>
     <unit id="bastion.tokens-caption">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:625</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:628</note>
       </notes>
       <segment>
         <source>Tokens of <ph id="0" equiv="name" disp="this.bastion().name"/></source>
@@ -8585,7 +8585,7 @@
     </unit>
     <unit id="bastion.col.replica">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:637</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:640</note>
       </notes>
       <segment>
         <source>Replica</source>
@@ -8594,7 +8594,7 @@
     </unit>
     <unit id="bastion.help.replica">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:638</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:641</note>
       </notes>
       <segment>
         <source>Under its name: the address the main installation saw it connect from, and its version.</source>
@@ -8603,7 +8603,7 @@
     </unit>
     <unit id="bastion.col.time">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:642</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:645</note>
       </notes>
       <segment>
         <source>Last contact</source>
@@ -8612,7 +8612,7 @@
     </unit>
     <unit id="bastion.col.token">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:647</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:650</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -8621,7 +8621,7 @@
     </unit>
     <unit id="bastion.col.expires">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:650</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:653</note>
       </notes>
       <segment>
         <source>Expires</source>
@@ -8630,7 +8630,7 @@
     </unit>
     <unit id="bastion.col.last-used">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:653</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:656</note>
       </notes>
       <segment>
         <source>Last used</source>
@@ -8639,7 +8639,7 @@
     </unit>
     <unit id="bastion.help.last-used">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:654</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:657</note>
       </notes>
       <segment>
         <source>The last time the token authenticated a request. When you rotate, invalidate the old token once the new one shows a recent time.</source>
@@ -8648,7 +8648,7 @@
     </unit>
     <unit id="bastion.col.actions">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:657</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:660</note>
         <note category="location">src/app/features/bastions/bastion-projects.ts:275</note>
       </notes>
       <segment>
@@ -8658,7 +8658,7 @@
     </unit>
     <unit id="bastion.state.lost-tip">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:679</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:682</note>
       </notes>
       <segment>
         <source>No replica has made contact for <ph id="0" equiv="duration" disp="this.duration(newest.contactAt)"/>.</source>
@@ -8667,7 +8667,7 @@
     </unit>
     <unit id="bastion.state.disabled-hard-tip">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:687</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:690</note>
       </notes>
       <segment>
         <source>Hard, since <ph id="0" equiv="time" disp="since"/></source>
@@ -8676,7 +8676,7 @@
     </unit>
     <unit id="bastion.state.disabled-soft-tip">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:688</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:691</note>
       </notes>
       <segment>
         <source>Soft, since <ph id="0" equiv="time" disp="since"/></source>
@@ -8685,7 +8685,7 @@
     </unit>
     <unit id="bastion.state.unconfirmed-tip">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:691</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:694</note>
       </notes>
       <segment>
         <source>No replica has confirmed it yet. The main installation refuses its requests; its replicas serve from their cache until their next contact, at most their grace period.</source>
@@ -8694,7 +8694,7 @@
     </unit>
     <unit id="bastion.state.running-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:701</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:704</note>
       </notes>
       <segment>
         <source>1 download still running</source>
@@ -8703,7 +8703,7 @@
     </unit>
     <unit id="bastion.state.running">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:702</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:705</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="b.running"/> downloads still running</source>
@@ -8712,7 +8712,7 @@
     </unit>
     <unit id="bastion.replicas.shared-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:723</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:726</note>
       </notes>
       <segment>
         <source>The replicas count every limit and block together, through the Bastion&apos;s own Valkey.</source>
@@ -8721,7 +8721,7 @@
     </unit>
     <unit id="bastion.replicas.per-replica-help-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:726</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:729</note>
       </notes>
       <segment>
         <source>Without Valkey the one replica counts alone, at the whole of each figure.</source>
@@ -8730,7 +8730,7 @@
     </unit>
     <unit id="bastion.replicas.per-replica-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:728</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:731</note>
       </notes>
       <segment>
         <source>Without Valkey each replica counts alone: each figure divided by <ph id="0" equiv="count" disp="s.replicas"/> replicas, and a block holds only on the replica that set it. A Valkey of the Bastion&apos;s own shares them.</source>
@@ -8739,7 +8739,7 @@
     </unit>
     <unit id="bastion.replicas.unavailable-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:730</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:733</note>
       </notes>
       <segment>
         <source>While the Bastion&apos;s Valkey cannot be reached, each replica counts alone at its share of each figure.</source>
@@ -8748,7 +8748,7 @@
     </unit>
     <unit id="bastion.replicas.refused-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:732</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:735</note>
       </notes>
       <segment>
         <source>A Bastion never uses the main installation&apos;s Valkey: give it a Valkey of its own. Until then each replica counts alone.</source>
@@ -8757,7 +8757,7 @@
     </unit>
     <unit id="bastion.replicas.silent">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:778</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:781</note>
       </notes>
       <segment>
         <source>No replica has made contact for <ph id="0" equiv="duration" disp="this.duration(h.since)"/>.</source>
@@ -8766,7 +8766,7 @@
     </unit>
     <unit id="bastion.replicas.quiet">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:779</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:782</note>
       </notes>
       <segment>
         <source>Last contact <ph id="0" equiv="time" disp="this.ago(h.since)"/></source>
@@ -8775,7 +8775,7 @@
     </unit>
     <unit id="bastion.replicas.releases">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:783</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:786</note>
       </notes>
       <segment>
         <source>The replicas run different versions: <ph id="0" equiv="versions" disp="h.releases.join(&apos;, &apos;)"/>.</source>
@@ -8784,7 +8784,7 @@
     </unit>
     <unit id="bastion.replicas.address-silent">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:786</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:789</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="host" disp="d.host"/>: no contact for <ph id="1" equiv="duration" disp="this.duration(d.since)"/>.</source>
@@ -8793,7 +8793,7 @@
     </unit>
     <unit id="bastion.replicas.valkey-unavailable">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:790</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:793</note>
       </notes>
       <segment>
         <source>Valkey unreachable: the replicas count their limits alone.</source>
@@ -8802,7 +8802,7 @@
     </unit>
     <unit id="bastion.replicas.valkey-refused">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:792</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:795</note>
       </notes>
       <segment>
         <source>The configured Valkey is the main installation&apos;s; this Bastion does not use it.</source>
@@ -8811,7 +8811,7 @@
     </unit>
     <unit id="bastion.replicas.shared">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:796</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:799</note>
       </notes>
       <segment>
         <source>limits shared through Valkey</source>
@@ -8820,7 +8820,7 @@
     </unit>
     <unit id="bastion.replicas.per-replica">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:797</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:800</note>
       </notes>
       <segment>
         <source>limits per replica</source>
@@ -8829,7 +8829,7 @@
     </unit>
     <unit id="bastion.tokens.expired">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:809</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:812</note>
       </notes>
       <segment>
         <source>“<ph id="0" equiv="description" disp="this.tokenName(h.token)"/>” has expired.</source>
@@ -8838,7 +8838,7 @@
     </unit>
     <unit id="bastion.tokens.soon">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:811</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:814</note>
       </notes>
       <segment>
         <source>“<ph id="0" equiv="description" disp="this.tokenName(h.token)"/>” expires <ph id="1" equiv="time" disp="this.ago(h.token.expiresAt!)"/>.</source>
@@ -8847,7 +8847,7 @@
     </unit>
     <unit id="bastion.tokens.never">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:814</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:817</note>
       </notes>
       <segment>
         <source>None expires</source>
@@ -8856,7 +8856,7 @@
     </unit>
     <unit id="bastion.tokens.next">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:815</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:818</note>
       </notes>
       <segment>
         <source>The next expires <ph id="0" equiv="time" disp="this.ago(h.next)"/></source>
@@ -8865,7 +8865,7 @@
     </unit>
     <unit id="bastion.draft-restored">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:828</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:831</note>
       </notes>
       <segment>
         <source>Your entries were restored. Issue the token again.</source>
@@ -8874,7 +8874,7 @@
     </unit>
     <unit id="bastion.replicas.ok-half">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:883</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:886</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="h.deployments"/> addresses · each holds half of the ceiling, slots and throughput · last contact <ph id="1" equiv="time" disp="ago"/> · version <ph id="2" equiv="release" disp="h.release"/></source>
@@ -8883,7 +8883,7 @@
     </unit>
     <unit id="bastion.replicas.ok-part">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:886</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:889</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="h.deployments"/> addresses · each holds 1/<ph id="1" equiv="share" disp="h.sharing"/> of the ceiling, slots and throughput · last contact <ph id="2" equiv="time" disp="ago"/> · version <ph id="3" equiv="release" disp="h.release"/></source>
@@ -8892,7 +8892,7 @@
     </unit>
     <unit id="bastion.replicas.ok-many">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:889</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:892</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="h.deployments"/> addresses · last contact <ph id="1" equiv="time" disp="ago"/> · version <ph id="2" equiv="release" disp="h.release"/></source>
@@ -8901,7 +8901,7 @@
     </unit>
     <unit id="bastion.replicas.ok">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:890</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:893</note>
       </notes>
       <segment>
         <source>Last contact <ph id="0" equiv="time" disp="ago"/> · version <ph id="1" equiv="release" disp="h.release"/></source>
@@ -8910,7 +8910,7 @@
     </unit>
     <unit id="bastion.replicas.no-base-url">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:895</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:898</note>
       </notes>
       <segment>
         <source>No base URL reported</source>
@@ -8919,7 +8919,7 @@
     </unit>
     <unit id="bastion.replicas.group-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:897</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:900</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="host" disp="host"/> · 1 replica</source>
@@ -8928,7 +8928,7 @@
     </unit>
     <unit id="bastion.replicas.group">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:898</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:901</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="host" disp="host"/> · <ph id="1" equiv="count" disp="d.contacts.length"/> replicas</source>
@@ -8937,7 +8937,7 @@
     </unit>
     <unit id="bastion.secret-note">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:919</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:922</note>
       </notes>
       <segment>
         <source>For <ph id="0" equiv="name" disp="this.bastion().name"/>: <ph id="1" equiv="description" disp="s.description"/></source>
@@ -8946,8 +8946,8 @@
     </unit>
     <unit id="bastion.disabled-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:942</note>
-        <note category="location">src/app/features/bastions/bastion-card.ts:960</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:945</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:963</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> is being disabled.</source>
@@ -8956,7 +8956,7 @@
     </unit>
     <unit id="bastion.disable-hard-title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:951</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:954</note>
       </notes>
       <segment>
         <source>Disable <ph id="0" equiv="name" disp="name"/> hard?</source>
@@ -8965,7 +8965,7 @@
     </unit>
     <unit id="bastion.disable-hard-text-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:954</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:957</note>
       </notes>
       <segment>
         <source>1 running download is cut.</source>
@@ -8974,7 +8974,7 @@
     </unit>
     <unit id="bastion.disable-hard-text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:955</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:958</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="running"/> running downloads are cut.</source>
@@ -8983,7 +8983,7 @@
     </unit>
     <unit id="bastion.disable-hard-confirm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:957</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:960</note>
       </notes>
       <segment>
         <source>Disable hard</source>
@@ -8992,7 +8992,7 @@
     </unit>
     <unit id="bastion.enabled-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:965</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:968</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> is enabled.</source>
@@ -9001,7 +9001,7 @@
     </unit>
     <unit id="bastion.delete-title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:979</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:982</note>
       </notes>
       <segment>
         <source>Delete this Bastion?</source>
@@ -9010,7 +9010,7 @@
     </unit>
     <unit id="bastion.delete-text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:980</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:983</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> and its tokens are removed; the tokens stop working at once. This cannot be undone.</source>
@@ -9019,7 +9019,7 @@
     </unit>
     <unit id="bastion.delete-confirm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:981</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:984</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -9028,7 +9028,7 @@
     </unit>
     <unit id="bastion.deleted">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:985</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:988</note>
       </notes>
       <segment>
         <source>Bastion deleted.</source>
@@ -9037,7 +9037,7 @@
     </unit>
     <unit id="bastion.invalidate-text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:992</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:995</note>
       </notes>
       <segment>
         <source>“<ph id="0" equiv="description" disp="description"/>” stops working at once on every replica, for good. A replica that still uses it can no longer reach the main installation.</source>
@@ -9046,7 +9046,7 @@
     </unit>
     <unit id="bastion.invalidate-title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:996</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:999</note>
       </notes>
       <segment>
         <source>Invalidate this token?</source>
@@ -9055,7 +9055,7 @@
     </unit>
     <unit id="bastion.invalidate-confirm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:998</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:1001</note>
       </notes>
       <segment>
         <source>Invalidate</source>
@@ -9064,7 +9064,7 @@
     </unit>
     <unit id="bastion.invalidated">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:1001</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:1004</note>
       </notes>
       <segment>
         <source>Token invalidated.</source>
@@ -9073,7 +9073,7 @@
     </unit>
     <unit id="bastion.replicas.count-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:1020</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:1023</note>
       </notes>
       <segment>
         <source>1 replica that made contact</source>
@@ -9082,7 +9082,7 @@
     </unit>
     <unit id="bastion.replicas.count">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:1020</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:1023</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> replicas that made contact</source>
@@ -9091,7 +9091,7 @@
     </unit>
     <unit id="bastion.tokens.count-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:1025</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:1028</note>
       </notes>
       <segment>
         <source>1 token of this Bastion</source>
@@ -9100,7 +9100,7 @@
     </unit>
     <unit id="bastion.tokens.count">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:1025</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:1028</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> tokens of this Bastion</source>
@@ -12132,7 +12132,7 @@
     <unit id="ci.editor.actions">
       <notes>
         <note category="location">src/app/features/ci/ci-view-dialogs.ts:122,123</note>
-        <note category="location">src/app/features/ci/mapping-editor.html:312,313</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:313,314</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -13838,7 +13838,7 @@
     <unit id="ci.editor.pick">
       <notes>
         <note category="location">src/app/features/ci/delegation-form.ts:390</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:167</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:169</note>
       </notes>
       <segment>
         <source>Pick from <ph id="0" equiv="provider" disp="providerName(b.provider.kind)"/>…</source>
@@ -16278,7 +16278,7 @@
     </unit>
     <unit id="ci.issuers.disabled">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:55,56</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:56,57</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -16287,7 +16287,7 @@
     </unit>
     <unit id="ci.issuers.available">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:72,73</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:74,75</note>
       </notes>
       <segment>
         <source>Available</source>
@@ -16296,7 +16296,7 @@
     </unit>
     <unit id="ci.issuers.not-available">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:74,77</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:76,79</note>
       </notes>
       <segment>
         <source>Not available</source>
@@ -16305,7 +16305,7 @@
     </unit>
     <unit id="ci.keys.failed">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:80,81</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:82,83</note>
       </notes>
       <segment>
         <source>Fetch failed</source>
@@ -16314,7 +16314,7 @@
     </unit>
     <unit id="ci.keys.usable">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:83</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:85</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ i.keys!.usable }}"/> usable</source>
@@ -16323,7 +16323,7 @@
     </unit>
     <unit id="ci.keys.fetched">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:84</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:86</note>
       </notes>
       <segment>
         <source>fetched</source>
@@ -16332,7 +16332,7 @@
     </unit>
     <unit id="ci.keys.none">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:86,87</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:88,89</note>
       </notes>
       <segment>
         <source>Not fetched yet</source>
@@ -16341,7 +16341,7 @@
     </unit>
     <unit id="ci.source.configuration">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:91,92</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:93,94</note>
         <note category="location">src/app/features/ci/provider-list.ts:21,23</note>
       </notes>
       <segment>
@@ -16351,7 +16351,7 @@
     </unit>
     <unit id="ci.source.api">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:93,94</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:95,96</note>
       </notes>
       <segment>
         <source>API</source>
@@ -16360,7 +16360,7 @@
     </unit>
     <unit id="ci.issuers.caption">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:123</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:125</note>
       </notes>
       <segment>
         <source>CI issuers</source>
@@ -16369,7 +16369,7 @@
     </unit>
     <unit id="ci.issuers.col.name">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:125</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:127</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -16378,7 +16378,7 @@
     </unit>
     <unit id="ci.issuers.col.kind">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:126</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:128</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -16387,7 +16387,7 @@
     </unit>
     <unit id="ci.issuers.col.issuer">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:127</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:129</note>
       </notes>
       <segment>
         <source>Issuer URL</source>
@@ -16396,7 +16396,7 @@
     </unit>
     <unit id="ci.issuers.col.audiences">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:128</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:130</note>
       </notes>
       <segment>
         <source>Audiences</source>
@@ -16405,7 +16405,7 @@
     </unit>
     <unit id="ci.issuers.col.projects">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:131</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:133</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -16414,7 +16414,7 @@
     </unit>
     <unit id="ci.issuers.col.projects-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:132</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:134</note>
       </notes>
       <segment>
         <source>Whether the Owners of projects may choose the issuer for the mappings of their project. Set it in the issuer&apos;s settings.</source>
@@ -16423,7 +16423,7 @@
     </unit>
     <unit id="ci.issuers.col.mappings">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:134</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:136</note>
       </notes>
       <segment>
         <source>Mappings</source>
@@ -16432,7 +16432,7 @@
     </unit>
     <unit id="ci.issuers.col.keys">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:135</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:137</note>
       </notes>
       <segment>
         <source>Signing keys</source>
@@ -16441,7 +16441,7 @@
     </unit>
     <unit id="ci.issuers.col.source">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:136</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:138</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -16450,7 +16450,7 @@
     </unit>
     <unit id="ci.issuers.col.source-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:136</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:138</note>
       </notes>
       <segment>
         <source>An issuer of the Helm configuration is changed there, not here.</source>
@@ -16496,7 +16496,7 @@
     <unit id="ci.editor.general">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:48,49</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:573</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:575</note>
       </notes>
       <segment>
         <source>General</source>
@@ -16515,8 +16515,8 @@
     <unit id="ci.editor.name">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:67,68</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:338</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:565</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:340</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:567</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -16526,8 +16526,8 @@
     <unit id="ci.editor.description">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:79,81</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:339</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:566</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:341</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:568</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -16537,8 +16537,8 @@
     <unit id="ci.editor.priority">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:89,91</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:340</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:567</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:342</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:569</note>
       </notes>
       <segment>
         <source>Priority</source>
@@ -16557,7 +16557,7 @@
     <unit id="ci.editor.enabled">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:100,101</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:341</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:343</note>
       </notes>
       <segment>
         <source>Enabled</source>
@@ -16567,8 +16567,8 @@
     <unit id="ci.editor.condition">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:106,107</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:342</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:569</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:344</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:571</note>
       </notes>
       <segment>
         <source>Condition</source>
@@ -16631,7 +16631,7 @@
     </unit>
     <unit id="ci.editor.reads-as">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:165</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:166</note>
       </notes>
       <segment>
         <source>Reads as:</source>
@@ -16640,7 +16640,7 @@
     </unit>
     <unit id="ci.editor.too-deep">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:168,170</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:169,171</note>
       </notes>
       <segment>
         <source>A condition may be nested four levels deep at most.</source>
@@ -16649,7 +16649,7 @@
     </unit>
     <unit id="ci.editor.too-many">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:171,172</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:172,173</note>
       </notes>
       <segment>
         <source>A condition may have 64 conditions at most.</source>
@@ -16658,7 +16658,7 @@
     </unit>
     <unit id="ci.editor.unpinned-claims">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:176,177</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:177,178</note>
       </notes>
       <segment>
         <source>This issuer is public, so the top level must pin an ID: an equals or in condition on one of <ph id="0" equiv="INTERPOLATION" disp="{{ pinList() }}"/>. The server refuses the save otherwise.</source>
@@ -16667,7 +16667,7 @@
     </unit>
     <unit id="ci.editor.unprotected-claim">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:182,183</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:183,184</note>
       </notes>
       <segment>
         <source>The grants can publish, overwrite or delete, so the top level must require <ph id="0" equiv="INTERPOLATION" disp="{{ protectionName() }}"/> = true. Otherwise anyone who can push a branch can publish.</source>
@@ -16676,7 +16676,7 @@
     </unit>
     <unit id="ci.editor.add-protected">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:184,186</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:185,187</note>
       </notes>
       <segment>
         <source>Require protected refs</source>
@@ -16685,7 +16685,7 @@
     </unit>
     <unit id="ci.editor.write-pins">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:193,194</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:194,195</note>
       </notes>
       <segment>
         <source>The grants can publish, overwrite or delete, so the top level must pin these claims with equals: <ph id="0" equiv="INTERPOLATION" disp="{{ missing }}"/>. The server refuses the save otherwise.</source>
@@ -16694,9 +16694,9 @@
     </unit>
     <unit id="ci.editor.grants">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:200,201</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:343</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:571</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:201,202</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:345</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:573</note>
       </notes>
       <segment>
         <source>Grants</source>
@@ -16705,7 +16705,7 @@
     </unit>
     <unit id="ci.editor.grants-hint-delegation">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:204,207</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:205,208</note>
       </notes>
       <segment>
         <source> A mapping of a delegation grants inline only, on the delegation&apos;s repositories and with its actions. Inline grants are frozen when the token is issued. </source>
@@ -16714,7 +16714,7 @@
     </unit>
     <unit id="ci.editor.grants-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:208,210</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:209,211</note>
       </notes>
       <segment>
         <source> A matching job receives the union of its policies, groups and inline grants. Manage is never granted. Policies and groups are evaluated when the token is used; inline grants are frozen when the token is issued. </source>
@@ -16723,7 +16723,7 @@
     </unit>
     <unit id="ci.editor.own-rights">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:213,216</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:214,217</note>
       </notes>
       <segment>
         <source>You write this mapping as a Maintainer of the project: it grants only what you hold yourself here.</source>
@@ -16732,7 +16732,7 @@
     </unit>
     <unit id="ci.editor.policies">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:219,220</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:220,221</note>
       </notes>
       <segment>
         <source>Policies</source>
@@ -16741,7 +16741,7 @@
     </unit>
     <unit id="ci.editor.policies-add">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:221,222</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:222,223</note>
       </notes>
       <segment>
         <source>Add a policy</source>
@@ -16750,7 +16750,7 @@
     </unit>
     <unit id="ci.editor.project-policies">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:230,232</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:231,233</note>
       </notes>
       <segment>
         <source>Only the permission policies of this project can be named. Groups are global and not available here.</source>
@@ -16759,7 +16759,7 @@
     </unit>
     <unit id="ci.editor.groups">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:235,236</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:236,237</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -16768,7 +16768,7 @@
     </unit>
     <unit id="ci.editor.groups-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:244,247</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:245,248</note>
       </notes>
       <segment>
         <source>Type the name of a group.</source>
@@ -16777,7 +16777,7 @@
     </unit>
     <unit id="ci.editor.inline">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:250,251</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:251,252</note>
       </notes>
       <segment>
         <source>Inline grants</source>
@@ -16786,7 +16786,7 @@
     </unit>
     <unit id="ci.editor.inline-project">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:252,254</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:253,255</note>
       </notes>
       <segment>
         <source>Inline grants reach the repositories of this project only; @any means every one of them.</source>
@@ -16795,7 +16795,7 @@
     </unit>
     <unit id="ci.editor.remove-grant">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:262,264</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:263,265</note>
       </notes>
       <segment>
         <source>Remove grant</source>
@@ -16804,7 +16804,7 @@
     </unit>
     <unit id="ci.editor.repositories">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:271,272</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:272,273</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -16813,7 +16813,7 @@
     </unit>
     <unit id="ci.editor.delegation-repos">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:281</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:282</note>
       </notes>
       <segment>
         <source>Repositories of the delegation</source>
@@ -16822,7 +16822,7 @@
     </unit>
     <unit id="ci.editor.project-repos">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:289</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:290</note>
       </notes>
       <segment>
         <source>Repositories of the project</source>
@@ -16831,7 +16831,7 @@
     </unit>
     <unit id="ci.editor.kind">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:298</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:299</note>
       </notes>
       <segment>
         <source>Applies to</source>
@@ -16840,7 +16840,7 @@
     </unit>
     <unit id="ci.editor.include">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:303</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:304</note>
       </notes>
       <segment>
         <source>Include</source>
@@ -16849,7 +16849,7 @@
     </unit>
     <unit id="ci.editor.exclude">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:310</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:311</note>
       </notes>
       <segment>
         <source>Exclude</source>
@@ -16858,7 +16858,7 @@
     </unit>
     <unit id="ci.editor.ownership">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:320</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:321</note>
       </notes>
       <segment>
         <source>Ownership of package names</source>
@@ -16867,7 +16867,7 @@
     </unit>
     <unit id="ci.editor.shared-ownership">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:324,327</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:325,328</note>
       </notes>
       <segment>
         <source>Without a binding the mapping owns the names it claims, so every project it matches co-owns them (shared_ownership).</source>
@@ -16876,7 +16876,7 @@
     </unit>
     <unit id="ci.editor.add-grant">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:330,333</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:331,334</note>
       </notes>
       <segment>
         <source>Add inline grant</source>
@@ -16885,8 +16885,8 @@
     </unit>
     <unit id="ci.editor.derived">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:341,342</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:570</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:342,343</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:572</note>
       </notes>
       <segment>
         <source>Grants that follow the job&apos;s subject</source>
@@ -16895,7 +16895,7 @@
     </unit>
     <unit id="ci.editor.triggering-user">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:354,356</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:355,357</note>
       </notes>
       <segment>
         <source>Only what the person who started the job may do</source>
@@ -16904,7 +16904,7 @@
     </unit>
     <unit id="ci.editor.triggering-user-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:358,360</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:359,361</note>
       </notes>
       <segment>
         <source> Quader finds the person by their account at the login provider below, which has to be the same server as this CI system. The job then does only what that person may do in Quader. </source>
@@ -16913,7 +16913,7 @@
     </unit>
     <unit id="ci.editor.login-provider">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:363,364</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:364,365</note>
       </notes>
       <segment>
         <source>Login provider</source>
@@ -16922,7 +16922,7 @@
     </unit>
     <unit id="ci.editor.if-unknown">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:373,374</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:374,375</note>
       </notes>
       <segment>
         <source>If no person is found</source>
@@ -16931,7 +16931,7 @@
     </unit>
     <unit id="ci.editor.mapping-only-warning">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:384,387</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:385,388</note>
       </notes>
       <segment>
         <source>A job whose person Quader does not know, or no longer knows, gets all of this mapping&apos;s grants.</source>
@@ -16940,7 +16940,7 @@
     </unit>
     <unit id="ci.editor.service-accounts">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:392,394</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:393,395</note>
       </notes>
       <segment>
         <source>Service accounts</source>
@@ -16949,7 +16949,7 @@
     </unit>
     <unit id="ci.editor.service-accounts-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:402,404</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:403,405</note>
       </notes>
       <segment>
         <source>The job also gets what these service accounts may do when the token is used.</source>
@@ -16958,7 +16958,7 @@
     </unit>
     <unit id="ci.editor.claim-groups">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:413,415</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:414,416</note>
       </notes>
       <segment>
         <source>Add the groups a claim names</source>
@@ -16967,7 +16967,7 @@
     </unit>
     <unit id="ci.editor.claim-groups-claim">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:421</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:422</note>
       </notes>
       <segment>
         <source>Claim</source>
@@ -16976,7 +16976,7 @@
     </unit>
     <unit id="ci.editor.claim-groups-claim-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:426,428</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:427,429</note>
       </notes>
       <segment>
         <source>A list of names in the job&apos;s ID token, such as GitLab&apos;s groups_direct.</source>
@@ -16985,7 +16985,7 @@
     </unit>
     <unit id="ci.editor.claim-groups-template">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:431,432</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:432,433</note>
       </notes>
       <segment>
         <source>Group name</source>
@@ -16994,7 +16994,7 @@
     </unit>
     <unit id="ci.editor.claim-groups-allowed">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:442,443</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:443,444</note>
       </notes>
       <segment>
         <source>Allowed groups</source>
@@ -17003,7 +17003,7 @@
     </unit>
     <unit id="ci.editor.claim-groups-allowed-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:449,452</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:450,453</note>
       </notes>
       <segment>
         <source>One pattern per line. A name counts only when a group of that name exists and a pattern matches it.</source>
@@ -17012,7 +17012,7 @@
     </unit>
     <unit id="ci.editor.claim-groups-public">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:454,456</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:455,457</note>
       </notes>
       <segment>
         <source> Groups from a claim are not offered: on a public issuer anyone can create a group and join it. </source>
@@ -17021,8 +17021,8 @@
     </unit>
     <unit id="ci.editor.options">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:464,465</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:572</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:465,466</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:574</note>
       </notes>
       <segment>
         <source>Options and lifetime</source>
@@ -17031,9 +17031,9 @@
     </unit>
     <unit id="ci.editor.max-ttl">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:469,470</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:344</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:568</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:470,471</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:346</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:570</note>
       </notes>
       <segment>
         <source>Maximum token lifetime (seconds)</source>
@@ -17042,8 +17042,8 @@
     </unit>
     <unit id="ci.editor.allow-unprotected">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:479,481</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:345</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:480,482</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:347</note>
       </notes>
       <segment>
         <source> Allow unprotected refs to use write grants </source>
@@ -17052,7 +17052,7 @@
     </unit>
     <unit id="ci.editor.allow-unprotected-warning">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:486,488</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:487,489</note>
       </notes>
       <segment>
         <source> Anyone who can push a branch of a matching project can run a pipeline on it and publish, overwrite or delete with these grants. Protected refs are the guard; use this only where every branch is trusted. The option is recorded in the audit log. </source>
@@ -17061,7 +17061,7 @@
     </unit>
     <unit id="ci.editor.create">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:498,499</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:499,500</note>
       </notes>
       <segment>
         <source>Create mapping</source>
@@ -17070,7 +17070,7 @@
     </unit>
     <unit id="ci.editor.save">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:500,502</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:501,503</note>
       </notes>
       <segment>
         <source>Save mapping</source>
@@ -17079,7 +17079,7 @@
     </unit>
     <unit id="ci.editor.test">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:505,506</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:506,507</note>
       </notes>
       <segment>
         <source>Test with claims</source>
@@ -17088,7 +17088,7 @@
     </unit>
     <unit id="ci.editor.snippet">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:507,510</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:508,511</note>
       </notes>
       <segment>
         <source>CI snippet</source>
@@ -17097,7 +17097,7 @@
     </unit>
     <unit id="ci.editor.test-stored">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:512,516</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:513,517</note>
       </notes>
       <segment>
         <source>Test with claims uses the saved mapping. Save your changes first to test them.</source>
@@ -17106,7 +17106,7 @@
     </unit>
     <unit id="ci.editor.snippet-title">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:519,520</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:520,521</note>
       </notes>
       <segment>
         <source>CI snippet</source>
@@ -17115,7 +17115,7 @@
     </unit>
     <unit id="ci.editor.snippet-hint-any">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:521,523</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:522,524</note>
       </notes>
       <segment>
         <source> The pipeline file of the CI system for this mapping: the ID token with the audience of the issuer, the exchange and the client configuration. It holds no secret. </source>
@@ -17124,7 +17124,7 @@
     </unit>
     <unit id="ci.editor.snippet-format">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:523</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:524</note>
       </notes>
       <segment>
         <source>Package client</source>
@@ -17133,7 +17133,7 @@
     </unit>
     <unit id="ci.editor.snippet-copy">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:529,530</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:530,531</note>
       </notes>
       <segment>
         <source>Copy the snippet</source>
@@ -17142,7 +17142,7 @@
     </unit>
     <unit id="ci.editor.snippet-copy-note">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:530,532</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:531,533</note>
       </notes>
       <segment>
         <source>Copy the snippet</source>
@@ -17151,7 +17151,7 @@
     </unit>
     <unit id="ci.editor.snippet-aria">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:532</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:533</note>
       </notes>
       <segment>
         <source>CI snippet</source>
@@ -17160,7 +17160,7 @@
     </unit>
     <unit id="ci.mapping.loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:538,540</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:539,541</note>
       </notes>
       <segment>
         <source>Loading the mapping.</source>
@@ -17169,7 +17169,7 @@
     </unit>
     <unit id="ci.editor.policies-loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:233</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:235</note>
       </notes>
       <segment>
         <source>Loading policies…</source>
@@ -17178,7 +17178,7 @@
     </unit>
     <unit id="ci.editor.issuers-loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:240</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:242</note>
       </notes>
       <segment>
         <source>Loading issuers…</source>
@@ -17187,7 +17187,7 @@
     </unit>
     <unit id="ci.editor.max-ttl-hint-delegation">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:247</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:249</note>
       </notes>
       <segment>
         <source>At most the delegation&apos;s <ph id="0" equiv="lifetime" disp="formatDuration(ttl, this.locale)"/>; empty takes it.</source>
@@ -17196,7 +17196,7 @@
     </unit>
     <unit id="ci.editor.max-ttl-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:248</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:250</note>
       </notes>
       <segment>
         <source>Empty: the limit of the issuer and of the installation.</source>
@@ -17205,7 +17205,7 @@
     </unit>
     <unit id="ci.editor.repositories-hint-delegation">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:252</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:254</note>
       </notes>
       <segment>
         <source>One of the delegation&apos;s repositories, or a repository one of them covers, per line. No template.</source>
@@ -17214,7 +17214,7 @@
     </unit>
     <unit id="ci.editor.repositories-hint-own">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:254</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:256</note>
       </notes>
       <segment>
         <source>One key per line of a repository you hold the actions on. A pattern, @any or a template only with actions you hold on every repository of the project.</source>
@@ -17223,7 +17223,7 @@
     </unit>
     <unit id="ci.editor.repositories-hint-project">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:256</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:258</note>
       </notes>
       <segment>
         <source>One key or pattern per line. A template needs literal text next to the claim.</source>
@@ -17232,7 +17232,7 @@
     </unit>
     <unit id="ci.editor.repositories-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:257</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:259</note>
       </notes>
       <segment>
         <source>One project/key or pattern per line, or a class such as @any-local. A template needs literal text next to the claim.</source>
@@ -17241,7 +17241,7 @@
     </unit>
     <unit id="ci.editor.providers-loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:276</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:278</note>
       </notes>
       <segment>
         <source>Loading login providers…</source>
@@ -17250,7 +17250,7 @@
     </unit>
     <unit id="ci.editor.if-unknown.deny">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:284</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:286</note>
       </notes>
       <segment>
         <source>Refuse the token</source>
@@ -17259,7 +17259,7 @@
     </unit>
     <unit id="ci.editor.if-unknown.mapping-only">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:285</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:287</note>
       </notes>
       <segment>
         <source>Use the mapping&apos;s grants</source>
@@ -17268,7 +17268,7 @@
     </unit>
     <unit id="ci.editor.derived-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:288</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:290</note>
       </notes>
       <segment>
         <source>Limit the job to what the person who started it may do, or add what service accounts and the groups a claim names may do.</source>
@@ -17277,7 +17277,7 @@
     </unit>
     <unit id="ci.editor.derived-hint-bound">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:289</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:291</note>
       </notes>
       <segment>
         <source>Limit the job to what the person who started it may do.</source>
@@ -17286,7 +17286,7 @@
     </unit>
     <unit id="ci.editor.claim-groups-template-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:290</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:292</note>
       </notes>
       <segment>
         <source>Made of each name of the claim: <ph id="0" equiv="value" disp="&apos;{{ value }}&apos;"/> is the name, <ph id="1" equiv="slug" disp="&apos;{{ value | slug }}&apos;"/> its letters and digits in lower case, joined by -.</source>
@@ -17295,7 +17295,7 @@
     </unit>
     <unit id="ci.editor.kind.packages">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:326</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:328</note>
       </notes>
       <segment>
         <source>Package names</source>
@@ -17304,7 +17304,7 @@
     </unit>
     <unit id="ci.editor.kind.paths">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:327</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:329</note>
       </notes>
       <segment>
         <source>Paths</source>
@@ -17313,7 +17313,7 @@
     </unit>
     <unit id="ci.editor.ownership.default">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:330</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:332</note>
       </notes>
       <segment>
         <source>Default (bind the project when the actions write)</source>
@@ -17322,7 +17322,7 @@
     </unit>
     <unit id="ci.editor.ownership.bind">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:331</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:333</note>
       </notes>
       <segment>
         <source>Bind the package name to the project</source>
@@ -17331,7 +17331,7 @@
     </unit>
     <unit id="ci.editor.ownership.none">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:332</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:334</note>
       </notes>
       <segment>
         <source>None (the mapping owns the names)</source>
@@ -17340,7 +17340,7 @@
     </unit>
     <unit id="ci.editor.include-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:512</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:514</note>
       </notes>
       <segment>
         <source>One pattern per line, for example <ph id="0" equiv="example" disp="&apos;@{{ namespace_path | slug }}/*&apos;"/></source>
@@ -17349,7 +17349,7 @@
     </unit>
     <unit id="ci.editor.grant-label">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:521</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:523</note>
       </notes>
       <segment>
         <source>Inline grant <ph id="0" equiv="number" disp="i + 1"/></source>
@@ -17358,7 +17358,7 @@
     </unit>
     <unit id="ci.editor.name-hint-project">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:526</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:528</note>
       </notes>
       <segment>
         <source>Unique within the project <ph id="0" equiv="project" disp="key"/> and cannot be changed later. Lower-case letters, digits, dot, underscore and hyphen.</source>
@@ -17367,7 +17367,7 @@
     </unit>
     <unit id="ci.editor.name-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:527</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:529</note>
       </notes>
       <segment>
         <source>It cannot be changed later. Lower-case letters, digits, dot, underscore and hyphen.</source>
@@ -17376,7 +17376,7 @@
     </unit>
     <unit id="ci.editor.name-taken">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:619</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:621</note>
       </notes>
       <segment>
         <source>A mapping of this issuer has this name.</source>
@@ -17385,7 +17385,7 @@
     </unit>
     <unit id="ci.editor.delegation-pins">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:684</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:698</note>
       </notes>
       <segment>
         <source>The delegation&apos;s <ph id="0" equiv="claim" disp="claim"/>:</source>
@@ -17394,7 +17394,7 @@
     </unit>
     <unit id="ci.editor.draft-restored">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:708</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:722</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the mapping again.</source>
@@ -17403,7 +17403,7 @@
     </unit>
     <unit id="ci.editor.issuer-choose">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:750</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:764</note>
       </notes>
       <segment>
         <source>Choose an issuer</source>
@@ -17412,7 +17412,7 @@
     </unit>
     <unit id="ci.editor.connect-denied">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:860</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:874</note>
       </notes>
       <segment>
         <source>The provider was not allowed to connect your account, so nothing can be picked. You can write the condition by hand.</source>
@@ -17421,7 +17421,7 @@
     </unit>
     <unit id="ci.editor.connect-failed">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:861</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:875</note>
       </notes>
       <segment>
         <source>Your account could not be connected, so nothing can be picked. Try again, or write the condition by hand.</source>
@@ -17430,7 +17430,7 @@
     </unit>
     <unit id="ci.editor.picked">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:919</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:933</note>
       </notes>
       <segment>
         <source>The condition now pins what you picked.</source>
@@ -17439,7 +17439,7 @@
     </unit>
     <unit id="ci.editor.json-invalid">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:952</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:966</note>
       </notes>
       <segment>
         <source>This is not a JSON object. The condition keeps the last valid version until it is.</source>
@@ -17448,7 +17448,7 @@
     </unit>
     <unit id="ci.editor.managed-title">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:1025</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:1045</note>
       </notes>
       <segment>
         <source>Save the changes to <ph id="0" equiv="name" disp="stored.name"/>?</source>
@@ -17457,7 +17457,7 @@
     </unit>
     <unit id="ci.editor.managed-confirm">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:1027</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:1047</note>
       </notes>
       <segment>
         <source>Save mapping</source>
@@ -17466,7 +17466,7 @@
     </unit>
     <unit id="ci.editor.created">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:1052</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:1072</note>
       </notes>
       <segment>
         <source>Mapping created.</source>
@@ -17475,7 +17475,7 @@
     </unit>
     <unit id="ci.editor.saved">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:1086</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:1106</note>
       </notes>
       <segment>
         <source>Mapping saved.</source>
@@ -17529,7 +17529,7 @@
     </unit>
     <unit id="ci.mappings.disabled">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:83,84</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:84,85</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:152,153</note>
       </notes>
       <segment>
@@ -17539,8 +17539,8 @@
     </unit>
     <unit id="ci.mappings.suspended">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:87,88</note>
-        <note category="location">src/app/features/ci/mapping-list.ts:216</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:88,89</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:218</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:155,156</note>
       </notes>
       <segment>
@@ -17550,7 +17550,7 @@
     </unit>
     <unit id="ci.mappings.created-by">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:95,96</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:97,98</note>
       </notes>
       <segment>
         <source>Created by</source>
@@ -17559,7 +17559,7 @@
     </unit>
     <unit id="ci.mappings.edit">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:133,134</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:135,136</note>
       </notes>
       <segment>
         <source>Edit</source>
@@ -17568,8 +17568,8 @@
     </unit>
     <unit id="ci.mappings.test">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:136,137</note>
-        <note category="location">src/app/features/ci/mapping-list.ts:142,143</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:138,139</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:144,145</note>
       </notes>
       <segment>
         <source>Test</source>
@@ -17578,7 +17578,7 @@
     </unit>
     <unit id="ci.mappings.delete">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:137,138</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:139,140</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:200,201</note>
       </notes>
       <segment>
@@ -17588,7 +17588,7 @@
     </unit>
     <unit id="ci.mappings.empty-delegation">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:194</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:196</note>
       </notes>
       <segment>
         <source>No mapping yet. Without one, no job of these CI repositories receives a token through this delegation.</source>
@@ -17597,7 +17597,7 @@
     </unit>
     <unit id="ci.mappings.empty">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:196</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:198</note>
       </notes>
       <segment>
         <source>No mapping yet. Without a mapping no job receives a token.</source>
@@ -17606,7 +17606,7 @@
     </unit>
     <unit id="ci.mappings.empty-issuer">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:197</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:199</note>
       </notes>
       <segment>
         <source>No mapping yet. Without one, a job receives a token only where every job of this issuer reads (above).</source>
@@ -17615,7 +17615,7 @@
     </unit>
     <unit id="ci.mappings.caption">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:215</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:217</note>
       </notes>
       <segment>
         <source>Mappings in evaluation order</source>
@@ -17624,7 +17624,7 @@
     </unit>
     <unit id="ci.mappings.suspended-help">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:217</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:219</note>
       </notes>
       <segment>
         <source>The issuer is not available to projects. The mapping is kept but gives no job anything until an administrator makes the issuer available again.</source>
@@ -17633,7 +17633,7 @@
     </unit>
     <unit id="ci.mappings.col.order">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:219</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:221</note>
       </notes>
       <segment>
         <source>Order</source>
@@ -17642,7 +17642,7 @@
     </unit>
     <unit id="ci.mappings.col.name">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:220</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:222</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -17651,7 +17651,7 @@
     </unit>
     <unit id="ci.mappings.col.issuer">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:222</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:224</note>
       </notes>
       <segment>
         <source>Issuer</source>
@@ -17660,7 +17660,7 @@
     </unit>
     <unit id="ci.mappings.col.tier">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:228</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:230</note>
       </notes>
       <segment>
         <source>Tier</source>
@@ -17669,7 +17669,7 @@
     </unit>
     <unit id="ci.mappings.col.tier-help-delegation">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:229</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:231</note>
       </notes>
       <segment>
         <source>The system tier is the administrators&apos;. A project&apos;s administrators manage the tier of their project, the delegate of a delegation the tier of the delegation. The tiers are evaluated separately and their matches combined.</source>
@@ -17678,7 +17678,7 @@
     </unit>
     <unit id="ci.mappings.col.priority">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:232</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:234</note>
       </notes>
       <segment>
         <source>Priority</source>
@@ -17687,7 +17687,7 @@
     </unit>
     <unit id="ci.mappings.col.condition">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:233</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:235</note>
       </notes>
       <segment>
         <source>Condition</source>
@@ -17696,7 +17696,7 @@
     </unit>
     <unit id="ci.mappings.col.grants">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:234</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:236</note>
       </notes>
       <segment>
         <source>Grants</source>
@@ -17705,7 +17705,7 @@
     </unit>
     <unit id="ci.mappings.col.ttl">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:235</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:237</note>
       </notes>
       <segment>
         <source>Maximum lifetime</source>
@@ -17714,7 +17714,7 @@
     </unit>
     <unit id="ci.mappings.col.actions">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:236</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:238</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -17723,7 +17723,7 @@
     </unit>
     <unit id="ci.mappings.actions-of">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:253</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:255</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="name" disp="m.name"/></source>
@@ -17732,7 +17732,7 @@
     </unit>
     <unit id="ci.mappings.delete-title">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:352</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:354</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:628</note>
       </notes>
       <segment>
@@ -17742,7 +17742,7 @@
     </unit>
     <unit id="ci.mappings.delete-text">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:355</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:357</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:631</note>
       </notes>
       <segment>
@@ -17752,7 +17752,7 @@
     </unit>
     <unit id="ci.mappings.delete-confirm">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:359</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:361</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:635</note>
       </notes>
       <segment>
@@ -17762,7 +17762,7 @@
     </unit>
     <unit id="ci.mappings.deleted">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:365</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:367</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:645</note>
       </notes>
       <segment>
@@ -23062,7 +23062,7 @@
     <unit id="ep.col.base-url">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.html:39</note>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:100</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:97</note>
       </notes>
       <segment>
         <source>Base URL</source>
@@ -23072,7 +23072,7 @@
     <unit id="ep.col.mode">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.html:40</note>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:109</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:106</note>
       </notes>
       <segment>
         <source>Exposure</source>
@@ -23082,7 +23082,7 @@
     <unit id="ep.col.surface">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.html:43</note>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:104</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:101</note>
       </notes>
       <segment>
         <source>Surface</source>
@@ -23110,7 +23110,7 @@
     <unit id="ep.col.hosts">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.html:50</note>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:101</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:98</note>
       </notes>
       <segment>
         <source>Hosts</source>
@@ -23138,7 +23138,7 @@
     <unit id="ep.col.pool">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.html:54</note>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:113</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:110</note>
       </notes>
       <segment>
         <source>Pool</source>
@@ -23499,7 +23499,7 @@
     </unit>
     <unit id="ep.badge.inert">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:43,45</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:44,46</note>
       </notes>
       <segment>
         <source>Not configured</source>
@@ -23508,7 +23508,7 @@
     </unit>
     <unit id="ep.mode.all">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:54,55</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:56,57</note>
       </notes>
       <segment>
         <source>all (rules have no effect)</source>
@@ -23517,7 +23517,7 @@
     </unit>
     <unit id="ep.mode.rules">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:57,59</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:59,61</note>
       </notes>
       <segment>
         <source>rules</source>
@@ -23526,7 +23526,7 @@
     </unit>
     <unit id="ep.inert.text">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:71,72</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:73,74</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {No longer configured: 1 rule without effect.} other {No longer configured: <ph id="0" equiv="INTERPOLATION"/> rules without effect.}}</source>
@@ -23535,7 +23535,7 @@
     </unit>
     <unit id="ep.list.caption">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:96</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:93</note>
       </notes>
       <segment>
         <source>Endpoints</source>
@@ -23544,7 +23544,7 @@
     </unit>
     <unit id="ep.list.hint">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:97</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:94</note>
       </notes>
       <segment>
         <source>Endpoints come from the Helm configuration. Exposure rules decide what an endpoint in mode &quot;rules&quot; makes retrievable.</source>
@@ -23553,7 +23553,7 @@
     </unit>
     <unit id="ep.col.name">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:99</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:96</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -23562,7 +23562,7 @@
     </unit>
     <unit id="ep.help.surface">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:105</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:102</note>
       </notes>
       <segment>
         <source>Which parts of Quader this endpoint serves: the web interface, the management API, the CI token exchange, package clients and file downloads.</source>
@@ -23571,7 +23571,7 @@
     </unit>
     <unit id="ep.help.mode">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:110</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:107</note>
       </notes>
       <segment>
         <source>In mode &quot;all&quot; the endpoint serves every repository its surface allows; in mode &quot;rules&quot; only what its exposure rules select.</source>
@@ -23580,7 +23580,7 @@
     </unit>
     <unit id="ep.col.rules">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:112</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:109</note>
       </notes>
       <segment>
         <source>Rules (enabled)</source>
@@ -36086,7 +36086,7 @@
     </unit>
     <unit id="policies.inert">
       <notes>
-        <note category="location">src/app/features/permissions/policy-list.html:51,52</note>
+        <note category="location">src/app/features/permissions/policy-list.html:52,53</note>
       </notes>
       <segment>
         <source>Grants nothing</source>
@@ -38301,7 +38301,7 @@
     </unit>
     <unit id="project-policies.inert">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:51,53</note>
+        <note category="location">src/app/features/projects/project-policies.ts:52,53</note>
       </notes>
       <segment>
         <source>Grants nothing</source>
@@ -38310,7 +38310,7 @@
     </unit>
     <unit id="project-policies.you-manage">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:54,57</note>
+        <note category="location">src/app/features/projects/project-policies.ts:56,59</note>
       </notes>
       <segment>
         <source>You manage the entries</source>
@@ -38319,7 +38319,7 @@
     </unit>
     <unit id="project-policies.caption">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:96</note>
+        <note category="location">src/app/features/projects/project-policies.ts:98</note>
       </notes>
       <segment>
         <source>Permission policies of the project</source>
@@ -38328,7 +38328,7 @@
     </unit>
     <unit id="project-policies.col.name">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:98</note>
+        <note category="location">src/app/features/projects/project-policies.ts:100</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -38337,7 +38337,7 @@
     </unit>
     <unit id="project-policies.col.description">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:99</note>
+        <note category="location">src/app/features/projects/project-policies.ts:101</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -38346,7 +38346,7 @@
     </unit>
     <unit id="project-policies.col.principals">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:100</note>
+        <note category="location">src/app/features/projects/project-policies.ts:102</note>
       </notes>
       <segment>
         <source>Principals</source>
@@ -38355,7 +38355,7 @@
     </unit>
     <unit id="project-policies.col.actions">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:101</note>
+        <note category="location">src/app/features/projects/project-policies.ts:103</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -40966,8 +40966,8 @@
     <unit id="mirror.field.mode">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:126</note>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:43</note>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:154,155</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:44</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:155,156</note>
       </notes>
       <segment>
         <source>Mode</source>
@@ -40977,7 +40977,7 @@
     <unit id="mirror.discovery">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:128</note>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:79</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:80</note>
         <note category="location">src/app/features/repositories/mirror-settings.ts:312,314</note>
       </notes>
       <segment>
@@ -50961,7 +50961,7 @@
     </unit>
     <unit id="mirror.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:46</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:47</note>
         <note category="location">src/app/features/repositories/repository-create.html:230,231</note>
         <note category="location">src/app/features/repositories/repository-detail.html:152</note>
         <note category="location">src/app/features/repositories/repository-detail.html:403</note>
@@ -50974,7 +50974,7 @@
     </unit>
     <unit id="mirror.discovery.feed">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:53</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:54</note>
         <note category="location">src/app/features/repositories/mirror-status.ts:152</note>
       </notes>
       <segment>
@@ -50984,7 +50984,7 @@
     </unit>
     <unit id="mirror.discovery.listing">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:55</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:56</note>
         <note category="location">src/app/features/repositories/mirror-status.ts:154</note>
       </notes>
       <segment>
@@ -50994,7 +50994,7 @@
     </unit>
     <unit id="mirror.discovery.names">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:57</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:58</note>
         <note category="location">src/app/features/repositories/mirror-status.ts:156</note>
       </notes>
       <segment>
@@ -51004,7 +51004,7 @@
     </unit>
     <unit id="mirror.discovery.auto">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:59</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:60</note>
       </notes>
       <segment>
         <source>Automatic</source>
@@ -51013,8 +51013,8 @@
     </unit>
     <unit id="mirror.mode.mirror">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:65</note>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:186,187</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:66</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:187,188</note>
       </notes>
       <segment>
         <source>Mirror</source>
@@ -51023,8 +51023,8 @@
     </unit>
     <unit id="mirror.mode.pull-through">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:65</note>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:167,168</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:66</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:168,169</note>
       </notes>
       <segment>
         <source>Pull-through</source>
@@ -51033,8 +51033,8 @@
     </unit>
     <unit id="mirror.include">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:75</note>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:240,242</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:76</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:241,243</note>
       </notes>
       <segment>
         <source>Mirror only these packages</source>
@@ -51043,7 +51043,7 @@
     </unit>
     <unit id="mirror.paused">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:76</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:77</note>
         <note category="location">src/app/features/repositories/mirror-settings.ts:274,275</note>
       </notes>
       <segment>
@@ -51053,7 +51053,7 @@
     </unit>
     <unit id="mirror.interval">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:77</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:78</note>
       </notes>
       <segment>
         <source>Pass interval in seconds</source>
@@ -51062,7 +51062,7 @@
     </unit>
     <unit id="mirror.full-interval">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:78</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:79</note>
       </notes>
       <segment>
         <source>Full pass interval in seconds</source>
@@ -51071,7 +51071,7 @@
     </unit>
     <unit id="mirror.concurrency">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:80</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:81</note>
       </notes>
       <segment>
         <source>Concurrent fetches</source>
@@ -51080,7 +51080,7 @@
     </unit>
     <unit id="mirror.max-versions">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:81</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:82</note>
       </notes>
       <segment>
         <source>Versions per package</source>
@@ -51089,7 +51089,7 @@
     </unit>
     <unit id="mirror.prereleases">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:82</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:83</note>
         <note category="location">src/app/features/repositories/mirror-settings.ts:346,348</note>
       </notes>
       <segment>
@@ -51099,7 +51099,7 @@
     </unit>
     <unit id="mirror.max-bytes">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:83</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:84</note>
       </notes>
       <segment>
         <source>Storage limit in bytes</source>
@@ -51108,7 +51108,7 @@
     </unit>
     <unit id="mirror.intro-no-copy">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:132,134</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:133,135</note>
       </notes>
       <segment>
         <source> This repository fetches what clients ask for and, as the section Cache sets, keeps no copy of it. </source>
@@ -51117,7 +51117,7 @@
     </unit>
     <unit id="mirror.intro">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:136,138</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:137,139</note>
       </notes>
       <segment>
         <source> A remote repository fetches and stores what clients ask for. In mode mirror it also stores, in background passes, what the upstream offers within the packages and bounds below. </source>
@@ -51126,7 +51126,7 @@
     </unit>
     <unit id="mirror.restricted">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:147,149</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:148,150</note>
       </notes>
       <segment>
         <source>Only an administrator of the installation can switch a remote repository to mirror or change these settings. You can pause a mirror and turn it off.</source>
@@ -51135,7 +51135,7 @@
     </unit>
     <unit id="mirror.mode.pull-through.no-copy-hint">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:169,171</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:170,172</note>
       </notes>
       <segment>
         <source>Fetches what clients ask for. This is the default.</source>
@@ -51144,7 +51144,7 @@
     </unit>
     <unit id="mirror.mode.pull-through.hint">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:172,175</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:173,176</note>
       </notes>
       <segment>
         <source>Fetches and stores what clients ask for. This is the default.</source>
@@ -51153,7 +51153,7 @@
     </unit>
     <unit id="mirror.mode.mirror.hint">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:188,191</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:189,192</note>
       </notes>
       <segment>
         <source>Also stores, in background passes, every package of the upstream that the list of packages and the bounds admit.</source>
@@ -51162,7 +51162,7 @@
     </unit>
     <unit id="mirror.no-copy">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:194,196</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:195,197</note>
       </notes>
       <segment>
         <source> A mirror keeps every package it discovers, and this repository keeps no copy of downloaded artifacts. </source>
@@ -51171,7 +51171,7 @@
     </unit>
     <unit id="mirror.turn-off">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:208,209</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:209,210</note>
       </notes>
       <segment>
         <source>Turn off</source>
@@ -51180,7 +51180,7 @@
     </unit>
     <unit id="mirror.turn-off.hint">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:211,214</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:212,215</note>
       </notes>
       <segment>
         <source>Back to pull-through. A running pass stops before its next package; stored content stays.</source>
@@ -51189,16 +51189,16 @@
     </unit>
     <unit id="mirror.unbounded.refused">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:222,225</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:223,226</note>
       </notes>
       <segment>
-        <source>A mirror of a well-known public registry needs a bound: packages to mirror whose patterns each start with a literal part (such as <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">@types/*</pc>)</pc>, or a storage limit. Without either the server refuses to save it, and a mirror stored without either does not run.</source>
-        <target>Ein Mirror einer bekannten öffentlichen Registry braucht eine Grenze: zu mirrorende Pakete, deren Muster jeweils mit einem festen Teil beginnen (etwa <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">@types/*</pc>)</pc>, oder eine Speichergrenze. Ohne eines von beiden lehnt der Server das Speichern ab, und ein so gespeicherter Mirror läuft nicht.</target>
+        <source>A mirror of a well-known public registry needs a bound: packages to mirror whose patterns each start with a literal part (such as <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ example() }}"/></pc>)</pc>, or a storage limit. Without either the server refuses to save it, and a mirror stored without either does not run.</source>
+        <target>Ein Mirror einer bekannten öffentlichen Registry braucht eine Grenze: zu mirrorende Pakete, deren Muster jeweils mit einem festen Teil beginnen (etwa <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ example() }}"/></pc>)</pc>, oder eine Speichergrenze. Ohne eines von beiden lehnt der Server das Speichern ab, und ein so gespeicherter Mirror läuft nicht.</target>
       </segment>
     </unit>
     <unit id="mirror.unbounded.warned">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:232,235</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:233,236</note>
       </notes>
       <segment>
         <source>The mirror has neither packages whose patterns start with a literal part nor a storage limit: it stores everything the upstream offers and the repository delivers. It is saved with a warning.</source>
@@ -51207,11 +51207,11 @@
     </unit>
     <unit id="mirror.include.hint">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:254,257</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:255,258</note>
       </notes>
       <segment>
-        <source> One name pattern per line, such as <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">@types/*</pc>;</pc><pc id="2" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">*</pc> matches any characters. Empty mirrors every package the repository delivers. </source>
-        <target>Ein Namensmuster pro Zeile, etwa <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">@types/*</pc>;</pc> <pc id="2" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">*</pc> steht für beliebige Zeichen. Leer nimmt jedes Paket in den Mirror auf, das das Repository ausliefert.</target>
+        <source> One name pattern per line, such as <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ example() }}"/></pc>;</pc> a <pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">*</pc> matches any characters. Empty mirrors every package the repository delivers. </source>
+        <target>Ein Namensmuster pro Zeile, etwa <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ example() }}"/></pc>;</pc> ein <pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">*</pc> steht für beliebige Zeichen. Leer nimmt jedes Paket in den Mirror auf, das das Repository ausliefert.</target>
       </segment>
     </unit>
     <unit id="mirror.paused.hint">
@@ -51243,7 +51243,7 @@
     </unit>
     <unit id="mirror.interval.hint">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:479</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:482</note>
       </notes>
       <segment>
         <source>From the start of one pass to the start of the next. 300 to 604800.</source>
@@ -51252,7 +51252,7 @@
     </unit>
     <unit id="mirror.full-interval.hint">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:485</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:488</note>
       </notes>
       <segment>
         <source>Age of the last full pass after which the next pass is full. 0 means only when an incremental pass cannot run; otherwise 86400 to 7776000.</source>
@@ -51261,7 +51261,7 @@
     </unit>
     <unit id="mirror.concurrency.hint">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:491</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:494</note>
       </notes>
       <segment>
         <source>The most background fetches one pass runs at once. 1 to 64.</source>
@@ -51270,7 +51270,7 @@
     </unit>
     <unit id="mirror.max-versions.hint-vsx">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:500</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:503</note>
       </notes>
       <segment>
         <source>The newest versions of an extension that a pass stores, each with every platform&apos;s file. 0 means the newest alone. 0 to 10000.</source>
@@ -51279,7 +51279,7 @@
     </unit>
     <unit id="mirror.max-versions.hint">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:501</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:504</note>
       </notes>
       <segment>
         <source>The newest versions of a package that a pass stores. 0 means all. 0 to 10000.</source>
@@ -51288,7 +51288,7 @@
     </unit>
     <unit id="mirror.max-bytes.hint">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-settings.ts:507</note>
+        <note category="location">src/app/features/repositories/mirror-settings.ts:510</note>
       </notes>
       <segment>
         <source>Bytes of stored content beyond which a pass adds nothing. At least 1048576. Empty means no limit of its own.</source>
@@ -63169,7 +63169,7 @@
         <note category="location">src/app/views/packages/package-readme.ts:221</note>
         <note category="location">src/app/views/packages/package-version-view.html:171,173</note>
         <note category="location">src/app/views/packages/version-facts.ts:129,131</note>
-        <note category="location">src/app/views/signatures/signature-report.html:124,126</note>
+        <note category="location">src/app/views/signatures/signature-report.html:127,129</note>
       </notes>
       <segment>
         <source>(opens another site)</source>
@@ -66173,7 +66173,7 @@
     </unit>
     <unit id="upstream.token.huggingface">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:493</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:530</note>
       </notes>
       <segment>
         <source>Hub access token (optional)</source>
@@ -66182,7 +66182,7 @@
     </unit>
     <unit id="upstream.token.huggingface.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:494</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:531</note>
       </notes>
       <segment>
         <source>For private and gated models. Everyone who may read this repository reads what this Hugging Face account may: a gated model the account was granted, a private model it can see.</source>
@@ -66191,7 +66191,7 @@
     </unit>
     <unit id="upstream.state.offline-until">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:513</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:550</note>
       </notes>
       <segment>
         <source>The upstream is assumed offline until <ph id="0" equiv="time" disp="clockAfter(wait)"/>; Quader retries then.</source>
@@ -66200,7 +66200,7 @@
     </unit>
     <unit id="upstream.state.offline-retry">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:514</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:551</note>
       </notes>
       <segment>
         <source>The upstream is busy with a client&apos;s fetch or assumed offline; try again in a moment.</source>
@@ -66209,7 +66209,7 @@
     </unit>
     <unit id="upstream.state.offline-mode">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:516</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:553</note>
       </notes>
       <segment>
         <source>This repository is in offline mode: it asks its upstream nothing.</source>
@@ -66218,7 +66218,7 @@
     </unit>
     <unit id="upstream.state.budget-wait">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:519</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:556</note>
       </notes>
       <segment>
         <source>The upstream catalogue&apos;s budget is used up; try again in <ph id="0" equiv="seconds" disp="wait"/> s.</source>
@@ -66227,7 +66227,7 @@
     </unit>
     <unit id="upstream.state.budget">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:520</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:557</note>
       </notes>
       <segment>
         <source>The upstream catalogue&apos;s budget is used up; try again in a minute.</source>
@@ -66236,7 +66236,7 @@
     </unit>
     <unit id="upstream.state.too-large-package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:523</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:560</note>
       </notes>
       <segment>
         <source>This package&apos;s document is larger than the catalogue reads; Quader does not read it for browsing.</source>
@@ -66245,7 +66245,7 @@
     </unit>
     <unit id="upstream.state.too-large">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:524</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:561</note>
       </notes>
       <segment>
         <source>The upstream&apos;s answer is larger than the catalogue reads; Quader does not read it for browsing.</source>
@@ -66254,7 +66254,7 @@
     </unit>
     <unit id="upstream.state.not-offered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:526</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:563</note>
       </notes>
       <segment>
         <source>The upstream of this repository does not answer this.</source>
@@ -74926,7 +74926,7 @@
     <unit id="signing.fact.keyid">
       <notes>
         <note category="location">src/app/features/settings/signing-identity.ts:288</note>
-        <note category="location">src/app/views/signatures/signature-report.ts:101</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:102</note>
       </notes>
       <segment>
         <source>npm key ID</source>
@@ -115743,7 +115743,7 @@
     </unit>
     <unit id="tfiface.required">
       <notes>
-        <note category="location">src/app/views/packages/terraform-interface.html:15,17</note>
+        <note category="location">src/app/views/packages/terraform-interface.html:16,18</note>
       </notes>
       <segment>
         <source>Required</source>
@@ -115752,8 +115752,8 @@
     </unit>
     <unit id="tfiface.sensitive">
       <notes>
-        <note category="location">src/app/views/packages/terraform-interface.html:18,20</note>
-        <note category="location">src/app/views/packages/terraform-interface.html:50,52</note>
+        <note category="location">src/app/views/packages/terraform-interface.html:19,21</note>
+        <note category="location">src/app/views/packages/terraform-interface.html:53,55</note>
       </notes>
       <segment>
         <source>Sensitive</source>
@@ -115762,7 +115762,7 @@
     </unit>
     <unit id="tfiface.outputs">
       <notes>
-        <note category="location">src/app/views/packages/terraform-interface.html:43</note>
+        <note category="location">src/app/views/packages/terraform-interface.html:45</note>
       </notes>
       <segment>
         <source>Outputs</source>
@@ -115771,7 +115771,7 @@
     </unit>
     <unit id="tfiface.skipped">
       <notes>
-        <note category="location">src/app/views/packages/terraform-interface.html:67,69</note>
+        <note category="location">src/app/views/packages/terraform-interface.html:71,73</note>
       </notes>
       <segment>
         <source>Files not read:</source>
@@ -115780,7 +115780,7 @@
     </unit>
     <unit id="tfiface.cut">
       <notes>
-        <note category="location">src/app/views/packages/terraform-interface.html:75,79</note>
+        <note category="location">src/app/views/packages/terraform-interface.html:79,83</note>
       </notes>
       <segment>
         <source>The module declares more than the bounds of the read keep; the rest is not shown.</source>
@@ -116966,7 +116966,7 @@
         <note category="location">src/app/views/packages/vsx-extension.ts:70,71</note>
         <note category="location">src/app/views/packages/vsx-extension.ts:75,76</note>
         <note category="location">src/app/views/signatures/signature-report.html:34,36</note>
-        <note category="location">src/app/views/signatures/signature-report.html:412,413</note>
+        <note category="location">src/app/views/signatures/signature-report.html:415,416</note>
       </notes>
       <segment>
         <source>Origin</source>
@@ -118732,7 +118732,7 @@
     </unit>
     <unit id="sig.blocked">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:109</note>
+        <note category="location">src/app/views/signatures/signature-report.html:112</note>
       </notes>
       <segment>
         <source>Blocked by an administrator on <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;block.createdAt&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ block.createdAt | time: &apos;date&apos; }}"/></pc>:</source>
@@ -118741,7 +118741,7 @@
     </unit>
     <unit id="sig.fact.published-from">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:119,120</note>
+        <note category="location">src/app/views/signatures/signature-report.html:122,123</note>
       </notes>
       <segment>
         <source>Published from</source>
@@ -118750,7 +118750,7 @@
     </unit>
     <unit id="sig.fact.signer">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:132,133</note>
+        <note category="location">src/app/views/signatures/signature-report.html:135,136</note>
       </notes>
       <segment>
         <source>Signer</source>
@@ -118759,8 +118759,8 @@
     </unit>
     <unit id="sig.fact.identity">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:137,138</note>
-        <note category="location">src/app/views/signatures/signature-report.html:224,225</note>
+        <note category="location">src/app/views/signatures/signature-report.html:140,141</note>
+        <note category="location">src/app/views/signatures/signature-report.html:227,228</note>
       </notes>
       <segment>
         <source>Identity</source>
@@ -118769,8 +118769,8 @@
     </unit>
     <unit id="sig.fact.issuer">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:141,142</note>
-        <note category="location">src/app/views/signatures/signature-report.html:228,229</note>
+        <note category="location">src/app/views/signatures/signature-report.html:144,145</note>
+        <note category="location">src/app/views/signatures/signature-report.html:231,232</note>
       </notes>
       <segment>
         <source>Issuer</source>
@@ -118779,9 +118779,9 @@
     </unit>
     <unit id="sig.receipt.identity">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:153,154</note>
-        <note category="location">src/app/views/signatures/signature-report.html:277,279</note>
-        <note category="location">src/app/views/signatures/signature-report.html:445,447</note>
+        <note category="location">src/app/views/signatures/signature-report.html:156,157</note>
+        <note category="location">src/app/views/signatures/signature-report.html:280,282</note>
+        <note category="location">src/app/views/signatures/signature-report.html:448,450</note>
       </notes>
       <segment>
         <source>Signing identity</source>
@@ -118790,7 +118790,7 @@
     </unit>
     <unit id="sig.fact.key">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:160</note>
+        <note category="location">src/app/views/signatures/signature-report.html:163</note>
       </notes>
       <segment>
         <source>Key</source>
@@ -118799,7 +118799,7 @@
     </unit>
     <unit id="sig.fact.signed">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:162,164</note>
+        <note category="location">src/app/views/signatures/signature-report.html:165,167</note>
       </notes>
       <segment>
         <source>Signed</source>
@@ -118808,7 +118808,7 @@
     </unit>
     <unit id="sig.fact.certificate">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:167,168</note>
+        <note category="location">src/app/views/signatures/signature-report.html:170,171</note>
       </notes>
       <segment>
         <source>Certificate</source>
@@ -118817,7 +118817,7 @@
     </unit>
     <unit id="sig.fact.anchor">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:171,173</note>
+        <note category="location">src/app/views/signatures/signature-report.html:174,176</note>
       </notes>
       <segment>
         <source>Trust anchor</source>
@@ -118826,7 +118826,7 @@
     </unit>
     <unit id="sig.fact.no-anchor">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:181,183</note>
+        <note category="location">src/app/views/signatures/signature-report.html:184,186</note>
       </notes>
       <segment>
         <source>None knows this signer</source>
@@ -118835,8 +118835,8 @@
     </unit>
     <unit id="sig.fact.ci">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:188,190</note>
-        <note category="location">src/app/views/signatures/signature-report.html:238,239</note>
+        <note category="location">src/app/views/signatures/signature-report.html:191,193</note>
+        <note category="location">src/app/views/signatures/signature-report.html:241,242</note>
       </notes>
       <segment>
         <source>CI job</source>
@@ -118845,8 +118845,8 @@
     </unit>
     <unit id="sig.fact.platform">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:198,199</note>
-        <note category="location">src/app/views/signatures/signature-report.html:390,391</note>
+        <note category="location">src/app/views/signatures/signature-report.html:201,202</note>
+        <note category="location">src/app/views/signatures/signature-report.html:393,394</note>
       </notes>
       <segment>
         <source>Platform</source>
@@ -118855,8 +118855,8 @@
     </unit>
     <unit id="sig.fact.file">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:203,204</note>
-        <note category="location">src/app/views/signatures/signature-report.html:394,395</note>
+        <note category="location">src/app/views/signatures/signature-report.html:206,207</note>
+        <note category="location">src/app/views/signatures/signature-report.html:397,398</note>
       </notes>
       <segment>
         <source>File</source>
@@ -118865,8 +118865,8 @@
     </unit>
     <unit id="sig.fact.repository">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:207,208</note>
-        <note category="location">src/app/views/signatures/signature-report.html:398,399</note>
+        <note category="location">src/app/views/signatures/signature-report.html:210,211</note>
+        <note category="location">src/app/views/signatures/signature-report.html:401,402</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -118875,8 +118875,8 @@
     </unit>
     <unit id="sig.download">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:212,214</note>
-        <note category="location">src/app/views/signatures/signature-report.html:481,483</note>
+        <note category="location">src/app/views/signatures/signature-report.html:215,217</note>
+        <note category="location">src/app/views/signatures/signature-report.html:484,486</note>
       </notes>
       <segment>
         <source>Download original</source>
@@ -118885,7 +118885,7 @@
     </unit>
     <unit id="sig.tech.note">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:218,219</note>
+        <note category="location">src/app/views/signatures/signature-report.html:221,222</note>
       </notes>
       <segment>
         <source>Verifier&apos;s note</source>
@@ -118894,7 +118894,7 @@
     </unit>
     <unit id="sig.tech.statement">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:246,247</note>
+        <note category="location">src/app/views/signatures/signature-report.html:249,250</note>
       </notes>
       <segment>
         <source>Publisher statement</source>
@@ -118903,7 +118903,7 @@
     </unit>
     <unit id="sig.tech.subject">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:256,258</note>
+        <note category="location">src/app/views/signatures/signature-report.html:259,261</note>
       </notes>
       <segment>
         <source>Statement subject</source>
@@ -118912,7 +118912,7 @@
     </unit>
     <unit id="sig.tech.key-ids">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:265,267</note>
+        <note category="location">src/app/views/signatures/signature-report.html:268,270</note>
       </notes>
       <segment>
         <source>Key identifiers</source>
@@ -118921,7 +118921,7 @@
     </unit>
     <unit id="sig.tech.algorithm">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:273,274</note>
+        <note category="location">src/app/views/signatures/signature-report.html:276,277</note>
       </notes>
       <segment>
         <source>Algorithm</source>
@@ -118930,7 +118930,7 @@
     </unit>
     <unit id="sig.tech.serial">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:284,285</note>
+        <note category="location">src/app/views/signatures/signature-report.html:287,288</note>
       </notes>
       <segment>
         <source>Serial</source>
@@ -118939,7 +118939,7 @@
     </unit>
     <unit id="sig.tech.chain">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:288,290</note>
+        <note category="location">src/app/views/signatures/signature-report.html:291,293</note>
       </notes>
       <segment>
         <source>Chain</source>
@@ -118948,7 +118948,7 @@
     </unit>
     <unit id="sig.tech.log">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:296,298</note>
+        <note category="location">src/app/views/signatures/signature-report.html:299,301</note>
       </notes>
       <segment>
         <source>Transparency log</source>
@@ -118957,7 +118957,7 @@
     </unit>
     <unit id="sig.tech.timestamp">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:305,307</note>
+        <note category="location">src/app/views/signatures/signature-report.html:308,310</note>
       </notes>
       <segment>
         <source>Timestamp</source>
@@ -118966,7 +118966,7 @@
     </unit>
     <unit id="sig.tech.claimed">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:314,315</note>
+        <note category="location">src/app/views/signatures/signature-report.html:317,318</note>
       </notes>
       <segment>
         <source>Time the signer claims</source>
@@ -118975,8 +118975,8 @@
     </unit>
     <unit id="sig.tech.received">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:317,318</note>
-        <note category="location">src/app/views/signatures/signature-report.html:410,411</note>
+        <note category="location">src/app/views/signatures/signature-report.html:320,321</note>
+        <note category="location">src/app/views/signatures/signature-report.html:413,414</note>
       </notes>
       <segment>
         <source>Received by Quader</source>
@@ -118985,8 +118985,8 @@
     </unit>
     <unit id="sig.tech.predicate">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:320,321</note>
-        <note category="location">src/app/views/signatures/signature-report.html:452,453</note>
+        <note category="location">src/app/views/signatures/signature-report.html:323,324</note>
+        <note category="location">src/app/views/signatures/signature-report.html:455,456</note>
       </notes>
       <segment>
         <source>Predicate</source>
@@ -118995,7 +118995,7 @@
     </unit>
     <unit id="sig.tech.media-type">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:324,325</note>
+        <note category="location">src/app/views/signatures/signature-report.html:327,328</note>
       </notes>
       <segment>
         <source>Media type</source>
@@ -119004,8 +119004,8 @@
     </unit>
     <unit id="sig.tech.size">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:327,328</note>
-        <note category="location">src/app/views/signatures/signature-report.html:455,456</note>
+        <note category="location">src/app/views/signatures/signature-report.html:330,331</note>
+        <note category="location">src/app/views/signatures/signature-report.html:458,459</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -119014,8 +119014,8 @@
     </unit>
     <unit id="sig.tech.attached">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:329,331</note>
-        <note category="location">src/app/views/signatures/signature-report.html:457,459</note>
+        <note category="location">src/app/views/signatures/signature-report.html:332,334</note>
+        <note category="location">src/app/views/signatures/signature-report.html:460,462</note>
       </notes>
       <segment>
         <source>Attached at</source>
@@ -119024,7 +119024,7 @@
     </unit>
     <unit id="sig.tech.cut">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:336,337</note>
+        <note category="location">src/app/views/signatures/signature-report.html:339,340</note>
       </notes>
       <segment>
         <source>Cut at the bounds</source>
@@ -119033,7 +119033,7 @@
     </unit>
     <unit id="sig.attestations">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:346,348</note>
+        <note category="location">src/app/views/signatures/signature-report.html:349,351</note>
       </notes>
       <segment>
         <source>Attestations and SBOMs</source>
@@ -119042,7 +119042,7 @@
     </unit>
     <unit id="sig.attestations-only">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:348,351</note>
+        <note category="location">src/app/views/signatures/signature-report.html:351,354</note>
       </notes>
       <segment>
         <source>Attestations</source>
@@ -119051,7 +119051,7 @@
     </unit>
     <unit id="sig.receipt.pending">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:353,356</note>
+        <note category="location">src/app/views/signatures/signature-report.html:356,359</note>
       </notes>
       <segment>
         <source> This installation&apos;s receipt follows once the checks of the artifact have answered. </source>
@@ -119060,7 +119060,7 @@
     </unit>
     <unit id="sig.receipt.issued">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:364,365</note>
+        <note category="location">src/app/views/signatures/signature-report.html:367,368</note>
       </notes>
       <segment>
         <source>Issued</source>
@@ -119069,7 +119069,7 @@
     </unit>
     <unit id="sig.receipt.malware">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:367,368</note>
+        <note category="location">src/app/views/signatures/signature-report.html:370,371</note>
       </notes>
       <segment>
         <source>Malware scan</source>
@@ -119078,7 +119078,7 @@
     </unit>
     <unit id="sig.receipt.released">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:371,373</note>
+        <note category="location">src/app/views/signatures/signature-report.html:374,376</note>
       </notes>
       <segment>
         <source>· released by a security administrator</source>
@@ -119087,7 +119087,7 @@
     </unit>
     <unit id="sig.receipt.scanned">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:375</note>
+        <note category="location">src/app/views/signatures/signature-report.html:378</note>
       </notes>
       <segment>
         <source>scanned</source>
@@ -119096,7 +119096,7 @@
     </unit>
     <unit id="sig.receipt.served">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:381,382</note>
+        <note category="location">src/app/views/signatures/signature-report.html:384,385</note>
       </notes>
       <segment>
         <source>Served</source>
@@ -119105,7 +119105,7 @@
     </unit>
     <unit id="sig.receipt.download">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:404,407</note>
+        <note category="location">src/app/views/signatures/signature-report.html:407,410</note>
       </notes>
       <segment>
         <source>Download attestation</source>
@@ -119114,7 +119114,7 @@
     </unit>
     <unit id="sig.receipt.database">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:415,417</note>
+        <note category="location">src/app/views/signatures/signature-report.html:418,420</note>
       </notes>
       <segment>
         <source>Signature database</source>
@@ -119123,7 +119123,7 @@
     </unit>
     <unit id="sig.receipt.vulnerabilities">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:423,425</note>
+        <note category="location">src/app/views/signatures/signature-report.html:426,428</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -119132,7 +119132,7 @@
     </unit>
     <unit id="sig.receipt.advisories">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:428</note>
+        <note category="location">src/app/views/signatures/signature-report.html:431</note>
       </notes>
       <segment>
         <source>advisories of</source>
@@ -119141,7 +119141,7 @@
     </unit>
     <unit id="sig.receipt.signatures">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:432,434</note>
+        <note category="location">src/app/views/signatures/signature-report.html:435,437</note>
       </notes>
       <segment>
         <source>Signatures it names</source>
@@ -119150,7 +119150,7 @@
     </unit>
     <unit id="sig.receipt.signatures-none">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:437,439</note>
+        <note category="location">src/app/views/signatures/signature-report.html:440,442</note>
       </notes>
       <segment>
         <source>None</source>
@@ -119159,7 +119159,7 @@
     </unit>
     <unit id="sig.receipt.omitted">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:440</note>
+        <note category="location">src/app/views/signatures/signature-report.html:443</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {and 1 more left out at the bound} other {and <ph id="0" equiv="INTERPOLATION"/> more left out at the bound}}</source>
@@ -119168,7 +119168,7 @@
     </unit>
     <unit id="sig.origin.commit-label">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:87</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:88</note>
       </notes>
       <segment>
         <source>Commit of the build</source>
@@ -119177,7 +119177,7 @@
     </unit>
     <unit id="sig.key.unknown">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:94</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:95</note>
       </notes>
       <segment>
         <source>An unknown key</source>
@@ -119186,7 +119186,7 @@
     </unit>
     <unit id="sig.att.type">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:238</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:240</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -119195,7 +119195,7 @@
     </unit>
     <unit id="sig.att.platform">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:239</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:241</note>
       </notes>
       <segment>
         <source>Platform</source>
@@ -119204,7 +119204,7 @@
     </unit>
     <unit id="sig.att.size">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:240</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:242</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -119213,7 +119213,7 @@
     </unit>
     <unit id="sig.att.received">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:241</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:243</note>
       </notes>
       <segment>
         <source>Received</source>
@@ -119222,7 +119222,7 @@
     </unit>
     <unit id="sig.att.download">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:242</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:244</note>
       </notes>
       <segment>
         <source>Download</source>
@@ -119231,7 +119231,7 @@
     </unit>
     <unit id="sig.att.caption">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:244</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:246</note>
       </notes>
       <segment>
         <source>Attestations and SBOMs of this image</source>
@@ -119240,7 +119240,7 @@
     </unit>
     <unit id="sig.technical">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:245</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:247</note>
       </notes>
       <segment>
         <source>Technical details</source>
@@ -119249,7 +119249,7 @@
     </unit>
     <unit id="sig.att.image">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:246</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:248</note>
       </notes>
       <segment>
         <source>Image</source>
@@ -119474,7 +119474,7 @@
     </unit>
     <unit id="sig.registry.whose">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:165</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:176</note>
       </notes>
       <segment>
         <source>from <ph id="0" equiv="registry" disp="registry"/>, not from the publisher</source>
@@ -119483,7 +119483,7 @@
     </unit>
     <unit id="sig.registry.whose-unnamed">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:166</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:177</note>
       </notes>
       <segment>
         <source>not from the publisher</source>
@@ -119492,7 +119492,7 @@
     </unit>
     <unit id="sig.kinds.none-publisher">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:182</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:193</note>
       </notes>
       <segment>
         <source>This format has no signatures of the publisher.</source>
@@ -119501,7 +119501,7 @@
     </unit>
     <unit id="sig.kinds.known">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:184</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:195</note>
       </notes>
       <segment>
         <source>Signatures this format knows: <ph id="0" equiv="kinds" disp="list"/>.</source>
@@ -119510,7 +119510,7 @@
     </unit>
     <unit id="sig.kind-name.author-signature">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:195</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:206</note>
       </notes>
       <segment>
         <source>author signature</source>
@@ -119519,7 +119519,7 @@
     </unit>
     <unit id="sig.kind-name.cosign-signature">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:196</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:207</note>
       </notes>
       <segment>
         <source>cosign signature</source>
@@ -119528,7 +119528,7 @@
     </unit>
     <unit id="sig.kind-name.gem-signature">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:197</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:208</note>
       </notes>
       <segment>
         <source>gem signature</source>
@@ -119537,7 +119537,7 @@
     </unit>
     <unit id="sig.kind-name.notation">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:198</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:209</note>
       </notes>
       <segment>
         <source>Notation</source>
@@ -119546,7 +119546,7 @@
     </unit>
     <unit id="sig.kind-name.package-signature">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:199</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:210</note>
       </notes>
       <segment>
         <source>package signature</source>
@@ -119555,7 +119555,7 @@
     </unit>
     <unit id="sig.kind-name.package-signing-plugin">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:200</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:211</note>
       </notes>
       <segment>
         <source>package signing plugin</source>
@@ -119564,7 +119564,7 @@
     </unit>
     <unit id="sig.kind-name.provenance-attestation">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:201</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:212</note>
       </notes>
       <segment>
         <source>provenance attestation</source>
@@ -119573,7 +119573,7 @@
     </unit>
     <unit id="sig.kind-name.provenance-file">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:202</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:213</note>
       </notes>
       <segment>
         <source>provenance file</source>
@@ -119582,7 +119582,7 @@
     </unit>
     <unit id="sig.kind-name.publish-attestation">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:203</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:214</note>
       </notes>
       <segment>
         <source>publish attestation</source>
@@ -119591,7 +119591,7 @@
     </unit>
     <unit id="sig.kind-name.publisher-sha256sums-signature">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:204</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:215</note>
       </notes>
       <segment>
         <source>publisher SHA256SUMS signature</source>
@@ -119600,7 +119600,7 @@
     </unit>
     <unit id="sig.kind-name.signature-file">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:205</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:216</note>
       </notes>
       <segment>
         <source>signature file</source>
@@ -119609,7 +119609,7 @@
     </unit>
     <unit id="sig.kind-name.sigstore-bundle">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:206</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:217</note>
       </notes>
       <segment>
         <source>Sigstore bundle</source>
@@ -119618,7 +119618,7 @@
     </unit>
     <unit id="sig.kind-name.uploaded-signature">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:207</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:218</note>
       </notes>
       <segment>
         <source>uploaded signature</source>
@@ -119627,7 +119627,7 @@
     </unit>
     <unit id="sig.deb.index">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:218</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:229</note>
       </notes>
       <segment>
         <source>apt checks the signature of this repository&apos;s index, not of the package.</source>
@@ -119636,7 +119636,7 @@
     </unit>
     <unit id="sig.apk.index">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:223</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:234</note>
       </notes>
       <segment>
         <source>apk checks the signature of this repository&apos;s index, which holds each package&apos;s checksum.</source>
@@ -119645,7 +119645,7 @@
     </unit>
     <unit id="sig.scheme.sigstore-keyless">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:230</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:241</note>
       </notes>
       <segment>
         <source>Sigstore, keyless</source>
@@ -119654,7 +119654,7 @@
     </unit>
     <unit id="sig.scheme.sigstore-key">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:230</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:241</note>
       </notes>
       <segment>
         <source>Sigstore, with a key</source>
@@ -119663,7 +119663,7 @@
     </unit>
     <unit id="sig.scheme.cosign">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:232</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:243</note>
       </notes>
       <segment>
         <source>cosign, older layout</source>
@@ -119672,7 +119672,7 @@
     </unit>
     <unit id="sig.scheme.nuget">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:237</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:248</note>
       </notes>
       <segment>
         <source>NuGet package signature</source>
@@ -119681,7 +119681,7 @@
     </unit>
     <unit id="sig.scheme.npm">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:241</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:252</note>
       </notes>
       <segment>
         <source>npm registry signature</source>
@@ -119690,7 +119690,7 @@
     </unit>
     <unit id="sig.scheme.public-key">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:243</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:254</note>
       </notes>
       <segment>
         <source>a public key</source>
@@ -119699,7 +119699,7 @@
     </unit>
     <unit id="sig.scheme.apk">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:247</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:258</note>
       </notes>
       <segment>
         <source>apk package signature</source>
@@ -119708,7 +119708,7 @@
     </unit>
     <unit id="sig.scheme.gem">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:249</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:260</note>
       </notes>
       <segment>
         <source>gem signature</source>
@@ -119717,7 +119717,7 @@
     </unit>
     <unit id="sig.scheme.openvsx">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:251</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:262</note>
       </notes>
       <segment>
         <source>Open VSX registry signature</source>
@@ -119726,7 +119726,7 @@
     </unit>
     <unit id="sig.scheme.unknown">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:253</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:264</note>
       </notes>
       <segment>
         <source>an unknown scheme</source>
@@ -119735,7 +119735,7 @@
     </unit>
     <unit id="sig.kind.author">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:268</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:279</note>
       </notes>
       <segment>
         <source>Author signature · <ph id="0" equiv="scheme" disp="scheme"/></source>
@@ -119744,7 +119744,7 @@
     </unit>
     <unit id="sig.kind.publish-attestation">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:271</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:282</note>
       </notes>
       <segment>
         <source>Publish attestation · <ph id="0" equiv="scheme" disp="scheme"/></source>
@@ -119753,7 +119753,7 @@
     </unit>
     <unit id="sig.kind.publisher">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:272</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:283</note>
       </notes>
       <segment>
         <source>Publisher signature · <ph id="0" equiv="scheme" disp="scheme"/></source>
@@ -119762,7 +119762,7 @@
     </unit>
     <unit id="sig.kind.provenance-slsa">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:277</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:288</note>
       </notes>
       <segment>
         <source>Provenance attestation · SLSA</source>
@@ -119771,7 +119771,7 @@
     </unit>
     <unit id="sig.kind.provenance">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:278</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:289</note>
       </notes>
       <segment>
         <source>Provenance attestation</source>
@@ -119780,7 +119780,7 @@
     </unit>
     <unit id="sig.kind.registry-own">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:282</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:293</note>
       </notes>
       <segment>
         <source>Origin confirmed by registry · this installation</source>
@@ -119789,7 +119789,7 @@
     </unit>
     <unit id="sig.kind.registry">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:283</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:294</note>
       </notes>
       <segment>
         <source>Origin confirmed by registry</source>
@@ -119798,7 +119798,7 @@
     </unit>
     <unit id="sig.kind.receipt">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:285</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:296</note>
       </notes>
       <segment>
         <source>Receipt attestation by this installation</source>
@@ -119807,7 +119807,7 @@
     </unit>
     <unit id="sig.issued.receipt-retired">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:311</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:322</note>
       </notes>
       <segment>
         <source>Made with a signing identity an administrator retired, so it is no longer served. Quader makes it again with the current identity.</source>
@@ -119816,7 +119816,7 @@
     </unit>
     <unit id="sig.issued.receipt">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:312</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:323</note>
       </notes>
       <segment>
         <source>This installation&apos;s signed record of when it received the artifact, from where, and what its checks said then. It is not a signature of the publisher.</source>
@@ -119825,7 +119825,7 @@
     </unit>
     <unit id="sig.issued.registry-retired">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:315</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:326</note>
       </notes>
       <segment>
         <source>Signed with a signing identity an administrator retired, so npm no longer gets it. Quader signs the version again with the current identity.</source>
@@ -119834,7 +119834,7 @@
     </unit>
     <unit id="sig.issued.registry">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:316</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:327</note>
       </notes>
       <segment>
         <source>This installation signed the version with its signing identity, and npm audit signatures checks it against this repository&apos;s keys. It confirms where the version was published, not who built it.</source>
@@ -119843,7 +119843,7 @@
     </unit>
     <unit id="sig.receipt.malware-off">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:323</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:334</note>
       </notes>
       <segment>
         <source>Not scanned: the malware scan is off</source>
@@ -119852,7 +119852,7 @@
     </unit>
     <unit id="sig.receipt.malware-pending">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:325</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:336</note>
       </notes>
       <segment>
         <source>No verdict yet when it was issued</source>
@@ -119861,7 +119861,7 @@
     </unit>
     <unit id="sig.receipt.vuln-none">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:339</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:350</note>
       </notes>
       <segment>
         <source>Grade <ph id="0" equiv="grade" disp="grade"/>, no open finding</source>
@@ -119870,7 +119870,7 @@
     </unit>
     <unit id="sig.receipt.vuln-open-one">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:341</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:352</note>
       </notes>
       <segment>
         <source>Grade <ph id="0" equiv="grade" disp="grade"/>, 1 open finding</source>
@@ -119879,7 +119879,7 @@
     </unit>
     <unit id="sig.receipt.vuln-open">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:342</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:353</note>
       </notes>
       <segment>
         <source>Grade <ph id="0" equiv="grade" disp="grade"/>, <ph id="1" equiv="count" disp="open"/> open findings</source>
@@ -119888,7 +119888,7 @@
     </unit>
     <unit id="sig.receipt.vuln-pending">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:346</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:357</note>
       </notes>
       <segment>
         <source>Not evaluated yet when it was issued</source>
@@ -119897,7 +119897,7 @@
     </unit>
     <unit id="sig.receipt.vuln-internal">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:348</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:359</note>
       </notes>
       <segment>
         <source>An internal package: public advisories do not apply</source>
@@ -119906,7 +119906,7 @@
     </unit>
     <unit id="sig.receipt.vuln-failed">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:350</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:361</note>
       </notes>
       <segment>
         <source>The image&apos;s scan had failed</source>
@@ -119915,7 +119915,7 @@
     </unit>
     <unit id="sig.receipt.vuln-not-covered">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:352</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:363</note>
       </notes>
       <segment>
         <source>Not covered by the vulnerability scanning</source>
@@ -119924,7 +119924,7 @@
     </unit>
     <unit id="sig.receipt.served-referrer">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:359</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:370</note>
       </notes>
       <segment>
         <source>As a referrer of the image</source>
@@ -119933,7 +119933,7 @@
     </unit>
     <unit id="sig.receipt.served-api">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:360</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:371</note>
       </notes>
       <segment>
         <source>Through the API</source>
@@ -119942,7 +119942,7 @@
     </unit>
     <unit id="sig.receipt.reason-referrer">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:365</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:376</note>
       </notes>
       <segment>
         <source>cosign and a cluster&apos;s policy engine find it beside the image.</source>
@@ -119951,7 +119951,7 @@
     </unit>
     <unit id="sig.receipt.reason-hides">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:368</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:379</note>
       </notes>
       <segment>
         <source>The image carries an older cosign signature, which cosign stops reading once a referrer stands beside it.</source>
@@ -119960,7 +119960,7 @@
     </unit>
     <unit id="sig.receipt.reason-remote">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:370</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:381</note>
       </notes>
       <segment>
         <source>A remote or virtual repository holds the image, and Quader adds no referrer of its own there.</source>
@@ -119969,7 +119969,7 @@
     </unit>
     <unit id="sig.receipt.integrity-valid">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:380</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:391</note>
       </notes>
       <segment>
         <source>matched the content</source>
@@ -119978,7 +119978,7 @@
     </unit>
     <unit id="sig.receipt.integrity-invalid">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:382</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:393</note>
       </notes>
       <segment>
         <source>did not match the content</source>
@@ -119987,7 +119987,7 @@
     </unit>
     <unit id="sig.receipt.integrity-no-key">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:384</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:395</note>
       </notes>
       <segment>
         <source>no key known</source>
@@ -119996,7 +119996,7 @@
     </unit>
     <unit id="sig.receipt.integrity-pending">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:386</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:397</note>
       </notes>
       <segment>
         <source>not checked yet</source>
@@ -120005,7 +120005,7 @@
     </unit>
     <unit id="sig.receipt.integrity-unsupported">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:388</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:399</note>
       </notes>
       <segment>
         <source>scheme not supported</source>
@@ -120014,7 +120014,7 @@
     </unit>
     <unit id="sig.receipt.integrity-malformed">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:390</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:401</note>
       </notes>
       <segment>
         <source>could not be read</source>
@@ -120023,7 +120023,7 @@
     </unit>
     <unit id="sig.reason.digest">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:402</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:413</note>
       </notes>
       <segment>
         <source>the content&apos;s digest differs from the signed one</source>
@@ -120032,7 +120032,7 @@
     </unit>
     <unit id="sig.reason.subject">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:404</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:415</note>
       </notes>
       <segment>
         <source>the signature names other content</source>
@@ -120041,7 +120041,7 @@
     </unit>
     <unit id="sig.reason.signature">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:406</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:417</note>
       </notes>
       <segment>
         <source>the signature value does not verify</source>
@@ -120050,7 +120050,7 @@
     </unit>
     <unit id="sig.reason.chain">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:408</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:419</note>
       </notes>
       <segment>
         <source>the certificate chain does not sign it</source>
@@ -120059,7 +120059,7 @@
     </unit>
     <unit id="sig.reason.log">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:410</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:421</note>
       </notes>
       <segment>
         <source>its transparency-log entry does not verify</source>
@@ -120068,7 +120068,7 @@
     </unit>
     <unit id="sig.reason.timestamp">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:412</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:423</note>
       </notes>
       <segment>
         <source>its timestamp does not verify</source>
@@ -120077,7 +120077,7 @@
     </unit>
     <unit id="sig.reason.attribute">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:414</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:425</note>
       </notes>
       <segment>
         <source>a signed attribute the scheme requires is missing</source>
@@ -120086,7 +120086,7 @@
     </unit>
     <unit id="sig.reason.weak">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:416</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:427</note>
       </notes>
       <segment>
         <source>a weak algorithm (SHA-1, or RSA below 2048 bits)</source>
@@ -120095,7 +120095,7 @@
     </unit>
     <unit id="sig.reason.scheme">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:418</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:429</note>
       </notes>
       <segment>
         <source>a scheme Quader does not read</source>
@@ -120104,7 +120104,7 @@
     </unit>
     <unit id="sig.reason.version">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:420</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:431</note>
       </notes>
       <segment>
         <source>a version of the scheme Quader does not read</source>
@@ -120113,7 +120113,7 @@
     </unit>
     <unit id="sig.reason.limits">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:422</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:433</note>
       </notes>
       <segment>
         <source>larger than the bounds Quader reads</source>
@@ -120122,7 +120122,7 @@
     </unit>
     <unit id="sig.reason.subject-missing">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:424</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:435</note>
       </notes>
       <segment>
         <source>the signed content is not stored yet</source>
@@ -120131,7 +120131,7 @@
     </unit>
     <unit id="sig.reason.content">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:426</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:437</note>
       </notes>
       <segment>
         <source>the signed content could not be read</source>
@@ -120140,7 +120140,7 @@
     </unit>
     <unit id="sig.reason.publisher-mismatch">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:428</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:439</note>
       </notes>
       <segment>
         <source>not signed by the publisher the package names</source>
@@ -120149,7 +120149,7 @@
     </unit>
     <unit id="sig.reason.publisher-unknown">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:430</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:441</note>
       </notes>
       <segment>
         <source>a publisher Quader does not compare</source>
@@ -120158,16 +120158,25 @@
     </unit>
     <unit id="sig.entry.trusted">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:447</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:458</note>
       </notes>
       <segment>
         <source>The signature matches the content. A trust anchor knows the signer.</source>
         <target>Die Signatur passt zum Inhalt. Ein Vertrauensanker kennt den Signierer.</target>
       </segment>
     </unit>
+    <unit id="sig.entry.registry">
+      <notes>
+        <note category="location">src/app/views/signatures/signature-words.ts:461</note>
+      </notes>
+      <segment>
+        <source>The signature matches the content.</source>
+        <target>Die Signatur passt zum Inhalt.</target>
+      </segment>
+    </unit>
     <unit id="sig.entry.untrusted">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:449</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:462</note>
       </notes>
       <segment>
         <source>The signature matches the content. No trust anchor knows this signer.</source>
@@ -120176,7 +120185,7 @@
     </unit>
     <unit id="sig.entry.no-key">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:451</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:464</note>
       </notes>
       <segment>
         <source>No key of this signer is known, so the signature cannot be matched with the content yet.</source>
@@ -120185,7 +120194,7 @@
     </unit>
     <unit id="sig.entry.invalid-why">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:455</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:468</note>
       </notes>
       <segment>
         <source>The signature does not match the content: <ph id="0" equiv="reason" disp="why"/>.</source>
@@ -120194,7 +120203,7 @@
     </unit>
     <unit id="sig.entry.invalid">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:456</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:469</note>
       </notes>
       <segment>
         <source>The signature does not match the content.</source>
@@ -120203,7 +120212,7 @@
     </unit>
     <unit id="sig.entry.unsupported">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:459</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:472</note>
       </notes>
       <segment>
         <source>Scheme not supported.</source>
@@ -120212,7 +120221,7 @@
     </unit>
     <unit id="sig.entry.malformed">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:461</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:474</note>
       </notes>
       <segment>
         <source>The signature could not be read.</source>
@@ -120221,7 +120230,7 @@
     </unit>
     <unit id="sig.entry.pending">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:463</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:476</note>
       </notes>
       <segment>
         <source>Not checked yet.</source>
@@ -120230,7 +120239,7 @@
     </unit>
     <unit id="sig.cert.short-log-one">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:501</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:514</note>
       </notes>
       <segment>
         <source>valid for 1 minute at signing; covered by the log entry</source>
@@ -120239,7 +120248,7 @@
     </unit>
     <unit id="sig.cert.short-timestamp-one">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:502</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:515</note>
       </notes>
       <segment>
         <source>valid for 1 minute at signing; covered by the timestamp</source>
@@ -120248,7 +120257,7 @@
     </unit>
     <unit id="sig.cert.short-one">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:503</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:516</note>
       </notes>
       <segment>
         <source>valid for 1 minute at signing</source>
@@ -120257,7 +120266,7 @@
     </unit>
     <unit id="sig.cert.short-log">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:506</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:519</note>
       </notes>
       <segment>
         <source>valid for <ph id="0" equiv="minutes" disp="minutes"/> minutes at signing; covered by the log entry</source>
@@ -120266,7 +120275,7 @@
     </unit>
     <unit id="sig.cert.short-timestamp">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:507</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:520</note>
       </notes>
       <segment>
         <source>valid for <ph id="0" equiv="minutes" disp="minutes"/> minutes at signing; covered by the timestamp</source>
@@ -120275,7 +120284,7 @@
     </unit>
     <unit id="sig.cert.short">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:508</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:521</note>
       </notes>
       <segment>
         <source>valid for <ph id="0" equiv="minutes" disp="minutes"/> minutes at signing</source>
@@ -120284,7 +120293,7 @@
     </unit>
     <unit id="sig.cert.expired">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:512</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:525</note>
       </notes>
       <segment>
         <source>expired on <ph id="0" equiv="date" disp="when"/></source>
@@ -120293,7 +120302,7 @@
     </unit>
     <unit id="sig.cert.valid-until">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:512</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:525</note>
       </notes>
       <segment>
         <source>valid until <ph id="0" equiv="date" disp="when"/></source>
@@ -120302,7 +120311,7 @@
     </unit>
     <unit id="sig.time.issued">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:517</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:530</note>
       </notes>
       <segment>
         <source>by this installation&apos;s signing identity</source>
@@ -120311,7 +120320,7 @@
     </unit>
     <unit id="sig.time.log">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:520</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:533</note>
       </notes>
       <segment>
         <source>proven by the transparency log</source>
@@ -120320,7 +120329,7 @@
     </unit>
     <unit id="sig.time.timestamp">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:522</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:535</note>
       </notes>
       <segment>
         <source>proven by a timestamp</source>
@@ -120329,7 +120338,7 @@
     </unit>
     <unit id="sig.time.received">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:524</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:537</note>
       </notes>
       <segment>
         <source>received by Quader</source>
@@ -120338,7 +120347,7 @@
     </unit>
     <unit id="sig.scope.shipped">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:537</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:550</note>
       </notes>
       <segment>
         <source>Shipped with Quader</source>
@@ -120347,7 +120356,7 @@
     </unit>
     <unit id="sig.scope.configuration">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:539</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:552</note>
       </notes>
       <segment>
         <source>From the Helm configuration</source>
@@ -120356,7 +120365,7 @@
     </unit>
     <unit id="sig.scope.installation">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:541</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:554</note>
       </notes>
       <segment>
         <source>Added by an administrator</source>
@@ -120365,7 +120374,7 @@
     </unit>
     <unit id="sig.scope.project">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:543</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:556</note>
       </notes>
       <segment>
         <source>Added by the project&apos;s Owner</source>
@@ -120374,7 +120383,7 @@
     </unit>
     <unit id="sig.anchor-kind.ca">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:551</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:564</note>
       </notes>
       <segment>
         <source>CA certificate</source>
@@ -120383,7 +120392,7 @@
     </unit>
     <unit id="sig.anchor-kind.openpgp">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:553</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:566</note>
       </notes>
       <segment>
         <source>OpenPGP key</source>
@@ -120392,7 +120401,7 @@
     </unit>
     <unit id="sig.anchor-kind.public-key">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:555</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:568</note>
       </notes>
       <segment>
         <source>Public key</source>
@@ -120401,7 +120410,7 @@
     </unit>
     <unit id="sig.anchor-kind.sigstore">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:557</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:570</note>
       </notes>
       <segment>
         <source>Sigstore identity</source>
@@ -120410,7 +120419,7 @@
     </unit>
     <unit id="sig.block-kind.fingerprint">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:565</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:578</note>
       </notes>
       <segment>
         <source>Fingerprint</source>
@@ -120419,7 +120428,7 @@
     </unit>
     <unit id="sig.block-kind.serial">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:567</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:580</note>
       </notes>
       <segment>
         <source>Issuer and serial</source>
@@ -120428,7 +120437,7 @@
     </unit>
     <unit id="sig.block-kind.keyid">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:569</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:582</note>
       </notes>
       <segment>
         <source>Key ID</source>
@@ -120437,7 +120446,7 @@
     </unit>
     <unit id="sig.block-kind.identity">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:571</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:584</note>
       </notes>
       <segment>
         <source>Sigstore identity</source>
@@ -120446,7 +120455,7 @@
     </unit>
     <unit id="sig.origin.fetched">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:582</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:595</note>
       </notes>
       <segment>
         <source>Fetched from <ph id="0" equiv="upstream" disp="from"/></source>
@@ -120455,7 +120464,7 @@
     </unit>
     <unit id="sig.origin.fetched-remote">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:582</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:595</note>
       </notes>
       <segment>
         <source>Fetched from the remote&apos;s upstream</source>
@@ -120464,7 +120473,7 @@
     </unit>
     <unit id="sig.origin.uploaded">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:585</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:598</note>
       </notes>
       <segment>
         <source>Uploaded</source>
@@ -120473,7 +120482,7 @@
     </unit>
     <unit id="sig.origin.run">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:587</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:600</note>
       </notes>
       <segment>
         <source>run <ph id="0" equiv="id" disp="o.ci.runId"/></source>
@@ -120482,7 +120491,7 @@
     </unit>
     <unit id="sig.origin.ci">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:590</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:603</note>
       </notes>
       <segment>
         <source>Uploaded by CI job <ph id="0" equiv="job" disp="parts"/></source>
@@ -120491,7 +120500,7 @@
     </unit>
     <unit id="sig.origin.service-account">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:594</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:607</note>
       </notes>
       <segment>
         <source>Uploaded by the service account <ph id="0" equiv="name" disp="name"/></source>
@@ -120500,7 +120509,7 @@
     </unit>
     <unit id="sig.origin.anonymous">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:596</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:609</note>
       </notes>
       <segment>
         <source>Uploaded without signing in</source>
@@ -120509,7 +120518,7 @@
     </unit>
     <unit id="sig.origin.user">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:598</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:611</note>
       </notes>
       <segment>
         <source>Uploaded by <ph id="0" equiv="name" disp="name"/></source>

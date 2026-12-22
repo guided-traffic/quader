@@ -40,7 +40,8 @@ const BEFORE_NOUN: Readonly<Record<string, readonly [en: string, de: string]>> =
   rpm: ['RPM (YUM/DNF)', 'RPM (YUM/DNF)'],
   rubygems: ['RubyGems', 'RubyGems'],
   terraform: ['Terraform', 'Terraform'],
-  vsx: ['VS Code extension', 'VS Code-Erweiterungs'],
+  // A no-break space inside the product's name: a title never breaks between "VS" and "Code".
+  vsx: ['VS\u00a0Code extension', 'VS\u00a0Code-Erweiterungs'],
 };
 
 /**
@@ -119,7 +120,7 @@ describe('R-UI-272 the titles that name a format', () => {
 
   it('R-UI-220 in English the namespace page names the format before the noun, the same sentence for every name', () => {
     expect(namespaceDescription('oci', 'OCI (Docker)', null)).toBe('The OCI (Docker) packages of the name in every project that you may read.');
-    expect(namespaceDescription('vsx', formatDisplayName('vsx', null), 'web')).toBe('The VS Code extension packages of the name in web that you may read.');
+    expect(namespaceDescription('vsx', formatDisplayName('vsx', null), 'web')).toBe('The VS\u00a0Code extension packages of the name in web that you may read.');
     expect(sentenceText(namespacePublishingIntro('ansible', 'Ansible Galaxy', 'acme.'))).toBe(
       'Whoever may publish into a local Ansible Galaxy repository may publish a package whose name starts with acme. there. Claims decide which repository a virtual repository serves such a name from.',
     );

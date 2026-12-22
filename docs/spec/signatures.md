@@ -556,7 +556,9 @@ four visible states, and the icon stands for what proves the publisher's origin.
      it for every file of the state `none` whose details list no registry's signature
      ([Q-SIG-530](#q-sig-530--a-registrys-signature-alone-never-reads-as-no-signature-above-it)), and for one that lists it, what its
      check found and whose it is: **Registry signature verified** "from Open VSX, not from the publisher"
-     ([Q-UI-2582](api-and-ui.md#q-ui-2582--a-files-fact-names-a-registrys-signature-by-its-check-and-whose-it-is)).
+     ([Q-UI-2582](api-and-ui.md#q-ui-2582--a-files-fact-names-a-registrys-signature-by-its-check-and-whose-it-is)). The signature's entry
+     in the details carries the same mark, and the trust's badge only where an anchor knows its signer or an administrator blocked it
+     ([Q-UI-2590](api-and-ui.md#q-ui-2590--a-registrys-signature-says-at-its-own-entry-what-its-check-found)).
 - An invalid signature beside a better one does not change the badge; it is listed in the details with its reason, records its event and
   stands on the page Signatures under Security audit (R-SIG-038): it alarms and blocks nothing.
 - **Debian.** A package carries no badge; its details say "apt checks the signature of this repository's index, not of the package" and
@@ -1831,7 +1833,7 @@ default, details on demand" ([CLAUDE.md](../../CLAUDE.md)): the plain user sees 
   when it was signed and what proves it ("proven by the transparency log", "proven by a timestamp", "received by Quader"), the trust anchor
   and its scope, the certificate's validity ("valid for 10 minutes at signing; covered by the log entry", "expired on 30 Apr 2027"), for a CI
   job its project, ref and pipeline, and **Download** of the original; a state's sentence ("The signature matches the content. No trust
-  anchor knows this signer.", "The signature does not match the content.", "No signature found. Signatures this format knows: Notation,
+  anchor knows this signer.", at a registry's signature the first sentence alone, "The signature does not match the content.", "No signature found. Signatures this format knows: Notation,
   cosign."). A block shows its date and reason.
 - **Origin:** the file's and version's details carry **Uploaded by** (a user, a service account, or "CI job <project path> · <ref> ·
   pipeline <id>" with `ref_protected`) or **Fetched from** the remote's upstream and time (R-SIG-010). The commit a CI job built from

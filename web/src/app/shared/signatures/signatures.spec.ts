@@ -325,7 +325,18 @@ describe('The details of the signatures (R-SIG-035)', () => {
     let state = text(root.querySelector('[data-testid="signature-state"]')!);
     expect(state).toBe(`${listed} This format has no signatures of the publisher.`);
     expect(state).not.toMatch(/No signature\.|no signatures\./);
-    expect(text(root.querySelector('[data-testid="signature-entry"]')!)).toContain('Origin confirmed by registry');
+    // The entry says what its check found, as the file's fact does, never that the registry is a signer no anchor trusts (Q-UI-2590).
+    const kind = (): string => text(root.querySelector('[data-testid="signature-entry"] .sig-kind')!);
+    expect(kind()).toContain('Origin confirmed by registry');
+    expect(kind()).toContain('Registry signature verified');
+    expect(root.querySelector('[data-testid="signature-registry-entry"].ok')).not.toBeNull();
+    expect(text(root.querySelector('[data-testid="signature-entry"]')!)).not.toContain('signer not trusted');
+    expect(text(root.querySelector('[data-testid="signature-entry"] .sig-sentence')!)).toBe('The signature matches the content.');
+    root = await report(repositoryReport({ state: 'none', signatures: [{ ...openVsx, state: 'no_key' }], origin: null }), 'vsx', [vsx]);
+    expect(kind()).toContain('Registry signature, key unavailable');
+    // One whose signer an anchor knows keeps its badge.
+    root = await report(repositoryReport({ state: 'none', signatures: [{ ...openVsx, trust: sigstoreEntry({}).trust }], origin: null }), 'vsx', [vsx]);
+    expect(root.querySelector('[data-testid="signature-entry"] [data-testid="signature-badge"]')).not.toBeNull();
 
     root = await report(repositoryReport({ state: 'none', signatures: [], attestations: [issuedReceiptEntry()], origin: null }), 'go', [goModules]);
     state = text(root.querySelector('[data-testid="signature-state"]')!);

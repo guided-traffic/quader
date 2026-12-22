@@ -12,6 +12,7 @@ import {
   PACKAGE_FORMAT,
   sampleRepositoryDefaults,
 } from '../../api/testing/fakes-catalog';
+import { MIRRORED_FORMATS } from '../../core/format-names.fixture';
 import { button, expectAccessible, renderScreen, saveButton, settle, text, type } from '../../testing/screen';
 import {
   boundsMirror,
@@ -19,6 +20,7 @@ import {
   mirrorTarget,
 } from './mirror-settings';
 import { EMPTY_FORM, mirrorDefaultsOf, mirrorOf, remoteOf, settingsOf } from './repository-model';
+import { mirrorExample } from './upstream/upstream-words';
 
 /** The defaults of `remote.mirror` as the server resolves them, from the fake's answer of `getRepositoryDefaults` (R-REPO-063). */
 const SERVER_MIRROR = mirrorDefaultsOf(sampleRepositoryDefaults(PACKAGE_FORMAT, 'remote').repository as Record<string, unknown>)!;
@@ -91,6 +93,14 @@ describe('Mirror settings of a remote repository', () => {
       }
       for (const bad of ['*', '**', '@*/*', '?x', '', '/*']) {
         expect(boundsMirror(bad), bad).toBe(false);
+      }
+    });
+
+    it('R-UI-021 R-REPO-052 every format that can mirror has an example of a line of the scope, which bounds a mirror', () => {
+      for (const format of MIRRORED_FORMATS) {
+        const example = mirrorExample(format);
+        expect(example, format).not.toBeNull();
+        expect(boundsMirror(example!), format).toBe(true);
       }
     });
 
@@ -202,6 +212,17 @@ describe('Mirror settings of a remote repository', () => {
       expect(r.root.querySelector('#f-excludePatterns')).toBeNull();
       expect(created.includePatterns ?? []).toEqual([]);
       expect(created.excludePatterns ?? []).toEqual([]);
+    });
+
+    it("R-UI-021 the scope's hint and the refusal's sentence show a line in the format's own names", async () => {
+      for (const [name, example] of [['npm', '@acme/*'], ['deb', 'nginx']] as const) {
+        TestBed.resetTestingModule();
+        const r = await remoteForm([{ ...NPM, name }], name);
+        await chooseMirror(r);
+        const hint = r.root.querySelector('#d-mirror-include')?.textContent?.replace(/\s+/g, ' ').trim();
+        expect(hint, name).toMatch(new RegExp(`^One name pattern per line, such as ${example.replace('*', '\\*')}; a \\* matches any characters\\.`));
+        expect(r.root.querySelector('#mirror-unbounded code')?.textContent, name).toBe(example);
+      }
     });
 
     it('R-UI-084 an emptied member shows its default again when it is left and is not written', async () => {
