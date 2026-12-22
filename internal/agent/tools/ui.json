@@ -1539,6 +1539,7 @@
   {
    "id": "deleteItem",
    "sources": [
+    "web/src/app/features/packages/conan-delete-act.ts",
     "web/src/app/features/repositories/content/repository-content.ts"
    ]
   },

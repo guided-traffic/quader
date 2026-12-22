@@ -183,6 +183,8 @@ flowchart LR
 | What names a binary? | `Configuration`: os, arch, compiler with its version, build type, the options that differ from the recipe's defaults (Q-CONAN-31, H-4403). The package ID and the package revision stand in its details |
 | What does the tab Revisions list? | The members `revisions` (each recipe revision with its time and binaries), `pending` and `upstream` of `Describe`; `conanRevisionFiles` of [conan-facts.ts](../../web/src/app/views/packages/conan-facts.ts) cuts each stored path into the revision, the binary and the file's name, so no hash names a file (Q-CONAN-72) |
 | Where is an unfinished upload deleted? | In its folder among the repository's files, which its line on the tab links (Q-CONAN-73) |
+| How does the tab delete a revision or a binary? | [conan-delete-act.ts](../../web/src/app/features/packages/conan-delete-act.ts) at the place `CONAN_DELETE_ACT` of [acts.ts](../../web/src/app/views/acts.ts): the files' delete of the part's folder (`conanPartPath`), for a holder of `delete` in the one local repository that holds the version (Q-CONAN-76, H-4695) |
+| Where does a revision's signature show? | In the column **Signature** of its row: the state of its `conanmanifest.txt` (`conanRecipeManifest`, `conanBinaryManifest`), the plugin's method and provider from the version's signatures ([conan-signature-mark.ts](../../web/src/app/views/packages/conan-signature-mark.ts), Q-CONAN-77) |
 | What do the dependencies hold? | Every requirement of the facts with its kind (`requires`, `build_requires`, `tool_requires`, `test_requires`); `RangeHolds` reads its range with Conan's own reader (`refs.Holds`) |
 | Which versions are deprecated? | Those whose newest recipe sets `deprecated`; `Find` searches the description and the topics the same way |
 | How are downloads counted? | `FetchLeadName`: every recipe revision's `conanfile.py` (Q-CONAN-42, Q-ARCH-1407) |
@@ -193,7 +195,7 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-  del["conan remove, the files view,<br/>a cleanup rule, the end of a move"] --> rm["delete.go OnItemsRemoved<br/>grouped by version and revision"]
+  del["conan remove, the files view, Delete on<br/>the tab Revisions, a cleanup rule, the end of a move"] --> rm["delete.go OnItemsRemoved<br/>grouped by version and revision"]
   rm --> fo{"follow<br/>which file went?"}
   fo -- "metadata/, or of an unfinished upload" --> st
   fo -- "of a held revision" --> ca["Cascade: the revision's other files,<br/>a recipe revision's binaries"] --> st
@@ -293,8 +295,8 @@ The migrations [00323_conan.sql](../../internal/meta/postgres/migrations/00323_c
 | Unit, the virtual | [virtual_test.go](../../internal/formats/conan/virtual_test.go): each merge over fakes, a member left out, a restricted member, a held revision, the answers, the probe's routes, a write without a deploy target; the kit's check of the merge over `mergeFixture`, check 35's virtual case over the search (`exposedVirtual`) | `conantest` |
 | Integration | [test/integration/conanremote](../../test/integration/conanremote/remote_test.go): a remote over the counting stub [test/conanstub](../../test/conanstub/stub.go): what is asked once, refused, held, copied and purged; in [catalogue_test.go](../../test/integration/conanremote/catalogue_test.go) a mirror pass and the shadowing check | recipes of one file, two binaries |
 | Integration | [test/integration/conanvirtual](../../test/integration/conanvirtual/virtual_test.go): a virtual over a local and a remote of the stub: the merge, a claimed name never asked, the search, an upload and a delete at the deploy target, a deployer without manage refused a name the remote serves (`shadows_remote_package`), a virtual without one | recipes of one file, one binary |
-| Web unit | [conan-facts.spec.ts](../../web/src/app/views/packages/conan-facts.spec.ts): the facts, the revisions, a revision's files by name, an unfinished upload's folder | metadata of a few hundred bytes |
-| Renders | `conan-*` and `setup-conan-*` ([conan.ts](../../web/e2e/renders/conan.ts)): the forms, the setup of the virtual and of a public local, a version of three revisions and twelve binaries with an unfinished upload | recipes and binaries under 1 KB |
+| Web unit | [conan-facts.spec.ts](../../web/src/app/views/packages/conan-facts.spec.ts): the facts, the revisions, a revision's files by name, an unfinished upload's folder, a part's folder and its manifest; [conan-delete-act.spec.ts](../../web/src/app/features/packages/conan-delete-act.spec.ts): the question, a revision's and a binary's Delete, the list after it, a reader without `delete`, a signed revision's mark | metadata of a few hundred bytes |
+| Renders | `conan-*` and `setup-conan-*` ([conan.ts](../../web/e2e/renders/conan.ts)): the forms, the setup of the virtual and of a public local, a version of three revisions and twelve binaries with an unfinished upload, the same with Delete, a signed revision and a Delete's question | recipes and binaries under 1 KB |
 
 | e2e | [test/e2e/conan_test.go](../../test/e2e/conan_test.go): Conan 2.35.0 in its pod against a virtual over a local and a remote of the stub in the cluster ([e2e.md](e2e.md#the-conan-tests)) | two header-only recipes of a few hundred bytes |
 

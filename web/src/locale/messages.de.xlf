@@ -120611,5 +120611,131 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="pkg.conan.delete.only">
+      <notes>
+        <note category="location">src/app/features/packages/conan-delete-act.ts:25</note>
+      </notes>
+      <segment>
+        <source>It is the only recipe revision of <ph id="0" equiv="version" disp="p.version"/>: the version goes with it.</source>
+        <target>Sie ist die einzige Rezeptrevision von <ph id="0" equiv="version" disp="p.version"/>: Die Version wird mit ihr gelöscht.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.conan.delete.latest">
+      <notes>
+        <note category="location">src/app/features/packages/conan-delete-act.ts:27</note>
+      </notes>
+      <segment>
+        <source>It is the latest recipe revision of <ph id="0" equiv="version" disp="p.version"/>: an install without a lockfile then takes the next older one.</source>
+        <target>Sie ist die neueste Rezeptrevision von <ph id="0" equiv="version" disp="p.version"/>: Eine Installation ohne Lockfile nimmt danach die nächstältere.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.conan.delete.older">
+      <notes>
+        <note category="location">src/app/features/packages/conan-delete-act.ts:29</note>
+      </notes>
+      <segment>
+        <source>It is an older recipe revision of <ph id="0" equiv="version" disp="p.version"/>.</source>
+        <target>Sie ist eine ältere Rezeptrevision von <ph id="0" equiv="version" disp="p.version"/>.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.conan.delete.binary">
+      <notes>
+        <note category="location">src/app/features/packages/conan-delete-act.ts:32</note>
+      </notes>
+      <segment>
+        <source>Its binary goes with it.</source>
+        <target>Ihr Binärpaket wird mit ihr gelöscht.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.conan.delete.binaries">
+      <notes>
+        <note category="location">src/app/features/packages/conan-delete-act.ts:34</note>
+      </notes>
+      <segment>
+        <source>Its <ph id="0" equiv="count" disp="p.with"/> binaries go with it.</source>
+        <target>Ihre <ph id="0" equiv="count" disp="p.with"/> Binärpakete werden mit ihr gelöscht.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.conan.delete.binary-of">
+      <notes>
+        <note category="location">src/app/features/packages/conan-delete-act.ts:37</note>
+      </notes>
+      <segment>
+        <source>It is a binary of the recipe revision of <ph id="0" equiv="time" disp="at"/> of <ph id="1" equiv="version" disp="p.version"/>.</source>
+        <target>Es ist ein Binärpaket der Rezeptrevision vom <ph id="0" equiv="time" disp="at"/> von <ph id="1" equiv="version" disp="p.version"/>.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.conan.delete.package-revisions">
+      <notes>
+        <note category="location">src/app/features/packages/conan-delete-act.ts:39</note>
+      </notes>
+      <segment>
+        <source>Its <ph id="0" equiv="count" disp="p.with"/> package revisions go with it.</source>
+        <target>Seine <ph id="0" equiv="count" disp="p.with"/> Paketrevisionen werden mit ihm gelöscht.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.conan.delete.recipe-title">
+      <notes>
+        <note category="location">src/app/features/packages/conan-delete-act.ts:46</note>
+      </notes>
+      <segment>
+        <source>Delete the recipe revision of <ph id="0" equiv="time" disp="at"/>?</source>
+        <target>Rezeptrevision vom <ph id="0" equiv="time" disp="at"/> löschen?</target>
+      </segment>
+    </unit>
+    <unit id="pkg.conan.delete.binary-title">
+      <notes>
+        <note category="location">src/app/features/packages/conan-delete-act.ts:47</note>
+      </notes>
+      <segment>
+        <source>Delete the binary <ph id="0" equiv="configuration" disp="p.configuration"/>?</source>
+        <target>Binärpaket <ph id="0" equiv="configuration" disp="p.configuration"/> löschen?</target>
+      </segment>
+    </unit>
+    <unit id="pkg.conan.delete.recipe-label">
+      <notes>
+        <note category="location">src/app/features/packages/conan-delete-act.ts:104</note>
+      </notes>
+      <segment>
+        <source>Delete the recipe revision of <ph id="0" equiv="time" disp="formatTime(this.time())"/></source>
+        <target>Rezeptrevision vom <ph id="0" equiv="time" disp="formatTime(this.time())"/> löschen</target>
+      </segment>
+    </unit>
+    <unit id="pkg.conan.delete.binary-label">
+      <notes>
+        <note category="location">src/app/features/packages/conan-delete-act.ts:105</note>
+      </notes>
+      <segment>
+        <source>Delete the binary <ph id="0" equiv="configuration" disp="this.configuration()"/></source>
+        <target>Binärpaket <ph id="0" equiv="configuration" disp="this.configuration()"/> löschen</target>
+      </segment>
+    </unit>
+    <unit id="pkg.conan.delete.running">
+      <notes>
+        <note category="location">src/app/features/packages/conan-delete-act.ts:125</note>
+      </notes>
+      <segment>
+        <source>The deletion runs; the page shows it once it has ended.</source>
+        <target>Das Löschen läuft; die Seite zeigt es, sobald es beendet ist.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.conan.delete.recipe-done">
+      <notes>
+        <note category="location">src/app/features/packages/conan-delete-act.ts:127</note>
+      </notes>
+      <segment>
+        <source>The recipe revision of <ph id="0" equiv="time" disp="formatTime(this.time())"/> was deleted.</source>
+        <target>Die Rezeptrevision vom <ph id="0" equiv="time" disp="formatTime(this.time())"/> wurde gelöscht.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.conan.delete.binary-done">
+      <notes>
+        <note category="location">src/app/features/packages/conan-delete-act.ts:128</note>
+      </notes>
+      <segment>
+        <source>The binary <ph id="0" equiv="configuration" disp="this.configuration()"/> was deleted.</source>
+        <target>Das Binärpaket <ph id="0" equiv="configuration" disp="this.configuration()"/> wurde gelöscht.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

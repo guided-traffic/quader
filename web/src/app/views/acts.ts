@@ -176,3 +176,41 @@ export interface VsxBlockActInputs extends Readonly<Record<string, unknown>> {
   readonly namespace: string;
   readonly changed: () => void;
 }
+
+/**
+ * **Delete** of a Conan recipe revision or binary on a version's tab Revisions (formats/conan.md R-CONAN-015, Q-CONAN-76): at the end of
+ * the revision's or the binary's row, as a file's Delete stands at the end of its row among a repository's files. `allowed` says whether
+ * the reader may delete at a path of a repository, so the view adds the binaries' column of the act only where it is offered. The component
+ * receives {@link ConanDeleteActInputs}, asks with the revision named by its time and a binary by its configuration, and deletes the part's
+ * folder, which goes to the trash can as one entry.
+ */
+export const CONAN_DELETE_ACT = new InjectionToken<ConanDeleteSlot>('CONAN_DELETE_ACT');
+
+/** The place of {@link CONAN_DELETE_ACT}: the component, whether it is offered, and the reader's permission `delete` at a path. */
+export interface ConanDeleteSlot extends ActSlot {
+  readonly allowed: (repository: string, path: string) => Promise<boolean>;
+}
+
+/** The inputs of the component at {@link CONAN_DELETE_ACT}; `changed` is called after the part was deleted, and the view reads again. */
+export interface ConanDeleteActInputs extends Readonly<Record<string, unknown>> {
+  /** `<project>/<key>` of the local repository that holds the part. */
+  readonly repository: string;
+  /** The part's folder there: `<name>/<version>/<user>/<channel>/<rrev>`, or `…/<rrev>/package/<package ID>` for a binary. */
+  readonly path: string;
+  readonly part: 'recipe' | 'binary';
+  /** The version as a reader names it, "acme-net 2.4.1". */
+  readonly version: string;
+  /** The recipe revision's time, which names it, and a binary's recipe revision. */
+  readonly time: string;
+  /** A binary's configuration, `Linux · x86_64 · gcc 13 · Release`; '' for a recipe revision. */
+  readonly configuration: string;
+  /** What goes with the part: a recipe revision's binaries, a binary's package revisions. */
+  readonly with: number;
+  /** The recipe revision is the version's latest. */
+  readonly latest: boolean;
+  /** The recipe revision is the version's only one: the version goes with it. */
+  readonly only: boolean;
+  /** Where the page goes once the version went with its only recipe revision. */
+  readonly gone: readonly string[];
+  readonly changed: () => void;
+}

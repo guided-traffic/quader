@@ -99,9 +99,22 @@ export function conanRevisions(m: Record<string, unknown>): ConanRevisions | nul
  * deleted.
  */
 export function conanPendingPath(m: Record<string, unknown>, p: ConanPending): string[] {
-  const r = rec(m['recipe']);
-  const base = [str(r['name']), str(r['version']), str(r['user']) || '_', str(r['channel']) || '_', p.revision];
+  const base = [...conanVersionPath(m), p.revision];
   return p.packageId ? [...base, 'package', p.packageId] : [...base, 'export'];
+}
+
+/** The version's folder among the repository's files: `<name>/<version>/<user>/<channel>`, `_` for a missing user and channel. */
+export function conanVersionPath(m: Record<string, unknown>): string[] {
+  const r = rec(m['recipe']);
+  return [str(r['name']), str(r['version']), str(r['user']) || '_', str(r['channel']) || '_'];
+}
+
+/**
+ * The folder of a recipe revision with its binaries, `…/<rrev>`, or of one binary with its package revisions, `…/<rrev>/package/<package
+ * ID>`: what Delete on the tab Revisions removes (R-CONAN-015, Q-CONAN-76).
+ */
+export function conanPartPath(m: Record<string, unknown>, rev: ConanRevision, binary?: ConanBinary): string {
+  return [...conanVersionPath(m), rev.revision, ...(binary ? ['package', binary.packageId] : [])].join('/');
 }
 
 /**
@@ -162,6 +175,28 @@ export function conanRevisionFiles(rev: ConanRevision, files: readonly PackageFi
       .map((b) => ({ binary: b, files: (binary.get(`${b.packageId}/${b.revision}`) ?? []).sort(binaryOrder) }))
       .sort((a, b) => configurationName(a.binary).localeCompare(configurationName(b.binary))),
   };
+}
+
+/**
+ * The manifest a package signing plugin signs (R-CONAN-029, Q-CONAN-34): a recipe revision's `conanmanifest.txt`, whose member
+ * `signatures` is the revision's state; null where the repository holds none of it.
+ */
+export function conanRecipeManifest(rev: ConanRevision, files: readonly PackageFile[]): PackageFile | null {
+  return files.find((f) => {
+    const p = CONAN_FILE.exec(f.path);
+    return p !== null && p[1] === rev.revision && p[2] === 'conanmanifest.txt';
+  }) ?? null;
+}
+
+/** A binary's manifest, the one its package revision's signature covers (R-CONAN-029); null where its row holds none. */
+export function conanBinaryManifest(row: ConanBinaryRow): PackageFile | null {
+  return row.files.find((f) => f.name === 'conanmanifest.txt')?.file ?? null;
+}
+
+/** Whether a manifest carries a signature at all: a state other than `none`, which the tab Revisions marks (R-CONAN-029). */
+export function conanSigned(f: PackageFile | null): boolean {
+  const state = f?.signatures?.state;
+  return state !== undefined && state !== 'none';
 }
 
 /** A binary's name: its configuration's parts joined, or the words for a binary that depends on no setting (a header-only recipe's). */

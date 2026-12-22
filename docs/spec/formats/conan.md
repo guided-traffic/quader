@@ -542,8 +542,9 @@ Priority: **P2** · Covers: PKG-CONAN-002
 
 Status: **Built** (CONAN-5: [delete.go](../../../internal/formats/conan/delete.go), [restore.go](../../../internal/formats/conan/restore.go),
 [copy.go](../../../internal/formats/conan/copy.go); kit, unit `TestR_CONAN_015_*`, integration `conanlocal` and, for a copy out of a
-remote, `conanremote`); **Delete** for a revision and
-a binary on the screen is package CONAN-10's.
+remote, `conanremote`; CONAN-12: **Delete** of a recipe revision and of a binary on the tab **Revisions**,
+[conan-delete-act.ts](../../../web/src/app/features/packages/conan-delete-act.ts) at the place `CONAN_DELETE_ACT` of
+[acts.ts](../../../web/src/app/views/acts.ts), web unit `conan-delete-act.spec.ts`, render `package-version-conan-delete`).
 
 - **The deletes** are what `conan remove` sends, these routes only [V-run]. Permission `delete`; each answers `200` with an empty body, an
   absent revision `404`:
@@ -583,7 +584,10 @@ a binary on the screen is package CONAN-10's.
 - **The screens.** The version's page offers **Copy to…**; its folder under **Files** offers **Copy to…**, **Move to…** and **Delete
   folder** for the version, a revision and a binary, and the question says what else goes with a file. The trash can names an entry by the
   version and the part that went, "hello 1.0.0" with "Recipe revision" or "Binary" ([trash-model.ts](../../../web/src/app/features/repositories/trash/trash-model.ts)),
-  never by a hash (R-UI-283). **Delete** on a revision and a binary of the version's page is R-CONAN-026's.
+  never by a hash (R-UI-283). On the version's tab **Revisions** a holder of `delete` has **Delete** at the end of a recipe revision's row
+  and of a binary's (Q-CONAN-76): the question names the revision by its time and the binary by its configuration, says what goes with it
+  and where it goes; the part's folder goes as **Delete folder** takes it, one entry in the trash can. It is offered where one local
+  repository holds the version (H-4695).
 
 Acceptance criteria:
 
@@ -891,7 +895,8 @@ Status: **Built** (CONAN-9: the view data and, on the version's tab **Details**,
 **Dependencies** by kind, **Used by** and the mark of an unchecked archive; CONAN-10: the tab **Revisions** (Q-CONAN-72) with the members
 `revisions`, `pending` and `upstream` of [view.go](../../../internal/formats/conan/view.go),
 [conan-facts.ts](../../../web/src/app/views/packages/conan-facts.ts) and the version page's template; unit
-`TestR_CONAN_026_AVersionNamesItsUnfinishedUploads`, web unit `conan-facts.spec.ts`, integration `conanlocal`; renders `conan-*`. Not
+`TestR_CONAN_026_AVersionNamesItsUnfinishedUploads`, web unit `conan-facts.spec.ts`, integration `conanlocal`; renders `conan-*`;
+CONAN-12: **Delete** of a revision and a binary (R-CONAN-015) and the column **Signature** (R-CONAN-029) on the tab **Revisions**. Not
 built: R-REPO-079's mark on a single revision; the version carries it).
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
@@ -908,7 +913,9 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   (`conanfile.py`, `conanmanifest.txt`, `conan_export.tgz`, `conan_sources.tgz`, a `metadata/` file by its path in the revision), each its
   download, and **Binaries**, one row each named by its configuration (Q-CONAN-31): operating system, architecture, compiler and its
   version, build type and the options that differ from the recipe's defaults (`Linux · x86_64 · gcc 13 · Release · shared`), with its
-  time and size and its files' downloads under its name; **Unfinished uploads** (R-CONAN-014) below;
+  time and size and its files' downloads under its name; for a holder of `delete` **Delete** at the end of each revision's and binary's
+  row (R-CONAN-015, Q-CONAN-76), and the column **Signature** while a revision is signed (R-CONAN-029, Q-CONAN-77); **Unfinished uploads**
+  (R-CONAN-014) below;
   **Dependencies** as the recipe declares them (`requires`, `tool_requires`, `test_requires`, each with its range), linked to their pages
   where the repository holds them; **Install** with `conan install --requires=<name>/<version> -r <name>`. A recipe deprecated by its own
   `deprecated` attribute carries the deprecation mark with its replacement (R-API-085).
@@ -924,7 +931,7 @@ Acceptance criteria:
 
 - Renders `conan-*` (both schemes, 390, 1,024 and 1,440 px): a version with three revisions, twelve binaries of ConanCenter's shape and
   six dependencies; a deprecated recipe; a version with user and channel; an unfinished upload; the three creation flows; the connection
-  test's hint.
+  test's hint; the tab **Revisions** as a holder of `delete` with a signed revision and the question of a revision's **Delete**.
 
 ## Scanning, exposure, signatures and the Bastion
 
@@ -1014,12 +1021,14 @@ Priority: **P2** · Covers: quader-only
 Status: **Built** for a local repository (CONAN-3: the Bastion's facts, [bastion.go](../../../internal/formats/conan/bastion.go); CONAN-5: the
 receipt attestation and the plugin's mark, [signatures.go](../../../internal/formats/conan/signatures.go),
 [pkgsign](../../../internal/formats/conan/pkgsign/pkgsign.go), [conanplugin](../../../internal/signatures/scheme/conanplugin/conanplugin.go); kit,
-unit `TestR_CONAN_029_*`, integration `conanlocal`); the mark on a revision's block of the screen is CONAN-10's.
+unit `TestR_CONAN_029_*`, integration `conanlocal`; CONAN-12: the mark on the tab **Revisions**,
+[conan-signature-mark.ts](../../../web/src/app/views/packages/conan-signature-mark.ts), web unit `conan-delete-act.spec.ts`, render
+`package-version-conan-delete`).
 
 - **Signatures** (R-SIG-022, Q-CONAN-34): the format declares no scheme Quader verifies. The files a package signing plugin writes into a
   revision's `metadata/sign/` are kept and served as metadata files (R-CONAN-013); where `pkgsign-signatures.json` is present the revision
   is shown with **Scheme not supported** and the plugin's `method` and `provider` as R-SIG-002 says of a scheme Quader does not read
-  (H-4349): the kind "package signing plugin" of the role `publisher`, on the revision's `conanmanifest.txt`. The file is the uploader's, so
+  (H-4349), in the column **Signature** of its row on the tab **Revisions**, a binary's row for a package revision (Q-CONAN-77): the kind "package signing plugin" of the role `publisher`, on the revision's `conanmanifest.txt`. The file is the uploader's, so
   it is read within bounds: 256 KiB, the first 16 signatures, names of at most 64 printable characters; one that is not the plugin's JSON is
   shown as malformed. The signature gate judges no Conan file (R-SIG-063).
 - **The receipt attestation** (R-SIG-044): every file of a revision but its `metadata/` files, under the package's name and version.
@@ -2206,6 +2215,45 @@ already (R-CONAN-015), with the folder's **Delete**, its permission check and th
 
 **Choice:** (a). **Applied in the spec:** R-CONAN-014, H-4343.
 
+### Q-CONAN-76 · Delete on the tab Revisions takes a recipe revision or a binary whole, through the files' delete
+
+Status: **Decided by the development agent** on 2026-12-22 in building package CONAN-12 — selected from the options below; it stands until
+the owner objects. Built: [conan-delete-act.ts](../../../web/src/app/features/packages/conan-delete-act.ts), the place `CONAN_DELETE_ACT`
+of [acts.ts](../../../web/src/app/views/acts.ts), `conanPartPath` of [conan-facts.ts](../../../web/src/app/views/packages/conan-facts.ts).
+
+Context: R-CONAN-015 names a **Delete** of a revision and a binary on the version's page. A binary's row stands for every package revision of
+its package ID and shows its newest; the API removes a package revision (`DELETE …/packages/<pkgid>/revisions/<prev>`) and a folder of the
+repository's files (Q-CONAN-54). Other formats delete on the files' page: **Delete** at the end of the row, a question that names the thing
+and where it goes, offered to a holder of `delete`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The row's part whole: a recipe revision with its binaries, a binary with its package revisions; the folder through the files' delete; the act only for a holder of `delete` in the one local repository that holds the version (chosen) | What the row shows goes; one entry in the trash can, named as **Delete folder**'s is; the permission, the trash can and the cascade are the files' delete's | Older package revisions of a binary go unseen; the question counts them |
+| (b) A binary's newest package revision alone, through Conan's route | The API's smallest unit | The row stays, with an older time, and looks as if nothing went |
+| (c) Disabled with its reason for a reader without `delete` | The act is seen | A plain reader's table carries a column that never acts for them |
+
+**Choice:** (a). The question names a recipe revision by its time and a binary by its configuration, never by a hash (R-UI-283). Deleting the
+version's only recipe revision takes the version, and the page goes to the package. **Applied in the spec:** R-CONAN-015, R-CONAN-026,
+H-4695.
+
+### Q-CONAN-77 · A revision's signature is its manifest's, in a column Signature of the tab Revisions
+
+Status: **Decided by the development agent** on 2026-12-22 in building package CONAN-12 — selected from the options below; it stands until
+the owner objects. Built: [conan-signature-mark.ts](../../../web/src/app/views/packages/conan-signature-mark.ts), `conanRecipeManifest`,
+`conanBinaryManifest` and `conanSigned` of [conan-facts.ts](../../../web/src/app/views/packages/conan-facts.ts).
+
+Context: a plugin signs a revision's `conanmanifest.txt` (Q-CONAN-34). Its state is `unsupported`, which carries no badge (R-SIG-009), so the
+files' column **Signature** never showed it; the binaries' column read the archive's state, which no signature covers. The method and the
+provider stand in the version's signatures (R-SIG-034).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A column **Signature** in the recipe revisions' table and the binaries' while one of them carries a signature: the manifest's badge, or the muted word of a state without one, as a file's fact says it, with the method and provider under it (chosen) | Seen where a person picks the revision; the words and look of every format's file | One read of the version's signatures while a revision reads **Scheme not supported** |
+| (b) A note under the version's head | No column | Does not say which revision is signed |
+| (c) The tab **Signatures** alone | Nothing new | Nobody looks there before an install, and it names the revision by a path |
+
+**Choice:** (a). **Applied in the spec:** R-CONAN-026, R-CONAN-029.
+
 ## What this does not cover
 
 ### H-4340 · A recipe revision in scm mode is taken as written
@@ -2352,3 +2400,9 @@ Component: the binaries' names (R-CONAN-026, Q-CONAN-31). Subject: two binaries 
 name leaves out (`compiler.cppstd`, `compiler.libcxx`, `compiler.runtime`). **Live** there: they read alike on the page; their details
 list every setting and option. An option whose default the recipe does not write as a literal is always named, since its default is not
 known.
+
+### H-4695 · A version two local repositories hold offers no Delete on its page
+
+Component: the version's page (R-CONAN-015, Q-CONAN-76). Subject: a version copied into a second local repository. **Live**: the tab
+**Revisions** offers **Delete** only where one available local repository holds the version, since its rows do not say whose they are;
+the folder's **Delete** among each repository's files removes a revision there.

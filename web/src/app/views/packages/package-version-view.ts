@@ -103,8 +103,11 @@ import { REPOSITORIES_SHOWN } from '../../core/repositories-shown';
 import { malwareReasonText } from '../../shared/malware/malware-words';
 import { MalwareStatus, MalwareSummary } from '../../api/malware-api';
 import { SignatureGateRefusedReason, SignatureGateReason, SignatureStatus } from '../../api/signatures-api';
-import { contentPath, repositoryOfContent } from '../../api/refs';
+import { contentPath, repositoryOfContent, splitRef } from '../../api/refs';
+import { SignatureReads } from '../../api/signature-reads';
 import {
+  CONAN_DELETE_ACT,
+  ConanDeleteActInputs,
   FILE_LINK_ACT,
   FileLinkActInputs,
   GATE_ACT,
@@ -137,12 +140,18 @@ import {
   conanDependencies,
   conanFacts,
   conanLinks,
+  conanBinaryManifest,
+  conanPartPath,
   conanPendingPath,
+  conanRecipeManifest,
   conanRevisionFiles,
   conanRevisions,
+  conanSigned,
   conanUnchecked,
+  conanVersionPath,
   configurationName,
 } from './conan-facts';
+import { ConanSignatureMark } from './conan-signature-mark';
 import { ConanUncheckedMark } from './conan-unchecked-mark';
 import { ModelFileRow, modelFiles } from './model-files';
 import { modelFactsOf } from './model-facts';
@@ -152,7 +161,7 @@ import { PypiFileKind, PypiFileRow, pypiFiles } from '../../features/packages/py
 import { OllamaModelSections, cloudText, ollamaModelOf, ollamaPart } from './ollama-model';
 import { gateReasonWord } from '../signatures/gate-words';
 import { SignatureBadge } from '../signatures/signature-badge';
-import { hasSignatureBadge } from '../signatures/signature-words';
+import { hasSignatureBadge, schemeWords } from '../signatures/signature-words';
 import { VersionSignatures } from './version-signatures';
 import { isSystemRepositoryName, systemRepositoryNames, upstreamName, CLAMAV_KEY } from '../../core/upstream-project';
 import { systemClosed } from '../../core/system-clients';
@@ -329,6 +338,7 @@ interface TabEntry {
   imports: [
     CleanupBadge,
     CondaUnverifiedMark,
+    ConanSignatureMark,
     ConanUncheckedMark,
     DeprecationMark,
     EarlierImagesBlock,
@@ -394,6 +404,7 @@ interface TabEntry {
 })
 export class PackageVersionView {
   private readonly api = inject(PackageReads);
+  private readonly signatureReads = inject(SignatureReads);
   private readonly vulnerabilityApi = inject(VulnerabilityReads);
   private readonly router = inject(Router);
 
@@ -953,7 +964,9 @@ export class PackageVersionView {
   protected readonly conanRevisionColumns = computed<readonly TableColumn[]>(() => [
     { id: 'revision', label: $localize`:@@pkg.conan.revision:Recipe revision`, prefer: true },
     { id: 'binaries', label: $localize`:@@pkg.conan.binaries:Binaries`, numeric: true, width: '6rem' },
-    { id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true, width: '6rem' },
+    ...(this.conanRevisionsSigned() ? [{ id: 'signature', label: $localize`:@@pkg.file.signature:Signature`, width: '12rem' }] : []),
+    // Show, and Delete after it for a reader who may delete (Q-CONAN-76): the icon's room beside the word.
+    { id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true, width: this.conanDeletable() ? '9rem' : '6rem' },
   ]);
   protected readonly conanRecipeColumns = computed<readonly TableColumn[]>(() => [
     { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '12rem', help: fileSizeHelp() },
@@ -965,9 +978,116 @@ export class PackageVersionView {
     { id: 'published', label: $localize`:@@pkg.conan.binaries.published:Published`, width: '7rem' },
     { id: 'size', label: $localize`:@@pkg.conan.binaries.size:Size`, numeric: true, width: '5rem' },
     ...(this.malwareShown() ? [malwareColumn('file')] : []),
-    ...(this.signatureShown() ? [{ id: 'signature', label: $localize`:@@pkg.file.signature:Signature`, width: '9rem' }] : []),
+    ...(this.signatureShown() || this.conanBinariesSigned() ? [{ id: 'signature', label: $localize`:@@pkg.file.signature:Signature`, width: this.conanBinariesSigned() ? '12rem' : '9rem' }] : []),
+    ...(this.conanDeletable() ? [{ id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true, width: '3rem' }] : []),
   ]);
   protected readonly conanName = configurationName;
+
+  // ---- The signatures of a revision (R-CONAN-029, Q-CONAN-77) ----
+
+  /** A recipe revision's manifest, which a package signing plugin signs: its member `signatures` is the revision's. */
+  protected conanManifest(r: ConanRevision): PackageFile | null {
+    return conanRecipeManifest(r, this.detail()?.files ?? []);
+  }
+  protected readonly conanBinaryManifest = conanBinaryManifest;
+  protected readonly conanSigned = conanSigned;
+  /** The column Signature of the recipe revisions: while one of them carries a signature of any state. */
+  protected readonly conanRevisionsSigned = computed(() => (this.conanRevisions()?.revisions ?? []).some((r) => conanSigned(this.conanManifest(r))));
+  /** The binaries' column Signature: while one of the binaries shown carries one. */
+  protected readonly conanBinariesSigned = computed(() => (this.conanFiles()?.binaries ?? []).some((b) => conanSigned(conanBinaryManifest(b))));
+  /**
+   * The schemes a plugin's signatures name, by the manifest they sign: the version's signatures (R-SIG-034), read while the tab Revisions
+   * shows a manifest whose scheme Quader does not read, and again when a manifest's state changes (R-UI-213).
+   */
+  private readonly conanSchemesRead = resource({
+    params: () => {
+      const d = this.detail();
+      if (!d || this.conanRevisions() === null || this.activeTab() !== 'files') return undefined;
+      const states = d.files.filter((f) => f.path.endsWith('/conanmanifest.txt') && f.signatures?.state === 'unsupported').map((f) => f.path);
+      return states.length > 0 ? { id: d.packageId, version: d.version, states: states.join(' ') } : undefined;
+    },
+    loader: ({ params }) => this.signatureReads.version(params.id, params.version),
+  });
+  private readonly conanSchemes = computed(() => {
+    const byPath = new Map<string, string[]>();
+    for (const rep of valueOf(this.conanSchemesRead)?.repositories ?? []) {
+      for (const e of rep.signatures) {
+        if (!e.path || e.state !== 'unsupported') continue;
+        const words = schemeWords(e);
+        const known = byPath.get(e.path) ?? [];
+        if (!known.includes(words)) byPath.set(e.path, [...known, words]);
+      }
+    }
+    return byPath;
+  });
+  /** The schemes the signatures of a manifest name, "openssl-dgst (acme)": a plugin's method and provider. */
+  protected conanSchemesOf(f: PackageFile | null): readonly string[] {
+    return f ? (this.conanSchemes().get(f.path) ?? []) : [];
+  }
+
+  // ---- Delete of a recipe revision or a binary (R-CONAN-015, Q-CONAN-76) ----
+
+  /** Delete where the page provides it: the Bastion's page provides none. */
+  protected readonly conanDeleteAct = inject(CONAN_DELETE_ACT, { optional: true });
+  /** The one local repository that holds the version, where a part is deleted; null where none or several do, or the version is a remote's. */
+  private readonly conanLocal = computed(() => {
+    const locals = (this.detail()?.repositories ?? []).filter((r) => r.class === 'local' && r.available);
+    return this.conanRevisions()?.upstream === false && locals.length === 1 ? locals[0]!.key : null;
+  });
+  /** Whether the reader may delete in the version's folder there: one question to the server per version. */
+  private readonly conanDeleteAllowed = resource({
+    params: () => {
+      const repository = this.conanLocal();
+      return repository && this.conanDeleteAct?.offered() ? { repository, path: conanVersionPath(this.metadata()).join('/') } : undefined;
+    },
+    loader: ({ params }) => this.conanDeleteAct!.allowed(params.repository, params.path),
+  });
+  protected readonly conanDeletable = computed(() => this.conanLocal() !== null && valueOf(this.conanDeleteAllowed) === true);
+  /** Where the page goes once the version went with its only recipe revision: the package, or the repository without another version. */
+  private readonly conanGone = computed<readonly string[]>(() => {
+    const repository = this.conanLocal() ?? '';
+    if ((this.pkg()?.versionCount ?? 0) > 1) return packageCommands(this.project(), this.format(), this.pkg()?.name ?? this.name());
+    const { project, key } = splitRef(repository);
+    return ['/projects', project, 'repositories', key];
+  });
+  /** The inputs of Delete of a recipe revision, null for a reader who may not delete it. */
+  protected conanRevisionDelete(r: ConanRevision, latest: boolean): ConanDeleteActInputs | null {
+    const repository = this.conanLocal();
+    const all = this.conanRevisions()?.revisions ?? [];
+    if (!this.conanDeletable() || repository === null) return null;
+    return {
+      repository,
+      path: conanPartPath(this.metadata(), r),
+      part: 'recipe',
+      version: this.heading(),
+      time: r.time,
+      configuration: '',
+      with: r.binariesTotal,
+      latest,
+      only: all.length === 1,
+      gone: this.conanGone(),
+      changed: this.reloadDetails,
+    };
+  }
+  /** The inputs of Delete of a binary of the revision shown, with its package revisions. */
+  protected conanBinaryDelete(row: ConanBinaryRow): ConanDeleteActInputs | null {
+    const repository = this.conanLocal();
+    const shown = this.conanShown();
+    if (!this.conanDeletable() || repository === null || shown === null) return null;
+    return {
+      repository,
+      path: conanPartPath(this.metadata(), shown, row.binary),
+      part: 'binary',
+      version: this.heading(),
+      time: shown.time,
+      configuration: configurationName(row.binary),
+      with: row.binary.revisions,
+      latest: false,
+      only: false,
+      gone: this.conanGone(),
+      changed: this.reloadDetails,
+    };
+  }
   protected readonly conanRevisionsCaption = $localize`:@@pkg.conan.revisions.caption:Recipe revisions of the version, the newest first`;
   protected readonly conanRecipeCaption = $localize`:@@pkg.conan.recipe-files.caption:Files of the recipe revision shown`;
   protected readonly conanBinariesCaption = $localize`:@@pkg.conan.binaries.caption:Binaries of the recipe revision shown`;
@@ -979,7 +1099,7 @@ export class PackageVersionView {
    */
   protected conanPendingFolder(p: ConanPending): string[] | null {
     const locals = (this.detail()?.repositories ?? []).filter((r) => r.class === 'local' && r.available);
-    return locals.length === 1 ? filesCommands(`${this.project()}/${locals[0]!.key}`, conanPendingPath(this.metadata(), p)) : null;
+    return locals.length === 1 ? filesCommands(locals[0]!.key, conanPendingPath(this.metadata(), p)) : null;
   }
   protected conanTime(at: string): string {
     return formatTime(at);

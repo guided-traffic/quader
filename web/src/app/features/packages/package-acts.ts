@@ -3,6 +3,7 @@ import { gateActSlot } from '../../shared/signatures/gate-act';
 import { CLEANUP_MARK_ACTS, FILE_LINK_ACT, GATE_ACT, PACKAGE_OWNERS_ACT, ROLE_UPLOAD_ACT, SIGNATURE_ADD_ACT, VERSION_IMPORT_LOG, VERSION_PROPERTIES, VSX_BLOCK_ACT } from '../../views/acts';
 import { VersionPropertiesAct } from '../properties/version-properties-act';
 import { CleanupMarkActs } from './cleanup-mark-acts';
+import { conanDeleteAct } from './conan-delete-act';
 import { FileLinkAct } from '../file-links/file-link-act';
 import { collectionUpload } from '../repositories/content/ansible-upload-targets';
 import { AnsibleImportLog } from './ansible-import-log';
@@ -49,7 +50,8 @@ export class RoleUploadAct {
 /**
  * The acts the package pages of the main installation offer in their views (R-UI-223, views/acts.ts): the signature gate's release and
  * withdrawal, Add signature to a refused version, a role's Upload collection, an Ansible collection's Import log, Share by link of a
- * version's file, Keep of a version scheduled for deletion, the properties of a version's lead file, and a VS Code extension's Block this extension and Block this publisher. A page lists them in its `providers`.
+ * version's file, Keep of a version scheduled for deletion, the properties of a version's lead file, a VS Code extension's Block this
+ * extension and Block this publisher, and Delete of a Conan recipe revision or binary. A page lists them in its `providers`.
  */
 export function providePackageActs(): Provider[] {
   return [
@@ -66,6 +68,8 @@ export function providePackageActs(): Provider[] {
     { provide: VERSION_PROPERTIES, useValue: { component: VersionPropertiesAct, offered: signal(true) } },
     // Block this extension and Block this publisher in a VS Code extension's details (Q-VSX-77); only for a holder of manage.
     { provide: VSX_BLOCK_ACT, useValue: { component: VsxBlockAct, offered: signal(true) } },
+    // Delete of a Conan recipe revision or binary on a version's tab Revisions (Q-CONAN-76); only for a holder of delete there.
+    conanDeleteAct(),
   ];
 }
 

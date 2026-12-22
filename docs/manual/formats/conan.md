@@ -20,7 +20,7 @@ A package is the recipe's name. Its version is the rest of the reference: `1.3.1
 | **Set up client** for every class, and its guide with the lines for CI | works |
 | the recipe's page in the web interface: its versions, revisions, binaries, facts and dependencies | works |
 | cleanup rules by version line, an endpoint that serves only some recipes or versions | works |
-| `conan remove`, the trash can, copy and move into another Conan repository | works |
+| `conan remove`, **Delete** on the tab **Revisions**, the trash can, copy and move | works |
 | a virtual repository over local and remote ones, uploads and removals through it | works |
 
 ## Configure the client
@@ -57,10 +57,9 @@ conan create .                              # builds hello/1.0.0 into the local 
 conan upload "hello/1.0.0" -r quader -c     # the recipe and its binaries
 ```
 
-Conan sends each revision file by file and its manifest last. Quader then checks the whole revision against its manifest: the
-revision's hash, every file's MD5, a binary's package ID. Only then does the revision show; an upload that stopped half-way completes
-when run again. A complete revision never changes: new
-content is a new revision. Files below `metadata/` may be added later, and replaced with **overwrite**.
+Quader checks each revision against its manifest, which Conan sends last: the revision's hash, every file's MD5, a binary's package ID.
+Only then does the revision show; a stopped upload completes when run again. A complete revision never changes; files below `metadata/`
+may be added later, and replaced with **overwrite**.
 
 ## Install
 
@@ -72,8 +71,7 @@ conan list "hello/1.0.0:*" -r quader              # its binaries with their sett
 conan install --requires="hello/[>=1.0 <2]" -r quader
 ```
 
-Without a lockfile, Conan takes the newest recipe revision. A lockfile pins the revision, and the repository keeps serving it after newer
-ones were uploaded:
+Without a lockfile, Conan takes the newest recipe revision; a lockfile pins one, which stays served after newer uploads:
 
 ```sh
 conan lock create . -r quader                     # writes conan.lock
@@ -153,7 +151,8 @@ The [trash can](../use/trash-can.md) names a revision by its time, as the tab **
 
 ## Remove, restore, copy and move
 
-`conan remove` needs **delete** on the repository:
+`conan remove` and **Delete** need **delete** on the repository. **Delete** on a row of the tab **Revisions** removes that recipe
+revision with its binaries, or that binary.
 
 ```sh
 conan remove "hello/1.0.0" -r quader -c           # the version with every revision and binary
@@ -165,13 +164,13 @@ conan remove "hello/1.0.0:*" -r quader -c         # every binary of the newest r
 |---|---|
 | Remove a revision, or one of its files | the whole revision goes to the [trash can](../use/trash-can.md), a recipe revision with its binaries; a file below `metadata/` goes alone |
 | Restore | the revision is back with its old time. Restore a recipe revision before its binaries |
-| Copy or move | **Copy to…** on the version's page, or **Copy to…** and **Move to…** on a folder among the [raw files](files.md); a revision the target has stays as it is |
+| Copy or move | **Copy to…** on the version's page or a folder among the [raw files](files.md), **Move to…** there; a revision the target has stays |
 | Copy out of a remote | **Copy to…** also fetches what the remote lacks, such as a recipe's sources |
 
 ## Package signatures
 
 Conan's package signing plugin works through Quader: its files are kept with the revision and reach every client, whose plugin checks them.
-Quader does not check them. The version's page shows the plugin's method and provider under **Scheme not supported**.
+Quader does not. The tab **Revisions** marks a signed revision **Scheme not supported**, with the plugin's method and provider.
 
 ## Create a repository
 

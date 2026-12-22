@@ -142,7 +142,7 @@ import { mavenArtifact, mavenRepos } from './maven';
 import { cargoCrate, cargoRepos } from './cargo';
 import { gemFile, rubygemsGem, rubygemsRails, rubygemsRepos, rubygemsTeamGem, rubygemsUpload } from './rubygems';
 import { composerAbandoned, composerPackage, composerRepos, composerUploadArchive } from './composer';
-import { conanCachedPackage, conanChannel, conanDeprecated, conanLocalPackage, conanNativeRepos, conanRecipe, conanRepos, conanRevisionsWalk, conanTrash, conanUnchecked } from './conan';
+import { conanCachedPackage, conanChannel, conanDeleteWalk, conanDeprecated, conanLocalPackage, conanNativeRepos, conanRecipe, conanRepos, conanRevisionsWalk, conanTrash, conanUnchecked } from './conan';
 import { hexCached, hexPackage, hexRepos, hexUpload, hexUploadBytes } from './hex';
 import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
 import { vsxDeprecated, vsxExtension, vsxFile, vsxOwn, vsxOwnFile, vsxRepos } from './vsx';
@@ -7270,6 +7270,9 @@ export const screens: readonly Screen[] = [
   // requirements of four kinds, one held here and linked; a version with its user and channel; a deprecated recipe; the mark of an
   // archive a remote stored unchecked (Q-CONAN-66); the trash can with a recipe revision and a binary named by their time (Q-UI-2432).
   { id: 'package-version-conan', path: `${ver(P, conanRecipe, conanRecipe.version)}?tab=files`, kinds: ['plain'], walk: conanRevisionsWalk, de: true },
+  // The same tab as the power user, who may delete in the repository (R-CONAN-015, Q-CONAN-76): Delete on each revision and binary, the
+  // revision a signing plugin signed marked (R-CONAN-029, Q-CONAN-77), and the question of a revision's Delete.
+  { id: 'package-version-conan-delete', path: `${ver(P, conanRecipe, conanRecipe.version)}?tab=files`, kinds: ['power'], walk: conanDeleteWalk, de: true },
   { id: 'package-version-conan-details', path: `${ver(P, conanRecipe, conanRecipe.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-conan-channel', path: ver(P, conanChannel, `${conanChannel.version}%2F${conanChannel.channel}`), kinds: ['plain'], de: true },
   { id: 'package-version-conan-deprecated', path: ver(P, conanDeprecated, conanDeprecated.version), kinds: ['plain'], walk: asOpened, de: true },

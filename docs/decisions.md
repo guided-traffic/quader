@@ -19111,10 +19111,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONAN
 
-70 questions on [spec/formats/conan.md](spec/formats/conan.md).
+72 questions on [spec/formats/conan.md](spec/formats/conan.md).
 
 <details>
-<summary>Q-CONAN: 70 questions</summary>
+<summary>Q-CONAN: 72 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19188,6 +19188,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONAN-72](spec/formats/conan.md#q-conan-72--a-versions-files-are-its-revisions-the-tab-revisions) | A version's files are its revisions: the tab Revisions | Decided by the development agent on 2026-12-21 in building package CONAN-10 | (a) The tab **Revisions** in place of **Files**: the revisions by their time, the newest marked **Latest**; of the one shown its recipe files by name and its binaries by configuration, each binary's files under its name | — |
 | [Q-CONAN-73](spec/formats/conan.md#q-conan-73--an-unfinished-upload-links-its-folder-where-it-is-deleted) | An unfinished upload links its folder, where it is deleted | Decided by the development agent on 2026-12-21 in building package CONAN-10 | (a) The upload's line names its files' count and its last file's time and links its folder, whose **Delete** removes it | — |
 | [Q-CONAN-75](spec/formats/conan.md#q-conan-75--the-e2e-case-of-a-revoked-token-proves-both-ways-conan-logs-in-again) | The e2e case of a revoked token proves both ways Conan logs in again | Decided by the development agent on 2026-12-21 in building package CONAN-11 | (a) One install with the token kept in `.conan.db` and none in the environment, one with the revoked token in the environment | — |
+| [Q-CONAN-76](spec/formats/conan.md#q-conan-76--delete-on-the-tab-revisions-takes-a-recipe-revision-or-a-binary-whole-through-the-files-delete) | Delete on the tab Revisions takes a recipe revision or a binary whole, through the files' delete | Decided by the development agent on 2026-12-22 in building package CONAN-12 | (a) The row's part whole: a recipe revision with its binaries, a binary with its package revisions; the folder through the files' delete; the act only for a holder of `delete` in the one local repository that holds the version | — |
+| [Q-CONAN-77](spec/formats/conan.md#q-conan-77--a-revisions-signature-is-its-manifests-in-a-column-signature-of-the-tab-revisions) | A revision's signature is its manifest's, in a column Signature of the tab Revisions | Decided by the development agent on 2026-12-22 in building package CONAN-12 | (a) A column **Signature** in the recipe revisions' table and the binaries' while one of them carries a signature: the manifest's badge, or the muted word of a state without one, as a file's fact says it, with the method and provider under it | — |
 
 </details>
 

@@ -887,7 +887,23 @@
                         />
                       </th>
                       <td class="num">{{ r.binariesTotal | number }}</td>
-                      <!-- The revision shown below keeps its button, disabled, so every row has the same act (R-UI-163). -->
+                      <!-- The revision's signature, its manifest's (R-CONAN-029, Q-CONAN-77): the plugin's method and provider under its state. -->
+                      @if (conanRevisionsSigned()) {
+                        <td>
+                          @let manifest = conanManifest(r);
+                          @if (manifest?.signatures; as sig) {
+                            @if (sig.state !== 'none') {
+                              <quader-conan-signature-mark [status]="sig" [schemes]="conanSchemesOf(manifest)" />
+                            } @else {
+                              <quader-no-value />
+                            }
+                          } @else {
+                            <quader-no-value />
+                          }
+                        </td>
+                      }
+                      <!-- The revision shown below keeps its button, disabled, so every row has the same act (R-UI-163); Delete after it for a
+                           reader who may delete (R-CONAN-015, Q-CONAN-76, views/acts.ts). -->
                       <td class="actions">
                         <button class="btn btn-tertiary" type="button" [disabled]="r.revision === conanShown()?.revision" (click)="conanChoose(r.revision)">
                           @if (r.revision === conanShown()?.revision) {
@@ -896,6 +912,9 @@
                             <ng-container i18n="@@pkg.conan.revision.show">Show</ng-container>
                           }<span class="visually-hidden">&ngsp;{{ conanRevisionName(r) }}</span>
                         </button>
+                        @if (conanRevisionDelete(r, first); as del) {
+                          <ng-container *ngComponentOutlet="conanDeleteAct!.component; inputs: del" />
+                        }
                       </td>
                     </tr>
                   }
@@ -996,20 +1015,23 @@
                           }
                         </td>
                       }
-                      @if (signatureShown()) {
+                      <!-- The binary's signature is its package revision's manifest's (R-CONAN-029, Q-CONAN-77), as a recipe revision's. -->
+                      @if (signatureShown() || conanBinariesSigned()) {
                         <td>
-                          @if (archive?.signatures?.refused === true) {
-                            <span class="fstatus bad" data-testid="signature-refused"
-                              ><span class="fstatus-main"
-                                ><span class="material-icons" aria-hidden="true">block</span><span i18n="@@sig.gate.refused-here">Refused here</span></span
-                              ></span
-                            >&ngsp;<span class="secondary block">{{ reasonWord(archive!.signatures!.refusedReason) }}</span>
-                          } @else if (badged(archive?.signatures); as sig) {
-                            <quader-signature-badge [state]="sig.state" [stale]="sig.stale" />
+                          @let manifest = conanBinaryManifest(row);
+                          @if (manifest?.signatures; as sig) {
+                            @if (sig.state !== 'none') {
+                              <quader-conan-signature-mark [status]="sig" [schemes]="conanSchemesOf(manifest)" />
+                            } @else {
+                              <quader-no-value />
+                            }
                           } @else {
                             <quader-no-value />
                           }
                         </td>
+                      }
+                      @if (conanBinaryDelete(row); as del) {
+                        <td class="actions"><ng-container *ngComponentOutlet="conanDeleteAct!.component; inputs: del" /></td>
                       }
                       </tr>
                     }

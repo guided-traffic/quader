@@ -298,6 +298,22 @@ const UPLOADS: readonly Revision[] = [
 /** A binary of the newest revision whose upload stopped before its manifest: the version's page names it as unfinished (R-CONAN-014). */
 const UNFINISHED = binary(net241, { ...arm, build_type: 'Debug' }, defaults, 'acme-net 2.4.1 armv8 debug');
 
+/**
+ * A package signing plugin's file in the middle recipe revision of acme-net 2.4.1 (R-CONAN-029): the signature check reads its method and
+ * provider, and the tab Revisions marks the revision with Scheme not supported and them. A metadata file may join a complete revision.
+ */
+const SIGNED: Revision = {
+  ...net241old,
+  files: [
+    {
+      name: 'metadata/sign/pkgsign-signatures.json',
+      data: Buffer.from(
+        JSON.stringify({ signatures: [{ method: 'openssl-dgst', provider: 'platform-team', sign_artifacts: { signature: 'pkgsign-manifest.json.sig' } }] }),
+      ),
+    },
+  ],
+};
+
 /** The revisions the trash can names: uploaded, then deleted, while the trash can holds nothing of the repository. */
 const DELETED: readonly Revision[] = [net230old, net230arm];
 
@@ -321,6 +337,7 @@ export async function seedConanRecipes(ctx: APIRequestContext, project: string, 
   for (const r of deleted ? UPLOADS : [net230old, net230, net230arm, binary(net230, linux, defaults, 'acme-net 2.3.0 linux'), ...UPLOADS]) {
     await upload(ctx, base, headers, r);
   }
+  await upload(ctx, base, headers, SIGNED);
   // Every file but the manifest: the upload stays unfinished, and the same files again on the next seed are its retry.
   await upload(ctx, base, headers, { ...UNFINISHED, files: UNFINISHED.files.slice(0, -1) });
   if (deleted) return;
@@ -369,6 +386,24 @@ export async function* conanRevisionsWalk(page: Page): AsyncGenerator<string> {
   await page.locator('main [data-testid="conan-revisions"] tbody tr').last().locator('td.actions button').click();
   await binaries.locator('tbody tr').first().waitFor();
   yield 'oldest';
+}
+
+/**
+ * The tab Revisions as a reader who may delete (R-CONAN-015, R-CONAN-029, Q-CONAN-76, Q-CONAN-77): Delete at the end of each revision's and
+ * each binary's row, the middle revision marked by its signing plugin's file once the signature check ran; then the question of that
+ * revision's Delete, which the walk leaves unanswered.
+ */
+export async function* conanDeleteWalk(page: Page): AsyncGenerator<string> {
+  const revisions = page.locator('main [data-testid="conan-revisions"]');
+  await page.locator('main [data-testid="conan-binaries"] [data-testid="conan-delete"]').first().waitFor();
+  // The check runs after the seed's upload; the page reads the version again by itself until the mark stands (R-UI-213).
+  await revisions.locator('[data-testid="conan-signature"][data-state="unsupported"]').waitFor({ timeout: 60_000 });
+  await revisions.getByText('openssl-dgst (platform-team)').waitFor();
+  yield '';
+  await revisions.locator('tbody tr').nth(1).locator('[data-testid="conan-delete"]').click();
+  await page.locator('.quader-dialog .dialog-actions').waitFor();
+  yield 'question';
+  await page.keyboard.press('Escape');
 }
 
 /** The repository's trash can: the older recipe revision of acme-net 2.3.0 and one binary of the newer, each named by its time. */

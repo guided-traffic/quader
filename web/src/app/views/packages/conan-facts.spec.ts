@@ -1,5 +1,18 @@
 import { PackageFile } from '../../api/packages-api';
-import { conanDependencies, conanFacts, conanLinks, conanPendingPath, conanRevisionFiles, conanRevisions, conanUnchecked, configurationName } from './conan-facts';
+import {
+  conanBinaryManifest,
+  conanDependencies,
+  conanFacts,
+  conanLinks,
+  conanPartPath,
+  conanPendingPath,
+  conanRecipeManifest,
+  conanRevisionFiles,
+  conanRevisions,
+  conanSigned,
+  conanUnchecked,
+  configurationName,
+} from './conan-facts';
 
 /** A version's metadata as the format's view sends it with its facts (formats/conan.md R-CONAN-027, internal/formats/conan/view.go). */
 const metadata = {
@@ -131,5 +144,27 @@ describe('The facts of a Conan recipe', () => {
     // The binaries by their configuration's name, whatever order the server sent them in.
     expect(f.binaries.map((x) => configurationName(x.binary))).toEqual(['Any configuration', 'Linux · x86_64 · gcc 13 · Release']);
     expect(f.binaries.map((x) => x.files.map((y) => y.name))).toEqual([[], ['conan_package.tgz', 'conaninfo.txt']]);
+  });
+
+  it('R-CONAN-015 R-CONAN-029 a part\'s folder for its Delete, and the manifest whose signature is the revision\'s', () => {
+    const rev = conanRevisions(metadata)!.revisions[0]!;
+    const base = `acme-zip/1.3.1/acme/stable/${'ab'.repeat(16)}`;
+    // The folder of the recipe revision takes its binaries; a binary's takes every package revision of it (Q-CONAN-76).
+    expect(conanPartPath(metadata, rev)).toBe(base);
+    expect(conanPartPath(metadata, rev, rev.binaries[0])).toBe(`${base}/package/${'cd'.repeat(20)}`);
+    const pkg = `${base}/package/${'cd'.repeat(20)}/${'ef'.repeat(16)}`;
+    const file = (path: string, state?: 'none' | 'unsupported'): PackageFile =>
+      ({ path, sizeBytes: 1, storedAt: '', sha256: '', sha1: '', downloadUrl: '', contentUrl: `/api/v1/projects/p/repositories/cpp/content/${path}`, ...(state && { signatures: { state, stale: false } }) }) as PackageFile;
+    const files = [file(`${base}/export/conanfile.py`, 'none'), file(`${base}/export/conanmanifest.txt`, 'unsupported'), file(`${pkg}/conanmanifest.txt`, 'none')];
+    const manifest = conanRecipeManifest(rev, files);
+    expect(manifest?.path).toBe(`${base}/export/conanmanifest.txt`);
+    expect(conanSigned(manifest)).toBe(true);
+    // The other revision has no manifest in the files; the binary's has one without a signature, and a file without the member none.
+    expect(conanRecipeManifest(conanRevisions(metadata)!.revisions[1]!, files)).toBeNull();
+    const binary = conanRevisionFiles(rev, files).binaries.find((b) => b.binary.packageId === 'cd'.repeat(20))!;
+    expect(conanBinaryManifest(binary)?.path).toBe(`${pkg}/conanmanifest.txt`);
+    expect(conanSigned(conanBinaryManifest(binary))).toBe(false);
+    expect(conanSigned(file('x'))).toBe(false);
+    expect(conanSigned(null)).toBe(false);
   });
 });
