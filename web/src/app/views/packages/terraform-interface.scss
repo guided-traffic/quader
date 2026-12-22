@@ -21,10 +21,6 @@
   font: var(--quader-type-title-medium);
 }
 
-.tfiface-mark {
-  margin-inline-start: var(--quader-space-1);
-}
-
 // A type or a default as the source writes it, each of its lines a block (sourceLines of terraform-interface.ts). A line wider than the
 // column wraps under its own text: its rows after the first stand two columns right of where its text starts (a hanging indent), so a
 // wrapped row never reads as the next line, and its lead stays text for a copy. One block of `pre-wrap` text had put a wrapped row of

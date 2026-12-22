@@ -267,6 +267,9 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   <th scope="row"><span class="icon-name"><quader-visibility-icon [level]="…" /><span class="icon-name-text"><a …>{{ key }}</a><span class="secondary">…</span></span></span></th>
   ```
 
+- **A mark after a row's name** (**Disabled**, **Built-in**, **Grants nothing**) stands with the name in `<span class="name-line">`: one gap,
+  and where the column is narrow the mark goes below the name, flush with it; `name-mark-rule.mjs` fails the lint for a badge directly in a
+  row's head ([Q-UI-2587](../spec/api-and-ui.md#q-ui-2587--a-rows-name-and-its-marks-share-one-line-with-one-gap-held-by-the-lint)).
 - **A project is its mark and its name** ([Q-UI-424](../spec/api-and-ui.md#q-ui-424--a-projects-mark-is-one-component-before-its-name-wherever-a-project-is-listed)):
   in a list of projects `<quader-project-mark size="medium">` before the display name with the key under it; in a row that names
   its project `<quader-project-link [key]>`, the small mark and the display name, linked. Never the key alone. The built-in project
@@ -343,7 +346,8 @@ The button has `aria-expanded` and `aria-controls`. A closed region is `visibili
 
 - The label is above the field, at weight 600, always visible. A placeholder is an example, never the label.
 - An optional field says **(optional)** in its label. Required fields are not marked, because they are the normal case.
-- A field's hint is one muted line for its format (a list separated by commas, a name's characters); what the setting does is its
+- A field's hint is one muted line for its format (a list separated by commas, a name's characters), of the class `hint`, which gives it its
+  small space under the control, a button too; what the setting does is its
   help, behind the info sign beside its label (`help`). An error replaces nothing: it appears below the field, in the error colour,
   tied to it by `aria-describedby`, and the field has `aria-invalid`.
 - An error appears only after the field was touched and left, or after a submit of its form was attempted (the form's `submit`,

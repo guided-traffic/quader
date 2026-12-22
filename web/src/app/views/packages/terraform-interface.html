@@ -10,13 +10,15 @@
     @for (v of inputs(); track v.name) {
       <tr>
         <th scope="row">
-          <code translate="no">{{ v.name }}</code>
-          @if (v.default === undefined) {
-            <span class="badge tfiface-mark" i18n="@@tfiface.required">Required</span>
-          }
-          @if (v.sensitive) {
-            <span class="badge tfiface-mark" i18n="@@tfiface.sensitive">Sensitive</span>
-          }
+          <span class="name-line">
+            <code translate="no">{{ v.name }}</code>
+            @if (v.default === undefined) {
+              <span class="badge" i18n="@@tfiface.required">Required</span>
+            }
+            @if (v.sensitive) {
+              <span class="badge" i18n="@@tfiface.sensitive">Sensitive</span>
+            }
+          </span>
           @if (v.description) {
             <span class="tfiface-text tfiface-about" translate="no">{{ v.description }}</span>
           }
@@ -45,10 +47,12 @@
     @for (o of i.outputs; track o.name) {
       <tr>
         <th scope="row">
-          <code translate="no">{{ o.name }}</code>
-          @if (o.sensitive) {
-            <span class="badge tfiface-mark" i18n="@@tfiface.sensitive">Sensitive</span>
-          }
+          <span class="name-line">
+            <code translate="no">{{ o.name }}</code>
+            @if (o.sensitive) {
+              <span class="badge" i18n="@@tfiface.sensitive">Sensitive</span>
+            }
+          </span>
         </th>
         <td class="tfiface-text">
           @if (o.description) {

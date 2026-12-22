@@ -78,16 +78,18 @@ import { ManagedBy, withManagedLine } from '../../shared/managed-by';
           <tr>
             <td class="num">{{ n + 1 }}</td>
             <th scope="row">
-              <a [routerLink]="mappingLink(m)" [queryParams]="linkQuery(m)" translate="no">{{ m.name }}</a>
-              @if (!m.enabled) {
-                <span class="badge"><span class="material-icons" aria-hidden="true">block</span><ng-container i18n="@@ci.mappings.disabled">Disabled</ng-container></span>
-              }
-              @if (m.suspended) {
-                <span class="badge"
-                  ><span class="material-icons" aria-hidden="true">pause_circle</span><span class="help-anchor" i18n="@@ci.mappings.suspended">Suspended</span
-                  ><quader-help [text]="suspendedHelp" [about]="suspendedName"
-                /></span>
-              }
+              <span class="name-line">
+                <a [routerLink]="mappingLink(m)" [queryParams]="linkQuery(m)" translate="no">{{ m.name }}</a>
+                @if (!m.enabled) {
+                  <span class="badge"><span class="material-icons" aria-hidden="true">block</span><ng-container i18n="@@ci.mappings.disabled">Disabled</ng-container></span>
+                }
+                @if (m.suspended) {
+                  <span class="badge"
+                    ><span class="material-icons" aria-hidden="true">pause_circle</span><span class="help-anchor" i18n="@@ci.mappings.suspended">Suspended</span
+                    ><quader-help [text]="suspendedHelp" [about]="suspendedName"
+                  /></span>
+                }
+              </span>
               <!-- Who wrote a project's mapping: its Owners and its Maintainers write them (R-CI-019, Q-CI-97), and an Owner sees whose it
                    is, under the name: a stacked row shows it with the name, and a table gains no column. -->
               @if (project()) {

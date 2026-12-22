@@ -27,7 +27,8 @@
 .avatar-controls {
   min-inline-size: 0;
 
-  p {
+  // The sentence above the buttons; what stands below them, the hint (`.hint`) and a refusal, keeps its own small space (R-UI-029).
+  > p:first-child {
     margin-block: 0 var(--quader-space-3);
   }
 }

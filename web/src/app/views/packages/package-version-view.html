@@ -1375,7 +1375,7 @@
                       @if (c.builtAt; as at) {
                         <span class="built"><time [attr.datetime]="at">{{ at | time }}</time>@if (clamavAge(); as a) {<span class="muted">&ngsp;· {{ a }}</span>}</span>
                         @if (clamavOutdated()) {
-                          <span class="badge warn" [attr.title]="outdatedText"><span class="material-icons" aria-hidden="true">warning</span>{{ outdatedWord }}</span>
+                          &ngsp;<span class="badge warn" [attr.title]="outdatedText"><span class="material-icons" aria-hidden="true">warning</span>{{ outdatedWord }}</span>
                         }
                       } @else {
                         <quader-no-value />

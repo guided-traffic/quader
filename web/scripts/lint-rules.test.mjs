@@ -7,6 +7,7 @@ import { ESLint } from 'eslint';
 import { numberFieldsWithoutWidth } from './field-width-rule.mjs';
 import { linksToRemovedRoutes } from './removed-routes-rule.mjs';
 import { bareIconsInCells } from './status-rule.mjs';
+import { marksAgainstNames } from './name-mark-rule.mjs';
 import { bareNumbers } from './bare-number-rule.mjs';
 import { principalSyntaxHints } from './principal-syntax-rule.mjs';
 import { wordActionsSideBySide } from './row-actions-rule.mjs';
@@ -169,6 +170,25 @@ test('R-UI-145 an icon directly in a table cell fails the check, an icon inside 
   ];
   for (const t of good) assert.deepEqual(bareIconsInCells(t), [], t);
   assert.equal(bareIconsInCells('<table>\n<tr>\n<td><span class="material-icons">x</span></td>')[0].line, 3);
+});
+
+test('R-UI-171 a badge directly in a row\'s head fails the check, one in the name\'s line, after a kept space or on a line of its own passes', () => {
+  const bad = [
+    '<th scope="row">\n<a routerLink="/x">{{ i.name }}</a>\n@if (!i.enabled) {\n<span class="badge">Disabled</span>\n}\n</th>',
+    '<th scope="row" class="wrap"><code>{{ v.name }}</code> <span class="badge warn">Sensitive</span></th>',
+    '<th scope="row"><span class="secondary">a</span></th></tr><tr><th scope="row"><a>b</a><span class="badge">c</span></th>',
+  ];
+  for (const t of bad) assert.equal(marksAgainstNames(t).length, 1, t);
+  const good = [
+    '<th scope="row">\n<span class="name-line">\n<a>{{ i.name }}</a>\n@if (!i.enabled) {\n<span class="badge">Disabled</span>\n}\n</span>\n</th>',
+    '<th scope="row"><a>{{ r.key }}</a>\n@if (!r.enabled) {\n&ngsp;<span class="badge">Disabled</span>\n}</th>',
+    '<th scope="row"><span>{{ t.name }}</span><span class="secondary">{{ s.hint }}</span><span class="badge warn">Expires soon</span></th>',
+    '<th scope="row"><time>{{ s.createdAt | time }}</time><span class="badge this-session">This session</span></th>',
+    '<th scope="col"><span class="badge">3 rows</span></th>',
+    '<td><span class="badge">Cancelled</span></td>',
+  ];
+  for (const t of good) assert.deepEqual(marksAgainstNames(t), [], t);
+  assert.equal(marksAgainstNames(bad[0])[0].line, 4);
 });
 
 test('R-UI-300 a pill or a figure that prints a bare number fails the check, one with its sentence or its word passes', () => {

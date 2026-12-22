@@ -1379,14 +1379,21 @@ td.class-cell .material-icons {
   --quader-description-more: none;
 }
 
-// A package's name in a list's first cell with what stands beside it (R-ANS-057, R-UI-220): the name, whose namespace is a link of its
-// own, then its verified badge; they wrap between each other, never inside the name's parts.
+// A name in a list's first cell with what stands beside it (R-ANS-057, R-UI-220): a package's name, whose namespace is a link of its
+// own, then its verified badge; an issuer's, a mapping's, a policy's or an endpoint's name, then its state (Q-UI-2587, held by the lint
+// rule name-mark-rule.mjs). They wrap between each other, never inside the name's parts.
 .name-line {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--quader-space-1) var(--quader-space-2);
   overflow-wrap: anywhere;
+
+  // A badge is as high as the name's line and stands on it from its top: with an icon its baseline is the icon's, which put it 3.5 px
+  // above the middle of the name (R-UI-175).
+  > .badge {
+    align-self: flex-start;
+  }
 }
 
 // A repository's one-string name `<project>/<key>` in a list (a finding's package, Q-UI-999; where a search hit is, R-UI-098): the

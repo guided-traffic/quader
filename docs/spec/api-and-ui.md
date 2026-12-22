@@ -10581,6 +10581,10 @@ value, the template wraps the value alone and the German unit wraps it with its 
 value longer than the line breaks inside it and the mark follows its last character, not the end of the line (the credential's hosts at
 390 px, 2026-12-09); a space before the value stands before the wrapper, since a box drops the space it starts with.
 
+A mark beside a row's name (**Disabled**, **Grants nothing**) stands with it in `.name-line`: one gap between them, and where the column is
+narrow the mark goes below the name whole, flush with it
+([Q-UI-2587](#q-ui-2587--a-rows-name-and-its-marks-share-one-line-with-one-gap-held-by-the-lint)).
+
 A word of a list's cell does not break inside itself: a column that wraps declares a least width that holds its words (the
 audit log's project broke into "Platfor" / "m enginee" / "ring" beside a target that took the room). A token longer than any
 column (an identifier, a path, a hash) may still break where it must (Q-UI-425). A status whose words are too long for a pill in a
@@ -47247,6 +47251,28 @@ The control was pressed while a section folded (79 of the 93), while a row opene
 
 **Choice:** (a). The walks of the 35 screens wait with `settleAct` where they acted too early; each then passed.
 **Applied in the spec:** none; [web-ui.md](../developer/web-ui.md#renders-of-every-screen).
+
+### Q-UI-2587 · A row's name and its marks share one line with one gap, held by the lint
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-4) — selected from the options below; it stands until the
+owner objects. Built: `.name-line` of [_list-screens.scss](../../web/src/styles/_list-screens.scss) around the name and its marks in the
+lists of issuers, mappings, policies, a project's policies, endpoints and a Terraform module's inputs and outputs; the lint rule
+[name-mark-rule.mjs](../../web/scripts/name-mark-rule.mjs). Tests: `lint-rules.test.mjs` (milliseconds); rendered: `admin-ci-issuers`,
+`admin-ci-mappings`, `policies`, `admin-endpoints`.
+
+Context: **Disabled** stood against the name of a CI issuer without a gap, at every width. Angular drops the white space between an element
+and the block after it, so a badge directly in a row's head has no gap to its name. Four lists had the fault, two had a margin of their
+own, which indents the mark once it goes below the name, and a virus database's **Outdated** stood against its age.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The shared `.name-line`, as the lists of packages, users and limit profiles have it, and a lint rule that refuses a badge directly in a row's head (chosen)** | One gap; a mark that goes below stands flush with the name; the next list cannot repeat the fault | One element more per row |
+| (b) A margin on every badge of a row's head | No template changes | The mark is indented where it goes below the name; it adds to a kept space |
+| (c) A kept space (`&ngsp;`) before each | One word | Each list has to remember it |
+
+**Choice:** (a). A badge of the line stands on its top: on the names' baseline one with an icon stood 3.5 px above the name's middle
+(R-UI-175). The rule passes a mark after a kept space (running text) and one on a line of its own (a token's **Expires soon** under its
+secret, **This session** under its time). **Applied in the spec:** R-UI-171.
 
 ### Q-UI-2588 · A click that changes a mapping's grants or condition settles what the server refused of them
 

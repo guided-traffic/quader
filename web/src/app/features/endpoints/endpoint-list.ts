@@ -38,10 +38,12 @@ import { PageHeader } from '../../shared/ui/page-header';
       @for (e of rows(); track e.name) {
         <tr>
           <th scope="row">
-            <a [routerLink]="['/admin/endpoints', e.name]" translate="no">{{ e.name }}</a>
-            @if (e.inert) {
-              <span class="badge warn" i18n="@@ep.badge.inert">Not configured</span>
-            }
+            <span class="name-line">
+              <a [routerLink]="['/admin/endpoints', e.name]" translate="no">{{ e.name }}</a>
+              @if (e.inert) {
+                <span class="badge warn" i18n="@@ep.badge.inert">Not configured</span>
+              }
+            </span>
           </th>
           @if (e.configuration; as c) {
             <td translate="no"><span class="ellipsis" [attr.title]="c.baseUrl">{{ c.baseUrl }}</span></td>
@@ -77,11 +79,6 @@ import { PageHeader } from '../../shared/ui/page-header';
         </tr>
       }
     </quader-data-table>
-  `,
-  styles: `
-    .badge {
-      margin-inline-start: var(--quader-space-2);
-    }
   `,
 })
 export class EndpointList {

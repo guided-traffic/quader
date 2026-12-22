@@ -50,10 +50,12 @@ import { ciKeyErrorText } from './ci-common';
       @for (i of issuers(); track i.name) {
         <tr>
           <th scope="row">
-            <a [routerLink]="['/admin/ci', i.name]" translate="no">{{ i.name }}</a>
-            @if (!i.enabled) {
-              <span class="badge"><span class="material-icons" aria-hidden="true">block</span><ng-container i18n="@@ci.issuers.disabled">Disabled</ng-container></span>
-            }
+            <span class="name-line">
+              <a [routerLink]="['/admin/ci', i.name]" translate="no">{{ i.name }}</a>
+              @if (!i.enabled) {
+                <span class="badge"><span class="material-icons" aria-hidden="true">block</span><ng-container i18n="@@ci.issuers.disabled">Disabled</ng-container></span>
+              }
+            </span>
           </th>
           <td translate="no">{{ i.kind }}</td>
           <td translate="no" class="wrap">{{ i.issuer }}</td>
