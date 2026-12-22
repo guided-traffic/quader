@@ -8,12 +8,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 **Resume here.** The session that started on 2026-12-22 at 12:05 works these in order:
 
-- **Chain 75** lands with this commit (16 packages, item 4). Its gate passed; `rpmlocal`, red in it on client timeouts at a load of 33,
-  passed alone, and the German renders with the docs shots, cut off by the end of the session before, passed on a run of their own.
-  Left: the release, the installation, the sweep of its packages' branches.
-- **Chain 76**: branch `landing-chain76`, worktree `.claude/worktrees/landing76`, on chain 75's tip. It holds ANSIBLE-TOMB, CODES-SYNC and
-  STATUS-422. Its English renders are looked at: the 2 flagged as overflowing sideways are the documentation's wide tables, an allowed
-  finding. Left: its docs commit (H-4699 and H-4700 in the triage), its gate with the German renders, the avatar's refusal rendered once.
+- **Chain 75** is on main (`1852c5073`, 16 packages, item 4). Left: its release, the installation, the sweep of its packages' branches.
+- **Chain 76** lands with this commit: ANSIBLE-TOMB, CODES-SYNC and STATUS-422 (item 4). Left: its release, the installation, the sweep.
 - **In work**, all three on chain 76's code, for chain 77:
   - RENDER-CHECKS (worktree `render-checks`): the header check, the press check and the scanners of `up.sh`, taken over uncommitted;
   - STATUS-RULES (worktree `status-rules`): one status per kind of refusal in the management API, what STATUS-422 found and left
@@ -64,11 +60,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    narrowed, German titles), RENDER-TOOLS and RENDER-FIX (the render checks; H-4681, H-4682, H-4689), TIDY-2 (catalogue identifiers
    under one heading, the replay's hooks), RESTORE-KEYS (a restore replays a signing key's change and queues its index), REPLAY-KINDS
    (every job kind a format queues is declared; H-4698) and POLISH-3 (the CI screens' empty grant, a registry's signature on a file's
-   page, an extension's blocked dependency). **Built, for chain 76:** CODES-SYNC (the docs, the API description and the screens name only the
-   refusal codes the server sends, two checks hold them to it, and a refused avatar shows its sentence again) and ANSIBLE-TOMB (a
+   page, an extension's blocked dependency). **Chain 76:** CODES-SYNC (the docs, the API description and the screens name only the
+   refusal codes the server sends, two checks hold them to it, and a refused avatar shows its sentence again), ANSIBLE-TOMB (a
    restore's replay tells a restore's clearing of an Ansible tombstone from an administrator's: a version restored from the trash is
-   listed again, a deleted one's bytes are not served). **In work:** RENDER-CHECKS (H-4682, H-4689, the scanners of
-   `deploy/ui-dev/up.sh`). **Shown to the owner to
+   listed again, a deleted one's bytes are not served; H-4700) and STATUS-422 (the error code list names the status each code is sent
+   with; the ceilings of a local repository and Debian's signature gate answer 422; H-4699). **Shown to the owner to
    know:** renv sends a package's name and version to `crandb.r-pkg.org` on a restore of an archived version, a private package's
    too; Quader cannot stop a client's own request (H-4613, accepted).
 5. **The owner's answers of 2026-12-21**, every question of the night answered: a failure's address follows the consumer view
@@ -119,7 +115,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    fires no change event; German compounds on the namespace page ("Die OCI (Docker)-Pakete"); the break of "VS Code-Erweiterungs…"
    (Q-UI-2513); the registry entry's badge in a file's signature report still reads "signer not trusted" beside the line's "verified";
    the SEC- identifiers of `SECURITY_REPORT.md` collide with the catalogue's (for the review's own run); the dialog-width lint rule reads
-   the source only; why `TestR_NPM_030_…OnAnotherReplica` and `TestR_DEB_010_DelayBound/with_Valkey_stopped` skip.
+   the source only; why `TestR_NPM_030_…OnAnotherReplica` and `TestR_DEB_010_DelayBound/with_Valkey_stopped` skip. From chain 76's renders: the
+   profile's hint on the avatar's file stands against the button **Choose file…** without a gap; on a phone the mark **Disabled** of a CI
+   issuer stands against its name.
 8. **Long downloads, resumable and beside each other** (the owner, 2026-12-21: "Besonders die langläufer transaktionen müssen so gebaut
    sein, dass der Zustand des Downloads ohne viel Verlust wieder aufgenommen werden kann. Es wäre mir auch wichtig, dass ein Worker
    mehrere Threads sollcher Downloads ausführen kann, um nicht durch ein Downlaod blockiert werden zu können. Max Threads soll im Helm

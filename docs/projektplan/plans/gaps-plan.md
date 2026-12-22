@@ -1722,6 +1722,9 @@ Added: H-4681 ACCEPT and H-4682 and H-4689 PLANNED for RENDER-CHECKS in [G4.md](
 [G6.md](gaps-triage/G6.md), H-4698 ACCEPT in [G3.md](gaps-triage/G3.md). H-4697 (TIDY-2) came and went inside the chain. H-4685 is
 ACCEPT on the owner's word of 2026-12-22. None of them belongs to a GAP package. The count is 1,444.
 
+Chain 76 (ANSIBLE-TOMB, CODES-SYNC, STATUS-422) adds two headings [V]: H-4699 PLANNED for STATUS-RULES in [G4.md](gaps-triage/G4.md)
+and H-4700 PLANNED for ANSIBLE-JOURNAL in [G5.md](gaps-triage/G5.md). Neither belongs to a GAP package. The count is 1,446.
+
 Headings otherwise added, removed or retitled: none [V]. The first package's builder takes the count again
 ([step 5](#continue-in-a-separate-session)).
 
