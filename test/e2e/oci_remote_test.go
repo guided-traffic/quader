@@ -6,6 +6,12 @@ package e2e
 // the counting test upstream (deploy/dev/ocistub.yaml, test/ocistub), in mode pullThrough and in mode mirror. What the upstream saw is the
 // evidence: the first pull fills the cache, the second is served from it, and six concurrent pulls on three replicas cost one request per
 // layer.
+//
+// The layers are counted at a remote whose background download of a probe is off (Q-OCI-361). docker asks for the tag with a HEAD, which is a
+// probe (R-REPO-065): the worker would fetch the same layers beside the client, and a client that asks for one while the worker transfers it
+// takes that fetch over (R-REPO-078 rule 1), which the upstream sees as a cut request and a second one. That order is forced in
+// test/integration/proxy (TestR_REPO_078_AClientTakesALargeArtifactFromTheWorkersBackgroundDownload); here the clients are the only ones who
+// fetch, so "once" is exact.
 
 import (
 	"fmt"
@@ -66,7 +72,10 @@ func TestOCIRemote(t *testing.T) {
 	host := ociRegistryHost(t)
 	_, _, cdnHost := ociStubHosts(t)
 	arch := ociArch(t)
-	repos := fx.upstreamRepos(t, "remote", map[string]any{"availability": map[string]any{"mode": "online", "failureThreshold": 3, "circuitOpenSeconds": 5}})
+	repos := fx.upstreamRepos(t, "remote", map[string]any{
+		"downloadOnProbe": false,
+		"availability":    map[string]any{"mode": "online", "failureThreshold": 3, "circuitOpenSeconds": 5},
+	})
 	s.resetAll(t)
 	defer s.resetAll(t)
 	for i := range 3 {

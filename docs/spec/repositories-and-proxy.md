@@ -3711,6 +3711,15 @@ PostgreSQL advisory lock. The protocol:
     failure (R-REPO-041). It MUST serve its followers and waiters from the committed entry and
     write the security event `proxy.upstream_digest_changed`.
   - No client completes a download whose bytes differ from the stored artifact.
+- **A take-over is a second request, by design.** A client that asks for an artifact while a background fetch transfers it cuts that
+  fetch and leads its own (R-REPO-078 rule 1). The upstream then sees two requests for the artifact, the cut one and the client's; one
+  copy is stored. What the cut request had transferred is lost as far as nothing continues it:
+
+  | The artifact | Lost |
+  |---|---|
+  | at most one part (`storage.uploads.part_size`, 16 MiB) | what had arrived |
+  | larger, staged ([storage.md](storage.md) R-STOR-118) | at most the part in flight: the client's fetch asks for the rest |
+  | larger, and its format reads the whole file before it stores it, or its upstream allows no continuation | what had arrived, up to the whole file ([H-4742](#h-4742--a-take-over-of-a-large-file-that-is-not-staged-fetches-it-from-its-first-byte-again)) |
 - **Detached fetch.** The leader's fetch runs detached from its initiating client: a client that
   disconnects does not abort a fetch others wait for, and a client that left after the status line is logged at `INFO` ("the client went
   away after the status line"), not as a failure of the route (`ServeRoute` of [serve.go](../../internal/formats/serve.go)). The leader's own client MAY receive the body
@@ -15391,7 +15400,8 @@ would hit.
 
 Component: R-REPO-065 for OCI. Subject: the pull allowance a registry gives the repository's account or address. Docker Hub counts a
 `GET` of a manifest as a pull; the background download of an index asks one manifest per platform of `oci.platforms` that is not stored,
-so a probe of a two-platform tag can cost two pulls besides the probe's own. `upstreamRequestsPerHour` counts every exchange
+so a probe of a two-platform tag can cost two pulls besides the probe's own, and one more for a manifest a client takes over
+(R-REPO-026). `upstreamRequestsPerHour` counts every exchange
 (usage-and-limits.md Gap 2), and the remote's ceilings bound all callers of a class together. Live since R-REPO-065 is built. What makes
 it real: an anonymous Docker Hub remote with many probing clients; `downloadOnProbe: false` (Q-REPO-360) or a ceiling stops it.
 
@@ -15438,3 +15448,17 @@ fails with `no_signing_key`, its last generation stays served with the signature
 so a client set up afterwards has nothing to trust until a manager creates a next key and promotes it (R-DEB-017); clients that kept the
 old key fail at the first generation the new key signs. Live once, on an installation that held Debian repositories before the update;
 real for the owner's installation, which is pre-alpha and has no users.
+
+### H-4742 · A take-over of a large file that is not staged fetches it from its first byte again
+
+Component: R-REPO-078 rule 1. Subject: a file above one part that a background fetch (a mirror pass, a download ahead, a probe's download)
+transfers when a client asks for it, and whose fill leaves no stage to continue. The cut fetch's bytes are lost and the client's request
+fetches the whole file: at most twice its size from the upstream, one copy stored. Live where
+
+- the format's fill hook reads the whole file, so it is spooled and not staged ([storage.md](storage.md) R-STOR-118): the package files of
+  Alpine, Ansible Galaxy, Conan, Conda, CRAN, Debian, Go, Hex, NuGet, pub, PyPI, RubyGems, Terraform and VS Code extensions, and Maven's main
+  JAR;
+- the upstream refuses ranges, or its answer has no length, or neither a strong validator nor a digest the format knows (Q-STOR-854).
+
+OCI's layers and the files of Hugging Face, Ollama and the formats without a hook are staged, so a take-over costs them at most the part in
+flight. What makes it real: a wheel of a few GB that a mirror pass has almost transferred when `pip` asks for it.

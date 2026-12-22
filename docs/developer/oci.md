@@ -848,7 +848,7 @@ switch refuses is counted too; one the stub cut counts under status `0`. The rea
 |---|---|
 | `ManifestGets(name, ref)`, `ManifestHeads(name, ref)` | "one `GET` of the tag manifest", "one `HEAD` and no `GET`" (R-OCI-022); an empty `ref` sums the references. A request answered with a 401 challenge is not counted (the handshake sends a request twice), so a correct client has one; `OfKind` and `WithStatus` give the raw numbers |
 | `ManifestEntries(name, ref, method)` | the counter entries with the `Accept` media types (`Entry.Accept`, sorted, no `q`) each request carried: the proof of which types a client asked for |
-| `BlobFetches(digest)` | `GET` requests for a blob that delivered bytes (200 or 206), on the registry or the CDN host; the redirect is no fetch ("each layer once", R-OCI-023) |
+| `BlobFetches(digest)` | `GET` requests for a blob that delivered bytes (200 or 206), on the registry or the CDN host; the redirect is no fetch ("each layer once", R-OCI-023). A request Quader cut after the answer began counts too, so a test that wants "once" beside a client that probes turns `downloadOnProbe` off (Q-OCI-361) |
 | `BlobRequests(name, digest, method)`, `CDNRequests(digest)` | the requests of one host kind |
 | `TokenRequests(scheme)` | requests the realm saw, by credential scheme ("the realm records `Basic`", "a second pull sends no token request") |
 | `AuthSchemes(host)`, `OnHost(host)`, `Hosts()` | which credential schemes reached which host |

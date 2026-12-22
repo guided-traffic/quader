@@ -1024,7 +1024,9 @@ Priority: **P1** · Covers: PKG-DOCKER-017, PKG-DOCKER-019
 
 - A blob is content `<name>/_blobs/<digest>`, filled through the remote request path (R-REPO-025) with the cross-replica
   flight of R-REPO-026: concurrent pulls of one layer on several replicas cause one upstream request. The fill verifies the
-  SHA-256 against the digest (R-REPO-041, `VerifyAnnouncedDigests`).
+  SHA-256 against the digest (R-REPO-041, `VerifyAnnouncedDigests`). A pull that asks for a layer while the background download of its own
+  probe (R-REPO-065) transfers it takes that fetch over (R-REPO-078 rule 1): the upstream then sees a cut request and the client's
+  ([Q-OCI-361](#q-oci-361--the-layers-of-a-pull-are-counted-at-a-remote-without-the-probes-download)).
 - A blob is fetched once per remote, not once per image name: when a manifest recorded for the name names the digest and another name
   of the same remote holds it, the stored blob is linked to `<name>/_blobs/<digest>` without an upstream request or a copy
   ([Q-OCI-280](#q-oci-280--a-remote-links-a-blob-another-image-name-holds-instead-of-fetching-it-again)).
@@ -1036,7 +1038,8 @@ Priority: **P1** · Covers: PKG-DOCKER-017, PKG-DOCKER-019
 
 Acceptance criteria:
 
-- Six concurrent `docker pull` of one image through `docker` on three replicas: the stub records each layer once.
+- Six concurrent `docker pull` of one image through `docker` on three replicas, the remote's `downloadOnProbe` off: the stub records each
+  layer once.
 - The stub redirecting blobs to its third host (the blob CDN, after the registry and the realm): the layer is cached and the CDN host records no `Authorization`.
 - `library/app:1` and then `app:1`, one image under two names, through one remote: the stub records each blob once and no blob request under
   `app` (`TestR_OCI_023_TwoImageNamesSharingALayerFetchItOnce`).
@@ -6704,6 +6707,39 @@ The manifests' names are read from their primary key in every option, no table i
 
 **Choice:** (a). The cursor stays the name, so a page goes on behind a deleted one. An Ollama registry has no catalog, and its package lists read
 live versions. Test: `TestTheCatalogPageOfARepositoryListsTheNamesWithAManifest` (integration, area `oci`).
+
+### Q-OCI-361 · The layers of a pull are counted at a remote without the probe's download
+
+Status: **Decided by the development agent on 2026-12-22** (package FILL-TWICE) — selected from the options below; it stands until the
+owner objects. **Built:** `TestOCIRemote` of [oci_remote_test.go](../../../test/e2e/oci_remote_test.go). R-OCI-023.
+
+Context: `docker pull` asks for the tag with a `HEAD`, a probe, so the worker downloads the image beside the client (R-REPO-065). On
+2026-12-22 the client asked for a layer 0.2 ms into the worker's request to the CDN and took it over (R-REPO-078 rule 1):
+
+```mermaid
+sequenceDiagram
+  participant W as Worker (probe's download)
+  participant U as Upstream's CDN
+  participant C as Client's replica
+  W->>U: GET layer
+  C-->>W: flight_takeover
+  W--xU: cut, 0 bytes read
+  C->>U: GET layer: stored and served
+```
+
+The test upstream counted two deliveries where the test wants one: it had answered the cut request before the cut reached it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The test's remote has `downloadOnProbe` off (chosen) | The clients are the only ones who fetch: "once" stays exact, and a collapse that fails is seen | The worker's download beside a pull is not counted here |
+| (b) The test allows two deliveries | No setting | Two replicas that each fetch the layer, the fault the test is for, would pass |
+| (c) The upstream does not count a cut request | Counts what arrived | It cannot tell: a small body is written before the cut arrives |
+| (d) A background fetch gets a short time to end before a client takes it over | A small layer is fetched once | A client's first byte of every large layer comes later by that time, and the cut fetch has transferred more by then |
+
+**Choice:** (a). A take-over costs a layer one more request and at most the part in flight, 16 MiB, since layers are staged (R-REPO-026).
+The take-over itself, the two requests and the one stored copy, is held with its order forced:
+`TestR_REPO_078_AClientTakesALargeArtifactFromTheWorkersBackgroundDownload` and
+`TestR_STOR_118_APreemptedBackgroundFillIsContinuedByTheClient` (integration, area `proxy`).
 
 ## What this does not cover
 

@@ -534,6 +534,8 @@ replica never calls `Acquire`; it waits for another replica's flight and fetches
 entry whose `validated_at` differs from the one the request read first as fresh, so a period of 0 does not make every waiter fetch again.
 A client's request takes an artifact from a background fetch whose exchange runs (R-REPO-078 rule 1, [background.go](../../internal/proxy/background.go)).
 It pre-empts that fetch alone and opens no yield window (Q-REPO-604): only a client fetch that waits for a slot raises `mirror_yield`.
+The upstream sees two requests then, and the upstream log a `flight_role` `mirror` that ended `context canceled` before the client's
+`waiter` or `follower`; what the cut one costs is in R-REPO-026.
 A flight pre-empted or abandoned while `Acquire` is on its way ends there in `lead`, counts no bypass and fetches nothing; `Acquire`
 gave back a key its `SET` took meanwhile (Q-REPO-618), so the client's own flight acquires at once.
 
