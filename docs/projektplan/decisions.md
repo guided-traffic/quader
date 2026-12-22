@@ -5,6 +5,14 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-22 · A streamed download refused at its end gives its first client no reason
+
+Asked with options at noon of 2026-12-22: a fill that streams (Go's zip, Debian's package file, a `.vsix`, Maven's main JAR) and is
+refused at its end reaches its first client as a cut transfer. Options: (a) leave it; (b) hold every fill whose check can refuse. The
+recommendation was (a): the file never arrives whole, every later request and the failed download's page name the reason, and (b) makes
+every good first download of a large file wait. The owner: "a"
+([Q-REPO-726](../spec/repositories-and-proxy.md#q-repo-726--the-streamed-first-answer-of-a-miss-passes-the-gate-of-its-digest-before-its-tail)).
+
 ## 2026-12-22 · ovsx's token in a URL stays the client's behind a Bastion and on a closed endpoint
 
 Asked with options on the morning of 2026-12-22: on an endpoint with `auth.anonymous: false` and behind a Bastion, `api/version`

@@ -15159,6 +15159,11 @@ unstored, asked the gate of its digest's row.
 
 **Choice:** (a). **Applied in the spec:** R-REPO-041 (the withheld tail), [malware-scanning.md](malware-scanning.md) R-MAL-015.
 
+**Its cost, decided by the owner on 2026-12-22:** "a". A streamed fill refused at its end, by this gate or by a digest mismatch, reaches
+its first client as a cut transfer without a reason; every later request gets the reason, and the failed download's details name it
+(R-UI-299). Asked whether to (a) leave it or (b) hold every fill whose check can refuse, so that a large file's first byte waits for its
+whole, he chose (a). What each real client prints at such a cut is not tested.
+
 ### Q-REPO-728 · The bounds count a plan's flag only where the format declares one
 
 Status: **Decided by the development agent** on 2026-12-22 in building package CAT-PRE — selected from the options below; it stands
