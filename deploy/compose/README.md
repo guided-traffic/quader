@@ -177,7 +177,8 @@ has renewed one: `docker compose restart postgres valkey s3`.
 | `malware-updater-freshclam`, `-freshclam` | Quader, ClamAV | 256 MiB, 512 MiB | Profile `malware-scan`: freshclam and the updater that hands its signatures to Quader |
 
 The images are pinned with tag and digest, the same pins as in [tools/versions.env](../../tools/versions.env). The containers run as
-non-root users with a read-only root file system and no capabilities. Only `quader` publishes a port.
+non-root users with a read-only root file system and no capabilities. Only `quader` publishes a port. `postgres` runs under Docker's init:
+as the container's first process, PostgreSQL would restart when a command left behind by `docker compose exec` ends with an error.
 
 ## Footprint
 

@@ -19732,6 +19732,60 @@ own: it is written again with another manifest's bytes, so its bytes are in no t
 still misses a file. A pointer whose target the backup does not hold stays as the backup has it; a removal's entry also takes a pointer
 that stands elsewhere only because its last target is lost.
 
+### Q-ARCH-1541 · PostgreSQL is never PID 1 of a compose file's container, and a test says that its connection was lost
+
+Status: **Decided by the development agent on 2026-12-22** (package PG-INIT) — selected from the options below; it stands until the
+owner objects. **Built:** the service `postgres` of [test/integration](../../test/integration/compose.yaml),
+[deploy/ui-dev](../../deploy/ui-dev/compose.yaml) and [deploy/compose](../../deploy/compose/compose.yaml);
+[pgloss.go](../../test/integration/testenv/pgloss.go). Tests: `TestR_HA_051_APostgreSQLOfAComposeFileIsNotPID1`,
+`TestR_HA_051_ALostConnectionToPostgreSQLIsSaidWithItsCause`. R-HA-051.
+
+Context: on 2026-12-22 the integration stack's PostgreSQL ended every connection in the middle of a run (`untracked child process … exited
+with exit code 2`). Reproduced in a throwaway container of the pinned image by freezing the server for longer than a check's timeout:
+
+```mermaid
+sequenceDiagram
+  participant D as Docker
+  participant S as sh -c (CMD-SHELL)
+  participant R as pg_isready
+  participant P as PostgreSQL (PID 1)
+  D->>S: health check
+  S->>R: starts
+  D--xS: killed after 3 s
+  R->>P: adopted by PID 1
+  R->>P: ends with 2, "no response", after its own 3 s
+  P->>P: takes it for a crashed child, restarts every process
+```
+
+| Check | PostgreSQL is PID 1 | Under an init |
+|---|---|---|
+| `CMD-SHELL` | restarts: `pg_isready` is the shell's child, and the kill reaches the shell alone | the init adopts it, nothing happens |
+| `CMD` | nothing happens: `pg_isready` is the process Docker kills, and its parent is outside the container | nothing happens |
+
+An adopted process that ends with 0 or 1 is only logged. Whatever a killed shell of `docker exec` leaves behind is adopted the same way,
+so the form of the check alone does not close it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `init: true` and a check without a shell (chosen) | The init closes every way in, the check needs one process less; 0.4 MiB, a stop still ends in a clean shutdown | none found |
+| (b) The check without a shell alone | One line | A left process of `docker exec` still restarts the server |
+| (c) A longer timeout of the check | One number | Rarer, not gone |
+
+Where else the repository starts PostgreSQL, it cannot happen:
+
+| PostgreSQL | Why |
+|---|---|
+| [deploy/dev](../../deploy/dev/postgres.yaml), the e2e cluster, [hack/dr-drill](../../hack/dr-drill/README.md) | CloudNativePG's instance manager is PID 1 and PostgreSQL its child |
+| The docs search's database pod | PostgreSQL is PID 1, its probes start `pg_isready` without a shell |
+| The area `docssearch` | PostgreSQL is PID 1 of a throwaway container without a check, and nothing runs in it |
+| The docs search's index build, `hack/docs-search-measure` | started by `pg_ctl`, never PID 1 |
+| The workflows | no PostgreSQL service of their own; they start the integration stack |
+
+**The test's own connection** (`Stack.Exec`, `Text`, `Number`, `Query` and their `Try` forms) is not opened again: a restart is a finding
+about the server. The first statement that meets the loss fails the test with the cause, told by the start of the server's checkpointer,
+which a crash renews and `pg_postmaster_start_time()` does not show; `WaitFor` ends at once. A test that failed for another reason asks
+the connection when it ends.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

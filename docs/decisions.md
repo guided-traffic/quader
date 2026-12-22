@@ -17544,10 +17544,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-444 questions on [spec/architecture.md](spec/architecture.md).
+445 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 444 questions</summary>
+<summary>Q-ARCH: 445 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17995,6 +17995,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1533](spec/architecture.md#q-arch-1533--the-journal-names-what-a-push-was-about-and-the-replay-asks-the-format-for-the-rest) | The journal names what a push was about, and the replay asks the format for the rest | Decided by the development agent on 2026-12-22 | (a) An optional interface: which stored files the journal names, what a pointer points at, and what a file names | [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
 | [Q-ARCH-1534](spec/architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index) | One table of withheld indexes serves every format that builds an index | Decided by the development agent on 2026-12-22 | (a) One table with a row per withheld unit, written by the frame every index build uses, deleted by the publication of the build that read it | [ADR-172](#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote) |
 | [Q-ARCH-1535](spec/architecture.md#q-arch-1535--a-restore-also-withholds-every-index-whose-build-was-outstanding-in-the-backup) | A restore also withholds every index whose build was outstanding in the backup | Decided by the development agent on 2026-12-22 | (a) A fix-up withholds the units whose rows say so: a local one with `change_seq` above `built_seq`, a virtual one whose recorded merge names a generation a local member no longer publishes | — |
+| [Q-ARCH-1541](spec/architecture.md#q-arch-1541--postgresql-is-never-pid-1-of-a-compose-files-container-and-a-test-says-that-its-connection-was-lost) | PostgreSQL is never PID 1 of a compose file's container, and a test says that its connection was lost | Decided by the development agent on 2026-12-22 | (a) `init: true` and a check without a shell | — |
 
 </details>
 

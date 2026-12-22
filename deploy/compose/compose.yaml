@@ -48,6 +48,7 @@ services:
   # ── Backing services ────────────────────────────────────────────────────────
   postgres:
     image: docker.io/library/postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    init: true                              # as PID 1, PostgreSQL would restart when a process left behind by `docker exec` ends with an error
     user: "999:999"
     read_only: true
     cap_drop: [ALL]
