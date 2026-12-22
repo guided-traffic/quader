@@ -478,3 +478,75 @@ func TestR_ARCH_010_Check11ViewSizer(t *testing.T) {
 		})
 	}
 }
+
+// flagFormat is the view format that declares a pre-release flag of its data (catalog.Facts.PrereleaseFlag), or none for "".
+type flagFormat struct {
+	viewFormat
+	flag string
+}
+
+func (f flagFormat) Descriptor() formats.Descriptor {
+	d := f.viewFormat.Descriptor()
+	d.PrereleaseFlag = f.flag
+	return d
+}
+
+// TestR_API_029_Check11HoldsTheStoredPrereleaseFlag: check 11 holds the stored pre-release flag of every seeded version to the one
+// declaration of the format's pre-release (Q-API-433, Q-ARCH-1507): the view adapter's number, and the flag of the version's data only
+// where the format declares it, on the fixture's Flagged versions. Unit, milliseconds, three versions in memory.
+func TestR_API_029_Check11HoldsTheStoredPrereleaseFlag(t *testing.T) {
+	versions := []string{"2", "1", "3"}
+	run := func(flag string, flagged []string, seeded ...string) string {
+		a := &memView{flags: map[string]bool{}}
+		fx := viewFixture(a, versions...)
+		fx.View.Flagged = flagged
+		seed := fx.View.Seed
+		fx.View.Seed = func(h *formattest.Host) error {
+			if err := seed(h); err != nil {
+				return err
+			}
+			return h.Seed(context.Background(), func(w formats.PackageWriter) error {
+				pkg, _, err := w.EnsureLocked(context.Background(), h.Ref(), "view-sample", "view-sample")
+				if err != nil {
+					return err
+				}
+				for _, v := range versions {
+					nv := formats.NewVersion{Version: v, Prerelease: slices.Contains(seeded, v)}
+					if _, err := w.InsertVersion(context.Background(), pkg, nv); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
+		}
+		return messages(formattest.EvaluateChecks(flagFormat{viewFormat: viewFormat{Format: testformat.New(), a: a}, flag: flag}, fx,
+			formattest.CheckView), formattest.CheckView)
+	}
+	t.Run("R-API-029 a format that flags by its data and stores the flag on its Flagged version passes", func(t *testing.T) {
+		if got := run("the test flag", []string{"3"}, "3"); got != "" {
+			t.Fatalf("check 11: %s", got)
+		}
+	})
+	t.Run("R-API-029 a format whose number alone says it passes without a flag", func(t *testing.T) {
+		if got := run("", nil); got != "" {
+			t.Fatalf("check 11: %s", got)
+		}
+	})
+	for _, c := range []struct {
+		name, flag    string
+		flagged, seed []string
+		want          string
+	}{
+		{"a format that stores a flag it does not declare", "", nil, []string{"3"}, "stored pre-release flag of view-sample 3 is true, want false"},
+		{"a format that declares a flag and does not store it", "the test flag", []string{"3"}, nil, "stored pre-release flag of view-sample 3 is false, want true"},
+		{"a format that declares a flag and seeds no flagged version", "the test flag", nil, nil, "seeds no Flagged version"},
+		{"a fixture with Flagged versions of a format without the flag", "", []string{"3"}, nil, "declares no PrereleaseFlag"},
+		{"a Flagged version whose number is a pre-release", "the test flag", []string{"1"}, []string{"1"}, "whose number is no pre-release"},
+	} {
+		t.Run("R-API-029 "+c.name+" fails check 11", func(t *testing.T) {
+			if got := run(c.flag, c.flagged, c.seed...); !strings.Contains(got, c.want) {
+				t.Fatalf("%q does not say %q", got, c.want)
+			}
+		})
+	}
+}

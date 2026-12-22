@@ -255,6 +255,9 @@ const (
 	// CatalogueRawVersions answers the catalogue's versions as the document spells them, with a "v" before each, instead of in the version
 	// canon: a rule written on a version would never meet the catalogue's row. Check 22 (remote-curation.md R-CUR-006, R-CUR-007).
 	CatalogueRawVersions Defect = "catalogue-raw-versions"
+	// CatalogueFlagsPrereleases flags every version of the catalogue a pre-release, a rule of its own beside the one declaration of the
+	// format's pre-release. Check 22 (architecture.md Q-ARCH-1507).
+	CatalogueFlagsPrereleases Defect = "catalogue-flags-prereleases"
 	// StoresDespiteRefusedClaim lets the tag route set the tag when PackageWriter.Claim refuses it: the write commits what the
 	// ownership rule refused. Check 27 (authorization.md R-AUTHZ-018).
 	StoresDespiteRefusedClaim Defect = "stores-despite-refused-claim"

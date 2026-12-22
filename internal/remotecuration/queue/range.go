@@ -32,9 +32,10 @@ type Picker struct {
 }
 
 // Take reports whether the next version is taken. full is true once Max versions are taken: the version is not taken and no later one
-// will be. Whether a version is a pre-release is the format's answer (Order.Prerelease), so a string that is no version, such as the tag
-// `latest`, is never left out as one.
-func (p *Picker) Take(version string) (take, full bool) {
+// will be. A version is a pre-release by the format's answer of its number (Order.Prerelease), so a string that is no version, such as the
+// tag `latest`, is never left out as one, or when flagged says that the upstream's data marks it one (the catalogue's flag `prerelease`,
+// Open VSX's preRelease of a version `1.5.1`, architecture.md Q-ARCH-1507).
+func (p *Picker) Take(version string, flagged bool) (take, full bool) {
 	if p.Max > 0 && p.Taken >= p.Max {
 		return false, true
 	}
@@ -47,7 +48,7 @@ func (p *Picker) Take(version string) (take, full bool) {
 			return false, false
 		}
 	}
-	if !p.IncludePrereleases && p.Order.Prerelease != nil && p.Order.Prerelease(version) {
+	if !p.IncludePrereleases && (flagged || p.Order.Prerelease != nil && p.Order.Prerelease(version)) {
 		p.Prereleases++
 		return false, false
 	}

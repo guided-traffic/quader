@@ -18,6 +18,8 @@ const junkVersion = "\x00?! not a version"
 // Compare is a total order on the sample versions; Withheld and Stored answer an empty repository and
 // an unknown package without an error, and, over the seeded package, Stored lists exactly the
 // versions the repository serves, newest arrival first, within its limit, with tags only when asked.
+// A version is a pre-release by the view adapter's number or by the flag of its data the format
+// declares (catalog.Facts.PrereleaseFlag), and its stored flag says exactly that (Q-ARCH-1507).
 func (r *run) view() {
 	a := r.f.View()
 	if a == nil {
@@ -145,6 +147,34 @@ func (r *run) viewPrerelease(a formats.ViewAdapter, v *ViewFixture) {
 	}
 	if a.Prerelease(junkVersion) {
 		r.failf("Prerelease(%q) = true: a string that is no version is no pre-release", junkVersion)
+	}
+	flag := r.d.PrereleaseFlag
+	switch {
+	case flag != "" && len(v.Flagged) == 0:
+		r.failf("the format flags pre-releases by %s and the View fixture seeds no Flagged version", flag)
+	case flag == "" && len(v.Flagged) > 0:
+		r.failf("the View fixture seeds Flagged versions and the format declares no PrereleaseFlag (catalog.Facts, Q-ARCH-1507)")
+	}
+	for _, x := range v.Flagged {
+		if !slices.Contains(v.Versions, x) || a.Prerelease(x) {
+			r.failf("the Flagged version %q is not one of the sample's versions whose number is no pre-release", x)
+		}
+	}
+}
+
+// viewStoredFlags holds the stored pre-release flag of every seeded version to the fixture (Q-API-433, Q-ARCH-1507): the host writes the
+// view adapter's answer or the flag of the version's data (formats.NewVersion.Prerelease), which the lists read. A format whose number
+// alone says it sets no flag of its own; a format that declares PrereleaseFlag sets it on the Flagged versions and on no other.
+func (r *run) viewStoredFlags(h *Host, v *ViewFixture) {
+	for _, sv := range h.StoredVersions() {
+		if sv.Package != v.Package || !slices.Contains(v.Versions, sv.Version) {
+			continue
+		}
+		want := slices.Contains(v.Prereleases, sv.Version) || slices.Contains(v.Flagged, sv.Version)
+		if sv.Prerelease != want {
+			r.failf("the stored pre-release flag of %s %s is %v, want %v: the host stores the view adapter's answer or the flag of the "+
+				"version's data the format declares (formats.NewVersion.Prerelease)", v.Package, sv.Version, sv.Prerelease, want)
+		}
 	}
 }
 
@@ -304,6 +334,7 @@ func (r *run) viewStored(a formats.ViewAdapter, v *ViewFixture) {
 		r.failf("the View fixture could not seed %q: %v", v.Package, err)
 		return
 	}
+	r.viewStoredFlags(h, v)
 	ask := func(limit int, tags bool) (formats.Stored, bool) {
 		st, err := a.Stored(ctx, h, formats.StoredQuery{Repo: h.Ref(), Package: v.Package, Limit: limit, Tags: tags})
 		if err != nil {

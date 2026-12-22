@@ -907,12 +907,17 @@ func (s *Service) packages(ctx context.Context, sc Scope, p q.PackageViewListPar
 	// (PackageViewLatest); a row with a candidate is a repository that holds a visible version.
 	byPkg := map[string][]q.PackageViewVersionsRow{}
 	pkgOf := map[int64]int64{}
+	lf := listFlags{rowsOf: map[string][]int64{}}
 	for _, v := range vrows {
 		k := v.Format + "\x1f" + v.Name
 		byPkg[k] = append(byPkg[k], q.PackageViewVersionsRow{
 			VersionID: v.VersionID, Format: v.Format, Name: v.Name, Version: v.Version, CreatedAt: v.CreatedAt, RepoID: v.RepoID,
 		})
 		pkgOf[v.VersionID] = v.PackageID
+		lf.add(s.adapters, v.Format, k, v.PackageID)
+	}
+	if lf.flagged, err = s.flaggedVersions(ctx, lf.ids); err != nil {
+		return nil, err
 	}
 	// The latest version of each package, by the format's order or as its format names it (namedLatest), and the row to describe it by.
 	latests := make([]q.PackageViewVersionsRow, len(pkgs))
@@ -921,7 +926,7 @@ func (s *Service) packages(ctx context.Context, sc Scope, p q.PackageViewListPar
 	for i := range pkgs {
 		vs := byPkg[keys[i]]
 		a, _ := s.adapters.For(pkgs[i].Format)
-		l, ok := latestOf(a, vs)
+		l, ok := latestOf(lf.adapter(a, keys[i]), vs)
 		if !ok {
 			continue
 		}
@@ -1338,15 +1343,20 @@ func (s *Service) Versions(ctx context.Context, sc Scope, format, name string, f
 	if f.HasRepositories {
 		only = sc.topo.Expand(sc.topo.IDs(f.Repositories))
 	}
+	pre, err := s.prereleaseOf(ctx, a, packageIDs(hs))
+	if err != nil {
+		return nil, false, err
+	}
+	pa := prereleaseAdapter{Adapter: a, pre: pre}
 	var page []pageKey
 	var found bool
 	switch {
 	case o.Sort == "version":
-		page, found, err = s.orderPage(ctx, sc, a, hs, name, withheld, f, only, o, after, limit)
+		page, found, err = s.orderPage(ctx, sc, pa, hs, name, withheld, f, only, o, after, limit)
 	case len(hs) == 1:
-		page, found, err = s.keysetPage(ctx, sc, a, hs[0], name, withheld, f, only, o, after, limit)
+		page, found, err = s.keysetPage(ctx, sc, pa, hs[0], name, withheld, f, only, o, after, limit)
 	default:
-		page, found, err = s.sortedPage(ctx, sc, a, format, name, withheld, f, only, o, after, limit)
+		page, found, err = s.sortedPage(ctx, sc, pa, format, name, withheld, f, only, o, after, limit)
 	}
 	if err != nil || !found {
 		return nil, found, err
@@ -1374,7 +1384,7 @@ func (s *Service) Versions(ctx context.Context, sc Scope, format, name string, f
 		}
 		files, shown := g.primary().SizeBytes, g.shown(only)
 		out = append(out, VersionSummary{
-			Version: k.version, Prerelease: a.Prerelease(k.version), PublishedAt: shown.CreatedAt.Time, ArrivedBy: arrivalOf(shown),
+			Version: k.version, Prerelease: pre(k.version), PublishedAt: shown.CreatedAt.Time, ArrivedBy: arrivalOf(shown),
 			UpstreamGoneAt: upstreamGoneOf(sc, g.rows, only), SizeBytes: &files, Repositories: sc.topo.Names(sc.holders(g.repoIDs())), DownloadCount: g.downloads(),
 			LastDownloadedAt: g.lastDownload(), Unranked: k.unranked,
 			VersionID: g.primary().VersionID, Repo: sc.topo.Name(g.primary().RepoID), ShownID: shown.VersionID,
@@ -1898,11 +1908,15 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 	if err != nil || !ok {
 		return VersionDetail{}, false, err
 	}
+	pre, err := s.prereleaseOf(ctx, a, packageIDs(one.hs))
+	if err != nil {
+		return VersionDetail{}, false, err
+	}
 	pri := g.primary()
 	files := pri.SizeBytes
 	d := VersionDetail{
 		PackageID: ID(format, name), Format: format, Name: pri.DisplayName, Version: version,
-		Prerelease: a.Prerelease(version), PublishedAt: g.published, ArrivedBy: arrivalOf(pri), UpstreamGoneAt: upstreamGoneOf(sc, g.rows, nil),
+		Prerelease: pre(version), PublishedAt: g.published, ArrivedBy: arrivalOf(pri), UpstreamGoneAt: upstreamGoneOf(sc, g.rows, nil),
 		SizeBytes: &files, DownloadCount: g.downloads(), LastDownloadedAt: g.lastDownload(), Repo: sc.topo.Name(pri.RepoID),
 		VersionID: pri.VersionID, Licenses: []string{}, Keywords: []string{}, Metadata: map[string]any{},
 	}

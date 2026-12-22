@@ -131,6 +131,7 @@ func (w *copyWrite) store(ctx context.Context, tx formats.Tx, c copiedFile) erro
 	} else {
 		w.vid, err = e.Packages.InsertVersion(ctx, w.pkg, formats.NewVersion{
 			Version: c.loc.version, DisplayVersion: c.loc.version, LeadItem: &c.it.Target, Attributes: e.SourceVersion.Attributes, CreatedBy: e.Actor,
+			Prerelease: c.contents.PreRelease,
 		})
 	}
 	if err != nil {

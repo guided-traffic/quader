@@ -28,7 +28,8 @@ import (
 // of the upstream (the README and the document that names its address), and the lookup's About names the case's licence. A repository
 // whose upstream answers no search names the guide of its names, and a site of the provider only as an https search of the list's kinds;
 // a case's Malformed name answers 422 validation_failed on /name without a read of the upstream, read first as the engine reads it where
-// the catalogue is a discover.LookupReader, whose reading of Package answers Package (R-CUR-029, Q-CUR-286).
+// the catalogue is a discover.LookupReader, whose reading of Package answers Package (R-CUR-029, Q-CUR-286). A version carries the flag
+// prerelease only by the upstream's data the format declares (catalog.Facts.PrereleaseFlag), never as its number says (Q-ARCH-1507).
 const CheckCatalogue Check = 22
 
 // CatalogueFixture is the fixture of check 22: one case per upstream of the format whose capabilities differ (a preset with its
@@ -460,6 +461,7 @@ func (r *run) cataloguePackage(ctx context.Context, cat formats.Catalogue, u *fa
 					failf("Package %s answers the version %q, which is not canonical (R-CUR-006)", c.Package, v.Version)
 				}
 			}
+			r.catalogueFlag(v, failf)
 			versions = append(versions, v.Version)
 		}
 		if p.Done {
@@ -477,6 +479,21 @@ func (r *run) cataloguePackage(ctx context.Context, cat formats.Catalogue, u *fa
 	r.catalogueAbsent(ctx, cat, u, c, limit, failf)
 	r.catalogueNames(ctx, cat, u, c, limit, failf)
 	r.catalogueReadme(ctx, cat, u, c, versions, failf)
+}
+
+// catalogueFlag holds a version's flag prerelease to the one declaration of the format's pre-release (architecture.md Q-ARCH-1507): a
+// catalogue sets it only by the upstream's data, which the format declares (catalog.Facts.PrereleaseFlag). The number's pre-release is the
+// view adapter's, which the catalogue's engine adds: a catalogue of a format without the declaration that sets the flag keeps a second
+// copy of that rule, or invents one.
+func (r *run) catalogueFlag(v discover.VersionFacts, failf func(string, ...any)) {
+	if !v.Flagged(discover.FlagPrerelease) || r.d.PrereleaseFlag != "" {
+		return
+	}
+	if a := r.f.View(); a != nil && a.Prerelease(v.Version) {
+		failf("the catalogue flags %q a pre-release, as its number says: that is the view adapter's answer, which the engine adds", v.Version)
+		return
+	}
+	failf("the catalogue flags %q a pre-release, which its number is not, and the format declares no PrereleaseFlag", v.Version)
 }
 
 // catalogueAbsent holds a lookup of the case's absent name to not found, with what a miss says of the indexes read and of the next

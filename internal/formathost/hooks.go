@@ -68,7 +68,8 @@ func (d Deps) newWriter(tx meta.Tx, rq *formats.Request, bound *formats.RepoRef,
 }
 
 // versionOrder is what the writer stores of a version's place in its format's order (R-API-029, Q-API-429): the sort key of the
-// format's view adapter and its answer whether the version is a pre-release. A format without a view adapter has no order of its
+// format's view adapter and its answer whether the version is a pre-release, to which the writer adds the flag of the version's data a
+// format declares (formats.NewVersion.Prerelease, Q-ARCH-1507). A format without a view adapter has no order of its
 // versions and lists none: its key is that of a string that is no version, the version's bytes.
 type versionOrder struct {
 	key func(string) []byte

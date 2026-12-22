@@ -178,9 +178,6 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 		if t := publishedAt(r.PublishedAt); t.Unix() > 0 {
 			l.facts.Published = t
 		}
-		if v.IsPreRelease() {
-			l.facts.Flags = append(l.facts.Flags, "prerelease")
-		}
 		ls = append(ls, l)
 	}
 	if len(ls) == 0 {

@@ -65,7 +65,7 @@ func commitPublish(ctx context.Context, tx formats.Tx, c formats.CommitEvent, up
 		}
 		pub.Claim, pub.ShadowUndetermined, pub.Shadowed = res.String(), up.shadowing.undetermined, up.shadowing.shadowed
 	}
-	if err := joinVersion(ctx, c, pkg, live, up.loc.version); err != nil {
+	if err := joinVersion(ctx, c, pkg, live, up.loc.version, up.contents.PreRelease); err != nil {
 		return err
 	}
 	if err := c.Packages.SetProperties(ctx, c.Item, c.Inspection.Properties); err != nil {
@@ -108,7 +108,7 @@ func commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error
 	if err != nil {
 		return err
 	}
-	if err := joinVersion(ctx, c, pkg, live, l.version); err != nil {
+	if err := joinVersion(ctx, c, pkg, live, l.version, fa.info.Manifest.PreRelease); err != nil {
 		return err
 	}
 	if err := c.Packages.SetProperties(ctx, c.Item, c.Inspection.Properties); err != nil {
@@ -124,13 +124,14 @@ func commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error
 }
 
 // joinVersion links the .vsix to the live version of its string, as its lead where the version has none, or creates the version with it
-// as its lead: a version holds one .vsix per target platform (R-VSX-001).
-func joinVersion(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, live []formats.VersionRow, v string) error {
+// as its lead: a version holds one .vsix per target platform (R-VSX-001). The .vsix that creates the version says whether it is a
+// pre-release by its flag (pre, Q-VSX-114); a later platform's .vsix joins the version as it is (Q-VSX-115).
+func joinVersion(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, live []formats.VersionRow, v string, pre bool) error {
 	for _, row := range live {
 		if row.Version == v {
 			return c.Packages.LinkItem(ctx, c.Item, row.ID, row.LeadItem == 0)
 		}
 	}
-	_, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: v, DisplayVersion: v, LeadItem: &c.Item, CreatedBy: c.Actor})
+	_, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: v, DisplayVersion: v, LeadItem: &c.Item, CreatedBy: c.Actor, Prerelease: pre})
 	return err
 }

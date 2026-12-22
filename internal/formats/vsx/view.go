@@ -75,8 +75,12 @@ func (viewAdapter) Compare(a, b string) int { return version.CompareStrings(a, b
 // SortKey is the stored key of a version (version.Key).
 func (viewAdapter) SortKey(v string) []byte { return version.Key(v) }
 
-// Prerelease is a SemVer pre-release (`1.2.0-beta.1`). Open VSX's pre-release flag is a fact of a version's platforms that a string does
-// not carry; the version's page marks it (R-VSX-025).
+// prereleaseFlag is the format's catalog.Facts.PrereleaseFlag: the fact of a version's data that makes it a pre-release beside its number.
+const prereleaseFlag = "the .vsix's Microsoft.VisualStudio.Code.PreRelease, Open VSX's preRelease"
+
+// Prerelease is a SemVer pre-release (`1.2.0-beta.1`), the half of the format's pre-release its number says. The other half is Open VSX's
+// flag (prereleaseFlag), a fact of the .vsix that a string does not carry: the version's row stores it where the .vsix creates the version
+// (joinVersion), and the lists, the page, the latest version and the cleanup read the stored answer (Q-VSX-114).
 func (viewAdapter) Prerelease(v string) bool {
 	p, err := version.Parse(v)
 	return err == nil && p.IsPreRelease()

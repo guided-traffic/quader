@@ -210,9 +210,6 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 		} else if facts != nil {
 			f.Flags = append(f.Flags, "unlisted") // the version list names it, the registration does not: it is not listed
 		}
-		if e.v.IsPrerelease() {
-			f.Flags = append(f.Flags, "prerelease")
-		}
 		all = append(all, f)
 	}
 	// The newest leaf's description and facts (R-CUR-028): the registration was read for the versions anyway.

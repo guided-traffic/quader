@@ -16772,6 +16772,36 @@ a closed endpoint).
 [identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-001; [architecture.md](spec/architecture.md) R-ARCH-008,
 Q-ARCH-1505; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-003, Q-REPO-725.
 
+### ADR-914 · A format declares the pre-release flag of its data, and the stored flag is the one answer
+
+**Status:** Decided by the development agent on 2026-12-22, building package PRE-MARK
+([Q-ARCH-1507](spec/architecture.md#q-arch-1507--a-format-declares-a-pre-release-of-its-data-once-and-every-place-reads-the-stored-flag));
+it stands until the owner objects. An addition: `ContractVersion` stays 29.
+
+**Context.** Open VSX flags a pre-release by its data (`preRelease`), not by its number. The lists, the latest version and a download's
+`includePrereleases` read the number alone, so `1.5.1` with the flag was a pre-release on its page only. Eight catalogues kept a copy of
+their view adapter's rule beside the engine's.
+
+**Decision.**
+
+- `catalog.Facts.PrereleaseFlag` names what of a version's data flags it; `Register` refuses it with `Exposure.Versions` and without a view.
+- `formats.NewVersion.Prerelease` carries the data's flag; the writer stores it or `ViewAdapter.Prerelease`.
+- The package view reads the stored flag for such a format (lists, filter, latest, page); every other format's stored flag is the
+  adapter's answer, read without a query.
+- A catalogue flags `discover.FlagPrerelease` only from the data; the engine adds the number's. `queue.Picker.Take` reads the flag.
+- Kit checks 11, 22 and 28 hold the stored flag, the catalogue and the mirror plans to one answer.
+
+**Consequences.** A flagged version is a pre-release in every list and in a download's bounds. Rows written before keep `false`
+(pre-alpha, no migration). The mirror plans keep their own number rule (H-4688). `internal/formats/testdata/contract.txt` records
+`NewVersion.Prerelease`, `Facts.PrereleaseFlag`, `FlagPrerelease` and `VersionFacts.Flagged`.
+
+**Alternatives considered.** `Prerelease` taking the stored row (a breaking contract change for one format). The view reading each
+version's facts (the latest's SQL, the cleanup and the filter would keep the number).
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1507; [api-and-ui.md](spec/api-and-ui.md) R-API-029, Q-API-433;
+[remote-curation.md](spec/remote-curation.md) R-CUR-007, R-CUR-010; [formats/vsx.md](spec/formats/vsx.md) R-VSX-003, R-VSX-025,
+Q-VSX-114, Q-VSX-115, Q-VSX-116.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17168,7 +17198,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-430](spec/api-and-ui.md#q-api-430--every-version-row-carries-its-sort-key) | Every version row carries its sort key | Decided by the development agent | (a) The columns are `NOT NULL`, and the reads order by the stored key alone | [ADR-278](#adr-278--the-order-of-a-formats-versions-is-a-sort-key-stored-with-every-version-row) |
 | [Q-API-431](spec/api-and-ui.md#q-api-431--every-list-of-versions-is-newest-first-by-its-formats-order-and-a-version-the-format-does-not-rank-comes-below-by-its-time) | Every list of versions is newest first by its format's order, and a version the format does not rank comes below by its time | Decided by the development agent on the owner's word of 2026-11-25 ("Nächstes Thema, ich wünsche eine Erkennung von semantic-versioning. Ich wünsche, dass unsere Software automatisch erkennt, dass 4.16.6 höher ist als 4.2.8, die Darstellung von Versionen ist default von der neusten zur ältesten.") | (a) The default `sort` is `-version`; the order has two parts, the ranked versions by key, then the versions of the class `NotVersion` newest first by time, each part a keyset | [ADR-278](#adr-278--the-order-of-a-formats-versions-is-a-sort-key-stored-with-every-version-row) |
 | [Q-API-432](spec/api-and-ui.md#q-api-432--the-list-by-content-one-entry-per-manifest-on-the-walk-of-the-order-of-the-versions-with-a-lead-check-per-batch-and-a-scan-budget) | The list by content: one entry per manifest, on the walk of the order of the versions, with a lead check per batch and a scan budget | Decided by the development agent | (a) `group=content` on the version list: the walk of the order of the versions in batches of 64; after each batch one statement per holder asks which of the batch's (version, digest) pairs a visible version earlier in the order names (`PackageViewImageSeen`, an index probe per candidate on the indexes by document); the others lead an entry; the page is cut after a version's last entry; one request reads at most 1,024 versions, so a page may be short with a cursor | [ADR-280](#adr-280--a-version-that-names-content-stores-its-digest-and-a-list-of-versions-groups-by-it) |
-| [Q-API-433](spec/api-and-ui.md#q-api-433--a-format-says-which-of-its-versions-is-a-pre-release-where-it-says-its-order) | A format says which of its versions is a pre-release where it says its order | Decided by the development agent on 2026-11-25 | (a) `ViewAdapter.Prerelease(version) bool` beside `Compare` and `SortKey`; the exposure adapter loses `Prerelease`, and `Register` composes the catalog's `Versioning` of the exposure adapter's ranges and the view adapter's answer, a string the view adapter does not rank being no version; a format whose rules narrow versions needs a view adapter; contract version 13 | [ADR-282](#adr-282--a-format-says-which-of-its-versions-is-a-pre-release-in-its-view-adapter) |
+| [Q-API-433](spec/api-and-ui.md#q-api-433--a-format-says-which-of-its-versions-is-a-pre-release-where-it-says-its-order) | A format says which of its versions is a pre-release where it says its order | Decided by the development agent on 2026-11-25 | (a) `ViewAdapter.Prerelease(version) bool` beside `Compare` and `SortKey`; the exposure adapter loses `Prerelease`, and `Register` composes the catalog's `Versioning` of the exposure adapter's ranges and the view adapter's answer, a string the view adapter does not rank being no version; a format whose rules narrow versions needs a view adapter; contract version 13 | [ADR-282](#adr-282--a-format-says-which-of-its-versions-is-a-pre-release-in-its-view-adapter), [ADR-914](#adr-914--a-format-declares-the-pre-release-flag-of-its-data-and-the-stored-flag-is-the-one-answer) |
 | [Q-API-434](spec/api-and-ui.md#q-api-434--a-format-whose-ecosystem-has-no-pre-release-calls-no-version-one) | A format whose ecosystem has no pre-release calls no version one | Decided by the development agent on 2026-11-25 | (a) Both answer false for every version; their kit fixtures say why (`NoPrereleases`) | — |
 | [Q-API-435](spec/api-and-ui.md#q-api-435--a-remotes-tag-entries-carry-whether-the-tag-is-a-pre-release-and-the-latest-tag-is-read-by-two-indexes) | A remote's tag entries carry whether the tag is a pre-release, and the latest tag is read by two indexes | Decided by the development agent on 2026-11-25 | (a) `oci_tag_prerelease(tag)`, the format's rule in SQL, a stored generated column `tag_prerelease` beside `tag_sort_key`, two partial indexes of the releases and the pre-releases of a name's tags, and `PackageViewLatest` reads the first entry of each; migration 00126 clears the key and the flag of the stored rows whose answer changes, and the background migration `version_sort_key` fills them again | [ADR-282](#adr-282--a-format-says-which-of-its-versions-is-a-pre-release-in-its-view-adapter) |
 | [Q-API-440](spec/api-and-ui.md#q-api-440--deprecation-is-a-member-of-the-views-summary-and-the-format-decides-the-write) | Deprecation is a member of the view's summary, and the format decides the write | Decided by the development agent on 2026-11-26 | (a) `ViewData.Deprecation` and `Unlisted`, read with the summary; two optional interfaces, `DeprecationFinder` for the filter and `Deprecator` for the write; the management operation builds a request of the format and the format decides as its own protocol write does | [ADR-286](#adr-286--deprecation-is-one-state-of-the-format-contract-set-through-one-management-operation-and-decided-by-the-format) |
@@ -17341,10 +17371,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-414 questions on [spec/architecture.md](spec/architecture.md).
+415 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 414 questions</summary>
+<summary>Q-ARCH: 415 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17762,6 +17792,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1503](spec/architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key) | A format's code asks its data port for a signature and never holds an opened key | Decided by the development agent on 2026-12-21 | (a) A port method per format that signs (Hex's `SignRegistry` beside RPM's `SignRepoMD`, Terraform's `Sign`, Ollama's `SignTokenRequest`); where the format's own writer takes a `crypto.Signer` and signs several files with one set of keys (apk's merge and cut), the port hands out `repokeys.Opaque` signers | [ADR-910](#adr-910--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key) |
 | [Q-ARCH-1504](spec/architecture.md#q-arch-1504--a-setup-template-reads-the-repositorys-primary-public-key-from-the-setup-data) | A setup template reads the repository's primary public key from the setup data | Decided by the development agent on 2026-12-22 in building package HEX-12 | (a) A field `PublicKey` of `SetupData`, filled from the custody where a template or the guide names it | [ADR-911](#adr-911--a-setup-template-may-name-the-repositorys-primary-public-key) |
 | [Q-ARCH-1505](spec/architecture.md#q-arch-1505--the-contract-names-a-formats-query-credential-and-the-port-of-trusted-publishing-loses-its-audience) | The contract names a format's query credential, and the port of trusted publishing loses its audience | Decided by the development agent on 2026-12-22 in building package VSX-TOKENURL | (a) A field of the descriptor that names the parameter; the dispatcher reads the request line, the stage refuses before any credential | [ADR-912](#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused) |
+| [Q-ARCH-1507](spec/architecture.md#q-arch-1507--a-format-declares-a-pre-release-of-its-data-once-and-every-place-reads-the-stored-flag) | A format declares a pre-release of its data once, and every place reads the stored flag | Decided by the development agent on 2026-12-22 in building package PRE-MARK | (a) The format names its flag in `catalog.Facts.PrereleaseFlag` and hands it in `NewVersion.Prerelease`; the writer stores the number's answer or the data's; the view reads the stored flag of such a format; a catalogue flags only the data; the download's picker reads the flag | [ADR-914](#adr-914--a-format-declares-the-pre-release-flag-of-its-data-and-the-stored-flag-is-the-one-answer) |
 
 </details>
 
@@ -24306,10 +24337,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-101 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+104 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 101 questions</summary>
+<summary>Q-VSX: 104 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24414,6 +24445,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-111](spec/formats/vsx.md#q-vsx-111--the-setup-names-the-audience-and-apiversion-names-none) | The setup names the audience, and `api/version` names none | Decided by the development agent on 2026-12-22 in building package VSX-TOKENURL | (a) The setup keeps `OVSX_OIDC_AUDIENCE: <server.base_url>` and GitLab's `id_tokens` `aud` | [ADR-912](#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused) |
 | [Q-VSX-112](spec/formats/vsx.md#q-vsx-112--a-token-in-the-query-of-a-vs-code-extension-request-is-refused) | A token in the query of a VS Code extension request is refused | Decided by the development agent on 2026-12-22 in building package VSX-TOKENURL | (a) `401 credentials_required` with the challenge before any credential is read, on an endpoint that admits anonymous requests; a Bastion's forward and a closed endpoint are decided by their header | [ADR-912](#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused) |
 | [Q-VSX-113](spec/formats/vsx.md#q-vsx-113--the-stage-registry-asks-the-registrys-search-with-the-remotes-credential) | The stage Registry asks the registry's search with the remote's credential | Decided by the development agent on 2026-12-22 in building package VSX-TOKENURL | (a) The stage Registry asks `api/-/search?size=1` with the remote's credential: Open VSX's page passes and names `extensionsListed`; `401`, `403` fail with `vsx_registry_refused`, `404`, `410` with `vsx_registry_absent`, each with its request and answer | [ADR-912](#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused) |
+| [Q-VSX-114](spec/formats/vsx.md#q-vsx-114--open-vsxs-pre-release-flag-makes-a-version-a-pre-release-everywhere) | Open VSX's pre-release flag makes a version a pre-release everywhere | Decided by the development agent on 2026-12-22 in building package PRE-MARK | (a) Either fact makes a pre-release, stored with the version | [ADR-914](#adr-914--a-format-declares-the-pre-release-flag-of-its-data-and-the-stored-flag-is-the-one-answer) |
+| [Q-VSX-115](spec/formats/vsx.md#q-vsx-115--the-vsix-that-creates-a-version-decides-its-flag) | The `.vsix` that creates a version decides its flag | Decided by the development agent on 2026-12-22 in building package PRE-MARK | (a) The `.vsix` that creates the version decides; a later platform joins as it is | [ADR-914](#adr-914--a-format-declares-the-pre-release-flag-of-its-data-and-the-stored-flag-is-the-one-answer) |
+| [Q-VSX-116](spec/formats/vsx.md#q-vsx-116--the-exposures-versions-wait-for-a-decision-point-that-reads-the-stored-flag) | The exposure's versions wait for a decision point that reads the stored flag | Decided by the development agent on 2026-12-22 in building package PRE-MARK | (a) `Register` refuses the flag with `Exposure.Versions` until the decision point reads the stored flag | [ADR-914](#adr-914--a-format-declares-the-pre-release-flag-of-its-data-and-the-stored-flag-is-the-one-answer) |
 
 </details>
 

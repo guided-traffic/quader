@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/vsx/vsxtest"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/mirror"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/stubkit"
 	"github.com/guided-traffic/quader/test/vsxstub"
@@ -40,6 +41,9 @@ var (
 	one11L = vsxtest.Spec{Namespace: "acme", Name: "one", Version: "1.1.0", Platform: "linux-x64"}
 	two    = vsxtest.Spec{Namespace: "acme", Name: "two", Version: "2.0.0"}
 	three  = vsxtest.Spec{Namespace: "acme", Name: "three", Version: "0.3.0"}
+	// stable and flagged are one extension's versions, the newer one on Open VSX's pre-release channel by its data, not by its number.
+	stable  = vsxtest.Spec{Namespace: "beta", Name: "channel", Version: "1.4.0"}
+	flagged = vsxtest.Spec{Namespace: "beta", Name: "channel", Version: "1.5.1", PreRelease: true}
 )
 
 // catalogueRepos writes the repositories of these cases: a remote that searches, and a mirror of acme.one and of acme.tw*, without a
@@ -103,7 +107,7 @@ func (e *env) connectionTestOf(remote map[string]any) map[string]stage {
 
 // catalogueCases are the subtests of R-VSX-017 and R-VSX-018 over the repositories of catalogueRepos.
 func catalogueCases(t *testing.T, e *env) {
-	for _, s := range []vsxtest.Spec{yaml, one10, one11, one11L, two, three} {
+	for _, s := range []vsxtest.Spec{yaml, one10, one11, one11L, two, three, stable, flagged} {
 		e.stub.Add(catalogue, vsxstub.Version{Spec: s, Key: &e.key, Published: published})
 	}
 	e.stub.Add(empty)
@@ -192,6 +196,47 @@ func catalogueCases(t *testing.T, e *env) {
 				(strings.Contains(en.Path, "/three/") || strings.Contains(en.Path, "/1.0.0/"))
 		}); n != 0 {
 			t.Errorf("the pass fetched %d .vsix files of another extension or an older version", n)
+		}
+	})
+
+	t.Run("R-VSX-025 R-CUR-010 a version the upstream flags a pre-release is one in the lists and is left out of a download without pre-releases", func(t *testing.T) {
+		e := e.at(t)
+		for _, s := range []vsxtest.Spec{stable, flagged} {
+			if a := e.get("vsx-search", s.VSIXPath(), e.admin); a.Status != http.StatusOK {
+				t.Fatalf("the .vsix of %s: %d %.200s", s.Version, a.Status, a.Body)
+			}
+		}
+		if got := e.st.Text(`SELECT string_agg(pv.version || ' ' || pv.prerelease, ',' ORDER BY pv.version) FROM package_versions pv
+		                       JOIN packages p ON p.id = pv.package_id WHERE p.repo_id = $1 AND p.name = 'beta.channel'`, e.repoID("vsx-search")); got != "1.4.0 false,1.5.1 true" {
+			t.Errorf("the stored versions %q, want 1.5.1 stored as a pre-release", got)
+		}
+		pkg := "/api/v1/packages/" + view.ID("vsx", "beta.channel")
+		if p := e.st.Do(e.r, http.MethodGet, pkg, e.admin, nil).JSON(t); p["latestVersion"] != stable.Version {
+			t.Errorf("the package's latestVersion %v, want the stable %s", p["latestVersion"], stable.Version)
+		}
+		listed := func(q string) map[string]any {
+			a := e.st.Do(e.r, http.MethodGet, pkg+"/versions"+q, e.admin, nil)
+			items, _ := a.JSON(t)["items"].([]any)
+			out := map[string]any{}
+			for _, it := range items {
+				m := it.(map[string]any)
+				out[m["version"].(string)] = m["prerelease"]
+			}
+			return out
+		}
+		if got := listed(""); got["1.5.1"] != true || got["1.4.0"] != false {
+			t.Errorf("the list %v, want 1.5.1 a pre-release and 1.4.0 not", got)
+		}
+		if got := listed("?prerelease=false"); len(got) != 1 || got["1.4.0"] != false {
+			t.Errorf("the stable versions %v, want 1.4.0 alone", got)
+		}
+		if v := e.st.Do(e.r, http.MethodGet, pkg+"/versions/1.5.1", e.admin, nil).JSON(t); v["prerelease"] != true {
+			t.Errorf("the version's page %v, want a pre-release", v["prerelease"])
+		}
+		a := e.st.Do(e.r, http.MethodPost, reposPath+"/vsx-search/downloads/preview", e.admin,
+			map[string]any{"level": "package", "name": "beta.channel", "maxVersions": 5, "maxBytes": 1 << 20, "includePrereleases": false})
+		if out := a.JSON(t); a.Status != http.StatusOK || out["versions"] != float64(1) || out["prereleases"] != float64(1) {
+			t.Errorf("the preview without pre-releases: %d %.400s, want 1.4.0 alone and 1.5.1 left out as a pre-release", a.Status, a.Body)
 		}
 	})
 }

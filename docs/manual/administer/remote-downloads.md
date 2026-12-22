@@ -21,10 +21,10 @@ On the tab **Upstream** ([Curating a remote repository](../security/remote-curat
 
 **Cache** says for a day why a download failed; **Details** opens its row on the tab **Downloads**. **Size** says "about" for a rounded size.
 
-Both bulk downloads preview versions, bytes, what is stored and what is not delivered, under bounds you may lower. A range follows the
-format's version order; a tag such as `latest` lies outside it. Pre-releases, marked **Pre-release** by the format's rule (Maven
-`6.0.0-M1`, PyPI `2.0rc1`), are left out unless you tick **Include pre-releases**; the preview counts them. A failed preview shows its
-request's stages.
+Bulk downloads preview versions, bytes, what is stored and what is not delivered, under bounds you may lower. A range follows
+the format's version order; a tag such as `latest` lies outside it. Pre-releases, marked **Pre-release** by the format's rule (PyPI
+`2.0rc1`) or by Open VSX's flag, are left out unless you tick **Include pre-releases**; the preview counts them. A failed preview shows
+its stages.
 
 Every download is a row of the repository's queue. One you start of a delivered version is charged to you; the rest is system work.
 What the rules do not deliver is kept for examination and removed after the repository's days (30 unless changed), or at once on a

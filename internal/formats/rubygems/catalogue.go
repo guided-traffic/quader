@@ -269,11 +269,7 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 		if !seen {
 			i = len(facts)
 			at[v] = i
-			fv := discover.VersionFacts{Version: v}
-			if gemver.MustParse(v).Prerelease() {
-				fv.Flags = []string{"prerelease"}
-			}
-			facts = append(facts, fv)
+			facts = append(facts, discover.VersionFacts{Version: v})
 		}
 		platform := l.Platform
 		if platform == "" {

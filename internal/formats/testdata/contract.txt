@@ -471,6 +471,7 @@ formats.NewVersion: field Attributes json.RawMessage
 formats.NewVersion: field CreatedBy string
 formats.NewVersion: field DisplayVersion string
 formats.NewVersion: field LeadItem *ItemRef
+formats.NewVersion: field Prerelease bool
 formats.NewVersion: field Version string
 formats.NoCompiledRows: method CompileRows(qname.Repo) (rowfilter.Repo, bool)
 formats.Origin: method String() string
@@ -1350,6 +1351,7 @@ catalog.Facts: field PackageNames bool
 catalog.Facts: field PassThrough bool
 catalog.Facts: field PatternSubject PatternSubject
 catalog.Facts: field PinsAndClaims bool
+catalog.Facts: field PrereleaseFlag string
 catalog.Facts: field PriorityMembers bool
 catalog.Facts: field ProbeChallengeReachable bool
 catalog.Facts: field ProbeFallbackPath string
@@ -1778,6 +1780,7 @@ discover.VersionFacts: field Size int64
 discover.VersionFacts: field SizeApprox int64
 discover.VersionFacts: field UnpackedSize int64
 discover.VersionFacts: field Version string
+discover.VersionFacts: method Flagged(string) bool
 discover.VersionFacts: method StoredApprox() int64
 discover.VersionsRequest: field Cursor Cursor
 discover.VersionsRequest: field Filter string
@@ -1787,6 +1790,7 @@ discover.ErrBadLevel: value = errors.New("discover: the level is its path joined
 discover.ErrDocumentRefused: value = errors.New("discover: the upstream refused the document to the repository's account")
 discover.ErrMethodUnavailable: value = errors.New("discover: the upstream does not offer the discovery method")
 discover.ErrNotOffered: value = errors.New("discover: the upstream does not offer this catalogue call")
+discover.FlagPrerelease: value = "prerelease"
 discover.LinkDocumentation: value LinkKind = "documentation"
 discover.LinkHomepage: value LinkKind = "homepage"
 discover.LinkIssues: value LinkKind = "issues"

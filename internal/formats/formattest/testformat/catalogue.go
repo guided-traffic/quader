@@ -72,7 +72,11 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 		if a.f.has(string(CatalogueRawVersions)) {
 			v = "v " + v
 		}
-		all = append(all, discover.VersionFacts{Version: v})
+		f := discover.VersionFacts{Version: v}
+		if a.f.has(string(CatalogueFlagsPrereleases)) {
+			f.Flags = []string{discover.FlagPrerelease}
+		}
+		all = append(all, f)
 	}
 	info := discover.PackageInfo{Found: true, Name: name}
 	info.Versions, info.Total, info.Cursor, info.Done = discover.PageVersions(all, rq)

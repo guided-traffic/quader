@@ -256,7 +256,7 @@ func (p fakePlanner) Versions(_ context.Context, _ int64, _ string, sel Selectio
 	pick := Picker{Selection: sel, Order: testOrder}
 	var out []PlannedVersion
 	for _, v := range p.versions {
-		take, full := pick.Take(v.Version)
+		take, full := pick.Take(v.Version, false)
 		if full {
 			break
 		}
@@ -507,7 +507,7 @@ func TestR_CUR_010_ABulkTakesARangeOfVersionsInTheFormatsOrder(t *testing.T) {
 		}{{remotecuration.Range{}, 0}, {remotecuration.Range{From: "1.0.0"}, 2}} {
 			p := Picker{Selection: Selection{Range: tc.rng, IncludePrereleases: true}, Order: testOrder}
 			for _, v := range listed {
-				p.Take(v.Version)
+				p.Take(v.Version, false)
 			}
 			if p.NotVersions != tc.want {
 				t.Errorf("range %+v: %d strings that are no version, want %d", tc.rng, p.NotVersions, tc.want)
@@ -527,11 +527,25 @@ func TestR_CUR_010_ABulkTakesARangeOfVersionsInTheFormatsOrder(t *testing.T) {
 		} {
 			p := Picker{Selection: tc.sel, Order: testOrder}
 			for _, v := range listed {
-				p.Take(v.Version)
+				p.Take(v.Version, false)
 			}
 			if p.Prereleases != tc.want {
 				t.Errorf("%s: %d pre-releases left out, want %d", tc.name, p.Prereleases, tc.want)
 			}
+		}
+	})
+	t.Run("R-CUR-010 a version the upstream's data marks a pre-release is left out as one", func(t *testing.T) {
+		// Open VSX's preRelease on a version whose number is none (Q-ARCH-1507): the catalogue's flag decides as the number would.
+		p := Picker{Selection: Selection{}, Order: testOrder}
+		if take, _ := p.Take("1.5.1", true); take || p.Prereleases != 1 {
+			t.Errorf("the flagged 1.5.1 is taken %v with %d pre-releases left out, want left out and counted", take, p.Prereleases)
+		}
+		if take, _ := p.Take("1.5.0", false); !take {
+			t.Error("1.5.0 without the flag is left out")
+		}
+		p = Picker{Selection: Selection{IncludePrereleases: true}, Order: testOrder}
+		if take, _ := p.Take("1.5.1", true); !take {
+			t.Error("the flagged 1.5.1 is left out though pre-releases are asked for")
 		}
 	})
 	t.Run("a bound is a version of the format, and a range holds one", func(t *testing.T) {

@@ -596,10 +596,7 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 	}
 	all := withoutDigestTags(slices.DeleteFunc(r.versions(), func(f discover.VersionFacts) bool { return !ValidTag(f.Version) }), r.platforms)
 	for i := range all {
-		switch v := all[i].Version; {
-		case tagorder.Prerelease(v):
-			all[i].Flags = append(all[i].Flags, "prerelease")
-		case commitTag(v):
+		if commitTag(all[i].Version) {
 			all[i].Flags = append(all[i].Flags, flagCommit)
 		}
 	}

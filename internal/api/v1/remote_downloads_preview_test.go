@@ -59,12 +59,12 @@ func TestR_CUR_010_WhatCountsAsAPreReleaseIsTheFormatsOwnRule(t *testing.T) {
 			}
 			pick := queue.Picker{Order: o}
 			for _, v := range tc.pre {
-				if take, _ := pick.Take(v); take {
+				if take, _ := pick.Take(v, false); take {
 					t.Errorf("%s is taken, want it left out as a pre-release", v)
 				}
 			}
 			for _, v := range tc.taken {
-				if take, _ := pick.Take(v); !take {
+				if take, _ := pick.Take(v, false); !take {
 					t.Errorf("%s is left out, want it taken", v)
 				}
 			}

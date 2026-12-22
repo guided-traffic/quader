@@ -196,6 +196,14 @@ type Facts struct {
 	// answer and read no stored copy of it afterwards, which the kit's check 32 holds the format to. False, the default, refuses the
 	// setting with 422 not_applicable. Register refuses it on a format without the class remote.
 	PassThrough bool
+	// PrereleaseFlag names the fact of a version's data that makes it a pre-release beside its number, for a format whose data marks
+	// one that the number does not (Open VSX's preRelease, formats/vsx.md Q-VSX-114); empty for a format whose number alone says it,
+	// its view adapter's Prerelease (architecture.md Q-ARCH-1507). Such a format sets formats.NewVersion.Prerelease where its data
+	// creates a version row, the flag "prerelease" of its catalogue's versions and discover.Item.Prerelease of its mirror plan; the host
+	// stores the flag with the version row, and the lists, the version's page, the latest version and the cleanup read it there.
+	// Register refuses it beside the exposure of versions: the decision point reads the number alone ([Versioning]), so a rule without
+	// pre-releases would expose a flagged version (Q-VSX-116).
+	PrereleaseFlag string
 	// SystemOnly is true for a format whose only repository is one the product declares in the project upstream (ClamAV's
 	// definitions, formats/clamav.md R-CLAMAV-001, ADR-225): no caller creates a repository of it (422 format_system_only at
 	// /format), GET /api/v1/formats lists it with systemOnly true so that no creation form offers it, and the per-class enums of
@@ -873,6 +881,8 @@ func check(e Entry) error {
 		return fmt.Errorf("%q declares the registry root and has protocol base path %q, not %q", e.ID, e.ProtocolBasePath, RegistryRootBasePath)
 	case e.Exposure.Versions && e.Exposure.Versioning == nil:
 		return fmt.Errorf("%q exposes versions and has no versioning", e.ID)
+	case e.Exposure.Versions && e.PrereleaseFlag != "":
+		return fmt.Errorf("%q exposes versions and flags pre-releases by its data, which the exposure rules cannot read (Q-VSX-116)", e.ID)
 	case !e.Exposure.Exposable && e.Exposure.narrows():
 		return fmt.Errorf("%q narrows exposure dimensions and is not exposable", e.ID)
 	case e.SystemOnly && (e.Supports(Remote) || e.Supports(Virtual)):

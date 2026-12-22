@@ -31,7 +31,8 @@ import (
 // upstream does not have is no plan; and the probe hand-off: every declared probe of the class remote, sent for the version, hands the
 // host one probe of the package whose content is the plan's, as its declaration says (ProbeRoute.File, ADR-552): a probe of the version
 // names a version and the plan's whole content, a probe of one file a part of the plan that is its first file's content and no more;
-// a GET of the version's file and of the package's documents hands over none. A format without package names may skip it
+// a GET of the version's file and of the package's documents hands over none. A mirror pass marks every pre-release of the view adapter's
+// and no other version but by the data the format declares (Q-ARCH-1507). A format without package names may skip it
 // (remoteJudged): it has no version to plan, and its probe, a HEAD of one file, names that file alone (R-GENERIC-023).
 const CheckVersionPlan Check = 28
 
@@ -299,6 +300,7 @@ func (r *run) versionPlan() {
 			}
 			var out []discover.Item
 			for _, it := range plan.Items {
+				r.planFlag(it)
 				if it.Version == v {
 					out = append(out, it)
 				}
@@ -319,6 +321,21 @@ func (r *run) versionPlan() {
 		}
 	}
 	r.probeHandoff(fx, v, ahead)
+}
+
+// planFlag holds a mirror plan's item to the format's pre-release (architecture.md Q-ARCH-1507): a pre-release by the view adapter's
+// number is marked, and a version whose number is none only by the upstream's data the format declares (catalog.Facts.PrereleaseFlag).
+func (r *run) planFlag(it discover.Item) {
+	a := r.f.View()
+	if a == nil {
+		return
+	}
+	switch pre := a.Prerelease(it.Version); {
+	case pre && !it.Prerelease:
+		r.failf("a mirror pass plans %s of the pre-release %q without its mark: includePrereleases would not leave it out", it.Path, it.Version)
+	case !pre && it.Prerelease && r.d.PrereleaseFlag == "":
+		r.failf("a mirror pass marks %q a pre-release, which its number is not, and the format declares no PrereleaseFlag", it.Version)
+	}
 }
 
 // planFunc is a plan of a version on the upstream a plan reads through: the download ahead's or a mirror pass's.

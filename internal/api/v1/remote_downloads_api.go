@@ -1686,7 +1686,7 @@ func previewPackage(ctx context.Context, eng *catalogue.Engine, ct catalogue.Tar
 			return info, nil, left, err
 		}
 		for _, v := range info.Versions {
-			take, full := pick.Take(v.Version)
+			take, full := pick.Take(v.Version, v.Flagged(discover.FlagPrerelease))
 			if full {
 				info.Done = true // the bound is reached: what follows is not the bulk's
 				return info, picked, leftOut{pick.NotVersions, pick.Prereleases}, nil

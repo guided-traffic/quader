@@ -268,6 +268,11 @@ type NewVersion struct {
 	Attributes json.RawMessage
 	// CreatedBy is a principal id, "" for none.
 	CreatedBy string
+	// Prerelease says that the version's data marks it a pre-release beside its number (catalog.Facts.PrereleaseFlag: Open VSX's
+	// preRelease of the .vsix that creates it, formats/vsx.md Q-VSX-114). The host stores the view adapter's Prerelease of the version or
+	// this with the row (architecture.md Q-ARCH-1507); a format that declares no PrereleaseFlag leaves it false, which the kit's check 11
+	// holds it to.
+	Prerelease bool
 }
 
 // OwnershipWrite says what a write is for the ownership rule of R-AUTHZ-018: a

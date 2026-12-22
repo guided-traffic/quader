@@ -88,6 +88,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 			// The readme is the repository's wiki, which has a level of its own (Q-VSX-73, R-AUTHZ-034).
 			Wiki:           true,
 			SettingsSchema: settingsSchema,
+			// A publisher marks a version for the editors' pre-release channel in its .vsix, whatever its number (Q-VSX-114).
+			PrereleaseFlag: prereleaseFlag,
 		},
 		ContractVersion: formats.ContractVersion,
 		Clients:         clients(),

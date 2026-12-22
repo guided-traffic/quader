@@ -192,9 +192,6 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 	facts := make([]discover.VersionFacts, len(versions))
 	for i, v := range versions {
 		facts[i].Version = v
-		if (viewAdapter{}).Prerelease(v) {
-			facts[i].Flags = []string{"prerelease"}
-		}
 	}
 	info := discover.PackageInfo{Found: true, Name: name}
 	info.Versions, info.Total, info.Cursor, info.Done = discover.PageVersions(facts, rq)

@@ -229,7 +229,7 @@ func catalogueListing(ctx context.Context, u discover.Upstream, name string) (*u
 }
 
 // Package implements [discover.Catalogue]: the versions the package's listing names, newest first by pub's order, each with its
-// publish's time and the flags yanked (retracted) and prerelease; the description is the newest version's pubspec's.
+// publish's time and the flag yanked (retracted); the description is the newest version's pubspec's.
 func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
 	if names.Valid(strings.TrimSpace(name)) != nil {
 		return discover.PackageInfo{}, lookupShape()
@@ -245,9 +245,6 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 		f := discover.VersionFacts{Version: e.version, Published: e.published}
 		if e.retracted {
 			f.Flags = append(f.Flags, "yanked")
-		}
-		if v, err := pubver.Parse(e.version); err == nil && v.IsPreRelease() {
-			f.Flags = append(f.Flags, "prerelease")
 		}
 		facts = append(facts, f)
 	}

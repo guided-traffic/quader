@@ -294,6 +294,8 @@ func markLatestDeprecated(ctx context.Context, adapters Adapters, topo Topology,
 		if !ok {
 			continue
 		}
+		// The candidates are one package row's: at most one version it ranks, chosen by the stored flag (PackageViewLatest), so the
+		// adapter's answer of a pre-release decides nothing among them (Q-ARCH-1507).
 		if l, ok := latestOf(a, byPkg[sg.Format+"\x1f"+sg.Key+"\x1f"+sg.Repo.String()]); ok {
 			picks, picked = append(picks, latestPick{pkgID: pkgOf[l.VersionID], row: l}), append(picked, i)
 		}

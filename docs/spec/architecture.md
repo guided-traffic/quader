@@ -4210,6 +4210,8 @@ type PackageWriter interface {
 	// SetDisplayName renames what the screens show of an existing package; the normalized name stays (ADR-285).
 	SetDisplayName(ctx context.Context, repo RepoRef, name, displayName string) (changed bool, err error)
 	Versions(ctx context.Context, pkg PackageRef) ([]VersionRow, error)
+	// NewVersion.Prerelease is the pre-release flag of the version's data, for a format that declares catalog.Facts.PrereleaseFlag; the
+	// writer stores it or the view adapter's Prerelease (Q-ARCH-1507, ADR-914). discover.FlagPrerelease is the catalogue's flag of it.
 	InsertVersion(ctx context.Context, pkg PackageRef, v NewVersion) (VersionID, error)
 	TrashOrDeleteVersion(ctx context.Context, v VersionID, purge bool) error
 	SetPackageAttributes(ctx context.Context, pkg PackageRef, attrs json.RawMessage) error
@@ -4420,7 +4422,9 @@ own tests:
     version sorts before every version); `Withheld` and `Stored` answer an empty repository of the local and the remote
     class, and a package it does not hold, without an error and without a version; over a package the fixture seeds,
     `Stored` lists exactly the versions the repository serves, newest arrival first, within its limit, with tags only
-    when the query asks for them, and `Withheld` lists none of them (Q-ARCH-253, Q-EP-67).
+    when the query asks for them, and `Withheld` lists none of them (Q-ARCH-253, Q-EP-67). The stored pre-release flag of every seeded
+    version is `Prerelease`'s answer or, for a format that declares `catalog.Facts.PrereleaseFlag`, that or the data's flag; such a format
+    seeds a version only its data flags (`ViewFixture.Flagged`), and a format that seeds one declares the flag (Q-ARCH-1507).
 12. For a format with routes: the document of every `Metadata` and `Computed` route that a content case serves is the same
     for a user, a service account and the anonymous caller, on one seeded Host: equal status, equal bytes and equal
     `ETag`, `Content-Type`, `Content-Encoding`, `Vary` and `Cache-Control` (R-BAS-013, Q-BAS-72). A route whose document
@@ -4498,7 +4502,9 @@ pages. Two more are specified on 2026-11-23
     does not answer the search as the format expects (`ExpectSearchUnavailable`) holds the call to a `*discover.UnavailableError`. The
     capabilities and that error name a search hint of `discover.SearchHints`, the code of the sentence the screen shows under the
     search field ([remote-curation.md](remote-curation.md) Q-CUR-166). A
-    version the catalogue answers is in the format's canon (`testformat.CatalogueRawVersions` fails it). A case that names a level its
+    version the catalogue answers is in the format's canon (`testformat.CatalogueRawVersions` fails it). A catalogue flags `prerelease` only
+    by its data, for a format that declares `catalog.Facts.PrereleaseFlag`: the number's rule is the view adapter's, which the engine adds
+    (Q-ARCH-1426, Q-ARCH-1507; `testformat.CatalogueFlagsPrereleases` fails it). A case that names a level its
     upstream does not have (`UnknownLevel`, with `UnknownSuggestion`) holds `Children` to a page that lists nothing, says `Unknown`, names
     the suggestion and reads the upstream at most three times ([remote-curation.md](remote-curation.md) Q-CUR-165).
 23. The delivery rules (R-CUR-003, R-CUR-004), for a format with the class remote: against a host whose rule set refuses one version of
@@ -4568,7 +4574,8 @@ Check 28 is specified with the download ahead, the mirror pass and the probes ([
 28. Version plan, for a format with the class remote, over check 23's fixture and its version `Refused`, on a remote repository of the
     in-memory host whose upstream is the fixture's: what a download ahead plans for the version (`VersionProbe`, then `ProbeContent`)
     and, where the format mirrors, what a mirror pass plans for it (`MirrorPlan`) names files of that version only, each a `Content`
-    path of the package and version `Classify` gives it, at most `MaxProbeFiles`, none twice. Storing the plan as the engine stores it
+    path of the package and version `Classify` gives it, at most `MaxProbeFiles`, none twice; a mirror plan's item is a pre-release where
+    `Prerelease` says so, and otherwise only by a flag the format declares (Q-ARCH-1507). Storing the plan as the engine stores it
     (the documents the plan read filled with `PrepareFill` and `OnFill` and their aliases, each file through `BeforeArtifact` and held
     to the digests it announces where they bind, as the engine holds a fill (R-REPO-041): a file without them fails, and so does a file
     whose gate announces no SHA-256 or stronger of a format that admits `require` (neither `ChecksumRequireUnsupported` nor
@@ -18362,7 +18369,8 @@ question for a download's `includePrereleases` and the exposure rules.
 | (a) The engine adds the flag to every version of a lookup's answer by the view adapter's `Prerelease`, where the catalogue did not (chosen) | One rule for the badge, the download's bounds and the exposure rules; a new format has the badge without code | The catalogues that set the flag themselves keep a second copy of the rule |
 | (b) Each of the seven catalogues sets the flag | The flag stays the catalogue's | Seven copies of a rule the view adapter has, and the next format may forget it |
 
-**Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-007.
+**Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-007. The catalogues' own copies went with
+Q-ARCH-1507.
 
 ### Q-ARCH-1445 · `trimslash` is one of the setup functions, a guide's as a snippet's
 
@@ -18802,6 +18810,49 @@ no credential there, so such a request passed by its header and the token stood 
 **Choice:** (a). `Audience` leaves the port, a removal: `ContractVersion` rises to 30. **Applied in the spec:** R-ARCH-008's contract
 block; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-001; [formats/vsx.md](formats/vsx.md) R-VSX-027.
 
+### Q-ARCH-1507 · A format declares a pre-release of its data once, and every place reads the stored flag
+
+Status: **Decided by the development agent** on 2026-12-22 in building package PRE-MARK — selected from the options below; it stands
+until the owner objects. Built: `catalog.Facts.PrereleaseFlag` and its refusals in [catalog.go](../../internal/formats/catalog/catalog.go)
+and [formats.go](../../internal/formats/formats.go), `NewVersion.Prerelease` of [hooks.go](../../internal/formats/hooks.go), the writer of
+[writer.go](../../internal/formathost/writer.go), `prereleaseOf` of [prerelease.go](../../internal/packages/view/prerelease.go),
+`Picker.Take` of [range.go](../../internal/remotecuration/queue/range.go), `FlagPrerelease` and `VersionFacts.Flagged` of
+[catalogue.go](../../internal/mirror/discover/catalogue.go)
+([ADR-914](../decisions.md#adr-914--a-format-declares-the-pre-release-flag-of-its-data-and-the-stored-flag-is-the-one-answer)). Tests:
+`TestR_API_029_AFlaggedVersionIsAPreReleaseInTheListsAndTheLatest`, `TestR_API_029_Check11HoldsTheStoredPrereleaseFlag`,
+`TestR_CUR_010_ABulkTakesARangeOfVersionsInTheFormatsOrder`, `TestR_REPO_003_RegisterRefusesAMalformedEntry`, `TestRegister`, kit
+checks 11, 22 and 28, integration `vsxremote`.
+
+Context: the view adapter's `Prerelease(version)` is a format's rule (Q-API-433), and `package_versions.prerelease` stored its answer.
+Open VSX marks a version for the editors' pre-release channel by its data, so `1.5.1` with `preRelease` was a pre-release on its page and
+in the catalogue, but not in the lists, the latest version, the filter or a download without pre-releases
+([formats/vsx.md](formats/vsx.md) H-4607). Eight catalogues (npm, NuGet v3 and v2, pub, OCI, RubyGems, Ansible, Conan, Hex) also set
+the flag `prerelease` by a copy of their view adapter's rule, beside the engine's (Q-ARCH-1426).
+
+```mermaid
+flowchart LR
+  N[the number] -->|ViewAdapter.Prerelease| W[writer]
+  D[the data, Facts.PrereleaseFlag] -->|NewVersion.Prerelease| W
+  W --> S[(package_versions.prerelease)]
+  S --> V[lists, filter, latest, page, cleanup]
+  C[catalogue: the data's flag] --> E[engine adds the number's]
+  E --> B[badge, includePrereleases]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format names its flag in `catalog.Facts.PrereleaseFlag` and hands it in `NewVersion.Prerelease`; the writer stores the number's answer or the data's; the view reads the stored flag of such a format; a catalogue flags only the data; the download's picker reads the flag (chosen) | One stored answer, which the latest's SQL and the cleanup read already; `Prerelease(version)` stays the number's rule, so Q-API-433 holds; a format without a flag reads nothing more; kit checks 11, 22 and 28 hold every place | One read of the flagged rows per list of a flagging format |
+| (b) The view adapter's `Prerelease` takes the stored row | One method | A breaking contract change for one format's fact; the catalogue and the plans have no row |
+| (c) The view reads the format's facts of each version (`Describe`) | No stored flag | The latest's SQL, the cleanup and the filter keep the number; a read per version |
+
+**Choice:** (a). `Register` refuses the flag with `Exposure.Versions`, since `catalog.Versioning.Prerelease` reads the number alone
+([formats/vsx.md](formats/vsx.md) Q-VSX-116), and without a view. No exposure rule let a flagged version through: VSX has no exposure
+adapter, so a rule on it is refused and an endpoint with rules shows none of it. A download or sync with `includePrereleases: false` did
+take it: `Picker.Take` read the number alone. Rows written before this change keep the stored `false`: pre-alpha, no migration. The mirror
+plans keep their own copy of the number's rule (H-4688). An addition: `ContractVersion` stays 29. **Applied in the spec:** R-ARCH-008's
+contract block and checks 11, 22 and 28; [api-and-ui.md](api-and-ui.md) Q-API-433; [remote-curation.md](remote-curation.md) R-CUR-007,
+R-CUR-010; [formats/vsx.md](formats/vsx.md) R-VSX-003, R-VSX-025, Q-VSX-114 to Q-VSX-116.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation
@@ -19067,3 +19118,12 @@ and with the rule of Q-ARCH-1291 it proposed nothing). The update passes CI, who
 host then fails in the operator's pod with no manifest for `linux/arm64`. Dormant today: both pins are amd64 manifests (checked on
 2026-12-15), and digest-only updates of the two are off. What would close it: a check that asks the registry for the media type of the
 pinned digest, which `make versions-check` does not do because it runs offline.
+
+### H-4688 · A mirror plan keeps its own copy of the pre-release rule
+
+Component: the mirror plans' `discover.Item.Prerelease` of Ansible, Cargo, Composer, Conan, Go, Helm, Hex, Maven, npm, NuGet, OCI, pub,
+PyPI and RubyGems ([Q-ARCH-1507](#q-arch-1507--a-format-declares-a-pre-release-of-its-data-once-and-every-place-reads-the-stored-flag)).
+Subject: a mirror with `includePrereleases: false`. **Dormant**: each plan computes the flag with its own parser, and kit check 28 holds it
+to the view adapter's answer for the fixture's version only. What makes it real: a plan whose copy disagrees for a version the fixture does
+not hold keeps or drops that version unlike the download's picker. What would close it: the engine adds the view adapter's answer to each
+plan item, as the catalogue's engine does; Maven and OCI, which filter inside the plan by `BoundsOf`, would read it there.

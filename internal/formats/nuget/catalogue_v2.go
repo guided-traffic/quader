@@ -203,9 +203,6 @@ func v2Facts(v version.Version, e map[string]json.RawMessage, size int64) discov
 	if !listed {
 		f.Flags = append(f.Flags, "unlisted")
 	}
-	if v.IsPrerelease() {
-		f.Flags = append(f.Flags, "prerelease")
-	}
 	return f
 }
 

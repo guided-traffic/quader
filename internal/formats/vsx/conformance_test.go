@@ -429,13 +429,15 @@ func conformance() formattest.Fixture {
 		},
 		OtherPackage: &formattest.OtherPackage{Name: "kit.other", Seed: holdVSIX(other)},
 		View: &formattest.ViewFixture{
-			Versions: viewVersions, Package: "kit.core", Prereleases: []string{"1.3.0-beta.1"},
+			Versions: viewVersions, Package: "kit.core", Prereleases: []string{"1.3.0-beta.1"}, Flagged: []string{"1.4.0"},
 			NoVersionLine: "the format reads no release line: a cleanup rule names no condition over one (formats/vsx.md R-VSX-003)",
 			NoDependencies: "a dependency and a pack name extensions without a range; the version's page shows them with their decisions, " +
 				"and no Used by is built (formats/vsx.md R-VSX-025, H-4582)",
 			Seed: func(h *formattest.Host) error {
 				for _, v := range viewVersions {
-					if err := holdVSIX(kitSpec(v, ""))(h); err != nil {
+					s := kitSpec(v, "")
+					s.PreRelease = v == "1.4.0" // published for the editors' pre-release channel (Q-VSX-114)
+					if err := holdVSIX(s)(h); err != nil {
 						return err
 					}
 				}
@@ -486,7 +488,7 @@ func conformance() formattest.Fixture {
 
 // viewVersions are the versions the kit's view check stores, oldest arrival first: a release, a SemVer pre-release of a later one, and that
 // later release.
-var viewVersions = []string{"1.2.0", "1.3.0-beta.1", "1.3.0"}
+var viewVersions = []string{"1.2.0", "1.3.0-beta.1", "1.3.0", "1.4.0"}
 
 // TestR_VSX_001_Conformance runs the kit over the format: in memory, documents and .vsix files of under a kilobyte.
 func TestR_VSX_001_Conformance(t *testing.T) {

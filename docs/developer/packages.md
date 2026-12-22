@@ -128,7 +128,7 @@ The version list (`Service.Versions`, [Q-API-417](../spec/api-and-ui.md#q-api-41
 first reads the packages of the name in the scope's repositories (`PackageViewHolders`). For a package that one repository holds, in the order of
 publication, `keysetPage` reads a page by keyset: `PackageViewVersionPageDesc`/`Asc` over `package_versions` (index `package_versions_listing`) and, for a
 remote repository, `PackageViewTagPageDesc`/`Asc` over its OCI tag entries (index `remote_cache_entries_tag_time`, Q-OCI-267); the two ordered lists of a
-batch are merged, the pre-release filter (the format's rule) is applied in the service and the next batch starts after the last version read until the
+batch are merged, the pre-release filter (the format's rule; for a format that declares `catalog.Facts.PrereleaseFlag` the stored flag, read once per list by `PackageViewFlaggedVersions` in `prereleaseOf` of [prerelease.go](../../internal/packages/view/prerelease.go), Q-ARCH-1507) is applied in the service and the next batch starts after the last version read until the
 page holds `limit + 1`. The cursor is `[publishedAt, version]`: the version's creation time and its name, compared bytewise, the statements' order. A
 package several repositories hold, in the order of publication, goes through `sortedPage`: every visible version's name and creation time
 (`PackageViewVersionNames`), grouped, filtered and sorted in the service (H-1683). The order of the format's versions (`sort=-version`, the default,

@@ -1934,7 +1934,10 @@ remain as their owners define them.)
   a cached version is written by the fill (NuGet, OCI, Ansible Galaxy) or by a job the fill queues, seconds later (npm
   [R-NPM-050](formats/npm.md#r-npm-050--a-version-a-remote-cached-is-described-as-a-published-one), Debian
   [R-DEB-037](formats/debian.md#r-deb-037--a-package-file-a-remote-cached-is-described-by-its-control-paragraph)); the order of versions and the pre-release rule are the
-  format's (SemVer precedence for npm). `latestVersion` is the highest visible stable version, or the highest visible
+  format's (SemVer precedence for npm); a format whose data flags a pre-release its number does not (Open VSX's `preRelease`) has the
+  flag count as well, in the lists, the filter `prerelease`, `latestVersion` and the version's page alike
+  ([Q-ARCH-1507](architecture.md#q-arch-1507--a-format-declares-a-pre-release-of-its-data-once-and-every-place-reads-the-stored-flag)).
+  `latestVersion` is the highest visible stable version, or the highest visible
   pre-release while no stable version is visible, or, while the format ranks none of the visible versions, the newest of them by its time
   (an image whose tags are `latest` and `sha-5ccfd1a` alone). A format whose order says nothing of which version is current names its
   latest itself (`formats.ViewLatestNamer`, [ADR-370](../decisions.md#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version)):
@@ -33262,7 +33265,8 @@ in [exposure.go](../../internal/formats/exposure.go), `CatalogEntry` and `Valida
 Tests: `TestR_API_029_TheRulesAskTheViewAdapterWhichVersionIsAPrerelease` (unit), `TestR_ARCH_010_Check11ViewAdapter` (the kit's own),
 `TestR_API_029_AnImageTagIsAPrereleaseByTheTagOrder`, `TestR_API_029_ACollectionVersionIsAPrereleaseByItsSemanticVersion`,
 `TestR_API_029_ADebianVersionIsNoPrerelease`, `TestR_API_029_NPMVersionOrderIsSemVerPrecedence` (units of the formats), kit check 11 of
-every format (`TestR_ARCH_010_Conformance`).
+every format (`TestR_ARCH_010_Conformance`). The number's rule stays here; a flag of a version's data joins it in the stored flag
+([architecture.md](architecture.md) Q-ARCH-1507).
 
 ### Q-API-434 · A format whose ecosystem has no pre-release calls no version one
 

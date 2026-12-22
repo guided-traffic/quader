@@ -1013,6 +1013,10 @@ func checkView(f Format, d Descriptor) error {
 		if CapabilitiesOf(f).DependencyRanges != nil {
 			return fmt.Errorf("%q reads dependency ranges and has no package view whose versions they could hold", d.ID)
 		}
+		// A flag of a version's data is stored with its version row and read by the lists (Q-ARCH-1507): a format without a view has none.
+		if d.PrereleaseFlag != "" {
+			return fmt.Errorf("%q flags pre-releases by its data and has no package view that lists its versions", d.ID)
+		}
 		return nil
 	}
 	if !d.PackageNames {

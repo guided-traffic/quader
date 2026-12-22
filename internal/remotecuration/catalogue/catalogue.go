@@ -627,19 +627,16 @@ func (e *Engine) bound(t Target, p discover.PackageInfo, rq discover.VersionsReq
 	return p
 }
 
-// flagPrerelease is the flag of a version that is a pre-release (discover.VersionFacts.Flags).
-const flagPrerelease = "prerelease"
-
 // prereleases flags every version of the page that is a pre-release by the format's own rule (remote-curation.md R-CUR-007,
 // Q-ARCH-1426), whichever catalogue answered: the badge of the tab Upstream, a download's includePrereleases and an exposure rule then
-// say the same of one version. A flag the catalogue set itself stays; none is added twice.
+// say the same of one version. A flag the catalogue set itself, by the upstream's data, stays (Q-ARCH-1507); none is added twice.
 func (e *Engine) prereleases(t Target, p discover.PackageInfo) discover.PackageInfo {
 	if e.o.Prerelease == nil {
 		return p
 	}
 	for i, v := range p.Versions {
-		if !slices.Contains(v.Flags, flagPrerelease) && e.o.Prerelease(t.Format, v.Version) {
-			p.Versions[i].Flags = append(slices.Clip(v.Flags), flagPrerelease)
+		if !v.Flagged(discover.FlagPrerelease) && e.o.Prerelease(t.Format, v.Version) {
+			p.Versions[i].Flags = append(slices.Clip(v.Flags), discover.FlagPrerelease)
 		}
 	}
 	return p

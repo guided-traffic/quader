@@ -473,6 +473,10 @@ type ViewFixture struct {
 	// the question open.
 	Prereleases   []string
 	NoPrereleases string
+	// Flagged are the versions of Versions that Seed stores with the flag of their data (catalog.Facts.PrereleaseFlag: Open VSX's
+	// preRelease) though their number is no pre-release (architecture.md Q-ARCH-1507): at least one for a format that declares the flag,
+	// none for any other. The stored flag of every seeded version is held to Prereleases and Flagged.
+	Flagged []string
 	// Lines are the version lines of every one of Versions as the format's formats.VersionLiner reads them (storage.md R-STOR-038,
 	// ADR-331), the zero Line for a version that is in no line; NoVersionLine says why the format has no version line, so that its
 	// rules refuse the conditions over it. Exactly one of the two is set: a format whose versions are ordered cannot leave the

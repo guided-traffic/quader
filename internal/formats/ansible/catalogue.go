@@ -358,9 +358,6 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 		if e.RequiresAnsible != "" {
 			f.Platforms = []string{"ansible " + e.RequiresAnsible}
 		}
-		if len(sv.Pre) > 0 {
-			f.Flags = append(f.Flags, "prerelease")
-		}
 		if deprecated {
 			f.Flags = append(f.Flags, "deprecated")
 		}

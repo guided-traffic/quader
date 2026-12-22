@@ -126,6 +126,8 @@ func TestRegister(t *testing.T) {
 		"renames without a closure": {fake{d: func() Descriptor { d := valid("renfmt"); d.CopyRenames = true; return d }()}, "no VersionCopier"},
 		// A format with package names and the class local takes a copy through its copier or says why it does not (R-STOR-019, ADR-480).
 		"package names without a copier or a reason": {fake{d: func() Descriptor { d := valid("cpyfmt"); d.PackageNames, d.NoCopy = true, ""; return d }()}, "neither an ItemsCopier nor why"},
+		// A flag of a version's data is stored with its row and read by the lists, which a format without a view has not (Q-ARCH-1507).
+		"a pre-release flag without a package view": {fake{d: func() Descriptor { d := valid("flagfmt"); d.PrereleaseFlag = "a flag"; return d }()}, "no package view that lists"},
 	}
 	for name, c := range bad {
 		t.Run("R-ARCH-010 Register panics on "+name, func(t *testing.T) {

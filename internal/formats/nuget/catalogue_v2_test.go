@@ -34,7 +34,7 @@ func v2CatalogueDocs(first []byte) map[string][]byte {
 
 // TestR_NUGET_035_ALookupOnAV2UpstreamReadsEveryPageOfTheIDsFeed: a lookup on a remote of a v2 upstream reads the first page of the ID's
 // feed through the repository's documents and each next page at the address the page before names, one request each; it answers every
-// version newest first with what its entry tells (unlisted for a date of 1900, pre-release, the size and the date announced) and the
+// version newest first with what its entry tells (unlisted for a date of 1900, the size and the date announced; a pre-release is the engine's flag, Q-ARCH-1507) and the
 // newest entry's description, tags, links and dependencies. An ID the upstream does not have and a feed without an entry are not found
 // without a request; a next page the upstream does not have is an upstream that contradicts itself.
 func TestR_NUGET_035_ALookupOnAV2UpstreamReadsEveryPageOfTheIDsFeed(t *testing.T) {
@@ -59,7 +59,7 @@ func TestR_NUGET_035_ALookupOnAV2UpstreamReadsEveryPageOfTheIDsFeed(t *testing.T
 	for _, v := range p.Versions {
 		got = append(got, fmt.Sprintf("%s/%d/%s/%v", v.Version, v.Size, v.Published.Format(time.DateOnly), v.Flags))
 	}
-	want := []string{"2.0.0/1500/2026-01-02/[]", "2.0.0-rc.1/0/2026-01-02/[prerelease]", "1.1.0/1300/2026-01-02/[]", "1.0.0/1200/0001-01-01/[unlisted]"}
+	want := []string{"2.0.0/1500/2026-01-02/[]", "2.0.0-rc.1/0/2026-01-02/[]", "1.1.0/1300/2026-01-02/[]", "1.0.0/1200/0001-01-01/[unlisted]"}
 	if !slices.Equal(got, want) {
 		t.Errorf("versions %v\nwant %v", got, want)
 	}

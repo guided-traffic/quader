@@ -1149,6 +1149,14 @@ SELECT pv.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.f
   JOIN repositories r ON r.id = p.repo_id
  WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]) AND pv.trashed_at IS NULL;
 
+-- name: PackageViewFlaggedVersions :many
+-- The versions of the given package rows whose stored flag says they are pre-releases (architecture.md Q-ARCH-1507): the answer the
+-- lists, the version's page and the latest version read for a format whose data marks a pre-release beside its number
+-- (catalog.Facts.PrereleaseFlag, Open VSX's flag). One walk of the index package_versions_latest_prerelease per package row.
+SELECT pv.package_id, pv.version::text AS version
+  FROM package_versions pv
+ WHERE pv.package_id = ANY(sqlc.arg(package_ids)::bigint[]) AND pv.trashed_at IS NULL AND pv.prerelease;
+
 -- name: PackageViewCandidates :many
 -- The (repository, package, version) triples of the given repositories, for the
 -- repositories whose rows the decision point decides one by one. At most max_rows;

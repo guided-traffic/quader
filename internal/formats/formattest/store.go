@@ -51,6 +51,9 @@ type verRec struct {
 	by      string
 	trashed bool
 	deleted bool
+	// pre is the stored pre-release flag, as the host writes it: the view adapter's answer or the flag of the version's data
+	// (formats.NewVersion.Prerelease, Q-ARCH-1507).
+	pre bool
 }
 
 // memTx is the transaction of the in-memory Host: opaque to the format (it is a
@@ -308,6 +311,10 @@ func (w *writer) InsertVersion(_ context.Context, pkg formats.PackageRef, v form
 		v.DisplayVersion = v.Version
 	}
 	rec := &verRec{id: formats.VersionID(w.h.id()), pkg: p.id, version: v.Version, display: v.DisplayVersion, attrs: v.Attributes, by: v.CreatedBy, at: time.Now()}
+	rec.pre = v.Prerelease
+	if a := w.h.f.View(); a != nil && a.Prerelease(v.Version) {
+		rec.pre = true
+	}
 	w.h.vers[rec.id] = rec
 	w.tx.undo = append(w.tx.undo, func() { delete(w.h.vers, rec.id) })
 	if v.LeadItem != nil {

@@ -159,6 +159,7 @@ func TestR_ARCH_010_Defects(t *testing.T) {
 			formattest.CheckHeaders, "the client prints the sentence that names the member", nil,
 		},
 		{"R-CUR-007 a catalogue whose versions are not canonical fails check 22", testformat.CatalogueRawVersions, formattest.CheckCatalogue, "which is not canonical", nil},
+		{"R-CUR-007 a catalogue that flags pre-releases by a rule of its own fails check 22", testformat.CatalogueFlagsPrereleases, formattest.CheckCatalogue, "declares no PrereleaseFlag", nil},
 		{"R-SIG-022 a format whose signature becomes a version fails check 18", testformat.SignatureVersion, formattest.CheckSignatures, "a signature is never a version", nil},
 		{"R-SIG-063 a format that names a signature file an artifact fails check 18", testformat.GatesAttachment, formattest.CheckSignatures, "Gate names GateArtifact", nil},
 		{"R-SIG-063 a format that names an artifact GateNone fails check 18", testformat.PassesArtifact, formattest.CheckSignatures, "Gate names GateNone", nil},

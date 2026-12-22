@@ -145,35 +145,35 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 
 ## Packages and versions
 
-| Format | Copy and move | Deprecate marks | Deprecated versions are found | Yank | Version line | Protects versions from cleanup | Dependency ranges | Deletion journaled |
-|---|---|---|---|---|---|---|---|---|
-| `apk` | – | – | – | – | – | – | – | – |
-| `ansible` | yes | package | yes | – | yes | – | yes | yes |
-| `cargo` | yes | – | – | yes | yes | – | yes | – |
-| `clamav` | – | – | – | – | – | – | – | – |
-| `composer` | yes | package | yes | – | yes | – | yes | – |
-| `conan` | yes | – | yes | – | yes | – | yes | – |
-| `conda` | – | – | – | – | yes | – | yes | – |
-| `cran` | yes | – | – | – | yes | – | yes | – |
-| `pub` | yes | package | yes | yes | yes | – | yes | – |
-| `deb` | yes | – | – | – | – | yes | yes | yes |
-| `generic` | – | – | – | – | – | – | – | – |
-| `go` | yes | – | yes | – | yes | – | yes | – |
-| `helm` | yes | version | yes | – | yes | – | yes | – |
-| `hex` | yes | – | – | yes | yes | – | yes | – |
-| `huggingface` | – | – | – | – | – | yes | – | – |
-| `maven` | yes | – | – | – | yes | – | yes | – |
-| `npm` | yes | version | yes | – | yes | yes | yes | yes |
-| `nuget` | yes | version | yes | – | yes | – | yes | yes |
-| `oci` | yes, under another name too | – | yes | – | yes | – | – | yes |
-| `ollama` | yes, under another name too | – | – | – | – | – | – | yes |
-| `pypi` | yes | – | – | yes | yes | – | yes | – |
-| `rpm` | – | – | – | – | yes | – | – | – |
-| `rubygems` | yes | – | – | yes | yes | – | yes | – |
-| `terraform` | yes | – | – | – | yes | – | – | – |
-| `vsx` | yes | – | – | – | – | – | – | – |
+| Format | Copy and move | Deprecate marks | Deprecated versions are found | Yank | Version line | Protects versions from cleanup | Dependency ranges | Deletion journaled | Pre-release by its data |
+|---|---|---|---|---|---|---|---|---|---|
+| `apk` | – | – | – | – | – | – | – | – | – |
+| `ansible` | yes | package | yes | – | yes | – | yes | yes | – |
+| `cargo` | yes | – | – | yes | yes | – | yes | – | – |
+| `clamav` | – | – | – | – | – | – | – | – | – |
+| `composer` | yes | package | yes | – | yes | – | yes | – | – |
+| `conan` | yes | – | yes | – | yes | – | yes | – | – |
+| `conda` | – | – | – | – | yes | – | yes | – | – |
+| `cran` | yes | – | – | – | yes | – | yes | – | – |
+| `pub` | yes | package | yes | yes | yes | – | yes | – | – |
+| `deb` | yes | – | – | – | – | yes | yes | yes | – |
+| `generic` | – | – | – | – | – | – | – | – | – |
+| `go` | yes | – | yes | – | yes | – | yes | – | – |
+| `helm` | yes | version | yes | – | yes | – | yes | – | – |
+| `hex` | yes | – | – | yes | yes | – | yes | – | – |
+| `huggingface` | – | – | – | – | – | yes | – | – | – |
+| `maven` | yes | – | – | – | yes | – | yes | – | – |
+| `npm` | yes | version | yes | – | yes | yes | yes | yes | – |
+| `nuget` | yes | version | yes | – | yes | – | yes | yes | – |
+| `oci` | yes, under another name too | – | yes | – | yes | – | – | yes | – |
+| `ollama` | yes, under another name too | – | – | – | – | – | – | yes | – |
+| `pypi` | yes | – | – | yes | yes | – | yes | – | – |
+| `rpm` | – | – | – | – | yes | – | – | – | – |
+| `rubygems` | yes | – | – | yes | yes | – | yes | – | – |
+| `terraform` | yes | – | – | – | yes | – | – | – | – |
+| `vsx` | yes | – | – | – | – | – | – | – | yes |
 
-Version line: major and minor for the cleanup conditions over them. Dependency ranges: **Used by** and the dependents. Deletion journaled: `RemovalJournal`, what a restore replays.
+Version line: major and minor for the cleanup conditions over them. Dependency ranges: **Used by** and the dependents. Deletion journaled: `RemovalJournal`, what a restore replays. Pre-release by its data: `PrereleaseFlag`, a flag of the version beside the number's rule, read by the lists, the latest and a download's bounds.
 
 <details>
 <summary>Why a format takes no copy</summary>

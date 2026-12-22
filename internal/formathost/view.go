@@ -40,6 +40,7 @@ func NewViewAdapters(fs []formats.Format, ports formats.DataPorts) *ViewAdapters
 				emb: formats.CapabilitiesOf(f).ViewEmbedder, ranges: formats.CapabilitiesOf(f).DependencyRanges,
 				latest: formats.CapabilitiesOf(f).ViewLatest, wiki: formats.CapabilitiesOf(f).ViewWikiFinder,
 				marks: formats.CapabilitiesOf(f).ViewHolderMarks, current: formats.CapabilitiesOf(f).ViewCurrent,
+				flags: f.Descriptor().PrereleaseFlag != "",
 			}
 			v.bridges[id] = b
 			v.by[id] = b
@@ -104,6 +105,8 @@ type viewBridge struct {
 	marks formats.ViewHolderMarker
 	// current names the version a remote's stored index lists as current (formats.ViewCurrenter), nil for a format without such a state.
 	current formats.ViewCurrenter
+	// flags is true for a format whose data marks a pre-release beside its number (catalog.Facts.PrereleaseFlag, Q-ARCH-1507).
+	flags bool
 }
 
 var (
@@ -113,7 +116,12 @@ var (
 	_ view.WikiFinder   = viewBridge{}
 	_ view.HolderMarker = viewBridge{}
 	_ view.Currenter    = viewBridge{}
+	_ view.Flagger      = viewBridge{}
 )
+
+// FlagsPrereleases reports whether the format's data marks a pre-release beside its number (catalog.Facts.PrereleaseFlag): the view then
+// reads the stored flag of its version rows (Q-ARCH-1507).
+func (b viewBridge) FlagsPrereleases() bool { return b.flags }
 
 // FindWiki asks the format for the versions whose wiki text matches (formats.ViewWikiFinder, R-API-029); a format without the hook
 // finds none and reads nothing.

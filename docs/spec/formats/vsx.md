@@ -187,10 +187,11 @@ dimensions over the rendered answers (VSX-4, VSX-5).
   Q-VSX-38) is `400 vsx_invalid_name` before any upstream request.
 - **Versions** are SemVer 2.0 as Open VSX holds them (its numbers at most 2147483647; at most 128 bytes, Quader's bound; Q-VSX-38),
   ordered by SemVer's precedence, build metadata ignored; a pre-release in the SemVer sense (`1.2.0-beta.1`) and Open VSX's pre-release
-  flag (`preRelease`, a version the publisher marked for the editors' pre-release channel) are two facts, both kept and shown.
+  flag (`preRelease`, a version the publisher marked for the editors' pre-release channel) are two facts, both kept and shown, and either
+  makes the version a pre-release in Quader's lists, its latest version and a download's bounds (Q-VSX-114, Q-VSX-115).
 - **Target platforms**: a version has one `.vsix` per target platform of the list above; `universal` is the platform of a `.vsix` built for
   none, and of a request that names none. A version's facts (engine, dependencies, pack) are read per platform. The exposure rules' `versions` and `prereleases` dimensions
-  (R-EP-012) take `<v>` and the SemVer pre-release.
+  (R-EP-012) wait until the decision point reads the stored flag: `Register` refuses them beside the flag (Q-VSX-116).
 
 Acceptance criteria:
 
@@ -1192,7 +1193,8 @@ decisions and the acts of [vsx-block-act.ts](../../../web/src/app/features/packa
 banner (Q-VSX-74), the title by the format's singular (Q-UI-2513 of [api-and-ui.md](../api-and-ui.md)); unit
 `TestR_VSX_025_ReadsTheAssetsTheManifestNames`, kit check 11, web unit `vsx-facts.spec.ts`, renders `package-vsx*`,
 `package-version-vsx*`, `new-vsx-remote`; VSX-11: the repository's wiki level decides who reads the readme, on the page and in the
-gallery (Q-VSX-73). Not built: **Pre-release** in the lists of versions (H-4607).
+gallery (Q-VSX-73); PRE-MARK: **Pre-release** of Open VSX's flag in the lists, their filter, the latest version and the version's page
+alike, by the stored flag (Q-VSX-114), integration `vsxremote`.
 
 - **New VS Code extension repository** (R-UI-067): the remote's plain path is the key, **Upstream URL** with `https://open-vsx.org/` in the
   field and **Open VSX** as the one-click choice, **Authentication** at None, **Test connection** with its stages (R-VSX-017). The release age
@@ -1301,6 +1303,8 @@ VSX-TRUST: R-CI-007's binding to a repository (Q-CI-149) of [ci-federation.md](.
 ([identity-and-authentication.md](../identity-and-authentication.md)), R-EP-005's family `ci_exchange` ([endpoints.md](../endpoints.md)),
 Q-HA-72's routes ([ha-and-helm.md](../ha-and-helm.md)), R-ARCH-008's `Host.TrustedPublishing` and `SetupData.CIAudience` (Q-ARCH-1502),
 R-API-030's `.CIAudience` ([api-and-ui.md](../api-and-ui.md)), R-NPM-022's port ([npm.md](npm.md)).
+Made by PRE-MARK: Q-ARCH-1507 of [architecture.md](../architecture.md) with R-ARCH-008's checks 11, 22 and 28, R-API-029 and
+Q-API-433 of [api-and-ui.md](../api-and-ui.md), R-CUR-007 and R-CUR-010 of [remote-curation.md](../remote-curation.md).
 
 ## Deferred
 
@@ -3026,6 +3030,57 @@ it learned.
 
 **Choice:** (a). **Applied in the spec:** R-VSX-017.
 
+### Q-VSX-114 · Open VSX's pre-release flag makes a version a pre-release everywhere
+
+Status: **Decided by the development agent** on 2026-12-22 in building package PRE-MARK — selected from the options below; it stands
+until the owner objects. Built: `prereleaseFlag` of [view.go](../../../internal/formats/vsx/view.go) declared in
+[format.go](../../../internal/formats/vsx/format.go), `joinVersion` of [hooks.go](../../../internal/formats/vsx/hooks.go) and the copy of
+[copy.go](../../../internal/formats/vsx/copy.go) hand it in `NewVersion.Prerelease`
+([architecture.md](../architecture.md) Q-ARCH-1507). Tests: kit checks 11 and 22 over the fixture's flagged `1.4.0`, integration
+`vsxremote`.
+
+Context: `1.5.1` with `preRelease` showed **Pre-release** on its page, but not in the lists, and it was the latest version and a download
+without pre-releases took it (H-4607, now closed). The editors offer such a version on their pre-release channel [I].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Either fact makes a pre-release, stored with the version (chosen) | The lists, the filter, the latest, the page and a download's bounds say what the editors do | One flag more in the row's meaning |
+| (b) The number alone | Nothing to build | The page and the lists disagree; a flagged version is called latest |
+| (c) The flag alone | Open VSX's own word | `1.2.0-beta.1` would be stable, unlike every other SemVer format |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-003, R-VSX-025.
+
+### Q-VSX-115 · The `.vsix` that creates a version decides its flag
+
+Status: **Decided by the development agent** on 2026-12-22 in building package PRE-MARK — selected from the options below; it stands
+until the owner objects. Built: `commitPublish` and `commitFill` of [hooks.go](../../../internal/formats/vsx/hooks.go).
+
+Context: Quader keeps one row per version, Open VSX one per version and platform; each `.vsix` carries its own flag.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The `.vsix` that creates the version decides; a later platform joins as it is (chosen) | One write, at the version's creation; ovsx publishes the platforms of a version with one flag [I] | A version whose platforms disagree shows the first one's |
+| (b) Any platform's flag makes it a pre-release | No platform's word is lost | An update of the stored flag at every join, for a case no publisher's tool makes |
+
+**Choice:** (a). The facts of each platform keep their own flag. **Applied in the spec:** R-VSX-003.
+
+### Q-VSX-116 · The exposure's versions wait for a decision point that reads the stored flag
+
+Status: **Decided by the development agent** on 2026-12-22 in building package PRE-MARK — selected from the options below; it stands
+until the owner objects. Built: the refusal of `PrereleaseFlag` beside `Exposure.Versions` in
+[catalog.go](../../../internal/formats/catalog/catalog.go). Test: `TestR_REPO_003_RegisterRefusesAMalformedEntry`.
+
+Context: `catalog.Versioning.Prerelease` answers by the number alone. VSX has no exposure adapter today: a rule on a VSX repository is
+refused and an endpoint with rules shows none of it, so no rule let a flagged version through. The planned exposure (VSX-4, VSX-5) would
+have, under a rule without pre-releases.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Register` refuses the flag with `Exposure.Versions` until the decision point reads the stored flag (chosen) | A rule can never expose what the lists call a pre-release | The exposure's versions of VSX need that work first |
+| (b) Leave it to the exposure's package | Nothing now | The leak returns silently with it |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-003.
+
 ## What this does not cover
 
 ### H-4430 · VS Code itself is not served
@@ -3245,12 +3300,6 @@ the facts of the upstream's document, but no readme and no icon until a `.vsix` 
 
 Component: the view (R-VSX-025). Subject: every extension. **Live**: the page does not list the extensions whose pack or dependencies
 name this one.
-
-### H-4607 · A version Open VSX marks as pre-release is not marked in the lists
-
-Component: the lists of versions (R-VSX-025). Subject: a version whose number is no SemVer pre-release, such as `1.5.1` with Open VSX's
-`preRelease`. **Live**: the version's page marks it **Pre-release**; the package's lists of versions do not, as they read the number
-alone.
 
 ### H-4626 · code-server reads a private repository's control manifest without its token
 

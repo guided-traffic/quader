@@ -264,7 +264,7 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 	for i, v := range versions {
 		facts[i].Version, facts[i].Size = v, size[v]
 		if pre[v] {
-			facts[i].Flags = []string{"prerelease"}
+			facts[i].Flags = []string{discover.FlagPrerelease}
 		}
 	}
 	info := discover.PackageInfo{Found: true, Name: e.id()}

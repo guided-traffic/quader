@@ -85,6 +85,14 @@ type Currenter interface {
 	CurrentOf(ctx context.Context, pkg string, remotes []Repo) (current map[int64]string, ok bool, err error)
 }
 
+// Flagger is the optional part of an Adapter whose format's data marks a version a pre-release beside its number (catalog.Facts.
+// PrereleaseFlag, architecture.md Q-ARCH-1507): FlagsPrereleases true makes the view read the stored flag of the version rows, which the
+// host wrote from the adapter's Prerelease and the flag of the version's data. For every other format the stored flag is the adapter's
+// answer, which the view asks without a read.
+type Flagger interface {
+	FlagsPrereleases() bool
+}
+
 // Repo names a repository for the adapter.
 type Repo struct {
 	ID    int64

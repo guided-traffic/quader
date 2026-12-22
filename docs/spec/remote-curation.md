@@ -484,7 +484,9 @@ Priority: **P1** · Covers: ART-044
 
 - **A pre-release** carries the flag `prerelease` by the format's own rule, its view adapter's `Prerelease`
   ([Q-API-433](api-and-ui.md#q-api-433--a-format-says-which-of-its-versions-is-a-pre-release-where-it-says-its-order)): the engine adds it
-  to every version of a lookup's answer, whichever catalogue answered, so the badge **Pre-release** of the tab Upstream, a download's
+  to every version of a lookup's answer, whichever catalogue answered, and a catalogue sets it only for a version its data flags, for a
+  format that declares `catalog.Facts.PrereleaseFlag` (Open VSX's `preRelease`,
+  [Q-ARCH-1507](architecture.md#q-arch-1507--a-format-declares-a-pre-release-of-its-data-once-and-every-place-reads-the-stored-flag)), so the badge **Pre-release** of the tab Upstream, a download's
   `includePrereleases` (R-CUR-010) and an exposure rule say the same of one version; a format without pre-releases shows none
   ([Q-ARCH-1426](architecture.md#q-arch-1426--the-catalogues-engine-flags-a-pre-release-by-the-formats-view-adapter)).
 
@@ -949,6 +951,8 @@ Priority: **P1** · Covers: RMT-027
   `includePrereleases` (false, [Q-CUR-304](#q-cur-304--a-new-download-leaves-pre-releases-out-unless-the-person-takes-them-in)): what
   counts as a pre-release is the format's own rule, its view adapter's `Prerelease` (Q-API-433), so a string that is no version (an OCI tag
   such as `latest`) and a version of a format without pre-releases (Debian, RPM, apk, conda, Hugging Face, Ollama) are never left out as one;
+  a version the upstream's data flags (Open VSX's `preRelease`, the catalogue's flag `prerelease`) is left out as one as well
+  ([Q-ARCH-1507](architecture.md#q-arch-1507--a-format-declares-a-pre-release-of-its-data-once-and-every-place-reads-the-stored-flag));
   the preview's `prereleases` counts what is left out. A size the upstream does not announce counts when the file is stored: the bulk stops adding rows when the
   stored bytes of its rows reach `maxBytes`, and ends `bounded`. Every step of the expansion also stops at the storage bounds of
   [storage.md](storage.md) R-STOR-029: the repository's project at its storage quota (code `bulk_quota`) or the installation at its
