@@ -130,14 +130,14 @@ func TestR_API_017_EveryAnswerTheDocumentSaysHoldsASecretIsMarked(t *testing.T) 
 
 // TestR_API_017_TheAnswerStageReadsTheMarks: through the stage, a large JSON answer of an operation that answers a secret leaves
 // uncompressed, one of an unmarked operation compressed, one that holds a Quader token although its operation is unmarked
-// uncompressed, and a transfer runs past the bound that cuts a synchronous operation. Unit, about 0.25 s (three waits of 80 ms
-// against a bound of 20 ms), 2 KiB.
+// uncompressed, and a transfer runs past the bound that cuts a synchronous operation. The bound of 20 ms belongs to that last case alone:
+// a loaded host answered the others 503 under it. Unit, about 0.25 s (three waits of 80 ms against it), 2 KiB.
 func TestR_API_017_TheAnswerStageReadsTheMarks(t *testing.T) {
 	doc := testDocument(t)
 	secret := token.FromRandom(token.TypePAT, [32]byte{1, 2, 3}) // assembled at run time
 	pad := strings.Repeat("x", 2048)
-	serve := func(pattern, path, body string, wait time.Duration) *httptest.ResponseRecorder {
-		h := AnswerStage(doc, 20*time.Millisecond)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	serve := func(pattern, path, body string, bound, wait time.Duration) *httptest.ResponseRecorder {
+		h := AnswerStage(doc, bound)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			time.Sleep(wait)
 			writeJSON(w, r, http.StatusOK, map[string]string{"value": body})
 		}))
@@ -156,21 +156,22 @@ func TestR_API_017_TheAnswerStageReadsTheMarks(t *testing.T) {
 		{"an unmarked answer that holds a token", "GET /api/v1/repositories", "/api/v1/repositories", secret + pad, ""},
 	} {
 		t.Run("R-API-017 "+c.name, func(t *testing.T) {
-			if rec := serve(c.pattern, c.path, c.body, 0); rec.Header().Get("Content-Encoding") != c.encoding {
+			if rec := serve(c.pattern, c.path, c.body, time.Minute, 0); rec.Header().Get("Content-Encoding") != c.encoding {
 				t.Fatalf("Content-Encoding %q, want %q", rec.Header().Get("Content-Encoding"), c.encoding)
 			}
 		})
 	}
 	t.Run("R-API-017 a synchronous operation is cut and a transfer is not", func(t *testing.T) {
-		if rec := serve("GET /api/v1/repositories", "/api/v1/repositories", "late", 80*time.Millisecond); rec.Code != http.StatusServiceUnavailable {
+		const bound = 20 * time.Millisecond
+		if rec := serve("GET /api/v1/repositories", "/api/v1/repositories", "late", bound, 80*time.Millisecond); rec.Code != http.StatusServiceUnavailable {
 			t.Fatalf("the list answered %d", rec.Code)
 		}
 		export := "GET /api/v1/audit/events/export"
-		if rec := serve(export, "/api/v1/audit/events/export", "done", 80*time.Millisecond); rec.Code != http.StatusOK {
+		if rec := serve(export, "/api/v1/audit/events/export", "done", bound, 80*time.Millisecond); rec.Code != http.StatusOK {
 			t.Fatalf("the export answered %d", rec.Code)
 		}
 		content := "GET /api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path...}"
-		if rec := serve(content, "/api/v1/projects/p/repositories/r/content/a.bin", "done", 80*time.Millisecond); rec.Code != http.StatusOK {
+		if rec := serve(content, "/api/v1/projects/p/repositories/r/content/a.bin", "done", bound, 80*time.Millisecond); rec.Code != http.StatusOK {
 			t.Fatalf("the content route answered %d", rec.Code)
 		}
 	})
