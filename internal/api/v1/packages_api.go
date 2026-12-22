@@ -641,6 +641,10 @@ func versionSummaryOf(v view.VersionSummary, sig *gen.SignatureStatus) gen.Packa
 		state := v.State
 		summary.State = &state
 	}
+	if v.CurrentIn != nil {
+		in := repoTexts(v.CurrentIn)
+		summary.CurrentIn = &in
+	}
 	if v.Kind != "" {
 		kind := v.Kind
 		summary.Kind = &kind

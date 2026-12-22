@@ -30,6 +30,7 @@ import {
   repositoriesDiffer,
   repositoryLabel,
   sortVersions,
+  type VersionRow,
   versionRows,
   versionSortParam,
 } from './package-versions-model';
@@ -290,10 +291,18 @@ export class PackageDetailView {
       ? [...sorted].sort((a, b) => stateRank(clamavState(a.state)) - stateRank(clamavState(b.state)))
       : sorted;
   });
-  /** The mark of an R package's version, Current or Archived (formats/cran.md R-CRAN-024); null for none and for another format. */
-  protected cranMark(state: string | null): ReturnType<typeof cranVersionMark> {
-    return this.format() === 'cran' ? cranVersionMark(state) : null;
+  /**
+   * The mark of an R package's version, Current or Archived (formats/cran.md R-CRAN-024); null for none and for another format. A Current
+   * names in its tip the repositories it is current in, and in its text too where the page marks more than one version Current, a local
+   * and a remote each their own (H-4660, Q-UI-2576); a page that may not name repositories (Q-UI-1632) names none.
+   */
+  protected cranMark(v: VersionRow): ReturnType<typeof cranVersionMark> {
+    if (this.format() !== 'cran') return null;
+    const where = this.repositoriesShown() && v.currentIn.length > 0 ? v.currentIn.map((r) => this.repositoryText(r)).join(', ') : null;
+    return cranVersionMark(v.state, where, this.currentsDiffer());
   }
+  /** The page marks more than one version Current: each mark names its repositories (H-4660, Q-UI-2576). */
+  private readonly currentsDiffer = computed(() => this.rows().filter((r) => r.state === 'current').length > 1);
   /** The badge of a version's state; null where the version has none. */
   protected stateBadge(state: string | null): { readonly text: string; readonly cls: string } | null {
     const s = clamavState(state);

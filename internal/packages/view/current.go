@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -47,7 +48,7 @@ func (s *Service) fillCurrent(ctx context.Context, sc Scope, a Adapter, format, 
 		}
 	}
 	for i := range page {
-		page[i].State = currentState(sc.topo, groupOf[page[i].Version].rows, from, current)
+		page[i].State, page[i].CurrentIn = currentState(sc.topo, groupOf[page[i].Version].rows, from, current)
 	}
 	return nil
 }
@@ -118,19 +119,27 @@ func answering(topo Topology, id int64, held, readable []int64, current map[int6
 	return first(repository.Remote)
 }
 
-// currentState is the state of a version from its copies in the repositories of from: current, archived, or "" for none.
-func currentState(topo Topology, rows []q.PackageViewVersionsRow, from []int64, current map[int64]string) string {
+// currentState is the state of a version from its copies in the repositories of from: current, archived, or "" for none; with current,
+// the repositories whose copy is current, so that a page whose current versions differ names whose each is (Q-UI-2576, H-4660).
+func currentState(topo Topology, rows []q.PackageViewVersionsRow, from []int64, current map[int64]string) (string, []qname.Repo) {
 	state := ""
+	var in []qname.Repo
 	for _, r := range rows {
 		if !slices.Contains(from, r.RepoID) {
 			continue
 		}
 		if v, ok := current[r.RepoID]; ok && v == r.Version {
-			return StateCurrent
+			if n := topo.Name(r.RepoID); !slices.Contains(in, n) {
+				in = append(in, n)
+			}
+			continue
 		}
 		if class, _ := topo.Class(r.RepoID); class == repository.Local {
 			state = StateArchived
 		}
 	}
-	return state
+	if in != nil {
+		return StateCurrent, in
+	}
+	return state, nil
 }

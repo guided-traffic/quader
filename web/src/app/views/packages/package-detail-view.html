@@ -119,8 +119,11 @@
                 <quader-dist-tags [tags]="v.tags" [package]="name()" />
                 <!-- An R package's version by its copies: the one install.packages installs, or archived; none for another a remote
                      holds (formats/cran.md R-CRAN-024, Q-CRAN-120). -->
-                @if (cranMark(v.state); as m) {
+                @if (cranMark(v); as m) {
                   <span class="badge" [class.ok]="m.current" [attr.title]="m.tip" data-testid="cran-version-mark">{{ m.text }}</span>
+                  @if (m.place; as place) {
+                    <span class="secondary">{{ place }}</span>
+                  }
                 }
                 @if (v.prerelease) {
                   <span class="badge" i18n="@@pkg.badge.prerelease">Pre-release</span>

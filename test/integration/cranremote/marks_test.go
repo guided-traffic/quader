@@ -7,6 +7,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/cran/crantest"
@@ -54,8 +55,31 @@ func (e *tenv) states(repo, include string) map[string]string {
 	return out
 }
 
+// currentIn are the repositories that each current version of acmemark names in the list over every repository the caller reads, where
+// a local and a remote may each mark another version Current (formats/cran.md H-4660, api-and-ui.md Q-UI-2576).
+func (e *tenv) currentIn() map[string][]string {
+	e.t.Helper()
+	a := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+view.ID("cran", mark10.Name)+"/versions?include=state", e.admin, nil)
+	var page struct {
+		Items []struct {
+			Version, State string
+			CurrentIn      []string
+		}
+	}
+	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &page) != nil {
+		e.t.Fatalf("the versions over every repository: %d %s", a.Status, snippet(a.Body))
+	}
+	out := map[string][]string{}
+	for _, v := range page.Items {
+		if v.State == view.StateCurrent || v.CurrentIn != nil {
+			out[v.Version] = v.CurrentIn
+		}
+	}
+	return out
+}
+
 // markCase is the version list's marks over the statements of the read model and the index a remote stores (R-CRAN-024, Q-CRAN-120):
-// four packages of about 300 bytes, no request to the stub for a mark. Which copy says what is the unit tests' (internal/packages/view).
+// four packages of about 300 bytes, no request to the stub for a mark; over every repository each Current names its repository (H-4660). Which copy says what is the unit tests' (internal/packages/view).
 func markCase(t *testing.T, e *tenv) {
 	t.Run("R-CRAN-024 the version list marks what R installs of each repository", func(t *testing.T) {
 		e := e.at(t)
@@ -86,6 +110,10 @@ func markCase(t *testing.T, e *tenv) {
 		want("a local's highest and its older one", "marks-local", map[string]string{"0.9.0": view.StateCurrent, "0.8.0": view.StateArchived})
 		want("the local member holds the name", "marks-v",
 			map[string]string{"1.1.0": "", "1.0.0": "", "0.9.0": view.StateCurrent, "0.8.0": view.StateArchived})
+		wantIn := map[string][]string{"1.1.0": {project + "/marks-remote"}, "0.9.0": {project + "/marks-local"}}
+		if got := e.currentIn(); !maps.EqualFunc(got, wantIn, slices.Equal[[]string]) {
+			t.Errorf("over every repository the current versions name %v, want %v", got, wantIn)
+		}
 		if got := e.states("marks-local", ""); !maps.Equal(got, map[string]string{"0.9.0": "", "0.8.0": ""}) {
 			t.Errorf("without include=state: %v, want no state", got)
 		}

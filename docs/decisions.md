@@ -23180,10 +23180,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1226 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1229 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1226 questions</summary>
+<summary>Q-UI: 1229 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24413,6 +24413,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2558](spec/api-and-ui.md#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes) | The error of a field leaves once its value changes | Decided by the development agent on 2026-12-21 | (a). | [ADR-906](#adr-906--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it) |
 | [Q-UI-2572](spec/api-and-ui.md#q-ui-2572--the-setting-is-the-deployment-target-in-every-text-a-reader-meets) | The setting is the deployment target in every text a reader meets | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) **Deployment target** in every text a reader meets (refusals, explanations, guides, manual, screens, the spec's quoted texts and field names); the error code `no_deploy_target` and the API member `deployTarget` stay | — |
 | [Q-UI-2573](spec/api-and-ui.md#q-ui-2573--a-title-or-sentence-that-names-a-format-takes-a-form-made-for-its-place) | A title or sentence that names a format takes a form made for its place | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) One function per title, each a unit of its own for the generic format's adjective; a sentence that names a format says "the format X" | — |
+| [Q-UI-2574](spec/api-and-ui.md#q-ui-2574--key-created-says-why-it-stands-an-hour-before-the-keys-state) | Key created says why it stands an hour before the key's state | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) The column's help says why | — |
+| [Q-UI-2575](spec/api-and-ui.md#q-ui-2575--new-user-takes-the-shared-dialogs-width) | New user takes the shared dialog's width | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) The shared width, 40 rem | — |
+| [Q-UI-2576](spec/api-and-ui.md#q-ui-2576--a-current-mark-names-its-repository) | A Current mark names its repository | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) The API names each Current version's repositories; the tip names them always, a secondary "in <repository>" beside the badge where more than one version is Current | — |
 
 </details>
 

@@ -9,7 +9,7 @@ through Quader.
 | Remote | another repository's, such as CRAN's; what a client fetched stays | R's `repos` |
 | Virtual | its members' packages behind one index; a package comes whole from the first member that holds it | R's `repos`; an upload goes to its deployment target |
 
-A package is the `Package` of its DESCRIPTION, such as `acmehello`. Its version is the `Version`, such as `1.0.0` or `1.0-2`.
+A package is its DESCRIPTION's `Package`, such as `acmehello`, its version the `Version`, such as `1.0.0` or `1.0-2`.
 
 ## What works today
 
@@ -17,7 +17,7 @@ A package is the `Package` of its DESCRIPTION, such as `acmehello`. Its version 
 |---|---|
 | uploading a source package or a binary with `curl -T` or on the screen | works |
 | `install.packages()`, `remotes::install_version`, renv and pak with R 4.6 | works |
-| a reader who may read some packages only: the others are not in the index | works |
+| a reader limited to some packages finds only those in the index | works |
 | delete, restore, copy and move | works |
 | R 4.6's package signature `SHA256.sig`, checked against trusted keys | works |
 | advisories, dependencies, cleanup rules by release line, customer endpoints | works |
@@ -106,7 +106,7 @@ For a private CA, pak needs `options(async_http_cainfo = "<CA file>")`.
 ### A package's page
 
 **Current** is what `install.packages` installs: a local's highest version, or what a remote's upstream lists now. A local's others are
-**Archived**, installed by version. **Files** names binaries by platform and R version.
+**Archived**, installed by version. Two Current marks name their repositories. **Files** names binaries by platform and R version.
 
 ## Use CRAN through Quader
 

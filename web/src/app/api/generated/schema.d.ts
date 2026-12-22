@@ -21385,6 +21385,12 @@ export interface components {
              */
             state?: string;
             /**
+             * @description With `state` `current` only, the qualified names `<project>/<key>` of the listed repositories in which the version is
+             *     current, each once: a package that a local and a remote hold may be current in each at another version, and a page names
+             *     whose each mark is (formats/cran.md H-4660, api-and-ui.md Q-UI-2576). Absent for any other state.
+             */
+            currentIn?: string[];
+            /**
              * @description With `include=kind` only, what the version is in its format's words (the member `kind` of its details): an OCI artifact's
              *     kind (`image`, `helm-chart`, `model`, `signature`, `sbom`, `attestation`, `other`, formats/oci.md R-OCI-041, R-OCI-047), a
              *     NuGet package's (`dotnet-tool`, `template`, `msbuild-sdk`, `chocolatey`, `powershell-script`, `powershell-module`,

@@ -918,7 +918,8 @@ Status: **Built** (2026-12-21, packages CRAN-6, CRAN-8 and CRAN-11): the creatio
 the local's upload (CRAN-6), the package and version pages ([cran-facts.ts](../../../web/src/app/views/packages/cran-facts.ts), the
 blocks of `package-version-view` and `package-detail-view`) over the view data of CRAN-10 (R-CRAN-025); the client setup's clients in
 `clients.ts`; renders `new-cran-*`, `setup-cran-*`, `repository-cran-upload`, `package-cran-versions`, `package-cran-cached` (the one
-version the remote of CRAN's cloud mirror holds, without a mark), `package-version-cran*` and `cleanup-editor-cran`; the mark by
+version the remote of CRAN's cloud mirror holds, without a mark), `package-cran-current-in` (two versions Current, each mark naming its
+repository, Q-UI-2576), `package-version-cran*` and `cleanup-editor-cran`; the mark by
 `ViewCurrent` of [view.go](../../../internal/formats/cran/view.go) and `fillCurrent` of
 [current.go](../../../internal/packages/view/current.go) (Q-CRAN-120).
 
@@ -943,6 +944,9 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
 
   A list narrowed to a virtual repository marks the copies of the member `install.packages` is answered from alone: the first local member
   that holds the package, else the first remote member that lists or holds it. Nothing is asked of an upstream for the mark.
+  A **Current** mark names the repositories whose copy is current (`currentIn` of the version list): its tip always, and beside the
+  badge where more than one version of the page is **Current** (**Current** in it/cran-local); a page that names no repository (a Bastion with
+  **Hide repositories**, R-BAS-131) names none ([Q-UI-2576](../api-and-ui.md#q-ui-2576--a-current-mark-names-its-repository)).
 - **A version's page** shows **Package** (`Title`, `Description`, `Author`, `Maintainer`, `License`, `URL`, `BugReports`, `Published`
   or the upload's time), **Requires** (the R version of `Depends`, `SystemRequirements`, whether it needs compilation),
   **Dependencies** by kind (`Depends`, `Imports`, `LinkingTo`, `Suggests`, `Enhances`), each with its constraint, linked where the
@@ -2675,7 +2679,10 @@ Windows-1252 leaves undefined refuse the file.
 Component: the version list of a package's page (R-CRAN-024, Q-CRAN-120). Subject: a package that more than one repository the reader sees
 holds. **Live** where a local repository and a remote hold different versions of one name: each repository's current version is marked
 **Current**, and the mark does not say of which repository. Each mark is true for the repository that holds the version; which one an
-`install.packages` takes depends on the URL R is set up with. What would end it: a mark that names its repository where the marks differ.
+`install.packages` takes depends on the URL R is set up with. **Closed on 2026-12-22** by package POLISH-1: the API names each Current
+version's repositories (`currentIn`), and the mark says "in <repository>" beside its badge where more than one version is Current
+([Q-UI-2576](../api-and-ui.md#q-ui-2576--a-current-mark-names-its-repository)). A Bastion with **Hide repositories** names no repository
+by R-BAS-131, so its page keeps two unnamed marks; the data it serves keep the keys, as H-2439 records.
 
 ### H-4661 · The mark of a virtual repository reads no routing rule
 

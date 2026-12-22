@@ -147,7 +147,7 @@ import { hexCached, hexPackage, hexRepos, hexUpload, hexUploadBytes } from './he
 import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
 import { vsxDeprecated, vsxExtension, vsxFile, vsxOwn, vsxOwnFile, vsxRepos } from './vsx';
 import { condaPackage, condaRepos, condaUnverified, condaUpload, condaUploadBytes } from './conda';
-import { cranAdvisoryPackage, cranCloudPackage, cranLinuxBytes, cranMacBytes, cranRepos, cranSourceBytes, cranStatsPackage, cranUpload, cranVersionsPackage } from './cran';
+import { cranAdvisoryPackage, cranCloudPackage, cranCurrentInPackage, cranLinuxBytes, cranMacBytes, cranRepos, cranSourceBytes, cranStatsPackage, cranUpload, cranVersionsPackage } from './cran';
 import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos, apkUpload, apkUploadBytes } from './apk';
 import {
   capacityConnections,
@@ -7311,6 +7311,8 @@ export const screens: readonly Screen[] = [
   // remote of CRAN's cloud mirror holds, without a mark, since the index it stores lists a newer one (R-CRAN-024).
   { id: 'package-cran-versions', path: pkg(O, cranVersionsPackage), kinds: ['plain'], de: true, tables: versionList },
   { id: 'package-cran-cached', path: pkg(O, cranCloudPackage), kinds: ['plain'], de: true, tables: versionList },
+  // A package that two repositories hold in different versions, each its own Current: each mark names its repository (Q-UI-2576).
+  { id: 'package-cran-current-in', path: pkg(O, cranCurrentInPackage), kinds: ['plain'], de: true, tables: versionList },
   { id: 'package-version-cran', path: `${ver(O, cranStatsPackage, cranStatsPackage.version)}?tab=files`, kinds: ['plain'], walk: checksumsOpened, de: true },
   { id: 'package-version-cran-details', path: `${ver(O, cranStatsPackage, cranStatsPackage.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-cran-advisories', path: ver(O, cranAdvisoryPackage, cranAdvisoryPackage.version), kinds: ['plain'], de: true },

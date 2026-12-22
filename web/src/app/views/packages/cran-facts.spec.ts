@@ -106,4 +106,25 @@ describe('The facts of an R package version (R-CRAN-024)', () => {
     expect([cranVersionMark('archived')?.text, cranVersionMark('archived')?.current]).toEqual(['Archived', false]);
     expect([cranVersionMark(null), cranVersionMark('in_use')]).toEqual([null, null]);
   });
+
+  it('R-CRAN-024 a Current names its repository in its tip, and beside its badge where the page marks more than one version Current (H-4660)', () => {
+    // One Current on the page: the word alone, the repository in the tip.
+    expect(cranVersionMark('current', 'cran-local')).toEqual({
+      text: 'Current',
+      tip: 'This version is current in the index of cran-local: install.packages installs it from there.',
+      current: true,
+      place: null,
+    });
+    // A local and a remote each mark their own: each mark says whose it is, beside the badge.
+    expect(cranVersionMark('current', 'cran-local', true)).toEqual(expect.objectContaining({ text: 'Current', place: 'in cran-local' }));
+    expect(cranVersionMark('current', 'stats/cran-remote, cran-local', true)?.place).toBe('in stats/cran-remote, cran-local');
+    // A page that may not name repositories (a Bastion that hides them) keeps the word and the tip without one.
+    expect(cranVersionMark('current', null, true)).toEqual({
+      text: 'Current',
+      tip: 'The index lists this version: install.packages installs it.',
+      current: true,
+      place: null,
+    });
+    expect(cranVersionMark('archived', 'cran-local', true)?.place).toBeNull();
+  });
 });

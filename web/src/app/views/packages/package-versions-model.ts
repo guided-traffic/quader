@@ -41,6 +41,8 @@ export interface VersionRow {
   readonly order: number;
   /** Its state from the format's metadata (`include=state`: the ClamAV definitions, R-UI-194); null for a format without one. */
   readonly state: string | null;
+  /** The repositories in which it is current (`state` `current`, formats/cran.md H-4660); empty for any other state. */
+  readonly currentIn: readonly string[];
   /** The badge of its signatures (R-SIG-035), the member of the row; null while the signatures are off. */
   readonly signatures: SignatureStatus | null;
   /**
@@ -118,6 +120,7 @@ export function versionRows(
     grade: grades.get(v.version) ?? null,
     order,
     state: v.state ?? null,
+    currentIn: v.currentIn ?? [],
     signatures: v.signatures ?? null,
     aliases: v.aliases ?? null,
     aliasesMore: v.aliasesMore ?? false,

@@ -192,21 +192,31 @@ export function cranDependencies(m: Record<string, unknown>): DependencyGroup[] 
  * The mark of a version in a package's list (R-CRAN-024, Q-CRAN-120), by the state the server answers with the version's copies:
  * **Current** is the one install.packages installs, a local repository's highest or the current entry of the index a remote stores;
  * **Archived** is a local repository's every other, still installable by its version through `Meta/archive.rds`. A version only a remote
- * holds and its index does not list has no mark.
+ * holds and its index does not list has no mark. `where` names the repositories a Current is current in, in its tip, and where `named`
+ * also as `place` beside the badge, "in cran-local": a page whose local and remote mark different versions Current says whose each is
+ * (H-4660, Q-UI-2576). The place stands outside the badge, so that it may wrap under it where the column is narrow.
  */
-export function cranVersionMark(state: string | null): { readonly text: string; readonly tip: string; readonly current: boolean } | null {
+export function cranVersionMark(
+  state: string | null,
+  where: string | null = null,
+  named = false,
+): { readonly text: string; readonly tip: string; readonly current: boolean; readonly place: string | null } | null {
   switch (state) {
     case 'current':
       return {
         text: $localize`:@@pkg.cran.current:Current`,
-        tip: $localize`:@@pkg.cran.current-tip:The index lists this version: install.packages installs it.`,
+        tip: where
+          ? $localize`:@@pkg.cran.current-in-tip:This version is current in the index of ${where}:repository:: install.packages installs it from there.`
+          : $localize`:@@pkg.cran.current-tip:The index lists this version: install.packages installs it.`,
         current: true,
+        place: where && named ? $localize`:@@pkg.cran.current-in:in ${where}:repository:` : null,
       };
     case 'archived':
       return {
         text: $localize`:@@pkg.cran.archived:Archived`,
         tip: $localize`:@@pkg.cran.archived-tip:Still installable by its version, through the repository's archive.`,
         current: false,
+        place: null,
       };
     default:
       return null;

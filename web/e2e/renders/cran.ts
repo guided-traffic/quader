@@ -15,6 +15,8 @@ import { cranCloudRepos } from './upstream';
  *   acmestats 1.2.0               a long Description, twelve dependencies of four kinds (acmegeo held here and linked, three of R's base
  *                                 packages), SystemRequirements; its source package and three binaries: Windows, macOS arm64, Linux
  *   readxl 1.0.0, 1.4.3           vendored public versions; 1.0.0 is affected by two advisories of OSV's CRAN archive (RSEC-2023-0, -1)
+ *   acmeplot 1.3.0, 1.2.0         the platform team's 1.3.0 here and a vendored 1.2.0: two versions Current, each mark naming its
+ *                                 repository (Q-UI-2576)
  *   ggplot2 3.5.2                 the one version the remote of CRAN's cloud mirror holds; the index it stores lists 4.0.5, as CRAN's does
  *                                 (seedCranCloud): the package page gives it no mark, since R installs another (Q-CRAN-120)
  */
@@ -28,6 +30,8 @@ export const cranRepos = {
 
 /** The package of four versions (R-CRAN-024): the package page's Current and Archived. */
 export const cranVersionsPackage = { format: 'cran', name: 'acmegeo', version: '2.4.1' } as const;
+/** The package whose local and vendored copies are current in different versions: each Current mark names its repository (Q-UI-2576). */
+export const cranCurrentInPackage = { format: 'cran', name: 'acmeplot', version: '1.3.0' } as const;
 /** The version of a long Description, twelve dependencies and three binaries (R-CRAN-024). */
 export const cranStatsPackage = { format: 'cran', name: 'acmestats', version: '1.2.0' } as const;
 /** A vendored version with advisories of OSV's CRAN archive (R-CRAN-025). */
@@ -42,11 +46,11 @@ const cranCloudCurrent = '4.0.5';
 export const cranUpload = { name: 'acmegeo', version: '2.5.0' } as const;
 
 /** A package's DESCRIPTION as R CMD build writes it; Built, which R CMD INSTALL --build adds, makes it a binary's. */
-function description(name: string, version: string, built?: string): Buffer {
+function description(name: string, version: string, built?: string, title = 'Geodesy for the Platform Team'): Buffer {
   const fields = [
     `Package: ${name}`,
     'Type: Package',
-    'Title: Geodesy for the Platform Team',
+    `Title: ${title}`,
     `Version: ${version}`,
     'Authors@R: person("Platform", "Team", email = "platform@example-company.com", role = c("aut", "cre"))',
     'Description: Converts coordinates between the reference systems the platform team uses',
@@ -62,10 +66,10 @@ function description(name: string, version: string, built?: string): Buffer {
 }
 
 /** A package file: DESCRIPTION, NAMESPACE and one R file below a directory of the package's name, gzip-compressed. */
-function packageFile(name: string, version: string, built?: string): Buffer {
+function packageFile(name: string, version: string, built?: string, title?: string): Buffer {
   return tarGz([
     [`${name}/`, Buffer.alloc(0)],
-    [`${name}/DESCRIPTION`, description(name, version, built)],
+    [`${name}/DESCRIPTION`, description(name, version, built, title)],
     [`${name}/NAMESPACE`, Buffer.from('export(distance)\n')],
     [`${name}/R/distance.R`, Buffer.from('distance <- function(a, b) sqrt(sum((a - b)^2))\n')],
   ]);
@@ -176,6 +180,9 @@ export async function seedCran(ctx: APIRequestContext, project: string, token: s
     await put(ctx, project, cranRepos.local, `src/contrib/acmegeo_${version}.tar.gz`, packageFile('acmegeo', version), token);
   }
   for (const [path, data] of statsFiles()) await put(ctx, project, cranRepos.local, path, data, token);
+  const plot = (version: string): Buffer => packageFile(cranCurrentInPackage.name, version, undefined, 'Maps of the Platform Team');
+  await put(ctx, project, cranRepos.local, `src/contrib/acmeplot_${cranCurrentInPackage.version}.tar.gz`, plot(cranCurrentInPackage.version), token);
+  await put(ctx, project, cranRepos.vendor, 'src/contrib/acmeplot_1.2.0.tar.gz', plot('1.2.0'), token);
   for (const version of [cranAdvisoryPackage.version, '1.4.3']) {
     await put(ctx, project, cranRepos.vendor, `src/contrib/readxl_${version}.tar.gz`, vendored(version), token);
   }

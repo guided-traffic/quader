@@ -1,6 +1,7 @@
 package view
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -42,33 +43,41 @@ func TestR_CRAN_024_AVirtualIsAnsweredByOneMember(t *testing.T) {
 
 // TestR_CRAN_024_AVersionsStateIsItsCopies: a local's highest version is current and its older one archived; a remote's is current where
 // it is the version its index lists, and has no state otherwise, also where the remote stores no index; one current copy makes the
-// version current; a copy outside the repositories the list is about says nothing (Q-CRAN-120). Values only.
+// version current, and a current version names the repositories whose copy is current, each once (Q-UI-2576, H-4660); a copy outside the
+// repositories the list is about says nothing (Q-CRAN-120). Values only.
 func TestR_CRAN_024_AVersionsStateIsItsCopies(t *testing.T) {
 	topo := currentTopo()
 	a, first, second := idOf(topo, "npm-a"), idOf(topo, "npm-remote"), idOf(topo, "npm-secret")
-	current := map[int64]string{a: "1.2.0", first: "4.0.5"}
+	current := map[int64]string{a: "1.2.0", first: "4.0.5", second: "1.2.0"}
 	all := []int64{a, first, second}
 	for name, tc := range map[string]struct {
 		version string
 		in      []int64
 		from    []int64
 		want    string
+		wantIn  []string
 	}{
-		"a local's highest":                     {"1.2.0", []int64{a}, all, StateCurrent},
-		"a local's older one":                   {"1.1.0", []int64{a}, all, StateArchived},
-		"the entry of a remote's index":         {"4.0.5", []int64{first}, all, StateCurrent},
-		"a remote's version its index left":     {"3.5.2", []int64{first}, all, ""},
-		"a remote that stores no index":         {"4.0.5", []int64{second}, all, ""},
-		"current in a remote, older in a local": {"4.0.5", []int64{a, first}, all, StateCurrent},
-		"left by a remote, older in a local":    {"1.0.0", []int64{first, a}, all, StateArchived},
-		"a copy the narrowed list is not about": {"4.0.5", []int64{first}, []int64{a}, ""},
+		"a local's highest":                     {"1.2.0", []int64{a}, all, StateCurrent, []string{"it/npm-a"}},
+		"a local's older one":                   {"1.1.0", []int64{a}, all, StateArchived, nil},
+		"the entry of a remote's index":         {"4.0.5", []int64{first}, all, StateCurrent, []string{"it/npm-remote"}},
+		"a remote's version its index left":     {"3.5.2", []int64{first}, all, "", nil},
+		"a remote whose index lists another":    {"4.0.5", []int64{second}, all, "", nil},
+		"current in a remote, older in a local": {"4.0.5", []int64{a, first}, all, StateCurrent, []string{"it/npm-remote"}},
+		"left by a remote, older in a local":    {"1.0.0", []int64{first, a}, all, StateArchived, nil},
+		"current in a local and in a remote":    {"1.2.0", []int64{a, second, a}, all, StateCurrent, []string{"it/npm-a", "it/npm-secret"}},
+		"a copy the narrowed list is not about": {"4.0.5", []int64{first}, []int64{a}, "", nil},
 	} {
 		var rows []q.PackageViewVersionsRow
 		for _, id := range tc.in {
 			rows = append(rows, q.PackageViewVersionsRow{RepoID: id, Version: tc.version})
 		}
-		if got := currentState(topo, rows, tc.from, current); got != tc.want {
-			t.Errorf("%s: state %q, want %q", name, got, tc.want)
+		got, in := currentState(topo, rows, tc.from, current)
+		var names []string
+		for _, n := range in {
+			names = append(names, n.String())
+		}
+		if got != tc.want || !slices.Equal(names, tc.wantIn) {
+			t.Errorf("%s: state %q in %v, want %q in %v", name, got, names, tc.want, tc.wantIn)
 		}
 	}
 }

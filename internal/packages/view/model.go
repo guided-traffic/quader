@@ -321,6 +321,10 @@ type VersionSummary struct {
 	// formats/cran.md Q-CRAN-120), else from the format's metadata (the ClamAV definitions: in_use, previous, superseded, files_removed,
 	// R-UI-194), read when the caller asks (VersionFilter.WithState); "" for none.
 	State string
+	// CurrentIn are the repositories, of those the list reads, in which the version is current (StateCurrent of a Currenter, formats/cran.md
+	// Q-CRAN-120), in the order of its copies; nil for any other state. A page whose current versions differ names each
+	// one's repositories (api-and-ui.md Q-UI-2576, formats/cran.md H-4660).
+	CurrentIn []qname.Repo
 	// Kind is what the version is in the format's words (an OCI artifact's kind, R-OCI-041), read when the caller asks
 	// (VersionFilter.WithKind); "" for none.
 	Kind string

@@ -120775,5 +120775,23 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="pkg.cran.current-in-tip">
+      <notes>
+        <note category="location">src/app/views/packages/cran-facts.ts:209</note>
+      </notes>
+      <segment>
+        <source>This version is current in the index of <ph id="0" equiv="repository" disp="where"/>: install.packages installs it from there.</source>
+        <target>Diese Version ist im Index von <ph id="0" equiv="repository" disp="where"/> aktuell: install.packages installiert sie von dort.</target>
+      </segment>
+    </unit>
+    <unit id="pkg.cran.current-in">
+      <notes>
+        <note category="location">src/app/views/packages/cran-facts.ts:212</note>
+      </notes>
+      <segment>
+        <source>in <ph id="0" equiv="repository" disp="where"/></source>
+        <target>in <ph id="0" equiv="repository" disp="where"/></target>
+      </segment>
+    </unit>
   </file>
 </xliff>

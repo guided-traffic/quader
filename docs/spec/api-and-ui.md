@@ -46658,3 +46658,22 @@ and the failure's request ID broke its last letter onto a line of its own in Ger
 scroll R-UI-215 allows. The other dialogs at 36 rem with a failure notice are not changed. **Applied in the spec:** none beyond this
 block; R-UI-215 stands as written.
 
+### Q-UI-2576 · A Current mark names its repository
+
+Status: **Decided by the development agent on 2026-12-22** in building package POLISH-1 — selected from the options below; it stands
+until the owner objects. Built: `CurrentIn` of [model.go](../../internal/packages/view/model.go) filled by `currentState` of
+[current.go](../../internal/packages/view/current.go), `currentIn` of the version list ([openapi.yaml](../../api/openapi.yaml)),
+`cranMark` of [package-detail-view.ts](../../web/src/app/views/packages/package-detail-view.ts) and `cranVersionMark` of
+[cran-facts.ts](../../web/src/app/views/packages/cran-facts.ts). Tests: `current_test.go` (Go unit), `cran-facts.spec.ts` (web unit),
+`marks_test.go` of `test/integration/cranremote`. Rendered: `package-cran-current-in`.
+
+Context: a package that a local repository and a remote hold in different versions showed two **Current** marks and did not say whose
+([H-4660](formats/cran.md#h-4660--a-packages-page-over-several-repositories-can-mark-two-versions-current)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The API names each Current version's repositories; the tip names them always, a secondary "in <repository>" beside the badge where more than one version is Current (chosen) | A page with one Current reads as before; two marks say whose; the place wraps under the badge where the column is narrow | A field more in the version list |
+| (b) The badge names the repository always | One rule | "Current in it/cran" on every package of one repository; a wide badge stacked the German version list at 1,024 px |
+| (c) One row per repository and version | Exact | The list doubles for a package in two repositories |
+
+**Choice:** (a). A page that names no repository (Q-UI-1632) names none. **Applied in the spec:** R-CRAN-024.

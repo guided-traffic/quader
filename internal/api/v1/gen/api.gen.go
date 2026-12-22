@@ -25124,6 +25124,11 @@ type PackageVersionSummary struct {
 	// file (formats/huggingface.md R-HF-014). Absent where no stored document carried it.
 	CommittedAt *time.Time `json:"committedAt,omitempty"`
 
+	// CurrentIn With `state` `current` only, the qualified names `<project>/<key>` of the listed repositories in which the version is
+	// current, each once: a package that a local and a remote hold may be current in each at another version, and a page names
+	// whose each mark is (formats/cran.md H-4660, api-and-ui.md Q-UI-2576). Absent for any other state.
+	CurrentIn *[]string `json:"currentIn,omitempty"`
+
 	// DeclaredSizeBytes With `include=declaredSize` only, the size the version's upstream declares of all its files, from the format's metadata (the
 	// member `declaredSizeBytes` of its details): a Hugging Face commit's listing, of which `sizeBytes` is what the repositories
 	// hold (formats/huggingface.md R-HF-014). Absent where the repository has not read the declaration.

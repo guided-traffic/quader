@@ -45718,6 +45718,14 @@ components:
             `install.packages` does with the version in the listed repositories (formats/cran.md R-CRAN-024): `current`, the highest
             version of a local repository or the current entry of the upstream's index a remote stores; `archived`, any other version a
             local repository holds; absent for any other version only a remote holds. Absent for a format without a state.
+        currentIn:
+          type: array
+          items:
+            type: string
+          description: |
+            With `state` `current` only, the qualified names `<project>/<key>` of the listed repositories in which the version is
+            current, each once: a package that a local and a remote hold may be current in each at another version, and a page names
+            whose each mark is (formats/cran.md H-4660, api-and-ui.md Q-UI-2576). Absent for any other state.
         kind:
           type: string
           description: |
