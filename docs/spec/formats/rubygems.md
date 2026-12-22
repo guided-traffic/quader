@@ -529,6 +529,8 @@ in the transaction that moves the items.
 | Delete for good, purge | `deleted`, the SHA-256 kept as the tombstone | stays unlisted |
 | Copy, move | a `live` row in the target, from the source's row (Q-GEMS-39) | the target lists it; a move leaves a tombstone in the source |
 
+- **Two platforms deleted apart** are independent: the version's row stays in the trash can until its last file there is purged, so each
+  comes back whole ([Q-STOR-857](../storage.md#q-stor-857--the-item-store-tells-a-hook-what-another-file-still-holds)).
 - **The attestations go with their `.gem`**: deleting, restoring, copying or moving a `.gem` takes its `<full>.gem.attestations.json` along;
   the attestations alone answer `409` "The attestations of <full>.gem go with it; delete the .gem, and they go with it."
 - **A copy or move** takes the version whole, every platform's `.gem` and its attestations, into another local repository and runs

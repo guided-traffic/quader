@@ -79,7 +79,7 @@ A row moves between its states with the `.gem`:
 |---|---|---|
 | push, deploy, upload | `live`; a tombstone of the same `sha256` (or older than 90 days) is taken over | list the file |
 | yank, unyank | `yanked` on every live row of the version | drop and list the version again |
-| delete into the trash, restore, delete for good or purge | `trashed`, `live`, `deleted` | drop the file, list it again, drop it |
+| delete into the trash, restore, delete for good or purge | `trashed`, `live`, `deleted`; the version is deleted once no file of it lies in the trash can (`settleVersions`) | drop the file, list it again, drop it |
 | copy, move into another local | `live` in the target from the source's row; a move leaves `deleted` in the source | list it in the target |
 
 ## The remote class

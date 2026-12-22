@@ -135,7 +135,7 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 				removed = append(removed, r)
 			}
 		}
-		if err := settleVersions(ctx, tx, st, e, fold, removed, permanent); err != nil {
+		if err := settleVersions(ctx, tx, st, e, fold, removed); err != nil {
 			return err
 		}
 		if err := refreshInfo(ctx, st, tx, e.Repo.ID, fold); err != nil {
@@ -178,8 +178,8 @@ func keepsItsGem(ctx context.Context, st Store, tx formats.Tx, e formats.ItemsEv
 }
 
 // settleVersions settles each version of a gem's removed .gem files once they are all removed: a version that keeps no live file goes,
-// to the trash or for good (purge); one that keeps a file declares what its live files declare (R-GEMS-025).
-func settleVersions(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, fold string, removed []removedGem, purge bool) error {
+// to the trash or for good (ItemsEvent.ForGood); one that keeps a file declares what its live files declare (R-GEMS-025).
+func settleVersions(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, fold string, removed []removedGem) error {
 	if len(removed) == 0 {
 		return nil
 	}
@@ -199,7 +199,11 @@ func settleVersions(ctx context.Context, tx formats.Tx, st Store, e formats.Item
 			}
 			continue
 		}
-		if err := e.Packages.TrashOrDeleteVersion(ctx, r.version, purge); err != nil {
+		forGood, err := e.ForGood(ctx, r.version)
+		if err != nil {
+			return err
+		}
+		if err := e.Packages.TrashOrDeleteVersion(ctx, r.version, forGood); err != nil {
 			return err
 		}
 	}
