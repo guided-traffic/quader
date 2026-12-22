@@ -1,5 +1,6 @@
 import { Page, expect } from '@playwright/test';
 import { Schema, answer } from './answer';
+import { settleAct } from './settle';
 
 /*
  * The audit log's rows of several events (operations-and-observability.md R-OPS-055, R-OPS-056, api-and-ui.md R-UI-037), answered in
@@ -275,7 +276,12 @@ export async function* auditRows(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main .download-items a.all-items')).toBeVisible();
   yield 'pushed';
   await pushToggle.click();
+  // The push's items fold for 200 ms after the close; pull is acted on once the list stands still (Q-UI-2519, Q-UI-2571). Clicked at
+  // once, at 390 px a press landed on pull's chevron and its release beside it while the cards moved (CI run 50875856890, part 3).
+  await expect(page.locator('main .download-items')).toHaveCount(0);
+  await settleAct(page);
   await pullToggle.click();
+  await expect(pullToggle).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('main .download-items a.all-items')).toBeVisible();
   yield 'opened';
   await page.locator('main .download-items a.all-items').click();

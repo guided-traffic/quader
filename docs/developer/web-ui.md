@@ -481,6 +481,7 @@ acts inside a region it has just opened only after `settleAct` of [settle.ts](..
 |---|---|---|
 | `mirrorFailures`, as plain | the first panel of the consumer view, read before the mirror's status answered | opened **Package metadata**; the gate of chain 66 at 1,024 px |
 | `deletionFiles` ([trash.ts](../../web/e2e/renders/trash.ts)) | the link to a deletion's files, while its details opened | at 390 px the details moved 12 px when their opening ended (until [Q-UI-2545](../spec/api-and-ui.md#q-ui-2545--a-list-of-cards-measures-itself-with-its-closed-details-hidden)), and they move while they open; pressed before, released beside the link (CI run 50792866080) |
+| `auditRows` ([audit-rows.ts](../../web/e2e/renders/audit-rows.ts)) | the pull's chevron, right after the push's row was closed | at 390 px the closed items of the rows above moved the pull 72 px about 150 ms after the close (until Q-UI-2545); pressed before, released beside it (CI run 50875856890); now it waits for the push's items to go and settles ([Q-UI-2571](../spec/api-and-ui.md#q-ui-2571--the-audit-logs-walk-opens-the-second-row-once-the-first-rows-items-have-folded)) |
 
 **Parts.** `SHARD=i/n` (`UI_RENDERS_SHARD` of [paths.ts](../../web/e2e/renders/paths.ts)) renders every n-th pair of screen and kind
 of user, from the i-th, in the order of `render.spec.ts` (the screens of `screens.ts`, each with its kinds): the parts of one n hold

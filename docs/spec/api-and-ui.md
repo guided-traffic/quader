@@ -46728,6 +46728,14 @@ check `stacked` finds the list that stands as cards for it only on the screens t
 German pass only on the screens marked for it. Live in German for any compound header but **Schweregrad**. What would end it: a check of the
 headers of every list, in each language, wider than their columns' values, which names the word to mark.
 
+### H-4689 · A walk that acts while its screen moves fails only now and then
+
+Stage: [Q-UI-2519](#q-ui-2519--a-walk-acts-on-what-stands-still), [Q-UI-2571](#q-ui-2571--the-audit-logs-walk-opens-the-second-row-once-the-first-rows-items-have-folded).
+A walk settles before an act on a region that moves only where it was written so; nothing fails a walk that clicks while a fold or a load
+moves its target, until a loaded runner lands a press and its release apart (`mirror-failures`, `trash-deletion`, `admin-audit-rows`). Live in
+every walk that acts twice without a picture between. What would end it: a check of the renders that fails a click whose target moved
+between its press and its release, measured over a pass of every screen first (Q-UI-2519 option c).
+
 ### Q-UI-2566 · field-apart holds the form's rhythm of 12 px
 
 Status: **Decided by the development agent on 2026-12-22** (package RENDER-TOOLS) — selected from the options below; it stands until the
@@ -46839,6 +46847,28 @@ stopped where it expects no updater; how many files a shot shows scanned depends
 | (d) `renders.sh` stops the quader it found and starts its own | No stop by hand | It stops a process it did not start, someone's foreground `serve.sh` |
 
 **Choice:** (a). The committed shots are of that state already: none is taken again.
+
+### Q-UI-2571 · The audit log's walk opens the second row once the first row's items have folded
+
+Status: **Decided by the development agent on 2026-12-22** (package RENDER-FIX) — selected from the options below; it stands until the
+owner objects. Built: `auditRows` of [audit-rows.ts](../../web/e2e/renders/audit-rows.ts). No test added; the rule is
+[Q-UI-2519](#q-ui-2519--a-walk-acts-on-what-stands-still).
+
+Context: `admin-audit-rows` as admin failed once at 390 px (CI run 50875856890, part 3): the push closed, the pull's chevron focused but
+its row closed, so its press had landed on the chevron and its release beside it. The walk closed the push and clicked the pull at once.
+Before [Q-UI-2545](#q-ui-2545--a-list-of-cards-measures-itself-with-its-closed-details-hidden), which landed after that run, the close
+measured the cards, and the closed items of the six rows above the pull held a line of 12 px each for about 150 ms: the pull moved 72 px.
+Reproduced on that state with a press of 150 ms 60 ms after the close: 3 of 3 failed; with the wait below 0 of 3. On the current state
+the pull stands still, and the push's own items fold for 200 ms below it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The walk waits until the push's items are gone and the list stands still (`settleAct`), then clicks the pull and asserts it opened (chosen)** | Waits for a condition; a lost click names itself | One settle, about a frame's time on the current state |
+| (b) Open the pull without closing the push | One act fewer | The state `opened` pictures the pull alone |
+| (c) Rely on Q-UI-2545 alone | Nothing to change | The walk still acts while the push's items fold |
+
+**Choice:** (a). `mirror-failures` as plain ([Q-UI-2519](#q-ui-2519--a-walk-acts-on-what-stands-still)) needed nothing more: its panel
+stood still from the walk's reload on, at every width (traced frame by frame), and it passed 20 of 20.
 
 ### Q-UI-2572 · The setting is the deployment target in every text a reader meets
 

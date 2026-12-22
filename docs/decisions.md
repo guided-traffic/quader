@@ -23246,10 +23246,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1244 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1245 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1244 questions</summary>
+<summary>Q-UI: 1245 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24488,6 +24488,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2568](spec/api-and-ui.md#q-ui-2568--the-project-switchers-field-takes-the-focus-once-its-panel-is-drawn) | The project switcher's field takes the focus once its panel is drawn | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2569](spec/api-and-ui.md#q-ui-2569--a-header-of-one-word-breaks-where-its-translation-puts-a-soft-hyphen) | A header of one word breaks where its translation puts a soft hyphen | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2570](spec/api-and-ui.md#q-ui-2570--the-renders-and-the-docs-shots-are-of-a-quader-without-scanners-one-with-them-is-refused) | The renders and the docs shots are of a quader without scanners; one with them is refused | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2571](spec/api-and-ui.md#q-ui-2571--the-audit-logs-walk-opens-the-second-row-once-the-first-rows-items-have-folded) | The audit log's walk opens the second row once the first row's items have folded | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2572](spec/api-and-ui.md#q-ui-2572--the-setting-is-the-deployment-target-in-every-text-a-reader-meets) | The setting is the deployment target in every text a reader meets | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) **Deployment target** in every text a reader meets (refusals, explanations, guides, manual, screens, the spec's quoted texts and field names); the error code `no_deploy_target` and the API member `deployTarget` stay | — |
 | [Q-UI-2573](spec/api-and-ui.md#q-ui-2573--a-title-or-sentence-that-names-a-format-takes-a-form-made-for-its-place) | A title or sentence that names a format takes a form made for its place | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) One function per title, each a unit of its own for the generic format's adjective; a sentence that names a format says "the format X" | — |
 | [Q-UI-2574](spec/api-and-ui.md#q-ui-2574--key-created-says-why-it-stands-an-hour-before-the-keys-state) | Key created says why it stands an hour before the key's state | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) The column's help says why | — |
