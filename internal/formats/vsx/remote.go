@@ -41,8 +41,9 @@ func remoteFacts(d *formats.Descriptor) {
 	metadataTTL, notFoundTTL := remoteMetadataTTL, remoteNotFoundTTL
 	d.Classes = append(d.Classes, formats.Remote)
 	d.UpstreamPresets = upstreamPresets()
-	// The connection test asks the registry's version, which every Open VSX answers (R-VSX-017).
-	d.ProbePath = pathVersion
+	// The connection test asks the registry's search with the remote's credential, which every Open VSX answers to a caller that may
+	// read it and a Quader repository answers itself, so the stage Credential judges the credential (R-VSX-017, Q-VSX-109).
+	d.ProbePath = probeSearch
 	d.DefaultMetadataTTLSeconds, d.DefaultNotFoundTTLSeconds = &metadataTTL, &notFoundTTL
 	d.MaxDocumentBytes = maxAnswerBytes
 	// The .sha256 the version lists binds the fill whatever the checksum policy (R-VSX-014): ovsx checks it too [V-doc].

@@ -26,11 +26,13 @@ func factOf(v formats.ProbeVerdict, name string) string {
 }
 
 // TestR_VSX_017_TheHintsNameAMistypedAddress: a host of the Visual Studio Marketplace, an editor's gallery address, a 429 with the limit
-// and when to try again, and a web page or a missing api/version each fail the stage Format with the format's hint, naming the address; the
-// registry's version, a refusal and a server's failure give none (R-VSX-017). Microseconds; bodies of a few dozen bytes.
+// and when to try again, a JSON 404 of the search (a Quader repository that is not there), and a web page or another missing search each
+// fail the stage Format with the format's hint, naming the address; the search's page, a refusal and a server's failure give none
+// (R-VSX-017, Q-VSX-109). Microseconds; bodies of a few dozen bytes.
 func TestR_VSX_017_TheHintsNameAMistypedAddress(t *testing.T) {
 	page := []byte(`<!DOCTYPE html><html><head><title>Open VSX</title></head><body></body></html>`)
 	limited := http.Header{"X-Ratelimit-Limit": {"10800"}, "Retry-After": {"42"}}
+	at := kitUpstream + pathSearch
 	for _, c := range []struct {
 		name   string
 		a      formats.ProbeAnswer
@@ -39,43 +41,38 @@ func TestR_VSX_017_TheHintsNameAMistypedAddress(t *testing.T) {
 	}{
 		{
 			"the Marketplace",
-			formats.ProbeAnswer{Address: "https://marketplace.visualstudio.com/api/version", Status: http.StatusNotFound, Body: page},
+			formats.ProbeAnswer{Address: "https://marketplace.visualstudio.com/" + pathSearch, Status: http.StatusNotFound, Body: page},
 			HintMarketplace,
 			[]string{"marketplace.visualstudio.com"},
 		},
 		{
 			"the Marketplace's asset host",
-			formats.ProbeAnswer{Address: "https://ms-python.gallery.vsassets.io/api/version", Status: http.StatusOK},
+			formats.ProbeAnswer{Address: "https://ms-python.gallery.vsassets.io/" + pathSearch, Status: http.StatusOK},
 			HintMarketplace,
 			[]string{"ms-python.gallery.vsassets.io"},
 		},
 		{
 			"an editor's gallery address",
-			formats.ProbeAnswer{Address: "https://open-vsx.org/vscode/gallery/api/version", Status: http.StatusNotFound},
+			formats.ProbeAnswer{Address: "https://open-vsx.org/vscode/gallery/" + pathSearch, Status: http.StatusNotFound},
 			HintGalleryAddress,
 			[]string{"https://open-vsx.org/vscode/gallery/"},
 		},
+		{"429", formats.ProbeAnswer{Address: at, Status: http.StatusTooManyRequests, Header: limited}, HintRateLimited, []string{"10800", "42 seconds"}},
+		{"a web page with 200", formats.ProbeAnswer{Address: at, Status: http.StatusOK, ContentType: "text/html", Body: page}, HintNotRegistry, []string{kitUpstream}},
+		{"a web page with 404", formats.ProbeAnswer{Address: at, Status: http.StatusNotFound, ContentType: "text/html", Body: page}, HintNotRegistry, []string{kitUpstream}},
+		{"a 410 without a body", formats.ProbeAnswer{Address: at, Status: http.StatusGone}, HintNotRegistry, []string{kitUpstream}},
 		{
-			"429",
-			formats.ProbeAnswer{Address: kitUpstream + pathVersion, Status: http.StatusTooManyRequests, Header: limited},
-			HintRateLimited,
-			[]string{"10800", "42 seconds"},
+			"a Quader repository that is not there",
+			formats.ProbeAnswer{
+				Address: at, Status: http.StatusNotFound, ContentType: "application/json",
+				Body: []byte(`{"error":"it/vsx-none does not exist.","code":"repository_not_found"}`),
+			},
+			HintRegistryAbsent,
+			[]string{at, "does not exist"},
 		},
-		{
-			"a web page with 200",
-			formats.ProbeAnswer{Address: kitUpstream + pathVersion, Status: http.StatusOK, ContentType: "text/html", Body: page},
-			HintNotRegistry,
-			[]string{kitUpstream},
-		},
-		{
-			"404",
-			formats.ProbeAnswer{Address: kitUpstream + pathVersion, Status: http.StatusNotFound, ContentType: "application/json", Body: []byte(`{"error":"Not Found"}`)},
-			HintNotRegistry,
-			[]string{kitUpstream},
-		},
-		{"the registry's version", formats.ProbeAnswer{Address: kitUpstream + pathVersion, Status: http.StatusOK, ContentType: "application/json", Body: []byte(`{"version":"v1.5.0"}`)}, "", nil},
-		{"a refusal", formats.ProbeAnswer{Address: kitUpstream + pathVersion, Status: http.StatusForbidden, ContentType: "text/html", Body: page}, "", nil},
-		{"a failure", formats.ProbeAnswer{Address: kitUpstream + pathVersion, Status: http.StatusBadGateway}, "", nil},
+		{"the search's page", formats.ProbeAnswer{Address: at, Status: http.StatusOK, ContentType: "application/json", Body: []byte(`{"offset":0,"totalSize":0,"extensions":[]}`)}, "", nil},
+		{"a refusal", formats.ProbeAnswer{Address: at, Status: http.StatusForbidden, ContentType: "text/html", Body: page}, "", nil},
+		{"a failure", formats.ProbeAnswer{Address: at, Status: http.StatusBadGateway}, "", nil},
 	} {
 		h, ok := remoteAdapter{}.ProbeHint(c.a)
 		if h.Code != c.code || ok != (c.code != "") {
@@ -90,60 +87,49 @@ func TestR_VSX_017_TheHintsNameAMistypedAddress(t *testing.T) {
 	}
 }
 
-// TestR_VSX_017_TheRegistryStageAsksTheRegistryItself: the stage registry names the release api/version answers and fails an answer that
-// names none with vsx_registry_unreadable; then it asks api/-/search?size=1 with the remote's credential (Q-VSX-113): Open VSX's page
-// passes and names how many extensions the registry lists, a Quader repository that does not exist fails with vsx_registry_absent, a
-// refused or missing credential with vsx_registry_refused, a 429 with the rate limit, a web page and an answer of another shape with
-// vsx_registry_unreadable (R-VSX-017). Microseconds; answers of a few hundred bytes.
-func TestR_VSX_017_TheRegistryStageAsksTheRegistryItself(t *testing.T) {
+// TestR_VSX_017_TheRegistryStageReadsTheSearchAndAsksTheVersion: the stage registry reads the probe's answer, the search's page, for the
+// extensions the registry lists, and fails another answer with vsx_registry_unreadable without asking more; then it asks api/version once
+// and names the release, a 429 failing with the rate limit, an answer that names none with vsx_registry_unreadable (R-VSX-017,
+// Q-VSX-109). The credential is the stage Credential's, judged on the same answer. Microseconds; answers of a few hundred bytes.
+func TestR_VSX_017_TheRegistryStageReadsTheSearchAndAsksTheVersion(t *testing.T) {
 	ctx := context.Background()
-	search := func(status int, ct, body string) func(context.Context, string, io.Writer) (formats.ProbeAnswer, error) {
+	asked := 0
+	version := func(status int, body string) func(context.Context, string, io.Writer) (formats.ProbeAnswer, error) {
 		return func(_ context.Context, p string, w io.Writer) (formats.ProbeAnswer, error) {
-			if p != "api/-/search?size=1" {
+			asked++
+			if p != pathVersion {
 				t.Errorf("the stage asked %s", p)
 			}
 			_, err := w.Write([]byte(body))
-			return formats.ProbeAnswer{
-				Address: "https://open-vsx.org/api/-/search", Status: status, ContentType: ct,
-				Header: http.Header{"Content-Type": {ct}}, Body: []byte(body),
-			}, err
+			return formats.ProbeAnswer{Address: kitUpstream + p, Status: status, ContentType: "application/json", Body: []byte(body)}, err
 		}
+	}
+	searched := func(ct, body string) formats.ProbeAnswer {
+		return formats.ProbeAnswer{Address: kitUpstream + pathSearch, Status: http.StatusOK, ContentType: ct, Body: []byte(body)}
 	}
 	// open-vsx.org's page of its search, in the shape the catalogue's tests record [V-live].
-	page := `{"offset":0,"totalSize":5123,"extensions":[{"namespace":"redhat","name":"vscode-yaml","version":"1.18.0"}]}`
-	pass := search(http.StatusOK, "application/json", page)
-	for body, want := range map[string]string{`{"version":"v1.5.0-ef.1"}`: "v1.5.0-ef.1", `{"version":""}`: "", `{}`: "", `[]`: "", `v1.5.0`: ""} {
-		v := remoteAdapter{}.ProbeStage(ctx, StageRegistry, formats.ProbeRun{Answer: formats.ProbeAnswer{
-			Address: kitUpstream + pathVersion,
-			Status:  http.StatusOK, Body: []byte(body),
-		}, Fetch: pass})
-		switch {
-		case want != "" && (v.Code != "" || factOf(v, factRegistryVersion) != want || factOf(v, factListed) != "5123"):
-			t.Errorf("%s: %+v, want a pass naming %s and 5123 extensions", body, v, want)
-		case want == "" && v.Code != ReasonRegistryUnreadable:
-			t.Errorf("%s: %+v, want %s", body, v, ReasonRegistryUnreadable)
-		}
-	}
-	version := formats.ProbeAnswer{Address: kitUpstream + pathVersion, Status: http.StatusOK, Body: []byte(versionAnswer)}
+	page := searched("application/json", `{"offset":0,"totalSize":5123,"extensions":[{"namespace":"redhat","name":"vscode-yaml","version":"1.18.0"}]}`)
 	for _, c := range []struct {
-		name, code, listed string
-		fetch              func(context.Context, string, io.Writer) (formats.ProbeAnswer, error)
+		name            string
+		answer          formats.ProbeAnswer
+		fetch           func(context.Context, string, io.Writer) (formats.ProbeAnswer, error)
+		code, listed, v string
+		asks            int
 	}{
-		{"an empty registry", "", "0", search(http.StatusOK, "application/json", `{"offset":0,"totalSize":0,"extensions":[]}`)},
-		{"a Quader repository that does not exist", ReasonRegistryAbsent, "", search(http.StatusNotFound, "application/json",
-			`{"error":"it/vsx-none does not exist.","code":"repository_not_found"}`)},
-		{"a refused credential", ReasonRegistryRefused, "", search(http.StatusUnauthorized, "application/json",
-			`{"error":"The credential is not valid.","code":"credentials_invalid"}`)},
-		{"a credential without read", ReasonRegistryRefused, "", search(http.StatusForbidden, "application/json", `{"error":"forbidden"}`)},
-		{"429", HintRateLimited, "", search(http.StatusTooManyRequests, "application/json", "")},
-		{"a web page", ReasonRegistryUnreadable, "", search(http.StatusOK, "text/html", "<html></html>")},
-		{"another shape", ReasonRegistryUnreadable, "", search(http.StatusOK, "application/json", `{"extensions":null}`)},
-		{"a server's error", ReasonRegistryUnreadable, "", search(http.StatusBadGateway, "application/json", `{}`)},
+		{"open-vsx.org", page, version(http.StatusOK, `{"version":"v0.29.0"}`), "", "5123", "v0.29.0", 1},
+		{"an empty registry", searched("application/json", `{"offset":0,"totalSize":0,"extensions":[]}`), version(http.StatusOK, versionAnswer), "", "0", registryVersion, 1},
+		{"a web page", searched("text/html", "<html></html>"), version(http.StatusOK, versionAnswer), ReasonRegistryUnreadable, "", "", 0},
+		{"another shape", searched("application/json", `{"extensions":null}`), version(http.StatusOK, versionAnswer), ReasonRegistryUnreadable, "", "", 0},
+		{"no version", page, version(http.StatusOK, `{"version":""}`), ReasonRegistryUnreadable, "5123", "", 1},
+		{"a version of another shape", page, version(http.StatusOK, `[]`), ReasonRegistryUnreadable, "5123", "", 1},
+		{"api/version absent", page, version(http.StatusNotFound, `{"error":"Not Found"}`), ReasonRegistryUnreadable, "5123", "", 1},
+		{"429", page, version(http.StatusTooManyRequests, ""), HintRateLimited, "5123", "", 1},
 	} {
-		v := remoteAdapter{}.ProbeStage(ctx, StageRegistry, formats.ProbeRun{Answer: version, Fetch: c.fetch})
-		if v.Code != c.code || v.Err != nil || factOf(v, factRegistryVersion) != registryVersion || factOf(v, factListed) != c.listed ||
-			(c.code != "" && !strings.Contains(v.Message, "https://open-vsx.org/api/-/search")) {
-			t.Errorf("%s: %+v, want the code %q and %q listed", c.name, v, c.code, c.listed)
+		asked = 0
+		v := remoteAdapter{}.ProbeStage(ctx, StageRegistry, formats.ProbeRun{Answer: c.answer, Fetch: c.fetch})
+		if v.Code != c.code || v.Err != nil || factOf(v, factListed) != c.listed || factOf(v, factRegistryVersion) != c.v || asked != c.asks ||
+			(c.code != "" && !strings.Contains(v.Message, kitUpstream)) {
+			t.Errorf("%s: %+v after %d requests, want the code %q, %q listed, the version %q after %d", c.name, v, asked, c.code, c.listed, c.v, c.asks)
 		}
 	}
 }
@@ -206,8 +192,8 @@ func TestR_VSX_017_TheExtensionStageReadsOneDocument(t *testing.T) {
 	}
 }
 
-// TestR_VSX_017_TheRegistrationCarriesTheTest: the catalog's entry of vsx has the probe path api/version, the hint and the stages
-// registry and extension (R-VSX-017). Microseconds.
+// TestR_VSX_017_TheRegistrationCarriesTheTest: the catalog's entry of vsx has the probe path api/-/search?size=1, the hint and the stages
+// registry and extension (R-VSX-017, Q-VSX-109). Microseconds.
 func TestR_VSX_017_TheRegistrationCarriesTheTest(t *testing.T) {
 	reg := catalog.NewRegistry()
 	reg.Register(formats.CatalogEntry(New())) // panics on a stage the catalog refuses
@@ -215,9 +201,9 @@ func TestR_VSX_017_TheRegistrationCarriesTheTest(t *testing.T) {
 	if !ok {
 		t.Fatal("vsx is not registered")
 	}
-	if e.ProbePath != pathVersion || e.Hint == nil || e.Stage == nil || !slices.Equal(e.Stages, []string{StageRegistry, StageExtension}) ||
+	if e.ProbePath != "api/-/search?size=1" || e.Hint == nil || e.Stage == nil || !slices.Equal(e.Stages, []string{StageRegistry, StageExtension}) ||
 		e.StageBodyBytes != maxFileDocBytes {
-		t.Errorf("probe %q, stages %v bounded at %d (hint %v, stage %v), want api/version, registry and extension", e.ProbePath, e.Stages,
+		t.Errorf("probe %q, stages %v bounded at %d (hint %v, stage %v), want the search, registry and extension", e.ProbePath, e.Stages,
 			e.StageBodyBytes, e.Hint != nil, e.Stage != nil)
 	}
 }

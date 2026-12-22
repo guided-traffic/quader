@@ -3002,7 +3002,8 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   | CRAN | `cran_no_index` | `404` or `410` of both `src/contrib/PACKAGES.gz` and `PACKAGES`: a directory below the root |
   | VS Code extensions | `vsx_marketplace` | a host of the Visual Studio Marketplace, whatever it answers ([formats/vsx.md](formats/vsx.md) R-VSX-016, R-VSX-017) |
   | VS Code extensions | `vsx_gallery_address` | a URL that ends in `/vscode/gallery`, an editor's gallery address |
-  | VS Code extensions | `vsx_not_registry` | a web page with `2xx`, `404` or `410`, or any `404` or `410` of `api/version` |
+  | VS Code extensions | `vsx_registry_absent` | a JSON `404` or `410` of `api/-/search`: on a Quader instance, a repository that does not exist, is disabled or the account may not read ([formats/vsx.md](formats/vsx.md) Q-VSX-109) |
+  | VS Code extensions | `vsx_not_registry` | a web page with `2xx`, `404` or `410`, or another `404` or `410` of `api/-/search` |
   | VS Code extensions | `vsx_rate_limited` | `429`: the limit `x-ratelimit-limit` names and when to try again |
   | Hex | `hex_web_page` | a web page with `2xx`, `404` or `410`: a site, such as `https://hex.pm/` ([formats/hex.md](formats/hex.md) R-HEX-018) |
   | Hex | `hex_no_names` | `404` or `410` of `names`, the list of packages every Hex repository has |
@@ -3210,7 +3211,8 @@ holds both documents); a package of each redirected to its extra host when the p
 The ConanCenter preset's probe, `v1/ping` at `https://center2.conan.io/`, answered 200 on 2026-12-19 with `revisions` among its
 capabilities, one request ([formats/conan.md](formats/conan.md) R-CONAN-020).
 The Open VSX preset's probe, `api/version` at `https://open-vsx.org/`, answered 200 on 2026-12-20 with the server version `v1.5.0-ef.1`,
-one request; a file of an extension answered `302` to `openvsx.eclipsecontent.org` ([formats/vsx.md](formats/vsx.md) R-VSX-016, R-VSX-017).
+one request, and `api/-/search?size=1`, its probe since Q-VSX-109, on 2026-12-22 with a page of one hit, 1016 bytes, to no credential and to
+a wrong Bearer token alike; a file of an extension answered `302` to `openvsx.eclipsecontent.org` ([formats/vsx.md](formats/vsx.md) R-VSX-016, R-VSX-017).
 The hex.pm preset's connection test reads `names`: it answered 200 on 2026-12-20 with 390,492 bytes gzipped, signed by hex.pm's RSA key and
 by a signing key its key lists name, with an `x-hex-freshness` header about 23 hours ahead, one request ([formats/hex.md](formats/hex.md)
 R-HEX-018).

@@ -233,6 +233,8 @@ type fixtureOpts struct {
 	// accounts and log are Options.Accounts and Options.Log.
 	accounts repository.ConfiguredAccounts
 	log      *slog.Logger
+	// entries are registered in the test catalog beside its own formats: a real format's entry, whose test a case runs whole.
+	entries []catalog.Entry
 }
 
 func newFixture(t *testing.T, o fixtureOpts) *fixture {
@@ -250,8 +252,12 @@ func newFixture(t *testing.T, o fixtureOpts) *fixture {
 	if factory == nil {
 		factory = factoryTrusting(t, o.servers...)
 	}
+	cat := testCatalog()
+	for _, e := range o.entries {
+		cat.Register(e)
+	}
 	f.clients, err = New(Options{
-		Factory: factory, Store: f.store, Ring: f.ring, Caches: f.caches, Catalog: testCatalog(),
+		Factory: factory, Store: f.store, Ring: f.ring, Caches: f.caches, Catalog: cat,
 		Proxy: o.proxy, SecretsDir: f.dir, SafetyTTL: time.Minute, Interfaces: o.interfaces, Now: o.now,
 		Accounts: o.accounts, Log: o.log,
 	})

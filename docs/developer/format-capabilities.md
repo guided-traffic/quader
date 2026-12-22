@@ -64,7 +64,7 @@ Settings: `SettingsSchema`, the member of the repository document named after th
 | `rpm` | Rocky Linux, AlmaLinux, CentOS Stream, Fedora, EPEL, openSUSE | `repodata/repomd.xml` | – | yes | yes | – | yes | yes | root | – |
 | `rubygems` | rubygems.org | `versions` | – | yes | – | – | yes | yes | – | – |
 | `terraform` | Terraform Registry, OpenTofu Registry | `.well-known/terraform.json` | – | – | – | – | yes | – | – | – |
-| `vsx` | Open VSX | `api/version` | – | yes | – | registry, extension | yes | yes | – | – |
+| `vsx` | Open VSX | `api/-/search?size=1` | – | yes | – | registry, extension | yes | yes | – | – |
 
 Probe: what the connection test asks below the upstream's address; a dash asks the address itself, and a preset may name another. Hint: `formats.ProbeHinter` reads the answer. Stage Signature: `formats.ProbeVerifier` judges it. Own stages: `formats.ProbeStager`'s stages after it.
 

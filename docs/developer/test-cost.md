@@ -4386,13 +4386,14 @@ one npm's e2e case runs. With 25 formats the cost stays the format's own.
 No e2e case: ovsx is not in the client image, and the constant and the refusal are the same for every client. Nothing grows with the
 number of formats: a format that declares a query credential adds one unit case.
 
-The stage Registry of a remote's connection test asks the registry's search with the remote's credential (formats/vsx.md Q-VSX-113):
+The connection test of a VS Code extension remote probes the registry's search with the remote's credential, so the stage Credential
+judges it (formats/vsx.md Q-VSX-109, package VSX-CRED):
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/formats/vsx` | `TestR_VSX_017_TheRegistryStageAsksTheRegistryItself`, in place of the version's case: open-vsx.org's page, eight refusals | under 0.01 s [V] | answers of a few hundred bytes | none measurable |
-| Unit, `internal/proxy/upstream` | `TestR_REPO_024_AFormatsOwnStagesFollowTheProbe` asks its file with a query | unchanged, 0.04 s [V] | none more | none |
-| Integration in process, `vsxremote` | one subtest of `TestR_VSX_010_…`: five unsaved connection tests against repositories of the installation; the stub's test names the extensions listed | 0.07 s the subtest [V]; the area 24 s | none more: the repositories and the stub's registry are the area's | about 0.1 s on the `vsxremote` leg |
+| Unit, `internal/formats/vsx` | `TestR_VSX_017_TheHintsNameAMistypedAddress` (eleven answers of the search), `TestR_VSX_017_TheRegistryStageReadsTheSearchAndAsksTheVersion` (eight cases) | under 0.01 s each [V] | answers of a few hundred bytes | none measurable |
+| Unit, `internal/proxy/upstream` | `TestR_VSX_017_TheStageCredentialJudgesAVSXRemotesCredential`: five whole tests against one fake, a wrong token, none, the right one, a missing repository, open-vsx.org | 0.04 s [V] | answers of a few hundred bytes | none measurable |
+| Integration in process, `vsxremote` | one subtest of `TestR_VSX_010_…`: seven unsaved connection tests against repositories of the installation; the stub's test names the extensions listed | 0.10 s the subtest [V]; the area 18 s | none more: the repositories and the stub's registry are the area's | about 0.1 s on the `vsxremote` leg |
 
 ## 150. What the cut of a streamed fill a check refuses adds (FILL-TRUTH, 2026-12-22)
 

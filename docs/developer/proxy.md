@@ -181,7 +181,8 @@ addresses, source network and client certificate on Address, and with a `sourceN
 
 - **HTTP** (`http`) sends one GET of the format's `ProbePath` below the upstream URL, or of a preset's own where the URL is that
   preset's (`ProbePathFor`: Google Maven, Ollama's two, Ubuntu's three; `probeURL`; the URL itself when the path is empty, the host's
-  root for OCI), with `outbound.Call{Repo, FlightRole: "probe"}` for the upstream log, and passes any answer below `500`. A
+  root for OCI; a query after the path's `?` replaces the URL's: VS Code extensions' `api/-/search?size=1`), with
+  `outbound.Call{Repo, FlightRole: "probe"}` for the upstream log, and passes any answer below `500`. A
   refused redirect is `too_many_redirects`, `insecure_redirect` or `foreign_redirect`; any other error is the recorder's.
 - **Credential** (`credential`) names how the hop policy's header went (`credential`: `none`, `basic`, `bearer`, never a value). The
   `401` of a format with `Facts.ProbeChallengeReachable` that carries a Bearer challenge is the login of R-REPO-064 (`tokenLogin`):
@@ -201,7 +202,7 @@ addresses, source network and client certificate on Address, and with a `sourceN
 
 A format's own stages follow (`formats.ProbeStager`, Q-ARCH-1462): each gets the probe's answer up to its `ProbeStageBytes`, what the
 stage before carried, and `Fetch`, a GET below the upstream through the test's client (a path, with a query after its `?` where it has
-one: VS Code extensions' `api/-/search?size=1`) whose `request` and `status` become the stage's facts and whose answer its exchange; `Fetch` streams the body to the format's writer, keeps its first 64 KiB and ends at 1 GiB
+one) whose `request` and `status` become the stage's facts and whose answer its exchange; `Fetch` streams the body to the format's writer, keeps its first 64 KiB and ends at 1 GiB
 (`maxStageFetchBytes`). `Facts.ProbeFallbackPath` is asked when the probe path answers `404` or `410`; the fact `probePath` names the
 document that answered. `Settings` are the format's settings of the test's body, so a stage checks with the keys of a form that is not
 saved yet (Q-ARCH-1492). CRAN's `index` and `file`, VS Code extensions' `registry` and `extension` and Hex's `keys` and `names` are the

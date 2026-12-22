@@ -130,9 +130,10 @@ type Facts struct {
 	// refuses a URL that is not in the form R-REPO-024 normalizes to.
 	UpstreamPresets []UpstreamPreset
 	// ProbePath is the resource the upstream test of a remote repository requests
-	// (R-REPO-024), relative to the upstream URL: "-/ping" for npm. Empty: the
-	// upstream URL itself, which is the probe for a format whose URL names the
-	// service index.
+	// (R-REPO-024), relative to the upstream URL: "-/ping" for npm. A query after its
+	// "?" is sent in place of the URL's: VS Code extensions' "api/-/search?size=1"
+	// (formats/vsx.md Q-VSX-109). Empty: the upstream URL itself, which is the probe
+	// for a format whose URL names the service index.
 	ProbePath string
 	// ProbeFallbackPath is the resource the probe asks when ProbePath answers 404 or 410, relative to the upstream URL as ProbePath: a
 	// format whose clients read one of two documents, as R reads PACKAGES where PACKAGES.gz is missing (formats/cran.md Q-CRAN-18,
@@ -649,8 +650,7 @@ type ProbeRun struct {
 	// one: a stage that verifies what its upstream signed reads the keys here, as Entry.Verify does (architecture.md Q-ARCH-1492).
 	Settings json.RawMessage
 	// Fetch sends GET <upstream URL><rel> through the test's client, as every request of the test, with the query after rel's "?" where it
-	// has one (formats/vsx.md Q-VSX-113): the repository's credential, the
-	// egress, TLS and redirect rules. The whole body streams to body (nil reads it to its end), bounded by the test's time and by the
+	// has one, as a probe path's (ProbePath): the repository's credential, the egress, TLS and redirect rules. The whole body streams to body (nil reads it to its end), bounded by the test's time and by the
 	// stage's bytes; the answer keeps its first 64 KiB. The stage names the request and its status, and a failure of the stage shows the
 	// exchange. A request that fails, or whose body is not read to its end, is the error.
 	Fetch func(ctx context.Context, rel string, body io.Writer) (ProbeAnswer, error)

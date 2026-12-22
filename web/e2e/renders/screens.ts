@@ -4212,35 +4212,80 @@ async function* conanRemoteForm(page: Page): AsyncGenerator<string> {
   await page.unroute('**/upstream-tests');
 }
 
-/** A passed test of open-vsx.org: api/version read, then the document of the extension the test asks, with the registry's request limit. */
+/**
+ * A passed test of open-vsx.org as it answers [V-live 2026-12-20, 2026-12-22]: its search probed, then api/version, then the document of the
+ * extension the test asks, with the registry's request limit.
+ */
 const vsxPassed: TestResult = (() => {
   const probed = passedTest({
-    asked: 'https://open-vsx.org/api/version',
+    asked: 'https://open-vsx.org/api/-/search',
     status: '200 OK',
-    format: { probePath: 'api/version', contentType: 'application/json' },
+    format: { probePath: 'api/-/search?size=1', contentType: 'application/json' },
   });
   return {
     ...probed,
     durationMs: 318,
     stages: [
       ...probed.stages,
-      stage('registry', 0, { registryVersion: 'v0.31.2' }),
+      stage('registry', 41, { request: 'GET https://open-vsx.org/api/version', status: '200 OK', extensionsListed: '25709', registryVersion: 'v1.5.0-ef.1' }),
       stage('extension', 96, { extensionAsked: 'redhat.vscode-yaml', rateLimit: '10800', rateLimitRemaining: '10798', held: 'yes', latest: '1.19.0' }),
     ],
   };
 })();
 
-/** The test of a server whose api/version answers JSON without a version: the stage registry fails, the stage extension not reached. */
+/** The stages of a test of a repository of another Quader whose search answered `status`, the format's own after them. */
+function vsxOfQuader(asked: string, status: string): TestResult {
+  const probed = passedTest({ asked, status, credential: 'bearer', format: { probePath: 'api/-/search?size=1', contentType: 'application/json' } });
+  return { ...probed, stages: [...probed.stages, stage('registry', 0, {}), stage('extension', 0, {})] };
+}
+
+/** Another Quader refuses the remote's token at the search: the stage Credential fails with the search's request and answer (Q-VSX-109). */
+const vsxRefused: TestResult = (() => {
+  const asked = 'https://quader.example.com/api/vsx/tools/vsx-extensions/api/-/search';
+  return failedTest(vsxOfQuader(asked, '401 Unauthorized'), 'credential', 'credential_refused', `GET ${asked} answered 401 Unauthorized to the credential sent`, {
+    exchange: exchange(
+      `${asked}?size=1`,
+      401,
+      { 'Content-Type': 'application/json', 'WWW-Authenticate': 'Bearer realm="quader"' },
+      '{"error":"The credential is not valid.","code":"credentials_invalid"}',
+    ),
+  });
+})();
+
+/** Another Quader answers the search of a repository that does not exist with a JSON 404: the stage Format names it. */
+const vsxAbsent: TestResult = (() => {
+  const asked = 'https://quader.example.com/api/vsx/tools/vsx-extension/api/-/search';
+  return failedTest(
+    vsxOfQuader(asked, '404 Not Found'),
+    'format',
+    'vsx_registry_absent',
+    `${asked} answered 404: no registry answers its search at this address. On a Quader instance the address names a repository that does ` +
+      "not exist, is disabled, or that the remote's account may not read: check its project, its name and the account's rights.",
+    {
+      exchange: exchange(`${asked}?size=1`, 404, { 'Content-Type': 'application/json' }, '{"error":"tools/vsx-extension does not exist.","code":"repository_not_found"}'),
+    },
+  );
+})();
+
+/** The test of a server whose search answers, and whose api/version answers JSON without a version: the stage registry fails. */
 const vsxNoVersion: TestResult = (() => {
-  const asked = 'https://extensions.example.com/api/version';
-  const probed = passedTest({ asked, status: '200 OK', format: { probePath: 'api/version', contentType: 'application/json' } });
+  const asked = 'https://extensions.example.com/api/-/search';
+  const version = 'https://extensions.example.com/api/version';
+  const probed = passedTest({ asked, status: '200 OK', format: { probePath: 'api/-/search?size=1', contentType: 'application/json' } });
   const staged = { ...probed, stages: [...probed.stages, stage('registry', 0, {}), stage('extension', 0, {})] };
   return failedTest(
     staged,
     'registry',
     'vsx_registry_unreadable',
-    `${asked} answered, but not with an Open VSX registry's version: a JSON object whose version names its release.`,
-    { exchange: exchange(asked, 200, { 'Content-Type': 'application/json' }, '{"status":"UP"}') },
+    `${version} answered 200, not with an Open VSX registry's version: a JSON object whose version names its release.`,
+    {
+      facts: [
+        { name: 'request', value: `GET ${version}` },
+        { name: 'status', value: '200 OK' },
+        { name: 'extensionsListed', value: '12' },
+      ],
+      exchange: exchange(version, 200, { 'Content-Type': 'application/json' }, '{"status":"UP"}'),
+    },
   );
 })();
 
@@ -4326,10 +4371,11 @@ async function* hexRemoteForm(page: Page): AsyncGenerator<string> {
 }
 
 /**
- * A new VS Code extension remote (formats/vsx.md R-VSX-016, R-VSX-017, R-VSX-022): the remote class, Open VSX in the field; its connection
- * test in stages, the registry's version and one extension's document read; a server that answers api/version without a version, failing
- * the stage registry with the stage extension not reached; then the advanced settings with the minimum release age. The tests are
- * answered by the route, so no registry is contacted, and nothing is created.
+ * A new VS Code extension remote (formats/vsx.md R-VSX-016, R-VSX-017, R-VSX-022, Q-VSX-109): the remote class, Open VSX in the field; its
+ * connection test in stages, the search, the registry's version and one extension's document read; another Quader that refuses the token,
+ * failing the stage Credential; one whose repository is not there, failing the stage Format; a server that answers api/version without a
+ * version, failing the stage registry with the stage extension not reached; then the advanced settings with the minimum release age. The
+ * tests are answered by the route, so no registry is contacted, and nothing is created.
  */
 async function* vsxRemoteForm(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main h1')).toBeVisible();
@@ -4344,7 +4390,21 @@ async function* vsxRemoteForm(page: Page): AsyncGenerator<string> {
   await expect(upstream.locator('[data-stage="extension"]')).toBeVisible();
   yield 'test';
   await page.unroute('**/upstream-tests');
+  await page.locator('#f-remote-url').fill('https://quader.example.com/api/vsx/tools/vsx-extensions/');
+  await page.locator('#f-remote-authMode').selectOption('bearer');
+  await page.locator('#f-remote-password').fill('a-token-of-the-renders');
+  await page.route('**/upstream-tests', (route) => testStream(route, vsxRefused));
+  await upstream.locator('.test > button').click();
+  await expect(upstream.locator('[data-stage="credential"] [data-testid="connection-test-reason"]')).toBeVisible();
+  yield 'test-credential';
+  await page.unroute('**/upstream-tests');
+  await page.route('**/upstream-tests', (route) => testStream(route, vsxAbsent));
+  await upstream.locator('.test > button').click();
+  await expect(upstream.locator('[data-stage="format"] [data-testid="connection-test-reason"]')).toBeVisible();
+  yield 'test-absent';
+  await page.unroute('**/upstream-tests');
   await page.locator('#f-remote-url').fill('https://extensions.example.com/');
+  await page.locator('#f-remote-authMode').selectOption('none');
   await page.route('**/upstream-tests', (route) => testStream(route, vsxNoVersion));
   await upstream.locator('.test > button').click();
   await expect(upstream.locator('[data-stage="registry"] [data-testid="connection-test-reason"]')).toBeVisible();

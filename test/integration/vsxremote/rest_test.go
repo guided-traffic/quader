@@ -195,37 +195,38 @@ func TestR_VSX_010_TheRESTAPIAnswersAsTheiaAndOvsxAsk(t *testing.T) {
 		}
 	})
 
-	t.Run("R-VSX-017 R-UI-288 the connection test of a repository of this installation asks the repository itself", func(t *testing.T) {
+	t.Run("R-VSX-017 R-UI-288 the connection test of a repository of this installation judges the credential at its stage", func(t *testing.T) {
 		e := e.at(t)
-		// api/version is the same constant for every name (Q-VSX-110); the stage registry's search is the repository's (Q-VSX-113).
+		// api/version is the same constant for every name and every caller (Q-VSX-110); the probe is the repository's search (Q-VSX-109).
 		at := func(key string) string {
 			return "http://" + testenv.DefaultHost + "/api/vsx/" + project + "/" + key + "/"
 		}
+		token := func(key, value string) map[string]any {
+			return map[string]any{"url": at(key), "authMode": "bearer", "password": map[string]any{"value": value}}
+		}
 		for _, c := range []struct {
-			name, reason string
-			remote       map[string]any
+			name, stage, reason string
+			remote              map[string]any
 		}{
-			{"a public repository", "", map[string]any{"url": at(public)}},
+			{"a public repository", "", "", map[string]any{"url": at(public)}},
+			{"a repository read with alice's token", "", "", token(remote, e.alice)},
+			{"a refused token", "credential", "credential_refused", token(remote, "qdr_pat_"+"notatoken")},
 			// Without a credential the installation answers a missing name as a private one, 401: it names no repository's existence.
-			{"a repository that does not exist, asked without a credential", "vsx_registry_refused", map[string]any{"url": at("vsx-none")}},
-			{"a repository that does not exist", "vsx_registry_absent", map[string]any{
-				"url": at("vsx-none"), "authMode": "bearer", "password": map[string]any{"value": e.alice},
-			}},
-			{"a refused credential", "vsx_registry_refused", map[string]any{
-				"url": at(remote), "authMode": "bearer", "password": map[string]any{"value": "qdr_pat_" + "notatoken"},
-			}},
-			{"a repository read with alice's token", "", map[string]any{
-				"url": at(remote), "authMode": "bearer", "password": map[string]any{"value": e.alice},
-			}},
+			{"a private repository without a token", "credential", "login_required", map[string]any{"url": at(remote)}},
+			{"a repository that does not exist, without a token", "credential", "login_required", map[string]any{"url": at("vsx-none")}},
+			{"a repository that does not exist", "format", "vsx_registry_absent", token("vsx-none", e.alice)},
+			// lead may read vsx-remote alone: the installation answers a repository lead may not read as one that is not there.
+			{"a repository the token may not read", "format", "vsx_registry_absent", token(fresh, e.lead)},
 		} {
 			got := e.connectionTestOf(c.remote)
-			reg := got["registry"]
+			failed := got[c.stage]
 			switch {
-			case c.reason == "" && (reg.State != "passed" || reg.fact("extensionsListed") == ""):
-				t.Errorf("%s: the stage registry %+v, want passed with the extensions listed", c.name, reg)
-			case c.reason != "" && (reg.State != "failed" || reg.Reason != c.reason || got["credential"].State != "passed" ||
-				got["extension"].State != "not_reached" || !strings.HasSuffix(reg.fact("request"), "/api/-/search")):
-				t.Errorf("%s: the stages %+v, want registry failed with %s on its own request, the extension not reached", c.name, got, c.reason)
+			case c.stage == "" && (got["registry"].State != "passed" || got["registry"].fact("extensionsListed") == "" ||
+				got["registry"].fact("registryVersion") != "1.5.0" || got["extension"].State != "passed"):
+				t.Errorf("%s: the stages %+v, want passed with the extensions listed and the version", c.name, got)
+			case c.stage != "" && (failed.State != "failed" || failed.Reason != c.reason || got["registry"].State != "not_reached" ||
+				!strings.HasSuffix(got["http"].fact("request"), "/api/-/search")):
+				t.Errorf("%s: the stages %+v, want %s failed with %s on the search, the registry not reached", c.name, got, c.stage, c.reason)
 			}
 		}
 	})

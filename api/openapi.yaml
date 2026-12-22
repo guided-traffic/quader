@@ -47946,7 +47946,7 @@ components:
             `apk_index_unreadable`, `rpm_upstream_signature_invalid`, `rpm_upstream_keys_missing` or `rpm_repomd_unreadable`. The format's own
             stages (Q-ARCH-1462): `response_too_large`, `probe_error`, the request's reasons for a file a stage asks, and CRAN's
             `cran_index_unreadable`, `cran_file_absent` or `cran_file_mismatch`, VS Code extensions' `vsx_registry_unreadable`,
-            `vsx_registry_refused`, `vsx_registry_absent`, `vsx_extension_unreadable` or `vsx_rate_limited`, Hex's `hex_key_missing`, `hex_key_list_absent`, `hex_key_list_expired`,
+            `vsx_extension_unreadable` or `vsx_rate_limited`, Hex's `hex_key_missing`, `hex_key_list_absent`, `hex_key_list_expired`,
             `hex_key_list_unverified`, `hex_names_unverified`, `hex_names_not_current`, `hex_names_expired`, `hex_names_unreadable` or
             `hex_other_repository`. The formats' hints, of the
             upstream's stage `format` (ADR-329), whose `detail` is the format's sentence naming the address asked:
@@ -47958,7 +47958,7 @@ components:
             `rpm_root_absent`, `rubygems_web_page`, `rubygems_no_compact_index`, `rubygems_index_unreadable`,
             `pub_hosted_url_expected`, `pub_probe_package_absent`, `pub_listing_unreadable`, `pub_archive_host_not_allowed`,
             `conan_web_page`, `conan_no_capabilities`, `conan_no_revisions`, `cran_web_page`, `cran_no_index`, `vsx_marketplace`,
-            `vsx_gallery_address`, `vsx_not_registry`, `vsx_rate_limited`, `hex_web_page`, `hex_no_names`.
+            `vsx_gallery_address`, `vsx_registry_absent`, `vsx_not_registry`, `vsx_rate_limited`, `hex_web_page`, `hex_no_names`.
         detail:
           type: [string, "null"]
         facts:

@@ -288,11 +288,15 @@ func yesNo(b bool) string {
 // path, or the URL itself. For the format that declares the registry root the probe
 // resource is at the root of the host: the path of the URL is a namespace prefix of
 // image names there (R-OCI-021), not a base of the API, and the version check is
-// /v2/ (Q-REPO-281).
+// /v2/ (Q-REPO-281). A probe path with a query sends that query in place of the URL's,
+// as the format's own requests of that resource do (formats/vsx.md Q-VSX-109).
 func probeURL(base *url.URL, probePath string, registryRoot bool) *url.URL {
 	u := *base
 	if probePath == "" {
 		return &u
+	}
+	if p, query, ok := strings.Cut(probePath, "?"); ok {
+		probePath, u.RawQuery = p, query
 	}
 	if registryRoot {
 		u.Path = "/" + strings.TrimPrefix(probePath, "/")
