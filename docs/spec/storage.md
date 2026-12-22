@@ -3188,6 +3188,8 @@ flowchart LR
   ([Q-STOR-800](#q-stor-800--an-overwrite-is-journaled-on-its-own-event-and-an-entry-holds-whole-versions)), a version too large for one
   entry in parts the replay withholds together ([Q-STOR-805](#q-stor-805--a-version-too-large-for-one-entry-is-journaled-in-parts-that-the-replay-withholds-together));
   a move's removal of its source on its `artifact.moved` ([Q-STOR-801](#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved)).
+  A format may have each stored file journaled too (`StoredJournal`, [Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)), so that bytes stored again after their deletion come back; the
+  others leave them in the trash can (H-4704).
   A removal the restored database already holds replays as `already in effect`
   ([Q-STOR-806](#q-stor-806--a-removal-the-restored-database-holds-replays-as-already-in-effect)). A format that journals its removals with
   events of its own says so (`RemovalJournal` of the format's descriptor), journals a move's removal as a deletion's
@@ -3246,8 +3248,8 @@ routes ([trash_api.go](../../internal/api/v1/trash_api.go)) and the job `trash-p
 PyPI, Helm, Go, Maven, Ansible, OCI and Ollama; every format whose deletion is journaled journals the restore, so a backup's replay
 lifts the deletion's mark for the same bytes: OCI and Ollama ([formats/oci.md](formats/oci.md) Q-OCI-339,
 [formats/ollama.md](formats/ollama.md) Q-OLL-60), npm and Debian
-([Q-STOR-777](#q-stor-777--npm-and-debian-journal-a-restore-from-the-trash-and-its-replay-lifts-the-mark-for-the-same-bytes)), Ansible
-(`ansible.tombstone.cleared`); NuGet's replay leaves a version that is back ([formats/nuget.md](formats/nuget.md) R-NUGET-033); every other
+([Q-STOR-777](#q-stor-777--npm-and-debian-journal-a-restore-from-the-trash-and-its-replay-lifts-the-mark-for-the-same-bytes)), for files the
+backup held live ([H-4705](#h-4705--a-version-the-backup-held-in-the-trash-can-stays-there-in-a-format-with-a-journal-of-its-own)); NuGet's replay leaves a version that is back ([formats/nuget.md](formats/nuget.md) R-NUGET-033); every other
 format's removal and restore the item store journals, and their replay withholds and lifts through the trash can ([Q-STOR-792](#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can),
 [journal.go](../../internal/items/journal.go)). Tests: unit
 `TestR_STOR_023_ARestoreTakesWholeUnits`, `TestR_STOR_023_ARemovalsFilesAreCutIntoEntriesOnTheLastFileOfEachSlice`; the format contract's
@@ -14846,6 +14848,8 @@ of the format's descriptor ([architecture.md](architecture.md) R-ARCH-008,
 [ADR-569](../decisions.md#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself)), the replay's item store
 (`ReplayContent` of [wire_restore_items.go](../../internal/app/wire_restore_items.go)) and check 9 of the format contract's kit.
 
+Amended on 2026-12-22 by [Q-ARCH-1522](architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too), [Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file) and [Q-ANS-172](formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers): Ansible's archives follow this journal, so five formats keep one of their own.
+
 Context: OCI, Ollama, npm, Debian, Ansible and NuGet journal a removal with events of their own; Hugging Face, Helm, PyPI, Maven, Go,
 Terraform and generic journaled none, so a restore from before a removal served the removed content again. A format's removal leaves rows of
 its own beside the items (Helm's `helm_versions.state`, a model's commits), which only its storage hooks change.
@@ -14861,12 +14865,12 @@ sequenceDiagram
   I->>J: artifact.restored {repository, operation, files}
   Note over I: a backup from before the removal is restored
   J->>I: Withhold: live files with the digests to the trash,<br/>an operation that stands for the deletion, with the hooks
-  J->>I: Lift: that operation's units back, with OnItemsRestored
+  J->>I: Lift: the deletion's units back, with OnItemsRestored
 ```
 
 | Option | For | Against |
 |---|---|---|
-| (a) The item store journals the files of a person's removal and restore on `artifact.deleted` and `artifact.restored`, the replay moves the live files with the digests into the trash through the format's hooks and lifts only what such an operation holds (chosen) | One mechanism for every format, now and for each one added; the hooks keep a format's rows in step; the replay deletes nothing and an administrator restores what it withheld from the trash can; a forged entry withholds only bytes it names and lifts only what a replay withheld | The six formats with a journal of their own keep it beside this one |
+| (a) The item store journals the files of a person's removal and restore on `artifact.deleted` and `artifact.restored`, the replay moves the live files with the digests into the trash through the format's hooks and lifts only what such an operation holds (chosen) | One mechanism for every format, now and for each one added; the hooks keep a format's rows in step; the replay deletes nothing and an administrator restores what it withheld from the trash can; a forged entry withholds only bytes it names and lifts only the deletion it names | The six formats with a journal of their own keep it beside this one |
 | (b) Each format journals its removals with events of its own, as the six do | A format's own outcome words | Seven formats more to build, each new format again; a format that forgets serves removed content after a restore |
 | (c) The replay sets `trashed_at` by SQL alone | No hooks at replay | Leaves a format's own rows live: a Helm version stays in `index.yaml`, a model's commit stays listed |
 
@@ -14875,9 +14879,9 @@ so a removal of many files writes few entries. Journaled is a removal that asked
 delete, a person's rule's) in a local repository, also with the trash can off: the replay withholds a removal for good into the trash too.
 Not journaled: a cascade, a system removal, a remote's cache and the replay's own removal. The replay's operation has the cause `delete`,
 the deletion's principal and the replay's time, and the retention ends it as any deletion; its `replay_of` is the deletion's operation, or
-the entry's id for a removal for good. An operation the restored database holds for the deletion itself is marked as standing for it, so a
-removal inside the replay margin is lifted by its restore too. A hook's refusal leaves the files and is reported `skipped` with its code.
-A restore's replay lifts nothing the person had trashed before the restore point (as Q-STOR-777 lifts only its own marks). A format with a
+the entry's id for a removal for good. A hook's refusal leaves the files and is reported `skipped` with its code.
+A restore's replay lifts what its deletion holds, withheld by the replay or trashed before the restore point (since [Q-ARCH-1522](architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too); until then only
+the first). A format with a
 journal of its own states it in `RemovalJournal`, and the item store writes nothing for it, so two replays never act on one removal.
 Extended on 2026-12-15 by Q-STOR-800: an overwrite is journaled too, and an entry is cut between versions only; and by Q-STOR-801: a
 move's removal of its source is journaled on its `artifact.moved`.
@@ -14986,8 +14990,9 @@ that fell; the replay of a part of a Hugging Face commit is refused by the hook 
 
 Journaled is what Q-STOR-746 sends to the trash: a person's overwrite through `/files/`, a copy's or a move's of a target, and the
 occupant a restore with `overwrite` displaces (as a removal, on its `artifact.deleted`); with the trash can on or off, in a local
-repository of a format without a journal of its own. A remote's fill, a format's own write and the system's are not. Of the six formats
-with a journal of their own, npm, NuGet, Debian and Ansible refuse an overwrite (a version is immutable, a copy over other bytes answers
+repository of a format without a journal of its own. A remote's fill, a format's own write and the system's are not. The events carry it as
+`{replaced}` beside a move's `{removed}` (since Q-ARCH-1523). Of the five formats
+with a journal of their own, npm, NuGet and Debian refuse an overwrite (a version is immutable, a copy over other bytes answers
 `409`); OCI and Ollama move a tag, which their journals do not record: the manifest the tag named stays stored and addressable by digest
 (OCI lists it as an earlier image, R-OCI-058), and its deletion is what their journal withholds (R-OCI-033, R-OLL-020), so a restore
 brings back where the tag pointed, not content someone removed.
@@ -15695,6 +15700,25 @@ The job carries the caller's subject, not a request, so its fetches run without 
 its circuit) bound them, and no budget key or ceiling of the download limits counts them. What makes it real: a caller over its upstream
 budget who copies many unsigned versions of a remote at once, each asking the upstream for a `.prov` once (a 404 is remembered for the
 remote's `notFoundTtlSeconds`).
+
+### H-4704 · A file stored again after its deletion stays in the trash can after a restore
+
+Component: the platform's journal of a format that journals no stored file ([Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)). Subject: a file deleted, and stored again with the same
+bytes at the same path, where the backup holds the first copy: the replay of the deletion moves it into the trash can, and no entry says
+that it was stored again. **Live** for every format on the platform's journal except Ansible; measured on 2026-12-22 for generic, with both
+acts after the backup, and with both before it but inside the replay margin (5 minutes by default). What makes it real: a file deleted by
+mistake and uploaded again, then a restore from before the deletion. The cost is the availability of one file: an administrator restores it
+from the trash can within its retention. The replay's output lists it. It closes for a format that sets `StoredJournal`, at one journal
+object per stored file.
+
+### H-4705 · A version the backup held in the trash can stays there in a format with a journal of its own
+
+Component: the replay of `npm.version.restored`, `deb.package.restored`, `oci.manifest.restored` and `ollama.manifest.restored`; NuGet
+journals no restore. Subject: a version that lay in the trash can when the backup was taken and was restored from it afterwards. These
+replays lift a mark of their own and move no file, so the version stays in the trash can. **Live**: measured on 2026-12-22 for npm (served
+at the source, `404` after `quader admin post-restore`), read from the handlers for the other four. What makes it real: a backup between a
+deletion and its restore. An administrator restores the version again within the retention. It closes when the format's files follow the
+platform's journal, as Ansible's do ([Q-ANS-172](formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers)).
 
 ### H-4632 · A client waits without a byte while its request continues a stage
 

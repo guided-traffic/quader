@@ -62,20 +62,24 @@ server, so claims, pin rules and the shadowing check keep an internal name away 
 A version is never accepted again with other bytes: the same bytes are a repeat (a new task, nothing else changes), other bytes are 409
 `version_exists`, and two versions that differ only in build metadata are one number. A deletion removes the item, the row and the generic version, and
 leaves a tombstone keyed by the number with the digest that was deleted; a tombstoned number is 409 `version_tombstoned` whatever the bytes, and is checked
-before the stored version, so a number a restore's replay withheld is refused as withheld. Only `manage` clears a tombstone, and the clearing is an audit
-event; clearing the tombstone of an archive a restore's replay withheld serves that archive again and lists it.
+before the stored version. Only `manage` clears a tombstone, and the clearing is an audit event; where an archive of the number lies live below it, the
+clearing serves and lists that archive.
 
-**The journal.** `ansible.version.deleted` and `ansible.tombstone.cleared` are written in the transaction of the change and flagged for the revocation
-journal. A restore from an older backup brings a deleted version back; the replay of the journaled deletion withholds its number again, drops the restored
-row and deletes nothing from the store, and the serve check refuses the archive that stayed (it is one statement by primary key on a download of a local
-repository). An entry is a claim, not a fact: it acts only on a local Ansible Galaxy repository the entry names and on a collection name, a version and a digest of
-the valid forms; an entry about another repository finds nothing, an incomplete one is skipped. A forged entry can cost the availability of one version until an
-administrator clears its tombstone, never data or access. The replay of a clearing lifts what it lifted at the source
-([Q-ANS-170](../spec/formats/ansible.md#q-ans-170--the-replay-of-a-restores-clearing-lifts-the-withholding-of-the-bytes-it-names),
-[Q-ANS-171](../spec/formats/ansible.md#q-ans-171--the-replay-of-an-administrators-clearing-keeps-the-deleted-bytes-withheld)): a restore's
-clearing names the archive it brought back, and its replay serves and lists those bytes again only while they are stored live, which is the
-backup's state; an administrator's clearing frees the number and never serves the deleted bytes again. A forged clearing in a restore's form
-therefore brings back at most the version the backup holds, as if the deletion's entry were missing, never other bytes.
+**The journal.** A restore from an older backup brings a deleted version back, and the replay of the journal shows it as the source did
+([Q-ANS-172](../spec/formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers)):
+
+| Entry | Replay |
+|---|---|
+| `ansible.version.deleted` | the number is taken again |
+| `ansible.tombstone.cleared` | the number is free again; the tombstone of other bytes, or of an archive that is live, stays |
+| the platform's entries of a deleted, restored or published archive ([backup-and-restore.md](backup-and-restore.md)) | the archive goes to the trash can, or comes back from it with the same bytes |
+
+Nothing is deleted from the store. The serve check refuses an archive that is live below a tombstone (one statement by primary key on a
+download of a local repository): one restored below the tombstone of a later deletion, or one whose deletion could not be replayed. An
+entry is a claim, not a fact: it acts only on a local Ansible Galaxy repository the entry names and on a collection name, a version and a
+digest of the valid forms; an entry about another repository finds nothing, an incomplete one is skipped. A forged deletion costs the
+availability of one version until an administrator restores it. To make a deleted version readable again takes a forged clearing and a
+forged restore or publish of exactly its bytes; other bytes never come in by the journal.
 
 ## What the management API adds
 
@@ -144,5 +148,4 @@ audit event `package.metadata_changed`; the collection document carries the flag
 - [H-843](../spec/formats/ansible.md#h-843--a-publish-inspects-the-archive-inside-the-request) - the publish inspects the archive inside the request, under the core's 30-second deadline.
 - [H-845](../spec/formats/ansible.md#h-845--galaxy-namespaces-are-not-entities-of-quader) - Galaxy namespaces are not entities of Quader.
 - [H-851](../spec/formats/ansible.md#h-851--a-collection-archive-beyond-the-cores-reader-bounds-is-refused) - an archive beyond the core's reader bounds is refused.
-- [H-4700](../spec/formats/ansible.md#h-4700--a-restore-keeps-a-version-withheld-that-the-source-served-again) - a restore keeps a version withheld that the source served again, until an administrator acts.
 - [H-853](../spec/formats/ansible.md#h-853--a-version-without-a-stored-readme-row-is-read-by-streaming-the-archive) - a version without a stored README row is read by streaming the archive.

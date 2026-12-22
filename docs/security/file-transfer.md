@@ -326,8 +326,8 @@ trashed entries (storage.md R-STOR-022, Q-STOR-745). The same checks decide them
 (with `trashed: true`), and the file's links are revoked in the same transaction (R-STOR-112). From then on nothing serves a trashed item:
 every statement over `items` either excludes it or says why it reads it (the SQL rule R-STOR-022), and the cleanup's marks on it end. Its
 blob stays referenced, so its bytes stay in the object store and in every backup until the purge. The trash is the deletion for the
-restore journal: every format with a removal journal of its own (`Descriptor.RemovalJournal`: npm, NuGet, OCI, Ollama, Debian, Ansible
-Galaxy) journals it when the item is trashed, so a backup restored from before the trash withholds
+restore journal: every format with a removal journal of its own (`Descriptor.RemovalJournal`: npm, NuGet, OCI, Ollama, Debian) or on the
+platform's (all others) journals it when the item is trashed, so a backup restored from before the trash withholds
 what was deleted, possibly because it was malicious, and the purge journals nothing more (storage.md Q-STOR-760).
 
 ## The trash can's restore and removal
@@ -349,8 +349,8 @@ and `delete` on every path of the units it takes, and a removal `delete` or `man
 patterns, its quota, and in a format with claims the shadowing check of a first version, with the caller as publisher (Q-STOR-769); an
 occupant replaced with `overwrite` goes to the trash itself. The job `trash-restore` decides every batch again on the subject's standing
 and holds its credential, as the copy job does. Emptying the whole trash can is the system administrator's (`role: admin`) and records no
-per-file event. The restore journals what the deletion journaled (the events each format's `RemovalJournal` names), so
-a backup's replay lifts the deletion's mark for the same bytes and never admits others (Q-OCI-339, Q-OLL-60, storage.md Q-STOR-777).
+per-file event. The restore is journaled as the deletion was, so a backup's replay brings the same bytes back and never admits others
+(Q-OCI-339, Q-OLL-60, storage.md Q-STOR-777, Q-STOR-792).
 
 ## What this does not cover
 
@@ -364,6 +364,8 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-131](../spec/formats/generic.md#h-131--generic-content-is-served-as-stored-to-whoever-can-read-it): generic content is served as stored, to whoever can read it.
 - [H-2820](../spec/storage.md#h-2820--a-checksum-file-read-through-a-bastion-reaches-the-main-installation-every-time): a checksum file read through a Bastion reaches the main installation every time.
 - [H-3742](../spec/storage.md#h-3742--a-copy-jobs-fetches-through-a-remote-are-charged-to-nobody): a copy job's fetches through a remote are charged to no budget key.
+- [H-4704](../spec/storage.md#h-4704--a-file-stored-again-after-its-deletion-stays-in-the-trash-can-after-a-restore): a file stored again after its deletion stays in the trash can after a restore.
+- [H-4705](../spec/storage.md#h-4705--a-version-the-backup-held-in-the-trash-can-stays-there-in-a-format-with-a-journal-of-its-own): a version the backup held in the trash can stays there in a format with a journal of its own.
 
 ### H-659 · A delete job outlives the expiry of the credential that queued it
 

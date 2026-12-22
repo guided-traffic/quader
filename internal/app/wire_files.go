@@ -107,7 +107,7 @@ func (a *App) wireFiles(ctx context.Context, in infra, repo repositoryArea, id i
 	store, err := items.New(items.Options{
 		Runner: in.db, Blobs: in.blobs, Recorder: in.rec, Jobs: in.queue,
 		Storage: a.cfg.Storage, RecordDownloads: a.cfg.Audit.RecordDownloads, Activity: activity, Stats: stats, Hooks: fm.hooks, Log: log,
-		Units: changeUnits, NoDownload: bastionmain.NoDownload, Cursors: cursors, OwnJournal: ownRemovalJournal,
+		Units: changeUnits, NoDownload: bastionmain.NoDownload, Cursors: cursors, OwnJournal: ownRemovalJournal, StoredJournal: storedJournal,
 	})
 	if err != nil {
 		return filesArea{}, err
@@ -229,6 +229,12 @@ func changeUnits(format, path string) items.DownloadUnit {
 func ownRemovalJournal(format string) bool {
 	f, ok := formats.Lookup(format)
 	return ok && f.Descriptor().RemovalJournal != ""
+}
+
+// storedJournal reports a format whose stored files the item store journals (formats.Descriptor.StoredJournal, architecture.md Q-ARCH-1523).
+func storedJournal(format string) bool {
+	f, ok := formats.Lookup(format)
+	return ok && f.Descriptor().StoredJournal
 }
 
 // contentTypes is the table of content types of stored files (operations-and-observability.md R-OPS-034): Quader's own part with the

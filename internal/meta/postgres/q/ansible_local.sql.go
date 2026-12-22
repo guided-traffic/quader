@@ -380,9 +380,10 @@ func (q *Queries) AnsibleCountVersions(ctx context.Context, arg AnsibleCountVers
 	return column_1, err
 }
 
-const ansibleDeleteTombstone = `-- name: AnsibleDeleteTombstone :execrows
+const ansibleDeleteTombstone = `-- name: AnsibleDeleteTombstone :many
 DELETE FROM ansible_tombstones
  WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
+RETURNING sha256
 `
 
 type AnsibleDeleteTombstoneParams struct {
@@ -391,12 +392,25 @@ type AnsibleDeleteTombstoneParams struct {
 	Version string
 }
 
-func (q *Queries) AnsibleDeleteTombstone(ctx context.Context, arg AnsibleDeleteTombstoneParams) (int64, error) {
-	result, err := q.db.Exec(ctx, ansibleDeleteTombstone, arg.RepoID, arg.Name, arg.Version)
+// The digest of the tombstone that went, none when the number had none.
+func (q *Queries) AnsibleDeleteTombstone(ctx context.Context, arg AnsibleDeleteTombstoneParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, ansibleDeleteTombstone, arg.RepoID, arg.Name, arg.Version)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	items := [][]byte{}
+	for rows.Next() {
+		var sha256 []byte
+		if err := rows.Scan(&sha256); err != nil {
+			return nil, err
+		}
+		items = append(items, sha256)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const ansibleDeleteVersion = `-- name: AnsibleDeleteVersion :many
@@ -1062,8 +1076,8 @@ type AnsibleLiveArchivesOfNumberParams struct {
 	BuildPrefix string
 }
 
-// The digests of the live archives of a local repository whose version is the number, with or without build metadata: the replay of a
-// clearing checks whether the archive its tombstone names is stored again (R-ANS-029, Q-ANS-170).
+// The digests of the live archives of a local repository whose version is the number, with or without build metadata: a clearing
+// lists a live archive the tombstone withheld, and its replay keeps the tombstone of a live archive (R-ANS-029, Q-ANS-172).
 func (q *Queries) AnsibleLiveArchivesOfNumber(ctx context.Context, arg AnsibleLiveArchivesOfNumberParams) ([][]byte, error) {
 	rows, err := q.db.Query(ctx, ansibleLiveArchivesOfNumber, arg.RepoID, arg.Path, arg.BuildPrefix)
 	if err != nil {

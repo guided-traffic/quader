@@ -162,9 +162,11 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// The bounds of R-ANS-031 that the core's reader enforces are its defaults (10,000 entries, 2 GiB inflated, a ratio of
 		// 100:1): a format may lower them and not raise them (Q-ANS-30). The three documents of an archive are read with bounds of
 		// their own (internal/formats/ansible/collection).
-		Limits:         untrusted.Limits{Ratio: 100},
-		DataPort:       reflect.TypeFor[Store](),
-		RemovalJournal: "a version's deletion is journaled as ansible.version.deleted and the clearing of its tombstone as ansible.tombstone.cleared; the replay withholds the version number again (R-ANS-029)",
+		Limits:   untrusted.Limits{Ratio: 100},
+		DataPort: reflect.TypeFor[Store](),
+		// The archives follow the platform's journal, the stored ones too, since a deleted archive can be published again once its number
+		// is free (Q-ANS-172); ansible.version.deleted and ansible.tombstone.cleared mirror the numbers alone (R-ANS-029).
+		StoredJournal: true,
 		// A remote fill stores a document without raising a package row, so it signals the early eviction of merged documents
 		// itself (R-REPO-020).
 		NotifyAreas: []string{catalog.MetadataChangedArea},

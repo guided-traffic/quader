@@ -10,8 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/qname"
-
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -413,7 +411,7 @@ func (s *Store) linkFile(ctx context.Context, tx meta.Tx, repo RepoRef, spec Com
 		}
 		ref := Ref{Repo: repo, Path: path}
 		var prior []byte
-		var entry json.RawMessage // the journal's entry of a person's overwrite (Q-STOR-800)
+		var change ChangeEntry // the journal's entry: a person's overwrite (Q-STOR-800), the stored file (Q-ARCH-1523)
 		switch {
 		case len(rows) == 0:
 			id, ok, err := insertFile(ctx, qs, p)
@@ -452,7 +450,7 @@ func (s *Store) linkFile(ctx context.Context, tx meta.Tx, repo RepoRef, spec Com
 			if err != nil {
 				return err
 			}
-			if entry, err = s.overwriteEntry(repo, spec.journalsOverwrite(), op, path, rows[0].BlobSha256, spec.Actor); err != nil {
+			if change.Replaced, err = s.overwriteEntry(repo, spec.journalsOverwrite(), op, path, rows[0].BlobSha256, spec.Actor); err != nil {
 				return err
 			}
 			if err := replaceFile(ctx, qs, rows[0].ID, p); err != nil {
@@ -475,7 +473,7 @@ func (s *Store) linkFile(ctx context.Context, tx meta.Tx, repo RepoRef, spec Com
 		}); err != nil {
 			return err
 		}
-		if err := s.recordCommitted(ctx, tx, repo.Name, spec, out.overwritten, entry); err != nil {
+		if err := s.recordCommitted(ctx, tx, repo, spec, out.overwritten, change); err != nil {
 			return err
 		}
 		return readCommitted(ctx, qs, repo, path, out)
@@ -614,12 +612,23 @@ func lockAncestors(ctx context.Context, qs *q.Queries, rid int64, path string) (
 
 // recordCommitted writes the audit row of a commit that changed a row. An upload
 // is artifact.deployed; a fill has no event of its own yet (the cache event is
-// webhook-only and the proxy raises it), so it writes none (Q-STOR-146).
-func (s *Store) recordCommitted(ctx context.Context, tx meta.Tx, repoKey qname.Repo, spec CommitSpec, overwritten bool, entry json.RawMessage) error {
+// webhook-only and the proxy raises it), so it writes none (Q-STOR-146). change is the event's entry of the revocation journal, which the
+// stored file completes.
+func (s *Store) recordCommitted(ctx context.Context, tx meta.Tx, repo RepoRef, spec CommitSpec, overwritten bool, change ChangeEntry) error {
 	if spec.Origin != OriginUpload {
 		return nil
 	}
-	sp := spec.Spooled
+	sp, repoKey := spec.Spooled, repo.Name
+	if !spec.generated {
+		var err error
+		if change.Stored, err = s.storedEntry(repo, spec.Path.Path, sp.SHA256[:], spec.Actor); err != nil {
+			return err
+		}
+	}
+	entry, err := change.raw()
+	if err != nil {
+		return err
+	}
 	details := map[string]any{"path": spec.Path.Path, "sha256": sp.SHA256.Hex(), "size": sp.Size, "overwritten": overwritten}
 	if len(spec.Properties) > 0 {
 		set, truncated := auditValues(spec.Properties)

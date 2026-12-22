@@ -2,8 +2,8 @@ package audit
 
 // The events of the Ansible Galaxy format (R-ANS-030). package.published and artifact.deployed are recorded for every format; these are
 // the format's own. Two are journaled (R-HA-054, R-ANS-029, Q-ANS-9): the deletion of a version and the clearing of a tombstone. A
-// restore returns the repository to its snapshot, and the replay of these entries only restricts: a deleted version number is
-// withheld again, a cleared tombstone is cleared again, and the replay never deletes content. The producers record each event in the
+// restore returns the repository to its snapshot, and the replay of these entries mirrors the version numbers: a deleted one is taken
+// again, a cleared one free again. The archives follow the item store's entries (Q-ANS-172). The producers record each event in the
 // transaction of the change.
 //
 // ansible.import_task.failed is about a publish that stored nothing; repeated failures of one principal are a security-relevant sign
@@ -40,8 +40,8 @@ func init() {
 			`"required":["name","version","sha256"],"additionalProperties":false}`,
 	})
 	// A tombstone was cleared, by an administrator so that the number can be published with other bytes, or by the restore of its archive
-	// from the trash (R-ANS-012). Journaled so that a restore from
-	// an older backup, which still holds the tombstone, does not bring a cleared number back as withheld (R-ANS-029).
+	// from the trash (R-ANS-012). Journaled so that a restore from an older backup, whose replay sets the tombstone of the deletion or which
+	// still holds it, does not leave a cleared number taken (R-ANS-029).
 	Register(EventType{
 		Name: EventAnsibleTombstoneCleared, Category: CategoryContent, Mode: Transactional, Webhook: true, Journal: JournalRevocation,
 		Schema: `{"type":"object","properties":{` + ansibleName + `,` + ansibleVersion + `},` +

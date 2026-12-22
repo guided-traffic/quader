@@ -322,6 +322,11 @@ type Descriptor struct {
 	// versions and rows with them (storage.md Q-STOR-792). Kit check 9 replays the journal's removal and restore of a format that
 	// states none, and holds the journal of one that states it to journal a move's removal as a deletion's (Q-STOR-807).
 	RemovalJournal string
+	// StoredJournal states that the platform journals each file a person stores in a local repository of the format, by a publish, a copy or
+	// a move (architecture.md Q-ARCH-1523): one object of the revocation journal per file. A backup's replay then brings bytes back from
+	// the trash that were stored again after their deletion. It is for a format whose files are few; Validate refuses it beside a
+	// RemovalJournal, whose format journals nothing here.
+	StoredJournal bool
 	// SigningKeys declares that the format's local and virtual repositories sign an index they build with keys of the platform's
 	// custody (repositories-and-proxy.md R-REPO-080, ADR-692): the kind of the keys and the rotation model. nil for a format that
 	// signs no index. Every local and virtual repository of a declaring format gets its primary key in the transaction that creates it,
@@ -915,6 +920,9 @@ func Validate(f Format) error {
 	}
 	if d.VerifyAnnouncedDigests != d.ChecksumAlwaysVerified {
 		return fmt.Errorf("%q: VerifyAnnouncedDigests (%t) and Facts.ChecksumAlwaysVerified (%t) must agree", id, d.VerifyAnnouncedDigests, d.ChecksumAlwaysVerified)
+	}
+	if d.StoredJournal && d.RemovalJournal != "" {
+		return fmt.Errorf("%q journals with events of its own (RemovalJournal), so the platform journals no stored file for it (StoredJournal)", id)
 	}
 	if d.DataPort != nil && d.DataPort.Kind() != reflect.Interface {
 		return fmt.Errorf("%q: the data port %v is no interface type", id, d.DataPort)

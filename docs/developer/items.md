@@ -41,7 +41,7 @@ R-STOR-018](../spec/storage.md), [R-ARCH-009, R-ARCH-014, R-ARCH-019](../spec/ar
 | [children.go](../../internal/items/children.go) | `Children`: keyset batches, the cursor, the scan limit; visibility is a callback |
 | [delete.go](../../internal/items/delete.go) | `Delete` (at once or by the job), `RunDeleteJob`, `DeleteJobKind` / `DeleteJobSpec`, `DeleteArgs`, `versionChunks` and `wholeVersions` (a version's files in one statement and one batch, Q-STOR-800) |
 | [trash.go](../../internal/items/trash.go) | the trash can: `trashFor` (the decision), `trashOp` (one `trash_operations` row), `unitOf` (the package and the version an operation names: one package, a file of no version taking its neighbours', Q-API-540), `trashRows`, `trashReplaced` (the overwrite's entry), `PurgeExpiredTrash`, the storage settings' row (`StorageSettings`, `SetStorageSettings`, `ValidateTrash`) |
-| [journal.go](../../internal/items/journal.go) | the platform's journal of a removal, an overwrite, a move and a restore (Q-STOR-792, Q-STOR-800, Q-STOR-801): `FilesEntry`, `cutEntries` (whole versions per entry, on the last file of each; a version beyond an entry's bounds in parts, Q-STOR-805), `filesPart` and `movePart` (a part's place, verified by its sum), `overwriteEntry`, `MoveEntry` (`removed` and `replaced` of an `artifact.moved`), the replay handlers (`artifact.deleted` and an overwrite's `artifact.deployed`, `artifact.copied` withhold, `replayMove` withholds both parts of `artifact.moved`, `artifact.restored` lifts), `Withhold` and `Lift` (the `journal.Content` a restore hands the replayer) |
+| [journal.go](../../internal/items/journal.go) | the platform's journal of a removal, an overwrite, a move and a restore (Q-STOR-792, Q-STOR-800, Q-STOR-801): `FilesEntry`, `cutEntries` (whole versions per entry, on the last file of each; a version beyond an entry's bounds in parts, Q-STOR-805), `filesPart` and `changePart` (a part's place, verified by its sum), `overwriteEntry`, `storedEntry` (Q-ARCH-1523), `ChangeEntry` (`removed`, `replaced` and `stored` of `artifact.deployed`, `artifact.copied` and `artifact.moved`), the replay handlers (`artifact.deleted` withholds, `replayChange` withholds `removed` and `replaced` and brings `stored` back, `artifact.restored` lifts), `Withhold`, `Lift` and `Stored` (the `journal.Content` a restore hands the replayer) |
 | [restore.go](../../internal/items/restore.go) | the restore and the permanent removal (R-STOR-023): `PlanTrash` and `cutUnits` (Q-STOR-767), `Restore` (a savepoint per unit, `withoutRepublished`, `clearPath`, `untrashVersions`, the `Restorer` hook, `artifact.restored`), `PurgeTrash` (`artifact.purged`), `EmptyTrash` and `RunTrashPurgeJob`, the listings `TrashOperations` and `TrashEntries`, `LivePackages` |
 | [stats.go](../../internal/items/stats.go) | `Stats` (the in-memory download counter and its flush), `Served` |
 | [item.go](../../internal/items/item.go) | `Item`, `Root`, `ETag`, the kinds |
@@ -229,13 +229,15 @@ A person's removal, a person's overwrite and a restore from the trash in a local
 (`journals`): each removal batch writes its files, path and digest, as the entry of the last `artifact.deleted` of each slice of about
 1,000 files, cut only between versions; an overwrite writes the replaced digest on its own `artifact.deployed`, `artifact.copied` or
 `artifact.moved`; a move's removal of its source (`moveSources`, `who.moved`) rides on the moved files' `artifact.moved` beside it, which
-`linkUnit` records after the removal (Q-STOR-801); a restore the same on `artifact.restored`; a format that states `Descriptor.RemovalJournal` gets none
+`linkUnit` records after the removal (Q-STOR-801); a restore the same on `artifact.restored`; the stored file itself rides on the same events for a format with
+`Descriptor.StoredJournal` (`Options.StoredJournal`, Q-ARCH-1523); a format that states `Descriptor.RemovalJournal` gets none
 (`Options.OwnJournal`). The delete job's batch takes along the rest of its versions (`ListVersionFilesInRemoval`), so a version spans
 two entries only beyond 10,000 files or 960 KiB of paths (Q-STOR-800); then `cutWithin` makes them the parts of one group, each with
 `part: {i, sums}`, and the replayer hands `Withhold` the group as one entry (`filesPart`, `decodeEntry`, Q-STOR-805). The replay
 (`Withhold`) moves the live files with the digests through `removeRows` into an operation whose `replay_of` is the deletion's; with
 nothing at the paths it answers `already in effect` when the restored database holds the entry's own audit event (`eventHeld`,
-Q-STOR-806). `Lift` restores only what such an operation holds, with `RestoreSpec.replay` so it journals nothing again (Q-STOR-792).
+Q-STOR-806). `Lift` restores what the deletion of the entry holds, by its own operation or by `replay_of`, and `Stored` the one file of its
+path and digest (`liftSeeds`, Q-ARCH-1522), both with `RestoreSpec.replay` so they journal nothing again (Q-STOR-792).
 
 ## Tests
 

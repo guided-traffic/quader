@@ -24,8 +24,6 @@ type Store struct {
 	tasks      []rows.Task
 	// Audits are the audit contexts of the writes, in order, for a test that asks who acted.
 	Audits []rows.Audit
-	// Deleted are the numbers a removal tombstoned, "<name>@<number>" in order: the events ansible.version.deleted it journaled.
-	Deleted []string
 	// Published are the PublishInfo values of the stored versions, in order.
 	Published []rows.PublishInfo
 	// Now is the clock of the documentation rows (the age of a queued fetch row); nil is the wall clock.
@@ -93,7 +91,7 @@ func (s *Store) RemoveVersion(_ context.Context, _ formats.Tx, repoID int64, nam
 	t := rows.Tombstone{RepoID: repoID, Name: name, Version: k.version, DeletedBy: a.Actor.ID}
 	copy(t.SHA256[:], sha256)
 	s.tombstones[k] = t
-	s.Audits, s.Deleted = append(s.Audits, a), append(s.Deleted, name+"@"+k.version)
+	s.Audits = append(s.Audits, a)
 	return nil
 }
 

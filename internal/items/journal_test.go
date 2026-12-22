@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -146,10 +148,12 @@ func TestR_HA_054_AMalformedPlatformEntryIsSkippedBeforeAnythingIsRead(t *testin
 	}
 }
 
-// The handlers of artifact.deleted, artifact.moved and artifact.restored act through the item store the replay is given; a replay given
+// The handlers of the platform's events act through the item store the replay is given; a replay given
 // none reports the platform's entries skipped with the reason instead of passing over them as applied (R-HA-054, Q-STOR-792, Q-STOR-801).
 func TestR_HA_054_AReplayWithoutAnItemStoreSkipsThePlatformsEntries(t *testing.T) {
-	for _, event := range []string{audit.EventArtifactDeleted, audit.EventArtifactMoved, audit.EventArtifactRestored} {
+	for _, event := range []string{
+		audit.EventArtifactDeleted, audit.EventArtifactDeployed, audit.EventArtifactCopied, audit.EventArtifactMoved, audit.EventArtifactRestored,
+	} {
 		h, ok := journal.HandlerFor(event)
 		if !ok {
 			t.Fatalf("%s has no replay handler", event)
@@ -272,7 +276,7 @@ func TestR_HF_036_ACommitsFilesAreJournaledInOneEntryAndOneBatch(t *testing.T) {
 
 // A person's overwrite is journaled on its own event with the content it replaced (storage.md R-STOR-022, Q-STOR-800): the entry names the
 // path, the replaced digest and the trash operation that keeps it, decodes as a removal's entry, and the replay hands artifact.deployed,
-// artifact.copied and artifact.moved to Withhold as it hands artifact.deleted, artifact.restored to Lift. A remote's write, a write that
+// artifact.copied and artifact.moved to Withhold as the replaced part of their entry, artifact.deleted to Withhold and artifact.restored to Lift. A remote's write, a write that
 // did not ask for the trash can and a format with a journal of its own get none. Unit, milliseconds, no database.
 func TestR_STOR_022_AnOverwriteIsJournaledWithTheContentItReplaced(t *testing.T) {
 	op, actor := "0192f0c4-0000-7000-8000-000000000002", audit.Actor{Kind: "user", ID: "0192f0c4-0000-7000-8000-0000000000bb", Name: "bob"}
@@ -310,7 +314,7 @@ func TestR_STOR_022_AnOverwriteIsJournaledWithTheContentItReplaced(t *testing.T)
 			t.Errorf("journalsOverwrite of %+v = %v", *spec, got)
 		}
 	}
-	moved, err := moveEntry(nil, raw)
+	changed, err := ChangeEntry{Replaced: raw}.raw()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -324,8 +328,8 @@ func TestR_STOR_022_AnOverwriteIsJournaledWithTheContentItReplaced(t *testing.T)
 		}
 		c := &recordingContent{}
 		entry := raw
-		if event == audit.EventArtifactMoved {
-			entry = moved // a move's overwrite is the replaced part of its MoveEntry (Q-STOR-801)
+		if event != audit.EventArtifactDeleted && event != audit.EventArtifactRestored {
+			entry = changed // an event that stored a file carries the overwrite as the replaced part of its ChangeEntry
 		}
 		if _, err := h.Apply(context.Background(), nil, journal.Env{Content: c}, journal.Object{Event: event, Entry: entry}); err != nil {
 			t.Fatal(err)
@@ -337,7 +341,7 @@ func TestR_STOR_022_AnOverwriteIsJournaledWithTheContentItReplaced(t *testing.T)
 }
 
 // A move journals the removal of its source as a person's removal for good (storage.md R-STOR-022, Q-STOR-801): the source's
-// artifact.moved carries a MoveEntry whose removed part names the source's repository, each path and digest, a version's files in one
+// artifact.moved carries a ChangeEntry whose removed part names the source's repository, each path and digest, a version's files in one
 // entry on its last file, beside the replaced part of an overwrite of the target; the replay withholds both parts, the source's first, and
 // reports the second as the first's Also. A remote source and a format with a journal of its own journal no removal, and an entry with
 // neither part is malformed. Unit, milliseconds, no database.
@@ -362,11 +366,11 @@ func TestR_STOR_022_AMoveJournalsTheRemovalOfItsSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := moveEntry(entries[1], replaced)
+	raw, err := ChangeEntry{Removed: entries[1], Replaced: replaced}.raw()
 	if err != nil {
 		t.Fatal(err)
 	}
-	var e MoveEntry
+	var e ChangeEntry
 	if err := json.Unmarshal(raw, &e); err != nil {
 		t.Fatal(err)
 	}
@@ -379,7 +383,7 @@ func TestR_STOR_022_AMoveJournalsTheRemovalOfItsSource(t *testing.T) {
 	if string(e.Replaced) != string(replaced) {
 		t.Errorf("the target's overwrite %s, want %s", e.Replaced, replaced)
 	}
-	if none, err := moveEntry(nil, nil); none != nil || err != nil {
+	if none, err := (ChangeEntry{}).raw(); none != nil || err != nil {
 		t.Errorf("a move with nothing journaled carries %s, %v", none, err)
 	}
 
@@ -411,10 +415,99 @@ func TestR_STOR_022_AMoveJournalsTheRemovalOfItsSource(t *testing.T) {
 	}
 }
 
-// recordingContent is a journal.Content that records which of its methods the replay called, and the entries Withhold was handed.
+// A file that is stored in a local repository of a format that asks for it is journaled on its own event with its path and digest
+// (architecture.md Q-ARCH-1523), beside what a move removed and an overwrite replaced; the replay withholds these two first and brings
+// the stored file back last. A format that does not ask, a remote's cache and a format with a journal of its own journal no stored file.
+// Unit, milliseconds, no database.
+func TestR_HA_054_AStoredFileIsJournaledForAFormatThatAsksForIt(t *testing.T) {
+	actor := audit.Actor{Kind: "user", ID: "0192f0c4-0000-7000-8000-0000000000dd", Name: "dora"}
+	digest := []byte(strings.Repeat("\x5a", 32))
+	s := &Store{ownJrnl: func(f string) bool { return f == "oci" }, stored: func(f string) bool { return f == "ansible" || f == "oci" }}
+	raw, err := s.storedEntry(RepoRef{ID: 31, Class: "local", Format: "ansible"}, "collections/acme/tools/a.tar.gz", digest, actor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, why := decodeEntry(journal.Object{Entry: raw}, false)
+	if why != "" || e.Repository != 31 || e.Operation != "" || e.ActorID != actor.ID || len(e.Files) != 1 ||
+		e.Files[0] != (EntryFile{Path: "collections/acme/tools/a.tar.gz", SHA256: strings.Repeat("5a", 32)}) {
+		t.Fatalf("entry %s: %+v %q", raw, e, why)
+	}
+	for name, repo := range map[string]RepoRef{
+		"a format that does not ask":    {ID: 32, Class: "local", Format: "generic"},
+		"a remote's cache":              {ID: 33, Class: "remote", Format: "ansible"},
+		"a format with its own journal": {ID: 34, Class: "local", Format: "oci"},
+	} {
+		if raw, err := s.storedEntry(repo, "a", digest, actor); raw != nil || err != nil {
+			t.Errorf("%s: entry %s, %v", name, raw, err)
+		}
+	}
+	removed, replaced := json.RawMessage(`{"repository":1}`), json.RawMessage(`{"repository":2}`)
+	whole, err := ChangeEntry{Removed: removed, Replaced: replaced, Stored: raw}.raw()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, _ := journal.HandlerFor(audit.EventArtifactMoved)
+	c := &recordingContent{}
+	res, err := h.Apply(context.Background(), nil, journal.Env{Content: c}, journal.Object{Event: audit.EventArtifactMoved, Entry: whole})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.called != "stored" || len(c.withheld) != 2 || len(c.stored) != 1 || string(c.stored[0]) != string(raw) || len(res.Also) != 2 {
+		t.Errorf("the replay withheld %q and brought back %q, the last call %q, with %d more lines", c.withheld, c.stored, c.called, len(res.Also))
+	}
+}
+
+// The files an entry brings back from the trash can (storage.md Q-STOR-792, architecture.md Q-ARCH-1522): a restore's entry takes what its
+// own deletion holds, as the backup had it or as the replay withheld it, whole units; where the restored database holds the bytes for
+// another deletion the replay withheld, that file alone; never what a person deleted otherwise. A stored file's entry takes one file of
+// its path, one the replay withheld before a person's, the newest first, and nothing where the path holds the bytes live. Unit,
+// microseconds, no data.
+func TestR_HA_054_AnEntryBringsBackWhatItsDeletionHolds(t *testing.T) {
+	const opA, opB, opR = "op-a", "op-b", "op-r"
+	row := func(id int64, op, of string) q.ReplayFilesAtRow {
+		return q.ReplayFilesAtRow{ID: id, Path: "p", Operation: op, ReplayOf: of}
+	}
+	live := []q.ReplayFilesAtRow{{ID: 9, Path: "p"}}
+	for _, c := range []struct {
+		name    string
+		m       matched
+		restore bool
+		want    []int64
+		whole   bool
+	}{
+		{"a restore, the deletion is in the backup", matched{trashed: []q.ReplayFilesAtRow{row(1, opA, "")}}, true, []int64{1}, true},
+		{"a restore, the replay withheld the deletion", matched{trashed: []q.ReplayFilesAtRow{row(1, opR, opA)}}, true, []int64{1}, true},
+		{"a restore, the replay withheld the bytes for another deletion", matched{trashed: []q.ReplayFilesAtRow{row(1, opR, opB)}}, true, []int64{1}, false},
+		{"a restore, a person's other deletion holds the bytes", matched{trashed: []q.ReplayFilesAtRow{row(1, opB, "")}}, true, nil, false},
+		{"a restore, its own deletion beside another", matched{trashed: []q.ReplayFilesAtRow{row(1, opA, ""), row(2, opR, opB)}}, true, []int64{1}, true},
+		{"a restore, the bytes are live", matched{live: live, trashed: []q.ReplayFilesAtRow{row(1, opR, opB)}}, true, nil, false},
+		{"a stored file the replay withheld", matched{trashed: []q.ReplayFilesAtRow{row(1, opR, opA), row(2, opB, "")}}, false, []int64{1}, false},
+		{"a stored file a person deleted twice", matched{trashed: []q.ReplayFilesAtRow{row(1, opA, ""), row(2, opB, "")}}, false, []int64{2}, false},
+		{"a stored file that is live", matched{live: live, trashed: []q.ReplayFilesAtRow{row(1, opA, "")}}, false, nil, false},
+		{"a stored file the database does not hold", matched{}, false, nil, false},
+	} {
+		op := ""
+		if c.restore {
+			op = opA
+		}
+		seeds, whole := liftSeeds(c.m, op, c.restore)
+		if got := slices.Sorted(maps.Keys(seeds)); !slices.Equal(got, c.want) || whole != c.whole {
+			t.Errorf("%s: files %v, whole %t; want %v, %t", c.name, got, whole, c.want, c.whole)
+		}
+	}
+}
+
+// recordingContent is a journal.Content that records which of its methods the replay called last, and the entries Withhold and Stored were
+// handed.
 type recordingContent struct {
-	called   string
-	withheld []json.RawMessage
+	called           string
+	withheld, stored []json.RawMessage
+}
+
+func (c *recordingContent) Stored(_ context.Context, _ meta.Tx, _ journal.Env, o journal.Object) (journal.Result, error) {
+	c.called = "stored"
+	c.stored = append(c.stored, o.Entry)
+	return o.Result(journal.Applied, ""), nil
 }
 
 func (c *recordingContent) Withhold(_ context.Context, _ meta.Tx, _ journal.Env, o journal.Object) (journal.Result, error) {

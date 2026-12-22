@@ -168,10 +168,3 @@ SELECT id::text AS id FROM trash_operations
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND replay_of = sqlc.arg(replay_of)::text::uuid
  ORDER BY trashed_at, id
  LIMIT 1;
-
--- name: AdoptTrashOperation :exec
--- The operation of the restored database that holds the files of a journaled deletion because it is that deletion (a backup taken after
--- the trash took them): it stands for the deletion from now on, so the restore's entry lifts it (Q-STOR-792). trash: writes a trash
--- operation.
-UPDATE trash_operations SET replay_of = id
- WHERE id = sqlc.arg(id)::text::uuid AND repo_id = sqlc.arg(repo_id)::bigint AND replay_of IS NULL;

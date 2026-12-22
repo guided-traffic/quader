@@ -13584,6 +13584,9 @@ format that states none, on the fixture's change cases, and checks that the remo
 replay withhold and lift. A format that keeps its own journal names it, so the choice is read in the descriptor and in
 `internal/formats/testdata/contract.txt`.
 
+Since 2026-12-22 Ansible states none: its archives follow the platform's journal and its own events mirror the version numbers alone
+([Q-ANS-172](spec/formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers)).
+
 **Alternatives considered.** A boolean: it would not say why, and the reason is what a reviewer checks. Both journals for the six formats:
 two replays of one removal, a trash operation beside a tombstone. An optional interface on the format: a descriptor field is declarative
 and read without an instance.
@@ -17016,10 +17019,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ANS
 
-132 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+133 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 132 questions</summary>
+<summary>Q-ANS: 133 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17153,8 +17156,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-167](spec/formats/ansible.md#q-ans-167--an-archive-without-documentation-records-an-empty-set-that-reads-as-none) | An archive without documentation records an empty set that reads as none | Decided by the development agent on 2026-12-15 | (a). | — |
 | [Q-ANS-168](spec/formats/ansible.md#q-ans-168--a-caller-whose-grants-name-roles-or-collections-reads-a-remotes-api-root-role-lookup-and-role-search) | A caller whose grants name roles or collections reads a remote's API root, role lookup and role search | Decided by the development agent on 2026-12-18 | (a). | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
 | [Q-ANS-169](spec/formats/ansible.md#q-ans-169--the-tab-upstream-names-a-role-by-its-owner-and-name-and-the-rules-keep-its-id) | The tab Upstream names a role by its owner and name, and the rules keep its ID | Decided by the development agent on 2026-12-19 | (a). | [ADR-757](#adr-757--a-package-of-the-upstream-catalogue-carries-the-name-a-person-knows-beside-the-name-the-rules-see) |
-| [Q-ANS-170](spec/formats/ansible.md#q-ans-170--the-replay-of-a-restores-clearing-lifts-the-withholding-of-the-bytes-it-names) | The replay of a restore's clearing lifts the withholding of the bytes it names | Decided by the development agent on 2026-12-22 | (a). | — |
-| [Q-ANS-171](spec/formats/ansible.md#q-ans-171--the-replay-of-an-administrators-clearing-keeps-the-deleted-bytes-withheld) | The replay of an administrator's clearing keeps the deleted bytes withheld | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-ANS-170](spec/formats/ansible.md#q-ans-170--the-replay-of-a-restores-clearing-lifts-the-withholding-of-the-bytes-it-names) | The replay of a restore's clearing lifts the withholding of the bytes it names | Superseded on 2026-12-22 by [Q-ANS-172](spec/formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers) | — | — |
+| [Q-ANS-171](spec/formats/ansible.md#q-ans-171--the-replay-of-an-administrators-clearing-keeps-the-deleted-bytes-withheld) | The replay of an administrator's clearing keeps the deleted bytes withheld | Superseded on 2026-12-22 by [Q-ANS-172](spec/formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers) | — | — |
+| [Q-ANS-172](spec/formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers) | The archives of a deletion follow the platform's journal, and Ansible's events mirror the numbers | Decided by the development agent on 2026-12-22 | (a). | [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself) |
 
 </details>
 
@@ -17498,10 +17502,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-429 questions on [spec/architecture.md](spec/architecture.md).
+431 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 429 questions</summary>
+<summary>Q-ARCH: 431 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17934,6 +17938,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1514](spec/architecture.md#q-arch-1514--the-pages-name-only-the-codes-the-server-sends-held-by-two-unit-checks) | The pages name only the codes the server sends, held by two unit checks | Decided by the development agent on 2026-12-22 in building package CODES-SYNC | (a) Two unit checks: the sites' codes against the registry and back, and the pages' named refusals against what the code sends, read by their shapes | — |
 | [Q-ARCH-1515](spec/architecture.md#q-arch-1515--a-formats-own-journal-handler-queues-its-follow-up-work-in-the-entrys-transaction) | A format's own journal handler queues its follow-up work in the entry's transaction | Decided by the development agent on 2026-12-22 | (a) The handler enqueues the declared kind itself with `jobs.DeclaredQueue` in the entry's transaction | — |
 | [Q-ARCH-1517](spec/architecture.md#q-arch-1517--a-status-a-page-names-beside-a-code-is-one-the-code-is-sent-with-per-code-and-per-operation) | A status a page names beside a code is one the code is sent with, per code and per operation | Decided by the development agent on 2026-12-22 in building package STATUS-422 | (a) Two unit checks over the sites the walk reads: every status a page or the registry names for a code is one some site sends it with; every status an operation of the API description names for a code is one a site its handler reaches sends it with | — |
+| [Q-ARCH-1522](spec/architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too) | A restore's entry lifts what its deletion holds in the trash can as the backup had it too | Decided by the development agent on 2026-12-22 | (a) The entry lifts what the deletion it names holds, as the backup had it or as the replay withheld it | — |
+| [Q-ARCH-1523](spec/architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file) | A format may ask the platform to journal each stored file | Decided by the development agent on 2026-12-22 | (a) A flag of the descriptor: the item store writes `stored` beside `removed` and `replaced` into the one entry of `artifact.deployed`, `.copied`, `.moved`; its replay brings the file back from the trash can by path and digest | — |
 
 </details>
 

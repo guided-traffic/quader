@@ -1,6 +1,7 @@
 package items
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -24,18 +25,18 @@ import (
 
 // The platform's journal of a removal and a restore (storage.md R-STOR-022, R-STOR-023, Q-STOR-792; ha-and-helm.md R-HA-054). A person's
 // removal, or a person's rule's, of files of a local repository is journaled once by the item store, whatever the format: the files it
-// takes ride as the entry of artifact.deleted, the content a person's overwrite replaced as the entry of the overwrite's own event
-// (artifact.deployed, artifact.copied or artifact.moved, Q-STOR-800), a move's removal of its sources beside it on artifact.moved
-// (Q-STOR-801), and the files a restore from the trash brings back as the entry of artifact.restored, all shared event types whose entry
-// is optional. A format that journals with events of its own states it (formats.Descriptor.RemovalJournal) and the item store writes
-// nothing for it.
+// takes ride as the entry of artifact.deleted, and the files a restore from the trash brings back as the entry of artifact.restored. The
+// events that store a file (artifact.deployed, artifact.copied, artifact.moved) carry a [ChangeEntry]: the content a person's overwrite
+// replaced (Q-STOR-800), a move's removal of its sources (Q-STOR-801), and, for a format that asks for it
+// (formats.Descriptor.StoredJournal, Q-ARCH-1523), the file the event stored. All are shared event types whose entry is optional. A
+// format that journals with events of its own states it (formats.Descriptor.RemovalJournal) and the item store writes nothing for it.
 //
 // The replay after a restore of a backup or a database runs the entries through the removal path of the running system: a removal's entry
 // moves the files the restored database holds live with the entry's digests into the trash, in an operation that stands for the journaled
 // deletion (trash_operations.replay_of), and the storage hooks of the format take its versions and side rows with them as they did for the
-// person's removal. A restore's entry lifts only what an operation of its deletion holds, through the restore path with the format's
-// restore hook. The replay deletes nothing: what it withholds lies in the trash can, where an administrator sees and restores it, until
-// the retention ends it as it ends every deletion (Q-STOR-760).
+// person's removal. A restore's entry lifts what its deletion's operation holds, through the restore path with the format's restore hook,
+// and the entry of a stored file the file the trash holds with its digest at its path. The replay deletes nothing: what it withholds lies
+// in the trash can, where an administrator sees and restores it, until the retention ends it as it ends every deletion (Q-STOR-760).
 
 // The bounds of one entry. A removal's batch is cut into entries between two versions, never inside one, so that the replay hands a
 // format's storage hook a version's files together, as the removal did (Q-STOR-800): an entry closes at the end of the first version
@@ -117,8 +118,8 @@ func (s *Store) restoreEntries(spec RestoreSpec, u TrashUnit, back []q.UntrashIt
 }
 
 // overwriteEntry is the journal entry of a person's overwrite (Q-STOR-800): the content it replaced at the path, and the trash operation
-// that keeps it ("" with the trash can off). The overwrite's own event carries it (artifact.deployed, artifact.copied, a move's
-// artifact.moved as the Replaced of its MoveEntry), and the replay withholds the replaced content as it withholds a removal's file. nil when the overwrite is not journaled.
+// that keeps it ("" with the trash can off). The overwrite's own event carries it as the Replaced of its [ChangeEntry], and the replay
+// withholds the replaced content as it withholds a removal's file. nil when the overwrite is not journaled.
 func (s *Store) overwriteEntry(repo RepoRef, asked bool, op, path string, replaced []byte, actor audit.Actor) (json.RawMessage, error) {
 	if !s.journals(repo, asked) || len(replaced) == 0 {
 		return nil, nil
@@ -126,22 +127,33 @@ func (s *Store) overwriteEntry(repo RepoRef, asked bool, op, path string, replac
 	return json.Marshal(FilesEntry{Repository: repo.ID, Operation: op, ActorID: actorID(actor), Files: []EntryFile{{Path: path, SHA256: hex.EncodeToString(replaced)}}})
 }
 
-// MoveEntry is the journal entry of a moved file's artifact.moved (Q-STOR-801): Removed is the entry of the source's removal, a
-// FilesEntry of the source's repository on the last moved file of each version's slice, as a removal's; Replaced is the entry of the
-// target's overwrite on the file's own event (Q-STOR-800). One event carries both, since a move over other content needs both for one
-// file; either may be absent.
-type MoveEntry struct {
-	Removed  json.RawMessage `json:"removed,omitempty"`
-	Replaced json.RawMessage `json:"replaced,omitempty"`
-}
-
-// moveEntry is the entry of a moved file's artifact.moved: nil when neither the source's removal nor the target's overwrite is journaled
-// on the file.
-func moveEntry(removed, replaced json.RawMessage) (json.RawMessage, error) {
-	if removed == nil && replaced == nil {
+// storedEntry is the journal entry of a file that a publish, a copy or a move stored in a local repository of a format that asks for it
+// (formats.Descriptor.StoredJournal, Q-ARCH-1523): the path and the digest. The file's own event carries it as the Stored of its
+// [ChangeEntry], and the replay brings the file back where a deletion replayed before it put the same bytes into the trash. nil when the
+// file is not journaled.
+func (s *Store) storedEntry(repo RepoRef, path string, digest []byte, actor audit.Actor) (json.RawMessage, error) {
+	if s.stored == nil || !s.stored(repo.Format) || !s.journals(repo, true) {
 		return nil, nil
 	}
-	return json.Marshal(MoveEntry{Removed: removed, Replaced: replaced})
+	return json.Marshal(FilesEntry{Repository: repo.ID, ActorID: actorID(actor), Files: []EntryFile{{Path: path, SHA256: hex.EncodeToString(digest)}}})
+}
+
+// ChangeEntry is the journal entry of an event that stored a file (artifact.deployed, artifact.copied, artifact.moved). Removed is the
+// entry of a move's removal of its sources, a FilesEntry of the source's repository on the last moved file of each version's slice, as a
+// removal's (Q-STOR-801); Replaced is the entry of the overwrite of the target (Q-STOR-800); Stored is the file itself (Q-ARCH-1523). One
+// event carries what the one file needs; each part may be absent.
+type ChangeEntry struct {
+	Removed  json.RawMessage `json:"removed,omitempty"`
+	Replaced json.RawMessage `json:"replaced,omitempty"`
+	Stored   json.RawMessage `json:"stored,omitempty"`
+}
+
+// raw is the entry an event carries, nil when no part of the change is journaled.
+func (e ChangeEntry) raw() (json.RawMessage, error) {
+	if e.Removed == nil && e.Replaced == nil && e.Stored == nil {
+		return nil, nil
+	}
+	return json.Marshal(e)
 }
 
 // entryFile is a file of an entry with the version it belongs to (0 for none), which the cut keeps together.
@@ -250,10 +262,10 @@ func byVersion(files []entryFile) []int {
 }
 
 func init() {
+	journal.Register(journal.Handler{Domain: "storage", Events: []string{audit.EventArtifactDeleted}, Apply: replayRemoval(true), PartOf: filesPart})
 	journal.Register(journal.Handler{Domain: "storage", Events: []string{
-		audit.EventArtifactDeleted, audit.EventArtifactDeployed, audit.EventArtifactCopied,
-	}, Apply: replayRemoval(true), PartOf: filesPart})
-	journal.Register(journal.Handler{Domain: "storage", Events: []string{audit.EventArtifactMoved}, Apply: replayMove, PartOf: movePart})
+		audit.EventArtifactDeployed, audit.EventArtifactCopied, audit.EventArtifactMoved,
+	}, Apply: replayChange, PartOf: changePart})
 	journal.Register(journal.Handler{Domain: "storage", Events: []string{audit.EventArtifactRestored}, Apply: replayRemoval(false), PartOf: filesPart})
 }
 
@@ -268,9 +280,9 @@ func filesPart(o journal.Object) (journal.Part, bool) {
 	return partOf(e)
 }
 
-// movePart is the PartOf of a move's entry: the part of its source's removal.
-func movePart(o journal.Object) (journal.Part, bool) {
-	var m MoveEntry
+// changePart is the PartOf of a stored file's entry: the part of a move's removal of its source.
+func changePart(o journal.Object) (journal.Part, bool) {
+	var m ChangeEntry
 	if !o.Into(&m) || len(m.Removed) == 0 {
 		return journal.Part{}, false
 	}
@@ -298,9 +310,8 @@ func partOf(e FilesEntry) (journal.Part, bool) {
 	return journal.Part{Of: hex.EncodeToString(key[:]), I: p.I, N: len(p.Sums)}, true
 }
 
-// replayRemoval is the handler of artifact.deleted and of an overwrite's artifact.deployed or artifact.copied (withhold), or of
-// artifact.restored: it hands the entry to the item store the replay was given. An event of these types without an entry is a file a
-// format or the system removed or wrote, which the platform does not journal.
+// replayRemoval is the handler of artifact.deleted (withhold), or of artifact.restored: it hands the entry to the item store the replay was
+// given. An event of these types without an entry is a file a format or the system removed or wrote, which the platform does not journal.
 func replayRemoval(withhold bool) func(context.Context, meta.Tx, journal.Env, journal.Object) (journal.Result, error) {
 	return func(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
 		if env.Content == nil {
@@ -313,26 +324,28 @@ func replayRemoval(withhold bool) func(context.Context, meta.Tx, journal.Env, jo
 	}
 }
 
-// replayMove is the handler of artifact.moved (Q-STOR-801): each part of its MoveEntry, the source's removal and the target's overwrite,
-// is withheld as a removal's entry, in that order, and the second part's line rides as the first's Also. An entry with neither part is
-// malformed. For the moves whose source's removal is a group's parts (Q-STOR-805) the removal is withheld once with every part, then
-// each move's overwrite.
-func replayMove(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
+// replayChange is the handler of the events that store a file: of its [ChangeEntry] a move's removal of its source and the overwrite of
+// the target are withheld as a removal's entry is (Q-STOR-801, Q-STOR-800), then the stored file comes back from the trash
+// (Q-ARCH-1523), in that order; the lines after the first ride as its Also. An entry with no part is malformed. For the moves whose
+// source's removal is a group's parts (Q-STOR-805) the removal is withheld once with every part, then each move's other parts follow.
+func replayChange(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
 	if env.Content == nil {
 		return noItemStore(o), nil
 	}
-	var e MoveEntry
+	var e ChangeEntry
 	if !o.Into(&e) {
-		return o.Malformed("the entry is not {removed, replaced}"), nil
+		return o.Malformed("the entry is not {removed, replaced, stored}"), nil
 	}
 	type step struct {
 		obj   journal.Object
 		entry json.RawMessage
+		act   func(context.Context, meta.Tx, journal.Env, journal.Object) (journal.Result, error)
 	}
-	steps := []step{{o, e.Removed}, {o, e.Replaced}}
+	withhold, back := env.Content.Withhold, env.Content.Stored
+	steps := []step{{o, e.Removed, withhold}, {o, e.Replaced, withhold}, {o, e.Stored, back}}
 	var removed []journal.Object
 	for _, p := range o.Parts {
-		var pe MoveEntry
+		var pe ChangeEntry
 		if !p.Into(&pe) {
 			continue // a part answered PartOf, so it reads; a copy that does not is no part of the group
 		}
@@ -340,22 +353,21 @@ func replayMove(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Obje
 		sub.Entry, sub.Parts = pe.Removed, nil
 		removed = append(removed, sub)
 		if p.ID != o.ID {
-			steps = append(steps, step{p, pe.Replaced})
+			steps = append(steps, step{p, pe.Replaced, withhold}, step{p, pe.Stored, back})
 		}
 	}
 	var out journal.Result
 	n := 0
 	for k, st := range steps {
-		part := st.entry
-		if len(part) == 0 || string(part) == "null" {
+		if len(st.entry) == 0 || string(st.entry) == "null" {
 			continue
 		}
 		sub := st.obj
-		sub.Entry, sub.Parts = part, nil
+		sub.Entry, sub.Parts = st.entry, nil
 		if k == 0 {
 			sub.Parts = removed
 		}
-		res, err := env.Content.Withhold(ctx, tx, env, sub)
+		res, err := st.act(ctx, tx, env, sub)
 		if err != nil {
 			return journal.Result{}, err
 		}
@@ -367,7 +379,7 @@ func replayMove(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Obje
 		n++
 	}
 	if n == 0 {
-		return o.Malformed("the entry names neither a removal nor an overwrite"), nil
+		return o.Malformed("the entry names no removal, no overwrite and no stored file"), nil
 	}
 	return out, nil
 }
@@ -493,8 +505,7 @@ func (s *Store) match(ctx context.Context, qs *q.Queries, repo RepoRef, e FilesE
 // Withhold replays a removal's entry (artifact.deleted, Q-STOR-792): the files the restored database holds live at the entry's paths with
 // its digests go to the trash, in the operation that stands for the journaled deletion, through the removal path with the storage hooks,
 // which take the versions and rows hanging on them as the person's removal did; a refusal of a hook leaves everything and is reported
-// skipped with its reason. Files the trash already holds with the digests are already in effect, and an operation of the restored database
-// that is the journaled deletion itself is marked as standing for it, so the restore's entry lifts it. Applied when it moved a file.
+// skipped with its reason. Files the trash already holds with the digests are already in effect. Applied when it moved a file.
 func (s *Store) Withhold(ctx context.Context, tx meta.Tx, _ journal.Env, o journal.Object) (journal.Result, error) {
 	e, why := decodeEntry(o, false)
 	if why != "" {
@@ -512,13 +523,6 @@ func (s *Store) Withhold(ctx context.Context, tx meta.Tx, _ journal.Env, o journ
 	m, err := s.match(ctx, qs, *repo, e)
 	if err != nil {
 		return journal.Result{}, err
-	}
-	for _, r := range m.trashed {
-		if e.Operation != "" && r.Operation == e.Operation && r.ReplayOf == "" {
-			if err := qs.AdoptTrashOperation(ctx, q.AdoptTrashOperationParams{ID: r.Operation, RepoID: repo.ID}); err != nil {
-				return journal.Result{}, err
-			}
-		}
 	}
 	if len(m.live) == 0 {
 		if len(m.trashed) > 0 {
@@ -617,13 +621,66 @@ func parentsOf(rows []subtreeRow) []string {
 	return out
 }
 
-// Lift replays a restore's entry (artifact.restored, Q-STOR-792): the files the trash holds at the entry's paths with its digests in an
-// operation that stands for the restore's deletion come back through the restore path, whole units with the format's restore hook, as
-// the person's restore brought them back. A file the person put into the trash for another deletion, and any other bytes, stay. A unit
-// whose path a live file holds, or whose hook refuses, stays in the trash and is reported skipped with its code; live files with the
-// digests and nothing left to lift are already in effect.
+// Lift replays a restore's entry (artifact.restored, Q-STOR-792): the files the trash holds at the entry's paths with its digests, in the
+// deletion the restore names, come back through the restore path, whole units with the format's restore hook, as the person's restore
+// brought them back ([liftSeeds] says which). Any other bytes stay. A unit whose path a live file holds, or whose hook refuses, stays in
+// the trash and is reported skipped with its code; live files with the digests and nothing left to lift are already in effect.
 func (s *Store) Lift(ctx context.Context, tx meta.Tx, _ journal.Env, o journal.Object) (journal.Result, error) {
-	e, why := decodeEntry(o, true)
+	return s.bringBack(ctx, tx, o, true)
+}
+
+// Stored replays the entry of a file that a publish, a copy or a move stored (Q-ARCH-1523): the file the trash holds at the entry's path
+// with its digest comes back through the restore path with the format's restore hook, and nothing else of its deletion with it, since the
+// source served these bytes at this path from then on. Other bytes, and a file the restored database does not hold, stay as they are: a
+// file stored after the restore point is lost with it. The entry of a format that journals no stored file is skipped.
+func (s *Store) Stored(ctx context.Context, tx meta.Tx, _ journal.Env, o journal.Object) (journal.Result, error) {
+	return s.bringBack(ctx, tx, o, false)
+}
+
+// liftSeeds picks the trashed files an entry brings back, by id, from what the restored database holds at the entry's paths with its
+// digests; whole says that their units come back whole, else each file alone.
+//
+// A restore's entry (restore) names its deletion: what the deletion's own operation holds, the trash can as the backup had it, and what the
+// replay withheld for that deletion. Where neither holds the files, the restored database has one copy of bytes that lay in two
+// deletions at the source, and what the replay withheld for the other one comes back. The entry of a stored file names no deletion: the
+// copy a replay withheld, else the newest. A path that holds the bytes live already brings nothing back by the bytes alone.
+func liftSeeds(m matched, operation string, restore bool) (seeds map[int64]bool, whole bool) {
+	seeds = map[int64]bool{}
+	if restore {
+		for _, r := range m.trashed {
+			if r.Operation == operation || r.ReplayOf == operation {
+				seeds[r.ID] = true
+			}
+		}
+		if len(seeds) > 0 {
+			return seeds, true
+		}
+	}
+	// The copy a replay withheld before a person's, the newest before an older one, one for each path.
+	candidates := slices.DeleteFunc(slices.Clone(m.trashed), func(r q.ReplayFilesAtRow) bool {
+		return r.Operation == "" || restore && r.ReplayOf == "" // a restore's: a person's deletion the restore does not name
+	})
+	slices.SortFunc(candidates, func(a, b q.ReplayFilesAtRow) int {
+		if (a.ReplayOf == "") != (b.ReplayOf == "") {
+			return strings.Compare(b.ReplayOf, a.ReplayOf) // the one that is not empty first
+		}
+		return cmp.Compare(b.ID, a.ID)
+	})
+	done := map[string]bool{}
+	for _, r := range m.live {
+		done[r.Path] = true
+	}
+	for _, r := range candidates {
+		if !done[r.Path] {
+			done[r.Path], seeds[r.ID] = true, true
+		}
+	}
+	return seeds, false
+}
+
+// bringBack is Lift and Stored: it restores what [liftSeeds] picks for the entry.
+func (s *Store) bringBack(ctx context.Context, tx meta.Tx, o journal.Object, restore bool) (journal.Result, error) {
+	e, why := decodeEntry(o, restore)
 	if why != "" {
 		return o.Malformed(why), nil
 	}
@@ -636,38 +693,44 @@ func (s *Store) Lift(ctx context.Context, tx meta.Tx, _ journal.Env, o journal.O
 		return o.Result(journal.SubjectUnknown, fmt.Sprintf("repository %d", e.Repository)), err
 	}
 	res := o.Result(journal.SubjectUnknown, subjectOf(*repo, e))
+	if !restore && (s.stored == nil || !s.stored(repo.Format)) {
+		res.Outcome = journal.Skipped
+		res.Detail, err = json.Marshal(map[string]string{"reason": "the repository's format journals no stored file"})
+		return res, err
+	}
 	m, err := s.match(ctx, qs, *repo, e)
 	if err != nil {
 		return journal.Result{}, err
 	}
-	seeds := map[int64]bool{}
-	var ops []string
-	for _, r := range m.trashed {
-		if r.ReplayOf == e.Operation {
-			seeds[r.ID] = true
-			if !slices.Contains(ops, r.Operation) {
-				ops = append(ops, r.Operation)
-			}
-		}
-	}
+	seeds, whole := liftSeeds(m, e.Operation, restore)
 	if len(seeds) == 0 {
 		if len(m.live) > 0 {
 			res.Outcome = journal.AlreadyInEffect
 		}
 		return res, nil
 	}
+	var ops []string
+	repoOf := map[string]RepoRef{}
+	for _, r := range m.trashed {
+		if _, ok := repoOf[r.Operation]; seeds[r.ID] && !ok {
+			ops, repoOf[r.Operation] = append(ops, r.Operation), *repo
+		}
+	}
 	files, err := qs.TrashedFilesOfOperations(ctx, ops)
 	if err != nil {
 		return journal.Result{}, err
 	}
-	repoOf := make(map[string]RepoRef, len(ops))
-	for _, op := range ops {
-		repoOf[op] = *repo
+	if !whole {
+		files = slices.DeleteFunc(files, func(f q.TrashedFilesOfOperationsRow) bool { return !seeds[f.ID] })
 	}
-	plan := s.cutUnits(files, repoOf, seeds)
+	return s.liftUnits(ctx, tx, qs, res, *repo, s.cutUnits(files, repoOf, seeds).Units)
+}
+
+// liftUnits restores the units, each in a savepoint, and completes the entry's result.
+func (s *Store) liftUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, res journal.Result, repo RepoRef, units []TrashUnit) (journal.Result, error) {
 	spec := RestoreSpec{Actor: replayActor, replay: true}
 	restored, skipped := 0, map[string]string{}
-	for _, u := range plan.Units {
+	for _, u := range units {
 		var n int
 		refusal, err := inUnit(ctx, tx, unitSavepoint{qs}, func() error {
 			var err error
@@ -683,6 +746,7 @@ func (s *Store) Lift(ctx context.Context, tx meta.Tx, _ journal.Env, o journal.O
 		}
 		restored += n
 	}
+	var err error
 	if restored == 0 {
 		res.Outcome = journal.Skipped
 		res.Detail, err = json.Marshal(map[string]any{"reason": "every unit stays in the trash can", "skipped": skipped})

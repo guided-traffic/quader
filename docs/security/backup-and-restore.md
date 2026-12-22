@@ -218,7 +218,12 @@ a missing member, an oversized value or a digest that is not the expected shape 
   format's hooks; the replay's output lists each one and an administrator restores them from the trash can, but once the trash can's
   retention (14 days by default) has passed they go for good, as any deletion does. It adds nothing to what the same credential does to the blobs directly
   ([H-11](../spec/storage.md#h-11--object-store-principals-bypass-quaders-authorization-and-integrity-checks)). An `artifact.restored` entry
-  lifts only what an operation of a replayed deletion holds, never what a person trashed, and never other bytes.
+  brings back only files the deletion it names put into the trash can, or what the replay itself withheld, with the digests it names; a
+  `stored` entry one file of the trash can by its path and digest, and only in a repository of a format that journals stored files (Ansible
+  Galaxy). A forged one of either can so make a deleted version readable again, never other bytes, to whoever may read the repository
+  ([Q-ARCH-1522](../spec/architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too),
+  [Q-ARCH-1523](../spec/architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)); the replay's output lists it, and
+  a deleted Ansible version also needs a forged clearing of its tombstone.
 - **Remote-cache purgers** ([fixup](../../internal/backup/fixup/npm.go)) delete the cached items of the remote repositories of their format
   through the storage delete path and the cache entries and index rows of those repositories; they read the remote repositories of the
   format and nothing else, so a local repository, its tombstones and its reservations survive a purge.

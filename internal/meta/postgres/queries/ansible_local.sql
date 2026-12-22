@@ -115,9 +115,11 @@ SELECT repo_id, name, version, sha256, deleted_at, deleted_by
   FROM ansible_tombstones
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text;
 
--- name: AnsibleDeleteTombstone :execrows
+-- name: AnsibleDeleteTombstone :many
+-- The digest of the tombstone that went, none when the number had none.
 DELETE FROM ansible_tombstones
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text;
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text
+RETURNING sha256;
 
 -- name: AnsibleListTombstones :many
 -- In name and version order after the cursor, which is the name and the version of the last tombstone seen.
@@ -183,8 +185,8 @@ SELECT i.id AS item_id, i.path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha
    AND i.blob_sha256 IS NOT NULL;
 
 -- name: AnsibleLiveArchivesOfNumber :many
--- The digests of the live archives of a local repository whose version is the number, with or without build metadata: the replay of a
--- clearing checks whether the archive its tombstone names is stored again (R-ANS-029, Q-ANS-170).
+-- The digests of the live archives of a local repository whose version is the number, with or without build metadata: a clearing
+-- lists a live archive the tombstone withheld, and its replay keeps the tombstone of a live archive (R-ANS-029, Q-ANS-172).
 SELECT COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256
   FROM items i
  WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.kind = 'file' AND i.trashed_at IS NULL AND i.blob_sha256 IS NOT NULL

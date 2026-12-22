@@ -236,6 +236,7 @@ formats.Descriptor: field PropertyPrefix string
 formats.Descriptor: field QueryCredential string
 formats.Descriptor: field RemovalJournal string
 formats.Descriptor: field SigningKeys *SigningKeys
+formats.Descriptor: field StoredJournal bool
 formats.Descriptor: field VerifyAnnouncedDigests bool
 formats.Descriptor: field VersionCanon catalog.VersionCanon
 formats.Descriptor: field VersionFetch VersionFetch

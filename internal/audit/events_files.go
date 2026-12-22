@@ -10,7 +10,8 @@ package audit
 // backup's replay withholds what was removed after its snapshot and lifts that
 // again for what was restored; every other producer writes them without one.
 // artifact.deployed carries the flag the same way for a person's overwrite, its
-// entry naming the content the overwrite replaced (Q-STOR-800).
+// entry naming the content the overwrite replaced (Q-STOR-800), and for each
+// stored file of a format that asks for it (architecture.md Q-ARCH-1523).
 // artifact.downloaded is asynchronous and exists only with
 // audit.record_downloads (R-OPS-015); the request log holds every download
 // regardless.

@@ -448,10 +448,12 @@ func capabilityReference(all []formatFacts) ([]byte, error) {
 		caps("Version line", func(f formatFacts) bool { return f.c.VersionLine != nil }),
 		caps("Protects versions from cleanup", func(f formatFacts) bool { return f.c.CleanupProtector != nil }),
 		caps("Dependency ranges", func(f formatFacts) bool { return f.c.DependencyRanges != nil }),
-		caps("Deletion journaled", func(f formatFacts) bool { return f.d.RemovalJournal != "" }),
+		caps("Own deletion journal", func(f formatFacts) bool { return f.d.RemovalJournal != "" }),
+		caps("Stored files journaled", func(f formatFacts) bool { return f.d.StoredJournal }),
 		caps("Pre-release by its data", func(f formatFacts) bool { return f.d.PrereleaseFlag != "" }))
 	d.para("Version line: major and minor for the cleanup conditions over them. Dependency ranges: **Used by** and the dependents. " +
-		"Deletion journaled: `RemovalJournal`, what a restore replays. Pre-release by its data: `PrereleaseFlag`, a flag of the version " +
+		"Own deletion journal: `RemovalJournal`, the format's own events in place of the platform's journal of deleted and restored files. " +
+		"Stored files journaled: `StoredJournal`, the platform's journal names each published, copied or moved file too. Pre-release by its data: `PrereleaseFlag`, a flag of the version " +
 		"beside the number's rule, read by the lists, the latest and a download's bounds.")
 	d.reasons(all, "Why a format takes no copy", func(f formatFacts) string { return f.d.NoCopy })
 

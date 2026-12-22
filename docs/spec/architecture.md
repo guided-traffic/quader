@@ -1744,6 +1744,10 @@ type Descriptor struct {
 	// Q-STOR-792, ADR-569). Kit check 9 replays the platform's journal of a format that states none, and holds the journal of one that
 	// states it to journal a move's removal as a deletion's (Q-STOR-807).
 	RemovalJournal string
+	// StoredJournal states that the platform journals each file a person stores in a local repository of the format, by a publish, a copy
+	// or a move (Q-ARCH-1523), so that a backup's replay brings back from the trash what was stored again after its deletion. Register
+	// refuses it beside a RemovalJournal.
+	StoredJournal bool
 	// SigningKeys declares that the local and virtual repositories sign an index they build with keys of the platform's custody
 	// (internal/repokeys, repositories-and-proxy.md R-REPO-080, ADR-692), and the remote ones too where Remotes says so (ADR-835); nil
 	// for a format that signs no index. Register refuses an unknown kind or rotation, Remotes without the class remote, and a
@@ -19176,7 +19180,7 @@ resumed run stops again. Read from the code on 2026-12-22, the replayed entries 
 | `repository.signing_key.promoted`, `.retired`: `KeysChanged` (`app.BindReplayHooks`) | `deb-index`, `rpm-index`, `apk-index` | yes |
 | `repository.narrowed` with removed Debian upstream keys | `deb-index`; `vuln-rescan` with `jobs.EnqueueTx` | yes |
 | `remote-curation` discards; signing, signatures, malware entries | the examination cleanup with `jobs.EnqueueTx`; none | yes |
-| the own journals of npm, NuGet, OCI, Ollama, Ansible and Debian | none: their handlers write rows only | — |
+| the own journals of npm, NuGet, OCI, Ollama and Debian, and Ansible's entries of a tombstone | none: their handlers write rows only (since Q-ARCH-1515 a clearing's `ansible-reindex`) | — |
 
 Only `terraform-reindex` was missing; the npm and Ansible reindexes are queued by no replayed entry. 22 kinds that a format's data port
 enqueues on other paths (a describe, a remote's parse, a virtual's build) were not declared either, and a hook that a later change lets a
@@ -19228,13 +19232,14 @@ its time and of its options. Two codes a requirement names for what is not built
 ### Q-ARCH-1515 · A format's own journal handler queues its follow-up work in the entry's transaction
 
 Status: **Decided by the development agent on 2026-12-22** (package ANSIBLE-TOMB) — selected from the options below; it stands until the
-owner objects. Built: the replay of a restore's `ansible.tombstone.cleared` ([journal_replay.go](../../internal/formatdata/ansible/journal_replay.go),
-[formats/ansible.md](formats/ansible.md) Q-ANS-170) enqueues `ansible-reindex` with `jobs.DeclaredQueue` in the transaction the replayer
-gives it; unit `TestR_ANS_029_TheReplayOfAClearingLiftsWhatTheClearingLifted`, integration
-`TestR_ANS_029_TheReplayOfARestoresClearingListsTheVersionAgain` (`ansiblelocal`).
+owner objects. Built: the replay of `ansible.tombstone.cleared` ([journal_replay.go](../../internal/formatdata/ansible/journal_replay.go))
+enqueues `ansible-reindex` with `jobs.DeclaredQueue` in the transaction the replayer gives it, where the tombstone withheld a live archive
+([formats/ansible.md](formats/ansible.md) Q-ANS-172, which since ANSIBLE-JOURNAL leaves every other archive to the item store); unit
+`TestR_ANS_029_TheReplayOfAClearingFreesTheNumberTheSourceFreed`, integration
+`TestR_ANS_029_APostRestoreShowsEveryVersionAsTheSourceDid` (`ansiblelocal`).
 
 Context: Q-ARCH-1513 found that the own journals of npm, NuGet, OCI, Ollama, Ansible and Debian queue nothing; their handlers write rows.
-The replay of a restore's Ansible clearing needs the version's row back, which only the reindex writes from the archive. A handler gets
+The replay of an Ansible clearing needs the row of the archive it lists, which only the reindex writes from the archive. A handler gets
 the entry's transaction and `journal.Env`, and no port of its format.
 
 | Option | For | Against |
@@ -19279,6 +19284,53 @@ declares at most three. A code of the standards (OAuth, SCIM) is not judged, nor
 statuses no read site sends stay allowed by name, each with its reason, and leave the list once sent: `503 bad_gateway`, which the
 Bastion's `galaxy` shape answers in place of 502, and `422 managed_by_product` of R-OPS-029, not built. **Applied in the spec:** R-API-009's
 acceptance criteria; [api-and-ui.md](api-and-ui.md) H-4699; the pages named above.
+
+### Q-ARCH-1522 · A restore's entry lifts what its deletion holds in the trash can as the backup had it too
+
+Status: **Decided by the development agent on 2026-12-22** (package ANSIBLE-JOURNAL) — selected from the options below; it stands until
+the owner objects. Amends [Q-STOR-792](storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can).
+Built: `liftSeeds`, `bringBack` of [journal.go](../../internal/items/journal.go); the query that marked an operation as standing for a
+deletion is gone. Unit `TestR_HA_054_AnEntryBringsBackWhatItsDeletionHolds`; integration
+`TestR_ANS_029_APostRestoreShowsEveryVersionAsTheSourceDid` (`ansiblelocal`).
+
+Context: a restore's entry lifted only what the replay had withheld for its deletion. Where the backup was taken while the file lay in the
+trash can, nothing was withheld, so the file stayed there although the source served it again. Only a deletion inside the replay margin was
+lifted, by a mark set while its own entry was replayed.
+
+| The trash can of the restored database holds the bytes | in the deletion the restore names | lifted |
+|---|---|---|
+| as the backup had them | yes | the deletion's unit |
+| withheld by the replay for that deletion | yes | the deletion's unit |
+| withheld by the replay for another deletion of the same bytes | no | that file |
+| in another deletion of a person's | no | nothing |
+
+| Option | For | Against |
+|---|---|---|
+| (a) The entry lifts what the deletion it names holds, as the backup had it or as the replay withheld it (chosen) | The source's act is repeated; no mark to keep; the same for every format on the platform's journal | A forged entry that names a real deletion's id brings its bytes back; a pair of forged entries did so before |
+| (b) Leave it and document it | Nothing to build | A served file is missing after a restore until an administrator restores it |
+| (c) Lift by path and digest alone | No operation id needed | Brings back what a person deleted in another deletion |
+
+**Choice:** (a). The third row is a source that held the same bytes in two deletions where the restored database has one copy.
+
+### Q-ARCH-1523 · A format may ask the platform to journal each stored file
+
+Status: **Decided by the development agent on 2026-12-22** (package ANSIBLE-JOURNAL) — selected from the options below; it stands until
+the owner objects. An addition to the format contract, `ContractVersion` stays. Built: `Descriptor.StoredJournal`
+([formats.go](../../internal/formats/formats.go)), `storedEntry`, `ChangeEntry`, `Stored` of [journal.go](../../internal/items/journal.go);
+Ansible sets it. Unit `TestR_HA_054_AStoredFileIsJournaledForAFormatThatAsksForIt`, `TestR_ARCH_008_ValidateRefusesAStoredJournalBesideAnOwnJournal`.
+
+Context: the platform journals what leaves a repository, not what enters it. A file deleted and stored again with the same bytes after the
+backup is so withheld by the replay for good (measured for Ansible and generic). Ansible's case is H-4700; every format has it (H-4704).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A flag of the descriptor: the item store writes `stored` beside `removed` and `replaced` into the one entry of `artifact.deployed`, `.copied`, `.moved`; its replay brings the file back from the trash can by path and digest (chosen) | One mechanism in the item store; a format opts in with a line | An object of the journal per stored file of that format |
+| (b) For every format | No gap anywhere | An object per file of every push: an npm mirror's or a model's thousands |
+| (c) Only where the trash can holds the same bytes at the path | Few objects | A read of the trash in every commit, and blind with the trash can off |
+| (d) The format journals its publish itself | The item store unchanged | The handler would restore files from the trash can on its own |
+
+**Choice:** (a). A collection has one archive per version, so a local Ansible repository writes one object per publish. The replay brings
+back only a file the restored database holds, and answers `skipped` for a repository whose format journals none.
 
 ## What this does not cover
 

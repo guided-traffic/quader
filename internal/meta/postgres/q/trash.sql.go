@@ -47,24 +47,6 @@ func (q *Queries) AddToTrashOperation(ctx context.Context, arg AddToTrashOperati
 	return err
 }
 
-const adoptTrashOperation = `-- name: AdoptTrashOperation :exec
-UPDATE trash_operations SET replay_of = id
- WHERE id = $1::text::uuid AND repo_id = $2::bigint AND replay_of IS NULL
-`
-
-type AdoptTrashOperationParams struct {
-	ID     string
-	RepoID int64
-}
-
-// The operation of the restored database that holds the files of a journaled deletion because it is that deletion (a backup taken after
-// the trash took them): it stands for the deletion from now on, so the restore's entry lifts it (Q-STOR-792). trash: writes a trash
-// operation.
-func (q *Queries) AdoptTrashOperation(ctx context.Context, arg AdoptTrashOperationParams) error {
-	_, err := q.db.Exec(ctx, adoptTrashOperation, arg.ID, arg.RepoID)
-	return err
-}
-
 const copyPropertiesToTrashedCopy = `-- name: CopyPropertiesToTrashedCopy :exec
 INSERT INTO item_properties (item_id, key, value)
 SELECT $1::bigint, p.key, p.value FROM item_properties p WHERE p.item_id = $2::bigint

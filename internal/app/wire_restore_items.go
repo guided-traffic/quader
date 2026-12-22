@@ -32,7 +32,7 @@ func RestoreItems(cfg *config.Config, log *slog.Logger) func(ctx context.Context
 	}
 }
 
-// ReplayContent is the item store the replay of the revocation journal withholds and lifts files through, for the restore and `quader
+// ReplayContent is the item store the replay of the revocation journal withholds files and brings them back through, for the restore and `quader
 // admin post-restore` (storage.md Q-STOR-792, journal.Env.Content): the restore's item store, whose storage hooks cascade through it.
 // A file that leaves or returns changes an index RPM and Alpine build, so its job queue writes declared kinds in the entry's transaction
 // (jobs.DeclaredQueue, Q-ARCH-1512), as the replay's hooks do.
@@ -67,7 +67,7 @@ func restoreItemStore(cfg *config.Config, db meta.Runner, rec audit.Recorder, qu
 	})
 	store, err = items.New(items.Options{
 		Runner: run, Blobs: refusedBlobs{}, Recorder: rec, Hooks: hooks, Storage: cfg.Storage, Log: log.With("component", "restore-items"),
-		Units: changeUnits, OwnJournal: ownRemovalJournal,
+		Units: changeUnits, OwnJournal: ownRemovalJournal, StoredJournal: storedJournal,
 	})
 	return store, err
 }

@@ -67,7 +67,7 @@ type DeprecationStore interface {
 // LocalStore is the part of the data port the local class writes and reads (R-ANS-008 to R-ANS-012).
 type LocalStore interface {
 	// PutVersion records a stored version in the transaction that writes its item (OnCommit): the row of ansible_collection_versions
-	// and the event package.published, without a journal entry (the deletion is the journaled event, R-ANS-029). A row of the same
+	// and the event package.published, without a journal entry (the item store journals the archive, Q-ANS-172). A row of the same
 	// name and version is replaced. The revision of the collection is raised by the caller, through the package writer.
 	PutVersion(ctx context.Context, tx formats.Tx, v rows.VersionRow, a rows.Audit, p rows.PublishInfo) error
 	// RemoveVersion deletes the row of a version in the transaction of the removal of its item, if it is still there, and with
@@ -78,7 +78,7 @@ type LocalStore interface {
 	// R-STOR-023): the repository's narrowed reindex is queued, which writes the version's row and documentation from the archive again
 	// (the removal deleted them, Q-STOR-756), also when an administrator cleared the tombstone before; the request writes them itself,
 	// within its bound, once tx committed (Q-ANS-166). The tombstone of the number goes when it holds the digest of the restored archive,
-	// with the journaled event ansible.tombstone.cleared that names the archive (Q-ANS-170); cleared reports whether it went.
+	// with the journaled event ansible.tombstone.cleared (Q-ANS-172); cleared reports whether it went.
 	RestoreVersion(ctx context.Context, tx formats.Tx, repoID int64, name, version string, sha256 []byte, a rows.Audit) (cleared bool, err error)
 	// Version reads the row of a version; found is false when there is none.
 	Version(ctx context.Context, repoID int64, name, version string) (rows.VersionRow, bool, error)

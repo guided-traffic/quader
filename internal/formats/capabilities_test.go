@@ -57,6 +57,20 @@ func TestR_ARCH_009_NotifyAreasAreSignalAreasOfTheCatalog(t *testing.T) {
 	mustPanic(t, fake{d: d}, "notification area")
 }
 
+// TestR_ARCH_008_ValidateRefusesAStoredJournalBesideAnOwnJournal: the platform journals the stored files of a format that asks for it
+// (Q-ARCH-1523) and none of a format that journals with events of its own, so a descriptor states one of the two.
+func TestR_ARCH_008_ValidateRefusesAStoredJournalBesideAnOwnJournal(t *testing.T) {
+	d := valid("stored-ok")
+	d.StoredJournal = true
+	if err := Validate(fake{d: d}); err != nil {
+		t.Fatal(err)
+	}
+	d.RemovalJournal = "events of its own"
+	if err := Validate(fake{d: d}); err == nil || !strings.Contains(err.Error(), "StoredJournal") {
+		t.Fatalf("Validate = %v", err)
+	}
+}
+
 // scannable is a format with the optional vulnerability adapter (R-VULN-009, ADR-150).
 type scannable struct{ fake }
 

@@ -661,8 +661,8 @@ func refusedUnit(u CopyUnit, r *unitRefusal) []CopyMessage {
 }
 
 // linkUnit links a unit's target items, runs the target's copier, records what the shadowing check let pass and, for a move, removes
-// the sources; each file's artifact.copied or artifact.moved is recorded last, so a move's event carries the journal's entry of its
-// source's removal (Q-STOR-801).
+// the sources; each file's artifact.copied or artifact.moved is recorded last, so its entry of the journal ([ChangeEntry]) holds a move's
+// removal of its source too (Q-STOR-801).
 func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, noted map[string]bool) (CopyResult, error) {
 	var out CopyResult
 	actor := actorID(spec.Actor)
@@ -697,7 +697,7 @@ func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec Co
 		}
 		ev.Items = append(ev.Items, it)
 		if !it.Unchanged || spec.Move {
-			recs = append(recs, copiedRecord{source: f.Source, target: f.Target, digest: src.BlobSha256, size: src.Size, entry: it.entry})
+			recs = append(recs, copiedRecord{source: f.Source, target: f.Target, digest: src.BlobSha256, size: src.Size, replaced: it.entry, unchanged: it.Unchanged})
 		}
 	}
 	if err := s.copied(ctx, tx, qs, ev); err != nil {
@@ -721,12 +721,16 @@ func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec Co
 		removed = entries
 	}
 	for _, r := range recs {
-		if spec.Move {
-			var err error
-			if r.entry, err = moveEntry(removed[r.source], r.entry); err != nil {
+		entry := ChangeEntry{Removed: removed[r.source], Replaced: r.replaced}
+		delete(removed, r.source) // a source a closure names twice carries its removal's entry once
+		var err error
+		if !r.unchanged {
+			if entry.Stored, err = s.storedEntry(spec.To, r.target, r.digest, spec.Actor); err != nil {
 				return CopyResult{}, err
 			}
-			delete(removed, r.source) // a source a closure names twice carries its removal's entry once
+		}
+		if r.entry, err = entry.raw(); err != nil {
+			return CopyResult{}, err
 		}
 		if err := s.recordCopied(ctx, tx, spec, u.Shadow, r); err != nil {
 			return CopyResult{}, err
@@ -735,13 +739,15 @@ func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec Co
 	return out, nil
 }
 
-// copiedRecord is one file's artifact.copied or artifact.moved: the source's and the target's path, the bytes, and the journal's entry
-// the event carries: for a copy the overwrite's (Q-STOR-800), for a move the source's removal and the overwrite's (Q-STOR-801); nil
+// copiedRecord is one file's artifact.copied or artifact.moved: the source's and the target's path, the bytes, the journal's entry of the
+// overwrite (Q-STOR-800), whether the target held the same bytes already, and the journal's entry the event carries, a [ChangeEntry], nil
 // for none.
 type copiedRecord struct {
 	source, target string
 	digest         []byte
 	size           int64
+	replaced       json.RawMessage
+	unchanged      bool
 	entry          json.RawMessage
 }
 
@@ -1041,8 +1047,8 @@ func (s *Store) keptByMove(ctx context.Context, tx meta.Tx, from RepoRef, u Copy
 
 // recordCopied writes artifact.copied, or artifact.moved for a move, for one file: the source's repository and path are the event's,
 // the target's are in its data (operations-and-observability.md R-OPS-037), and `shadowCheck: undetermined` when the unit passed a
-// shadowing check that could not ask a remote, on the strength of manage (R-REPO-048); the record's entry is the journal's (Q-STOR-800,
-// Q-STOR-801).
+// shadowing check that could not ask a remote, on the strength of manage (R-REPO-048); the record's entry is the journal's
+// ([ChangeEntry]).
 func (s *Store) recordCopied(ctx context.Context, tx meta.Tx, spec CopySpec, sh ShadowNote, r copiedRecord) error {
 	typ := audit.EventArtifactCopied
 	if spec.Move {

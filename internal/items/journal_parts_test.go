@@ -110,7 +110,7 @@ func TestR_STOR_022_AVersionCutIntoPartsIsReplayedWhole(t *testing.T) {
 		for _, o := range objs[:3] {
 			m := o
 			m.Event = audit.EventArtifactMoved
-			m.Entry, _ = moveEntry(o.Entry, nil)
+			m.Entry, _ = ChangeEntry{Removed: o.Entry}.raw()
 			moved = append(moved, m)
 		}
 		c, sum := run(t, moved)
@@ -129,6 +129,10 @@ func (c *partsContent) Withhold(_ context.Context, _ meta.Tx, _ journal.Env, o j
 		return o.Malformed(why), nil
 	}
 	c.sizes = append(c.sizes, len(e.Files))
+	return o.Result(journal.Applied, ""), nil
+}
+
+func (c *partsContent) Stored(_ context.Context, _ meta.Tx, _ journal.Env, o journal.Object) (journal.Result, error) {
 	return o.Result(journal.Applied, ""), nil
 }
 

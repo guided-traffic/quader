@@ -94,7 +94,7 @@ func noFeedEntry() map[string]string {
 		audit.EventArtifactDeleted:  "journaled so that a restore's replay withholds the files again (Q-STOR-792); a Bastion learns of a removal as before, by the format's own withdrawal events and its revalidation after artifact_revalidate_after (Q-BAS-31)",
 		audit.EventArtifactRestored: "lifts what a replay withheld for the same bytes, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
 		// A person's overwrite is journaled for the same replay (Q-STOR-800); a Bastion learns of the new content by its revalidation.
-		audit.EventArtifactDeployed:       "journaled so that a restore's replay withholds what an overwrite replaced (Q-STOR-800); a Bastion learns of the new content by its revalidation after artifact_revalidate_after (Q-BAS-31)",
+		audit.EventArtifactDeployed:       "journaled so that a restore's replay withholds what an overwrite replaced (Q-STOR-800) and brings back what was stored again (Q-ARCH-1523); a Bastion learns of the new content by its revalidation after artifact_revalidate_after (Q-BAS-31)",
 		audit.EventArtifactCopied:         "journaled so that a restore's replay withholds what a copy's overwrite replaced (Q-STOR-800); a Bastion learns of the new content by its revalidation after artifact_revalidate_after (Q-BAS-31)",
 		audit.EventArtifactMoved:          "journaled so that a restore's replay withholds the move's source and what its overwrite replaced (Q-STOR-800, Q-STOR-801); a Bastion learns of the new content and of the removal by its revalidation after artifact_revalidate_after (Q-BAS-31)",
 		audit.EventPackagePublished:       "reserves the version numbers a publish took (R-HA-054); a Bastion never publishes",

@@ -115,7 +115,8 @@ var sharedTypes = map[string]bool{
 	// in a local repository of a format that keeps no journal of its own, and by no other producer (storage.md Q-STOR-792).
 	"artifact.deleted": true, "artifact.restored": true,
 	// A person's overwrite is journaled on its own event, with the content it replaced, by the item store under the same rule, and every
-	// other write of a file carries no entry (storage.md Q-STOR-800); a move's removal of its source rides on its artifact.moved (Q-STOR-801).
+	// other write of a file carries no entry (storage.md Q-STOR-800), save the stored files of a format that asks for it (architecture.md
+	// Q-ARCH-1523); a move's removal of its source rides on its artifact.moved (Q-STOR-801).
 	"artifact.deployed": true, "artifact.copied": true, "artifact.moved": true,
 }
 
