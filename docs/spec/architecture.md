@@ -19942,6 +19942,25 @@ looked like any other of the system.
 **Choice:** (a). The jobs keep their format's name, so an operator can stop one. `artifact.deleted` has `reason` only where no person and no
 rule asked for the removal; the actor says the rest. `maven-sweep` decides by age and asks the pause alone.
 
+### Q-ARCH-1544 · The point-in-time drill ends with a backup that adopts its target
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-8) — selected from the options below; it stands until the
+owner objects. Built: the stages "a backup before t" and "the next backup" of
+[backup_pitr_test.go](../../test/e2e/backup_pitr_test.go). R-BAK-002, R-HA-025.
+
+Context: a point-in-time restore gives the installation a new incarnation, and the next backup into the target it used before exits 4
+unless it adopts the target. Until 2026-12-22 the adoption was refused as well, and the nightly's drill, which ended before that
+backup, did not show it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A backup before *t* and one with `--adopt-target` at the end, in a target prefix of the drill's own (chosen)** | The whole path an operator takes; the set's shared target keeps the marker of `quader-db`, to which the cleanup returns | Two backup Jobs and one that lists |
+| (b) One backup at the end, into the shared target | One Job less | After the drill its marker names a database that is gone, and the next backup of the set exits 4 |
+| (c) An integration test alone | Seconds, no cluster | The refusal and the adoption have theirs (`TestR_BAK_002_AdoptTarget`); what was missing is the chart's CronJob on the restored database |
+
+**Choice:** (a). About 15 to 20 s of the nightly's `e2e (backup)`, derived from the 5 s one Job of the drill takes there; the drill ran 485
+to 516 s in the last three nightlies.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

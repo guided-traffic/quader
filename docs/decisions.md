@@ -17552,10 +17552,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-451 questions on [spec/architecture.md](spec/architecture.md).
+452 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 451 questions</summary>
+<summary>Q-ARCH: 452 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18009,6 +18009,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1541](spec/architecture.md#q-arch-1541--postgresql-is-never-pid-1-of-a-compose-files-container-and-a-test-says-that-its-connection-was-lost) | PostgreSQL is never PID 1 of a compose file's container, and a test says that its connection was lost | Decided by the development agent on 2026-12-22 | (a) `init: true` and a check without a shell | — |
 | [Q-ARCH-1542](spec/architecture.md#q-arch-1542--a-replay-says-of-a-removal-that-it-is-applied-or-already-in-effect-never-that-a-version-came-back) | A replay says of a removal that it is applied or already in effect, never that a version came back | Decided by the development agent on 2026-12-22 | (a) The outcome goes; the number's entry is `already in effect`, because the stored version has its number, and the files' entry says `applied` | — |
 | [Q-ARCH-1543](spec/architecture.md#q-arch-1543--post-restore-runs-every-fix-up-that-does-not-repair-the-export-the-full-index-builds-included) | post-restore runs every fix-up that does not repair the export, the full index builds included | Decided by the development agent on 2026-12-22 | (a) The full build of every index, in the first transaction, once per restore point | — |
+| [Q-ARCH-1544](spec/architecture.md#q-arch-1544--the-point-in-time-drill-ends-with-a-backup-that-adopts-its-target) | The point-in-time drill ends with a backup that adopts its target | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-ARCH-1545](spec/architecture.md#q-arch-1545--two-registries-sweeps-share-one-frame-and-the-audit-log-says-why-a-file-went) | Two registries' sweeps share one frame, and the audit log says why a file went | Decided by the development agent on 2026-12-22 | (a) A frame `internal/formatdata/layersweep`; a format gives two statements and its repositories; the removal carries a reason, `unreferenced`, which its cascade inherits | — |
 
 </details>

@@ -6,8 +6,9 @@ package e2e
 // time t is noted, the token is revoked and more is written and deleted after t, and then the steps of R-HA-025 are followed on the main
 // installation of the dev cluster: stop the roles, recover PostgreSQL from the archive of the Barman Cloud plugin into a new CloudNativePG
 // cluster up to t, point the release at it, run the post-restore Job (which replays the revocation journal, R-HA-054), roll the object
-// versions of the blob bucket back to t, start the roles and resume deletions. The restored installation is judged by what it serves:
-// the state at t, with the deletion after t withheld again by the replay (storage.md Q-STOR-792).
+// versions of the blob bucket back to t, start the roles, resume deletions and adopt the target of Quader's own backups (R-BAK-002). The
+// restored installation is judged by what it serves: the state at t, with the deletion after t withheld again by the replay (storage.md
+// Q-STOR-792).
 // docs/developer/e2e.md#the-point-in-time-restore-drill
 
 import (
@@ -44,6 +45,8 @@ type pitrState struct {
 	keyspace    string // system_state.keyspace_id of the source before the restore
 	tPG, tRFC   string // t as a PostgreSQL timestamp and as RFC 3339
 	postRestore string // the output of the post-restore Job
+	backup      string // the ID of the backup made before t into the drill's own target
+	incarnation string // system_state.incarnation of the source, which that target's marker names
 	claimed     bool   // step 4 began: its post-restore may have written the new incarnation into the marker
 }
 
@@ -267,6 +270,15 @@ func TestBackupPITR_R_HA_025_R_HA_023_R_HA_054_PointInTimeRestoreOfThePlatformLa
 		}
 	})
 
+	step("R-BAK-002 a backup before t writes the marker of its target", func(t *testing.T) {
+		st.incarnation = sql(t, "SELECT value #>> '{}' FROM quader.system_state WHERE key = 'incarnation'")
+		job := "pitr-backup-" + st.run
+		st.pitrBackup(t, job, "create", "--trigger", "schedule")
+		if st.backup = bakCreateRun(t, job).Result.BackupID; st.backup == "" || st.incarnation == "" {
+			t.Fatalf("the run record of %s names the backup %q, system_state the incarnation %q: want both", job, st.backup, st.incarnation)
+		}
+	})
+
 	step("R-HA-025 t is noted, then the token is revoked and more is written and deleted after t", func(t *testing.T) {
 		time.Sleep(4 * time.Second)
 		st.tPG = sql(t, `SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') || '+00'`)
@@ -465,6 +477,40 @@ func TestBackupPITR_R_HA_025_R_HA_023_R_HA_054_PointInTimeRestoreOfThePlatformLa
 			t.Errorf("garbage collection after the resume: %v %s", err, r)
 		}
 	})
+
+	step("R-BAK-002 the restored installation backs up into the target it used before with --adopt-target, and both backups are listed", func(t *testing.T) {
+		job := "pitr-adopt-" + st.run
+		st.pitrBackup(t, job, "create", "--trigger", "schedule", "--adopt-target")
+		id := pitrSQL(t, "SELECT result ->> 'backupId' FROM quader.backup_run WHERE operation = 'create' AND state = 'completed' AND job_name = '"+job+"'")
+		if !backupIDPattern.MatchString(id) || id == st.backup {
+			t.Fatalf("the run record of %s names the backup %q, want a completed one that is not %s", job, id, st.backup)
+		}
+		if got := pitrSQL(t, "SELECT details ->> 'previousIncarnation' FROM quader.audit_event WHERE action = 'system.backup.target_adopted'"); got != st.incarnation {
+			t.Errorf("the audit log says the target of the incarnation %q was adopted, want %q once", got, st.incarnation)
+		}
+		list := "pitr-list-" + st.run
+		st.pitrBackup(t, list, "list")
+		// Right after a Job ends `kubectl logs` can miss its last lines (bakCreateRun).
+		waitFor(t, "the list to name the backups "+st.backup+" and "+id, 30*time.Second, 2*time.Second, func() bool {
+			logs := bakJobLogs(cfg.namespace, list)
+			return strings.Contains(logs, st.backup) && strings.Contains(logs, id)
+		})
+	})
+}
+
+// pitrBackup runs quader backup with the arguments as a Job made from the backup CronJob, in a target prefix of the drill's own, and fails
+// the test unless it completes. The shared target of the set is left alone: its marker would name the incarnation of quader-db-pitr after
+// the drill, and the next backup of quader-db into it would exit 4 (R-BAK-002).
+func (st *pitrState) pitrBackup(t testing.TB, job string, args ...string) {
+	t.Helper()
+	zero := 0
+	bakCreateJob(t, bakJob{
+		name: job, backoff: &zero, args: append([]string{"backup"}, args...),
+		env: map[string]string{"QUADER_BACKUP_TARGET_PREFIX": bakFreshPrefix(st.run, "pitr")},
+	})
+	if e := bakWaitJob(t, cfg.namespace, job, 10*time.Minute); e.Condition != "Complete" {
+		t.Fatalf("the Job %s ended %s (exits %v):\n%s", job, e.Condition, e.Exits, tail(bakJobLogs(cfg.namespace, job), 2500))
+	}
 }
 
 func pitrKeysOf(m map[string]json.RawMessage) []string {
