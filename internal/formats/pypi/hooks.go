@@ -212,9 +212,9 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 	if err := keepsItsFile(ctx, st, tx, e.Repo.ID, orphans); err != nil {
 		return err
 	}
-	state, permanent := rows.StateDeleted, e.Reason != "trash"
-	if !permanent {
-		state = rows.StateTrashed
+	held, err := stillHeld(ctx, e, groups)
+	if err != nil {
+		return err
 	}
 	var companions []string
 	took := map[formats.VersionID]bool{}
@@ -224,18 +224,25 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 			return err
 		}
 		for _, r := range groups[project] {
-			version, found, err := st.RemoveFile(ctx, tx, e.Repo.ID, r.project, r.filename, state)
-			if err != nil {
-				return err
-			}
 			if local {
 				// A path that holds nothing (an sdist's core metadata, a file without provenance) is skipped by the cascade.
 				companions = append(companions, MetadataPath(r.project, r.filename), ProvenancePath(r.project, r.filename))
 			}
+			state := rows.StateDeleted
+			switch other := held[FilePath(r.project, r.filename)]; {
+			case other && e.Reason == "purge":
+				continue // the row is the file's that was uploaded again, live or deleted since
+			case other || e.Reason == "trash":
+				state = rows.StateTrashed // an earlier deletion of the same file can still be restored
+			}
+			version, found, err := st.RemoveFile(ctx, tx, e.Repo.ID, r.project, r.filename, state)
+			if err != nil {
+				return err
+			}
 			if !found {
 				continue
 			}
-			if err := f.dropEmptyVersion(ctx, tx, st, e, r, version, permanent, took); err != nil {
+			if err := f.dropEmptyVersion(ctx, tx, st, e, r, version, took); err != nil {
 				return err
 			}
 		}
@@ -247,6 +254,22 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 		return nil
 	}
 	return e.Cascade(ctx, companions...)
+}
+
+// stillHeld are the paths of an event's files that another file of the same name holds once this removal is done, live or in the trash can:
+// the name takes the same bytes again after a deletion (R-PYPI-012), and its one row then serves the file that is left (storage.md
+// Q-STOR-857). A deletion into the trash can asks nothing: its own file keeps the row.
+func stillHeld(ctx context.Context, e formats.ItemsEvent, groups map[string][]removedFile) (map[string]bool, error) {
+	if e.Reason == "trash" {
+		return nil, nil
+	}
+	var paths []string
+	for _, files := range groups {
+		for _, r := range files {
+			paths = append(paths, FilePath(r.project, r.filename))
+		}
+	}
+	return e.Held(ctx, paths...)
 }
 
 // orphan is a companion among an event's items whose file is not among its files.
@@ -293,7 +316,7 @@ func keepsItsFile(ctx context.Context, st Store, tx formats.Tx, repoID int64, or
 
 // dropEmptyVersion removes the version of a removed file when it keeps no live file, once per event: took holds the versions this event
 // removed already. The purge of a version's files meets every one of them without a live file, and the first takes the version.
-func (f *Format) dropEmptyVersion(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, r removedFile, version string, purge bool, took map[formats.VersionID]bool) error {
+func (f *Format) dropEmptyVersion(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, r removedFile, version string, took map[formats.VersionID]bool) error {
 	if r.version == 0 || took[r.version] {
 		return nil
 	}
@@ -302,6 +325,10 @@ func (f *Format) dropEmptyVersion(ctx context.Context, tx formats.Tx, st Store, 
 		return err
 	}
 	took[r.version] = true
+	purge, err := e.ForGood(ctx, r.version)
+	if err != nil {
+		return err
+	}
 	return e.Packages.TrashOrDeleteVersion(ctx, r.version, purge)
 }
 

@@ -60,7 +60,7 @@ func (p simplePage) yanks() map[string]any {
 // TestR_PYPI_006_TheReadsTheDeleteAndTheYank: the reads of a local repository through the stack (R-PYPI-006 to R-PYPI-008), the delete of
 // a file and of a project (R-PYPI-012), the yank through the management API (R-PYPI-012, R-API-085) and the copy of a project into
 // another local repository (R-PYPI-012). One installation; three files below
-// 600 bytes; about twenty requests. The restore from the trash is the kit's change case (storage.md R-STOR-022).
+// 600 bytes; about thirty requests. The restore from the trash is the kit's change case (storage.md R-STOR-022).
 func TestR_PYPI_006_TheReadsTheDeleteAndTheYank(t *testing.T) {
 	e := newEnv(t)
 	const whl, tgz, whl18 = "six-1.17.0-py3-none-any.whl", "six-1.17.0.tar.gz", "six-1.18.0-py3-none-any.whl"
@@ -136,6 +136,45 @@ func TestR_PYPI_006_TheReadsTheDeleteAndTheYank(t *testing.T) {
 	t.Run("R-PYPI-012 a copy into another local repository", func(t *testing.T) {
 		e := e.at(t)
 		aCopiedProject(t, e, whl, tgz, whl18)
+	})
+
+	t.Run("R-STOR-022 a file deleted, uploaded again and purged stays on the page, and comes back from the one deletion that is left", func(t *testing.T) {
+		e := e.at(t)
+		file := twine("six", "1.18.0", whl18, wheel(t, "six", "1.18.0", "b"))
+		remove := func() (operation string) {
+			t.Helper()
+			if a := e.st.Do(e.r, http.MethodDelete, "/files/"+project+"/"+repo+"/packages/six/"+whl18, e.tokA, nil); a.Status != http.StatusNoContent {
+				t.Fatalf("delete: %d %s", a.Status, a.Body)
+			}
+			return e.st.Text(`SELECT id::text FROM trash_operations ORDER BY trashed_at DESC LIMIT 1`)
+		}
+		purge := func(operation string) {
+			t.Helper()
+			if a := e.st.Do(e.r, http.MethodDelete, "/api/v1/trash-can/items?operationId="+operation, e.tokA, nil); a.Status != http.StatusNoContent {
+				t.Fatalf("purge: %d %s", a.Status, a.Body)
+			}
+		}
+		again := func() {
+			t.Helper()
+			if a := e.upload(e.tokA, base, file); a.Status != http.StatusOK {
+				t.Fatalf("the same file again: %d %s", a.Status, a.Body)
+			}
+		}
+		first := remove()
+		again()
+		purge(first)
+		if p, _ := e.page(e.tokC, "six"); len(p.Files) != 3 {
+			t.Fatalf("after the purge of the first deletion the page lists %+v", p)
+		}
+		second := remove()
+		again()
+		purge(remove())
+		if a := e.st.Do(e.r, http.MethodPost, "/api/v1/trash-can/restorations", e.tokA, map[string]any{"operationId": second}); a.Status != http.StatusOK {
+			t.Fatalf("the restore: %d %s", a.Status, a.Body)
+		}
+		if p, _ := e.page(e.tokC, "six"); len(p.Files) != 3 || len(p.Versions) != 2 || e.versions("six") != 2 {
+			t.Fatalf("after the restore of the second deletion the page lists %+v", p)
+		}
 	})
 
 	t.Run("a deleted file leaves the page, a deleted project the list", func(t *testing.T) {

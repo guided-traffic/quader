@@ -485,6 +485,8 @@ the banner's word is the platform's (Q-UI-2148).
 
 - **Delete** is the platform's: a file, a version (all its files) or a project, by a holder of `delete`, through the items API, the
   package API or the screens (R-STOR-018); each leaves the tombstones of R-PYPI-010 and takes the companions (R-PYPI-008).
+  A file deleted, uploaded again and deleted again has one row for its two files in the trash can: a purge of one leaves the row to the
+  other, live or trashed ([Q-STOR-857](../storage.md#q-stor-857--the-item-store-tells-a-hook-what-another-file-still-holds)).
 - **Yank** (PEP 592, Q-PYPI-9): a version of a local repository is yanked with an optional reason of at most 512 characters, and
   unyanked, through the platform's operation of yanked versions ([api-and-ui.md](../api-and-ui.md) R-API-085, Q-UI-2016) by a holder of
   `deploy` on the project. Every file of the version is then served with `data-yanked` and `yanked` (R-PYPI-007); the files stay
