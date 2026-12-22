@@ -111,6 +111,9 @@ type record struct {
 
 func (r *record) finish(status int, respBytes int64, err error) {
 	r.once.Do(func() {
+		if cause := context.Cause(r.req.Context()); cause != nil && errors.Is(err, context.Canceled) {
+			err = cause // who ended the request, where its caller says so: a client that took a background fetch over (R-REPO-078)
+		}
 		f := r.rt.f
 		dur := time.Since(r.start)
 		code := "error"

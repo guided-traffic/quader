@@ -2099,7 +2099,7 @@ completes or fails. The same conventions as R-OPS-010 apply.
 | `method` | HTTP method |
 | `url` | Target URL in the form of R-OPS-013 rule 7: no user information, no fragment, the query's names, the values of the parameters Quader writes itself only on the first hop; a redirect's target keeps no value (Q-OPS-426) |
 | `status` | Upstream status, `0` on a transport error |
-| `error` | Transport or TLS error text, else `null` |
+| `error` | Transport or TLS error text, else `null`; for a request its caller ended, who ended it (a client that took the background fetch over, R-REPO-078), and `context canceled` where the caller gave no cause |
 | `request_bytes`, `response_bytes` | `-1` if unknown |
 | `duration_ms` | Total time including body; a `304` or `404` has none, so its record ends when the fetch closes the response, before it writes the renewal or the negative entry |
 | `attempt` | Attempt number for retried calls, else `1` |

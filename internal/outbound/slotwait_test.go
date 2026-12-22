@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -91,4 +92,39 @@ func TestR_OPS_011_TheSlotWaitIsARemoteRecordsField(t *testing.T) {
 			t.Errorf("webhook record has slot_wait_ms = %#v", rec["slot_wait_ms"])
 		}
 	})
+}
+
+// The record of a request its caller ended with a cause names the cause (R-REPO-078: the background fetch a client took over), and one
+// that was cancelled without says so.
+func TestR_OPS_011_TheRecordOfAnEndedRequestNamesWhoEndedIt(t *testing.T) {
+	for _, c := range []struct {
+		cause error
+		want  string
+	}{{errors.New("a client asked for the file"), "a client asked for the file"}, {nil, "context canceled"}} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.WriteString(w, "x")
+			w.(http.Flusher).Flush()
+			<-r.Context().Done()
+		}))
+		var buf bytes.Buffer
+		lg := observability.NewLogger(config.Log{Level: "info", Format: "json"}, &buf)
+		ctx, cancel := context.WithCancelCause(context.Background())
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL, nil)
+		resp, err := New(allowLoopback(), WithUpstreamLog(lg)).Client(PurposeRemote).Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = resp.Body.Read(make([]byte, 1))
+		cancel(c.cause)
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+		srv.Close()
+		var rec map[string]any
+		if err := json.Unmarshal(bytes.TrimSpace(buf.Bytes()), &rec); err != nil {
+			t.Fatalf("%v: %s", err, buf.String())
+		}
+		if rec["error"] != c.want {
+			t.Errorf("error = %v, want %q", rec["error"], c.want)
+		}
+	}
 }
