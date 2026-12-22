@@ -26771,7 +26771,7 @@ type RemoteSettings struct {
 	// other origins of a redirect only with `forwardAuthOnRedirect`. A name is an RFC 9110 token, at most once per list; `Host`,
 	// `Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade`, `TE`, `Trailer`, `Keep-Alive`, `Proxy-Authorization`,
 	// `Proxy-Connection` and `Cookie` are refused, `Authorization` is accepted with `authMode: none` only and then sensitive;
-	// each a `422 invalid_header`. A value holds no CR, LF or NUL and is at most 8 KiB. A sensitive value is a secret field: sent
+	// each refusal is 422 at the entry's `name`, with the reason `syntax`, `reserved` or `needs_other`. A value holds no CR, LF or NUL and is at most 8 KiB. A sensitive value is a secret field: sent
 	// as `{"value": …}` or `{"secretRef": …}`, read as `{"set": true}` or the reference; `{"set": true}` keeps the stored value
 	// of the header of the same name (Q-REPO-584).
 	Headers   *[]RemoteHeader `json:"headers,omitempty"`

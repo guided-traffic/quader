@@ -687,10 +687,9 @@ const (
 
 // Codes of the built-in project upstream (R-REPO-066 to R-REPO-073, R-AUTHZ-041, R-API-083).
 const (
-	// CodeManagedByProduct: the object, or a member of it, is the product's (Q-REPO-386, Q-AUTHZ-300): 409 for an operation on
-	// the whole object (a create, delete or move in the project upstream, a write of its members, policies, accounts or CI
-	// mappings), and the field code at each member a merge patch of a well-known repository may not change (a 422
-	// validation_failed).
+	// CodeManagedByProduct: the object is the product's (Q-REPO-386, Q-AUTHZ-300): 409 for an operation on the whole object (a
+	// create, delete or move in the project upstream, a write of its members, policies, accounts or CI mappings). A member a merge
+	// patch of a well-known repository may not change is refused with the reason managed (a 422 validation_failed).
 	CodeManagedByProduct = "managed_by_product"
 	// CodeUpstreamRetired: a well-known repository the product no longer offers is not switched on (R-REPO-068).
 	CodeUpstreamRetired = "upstream_retired"
@@ -1469,7 +1468,7 @@ type CodeInfo struct {
 var registry = []CodeInfo{
 	{CodeInternal, Internal, "Internal error", "The server failed in a way the client cannot fix. Quote the request ID when reporting it."},
 	{CodeInvalid, Invalid, "Malformed request", "The request cannot be parsed: unparsable JSON, wrong types, an unknown or duplicate field, or an unknown query parameter."},
-	{CodeValidation, Invalid, "Validation failed", "The request parsed but one or more fields are invalid; see errors."},
+	{CodeValidation, Unprocessable, "Validation failed", "The request parsed but one or more fields are invalid; see errors."},
 	{CodeUnauthenticated, Unauthenticated, "Authentication required", "The request carries no valid credential."},
 	{CodeNotImplemented, NotImplemented, "Not implemented", "The operation is defined but not implemented by this build of Quader yet."},
 	{CodeForbidden, Forbidden, "Forbidden", "The credential is valid but the operation is not permitted."},
@@ -1499,9 +1498,9 @@ var registry = []CodeInfo{
 	{CodeUpstreamLimitReached, RateLimited, "Upstream limit reached", "The caller's or the repository's budget of fetches from the upstream is used up; what is cached can still be downloaded. The members name the figure; retry after the Retry-After period."},
 	{CodeTooManyParallelTransfers, RateLimited, "Too many parallel transfers", "The caller has as many transfers running as its limit allows; a pull or an install holds several. Retry after the Retry-After period."},
 	{CodeCallerBlocked, RateLimited, "Caller blocked", "The caller was refused so often that it is blocked for a while; the Retry-After period is what remains of the block."},
-	{CodeLimitAboveMaximum, Invalid, "Limit above maximum", "A figure of a project's or a repository's rule is above what the instance gives the caller and above the project's maximum; errors names each figure with its cap."},
-	{CodeInvalidFigure, Invalid, "Invalid figure", "A figure of a rule or a profile is not a whole number of at least 1, or empty for unlimited; a burst needs its rate and is at least the rate."},
-	{CodeInvalidWho, Invalid, "Invalid caller of a rule", "The rule names a caller that a rule of this place cannot name."},
+	{CodeLimitAboveMaximum, Unprocessable, "Limit above maximum", "A figure of a project's or a repository's rule is above what the instance gives the caller and above the project's maximum; errors names each figure with its cap."},
+	{CodeInvalidFigure, Unprocessable, "Invalid figure", "A figure of a rule or a profile is not a whole number of at least 1, or empty for unlimited; a burst needs its rate and is at least the rate."},
+	{CodeInvalidWho, Unprocessable, "Invalid caller of a rule", "The rule names a caller that a rule of this place cannot name."},
 	{CodeAssignmentExists, Conflict, "Rule exists", "This place has a rule for this caller already; change that rule instead."},
 	{CodeAssignmentBuiltin, Conflict, "Built-in rule", "A built-in rule can be changed, not deleted."},
 	{CodeProfileInUse, Conflict, "Profile in use", "A rule or a project's maximum names the profile; change them first."},
@@ -1539,7 +1538,7 @@ var registry = []CodeInfo{
 	{CodeInvalidScope, Invalid, "Invalid scope", "The token scope has an unknown field or action, an unknown endpoint, or exceeds the size limits."},
 	{CodeInvalidTTL, Invalid, "Invalid lifetime", "Give ttlSeconds (at least 60, or 0 for a non-expiring service-account token) or expiresAt, not both, and at least 60 seconds ahead."},
 	{CodeTTLExceedsMaximum, Invalid, "Lifetime exceeds the maximum", "The requested lifetime is above the maximum for the token type; Quader does not clamp it."},
-	{CodeDefaultAboveMaximum, Invalid, "Default above maximum", "A default lifetime must not exceed its maximum."},
+	{CodeDefaultAboveMaximum, Unprocessable, "Default above maximum", "A default lifetime must not exceed its maximum."},
 	{CodeExceedsCeiling, Invalid, "Exceeds the configured ceiling", "A runtime value must not exceed the ceiling set in the Helm configuration."},
 	{CodeNonExpiringNotAllowed, Invalid, "Non-expiring token not allowed", "Only a service-account token can be non-expiring, and only while the configuration allows it."},
 	{CodeNonExpiringRestricted, Forbidden, "Non-expiring token restricted", "Only an administrator may create a non-expiring service-account token."},
@@ -1588,16 +1587,16 @@ var registry = []CodeInfo{
 	// >>> M1 authz
 	{CodeAuthzStale, Unavailable, "Authorization state not confirmed", "The replica could not confirm that its grant index is current within the wait of R-AUTHZ-028; retry after the Retry-After period, the request can succeed on another replica."},
 	{CodeAuthzEpochUnknown, PreconditionFailed, "Authorization epoch unknown", "Quader-Authz-Min-Epoch names an epoch the database has not reached. Stop sending that epoch and read the changed object again."},
-	{CodeRoleNotAllowed, Invalid, "Role not allowed", "System roles are bound to users, groups and service accounts only; never to anonymous, authenticated or CI identity mappings."},
+	{CodeRoleNotAllowed, Unprocessable, "Role not allowed", "System roles are bound to users, groups and service accounts only; never to anonymous, authenticated or CI identity mappings."},
 	{CodeActionNotAllowed, Invalid, "Action not allowed for this principal", "The principal kind cannot hold the action, for example manage for a CI identity mapping."},
-	{CodeInvalidPattern, Invalid, "Invalid pattern or selector", "A package-name pattern, path pattern or repository selector has invalid syntax or exceeds the limits of R-AUTHZ-005."},
+	{CodeInvalidPattern, Unprocessable, "Invalid pattern or selector", "A package-name pattern, path pattern or repository selector has invalid syntax or exceeds the limits of R-AUTHZ-005."},
 	{CodeRoleBindingManagedByConfiguration, Conflict, "Role binding managed by the Helm configuration", "The binding is declared in config.authz.role_bindings of the Helm configuration and is applied by quader migrate; remove it there."},
 	{CodeExternalCannotIssue, Forbidden, "External users issue no credentials", "An external user issues no technical token, no new secret of one and no CI mapping: what it issued could read every internal repository, which the user does not read. An Owner or an administrator who is not external issues it."},
 	// <<< M1 authz
 	//
 	// >>> M5a projects
 	{CodeRepositoryOutsideProject, Invalid, "Repository outside the project", "A project policy, a CI mapping of a project or a virtual repository of a project names a repository that is not in the project; a key that does not exist answers the same."},
-	{CodeProjectAccountNotGroupable, Invalid, "Project service account cannot join a group", "A service account of a project is no group member: a group's grants would reach the project's account."},
+	{CodeProjectAccountNotGroupable, Unprocessable, "Project service account cannot join a group", "A service account of a project is no group member: a group's grants would reach the project's account."},
 	{CodeProjectNotEmpty, Conflict, "Project not empty", "The project still has repositories (also ones being deleted), service accounts or CI mappings; unassign the repositories and delete the accounts and the CI mappings first."},
 	{CodeRepositoryInUse, Conflict, "Repository in use", "An object of the project still references the repository: a virtual repository's members, pin rules or deployment target, a project policy, or a CI mapping. Remove the references, then move it."},
 	{CodeSecretValueRequired, Invalid, "Secret value required", "A project Owner gives an upstream secret as a value: a secret reference is the installation's, and a stored credential does not follow a change of url, of an extra host that receives credentials or of forwardAuthOnRedirect."},
@@ -1642,7 +1641,7 @@ var registry = []CodeInfo{
 	{CodeUnknownServiceAccount, Invalid, "Unknown service account", "A mapping names a service account that does not exist."},
 	{CodeUnknownLoginProvider, Invalid, "Unknown login provider", "The triggering user of a mapping names a login provider that auth.oidc.providers does not configure."},
 	{CodeLoginProviderIssuerMismatch, Invalid, "Login provider of another issuer", "The login provider of the triggering user has another issuer than the CI issuer: the user IDs of two instances are unrelated numbers and would bind the job to a stranger's account."},
-	{CodeClaimGroupsOnPublicIssuer, Invalid, "Groups from a claim on a public issuer", "On a public CI issuer anyone can create a group under any free path and join it, so a claim proves no membership: groups from a claim need an issuer with public_issuer false, and an issuer whose mappings take groups from a claim does not become public; the problem lists them in mappings."},
+	{CodeClaimGroupsOnPublicIssuer, Unprocessable, "Groups from a claim on a public issuer", "On a public CI issuer anyone can create a group under any free path and join it, so a claim proves no membership: groups from a claim need an issuer with public_issuer false, and an issuer whose mappings take groups from a claim does not become public; the problem lists them in mappings."},
 	{CodeClaimGroupsAllowedUnanchored, Invalid, "Unanchored allowed pattern", "Every allowed pattern of groups from a claim has a literal character beside * and ?, so a claim value cannot name any group."},
 	// <<< M4 ci
 	//
@@ -1730,7 +1729,7 @@ var registry = []CodeInfo{
 	// <<< remote curation
 	//
 	// >>> M6b mirror
-	{CodeMirrorUnbounded, Invalid, "Mirror unbounded", "A mirror of the format's well-known upstream needs a bound: a scope (remote.mirror.include) whose patterns each have a literal prefix, or remote.mirror.maxBytes. Until it has one it is neither saved nor run."},
+	{CodeMirrorUnbounded, Unprocessable, "Mirror unbounded", "A mirror of the format's well-known upstream needs a bound: a scope (remote.mirror.include) whose patterns each have a literal prefix, or remote.mirror.maxBytes. Until it has one it is neither saved nor run."},
 	{CodePredecessorRunning, Conflict, "Replaced installation still runs", "An installation that a restore replaced still writes its sign of life on this installation's object store, and once deletions resume the orphan sweep would delete what it uploads. Stop it, then resume deletions once its last sign is 10 minutes old."},
 	{CodeCacheDeleteRunning, Conflict, "Cache deletion running", "A deletion of the repository's cache is queued or running; the extension job names it. Wait for it to end, or read its job."},
 	{CodeRepositoryEnabled, Conflict, "Repository enabled", "The cache of a remote repository is deleted only while the repository is disabled, a well-known registry while it is switched off: a repository that serves fetches what a client asks for again. Disable it first."},

@@ -672,7 +672,7 @@ Priority: **MVP** · Covers: REPO-054, RMT-002, API-054
   stored index is checked again with the keys in force (Q-REPO-721).
 - `PUT` never creates a repository; a missing key answers 404.
 - A repository of the project `upstream` takes a merge patch of the members an administrator sets (R-REPO-069) and answers 422
-  with `managed_by_product` at every other member it changes; its `PUT` answers 409 `managed_by_product`.
+  with the reason `managed` at every other member it changes; its `PUT` answers 409 `managed_by_product`.
 
 Acceptance criteria:
 
@@ -2386,7 +2386,7 @@ on and off, sets its level, may set its address and an account (owner), and may 
 | every other member: `hideExistence`, `priorityMember`, `remote.mode` (always `pullThrough`) and `remote.mirror`, the cache periods, `remote.downloadOnProbe`, `remote.headers`, `remote.clientCertificate`, `remote.outboundProxy`, `remote.sourceNetwork`, `remote.forwardAuthOnRedirect`, the size and integrity settings, `storage`, the format members but `deb.upstreamKeys` | the product | fixed at the format's defaults of R-REPO-063 |
 
 - **The document.** A merge patch of an `upstream` repository that changes a member of the product's rows, or one that a dedicated
-  operation owns (`disabled`, `visibility`, the address, the account), answers 422 `validation_failed` with `managed_by_product` at
+  operation owns (`disabled`, `visibility`, the address, the account), answers 422 `validation_failed` with the reason `managed` at
   each such member, in the one pass of R-REPO-008; a member sent with its stored value passes, so a document read and sent back
   works. `PUT` of the document answers 409 `managed_by_product`: the document is not the caller's to replace
   ([Q-REPO-386](#q-repo-386--the-repository-routes-refuse-what-the-product-manages-with-managed_by_product)).
@@ -2444,7 +2444,7 @@ off unless an administrator wants it; there is no second way that falls back to 
   `private`, `vulnerabilities: {"enabled": false}` where the format has the member (the scanning does not scan its own database),
   `remote.cache.unusedRetentionHours: 48`, `disabled: false`, described as "Image scanning database (Trivy)" (the tool's name, as every
   unit that runs a tool carries it). The delivery mode and rule, the levels, the vulnerabilities member and the cache
-  period are the product's: the operations of R-REPO-073 and a merge patch answer 409 or 422 `managed_by_product` for them. The cache
+  period are the product's: the operations of R-REPO-073 answer 409 `managed_by_product` for them, a merge patch 422 with the reason `managed`. The cache
   period was stored before the cleanup of R-REPO-046 that applies it was built
   ([Q-REPO-392](#q-repo-392--scanner-trivy-stores-its-cache-period-before-the-cleanup-that-applies-it-exists)); the task
   `remote-cache-cleanup` applies it since 2026-12-05. The include
@@ -4554,7 +4554,7 @@ Acceptance criteria:
 - With `{"name": "X-Api-Key", "value": {"value": "k-123"}, "sensitive": true}` the stub records the
   header on every request; the read shows `"value": {"set": true}`; a redirect to a second stub host
   carries no such header.
-- `{"name": "Host", …}` returns 422 `invalid_header`.
+- `{"name": "Host", …}` returns 422 with the reason `reserved` at `/remote/headers/0/name`.
 
 ### R-REPO-037 · Outbound HTTP proxies
 Priority: **P1** · Covers: RMT-016, RMT-048, RMT-049

@@ -2,6 +2,7 @@ package errs
 
 import (
 	"bufio"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -58,20 +59,7 @@ func TestR_API_009_TheDocumentsNameOnlyCodesTheServerSends(t *testing.T) {
 			t.Errorf("R-API-009 %s names the refusal %q, which the server does not send", at, code)
 		}
 	}
-	var files []string
-	for _, dir := range []string{"spec", "manual", "developer", "security"} {
-		err := filepath.WalkDir(filepath.Join("../../docs", dir), func(path string, d fs.DirEntry, err error) error {
-			if err == nil && !d.IsDir() && strings.HasSuffix(path, ".md") {
-				files = append(files, path)
-			}
-			return err
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	files = append(files, "../../api/openapi.yaml")
-	for _, path := range files {
+	for _, path := range documents(t) {
 		for _, n := range namedRefusals(t, path) {
 			check(n.at, n.code, n.reason)
 		}
@@ -100,7 +88,7 @@ func TestR_API_009_TheDocumentsNameOnlyCodesTheServerSends(t *testing.T) {
 	}
 }
 
-// TestR_API_009_TheDocumentCheckReadsEachShape: each shape of a named refusal is found, an option of a decision record is not, and a
+// TestR_API_009_TheDocumentCheckReadsEachShape: each shape of a named refusal is found with the status it names, an option of a decision record is not, and a
 // status followed by a word that is no code (a count of commands, a column of figures) is not taken for one. Microseconds.
 func TestR_API_009_TheDocumentCheckReadsEachShape(t *testing.T) {
 	page := "# Page\n" +
@@ -119,28 +107,49 @@ func TestR_API_009_TheDocumentCheckReadsEachShape(t *testing.T) {
 	}
 	var got []string
 	for _, n := range namedRefusals(t, path) {
-		got = append(got, n.code+map[bool]string{true: " (reason)"}[n.reason]+" "+n.at[len(path)+1:])
+		got = append(got, fmt.Sprintf("%s%s %d %s", n.code, map[bool]string{true: " (reason)"}[n.reason], n.status, n.at[len(path)+1:]))
 	}
 	want := []string{
-		"key_missing 2", "old_rule 3", "older_rule 3", "nope (reason) 4", "field_gone 5", "gone_code 8", "other_code 8", "again_code 16",
+		"key_missing 422 2", "old_rule 409 3", "older_rule 422 3", "nope (reason) 0 4", "field_gone 0 5", "gone_code 404 8",
+		"other_code 404 8", "again_code 400 16",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("R-API-009 the check read %q, want %q", got, want)
 	}
 }
 
+// documents are the pages whose named refusals the checks read: the specification, the manual, the developer and security pages and
+// the API description.
+func documents(t *testing.T) []string {
+	t.Helper()
+	var files []string
+	for _, dir := range []string{"spec", "manual", "developer", "security"} {
+		err := filepath.WalkDir(filepath.Join("../../docs", dir), func(path string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() && strings.HasSuffix(path, ".md") {
+				files = append(files, path)
+			}
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	return append(files, "../../api/openapi.yaml")
+}
+
 type namedRefusal struct {
 	at     string
 	code   string
 	reason bool
+	status int // the status the page names beside the code, 0 in the shapes that name none (a field's code, a reason)
 }
 
 // httpStatus is a status of an error answer that HTTP defines (RFC 9110, RFC 6585): 547 commands are no status.
 const httpStatus = `(?:4(?:0[0-9]|1[0-8]|2[1-9]|31|51)|5(?:0[0-8]|1[01]))`
 
 var (
-	refusalInSpan    = regexp.MustCompile("`" + httpStatus + " ([a-z][a-z0-9_]{2,}[a-z0-9])`")
-	refusalAfter     = regexp.MustCompile("(?:^|[^-\\w.`])`?" + httpStatus + "`?,? `([a-z][a-z0-9]*_[a-z0-9_]*[a-z0-9])`")
+	refusalInSpan    = regexp.MustCompile("`(" + httpStatus + ") ([a-z][a-z0-9_]{2,}[a-z0-9])`")
+	refusalAfter     = regexp.MustCompile("(?:^|[^-\\w.`])`?(" + httpStatus + ")`?,? `([a-z][a-z0-9]*_[a-z0-9_]*[a-z0-9])`")
 	refusalOfField   = regexp.MustCompile("`?validation_failed`?,? (?:with|and)(?: the (?:reason|code|field code))? `([a-z][a-z0-9_]*[a-z0-9])`")
 	refusalReason    = regexp.MustCompile("(?:\\b422\\b|`invalid_value`)[^.;|`]{0,30}?\\breasons? ((?:`[a-z][a-z0-9_]*`(?:,? (?:or |and )?)?)+)")
 	codeInBackticks  = regexp.MustCompile("`([a-z][a-z0-9_]*[a-z0-9])`")
@@ -190,18 +199,23 @@ func namedRefusals(t *testing.T, path string) []namedRefusal {
 		case codeColumn < 0:
 			header = cells
 		case codeColumn < len(cells) && statusOfRefusals.MatchString(cells[codeColumn-1]):
+			status, _ := strconv.Atoi(cells[codeColumn-1])
 			for _, m := range codeInBackticks.FindAllStringSubmatch(codesOfCell.FindString(cells[codeColumn]), -1) {
-				out = append(out, namedRefusal{at, m[1], false})
+				out = append(out, namedRefusal{at, m[1], false, status})
 			}
 		}
-		for _, re := range []*regexp.Regexp{refusalInSpan, refusalAfter, refusalOfField} {
+		for _, re := range []*regexp.Regexp{refusalInSpan, refusalAfter} {
 			for _, m := range re.FindAllStringSubmatch(line, -1) {
-				out = append(out, namedRefusal{at, m[1], false})
+				status, _ := strconv.Atoi(m[1])
+				out = append(out, namedRefusal{at, m[2], false, status})
 			}
+		}
+		for _, m := range refusalOfField.FindAllStringSubmatch(line, -1) {
+			out = append(out, namedRefusal{at, m[1], false, 0})
 		}
 		for _, m := range refusalReason.FindAllStringSubmatch(line, -1) {
 			for _, c := range codeInBackticks.FindAllStringSubmatch(m[1], -1) {
-				out = append(out, namedRefusal{at, c[1], true})
+				out = append(out, namedRefusal{at, c[1], true, 0})
 			}
 		}
 	}

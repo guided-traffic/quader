@@ -158,7 +158,7 @@ declaration, `{permission: repositories:write-config, projectRole: owner}` witho
 Owner of any project (Q-API-355); the handler answers each of them the same.
 
 The refusals: `createTx` refuses every create in the project but the reconcile's; `Replace` (PUT) and `DeleteTx` refuse every well-known
-repository; `managedMembers` reports `managed_by_product` at each member a merge patch changes and may not (the narrowing settings pass: `adminNotes`,
+repository; `managedMembers` reports the reason `managed` at each member a merge patch changes and may not (the narrowing settings pass: `adminNotes`,
 the patterns, `vulnerabilities`, `remote.cacheFillAction`, `remote.availability.mode`; a system repository's patterns and scanning are fixed). The
 project service refuses replace, delete, level and members of the project and a move from or into it; the policy, service-account and CI-mapping
 writers refuse the project. `scanner-trivy`'s `unusedRetentionHours` is the product's like the rest of `remote.cache` (`managedRemote`).

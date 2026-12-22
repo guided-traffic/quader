@@ -45,8 +45,7 @@ Conventions on this page:
   relative to the repository root.
 - Priorities: the local class is MVP, the remote and virtual classes are P1, three
   workflows on generic content are P2. The `Descriptor` of the format lists only the classes that
-  are implemented (R-ARCH-008: `Classes` is the single source of truth), so a create of a virtual
-  generic repository answers 422 `unsupported_class` until R-GENERIC-010 ships.
+  are implemented (R-ARCH-008: `Classes` is the single source of truth).
 
 ## The local class
 
@@ -84,8 +83,7 @@ Acceptance criteria:
 
 - `curl -s https://quader.example.com/api/v1/formats` lists `generic` with the field values above.
 - `POST /api/v1/projects/web/repositories` with `{"key":"generic-local","class":"local","format":"generic"}`
-  returns 201; a body with a `generic` member returns 400 `malformed_request`; the same create with
-  `"class":"virtual"` returns 422 `unsupported_class` until R-GENERIC-010 ships.
+  returns 201; a body with a `generic` member returns 400 `malformed_request`.
 - After a deploy into `generic-local`, `GET /api/v1/projects/web/repositories/generic-local/items?path=…`
   shows `"package": null`.
 

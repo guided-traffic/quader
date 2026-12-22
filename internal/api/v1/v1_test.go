@@ -542,7 +542,7 @@ func TestProblemCatalog(t *testing.T) {
 		}
 		var p gen.ProblemType
 		_ = json.Unmarshal(w.Body.Bytes(), &p)
-		if p.Code != "validation_failed" || p.Status != 400 || p.Description == "" || p.Title == "" {
+		if p.Code != "validation_failed" || p.Status != 422 || p.Description == "" || p.Title == "" {
 			t.Fatalf("%+v", p)
 		}
 	})

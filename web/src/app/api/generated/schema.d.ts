@@ -3930,7 +3930,7 @@ export interface paths {
          * @description The format catalog (R-REPO-003): for each format the classes the implementation accepts, its
          *     layout, the client address template, the upstream presets of a remote repository (R-REPO-062),
          *     the cache periods and the facts that decide which members of a repository document apply. The list of classes is the single source of truth
-         *     for the create form: a class that is not listed answers `422 unsupported_class`. The answer also
+         *     for the create form: a class that is not listed answers 422 with the reason `unsupported_class` at `/class`. The answer also
          *     carries the `baseUrl` of the endpoint the request arrived on. Any caller; an anonymous caller
          *     only while some repository's artifacts are `public` (`publicContent`, R-AUTH-037), else `401`.
          */
@@ -22458,7 +22458,7 @@ export interface components {
              *     other origins of a redirect only with `forwardAuthOnRedirect`. A name is an RFC 9110 token, at most once per list; `Host`,
              *     `Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade`, `TE`, `Trailer`, `Keep-Alive`, `Proxy-Authorization`,
              *     `Proxy-Connection` and `Cookie` are refused, `Authorization` is accepted with `authMode: none` only and then sensitive;
-             *     each a `422 invalid_header`. A value holds no CR, LF or NUL and is at most 8 KiB. A sensitive value is a secret field: sent
+             *     each refusal is 422 at the entry's `name`, with the reason `syntax`, `reserved` or `needs_other`. A value holds no CR, LF or NUL and is at most 8 KiB. A sensitive value is a secret field: sent
              *     as `{"value": …}` or `{"secretRef": …}`, read as `{"set": true}` or the reference; `{"set": true}` keeps the stored value
              *     of the header of the same name (Q-REPO-584).
              * @default []

@@ -3264,7 +3264,7 @@ The owner's decision ([Q-SIG-9](#q-sig-9--display-or-gate)): a detail setting pe
   "installation/release-key"]}}`.
 - **Where it applies:** every class (local, remote, virtual) of every format but Debian, whose packages carry no signature of their publisher
   that apt or Quader knows ([Q-SIG-80](#q-sig-80--debian-the-gate-is-not-offered)): on a Debian repository `onlyVerified` and `anchors`
-  answer 422 with the reason `not_for_kind`. A system repository of `upstream` (`scanner-trivy`, `clamav`) keeps the defaults (422 `managed_by_product`);
+  answer 422 with the reason `not_for_kind`. A system repository of `upstream` (`scanner-trivy`, `clamav`) keeps the defaults (a merge patch answers 422 with the reason `managed`);
   a well-known repository of `upstream` takes the setting from an administrator, as its other narrowing settings
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-069). `fetch` stays `not_applicable` on local and virtual repositories.
 - **Pass-through** ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-044): a remote with `onlyVerified: true` refuses

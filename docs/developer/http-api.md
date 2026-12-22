@@ -351,6 +351,17 @@ The helpers live in [internal/api/v1](../../internal/api/v1). A handler calls th
 Problem extensions: `errs.WithExtension(name, value)` adds a member (`currentEtag`, `job`, `tokenId`); `errs.WithBadRequest()`
 keeps a 400 that lists fields; `errs.Unprocessable` (422 without fields) and `errs.PreconditionRequired` (428) are kinds.
 
+The status of a refusal is its kind's: `errs.Invalid` is 400 without fields and 422 with them, so a refusal of a well-formed request that
+names no member and that a page writes 422 is `errs.Unprocessable`. A code's kind in [codes.go](../../internal/errs/codes.go) is the
+status the manual and `/api/v1/problems/<code>` show. Three unit checks hold the pages to the code
+([docs_status_test.go](../../internal/errs/docs_status_test.go), Q-ARCH-1517):
+
+| Check | Fails when |
+|---|---|
+| `TestR_API_009_ACodeIsNamedWithAStatusItIsSentWith` | a page or the registry names a status beside a code that no site sends it with |
+| `TestR_API_009_AnOperationNamesAStatusItsHandlerSendsTheCodeWith` | an operation of `api/openapi.yaml` names a status for a code that no site its handler reaches sends it with |
+| `TestR_API_009_TheDocumentsNameOnlyCodesTheServerSends` ([docs_codes_test.go](../../internal/errs/docs_codes_test.go)) | a page names a code nothing sends |
+
 ### One mechanism for `If-Match` (Q-API-28, Q-API-42)
 
 - A `PUT` or `PATCH` that needs the header declares `x-quader-if-match: required` and references the shared parameter

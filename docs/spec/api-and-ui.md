@@ -572,7 +572,10 @@ Acceptance criteria:
   `Answering` sends is in the registry, and every registered code is sent somewhere
   (`TestR_API_009_EveryCodeASiteSendsIsRegistered`); a refusal or reason that the specification, the manual, the developer and
   security pages, the API description or a case of the screens names is one the code sends
-  (`TestR_API_009_TheDocumentsNameOnlyCodesTheServerSends`), with the limits of
+  (`TestR_API_009_TheDocumentsNameOnlyCodesTheServerSends`); a status a page or the registry names beside a code is one some site
+  sends it with, and one a site the operation's handler reaches sends where the API description names it
+  ([architecture.md](architecture.md) Q-ARCH-1517, `TestR_API_009_ACodeIsNamedWithAStatusItIsSentWith`,
+  `TestR_API_009_AnOperationNamesAStatusItsHandlerSendsTheCodeWith`); with the limits of
   [H-4699](#h-4699--a-page-may-name-a-code-the-server-sends-elsewhere-for-what-it-refuses-with-another).
 
 ### R-API-010 · Cursor pagination
@@ -1522,7 +1525,7 @@ Semantics, payloads and status codes: [repositories-and-proxy.md](repositories-a
 in its project and addressed inside it ([Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)).
 
 For the built-in project `upstream` these routes read as for any project and refuse what the product manages: a create, a `PUT`, a
-delete and a move answer 409 `managed_by_product`, and a merge patch answers 422 with `managed_by_product` at each member the product
+delete and a move answer 409 `managed_by_product`, and a merge patch answers 422 with the reason `managed` at each member the product
 holds or the operations of R-API-083 own ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-069).
 
 Mapping of catalog operations: API-058 (format-filtered configuration) is the regular read, which
@@ -11605,7 +11608,7 @@ Priority: **MVP** · Covers: quader-only
 - **A repository's settings page** (R-UI-087): Key and Description read-only; **Visibility** and **Upstream** read-only, each with the
   line "Managed in Admin area › Upstream registries." linked to R-UI-188 for an administrator; **Visibility** has no fold **Wiki
   visibility**, because the repository's one level covers its packages and its documentation and the repository document refuses a
-  change of either (`422 managed_by_product` at `/visibility`, R-REPO-069); no **Access details** (a remote has no include and exclude
+  change of either (422 with the reason `managed` at `/visibility`, R-REPO-069); no **Access details** (a remote has no include and exclude
   patterns, its delivery rules narrow it, [remote-curation.md](remote-curation.md) R-CUR-002, and Hide existence is the product's);
   the vulnerability settings, **Offline** and the cache-fill action editable for `repositories:write-config`; no
   **Mirror**, no **Disable repository**, no **Move to another project**, no **Delete repository**. `scanner-trivy` shows everything
@@ -46879,15 +46882,23 @@ stood still from the walk's reload on, at every width (traced frame by frame), a
 
 ### H-4699 · A page may name a code the server sends elsewhere for what it refuses with another
 
-Stage: R-API-009, [Q-ARCH-1514](architecture.md#q-arch-1514--the-pages-name-only-the-codes-the-server-sends-held-by-two-unit-checks).
-The check of the pages asks whether a named code is one the server sends at all, not whether this refusal sends it. A live code named
-for the wrong refusal passes: `not_applicable` is sent by about fifty sites, while a member of a repository's document that does not
-apply answers `validation_failed` with the reason `not_for_kind`; a status beside a right code passes too (the ceilings of a repository
-that is not remote and the signature gate of a Debian repository are written `422 not_applicable` and answered with 400). The pages were
-read for these by hand on 2026-12-22 and the members of a document corrected. The check also reads only the shapes it knows: a plain word
-after a status (`404`, then `pass`), a code in running text without a status, and a code a site hands on through a variable, a parameter or a
-field are not read. What would end it: each page's refusals tied to the operation that sends them, through the API description's
-responses, and the sites' codes collected per operation.
+Stage: R-API-009, [Q-ARCH-1514](architecture.md#q-arch-1514--the-pages-name-only-the-codes-the-server-sends-held-by-two-unit-checks),
+[Q-ARCH-1517](architecture.md#q-arch-1517--a-status-a-page-names-beside-a-code-is-one-the-code-is-sent-with-per-code-and-per-operation).
+The checks ask whether a named code is one the server sends, and whether a status named beside it is one it is sent with: per code for
+every page and the registry, per operation for the API description. Four things pass them:
+
+| What | Example | Why it passes |
+|---|---|---|
+| A live code named for the wrong refusal | a member of a repository's document that does not apply written `not_applicable`; it answers `validation_failed` with the reason `not_for_kind` | the code is sent elsewhere |
+| A status a spec or manual page names for a code sent at several | `not_applicable` at 400, 405, 409 and 422 | only the description's operations are tied to a handler; the manual and `/api/v1/problems/<code>` show one status per code, the registry's |
+| An operation whose handler reaches the code where the walk does not follow, or that uses the code loosely | an interface with more than three implementations, a field, a function value | the operation is not judged for that code |
+| A shape no reader knows | a plain word after a status (`404`, then `pass`), a code in running text, a code handed on through a variable | it is not read |
+
+R-API-009's table gives `validation_failed` 422 with `errors[]`; 29 sites that name no member send it at 400 (a group's name against its
+pattern, a level of a remote's catalogue, the scope of a cache invalidation), and pages name `400 validation_failed` elsewhere (an index
+state's `waitFor`, Composer's statuses), so the check per code takes both. Live wherever a client trusts
+the status a page names over the one it receives. What would end it: the specification's refusals tied to operations as the description's
+are, the handler's reach read from a type-checked call graph, and every refusal of `validation_failed` given its member.
 
 ### Q-UI-2572 · The setting is the deployment target in every text a reader meets
 

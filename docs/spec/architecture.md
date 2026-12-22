@@ -19245,6 +19245,41 @@ the entry's transaction and `journal.Env`, and no port of its format.
 
 **Choice:** (a). The kind stays declared by its package (Q-ARCH-1513), so `CheckEnqueuedKindsDeclared` holds the handler too.
 
+### Q-ARCH-1517 · A status a page names beside a code is one the code is sent with, per code and per operation
+
+Status: **Decided by the development agent on 2026-12-22** in building package STATUS-422 — selected from the options below; it stands
+until the owner objects. Built: the ceilings of a repository that is not remote (`ceilingsOf` of
+[limits_api.go](../../internal/api/v1/limits_api.go)) and the signature gate of a Debian or system repository (`gateRepository` of
+[signatures_gate.go](../../internal/api/v1/signatures_gate.go)) answer `422 not_applicable`; a rule whose overrides break a figure answers
+`422 invalid_figure` at `/overrides/<figure>`; the registry of [codes.go](../../internal/errs/codes.go) gives `validation_failed` and the
+nine codes sent only at 422 (`invalid_figure`, `invalid_who`, `limit_above_maximum`, `default_above_maximum`, `role_not_allowed`,
+`invalid_pattern`, `project_account_not_groupable`, `claim_groups_on_public_issuer`, `mirror_unbounded`) the kind `Unprocessable`, so the
+manual's list and `/api/v1/problems/<code>` say 422. Tests: `TestR_API_009_ACodeIsNamedWithAStatusItIsSentWith`,
+`TestR_API_009_AnOperationNamesAStatusItsHandlerSendsTheCodeWith` and `TestR_API_009_TheStatusOfASiteIsReadFromItsKindAndOptions` of
+[docs_status_test.go](../../internal/errs/docs_status_test.go); the refusals' own in
+[refusal_status_test.go](../../internal/api/v1/refusal_status_test.go).
+
+Context: `errs.Invalid` answers 400 without fields and 422 with them, so a refusal that names no member and is written 422 answers 400
+unless its site says `errs.Unprocessable`. Read on 2026-12-22: the two refusals above; a rule's overrides (`invalid_figure` without a
+field); the registry giving 400 to ten codes the server sends at 422, `validation_failed` among them; and pages that named a refused
+header of a remote `422 invalid_header`, a member the product manages `422 managed_by_product`, and a class a format lacks
+`422 unsupported_class`, where the server answers `validation_failed` with the reasons `reserved`, `managed` and `unsupported_class`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Two unit checks over the sites the walk reads: every status a page or the registry names for a code is one some site sends it with; every status an operation of the API description names for a code is one a site its handler reaches sends it with (chosen) | Seconds, no stack; the second sees both refusals above, which the first passes because other sites send `not_applicable` at 422 | The status is read from the site's kind and options, the handler's reach from calls by name; what neither reads is not judged (H-4699) |
+| (b) A type-checked call graph of the module | Follows interfaces and function values | Type-checks the whole module in every run of a unit test |
+| (c) An integration case per refusal the pages name with a status | Proves the wire | Hundreds of cases on the stack, as Q-ARCH-1514 (c) |
+
+**Choice:** (a). A site's status: `errs.Invalid` 400, with `errs.WithFields` 422, with `errs.WithBadRequest` 400, any other kind its own;
+an option handed on (`opts...`, a variable) or an `Answering` entry is not read, and its code is not judged. A function that hands its
+parameter to `errs.E` as the code (`ttlErr`) makes each call with a constant a site. The handler is the method of `Server` the operation's
+ID names; a call on a value the walk cannot type goes to the methods of that name of the caller's package, else of the module where it
+declares at most three. A code of the standards (OAuth, SCIM) is not judged, nor a code used outside a site, a comparison and a case. Two
+statuses no read site sends stay allowed by name, each with its reason, and leave the list once sent: `503 bad_gateway`, which the
+Bastion's `galaxy` shape answers in place of 502, and `422 managed_by_product` of R-OPS-029, not built. **Applied in the spec:** R-API-009's
+acceptance criteria; [api-and-ui.md](api-and-ui.md) H-4699; the pages named above.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation
