@@ -19250,6 +19250,27 @@ the entry's transaction and `journal.Env`, and no port of its format.
 
 **Choice:** (a). The kind stays declared by its package (Q-ARCH-1513), so `CheckEnqueuedKindsDeclared` holds the handler too.
 
+### Q-ARCH-1516 · A pass of the renders writes the instance's quader.yaml without scanners
+
+Status: **Decided by the development agent on 2026-12-22** (package RENDER-CHECKS) — selected from the options below; it stands until
+the owner objects. Built: [renders.sh](../../deploy/ui-dev/renders.sh) sets `UI_SCANNERS` (0 unless asked) before it runs
+[up.sh](../../deploy/ui-dev/up.sh). No test added; the rule is in [web-ui.md](../developer/web-ui.md#renders-of-every-screen).
+
+Context: `up.sh` writes `quader.yaml` through `config.sh`, with the scanners on unless `UI_SCANNERS=0`
+([Q-ARCH-1064](#q-arch-1064--the-ui-development-profile-runs-the-image-scanner-beside-the-backend)). A pass of the renders ran `up.sh`
+before it set `UI_SCANNERS=0`, so the file it left named the scan listener and both scanners while the quader it started ran without
+them, and a quader started from that file is the one [Q-UI-2570](api-and-ui.md#q-ui-2570--the-renders-and-the-docs-shots-are-of-a-quader-without-scanners-one-with-them-is-refused)
+refuses. Measured on a fresh instance 7 (`make ui-dev-up`, then one screen): the pass started its own quader and rendered without a
+hand edit; the file it left held three scanner lines. `serve.sh` writes the file again at every start.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `renders.sh` sets `UI_SCANNERS` before `up.sh`, so the file is the pass's (chosen)** | One line; the file and the quader the pass starts agree; `UI_SCANNERS=1` still renders with them | A developer's next `make ui-dev-backend` writes the file again, as it always did |
+| (b) `up.sh` keeps a `quader.yaml` that exists | A hand edit survives | `config.sh` is how a change of the profile reaches the file (Q-ARCH-1064); a kept file goes stale |
+| (c) The profile's default turns the scanners off | Renders need nothing | `make ui-dev-backend` would run without the scanners the profile is for |
+
+**Choice:** (a). `up.sh` already honours `UI_SCANNERS=0`; nothing in it changes.
+
 ### Q-ARCH-1517 · A status a page names beside a code is one the code is sent with, per code and per operation
 
 Status: **Decided by the development agent on 2026-12-22** in building package STATUS-422 — selected from the options below; it stands

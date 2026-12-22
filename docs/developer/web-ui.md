@@ -680,6 +680,8 @@ server it finds running keeps its own watch). Then Playwright with
    with its scanners (`make ui-dev-backend`) scans the seed during the pass, so `renders.sh` refuses it when its scan listener or a
    scanner answers on the instance's port; `UI_SCANNERS=1` accepts it for the renders, never for `make docs-shots`
    ([Q-UI-2570](../spec/api-and-ui.md#q-ui-2570--the-renders-and-the-docs-shots-are-of-a-quader-without-scanners-one-with-them-is-refused)).
+   The pass runs `up.sh` with its own `UI_SCANNERS`, so a fresh instance renders with no hand edit and its `quader.yaml` is the pass's
+   ([Q-ARCH-1516](../spec/architecture.md#q-arch-1516--a-pass-of-the-renders-writes-the-instances-quaderyaml-without-scanners)).
 
    **No render reaches the internet** ([Q-UI-2149](../spec/api-and-ui.md#q-ui-2149--no-render-reaches-the-internet-and-a-pass-whose-quader-asked-a-host-outside-the-machine-fails)).
    A public remote is online after the seed, so a call of its tab Upstream that no walk answers went to the public registry, and the

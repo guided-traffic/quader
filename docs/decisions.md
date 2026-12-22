@@ -17527,10 +17527,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-431 questions on [spec/architecture.md](spec/architecture.md).
+432 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 431 questions</summary>
+<summary>Q-ARCH: 432 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17962,6 +17962,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1513](spec/architecture.md#q-arch-1513--every-job-kind-a-formats-code-enqueues-is-declared) | Every job kind a format's code enqueues is declared | Decided by the development agent on 2026-12-22 | (a) Every kind a format's code (`internal/formats`, `internal/formatdata`) enqueues is declared, and an architecture test holds it | — |
 | [Q-ARCH-1514](spec/architecture.md#q-arch-1514--the-pages-name-only-the-codes-the-server-sends-held-by-two-unit-checks) | The pages name only the codes the server sends, held by two unit checks | Decided by the development agent on 2026-12-22 in building package CODES-SYNC | (a) Two unit checks: the sites' codes against the registry and back, and the pages' named refusals against what the code sends, read by their shapes | — |
 | [Q-ARCH-1515](spec/architecture.md#q-arch-1515--a-formats-own-journal-handler-queues-its-follow-up-work-in-the-entrys-transaction) | A format's own journal handler queues its follow-up work in the entry's transaction | Decided by the development agent on 2026-12-22 | (a) The handler enqueues the declared kind itself with `jobs.DeclaredQueue` in the entry's transaction | — |
+| [Q-ARCH-1516](spec/architecture.md#q-arch-1516--a-pass-of-the-renders-writes-the-instances-quaderyaml-without-scanners) | A pass of the renders writes the instance's quader.yaml without scanners | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-ARCH-1517](spec/architecture.md#q-arch-1517--a-status-a-page-names-beside-a-code-is-one-the-code-is-sent-with-per-code-and-per-operation) | A status a page names beside a code is one the code is sent with, per code and per operation | Decided by the development agent on 2026-12-22 in building package STATUS-422 | (a) Two unit checks over the sites the walk reads: every status a page or the registry names for a code is one some site sends it with; every status an operation of the API description names for a code is one a site its handler reaches sends it with | — |
 | [Q-ARCH-1522](spec/architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too) | A restore's entry lifts what its deletion holds in the trash can as the backup had it too | Decided by the development agent on 2026-12-22 | (a) The entry lifts what the deletion it names holds, as the backup had it or as the replay withheld it | [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
 | [Q-ARCH-1523](spec/architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file) | A format may ask the platform to journal each stored file | Decided by the development agent on 2026-12-22 | (a) A flag of the descriptor: the item store writes `stored` beside `removed` and `replaced` into the one entry of `artifact.deployed`, `.copied`, `.moved`; its replay brings the file back from the trash can by path and digest | [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |

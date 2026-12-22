@@ -60,6 +60,10 @@ if [ -z "$shard" ] && [ "$docs_shots" != 1 ]; then
   (cd web && npx playwright test -c e2e/playwright.layout.config.ts --project "$engine")
 fi
 
+# A backend the run starts runs no scanner (Q-ARCH-1064): the screens' scanner replicas are rows the seed writes, and no render fetches
+# the analyser's database. UI_SCANNERS=1 starts them for a walk that needs them. up.sh writes quader.yaml with the pass's choice, so the
+# file a fresh instance has is the one of the quader this pass starts, not one with the scanners on (Q-ARCH-1516).
+export UI_SCANNERS="${UI_SCANNERS:-0}"
 deploy/ui-dev/up.sh
 
 # Every screen and docs shot is of a quader without scanners (Q-ARCH-1064, Q-UI-2570): its files read "Malware unchecked", the dashboard
@@ -67,7 +71,7 @@ deploy/ui-dev/up.sh
 # starts them) scans the seed while the pass runs, so whether a picture or a snapshot shows the scan is a matter of when it was taken:
 # such a quader is refused, by its scan listener or a scanner that answers. UI_SCANNERS=1 accepts it for a pass of the renders, never
 # for the docs shots.
-scanners_asked="${UI_SCANNERS:-0}"
+scanners_asked="$UI_SCANNERS"
 if [ "$docs_shots" = 1 ] && [ "$scanners_asked" = 1 ]; then
   echo "make docs-shots takes the shots of a quader without scanners: unset UI_SCANNERS" >&2
   exit 1
@@ -137,9 +141,6 @@ if ! curl -skf -o /dev/null "https://localhost:$UI_WEB_PORT/ui/"; then
   started+=("$web_pid")
 fi
 
-# A backend the run starts runs no scanner (Q-ARCH-1064): the screens' scanner replicas are rows the seed writes, and no render fetches
-# the analyser's database. UI_SCANNERS=1 starts them for a walk that needs them.
-export UI_SCANNERS="${UI_SCANNERS:-0}"
 export UI_RENDERS_OWN_BACKEND=0
 if ! curl -skf -o /dev/null "https://127.0.0.1:$UI_OPS_PORT/readyz"; then
   echo "ui-renders: starting quader and the sign-in provider (log: $backend_log)"
