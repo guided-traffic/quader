@@ -134,6 +134,8 @@ describe('The project is the context of the content (R-UI-041)', () => {
     await settleApp(fixture);
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     const panel = root.querySelector('#project-switcher-panel')!;
+    // The search field has the focus, not the button: a focused button lit its project mark in the accent (Q-UI-2568).
+    expect(document.activeElement).toBe(panel.querySelector('input[type="search"]'));
     expect(panel.textContent).toContain('Recently opened');
     expect([...panel.querySelectorAll('a.switcher-item')].map((a) => a.getAttribute('href'))).toEqual([
       '/projects/data',
@@ -161,6 +163,7 @@ describe('The project is the context of the content (R-UI-041)', () => {
     await settleApp(fixture);
     expect(root.querySelector('#project-switcher-panel')).toBeNull();
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('R-UI-002 choosing a project in the switcher opens it', async () => {

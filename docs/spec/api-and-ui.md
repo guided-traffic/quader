@@ -46689,6 +46689,26 @@ fixed the screen ([formats/conan.md](formats/conan.md) Q-CONAN-72), not the chec
 **Choice:** (a). The step stands alone: `builds/<hex>.tar.gz` and `sha-<hex>/app` stay names, a URL stays an address, and a value outside
 a link or a button reads as before. **Applied in the spec:** R-UI-283.
 
+### Q-UI-2568 · The project switcher's field takes the focus once its panel is drawn
+
+Status: **Decided by the development agent on 2026-12-22** (package RENDER-TOOLS) — selected from the options below; it stands until the
+owner objects. Built: `toggle` of [project-switcher.ts](../../web/src/app/features/projects/project-switcher.ts). Tests: "R-UI-002 the
+switcher is a disclosure" of `app.projects.spec.ts` (web unit, about 0.1 s). Rendered: `sidebar-recent` (state `switcher`).
+
+Context: the switcher's project mark stood in the accent in every picture of the open panel and dark in every other. The mark lights
+where the focus is in its button ([Q-UI-424](#q-ui-424--a-projects-mark-is-one-component-before-its-name-wherever-a-project-is-listed)),
+and the focus stayed there: the switcher focused its search field in a microtask, which under zoneless change detection ran before the
+panel was drawn and found no field. A person who opened the panel had to click into the field before typing.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Focus the field after the render that draws the panel (`afterNextRender`) (chosen)** | The field takes the typing at once, as the disclosure's pattern says; the mark is dark while the panel is open, as in every other place | None |
+| (b) Keep the mark dark under an open panel by a rule of its own | The pictures agree | The focus stays wrong; one more rule for the mark |
+| (c) Have the renders blur the button | The pictures agree | Hides the defect a person meets |
+
+**Choice:** (a). Escape still gives the focus back to the button, where the mark lights as on any focused row. **Applied in the spec:**
+R-UI-002.
+
 ### Q-UI-2572 · The setting is the deployment target in every text a reader meets
 
 Status: **Decided by the development agent on 2026-12-22** in building package POLISH-1 — selected from the options below; it stands

@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Project } from '../../api/projects-api';
 import { ProjectContext } from '../../core/project-context';
@@ -119,7 +119,9 @@ export class ProjectSwitcher {
 
   private readonly context = inject(ProjectContext);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
+  private readonly search = viewChild<ElementRef<HTMLInputElement>>('search');
 
   protected readonly open = signal(false);
   protected readonly query = signal('');
@@ -155,8 +157,10 @@ export class ProjectSwitcher {
     else {
       this.query.set('');
       this.open.set(true);
-      // The field is created by the change that opens the panel; focus it once it is there.
-      queueMicrotask(() => this.host.nativeElement.querySelector<HTMLInputElement>('.switcher-search')?.focus());
+      // The field is created by the render that opens the panel; focus it once that render is done. A microtask ran before the
+      // render (zoneless change detection), found no field and left the focus on the button, whose project mark then stood in the
+      // accent of a focused row in every picture of the open panel (Q-UI-2568).
+      afterNextRender(() => this.search()?.nativeElement.focus(), { injector: this.injector });
     }
   }
 

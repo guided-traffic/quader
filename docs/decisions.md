@@ -23244,10 +23244,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1235 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1236 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1235 questions</summary>
+<summary>Q-UI: 1236 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24480,6 +24480,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2562](spec/api-and-ui.md#q-ui-2562--a-shared-field-is-given-the-answer-and-its-pointer) | A shared field is given the answer and its pointer | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2566](spec/api-and-ui.md#q-ui-2566--field-apart-holds-the-forms-rhythm-of-12-px) | field-apart holds the form's rhythm of 12 px | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2567](spec/api-and-ui.md#q-ui-2567--hash-primary-reads-a-hash-as-a-step-of-a-path-in-a-links-or-a-buttons-text) | hash-primary reads a hash as a step of a path in a link's or a button's text | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2568](spec/api-and-ui.md#q-ui-2568--the-project-switchers-field-takes-the-focus-once-its-panel-is-drawn) | The project switcher's field takes the focus once its panel is drawn | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2572](spec/api-and-ui.md#q-ui-2572--the-setting-is-the-deployment-target-in-every-text-a-reader-meets) | The setting is the deployment target in every text a reader meets | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) **Deployment target** in every text a reader meets (refusals, explanations, guides, manual, screens, the spec's quoted texts and field names); the error code `no_deploy_target` and the API member `deployTarget` stay | — |
 | [Q-UI-2573](spec/api-and-ui.md#q-ui-2573--a-title-or-sentence-that-names-a-format-takes-a-form-made-for-its-place) | A title or sentence that names a format takes a form made for its place | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) One function per title, each a unit of its own for the generic format's adjective; a sentence that names a format says "the format X" | — |
 | [Q-UI-2574](spec/api-and-ui.md#q-ui-2574--key-created-says-why-it-stands-an-hour-before-the-keys-state) | Key created says why it stands an hour before the key's state | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) The column's help says why | — |
