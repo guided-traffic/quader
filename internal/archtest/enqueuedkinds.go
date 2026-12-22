@@ -42,9 +42,11 @@ func CheckEnqueuedKindsDeclared(module string, pkgs []*packages.Package) []Viola
 			continue
 		}
 		seen[f.file+" "+f.kind] = true
-		v := Violation{Rule: enqueuedKindRule, From: f.file, To: f.kind,
+		v := Violation{
+			Rule: enqueuedKindRule, From: f.file, To: f.kind,
 			Detail: "declare the kind with jobs.DeclareKind and register its handler with Registry.Register: the replay of a restore " +
-				"queues a format's work through jobs.DeclaredQueue, which refuses a kind only a replica's registry knows"}
+				"queues a format's work through jobs.DeclaredQueue, which refuses a kind only a replica's registry knows",
+		}
 		if f.kind == "" {
 			v.To, v.Detail = f.expr, "the kind of an enqueue in a format's code is no constant and no parameter the check can follow"
 		}
