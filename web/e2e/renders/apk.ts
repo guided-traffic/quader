@@ -182,7 +182,8 @@ export async function* apkKeys(page: Page): AsyncGenerator<string> {
       keyId: '7c41e09ab3d25f86e1c07d4b9a2f3e58',
       keyName: `${apkRepos.local}-7c41e09a.rsa.pub`,
       promotedAt: null,
-      keyCreatedAt: at,
+      // A generated key is dated an hour before it was made, as the server dates it (`keyLead` of internal/repokeys/custody.go, Q-DEB-30).
+      keyCreatedAt: new Date(Date.parse(at) - 3_600_000).toISOString(),
       createdAt: at,
     };
     return answer<'SigningKeyList'>(route, { ...body, keys: [next, ...body.keys] }, { response: real });

@@ -389,7 +389,8 @@ export async function* debianKeys(page: Page): AsyncGenerator<string> {
       state,
       origin: 'generated',
       promotedAt: null,
-      keyCreatedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+      // A generated key is dated an hour before it was made, as the server dates it (`keyLead` of internal/repokeys/custody.go, Q-DEB-30).
+      keyCreatedAt: new Date(Date.now() - 3 * 86_400_000 - 3_600_000).toISOString(),
       createdAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
       ...extra,
     });

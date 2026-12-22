@@ -685,7 +685,9 @@ export async function* rpmKeysAndIndex(page: Page): AsyncGenerator<string> {
       state: 'next',
       origin: 'generated',
       promotedAt: null,
-      keyCreatedAt: days(3),
+      // Dated an hour before it was made, as the server dates a key it generates (`keyLead` of internal/repokeys/custody.go, Q-DEB-30):
+      // its Key created stands an hour before its In this state since, as the column's help says.
+      keyCreatedAt: new Date(Date.parse(days(3)) - 3_600_000).toISOString(),
       createdAt: days(3),
     };
     return answer<'SigningKeyList'>(
