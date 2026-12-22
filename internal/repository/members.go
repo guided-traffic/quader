@@ -88,7 +88,7 @@ func (s *Service) resolveVirtual(ctx context.Context, tx meta.Tx, qs *q.Queries,
 	if vs.DeployTarget != nil {
 		if row, found := byRef[*vs.DeployTarget]; found && !row.Upstream && slices.Contains(vs.Members, *vs.DeployTarget) {
 			if Class(row.Class) != Local {
-				v.add("/virtual/deployTarget", errs.ReasonDeployTarget, "the deploy target must be a local repository")
+				v.add("/virtual/deployTarget", errs.ReasonDeployTarget, "the deployment target must be a local repository")
 			} else {
 				t := ref(*vs.DeployTarget)
 				rel.target = &t

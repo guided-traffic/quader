@@ -80,9 +80,9 @@ func validateVirtual(v *validation, cat *catalog.Registry, d *Document) {
 	}
 	switch {
 	case vs.DeployTarget != nil && strings.Contains(*vs.DeployTarget, "/"):
-		v.add("/virtual/deployTarget", errs.ReasonDeployTarget, "the deploy target is a bare key of the virtual repository's own project")
+		v.add("/virtual/deployTarget", errs.ReasonDeployTarget, "the deployment target is a bare key of the virtual repository's own project")
 	case vs.DeployTarget != nil && !isMember[*vs.DeployTarget]:
-		v.add("/virtual/deployTarget", errs.ReasonDeployTarget, "the deploy target must be one of the members")
+		v.add("/virtual/deployTarget", errs.ReasonDeployTarget, "the deployment target must be one of the members")
 	}
 
 	rules := vs.Pinning.Rules

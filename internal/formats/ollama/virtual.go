@@ -331,7 +331,7 @@ func writeRequest(ctx context.Context, rq *formats.Request) (*formats.Request, e
 		return nil, err
 	}
 	if target.Class != formats.Local {
-		return nil, errs.E(errs.MethodNotAllowed, errs.CodeNoDeployTarget, "The deploy target of the virtual repository is not a local repository.",
+		return nil, errs.E(errs.MethodNotAllowed, errs.CodeNoDeployTarget, "The deployment target of the virtual repository is not a local repository.",
 			errs.WithAllow(http.MethodGet, http.MethodHead))
 	}
 	return rq.WriteTarget(target), nil

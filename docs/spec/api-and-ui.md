@@ -46620,11 +46620,14 @@ sentence, so that the field settles its refusal itself and shows its check apart
 
 Status: **Decided by the development agent on 2026-12-22** in building package POLISH-1 — selected from the options below; it stands
 until the owner objects. Built: the error `no_deploy_target` of [codes.go](../../internal/errs/codes.go) ("No deployment target"), the
-explanations of [explain.go](../../internal/authz/explain.go), the refusals of the cran, pub, rubygems and vsx formats, the guides of
-`internal/formats/*/guide/`, the manual's format pages and the web's words.
+explanations of [explain.go](../../internal/authz/explain.go), the refusals of the cran, ollama, pub, rubygems and vsx formats, the field
+details of [members.go](../../internal/repository/members.go) and [validate_virtual.go](../../internal/repository/validate_virtual.go), the
+guides of `internal/formats/*/guide/`, the manual's format pages and the web's words.
 
-Context: one setting of a virtual repository was called "deploy target", "default deploy target" and "default deployment target" in the
-server's refusals, the guides, the spec and the screens. "Default" says that something else could be chosen at a deploy; nothing can.
+Context: [Q-HEX-127](formats/hex.md#q-hex-127--a-virtuals-target-is-the-deployment-target-everywhere) chose **Deployment target** for
+the form, the tab Members and the manual; this block carries the same word into every other text. One setting of a virtual repository
+was called "deploy target", "default deploy target" and "default deployment target" in the server's refusals, the guides, the spec and
+the screens. "Default" says that something else could be chosen at a deploy; nothing can.
 
 | Option | For | Against |
 |---|---|---|
