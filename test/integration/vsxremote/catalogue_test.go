@@ -120,8 +120,8 @@ func catalogueCases(t *testing.T, e *env) {
 				t.Errorf("the stage %s: %+v, want passed", name, got[name])
 			}
 		}
-		if s := got["registry"]; s.fact("registryVersion") != "0.29.0" || s.fact("extensionsListed") != "4" {
-			t.Errorf("the stage registry names the version %q and %q extensions, want 0.29.0 and the stub's 4",
+		if s := got["registry"]; s.fact("registryVersion") != "0.29.0" || s.fact("extensionsListed") != "5" {
+			t.Errorf("the stage registry names the version %q and %q extensions, want 0.29.0 and the stub's 5",
 				s.fact("registryVersion"), s.fact("extensionsListed"))
 		}
 		if s := got["extension"]; s.fact("held") != "yes" || s.fact("latest") != yaml.Version || s.fact("extensionAsked") != "redhat.vscode-yaml" {
