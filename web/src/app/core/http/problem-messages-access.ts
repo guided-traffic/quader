@@ -38,6 +38,12 @@ export function describeAccessProblem(code: string | null): string | null {
       return $localize`:@@problem.identity_already_linked:This subject is already linked to another user.`;
     case 'managed_by_config':
       return $localize`:@@problem.managed_by_config:This object is set in the Helm configuration and can only be changed there.`;
+    case 'managed_by_product':
+      return $localize`:@@problem.managed_by_product:Quader maintains this itself. Nothing is created, moved or deleted in the project upstream.`;
+    case 'upstream_retired':
+      return $localize`:@@problem.upstream_retired:Quader no longer offers this registry. Remove it from the members of the virtual repository.`;
+    case 'upstream_terms_required':
+      return $localize`:@@problem.upstream_terms_required:The upstream's provider attaches terms to its use. Read them and confirm them to save.`;
     case 'auto_join_admin_conflict':
       return $localize`:@@problem.auto_join_admin_conflict:An auto-join group cannot hold the administrator role.`;
     case 'auto_join_member_conflict':

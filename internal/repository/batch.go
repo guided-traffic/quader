@@ -338,6 +338,20 @@ func (f *batchFailure) at(i int, e *errs.Error) *errs.Error {
 	return &cp
 }
 
+// entryCodes are the codes this package refuses an entry of a batch with as a whole, a refusal that names no member, which fields
+// hands on at the entry: the census of the screens' words (TestR_API_009_EveryRefusalHasTheScreensWords of internal/errs) holds each
+// to a sentence, and TestR_API_009_AnEntryRefusedAsAWholeIsListed holds the list to every such refusal of this package. A function,
+// not a package variable (R-ARCH-032).
+func entryCodes() []string {
+	return []string{
+		errs.CodeInvalid, errs.CodeNotFound, errs.CodeConflict, errs.CodeRepositoryNotFound, errs.CodeRepositoryDisabled,
+		errs.CodeAlreadyExists, errs.CodeRepositoryReferenced, errs.CodeManagedByProduct, errs.CodeManagedByConfig,
+		errs.CodeUpstreamRetired, errs.CodeUpstreamTermsRequired, errs.CodePreconditionRequired, errs.CodeNoDeployTarget,
+		errs.CodeNotApplicable, errs.CodeInvalidPath, errs.CodeVulnerabilityWeakeningRefused, errs.CodeSignatureWeakeningRefused,
+		errs.CodeMalwareWeakeningRefused,
+	}
+}
+
 // fields are the field errors of entry i's refusal e, their pointers prefixed with the entry's.
 func (f *batchFailure) fields(i int, e *errs.Error) []errs.FieldError {
 	base := f.base(i)

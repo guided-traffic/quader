@@ -62,19 +62,25 @@ func fieldOfCheck(err error) []errs.FieldError {
 }
 
 // FieldOfClaims is the entry of the claim engine's refusal: a pattern or a value that does not read is the entry of its rule; a rule that the
-// specification names by its code (namedMappingCodes) answers with it at the top; any other refusal of the engine is the member
-// refused with the engine's code, which a screen words as that problem.
+// specification names by its code (namedMappingCodes) answers with it at the top; a grant beyond a delegation or beyond the author's
+// own rights is the member refused with that code, which a screen words as that problem. The engine refuses with no other reason
+// at a save (TestR_API_009_EveryRefusalOfTheClaimEngineHasAnEntry): its other reasons are the exchange's (a render, a scope), and one
+// of them would read as a member whose writing the detail names.
 func FieldOfClaims(ce *claims.Error) errs.FieldError {
 	switch ce.Reason {
 	case reason.InvalidPattern:
 		return errs.InvalidValue(ce.Pointer, errs.ReasonPattern, ce.Detail)
 	case reason.InvalidValue:
 		return errs.InvalidValue(ce.Pointer, errs.ReasonSyntax, ce.Detail)
+	case reason.OutsideDelegation:
+		return errs.Refused(ce.Pointer, errs.CodeOutsideDelegation, ce.Detail)
+	case reason.OutsideOwnRights:
+		return errs.Refused(ce.Pointer, errs.CodeOutsideOwnRights, ce.Detail)
 	}
 	if slices.Contains(namedMappingCodes(), string(ce.Reason)) {
 		return named(ce.Pointer, ce.Reason, ce.Detail)
 	}
-	return errs.Refused(ce.Pointer, string(ce.Reason), ce.Detail)
+	return errs.InvalidValue(ce.Pointer, errs.ReasonSyntax, ce.Detail)
 }
 
 // maxMappingPriority is the largest priority (R-CI-009).

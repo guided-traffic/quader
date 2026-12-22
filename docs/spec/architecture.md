@@ -18771,6 +18771,30 @@ disagree with the body. Only a format's route opens such a path ([repositories-a
 addition: `ContractVersion` stays 29. **Applied in the spec:** R-ARCH-008's contract block; [repositories-and-proxy.md](repositories-and-proxy.md)
 R-REPO-003, Q-REPO-723 to Q-REPO-725; [formats/hex.md](formats/hex.md) R-HEX-009, Q-HEX-113.
 
+### Q-ARCH-1501 · A check that hands on a refusal's code names its codes where the census reads them
+
+Status: **Decided by the development agent on 2026-12-22** (package WORDS-2) — selected from the options below; it stands until the
+owner objects. Built: `entryCodes` of [batch.go](../../internal/repository/batch.go), which the census
+`TestR_API_009_EveryRefusalHasTheScreensWords` of [fields_test.go](../../internal/errs/fields_test.go) reads; `placeOwnerProblem` of
+[reservations.go](../../internal/repository/reservations.go); `FieldOfClaims` of
+[mappings_validate.go](../../internal/ci/mappings_validate.go). Tests: `TestR_API_009_AnEntryRefusedAsAWholeIsListed`
+([batch_codes_test.go](../../internal/repository/batch_codes_test.go)), `TestR_API_009_EveryRefusalOfTheClaimEngineHasAnEntry`
+([mappings_validate_test.go](../../internal/ci/mappings_validate_test.go)), the case "R-API-009 an owner is refused as a whole only
+with principal_not_allowed" of `TestR_REPO_023_AReservationIsAManualClaimWithOwners`.
+
+Context: three checks handed on a code they were given at a member (`errs.Refused`), and the census read no list of them
+([H-4671](api-and-ui.md#h-4671--a-refusal-handed-on-from-outside-the-batchs-package-is-worded-only-if-its-code-has-a-sentence)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Each forwarder's codes written where a test reads them: the resolution of an owner and the claim engine's map closed by a switch whose every code is typed, a batch's entry by a list the census reads and a test of the package holds to every refusal it makes without a member (chosen)** | A new code without a sentence fails a unit test; the API keeps the exact code | The batch's list covers the package's own refusals only |
+| (b) A forwarder maps an unlisted code to `invalid` | Closed at run time | The client loses the code it could act on |
+| (c) The census reads every `errs.E` of the code base | No list to keep | Most of those never reach a member; the census would demand sentences for codes no field shows |
+
+**Choice:** (a). The resolution of an owner refuses one as a whole only with `principal_not_allowed`; another refusal without a member
+ends the write as it is. The claim engine's refusals map to a reading rule, `outside_delegation`, `outside_own_rights`, a named mapping
+rule, or the reason `syntax`; its test reads every reason the engine refuses with. **Applied in the spec:** R-API-009.
+
 ### Q-ARCH-1504 · A setup template reads the repository's primary public key from the setup data
 
 Status: **Decided by the development agent** on 2026-12-22 in building package HEX-12 — selected from the options below; it stands until

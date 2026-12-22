@@ -301,20 +301,18 @@ func unparen(e ast.Expr) ast.Expr {
 }
 
 // forwardedRefusals are the sites that refuse a member with a problem code they are handed rather than name: each forwards the
-// refusal of another check, whose codes are held below where a list of them exists, and otherwise by that check's own tests.
+// refusal of another check, whose codes the census reads from the list named here.
 var forwardedRefusals = map[string]string{
-	"../ci/issuers_validate.go":     "named: the issuer rules of R-CI-002, each a reason.X at a call of named",
-	"../ci/issuers_write.go":        "fetchFailure: the classes of FetchError.code in keys_fetch.go",
-	"../ci/mappings_validate.go":    "FieldOfClaims: the rules of namedMappingCodes and the claim engine's own refusals",
-	"../repository/batch.go":        "an entry's own refusal that names no member, at the entry",
-	"../repository/reservations.go": "an owner's refusal by the resolution of R-AUTHZ-019, at the owner",
+	"../ci/issuers_validate.go": "named: the issuer rules of R-CI-002, each a reason.X at a call of named, and namedMappingCodes",
+	"../ci/issuers_write.go":    "fetchFailure: the classes of FetchError.code in keys_fetch.go",
+	"../repository/batch.go":    "an entry refused without a member, at the entry: entryCodes, which its own test holds to the package's refusals",
 }
 
 // TestR_API_009_EveryRefusalHasTheScreensWords: a member refused with a problem code of its own (errs.Refused, the reason refused) is
 // worded by the screens from that code (describeProblem of web/src/app/core/http/problem-messages*.ts), so every code a refusal names
 // has a sentence there: the census reads each errs.Refused, resolves its code (a constant of errs or of its file, or a literal), and
 // takes a code it cannot resolve only at the forwarders above, whose lists of codes it reads where they are written down (the issuer
-// rules, the fetch classes, the mapping rules). About 2 s over the source files of internal and cmd.
+// rules, the fetch classes, the mapping rules, the refusals of a batch's entry). About 2 s over the source files of internal and cmd.
 func TestR_API_009_EveryRefusalHasTheScreensWords(t *testing.T) {
 	errsConsts := stringConsts(t, "codes.go")
 	reasons := stringConsts(t, "../ci/reason/reason.go")
@@ -395,6 +393,9 @@ func TestR_API_009_EveryRefusalHasTheScreensWords(t *testing.T) {
 	}
 	for name, at := range selectorsIn(t, "../ci/keys_fetch.go", "code", "reason") {
 		need[reasons[name]] = at
+	}
+	for name, at := range selectorsIn(t, "../repository/batch.go", "entryCodes", "errs") {
+		need[errsConsts[name]] = at
 	}
 	if len(need) < 30 {
 		t.Errorf("R-API-009 the census found %d codes of refusals, want the code's (36 on 2026-12-22): is the walk reading the code?", len(need))

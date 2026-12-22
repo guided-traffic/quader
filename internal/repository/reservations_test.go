@@ -127,4 +127,17 @@ func TestR_REPO_023_AReservationIsAManualClaimWithOwners(t *testing.T) {
 			t.Fatal("a 500 became a field")
 		}
 	})
+
+	// R-API-009: the resolution refuses an owner as a whole with principal_not_allowed alone, a code the census of the screens'
+	// words reads; a 422 of another code without a member is handed on as it is, never forwarded into a member it names nothing of.
+	t.Run("R-API-009 an owner is refused as a whole only with principal_not_allowed", func(t *testing.T) {
+		v := &validation{}
+		if placeOwnerProblem(v, "/claims/0/reservation/owners/0", errs.E(errs.Unprocessable, errs.CodeReservedName, "reserved")) || len(v.fields) != 0 {
+			t.Fatalf("a 422 of another code without a member became a field: %+v", v.fields)
+		}
+		if !placeOwnerProblem(v, "/claims/0/reservation/owners/0", errs.E(errs.Unprocessable, errs.CodePrincipalNotAllowed, "a Bastion")) ||
+			len(v.fields) != 1 || v.fields[0].Problem != errs.CodePrincipalNotAllowed || v.fields[0].Pointer != "/claims/0/reservation/owners/0" {
+			t.Fatalf("fields %+v", v.fields)
+		}
+	})
 }

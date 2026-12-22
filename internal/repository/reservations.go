@@ -214,14 +214,18 @@ func resolveReservations(ctx context.Context, tx meta.Tx, v *validation, want wa
 }
 
 // placeOwnerProblem adds the 422 of an owner reference to the validation at the owner's pointer; false for an error that is no
-// such problem.
+// such problem. The one refusal of the resolution that names no member is principal_not_allowed (anonymous, authenticated, a
+// Bastion): it refuses the owner as a whole. Another 422 without a member is no refusal of the owner and ends the write as it is.
 func placeOwnerProblem(v *validation, ptr string, err error) bool {
 	e, ok := errs.As(err)
 	if !ok || e.Status() != 422 {
 		return false
 	}
 	if len(e.Fields) == 0 {
-		v.put(errs.Refused(ptr, e.Code, e.Detail))
+		if e.Code != errs.CodePrincipalNotAllowed {
+			return false
+		}
+		v.put(errs.Refused(ptr, errs.CodePrincipalNotAllowed, e.Detail))
 		return true
 	}
 	for _, f := range e.Fields {
