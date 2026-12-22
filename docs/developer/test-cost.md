@@ -4506,3 +4506,18 @@ integration instance 4, beside other sessions' runs) [V] unless marked [I].
 
 No e2e leg and no client image; one Debian case stands for the composition every format shares, so none of these grows with the number
 of formats.
+
+## 157. What declaring every kind a format enqueues adds (REPLAY-KINDS, 2026-12-22)
+
+Every job kind a format's code enqueues is declared, and the replay of a restored Terraform provider version queues its reindex
+(architecture.md Q-ARCH-1513, ha-and-helm.md Q-HA-587). Measured on the development machine (`darwin/arm64`, integration instance 4,
+at a load of 29 to 32 beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/archtest` | `TestR_HA_054_AFormatEnqueuesOnlyDeclaredKinds`: the fixture and the current tree | 0.06 s and 6.2 s alone, of which the typed load the package's other checks share is about 5 s [V]; the check's own share inside the package's run not measured | a fixture module of seven small files | about 1 s [I] |
+| Unit, `internal/formats/terraform` | the subtest "a backup's replay" of `TestR_TF_021_ARestoredVersionIsSignedWithTheKeysThatSignNow`, now with the reindex | 0.01 s [V] | as before | none measurable |
+| Integration, `terraformlocal` | `TestR_TF_021_APostRestoreQueuesTheReindexThatSignsWithTheNewKey`: one installation, a key rotation, `quader admin post-restore` as a process, a second replica that runs the reindex | 6.25 s in the area's run with the binary up to date (27.8 s when it relinked) [V] | one provider archive under 1 KB | its shard: about 6 s [I] |
+
+`TestR_TF_011_ABackupsReplayBringsARestoredProviderVersionBack` now also counts the queued reindex (1.4 s, as before). No e2e leg and no
+client image. With 25 formats nothing grows: the check walks the format tree it already loads, and only Terraform's replay changed.
