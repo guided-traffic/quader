@@ -181,7 +181,7 @@ IDs only and says nothing about whether the key is in escrow. The listing prints
 
 ### What the format handlers of the journal do with an entry
 
-The npm and NuGet handlers ([npm](../../internal/formatdata/npm/journal_replay.go), [NuGet](../../internal/formatdata/nuget/journal_replay.go))
+The npm, NuGet and Debian handlers ([npm](../../internal/formatdata/npm/journal_replay.go), [NuGet](../../internal/formatdata/nuget/journal_replay.go), [Debian](../../internal/formatdata/deb/journal_replay.go))
 treat an entry as a claim about the restored database and act only on a local repository of their format, with a complete entry:
 a missing member, an oversized value or a digest that is not the expected shape is skipped before any statement runs.
 
@@ -205,6 +205,11 @@ a missing member, an oversized value or a digest that is not the expected shape 
   A refused number does not come back
   ([H-585](nuget-publish.md#h-585--a-forged-nuget-journal-entry-takes-a-version-number-out-of-use-for-good)). The
   system principal of the restore (the nil UUID) is the actor of what the replay writes.
+- **Debian lists a file where the entry says** ([R-DEB-032](../spec/formats/debian.md#r-deb-032--debian-data-in-backups-and-restores),
+  [Q-DEB-302](../spec/formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed)). A
+  `deb.coordinates.changed` entry sets the suites and components of a stored package file, by path and digest, within the grammar and the
+  bounds an upload has. A forged one lists a stored file in another suite of the signed index or takes it out of one
+  ([H-4709](../spec/formats/debian.md#h-4709--a-forged-journal-entry-can-list-a-stored-package-file-in-another-suite)); it adds no byte.
 - **The item store withholds into the trash can** ([journal.go](../../internal/items/journal.go),
   [Q-STOR-792](../spec/storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)).
   An `artifact.deleted` entry, an overwrite's and each part of a move's `artifact.moved`
@@ -220,7 +225,7 @@ a missing member, an oversized value or a digest that is not the expected shape 
   ([H-11](../spec/storage.md#h-11--object-store-principals-bypass-quaders-authorization-and-integrity-checks)). An `artifact.restored` entry
   brings back only files the deletion it names put into the trash can, or what the replay itself withheld, with the digests it names; a
   `stored` entry one file of the trash can by its path and digest, and only in a repository of a format that journals stored files (Ansible
-  Galaxy). A forged one of either can so make a deleted version readable again, never other bytes, to whoever may read the repository
+  Galaxy, Debian). A forged one of either can so make a deleted version readable again, never other bytes, to whoever may read the repository
   ([Q-ARCH-1522](../spec/architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too),
   [Q-ARCH-1523](../spec/architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)); the replay's output lists it, and
   a deleted Ansible version also needs a forged clearing of its tombstone.
@@ -382,6 +387,7 @@ the event name and the subject quoted, because both come from the object. Every 
 | `token.*`, `user.*`, `serviceaccount.*`, `bastion.*`, `ci.*`, `authz.*`, `endpoint.exposure.*`, `repository.disabled`, `repository.deleted` | Revokes, disables, deletes or narrows the object the entry names, if the restored database holds it | Create the token again, enable the object, restore the grant |
 | `npm.unpublish` | Takes a version number of a local npm repository, whether the restored database holds it or not | A stored version: delete its tarball and restore it from the trash can. A number no version holds: none ([H-4708](../spec/formats/npm.md#h-4708--a-forged-npm-journal-entry-takes-a-version-number-out-of-use-for-good)) |
 | `npm.version.restored` | Frees a taken version number of a local npm repository when it names the integrity of its tombstone: who may publish the package can store other bytes under it | Publish the number once and unpublish it, which takes it again |
+| `deb.coordinates.changed` | Lists a stored package file of a local Debian repository in other suites and components of its signed index, for example a package of `testing` in `stable`, or takes it out of one ([H-4709](../spec/formats/debian.md#h-4709--a-forged-journal-entry-can-list-a-stored-package-file-in-another-suite)) | Set the coordinates again (`PUT …/deb/coordinates`) |
 
 ## What a restore trusts
 

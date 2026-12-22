@@ -20,7 +20,7 @@ type LocalStore interface {
 	RecordUpload(ctx context.Context, tx formats.Tx, in rows.UploadInput) (*rows.UploadResult, error)
 	// SetCoordinates replaces the coordinates of a stored file (R-DEB-009) and raises change_seq of every suite that gained or
 	// lost it, in the pre-commit step as RecordUpload does. It returns what was added and removed, so the caller can decide `deploy`
-	// and `delete` per side, journal the removal (Q-DEB-34) and report the suites, whose numbers are read once the transaction
+	// and `delete` per side, record the change (R-DEB-009) and report the suites, whose numbers are read once the transaction
 	// committed. The caller has authorized both sides before it calls (the fine check of R-DEB-004).
 	SetCoordinates(ctx context.Context, tx formats.Tx, in rows.CoordinatesChange) (*rows.CoordinatesChanged, error)
 	// Removed runs for the removal of an item, which the item store has deleted already for a permanent removal (so the path and the digest
@@ -30,7 +30,7 @@ type LocalStore interface {
 	Removed(ctx context.Context, tx formats.Tx, repoID, itemID int64, path string, sha256 [32]byte, purge bool) (rows.RemovedFile, bool, error)
 	// Restored runs for an item restored from the trash: the file's row is live again and change_seq of its suites is raised. found
 	// is false for an item that is no package file.
-	Restored(ctx context.Context, tx formats.Tx, repoID, itemID int64) (rows.RemovedFile, bool, error)
+	Restored(ctx context.Context, tx formats.Tx, repoID, itemID int64) (found bool, err error)
 	// RewriteDependencies writes the dependency rows of a generic version again from the control paragraphs of its live files
 	// (R-API-086): a file that went to the trash or for good no longer adds its relations, a restored one adds them again.
 	RewriteDependencies(ctx context.Context, tx formats.Tx, versionID int64) error

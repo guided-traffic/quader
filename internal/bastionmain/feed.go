@@ -58,7 +58,7 @@ func feedActions() []string {
 		eventRepositoryMoved, eventProjectMemberRemoved, eventProjectMemberChanged,
 		audit.EventRepositoryDisabled, eventRepositoryDeleted, audit.EventRepositoryNarrowed, eventClaimsChanged,
 		audit.EventNPMUnpublish, audit.EventPackageDeleted,
-		audit.EventOCIManifestDeleted, audit.EventDebPackageDeleted, audit.EventDebCoordinatesRemoved,
+		audit.EventOCIManifestDeleted, audit.EventDebPackageDeleted, audit.EventDebCoordinatesChanged,
 		audit.EventRepoSigningKeyPromoted, audit.EventRepoSigningKeyRetired, audit.EventAnsibleVersionDeleted,
 		audit.EventOllamaManifestDeleted,
 		audit.EventVulnFindingStatusChanged, audit.EventVulnFindingReopened,
@@ -88,7 +88,6 @@ func noFeedEntry() map[string]string {
 		audit.EventOCIManifestRestored:    "lifts the withholding of a deleted manifest whose same bytes are stored, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
 		audit.EventOllamaManifestRestored: "lifts the withholding of a deleted model manifest whose same bytes are stored, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
 		audit.EventNPMVersionRestored:     "frees the number of a deleted npm version whose same integrity came back, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
-		audit.EventDebPackageRestored:     "lifts the withholding of a deleted Debian package file whose same bytes are stored, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
 		// The item store's journal of a person's removal and restore (storage.md Q-STOR-792) exists for the replay after a restore: the flag
 		// changes what a restore replays, not what a Bastion is told of a removal, which reaches it as it did before the flag.
 		audit.EventArtifactDeleted:  "journaled so that a restore's replay withholds the files again (Q-STOR-792); a Bastion learns of a removal as before, by the format's own withdrawal events and its revalidation after artifact_revalidate_after (Q-BAS-31)",
@@ -253,11 +252,11 @@ var mappers = sync.OnceValue(func() map[string]mapper {
 		audit.EventNPMUnpublish:             mapWithdrawal,
 		audit.EventPackageDeleted:           mapWithdrawal,
 		// The withdrawals of the formats a Bastion serves since every format reaches it (R-BAS-050, R-BAS-055, Q-BAS-175): a deleted
-		// manifest (and the tags and children its cascade took), a withheld Debian package file, a package taken out of a suite, a new
+		// manifest (and the tags and children its cascade took), a deleted Debian package file, a package taken out of a suite, a new
 		// primary key and a withdrawn key, and a deleted Galaxy version each change which bytes a URL of the repository is answered with.
 		audit.EventOCIManifestDeleted:       mapWithdrawal,
 		audit.EventDebPackageDeleted:        mapWithdrawal,
-		audit.EventDebCoordinatesRemoved:    mapWithdrawal,
+		audit.EventDebCoordinatesChanged:    mapCoordinates,
 		audit.EventRepoSigningKeyPromoted:   mapWithdrawal,
 		audit.EventRepoSigningKeyRetired:    mapWithdrawal,
 		audit.EventAnsibleVersionDeleted:    mapWithdrawal,
@@ -466,7 +465,7 @@ func mapRepository(ev FeedEvent, d *detailsDoc, _ string) []rawEntry {
 func withdrawal(action string) bool {
 	switch action {
 	case audit.EventNPMUnpublish, audit.EventPackageDeleted, audit.EventSignatureReleaseWithdrawn,
-		audit.EventOCIManifestDeleted, audit.EventDebPackageDeleted, audit.EventDebCoordinatesRemoved,
+		audit.EventOCIManifestDeleted, audit.EventDebPackageDeleted,
 		audit.EventRepoSigningKeyPromoted, audit.EventRepoSigningKeyRetired, audit.EventAnsibleVersionDeleted,
 		audit.EventOllamaManifestDeleted:
 		return true
@@ -480,6 +479,16 @@ func mapWithdrawal(ev FeedEvent, _ *detailsDoc, _ string) []rawEntry {
 		return nil
 	}
 	return []rawEntry{{kind: iface.FeedContent, repository: ev.Repository}}
+}
+
+// mapCoordinates: a Debian package file taken out of a suite changes what the suite's indexes list (R-DEB-009), a withdrawal of its
+// repository; one that was only listed in more suites narrows nothing. A removed list that does not read counts as one that names some.
+func mapCoordinates(ev FeedEvent, d *detailsDoc, _ string) []rawEntry {
+	var removed []json.RawMessage
+	if json.Unmarshal(d.Removed, &removed) == nil && len(removed) == 0 {
+		return nil
+	}
+	return mapWithdrawal(ev, d, "")
 }
 
 // mapBlock: a finding event that set a block withdraws a version a Bastion may hold (R-VULN-015); one that lifted a block or

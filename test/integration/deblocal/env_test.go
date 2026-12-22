@@ -1,8 +1,8 @@
 //go:build integration
 
 // Package deblocal tests the local class of the Debian (APT) format against the integration stack: the upload with its suites and
-// components, the coordinates and their change through the management API, the deletion and its journaled event, the withheld file
-// and its reinstatement (R-DEB-006, R-DEB-009, R-DEB-013, R-DEB-032).
+// components, the coordinates and their change through the management API, the deletion and its event, and what a restore's
+// replay brings back (R-DEB-006, R-DEB-009, R-DEB-013, R-DEB-032).
 package deblocal
 
 import (
@@ -103,18 +103,21 @@ func newEnvOpts(t *testing.T, o envOpts) *env {
 	return e
 }
 
-// primaryKey gives the repository its first signing key. The stack seeds the repository by SQL, so the creation hook that generates
+// primaryKey gives the repository its first signing key.
+func (e *env) primaryKey() { e.t.Helper(); e.keyOf(repo) }
+
+// keyOf gives a repository its first signing key. The stack seeds the repository by SQL, so the creation hook that generates
 // the key did not run: a generated next key is promoted, which a repository without a primary allows (R-DEB-017). It is the first
 // request of the replica; one the handler's bound cut is asked again (Stack.DoSetup), and a conflict with the key a cut attempt
 // stored, or promoted, is that attempt's work done.
-func (e *env) primaryKey() {
+func (e *env) keyOf(key string) {
 	e.t.Helper()
-	keys := "/api/v1/projects/" + project + "/repositories/" + repo + "/signing-keys"
+	keys := "/api/v1/projects/" + project + "/repositories/" + key + "/signing-keys"
 	if a, cut := e.st.DoSetup(e.r, "POST", keys, e.tokAdmin, map[string]any{"generate": true}); !testenv.SetupDone(e.t, a, cut, "signing_key_state") {
-		e.t.Fatalf("create the first key: %d %s", a.Status, a.Body)
+		e.t.Fatalf("create the first key of %s: %d %s", key, a.Status, a.Body)
 	}
 	if a, cut := e.st.DoSetup(e.r, "POST", keys+"/promote", e.tokAdmin, nil); !testenv.SetupDone(e.t, a, cut, "signing_key_state") {
-		e.t.Fatalf("promote the first key: %d %s", a.Status, a.Body)
+		e.t.Fatalf("promote the first key of %s: %d %s", key, a.Status, a.Body)
 	}
 }
 

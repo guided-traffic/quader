@@ -18,19 +18,22 @@ import (
 // reaches a group of another work package fails loudly. It sits one level deeper than the twin, whose methods win.
 type restStore struct{ Store }
 
-// twinStore is the in-memory twin of the local class's part of the data port: the stored files, their coordinates, the marks and
-// the journaled events. It keeps what a transaction wrote even when the test never ends it, which is enough for the conformance kit and
+// twinStore is the in-memory twin of the local class's part of the data port: the stored files, their coordinates and the
+// recorded events. It keeps what a transaction wrote even when the test never ends it, which is enough for the conformance kit and
 // the handler tests; the guarantees of the SQL (the unique key, the row locks) are tested against PostgreSQL.
 type twinStore struct {
 	mu       sync.Mutex
 	binaries map[int64]*rows.Binary
 	seqs     map[string]int64 // "<repo>/<suite>" -> change_seq
-	tombs    map[string]rows.Tombstone
+	// withheld are the suites whose index files wait for a build after a restore ("<repo>/<suite>").
+	withheld map[string]bool
 	arrival  []int64
 	// rewritten are the versions whose dependency rows were written again.
 	rewritten []int64
-	// Events are the journaled events in the order they were written: the audit event type and its path.
+	// Events are the recorded events in the order they were written: the audit event type and its path.
 	Events []string
+	// Changed are the entries of deb.coordinates.changed, which the replay after a restore reads (R-DEB-032).
+	Changed []rows.CoordinatesChangedEvent
 	// Published are the package files package.published was recorded for (R-REPO-048).
 	Published []rows.Published
 	// Describes are the packages a remote's fill queued the description of ("<repo>/<package>"), "!" before one a refused copy queued,
@@ -131,7 +134,7 @@ func (t *twinStore) FileParses(context.Context, rows.FileScope) ([]rows.IndexPar
 func (t *twinStore) QueueParses(context.Context, int64, []rows.IndexParse) error { return nil }
 
 func newTwin() *twinStore {
-	return &twinStore{binaries: map[int64]*rows.Binary{}, seqs: map[string]int64{}, tombs: map[string]rows.Tombstone{}, entries: map[string]rows.Entry{}}
+	return &twinStore{binaries: map[int64]*rows.Binary{}, seqs: map[string]int64{}, withheld: map[string]bool{}, entries: map[string]rows.Entry{}}
 }
 
 type twinPort struct {
@@ -253,11 +256,11 @@ func (t *twinStore) Removed(_ context.Context, _ formats.Tx, repoID, itemID int6
 	return out, ok, nil
 }
 
-func (t *twinStore) Restored(_ context.Context, _ formats.Tx, repoID, itemID int64) (rows.RemovedFile, bool, error) {
+func (t *twinStore) Restored(_ context.Context, _ formats.Tx, repoID, itemID int64) (bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	out, ok := t.leave(repoID, itemID, false, false)
-	return out, ok, nil
+	_, ok := t.leave(repoID, itemID, false, false)
+	return ok, nil
 }
 
 // RewriteDependencies records the version whose relations were written again.
@@ -325,32 +328,19 @@ func (t *twinStore) RecordPackageDeleted(_ context.Context, _ formats.Tx, in row
 	return nil
 }
 
-func (t *twinStore) RecordPackageRestored(_ context.Context, _ formats.Tx, in rows.PackageRestored) error {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.Events = append(t.Events, "deb.package.restored "+in.Path)
-	return nil
-}
-
-func (t *twinStore) RecordCoordinatesRemoved(_ context.Context, _ formats.Tx, in rows.CoordinatesRemoved) error {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.Events = append(t.Events, "deb.coordinates.removed "+in.Path)
-	return nil
-}
-
 func (t *twinStore) RecordCoordinatesChanged(_ context.Context, _ formats.Tx, in rows.CoordinatesChangedEvent) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.Events = append(t.Events, "deb.coordinates.changed "+in.Path)
+	t.Changed = append(t.Changed, in)
 	return nil
 }
 
-func (t *twinStore) Tombstone(_ context.Context, repoID int64, path string) (rows.Tombstone, bool, error) {
+// IndexWithheld says whether the suite's index files wait for a build after a restore (R-DEB-032).
+func (t *twinStore) IndexWithheld(_ context.Context, repoID int64, suite string) (bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	m, ok := t.tombs[key(repoID, path)]
-	return m, ok, nil
+	return t.withheld[key(repoID, suite)], nil
 }
 
 func (t *twinStore) Stored(_ context.Context, repoID int64, pkg string, limit int) ([]string, error) {
@@ -378,7 +368,5 @@ func (t *twinStore) Describe(context.Context, []int64) (map[int64]rows.VersionVi
 }
 
 func (t *twinStore) Find(context.Context, []string, string, int) ([]int64, error) { return nil, nil }
-
-func (t *twinStore) Withheld(context.Context, []string) ([]int64, error) { return nil, nil }
 
 var _ Store = twinPort{}

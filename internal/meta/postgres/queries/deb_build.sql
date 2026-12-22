@@ -33,8 +33,7 @@ SELECT suite, change_seq, built_seq, generation, COALESCE((extract(epoch FROM re
  ORDER BY suite;
 
 -- name: DebBuildEntries :many
--- The files listed in a suite, one row per coordinate: only live items that no tombstone withholds (R-DEB-032), with the digests of
--- their blobs. A build reads no package file (R-DEB-010).
+-- The files listed in a suite, one row per coordinate: only live items, with the digests of their blobs. A build reads no package file (R-DEB-010).
 SELECT c.suite, c.component, b.architecture, b.package, b.version, b.control, i.path AS filename, i.size::bigint AS size,
        encode(bl.md5, 'hex')::text AS md5, encode(bl.sha256, 'hex')::text AS sha256
   FROM deb_coordinates c
@@ -42,7 +41,6 @@ SELECT c.suite, c.component, b.architecture, b.package, b.version, b.control, i.
   JOIN items i ON i.id = b.item_id AND i.trashed_at IS NULL
   JOIN blobs bl ON bl.sha256 = i.blob_sha256
  WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.suite = ANY(sqlc.arg(suites)::text[])
-   AND NOT EXISTS (SELECT 1 FROM deb_tombstones t WHERE t.repo_id = b.repo_id AND t.path = i.path AND t.sha256 = i.blob_sha256)
  ORDER BY c.suite, c.component, b.package, b.version, b.architecture;
 
 -- name: DebGenerationsOf :many

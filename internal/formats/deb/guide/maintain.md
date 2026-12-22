@@ -1,10 +1,10 @@
 ### Delete a package file
 
-`DELETE` of the pool path of a file removes it: the next index no longer lists it and `apt-get install hello=2.10-3` reports that the version was not found. The deletion is recorded for the audit trail and for a restore: a file deleted after a backup stays withheld when that backup is restored, until an administrator puts it back with `quader admin deb reinstate <project>/<repository> <path>`.
+`DELETE` of the pool path of a file removes it: the next index no longer lists it and `apt-get install hello=2.10-3` reports that the version was not found. The file goes to the trash can, from which it can be restored. The deletion is recorded for the audit trail and for a restore: a file deleted after a backup goes to the trash can again when that backup is restored.
 
 ### Move a package between suites
 
-`PUT …/deb/coordinates` replaces the suites and components a file is listed in. Adding a coordinate needs the permission to deploy, removing one the permission to delete, both on the package. A removed coordinate is recorded like a deletion, because pulling a package out of a suite narrows what clients receive.
+`PUT …/deb/coordinates` replaces the suites and components a file is listed in. Adding a coordinate needs the permission to deploy, removing one the permission to delete, both on the package. A change is recorded for a restore as a deletion is: after a backup is restored, the file is listed in the suites it was given last.
 
 ### Signing keys
 

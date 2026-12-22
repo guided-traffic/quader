@@ -42,9 +42,6 @@ DELETE FROM deb_coordinates
 -- name: DebCoordinatesOf :many
 SELECT suite, component FROM deb_coordinates WHERE item_id = sqlc.arg(item_id)::bigint ORDER BY suite, component;
 
--- name: DebCoordinateCount :one
-SELECT count(*)::bigint FROM deb_coordinates WHERE item_id = sqlc.arg(item_id)::bigint;
-
 -- name: DebBinaryByItem :many
 -- The row of a package file with its item: path, digest, size and whether the item is in the trash can.
 SELECT b.item_id, b.repo_id, b.package, b.version, b.architecture, b.source, b.control,
@@ -90,21 +87,6 @@ SELECT count(*)::bigint
  WHERE b.repo_id = sqlc.arg(repo_id)::bigint AND b.package = sqlc.arg(package)::text
    AND b.version = sqlc.arg(version)::text AND i.trashed_at IS NULL AND b.item_id <> sqlc.arg(except_item)::bigint;
 
--- name: DebTombstoneRead :many
-SELECT repo_id, path, sha256, deleted_by::text AS deleted_by
-  FROM deb_tombstones
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = sqlc.arg(path)::text;
-
--- name: DebPutTombstone :execrows
-INSERT INTO deb_tombstones (repo_id, path, sha256, withheld_at, deleted_by)
-VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(sha256)::bytea, sqlc.arg(withheld_at)::text::timestamptz,
-        NULLIF(sqlc.arg(deleted_by)::text, '')::uuid)
-ON CONFLICT (repo_id, path) DO NOTHING;
-
--- name: DebDeleteTombstone :execrows
-DELETE FROM deb_tombstones
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = sqlc.arg(path)::text AND sha256 = sqlc.arg(sha256)::bytea;
-
 -- name: DebReplayRepository :many
 -- The local Debian repository a journal entry names, with its keys; an entry about any other repository finds nothing.
 SELECT r.id, (p.key || '/' || r.key)::text AS ref
@@ -112,13 +94,41 @@ SELECT r.id, (p.key || '/' || r.key)::text AS ref
   JOIN project p ON p.id = r.project_id
  WHERE r.id = sqlc.arg(repo_id)::bigint AND r.format = 'deb' AND r.class = 'local';
 
--- name: DebFileStored :one
--- Whether a live item at the path holds exactly the bytes with the digest: the replay withholds, and the command reinstates, only a
--- file the repository holds with exactly that content (R-DEB-032).
+-- name: DebReplayFile :many
+-- The package file a journal entry names by its path and digest, live or in the trash can, a live one first (R-DEB-032): the replay
+-- changes the coordinates of exactly these bytes.
+SELECT b.item_id, b.package, b.version, b.architecture, b.source
+  FROM deb_binaries b
+  JOIN items i ON i.id = b.item_id
+ WHERE b.repo_id = sqlc.arg(repo_id)::bigint AND i.path = sqlc.arg(path)::text AND i.blob_sha256 = sqlc.arg(sha256)::bytea
+ ORDER BY i.trashed_at IS NOT NULL, i.trashed_at DESC, b.item_id DESC
+ LIMIT 1;
+
+-- name: DebSuiteComponents :many
+-- The components each of the suites has files in, for the replay's check of the bound of 32 before it writes (R-DEB-009).
+SELECT DISTINCT suite, component FROM deb_coordinates
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND suite = ANY(sqlc.arg(suites)::text[])
+ ORDER BY suite, component;
+
+-- name: DebWithholdIndexes :exec
+-- Withholds the index files of the suites in a local repository and in the virtual repositories above it until a build has published the
+-- number each is given (Q-ARCH-1526): the replay took a file the published generation names out of the suite. The local suites were raised
+-- in the same step; the virtual ones are raised here.
+WITH RECURSIVE up(id) AS (
+    SELECT vm.virtual_id FROM virtual_members vm WHERE vm.member_id = sqlc.arg(repo_id)::bigint
+  UNION
+    SELECT vm.virtual_id FROM virtual_members vm JOIN up ON up.id = vm.member_id
+)
+UPDATE deb_suites s
+   SET change_seq = s.change_seq + CASE WHEN s.repo_id = sqlc.arg(repo_id)::bigint THEN 0 ELSE 1 END,
+       serve_from = s.change_seq + CASE WHEN s.repo_id = sqlc.arg(repo_id)::bigint THEN 0 ELSE 1 END
+ WHERE s.suite = ANY(sqlc.arg(suites)::text[]) AND (s.repo_id = sqlc.arg(repo_id)::bigint OR s.repo_id IN (SELECT up.id FROM up));
+
+-- name: DebIndexWithheld :one
+-- Whether the index files of a suite wait for the build after a restore's replay; false for a suite the repository does not have.
 SELECT EXISTS (
-  SELECT 1 FROM items
-   WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = sqlc.arg(path)::text AND kind = 'file'
-     AND trashed_at IS NULL AND blob_sha256 = sqlc.arg(sha256)::bytea)::boolean;
+  SELECT 1 FROM deb_suites
+   WHERE repo_id = sqlc.arg(repo_id)::bigint AND suite = sqlc.arg(suite)::text AND built_seq < serve_from)::boolean;
 
 -- name: DebViewRows :many
 -- What the package screens show of versions: the files of each, with their control paragraph and the licences of the copyright file the
@@ -139,41 +149,25 @@ SELECT i.version_id, c.suite, c.component
  ORDER BY i.version_id, c.suite, c.component;
 
 -- name: DebStoredVersions :many
--- The versions the repository serves of a package, newest arrival first: those with a live file that is not withheld.
+-- The versions the repository serves of a package, newest arrival first: those with a live file.
 SELECT b.version
   FROM deb_binaries b
   JOIN items i ON i.id = b.item_id
  WHERE b.repo_id = sqlc.arg(repo_id)::bigint AND b.package = sqlc.arg(package)::text AND i.trashed_at IS NULL
-   AND NOT EXISTS (SELECT 1 FROM deb_tombstones t WHERE t.repo_id = b.repo_id AND t.path = i.path)
  GROUP BY b.version
  ORDER BY max(i.created_at) DESC, b.version DESC
  LIMIT sqlc.arg(max_rows)::bigint;
 
 -- name: DebListedVersions :many
--- The versions of the named packages a local repository lists, one row per package, suite, component and architecture of a live file
--- that the replay did not withhold: what an index generation lists of them. The newest of each is what a cleanup rule keeps (storage.md
+-- The versions of the named packages a local repository lists, one row per package, suite, component and architecture of a live file:
+-- what an index generation lists of them. The newest of each is what a cleanup rule keeps (storage.md
 -- R-STOR-038), read for a page of packages in one statement (Q-STOR-829).
 SELECT b.package, c.suite, c.component, b.architecture, b.version
   FROM deb_binaries b
   JOIN items i ON i.id = b.item_id
   JOIN deb_coordinates c ON c.item_id = b.item_id
  WHERE b.repo_id = sqlc.arg(repo_id)::bigint AND b.package = ANY(sqlc.arg(packages)::text[]) AND i.trashed_at IS NULL
-   AND NOT EXISTS (SELECT 1 FROM deb_tombstones t WHERE t.repo_id = b.repo_id AND t.path = i.path)
  ORDER BY b.package, c.suite, c.component, b.architecture, b.version;
-
--- name: DebWithheldVersions :many
--- The live versions of the repositories (by "<project>/<repository>") all of whose live files the replay withheld.
-SELECT pv.id
-  FROM package_versions pv
-  JOIN packages p ON p.id = pv.package_id
-  JOIN repositories r ON r.id = p.repo_id
-  JOIN project rp ON rp.id = r.project_id
- WHERE pv.trashed_at IS NULL AND (rp.key || '/' || r.key) = ANY(sqlc.arg(repos)::text[]) AND r.format = 'deb'
-   AND EXISTS (SELECT 1 FROM items i JOIN deb_tombstones t ON t.repo_id = i.repo_id AND t.path = i.path
-                WHERE i.version_id = pv.id AND i.trashed_at IS NULL)
-   AND NOT EXISTS (SELECT 1 FROM items i
-                    WHERE i.version_id = pv.id AND i.trashed_at IS NULL
-                      AND NOT EXISTS (SELECT 1 FROM deb_tombstones t WHERE t.repo_id = i.repo_id AND t.path = i.path));
 
 -- name: DebFindVersions :many
 -- The versions of the repositories whose control data contains the text in any case (needle is textfold.Pattern of it, Q-HA-511).

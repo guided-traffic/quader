@@ -3,53 +3,61 @@ package deb
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 )
 
-// ServeCheck runs before the core serves a stored item of a local repository on any route, /files/ and the cache view included
-// (R-DEB-032, Q-ARCH-381). A package file the journal replay withheld after a restore keeps its item and its bytes and is refused
-// with the 404 of a missing file until an administrator reinstates it. Generated files are let through: they are not packages.
+// ServeCheck runs before the core serves a stored item of a local or a virtual repository on any route, /files/ included (R-DEB-032,
+// Q-ARCH-1526). A restore's replay that takes a package file out of a suite leaves the generation published before the backup, which
+// still names it; until the next build published, every index file of the suite answers 503, so no client reads an index that names a
+// file the repository does not serve. apt keeps the lists it has on a 503. Package files are let through: the ones a replay took out are
+// in the trash can.
 //
-// The item lookup of the download read the mark with the item when the route asked for it ([Format.ServeFactsKey]), so the check
-// costs no statement of its own on the hottest route (R-ARCH-027); it reads through the data port when the facts were not read for
-// its key, and keeps no state of its own (R-ARCH-032). A remote repository's cache has no mark: its rows go with the entry.
+// The item lookup of the download read the suite's state with the item when the route asked for it ([Format.ServeFactsKey]), so the check
+// costs no statement of its own (R-ARCH-027, Q-ARCH-381); it reads through the data port when the facts were not read for its key, and
+// keeps no state of its own (R-ARCH-032).
 func (f *Format) ServeCheck(ctx context.Context, h formats.Host, repo formats.RepoRef, it formats.ItemRef, _ formats.ServeMode) error {
 	key := f.ServeFactsKey(h, repo, formats.Path{Path: it.Path})
-	if key.Zero() || key.Kind != formats.ServeDebLocal {
+	if key.Kind != formats.ServeDebSuite {
 		return nil
 	}
-	if it.Facts.For(key) {
-		if it.Facts.Tombstoned {
-			return errWithheld()
-		}
-		return nil
-	}
-	st, ok := h.FormatData(ID).(Store)
-	if !ok {
-		return errs.E(errs.Internal, errs.CodeInternal, "The Debian data port is not bound.")
-	}
-	if _, withheld, err := st.Tombstone(ctx, repo.ID, it.Path); err != nil || withheld {
+	withheld := it.Facts.Tombstoned
+	if !it.Facts.For(key) {
+		st, err := storeOf(h.FormatData(ID))
 		if err != nil {
 			return err
 		}
-		return errWithheld()
+		if withheld, err = st.IndexWithheld(ctx, repo.ID, key.Package); err != nil {
+			return err
+		}
+	}
+	if withheld {
+		return errs.E(errs.Unavailable, errs.CodeUnavailable,
+			"The indexes of the suite "+key.Package+" are being built again after a restore; try again in a moment.", errs.WithRetryAfter(indexRetryAfter))
 	}
 	return nil
 }
 
-// ServeFactsKey implements [formats.ServeFactsKeyer]: the rows the item lookup of a download reads with the item (R-ARCH-027). A
-// package file of a local repository (a path below pool/) reads the withheld mark (servefacts.DebLocal); a file of a remote
-// repository that is no index and no release document reads the digest and size its newest parsed index lists for the path
-// (servefacts.DebRemote), which the remote adapter's gate announces (R-DEB-022). The zero key is a path the check lets through.
+// indexRetryAfter is the Retry-After of a suite whose indexes wait for a build after a restore: a build starts within seconds of the
+// first worker (deb.index_delay).
+const indexRetryAfter = 5 * time.Second
+
+// ServeFactsKey implements [formats.ServeFactsKeyer]: the rows the item lookup of a download reads with the item (R-ARCH-027). An index
+// file of a local or a virtual repository (a path below dists/<suite>/) reads whether the suite's index files are withheld
+// (servefacts.DebSuite); a file of a remote repository that is no index and no release document reads the digest and size its newest
+// parsed index lists for the path (servefacts.DebRemote), which the remote adapter's gate announces (R-DEB-022). The zero key is a path
+// the check lets through.
 func (f *Format) ServeFactsKey(_ formats.DataPorts, repo formats.RepoRef, p formats.Path) formats.ServeKey {
 	switch repo.Class {
-	case formats.Local:
-		if !strings.HasPrefix(p.Path, dirPool+"/") {
+	case formats.Local, formats.Virtual:
+		rest, ok := strings.CutPrefix(p.Path, dirDists+"/")
+		suite, _, inSuite := strings.Cut(rest, "/")
+		if !ok || !inSuite {
 			return formats.ServeKey{}
 		}
-		return formats.ServeKey{Kind: formats.ServeDebLocal, Package: f.Classify(p).Package}
+		return formats.ServeKey{Kind: formats.ServeDebSuite, Package: suite}
 	case formats.Remote:
 		if f.Classify(p).Kind != formats.Content || strings.HasPrefix(p.Path, dirDists+"/") {
 			return formats.ServeKey{}
@@ -60,7 +68,3 @@ func (f *Format) ServeFactsKey(_ formats.DataPorts, repo formats.RepoRef, p form
 }
 
 var _ formats.ServeFactsKeyer = (*Format)(nil)
-
-func errWithheld() error {
-	return errs.NotFoundBecause("the package file is withheld")
-}

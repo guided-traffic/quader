@@ -1260,14 +1260,7 @@ type DebSuite struct {
 	Inputs      json.RawMessage
 	CheckedAt   pgtype.Timestamptz
 	DirtySince  pgtype.Timestamptz
-}
-
-type DebTombstone struct {
-	RepoID     int64
-	Path       string
-	Sha256     []byte
-	WithheldAt pgtype.Timestamptz
-	DeletedBy  pgtype.UUID
+	ServeFrom   int64
 }
 
 type DownloadLinkSetting struct {

@@ -2356,7 +2356,6 @@ const (
 	CopyCodeDebDistributionRequired   CopyCode = "deb_distribution_required"
 	CopyCodeDebFilenameConflict       CopyCode = "deb_filename_conflict"
 	CopyCodeDebVersionExists          CopyCode = "deb_version_exists"
-	CopyCodeDebWithheld               CopyCode = "deb_withheld"
 	CopyCodeExists                    CopyCode = "exists"
 	CopyCodeForbidden                 CopyCode = "forbidden"
 	CopyCodeGeneratedItem             CopyCode = "generated_item"
@@ -2445,8 +2444,6 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeDebFilenameConflict:
 		return true
 	case CopyCodeDebVersionExists:
-		return true
-	case CopyCodeDebWithheld:
 		return true
 	case CopyCodeExists:
 		return true

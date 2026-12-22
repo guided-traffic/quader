@@ -97,7 +97,7 @@ func TestR_DEB_006_ACopiedVersionIsPublishedInTheTargetSignedWithItsKey(t *testi
 		t.Fatalf("the target's Packages.gz of stable: %d %v", pk.Status, ps)
 	}
 
-	// A move takes the second version out of the source and journals it there.
+	// A move takes the second version out of the source and records it there.
 	e.mustUpload(e.tokA, "hello_2.10-4_amd64.deb", build(t, "hello", "2.10-4", nil), 201, []string{"stable"})
 	moved := "pool/h/hello/hello_2.10-4_amd64.deb"
 	m := e.st.Do(e.r, "POST", "/api/v1/content/move", e.tokA, map[string]any{
@@ -108,7 +108,7 @@ func TestR_DEB_006_ACopiedVersionIsPublishedInTheTargetSignedWithItsKey(t *testi
 		t.Fatalf("the move: %d %s", m.Status, m.Body)
 	}
 	if n := e.events("deb.package.deleted"); n != 1 {
-		t.Errorf("the source journaled %d deletions, want the move's", n)
+		t.Errorf("the source recorded %d deletions, want the move's", n)
 	}
 	if e.st.Number(`SELECT count(*) FROM deb_binaries b JOIN repositories r ON r.id = b.repo_id JOIN items i ON i.id = b.item_id
 		WHERE r.key = $1 AND i.path = $2`, release, moved) != 1 {

@@ -394,6 +394,8 @@ type formatConfigs struct {
 	OCI config.OCI
 	Apk config.Apk
 	RPM config.RPM
+	// Replay says that the ports serve a restore: what a storage hook takes out then is missing from indexes built before the backup.
+	Replay bool
 }
 
 // caches and changes are the replica's: the OCI port keeps the set of image names with a withheld mark in a registered cache, and its
@@ -462,7 +464,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	}
 	debOpts := debdata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Keys: custody, IndexDelay: debCfg.IndexDelay, Log: log.With("component", "deb-mirror"),
-		Blobs: debBlobs(blobs),
+		Blobs: debBlobs(blobs), Replay: cfg.Replay,
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	}
 	// The index build's queue: a replica's, the replay's (jobs.DeclaredQueue, Q-ARCH-1512), or the removal of cached files', which refuses.

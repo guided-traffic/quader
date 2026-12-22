@@ -27947,9 +27947,9 @@ paths:
         Replaces the coordinates of a stored package file (R-DEB-009): an added coordinate needs `deploy`, a removed one `delete`,
         both with ownership of the package. An empty list answers `422 validation_failed` with the field error `invalid_value` (a
         file without coordinates is deleted instead); more than 64 suites, 32 components or 32 coordinates answer `422
-        validation_failed` with the field error `out_of_range`. A file the journal replay withheld answers `409 deb_withheld`, and
-        a file whose coordinates changed while the request was decided `409 conflict`. A removed coordinate is journaled
-        (`deb.coordinates.removed`) and a restore removes it again. The answer is the upload answer of R-DEB-006.
+        validation_failed` with the field error `out_of_range`. A file whose coordinates changed while the request was decided
+        answers `409 conflict`. A change is journaled (`deb.coordinates.changed`) and a restore of an older backup repeats it. The answer
+        is the upload answer of R-DEB-006.
       x-quader-permission:
         authenticated: true
       requestBody:
@@ -36989,7 +36989,6 @@ components:
             - deb_distribution_required
             - deb_filename_conflict
             - deb_version_exists
-            - deb_withheld
             - go_not_cached
             - go_path_confused
             - go_version_exists

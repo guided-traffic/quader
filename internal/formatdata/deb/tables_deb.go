@@ -11,7 +11,7 @@ import (
 // carries its export class from its migration on (R-BAK-004).
 //
 // Every table is data (R-DEB-032): a restore brings back the suites with their sequence numbers, the stored files' rows and
-// coordinates, the generations that by-hash retention reads and the marks of withheld files; the signing keys are the custody's
+// coordinates, and the generations that by-hash retention reads; the signing keys are the custody's
 // (internal/repokeys). The tables of a remote are its cache rows: a restore without remote caches deletes them with the cache (R-BAK-008,
 // R-DEB-023, H-630); the purge that does so is PurgeRemoteCaches (restore_purge.go), and the descriptions go with their index by the
 // foreign key's cascade. The suites and components recorded of a cached file (migration 00192_deb_remote_coordinates, R-DEB-025) go
@@ -21,7 +21,7 @@ import (
 // composition root and by cmd/quader/registry.go, which `quader migrate` needs to check the migrated schema against the registry.
 func init() {
 	for _, t := range []string{
-		"deb_suites", "deb_binaries", "deb_coordinates", "deb_generations", "deb_tombstones",
+		"deb_suites", "deb_binaries", "deb_coordinates", "deb_generations",
 		"deb_remote_releases", "deb_remote_files", "deb_remote_indexes", "deb_remote_entries", "deb_remote_descriptions",
 		"deb_remote_coordinates",
 	} {
@@ -41,4 +41,6 @@ func init() {
 	// repeats with different content (R-ARCH-009, R-BAK-022, R-DEB-032).
 	meta.RegisterRevisionColumn("deb_suites", "change_seq")
 	meta.RegisterRevisionColumn("deb_suites", "built_seq")
+	// The number a suite's generation must reach before its index files are served moves with the two it is compared with (Q-ARCH-1526).
+	meta.RegisterRevisionColumn("deb_suites", "serve_from")
 }

@@ -140,16 +140,6 @@ func conformance(t testing.TB) formattest.Fixture {
 		pool["pool/main/h/hello/hello_"+v+"_amd64.deb"] = d.Bytes
 	}
 	return formattest.Fixture{
-		// The journal of a removal is deb.package.deleted, one per package file (R-DEB-032).
-		Journaled: func(h *formattest.Host) []string {
-			var out []string
-			for _, ev := range h.FormatData(ID).(twinPort).Events {
-				if strings.HasPrefix(ev, "deb.package.deleted ") {
-					out = append(out, ev)
-				}
-			}
-			return out
-		},
 		Signatures: signatureCases(t),
 		GateCases:  gateCases(),
 		Rejects:    []string{"pool/%2e%2e/x", "../pool/h/hello/hello_2.10-3_amd64.deb", "dists/stable/InRelease%00"},

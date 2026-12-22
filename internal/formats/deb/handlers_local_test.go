@@ -102,6 +102,11 @@ func TestR_DEB_006_UploadAnswers201ThenAddsCoordinatesWith200(t *testing.T) {
 	if !found || len(b.Coordinates) != 2 {
 		t.Errorf("stored coordinates = %+v", b.Coordinates)
 	}
+	// The second upload records every coordinate the file has now, which a restore sets again; the first records none, because the
+	// platform's entry of the stored file brings it back (R-DEB-032, Q-DEB-302).
+	if len(tw.Changed) != 1 || tw.Changed[0].SHA256 != b.SHA256 || !slices.Equal(coordTexts(tw.Changed[0].Coordinates), []string{"stable/main", "testing/contrib"}) {
+		t.Errorf("recorded coordinate changes = %+v", tw.Changed)
+	}
 }
 
 // R-DEB-006: the refusals of an upload carry their codes.
@@ -224,18 +229,6 @@ func TestR_DEB_009_CoordinateList(t *testing.T) {
 			t.Errorf("65 coordinates: %v", err)
 		}
 	})
-}
-
-// R-DEB-007: the properties of a stored file list its identity and its coordinates, sorted.
-func TestR_DEB_007_FilePropertiesListTheCoordinates(t *testing.T) {
-	b := rows.Binary{Package: "hello", Version: "2.10-3", Architecture: "amd64", Source: "hello"}
-	got := FileProperties(b, []rows.Coordinate{{Suite: "testing", Component: "main"}, {Suite: "stable", Component: "main"}})
-	if got["deb.coordinate"] != "stable/main,testing/main" || got["deb.package"] != "hello" || got["deb.architecture"] != "amd64" {
-		t.Errorf("properties = %v", got)
-	}
-	if _, ok := FileProperties(b, nil)["deb.coordinate"]; ok {
-		t.Error("a file without coordinates has a coordinate property")
-	}
 }
 
 // R-DEB-030: versions are ordered by the dpkg rules and a string that is no version sorts before every version.

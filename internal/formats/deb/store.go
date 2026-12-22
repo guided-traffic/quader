@@ -15,7 +15,7 @@ package deb
 //	MirrorStore   store_mirror.go   the names and entries a mirror plans from               internal/formatdata/deb/mirror_store.go
 //	VirtualStore  store_virtual.go  a virtual build's inputs and its check                  internal/formatdata/deb/virtual_store.go
 //	ViewStore     store_view.go     the package screens                                     internal/formatdata/deb/view_store.go
-//	JournalStore  store_journal.go  deletion events and the journal replay of files         internal/formatdata/deb/journal_store.go
+//	EventStore    store_events.go   the events of package files                             internal/formatdata/deb/events_store.go
 //
 // The values that cross the port are those of internal/formats/deb/rows. Keys cross it as public certificates; the signing keys
 // themselves are the platform's custody (internal/repokeys, R-REPO-080), and only the data port's index build opens them (Q-ARCH-1503).
@@ -31,5 +31,5 @@ type Store interface {
 	CatalogueStore
 	VirtualStore
 	ViewStore
-	JournalStore
+	EventStore
 }

@@ -271,7 +271,7 @@ APT shows the status line of a failed request and does not read bodies; other to
 | 403 | `deb_members_unreadable` | a virtual's index read by a caller who cannot read every member (R-DEB-027) |
 | 404 | `deb_not_in_release`, `deb_no_upstream_keys` | a remote index path the stored release does not list (R-DEB-021); `signing-key.asc` of a remote without keys (R-DEB-018) |
 | 405 | `no_deploy_target` | an upload through a virtual repository without a deploy target, to a caller with `read` on it (R-DEB-028, [Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)) |
-| 409 | `deb_version_exists`, `deb_filename_conflict`, `deb_withheld`, `generated_item`, `reindex_running` | R-DEB-006, R-DEB-013, R-DEB-014, R-DEB-015, R-DEB-017, R-DEB-032 |
+| 409 | `deb_version_exists`, `deb_filename_conflict`, `generated_item`, `reindex_running` | R-DEB-006, R-DEB-013, R-DEB-014, R-DEB-015, R-DEB-017, R-DEB-032 |
 | 413 | `payload_too_large` | a bound of R-DEB-034 (the code of the bounded readers, `untrusted.TooLarge`, Q-DEB-44) |
 | 507 | `quota_exceeded` | an upload to a repository or project at its storage quota, refused before the body ([storage.md](../storage.md) R-STOR-029) |
 | 422 | `deb_invalid_archive`, `deb_invalid_control`, `deb_unsupported_compression`, `deb_upstream_keys_required` | R-DEB-007, R-DEB-015, R-DEB-020, R-DEB-024 |
@@ -336,7 +336,7 @@ curl -fsS -u "ci-bot:${QUADER_TOKEN}" --upload-file ./hello_2.10-3_amd64.deb \
 
 - **Refusals.** Other bytes for a stored package, version and architecture answer 409 `deb_version_exists`, also for a holder of
   `overwrite`: delete the file first (R-DEB-013). Another version whose file name is the same (versions that differ only by
-  their epoch) answers 409 `deb_filename_conflict`. Bytes a restore's replay withholds answer 409 `deb_withheld` (R-DEB-032).
+  their epoch) answers 409 `deb_filename_conflict`.
 - **No wait.** The answer is sent when the commit is durable and never waits for the index (R-ARCH-012 rule 3, Q-DEB-25). A
   client that must see the package in the index waits with the index state read of R-DEB-014, using `changeSeq` from the
   answer.
@@ -357,7 +357,7 @@ curl -fsS -u "ci-bot:${QUADER_TOKEN}" --upload-file ./hello_2.10-3_amd64.deb \
   architecture, each stored at its canonical pool path (a remote's file leaves its upstream's path) and listed in the source's
   distributions and components; the target creates the ones it lacks, rebuilds its indexes and signs them with its own key
   ([Q-DEB-158](#q-deb-158--a-copied-package-file-keeps-its-coordinates-and-the-target-creates-the-suites-and-components-it-lacks)).
-  A move journals the source's file as a deletion
+  A move takes the file out of the source, and a restore takes it out again
   ([Q-DEB-159](#q-deb-159--a-move-out-of-a-local-repository-is-journaled-as-a-deletion)).
 
   | Target holds, per file | Outcome |
@@ -365,7 +365,6 @@ curl -fsS -u "ci-bot:${QUADER_TOKEN}" --upload-file ./hello_2.10-3_amd64.deb \
   | the file, same bytes | `unchanged`; it gains the source's coordinates (Q-DEB-4) |
   | the package, version and architecture, other bytes or in the trash can | `deb_version_exists`, also with `overwrite` |
   | another version's file at the path | `deb_filename_conflict` |
-  | the bytes, withheld since a restore | `deb_withheld` (R-DEB-032) |
   | nothing of the name | the first version, auto-claimed for the caller (R-REPO-023) |
 
   A source file listed in no distribution (a remote's whose index is not read yet) is refused with `deb_distribution_required`, a remote's
@@ -480,15 +479,6 @@ CREATE TABLE deb_generations (              -- the published and the retained ge
   PRIMARY KEY (repo_id, suite, generation),
   FOREIGN KEY (repo_id, suite) REFERENCES deb_suites (repo_id, suite) ON DELETE CASCADE
 );
-
-CREATE TABLE deb_tombstones (               -- a package file the journal replay withheld (R-DEB-032); written by the replay only
-  repo_id      bigint NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,
-  path         text COLLATE "C" NOT NULL,
-  sha256       bytea NOT NULL CHECK (octet_length(sha256) = 32),
-  withheld_at  timestamptz NOT NULL DEFAULT now(),
-  deleted_by   uuid,                         -- the principal of the journaled deletion
-  PRIMARY KEY (repo_id, path)
-);
 ```
 
 - `deb_suites.change_seq` and `built_seq` are registered revision columns (R-ARCH-009): clients hold `changeSeq` values for the
@@ -530,9 +520,8 @@ Priority: **P2** · Covers: PKG-DEB-005, PKG-DEB-006
   file's coordinates: an added coordinate needs `deploy`, a removed one `delete`, both with ownership (R-DEB-004). An empty list
   answers 422 `validation_failed` with the field error `invalid_value` at `/coordinates` (a file without coordinates is deleted instead). It answers 200 with the body of R-DEB-006. The decisions are taken before the transaction from the file as it was read; if the file's coordinates changed meanwhile so that the change differs, the request answers 409 `conflict` and is applied by nobody. This
   is how a package moves from one suite to another (`testing` to `stable`).
-- **A removed coordinate is journaled** (Q-DEB-34). Pulling a package out of a suite narrows what clients get, so the change
-  writes `deb.coordinates.removed` with a journal entry (repository, path, SHA-256, the removed coordinates, actor) in its
-  transaction, and a restore removes them again (R-DEB-032). An added coordinate is not journaled.
+- **A change is journaled** ([Q-DEB-302](#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed)): `deb.coordinates.changed` carries every coordinate the file has after it, whether the
+  API, a second upload of the bytes or a copy onto them changed it, and a restore of an older backup sets them again (R-DEB-032).
 - **Bounds.** 64 suites per repository, 32 components per suite, 32 coordinates per file; more answers 422 `validation_failed` with the
   field error `out_of_range` at `/coordinates` (Q-DEB-49). A request names at most 64 suites, 32 components and 32 coordinates; the
   bounds of the repository and of a suite are checked in the transaction after the rows are written, so a crossing rolls the change back.
@@ -709,8 +698,8 @@ Priority: **P2** · Covers: PKG-DEB-006
   trashed) and go with its permanent removal. A restore from the trash can (R-STOR-023, the `ItemsRestorer` hook) raises the
   suites' `change_seq` again. An upload of a package, version and architecture whose file is in the trash can is refused with
   409 `deb_version_exists` ("is in the trash; restore it, or upload the package under a new version"), as Go and Helm refuse it.
-- The deletion writes the audit event `deb.package.deleted` in its transaction, with an entry in the revocation journal
-  (R-DEB-032); so does a move to another repository, whose removal takes the file out of every suite of the source
+- The deletion writes the audit event `deb.package.deleted` in its transaction; so does a move to another repository, whose removal
+  takes the file out of every suite of the source. The journal entry is the file's own event's (R-DEB-032)
   ([Q-DEB-159](#q-deb-159--a-move-out-of-a-local-repository-is-journaled-as-a-deletion)).
 - Removing the last file of an architecture leaves that architecture's index while the architecture is in `deb.architectures`
   or another file has it.
@@ -1883,17 +1872,26 @@ Priority: **P2** · Covers: quader-only
   before is reached falsely.
 - **Fix-up.** A restore enqueues a full build of every Debian local and virtual repository, which runs when workers start; its
   `Date` is later than every earlier one (R-DEB-010), so clients take the rebuilt indexes.
-- **A deleted package does not come back** (Q-DEB-22), as for npm (R-NPM-047) and OCI. The deletion of a package file writes the
-  event `deb.package.deleted` with a journal entry (R-HA-054) naming the repository, the path, the package, version and
-  architecture, the SHA-256 and the actor. The replay, when the restored repository holds the file at that path with that digest,
-  writes its mark in `deb_tombstones` and raises the `change_seq` of the file's suites (`applied`); a file marked already is
-  `already in effect`; a file the repository does not hold is `subject unknown`. A marked file is withheld: the serve check refuses
-  it with 404 on the format's routes and on `/files/`, read with the item in one statement (the serve-facts kind `deb_local`,
-  Q-ARCH-381); builds leave it out; an upload of the same bytes answers 409 `deb_withheld`. An administrator confirms the deletion
-  through the item API (the mark stays) or reverses it with `quader admin deb reinstate <projectKey>/<repoKey> <path>`, which removes
-  the mark only while the file is stored with that digest and writes `deb.reinstate` (not journaled). A restore from the trash can
-  writes `deb.package.restored` with the deletion's entry; its replay lifts the mark as the reinstate does, only for a file stored with
-  the entry's digest ([storage.md](../storage.md) Q-STOR-777).
+- **Every package file is as at the source** ([Q-DEB-302](#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed), [Q-DEB-303](#q-deb-303--debian-journals-every-stored-package-file)). The platform's journal moves the files
+  ([ha-and-helm.md](../ha-and-helm.md) R-HA-054, [storage.md](../storage.md) Q-STOR-792); Debian's storage hooks take the version rows and
+  the suites with them, as for the act they repeat. Debian adds one entry, `deb.coordinates.changed`: the repository, the path, the
+  SHA-256, every coordinate the file has after the change, and the actor.
+
+  | After the backup the source … | The replay … |
+  |---|---|
+  | deleted a file, or moved it to another repository | moves it into the trash can; no index lists it, its pool path answers 404 |
+  | restored a file from the trash can, or stored the same bytes at its path again | brings it back out of the trash can |
+  | changed a file's suites and components: by the API, a second upload or a copy | sets exactly these, also on a file in the trash can |
+  | stored a file the backup does not hold | leaves it missing: the backup has no row of it, as for every format |
+
+  A `deb.coordinates.changed` entry acts only on a file the repository holds at that path with that digest, and only within the grammar
+  and the bounds of R-DEB-009; any other is `skipped` or `subject unknown`. A file in the trash can is seen, restored and purged there; until
+  then an upload of its package, version and architecture answers 409 `deb_version_exists` (R-DEB-013).
+- **No index names a file the repository does not serve** ([architecture.md](../architecture.md)
+  [Q-ARCH-1526](../architecture.md#q-arch-1526--an-index-a-replay-left-behind-answers-503-until-its-build)). The replay queues the build of
+  every suite it changed. Until that build published, the index files (`dists/<suite>/…`, by-hash included) of each suite a file left
+  answer 503 with `Retry-After: 5`, here and in every virtual repository above; apt keeps the lists it has. A suite no file left is served
+  throughout. Without a usable key (H-622) such a suite stays at 503 until an administrator acts.
 - **A retired key does not sign again, and the replay erases nothing** (Q-DEB-31, Q-DEB-22). The replay runs with the owner
   credential, but its entries come from the journal in the object store, which a holder of the runtime S3 credential could write
   (R-HA-054); like every replay it therefore only restricts and never deletes content, here: never a private key.
@@ -1912,9 +1910,7 @@ Priority: **P2** · Covers: quader-only
     Each change raises `change_seq` of every suite of the repository, so the next build re-signs with what is left. The replay
     output lists every repository with a withheld key or without a primary.
 - **Trust narrowings come back too** (Q-DEB-34).
-  - `deb.coordinates.removed` (repository, path, SHA-256, removed coordinates): when the restored repository holds the file at that
-    path with that digest, the replay removes those coordinates from it (`applied`); a file left without coordinates is withheld as
-    for a deletion (a mark in `deb_tombstones`), never deleted.
+  - A coordinate removed from a file is removed again by the entry of `deb.coordinates.changed` above.
   - The `debUpstreamKeysRemoved` part of `repository.narrowed` (R-REPO-061, Q-REPO-274): the replay removes those fingerprints from
     the restored `deb.upstreamKeys` and clears `verified_by` of the releases they verified; a remote left without keys that is a
     mirror or a member of a virtual repository is disabled (`suspended`), because it may neither mirror nor be merged unverified.
@@ -1922,17 +1918,17 @@ Priority: **P2** · Covers: quader-only
 Acceptance criteria:
 
 - The restore drill of R-BAK-029 holds a package uploaded before the snapshot: after the restore `apt-get install` of it succeeds.
-- A package deleted after the snapshot is withheld after the restore: no index lists it, its pool path answers 404, the replay
-  reports `applied`, and an upload of the same bytes answers 409 `deb_withheld` until `quader admin deb reinstate`.
+- After `quader admin post-restore` APT sees in the repository, and in a virtual one above it, what it sees at the source: a package
+  deleted after the backup is in no index and answers 404, one restored or stored again is listed, and one moved between suites is listed
+  where it was put last. Before the builds the index files of the suites a file left answer 503, and no index names a file that is not
+  served (`TestR_DEB_032_APostRestoreListsEveryPackageFileAsTheSourceDid`, area `deblocal`).
 - A key created before the snapshot and promoted after it: after the restore the new key is `primary`, the old one `withheld`
   with its sealed private key in place, `apt-get update` with the new keyring succeeds; confirming the retirement erases the old
   private key, and reinstating instead makes it `next`.
 - A key created and promoted after the snapshot: after the restore the old primary is `withheld`, the builds fail with
   `no_signing_key`, and the replay output names the repository.
-- A coordinate removed after the snapshot and a fingerprint removed from `deb.upstreamKeys` after it are removed again after the
-  restore, and a second replay reports both `already in effect`.
-- A package file deleted into the trash can and restored from it is served after the replay of both journal entries, in their order
-  (`TestR_STOR_023_ARestoredPackageFileStaysServedAfterABackupsReplay`, area `deblocal`).
+- A fingerprint removed from `deb.upstreamKeys` after the snapshot is removed again after the restore, and a second replay reports it
+  `already in effect`.
 
 ### R-DEB-033 · Audit events and metrics
 Priority: **P2** · Covers: quader-only
@@ -1941,12 +1937,9 @@ Priority: **P2** · Covers: quader-only
 |---|---|---|
 | `authz.write.allowed` with `deploy` or `delete` | uploads, coordinate changes, deletions (R-AUTHZ-029) | — |
 | `package.published` | a package file an upload stored, with the guards of a name's first version (`claim`, `shadowCheck: undetermined`) and the security event `repository.remote_package_shadowed` when the upload shadows a remote member's name ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048, Q-REPO-431) | — |
-| `deb.package.deleted` | a package file removed | yes |
-| `deb.package.restored` | a package file brought back from the trash can; its replay lifts the deletion's mark for the same digest (Q-STOR-777) | yes |
-| `deb.coordinates.changed` | coordinates replaced (R-DEB-009) | — |
-| `deb.coordinates.removed` | coordinates removed from a file, beside `deb.coordinates.changed` (R-DEB-009) | yes |
+| `deb.package.deleted` | a package file removed, beside the file's own `artifact.deleted` or `artifact.moved`, which carries the journal entry | — |
+| `deb.coordinates.changed` | coordinates replaced, or added by an upload or a copy of the stored bytes (R-DEB-009) | yes |
 | `repository.signing_key.created`, `.promoted`, `.retired`, `.reinstated` | the custody's events of every format with keys, with `format: deb` ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-080); `.promoted` and `.retired` are journaled | yes |
-| `deb.reinstate` | a withheld file reinstated | — |
 | `repository.narrowed` with `debUpstreamKeysRemoved` | fingerprints removed from `deb.upstreamKeys` (R-DEB-020, R-REPO-061) | yes |
 | `deb.upstream_signature_invalid` (security) | a remote's release failed verification; at most once per repository, directory and hour for the cluster | — |
 
@@ -2194,12 +2187,12 @@ IDs of other pages below are reserved for those edits and recorded there by the 
 | Page | Change | Decision |
 |---|---|---|
 | [README.md](../README.md) | Pages table: the row of this page (made with this page) | Q-DEB-1 |
-| [architecture.md](../architecture.md) | R-ARCH-005 and Q-ARCH-42: a `.` segment directly after the address of a repository whose format declares a flat root reaches the format's routes uncleaned; R-ARCH-008: the optional interface `NameServer` of a remote adapter (`RemoteCaps.Names`, asked with a `NameQuery` that names the virtual repository whose scope decides) and the serve-facts kinds `deb_local` (a withheld local file) and `deb_remote` (the digest a parsed index announces for a remote path); R-ARCH-010: the format's crafted inputs; R-ARCH-012: the format as the first job-built index, its generated items and its delay bound; R-ARCH-015: the `rev_seq` check does not apply to a job-built merged index, whose visibility is the format's delay bound; R-ARCH-016: an enqueue into a `coalesce` key with an earlier run time moves the waiting job earlier, and a reindex upgrades a waiting automatic build to a full one; R-ARCH-027: the read budget rows of the format (a plain index path of a remote costs two statements); R-ARCH-028: `untrusted.NewAr` and the xz and zstd readers; R-ARCH-032: the per-replica cache of parsed release maps; the leaf packages of the format and `internal/openpgp` in the layer table; the stale pointer of the setup templates (R-API-030) | Q-ARCH-380, Q-ARCH-381, Q-ARCH-382, Q-ARCH-383, Q-ARCH-384, Q-ARCH-385, ADR-170, ADR-172 |
+| [architecture.md](../architecture.md) | R-ARCH-005 and Q-ARCH-42: a `.` segment directly after the address of a repository whose format declares a flat root reaches the format's routes uncleaned; R-ARCH-008: the optional interface `NameServer` of a remote adapter (`RemoteCaps.Names`, asked with a `NameQuery` that names the virtual repository whose scope decides) and the serve-facts kinds `deb_suite` (a suite whose index files wait for a build after a restore) and `deb_remote` (the digest a parsed index announces for a remote path); R-ARCH-010: the format's crafted inputs; R-ARCH-012: the format as the first job-built index, its generated items and its delay bound; R-ARCH-015: the `rev_seq` check does not apply to a job-built merged index, whose visibility is the format's delay bound; R-ARCH-016: an enqueue into a `coalesce` key with an earlier run time moves the waiting job earlier, and a reindex upgrades a waiting automatic build to a full one; R-ARCH-027: the read budget rows of the format (a plain index path of a remote costs two statements); R-ARCH-028: `untrusted.NewAr` and the xz and zstd readers; R-ARCH-032: the per-replica cache of parsed release maps; the leaf packages of the format and `internal/openpgp` in the layer table; the stale pointer of the setup templates (R-API-030) | Q-ARCH-380, Q-ARCH-381, Q-ARCH-382, Q-ARCH-383, Q-ARCH-384, Q-ARCH-385, ADR-170, ADR-172 |
 | [repositories-and-proxy.md](../repositories-and-proxy.md) | R-REPO-003: a format without a package document names its remote's `NameServer`; R-REPO-009: a format's data port may add rows in the transaction that creates a repository of the format (the first signing key); R-REPO-016: the endpoint is built, 405 for formats without a job-built index until their rebuild exists, and a reindex upgrades a waiting automatic build; R-REPO-019 and R-REPO-020: a Debian virtual repository's merged index is one stored generation for every caller (not a per-replica cache, no `rev_seq` check, visibility by the format's delay bound, a partial merge never published) and its index reads need `read` on every member; R-REPO-048: the shadowing check asks the `NameServer` in the virtual repository's scope when the format has no package document; R-REPO-050: Debian can mirror, `deb.mirror` is kept like the patterns; R-REPO-052: the well-known Debian upstream; R-REPO-061 and Q-REPO-246: the removal of fingerprints from `deb.upstreamKeys` is the part `debUpstreamKeysRemoved` of `repository.narrowed`; the background `Upstream` for one job run of one remote repository outside a pass | Q-REPO-270, Q-REPO-271, Q-REPO-272, Q-REPO-273, Q-REPO-274 |
 | [storage.md](../storage.md) | R-STOR-003: a virtual repository of a format with a job-built index holds the generated items of its indexes; the publication port that writes a generation's generated items (blobs first, one transaction with the caller's own writes, removals, `modified_at` given by the caller); R-STOR-018, R-STOR-019, R-STOR-007: generated items are never written, deleted, copied or moved by a client (409 `generated_item`); R-STOR-028: the summary lists a virtual repository that holds generated items; R-STOR-029: generated items count toward usage and are exempt from quota admission | Q-STOR-180, Q-STOR-181, Q-STOR-182 |
 | [authorization.md](../authorization.md) | R-AUTHZ-007: the per-format notes list the Debian table of R-DEB-004 and `TestR_AUTHZ_007_DebActionMap`; R-AUTHZ-009: the gate of a Debian virtual repository's index reads (rule 4 for a format whose merged index cannot depend on the caller) | Q-DEB-19, Q-DEB-20 |
-| [backup-and-restore.md](../backup-and-restore.md) | R-BAK-004: the format's tables; R-BAK-008: the remote's parsed rows go with the cache; R-BAK-022: the full build after a restore; R-BAK-024: the Debian entries (deletions, removed coordinates, key promotions and retirements) and that the key replay withholds and never erases | Q-DEB-22, Q-DEB-31, Q-DEB-34 |
-| [ha-and-helm.md](../ha-and-helm.md) | R-HA-054: the journal flags of `deb.package.deleted`, `deb.coordinates.removed`, `repository.signing_key.promoted` and `repository.signing_key.retired`; R-HA-052: the Debian rows of `mirror-long` (no set `deb-long`, Q-DEB-59) | Q-DEB-22, Q-DEB-31, Q-DEB-34 |
+| [backup-and-restore.md](../backup-and-restore.md) | R-BAK-004: the format's tables; R-BAK-008: the remote's parsed rows go with the cache; R-BAK-022: the full build after a restore; R-BAK-024: the Debian entries (changed coordinates, key promotions and retirements) and that the key replay withholds and never erases | Q-DEB-22, Q-DEB-31, Q-DEB-34 |
+| [ha-and-helm.md](../ha-and-helm.md) | R-HA-054: the journal flags of `deb.coordinates.changed`, `repository.signing_key.promoted` and `repository.signing_key.retired`; R-HA-052: the Debian rows of `mirror-long` (no set `deb-long`, Q-DEB-59) | Q-DEB-22, Q-DEB-31, Q-DEB-34 |
 | [api-and-ui.md](../api-and-ui.md) | The management operations of R-DEB-009, R-DEB-014 and R-DEB-015 (with confirm and reinstate of a withheld key); the `apt` setup templates and guide; the signing key panel and the index state on the repository screen | Q-DEB-12 |
 | [operations-and-observability.md](../operations-and-observability.md) | The audit events and metrics of R-DEB-033; the job kinds `deb-index`, `deb-remote-parse` and the task `deb-index-refresh` | — |
 | [endpoints.md](../endpoints.md) | R-EP-018: the format has no exposure adapter, so an endpoint with exposure rules does not serve it; a caller who may not fill a remote member reads the cached-only index, so every file a merged index shows it can be downloaded | Q-DEB-26, Q-DEB-148 |
@@ -2296,7 +2289,7 @@ A cleanup rule ([storage.md](../storage.md) R-STOR-038, [ADR-331](../../decision
 and the patterns only; a rule that names one of the two is refused with `formats.NoVersionLine`. In a local repository the newest version
 of a package that each suite lists per component and architecture is protected (R-DEB-009, `CleanupProtected` of
 [cleanup.go](../../../internal/formats/deb/cleanup.go)). A rule removes the package files of every architecture of a version at once;
-the hook deletes the version once (a later file of the same version finds it gone) and journals each file's deletion.
+the hook deletes the version once (a later file of the same version finds it gone) and records each file's deletion.
 
 ## Deferred
 
@@ -2339,8 +2332,8 @@ the hook deletes the version once (a later file of the same version finds it gon
 - **Upstream releases pass unchanged and never go back.** A remote serves the upstream's signed bytes, so clients can verify the
   upstream themselves; an older verified release never replaces a newer verified one, and a release dated more than ten minutes
   ahead is refused (R-DEB-019).
-- **Trust narrowings survive a restore.** Removed upstream keys, removed coordinates, deleted packages and retired keys are
-  journaled and re-applied, fail-closed (R-DEB-032).
+- **Trust narrowings survive a restore.** Removed upstream keys, changed coordinates, deleted packages and retired keys are
+  journaled and re-applied, and an index that still names what the replay took away is not served (R-DEB-032).
 - **A data archive is read as a stream, never extracted.** The reading of R-DEB-039 runs in a job after the file is stored, inflates
   within bounds that refuse a bomb of kilobytes, writes no entry anywhere, follows no link and keeps text only; the changelog and the
   copyright are wiki content shown as text (Q-DEB-141, Q-DEB-143, [deb-contents.md](../../security/deb-contents.md)).
@@ -2757,7 +2750,8 @@ development agent would revisit (b) if operators find the suite list a burden.
 ### Q-DEB-22 · Deletions, removed coordinates and key changes are journaled, and the replay withholds
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Revised
-after the review of 2026-11-08: the first version let the replay erase a retired key's private key.
+after the review of 2026-11-08: the first version let the replay erase a retired key's private key. The events of the files and their
+coordinates are superseded by [Q-DEB-302](#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed); the keys' stand.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2994,7 +2988,9 @@ after the review of 2026-11-08 (the class of narrowings F-72 and F-74 dealt with
 **Rationale:** both changes withdraw trust that a restore must not re-grant. The development agent would revisit other format
 members if one of them turns out to carry trust too.
 
-**Applied in the spec:** R-DEB-009, R-DEB-020, R-DEB-032, R-DEB-033; Q-REPO-274.
+**Applied in the spec:** R-DEB-009, R-DEB-020, R-DEB-032, R-DEB-033; Q-REPO-274. The coordinates' part is superseded by
+[Q-DEB-302](#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed): the entry names the coordinates after
+the change, and no file is left without any.
 
 ### Q-DEB-35 · Remote release checks: no rollback between verified releases, no Date more than ten minutes ahead, keys valid now
 
@@ -4776,9 +4772,9 @@ removed coordinate (Q-DEB-34), so a restore of an older backup withholds them ag
 | **(a) The removal hook journals a move as it journals a deletion (chosen)** | A move takes the file out of every suite of the source, more than a removed coordinate, which is journaled; a restore never puts it back where it was taken from | The audit log holds `artifact.moved` and `deb.package.deleted` for one file |
 | (b) A move is not journaled | One event per file | A restore lists the file in the source again, which a coordinate change would not do |
 
-**Choice:** (a). **Rationale:** the replay only narrows (R-DEB-032); a file withheld in the source after a restore is reinstated by an
-administrator. **Applied:** `OnItemsRemoved` of [hooks.go](../../../internal/formats/deb/hooks.go). Test:
-`TestR_DEB_013_AMoveTakesTheFileOutOfTheSourceAndIsJournaled` (unit, milliseconds).
+**Choice:** (a). The journal entry is the item store's since [Q-DEB-302](#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed);
+the event stays. **Applied:** `OnItemsRemoved` of [hooks.go](../../../internal/formats/deb/hooks.go). Test:
+`TestR_DEB_013_AMoveTakesTheFileOutOfTheSourceAndIsRecorded` (unit, milliseconds).
 
 ### Q-DEB-160 · The gate of a package file whose index rows are gone parses its indexes and waits 10 seconds
 
@@ -5379,7 +5375,81 @@ on the security archive.
 The probe reads at most 64 KiB of the document. **Applied in the spec:** R-DEB-001 (the row Upstream presets above),
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-062 (a preset's own probe).
 
+### Q-DEB-302 · Debian's files follow the platform's journal, and its own event carries only where a file is listed
+
+Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-DEB) — selected from the options below; it stands until the
+owner objects. Supersedes the files' part of
+[Q-DEB-22](#q-deb-22--deletions-removed-coordinates-and-key-changes-are-journaled-and-the-replay-withholds), the coordinates' part of
+[Q-DEB-34](#q-deb-34--trust-narrowings-are-journaled-removed-upstream-keys-and-removed-coordinates) and Debian's part of
+[Q-STOR-777](../storage.md#q-stor-777--npm-and-debian-journal-a-restore-from-the-trash-and-its-replay-lifts-the-mark-for-the-same-bytes).
+**Built:** no `RemovalJournal` in the descriptor ([format.go](../../../internal/formats/deb/format.go)); `replayCoordinatesChanged` of
+[journal_replay.go](../../../internal/formatdata/deb/journal_replay.go);
+[00342_deb_replay_index.sql](../../../internal/meta/postgres/migrations/00342_deb_replay_index.sql). R-DEB-009, R-DEB-013, R-DEB-032.
+
+Context: Debian's replay marked a deleted file in place, moved none out of the trash can, and repeated only the removal of a coordinate.
+Measured through `quader admin post-restore` on copies of the database: sequences of acts after which APT's view (every suite's signed
+index, each pool file) differs from the source's, replay margin 1 s / 10 min.
+
+| | Sequences | Before | After |
+|---|---|---|---|
+| trash can on | 51 | 22 / 25 | 5 / 5 |
+| trash can off | 31 | 13 / 16 | 5 / 5 |
+
+| What differed | Before | After |
+|---|---|---|
+| in the trash can at the backup, restored after it | missing | served and listed |
+| deleted for good, or moved away, and stored again | missing | served and listed (Q-DEB-303) |
+| moved from one suite to another, its only one | the file is withheld | listed in the new suite |
+| a suite added by the API or a second upload | not listed there | listed |
+| acts before the backup, inside the margin | undone | kept (Q-ARCH-1524) |
+| stored anew where the backup holds no file: a move's target, other bytes under the same number | missing | the same: the backup has no row of it |
+| deleted for good and stored again under other suites | missing | listed in the backup's suites (H-4704) |
+| before a worker ran: files an index names and the repository answers 404 for | 18 to 21 | none (Q-ARCH-1526) |
+
+| Option | For | Against |
+|---|---|---|
+| (a) The platform's journal moves the files; one event of Debian's names every coordinate a file has after a change, and its replay sets them (chosen) | Each entry states the result, so order and repetition do no harm; the hooks keep rows, suites and properties right; a withdrawn file is seen in the trash can | A forged entry lists a stored file in another suite ([H-4709](#h-4709--a-forged-journal-entry-can-list-a-stored-package-file-in-another-suite)) |
+| (b) The platform's journal alone | No handler of Debian's | A package pulled out of `stable` is back in it after a restore |
+| (c) Entries of added and removed coordinates | Smaller by some bytes | A lost or repeated entry leaves a wrong sum; a file can end in no suite |
+| (d) The platform's entry carries a format's data | One entry per act | The platform's journal learns suites, which only Debian has |
+
+**Choice:** (a). The table `deb_tombstones`, the code `deb_withheld`, the command `quader admin deb reinstate` and the events
+`deb.package.restored`, `deb.coordinates.removed` and `deb.reinstate` are gone: the way back is the trash can's. `deb.package.deleted` stays
+as an audit event without an entry; it names the package where `artifact.deleted` names a path. Tests:
+`TestR_DEB_032_OnlyTheCoordinatesOfAFileAreReplayed`, `TestR_DEB_032_AReplayedChangeKeepsTheBoundsOfARepository` (unit, milliseconds),
+`TestR_DEB_032_APostRestoreListsEveryPackageFileAsTheSourceDid` (`deblocal`, about 15 s).
+
+### Q-DEB-303 · Debian journals every stored package file
+
+Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-DEB) — selected from the options below; it stands until the
+owner objects. **Built:** `StoredJournal` of [format.go](../../../internal/formats/deb/format.go). R-DEB-032.
+
+Context: `StoredJournal` ([Q-ARCH-1523](../architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)) brings
+back a file that was stored again after its deletion. A Debian source accepts that: once the trash can has let a file go, or with the
+trash can off at once, the same version is uploaded again, and a move there and back does the same. Measured: a journal object of 335 bytes
+for a path of 35 characters and 367 for one of 67; npm's measurement of the same code found no difference in the time of an upload
+([Q-NPM-135](npm.md#q-npm-135--npm-journals-no-stored-tarball)). Derived: 10,000 uploads are 10,000 objects and 3.4 to 3.7 MB, one `PUT`
+each, and one `GET` each for a replay whose window holds them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `StoredJournal` (chosen) | A package republished after its deletion is there after a restore. Measured with the switch off and on, sequences that differ from the source: 8 and 5 of 51 with the trash can, 8 and 5 of 31 without | One small object per upload |
+| (b) Not set | No object per upload | The replay of the deletion takes away a package the source serves, and only an administrator who looks into the trash can finds it |
+| (c) (a) and an entry of the coordinates with every upload | Also the suites of a file stored again under others | Twice the objects (about 7 MB for 10,000 files) and an audit row more per upload, for a sequence that takes a purge between |
+
+**Choice:** (a). What it leaves is in
+[H-4704](../storage.md#h-4704--a-file-stored-again-after-its-deletion-stays-in-the-trash-can-after-a-restore).
+
 ## What this does not cover
+
+### H-4709 · A forged journal entry can list a stored package file in another suite
+
+Component: the replay of `deb.coordinates.changed` (R-DEB-032, Q-DEB-302). Subject: the package files of a local Debian repository and the
+APT clients of its suites. The journal lies in the object store, which the runtime S3 credential can write (R-HA-054). A forged entry
+that names a stored file by its path and digest lists it in another suite of the signed index, for example a package of `testing` in
+`stable`, or takes it out of one. It brings in no byte the repository does not hold, and nothing outside the grammar and the bounds of
+R-DEB-009. The replay's output and the coordinates of the version's page show it. **Live**; it takes a holder of the credential and a
+restore.
 
 ### H-2170 · A package's maintainer scripts are not read, so its page cannot say that it runs code on install
 

@@ -69,7 +69,7 @@ func TestR_DEB_006_UploadStoresTheFileWithItsCoordinates(t *testing.T) {
 	}
 }
 
-// R-DEB-009: PUT .../deb/coordinates replaces the coordinates; an added one needs deploy, a removed one delete, and a removal is journaled.
+// R-DEB-009: PUT .../deb/coordinates replaces the coordinates; an added one needs deploy, a removed one delete, and every change is recorded.
 func TestR_DEB_009_CoordinatesChangeNeedsDeployAndDelete(t *testing.T) {
 	e := newEnv(t)
 	e.mustUpload(e.tokA, "hello_2.10-3_amd64.deb", build(t, "hello", "2.10-3", nil), 201, []string{"stable"})
@@ -102,8 +102,8 @@ func TestR_DEB_009_CoordinatesChangeNeedsDeployAndDelete(t *testing.T) {
 	if e.changeSeq("stable") <= seqBefore {
 		t.Error("the suite the file left was not raised")
 	}
-	if e.events("deb.coordinates.changed") != 2 || e.events("deb.coordinates.removed") != 1 {
-		t.Errorf("events: changed %d, removed %d", e.events("deb.coordinates.changed"), e.events("deb.coordinates.removed"))
+	if n := e.events("deb.coordinates.changed"); n != 2 {
+		t.Errorf("deb.coordinates.changed events = %d, want one per change", n)
 	}
 
 	if a := e.setCoordinates(e.tokA, poolHello); a.Status != 422 {
@@ -139,8 +139,8 @@ func TestR_DEB_009_BoundsAnswer422(t *testing.T) {
 func suiteName(n int) string { return "s" + string(rune('a'+n/26)) + string(rune('a'+n%26)) }
 
 // R-DEB-013: deleting a file through its route needs delete, moves it to the trash can with its rows kept, raises the suites and writes
-// the journaled event; the same file is refused while it is in the trash, and its permanent removal frees it (R-STOR-022).
-func TestR_DEB_013_DeleteRemovesTheFileAndJournalsIt(t *testing.T) {
+// deb.package.deleted; the same file is refused while it is in the trash, and its permanent removal frees it (R-STOR-022).
+func TestR_DEB_013_DeleteRemovesTheFileAndRecordsIt(t *testing.T) {
 	e := newEnv(t)
 	body := build(t, "hello", "2.10-3", nil)
 	e.mustUpload(e.tokA, "hello_2.10-3_amd64.deb", body, 201, []string{"stable"})

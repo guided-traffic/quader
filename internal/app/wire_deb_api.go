@@ -128,7 +128,7 @@ type debCoordinates struct {
 var _ v1.DebCoordinateService = debCoordinates{}
 
 // Replace validates the list, decides deploy for what is added and delete for what is removed on the file's package, and writes the
-// change, its properties and its events in one transaction. The sides are decided before the transaction from the file as it was
+// change, its properties and its event in one transaction. The sides are decided before the transaction from the file as it was
 // read; if the file changed meanwhile so that the change differs, the request is refused instead of being applied unchecked.
 func (d debCoordinates) Replace(ctx context.Context, in v1.DebCoordinateChange) (any, error) {
 	pairs := make([][2]string, 0, len(in.Coordinates))
@@ -163,12 +163,6 @@ func (d debCoordinates) Replace(ctx context.Context, in v1.DebCoordinateChange) 
 			return nil, err
 		}
 	}
-	if t, tomb, err := d.st.Tombstone(ctx, in.RepoID, in.Path); err != nil {
-		return nil, err
-	} else if tomb && t.SHA256 == b.SHA256 {
-		return nil, errs.E(errs.Conflict, errs.CodeDebWithheld,
-			"This file was deleted before a restore and is withheld; an administrator reinstates it with quader admin deb reinstate.")
-	}
 	var res *rows.CoordinatesChanged
 	err = d.run.InTx(ctx, func(tx meta.Tx) error {
 		if err := in.Own(ctx, tx, b.Package); err != nil {
@@ -188,18 +182,12 @@ func (d debCoordinates) Replace(ctx context.Context, in v1.DebCoordinateChange) 
 		if err != nil {
 			return err
 		}
-		if err := w.SetProperties(ctx, b.ItemID, debformat.FileProperties(b, want)); err != nil {
+		if err := w.SetProperties(ctx, b.ItemID, rows.FileProperties(b, want)); err != nil {
 			return err
 		}
-		ev := rows.CoordinatesChangedEvent{RepoID: in.RepoID, RepoKey: in.Repo.String(), Path: in.Path, Added: res.Added, Removed: res.Removed, Actor: in.Actor}
-		if err := d.st.RecordCoordinatesChanged(ctx, tx, ev); err != nil {
-			return err
-		}
-		if len(res.Removed) == 0 {
-			return nil
-		}
-		return d.st.RecordCoordinatesRemoved(ctx, tx, rows.CoordinatesRemoved{
-			RepoID: in.RepoID, RepoKey: in.Repo.String(), Path: in.Path, SHA256: b.SHA256, Removed: res.Removed, Actor: in.Actor,
+		return d.st.RecordCoordinatesChanged(ctx, tx, rows.CoordinatesChangedEvent{
+			RepoID: in.RepoID, RepoKey: in.Repo.String(), Path: in.Path, SHA256: b.SHA256, Added: res.Added, Removed: res.Removed,
+			Coordinates: want, Actor: in.Actor,
 		})
 	})
 	if err != nil {

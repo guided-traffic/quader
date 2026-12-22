@@ -85,13 +85,13 @@ type copiedFile struct {
 //
 //   - the package ownership of R-AUTHZ-018 and, for the name's first version, the auto claim of R-REPO-023, as the caller of the copy
 //     (Q-STOR-762);
-//   - a file the target holds with the same bytes gains the source's coordinates and changes nothing else (Q-DEB-4); other bytes for the
-//     same package, version and architecture are refused (deb_version_exists), also when the request held overwrite and also when the
-//     target's file is in the trash can; a path another version's file holds is refused (deb_filename_conflict); bytes the target
-//     withholds since a restore are refused (deb_withheld, R-DEB-032);
+//   - a file the target holds with the same bytes gains the source's coordinates, recorded as deb.coordinates.changed, and changes
+//     nothing else (Q-DEB-4); other bytes for the same package, version and architecture are refused (deb_version_exists), also when
+//     the request held overwrite and also when the target's file is in the trash can; a path another version's file holds is refused
+//     (deb_filename_conflict);
 //   - a file the source lists in no distribution is refused (deb_distribution_required): the target lists every file it stores.
 //
-// A copy leaves the source as it is. A move's removal is the source's removal hook's, which journals it as a deletion (Q-DEB-159).
+// A copy leaves the source as it is. A move's removal is the source's removal hook's, which records it as a deletion (Q-DEB-159).
 func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.CopyEvent) error {
 	if e.Version == "" {
 		return nil
@@ -203,7 +203,7 @@ func (w *copyWrite) store(ctx context.Context, tx formats.Tx, c copiedFile) erro
 	if err != nil {
 		return err
 	}
-	if err := refuseCopied(ctx, w.st, e, c, sum, existing, found); err != nil {
+	if err := refuseCopied(c, sum, existing, found); err != nil {
 		return err
 	}
 	if !found {
@@ -234,8 +234,13 @@ func (w *copyWrite) store(ctx context.Context, tx formats.Tx, c copiedFile) erro
 		if err := w.st.RecordPublished(ctx, tx, pub); err != nil {
 			return err
 		}
+	} else if err := w.st.RecordCoordinatesChanged(ctx, tx, rows.CoordinatesChangedEvent{
+		RepoID: e.Target.ID, RepoKey: e.Target.Name.String(), Path: c.it.Target.Path, SHA256: sum, Added: res.Added, Coordinates: res.Coordinates,
+		Actor: e.Actor,
+	}); err != nil {
+		return err
 	}
-	return e.Packages.SetProperties(ctx, c.it.Target, FileProperties(b, res.Coordinates))
+	return e.Packages.SetProperties(ctx, c.it.Target, rows.FileProperties(b, res.Coordinates))
 }
 
 // link links a file the target did not hold to its version, which the first such file creates with itself as the lead.
@@ -252,7 +257,7 @@ func (w *copyWrite) link(ctx context.Context, item formats.ItemRef) error {
 }
 
 // refuseCopied is what an upload of the file's bytes would be refused for in the target.
-func refuseCopied(ctx context.Context, st Store, e formats.CopyEvent, c copiedFile, sum [32]byte, existing rows.Binary, found bool) error {
+func refuseCopied(c copiedFile, sum [32]byte, existing rows.Binary, found bool) error {
 	b := c.src
 	id := b.Package + " " + b.Version + " " + b.Architecture
 	switch {
@@ -262,19 +267,9 @@ func refuseCopied(ctx context.Context, st Store, e formats.CopyEvent, c copiedFi
 	case found && (existing.SHA256 != sum || existing.ItemID != c.it.Target.ID):
 		return errs.E(errs.Conflict, errs.CodeDebVersionExists,
 			id+" is stored in the target already as another file; a package file is never replaced, not even by an overwrite.")
-	case found:
-		return nil
-	case len(c.it.Replaced) > 0:
+	case !found && len(c.it.Replaced) > 0:
 		return errs.E(errs.Conflict, errs.CodeDebFilenameConflict,
 			"Another version of "+b.Package+" holds "+c.it.Target.Path+" in the target (versions that differ only by their epoch); copy a new version.")
-	}
-	t, withheld, err := st.Tombstone(ctx, e.Target.ID, c.it.Target.Path)
-	if err != nil {
-		return err
-	}
-	if withheld && t.SHA256 == sum {
-		return errs.E(errs.Conflict, errs.CodeDebWithheld,
-			"These bytes were deleted in the target before a restore and are withheld; an administrator reinstates them with quader admin deb reinstate.")
 	}
 	return nil
 }

@@ -134,7 +134,7 @@ Compare each key's fingerprint, behind its button, with the archive's. When the 
 
 In the mode **Mirror** ([Mirror](../administer/remote-repositories.md#mirror)) a remote copies the named suites, components and architectures, so `apt-get` works while the archive is away. Name what clients need: `Contents`, `dep11`, installer indexes and `.udeb` files stay pull-through. An interrupted pass continues where it stopped. A mirror of `deb.debian.org` needs patterns starting with a literal part, or a storage limit. The timings are keys of [`deb`](../reference/configuration.md#deb).
 
-After a restore, a package file deleted or a key retired since the restore point is withheld until an administrator reinstates it or confirms the deletion ([Backup and restore](../operate/backup-and-restore.md)).
+After a restore, files deleted since lie in the trash can, their suites answer `503` until reindexed, and keys retired since stay withheld ([Backup and restore](../operate/backup-and-restore.md)).
 
 ## Vulnerabilities
 

@@ -156,7 +156,7 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 | `conda` | – | – | – | – | yes | – | yes | – | – | – |
 | `cran` | yes | – | – | – | yes | – | yes | – | – | – |
 | `pub` | yes | package | yes | yes | yes | – | yes | – | – | – |
-| `deb` | yes | – | – | – | – | yes | yes | yes | – | – |
+| `deb` | yes | – | – | – | – | yes | yes | – | yes | – |
 | `generic` | – | – | – | – | – | – | – | – | – | – |
 | `go` | yes | – | yes | – | yes | – | yes | – | – | – |
 | `helm` | yes | version | yes | – | yes | – | yes | – | – | – |

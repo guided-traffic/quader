@@ -117,7 +117,15 @@ func coordsOf(t *testing.T, tw *twinStore, repo int64, path string) []string {
 	if err != nil || !ok {
 		t.Fatalf("no row of %s in repository %d: %v", path, repo, err)
 	}
-	out := coordStrings(b.Coordinates)
+	return coordTexts(b.Coordinates)
+}
+
+// coordTexts writes coordinates as "<suite>/<component>", sorted.
+func coordTexts(cs []rows.Coordinate) []string {
+	out := make([]string, 0, len(cs))
+	for _, c := range cs {
+		out = append(out, c.Suite+"/"+c.Component)
+	}
 	slices.Sort(out)
 	return out
 }
@@ -190,10 +198,14 @@ func TestR_DEB_006_ACopyStoresAVersionsFilesWithTheSourcesCoordinates(t *testing
 	if got := coordsOf(t, tw2, 2, amd); !slices.Equal(got, []string{"release/main", "stable/main"}) {
 		t.Errorf("the target's file is listed in %v, want its own and the source's coordinates", got)
 	}
+	// The entry of the change names every coordinate the file has now: what a restore sets (R-DEB-032, Q-DEB-302).
+	if len(tw2.Changed) != 1 || tw2.Changed[0].RepoID != 2 || tw2.Changed[0].Path != amd || !slices.Equal(coordTexts(tw2.Changed[0].Coordinates), []string{"release/main", "stable/main"}) {
+		t.Errorf("the copy recorded the coordinates %+v, want the target's file with both", tw2.Changed)
+	}
 }
 
 // TestR_DEB_006_ACopyIsRefusedWhatAnUploadOfItsBytesIsRefused: other bytes of the same package, version and architecture, the target's
-// file in the trash can, another version's file at the path, bytes the target withholds since a restore, and a file the source lists in
+// file in the trash can, another version's file at the path, and a file the source lists in
 // no distribution each refuse the copy with the upload's code; a remote's file without its row refuses it with not_described_yet and
 // queues its description again, which no other refusal does. Milliseconds, the in-memory host, generated packages of about a kilobyte.
 func TestR_DEB_006_ACopyIsRefusedWhatAnUploadOfItsBytesIsRefused(t *testing.T) {
@@ -233,16 +245,6 @@ func TestR_DEB_006_ACopyIsRefusedWhatAnUploadOfItsBytesIsRefused(t *testing.T) {
 			name: "another version's file at the path",
 			edit: func(ev *formats.CopyEvent) { ev.Items[0].Replaced = bytes.Repeat([]byte{1}, 32) },
 			code: errs.CodeDebFilenameConflict,
-		},
-		{
-			name: "bytes the target withholds",
-			setup: func(_ *testing.T, src, _ *formattest.Host, tw *twinStore) {
-				sum := src.LiveItems("pool/")[amd]
-				tw.mu.Lock()
-				defer tw.mu.Unlock()
-				tw.tombs[key(2, amd)] = rows.Tombstone{RepoID: 2, Path: amd, SHA256: sum}
-			},
-			code: errs.CodeDebWithheld,
 		},
 		{
 			name: "a file the source lists in no distribution",
@@ -353,10 +355,9 @@ func TestR_DEB_006_ARemotesFilesAreCopiedToTheirCanonicalPoolPaths(t *testing.T)
 	}
 }
 
-// TestR_DEB_013_AMoveTakesTheFileOutOfTheSourceAndIsJournaled: the source's removal of a moved package file deletes its row, takes its
-// version with it, raises its suites and writes deb.package.deleted with its journal entry, so a restore of an older backup withholds it
-// in the source (Q-DEB-159). Milliseconds, the in-memory host, one generated package of about a kilobyte.
-func TestR_DEB_013_AMoveTakesTheFileOutOfTheSourceAndIsJournaled(t *testing.T) {
+// TestR_DEB_013_AMoveTakesTheFileOutOfTheSourceAndIsRecorded: the source's removal of a moved package file deletes its row, takes its
+// version with it, raises its suites and writes deb.package.deleted (Q-DEB-159). Milliseconds, the in-memory host, one generated package of about a kilobyte.
+func TestR_DEB_013_AMoveTakesTheFileOutOfTheSourceAndIsRecorded(t *testing.T) {
 	src, _, tw := copyHosts()
 	uploadArch(t, src, "1.0-1", "amd64", []string{"stable"}, []string{"main"})
 	const amd = "pool/h/hello/hello_1.0-1_amd64.deb"
@@ -369,7 +370,7 @@ func TestR_DEB_013_AMoveTakesTheFileOutOfTheSourceAndIsJournaled(t *testing.T) {
 	tw.mu.Lock()
 	defer tw.mu.Unlock()
 	if !slices.Contains(tw.Events, "deb.package.deleted "+amd) {
-		t.Errorf("the move journaled %v, want deb.package.deleted of the file", tw.Events)
+		t.Errorf("the move recorded %v, want deb.package.deleted of the file", tw.Events)
 	}
 	for _, b := range tw.binaries {
 		if b.Path == amd {

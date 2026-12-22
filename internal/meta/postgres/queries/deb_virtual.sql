@@ -2,8 +2,9 @@
 -- generations are written by deb_build.sql; the remote members' rows are deb_remote.sql.
 
 -- name: DebVirtualSuiteRows :many
--- The suites a virtual repository has, with the inputs its last build compared and the time of the check.
-SELECT suite, change_seq, built_seq, generation,
+-- The suites a virtual repository has, with the inputs its last build compared, the time of the check and whether a restore's replay
+-- withholds their index files until the next build (Q-ARCH-1526).
+SELECT suite, change_seq, built_seq, (built_seq < serve_from)::boolean AS withheld, generation,
        COALESCE((extract(epoch FROM release_date) * 1000000)::bigint, 0)::bigint AS release_us,
        COALESCE((extract(epoch FROM checked_at) * 1000000)::bigint, 0)::bigint AS checked_us,
        COALESCE(inputs, '{}'::jsonb)::jsonb AS inputs
@@ -12,8 +13,9 @@ SELECT suite, change_seq, built_seq, generation,
  ORDER BY suite;
 
 -- name: DebLocalMemberSuites :many
--- The published generation of each suite of the local members: its number, its Release Date and the index files it names.
-SELECT s.repo_id, s.suite, s.generation,
+-- The published generation of each suite of the local members: its number, its Release Date, the index files it names and whether a
+-- restore's replay withholds them until the member's next build (Q-ARCH-1526).
+SELECT s.repo_id, s.suite, s.generation, (s.built_seq < s.serve_from)::boolean AS withheld,
        COALESCE((extract(epoch FROM s.release_date) * 1000000)::bigint, 0)::bigint AS release_us,
        COALESCE(g.files, '{}'::jsonb)::jsonb AS files
   FROM deb_suites s
@@ -42,8 +44,10 @@ SELECT v.id AS virtual_id FROM up JOIN repositories v ON v.id = up.id WHERE v.fo
 SELECT r.id FROM repositories r WHERE r.format = 'deb' AND r.class = 'virtual' ORDER BY r.id;
 
 -- name: DebVirtualLastBuild :one
--- The time of the last build or check of a virtual repository, in microseconds since the epoch; 0 when it has none.
-SELECT COALESCE(max(extract(epoch FROM GREATEST(published_at, checked_at)) * 1000000)::bigint, 0)::bigint
+-- The time of the last build or check of a virtual repository, in microseconds since the epoch; 0 when it has none, and while a suite's
+-- index files wait for a build after a restore's replay, which is due at once (Q-ARCH-1526).
+SELECT CASE WHEN bool_or(built_seq < serve_from) THEN 0
+            ELSE COALESCE(max(extract(epoch FROM GREATEST(published_at, checked_at)) * 1000000)::bigint, 0) END::bigint
   FROM deb_suites WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
 -- name: DebVirtualsDue :many

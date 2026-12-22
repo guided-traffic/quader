@@ -52,15 +52,3 @@ func CoordinateList(pairs [][2]string) ([]rows.Coordinate, error) {
 	}
 	return out, nil
 }
-
-// FileProperties are the read-only properties of a stored package file with its present coordinates, the value a change of
-// coordinates writes again (R-DEB-007).
-func FileProperties(b rows.Binary, coords []rows.Coordinate) map[string]string {
-	props := map[string]string{
-		"deb.package": b.Package, "deb.version": b.Version, "deb.architecture": b.Architecture, "deb.source": b.Source,
-	}
-	if cs := coordStrings(coords); len(cs) > 0 {
-		props["deb.coordinate"] = joinSorted(cs)
-	}
-	return props
-}

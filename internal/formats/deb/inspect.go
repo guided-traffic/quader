@@ -3,13 +3,11 @@ package deb
 import (
 	"context"
 	"io"
-	"slices"
-	"sort"
-	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
 	"github.com/guided-traffic/quader/internal/formats/deb/debfile"
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -69,19 +67,6 @@ func (f *Format) Inspect(_ context.Context, in formats.InspectInput) (*formats.I
 }
 
 // properties are the read-only properties of a package file (R-DEB-007): its identity and one value listing its coordinates.
-func properties(p *debfile.Package, coords []string) map[string]string {
-	props := map[string]string{
-		"deb.package": p.Name, "deb.version": p.Version, "deb.architecture": p.Architecture, "deb.source": p.Source,
-	}
-	if len(coords) > 0 {
-		props["deb.coordinate"] = joinSorted(coords)
-	}
-	return props
-}
-
-// joinSorted is the one value that lists the coordinates of a file: suite/component, sorted, comma-joined.
-func joinSorted(coords []string) string {
-	coords = slices.Clone(coords)
-	sort.Strings(coords)
-	return strings.Join(coords, ",")
+func properties(p *debfile.Package, coords []rows.Coordinate) map[string]string {
+	return rows.FileProperties(rows.Binary{Package: p.Name, Version: p.Version, Architecture: p.Architecture, Source: p.Source}, coords)
 }

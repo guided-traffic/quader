@@ -147,21 +147,9 @@ func (viewAdapter) Find(ctx context.Context, ports formats.DataPorts, f formats.
 	return out, nil
 }
 
-// Withheld lists the versions whose files the replay withheld.
-func (viewAdapter) Withheld(ctx context.Context, ports formats.DataPorts, repos []string) ([]formats.VersionID, error) {
-	st, err := viewStoreOf(ports)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := st.Withheld(ctx, repos)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]formats.VersionID, 0, len(ids))
-	for _, id := range ids {
-		out = append(out, formats.VersionID(id))
-	}
-	return out, nil
+// Withheld names none: a version the format does not serve has no live file.
+func (viewAdapter) Withheld(context.Context, formats.DataPorts, []string) ([]formats.VersionID, error) {
+	return nil, nil
 }
 
 // Stored lists the versions the repository serves of a package, newest arrival first. A remote repository's cached files are the

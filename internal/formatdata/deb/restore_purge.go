@@ -18,8 +18,7 @@ type EraseFunc func(ctx context.Context, repoID int64, name qname.Repo, format s
 // stored release documents and indexes among them) and the rows the remote derived from them: the stored release documents, the
 // files they list, the parsed indexes and their entries. The release is fetched again on first use and the indexes are parsed again.
 //
-// It leaves local and virtual repositories alone: the repositories it reads are the remote ones, and it writes no tombstone, because
-// tombstones belong to local repositories. A resumed restore runs it again; every step finds what is left.
+// It leaves local and virtual repositories alone: the repositories it reads are the remote ones. A resumed restore runs it again; every step finds what is left.
 func PurgeRemoteCaches(ctx context.Context, db meta.Runner, erase EraseFunc) error {
 	type remote struct {
 		id   int64

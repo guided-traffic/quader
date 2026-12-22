@@ -1720,7 +1720,7 @@ be weaker than a PITR restore.
 - **Removals and restores of every format.** A person's removal in a local repository made after the snapshot is withheld whatever
   the format: the item store journals the files it took, and the replay moves the files the backup brought back with those digests
   into the trash can through the format's storage hooks, so they are not served, not listed and not counted; a restore from the trash
-  can made after the snapshot brings them back, also what the snapshot held in the trash can ([Q-ARCH-1522](architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too)). For Ansible Galaxy a publish of the
+  can made after the snapshot brings them back, also what the snapshot held in the trash can ([Q-ARCH-1522](architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too)). For Ansible Galaxy and Debian a publish of the
   same bytes after a deletion does so too ([Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)). A version too large for one entry is withheld whole from its parts
   ([Q-BAK-138](#q-bak-138--the-replay-applies-an-entry-cut-into-parts-once-it-holds-every-part)). A format with a journal of its own
   replays that instead ([storage.md](storage.md) R-STOR-023, [Q-STOR-792](storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)).

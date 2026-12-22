@@ -293,7 +293,6 @@ export function copyRefusals(): Record<CopyCode, string> {
     deb_distribution_required: $localize`:@@copy.refusal.deb-distribution:The target needs a distribution to put the package in.`,
     deb_filename_conflict: $localize`:@@copy.refusal.deb-filename:The target holds another version of the package under the same file name.`,
     deb_version_exists: $localize`:@@copy.refusal.deb-version-exists:The target holds this package version with other content.`,
-    deb_withheld: $localize`:@@copy.refusal.deb-withheld:The target withholds these bytes since their deletion; an administrator reinstates them first.`,
     go_not_cached: $localize`:@@copy.refusal.go-not-cached:The source's cache holds only part of this module version; download it through the remote first.`,
     go_path_confused: $localize`:@@copy.refusal.go-path-confused:The target holds a module whose path differs from this one only by case.`,
     go_version_exists: $localize`:@@copy.refusal.go-version-exists:The target holds this module version with other files, or held it.`,

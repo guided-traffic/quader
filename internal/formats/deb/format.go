@@ -205,9 +205,11 @@ func (f *Format) Descriptor() formats.Descriptor {
 		VerifyAnnouncedDigests: false,
 		// The bounds of R-DEB-034 on a control archive: 1,000 entries, 64 MiB decompressed, a ratio of 100:1 and a control file of
 		// at most 1 MiB. The ar archive's own bounds are the reader's (untrusted.NewAr).
-		Limits:         untrusted.Limits{Entries: 1000, UncompressedBytes: 64 << 20, Ratio: 100, ManifestEntryBytes: 1 << 20},
-		DataPort:       reflect.TypeFor[Store](),
-		RemovalJournal: "a package file's deletion is journaled as deb.package.deleted and its restore as deb.package.restored; the replay marks the file in deb_tombstones, which the builds leave out (R-DEB-032)",
+		Limits:   untrusted.Limits{Entries: 1000, UncompressedBytes: 64 << 20, Ratio: 100, ManifestEntryBytes: 1 << 20},
+		DataPort: reflect.TypeFor[Store](),
+		// A number may be stored again once its file left the trash can, so each stored package file is journaled: a restore brings back
+		// what was stored again after its deletion (Q-DEB-303).
+		StoredJournal: true,
 		// A remote fill stores a release document without raising a package row, so it signals the early eviction of merged
 		// documents itself (R-REPO-020).
 		NotifyAreas: []string{catalog.MetadataChangedArea},

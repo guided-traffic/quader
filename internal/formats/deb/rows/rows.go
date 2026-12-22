@@ -101,7 +101,7 @@ type CoordinatesChanged struct {
 	Suites  []SuiteSeq
 }
 
-// RemovedFile is what the removal of a package file left to report: the identity the audit event and the journal entry name, and
+// RemovedFile is what the removal of a package file left to report: the identity the audit event names, and
 // the suites whose content changed.
 type RemovedFile struct {
 	ItemID       int64
@@ -152,7 +152,7 @@ type ShadowPair struct {
 	Virtual, Remote string
 }
 
-// PackageDeleted is the data of the audit event deb.package.deleted with its journal entry (R-DEB-032).
+// PackageDeleted is the data of the audit event deb.package.deleted (R-DEB-013).
 type PackageDeleted struct {
 	RepoID  int64
 	RepoKey string
@@ -162,54 +162,19 @@ type PackageDeleted struct {
 	Unit string
 }
 
-// PackageRestored is the data of the audit event deb.package.restored of a package file a restore brought back from the trash can, with
-// its journal entry (storage.md R-STOR-023, Q-STOR-777).
-type PackageRestored struct {
-	RepoID  int64
-	RepoKey string
-	RemovedFile
-	Actor string
-	// Unit is the package the file's path names.
-	Unit string
-}
-
-// CoordinatesRemoved is the data of the audit event deb.coordinates.removed with its journal entry (R-DEB-009, Q-DEB-34).
-type CoordinatesRemoved struct {
-	RepoID  int64
-	RepoKey string
-	Path    string
-	SHA256  [32]byte
-	Removed []Coordinate
-	Actor   string
-}
-
-// CoordinatesChangedEvent is the data of the audit event deb.coordinates.changed (R-DEB-009).
+// CoordinatesChangedEvent is the data of the audit event deb.coordinates.changed with its journal entry (R-DEB-009, Q-DEB-302): what the
+// change added and removed, and the coordinates the file has after it, which a restore's replay sets again.
 type CoordinatesChangedEvent struct {
 	RepoID  int64
 	RepoKey string
 	Path    string
+	SHA256  [32]byte
 	Added   []Coordinate
 	Removed []Coordinate
-	Actor   string
+	// Coordinates are every coordinate of the file after the change.
+	Coordinates []Coordinate
+	Actor       string
 }
-
-// Tombstone is the mark of a package file the journal replay withheld (deb_tombstones).
-type Tombstone struct {
-	RepoID    int64
-	Path      string
-	SHA256    [32]byte
-	DeletedBy string
-}
-
-// ReplayResult is what a replay step did, in the words of the journal replay output (R-DEB-032).
-type ReplayResult string
-
-// The outcomes of a replay step.
-const (
-	Applied         ReplayResult = "applied"
-	AlreadyInEffect ReplayResult = "already in effect"
-	SubjectUnknown  ReplayResult = "subject unknown"
-)
 
 // Suite is the state of one suite of a repository (deb_suites), as the index state read reports it (R-DEB-014).
 type Suite struct {
@@ -230,6 +195,9 @@ type Suite struct {
 	// Components are the components the current generation lists, in order (the index state read, Q-DEB-152); none before the first
 	// build.
 	Components []string
+	// Withheld says that the index files of a virtual suite are not served until its next build: a restore's replay took a file out that
+	// they name (Q-ARCH-1526).
+	Withheld bool
 	// DirtySince is the time of the first change no build has published yet (R-DEB-010); nil when there is none.
 	DirtySince *time.Time
 	// MergedDates is, for a virtual suite, the Date of each remote member's release its last build merged, by the member's full name
@@ -482,6 +450,9 @@ type LocalSuite struct {
 	Generation int64
 	Date       *time.Time
 	Files      map[string]string
+	// Withheld says that a restore's replay took a file out that this generation names: no virtual repository merges it before the next
+	// build (Q-ARCH-1526).
+	Withheld bool
 }
 
 // VersionView is what a package screen shows of one version (R-DEB-030).

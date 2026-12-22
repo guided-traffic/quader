@@ -14,7 +14,7 @@ import (
 )
 
 var debTables = []string{
-	"deb_suites", "deb_binaries", "deb_coordinates", "deb_generations", "deb_tombstones",
+	"deb_suites", "deb_binaries", "deb_coordinates", "deb_generations",
 	"deb_remote_releases", "deb_remote_files", "deb_remote_indexes", "deb_remote_entries", "deb_remote_coordinates",
 }
 
@@ -133,7 +133,7 @@ func TestDebMigrations(t *testing.T) {
 		}
 	})
 
-	t.Run("the item lookup reads the withheld mark of a package file and the newest parsed digest of a remote path (R-DEB-022, R-DEB-023, R-DEB-032)", func(t *testing.T) {
+	t.Run("the item lookup reads whether a suite's index files are withheld and the newest parsed digest of a remote path (R-DEB-022, R-DEB-023, R-DEB-032)", func(t *testing.T) {
 		f := f.at(t)
 		qs := q.New(admin)
 		local := f.repo("deb-facts-local", "deb", "local")
@@ -147,17 +147,22 @@ func TestDebMigrations(t *testing.T) {
 			}
 			return rows[0]
 		}
-		if r := lookup(local, "deb_local", path); r.FactKind != "deb_local" || r.FactTombstoned {
-			t.Errorf("before the mark: kind %q, tombstoned %v", r.FactKind, r.FactTombstoned)
+		index := "dists/hello/InRelease" // the facts' package is the suite
+		f.item(local, index, f.blob())
+		if r := lookup(local, "deb_suite", index); r.FactKind != "deb_suite" || r.FactTombstoned {
+			t.Errorf("without a suite: kind %q, withheld %v", r.FactKind, r.FactTombstoned)
 		}
-		mustExec(t, admin, `INSERT INTO quader.deb_tombstones (repo_id, path, sha256) VALUES ($1, $2, $3)`, local, path, hash(9))
-		if r := lookup(local, "deb_local", path); !r.FactTombstoned {
-			t.Error("a withheld file is not tombstoned")
+		mustExec(t, admin, `INSERT INTO quader.deb_suites (repo_id, suite, change_seq, built_seq, serve_from) VALUES ($1, 'hello', 5, 4, 5)`, local)
+		if r := lookup(local, "deb_suite", index); !r.FactTombstoned {
+			t.Error("a suite whose build after a restore is missing is not withheld")
 		}
-		if r := lookup(local, "npm_local", path); r.FactTombstoned {
-			t.Error("another kind read the Debian mark")
+		if r := lookup(local, "npm_local", index); r.FactTombstoned {
+			t.Error("another kind read the Debian suite")
 		}
-		wantState(t, admin, "23514", `INSERT INTO quader.deb_tombstones (repo_id, path, sha256) VALUES ($1, 'x', '\x01')`, local)
+		mustExec(t, admin, `UPDATE quader.deb_suites SET built_seq = 5, change_seq = 6 WHERE repo_id = $1`, local)
+		if r := lookup(local, "deb_suite", index); r.FactTombstoned {
+			t.Error("a suite whose build published the number is withheld by a later change")
+		}
 
 		remote := f.repo("deb-facts-remote", "deb", "remote")
 		f.item(remote, path, f.blob())

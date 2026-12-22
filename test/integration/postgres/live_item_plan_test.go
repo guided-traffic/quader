@@ -88,16 +88,16 @@ func TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps(t *testing.T) {
 	if !regexp.MustCompile(`repo_id = \$\d+\) AND \(path = \$\d+\)`).MatchString(npm) {
 		t.Errorf("the lookup did not run on a generic plan: the item is not looked up by parameters\n%s", npm)
 	}
-	deb, debAll := call("deb_local")
+	deb, debAll := call("deb_suite")
 	if deb != npm {
-		t.Errorf("the item statements of two kinds ran on two plans:\nnpm_local:\n%s\ndeb_local:\n%s", npm, deb)
+		t.Errorf("the item statements of two kinds ran on two plans:\nnpm_local:\n%s\ndeb_suite:\n%s", npm, deb)
 	}
 	// Every table that only one part of the lookup reads; the call of a kind runs its own and no other.
 	parts := []string{
-		"npm_tombstones", "deb_tombstones", "nuget_tombstone", "nuget_version", "oci_tombstones", "oci_manifests",
+		"npm_tombstones", "deb_suites", "nuget_tombstone", "nuget_version", "oci_tombstones", "oci_manifests",
 		"oci_references", "deb_remote_entries", "npm_remote_versions", "remote_cache_entries", "vuln_finding",
 	}
-	for kind, c := range map[string]struct{ own, all string }{"npm_local": {"npm_tombstones", npmAll}, "deb_local": {"deb_tombstones", debAll}} {
+	for kind, c := range map[string]struct{ own, all string }{"npm_local": {"npm_tombstones", npmAll}, "deb_suite": {"deb_suites", debAll}} {
 		for _, table := range parts {
 			if ran := strings.Contains(c.all, " on "+table+" "); ran != (table == c.own) {
 				t.Errorf("the lookup of %s ran a plan over %s: %v, want %v\n%s", kind, table, ran, table == c.own, c.all)

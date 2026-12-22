@@ -48,8 +48,8 @@ the build makes for the clock holds no transaction and reads the database time a
 
 The index files are generated items with no package name. A read is decided on a path of the repository with no package, so a grant that narrows to
 package names does not cover the index (R-DEB-004, and the guide says so): such a principal can download the package files it may read and cannot use
-the repository as an APT source. The by-hash routes are decided the same way. A withheld file (R-DEB-032) is left out of every build, and its pool path
-answers 404.
+the repository as an APT source. The by-hash routes are decided the same way. A file in the trash can is left out of every build, and
+its pool path answers 404.
 
 ## Who may write
 
@@ -64,14 +64,18 @@ else deletes an index item; the periodic task only enqueues.
 
 ## After a restore
 
-A restore enqueues a full build of every local and virtual repository (the fix-up of R-BAK-022, R-DEB-032), so the journal replay's withheld files and
-keys take effect in the indexes. Until the build runs the restored generation is served; it lists what the snapshot listed, and a file the replay
-withheld answers 404 on its pool path in the meantime.
+A restore enqueues a full build of every local and virtual repository (the fix-up of R-BAK-022, R-DEB-032), and the journal's replay
+queues one for each repository whose files, suites or keys it changed. Until that build published, no index that names a file the replay took out
+is served: the index files of the suites the file left answer 503, by-hash included, here and in every virtual repository above
+([Q-ARCH-1526](../spec/architecture.md#q-arch-1526--an-index-a-replay-left-behind-answers-503-until-its-build)). A suite whose build fails, for want of a
+usable key for example, stays at 503 rather than show the backup's list. A forged entry can change the suites a stored file is listed in
+([H-4709](../spec/formats/debian.md#h-4709--a-forged-journal-entry-can-list-a-stored-package-file-in-another-suite)).
 
 ## What this does not cover
 
 - [H-624](../spec/formats/debian.md#h-624--quaders-own-release-files-carry-no-valid-until): Quader's own Release files carry no Valid-Until.
 - [H-721](../spec/formats/debian.md#h-721--the-index-of-a-deleted-package-stays-fetchable-by-hash-for-the-keep-time): the index of a deleted package stays fetchable by hash for the keep time.
+- [H-4709](../spec/formats/debian.md#h-4709--a-forged-journal-entry-can-list-a-stored-package-file-in-another-suite): a forged journal entry can list a stored package file in another suite.
 - [H-722](../spec/formats/debian.md#h-722--a-repository-whose-builds-fail-keeps-serving-its-last-generation): a repository whose builds fail keeps serving its last generation.
 
 The gaps of the signing keys and of their restore (H-620, H-621, H-622, H-627, H-629, H-735) are on [repository-signing-keys.md](repository-signing-keys.md#what-this-does-not-cover).

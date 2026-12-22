@@ -189,7 +189,14 @@ func TestR_BAS_015_TheMappingTableOfTheFeed(t *testing.T) {
 		{"oci.manifest.deleted names the repository", FeedEvent{Action: audit.EventOCIManifestDeleted, Repository: "web/docker-local"}, []rawEntry{{kind: iface.FeedContent, repository: "web/docker-local"}}},
 		{"ollama.manifest.deleted names the repository", FeedEvent{Action: audit.EventOllamaManifestDeleted, Repository: "ai/ollama-local"}, []rawEntry{{kind: iface.FeedContent, repository: "ai/ollama-local"}}},
 		{"deb.package.deleted names the repository", FeedEvent{Action: audit.EventDebPackageDeleted, Repository: "web/apt"}, []rawEntry{{kind: iface.FeedContent, repository: "web/apt"}}},
-		{"deb.coordinates.removed names the repository", FeedEvent{Action: audit.EventDebCoordinatesRemoved, Repository: "web/apt"}, []rawEntry{{kind: iface.FeedContent, repository: "web/apt"}}},
+		{"deb.coordinates.changed that took a file out of a suite names the repository", FeedEvent{
+			Action: audit.EventDebCoordinatesChanged, Repository: "web/apt",
+			Details: []byte(`{"path":"pool/h/hello/hello_1.0-1_amd64.deb","added":[],"removed":[{"distribution":"stable","component":"main"}]}`),
+		}, []rawEntry{{kind: iface.FeedContent, repository: "web/apt"}}},
+		{"deb.coordinates.changed that only listed a file in more suites narrows nothing", FeedEvent{
+			Action: audit.EventDebCoordinatesChanged, Repository: "web/apt",
+			Details: []byte(`{"path":"pool/h/hello/hello_1.0-1_amd64.deb","added":[{"distribution":"stable","component":"main"}],"removed":[]}`),
+		}, nil},
 		{"repository.signing_key.promoted names the repository", FeedEvent{Action: audit.EventRepoSigningKeyPromoted, Repository: "web/apt"}, []rawEntry{{kind: iface.FeedContent, repository: "web/apt"}}},
 		{"repository.signing_key.retired names the repository", FeedEvent{Action: audit.EventRepoSigningKeyRetired, Repository: "web/apt"}, []rawEntry{{kind: iface.FeedContent, repository: "web/apt"}}},
 		{"ansible.version.deleted names the repository", FeedEvent{Action: audit.EventAnsibleVersionDeleted, Repository: "web/galaxy"}, []rawEntry{{kind: iface.FeedContent, repository: "web/galaxy"}}},
@@ -307,7 +314,7 @@ func TestR_BAS_015_EveryJournaledEventIsClassified(t *testing.T) {
 	}
 	// Every format a Bastion serves has its withdrawals in the feed (R-BAS-055, Q-BAS-175); the number a tombstone frees is none.
 	for _, name := range []string{
-		audit.EventOCIManifestDeleted, audit.EventDebPackageDeleted, audit.EventDebCoordinatesRemoved,
+		audit.EventOCIManifestDeleted, audit.EventDebPackageDeleted,
 		audit.EventRepoSigningKeyPromoted, audit.EventRepoSigningKeyRetired, audit.EventAnsibleVersionDeleted,
 		audit.EventOllamaManifestDeleted,
 	} {

@@ -75,14 +75,14 @@ deployment target by the dispatcher before the format sees it (Q-DEB-67).
 | [mirror.go](../../internal/formats/deb/mirror.go) | The mirror lister |
 | [errors.go](../../internal/formats/deb/errors.go) | `WriteError`: the problem details of R-ARCH-023 with the codes of R-DEB-005 |
 | [settings.go](../../internal/formats/deb/settings.go), [settings.schema.json](../../internal/formats/deb/settings.schema.json) | The `deb` member of a repository document (R-DEB-008, R-DEB-024), its schema and `SettingsOf` with the defaults |
-| [servecheck.go](../../internal/formats/deb/servecheck.go) | `ServeCheck` (a withheld package file is 404) and `ServeFactsKey`: `deb_local` for a pool path of a local repository, `deb_remote` for a file of a remote |
+| [servecheck.go](../../internal/formats/deb/servecheck.go) | `ServeCheck` (503 for the index files of a suite that waits for its build after a restore, Q-ARCH-1526) and `ServeFactsKey`: `deb_suite` for a path below `dists/<suite>/` of a local or virtual repository, `deb_remote` for a file of a remote |
 | [view.go](../../internal/formats/deb/view.go), [setup_local.go](../../internal/formats/deb/setup_local.go), [setup_remote.go](../../internal/formats/deb/setup_remote.go), [guide_local.go](../../internal/formats/deb/guide_local.go), [guide_remote.go](../../internal/formats/deb/guide_remote.go), [guide/](../../internal/formats/deb/guide) | The view adapter, the setup snippets of the client `apt`, the guide sections |
-| [store.go](../../internal/formats/deb/store.go), `store_*.go` | The data port: `Store` embeds one group per package (`LocalStore`, `KeyStore`, `BuildStore`, `RemoteStore`, `MirrorStore`, `VirtualStore`, `ViewStore`, `JournalStore`) |
+| [store.go](../../internal/formats/deb/store.go), `store_*.go` | The data port: `Store` embeds one group per package (`LocalStore`, `KeyStore`, `BuildStore`, `RemoteStore`, `MirrorStore`, `VirtualStore`, `ViewStore`, `EventStore`) |
 | [rows](../../internal/formats/deb/rows/rows.go) | The values that cross the port (a leaf) |
 | [version](../../internal/formats/deb/version/version.go), [control](../../internal/formats/deb/control/control.go), [debfile](../../internal/formats/deb/debfile/debfile.go), [index](../../internal/formats/deb/index), [release](../../internal/formats/deb/release/release.go) | The leaf libraries: dpkg order, deb822, the package archive, the renderers of a local repository's indexes, the reader of an upstream's Release |
-| [../formatdata/deb](../../internal/formatdata/deb/port.go) | The implementation of the port: `port.go` composes one group per file (`local_store.go`, `keys_store.go`, `build_store.go`, `remote_store.go`, `mirror_store.go`, `virtual_store.go`, `view_store.go`, `journal_store.go`), all built. `tables_deb.go` registers the tables and the revision columns, `jobs.go` the kinds and the task, `build.go`, `virtual_build.go`, `remote_parse.go`, `housekeeping.go`, `refresh.go`, `refresh_remote.go`, `refresh_virtual.go` the handlers, `describe.go` the job `deb-remote-describe` (R-DEB-037), `reseal.go` the key-ring walk |
+| [../formatdata/deb](../../internal/formatdata/deb/port.go) | The implementation of the port: `port.go` composes one group per file (`local_store.go`, `keys_store.go`, `build_store.go`, `remote_store.go`, `mirror_store.go`, `virtual_store.go`, `view_store.go`, `events_store.go`), all built. `tables_deb.go` registers the tables and the revision columns, `jobs.go` the kinds and the task, `build.go`, `virtual_build.go`, `remote_parse.go`, `housekeeping.go`, `refresh.go`, `refresh_remote.go`, `refresh_virtual.go` the handlers, `describe.go` the job `deb-remote-describe` (R-DEB-037), `reseal.go` the key-ring walk |
 | [untrusted/{ar,xz,zstd}.go](../../internal/formats/untrusted/ar.go) | `NewAr` (the bounded `ar` reader: at most the member count of the limits, a member is opened by a section reader, never extracted), `NewXZReader`/`NewXZReaderMax` and `NewZstdReader`/`NewZstdReaderMax` (bounded, failing instead of cutting; Q-ARCH-382) |
-| [servefacts](../../internal/servefacts/servefacts.go), `files.sql` | The kinds `deb_local` and `deb_remote` and the columns the item lookup returns for them (Q-ARCH-381) |
+| [servefacts](../../internal/servefacts/servefacts.go), `files.sql` | The kinds `deb_suite` and `deb_remote` and the columns the item lookup returns for them (Q-ARCH-381) |
 | [items/publish.go](../../internal/items/publish.go) | `Publisher`, `GeneratedFile`, `ErrSuperseded`, `Store.Publish` ([the publication port](items.md#the-publication-port)) |
 | [formathost/background_upstream.go](../../internal/formathost/background_upstream.go), [name_servers.go](../../internal/formathost/name_servers.go) | `Host.BackgroundUpstream` (a job run of one remote repository fetches under the pass's egress, credential, share and throttling rules, without a pass; Q-REPO-272, [mirror.md](mirror.md#background-fetches-outside-a-pass)) and the virtual engine's `NameServers` bridge to the format's `NameServer`, which waits up to 10 s for an unread scope's fill (Q-REPO-270) |
 | [repository/create_hooks.go](../../internal/repository/create_hooks.go) | `RegisterCreateHook`: rows of a format's port in the transaction that creates its repository (Q-REPO-273); the custody's hook makes the first key of every format that declares keys ([repokeys.md](repokeys.md)), as the Terraform hook does for a local repository ([terraform.md](terraform.md#the-signing-key), Q-REPO-520) |
@@ -90,7 +90,6 @@ deployment target by the dispatcher before the format sees it (Q-DEB-67).
 | [reindex.go](../../internal/api/v1/reindex.go), [deb_coordinates.go](../../internal/api/v1/deb_coordinates.go) | The management operations: reindex, coordinates; the signing keys are the shared `…/signing-keys` ([signing_keys.go](../../internal/api/v1/signing_keys.go)), the index state the shared `…/index` ([index_state.go](../../internal/api/v1/index_state.go), [index-builds.md](index-builds.md)) |
 | [app/wire_formats.go](../../internal/app/wire_formats.go), [wire_deb_api.go](../../internal/app/wire_deb_api.go), [wire_deb_index.go](../../internal/app/wire_deb_index.go), [wire_deb_remote.go](../../internal/app/wire_deb_remote.go) | The composition root: the port's hooks, the coordinates service (Q-DEB-48), Debian's index state service (`debIndex`), the index builder on the shared metrics of [wire_index.go](../../internal/app/wire_index.go), the remote jobs' runtime (ADR-187) |
 | [audit/events_deb.go](../../internal/audit/events_deb.go) | The audit events; the key events are the custody's `repository.signing_key.*` |
-| [cmd/quader/admin_deb.go](../../cmd/quader/admin_deb.go) | `quader admin deb reinstate` |
 
 ## Tables and migrations
 
@@ -162,7 +161,9 @@ per repository, 32 components per suite) are checked in the transaction after th
 [local_store.go](../../internal/formatdata/deb/local_store.go)); a crossing rolls the write back. `PUT …/deb/coordinates`
 ([deb_coordinates.go](../../internal/api/v1/deb_coordinates.go)) resolves the repository and the caller; `debCoordinates` in the composition root
 ([wire_deb_api.go](../../internal/app/wire_deb_api.go)) decides deploy and delete per side, enforces ownership and writes in one transaction, because
-the API layer imports no format (Q-DEB-48). A removed coordinate writes `deb.coordinates.removed` with its journal entry.
+the API layer imports no format (Q-DEB-48). Every change (this one, a second
+upload's, a copy's onto the stored bytes) writes `deb.coordinates.changed` with the coordinates the file has after it as the journal entry
+(Q-DEB-302).
 
 An upload that stores a new package file writes `package.published` in its commit (`commitFile` in [hooks.go](../../internal/formats/deb/hooks.go),
 `RecordPublished` in [published.go](../../internal/formatdata/deb/published.go)); the name's first version carries the auto claim's outcome and an
@@ -174,7 +175,7 @@ undetermined shadowing check (`audit.PublishGuards`), and writes `repository.rem
 `DELETE pool/<file>` and every other removal (items API, `/files/`, trash) end in `OnItemsRemoved`. The item store has deleted a permanently removed
 item before the hook runs, so `deb_binaries` no longer references `items` (migration
 [00063](../../internal/meta/postgres/migrations/00063_deb_binaries_detached.sql)): the hook reads the row, raises the suites, deletes the row with a
-purge and writes `deb.package.deleted` with its journal entry. A move (reason `move`) is journaled the same way (Q-DEB-159). A file in the trash can keeps its rows; `OnItemsRestored` raises the suites again.
+purge and writes `deb.package.deleted`, for a move (reason `move`) too (Q-DEB-159); the journal entry is the item store's ([items.md](items.md)). A file in the trash can keeps its rows; `OnItemsRestored` raises the suites again.
 
 ### Copy and move
 
@@ -337,7 +338,7 @@ to no package, stat the generated item and serve it with the core's streaming an
 path that is not a file of the published generation (`Packages.bz2`, an unknown suite) answers 404.
 
 **`pool/…`** serves the file through the core (range and conditional requests), after the read permission on the package and version is decided; the
-serve check ([servecheck.go](../../internal/formats/deb/servecheck.go)) answers 404 for a withheld file. A package and its versions have no
+serve check ([servecheck.go](../../internal/formats/deb/servecheck.go)) concerns the index files only ([below](#restore-and-the-journal-replay)). A package and its versions have no
 path of their own, so the writers of grants refuse a path pattern that restricts on a Debian repository ([Q-AUTHZ-343](../spec/authorization.md#q-authz-343--a-path-pattern-that-restricts-is-refused-on-a-repository-whose-packages-have-no-path)).
 
 **`signing-key.asc`** ([handlers_keys.go](../../internal/formats/deb/handlers_keys.go)) is one armored block of the certificates of the repository's
@@ -576,11 +577,13 @@ dispatcher's and the decision point's unit tests; APT reads a virtual repository
 
 ## Restore and the journal replay
 
-- **Package files** ([journal_replay.go](../../internal/formatdata/deb/journal_replay.go)): a restore replays `deb.package.deleted` (the file is withheld by a
-  mark in `deb_tombstones`, never deleted) and `deb.coordinates.removed` (the coordinates are removed again; a file left without any is withheld).
-  `quader admin deb reinstate <project>/<repository> <path>` ([cmd/quader/admin_deb.go](../../cmd/quader/admin_deb.go),
-  [reinstate.go](../../internal/formatdata/deb/reinstate.go)) removes a mark while the file is stored with the digest the mark names and writes
-  `deb.reinstate`.
+- **Package files** ([journal_replay.go](../../internal/formatdata/deb/journal_replay.go)): the platform's journal moves the files
+  into and out of the trash can ([items.md](items.md)) and calls Debian's hooks; Debian sets `StoredJournal`, so a file stored again comes
+  back too (Q-DEB-303). `replayCoordinatesChanged` sets the coordinates an entry of `deb.coordinates.changed` names.
+- **The indexes** ([changes.go](../../internal/formatdata/deb/changes.go)): the replay's port is built with `Options.Replay`. A suite a file
+  leaves then gets `serve_from = change_seq`, and so do the same suites of every virtual repository above (`DebWithholdIndexes`); the serve
+  check answers 503 for their index files until `built_seq` reaches it. The raise queues `deb-index` in the entry's transaction. A virtual
+  build refuses a member that waits (`member_unavailable`), and the member's build queues it again without the interval (Q-ARCH-1526).
 - **Signing keys** ([repokeys/journal.go](../../internal/repokeys/journal.go)): `repository.signing_key.promoted` and `.retired` withhold
   keys and never erase them; the table of cases is in [security/repository-signing-keys.md](../security/repository-signing-keys.md#the-withheld-state-and-the-replay-of-a-restore).
 - **Upstream keys**: the `debUpstreamKeysRemoved` part of `repository.narrowed` is step 8 of [journal_replay.go](../../internal/repository/journal_replay.go).
@@ -623,7 +626,7 @@ local part of the port ([twin_test.go](../../internal/formats/deb/twin_test.go))
 
 | Area | What it proves |
 |---|---|
-| [deblocal](../../test/integration/deblocal) | `local_test.go` and `replay_test.go` (upload, coordinates, deletion, replay), `index_test.go` (a published generation, retention, reindex, `waitFor`, fault injection, co-signing), `replicas_test.go` (three replicas: fifty parallel uploads, by-hash on every replica, a deleted by-hash item written again, identical full builds), `times_test.go` (twenty key changes in five seconds, a freshly bound imported key), `delay_test.go` (`TestR_DEB_010_DelayBound` with Valkey; without Valkey and the p99 only under `QUADER_PERF_GATE=1` in `make test-performance`), `actionmap_test.go` (`TestR_AUTHZ_007_DebActionMap`), `contents_test.go` (R-DEB-038 and R-DEB-039: the relations, the contents read after the upload, the wiki rule, a refused archive, the task for files stored before), `copy_test.go` (a copied version listed and signed in the target with the target's key, a move journaled). The crafted packages of R-DEB-034 are cases of the kit's check 6 ([crafted_test.go](../../internal/formats/deb/crafted_test.go)); APT runs in the e2e set `deb` only. The replicas run with the role `all`, because the builder is a job and the role `web` claims none; the stack seeds repositories by SQL, so a test creates and promotes a key where the creation hook would have. The stack runs without Valkey unless a test asks (`envOpts.valkey`) |
+| [deblocal](../../test/integration/deblocal) | `local_test.go` (upload, coordinates, deletion), `replay_test.go` (`quader admin post-restore` on a copy of the database: APT's view of ten packages, here and through a virtual repository, and the 503 before the builds), `index_test.go` (a published generation, retention, reindex, `waitFor`, fault injection, co-signing), `replicas_test.go` (three replicas: fifty parallel uploads, by-hash on every replica, a deleted by-hash item written again, identical full builds), `times_test.go` (twenty key changes in five seconds, a freshly bound imported key), `delay_test.go` (`TestR_DEB_010_DelayBound` with Valkey; without Valkey and the p99 only under `QUADER_PERF_GATE=1` in `make test-performance`), `actionmap_test.go` (`TestR_AUTHZ_007_DebActionMap`), `contents_test.go` (R-DEB-038 and R-DEB-039: the relations, the contents read after the upload, the wiki rule, a refused archive, the task for files stored before), `copy_test.go` (a copied version listed and signed in the target with the target's key, a move journaled). The crafted packages of R-DEB-034 are cases of the kit's check 6 ([crafted_test.go](../../internal/formats/deb/crafted_test.go)); APT runs in the e2e set `deb` only. The replicas run with the role `all`, because the builder is a job and the role `web` claims none; the stack seeds repositories by SQL, so a test creates and promotes a key where the creation hook would have. The stack runs without Valkey unless a test asks (`envOpts.valkey`) |
 | [repokeys](../../test/integration/repokeys) | production composition root, repositories created through the API: the first key and its sealing, which repositories have keys, the import rules, the rotation with the signing path of the build, the permissions, concurrent changes, the sealed column's row binding, `signing-key.asc`, the replay in every case of the security page's table, and the reindex (`reindex_test.go`) |
 | [debremote](../../test/integration/debremote) | production composition root in the role `all` against [test/debstub](../../test/debstub) on loopback: the release and its verification cases, the pair, the absent suite, `signing-key.asc`, indexes as one snapshot, by-hash, the flat directory and the flat root, pool digests and the `require` policy, the parse rows and their follow-up by pdiff, the paragraph bound, the shadowing check, also of an offline remote, the key removal with its journal entry, the replay and the purge; the cases that wait for a period take a minute or two |
 | [debvirtual](../../test/integration/debvirtual) | the virtual class: the merge and its signature, the claim, the gate and the member paths, the shadowing check through a real virtual repository, the member rules; the bound of R-DEB-026 in the nightly only ([above](#the-virtual-class)) |

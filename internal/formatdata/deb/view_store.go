@@ -82,8 +82,7 @@ func viewFields() []string {
 	return out
 }
 
-// Stored lists the versions of a package a repository serves, newest arrival first: the versions with a live file that the replay did
-// not withhold.
+// Stored lists the versions of a package a repository serves, newest arrival first: the versions with a live file.
 func (s viewStore) Stored(ctx context.Context, repoID int64, pkg string, limit int) ([]string, error) {
 	var out []string
 	err := s.read(ctx, nil, func(qs *q.Queries) error {
@@ -142,20 +141,6 @@ func (s viewStore) FindSource(ctx context.Context, repos []string, source string
 				out = append(out, id.Int64)
 			}
 		}
-		return err
-	})
-	return out, err
-}
-
-// Withheld returns the ids of the live versions all of whose live files the journal replay withheld (R-DEB-032).
-func (s viewStore) Withheld(ctx context.Context, repos []string) ([]int64, error) {
-	var out []int64
-	if len(repos) == 0 {
-		return nil, nil
-	}
-	err := s.read(ctx, nil, func(qs *q.Queries) error {
-		var err error
-		out, err = qs.DebWithheldVersions(ctx, repos)
 		return err
 	})
 	return out, err

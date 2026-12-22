@@ -100,17 +100,9 @@ type uploadCommit struct {
 	result *rows.UploadResult
 }
 
-func coordStrings(cs []rows.Coordinate) []string {
-	out := make([]string, 0, len(cs))
-	for _, c := range cs {
-		out = append(out, c.Suite+"/"+c.Component)
-	}
-	return out
-}
-
 // handleUpload is PUT upload/<file>?distribution=&component= (R-DEB-006, Q-DEB-3). The body is read once, as a stream into the spool;
 // nothing is held in a transaction while bytes arrive (R-ARCH-019). What the package declares decides next, outside any transaction:
-// the permission on the name and version, the ownership, whether the file is stored, withheld or free, and the shadowing check. The
+// the permission on the name and version, the ownership, whether the file is stored or free, and the shadowing check. The
 // rules that make the commit safe (the package row lock, the ownership, the unique key of package, version and architecture) run again
 // inside the commit transaction. The answer is sent when the commit is durable and never waits for an index (Q-DEB-25).
 //
@@ -153,9 +145,6 @@ func (f *Format) handleUpload(ctx context.Context, rq *formats.Request, w http.R
 		return err
 	}
 	sum := sp.Digests().SHA256
-	if err := f.checkWithheld(ctx, st, repo, in.path, sum); err != nil {
-		return err
-	}
 	existing, found, err := st.BinaryOf(ctx, nil, repo.ID, in.name(), in.version(), in.architecture())
 	if err != nil {
 		return err
@@ -180,7 +169,7 @@ func (f *Format) handleUpload(ctx context.Context, rq *formats.Request, w http.R
 		return err
 	}
 	pc := &uploadCommit{in: in, coords: coords, shadowSkipped: skipped, shadow: shadow}
-	insp := &formats.Inspection{Package: in.name(), Version: in.version(), Properties: properties(in.pkg, coordStrings(coords)), Payload: in}
+	insp := &formats.Inspection{Package: in.name(), Version: in.version(), Properties: properties(in.pkg, coords), Payload: in}
 	if _, err := rq.Host.Ingest().Commit(ctx, rq, sp, formats.Commit{
 		Path: formats.Path{Path: in.path}, MediaType: MediaType, CreateOnly: true, Inspection: insp, Payload: pc,
 	}); err != nil {
@@ -195,7 +184,8 @@ const (
 )
 
 // addCoordinates is the upload of bytes the repository stores already for the package, version and architecture: the coordinates of
-// the request are added to the stored ones, nothing else changes, and the answer is 200 (Q-DEB-4).
+// the request are added to the stored ones, which is recorded as deb.coordinates.changed, nothing else changes, and the answer is 200
+// (Q-DEB-4).
 func (f *Format) addCoordinates(ctx context.Context, rq *formats.Request, w http.ResponseWriter, st Store, in *incoming, existing rows.Binary, coords []rows.Coordinate) error {
 	repo := rq.RepoRef()
 	target := formats.Target{Package: in.name(), Version: in.version(), Path: in.path, Actions: []formats.Action{formats.ActionDeploy}}
@@ -220,25 +210,18 @@ func (f *Format) addCoordinates(ctx context.Context, rq *formats.Request, w http
 		if _, _, err := pw.BumpRevision(ctx, pkg); err != nil {
 			return err
 		}
-		return pw.SetProperties(ctx, formats.ItemRef{ID: existing.ItemID, Repo: repo, Path: existing.Path}, properties(in.pkg, coordStrings(res.Coordinates)))
+		if err := st.RecordCoordinatesChanged(ctx, tx, rows.CoordinatesChangedEvent{
+			RepoID: repo.ID, RepoKey: repo.Name.String(), Path: existing.Path, SHA256: existing.SHA256, Added: res.Added, Coordinates: res.Coordinates,
+			Actor: rq.Subject.ID,
+		}); err != nil {
+			return err
+		}
+		return pw.SetProperties(ctx, formats.ItemRef{ID: existing.ItemID, Repo: repo, Path: existing.Path}, properties(in.pkg, res.Coordinates))
 	})
 	if err != nil {
 		return err
 	}
 	return writeAnswer(w, r200, in, existing.SHA256[:], *res)
-}
-
-// checkWithheld refuses the bytes a restore's replay withheld (R-DEB-032).
-func (f *Format) checkWithheld(ctx context.Context, st Store, repo formats.RepoRef, path string, sum []byte) error {
-	t, found, err := st.Tombstone(ctx, repo.ID, path)
-	if err != nil {
-		return err
-	}
-	if found && string(t.SHA256[:]) == string(sum) {
-		return errs.E(errs.Conflict, errs.CodeDebWithheld,
-			"These bytes were deleted before a restore and are withheld; an administrator reinstates them with quader admin deb reinstate.")
-	}
-	return nil
 }
 
 func versionExists(in *incoming) error {

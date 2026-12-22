@@ -159,7 +159,7 @@ After an exit that is not retried, fix the cause, delete the Job and repeat the 
   ([Tokens](../administer/tokens.md#the-tokens-screen), Bastion cards); packages published after it are gone; everyone signs in again.
 - Read the [journal replay's output](#access-removed-after-the-restore-point). Upstream, storage, format settings and signing keys are
   the snapshot's ([Known limitations](limitations.md#backup-and-restore)): repeat every `*.signing_key.promoted` audited since.
-- NuGet numbers published since stay reserved; OCI images, Ollama models and Debian packages deleted since stay
+- NuGet numbers published since stay reserved; OCI images and Ollama models deleted since stay
   withheld until reinstated, other files in the [trash can](../use/trash-can.md).
 
 ### Only the database was lost

@@ -24,7 +24,7 @@ func (q *Queries) DebClaimsFingerprint(ctx context.Context) (string, error) {
 }
 
 const debLocalMemberSuites = `-- name: DebLocalMemberSuites :many
-SELECT s.repo_id, s.suite, s.generation,
+SELECT s.repo_id, s.suite, s.generation, (s.built_seq < s.serve_from)::boolean AS withheld,
        COALESCE((extract(epoch FROM s.release_date) * 1000000)::bigint, 0)::bigint AS release_us,
        COALESCE(g.files, '{}'::jsonb)::jsonb AS files
   FROM deb_suites s
@@ -37,11 +37,13 @@ type DebLocalMemberSuitesRow struct {
 	RepoID     int64
 	Suite      string
 	Generation int64
+	Withheld   bool
 	ReleaseUs  int64
 	Files      json.RawMessage
 }
 
-// The published generation of each suite of the local members: its number, its Release Date and the index files it names.
+// The published generation of each suite of the local members: its number, its Release Date, the index files it names and whether a
+// restore's replay withholds them until the member's next build (Q-ARCH-1526).
 func (q *Queries) DebLocalMemberSuites(ctx context.Context, repoIds []int64) ([]DebLocalMemberSuitesRow, error) {
 	rows, err := q.db.Query(ctx, debLocalMemberSuites, repoIds)
 	if err != nil {
@@ -55,6 +57,7 @@ func (q *Queries) DebLocalMemberSuites(ctx context.Context, repoIds []int64) ([]
 			&i.RepoID,
 			&i.Suite,
 			&i.Generation,
+			&i.Withheld,
 			&i.ReleaseUs,
 			&i.Files,
 		); err != nil {
@@ -196,11 +199,13 @@ func (q *Queries) DebVirtualHeldLive(ctx context.Context, arg DebVirtualHeldLive
 }
 
 const debVirtualLastBuild = `-- name: DebVirtualLastBuild :one
-SELECT COALESCE(max(extract(epoch FROM GREATEST(published_at, checked_at)) * 1000000)::bigint, 0)::bigint
+SELECT CASE WHEN bool_or(built_seq < serve_from) THEN 0
+            ELSE COALESCE(max(extract(epoch FROM GREATEST(published_at, checked_at)) * 1000000)::bigint, 0) END::bigint
   FROM deb_suites WHERE repo_id = $1::bigint
 `
 
-// The time of the last build or check of a virtual repository, in microseconds since the epoch; 0 when it has none.
+// The time of the last build or check of a virtual repository, in microseconds since the epoch; 0 when it has none, and while a suite's
+// index files wait for a build after a restore's replay, which is due at once (Q-ARCH-1526).
 func (q *Queries) DebVirtualLastBuild(ctx context.Context, repoID int64) (int64, error) {
 	row := q.db.QueryRow(ctx, debVirtualLastBuild, repoID)
 	var column_1 int64
@@ -350,7 +355,7 @@ func (q *Queries) DebVirtualRepositories(ctx context.Context) ([]int64, error) {
 
 const debVirtualSuiteRows = `-- name: DebVirtualSuiteRows :many
 
-SELECT suite, change_seq, built_seq, generation,
+SELECT suite, change_seq, built_seq, (built_seq < serve_from)::boolean AS withheld, generation,
        COALESCE((extract(epoch FROM release_date) * 1000000)::bigint, 0)::bigint AS release_us,
        COALESCE((extract(epoch FROM checked_at) * 1000000)::bigint, 0)::bigint AS checked_us,
        COALESCE(inputs, '{}'::jsonb)::jsonb AS inputs
@@ -363,6 +368,7 @@ type DebVirtualSuiteRowsRow struct {
 	Suite      string
 	ChangeSeq  int64
 	BuiltSeq   int64
+	Withheld   bool
 	Generation int64
 	ReleaseUs  int64
 	CheckedUs  int64
@@ -371,7 +377,8 @@ type DebVirtualSuiteRowsRow struct {
 
 // Statements of the build of a virtual Debian repository's indexes (R-DEB-025, R-DEB-026, T-17 WP8). The suite rows and the
 // generations are written by deb_build.sql; the remote members' rows are deb_remote.sql.
-// The suites a virtual repository has, with the inputs its last build compared and the time of the check.
+// The suites a virtual repository has, with the inputs its last build compared, the time of the check and whether a restore's replay
+// withholds their index files until the next build (Q-ARCH-1526).
 func (q *Queries) DebVirtualSuiteRows(ctx context.Context, repoID int64) ([]DebVirtualSuiteRowsRow, error) {
 	rows, err := q.db.Query(ctx, debVirtualSuiteRows, repoID)
 	if err != nil {
@@ -385,6 +392,7 @@ func (q *Queries) DebVirtualSuiteRows(ctx context.Context, repoID int64) ([]DebV
 			&i.Suite,
 			&i.ChangeSeq,
 			&i.BuiltSeq,
+			&i.Withheld,
 			&i.Generation,
 			&i.ReleaseUs,
 			&i.CheckedUs,

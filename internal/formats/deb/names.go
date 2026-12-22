@@ -3,14 +3,14 @@ package deb
 import (
 	"regexp"
 	"strings"
+
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 )
 
 // The grammars of R-DEB-002.
 var (
 	packageRE = regexp.MustCompile(`^[a-z0-9][a-z0-9+.-]{1,127}$`)
 	archRE    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
-	// suiteRE is the grammar of a suite and of a component of a local or virtual repository, and of the key of a member.
-	suiteRE   = regexp.MustCompile(`^[a-z0-9][a-z0-9._+-]{0,63}$`)
 	epochRE   = regexp.MustCompile(`^[0-9]{1,9}$`)
 	upstreamV = regexp.MustCompile(`^[0-9][A-Za-z0-9.+~-]*$`)
 	upstreamN = regexp.MustCompile(`^[0-9][A-Za-z0-9.+~]*$`)
@@ -43,10 +43,10 @@ func ValidArchitecture(s string) bool {
 }
 
 // ValidSuite reports whether s is a suite or a component of a local or virtual repository (R-DEB-002).
-func ValidSuite(s string) bool { return suiteRE.MatchString(s) }
+func ValidSuite(s string) bool { return rows.ValidSuite(s) }
 
 // ValidComponent is [ValidSuite]: both have one grammar.
-func ValidComponent(s string) bool { return suiteRE.MatchString(s) }
+func ValidComponent(s string) bool { return rows.ValidSuite(s) }
 
 // ValidSHA256Hex reports whether s is the 64 lower-case hexadecimal digits of a by-hash file name.
 func ValidSHA256Hex(s string) bool { return hexRE.MatchString(s) }

@@ -60,7 +60,6 @@ SELECT c.suite, c.component, b.architecture, b.package, b.version, b.control, i.
   JOIN items i ON i.id = b.item_id AND i.trashed_at IS NULL
   JOIN blobs bl ON bl.sha256 = i.blob_sha256
  WHERE c.repo_id = $1::bigint AND c.suite = ANY($2::text[])
-   AND NOT EXISTS (SELECT 1 FROM deb_tombstones t WHERE t.repo_id = b.repo_id AND t.path = i.path AND t.sha256 = i.blob_sha256)
  ORDER BY c.suite, c.component, b.package, b.version, b.architecture
 `
 
@@ -82,8 +81,7 @@ type DebBuildEntriesRow struct {
 	Sha256       string
 }
 
-// The files listed in a suite, one row per coordinate: only live items that no tombstone withholds (R-DEB-032), with the digests of
-// their blobs. A build reads no package file (R-DEB-010).
+// The files listed in a suite, one row per coordinate: only live items, with the digests of their blobs. A build reads no package file (R-DEB-010).
 func (q *Queries) DebBuildEntries(ctx context.Context, arg DebBuildEntriesParams) ([]DebBuildEntriesRow, error) {
 	rows, err := q.db.Query(ctx, debBuildEntries, arg.RepoID, arg.Suites)
 	if err != nil {

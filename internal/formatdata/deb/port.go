@@ -28,7 +28,7 @@ import (
 type Options struct {
 	// DB reads outside a transaction.
 	DB meta.Runner
-	// Recorder records the events of the writes in their transactions (deb.package.deleted, deb.coordinates.removed, ...).
+	// Recorder records the events of the writes in their transactions (deb.package.deleted, deb.coordinates.changed, ...).
 	Recorder audit.Recorder
 	// Source gives the source of an audit event for the request in ctx; nil gives none.
 	Source func(ctx context.Context) audit.Source
@@ -44,6 +44,9 @@ type Options struct {
 	Blobs BlobRanges
 	// IndexDelay is deb.index_delay: the time a change waits before its build starts. Zero means DefaultIndexDelay.
 	IndexDelay time.Duration
+	// Replay says that the store works in a restore's replay: a file that leaves a suite then withholds the suite's index files until the
+	// next build, because the published generation is the backup's and names the file (Q-ARCH-1526).
+	Replay bool
 	// Log receives what a mirror pass's index step logs (a release no key verifies); nil discards it. The replica's logger, so the
 	// line carries the replica's fields.
 	Log *slog.Logger
@@ -59,7 +62,7 @@ type Store struct {
 	mirrorStore
 	virtualStore
 	viewStore
-	journalStore
+	eventStore
 }
 
 // New creates the store.
@@ -74,7 +77,7 @@ func New(o Options) (*Store, error) {
 	g := &group{o: o}
 	*st = Store{
 		o: o, localStore: localStore{g}, keysStore: keysStore{g}, buildStore: buildStore{g}, remoteStore: remoteStore{g},
-		mirrorStore: mirrorStore{g}, virtualStore: virtualStore{g}, viewStore: viewStore{g}, journalStore: journalStore{g},
+		mirrorStore: mirrorStore{g}, virtualStore: virtualStore{g}, viewStore: viewStore{g}, eventStore: eventStore{g},
 	}
 	return st, nil
 }

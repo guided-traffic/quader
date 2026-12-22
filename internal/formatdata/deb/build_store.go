@@ -171,6 +171,16 @@ func (s buildStore) RecordGeneration(ctx context.Context, tx meta.Tx, in rows.Ge
 	return true, nil
 }
 
+// IndexWithheld reports whether the index files of a suite wait for its next build after a restore's replay (Q-ARCH-1526).
+func (s buildStore) IndexWithheld(ctx context.Context, repoID int64, suite string) (bool, error) {
+	var out bool
+	err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
+		out, err = qs.DebIndexWithheld(ctx, q.DebIndexWithheldParams{RepoID: repoID, Suite: suite})
+		return err
+	})
+	return out, err
+}
+
 // FailBuild records that a build published nothing for a suite: the generation stays, the state says why (R-DEB-010).
 func (s buildStore) FailBuild(ctx context.Context, in rows.BuildFailure) error {
 	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {

@@ -260,17 +260,6 @@ func (q *Queries) DebComponentCount(ctx context.Context, arg DebComponentCountPa
 	return column_1, err
 }
 
-const debCoordinateCount = `-- name: DebCoordinateCount :one
-SELECT count(*)::bigint FROM deb_coordinates WHERE item_id = $1::bigint
-`
-
-func (q *Queries) DebCoordinateCount(ctx context.Context, itemID int64) (int64, error) {
-	row := q.db.QueryRow(ctx, debCoordinateCount, itemID)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const debCoordinatesOf = `-- name: DebCoordinatesOf :many
 SELECT suite, component FROM deb_coordinates WHERE item_id = $1::bigint ORDER BY suite, component
 `
@@ -421,25 +410,6 @@ func (q *Queries) DebDeleteCoordinate(ctx context.Context, arg DebDeleteCoordina
 	return result.RowsAffected(), nil
 }
 
-const debDeleteTombstone = `-- name: DebDeleteTombstone :execrows
-DELETE FROM deb_tombstones
- WHERE repo_id = $1::bigint AND path = $2::text AND sha256 = $3::bytea
-`
-
-type DebDeleteTombstoneParams struct {
-	RepoID int64
-	Path   string
-	Sha256 []byte
-}
-
-func (q *Queries) DebDeleteTombstone(ctx context.Context, arg DebDeleteTombstoneParams) (int64, error) {
-	result, err := q.db.Exec(ctx, debDeleteTombstone, arg.RepoID, arg.Path, arg.Sha256)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const debEnsureSuite = `-- name: DebEnsureSuite :execrows
 
 INSERT INTO deb_suites (repo_id, suite, dirty_since)
@@ -465,28 +435,6 @@ func (q *Queries) DebEnsureSuite(ctx context.Context, arg DebEnsureSuiteParams) 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const debFileStored = `-- name: DebFileStored :one
-SELECT EXISTS (
-  SELECT 1 FROM items
-   WHERE repo_id = $1::bigint AND path = $2::text AND kind = 'file'
-     AND trashed_at IS NULL AND blob_sha256 = $3::bytea)::boolean
-`
-
-type DebFileStoredParams struct {
-	RepoID int64
-	Path   string
-	Sha256 []byte
-}
-
-// Whether a live item at the path holds exactly the bytes with the digest: the replay withholds, and the command reinstates, only a
-// file the repository holds with exactly that content (R-DEB-032).
-func (q *Queries) DebFileStored(ctx context.Context, arg DebFileStoredParams) (bool, error) {
-	row := q.db.QueryRow(ctx, debFileStored, arg.RepoID, arg.Path, arg.Sha256)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
 }
 
 const debFindVersions = `-- name: DebFindVersions :many
@@ -526,6 +474,25 @@ func (q *Queries) DebFindVersions(ctx context.Context, arg DebFindVersionsParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const debIndexWithheld = `-- name: DebIndexWithheld :one
+SELECT EXISTS (
+  SELECT 1 FROM deb_suites
+   WHERE repo_id = $1::bigint AND suite = $2::text AND built_seq < serve_from)::boolean
+`
+
+type DebIndexWithheldParams struct {
+	RepoID int64
+	Suite  string
+}
+
+// Whether the index files of a suite wait for the build after a restore's replay; false for a suite the repository does not have.
+func (q *Queries) DebIndexWithheld(ctx context.Context, arg DebIndexWithheldParams) (bool, error) {
+	row := q.db.QueryRow(ctx, debIndexWithheld, arg.RepoID, arg.Suite)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const debInsertBinary = `-- name: DebInsertBinary :execrows
@@ -594,7 +561,6 @@ SELECT b.package, c.suite, c.component, b.architecture, b.version
   JOIN items i ON i.id = b.item_id
   JOIN deb_coordinates c ON c.item_id = b.item_id
  WHERE b.repo_id = $1::bigint AND b.package = ANY($2::text[]) AND i.trashed_at IS NULL
-   AND NOT EXISTS (SELECT 1 FROM deb_tombstones t WHERE t.repo_id = b.repo_id AND t.path = i.path)
  ORDER BY b.package, c.suite, c.component, b.architecture, b.version
 `
 
@@ -611,8 +577,8 @@ type DebListedVersionsRow struct {
 	Version      string
 }
 
-// The versions of the named packages a local repository lists, one row per package, suite, component and architecture of a live file
-// that the replay did not withhold: what an index generation lists of them. The newest of each is what a cleanup rule keeps (storage.md
+// The versions of the named packages a local repository lists, one row per package, suite, component and architecture of a live file:
+// what an index generation lists of them. The newest of each is what a cleanup rule keeps (storage.md
 // R-STOR-038), read for a page of packages in one statement (Q-STOR-829).
 func (q *Queries) DebListedVersions(ctx context.Context, arg DebListedVersionsParams) ([]DebListedVersionsRow, error) {
 	rows, err := q.db.Query(ctx, debListedVersions, arg.RepoID, arg.Packages)
@@ -638,35 +604,6 @@ func (q *Queries) DebListedVersions(ctx context.Context, arg DebListedVersionsPa
 		return nil, err
 	}
 	return items, nil
-}
-
-const debPutTombstone = `-- name: DebPutTombstone :execrows
-INSERT INTO deb_tombstones (repo_id, path, sha256, withheld_at, deleted_by)
-VALUES ($1::bigint, $2::text, $3::bytea, $4::text::timestamptz,
-        NULLIF($5::text, '')::uuid)
-ON CONFLICT (repo_id, path) DO NOTHING
-`
-
-type DebPutTombstoneParams struct {
-	RepoID     int64
-	Path       string
-	Sha256     []byte
-	WithheldAt string
-	DeletedBy  string
-}
-
-func (q *Queries) DebPutTombstone(ctx context.Context, arg DebPutTombstoneParams) (int64, error) {
-	result, err := q.db.Exec(ctx, debPutTombstone,
-		arg.RepoID,
-		arg.Path,
-		arg.Sha256,
-		arg.WithheldAt,
-		arg.DeletedBy,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const debRaiseSuites = `-- name: DebRaiseSuites :many
@@ -697,6 +634,57 @@ func (q *Queries) DebRaiseSuites(ctx context.Context, arg DebRaiseSuitesParams) 
 	for rows.Next() {
 		var i DebRaiseSuitesRow
 		if err := rows.Scan(&i.Suite, &i.ChangeSeq, &i.BuiltSeq); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const debReplayFile = `-- name: DebReplayFile :many
+SELECT b.item_id, b.package, b.version, b.architecture, b.source
+  FROM deb_binaries b
+  JOIN items i ON i.id = b.item_id
+ WHERE b.repo_id = $1::bigint AND i.path = $2::text AND i.blob_sha256 = $3::bytea
+ ORDER BY i.trashed_at IS NOT NULL, i.trashed_at DESC, b.item_id DESC
+ LIMIT 1
+`
+
+type DebReplayFileParams struct {
+	RepoID int64
+	Path   string
+	Sha256 []byte
+}
+
+type DebReplayFileRow struct {
+	ItemID       int64
+	Package      string
+	Version      string
+	Architecture string
+	Source       string
+}
+
+// The package file a journal entry names by its path and digest, live or in the trash can, a live one first (R-DEB-032): the replay
+// changes the coordinates of exactly these bytes.
+func (q *Queries) DebReplayFile(ctx context.Context, arg DebReplayFileParams) ([]DebReplayFileRow, error) {
+	rows, err := q.db.Query(ctx, debReplayFile, arg.RepoID, arg.Path, arg.Sha256)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebReplayFileRow{}
+	for rows.Next() {
+		var i DebReplayFileRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.Package,
+			&i.Version,
+			&i.Architecture,
+			&i.Source,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -745,7 +733,6 @@ SELECT b.version
   FROM deb_binaries b
   JOIN items i ON i.id = b.item_id
  WHERE b.repo_id = $1::bigint AND b.package = $2::text AND i.trashed_at IS NULL
-   AND NOT EXISTS (SELECT 1 FROM deb_tombstones t WHERE t.repo_id = b.repo_id AND t.path = i.path)
  GROUP BY b.version
  ORDER BY max(i.created_at) DESC, b.version DESC
  LIMIT $3::bigint
@@ -757,7 +744,7 @@ type DebStoredVersionsParams struct {
 	MaxRows int64
 }
 
-// The versions the repository serves of a package, newest arrival first: those with a live file that is not withheld.
+// The versions the repository serves of a package, newest arrival first: those with a live file.
 func (q *Queries) DebStoredVersions(ctx context.Context, arg DebStoredVersionsParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, debStoredVersions, arg.RepoID, arg.Package, arg.MaxRows)
 	if err != nil {
@@ -771,6 +758,43 @@ func (q *Queries) DebStoredVersions(ctx context.Context, arg DebStoredVersionsPa
 			return nil, err
 		}
 		items = append(items, version)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const debSuiteComponents = `-- name: DebSuiteComponents :many
+SELECT DISTINCT suite, component FROM deb_coordinates
+ WHERE repo_id = $1::bigint AND suite = ANY($2::text[])
+ ORDER BY suite, component
+`
+
+type DebSuiteComponentsParams struct {
+	RepoID int64
+	Suites []string
+}
+
+type DebSuiteComponentsRow struct {
+	Suite     string
+	Component string
+}
+
+// The components each of the suites has files in, for the replay's check of the bound of 32 before it writes (R-DEB-009).
+func (q *Queries) DebSuiteComponents(ctx context.Context, arg DebSuiteComponentsParams) ([]DebSuiteComponentsRow, error) {
+	rows, err := q.db.Query(ctx, debSuiteComponents, arg.RepoID, arg.Suites)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebSuiteComponentsRow{}
+	for rows.Next() {
+		var i DebSuiteComponentsRow
+		if err := rows.Scan(&i.Suite, &i.Component); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -818,49 +842,6 @@ func (q *Queries) DebSuiteSeqs(ctx context.Context, arg DebSuiteSeqsParams) ([]D
 	for rows.Next() {
 		var i DebSuiteSeqsRow
 		if err := rows.Scan(&i.Suite, &i.ChangeSeq, &i.BuiltSeq); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const debTombstoneRead = `-- name: DebTombstoneRead :many
-SELECT repo_id, path, sha256, deleted_by::text AS deleted_by
-  FROM deb_tombstones
- WHERE repo_id = $1::bigint AND path = $2::text
-`
-
-type DebTombstoneReadParams struct {
-	RepoID int64
-	Path   string
-}
-
-type DebTombstoneReadRow struct {
-	RepoID    int64
-	Path      string
-	Sha256    []byte
-	DeletedBy string
-}
-
-func (q *Queries) DebTombstoneRead(ctx context.Context, arg DebTombstoneReadParams) ([]DebTombstoneReadRow, error) {
-	rows, err := q.db.Query(ctx, debTombstoneRead, arg.RepoID, arg.Path)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []DebTombstoneReadRow{}
-	for rows.Next() {
-		var i DebTombstoneReadRow
-		if err := rows.Scan(
-			&i.RepoID,
-			&i.Path,
-			&i.Sha256,
-			&i.DeletedBy,
-		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1019,37 +1000,27 @@ func (q *Queries) DebViewRows(ctx context.Context, versionIds []int64) ([]DebVie
 	return items, nil
 }
 
-const debWithheldVersions = `-- name: DebWithheldVersions :many
-SELECT pv.id
-  FROM package_versions pv
-  JOIN packages p ON p.id = pv.package_id
-  JOIN repositories r ON r.id = p.repo_id
-  JOIN project rp ON rp.id = r.project_id
- WHERE pv.trashed_at IS NULL AND (rp.key || '/' || r.key) = ANY($1::text[]) AND r.format = 'deb'
-   AND EXISTS (SELECT 1 FROM items i JOIN deb_tombstones t ON t.repo_id = i.repo_id AND t.path = i.path
-                WHERE i.version_id = pv.id AND i.trashed_at IS NULL)
-   AND NOT EXISTS (SELECT 1 FROM items i
-                    WHERE i.version_id = pv.id AND i.trashed_at IS NULL
-                      AND NOT EXISTS (SELECT 1 FROM deb_tombstones t WHERE t.repo_id = i.repo_id AND t.path = i.path))
+const debWithholdIndexes = `-- name: DebWithholdIndexes :exec
+WITH RECURSIVE up(id) AS (
+    SELECT vm.virtual_id FROM virtual_members vm WHERE vm.member_id = $1::bigint
+  UNION
+    SELECT vm.virtual_id FROM virtual_members vm JOIN up ON up.id = vm.member_id
+)
+UPDATE deb_suites s
+   SET change_seq = s.change_seq + CASE WHEN s.repo_id = $1::bigint THEN 0 ELSE 1 END,
+       serve_from = s.change_seq + CASE WHEN s.repo_id = $1::bigint THEN 0 ELSE 1 END
+ WHERE s.suite = ANY($2::text[]) AND (s.repo_id = $1::bigint OR s.repo_id IN (SELECT up.id FROM up))
 `
 
-// The live versions of the repositories (by "<project>/<repository>") all of whose live files the replay withheld.
-func (q *Queries) DebWithheldVersions(ctx context.Context, repos []string) ([]int64, error) {
-	rows, err := q.db.Query(ctx, debWithheldVersions, repos)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []int64{}
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+type DebWithholdIndexesParams struct {
+	RepoID int64
+	Suites []string
+}
+
+// Withholds the index files of the suites in a local repository and in the virtual repositories above it until a build has published the
+// number each is given (Q-ARCH-1526): the replay took a file the published generation names out of the suite. The local suites were raised
+// in the same step; the virtual ones are raised here.
+func (q *Queries) DebWithholdIndexes(ctx context.Context, arg DebWithholdIndexesParams) error {
+	_, err := q.db.Exec(ctx, debWithholdIndexes, arg.RepoID, arg.Suites)
+	return err
 }

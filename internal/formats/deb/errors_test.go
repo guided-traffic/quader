@@ -16,7 +16,7 @@ func TestErrorCodesAnswerTheStatusOfTheTable(t *testing.T) {
 		403: {"deb_members_unreadable", "not_allowed_in_repository"},
 		404: {"deb_not_in_release", "deb_no_upstream_keys"},
 		405: {"no_deploy_target"},
-		409: {"deb_version_exists", "deb_filename_conflict", "deb_withheld", "generated_item", "reindex_running"},
+		409: {"deb_version_exists", "deb_filename_conflict", "generated_item", "reindex_running"},
 		413: {"payload_too_large"},
 		422: {"deb_invalid_archive", "deb_invalid_control", "deb_unsupported_compression", "deb_upstream_keys_required"},
 		501: {"deb_not_implemented"},

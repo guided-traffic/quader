@@ -249,7 +249,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>150 codes</summary>
+<summary>149 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -296,7 +296,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `database_repository_off` | **Database repository switched off.** The repository the image scanning's database comes from is disabled; every run of vuln-sync-trivy-db fails until it is enabled, and the database in use stays in force. |
 | `deb_filename_conflict` | **Debian file name conflict.** Another version of the package has the same file name (versions that differ only by their epoch). |
 | `deb_version_exists` | **Debian package version exists.** The package, version and architecture are stored with other bytes. A package file is immutable: delete the file first, or upload the changed package under a new version. |
-| `deb_withheld` | **Debian package withheld.** A restore's replay withheld these bytes because their deletion was journaled; an administrator reinstates them first. |
 | `delivered` | **Delivered.** The repository's delivery rules deliver the version, so it is not held for examination and is not discarded. Remove it as any cached item, or block it first. |
 | `endpoint_not_configured` | **Endpoint not configured.** The endpoint is not in endpoints of the Helm configuration; its exposure rules can be read and deleted, not created or replaced. |
 | `exposure_rule_limit_reached` | **Exposure rule limit reached.** The endpoint holds 1,000 exposure rules, the most it may hold; delete a rule first. |

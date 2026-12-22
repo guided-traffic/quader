@@ -12640,7 +12640,8 @@ download reads in the one statement R-ARCH-027 allows.
 - The contract gains the optional interface `NameServer` on a remote adapter, with `NameQuery` and `RemoteCaps.Names`
   ([Q-REPO-270](spec/repositories-and-proxy.md#q-repo-270--a-format-without-a-package-document-answers-the-shadowing-check-from-its-index-rows-in-the-scope-of-the-virtual-repository));
   the shadowing check takes it when `PackageDocumentPath` reports no document, once per pair of a virtual repository and a remote member.
-- The serve-facts kinds `deb_local` (the withheld mark of a package file) and `deb_remote` (the SHA-256 and size the newest parsed index lists
+- The serve-facts kinds `deb_local` (the withheld mark of a package file; since
+  [Q-ARCH-1526](spec/architecture.md#q-arch-1526--an-index-a-replay-left-behind-answers-503-until-its-build) `deb_suite`, whether a suite's index files are withheld) and `deb_remote` (the SHA-256 and size the newest parsed index lists
   for a path, `ServeDebRemoteFacts`) are read in the item lookup ([Q-ARCH-381](spec/architecture.md#q-arch-381--the-item-lookup-reads-the-withheld-mark-of-a-debian-package-file-and-the-digest-a-debian-remotes-parsed-index-announces)).
 - `ContractVersion` stays 3 (R-ARCH-025: an addition); the surface file `internal/formats/testdata/contract.txt` changes in the same change.
 
@@ -13586,10 +13587,11 @@ format that states none, on the fixture's change cases, and checks that the remo
 replay withhold and lift. A format that keeps its own journal names it, so the choice is read in the descriptor and in
 `internal/formats/testdata/contract.txt`.
 
-Since 2026-12-22 Ansible and npm state none: their files follow the platform's journal and their own events mirror the version numbers,
-npm's the dist-tags too
+Since 2026-12-22 Ansible, npm and Debian state none: their files follow the platform's journal and their own events carry what it does not
+know, the version numbers, npm's dist-tags and Debian's suites
 ([Q-ANS-172](spec/formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers),
-[Q-NPM-134](spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)). OCI, Ollama, Debian and NuGet state one.
+[Q-NPM-134](spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags),
+[Q-DEB-302](spec/formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed)). OCI, Ollama and NuGet state one.
 
 **Alternatives considered.** A boolean: it would not say why, and the reason is what a reviewer checks. Both journals for the six formats:
 two replays of one removal, a trash operation beside a tombstone. An optional interface on the format: a descriptor field is declarative
@@ -17531,10 +17533,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-435 questions on [spec/architecture.md](spec/architecture.md).
+436 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 435 questions</summary>
+<summary>Q-ARCH: 436 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17973,6 +17975,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1522](spec/architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too) | A restore's entry lifts what its deletion holds in the trash can as the backup had it too | Decided by the development agent on 2026-12-22 | (a) The entry lifts what the deletion it names holds, as the backup had it or as the replay withheld it | [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
 | [Q-ARCH-1523](spec/architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file) | A format may ask the platform to journal each stored file | Decided by the development agent on 2026-12-22 | (a) A flag of the descriptor: the item store writes `stored` beside `removed` and `replaced` into the one entry of `artifact.deployed`, `.copied`, `.moved`; its replay brings the file back from the trash can by path and digest | [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
 | [Q-ARCH-1524](spec/architecture.md#q-arch-1524--a-replay-leaves-an-act-the-restored-database-holds) | A replay leaves an act the restored database holds | Decided by the development agent on 2026-12-22 | (a), the same in both directions: a removal is not repeated, nor a restore or a stored file, else a deleted file could come back. | — |
+| [Q-ARCH-1526](spec/architecture.md#q-arch-1526--an-index-a-replay-left-behind-answers-503-until-its-build) | An index a replay left behind answers 503 until its build | Decided by the development agent on 2026-12-22 | (a) The suite names the change its index must hold before it is served | [ADR-172](#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote) |
 
 </details>
 
@@ -19716,10 +19719,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-146 questions on [spec/formats/debian.md](spec/formats/debian.md).
+148 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 146 questions</summary>
+<summary>Q-DEB: 148 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19869,6 +19872,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-182](spec/formats/debian.md#q-deb-182--a-pass-lists-its-indexes-then-reads-them-one-by-one-while-the-packages-of-the-ones-read-are-stored) | A pass lists its indexes, then reads them one by one while the packages of the ones read are stored | Decided by the development agent on 2026-12-21 | (a). | [ADR-893](#adr-893--the-contract-gains-the-lister-that-reads-its-names-out-of-indexes) |
 | [Q-DEB-300](spec/formats/debian.md#q-deb-300--an-offline-remotes-scope-is-settled-by-the-indexes-it-stores) | An offline remote's scope is settled by the indexes it stores | Decided by the development agent on 2026-12-21 | (a). | [ADR-881](#adr-881--a-name-servers-question-says-whether-the-remote-is-offline) |
 | [Q-DEB-301](spec/formats/debian.md#q-deb-301--an-offline-remote-serves-the-names-of-the-package-files-it-holds) | An offline remote serves the names of the package files it holds | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-DEB-302](spec/formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed) | Debian's files follow the platform's journal, and its own event carries only where a file is listed | Decided by the development agent on 2026-12-22 | (a) The platform's journal moves the files; one event of Debian's names every coordinate a file has after a change, and its replay sets them | [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself) |
+| [Q-DEB-303](spec/formats/debian.md#q-deb-303--debian-journals-every-stored-package-file) | Debian journals every stored package file | Decided by the development agent on 2026-12-22 | (a) `StoredJournal` | — |
 
 </details>
 

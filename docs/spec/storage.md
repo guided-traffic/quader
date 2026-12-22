@@ -3188,8 +3188,8 @@ flowchart LR
   ([Q-STOR-800](#q-stor-800--an-overwrite-is-journaled-on-its-own-event-and-an-entry-holds-whole-versions)), a version too large for one
   entry in parts the replay withholds together ([Q-STOR-805](#q-stor-805--a-version-too-large-for-one-entry-is-journaled-in-parts-that-the-replay-withholds-together));
   a move's removal of its source on its `artifact.moved` ([Q-STOR-801](#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved)).
-  A format may have each stored file journaled too (`StoredJournal`, [Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)), so that bytes stored again after their deletion come back; the
-  others leave them in the trash can (H-4704).
+  A format may have each stored file journaled too (`StoredJournal`, [Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)), so that bytes stored again after their deletion come back (Ansible
+  Galaxy, Debian); the others leave them in the trash can (H-4704).
   An entry whose act the restored database already holds replays as `already in effect` and changes nothing
   ([Q-ARCH-1524](architecture.md#q-arch-1524--a-replay-leaves-an-act-the-restored-database-holds)). A format that journals its removals with
   events of its own says so (`RemovalJournal` of the format's descriptor), journals a move's removal as a deletion's
@@ -3245,8 +3245,7 @@ Status: **Built** (package M8-P2; the screens of [api-and-ui.md](api-and-ui.md) 
 routes ([trash_api.go](../../internal/api/v1/trash_api.go)) and the job `trash-purge`. `OnItemsRestored` runs in npm, NuGet, Debian, Terraform,
 PyPI, Helm, Go, Maven, Ansible, OCI and Ollama; every format whose deletion is journaled journals the restore, so a backup's replay
 lifts the deletion's mark for the same bytes: OCI and Ollama ([formats/oci.md](formats/oci.md) Q-OCI-339,
-[formats/ollama.md](formats/ollama.md) Q-OLL-60) and Debian
-([Q-STOR-777](#q-stor-777--npm-and-debian-journal-a-restore-from-the-trash-and-its-replay-lifts-the-mark-for-the-same-bytes)), for files the
+[formats/ollama.md](formats/ollama.md) Q-OLL-60), for files the
 backup held live ([H-4705](#h-4705--a-version-the-backup-held-in-the-trash-can-stays-there-in-a-format-with-a-journal-of-its-own)); NuGet's replay leaves a version that is back ([formats/nuget.md](formats/nuget.md) R-NUGET-033); every other
 format's removal and restore the item store journals, and their replay withholds and lifts through the trash can ([Q-STOR-792](#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can),
 [journal.go](../../internal/items/journal.go)). Tests: unit
@@ -14510,9 +14509,9 @@ package that took a revision the database no longer held and raised none.
 
 Status: **Decided by the development agent** on 2026-12-14 (package M8-P6) — selected from the options below; it stands until the owner
 objects. For npm superseded on 2026-12-22 by [Q-NPM-134](formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags):
-the platform's journal brings the files back, and `npm.version.restored` frees the number. **Built** for Debian: `deb.package.restored` (`OnItemsRestored` of
-[formats/deb/hooks.go](../../internal/formats/deb/hooks.go), its replay `replayPackageRestored` of
-[journal_replay.go](../../internal/formatdata/deb/journal_replay.go)).
+the platform's journal brings the files back, and `npm.version.restored` frees the number. For Debian superseded the same day by
+[Q-DEB-302](formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed): the platform's journal
+brings the files back, and `deb.package.restored` is gone.
 
 Context: the trash journals npm's and Debian's deletions (Q-STOR-760), and their restores journaled nothing. A backup from before the
 deletion, restored after a person brought the version back from the trash, replayed the deletion alone: npm wrote a `journal` tombstone and
@@ -14848,7 +14847,7 @@ of the format's descriptor ([architecture.md](architecture.md) R-ARCH-008,
 [ADR-569](../decisions.md#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself)), the replay's item store
 (`ReplayContent` of [wire_restore_items.go](../../internal/app/wire_restore_items.go)) and check 9 of the format contract's kit.
 
-Amended on 2026-12-22 by [Q-ARCH-1522](architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too), [Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file) and [Q-ANS-172](formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers): Ansible's archives follow this journal, so five formats keep one of their own.
+Amended on 2026-12-22 by [Q-ARCH-1522](architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too), [Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file) and [Q-ANS-172](formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers): Ansible's archives follow this journal; so do npm's ([Q-NPM-134](formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)) and Debian's ([Q-DEB-302](formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed)) since, and three formats keep one of their own: NuGet, OCI and Ollama.
 
 Context: OCI, Ollama, npm, Debian, Ansible and NuGet journal a removal with events of their own; Hugging Face, Helm, PyPI, Maven, Go,
 Terraform and generic journaled none, so a restore from before a removal served the removed content again. A format's removal leaves rows of
@@ -14991,8 +14990,8 @@ that fell; the replay of a part of a Hugging Face commit is refused by the hook 
 Journaled is what Q-STOR-746 sends to the trash: a person's overwrite through `/files/`, a copy's or a move's of a target, and the
 occupant a restore with `overwrite` displaces (as a removal, on its `artifact.deleted`); with the trash can on or off, in a local
 repository of a format without a journal of its own. A remote's fill, a format's own write and the system's are not. The events carry it as
-`{replaced}` beside a move's `{removed}` (since Q-ARCH-1523). Of the five formats
-with a journal of their own, npm, NuGet and Debian refuse an overwrite (a version is immutable, a copy over other bytes answers
+`{replaced}` beside a move's `{removed}` (since Q-ARCH-1523). Of the formats
+that had a journal of their own, npm, NuGet and Debian refuse an overwrite (a version is immutable, a copy over other bytes answers
 `409`); OCI and Ollama move a tag, which their journals do not record: the manifest the tag named stays stored and addressable by digest
 (OCI lists it as an earlier image, R-OCI-058), and its deletion is what their journal withholds (R-OCI-033, R-OLL-020), so a restore
 brings back where the tag pointed, not content someone removed.
@@ -15704,21 +15703,25 @@ remote's `notFoundTtlSeconds`).
 
 Component: the platform's journal of a format that journals no stored file ([Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)). Subject: a file deleted and stored again with the same
 bytes at the same path, both after a backup that holds the first copy: the replay of the deletion moves it into the trash can, and no entry
-says that it was stored again. **Live** for every format on the platform's journal except Ansible, which journals each stored file, and npm,
+says that it was stored again. **Live** for every format on the platform's journal except Ansible and Debian, which journal each stored file, and npm,
 which never accepts an unpublished number again ([Q-NPM-135](formats/npm.md#q-npm-135--npm-journals-no-stored-tarball)); measured on
 2026-12-22 for generic. What makes it real: a file deleted by mistake and uploaded again, then a restore from before the deletion. The cost
 is the availability of one file: an administrator restores it from the trash can within its retention. The replay's output lists it. It
-closes for a format that sets `StoredJournal`, at one journal object of some 360 bytes per stored file.
+closes for a format that sets `StoredJournal`, at one journal object of some 360 bytes per stored file. **Debian's rest**
+([Q-DEB-303](formats/debian.md#q-deb-303--debian-journals-every-stored-package-file)): the file comes back in the suites the backup listed it in; one
+stored again under other suites is listed there until its next change of coordinates, which the replay repeats. It takes a removal for good
+between the two uploads; an administrator sets the coordinates.
 
 ### H-4705 · A version the backup held in the trash can stays there in a format with a journal of its own
 
-Component: the replay of `deb.package.restored`, `oci.manifest.restored` and `ollama.manifest.restored`; NuGet journals no restore. Subject:
+Component: the replay of `oci.manifest.restored` and `ollama.manifest.restored`; NuGet journals no restore. Subject:
 a version that lay in the trash can when the backup was taken and was restored from it afterwards. These replays lift a mark of their own and
-move no file, so the version stays in the trash can. **Live** for Debian, OCI, Ollama and NuGet, read from their handlers on 2026-12-22, not
+move no file, so the version stays in the trash can. **Live** for OCI, Ollama and NuGet, read from their handlers on 2026-12-22, not
 measured. What makes it real: a backup between a deletion and its restore. An administrator restores the version again within the
 retention. It closes when the format's files follow the platform's journal, as Ansible's
-([Q-ANS-172](formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers)) and
-npm's ([Q-NPM-134](formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)) do.
+([Q-ANS-172](formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers)),
+npm's ([Q-NPM-134](formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)) and
+Debian's ([Q-DEB-302](formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed)) do.
 
 ### H-4632 · A client waits without a byte while its request continues a stage
 

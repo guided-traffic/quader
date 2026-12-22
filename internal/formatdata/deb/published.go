@@ -12,7 +12,7 @@ import (
 // RecordPublished writes package.published of a package file an upload or a copy stored (a copy names its source, copiedFrom), with
 // the guards of a first version (audit.PublishGuards: the auto claim's outcome, an undetermined shadowing check), and
 // repository.remote_package_shadowed when the upload shadows a remote member's name on the strength of manage (R-REPO-048), in the transaction of the upload.
-func (s journalStore) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Published) error {
+func (s eventStore) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Published) error {
 	details := audit.Published{
 		Package: in.Package, Version: in.Version, Files: []audit.PublishedFile{audit.File(in.Path, in.SHA256, in.Size)},
 		Format: "deb", Unit: in.Unit, CopiedFrom: in.CopiedFrom,

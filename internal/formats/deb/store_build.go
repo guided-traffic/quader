@@ -25,6 +25,9 @@ type BuildStore interface {
 	// (rows.GenerationRecord.ReadSeq). applied is false when a newer build has published already; the caller then returns
 	// items.ErrSuperseded from its commit function.
 	RecordGeneration(ctx context.Context, tx formats.Tx, in rows.GenerationRecord) (applied bool, err error)
+	// IndexWithheld reports whether the index files of a suite are not served until its next build, because a restore's replay took a
+	// file out that they name (R-DEB-032, Q-ARCH-1526).
+	IndexWithheld(ctx context.Context, repoID int64, suite string) (bool, error)
 	// FailBuild records that a build published nothing for a suite: state failed with the reason, the generation kept (R-DEB-010).
 	FailBuild(ctx context.Context, in rows.BuildFailure) error
 }

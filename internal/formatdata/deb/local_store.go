@@ -225,43 +225,53 @@ func (s localStore) SetCoordinates(ctx context.Context, tx meta.Tx, in rows.Coor
 	if err != nil {
 		return nil, err
 	}
-	have := toCoords(current)
+	raised, err := changeCoordinates(ctx, qs, in.RepoID, b.ItemID, toCoords(current), in.Coordinates, out)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkBounds(ctx, qs, in.RepoID, len(in.Coordinates), suitesOf(out.Added)); err != nil {
+		return nil, err
+	}
+	s.raise(tx, in.RepoID, raised, len(out.Added)+len(out.Removed) > 0, func(ctx context.Context, qs *q.Queries, raised map[string]rows.SuiteSeq) (err error) {
+		out.Suites, err = seqsOf(ctx, qs, in.RepoID, suitesOf(in.Coordinates), raised)
+		return err
+	})
+	return out, nil
+}
+
+// changeCoordinates writes the rows that turn the coordinates have of a file into want, a suite want names first created, and records
+// both sides in out. It returns the suites to raise: every suite that gained or lost the file, without the ones it created, which start
+// at change_seq 1.
+func changeCoordinates(ctx context.Context, qs *q.Queries, repoID, itemID int64, have, want []rows.Coordinate, out *rows.CoordinatesChanged) ([]string, error) {
 	touched := map[string]bool{}
 	fresh := map[string]bool{}
 	for _, c := range have {
-		if !slices.Contains(in.Coordinates, c) {
-			if _, err := qs.DebDeleteCoordinate(ctx, q.DebDeleteCoordinateParams{ItemID: b.ItemID, Suite: c.Suite, Component: c.Component}); err != nil {
+		if !slices.Contains(want, c) {
+			if _, err := qs.DebDeleteCoordinate(ctx, q.DebDeleteCoordinateParams{ItemID: itemID, Suite: c.Suite, Component: c.Component}); err != nil {
 				return nil, err
 			}
 			out.Removed = append(out.Removed, c)
 			touched[c.Suite] = true
 		}
 	}
-	for _, c := range in.Coordinates {
+	for _, c := range want {
 		if slices.Contains(have, c) {
 			continue
 		}
-		made, err := qs.DebEnsureSuite(ctx, q.DebEnsureSuiteParams{RepoID: in.RepoID, Suite: c.Suite})
+		made, err := qs.DebEnsureSuite(ctx, q.DebEnsureSuiteParams{RepoID: repoID, Suite: c.Suite})
 		if err != nil {
 			return nil, err
 		}
 		if made == 1 {
 			fresh[c.Suite] = true
 		}
-		if _, err := qs.DebInsertCoordinate(ctx, q.DebInsertCoordinateParams{ItemID: b.ItemID, RepoID: in.RepoID, Suite: c.Suite, Component: c.Component}); err != nil {
+		if _, err := qs.DebInsertCoordinate(ctx, q.DebInsertCoordinateParams{ItemID: itemID, RepoID: repoID, Suite: c.Suite, Component: c.Component}); err != nil {
 			return nil, err
 		}
 		out.Added = append(out.Added, c)
 		touched[c.Suite] = !fresh[c.Suite]
 	}
-	if err := checkBounds(ctx, qs, in.RepoID, len(in.Coordinates), suitesOf(out.Added)); err != nil {
-		return nil, err
-	}
-	s.raise(tx, in.RepoID, mapKeys(touched), len(out.Added)+len(out.Removed) > 0, func(ctx context.Context, qs *q.Queries, raised map[string]rows.SuiteSeq) (err error) {
-		out.Suites, err = seqsOf(ctx, qs, in.RepoID, suitesOf(in.Coordinates), raised)
-		return err
-	})
-	return out, nil
+	return mapKeys(touched), nil
 }
 
 // The bounds of R-DEB-009: 32 coordinates per file, 64 suites per repository, 32 components per suite. They are read after the rows
@@ -319,20 +329,22 @@ func (s localStore) Removed(ctx context.Context, tx meta.Tx, repoID, itemID int6
 }
 
 // Restored runs for an item restored from the trash can: change_seq of the file's suites is raised, so the next build lists it again.
-func (s localStore) Restored(ctx context.Context, tx meta.Tx, repoID, itemID int64) (rows.RemovedFile, bool, error) {
-	var out rows.RemovedFile
+func (s localStore) Restored(ctx context.Context, tx meta.Tx, repoID, itemID int64) (bool, error) {
 	qs, err := txQueries(tx)
 	if err != nil {
-		return out, false, err
+		return false, err
 	}
-	list, err := qs.DebBinaryByItem(ctx, q.DebBinaryByItemParams{ItemID: itemID, RepoID: repoID})
+	list, err := qs.DebBinaryRow(ctx, q.DebBinaryRowParams{ItemID: itemID, RepoID: repoID})
 	if err != nil || len(list) == 0 {
-		return out, false, err
+		return false, err
 	}
-	b := binaryOf(list[0])
-	return s.leaveRow(ctx, tx, qs, repoID, itemID, false, rows.RemovedFile{
-		ItemID: itemID, Path: b.Path, SHA256: b.SHA256, Package: b.Package, Version: b.Version, Architecture: b.Architecture,
-	})
+	cs, err := qs.DebCoordinatesOf(ctx, itemID)
+	if err != nil {
+		return false, err
+	}
+	suites := suitesOf(toCoords(cs))
+	s.raise(tx, repoID, suites, len(suites) > 0, nil)
+	return true, nil
 }
 
 // RewriteDependencies writes the dependency rows of a version again from its live files (R-API-086).
@@ -344,7 +356,7 @@ func (s localStore) RewriteDependencies(ctx context.Context, tx meta.Tx, version
 	return rewriteDependencies(ctx, qs, versionID)
 }
 
-// leaveRow raises the suites of a file that leaves or returns, deletes its rows for a permanent removal and counts the files of its
+// leaveRow raises the suites of a file that leaves, deletes its rows for a permanent removal and counts the files of its
 // version that remain.
 func (s localStore) leaveRow(ctx context.Context, tx meta.Tx, qs *q.Queries, repoID, itemID int64, purge bool, out rows.RemovedFile) (rows.RemovedFile, bool, error) {
 	cs, err := qs.DebCoordinatesOf(ctx, itemID)
@@ -352,7 +364,7 @@ func (s localStore) leaveRow(ctx context.Context, tx meta.Tx, qs *q.Queries, rep
 		return out, false, err
 	}
 	out.Suites = suitesOf(toCoords(cs))
-	s.raise(tx, repoID, out.Suites, len(out.Suites) > 0, nil)
+	s.raise(tx, repoID, out.Suites, len(out.Suites) > 0, s.withhold(repoID, out.Suites))
 	if purge {
 		if _, err := qs.DebDeleteBinary(ctx, itemID); err != nil {
 			return out, false, err

@@ -209,14 +209,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.cleanup.version.marked:Versions marked for deletion by a cleanup rule`;
     case 'deb.coordinates.changed':
       return $localize`:@@audit.action.deb.coordinates.changed:Debian package coordinates changed`;
-    case 'deb.coordinates.removed':
-      return $localize`:@@audit.action.deb.coordinates.removed:Debian package coordinates removed`;
     case 'deb.package.deleted':
       return $localize`:@@audit.action.deb.package.deleted:Debian package deleted`;
-    case 'deb.package.restored':
-      return $localize`:@@audit.action.deb.package.restored:Debian package restored from the trash can`;
-    case 'deb.reinstate':
-      return $localize`:@@audit.action.deb.reinstate:Withheld Debian package reinstated`;
     case 'repository.signing_key.created':
       return $localize`:@@audit.action.repository.signing_key.created:Repository signing key created`;
     case 'repository.signing_key.promoted':

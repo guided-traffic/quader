@@ -313,7 +313,7 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 	if err != nil {
 		return indexbuild.OutcomeFailed, err
 	}
-	if !full && vs.Suite.Generation > 0 && prev.Fingerprint == curr.Fingerprint {
+	if !full && !vs.Suite.Withheld && vs.Suite.Generation > 0 && prev.Fingerprint == curr.Fingerprint {
 		err := x.Store.virtualStore.o.DB.InTx(ctx, func(tx meta.Tx) error {
 			return x.Store.RecordCheck(ctx, tx, vr.Ref.ID, suite, raw, time.Now())
 		})
@@ -539,9 +539,15 @@ func (x *Indexer) memberInput(ctx context.Context, vr VirtualRepo, in rows.Virtu
 	switch m.Class {
 	case "local":
 		for i, ls := range in.Locals[m.ID] {
-			if ls.Suite == suite {
-				return &memberInput{m: m, local: &in.Locals[m.ID][i]}, memberRecord{Generation: ls.Generation}, nil, nil
+			if ls.Suite != suite {
+				continue
 			}
+			if ls.Withheld {
+				// The member's generation is a backup's and names a file the restore's replay took out: it is merged once the member's next
+				// build published, whose commit queues this one again (Q-ARCH-1526).
+				return nil, memberRecord{}, nil, &memberError{reason: ReasonMemberUnavailable, member: m.Name, detail: "its index is built again after a restore"}
+			}
+			return &memberInput{m: m, local: &in.Locals[m.ID][i]}, memberRecord{Generation: ls.Generation}, nil, nil
 		}
 		return nil, memberRecord{}, nil, nil
 	case "remote":

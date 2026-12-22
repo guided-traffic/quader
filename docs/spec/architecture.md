@@ -3029,8 +3029,8 @@ func (v RangeVerdict) String() string
 // leaf package internal/servefacts: ServeKey{Kind, Package, Version} with the kinds ServeNPMLocal (the tombstone of a local
 // npm version), ServeNPMRemote (the facts of a remote npm tarball, ServeNPMRemoteFacts), ServeNuGetLocal (the version row
 // and the tombstone of a local NuGet version), ServeOCILocal (the manifest row and the withheld mark of a local OCI manifest,
-// Q-OCI-33), ServeOCILocalBlob (whether a local OCI blob is served, Q-OCI-278), ServeDebLocal (the withheld mark of a package file
-// of a local Debian repository, Q-ARCH-381) and ServeDebRemote (the SHA-256 and size the newest parsed index of a remote Debian
+// Q-OCI-33), ServeOCILocalBlob (whether a local OCI blob is served, Q-OCI-278), ServeDebSuite (whether the index files of a
+// Debian suite wait for a build after a restore, Q-ARCH-1526) and ServeDebRemote (the SHA-256 and size the newest parsed index of a remote Debian
 // repository lists for a path, ServeDebRemoteFacts, Q-ARCH-381); ServeKind is the type of a kind. Every kind is the rows of one
 // statement the check ran before (NPMTombstoned, NPMRemoteTarballFacts, NuGetServeState). d hands out the format's data port: a key
 // may depend on what the port keeps in memory, never on a statement (OCI names a blob's rows only for an image name with a withheld
@@ -13009,10 +13009,13 @@ would add a statement to the hottest route.
 
 **Choice:** (a).
 
+Since [Q-ARCH-1526](#q-arch-1526--an-index-a-replay-left-behind-answers-503-until-its-build) `deb_local` is `deb_suite`: a replay withholds a suite's index files
+and no package file, and the key carries the suite.
+
 **Rationale:** the key is the item's own path for both kinds, so the statement needs no parameter besides the kind; the mark and the
 entry are as current as the item. The development agent would revisit it if a third kind of the Debian format needed rows in the lookup.
 
-**Applied in the spec:** R-ARCH-008 (`ServeDebLocal`, `ServeDebRemote`, `ServeDebRemoteFacts`), R-ARCH-027. Code: `internal/servefacts`,
+**Applied in the spec:** R-ARCH-008 (`ServeDebSuite`, `ServeDebRemote`, `ServeDebRemoteFacts`), R-ARCH-027. Code: `internal/servefacts`,
 `internal/meta/postgres/queries/files.sql` (`GetLiveItem`), `internal/items/item.go`, `internal/formats/hooks.go`,
 `internal/formats/deb/servecheck.go`.
 
@@ -19183,11 +19186,11 @@ resumed run stops again. Read from the code on 2026-12-22, the replayed entries 
 
 | Path of the replay | Kinds | Declared before |
 |---|---|---|
-| `artifact.deleted`, `.restored`, `.moved`, an overwrite: the item store's storage hooks of a format without a journal of its own (`app.ReplayContent`) | `apk-index`, `rpm-index` through the raise of a removed or restored package; `terraform-reindex` for a provider version the restore cannot sign | the index builds; `terraform-reindex` not, and Q-TF-111 queued nothing instead |
+| `artifact.deleted`, `.restored`, `.moved`, an overwrite: the item store's storage hooks of a format without a journal of its own (`app.ReplayContent`) | `apk-index`, `rpm-index` and, since Q-DEB-302, `deb-index` through the raise of a removed or restored package; `terraform-reindex` for a provider version the restore cannot sign | the index builds; `terraform-reindex` not, and Q-TF-111 queued nothing instead |
 | `repository.signing_key.promoted`, `.retired`: `KeysChanged` (`app.BindReplayHooks`) | `deb-index`, `rpm-index`, `apk-index` | yes |
 | `repository.narrowed` with removed Debian upstream keys | `deb-index`; `vuln-rescan` with `jobs.EnqueueTx` | yes |
 | `remote-curation` discards; signing, signatures, malware entries | the examination cleanup with `jobs.EnqueueTx`; none | yes |
-| the own journals of npm, NuGet, OCI, Ollama and Debian, and Ansible's entries of a tombstone | none: their handlers write rows only (since Q-ARCH-1515 a clearing's `ansible-reindex`) | — |
+| the own journals of npm, NuGet, OCI, Ollama and Debian, and Ansible's entries of a tombstone | none: their handlers write rows only (since Q-ARCH-1515 a clearing's `ansible-reindex`, since Q-DEB-302 `deb-index` for `deb.coordinates.changed`) | — |
 
 Only `terraform-reindex` was missing; the npm and Ansible reindexes are queued by no replayed entry. 22 kinds that a format's data port
 enqueues on other paths (a describe, a remote's parse, a virtual's build) were not declared either, and a hook that a later change lets a
@@ -19346,7 +19349,7 @@ Status: **Decided by the development agent on 2026-12-22** (package ANSIBLE-JOUR
 the owner objects. An addition to the format contract, `ContractVersion` stays
 ([ADR-917](../decisions.md#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file)). Built: `Descriptor.StoredJournal`
 ([formats.go](../../internal/formats/formats.go)), `storedEntry`, `ChangeEntry`, `Stored` of [journal.go](../../internal/items/journal.go);
-Ansible sets it. Unit `TestR_HA_054_AStoredFileIsJournaledForAFormatThatAsksForIt`, `TestR_ARCH_008_ValidateRefusesAStoredJournalBesideAnOwnJournal`.
+Ansible and Debian ([Q-DEB-303](formats/debian.md#q-deb-303--debian-journals-every-stored-package-file)) set it. Unit `TestR_HA_054_AStoredFileIsJournaledForAFormatThatAsksForIt`, `TestR_ARCH_008_ValidateRefusesAStoredJournalBesideAnOwnJournal`.
 
 Context: the platform journals what leaves a repository, not what enters it. A file deleted and stored again with the same bytes after the
 backup is so withheld by the replay for good (measured for Ansible and generic). Ansible's case is H-4700; H-4704 names the formats that have it.
@@ -19366,7 +19369,7 @@ back only a file the restored database holds, and answers `skipped` for a reposi
 Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-NPM) — selected from the options below; it stands until the
 owner objects. Supersedes [Q-STOR-806](storage.md#q-stor-806--a-removal-the-restored-database-holds-replays-as-already-in-effect).
 **Built:** `held.Event` of [held.go](../../internal/journal/held/held.go) over the statement `JournalEventHeld`, asked by `Withhold`, `Lift`
-and `Stored` of [journal.go](../../internal/items/journal.go) and by the handlers of Ansible and npm. Integration
+and `Stored` of [journal.go](../../internal/items/journal.go) and by the handlers of Ansible, Debian and npm. Integration
 `TestR_STOR_019_CopyAndMove` (`files`), `TestR_NPM_047_APostRestoreShowsEveryVersionAsTheSourceDid` (`npm`).
 
 Context: the replay starts a margin before the restore point (`replay_margin`, 5 minutes), so it reads entries of acts the backup holds.
@@ -19444,7 +19447,51 @@ and a virtual repository without a deployment target is `405 no_deploy_target` (
 the package protocols share. At `/files/` the method is the operation, so a class that does not serve it answers `405 method_not_allowed`
 with `Allow`. **Applied in the spec:** R-API-009, R-API-024, R-REPO-016 and the pages that name the refusals.
 
+### Q-ARCH-1526 · An index a replay left behind answers 503 until its build
+
+Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-DEB) — selected from the options below; it stands until the
+owner objects. **Built** for Debian: `deb_suites.serve_from`
+([00342_deb_replay_index.sql](../../internal/meta/postgres/migrations/00342_deb_replay_index.sql)), `withhold` of
+[changes.go](../../internal/formatdata/deb/changes.go), `ServeCheck` of [servecheck.go](../../internal/formats/deb/servecheck.go).
+R-ARCH-012, [formats/debian.md](formats/debian.md) R-DEB-032.
+
+Context: a job builds the index. After a replay moved files, the index a client gets is the backup's until a worker ran, and it names
+files the repository answers 404 for (18 to 21 in the measurement of
+[Q-DEB-302](formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed)). In the running system the same
+window lasts `deb.index_delay`; after a restore it lasts until the first worker starts, and an index that fails to build keeps it open.
+
+```mermaid
+flowchart LR
+  R["replay takes a file<br/>out of a suite"] --> S["change_seq + 1<br/>serve_from = change_seq<br/>here and in every virtual repository above"]
+  S --> J["declared job deb-index,<br/>same transaction"]
+  S --> Q{"built_seq < serve_from?"}
+  Q -- yes --> U["index files of the suite: 503, Retry-After 5"]
+  Q -- "no: a build published" --> O["served"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) The suite names the change its index must hold before it is served (chosen) | Only the suites a file left; ends by itself with the build; one column, read with the item in the download's one statement; apt keeps its lists on a 503 and installs from the pool meanwhile | A suite that cannot be built (no usable key, H-622) is not served until an administrator acts |
+| (b) The replay deletes the index items | No column | A 404 says that the suite does not exist, not that it comes back in a moment; the generation's rows disagree with the store |
+| (c) No index is served while a build is waiting | No column | Every upload of the running system would interrupt the service |
+| (d) The replay builds the indexes itself | No window | The command would need the signing keys and a build's memory and minutes |
+| (e) The window stays | Nothing to build | A client reads an index whose files are gone |
+
+**Choice:** (a). A virtual repository does not merge a member whose suite waits: its build ends with `member_unavailable`, and the member's
+publication queues it again at once, not after `deb.virtual_index_interval`. A file that came back or changed only into a suite sets
+nothing: the old index is short of it, but names nothing that is gone. The other job-built indexes are
+[H-4710](#h-4710--the-index-of-an-rpm-or-alpine-repository-names-withheld-files-after-a-restore-until-its-build).
+
 ## What this does not cover
+
+### H-4710 · The index of an RPM or Alpine repository names withheld files after a restore until its build
+
+Component: the replay of a removal ([storage.md](storage.md) Q-STOR-792) and the index builds `rpm-index` and `apk-index`. Subject: the
+clients of an RPM or Alpine repository after a restore. The replay moves a package into the trash can and queues the build; until a worker
+has run it, the index of the backup names the package, whose file answers 404. **Live**, read from the code on 2026-12-22 (neither format
+has a check like [Q-ARCH-1526](#q-arch-1526--an-index-a-replay-left-behind-answers-503-until-its-build)), not measured. What makes it real: a restore
+and a client that reads between the start of the first `packages` replica and the first build. The client's install of that package fails;
+no withheld byte is served. It closes with the same column and check in both formats.
 
 ### H-1 · Format code runs in-process without isolation
 
