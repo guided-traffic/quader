@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -128,4 +129,27 @@ func TestR_ARCH_016_ARegistryTakesADeclaredKindOnlyWithItsDeclaration(t *testing
 			t.Errorf("Declared() = %v", names)
 		}
 	})
+}
+
+// TestR_ARCH_016_ADeclaredQueueEnqueuesOnlyADeclaredKind: the queue of a process without a registry (the restore commands' replay,
+// Q-ARCH-1512) hands a declared kind to EnqueueTx, which writes the row the replica's Enqueue writes, and refuses a kind only a
+// registry knows with ErrUnknownKind, before it touches the transaction. The statements run against PostgreSQL in
+// test/integration/deblocal. Unit, milliseconds, no data.
+func TestR_ARCH_016_ADeclaredQueueEnqueuesOnlyADeclaredKind(t *testing.T) {
+	ctx := context.Background()
+	var q DeclaredQueue
+	if _, err := q.Enqueue(ctx, nil, EnqueueSpec{Kind: "demo-registered-only"}); !errors.Is(err, ErrUnknownKind) {
+		t.Errorf("a kind that is not declared: %v, want ErrUnknownKind", err)
+	}
+	if _, err := q.Enqueue(ctx, nil, EnqueueSpec{}); !errors.Is(err, ErrUnknownKind) {
+		t.Errorf("no kind: %v, want ErrUnknownKind", err)
+	}
+	// A declared kind reaches EnqueueTx, whose first need is a transaction of internal/meta/postgres.
+	if _, err := q.Enqueue(ctx, nil, EnqueueSpec{Kind: demoRescan.Name()}); err == nil || errors.Is(err, ErrUnknownKind) ||
+		!strings.Contains(err.Error(), "EnqueueTx needs a transaction") {
+		t.Errorf("a declared kind: %v, want EnqueueTx's refusal of a transaction that is not PostgreSQL's", err)
+	}
+	if _, _, err := q.Running(ctx, nil, "index:1"); err == nil || !strings.Contains(err.Error(), "Running needs a transaction") {
+		t.Errorf("Running outside a PostgreSQL transaction: %v", err)
+	}
 }

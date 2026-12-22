@@ -194,6 +194,31 @@ func (qu *Queue) Enqueue(ctx context.Context, tx meta.Tx, e EnqueueSpec) (Result
 // Running returns the job that runs under a dedup key, read in the caller's transaction; ok is false when none runs. A caller that
 // must tell a running job of a coalesce key from the one that waits behind it asks here (Q-ARCH-384): Enqueue reports the waiting one.
 func (qu *Queue) Running(ctx context.Context, tx meta.Tx, key string) (j Job, ok bool, err error) {
+	return runningTx(ctx, tx, key)
+}
+
+// DeclaredQueue is the queue of a process that builds no job registry and leaves the work to a replica: the journal replay of
+// `quader backup restore` and `quader admin post-restore`, whose data ports queue a format's index build (Q-ARCH-1512). Enqueue writes a
+// declared kind's row in the caller's transaction, as [EnqueueTx] does, without the wake-up: the workers find it by polling
+// (jobs.poll_interval). A kind that is not declared is refused, so only work whose spec the replicas share leaves the process.
+type DeclaredQueue struct{}
+
+// Enqueue writes the job of a declared kind in tx; a conflicting key returns the existing job with Created false.
+func (DeclaredQueue) Enqueue(ctx context.Context, tx meta.Tx, e EnqueueSpec) (Result, error) {
+	k, ok := declaredKind(e.Kind)
+	if !ok {
+		return Result{}, fmt.Errorf("%w: %q is not declared (DeclareKind), so a process without a registry cannot enqueue it", ErrUnknownKind, e.Kind)
+	}
+	return EnqueueTx(ctx, tx, k, e)
+}
+
+// Running returns the job that runs under a dedup key, read in the caller's transaction, as [Queue.Running].
+func (DeclaredQueue) Running(ctx context.Context, tx meta.Tx, key string) (Job, bool, error) {
+	return runningTx(ctx, tx, key)
+}
+
+// runningTx reads the running job of a dedup key in tx.
+func runningTx(ctx context.Context, tx meta.Tx, key string) (j Job, ok bool, err error) {
 	ptx, isPG := postgres.Unwrap(tx)
 	if !isPG {
 		return Job{}, false, errors.New("jobs: Running needs a transaction of internal/meta/postgres")

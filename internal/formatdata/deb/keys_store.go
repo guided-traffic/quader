@@ -63,8 +63,8 @@ func (s keysStore) signingKeys(ctx context.Context, repoID int64) ([]repokeys.Si
 }
 
 // KeysChanged is the format's part of a change of a repository's keys, the custody's hook (repokeys.Format.Changed): it raises
-// change_seq of every suite, so the next build signs with the keys now in force (R-DEB-017), and enqueues that build without delay
-// where the queue runs; a restore's replay raises the sequence only.
+// change_seq of every suite, so the next build signs with the keys now in force (R-DEB-017), and enqueues that build without delay; the
+// replay of a restore enqueues it for the first replica (Q-ARCH-1512).
 func (s *Store) KeysChanged(ctx context.Context, tx meta.Tx, repoID int64) error {
 	qs, err := queries(tx)
 	if err != nil {

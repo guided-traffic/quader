@@ -17496,10 +17496,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-424 questions on [spec/architecture.md](spec/architecture.md).
+425 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 424 questions</summary>
+<summary>Q-ARCH: 425 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17927,6 +17927,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1509](spec/architecture.md#q-arch-1509--the-mirror-engine-marks-a-plans-pre-releases-from-the-formats-one-declaration) | The mirror engine marks a plan's pre-releases from the format's one declaration | Decided by the development agent on 2026-12-22 in building package MIRROR-PRE | (a) The engine marks every item: the view adapter's answer, and the plan's own flag where the format declares `PrereleaseFlag` | [ADR-916](#adr-916--the-mirror-engine-marks-a-plans-pre-releases-and-a-plan-leaves-out-by-the-bounds-answer) |
 | [Q-ARCH-1510](spec/architecture.md#q-arch-1510--a-catalogue-id-stands-under-one-heading-the-plans-pages-aside) | A catalogue ID stands under one heading, the plan's pages aside | Decided by the development agent on 2026-12-22 | (a) The rule of Q-ARCH-1496 for every ID the catalogue defines, on every page below `docs/` but the plan's | — |
 | [Q-ARCH-1511](spec/architecture.md#q-arch-1511--the-restores-item-store-binds-nothing-of-the-process-and-its-commands-bind-what-the-replay-reaches) | The restore's item store binds nothing of the process, and its commands bind what the replay reaches | Decided by the development agent on 2026-12-22 | (a) The item store binds nothing; the two commands bind the signing-key bindings and Debian's hook (`BindReplayHooks`) | — |
+| [Q-ARCH-1512](spec/architecture.md#q-arch-1512--the-replay-of-a-restore-queues-its-follow-up-work-as-declared-jobs) | The replay of a restore queues its follow-up work as declared jobs | Decided by the development agent on 2026-12-22 | (a) The replay's ports and the replay's item store get a queue that writes declared kinds with `jobs.EnqueueTx` in the entry's transaction (`jobs.DeclaredQueue`); the removal of cached files keeps the refusing queue | — |
 
 </details>
 

@@ -19105,9 +19105,10 @@ only defined IDs are counted, since Q- and H- headings share the catalogue's sha
 ### Q-ARCH-1511 · The restore's item store binds nothing of the process, and its commands bind what the replay reaches
 
 Status: **Decided by the development agent on 2026-12-22** (package TIDY-2) — selected from the options below; it stands until the owner
-objects. Built: `restoreItemStore` of [wire_restore_items.go](../../internal/app/wire_restore_items.go), `BindReplayHooks` of
-[wire_repokeys.go](../../internal/app/wire_repokeys.go), called by `quader backup restore` and `quader admin post-restore`; unit
-`TestR_HA_054_ARestoreOrAReplayTakesOverNoHookOfTheProcess`.
+objects. Superseded in part by [Q-ARCH-1512](#q-arch-1512--the-replay-of-a-restore-queues-its-follow-up-work-as-declared-jobs): the
+replay's ports queue declared jobs instead of refusing. Built: `restoreItemStore` of
+[wire_restore_items.go](../../internal/app/wire_restore_items.go), `BindReplayHooks` of [wire_repokeys.go](../../internal/app/wire_repokeys.go),
+called by `quader backup restore` and `quader admin post-restore`; unit `TestR_HA_054_ARestoreOrAReplayTakesOverNoHookOfTheProcess`.
 
 Context: after Q-ARCH-1497 the restore's item store (`RestoreItems`, `ReplayContent`, and through it testenv's `ReplayEntry`) still bound
 every process hook to its ports: a custody without a key ring, a job queue that refuses, and a session that ends with the restore. In a
@@ -19121,9 +19122,38 @@ hooks: the formats' signing-key bindings (R-REPO-080's replay of a promotion or 
 | (b) The item store binds every hook with the key ring | One call | The hooks still follow a session that ends; the restore opens private keys it never uses |
 | (c) The replay takes its hooks from `journal.Env` | No process state | Every handler and the repository's hook registry change |
 
-**Choice:** (a). A process that runs a replica replays with the replica's hooks, which write in the replay's transaction as well. The
-commands' ports keep the item store's refusing job queue, which fails a key change of Debian, RPM and Alpine
-([H-4697](../security/repository-signing-keys.md#h-4697--the-replay-of-a-restore-fails-on-a-key-change-of-debian-rpm-or-alpine)).
+**Choice:** (a). A process that runs a replica replays with the replica's hooks, which write in the replay's transaction as well.
+
+### Q-ARCH-1512 · The replay of a restore queues its follow-up work as declared jobs
+
+Status: **Decided by the development agent on 2026-12-22** (package RESTORE-KEYS) — selected from the options below; it stands until the
+owner objects. Built: `jobs.DeclaredQueue` of [queue.go](../../internal/jobs/queue.go), the queue of `BindReplayHooks`
+([wire_repokeys.go](../../internal/app/wire_repokeys.go)) and of `ReplayContent` ([wire_restore_items.go](../../internal/app/wire_restore_items.go));
+unit `TestR_ARCH_016_ADeclaredQueueEnqueuesOnlyADeclaredKind`, `TestR_HA_054_TheReplaysQueueTakesTheIndexBuildOfEveryFormatWithKeys`;
+integration `TestR_DEB_032_APostRestoreReplaysAKeyPromotionWithTheCommand` (the binary) of `deblocal`, the subtest "the replay of the delete
+trashes the restored file again and queues the build" of `TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore` of `rpmlocal`.
+
+Context: the ports of the restore commands' replay had the item store's refusing queue (`refusedJobs`), which since NuGet's reindex also
+has `Running`, so Debian, RPM and Alpine took it as their index queue. Measured on 2026-12-22, every entry that changes what such an index
+signs or lists failed with "the restore's item store only removes cached files", and the replay stops at the first failed entry:
+
+| Entry | Path | Format |
+|---|---|---|
+| `repository.signing_key.promoted`, `.retired` | the format's `KeysChanged` through `BindReplayHooks` | Debian, RPM, Alpine |
+| `repository.narrowed` with removed upstream keys | Debian's hook of removed keys through `BindReplayHooks` | Debian |
+| `artifact.deleted` | a storage hook's raise through `ReplayContent` (Q-STOR-792) | RPM, Alpine |
+
+`quader admin post-restore` ended with exit 6 on the promotion; a resumed run fails again, so a retired key stayed primary unless the
+operator skipped the journal and with it every later revocation.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The replay's ports and the replay's item store get a queue that writes declared kinds with `jobs.EnqueueTx` in the entry's transaction (`jobs.DeclaredQueue`); the removal of cached files keeps the refusing queue (chosen) | The build exists exactly when the entry commits, as every enqueue of Quader (R-ARCH-016, Q-HA-180); the index kinds are declared for the restore's fix-up already (Q-ARCH-1392); no registry in the restore's process | Workers find the rows by polling, not by a wake-up |
+| (b) No queue: a replica rebuilds what the raised change sequence marks | Nothing new | Only Debian has that safety net (`deb-index-refresh`); a local RPM or Alpine repository rebuilds only at its next change, and `admin post-restore` runs no format fix-up, so its index stays signed by the withheld key |
+| (c) The restore commands build the job registry and a `jobs.Queue` | The replica's own path | The worker wiring and every kind's handler in a process that runs no job |
+
+**Choice:** (a). A kind only a replica's registry knows is refused as before, so no other work leaves the restore's process. The fix-up of
+`quader backup restore` queues full builds before the replay; the replay's build coalesces into them.
 
 ## What this does not cover
 

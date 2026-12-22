@@ -15,7 +15,7 @@ import (
 const DefaultIndexDelay = 2 * time.Second
 
 // enqueue enqueues an automatic build in the caller's transaction (Q-ARCH-384): a waiting build is moved to the earlier time. Without
-// a queue nothing is enqueued (the restore's replay, whose fix-up enqueues the full builds).
+// a queue nothing is enqueued.
 func (g *group) enqueue(ctx context.Context, tx meta.Tx, repoID int64, delay time.Duration) error {
 	if g.o.Jobs == nil {
 		return nil
@@ -68,7 +68,7 @@ func (g *group) raiser() indexjob.Raiser[rows.SuiteSeq] {
 type afterRaise func(ctx context.Context, qs *q.Queries, raised map[string]rows.SuiteSeq) error
 
 // EnqueueFullBuilds enqueues a full build of every local and virtual Debian repository, in tx: the fix-up of a restore (R-DEB-032).
-// It needs no queue: the restore holds none, and the workers find the rows by polling.
+// It needs no queue: it writes the declared kind, whose rows the workers find by polling.
 func EnqueueFullBuilds(ctx context.Context, tx meta.Tx) error {
 	qs, err := txQueries(tx)
 	if err != nil {

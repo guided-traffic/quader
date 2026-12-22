@@ -18,7 +18,7 @@ this page covers what is built on it.
 | File | Responsibility |
 |---|---|
 | `internal/jobs/kinds.go` | `Registry`, `RegisterKind`, `Register`, `RegisterTask`, `Freeze`; `KindSpec`, `TaskSpec`, `DedupMode`; `Kind`, `DeclareKind`, `Declared` (Q-ARCH-1392) |
-| `internal/jobs/queue.go` | `Queue`: `Enqueue` (in the caller's transaction), `EnqueueNow`, `Get`, `Cancel`; exclusive and coalesce keys. `EnqueueTx(ctx, tx, kind, e)`: the same insert of a declared kind for a caller that holds no queue and no registry (a replay handler of the restore commands, Q-HA-180, a store's wake-up, the reconcile of `quader migrate`); it sends no wake-up, so the workers find the row by polling `jobs.poll_interval` |
+| `internal/jobs/queue.go` | `Queue`: `Enqueue` (in the caller's transaction), `EnqueueNow`, `Get`, `Cancel`; exclusive and coalesce keys. `EnqueueTx(ctx, tx, kind, e)`: the same insert of a declared kind for a caller that holds no queue and no registry (a replay handler of the restore commands, Q-HA-180, a store's wake-up, the reconcile of `quader migrate`); it sends no wake-up, so the workers find the row by polling `jobs.poll_interval`. `DeclaredQueue`: a queue (`Enqueue`, `Running`) that hands a declared kind to `EnqueueTx` and refuses any other, for ports a process without a registry composes (the restore commands' replay, Q-ARCH-1512) |
 | `internal/jobs/worker.go` | `Worker`: claim loop, handler runs, completion, heartbeat, release; the Component phases `Start`, `Drain`, `Settle`, `Quiesce`, `Stop` |
 | `internal/jobs/run.go` | `Run`, the handle a handler gets: `LoadCheckpoint`, `SaveCheckpoint`, `SaveProgress`, `SetResult`, `DB`, and the claimed `Job` with `LastAttempt` |
 | `internal/jobs/unit.go` | `Unit`, what `SaveProgress` counts: the closed list the API sends as `progress.unit` and the screens translate (Q-UI-1885) |
@@ -94,7 +94,7 @@ but `worker` and `all`, so a `web` replica's instance ID never reaches `job.lock
    | Writer of the row | Spec it takes |
    |---|---|
    | `Queue.Enqueue`, the scheduler | the registry's |
-   | `jobs.EnqueueTx` | the declaration's, the only argument it accepts |
+   | `jobs.EnqueueTx`, `jobs.DeclaredQueue` | the declaration's, the only argument it accepts |
    | `Registry.Register`, `RegisterKind` of a declared name | the declaration's; another spec panics at start-up |
 
 2. The handler is `func(ctx context.Context, r *jobs.Run) error`. Delivery is at least once, so it must be idempotent.

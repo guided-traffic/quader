@@ -46,8 +46,7 @@ type Options struct {
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
-	// Jobs is the queue the index builds are enqueued on (R-APK-009); nil enqueues none (the restore's replay, whose fix-up enqueues the
-	// full builds).
+	// Jobs is the queue the index builds are enqueued on (R-APK-009); nil enqueues none.
 	Jobs indexjob.Queue
 	// Keys is the custody of the repositories' signing keys (R-APK-010); IndexDelay is apk.index_delay, DefaultIndexDelay when zero.
 	Keys       KeyCustody

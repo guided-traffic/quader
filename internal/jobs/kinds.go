@@ -185,6 +185,14 @@ func DeclareKind(name string, spec KindSpec) Kind {
 	return Kind{name: name, spec: spec}
 }
 
+// declaredKind is the declared kind of a name.
+func declaredKind(name string) (Kind, bool) {
+	declarations.mu.RLock()
+	defer declarations.mu.RUnlock()
+	spec, ok := declarations.kinds[name]
+	return Kind{name: name, spec: spec}, ok
+}
+
 // Declared lists the declared kinds of the process, sorted by name.
 func Declared() []Kind {
 	declarations.mu.RLock()

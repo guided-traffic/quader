@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/fixup"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/config"
+	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/items"
@@ -23,32 +24,35 @@ import (
 // cached files needs and nothing that serves, loops or talks to Valkey: the format data ports and their hooks, with signals that
 // publish nothing (the restore holds no Valkey credential and no replica runs, R-BAK-022), a blob store that refuses every call
 // (a removal releases references in the database; the objects of an emptied cache were never copied), and a job queue that
-// refuses (removing files enqueues nothing). The vulnerability hook is left out: the advisory tables are empty after a restore,
+// refuses (removing cached files enqueues nothing). The vulnerability hook is left out: the advisory tables are empty after a restore,
 // so nothing is evaluated (R-VULN-026).
 func RestoreItems(cfg *config.Config, log *slog.Logger) func(ctx context.Context, db meta.Runner, rec audit.Recorder) (fixup.CacheEraser, error) {
 	return func(_ context.Context, db meta.Runner, rec audit.Recorder) (fixup.CacheEraser, error) {
-		return restoreItemStore(cfg, db, rec, log)
+		return restoreItemStore(cfg, db, rec, refusedJobs{}, log)
 	}
 }
 
 // ReplayContent is the item store the replay of the revocation journal withholds and lifts files through, for the restore and `quader
 // admin post-restore` (storage.md Q-STOR-792, journal.Env.Content): the restore's item store, whose storage hooks cascade through it.
+// A file that leaves or returns changes an index RPM and Alpine build, so its job queue writes declared kinds in the entry's transaction
+// (jobs.DeclaredQueue, Q-ARCH-1512), as the replay's hooks do.
 func ReplayContent(cfg *config.Config, log *slog.Logger) func(ctx context.Context, db meta.Runner, rec audit.Recorder) (journal.Content, error) {
 	return func(_ context.Context, db meta.Runner, rec audit.Recorder) (journal.Content, error) {
-		return restoreItemStore(cfg, db, rec, log)
+		return restoreItemStore(cfg, db, rec, jobs.DeclaredQueue{}, log)
 	}
 }
 
-// restoreItemStore builds the item store of RestoreItems and ReplayContent. A storage hook's cascade (a Helm chart's provenance file)
-// removes through the store itself, in the removing transaction. db is the restore's session or the database of `quader admin
-// post-restore`; both read outside a transaction, as the item store's lookup does (items.Runner). Its ports bind nothing of the process
-// (Q-ARCH-1511): they live over a session that ends with the restore, and a process that runs a replica keeps the replica's hooks.
-func restoreItemStore(cfg *config.Config, db meta.Runner, rec audit.Recorder, log *slog.Logger) (*items.Store, error) {
+// restoreItemStore builds the item store of RestoreItems and ReplayContent over the job queue each needs. A storage hook's cascade (a
+// Helm chart's provenance file) removes through the store itself, in the removing transaction. db is the restore's session or the
+// database of `quader admin post-restore`; both read outside a transaction, as the item store's lookup does (items.Runner). Its ports
+// bind nothing of the process (Q-ARCH-1511): they live over a session that ends with the restore, and a process that runs a replica
+// keeps the replica's hooks.
+func restoreItemStore(cfg *config.Config, db meta.Runner, rec audit.Recorder, queue nugetdata.Jobs, log *slog.Logger) (*items.Store, error) {
 	run, ok := db.(items.Runner)
 	if !ok {
 		return nil, errRestoreRunner
 	}
-	ports, _, err := formatPorts(db, rec, nil, refusedJobs{}, nil, formatConfigs{}, signaturePorts{}, log, nil, nil)
+	ports, _, err := formatPorts(db, rec, nil, queue, nil, formatConfigs{}, signaturePorts{}, log, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +83,7 @@ type silentSignals struct{}
 
 func (silentSignals) Notify(meta.Tx, string, string) {}
 
-// refusedJobs is the job queue of the restore's item store: nothing it does enqueues a job.
+// refusedJobs is the job queue of the restore's removal of cached files (RestoreItems): nothing it does enqueues a job.
 type refusedJobs struct{}
 
 func (refusedJobs) Enqueue(context.Context, meta.Tx, jobs.EnqueueSpec) (jobs.Result, error) {

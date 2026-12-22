@@ -4253,7 +4253,10 @@ restore does not revive it and it is not journaled.
 - **Follow-up work.** A handler whose narrowing needs work that runs later (the re-evaluation of a
   repository whose scanning it strengthened, R-REPO-061) writes the job row in its own transaction,
   so the job exists exactly when the entry's change commits; the workers that start after the
-  restore run it ([Q-HA-180](#q-ha-180--a-replay-handler-starts-follow-up-work-by-writing-a-job-row-in-its-own-transaction)).
+  restore run it ([Q-HA-180](#q-ha-180--a-replay-handler-starts-follow-up-work-by-writing-a-job-row-in-its-own-transaction)). The same
+  holds for the work a format's hook queues in the entry's transaction, an index build after a key change or a removed file: the restore
+  commands' ports write the declared kind and refuse any other
+  ([Q-ARCH-1512](architecture.md#q-arch-1512--the-replay-of-a-restore-queues-its-follow-up-work-as-declared-jobs)).
 
 **Outbox and shipping.**
 

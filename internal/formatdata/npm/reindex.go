@@ -64,8 +64,7 @@ type TarballReader func(ctx context.Context, r io.Reader) (*tarball.Result, erro
 // the early-eviction signal the package writer attaches for a raised package (Q-ARCH-259). nil signals nothing.
 type Raised func(tx meta.Tx, repoID int64, name string)
 
-// runningJobs is what the reindex's enqueue needs beyond Jobs: the job that runs under a dedup key. *jobs.Queue implements it; the
-// restore's refusing queue does not, and a replica with it has no reindex.
+// runningJobs is what the reindex's enqueue needs beyond Jobs: the job that runs under a dedup key. *jobs.Queue implements it.
 type runningJobs interface {
 	Jobs
 	Running(ctx context.Context, tx meta.Tx, key string) (jobs.Job, bool, error)

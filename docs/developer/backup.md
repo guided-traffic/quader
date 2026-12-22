@@ -231,6 +231,10 @@ endpoint), opens them with `replay.OpenJournal` and builds the replayer over the
 day prefix and fails only when no connection can be listed. `app.BindReplayHooks` binds the process hooks the replay reaches (the
 signing-key bindings, Debian's hook of removed keys); the item store binds none, so a test process keeps its replica's
 ([Q-ARCH-1511](../spec/architecture.md#q-arch-1511--the-restores-item-store-binds-nothing-of-the-process-and-its-commands-bind-what-the-replay-reaches)).
+Their ports and `app.ReplayContent`'s item store queue through `jobs.DeclaredQueue`: an index build of Debian, RPM or Alpine is a job row
+of the entry's transaction, which the first replica's worker finds by polling; a kind no package declares is refused
+([Q-ARCH-1512](../spec/architecture.md#q-arch-1512--the-replay-of-a-restore-queues-its-follow-up-work-as-declared-jobs)). Test through the
+binary: `TestR_DEB_032_APostRestoreReplaysAKeyPromotionWithTheCommand` of `deblocal`.
 
 **The remote-cache purge (step 7).** The purgers need `fixup.Env.Items`, the storage delete path. `Deps.Items` builds it on the restore's
 session; `app.RestoreItems` ([wire_restore_items.go](../../internal/app/wire_restore_items.go)) composes the item store with the format hooks

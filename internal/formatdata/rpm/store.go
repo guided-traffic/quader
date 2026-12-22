@@ -57,8 +57,7 @@ type Options struct {
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
-	// Jobs is the queue the index builds are enqueued on (R-RPM-012); nil enqueues none, as in a restore, whose fix-up enqueues the
-	// full builds.
+	// Jobs is the queue the index builds are enqueued on (R-RPM-012); nil enqueues none.
 	Jobs indexjob.Queue
 	// IndexDelay is rpm.index_delay; 0 is DefaultIndexDelay.
 	IndexDelay time.Duration

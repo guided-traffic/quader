@@ -14,8 +14,7 @@ import (
 type Jobs interface{ indexjob.Queue }
 
 // EnqueueBuild enqueues an automatic build of the repository's changed suites in the caller's transaction, to run after delay
-// (deb.index_delay for an upload, zero for a key change), on the shared frame (indexjob.Enqueue). Without a queue it does nothing: a
-// process that writes no rows needing a build (the restore's) has none.
+// (deb.index_delay for an upload, zero for a key change), on the shared frame (indexjob.Enqueue). Without a queue it does nothing.
 func (s *Store) EnqueueBuild(ctx context.Context, tx meta.Tx, repoID int64, delay time.Duration) error {
 	if s.o.Jobs == nil {
 		return nil

@@ -62,7 +62,7 @@ type Queue interface {
 // Enqueue enqueues an automatic build of the repository's changed units in tx, to run after delay (the format's index delay for an
 // upload, zero for a key change). A build that waits already is moved to the earlier run time and keeps its arguments, so a request for
 // "now" never waits behind a delayed build (Q-ARCH-384); a running build is not touched and the new job waits behind it. Without a
-// queue it does nothing: a process that writes no rows needing a build (the restore's) has none.
+// queue it does nothing.
 func Enqueue(ctx context.Context, tx meta.Tx, q Queue, kind string, repoID int64, delay time.Duration) error {
 	if q == nil {
 		return nil

@@ -9,16 +9,20 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
+	"github.com/guided-traffic/quader/internal/journal"
 )
 
 // TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore: an anonymous upload is challenged with Basic and a reader's refused; a package is
 // stored with its row, its properties and its root's change mark and read back; the same bytes again answer 200, other bytes 409
 // rpm_package_exists, the same <NEVRA> elsewhere in its root 409 rpm_nevra_exists and in another root 201; /files/ deploys nothing
 // into the repository (R-STOR-007); a delete trashes the file, its row and its version and marks the root, the restore brings them back, the purge drops the
-// row by the item's cascade so the path takes other bytes (R-RPM-009, R-RPM-010, R-RPM-013, R-RPM-024). The metadata that list the
-// package are RPM-5's. One installation, about twenty requests of packages of a few hundred bytes.
+// row by the item's cascade so the path takes other bytes, and the replay of a delete after a restore trashes the file again and queues
+// the build (R-RPM-009, R-RPM-010, R-RPM-013, R-RPM-024, Q-STOR-792). The metadata that list the package are RPM-5's. One installation,
+// about twenty requests of packages of a few hundred bytes.
 func TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore(t *testing.T) {
 	e := newEnv(t)
 	const root = "el10/x86_64"
@@ -127,6 +131,44 @@ func TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore(t *testing.T) {
 		status(t, e.send(http.MethodDelete, base+"el10/aarch64/hello-1.0-1.el10.x86_64.rpm", e.tokC, nil), http.StatusForbidden, "")
 		status(t, e.send(http.MethodDelete, base+"el10/aarch64/hello-1.0-1.el10.x86_64.rpm", e.tokA, nil), http.StatusNoContent, "")
 		status(t, e.get(e.tokC, "el10/aarch64/hello-1.0-1.el10.x86_64.rpm"), http.StatusNotFound, "not_found")
+	})
+
+	// The replay of a restore from before the delete (Q-STOR-792) takes the file out again through the replay's item store, whose job queue
+	// writes the build of the marked root in the entry's transaction (Q-ARCH-1512); the restoration from the trash stands for the restore.
+	t.Run("the replay of the delete trashes the restored file again and queues the build", func(t *testing.T) {
+		e := e.at(t)
+		const gone = "el10/aarch64/hello-1.0-1.el10.x86_64.rpm"
+		if a := e.st.Do(e.r, http.MethodPost, "/api/v1/trash-can/restorations", e.admin, map[string]any{"operationId": e.operation()}); a.Status != http.StatusOK {
+			t.Fatalf("the restoration: %d %s", a.Status, a.Body)
+		}
+		var entry string
+		for _, j := range e.st.Journal(t, audit.EventArtifactDeleted) {
+			if strings.Contains(string(j.Raw), gone) {
+				entry = string(j.Raw)
+			}
+		}
+		if entry == "" {
+			t.Fatal("the route's delete journaled no artifact.deleted")
+		}
+		// The build the restoration queued has run, so a build of the replay is a row of its own.
+		repoID := e.st.Text(`SELECT id::text FROM repositories WHERE key = $1`, repo)
+		builds := func(since string) int64 {
+			return e.st.Number(`SELECT count(*) FROM job WHERE kind = 'rpm-index' AND target_key = $1 AND created_at > $2::timestamptz`, repoID, since)
+		}
+		for deadline := time.Now().Add(15 * time.Second); e.st.Number(`SELECT count(*) FROM job WHERE kind = 'rpm-index' AND state IN ('queued', 'running')`) > 0; {
+			if time.Now().After(deadline) {
+				t.Fatal("the restoration's build did not run")
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		since := e.st.Text(`SELECT now()::text`)
+		if res := e.st.Replay(audit.EventArtifactDeleted, entry); res.Outcome != journal.Applied {
+			t.Fatalf("the replay: %q %s", res.Outcome, res.Detail)
+		}
+		status(t, e.get(e.tokC, gone), http.StatusNotFound, "not_found")
+		if n := builds(since); n != 1 {
+			t.Errorf("%d builds queued by the replay, want 1", n)
+		}
 	})
 }
 

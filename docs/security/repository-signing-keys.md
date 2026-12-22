@@ -176,8 +176,12 @@ entry is a claim checked against the restored database:
 A repository without a primary key publishes nothing new (the build fails with `no_signing_key`) while the generation published before
 stays served. An administrator then confirms the retirement (`DELETE …/signing-keys/{fingerprint}`, which erases the private key) or
 reinstates the key (`POST …/reinstate`). A forged entry therefore costs availability until an administrator acts, never a key; the
-common case (a key created before the snapshot and promoted after it) is repaired by the replay itself. Integration tests:
-`TestR_DEB_032_ReplayOfAPromotionWithTheNewKeyPresent`, `…WithoutTheNewKey`, `…ReplayOfARetirement`, `…AMalformedKeyEntryIsSkipped`.
+common case (a key created before the snapshot and promoted after it) is repaired by the replay itself. The entry's transaction raises
+the format's index sequence and queues the build (Debian, RPM, Alpine), which the first replica runs, so no generation signed by the
+withheld key is published after it; the restore's process holds no job registry and writes the declared index kind
+([Q-ARCH-1512](../spec/architecture.md#q-arch-1512--the-replay-of-a-restore-queues-its-follow-up-work-as-declared-jobs)). Integration tests:
+`TestR_DEB_032_ReplayOfAPromotionWithTheNewKeyPresent`, `…WithoutTheNewKey`, `…ReplayOfARetirement`, `…AMalformedKeyEntryIsSkipped`
+(`repokeys`), and `TestR_DEB_032_APostRestoreReplaysAKeyPromotionWithTheCommand` (`deblocal`, through the binary).
 
 ## What this does not cover
 
@@ -227,15 +231,3 @@ The rule keeps the key out of a format's reach, not the content: Hex's `SignRegi
 what the format's code hands them, while a merge or a cut runs. No API lets a caller choose the bytes, and what is signed is Quader's
 rendering of rows and published indexes. Live on every request path that signs (Hex's registry, apk's merge and cut, RPM's cut); real for
 a defect in a format's rendering that lets a caller steer the signed bytes, which would then carry the repository's signature.
-
-### H-4697 · The replay of a restore fails on a key change of Debian, RPM or Alpine
-
-Stage: `quader backup restore` and `quader admin post-restore`, the replay of `repository.signing_key.promoted` and `.retired`.
-
-The format's hook of a key change (`KeysChanged`) queues an index build through the restore's job queue, which refuses every job
-(`refusedJobs` of [wire_restore_items.go](../../internal/app/wire_restore_items.go); since it also serves NuGet it has `Running`, so the
-ports of Debian, RPM and Alpine take it). The entry's transaction fails with "the restore's item store only removes cached files", and a
-key retired or replaced after the snapshot stays primary or next: it signs and is served until an administrator retires it again.
-Measured on 2026-12-22 for a Debian promotion through `BindReplayHooks`; RPM's and Alpine's hooks queue the same way, and Debian's hook
-of removed upstream keys (the replay of a narrowing) does too, read from the code. Hex's hook queues nothing. Dormant: no installation
-runs; live for a restore whose journal holds such an entry. A test process does not show it, since its replica's hooks have a queue.

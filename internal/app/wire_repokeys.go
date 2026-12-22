@@ -16,6 +16,7 @@ import (
 	ollamaformat "github.com/guided-traffic/quader/internal/formats/ollama"
 	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
 	terraformformat "github.com/guided-traffic/quader/internal/formats/terraform"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/repokeys"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -65,10 +66,10 @@ func bindProcessHooks(ports map[formats.ID]any, custody *repokeys.Custody) error
 // removed upstream keys, which the replay of a narrowing runs. The replay creates no repository and signs nothing, so the custody, its
 // key ring and the creation hooks stay unbound. It is for `quader backup restore` and `quader admin post-restore`, whose process runs
 // no replica and ends with the session; a process that runs a replica keeps the replica's hooks, which the replay reaches as well.
-// The ports' job queue refuses, as the item store's: the hook of a format whose key change queues an index build fails the entry
-// (H-4697).
+// The ports' job queue writes declared kinds in the entry's transaction (jobs.DeclaredQueue, Q-ARCH-1512): the index build a key change
+// or a removed upstream key queues waits for the first replica's worker.
 func BindReplayHooks(db meta.Runner, rec audit.Recorder, log *slog.Logger) error {
-	ports, _, err := formatPorts(db, rec, nil, refusedJobs{}, nil, formatConfigs{}, signaturePorts{}, log, nil, nil)
+	ports, _, err := formatPorts(db, rec, nil, jobs.DeclaredQueue{}, nil, formatConfigs{}, signaturePorts{}, log, nil, nil)
 	if err != nil {
 		return err
 	}

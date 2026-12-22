@@ -4491,3 +4491,18 @@ sessions' runs) [V] unless marked [I].
 | Unit, `internal/tfprovider` | the subtest "the wait ends first" of `TestR_TFP_007_ADestroyWaitsForItsJob`, whose wait is never spent | the test 0.00 to 0.01 s over ten runs; 0.05 to 0.06 s before | as before | none measurable |
 
 No integration case and no e2e leg; none of these grows with the number of formats.
+
+## 156. What the replay's own queue adds (RESTORE-KEYS, 2026-12-22)
+
+The restore commands' replay queues declared jobs (architecture.md Q-ARCH-1512). Measured on the development machine (`darwin/arm64`,
+integration instance 4, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/jobs` | `TestR_ARCH_016_ADeclaredQueueEnqueuesOnlyADeclaredKind` | milliseconds | none | none measurable |
+| Unit, `internal/app` | `TestR_HA_054_TheReplaysQueueTakesTheIndexBuildOfEveryFormatWithKeys` | under 0.01 s | none | none measurable |
+| Integration, `deblocal` | `TestR_DEB_032_APostRestoreReplaysAKeyPromotionWithTheCommand`: one installation, `quader admin post-restore` as a process, a second replica | 6.7 s with the binary up to date (20.3 s when it relinked) | one package of a few hundred bytes | its shard: about 7 s [I] |
+| Integration, `rpmlocal` | the subtest "the replay of the delete trashes the restored file again and queues the build" of `TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore` | 0.50 s | the test's packages | its shard: under 1 s [I] |
+
+No e2e leg and no client image; one Debian case stands for the composition every format shares, so none of these grows with the number
+of formats.
