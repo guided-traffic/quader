@@ -22,7 +22,8 @@ question of the night (item 5) and started item 9's planning (item 6).
    chain 66 (v0.383.0: VSX-7, VSX-6, DL-WHY-8, SWITCH-1, SIG-WORDS), chain 67 (v0.384.0: CRAN-11, HEX-3, HEX-5, HEX-1),
    chain 68 (v0.385.0: CRAN-FIX, DL-WHY-9) chain 69 (v0.386.0: BLOB-WHY, BLOB-WHY-2, VSX-8, CRAN-12),
    chain 70 (v0.387.0: HEX-6, VSX-9, RED-67, SIG-ROOT-AGE, DL-PROGRESS), chain 71 (v0.388.0: VSX-10, GAP-48 and the long
-   downloads of item 8) and chain 72 (v0.389.0: VSX-11, VSX-12, HEX-7, HEX-8, HEX-9, HEX-11).
+   downloads of item 8), chain 72 (v0.389.0: VSX-11, VSX-12, HEX-7, HEX-8, HEX-9, HEX-11) and chain 73 (v0.390.0: DOCS-WEBP, VSX-13,
+   HEX-10, HEX-REPLACE, ANON-ROUTE, HEX-CACHE, OFFLINE-NAMES, LIST-JUMP, NUM-WHY).
 2. **Red jobs after a release.** A chain that changes an answer several formats share needs the integration area of every format that
    reads it in its gate. Chain 68 lacked `npm` (fixed by chain 69), chain 69 lacked `nuget` (its test looked for the old words of a
    lost file; fixed by chain 70). Chain 67's red render job had two causes in the tests, fixed by RED-67 with chain 70.
@@ -38,16 +39,25 @@ question of the night (item 5) and started item 9's planning (item 6).
    a remote fetches it again) and BLOB-WHY-2 (what it left: a small file damaged at the same length
    answers in the same request, amending Q-STOR-232 by the development agent's decision; the web's sentence; the storage page's word;
    a mirror pass names the damage) landed with chain 69.
-4. **Chains 73 and after.** The owner's security review report [SECURITY_REPORT.md](SECURITY_REPORT.md) is on main unedited on his
-   word: it is worked in a run of its own later, not by the builders of this plan. **Chain 73:** VSX-13 (the screens of a local and a
-   virtual extension repository: the format is built whole), HEX-10 (Hex's virtual class), HEX-REPLACE (the owner's answers on H-4644 and
-   H-4645 in item 5), ANON-ROUTE (H-4602: a route a format declares is answered alike to every caller before the repository is looked up,
-   for Mix's daily version check), HEX-CACHE (H-4603: a registry document is signed once for each content), OFFLINE-NAMES (H-4592),
-   LIST-JUMP (H-4619; CRAN's Current mark, H-4590), DOCS-WEBP (the manual's pictures are lossless WebP, 3,130 of 6,144 KiB) and NUM-WHY
-   (item 5). **In work:** SETTING-WORDS (a refused field says in the page's language what to do, and its error leaves once the field is
-   corrected), VSX-TRUST (H-4448: ovsx's trusted publishing through the CI federation) and SIGN-PORT (a format's code asks for a
-   signature over bytes and holds no opened key; `docs/security/repository-signing-keys.md` said so while Hex and APK held one).
-   **Next:** HEX-12 (the screens) and HEX-13 (the end-to-end set); the pre-release mark in the lists of extension versions (H-4607). **Shown to the owner to
+4. **Chains 74 and after.** The owner's security review report [SECURITY_REPORT.md](SECURITY_REPORT.md) is on main unedited on his
+   word: it is worked in a run of its own later, not by the builders of this plan. **Chain 74:** HEX-12 (Hex's screens: the setup of Mix
+   and rebar3, the guide, upload and release pages), HEX-13 (Hex's end-to-end set with Mix and rebar3), SIGN-PORT (a format's code asks
+   for a signature over bytes and holds no opened key), VSX-TRUST (H-4448: ovsx publishes from a CI job with its ID token), VSX-TOKENURL
+   (ovsx put its token into the URL of a publish to a private repository since VSX-11; it goes in the header now, and a token in an
+   address is refused), FILL-TRUTH (a remote's first download of bytes already known as malware reached its client whole; it is cut
+   before its end), PRE-MARK (a version its upstream flags as a pre-release is one in every list and download; H-4607), SETTING-WORDS (a
+   refused field says in the page's language what to do, and its error leaves once the field is corrected), CONAN-12 (the Delete of a
+   Conan revision or binary and its signature on the tab Revisions), MIRROR-PRE (H-4688: a mirror decides a pre-release by the format's
+   one rule) and POLISH-1 (one word "deployment target", the titles of every format, the signing keys' hour, the New user dialog,
+   H-4660). **Built, for chain 75:** MAVEN-STREAM (a Maven remote's first client receives a main JAR while it arrives), CAT-PRE (the
+   upstream catalogue and a download decide a pre-release by the mirror's rule) and CONAN-13 (a Conan remote marks each revision its
+   upstream no longer lists). **In work:** POLISH-2 (the dialogs' width for a German request ID, a column's help in the card layout, the
+   render seed's key times), VSX-CRED (the stage Credential of a VS Code extension remote's test against another Quader) and TIDY-1 (six
+   follow-ups of item 7). **Next:** WORDS-2, what SETTING-WORDS left: the forwarders' censuses (H-4671), shared fields that read the
+   answer's refusal (H-4672), decision rows "(chosen)" that name codes no longer sent (`mirror_restricted`, `invalid_member`), a
+   `CheckRequest.PackagesProblem` that `docs/developer/bastion-package-shapes.md` names and the code does not have, the Bastion card's
+   head at 390 px, "deploy target" in `internal/repository/members.go`, `validate_virtual.go` and `internal/formats/ollama/virtual.go`,
+   and a German display name for "Dart and Flutter (pub)". **Shown to the owner to
    know:** renv sends a package's name and version to `crandb.r-pkg.org` on a restore of an archived version, a private package's
    too; Quader cannot stop a client's own request (H-4613, accepted).
 5. **The owner's answers of 2026-12-21**, every question of the night answered: a failure's address follows the consumer view
@@ -70,7 +80,7 @@ question of the night (item 5) and started item 9's planning (item 6).
    darüber gesprochen.", and "Es soll seperat die Anzahl der Registry-Formate und die Anzahl der mitgelieferten Zentralen Registry
    angezeigt werden.": NUM-WHY shows both figures with their words, gives every bare number of the app its sentence, and makes a count
    beside a title impossible without one. Its renders and VSX-13's were sent to him the same night; the German plural "zentrale
-   Registrys" (the dictionary's) stands until he names another.
+   Registrys" (the dictionary's) he confirmed on 2026-12-22: "\"zentrale Registrys\" passt".
 6. **Item 9, the open gaps, in planning** (the owner, 2026-12-21: "Starte die Planung für die H-Lücken", and: "Das Ergebnis der
    H-Lücken muss unbedingt in einer seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter bearbeitet weren
    kann."): six read-only triagers decided all 1,410 open headings at `05ce724f4`, one file per group
@@ -83,14 +93,9 @@ question of the night (item 5) and started item 9's planning (item 6).
    ([gaps-plan.md, step 4](plans/gaps-plan.md#continue-in-a-separate-session)). Released so far: GAP-48 ("Ja, GAP-48 ist
    freigegeben"), landed with chain 71, and beside the packages H-746 and H-3144 (item 8).
 7. **Follow-ups found tonight:** `UPLOAD_FORMATS` hand-kept in `repository-content.ts` (a refdocs unit test that every ScreenPublisher
-   format is in it); the render check `field-apart` passes 8 px where the rhythm is 12 px; the New user dialog's body scrolls inside
-   the dialog at 1440 and its request ID wraps one letter; the switcher's project mark is accent-filled in some renders and dark in
+   format is in it); the render check `field-apart` passes 8 px where the rhythm is 12 px;  the switcher's project mark is accent-filled in some renders and dark in
    others; the render check `hash-primary` missed Conan's hash link text (fixed on the screen by CONAN-10, not in the check);
-   `docs/security/remote-repositories.md` says no byte reaches a client before `InspectFill` ran, untrue for every format whose fill
-   streams; R-CONAN-015's **Delete** of a revision or binary on the screen and R-CONAN-029's mark on a single revision are not built though
-   the spec names CONAN-10; a changelog shown as Markdown (FOLLOW-1's item 3, its own package); the duplicate pre-release flags in seven
-   formats' catalogues; the editor extensions' plural display name in a sentence and a title ("Neues VS Code extensions-Repository",
-   VSX-9; the settings heading "VS Code extensions-Einstellungen" comes from the same pattern); a web resource's first read of a
+    a changelog shown as Markdown (FOLLOW-1's item 3, its own package);  a web resource's first read of a
    `.vsix` fills the whole file under the metadata limits (H-4578, measured with VSX-9 or VSX-10); an upstream's deprecation in the
    control manifest goes to the owner with VSX-9's screens; the manual's page of remote downloads is at its word limit; the render `mirror-failures as plain` failed once at 1024 px in chain 66's gate
    (an empty list after the walk's reload; green alone and in German); the comment on `catalogueRepos` in the `cranremote` test still
@@ -99,15 +104,18 @@ question of the night (item 5) and started item 9's planning (item 6).
    format; the file page's signature line of a file with only a registry's signature; the Blocked mark of an extension in the
    warning tone; the manual's code-server example as a here-document;
    the render `admin-audit-rows` found its opened row closed once at 390 px in chain 71's run (green twice in the gate);
-   `TestR_TFP_007_ADestroyWaitsForItsJob` failed once on a loaded host; a package that a local and a remote both hold shows two versions as
-   Current, one per repository, without naming it (H-4660); Mix behind a Bastion still hears the challenge on a private Hex repository
+   `TestR_TFP_007_ADestroyWaitsForItsJob` failed once on a loaded host;  Mix behind a Bastion still hears the challenge on a private Hex repository
    (H-4673: the Bastion's interface carries no constant route); no test changes a preset's key through a migration
    (`internal/app/upstream_evidence.go`, area `upstream`); R-CI-024 and R-NPM-012 each stand under two headings; the hold of 2,000 ms in
    `slots_test.go` is of the kind OFFLINE-NAMES lengthened in the mirror test, and DebRemoteHoldsName and RpmRemoteHoldsName are tested
    offline only; the render selection renders a screen when only its picture changed (the comparison reads the `.aria` alone); the docs
    shots are encoded by a function Playwright does not document (a fixture fails if an upgrade drops it; then a pinned `cwebp`); the
    manual's page of upstream registries does not name the two figures (at its word limit); a tooltip opened on a tall page is lost in a
-   full-page capture at 1440 px; the plan's rest of a suite whose release expired (with H-744).
+   full-page capture at 1440 px; from chain 74: the Hex client image's OTP 29 needs Renovate's
+   `allowedVersions`, the `nightlyMinutes` of format-hex and its test cost are corrected after its first nightly, rebar3's redirect
+   profile, `curl` in the Hex client image (H-4686); a streamed fill's cut answer is not checked per real client, nor behind a Bastion;
+   Q-HEX-127 and Q-UI-2572 record the same decision ("Deployment target"); the sentences of `vsx_registry_refused` and
+   `vsx_registry_absent` are in no render state; the plan's rest of a suite whose release expired (with H-744).
 8. **Long downloads, resumable and beside each other** (the owner, 2026-12-21: "Besonders die langläufer transaktionen müssen so gebaut
    sein, dass der Zustand des Downloads ohne viel Verlust wieder aufgenommen werden kann. Es wäre mir auch wichtig, dass ein Worker
    mehrere Threads sollcher Downloads ausführen kann, um nicht durch ein Downlaod blockiert werden zu können. Max Threads soll im Helm
@@ -2525,6 +2533,18 @@ Open since 2026-12-19, told to him the same day:
   named tags first there too is a decision of its own.
 - **Q-TF-19's option (d)** stays as a decision record after DOCS-DROP removed the Terraform state backend from the documentation;
   it is removed too if he says so.
+
+Open since the night of 2026-12-22, to ask one at a time when he writes:
+
+- **H-4685: ovsx's token in the URL behind a Bastion and on a closed endpoint.** VSX-TOKENURL made `api/version` answer one constant to
+  every caller, so ovsx keeps its token in the header; on an endpoint with `auth.anonymous: false` (Q-REPO-724) and behind a Bastion the
+  route still answers `401`, and ovsx then adds `?token=` to its publish. Options: (a) the constant there too, an exception to Q-REPO-724
+  for that one route; (b) leave it (Quader's own log redacts the token; a proxy in front may log it). Recommendation (a): the answer is
+  the same constant for every caller and reveals nothing of a repository.
+- **A refused streamed fill gives its first client no reason.** Where a fill streams (Go's zip, Debian's package file, a `.vsix`, and
+  with chain 75 Maven's main JAR), a fill refused at its end (a digest mismatch, known malware) reaches its first client as a cut `200`,
+  not as the `502` with its sentence (R-UI-299); every later request gets the reason, and the failed download's details name it. Options:
+  (a) leave it; (b) hold every fill whose check can refuse, so that a large file's first byte waits for its whole. Recommendation (a).
 
 Acts only he can do:
 

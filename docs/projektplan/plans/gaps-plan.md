@@ -1708,6 +1708,13 @@ H-4644 (HEX-REPLACE, the owner's "Option C"). Retitled: H-4645, now the outage t
 Added: H-4661, H-4662, H-4669 and H-4675 ACCEPT and H-4660 PLANNED as a follow-up in [G6.md](gaps-triage/G6.md), H-4665 and H-4673
 ACCEPT in [G4.md](gaps-triage/G4.md). None of them belongs to a GAP package. The count is 1,431.
 
+Chain 74 (HEX-12, HEX-13, SIGN-PORT, VSX-TRUST, VSX-TOKENURL, FILL-TRUTH, PRE-MARK, SETTING-WORDS, CONAN-12, MIRROR-PRE, POLISH-1) changes
+thirteen headings [V]. Removed, its row deleted: H-4607 (PRE-MARK). Retitled: H-4448 (VSX-TRUST served trusted publishing; the publish
+checks are left, ACCEPT) and H-4640 (HEX-12 decided it, ACCEPT). Added: H-4679 and H-4680 ACCEPT in [G2.md](gaps-triage/G2.md), H-4671
+and H-4672 PLANNED for WORDS-2 in [G4.md](gaps-triage/G4.md), H-4678, H-4684, H-4686, H-4687 and H-4695 ACCEPT and H-4685 OWNER in
+[G6.md](gaps-triage/G6.md). H-4677 (VSX-TRUST) and H-4688 (PRE-MARK) came and went inside the chain. H-4660 keeps its heading, closed by
+POLISH-1 but for a Bastion that hides repositories: its row is ACCEPT. None of them belongs to a GAP package. The count is 1,440.
+
 Headings otherwise added, removed or retitled: none [V]. The first package's builder takes the count again
 ([step 5](#continue-in-a-separate-session)).
 
