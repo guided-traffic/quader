@@ -14,12 +14,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   it, its packages' worktrees and branches swept.
 - **Chain 77** is released (v0.392.2: ANSIBLE-JOURNAL, JOURNAL-NPM, RENDER-CHECKS, STATUS-RULES, POLISH-4): every job of its run green, its
   packages' worktrees and branches swept. Its images and charts came with the second attempt of the run "Release Docker & Helm" (item 2).
-- **Chain 78** lands with this commit: JOURNAL-DEB, CLIENT-KEYS, POLISH-5, INDEX-WAIT and BASTION-MENU (item 4). Left: its release, the
+- **Chain 78** is on main (`b94df52fa`) and released (v0.393.0): JOURNAL-DEB, CLIENT-KEYS, POLISH-5, INDEX-WAIT and BASTION-MENU (item 4). Left: the end of its run, the
   installation (main installation and Bastion together: the interface version is 33), the sweep. Then the eight sets the nightly run
   51018129943 did not check: `gh workflow run performance.yml -f sets=terraform,huggingface,ollama,pypi,rubygems,cargo,vsx,hex`.
 - **Chain 79**: branch `landing-chain79`, worktree `.claude/worktrees/landing79`, on chain 78. Picked: JOURNAL-OCI (after a restore a local
   OCI repository serves every tag, manifest and referrer as the source did; migration 00344, contract version 33; H-644 of GAP-3 ended as
   a consequence, H-4714 and H-4715 new; its docs commit takes the links to H-644 out of `plans/gaps-plan.md`),
+  POLISH-6 (the lander's watcher follows the publishing run, whose image tags need no answer of GitHub's API any more; the endpoints as a
+  table; the list of all policies shows two projects' policies of one name),
   INDEX-WAIT-2 (a restore also withholds an index whose build was still pending in the backup, H-4716 ended; every index is built in full;
   a sentence for the reason `member_withheld`) and PG-INIT (the PostgreSQL of a Compose setup no longer restarts itself when a health check
   outlives its time: that ended the area `mirror` once in chain 78's gate, green on its rerun; a lost test connection names its cause).
@@ -28,11 +30,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     trash can);
   - JOURNAL-NUGET (worktree `journal-nuget`): the same for NuGet; its replay is a function of the set of entries, not of their order
     (Q-NUGET-112, against a forged entry), which the package keeps or it ends with a recommendation; with the decision of H-4704;
-  - POLISH-6 (worktree `polish-6`): the lander's watcher follows the publishing run too, the list of endpoints as a table where it has the
-    room, three states no render shows, and the uneven line "Files" of a Bastion's packages (item 7).
+  - RESTORE-FULL (worktree `restore-full`): `quader admin post-restore` queues the full index builds that `quader backup restore` queues,
+    and the two commands' other fix-ups are compared;
+  - POLISH-7 (worktree `polish-7`): the sort of the list of all policies, group headings 2 px too far right (one reset for 34 files), the
+    Bastion's top bar in Firefox and WebKit.
 - **Item 9** starts only on the owner's word.
-- **Free identifiers:** Q-ARCH from 1543, H from 4727, Q-NUGET from 262, Q-OLL from 80, Q-UI from 2604, Q-BAS from 592, Q-NPM from 136, Q-ANS from 173, Q-DEB from 304,
-  Q-OCI from 361, Q-RPM from 205, Q-APK from 81, ADR from 918, migrations from 00347 (chain 79 takes 00344, JOURNAL-OLLAMA may take 00345, JOURNAL-NUGET 00346); unused below those:
+- **Free identifiers:** Q-ARCH from 1545, H from 4731, Q-NUGET from 262, Q-OLL from 80, Q-UI from 2607, Q-BAS from 592, Q-NPM from 136, Q-ANS from 173, Q-DEB from 305,
+  Q-OCI from 361, Q-RPM from 205, Q-APK from 81, ADR from 918, migrations from 00348 (chain 79 takes 00344, JOURNAL-OLLAMA may take 00345, JOURNAL-NUGET 00346, POLISH-7 00347); unused below those:
   Q-ARCH-1520, 1521, 1525 and 1527, H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707, H-4712,
   H-4713, H-4718, H-4719, Q-UI-2549, Q-UI-2556 and Q-UI-2561.
 
