@@ -80,7 +80,7 @@ const reasonWordsTable = (): Readonly<Record<FieldReason, string>> => ({
   admin_only: $localize`:@@field.reason.admin-only:Only an administrator of Quader changes this. Keep the value shown.`,
   system_only: $localize`:@@field.reason.system-only:Quader provides the one repository of this format. Choose another format.`,
   unsupported_class: $localize`:@@field.reason.unsupported-class:This format has no repositories of this kind. Choose another kind.`,
-  deploy_target: $localize`:@@field.reason.deploy-target:Choose a local repository among the members as the deploy target.`,
+  deploy_target: $localize`:@@field.reason.deploy-target:Choose a local repository among the members as the deployment target.`,
   nesting: $localize`:@@field.reason.nesting:Remove this member: virtual repositories would contain themselves or nest too deep.`,
   certificate_host: $localize`:@@field.reason.certificate-host:This client certificate is not presented to this upstream. Choose another certificate or upstream.`,
   network: $localize`:@@field.reason.network:Enter an IP address or a network such as 10.0.0.0/24.`,
