@@ -16,6 +16,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/bastion/catalogue"
 	pg "github.com/guided-traffic/quader/internal/bastion/gui/page"
+	"github.com/guided-traffic/quader/internal/bastion/iface"
 )
 
 // robots.txt and the sitemap at the host's root (R-BAS-122, W-35's B.11): what a crawler may fetch and which pages there are, from the
@@ -173,7 +174,7 @@ func (h *Handler) sitemapURLs(entries []catalogue.Entry, files []string, hidden 
 	}
 	pages = append(pages, roots...)
 	pages = append(pages, packages...)
-	set := h.o.Legal.Pages(defaultLocale)
+	set := h.o.Legal.Pages(iface.FactoryLocale)
 	if set.Imprint != nil {
 		pages = append(pages, sitePage{"legal/imprint", time.Time{}})
 	}

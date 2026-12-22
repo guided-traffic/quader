@@ -9,6 +9,7 @@ import (
 	"time"
 
 	pg "github.com/guided-traffic/quader/internal/bastion/gui/page"
+	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/webui"
 )
@@ -16,14 +17,11 @@ import (
 // pageLocale reports whether a request asks for a page, which a person reads in a browser, and in which language (R-BAS-123): `/`,
 // `/ui`, an address the bundle's handler redirects to a locale, and an address below a locale that the handler answers with the
 // application's index.html. The data, the bundle's files, robots.txt and the sitemap are no page. The language is the address's,
-// else the visitor's (Accept-Language), else English.
+// else the one the handler would redirect to: the visitor's (Accept-Language), else the installation's, else English.
 func (h *Handler) pageLocale(r *http.Request) (string, bool) {
 	path := r.URL.Path
 	lang := func() string {
-		if l := webui.Negotiate(r.Header.Get("Accept-Language"), pg.Locales()); l != "" {
-			return l
-		}
-		return defaultLocale
+		return webui.Choose(r.Header.Get("Accept-Language"), pg.Locales(), h.locale(), iface.FactoryLocale)
 	}
 	if path == "/" || path == "/ui" || path == webui.MountPath {
 		return lang(), true

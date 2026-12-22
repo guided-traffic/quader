@@ -451,6 +451,24 @@ func (e BastionConfigurationDisabled) Valid() bool {
 	}
 }
 
+// Defines values for BastionConfigurationDisplayDefaultLocale.
+const (
+	BastionConfigurationDisplayDefaultLocaleDe BastionConfigurationDisplayDefaultLocale = "de"
+	BastionConfigurationDisplayDefaultLocaleEn BastionConfigurationDisplayDefaultLocale = "en"
+)
+
+// Valid indicates whether the value is a known member of the BastionConfigurationDisplayDefaultLocale enum.
+func (e BastionConfigurationDisplayDefaultLocale) Valid() bool {
+	switch e {
+	case BastionConfigurationDisplayDefaultLocaleDe:
+		return true
+	case BastionConfigurationDisplayDefaultLocaleEn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BastionConfigurationDisplayTheme.
 const (
 	BastionConfigurationDisplayThemeCold BastionConfigurationDisplayTheme = "cold"
@@ -16290,6 +16308,9 @@ type BastionConfiguration struct {
 
 	// Display How the Bastion's web interface writes and shows what the installation's settings decide (R-BAS-128).
 	Display struct {
+		// DefaultLocale The installation's language (R-UI-001, `ui.default_locale`), which a page of the web interface takes for a visitor whose browser names no language it has.
+		DefaultLocale BastionConfigurationDisplayDefaultLocale `json:"defaultLocale"`
+
 		// Theme The installation's theme (R-UI-294), which every page of the web interface shows.
 		Theme BastionConfigurationDisplayTheme `json:"theme"`
 
@@ -16322,6 +16343,9 @@ type BastionConfiguration struct {
 // BastionConfigurationDisabled The registration's disable (R-BAS-133): null while the Bastion works; `soft` admits no new request and lets every request in
 // flight finish, `hard` also cuts every request in flight.
 type BastionConfigurationDisabled string
+
+// BastionConfigurationDisplayDefaultLocale The installation's language (R-UI-001, `ui.default_locale`), which a page of the web interface takes for a visitor whose browser names no language it has.
+type BastionConfigurationDisplayDefaultLocale string
 
 // BastionConfigurationDisplayTheme The installation's theme (R-UI-294), which every page of the web interface shows.
 type BastionConfigurationDisplayTheme string

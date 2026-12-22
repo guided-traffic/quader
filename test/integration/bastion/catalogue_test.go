@@ -227,8 +227,8 @@ func (w *world) namesGradesAndTheFormOfATime(docs map[string][]byte) {
 		return h.Configuration.Display, h.Configuration.Revision
 	}
 	d, revision := display()
-	if d.TimeFormat != iface.FactoryTimeFormat || d.Theme != iface.FactoryTheme {
-		w.t.Fatalf("the handshake's display is %+v, want the factory form and theme", d)
+	if d.TimeFormat != iface.FactoryTimeFormat || d.Theme != iface.FactoryTheme || d.DefaultLocale != iface.FactoryLocale {
+		w.t.Fatalf("the handshake's display is %+v, want the factory form, theme and language", d)
 	}
 	// The installation's form of a time, then its theme (api-and-ui.md R-UI-294): each reaches the handshake without the revision.
 	for _, c := range []struct {

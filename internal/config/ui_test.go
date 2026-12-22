@@ -91,6 +91,25 @@ func TestR_UI_225_LegalTexts(t *testing.T) {
 	})
 }
 
+// TestR_UI_001_TheConfiguredLanguage: ui.default_locale is empty by default and then English, takes every language of the web interface,
+// and refuses any other value naming the key and the languages there are.
+func TestR_UI_001_TheConfiguredLanguage(t *testing.T) {
+	if u := mustLoad(t, Options{Environ: servableEnv(), Command: CommandServe}).Config.UI; u.DefaultLocale != "" || u.InstallationLocale() != "en" {
+		t.Errorf("ui.default_locale = %q (%s), want empty and English", u.DefaultLocale, u.InstallationLocale())
+	}
+	for _, locale := range Locales() {
+		if l, err := loadM2(t, "ui:\n  default_locale: "+locale+"\n"); err != nil || l.Config.UI.InstallationLocale() != locale {
+			t.Errorf("%s: %v", locale, err)
+		}
+	}
+	for _, bad := range []string{"fr", "DE", "de-DE"} {
+		if _, err := loadM2(t, "ui:\n  default_locale: "+bad+"\n"); err == nil || !strings.Contains(err.Error(), "ui.default_locale") ||
+			!strings.Contains(err.Error(), `"`+bad+`" is no language of the web interface: en, de, or empty for English`) {
+			t.Errorf("%s: %v, want an error naming ui.default_locale and the languages", bad, err)
+		}
+	}
+}
+
 // TestR_UI_294_TheConfiguredTheme: ui.default_theme is empty by default, so that the administrator's setting applies, takes cold and
 // warm, and refuses any other value naming the key.
 func TestR_UI_294_TheConfiguredTheme(t *testing.T) {

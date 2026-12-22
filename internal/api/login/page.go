@@ -28,7 +28,7 @@ const errorPageHTML = `<!doctype html>
 // pageWords are the fixed texts of the error page in one language.
 type pageWords struct{ Title, Failed, Provider, Again string }
 
-// pageLocales are the languages of the error page, the web interface's (R-UI-001); the first is the default. They are
+// pageLocales are the languages of the error page, the web interface's (R-UI-001); the first is the last resort. They are
 // functions, not package variables, so the package holds no state (R-ARCH-032).
 func pageLocales() []string { return []string{"en", "de"} }
 
@@ -73,14 +73,11 @@ func statusOf(f *oidc.LoginFailure) int {
 	return http.StatusBadRequest
 }
 
-// writeErrorPage renders the page with status 400, 500, 502 or 503 in the language Accept-Language asks for, else English. The
-// headers keep it out of frames and caches (R-AUTH-012 clickjacking defense).
-func writeErrorPage(w http.ResponseWriter, r *http.Request, f *oidc.LoginFailure) {
+// writeErrorPage renders the page with status 400, 500, 502 or 503 in the language Accept-Language asks for, else the
+// installation's (installation, ui.default_locale), else English (R-UI-001). The headers keep it out of frames and caches (R-AUTH-012 clickjacking defense).
+func writeErrorPage(w http.ResponseWriter, r *http.Request, f *oidc.LoginFailure, installation string) {
 	locales := pageLocales()
-	lang := webui.Negotiate(r.Header.Get("Accept-Language"), locales)
-	if lang == "" {
-		lang = locales[0]
-	}
+	lang := webui.Choose(r.Header.Get("Accept-Language"), locales, installation, locales[0])
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-store")

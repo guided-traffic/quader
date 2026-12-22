@@ -1083,7 +1083,7 @@ The second application is the Bastion's read-only web interface ([The Bastion's 
 
 | Request | Answer |
 |---|---|
-| `/ui/` or `/ui/<route>` without locale | `302` to `/ui/<locale>/<route>` with the query kept. Locale: `Options.Preference` (the app sets it to `uiLocalePreference` in [internal/app/ui_locale.go](../../internal/app/ui_locale.go): it resolves the `__Host-qdr_session` cookie with the read-only `session.Store.Peek` (no touch, no ending of sessions), because the authentication stage ignores the cookie on `/ui/`, and reads `user_preferences.locale`; Q-API-184), then `Accept-Language` (q-values, `de-DE` matches `de`), then `Options.DefaultLocale`. `Cache-Control: no-store`, `Vary: Accept-Language` |
+| `/ui/` or `/ui/<route>` without locale | `302` to `/ui/<locale>/<route>` with the query kept. Locale: `Options.Preference` (the app sets it to `uiLocalePreference` in [internal/app/ui_locale.go](../../internal/app/ui_locale.go): it resolves the `__Host-qdr_session` cookie with the read-only `session.Store.Peek` (no touch, no ending of sessions), because the authentication stage ignores the cookie on `/ui/`, and reads `user_preferences.locale`; Q-API-184), then `Accept-Language` (q-values, `de-DE` matches `de`), then `Options.InstallationLocale` (the Bastion's, which changes while it runs), then `Options.DefaultLocale` (`webui.Choose`). `Cache-Control: no-store`, `Vary: Accept-Language` |
 | `/ui/<locale>` | `302` to `/ui/<locale>/` |
 | `/ui/<locale>/`, any path whose last segment has no `.`, the page of a package (`…/packages/<format>/<name>`, `isPackageRoute`) and the page of a folder or file of a repository (`…/repositories/<key>/files/<path>`, `isFilesRoute`), whose last segment may have one | The locale's `index.html` with nonce and document headers (SPA fallback) |
 | Any other `/ui/<locale>/<file with extension>` | The file; `404` problem+json if missing or a directory. It never falls back to the index |
@@ -1110,10 +1110,10 @@ Mount and options:
 
 ```go
 h, err := webui.New(webui.Options{
-    Locales:       []string{"en", "de"}, // ui.locales
-    DefaultLocale: "en",                 // ui.default_locale
-    ImageOrigins:  nil,                  // exact https origins, appended to img-src
-    Preference:    nil,                  // func(*http.Request) string, the user's stored locale
+    Locales:       config.Locales(),              // the languages of the build
+    DefaultLocale: cfg.UI.InstallationLocale(),   // ui.default_locale, English where it is empty
+    ImageOrigins:  nil,                           // exact https origins, appended to img-src
+    Preference:    nil,                           // func(*http.Request) string, the user's stored locale
 })
 mux.Handle("/ui/", h) // do not strip the prefix
 ```
@@ -1125,8 +1125,8 @@ replica without the area `ui-assets`) and `OnSharedError` (the log line of a `50
 the other four: `CSP` (its stricter policy with the nonce's slot), `ReferrerPolicy` (`no-referrer`), `Page` (a page's status and the
 fill of its two slots `<!--QUADER_HEAD-->` and `<!--QUADER_PAGE-->`, written after the nonce went in: the head and the text a crawler reads,
 R-BAS-121, and `503` with `Retry-After` while the replica holds no catalogue) and `Problem` (its own problem details for the handler's
-`404`, `405` and `503`). `IsDocument` says which paths below a locale are a page, `Negotiate` the locale of `Accept-Language`; the Bastion's
-page of a refusal reads both (R-BAS-123).
+`404`, `405` and `503`). `IsDocument` says which paths below a locale are a page, `Choose` the locale of an address without one (`Accept-Language`, then the
+defaults it is given); the Bastion's page of a refusal and the page of a failed sign-in choose by it too (R-BAS-123).
 
 ## The Bastion's application
 

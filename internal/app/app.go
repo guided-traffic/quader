@@ -678,7 +678,7 @@ func (a *App) startClient() error {
 	}
 	uiLog := a.log.With("component", "ui")
 	ui, err := webui.New(webui.Options{
-		Locales: uiLocales(), DefaultLocale: uiDefaultLocale, ImageOrigins: cfg.UI.Readme.ExternalImageOrigins,
+		Locales: config.Locales(), DefaultLocale: cfg.UI.InstallationLocale(), ImageOrigins: cfg.UI.Readme.ExternalImageOrigins,
 		// The saved language of a signed-in user beats Accept-Language (R-UI-001).
 		Preference: a.uiPreference(),
 		// The theme of the first paint: the reader's own, else the installation's (R-UI-293, R-UI-294).

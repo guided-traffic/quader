@@ -9,10 +9,12 @@ package page
 import (
 	"net/url"
 	"strings"
+
+	"github.com/guided-traffic/quader/internal/bastion/iface"
 )
 
 // Locales are the languages of the application, English first (W-35's B.3).
-func Locales() []string { return []string{"en", "de"} }
+func Locales() []string { return iface.Locales() }
 
 // Kind is the kind of page an address names.
 type Kind int

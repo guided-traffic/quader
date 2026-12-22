@@ -1,4 +1,4 @@
-interface version 32
+interface version 33
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -68,6 +68,7 @@ const ErrorShapeNPM ErrorShape = "npm"
 const ErrorShapeProblem ErrorShape = "problem"
 const ErrorShapePub ErrorShape = "pub"
 const ErrorShapeText ErrorShape = "text"
+const FactoryLocale = "en"
 const FactoryTheme = "warm"
 const FactoryTimeFormat = "dmy-weekday"
 const FeedCatalogue FeedKind = "catalogue"
@@ -233,6 +234,7 @@ func ForHead(h http.Header) bool
 func HandoverFrom(hdr http.Header) (h Handover, ok bool, err error)
 func HandoverOfferFrom(h http.Header) (offer HandoverOffer, ok bool, err error)
 func HandoverOutcomes() []HandoverOutcome
+func Locales() []string
 func Marshal(v any) ([]byte, error)
 func MostGenerous(table map[string]Figures, rules []string) (Figures, bool)
 func NewHandoverKey(b []byte) (HandoverKey, error)
@@ -391,6 +393,7 @@ type Cursor: field At time.Time
 type Cursor: field ID string
 type DisableMode string
 type Display struct
+type Display: field DefaultLocale string `json:"defaultLocale"`
 type Display: field Theme string `json:"theme"`
 type Display: field TimeFormat string `json:"timeFormat"`
 type DownloadEvent struct

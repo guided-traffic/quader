@@ -45,6 +45,18 @@ func TestR_UI_293_TheFirstPaintTakesTheReadersThemeElseTheInstallations(t *testi
 	}
 }
 
+// TestR_BAS_128_TheBastionsReceiveTheInstallationsLanguage: the configuration's display names the language ui.default_locale declares,
+// English without one.
+func TestR_BAS_128_TheBastionsReceiveTheInstallationsLanguage(t *testing.T) {
+	for declared, want := range map[string]string{"": "en", "de": "de"} {
+		a := &App{cfg: &config.Config{}}
+		a.cfg.UI.DefaultLocale = declared
+		if d, err := a.bastionDisplay(t.Context()); err != nil || d.DefaultLocale != want {
+			t.Errorf("ui.default_locale %q: %+v %v, want %s", declared, d, err, want)
+		}
+	}
+}
+
 // TestR_UI_294_TheInstallationsThemeWithoutTheSystemState: a replica without the system state paints its pages in the theme the
 // configuration declares, else in the factory theme.
 func TestR_UI_294_TheInstallationsThemeWithoutTheSystemState(t *testing.T) {

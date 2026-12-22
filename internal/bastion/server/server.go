@@ -212,6 +212,7 @@ func (s *Server) newGUI() (*gui.Handler, error) {
 		Flood:      func(ctx context.Context) settings.Flood { return s.configuration.For(ctx).Flood },
 		TimeFormat: func() string { return s.configuration.Current().Configuration.Display.TimeFormat },
 		Theme:      func() string { return s.configuration.Current().Configuration.Display.Theme },
+		Locale:     func() string { return s.configuration.Current().Configuration.Display.DefaultLocale },
 		Disabled:   func() bool { return s.configuration.Current().Disabled != "" },
 		Log:        s.log.With("component", "gui"),
 	})

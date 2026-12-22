@@ -86,8 +86,8 @@ func Builtin() iface.Configuration {
 				RequestsPerHour: figure(DefaultCeilingPerHour),
 			},
 		},
-		// The factory form of a time until the main installation names its own (R-BAS-128).
-		Display: iface.Display{TimeFormat: iface.FactoryTimeFormat, Theme: iface.FactoryTheme},
+		// The factory form of a time, theme and language until the main installation names its own (R-BAS-128).
+		Display: iface.Display{TimeFormat: iface.FactoryTimeFormat, Theme: iface.FactoryTheme, DefaultLocale: iface.FactoryLocale},
 		// One deployment until the main installation counts them (R-BAS-138).
 		Deployments: 1,
 	}

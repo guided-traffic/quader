@@ -27,7 +27,8 @@ flowchart TD
 2. Read [What becomes public](#what-becomes-public), the public remotes above all.
 3. Switch **Web interface** on, and **Documentation** if visitors should read READMEs and package documentation. The row says "Last
    built 3 minutes ago" *(example)*, or one line of why nothing was built.
-4. Open the Bastion's address. It leads to `/ui/en/` or `/ui/de/` by the browser's language.
+4. Open the Bastion's address. It leads to `/ui/en/` or `/ui/de/`: the browser's language, else
+   [the main installation's](../operate/configuration.md#the-installations-language).
 
 **Hide repositories** under **Details** shows the projects and their packages without the repositories that hold them; commands still
 name a repository's key, since clients need it. **Switch it off** the same way: within seconds the pages answer **not found**,

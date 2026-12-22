@@ -414,6 +414,31 @@ func TestNewRejects(t *testing.T) {
 	}
 }
 
+// TestR_UI_001_TheLanguageOfAnAddressWithoutOne: the first served language of the browser, else the installation's, else English; the
+// installation's is asked again with every request, since a Bastion's comes and changes with its configuration (R-BAS-128).
+func TestR_UI_001_TheLanguageOfAnAddressWithoutOne(t *testing.T) {
+	installation := ""
+	h := newHandler(t, builtFS(), func(o *Options) { o.InstallationLocale = func() string { return installation } })
+	for _, c := range []struct{ name, accept, installation, want string }{
+		{"a served language", "de", "", "de"},
+		{"a served language before the installation's", "en-GB", "de", "en"},
+		{"the first served of several by their weights", "fr;q=0.9, en;q=0.5, de;q=0.8", "en", "de"},
+		{"a language refused with q=0", "de;q=0", "", "en"},
+		{"none served, the installation's", "fr, it;q=0.8", "de", "de"},
+		{"any language, the installation's", "*", "de", "de"},
+		{"no header, the installation's", "", "de", "de"},
+		{"none served and none of the installation", "fr", "", "en"},
+		{"no header and none of the installation", "", "", "en"},
+		{"an installation's language the build lacks", "", "fr", "en"},
+	} {
+		installation = c.installation
+		rec := do(h, "GET", "/ui/projects/acme?q=x", "Accept-Language", c.accept)
+		if got := rec.Header().Get("Location"); got != "/ui/"+c.want+"/projects/acme?q=x" {
+			t.Errorf("%s: %q", c.name, got)
+		}
+	}
+}
+
 func TestNegotiate(t *testing.T) {
 	locales := []string{"en", "de"}
 	cases := map[string]string{

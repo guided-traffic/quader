@@ -85,7 +85,7 @@ User menu › **Settings** opens your user settings, a page per entry of their s
 |---|---|
 | **Mode** | **Light**, **Dark** or **System** (the default: your operating system's scheme). The top bar's toggle switches the view for now and saves nothing; a reload shows your saved mode |
 | **Theme** | The colours: **Cold**, **Warm** or **Default** (the preset; it names your installation's theme, Warm unless your administrator chose another). Every theme has both modes, and only the colours differ |
-| **Language** | English or Deutsch; also in the user menu. It stands in the address (`/ui/en/`, `/ui/de/`); without one, Quader uses your saved choice, else your browser's |
+| **Language** | English or Deutsch; also in the user menu. It stands in the address (`/ui/en/`, `/ui/de/`); without one, Quader uses your saved choice, else your browser's, else your installation's |
 | **Time format** | **With weekday** (`26.11.2026 21:39:22 (Thu.)`, the default unless your administrator chose another), **Without weekday**, **ISO 8601**, **British**, **American**, **Your language**, **Default** (your installation's). Times stand in your browser's time zone |
 | **Keyboard shortcuts with a single key** | On by default; `/` opens the search |
 

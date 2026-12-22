@@ -3106,6 +3106,11 @@
         "ui": {
           "type": "object",
           "properties": {
+            "default_locale": {
+              "type": "string",
+              "description": "The installation's language (R-UI-001): what a visitor reads whose browser names no language Quader has. Empty is English.",
+              "enum": ["", "en", "de"]
+            },
             "legal": {
               "type": "object",
               "description": "The imprint and the privacy notice the installation serves itself (R-UI-225): Markdown per page and language, at most 64 KiB each; the operator answers for what they say.",

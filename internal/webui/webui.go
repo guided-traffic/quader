@@ -7,7 +7,7 @@
 //
 // Behavior:
 //   - /ui/ and /ui/<route> without a locale redirect (302) to the same route under the preferred
-//     locale: Options.Preference, then Accept-Language, then Options.DefaultLocale.
+//     locale: Options.Preference, then Accept-Language, then Options.InstallationLocale, then Options.DefaultLocale.
 //   - /ui/<locale> redirects to /ui/<locale>/.
 //   - /ui/<locale>/<file> serves the file; hashed build output is cached as immutable, other
 //     files are revalidated. A hashed file the bundle lacks is served from Options.Shared, the
@@ -70,6 +70,9 @@ type Options struct {
 	Locales []string
 	// DefaultLocale (ui.default_locale) must be one of Locales. Required.
 	DefaultLocale string
+	// InstallationLocale answers the installation's language where it can change while the replica runs: the Bastion's comes with its
+	// configuration (R-BAS-128). It goes before DefaultLocale; a value outside Locales is ignored. Optional.
+	InstallationLocale func() string
 	// ImageOrigins are exact https origins added to the CSP img-src
 	// (ui.readme.external_image_origins and server.content_base_url). Optional.
 	ImageOrigins []string
@@ -113,6 +116,7 @@ type Handler struct {
 	locales       []string
 	def           string
 	preference    func(*http.Request) string
+	installation  func() string
 	cspFormat     string
 	bundles       map[string]*bundle
 	placeholder   bool
@@ -174,6 +178,7 @@ func New(opts Options) (*Handler, error) {
 		locales:       append([]string(nil), opts.Locales...),
 		def:           opts.DefaultLocale,
 		preference:    opts.Preference,
+		installation:  opts.InstallationLocale,
 		cspFormat:     csp,
 		bundles:       make(map[string]*bundle, len(opts.Locales)),
 		onSharedError: opts.OnSharedError,
@@ -278,10 +283,11 @@ func (h *Handler) preferred(r *http.Request) string {
 			return l
 		}
 	}
-	if l := negotiate(r.Header.Get("Accept-Language"), h.locales); l != "" {
-		return l
+	installation := ""
+	if h.installation != nil {
+		installation = h.installation()
 	}
-	return h.def
+	return Choose(r.Header.Get("Accept-Language"), h.locales, installation, h.def)
 }
 
 func (h *Handler) redirect(w http.ResponseWriter, r *http.Request, target string) {

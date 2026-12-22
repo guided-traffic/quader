@@ -23955,6 +23955,11 @@ export interface components {
                  * @enum {string}
                  */
                 theme: "cold" | "warm";
+                /**
+                 * @description The installation's language (R-UI-001, `ui.default_locale`), which a page of the web interface takes for a visitor whose browser names no language it has.
+                 * @enum {string}
+                 */
+                defaultLocale: "en" | "de";
             };
         };
         /** @description A Bastion's limits (R-BAS-093 to R-BAS-097). */

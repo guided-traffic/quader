@@ -10,12 +10,6 @@ import (
 
 type httpHandler = http.Handler
 
-// uiDefaultLocale and uiLocales are fixed until a ui configuration section
-// exists (R-UI-001 names ui.locales and ui.default_locale).
-const uiDefaultLocale = "en"
-
-func uiLocales() []string { return []string{"en", "de"} }
-
 func buildVersion() string { return buildinfo.Get().Version }
 
 func observabilityRequestID(ctx context.Context) string { return observability.RequestID(ctx) }

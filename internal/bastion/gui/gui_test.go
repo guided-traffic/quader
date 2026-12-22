@@ -822,6 +822,40 @@ func TestR_BAS_128_TheDataNameTheProjectsGradeTheVersionsAndWriteTheInstallation
 	}
 }
 
+// TestR_BAS_117_AnAddressWithoutALanguageTakesTheVisitorsThenTheInstallations: `/ui/` leads to, and the page of a refusal is written in,
+// the first served language of the browser, else the installation's of the configuration the replica applies, else English: a replica
+// that has no configuration of the main installation yet knows none. An address with a language keeps it. Microseconds.
+func TestR_BAS_117_AnAddressWithoutALanguageTakesTheVisitorsThenTheInstallations(t *testing.T) {
+	var locale func() string
+	disabled := false
+	h := newGUI(t, newReader(), func(o *Options) {
+		o.Locale = func() string { return locale() }
+		o.Disabled = func() bool { return disabled }
+	})
+	for _, c := range []struct{ name, accept, installation, want string }{
+		{"the browser's", "de-DE,de;q=0.9,en;q=0.5", "en", "de"},
+		{"the browser's before the installation's", "en", "de", "en"},
+		{"none served, the installation's", "fr", "de", "de"},
+		{"no header, the installation's", "", "de", "de"},
+		{"no configuration yet", "", settings.Builtin().Display.DefaultLocale, "en"},
+	} {
+		locale, disabled = func() string { return c.installation }, false
+		if rec := do(h, http.MethodGet, "/ui/", "Accept-Language", c.accept); rec.Header().Get("Location") != "/ui/"+c.want+"/" {
+			t.Errorf("%s: /ui/ leads to %q", c.name, rec.Header().Get("Location"))
+		}
+		disabled = true
+		if rec := do(h, http.MethodGet, "/", "Accept-Language", c.accept); !strings.Contains(rec.Body.String(), `<html lang="`+c.want+`"`) {
+			t.Errorf("%s: the page of a refusal = %s", c.name, rec.Body.String())
+		}
+		if rec := do(h, http.MethodGet, "/ui/en/", "Accept-Language", c.accept); !strings.Contains(rec.Body.String(), `<html lang="en"`) {
+			t.Errorf("%s: an address with a language = %s", c.name, rec.Body.String())
+		}
+	}
+	if rec := do(newGUI(t, newReader(), nil), http.MethodGet, "/ui/"); rec.Header().Get("Location") != "/ui/en/" {
+		t.Errorf("without the option: %q", rec.Header().Get("Location"))
+	}
+}
+
 // TestR_BAS_128_EveryPageShowsTheInstallationsTheme (api-and-ui.md R-UI-294): the application's index.html carries the theme of the
 // configuration the replica applies in its root element from the first paint, the state names it for a page that is open while it
 // changes, and the page of a refusal is drawn in it; without a theme, and with one this build does not know, each is the factory theme,

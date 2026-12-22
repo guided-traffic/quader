@@ -698,7 +698,8 @@ The Bastion interface has a version of its own, separate from the release number
   [Q-BAS-590](#q-bas-590--the-main-installation-publishes-its-formats-in-the-catalogue-and-the-bastions-table-goes), built on 2026-12-19
   by BASTION-CATALOGUE); 31, the format table's sixth error shape `pub` (R-BAS-095, [formats/pub.md](formats/pub.md) R-PUB-023,
   [ADR-792](../decisions.md#adr-792--the-bastion-gains-a-sixth-error-shape-pub), built on 2026-12-19 by PUB-1); 32, the configuration's
-  `display.theme`, the installation's theme (R-BAS-128, [api-and-ui.md](api-and-ui.md) R-UI-294, built on 2026-12-20 by THEME-FU). The version is
+  `display.theme`, the installation's theme (R-BAS-128, [api-and-ui.md](api-and-ui.md) R-UI-294, built on 2026-12-20 by THEME-FU); 33, its
+  `display.defaultLocale`, the installation's language (R-BAS-128, built on 2026-12-22 by BASTION-MENU). The version is
   `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
@@ -5770,9 +5771,9 @@ of the main installation decides; the chart keeps what the installation of the p
   and after), which the feed maps to a `settings` entry (R-BAS-015), so every replica handshakes again within one poll and one round trip
   (about 3 s with the defaults); without the feed the next regular handshake (`bastion.main.handshake_interval`) brings it. *Since the
   interface version 10 (R-BAS-128):* the member also carries `display`, the installation's default form of a time (and since version 32 its
-  theme), which is no member of the registration and changes without its revision; its change (`system.time_format_changed`,
-  `system.theme_changed`) is a `settings` entry too, and a replica
-  applies a configuration that differs in any member.
+  theme, since 33 its language), which is no member of the registration and changes without its revision; a change of the form or the theme
+  (`system.time_format_changed`, `system.theme_changed`) is a `settings` entry too, and a replica applies a configuration that differs in
+  any member.
 - **Applying.** A replica swaps the whole configuration at once, never a part of it: the guard's figures, the slots, the throughput, the
   ceiling, the switches and the place's table change together. A configuration the Bastion's rules refuse fails the handshake, as a format
   table does (Q-BAS-199). The replica exports `quader_bastion_configuration_revision` (the revision it applies) and
@@ -7671,8 +7672,13 @@ Priority: **P1** · Covers: quader-only
   a state (Q-BAS-379), a data address answers `503 not_ready` ("This page is not available right now. Try again in a few minutes.") with
   `Retry-After: 30`, and a page is served with that status and that header, so that a person reads the application's sentence and a
   crawler indexes nothing; the bundle's files and the legal pages are served, since they come from the binary and the chart. Serving, `/`
-  and `/ui` answer `302` to `/ui/`, and `/ui/` and an address without a locale `302` to the locale of `Accept-Language` (English
-  otherwise), with `Vary: Accept-Language` and `Cache-Control: no-store`.
+  and `/ui` answer `302` to `/ui/`, and `/ui/` and an address without a locale `302` to its language, with `Vary: Accept-Language` and
+  `Cache-Control: no-store`.
+- **The language of an address without one.** The owner, 2026-12-22: "Wenn der Browser des Users uns die Spache des Users mitteilt, und wir
+  diese unterstützen, dann zeigen wir die an. Wird keine Sprache übermittelt oder wir kennen diese nicht, wird die standard-sprache der
+  Installation (helm) angezeigt oder wenn wir gar nichts wissen, dann immer englisch." So: the first language of `Accept-Language`, by its
+  weight, that the pages have; else the installation's, which the main installation sends (R-BAS-128); else, and while the replica holds no
+  configuration, English. The page of a refusal (R-BAS-123) asks in the same order; an address that names a language keeps it.
 - **Headers** (W-35's B.7). Every answer carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
   `Cross-Origin-Resource-Policy: same-origin` and `Referrer-Policy: no-referrer`; a status badge alone (R-BAS-118's `badges`,
   [api-and-ui.md](api-and-ui.md) R-API-087) carries `cross-origin`, `Access-Control-Allow-Origin: *` and a public `Cache-Control`, and
@@ -7697,7 +7703,8 @@ Priority: **P1** · Covers: quader-only
   their refusal is the problem, never the page of R-BAS-123.
 
 *Built on 2026-11-26 (W-35's P9):* [gui.go](../../internal/bastion/gui/gui.go), `webui.Options.CSP`, `ReferrerPolicy`, `OnIndex` and
-`Problem` of [webui.go](../../internal/webui/webui.go), `errs.CodeNotReady`, `engine.MarkQuiet`.
+`Problem` of [webui.go](../../internal/webui/webui.go), `errs.CodeNotReady`, `engine.MarkQuiet`. *The language's order built on 2026-12-22
+(BASTION-MENU):* `webui.Choose` ([locale.go](../../internal/webui/locale.go)), `Options.Locale`.
 
 Acceptance criteria:
 
@@ -7705,7 +7712,9 @@ Acceptance criteria:
   addresses by `GET`, `HEAD` and `POST`: the headers, the page's policy and its nonce in the page, no cookie, no `Server`, no `Quader-`
   header), `TestR_BAS_117_TheStateDecidesOffNotReadyAndServing` (off, undecided, on without a state, serving; the redirects and the
   locale), `TestR_BAS_117_EveryRequestCountsInTheClassGui` (a page, a file and the data ask the class once each; the refusal's fields; a
-  blocked address marked quiet; a refused request reads nothing).
+  blocked address marked quiet; a refused request reads nothing),
+  `TestR_BAS_117_AnAddressWithoutALanguageTakesTheVisitorsThenTheInstallations` (the redirect and the page of a refusal: the browser's
+  language, the installation's, English without a configuration).
 - Unit ([server_test.go](../../internal/bastion/server/server_test.go)): a replica that knows neither its switches nor a state answers
   `/ui/data/v1/state` `503 not_ready` (`TestR_BAS_001_TheRoleServesItsTwoListenersAndAnswersWithItsOwnProblems`).
 
@@ -7967,7 +7976,7 @@ unavailable` with the same wait.
   the name "Bastion" with "by Quader" beneath it ([api-and-ui.md](api-and-ui.md) Q-UI-1617), the heading
   "Too many requests", the sentence of the refusal with the wait ("Too many requests came from your address. Try again in 2 seconds.", or
   the block list's), "The page tries again by itself.", and the footer's legal links. In the address's language; an address without one
-  (`/`, `/ui`, an address the handler redirects) in the visitor's (`Accept-Language`), English otherwise.
+  (`/`, `/ui`, an address the handler redirects) in the one R-BAS-117 chooses.
 - The page loads nothing: its styles are in the document under its own nonce, it runs no script, and it loads itself again after the wait
   (`<meta http-equiv="refresh">`). Both colour schemes follow the system's; its colours are the installation's theme (R-BAS-128). It is
   `noindex` and `no-store`, and `HEAD` carries no body.
@@ -7976,7 +7985,7 @@ unavailable` with the same wait.
 - It names no party (R-BAS-120).
 
 *Built on 2026-11-26 (W-35's P10):* [refusal.go](../../internal/bastion/gui/refusal.go),
-[page/refusal.go](../../internal/bastion/gui/page/refusal.go), `webui.IsDocument` and `webui.Negotiate`.
+[page/refusal.go](../../internal/bastion/gui/page/refusal.go), `webui.IsDocument` and `webui.Choose`.
 
 Acceptance criteria:
 
@@ -8234,6 +8243,11 @@ The priority is the one of R-BAS-116 to R-BAS-126, whose pages these complete.
 - **What a main installation and a Bastion of different versions do** (R-BAS-009's rule): they do not talk; the handshake answers
   `400 bastion_interface_mismatch` with `"interfaceVersion": 10`.
 - **Nothing of the main installation** (R-BAS-120): the new document is the builder's, through the strip and the link rewrite; a
+- **The installation's language** (interface version 33). `display.defaultLocale` is `ui.default_locale` of the main installation
+  ([api-and-ui.md](api-and-ui.md) R-UI-045), English where it is empty: one of `iface.Locales()`, the languages of the Bastion's pages (the
+  main installation's `config.Locales()`, a test holds them equal), `en` in a replica's built-in configuration. It is set at the main
+  installation alone ([Q-BAS-591](#q-bas-591--the-language-of-a-bastions-pages-is-set-once-at-the-main-installation)) and used by
+  R-BAS-117. It changes with a rollout, so no feed entry announces it: the next handshake, at most a minute later, brings it.
   project's names are what an anonymous reader of the main installation reads.
 
 *Built on 2026-11-27 (W35-P9e):* [catalogue.go](../../internal/bastion/iface/catalogue.go) and
@@ -8251,15 +8265,18 @@ interface version 32, `bastionDisplay`, the feed's mapping of `system.theme_chan
 
 Acceptance criteria:
 
+*The language built on 2026-12-22 (BASTION-MENU):* `display.defaultLocale`, `bastionDisplay`, `Options.Locale` of
+[gui.go](../../internal/bastion/gui/gui.go).
 - Unit (`internal/bastion/iface`, milliseconds): `TestR_BAS_009_TheInterfaceChangesOnlyWithItsVersion` with the surface at version 10;
   `TestR_BAS_103_TheCataloguePathGrammarRoundTrips` with `packages/<id>/vulnerabilities`; `TestR_BAS_093_TheConfigurationTravelsWholeAndItsRulesHold`
-  (the display written and read back; no form, an unknown form, no theme and a mode for a theme refused).
+  (the display written and read back; no form, an unknown form, no theme, a mode for a theme, no language and an unknown one refused).
 - Unit ([builder_test.go](../../internal/bastionmain/catalogue/builder_test.go), a fake management API, milliseconds, bytes):
   `TestR_BAS_128_TheCatalogueNamesItsProjectsAndAPackagesGradePerVersion` (the project's names with its description's link on the Bastion,
   no owner; the package's grades and counts without `checkedAt`), and the package's document among the documents of
   `TestR_BAS_104_TheBuilderRendersEveryDocumentOnTheBastionsBase`, scanned by `TestR_BAS_106_…` and `TestR_BAS_103_…`.
 - Unit (`internal/bastionmain`, milliseconds): `TestR_BAS_128_TheConfigurationNamesTheFormsOfTheMainInstallation` (the lists of forms and
-  of themes equal, the factory form and theme in a registration's configuration); the feed's cases `R-BAS-128 the installation's form of a
+  of themes and of languages equal, the factory ones in a registration's configuration); `TestR_BAS_128_TheBastionsReceiveTheInstallationsLanguage`
+  (`internal/app`); the feed's cases `R-BAS-128 the installation's form of a
   time changed …` and `R-BAS-128 the installation's theme changed …` of `TestR_BAS_015_TheMappingTableOfTheFeed`.
 - Unit (`internal/bastion/gui`, microseconds): `TestR_BAS_128_EveryPageShowsTheInstallationsTheme` (the page's root element, the state and
   the page of a refusal in each theme; none and an unknown one Warm); `TestR_BAS_128_TheRefusalPageTakesTheInstallationsThemeAsTheShellDrawsIt`
@@ -8270,7 +8287,7 @@ Acceptance criteria:
   `TestR_BAS_118_…` and the names in the head and text of `TestR_BAS_121_…` ([seo_test.go](../../internal/bastion/gui/seo_test.go)).
 - Integration (area `bastion`, inside `TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch`, no world of its own):
   `namesGradesAndTheFormOfATime` (each of the three packages has its document of findings per version without `checkedAt`; the public set
-  names the project; the handshake's form and theme are the factory ones, and the ones an administrator sets after
+  names the project; the handshake's form, theme and language are the factory ones, and the form and theme an administrator sets after
   `PUT /api/v1/system/time-format` and `PUT /api/v1/system/theme`, with the registration's revision unchanged).
 - Vitest ([visitor.spec.ts](../../web/src/bastion/visitor.spec.ts), under a second): the package's grade per version read from its
   document; the state's form and theme applied and an unknown one ignored; the start and a project's packages by their names.
@@ -19008,6 +19025,22 @@ client (RubyGems on 2026-12-19) gets a page that says so (R-BAS-129). **Applied 
 ## What this does not cover
 
 ### H-382 · A volumetric attack on bandwidth is not absorbed by the Bastion
+### Q-BAS-591 · The language of a Bastion's pages is set once, at the main installation
+
+Status: **Decided by the development agent** on 2026-12-22 (BASTION-MENU) — selected from the options below; it stands until the owner
+objects.
+
+Context: R-BAS-117. The owner's order ends in "die standard-sprache der Installation (helm)". A Bastion has a chart of its own.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `config.ui.default_locale` of the main installation alone, sent with the configuration (chosen) | A member of `display`, interface version 33 | One place; the way of the form of a time and the theme; a second Bastion needs no value | A replica that never reached its main installation shows English to a browser that names no language |
+| (b) A value of the Bastion's chart alone | `ui.default_locale` of the role `bastion` | Known without the main installation | The same value once per Bastion, and two that can differ |
+| (c) Both, the Bastion's first | — | A Bastion for another country has its own | A setting nobody asked for, in a chart whose few values are the pods'; most visitors' browsers name a language anyway |
+
+**Choice:** (a). The Bastion's chart refuses the value. **Applied in the spec:** R-BAS-009, R-BAS-093, R-BAS-117, R-BAS-123, R-BAS-128,
+[api-and-ui.md](api-and-ui.md) R-UI-045.
+
 
 Stage: the network in front of the Bastion's HAProxy Ingress (R-BAS-038). Subject: the availability of the Bastion for every
 caller.

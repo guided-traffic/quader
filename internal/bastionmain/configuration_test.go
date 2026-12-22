@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/sysstate"
@@ -213,8 +214,8 @@ func TestR_LIM_045_ABatchsUsageGoesToTheBuffer(t *testing.T) {
 	}
 }
 
-// TestR_BAS_128_TheConfigurationNamesTheFormsOfTheMainInstallation: the forms of a time and the themes the interface admits are the
-// main installation's, in its order, with its factory default, and a registration's configuration carries the factory form and theme
+// TestR_BAS_128_TheConfigurationNamesTheFormsOfTheMainInstallation: the forms of a time, the themes and the languages the interface admits are the
+// main installation's, in its order, with its factory default, and a registration's configuration carries the factory form, theme and language
 // until the composition root sets the installation's.
 func TestR_BAS_128_TheConfigurationNamesTheFormsOfTheMainInstallation(t *testing.T) {
 	if !slices.Equal(iface.TimeFormats(), sysstate.TimeFormats()) || iface.FactoryTimeFormat != sysstate.FactoryTimeFormat {
@@ -225,8 +226,12 @@ func TestR_BAS_128_TheConfigurationNamesTheFormsOfTheMainInstallation(t *testing
 		t.Fatalf("the interface's themes %v (%s) are not the main installation's %v (%s)", iface.Themes(), iface.FactoryTheme,
 			sysstate.Themes(), sysstate.FactoryTheme)
 	}
+	if !slices.Equal(iface.Locales(), config.Locales()) || iface.FactoryLocale != config.FactoryLocale {
+		t.Fatalf("the interface's languages %v (%s) are not the main installation's %v (%s)", iface.Locales(), iface.FactoryLocale,
+			config.Locales(), config.FactoryLocale)
+	}
 	c, err := Configuration(1, iface.Switches{}, DefaultLimits(), presetRules(iface.PresetInternet))
-	if err != nil || c.Display.TimeFormat != iface.FactoryTimeFormat || c.Display.Theme != iface.FactoryTheme {
+	if err != nil || c.Display.TimeFormat != iface.FactoryTimeFormat || c.Display.Theme != iface.FactoryTheme || c.Display.DefaultLocale != iface.FactoryLocale {
 		t.Fatalf("the configuration's display: %+v %v", c.Display, err)
 	}
 }

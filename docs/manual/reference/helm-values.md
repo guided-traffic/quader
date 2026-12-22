@@ -421,7 +421,7 @@ docsSearch.enabled renders the chart quader-docs-search of this release as a Dep
 </details>
 
 <details>
-<summary>Quader configuration (rendered to /etc/quader/quader.yaml) · 38 values</summary>
+<summary>Quader configuration (rendered to /etc/quader/quader.yaml) · 39 values</summary>
 
 Chart-managed keys (secret file paths, storage.spool.dir) must not be set here. One file serves every Deployment and Job; the role is the container argument --role. The subtree is free-form until the binary emits its JSON Schema (internal/config/schema.json); the keys below are the ones the chart reads itself or that are required.
 
@@ -459,6 +459,7 @@ Chart-managed keys (secret file paths, storage.spool.dir) must not be set here. 
 | `config.backup.expected_interval` | `24h`; drives QuaderBackupStale through its gauge; the chart reads it for the window of the alert on a backup that never ran |
 | `config.backup.verify_expected_interval` | `24h`; how often backup.verify.schedule verifies; drives QuaderBackupVerifyStale, and the chart reads it for the window of the alert on a target never verified |
 | `config.auth.login_page.auto_redirect` | `true`; true: with exactly one OIDC provider the sign-in page goes straight to it; /ui/login?auto\_sign\_in=false still shows the page with the local administrator form. false: the page lists the providers |
+| `config.ui.default_locale` | `""`; The installation's language, en or de: what a visitor reads whose browser names no language Quader has. A signed-in reader's saved language and the languages of the browser come first. It also holds for every Bastion's pages. Empty is English. example: de |
 | `config.ui.default_theme` | `""`; The installation's theme, cold or warm: the colours of every page whose reader chose no theme of their own, of the sign-in page and of every Bastion's pages. Empty declares nothing: an administrator sets it under Settings, General, or a pipeline with the Terraform resource quader\_default\_theme, and it is warm until set. A theme declared here is read-only in the UI, the API and Terraform. example: cold |
 | `config.ui.legal` | The imprint and the privacy notice the installation serves itself (/ui/\<locale\>/legal/imprint and …/privacy), linked at the end of every screen and of the sign-in screen. Markdown, at most 64 KiB per page and language, rendered at start under the README sanitizer: no script, style or SVG, an image becomes a link. The operator answers for what the texts say. A language without a text of its own shows the other one's; a page with neither has no link. Configuration, never a Secret: a change is a rollout. |
 | `config.ui.legal.imprint.en` | `""`; example: "Example Operations GmbH\\\\\\nMusterstraße 1\\\\\\n12345 Berlin\\n\\nMail: \<legal@example.com\>" |

@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/guided-traffic/quader/internal/buildinfo"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/docserver"
 	"github.com/guided-traffic/quader/internal/webui"
 	"github.com/guided-traffic/quader/internal/webui/dist"
@@ -41,7 +42,7 @@ func (a *App) wireUIAssets(ctx context.Context, in infra) (uiAssetsArea, error) 
 		return uiAssetsArea{}, fmt.Errorf("%s: the documentation's files: %w", AreaUIAssets, err)
 	}
 	tree := uiAndDocs{ui: a.uiTree(), docs: docs}
-	files, err := webui.HashedFiles(tree.ui, uiLocales())
+	files, err := webui.HashedFiles(tree.ui, config.Locales())
 	if err != nil {
 		return uiAssetsArea{}, fmt.Errorf("%s: %w", AreaUIAssets, err)
 	}

@@ -59,6 +59,9 @@ type Options struct {
 	// CLILogins returns the command-line login whose npm poll RouteCLIPoll serves (R-AUTH-034); nil, or a nil answer, answers every
 	// poll 404, as for a login that does not exist.
 	CLILogins func() *clilogin.Service
+	// DefaultLocale is the installation's language (ui.default_locale), which the error page takes when the browser names no served one
+	// (R-UI-001); "" is English.
+	DefaultLocale string
 }
 
 // Handler serves the browser routes of the login.
@@ -154,7 +157,7 @@ func (h *Handler) HandleCallback(w http.ResponseWriter, r *http.Request) {
 		var f *oidc.LoginFailure
 		if errors.As(err, &f) {
 			clearFlow(w, providerID, query.Get("state"), flow)
-			writeErrorPage(w, r, f)
+			writeErrorPage(w, r, f, h.o.DefaultLocale)
 			return
 		}
 		httpserver.Problem(w, r, err)

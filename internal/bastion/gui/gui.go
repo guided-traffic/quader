@@ -65,11 +65,6 @@ func Bundle() fs.FS {
 	return sub
 }
 
-// The locales of the application (W-35's B.3): the main installation's two, English first.
-func locales() []string { return []string{"en", "de"} }
-
-const defaultLocale = "en"
-
 // CSP is the Content-Security-Policy of a page (R-BAS-117, W-35's B.7): nothing but the Bastion's own origin, no form, no frame,
 // Trusted Types; %s is the nonce of the page's styles.
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'nonce-%s'; img-src 'self' data:; font-src 'self'; " +
@@ -123,6 +118,10 @@ type Options struct {
 	// application's index.html and the page of a refusal, shows it from its first paint, and the state answers it for a page that is
 	// open while it changes; nil answers the factory theme.
 	Theme func() string
+	// Locale is the installation's language of the configuration the replica applies (R-BAS-128, api-and-ui.md R-UI-001): the language
+	// of a page whose address names none for a visitor whose browser names no served one; nil, and a replica without a configuration
+	// of the main installation, is English.
+	Locale func() string
 	// Assets replaces the embedded application ([Bundle]); tests set it.
 	Assets fs.FS
 	// Log receives what fails inside; nil discards.
@@ -160,7 +159,7 @@ func New(o Options) (*Handler, error) {
 		h.log = slog.New(slog.DiscardHandler)
 	}
 	ui, err := webui.New(webui.Options{
-		Locales: locales(), DefaultLocale: defaultLocale, Assets: o.Assets, CSP: CSP, ReferrerPolicy: "no-referrer",
+		Locales: pg.Locales(), DefaultLocale: iface.FactoryLocale, InstallationLocale: h.locale, Assets: o.Assets, CSP: CSP, ReferrerPolicy: "no-referrer",
 		Page:    h.fill,
 		Theme:   func(*http.Request) string { return h.theme() },
 		Problem: func(w http.ResponseWriter, r *http.Request, status int) { h.problem(w, r, statusError(status)) },
@@ -180,6 +179,14 @@ func (h *Handler) theme() string {
 		}
 	}
 	return iface.FactoryTheme
+}
+
+// locale is the installation's language of the configuration the replica applies, "" without one.
+func (h *Handler) locale() string {
+	if h.o.Locale == nil {
+		return ""
+	}
+	return h.o.Locale()
 }
 
 // Owns reports whether the web interface serves a path of the client listener: `/`, `/ui` and everything below `/ui/`, and at the

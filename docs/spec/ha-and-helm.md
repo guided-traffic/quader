@@ -5329,6 +5329,9 @@ config:
   #     reload_interval: 1m             # how often a worker reads the identity's files again, 1s to 1h
   #     announce_period: 10m            # how long a new identity is listed before it signs; 0s: current at once
   ui:                                   # api-and-ui.md R-UI-225
+    # The installation's language, en or de: what a visitor reads whose browser names no language Quader has. A signed-in reader's
+    # saved language and the languages of the browser come first. It also holds for every Bastion's pages. Empty is English.
+    default_locale: ""                  # example: de (api-and-ui.md R-UI-001)
     # The installation's theme, cold or warm: the colours of every page whose reader chose no theme of their own, of the sign-in
     # page and of every Bastion's pages. Empty declares nothing: an administrator sets it under Settings, General, or a pipeline
     # with the Terraform resource quader_default_theme, and it is warm until set. A theme declared here is read-only in the UI, the

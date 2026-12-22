@@ -6596,6 +6596,12 @@
           },
           "type": "object"
         },
+        "default_locale": {
+          "default": "",
+          "description": "The installation's language (R-UI-001): en or de, for a visitor whose browser names no language Quader has. Before it come a signed-in reader's saved language and the languages of the browser (Accept-Language), first served first. Empty (the default) is English. It holds for every page whose address names no language, the page of a failed sign-in, and the web interface of every Bastion, which receives it with its configuration.",
+          "type": "string",
+          "x-quader-env": "QUADER_UI_DEFAULT_LOCALE"
+        },
         "default_theme": {
           "default": "",
           "description": "The installation's theme (R-UI-294): cold or warm, the colours of every page whose reader chose no theme of their own and of every page without a signed-in reader (the sign-in page, error pages, the pages of every Bastion). Empty (the default) declares nothing: the administrator's setting applies (Settings, General), warm until changed. A theme declared here wins over it and is read-only in the UI, the API and the Terraform provider. A reader's own choice in their preferences wins over both.",

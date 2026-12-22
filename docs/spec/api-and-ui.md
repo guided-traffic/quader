@@ -4538,7 +4538,7 @@ Priority: **MVP** · Covers: UI-058
   ([Q-UI-141](#q-ui-141--what-a-replica-answers-for-a-hashed-file-of-another-release)). Nothing else under `/ui/` is ever
   served from the store. This page adds:
   - the UI lives under `/ui/{locale}/` (R-UI-045); `/` redirects to `/ui/`, and `/ui/` as well as
-    any `/ui/<route>` without a locale redirects to the same route under the preferred locale, so
+    any `/ui/<route>` without a locale redirects to the same route under the locale R-UI-045 chooses, so
     links such as `/ui/login?auto_sign_in=false` of [identity-and-authentication.md](identity-and-authentication.md)
     keep working;
   - `index.html` gets a per-response CSP nonce as the `ngCspNonce` attribute of the root element,
@@ -8053,8 +8053,13 @@ Priority: **MVP** · Covers: quader-only
   [Angular i18n](https://angular.dev/guide/i18n)) with one build per locale, served at `/ui/en/` and
   `/ui/de/` (R-UI-001). No runtime translation library is used; switching the language reloads the
   route under the other locale.
-- Locale choice: the user's preference (R-API-021), then `Accept-Language`, then
-  `ui.default_locale`. Switching the language in the user menu stores the preference and reloads the
+- Locale choice: the user's preference (R-API-021), then the first language of `Accept-Language` that is served, by its weight, then
+  `ui.default_locale`, then English. The owner, 2026-12-22, of the Bastion's pages (R-UI-227): "Wenn der Browser des Users uns die Spache
+  des Users mitteilt, und wir diese unterstützen, dann zeigen wir die an. Wird keine Sprache übermittelt oder wir kennen diese nicht, wird
+  die standard-sprache der Installation (helm) angezeigt oder wenn wir gar nichts wissen, dann immer englisch."; the main installation
+  asks in the same order (`webui.Choose`), the page of a failed sign-in included. `ui.default_locale` is empty by default; a value the
+  build has no language for stops the start and names the languages. A Bastion takes it from its main installation
+  ([bastion.md](bastion.md) R-BAS-128). Switching the language in the user menu stores the preference and reloads the
   same route under the other locale. The preference applies to a request for `/ui/` or a UI route
   without a locale from a browser that holds a valid session cookie; the redirect reads the cookie
   itself, read-only, because the authentication stage ignores it on `/ui/` (Q-API-184). A request without a
@@ -8078,8 +8083,7 @@ Configuration:
 
 ```yaml
 ui:
-  default_locale: en      # default (proposed)
-  locales: [en, de]      # default (proposed)
+  default_locale: ""      # default: English; else a language of the build, "de"
 ```
 
 Acceptance criteria:
@@ -8089,6 +8093,11 @@ Acceptance criteria:
 - A user whose stored locale is `de`, signed in, opening `/ui/` with `Accept-Language: en` is
   redirected to `/ui/de/`; the same request without the session cookie, or with a cookie that is
   not a valid session, is redirected to `/ui/en/`.
+- Unit (`internal/webui`, microseconds): `TestR_UI_001_TheLanguageOfAnAddressWithoutOne` (a table: a served language, one that is not,
+  several with weights, none; the installation's language set, empty and unknown). Unit (`internal/config`):
+  `TestR_UI_001_TheConfiguredLanguage` (empty is English, `fr` stops the start). Chart
+  ([locale_test.go](../../test/chart/locale_test.go), 1 s): the value reaches the configuration file, the schema refuses `fr`, and the
+  Bastion's chart has no such value.
 - Removing one German translation unit makes the build fail.
 - Unit test (`formal-german.spec.ts`): no German target uses "Token" as a masculine noun.
 - Lint test (`lint-rules.test.mjs`): a count before a plural noun without a choice for one is named; an ICU plural, a choice by the

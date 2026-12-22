@@ -9,14 +9,29 @@ import (
 )
 
 // UI is the ui section: what the admin UI and the package screens read from the
-// server (R-UI-008, R-API-030). The locales are not configuration yet
-// (internal/app/misc.go).
+// server (R-UI-008, R-API-030). The languages themselves are the build's ([Locales]), no configuration.
 type UI struct {
-	DefaultTheme string        `yaml:"default_theme" default:"" doc:"The installation's theme (R-UI-294): cold or warm, the colours of every page whose reader chose no theme of their own and of every page without a signed-in reader (the sign-in page, error pages, the pages of every Bastion). Empty (the default) declares nothing: the administrator's setting applies (Settings, General), warm until changed. A theme declared here wins over it and is read-only in the UI, the API and the Terraform provider. A reader's own choice in their preferences wins over both."`
-	Readme       UIReadme      `yaml:"readme"`
-	ClientSetup  UIClientSetup `yaml:"client_setup"`
-	Deploy       UIDeploy      `yaml:"deploy"`
-	Legal        UILegal       `yaml:"legal"`
+	DefaultLocale string        `yaml:"default_locale" default:"" doc:"The installation's language (R-UI-001): en or de, for a visitor whose browser names no language Quader has. Before it come a signed-in reader's saved language and the languages of the browser (Accept-Language), first served first. Empty (the default) is English. It holds for every page whose address names no language, the page of a failed sign-in, and the web interface of every Bastion, which receives it with its configuration."`
+	DefaultTheme  string        `yaml:"default_theme" default:"" doc:"The installation's theme (R-UI-294): cold or warm, the colours of every page whose reader chose no theme of their own and of every page without a signed-in reader (the sign-in page, error pages, the pages of every Bastion). Empty (the default) declares nothing: the administrator's setting applies (Settings, General), warm until changed. A theme declared here wins over it and is read-only in the UI, the API and the Terraform provider. A reader's own choice in their preferences wins over both."`
+	Readme        UIReadme      `yaml:"readme"`
+	ClientSetup   UIClientSetup `yaml:"client_setup"`
+	Deploy        UIDeploy      `yaml:"deploy"`
+	Legal         UILegal       `yaml:"legal"`
+}
+
+// Locales are the languages of the web interface (R-UI-045), each a build of its own: the values ui.default_locale takes.
+func Locales() []string { return []string{FactoryLocale, "de"} }
+
+// FactoryLocale is the language of a visitor nothing is known about: neither the browser nor ui.default_locale names one (the owner,
+// 2026-12-22: "oder wenn wir gar nichts wissen, dann immer englisch").
+const FactoryLocale = "en"
+
+// InstallationLocale is the language ui.default_locale declares, else [FactoryLocale].
+func (u *UI) InstallationLocale() string {
+	if u.DefaultLocale != "" {
+		return u.DefaultLocale
+	}
+	return FactoryLocale
 }
 
 // Themes answers the themes of the UI (R-UI-293) in the order the screens offer them: Cold, Quader's look before the themes, and
@@ -66,7 +81,7 @@ type UIClientSetup struct {
 
 var envVarName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
-// Validate checks the theme, the image origins and the variable name. An origin is exactly
+// Validate checks the language, the theme, the image origins and the variable name. An origin is exactly
 // https://host[:port]: the list feeds the Content-Security-Policy, so a path, a
 // wildcard or a second directive in an entry would widen it (R-UI-008).
 func (u *UI) Validate(r *Report) {
@@ -74,6 +89,9 @@ func (u *UI) Validate(r *Report) {
 		if err := validateImageOrigin(o); err != nil {
 			r.Add("readme.external_image_origins", "%q: %v", o, err)
 		}
+	}
+	if u.DefaultLocale != "" && !slices.Contains(Locales(), u.DefaultLocale) {
+		r.Add("default_locale", "%q is no language of the web interface: %s, or empty for English", u.DefaultLocale, strings.Join(Locales(), ", "))
 	}
 	if u.DefaultTheme != "" && !slices.Contains(Themes(), u.DefaultTheme) {
 		r.Add("default_theme", "%q is no theme: cold, warm, or empty for the administrator's setting", u.DefaultTheme)

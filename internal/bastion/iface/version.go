@@ -123,4 +123,7 @@ package iface
 //
 // Version 32 (R-BAS-128, api-and-ui.md R-UI-294): the configuration's [Display] carries the installation's theme, which the Bastion's
 // pages show.
-const InterfaceVersion = 32
+//
+// Version 33 (R-BAS-128, api-and-ui.md R-UI-001): the configuration's [Display] carries the installation's language, which the Bastion's
+// pages take for a visitor whose browser names no served one.
+const InterfaceVersion = 33

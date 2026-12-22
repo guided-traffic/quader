@@ -1,6 +1,7 @@
 package webui
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -52,6 +53,17 @@ func negotiate(header string, locales []string) string {
 	return ""
 }
 
-// Negotiate picks the locale for an Accept-Language header out of the served locales, as a request without a locale in its path is
-// redirected; "" when no listed tag matches.
-func Negotiate(header string, locales []string) string { return negotiate(header, locales) }
+// Choose answers the locale of a request whose address names none (R-UI-001, R-BAS-117), out of the served locales: the first language
+// of its Accept-Language header that is served, else the first of defaults that is: the installation's, then the factory's. It is ""
+// when none is served. Every page written in a visitor's language asks it, so that they all agree.
+func Choose(header string, locales []string, defaults ...string) string {
+	if l := negotiate(header, locales); l != "" {
+		return l
+	}
+	for _, d := range defaults {
+		if slices.Contains(locales, d) {
+			return d
+		}
+	}
+	return ""
+}

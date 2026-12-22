@@ -106,6 +106,19 @@ it is Warm. Three places set it:
 
 ![Admin area, Settings, General: the section Theme with the default theme Warm](../shots/general-theme.light.webp)
 
+## The installation's language
+
+A page opened without a language in its address takes the reader's saved one, else their browser's, else the installation's. The main
+installation's chart sets it, also for its Bastions:
+
+```yaml
+config:
+  ui:
+    default_locale: de   # example; "" is the default and means English
+```
+
+Quader has `en` and `de`; another value stops the start.
+
 ## Imprint and privacy notice
 
 Where people outside your company reach Quader you may have to name yourself and say what it records about visitors. Quader serves
