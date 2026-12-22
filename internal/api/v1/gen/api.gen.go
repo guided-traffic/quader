@@ -14283,12 +14283,15 @@ func (e GetSearchSuggestionsParamsKind) Valid() bool {
 
 // Defines values for ListServiceAccountsParamsSort.
 const (
-	ListServiceAccountsParamsSortName ListServiceAccountsParamsSort = "name"
+	ListServiceAccountsParamsSortMinusName ListServiceAccountsParamsSort = "-name"
+	ListServiceAccountsParamsSortName      ListServiceAccountsParamsSort = "name"
 )
 
 // Valid indicates whether the value is a known member of the ListServiceAccountsParamsSort enum.
 func (e ListServiceAccountsParamsSort) Valid() bool {
 	switch e {
+	case ListServiceAccountsParamsSortMinusName:
+		return true
 	case ListServiceAccountsParamsSortName:
 		return true
 	default:

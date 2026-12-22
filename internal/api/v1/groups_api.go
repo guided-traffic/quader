@@ -293,15 +293,13 @@ func (s *Server) globalAccount(ctx context.Context, name string) (principal.Serv
 	return sa, nil
 }
 
-// ListServiceAccounts implements GET /api/v1/service-accounts (R-AUTH-020).
+// ListServiceAccounts implements GET /api/v1/service-accounts (R-AUTH-020). The rows are in the order of the names they show
+// (Q-UI-2604); the cursor holds the stored name of the last one.
 func (s *Server) ListServiceAccounts(w http.ResponseWriter, r *http.Request, _ gen.ListServiceAccountsParams) {
 	if !s.identityReady(w, r) {
 		return
 	}
 	lq, err := ParseList(r, ListSpec{Filters: []string{"q", "project"}, Sorts: []string{"name"}, DefaultSort: "name"}, s.o.API.Config)
-	if err == nil {
-		err = ascending(lq)
-	}
 	var after string
 	if err == nil {
 		after, err = afterName(lq)
@@ -310,7 +308,7 @@ func (s *Server) ListServiceAccounts(w http.ResponseWriter, r *http.Request, _ g
 		httpserver.Problem(w, r, err)
 		return
 	}
-	rows, err := s.o.Auth.Manager.ListServiceAccounts(r.Context(), lq.First("q"), lq.First("project"), after, lq.FetchLimit())
+	rows, err := s.o.Auth.Manager.ListServiceAccounts(r.Context(), lq.First("q"), lq.First("project"), after, lq.Desc, lq.FetchLimit())
 	if err != nil {
 		failIdentity(w, r, err)
 		return

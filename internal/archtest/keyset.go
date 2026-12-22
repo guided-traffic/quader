@@ -198,6 +198,15 @@ func (b sqlBody) skipBack(pos int) int {
 	return i
 }
 
+// callee answers where the name of the function starts whose arguments the parenthesis at pos opens, or pos where it opens a group: a
+// name stands right before its parenthesis, so AND (…) is a group.
+func (b sqlBody) callee(pos int) int {
+	for pos > 0 && isWordByte(b.code[pos-1]) {
+		pos--
+	}
+	return pos
+}
+
 // operatorBefore answers the comparison operator that ends at the last non-space byte before pos and where it starts: "<", ">",
 // "<=" or ">=", never "<>", "->", "=>" or "<<=".
 func (b sqlBody) operatorBefore(pos int) (op string, start int) {
@@ -265,7 +274,8 @@ func isWordByte(c byte) bool {
 }
 
 // comparisons answers the cursor's comparisons of the statement and whether it holds a cursor's argument at all. An argument is
-// the right side of a comparison or a part of it: x > sqlc.arg(after), (a, b) > (sqlc.arg(after_a), sqlc.arg(after_b)),
+// the right side of a comparison or a part of it: x > sqlc.arg(after), f(x) > f(sqlc.arg(after)),
+// (a, b) > (sqlc.arg(after_a), sqlc.arg(after_b)),
 // (a, b) < (SELECT a, b FROM t WHERE id = sqlc.arg(after)). An argument in no comparison (a cursor stored, or the row of a cursor
 // looked up) stands in no cursor's comparison.
 func (b sqlBody) comparisons() (out []keysetComparison, args bool) {
@@ -277,13 +287,13 @@ func (b sqlBody) comparisons() (out []keysetComparison, args bool) {
 			continue
 		}
 		for g := b.open(m[0]); g >= 0; g = b.open(g) {
-			op, start := b.operatorBefore(g)
+			op, start := b.operatorBefore(b.callee(g))
 			if op == "" {
 				continue
 			}
 			if !done[g] {
 				done[g] = true
-				if l := b.skipBack(start); l >= 0 && b.code[l] == ')' {
+				if l := b.skipBack(start); l >= 0 && b.code[l] == ')' && b.callee(b.open(l)) == b.open(l) {
 					out = append(out, keysetComparison{terms: splitTerms(b, b.open(l)+1, l), op: op, pos: start})
 				} else {
 					out = append(out, keysetComparison{terms: []string{b.leftOperand(l)}, op: op, pos: start})

@@ -1798,11 +1798,11 @@ export interface paths {
         };
         /**
          * List service accounts
-         * @description The instance-wide service accounts ordered by name, and, with `identities:read`, the project service accounts too
-         *     (R-AUTH-020, Q-AUTHZ-209). Cursor pagination (R-API-010) over `name`. `project` is the key of the account's project,
-         *     `null` for an instance-wide account; the same `name` may appear for several projects and once instance-wide. The
-         *     `project` parameter keeps the accounts of one project. The accounts of one project are managed under
-         *     `/api/v1/projects/{projectKey}/service-accounts`.
+         * @description The instance-wide service accounts, and, with `identities:read`, the project service accounts too (R-AUTH-020,
+         *     Q-AUTHZ-209), ordered by `name` and accounts of one name by `project`, the instance-wide one first. Cursor pagination
+         *     (R-API-010). `project` is the key of the account's project, `null` for an instance-wide account; the same `name` may
+         *     appear for several projects and once instance-wide. The `project` parameter keeps the accounts of one project. The
+         *     accounts of one project are managed under `/api/v1/projects/{projectKey}/service-accounts`.
          */
         get: operations["listServiceAccounts"];
         put?: never;
@@ -3476,8 +3476,8 @@ export interface paths {
         };
         /**
          * List permission policies
-         * @description Every instance-wide permission policy ordered by name, and, with `policies:read`, the project policies too, with
-         *     cursor pagination (R-API-010). Filters: `principal=<ref>` (`user:alice`, `group:team-web`, `sa:ci-bot`,
+         * @description Every instance-wide permission policy, and, with `policies:read`, the project policies too, ordered by `name` and
+         *     policies of one name by `project`, the instance-wide one first, with cursor pagination (R-API-010). Filters: `principal=<ref>` (`user:alice`, `group:team-web`, `sa:ci-bot`,
          *     `sa:web/deploy`) keeps the policies with an entry for that principal and, while
          *     `expandGroups` is `true` (the default), also those with an entry for a group the principal belongs to;
          *     `repository=<project>/<key>` keeps the policies whose selectors cover that repository. A principal or repository that
@@ -34873,7 +34873,7 @@ export interface operations {
                 /** @description A project key; keeps the service accounts of that project. */
                 project?: string;
                 /** @description `name` is the default; a leading `-` reverses the order. */
-                sort?: "name";
+                sort?: "name" | "-name";
                 /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
                 limit?: components["parameters"]["Limit"];
                 /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */

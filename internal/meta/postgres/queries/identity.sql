@@ -443,7 +443,8 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision, s.descripti
 
 -- name: IdentityListServiceAccounts :many
 -- project filters by the key of the project; empty lists every account, global, project and repository ones. The accounts of a
--- project's repositories belong to the project's filter (R-AUTH-046).
+-- project's repositories belong to the project's filter (R-AUTH-046). The order is that of the names within their project, then of
+-- the projects (account_list_key, index principal_account_list, Q-UI-2604); after is a stored name, empty for the first page.
 SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision, s.description,
        COALESCE(pr.key, '')::text AS project, COALESCE(r.key, '')::text AS repository,
        COALESCE(s.repository_id, 0)::bigint AS repository_id, COALESCE(g.actions, '{}')::text[] AS actions,
@@ -452,10 +453,26 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision, s.descripti
   LEFT JOIN project pr ON pr.id = s.project_id
   LEFT JOIN repositories r ON r.id = s.repository_id
   LEFT JOIN service_account_repository_grant g ON g.service_account_id = p.id
- WHERE p.kind = 'service_account' AND p.name > sqlc.arg(after)::text
+ WHERE p.kind = 'service_account' AND account_list_key(p.name) > account_list_key(sqlc.arg(after)::text)
    AND (sqlc.arg(query)::text = '' OR p.name ~ sqlc.arg(query)::text)
    AND (sqlc.arg(project)::text = '' OR pr.key = sqlc.arg(project)::text)
- ORDER BY p.name
+ ORDER BY account_list_key(p.name)
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: IdentityListServiceAccountsDesc :many
+-- The same list backwards; '~' sorts after every name.
+SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision, s.description,
+       COALESCE(pr.key, '')::text AS project, COALESCE(r.key, '')::text AS repository,
+       COALESCE(s.repository_id, 0)::bigint AS repository_id, COALESCE(g.actions, '{}')::text[] AS actions,
+       (SELECT count(*) FROM technical_token t WHERE t.service_account_id = p.id)::bigint AS technical_tokens
+  FROM principal p JOIN service_account s ON s.principal_id = p.id
+  LEFT JOIN project pr ON pr.id = s.project_id
+  LEFT JOIN repositories r ON r.id = s.repository_id
+  LEFT JOIN service_account_repository_grant g ON g.service_account_id = p.id
+ WHERE p.kind = 'service_account' AND account_list_key(p.name) < COALESCE(account_list_key(NULLIF(sqlc.arg(after)::text, '')), '~')
+   AND (sqlc.arg(query)::text = '' OR p.name ~ sqlc.arg(query)::text)
+   AND (sqlc.arg(project)::text = '' OR pr.key = sqlc.arg(project)::text)
+ ORDER BY account_list_key(p.name) DESC
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: IdentityListProjectServiceAccounts :many

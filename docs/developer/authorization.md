@@ -696,7 +696,7 @@ idempotent policy create answers the epoch of the first answer (`Outcome.Finish`
 
 | operationId | Method and path | Permission | Notes |
 |---|---|---|---|
-| `listPermissionPolicies` | `GET /permission-policies` | `policies:read` | filters `principal`, `expandGroups` (default true), `repository`; `sort=name\|-name`; cursor paging |
+| `listPermissionPolicies` | `GET /permission-policies` | `policies:read` | filters `principal`, `expandGroups` (default true), `repository`, `project`; `sort=name\|-name`, policies of one name by project (`pagePolicies`, Q-UI-2604); cursor paging |
 | `createPermissionPolicy` | `POST /permission-policies` | `policies:write` | `Idempotency-Key` optional; `201` with `Location`, `ETag`, epoch; `409 already_exists`; `422` with the code of the first problem |
 | `getPermissionPolicy` | `GET /permission-policies/{name}` | `policies:read` | `ETag` is the version; `304` |
 | `replacePermissionPolicy` | `PUT /permission-policies/{name}` | `policies:write` | `If-Match` required (`428`), `412` with `currentEtag`, `*` is a blind write |

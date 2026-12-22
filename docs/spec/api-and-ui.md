@@ -6526,7 +6526,9 @@ Priority: **MVP** · Covers: quader-only
 
 - List and editor: project (none for an account of no project), name, description, owners (P1), groups (accounts of
   no project only: a project's account is never a group member), status with disable and enable. The list of the admin
-  area is the instance-wide list with a project column; a project's screen (R-UI-041) lists the project's accounts.
+  area is the instance-wide list with a project column, in the order of the names, then of the projects
+  ([Q-UI-2604](#q-ui-2604--a-list-of-every-projects-policies-or-accounts-is-in-the-order-of-the-names-it-shows)); a project's screen
+  (R-UI-041) lists the project's accounts.
   A name is unique within its project, or among the accounts of no project, and is shown as `sa:<projectKey>/<name>`
   or `sa:<name>` ([Q-AUTHZ-209](authorization.md#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones)).
 - Tokens, a quiet section of the page opened when the account holds a token and never closed by itself
@@ -6556,7 +6558,8 @@ Priority: **MVP** · Covers: UI-039, UI-040
 - List: project (none for a policy of no project), name, description, principal summary ("Users: 2, Groups: 3", each label on one
   line with its count, [Q-UI-2356](#q-ui-2356--a-label-and-its-count-never-part-a-no-break-space-after-the-colon)),
   resources summary, actions; filters by principal (picker), repository and project. The list of the admin area is the
-  instance-wide list; a project's screen (R-UI-041) lists the project's policies.
+  instance-wide list, in the order of the names, then of the projects (Q-UI-2604); a project's screen (R-UI-041) lists the
+  project's policies.
 - A policy whose repositories were all deleted carries the mark **Grants nothing** after its name, whose tooltip says why and what helps
   ([Q-UI-2602](#q-ui-2602--grants-nothing-says-why-in-one-mark-for-both-lists-of-policies)).
 - Layout (Q-UI-4): one page for create and edit, no step-by-step wizard. The sections run down the
@@ -47679,3 +47682,33 @@ of the project had two words for it. No render had shown the mark.
 
 **Choice:** (a). An empty **Repositories** or **Actions** cell is the value for none (Q-UI-561), where it was an empty cell. **Applied in the
 spec:** R-UI-027.
+
+### Q-UI-2604 · A list of every project's policies or accounts is in the order of the names it shows
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-7) — selected from the options below; it stands until the
+owner objects. Built: `pagePolicies` of [project_policies_api.go](../../internal/api/v1/project_policies_api.go);
+`IdentityListServiceAccounts` and `account_list_key` ([00346](../../internal/meta/postgres/migrations/00346_account_list_order.sql)).
+Tests: `TestR_AUTHZ_021_PoliciesAreInTheOrderOfTheNamesTheyShow` (Go unit), `TestR_AUTH_020_ProjectServiceAccountsOfTheDomain`
+(integration `identity`).
+
+Context: a project's policy and account are stored as `<project>/<name>`, and the administrators' lists show the two parts in two columns.
+Both lists were sorted by the stored name while the arrow stood on **Name**, so the names read unsorted.
+
+| Admin list with a project | Its order before | Now |
+|---|---|---|
+| Permission policies | Stored name, arrow on **Name** | Name, then project |
+| Service accounts | Stored name, arrow on **Name**; a second click answered 422 | Name, then project, then repository; both directions |
+| Mappings of an issuer | Order of evaluation, no arrow | Unchanged |
+| Limits by project, a Bastion's projects | Project, the column they start with | Unchanged |
+
+| Option | For | Against |
+|---|---|---|
+| **(a) By the name, then by the project, none first (chosen)** | The arrow is true; policies of one name stand together | A project's policies stand apart; the filter by project brings them together |
+| (b) By project, the arrow on **Project** | A project's rows stand together | A person looks for a name, and the name could not be sorted by |
+| (c) The browser sorts the page it has | No change of the API | Wrong from the second page on |
+
+**Choice:** (a). The accounts are read a page at a time through the index `principal_account_list`, 0.4 ms of 20,000 accounts where a sort
+took 28 ms. The policies are read whole and sorted in memory, as before
+([Q-AUTHZ-28](authorization.md#q-authz-28--the-shapes-the-requirements-leave-open)): no index serves their page. **Applied in the spec:**
+R-UI-026, R-UI-027, [authorization.md](authorization.md) R-AUTHZ-021,
+[identity-and-authentication.md](identity-and-authentication.md) R-AUTH-020.

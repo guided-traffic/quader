@@ -49,6 +49,9 @@ SELECT name FROM mirror_pending WHERE name > sqlc.arg(after)::text LIMIT 10;
 
 -- name: CursorInNoComparison :many
 SELECT name FROM mirror_pending WHERE starts_with(name, sqlc.arg(after)::text) ORDER BY name LIMIT 10;
+
+-- name: OrderWithoutTheFunction :many
+SELECT name FROM accounts WHERE list_key(name) > list_key(sqlc.arg(after)::text) ORDER BY name LIMIT 10;
 `, nil)
 		want(t, vs, "MembersOrderedBeyondTheCursor", "compares (mp.kind, mp.name) but the rows are ordered by (mp.kind, mp.name, m.source)")
 		want(t, vs, "OrderWithoutTieBreaker", "compares (created_at, id) but the rows are ordered by (created_at)")
@@ -56,8 +59,9 @@ SELECT name FROM mirror_pending WHERE starts_with(name, sqlc.arg(after)::text) O
 		want(t, vs, "InclusiveCursor", "inclusive")
 		want(t, vs, "CursorWithoutOrder", "no ORDER BY")
 		want(t, vs, "CursorInNoComparison", "no page the check reads")
-		if len(vs) != 6 {
-			t.Errorf("%d violations, want 6:\n%s", len(vs), strings.Join(Strings(vs), "\n"))
+		want(t, vs, "OrderWithoutTheFunction", "compares (list_key(name)) but the rows are ordered by (name)")
+		if len(vs) != 7 {
+			t.Errorf("%d violations, want 7:\n%s", len(vs), strings.Join(Strings(vs), "\n"))
 		}
 	})
 
@@ -75,6 +79,14 @@ SELECT id FROM jobs
 SELECT v.name, v.version FROM versions v
  WHERE v.repo_id = sqlc.arg(repo_id)::bigint AND v.name || '/' || v.version > sqlc.arg(after)::text
  ORDER BY v.name || '/' || v.version LIMIT 10;
+
+-- name: FunctionOfTheName :many
+SELECT a.name FROM accounts a WHERE a.kind = 'x' AND list_key(a.name) > list_key(sqlc.arg(after)::text) ORDER BY list_key(a.name) LIMIT 10;
+
+-- name: FunctionOfTheNameBackwards :many
+SELECT a.name FROM accounts a
+ WHERE a.kind = 'x' AND list_key(a.name) < COALESCE(list_key(NULLIF(sqlc.arg(after)::text, '')), '~')
+ ORDER BY list_key(a.name) DESC LIMIT 10;
 
 -- name: PageInASubquery :many
 SELECT pg.name, array_agg(t.tag ORDER BY t.tag) AS tags

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -142,11 +143,27 @@ func TestR_AUTH_020_ProjectServiceAccountsOfTheDomain(t *testing.T) {
 		if q, err = a.manager.ListProjectServiceAccounts(ctx, "web", "web", "", 50); err != nil || len(q) != 0 {
 			t.Fatalf("the project key is no part of the name: %+v %v", q, err)
 		}
-		all, err := a.manager.ListServiceAccounts(ctx, "", "", "", 50)
-		if err != nil || len(all) != 4 {
-			t.Fatalf("%+v %v", all, err)
+		// Every account is in the order of the name it shows, then of its project (Q-UI-2604), in pages of one and backwards.
+		want := []string{"web/ci-bot", "partner", "mobile/partner", "web/partner"}
+		for _, desc := range []bool{false, true} {
+			var names []string
+			for after := ""; len(names) <= len(want); {
+				page, err := a.manager.ListServiceAccounts(ctx, "", "", after, desc, 1)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(page) == 0 {
+					break
+				}
+				after = page[0].Name
+				names = append(names, after)
+			}
+			if !slices.Equal(names, want) {
+				t.Fatalf("descending %t: %v, want %v", desc, names, want)
+			}
+			slices.Reverse(want)
 		}
-		byProject, err := a.manager.ListServiceAccounts(ctx, "", "mobile", "", 50)
+		byProject, err := a.manager.ListServiceAccounts(ctx, "", "mobile", "", false, 50)
 		if err != nil || len(byProject) != 1 || byProject[0].Project != "mobile" {
 			t.Fatalf("%+v %v", byProject, err)
 		}

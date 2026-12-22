@@ -3,7 +3,7 @@ package v1
 import (
 	"context"
 	"net/http"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
@@ -35,6 +35,35 @@ func viewPolicy(p authz.Policy) authz.Policy {
 		p.Name = strings.TrimPrefix(p.Name, *p.Project+"/")
 	}
 	return p
+}
+
+// pagePolicies is the page of a list of policies: by the name the API shows, then by project with a policy of no project first
+// (Q-UI-2604), so that the lists of one project and of every project are both in the order of their names. The cursor holds the
+// name and the project of the last row, which no two policies share.
+func pagePolicies(lq ListQuery, all []authz.Policy) Page[authz.Policy] {
+	key := func(p authz.Policy) []string {
+		if p.Project == nil {
+			return []string{p.Name, ""}
+		}
+		return []string{viewPolicy(p).Name, *p.Project}
+	}
+	order := func(a, b []string) int {
+		if lq.Desc {
+			a, b = b, a
+		}
+		return slices.Compare(a, b)
+	}
+	slices.SortFunc(all, func(a, b authz.Policy) int { return order(key(a), key(b)) })
+	rows := make([]authz.Policy, 0, lq.FetchLimit())
+	for _, p := range all {
+		if lq.After != nil && order(key(p), lq.After) <= 0 {
+			continue
+		}
+		if rows = append(rows, p); len(rows) == lq.FetchLimit() {
+			break
+		}
+	}
+	return NewPage(lq, rows, key)
 }
 
 // projectPolicyBody checks the project member of a body written under a project: it is absent or the
@@ -110,7 +139,7 @@ func projectPolicyHref(r *http.Request, project, name string) string {
 }
 
 // ListProjectPermissionPolicies implements GET /api/v1/projects/{projectKey}/policies. The page is built from the
-// project's policies the filter keeps, in name order; the cursor holds the stored name of the last one.
+// project's policies the filter keeps ([pagePolicies]).
 func (s *Server) ListProjectPermissionPolicies(w http.ResponseWriter, r *http.Request, projectKey string, _ gen.ListProjectPermissionPoliciesParams) {
 	svc, err := s.policies()
 	var lq ListQuery
@@ -126,7 +155,7 @@ func (s *Server) ListProjectPermissionPolicies(w http.ResponseWriter, r *http.Re
 	if err == nil {
 		filter, err = policyFilter(lq)
 	}
-	if err == nil && lq.After != nil && len(lq.After) != 1 {
+	if err == nil && lq.After != nil && len(lq.After) != 2 {
 		err = invalidCursor()
 	}
 	if err != nil {
@@ -148,20 +177,7 @@ func (s *Server) ListProjectPermissionPolicies(w http.ResponseWriter, r *http.Re
 		httpserver.Problem(w, r, errs.Wrap(err, "authz.listProjectPolicies"))
 		return
 	}
-	sort.Slice(all, func(i, j int) bool { return all[i].Name < all[j].Name })
-	if lq.Desc {
-		sort.Slice(all, func(i, j int) bool { return all[i].Name > all[j].Name })
-	}
-	rows := make([]authz.Policy, 0, lq.FetchLimit())
-	for _, p := range all {
-		if lq.After != nil && (lq.Desc && p.Name >= lq.After[0] || !lq.Desc && p.Name <= lq.After[0]) {
-			continue
-		}
-		if rows = append(rows, p); len(rows) == lq.FetchLimit() {
-			break
-		}
-	}
-	page := NewPage(lq, rows, func(p authz.Policy) []string { return []string{p.Name} })
+	page := pagePolicies(lq, all)
 	if err := svc.Annotate(r.Context(), page.Items); err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "authz.listProjectPolicies"))
 		return

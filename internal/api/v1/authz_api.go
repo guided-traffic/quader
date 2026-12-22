@@ -98,8 +98,8 @@ func policyHref(base, name string) string {
 }
 
 // ListPermissionPolicies implements GET /api/v1/permission-policies
-// (R-AUTHZ-021). The page is built from the policies the filter keeps, in name
-// order; the cursor holds the name of the last one.
+// (R-AUTHZ-021). The page is built from the policies the filter keeps
+// ([pagePolicies]).
 func (s *Server) ListPermissionPolicies(w http.ResponseWriter, r *http.Request, _ gen.ListPermissionPoliciesParams) {
 	svc, err := s.policies()
 	if err != nil {
@@ -113,7 +113,7 @@ func (s *Server) ListPermissionPolicies(w http.ResponseWriter, r *http.Request, 
 	if err == nil {
 		filter, err = policyFilter(lq)
 	}
-	if err == nil && lq.After != nil && len(lq.After) != 1 {
+	if err == nil && lq.After != nil && len(lq.After) != 2 {
 		err = invalidCursor()
 	}
 	if err != nil {
@@ -128,20 +128,7 @@ func (s *Server) ListPermissionPolicies(w http.ResponseWriter, r *http.Request, 
 		httpserver.Problem(w, r, errs.Wrap(err, "authz.listPolicies"))
 		return
 	}
-	sort.Slice(all, func(i, j int) bool { return all[i].Name < all[j].Name })
-	if lq.Desc {
-		sort.Slice(all, func(i, j int) bool { return all[i].Name > all[j].Name })
-	}
-	rows := make([]authz.Policy, 0, lq.FetchLimit())
-	for _, p := range all {
-		if lq.After != nil && (lq.Desc && p.Name >= lq.After[0] || !lq.Desc && p.Name <= lq.After[0]) {
-			continue
-		}
-		if rows = append(rows, p); len(rows) == lq.FetchLimit() {
-			break
-		}
-	}
-	page := NewPage(lq, rows, func(p authz.Policy) []string { return []string{p.Name} })
+	page := pagePolicies(lq, all)
 	if err := svc.Annotate(r.Context(), page.Items); err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "authz.listPolicies"))
 		return

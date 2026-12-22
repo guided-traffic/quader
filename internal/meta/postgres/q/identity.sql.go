@@ -1803,10 +1803,10 @@ SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision, s.descripti
   LEFT JOIN project pr ON pr.id = s.project_id
   LEFT JOIN repositories r ON r.id = s.repository_id
   LEFT JOIN service_account_repository_grant g ON g.service_account_id = p.id
- WHERE p.kind = 'service_account' AND p.name > $1::text
+ WHERE p.kind = 'service_account' AND account_list_key(p.name) > account_list_key($1::text)
    AND ($2::text = '' OR p.name ~ $2::text)
    AND ($3::text = '' OR pr.key = $3::text)
- ORDER BY p.name
+ ORDER BY account_list_key(p.name)
  LIMIT $4::int
 `
 
@@ -1832,7 +1832,8 @@ type IdentityListServiceAccountsRow struct {
 }
 
 // project filters by the key of the project; empty lists every account, global, project and repository ones. The accounts of a
-// project's repositories belong to the project's filter (R-AUTH-046).
+// project's repositories belong to the project's filter (R-AUTH-046). The order is that of the names within their project, then of
+// the projects (account_list_key, index principal_account_list, Q-UI-2604); after is a stored name, empty for the first page.
 func (q *Queries) IdentityListServiceAccounts(ctx context.Context, arg IdentityListServiceAccountsParams) ([]IdentityListServiceAccountsRow, error) {
 	rows, err := q.db.Query(ctx, identityListServiceAccounts,
 		arg.After,
@@ -1847,6 +1848,81 @@ func (q *Queries) IdentityListServiceAccounts(ctx context.Context, arg IdentityL
 	items := []IdentityListServiceAccountsRow{}
 	for rows.Next() {
 		var i IdentityListServiceAccountsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Status,
+			&i.CreatedAt,
+			&i.Revision,
+			&i.Description,
+			&i.Project,
+			&i.Repository,
+			&i.RepositoryID,
+			&i.Actions,
+			&i.TechnicalTokens,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const identityListServiceAccountsDesc = `-- name: IdentityListServiceAccountsDesc :many
+SELECT p.id::text AS id, p.name, p.status, p.created_at, p.revision, s.description,
+       COALESCE(pr.key, '')::text AS project, COALESCE(r.key, '')::text AS repository,
+       COALESCE(s.repository_id, 0)::bigint AS repository_id, COALESCE(g.actions, '{}')::text[] AS actions,
+       (SELECT count(*) FROM technical_token t WHERE t.service_account_id = p.id)::bigint AS technical_tokens
+  FROM principal p JOIN service_account s ON s.principal_id = p.id
+  LEFT JOIN project pr ON pr.id = s.project_id
+  LEFT JOIN repositories r ON r.id = s.repository_id
+  LEFT JOIN service_account_repository_grant g ON g.service_account_id = p.id
+ WHERE p.kind = 'service_account' AND account_list_key(p.name) < COALESCE(account_list_key(NULLIF($1::text, '')), '~')
+   AND ($2::text = '' OR p.name ~ $2::text)
+   AND ($3::text = '' OR pr.key = $3::text)
+ ORDER BY account_list_key(p.name) DESC
+ LIMIT $4::int
+`
+
+type IdentityListServiceAccountsDescParams struct {
+	After   string
+	Query   string
+	Project string
+	MaxRows int32
+}
+
+type IdentityListServiceAccountsDescRow struct {
+	ID              string
+	Name            string
+	Status          string
+	CreatedAt       pgtype.Timestamptz
+	Revision        int64
+	Description     string
+	Project         string
+	Repository      string
+	RepositoryID    int64
+	Actions         []string
+	TechnicalTokens int64
+}
+
+// The same list backwards; '~' sorts after every name.
+func (q *Queries) IdentityListServiceAccountsDesc(ctx context.Context, arg IdentityListServiceAccountsDescParams) ([]IdentityListServiceAccountsDescRow, error) {
+	rows, err := q.db.Query(ctx, identityListServiceAccountsDesc,
+		arg.After,
+		arg.Query,
+		arg.Project,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IdentityListServiceAccountsDescRow{}
+	for rows.Next() {
+		var i IdentityListServiceAccountsDescRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,

@@ -320,13 +320,13 @@ func accountActions(repository string, actions []string) []string {
 	return actions
 }
 
-// ListServiceAccounts lists service accounts ordered by stored name; after is the stored name
-// of the last account of the previous page. project keeps the accounts of the
-// project with that key, empty keeps every account, instance-wide and of every project (R-AUTHZ-026).
-func (m *Manager) ListServiceAccounts(ctx context.Context, query, project, after string, limit int) ([]ServiceAccount, error) {
+// ListServiceAccounts lists service accounts by the name within their project, then by project, backwards with desc (Q-UI-2604);
+// after is the stored name of the last account of the previous page. project keeps the accounts of the project with that key,
+// empty keeps every account, instance-wide and of every project (R-AUTHZ-026).
+func (m *Manager) ListServiceAccounts(ctx context.Context, query, project, after string, desc bool, limit int) ([]ServiceAccount, error) {
 	var out []ServiceAccount
 	err := m.db.Read(ctx, func(db q.DBTX) error {
-		rows, err := q.New(db).IdentityListServiceAccounts(ctx, q.IdentityListServiceAccountsParams{
+		rows, err := accountRows(ctx, q.New(db), desc, q.IdentityListServiceAccountsParams{
 			After: after, Query: textfold.Pattern(query), Project: project, MaxRows: int32(clampLimit(limit)), //nolint:gosec // bounded
 		})
 		if err != nil {
@@ -355,6 +355,19 @@ func (m *Manager) ListServiceAccounts(ctx context.Context, query, project, after
 		return err
 	})
 	return out, DBErr("principal.ListServiceAccounts", err)
+}
+
+// accountRows reads a page of [Manager.ListServiceAccounts] in its direction.
+func accountRows(ctx context.Context, qs *q.Queries, desc bool, p q.IdentityListServiceAccountsParams) ([]q.IdentityListServiceAccountsRow, error) {
+	if !desc {
+		return qs.IdentityListServiceAccounts(ctx, p)
+	}
+	back, err := qs.IdentityListServiceAccountsDesc(ctx, q.IdentityListServiceAccountsDescParams(p))
+	rows := make([]q.IdentityListServiceAccountsRow, 0, len(back))
+	for _, r := range back {
+		rows = append(rows, q.IdentityListServiceAccountsRow(r))
+	}
+	return rows, err
 }
 
 // UpdateServiceAccount changes the description of an instance-wide account (R-AUTH-020; owners are P1).

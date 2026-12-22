@@ -2068,7 +2068,7 @@ also by owners from P1.
 | Method and path | Request | Status codes |
 |---|---|---|
 | `POST /api/v1/service-accounts` | `{"name": "ci-bot", "description": "…", "owners": ["alice"]}`: an instance-wide account | 201, 400, 409, 422 |
-| `GET /api/v1/service-accounts?q=&project=&limit=&cursor=` | — : every service account, instance-wide and of every project, each with its `project` (`null` for none); `project=<key>` keeps the accounts of that project | 200 |
+| `GET /api/v1/service-accounts?q=&project=&sort=&limit=&cursor=` | — : every service account, instance-wide and of every project, each with its `project` (`null` for none), sorted by `name` (`sort=-name` backwards), accounts of one name by `project`, the instance-wide one first ([Q-UI-2604](api-and-ui.md#q-ui-2604--a-list-of-every-projects-policies-or-accounts-is-in-the-order-of-the-names-it-shows)); `project=<key>` keeps the accounts of that project | 200 |
 | `GET /api/v1/service-accounts/{name}` | — | 200, 404 |
 | `PATCH /api/v1/service-accounts/{name}` | `description`, `owners` | 200, 404, 412, 428 |
 | `POST /api/v1/service-accounts/{name}/disable`, `…/enable` | — (the enable with recent authentication, R-API-007) | 204, 401, 404 |
