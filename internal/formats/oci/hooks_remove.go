@@ -115,7 +115,9 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 // attachments and its children into the same trash operation, and a restore brings them back together. The trash keeps the rows
 // (R-OCI-007), so the sweeps keep what a trashed manifest references, and records oci.manifest.deleted: the trash
 // is the deletion (storage.md Q-STOR-760). The purge removes the rows and records nothing more. A purge leaves the rows of a manifest or
-// a blob whose path holds a live item again (the same image pushed while the old item lay in the trash): they are that item's.
+// a blob whose path holds another item: a live one (the same image pushed while the old item lay in the trash) or one of another deletion in
+// the trash can (the same image deleted twice). They are that item's. A permanent removal leaves the row of a manifest whose earlier
+// deletion lies in the trash can as well.
 //
 // A removal a backup's replay repeats (ItemsEvent.Replay, Q-OCI-359) is refused by nothing and takes no manifest below it: the source
 // removed the items, so no manifest there named them, and the journal names whatever else went. What the restored database still holds and
@@ -136,7 +138,7 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 		return err
 	}
 	if e.Reason == "purge" {
-		if groups, err = livedAgain(ctx, tx, st, e, groups); err != nil {
+		if groups, err = stillHeld(ctx, tx, st, e, groups); err != nil {
 			return err
 		}
 	}
@@ -180,7 +182,7 @@ func (f *Format) onCacheRemoved(ctx context.Context, tx formats.Tx, st Store, e 
 		if e.Reason == "trash" {
 			continue // the rows stay while the item is in the trash
 		}
-		if err := st.RemoveManifest(ctx, tx, e.Repo.ID, name, d); err != nil {
+		if err := removeRow(ctx, tx, st, e.Repo.ID, name, d); err != nil {
 			return err
 		}
 	}
@@ -432,7 +434,7 @@ func (f *Format) manifestRemoved(ctx context.Context, tx formats.Tx, st Store, e
 	}
 	trash := e.Reason == "trash"
 	if !trash {
-		if err := st.RemoveManifest(ctx, tx, e.Repo.ID, name, d); err != nil {
+		if err := removeRow(ctx, tx, st, e.Repo.ID, name, d); err != nil {
 			return err
 		}
 	}
@@ -663,10 +665,10 @@ func removedBefore(ctx context.Context, name string, d [32]byte) bool {
 	return before[name][d]
 }
 
-// livedAgain leaves out of a purge the manifests and blobs whose path holds a live item again: the same content pushed while the old item
-// lay in the trash. Their rows are the live item's, and the purge of the old item takes none of them. A tag's version row is its own item's
-// and goes with the purge.
-func livedAgain(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, groups map[string]*removedName) (map[string]*removedName, error) {
+// stillHeld leaves out of a purge the manifests and blobs whose path holds another item: a live one, the same content pushed while the old
+// item lay in the trash, or one of another deletion that a restore can bring back. Their rows are that item's, and the purge of the old item
+// takes none of them. A tag's version row is its own item's and goes with the purge.
+func stillHeld(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, groups map[string]*removedName) (map[string]*removedName, error) {
 	var paths []string
 	for name, g := range groups {
 		for d := range g.manifests {
@@ -681,17 +683,24 @@ func livedAgain(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEve
 	}
 	sort.Strings(paths)
 	live, err := st.ExistingItems(ctx, tx, e.Repo.ID, paths)
-	if err != nil || len(live) == 0 {
-		return groups, err
+	if err != nil {
+		return nil, err
+	}
+	held, err := st.TrashedOnly(ctx, tx, e.Repo.ID, paths)
+	if err != nil {
+		return nil, err
+	}
+	for p := range live {
+		held[p] = true
 	}
 	for name, g := range groups {
 		for d := range g.manifests {
-			if _, ok := live[ManifestPath(name, digestText(d))]; ok {
+			if held[ManifestPath(name, digestText(d))] {
 				delete(g.manifests, d)
 			}
 		}
 		for d := range g.blobs {
-			if _, ok := live[BlobPath(name, digestText(d))]; ok {
+			if held[BlobPath(name, digestText(d))] {
 				delete(g.blobs, d)
 			}
 		}
@@ -700,4 +709,15 @@ func livedAgain(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEve
 		}
 	}
 	return groups, nil
+}
+
+// removeRow removes the row of a manifest whose item goes for good, unless an earlier deletion of the same manifest lies in the trash can: the
+// row and the layers it names are what that one's restore needs.
+func removeRow(ctx context.Context, tx formats.Tx, st Store, repoID int64, name string, d [32]byte) error {
+	p := ManifestPath(name, digestText(d))
+	trashed, err := st.TrashedOnly(ctx, tx, repoID, []string{p})
+	if err != nil || trashed[p] {
+		return err
+	}
+	return st.RemoveManifest(ctx, tx, repoID, name, d)
 }

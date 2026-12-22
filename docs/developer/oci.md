@@ -390,12 +390,16 @@ runs in the same transaction. A raw delete through `/files/`, the items API, a r
 
 An event with the reason `trash` cascades as a delete does and refuses the same, but keeps the rows; it records `oci.manifest.deleted`, which the purge does not repeat (storage.md Q-STOR-760);
 a manifest an earlier step of the same chain of cascades took counts as removed (`withRemoved`), since its references stay. A purge leaves
-what a push stored again at the path (`livedAgain`) ([Q-STOR-744](../spec/storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)). A blob removal changes no row of the format and raises no revision;
+the rows of a path that holds another item, live or of another deletion (`stillHeld`), and a permanent removal those of a manifest whose
+earlier deletion lies in the trash can (`removeRow`) ([Q-STOR-744](../spec/storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)). A blob removal changes no row of the format and raises no revision;
 everything else raises the package's `rev_seq`.
 
 The sweep ([sweep.go](../../internal/formatdata/oci/sweep.go)) is built by `startOCISweep` in [wire_formats.go](../../internal/app/wire_formats.go) on a
 replica that claims jobs and handed the item store late (`a.itemStore`), like the job that deletes a subtree; the kind `oci-sweep` and
-its hourly task are registered in `registerFormatJobs`. The blobs of a batch that belong to one name are removed in one transaction, with one
+its hourly task are registered in `registerFormatJobs`. The blob phase is the frame
+[layersweep](../../internal/formatdata/layersweep/layersweep.go), which `ollama-sweep` shares (Q-ARCH-1545); OCI gives it `UnnamedLayers` and
+`StillUnnamed` of [store_sweep.go](../../internal/formatdata/oci/store_sweep.go). Both phases ask the deletion pause in each transaction
+(`layersweep.Paused`). The blobs of a batch that belong to one name are removed in one transaction, with one
 journal entry (`RemoveSpec.Journal`, Q-OCI-359); a refusal sends each to a transaction of its own. The transaction locks the package row
 of the name when it has one (a name that holds only blobs has none and gets none: the blob rows arbitrate, a push holds them `FOR SHARE`)
 and asks `OCIBlobStillUnreferenced` again (references and unfinished upload sessions), then calls the item store's `RemoveIn` as the

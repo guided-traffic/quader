@@ -79,3 +79,40 @@ func TestR_OCI_007_APurgeLeavesAManifestAPushStoredAgain(t *testing.T) {
 	}
 	fx.wantStatus(fx.get("app/manifests/1"), http.StatusOK, "")
 }
+
+// TestR_OCI_007_AManifestKeepsItsRowWhileAnotherDeletionHoldsIt: an image deleted twice lies in the trash can twice under one path. The
+// purge of the first deletion, and a permanent removal while a deletion lies there, leave the manifest's row and what it names to the
+// other one: without them its restore brought back an image whose layers no manifest names, and the sweep took them (R-OCI-019). The last
+// purge takes the row.
+func TestR_OCI_007_AManifestKeepsItsRowWhileAnotherDeletionHoldsIt(t *testing.T) {
+	ctx := context.Background()
+	for _, second := range []string{"trash", "delete"} {
+		t.Run("then "+second, func(t *testing.T) {
+			fx := newFixture(t, formattest.HostOptions{})
+			m, d := fx.image("app", "1", "layer")
+			if err := fx.h.Remove(ctx, nil, "trash", ManifestPath("app", d)); err != nil {
+				t.Fatal(err)
+			}
+			fx.wantStatus(fx.put("app/manifests/2", m, ctImage), http.StatusCreated, "")
+			if err := fx.h.Remove(ctx, nil, second, ManifestPath("app", d)); err != nil {
+				t.Fatal(err)
+			}
+			last := TagPath("app", "1")
+			if second == "trash" {
+				if err := fx.h.Purge(ctx, nil, TagPath("app", "1")); err != nil {
+					t.Fatal(err)
+				}
+				last = TagPath("app", "2")
+			}
+			if !fx.hasRow("app", d) {
+				t.Fatal("the row the other deletion's restore needs is gone")
+			}
+			if err := fx.h.Purge(ctx, nil, last); err != nil {
+				t.Fatal(err)
+			}
+			if fx.hasRow("app", d) {
+				t.Error("the last purge left the row")
+			}
+		})
+	}
+}

@@ -813,7 +813,7 @@ The content-management category of the distribution specification is supported (
   event: a manifest that goes to the trash takes its tags to the trash with it and not out of the repository for good
   (`ItemsEvent.Cascade`, Q-OCI-24, [Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)). The trash writes `oci.manifest.deleted`
   ([Q-STOR-760](../storage.md#q-stor-760--the-trash-is-the-deletion-a-purge-frees-what-an-operation-holds)); the purge removes the rows,
-  records nothing more, and leaves a manifest pushed again alone ([Q-STOR-757](../storage.md#q-stor-757--a-purge-leaves-a-path-that-holds-a-live-item-again)).
+  records nothing more, and leaves alone a manifest that was pushed again or lies there from another deletion ([Q-STOR-757](../storage.md#q-stor-757--a-purge-leaves-a-path-that-holds-a-live-item-again)).
 - A removal that has no request (a retention run, the purge of the trash, `/files/` through a job) runs the same hook with the same
   cascade, recorded as the system actor `removal` (Q-OCI-24).
 - The refusals and the cascade are the hook's (Q-OCI-73): a manifest an index of the name lists, and a blob a manifest references, are
@@ -867,11 +867,14 @@ Priority: **P1** · Covers: PKG-DOCKER-019, PKG-DOCKER-031
   the periodic job `oci-sweep` (queue `maintenance`, every hour, `exclusive`; R-ARCH-016). The grace keeps the blobs of a push
   whose manifest has not arrived yet, measured from the creation of the blob item: a blob that is older and is reused is not
   protected ([H-643](../../security/oci-content.md#h-643--a-blob-reused-after-the-grace-can-be-swept-before-its-manifest-arrives)).
-- The job removes each blob item in a transaction of its own that locks the package row of the image name when it has one (a name
+- The job removes the blob items of a name in a transaction of their own that locks the package row of the image name when it has one (a name
   that holds only blobs has none, and none is made: the rows of the blobs arbitrate) and reads the references again, and it leaves a blob whose digest an unfinished upload session of the name holds (Q-OCI-71); it removes through
   the item store as the system actor `removal`, so the audit trail and the refusals of R-OCI-018 apply. The task `oci-sweep` is
   scheduled in `maintenance.tasks` (default `0 * * * *`), and `quader_oci_sweep_blobs_removed_total` counts what it removed
   (R-OCI-034).
+- The frame is [layersweep](../../../internal/formatdata/layersweep/layersweep.go), which Ollama's sweep shares
+  ([ollama.md](ollama.md) Q-OLL-80): `artifact.deleted` carries `reason: unreferenced`, and while deletions are paused (R-HA-025) neither phase
+  removes anything and the run ends with `paused`.
 - The blob object itself is collected by the garbage collection of R-STOR-024 once no item references it.
 - A remote's cached blobs are not swept: they are cache entries, evicted by R-STOR-045.
 - The same task's first phase is the retention of untagged manifests (R-OCI-018): the manifests it removes free their layers for the
@@ -887,8 +890,8 @@ Acceptance criteria:
   the window stays and counts as kept; a tag pushed again clears the mark; a dry run changes nothing; a repository's own value wins
   (`TestR_OCI_018_AnUntaggedImageGoesAfterTheWindowUnlessPulledByDigest`, `test/integration/ocilocal`, about 4 s, bytes; the decision
   over the graph `TestR_OCI_018_*` in [untagged_test.go](../../../internal/formatdata/oci/untagged_test.go), milliseconds).
-- A tag in the trash keeps its manifest, and a manifest in the trash is neither marked nor removed; a mark from before the trash is
-  cleared (`TestR_OCI_018_WhatTheTrashHoldsIsReachable`, `test/integration/ocilocal`, about 3 s, bytes).
+- A tag in the trash keeps its manifest, and a manifest in the trash is neither marked nor removed, nor is a layer it alone names; a mark
+  from before the trash is cleared; a run while deletions are paused removes nothing (`TestR_OCI_018_WhatTheTrashHoldsIsReachable`, `test/integration/ocilocal`, about 3 s, bytes).
 
 ### R-OCI-020 · Limits for untrusted content
 Priority: **P1** · Covers: PKG-OCI-007
