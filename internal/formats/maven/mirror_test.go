@@ -43,7 +43,7 @@ func (u *planUpstream) Artifact(_ context.Context, p string, _ int64) ([]byte, b
 }
 
 func (u *planUpstream) VersionBounds() discover.Bounds {
-	return discover.Bounds{MaxVersions: u.maxVersions, IncludePrereleases: u.pre, Prerelease: viewAdapter{}.Prerelease}
+	return discover.Bounds{MaxVersions: u.maxVersions, IncludePrereleases: u.pre, Prerelease: discover.PrereleaseRule{Number: viewAdapter{}.Prerelease}}
 }
 
 // pomWith is a POM of the kit's artifact whose project element holds the extra lines (a packaging, a property) and the comment.

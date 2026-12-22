@@ -148,19 +148,24 @@ func Fingerprint(include, exclude []string, rules string) []byte {
 	return h.Sum(nil)
 }
 
-// MarkPrereleases sets Prerelease of every item of a plan from the format's one declaration of a pre-release (architecture.md
-// Q-ARCH-1509): prerelease, the number's answer (the view adapter's), and the item's own flag where flags says that the format declares
-// one of its data (catalog.Facts.PrereleaseFlag). The flag of a format that declares none is its own rule and is dropped. prerelease is
-// asked once per version; nil answers none.
-func MarkPrereleases(items []discover.Item, flags bool, prerelease func(version string) bool) {
-	number := map[string]bool{}
-	for i, it := range items {
-		pre, ok := number[it.Version]
-		if !ok {
-			pre = prerelease != nil && prerelease(it.Version)
-			number[it.Version] = pre
+// MarkPrereleases sets Prerelease of every item of a plan by the format's one rule of a pre-release (architecture.md Q-ARCH-1509,
+// [discover.PrereleaseRule]): the number's answer, and the item's own flag where the format declares a flag of its data
+// (catalog.Facts.PrereleaseFlag). The flag of a format that declares none is its own rule and is dropped. The number is asked once per
+// version.
+func MarkPrereleases(items []discover.Item, rule discover.PrereleaseRule) {
+	if number := rule.Number; number != nil {
+		asked := map[string]bool{}
+		rule.Number = func(v string) bool {
+			pre, ok := asked[v]
+			if !ok {
+				pre = number(v)
+				asked[v] = pre
+			}
+			return pre
 		}
-		items[i].Prerelease = pre || flags && it.Prerelease
+	}
+	for i, it := range items {
+		items[i].Prerelease = rule.Of(it.Version, it.Prerelease)
 	}
 }
 

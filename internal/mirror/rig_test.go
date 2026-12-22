@@ -22,7 +22,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
@@ -877,8 +876,9 @@ type rig struct {
 	jobs   int
 	// bounds are the storage bounds the engine asks after maxBytes (the project's quota, the capacity guard); nil for none.
 	bounds StorageBounds
-	// catalog holds the formats' facts the engine reads; nil is the process's.
-	catalog *catalog.Registry
+	// flags says that the rig's format declares a pre-release flag of its data (catalog.Facts.PrereleaseFlag): the engine then keeps
+	// a plan's own flag.
+	flags bool
 }
 
 const rigRepoID = 7
@@ -969,7 +969,10 @@ func (g *rig) newEngine(holder string) *Engine {
 		Share:     testShare,
 		Store:     g.store, Repos: g.repos, Host: g.host, Queue: g.queue, Audit: g.rec, Metrics: g.met, Holder: holder, Clock: g.clock, Jitter: fixedJitter(0.5),
 		NormalizeName: func(_, n string) (string, bool) { return strings.ToLower(n), true },
-		Bounds:        g.bounds, Catalog: g.catalog, Prerelease: rigPrerelease,
+		Bounds:        g.bounds,
+		Prerelease: func(string) discover.PrereleaseRule {
+			return discover.PrereleaseRule{Declared: g.flags, Number: rigPrerelease}
+		},
 	})
 	if err != nil {
 		g.t.Fatal(err)
@@ -1002,7 +1005,7 @@ func (g *rig) runAs(e *Engine, args ...PassArgs) (*result, error) {
 }
 
 // rigPrerelease is the rig's format's answer of a pre-release, its view adapter's in production: a version with a hyphen.
-func rigPrerelease(_, v string) bool { return strings.Contains(v, "-") }
+func rigPrerelease(v string) bool { return strings.Contains(v, "-") }
 
 // plan scripts the plan of a package with versions newest first; sizes are 100 bytes. The plan marks no pre-release: the engine does
 // (Q-ARCH-1509).

@@ -635,7 +635,7 @@ type boundedFake struct {
 }
 
 func (b boundedFake) VersionBounds() discover.Bounds {
-	return discover.Bounds{MaxVersions: b.max, IncludePrereleases: b.pre, Prerelease: viewAdapter{}.Prerelease}
+	return discover.Bounds{MaxVersions: b.max, IncludePrereleases: b.pre, Prerelease: discover.PrereleaseRule{Number: viewAdapter{}.Prerelease}}
 }
 
 func (b boundedFake) Document(ctx context.Context, path, variant string) ([]byte, bool, error) {

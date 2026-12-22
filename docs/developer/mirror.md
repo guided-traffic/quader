@@ -190,8 +190,9 @@ PostgreSQL through `mirror.Store`.
    names (Q-REPO-158, the end of the phase is the cursor `{"mirrorHeldDone": true}`, Q-REPO-186), then the format's pages; a page's names and its cursor are one statement; a deleted name refreshes its document
    through the plan and stores nothing.
 5. **Fill**: the pending names in name order go to as many workers as the ceiling; a package is checked against the current admission,
-   asks its plan, marks its pre-releases (`MarkPrereleases`: the view adapter's answer, `Options.Prerelease`, and the plan's own flag only
-   for a format that declares `PrereleaseFlag`, Q-ARCH-1509), applies the version bounds
+   asks its plan, marks its pre-releases (`MarkPrereleases` by the format's `discover.PrereleaseRule`, `Options.Prerelease`: the view
+   adapter's answer, and the plan's own flag only for a format that declares `PrereleaseFlag`; the catalogue's engine reads the same rule,
+   Q-ARCH-1508, Q-ARCH-1509), applies the version bounds
    (`SelectItems`, which counts versions and keeps the items of a version together; a path already filled in the attempt is skipped), checks the byte bound and fills each artifact through `Host.Fill` (a `*RefusedError` is counted `refused` and skipped; a transient failure lets the other
    artifacts go on and the package fails once, Q-REPO-185; `ErrShuttingDown` stops the pass without a write, Q-ARCH-320); a finished
    package deletes its row and raises the counters in one statement. A round that leaves names waiting (a retry, a pre-empted name) waits
@@ -460,8 +461,8 @@ behind it. Specified in R-REPO-054, R-REPO-055 and R-REPO-057; the decisions are
 - **`Upstream.Open`** (`discover.Opening`) is `Fill` plus a stream of the stored bytes (a Debian index); **`Upstream.Artifact`** reads that stream into memory,
   for a plan that has to read an artifact before it can name what is below it (an image index's manifests): the same gate, the same background request and populate event, found=false on an upstream 404, the stored bytes when they are at most `max`. What it stored is
   reported to the package's tally with `mirror.ReportStored` (read from the plan's context), so the pass counts it as an item (`maxBytes` reads it from the repository's bytes); an artifact that was stored costs
-  nothing and is not reported. The Upstream also implements `discover.Bounded` (the version bounds with the view adapter's answer of a pre-release, which a plan
-  asks with `Bounds.LeavesOut`, Q-REPO-730) and `discover.Delivering` (what the delivery rules deliver: by the rules for a pass and a sync's row, every version for a download ahead; R-CUR-026, Q-CUR-226), which a plan whose versions cost a request each reads with `discover.BoundsOf` and `discover.DeliveredBy`
+  nothing and is not reported. The Upstream also implements `discover.Bounded` (the version bounds with the format's rule of a pre-release, which a plan
+  asks with `Bounds.LeavesOut`, Q-REPO-728, Q-REPO-730) and `discover.Delivering` (what the delivery rules deliver: by the rules for a pass and a sync's row, every version for a download ahead; R-CUR-026, Q-CUR-226), which a plan whose versions cost a request each reads with `discover.BoundsOf` and `discover.DeliveredBy`
   (ADR-182, [oci.md](oci.md#the-mirror-r-oci-026)).
 - **`Admits`** applies the mirror's scope (`remote.mirror.include`, empty: every name) and the delivery rules (a name of which the rules deliver no
   version is never asked for, remote-curation.md R-CUR-017), the format's name rule

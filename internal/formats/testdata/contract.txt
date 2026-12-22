@@ -1,4 +1,4 @@
-contract version 31
+contract version 32
 formats.AWSKey: field ID string
 formats.AWSKey: field Secret string
 formats.AWSKey: field Token string
@@ -1079,6 +1079,7 @@ formats.NoTrustedPublishing: func() TrustedPublishing
 formats.NoUploadGrants: func() UploadGrants
 formats.NoVulnerabilityData: func() VulnerabilityData
 formats.NoXetTokens: func() XetTokens
+formats.PrereleaseRuleOf: func(string) discover.PrereleaseRule
 formats.ProbeFiles: func(Probe) []discover.Item
 formats.ProbeFromPlan: func(discover.Plan, string) (Probe, bool)
 formats.RefreshDocument: func(context.Context, PageRefresh) error
@@ -1119,7 +1120,7 @@ formats.AuthSchemeNone: value AuthScheme = ""
 formats.AuthSchemeToken: value AuthScheme = "token"
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 31
+formats.ContractVersion: value = 32
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"
@@ -1598,7 +1599,7 @@ discover.About: method Empty() bool
 discover.Bounded: method VersionBounds() Bounds
 discover.Bounds: field IncludePrereleases bool
 discover.Bounds: field MaxVersions int
-discover.Bounds: field Prerelease func(string) bool
+discover.Bounds: field Prerelease PrereleaseRule
 discover.Bounds: method LeavesOut(string, bool) bool
 discover.Build: field Format string
 discover.Build: field Size int64
@@ -1732,6 +1733,9 @@ discover.Plan: field Skipped []Skip
 discover.Popularity: field Downloads *int64
 discover.Popularity: field Keywords []string
 discover.Popularity: field Signed *bool
+discover.PrereleaseRule: field Declared bool
+discover.PrereleaseRule: field Number func(string) bool
+discover.PrereleaseRule: method Of(string, bool) bool
 discover.RateLimited: embedded error
 discover.RateLimited: method RateLimitReason() string
 discover.RateLimited: method RetryAfter() (time.Duration, bool)

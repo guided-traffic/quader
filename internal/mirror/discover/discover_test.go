@@ -92,11 +92,13 @@ func TestR_CUR_009_TheVersionFilterFindsAVersionByTheNameOfItsTag(t *testing.T) 
 	}
 }
 
-// TestR_REPO_051_TheBoundsLeaveOutAPreReleaseByTheirAnswer (Q-REPO-730): without pre-releases the bounds leave out a version their answer
-// calls one, or one the upstream's data flags; with pre-releases, or from an Upstream that tells no bounds, none.
+// TestR_REPO_051_TheBoundsLeaveOutAPreReleaseByTheirAnswer (Q-REPO-728, Q-REPO-730): without pre-releases the bounds leave out a version
+// their rule calls one, by its number or by the upstream's data of a format that declares such a flag; the flag of a format that declares
+// none leaves nothing out; with pre-releases, or from an Upstream that tells no bounds, none. Version strings only, microseconds.
 func TestR_REPO_051_TheBoundsLeaveOutAPreReleaseByTheirAnswer(t *testing.T) {
 	number := func(v string) bool { return strings.Contains(v, "-") }
-	without := Bounds{Prerelease: number}
+	without := Bounds{Prerelease: PrereleaseRule{Declared: true, Number: number}}
+	undeclared := Bounds{Prerelease: PrereleaseRule{Number: number}}
 	for _, c := range []struct {
 		b       Bounds
 		v       string
@@ -106,8 +108,10 @@ func TestR_REPO_051_TheBoundsLeaveOutAPreReleaseByTheirAnswer(t *testing.T) {
 		{without, "2.0.0-rc.1", false, true},
 		{without, "1.5.1", true, true},
 		{without, "1.0.0", false, false},
+		{undeclared, "2.0.0-rc.1", false, true},
+		{undeclared, "1.5.1", true, false},     // a flag of a format that declares none
 		{Bounds{}, "2.0.0-rc.1", false, false}, // no answer of the number
-		{Bounds{IncludePrereleases: true, Prerelease: number}, "2.0.0-rc.1", true, false},
+		{Bounds{IncludePrereleases: true, Prerelease: PrereleaseRule{Declared: true, Number: number}}, "2.0.0-rc.1", true, false},
 		{BoundsOf(nil), "2.0.0-rc.1", true, false},
 	} {
 		if got := c.b.LeavesOut(c.v, c.flagged); got != c.want {

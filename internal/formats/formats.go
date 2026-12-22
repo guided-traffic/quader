@@ -90,8 +90,10 @@ import (
 // Version 31 is the mirror's one answer of a pre-release (architecture.md Q-ARCH-1509, ADR-916): discover.Bounded.VersionBounds returns
 // discover.Bounds, which carries the view adapter's answer a plan leaves a pre-release out by, and discover.Item.Prerelease is the
 // upstream data's flag alone, which the mirror engine keeps beside the view adapter's answer only for a format that declares it.
+// Version 32 is one rule of a pre-release for both engines (architecture.md Q-ARCH-1508, ADR-913): discover.Bounds.Prerelease is a
+// discover.PrereleaseRule ([PrereleaseRuleOf]), so a plan's flag counts only for a format that declares one.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 31
+const ContractVersion = 32
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/internal/proxy"
@@ -69,7 +70,7 @@ func (a *App) wireMirror(_ context.Context, in infra, repo repositoryArea) (mirr
 			Holder:        a.id.UID,
 			Share:         proxy.BackgroundShare,
 			GlobalOffline: a.globalOffline(in), Log: a.log,
-			Prerelease: formatPrerelease, // the number's pre-release, as the catalogue's engine adds it (Q-ARCH-1509)
+			Prerelease: formats.PrereleaseRuleOf, // the format's one rule, the catalogue's engine's too (Q-ARCH-1508, Q-ARCH-1509)
 		}
 		if svc := a.quotaService(); svc != nil { // the project's quota and the capacity guard's warning level (R-STOR-029)
 			o.Bounds = backgroundBounds{svc}

@@ -390,8 +390,8 @@ func (m *MirrorHost) planner(ctx context.Context, repoID int64) (cat formats.Cat
 // Versions implements [queue.Planner] over the format's catalogue (Package): the versions the selection takes, newest first by the
 // catalogue's order, each with the size the upstream announces. The selection's range is read in the format's order of the view adapter
 // (rangeOrder, Q-CUR-190), the order the catalogue lists the versions in, and its pre-releases are the view adapter's (Q-CUR-304) and
-// those the catalogue flags by the upstream's data (Q-ARCH-1507). The
-// call is no person's lookup: a list the format reads only at one is not read, and unlisted says that the catalogue answered without it
+// those the catalogue flags by the upstream's data of a format that declares such a flag, as the catalogue's engine counts them
+// (Q-ARCH-1507, Q-ARCH-1508). The call is no person's lookup: a list the format reads only at one is not read, and unlisted says that the catalogue answered without it
 // (formats/ollama.md Q-OLL-75).
 func (m *MirrorHost) Versions(ctx context.Context, repoID int64, name string, sel queue.Selection) ([]queue.PlannedVersion, bool, error) {
 	cat, u, format, err := m.planner(ctx, repoID)
@@ -403,6 +403,8 @@ func (m *MirrorHost) Versions(ctx context.Context, repoID int64, name string, se
 		return nil, false, errs.E(errs.NotImplemented, errs.CodeNotImplemented, "The format "+format+" has no order of versions to bound a download by.")
 	}
 	pick := queue.Picker{Selection: sel, Order: o}
+	// The catalogue's flag counts as the catalogue's engine counts it for a preview (architecture.md Q-ARCH-1508).
+	rule := formats.PrereleaseRuleOf(format)
 	var out []queue.PlannedVersion
 	var cursor discover.Cursor
 	for {
@@ -414,7 +416,7 @@ func (m *MirrorHost) Versions(ctx context.Context, repoID int64, name string, se
 			return nil, info.Unlisted, nil
 		}
 		for _, v := range info.Versions {
-			take, full := pick.Take(v.Version, v.Flagged(discover.FlagPrerelease))
+			take, full := pick.Take(v.Version, rule.Of(v.Version, v.Flagged(discover.FlagPrerelease)))
 			if full {
 				return out, info.Unlisted, nil
 			}

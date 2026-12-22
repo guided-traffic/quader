@@ -463,7 +463,8 @@ type VersionFacts struct {
 	// Flags: deprecated, yanked, unlisted, prerelease, vulnerable, cloud of an Ollama model that runs at its provider
 	// (formats/ollama.md Q-OLL-66), and commit of an image's tag that is a hash (formats/oci.md Q-OCI-356). A catalogue sets
 	// [FlagPrerelease] only where the upstream's data marks a pre-release its number does not (catalog.Facts.PrereleaseFlag, Open VSX's
-	// flag); the number's is the format's view adapter's, which the catalogue's engine and a download's planner add (Q-ARCH-1507).
+	// flag); the catalogue's engine and a download's planner read it by the format's [PrereleaseRule], which adds the number's and drops
+	// the flag of a format that declares none (architecture.md Q-ARCH-1507, Q-ARCH-1508).
 	Flags     []string
 	Platforms []string
 	Digest    string

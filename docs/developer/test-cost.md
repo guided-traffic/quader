@@ -4419,3 +4419,18 @@ repositories-and-proxy.md Q-REPO-729, Q-REPO-730). Measured on the development m
 | Kit, every format's conformance | check 28 plans the fixture's package once more under bounds without pre-releases | 0.08 s over the 18 formats that mirror, about 4 ms each | each Delivery fixture's | 0.08 s on the unit job |
 
 No integration case and no e2e leg: the kit shows both rules for every format. A new format adds one plan of its fixture, a few ms.
+
+## 152. What one rule of a pre-release for both engines adds (CAT-PRE, 2026-12-22)
+
+The catalogue's engine, a download's planner, the mirror engine and a pass's bounds ask one `discover.PrereleaseRule`
+(architecture.md Q-ARCH-1508, repositories-and-proxy.md Q-REPO-728). Measured on the development machine (`darwin/arm64`, beside other
+sessions' runs) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/remotecuration/catalogue` | `TestR_CUR_007_TheEngineFlagsAPreReleaseByTheFormatsRule`: two more versions, and the rule with and without the declaration | under 5 ms | a fake catalogue of five version strings | none measurable |
+| Unit, `internal/app` | `TestR_CUR_007_APreReleaseIsFlaggedByTheFormatsOwnRule`: npm and Open VSX besides, each version also asked flagged | 10 ms | version strings | none measurable |
+| Unit, `internal/mirror/discover` | two more cases of `TestR_REPO_051_TheBoundsLeaveOutAPreReleaseByTheirAnswer` | under 1 ms | version strings | none measurable |
+
+No new test elsewhere: the mirror engine's two tests take the rule as they took its parts, and kit check 22 already failed a catalogue that
+flags without the declaration (`testformat.CatalogueFlagsPrereleases`). No integration case and no e2e leg; nothing grows with formats.

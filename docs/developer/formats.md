@@ -41,7 +41,7 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
   (`tiers.filesRoute`, [Q-GENERIC-46](../spec/formats/generic.md#q-generic-46--a-remote-member-of-the-files-protocol-is-filled-by-its-formats-route)).
 - **The contract is frozen** ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)): every change of its
   exported surface, an addition included, is an ADR, and [testdata/contract.txt](../../internal/formats/testdata/contract.txt) is
-  regenerated in the same change ([Changing the contract](#changing-the-contract)). `formats.ContractVersion` is 31; its comment in
+  regenerated in the same change ([Changing the contract](#changing-the-contract)). `formats.ContractVersion` is 32; its comment in
   [formats.go](../../internal/formats/formats.go) names each version with its ADR.
 - **Unbound seams fail closed.** `Claim` and `AutoClaim` refuse until the composition root binds the ownership rule and the namespace auto
   claim ([Q-ARCH-215](../spec/architecture.md#decisions)); it binds both ([wire_formats.go](../../internal/app/wire_formats.go)), so a format with package
@@ -130,22 +130,25 @@ only one a format writes. A format whose data flags a pre-release its number doe
 1. `catalog.Facts.PrereleaseFlag` names the flag's source in a sentence (VSX: `prereleaseFlag` of [view.go](../../internal/formats/vsx/view.go)).
    `Register` refuses it beside `Exposure.Versions` and without a view.
 2. Its commit hands the flag in `formats.NewVersion.Prerelease`; the host's writer stores it or `Prerelease`'s answer.
-3. Its catalogue sets `discover.FlagPrerelease`, and its mirror plan `discover.Item.Prerelease`, from the data alone; the catalogue's
-   engine and the mirror engine add the number's for every format.
+3. Its catalogue sets `discover.FlagPrerelease`, and its mirror plan `discover.Item.Prerelease`, from the data alone.
 4. Its fixture names the flagged versions in `ViewFixture.Flagged` and seeds them flagged.
 
-The view then reads the stored flag (lists, the filter, the latest, the page), a download's `queue.Picker` the catalogue's flag, and a mirror
-pass the plan's. No other catalogue or plan sets the flag, and the mirror engine drops it where it does (Q-REPO-729). A plan that leaves
-versions out before it reads them asks `discover.BoundsOf(u).LeavesOut(version, flagged)`, never a rule of its own (Q-REPO-730). The kit's
-checks 11, 22 and 28 fail a copy of the number's rule.
+The view then reads the stored flag (lists, the filter, the latest, the page). Everything else asks one rule, `discover.PrereleaseRule`
+of `formats.PrereleaseRuleOf(format)`: the number's answer, and a catalogue's or a plan's flag only where the format declares it
+(Q-ARCH-1508). Both engines answer alike: the catalogue's engine adds and drops `FlagPrerelease` by it (the badge, a preview, a
+download's `queue.Picker`), the mirror engine marks a plan's items by it (Q-REPO-729), and a plan that leaves versions out before it reads
+them asks `discover.BoundsOf(u).LeavesOut(version, flagged)`, which reads it too (Q-REPO-728, Q-REPO-730). The kit's checks 11, 22 and 28
+fail a copy of the number's rule, and a flag without the declaration.
 
 ```mermaid
 flowchart LR
   F[Facts.PrereleaseFlag] --> C[commit: NewVersion.Prerelease]
   P[ViewAdapter.Prerelease] --> W[writer]
   C --> W --> R[(package_versions.prerelease)] --> V[package view]
-  K[catalogue: FlagPrerelease of the data] --> E[engine adds the number's] --> Q[queue.Picker]
-  M[mirror plan: Item.Prerelease of the data] --> X[mirror engine adds the number's] --> S[SelectItems]
+  K[catalogue: FlagPrerelease of the data] --> E[catalogue's engine] --> Q[queue.Picker]
+  M[mirror plan: Item.Prerelease of the data] --> X[mirror engine] --> S[SelectItems]
+  PR[PrereleaseRuleOf: the number + the declared flag] --> E
+  PR --> X
 ```
 
 **Cleanup rules: version line and protections** ([storage.md](../spec/storage.md) R-STOR-038, ADR-331). Two optional interfaces in

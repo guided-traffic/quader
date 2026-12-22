@@ -523,20 +523,24 @@ func TestR_CUR_008_APartOfAListIsNeverCachedAndStandsForNoWholeList(t *testing.T
 	}
 }
 
-// preCatalogue answers a package of three versions: a pre-release the catalogue flags itself, one it does not, and a release.
+// preCatalogue answers a package of five versions: a pre-release the catalogue flags as its number says, one it does not, a release it
+// flags by the upstream's data (Open VSX's preRelease), the same with another flag, and a release.
 type preCatalogue struct{ fakeCatalogue }
 
 func (preCatalogue) Package(context.Context, discover.Upstream, string, discover.VersionsRequest) (discover.PackageInfo, error) {
 	return discover.PackageInfo{Found: true, Name: "acme", Done: true, Versions: []discover.VersionFacts{
 		{Version: "3.0.0-rc.1", Flags: []string{"prerelease"}},
 		{Version: "2.0.0-beta.1", Flags: []string{"deprecated"}},
+		{Version: "1.5.1", Flags: []string{"prerelease"}},
+		{Version: "1.4.0", Flags: []string{"prerelease", "deprecated"}},
 		{Version: "1.0.0"},
 	}}, nil
 }
 
-// TestR_CUR_007_TheEngineFlagsAPreReleaseByTheFormatsRule holds that the catalogue's answer flags every version the format's rule calls a
-// pre-release, whichever catalogue answered, without a second flag where the catalogue set one (Q-ARCH-1426); an engine without the rule
-// adds none. A fake catalogue in process; microseconds, no data.
+// TestR_CUR_007_TheEngineFlagsAPreReleaseByTheFormatsRule holds that the catalogue's answer flags a version by the format's one rule of a
+// pre-release (Q-ARCH-1426, Q-ARCH-1508), whichever catalogue answered: every version the number calls one, without a second flag where
+// the catalogue set one, and a flag the catalogue set by the upstream's data only for a format that declares such a flag; an engine
+// without the rule flags none. A fake catalogue in process; microseconds, no data.
 func TestR_CUR_007_TheEngineFlagsAPreReleaseByTheFormatsRule(t *testing.T) {
 	target := Target{RepoID: 7, Repo: "it/maven-remote", Format: "maven", Upstream: "https://registry.example/"}
 	flags := func(o Options) [][]string {
@@ -558,19 +562,25 @@ func TestR_CUR_007_TheEngineFlagsAPreReleaseByTheFormatsRule(t *testing.T) {
 		return out
 	}
 	var asked []string
-	rule := func(format, version string) bool {
-		asked = append(asked, format)
-		return strings.Contains(version, "-")
+	rule := func(declared bool) func(string) discover.PrereleaseRule {
+		return func(format string) discover.PrereleaseRule {
+			asked = append(asked, format)
+			return discover.PrereleaseRule{Declared: declared, Number: func(v string) bool { return strings.Contains(v, "-") }}
+		}
 	}
-	got := flags(Options{Prerelease: rule})
-	if want := [][]string{{"prerelease"}, {"deprecated", "prerelease"}, nil}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("flags %v, want %v", got, want)
+	got := flags(Options{Prerelease: rule(false)})
+	if want := [][]string{{"prerelease"}, {"deprecated", "prerelease"}, nil, {"deprecated"}, nil}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("a format without the declaration: flags %v, want %v", got, want)
 	}
 	if len(asked) == 0 || asked[0] != "maven" {
 		t.Fatalf("the rule was asked for %v, want the target's format", asked)
 	}
+	got = flags(Options{Prerelease: rule(true)})
+	if want := [][]string{{"prerelease"}, {"deprecated", "prerelease"}, {"prerelease"}, {"prerelease", "deprecated"}, nil}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("a format that declares the flag: flags %v, want %v", got, want)
+	}
 	got = flags(Options{})
-	if want := [][]string{{"prerelease"}, {"deprecated"}, nil}; !reflect.DeepEqual(got, want) {
+	if want := [][]string{nil, {"deprecated"}, nil, {"deprecated"}, nil}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("without the rule: flags %v, want %v", got, want)
 	}
 }

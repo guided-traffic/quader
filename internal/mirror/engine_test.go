@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
-	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecuration"
@@ -1130,8 +1129,8 @@ func TestR_OPS_007_TheMirrorSeriesOfAForgottenRepositoryAreDeleted(t *testing.T)
 	}
 }
 
-// R-REPO-051, Q-ARCH-1509: the engine marks every item of a plan with the format's one declaration of a pre-release: the number's answer
-// for a version whose plan marks nothing, and a plan's own mark only where the format declares a flag of its data (catalog.Facts.PrereleaseFlag).
+// R-REPO-051, Q-ARCH-1509: the engine marks every item of a plan with the format's one rule of a pre-release: the number's answer for a
+// version whose plan marks nothing, and a plan's own mark only where the format declares a flag of its data (catalog.Facts.PrereleaseFlag).
 func TestR_REPO_051_TheEngineMarksThePreReleasesOfAPlanByTheFormatsDeclaration(t *testing.T) {
 	items := func() []discover.Item {
 		return []discover.Item{
@@ -1152,16 +1151,16 @@ func TestR_REPO_051_TheEngineMarksThePreReleasesOfAPlanByTheFormatsDeclaration(t
 		return out
 	}
 	undeclared := items()
-	MarkPrereleases(undeclared, false, number)
+	MarkPrereleases(undeclared, discover.PrereleaseRule{Number: number})
 	mustContainExactly(t, "a format without a flag", marked(undeclared), []string{"a/2.0.0-rc.1/a", "a/2.0.0-rc.1/b"})
 	if asked["2.0.0-rc.1"] != 1 {
 		t.Fatalf("the number's answer was asked %d times for one version of two items, want once", asked["2.0.0-rc.1"])
 	}
 	declared := items()
-	MarkPrereleases(declared, true, number)
+	MarkPrereleases(declared, discover.PrereleaseRule{Declared: true, Number: number})
 	mustContainExactly(t, "a format that declares a flag", marked(declared), []string{"a/2.0.0-rc.1/a", "a/2.0.0-rc.1/b", "a/1.5.1"})
 	none := items()
-	MarkPrereleases(none, false, nil)
+	MarkPrereleases(none, discover.PrereleaseRule{})
 	mustContainExactly(t, "no answer of the number", marked(none), nil)
 }
 
@@ -1169,20 +1168,16 @@ func TestR_REPO_051_TheEngineMarksThePreReleasesOfAPlanByTheFormatsDeclaration(t
 // version the plan flags by the upstream's data where the format declares such a flag; a flag of a format that declares none is dropped.
 func TestR_REPO_051_APassLeavesOutThePreReleasesTheEngineMarks(t *testing.T) {
 	for _, c := range []struct {
-		name string
-		flag string
-		want []string
+		name  string
+		flags bool
+		want  []string
 	}{
-		{"a format without a flag", "", []string{"p/1.5.1", "p/1.0.0"}},
-		{"a format that flags pre-releases by its data", "the upstream's preRelease", []string{"p/1.0.0"}},
+		{"a format without a flag", false, []string{"p/1.5.1", "p/1.0.0"}},
+		{"a format that flags pre-releases by its data", true, []string{"p/1.0.0"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			g := newRig(t, nil, `{"concurrency":1,"includePrereleases":false}`)
-			g.catalog = catalog.NewRegistry()
-			g.catalog.Register(catalog.Entry{Facts: catalog.Facts{
-				ID: "npm", Classes: []catalog.Class{catalog.Local, catalog.Remote, catalog.Virtual}, Layout: "npm",
-				ProtocolBasePath: "/api/npm/{project}/{key}/", PatternSubject: repository.SubjectName, PackageNames: true, PrereleaseFlag: c.flag,
-			}, Names: lowerNames{}, Mirror: true})
+			g.flags = c.flags
 			g.eng = g.newEngine("holder-a")
 			g.names("a")
 			g.lister.plans = map[string]discover.Plan{"a": {Name: "a", Items: []discover.Item{

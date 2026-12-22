@@ -1,6 +1,10 @@
 package formats
 
-import "context"
+import (
+	"context"
+
+	"github.com/guided-traffic/quader/internal/mirror/discover"
+)
 
 // DataPorts is the part of the [Host] that hands out the data port of a format
 // (C-3). The package view reads format data through it and needs nothing else of
@@ -349,3 +353,19 @@ type RankedVersion struct {
 
 // View is nil: the format has no package screens.
 func (Base) View() ViewAdapter { return nil }
+
+// PrereleaseRuleOf is the registered format's one rule of a pre-release (architecture.md Q-ARCH-1508): its view adapter's
+// [ViewAdapter.Prerelease], and the flag of the upstream's data where its descriptor declares one (catalog.Facts.PrereleaseFlag). The
+// mirror's engine, a pass's bounds, the catalogue's engine and a download's planner read it; an unknown format calls nothing a
+// pre-release, and one without a view adapter has none by its number.
+func PrereleaseRuleOf(format string) discover.PrereleaseRule {
+	f, ok := Lookup(format)
+	if !ok {
+		return discover.PrereleaseRule{}
+	}
+	r := discover.PrereleaseRule{Declared: f.Descriptor().PrereleaseFlag != ""}
+	if a := f.View(); a != nil {
+		r.Number = a.Prerelease
+	}
+	return r
+}

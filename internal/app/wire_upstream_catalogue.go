@@ -54,7 +54,7 @@ func (a *App) buildCatalogue() (*catalogue.Engine, error) {
 			return cat, cat != nil
 		},
 		Lender:     catalogueLender{a},
-		Prerelease: formatPrerelease,
+		Prerelease: formats.PrereleaseRuleOf,
 		Settings: func() catalogue.Settings {
 			return catalogue.Settings{
 				RequestsPerMinute: c.RequestsPerMinute, RequestsPerMinutePerPerson: c.RequestsPerMinutePerPerson,
@@ -96,14 +96,6 @@ func (a *App) buildCatalogue() (*catalogue.Engine, error) {
 		o.Metrics = m
 	}
 	return catalogue.New(o)
-}
-
-// formatPrerelease is the format's own answer whether a version is a pre-release, its view adapter's (api-and-ui.md Q-API-433): the badge
-// of the tab Upstream says what a download's includePrereleases leaves out (architecture.md Q-ARCH-1426). A format without a view
-// adapter has no pre-release.
-func formatPrerelease(format, version string) bool {
-	f, ok := formats.Lookup(format)
-	return ok && f.View() != nil && f.View().Prerelease(version)
 }
 
 // maxOpenCounted bounds the count of a repository's open requests the capabilities answer: the list reads at most this many.

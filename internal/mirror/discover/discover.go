@@ -126,7 +126,7 @@ type Item struct {
 	Size int64
 	// Prerelease marks a pre-release (`includePrereleases`). A format sets it only where the upstream's data marks a pre-release its
 	// number does not (catalog.Facts.PrereleaseFlag, Open VSX's preRelease); the engine adds the number's, the view adapter's answer, to
-	// every item, and keeps a format's own flag only where the format declares one (architecture.md Q-ARCH-1509).
+	// every item, and keeps a format's own flag only where the format declares one ([PrereleaseRule], architecture.md Q-ARCH-1509).
 	Prerelease bool
 	// Pinned makes the version count whatever the version bounds say (npm's latest dist-tag, Q-NPM-71).
 	Pinned bool
@@ -247,16 +247,34 @@ type Bounds struct {
 	MaxVersions int
 	// IncludePrereleases keeps the pre-releases.
 	IncludePrereleases bool
-	// Prerelease is the format's one answer whether a version's number makes it a pre-release, its view adapter's (architecture.md
-	// Q-ARCH-1509): the answer the engine marks every item of the plan with. nil answers none.
-	Prerelease func(version string) bool
+	// Prerelease is the format's one rule of a pre-release ([PrereleaseRule]), the one the engine marks every item of the plan with
+	// (architecture.md Q-ARCH-1509).
+	Prerelease PrereleaseRule
 }
 
 // LeavesOut reports whether the bounds leave a version out as a pre-release: pre-releases are not included, and the version is one by
-// its number ([Bounds.Prerelease]) or flagged, by the upstream's data of a format that declares such a flag (catalog.Facts.PrereleaseFlag).
-// A plan that leaves versions out asks this and holds no pre-release rule of its own (repositories-and-proxy.md Q-REPO-730).
+// [Bounds.Prerelease], so a plan's flag counts only for a format that declares one (repositories-and-proxy.md Q-REPO-728). A plan that
+// leaves versions out asks this and holds no pre-release rule of its own (Q-REPO-730).
 func (b Bounds) LeavesOut(version string, flagged bool) bool {
-	return !b.IncludePrereleases && (flagged || b.Prerelease != nil && b.Prerelease(version))
+	return !b.IncludePrereleases && b.Prerelease.Of(version, flagged)
+}
+
+// PrereleaseRule is a format's one rule of a pre-release (architecture.md Q-ARCH-1508): its number's answer, and the flag of the
+// upstream's data where the format declares such a flag. The mirror's engine marks a plan's items by it, a pass's [Bounds] leave versions
+// out by it, and the catalogue's engine and a download's planner flag a version by it; the zero rule calls nothing a pre-release.
+type PrereleaseRule struct {
+	// Declared is true for a format whose upstream's data marks a pre-release its number does not (catalog.Facts.PrereleaseFlag, Open
+	// VSX's preRelease). Only then does a flag a catalogue or a plan sets count.
+	Declared bool
+	// Number is the format's answer whether a version's number makes it a pre-release, its view adapter's (api-and-ui.md Q-API-433);
+	// nil answers none.
+	Number func(version string) bool
+}
+
+// Of reports whether a version is a pre-release: by its number, or flagged by the upstream's data of a format that declares such a flag.
+// The flag of a format that declares none is a rule of its own and decides nothing (Q-ARCH-1508, repositories-and-proxy.md Q-REPO-729).
+func (r PrereleaseRule) Of(version string, flagged bool) bool {
+	return r.Declared && flagged || r.Number != nil && r.Number(version)
 }
 
 // BoundsOf returns the version bounds of u: no bound and pre-releases included when u does not say.

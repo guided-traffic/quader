@@ -369,7 +369,7 @@ func (r *run) planBounds(fx *DeliveryFixture, ml formats.MirrorLister) {
 	if !ok {
 		return
 	}
-	w.u.bounds = &discover.Bounds{Prerelease: func(string) bool { return true }}
+	w.u.bounds = &discover.Bounds{Prerelease: discover.PrereleaseRule{Number: func(string) bool { return true }}}
 	plan, err := ml.MirrorPlan(context.Background(), w.u, fx.Package)
 	if err != nil {
 		r.failf("a mirror pass of %s under bounds without pre-releases fails: %v", fx.Package, err)

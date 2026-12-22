@@ -1615,8 +1615,10 @@ package formats
 // TrustedPublishing.Audience goes, and Descriptor.QueryCredential names the parameter the authentication stage refuses.
 // Version 31 is the mirror's one answer of a pre-release (ADR-916, Q-ARCH-1509): discover.Bounded.VersionBounds returns discover.Bounds,
 // which carries the view adapter's answer, and discover.Item.Prerelease is the data's flag alone.
+// Version 32 is one rule of a pre-release for both engines (ADR-913, Q-ARCH-1508): discover.Bounds.Prerelease is a
+// discover.PrereleaseRule, so a plan's flag counts only for a format that declares one.
 // A format declares the literal it was written against.
-const ContractVersion = 31
+const ContractVersion = 32
 
 // The types of other packages under the names a format spells them: one type each, no mirrors
 // (Q-ARCH-188, Q-ARCH-189). A format imports this package and nothing else of the core.
@@ -2314,6 +2316,11 @@ type RemoteCaps struct {
 }
 
 func RemoteCapabilities(id ID) RemoteCaps
+
+// PrereleaseRuleOf is the registered format's one rule of a pre-release (Q-ARCH-1508): its view adapter's Prerelease, and the flag of
+// the upstream's data where catalog.Facts.PrereleaseFlag declares one. The mirror's engine, a pass's bounds, the catalogue's engine and a
+// download's planner read it.
+func PrereleaseRuleOf(format string) discover.PrereleaseRule
 
 // DocumentRowsDropper is the remote adapter's hook for the documents the task remote-cache-cleanup removes (storage.md R-STOR-045,
 // Q-STOR-787): called in the transaction that deletes their cache entries, once per batch of at most 500 entries of one repository, after
@@ -4122,11 +4129,11 @@ type UploadSession struct {
 // items, its bytes and its byte bound (Q-ARCH-415).
 //
 // discover.Bounded is an optional interface of the Upstream the engine lends: VersionBounds() Bounds tells a plan the bounds of R-REPO-051
-// (MaxVersions, IncludePrereleases, and Prerelease, the view adapter's answer the engine marks the plan with), and discover.BoundsOf(u)
-// reads them (no bound and pre-releases included for an Upstream that does not implement it). A plan whose versions cost a request each
-// leaves out the versions the engine would drop (Q-OCI-182), a pre-release by Bounds.LeavesOut alone (Q-REPO-730). discover.Item.Prerelease
-// is the data's flag of a format that declares catalog.Facts.PrereleaseFlag and false for every other; the engine adds the number's to
-// every item (Q-ARCH-1509).
+// (MaxVersions, IncludePrereleases, and Prerelease, the format's discover.PrereleaseRule the engine marks the plan with), and
+// discover.BoundsOf(u) reads them (no bound and pre-releases included for an Upstream that does not implement it). A plan whose versions
+// cost a request each leaves out the versions the engine would drop (Q-OCI-182), a pre-release by Bounds.LeavesOut alone (Q-REPO-730),
+// which counts a plan's flag only for a format that declares one (Q-REPO-728). discover.Item.Prerelease is the data's flag of a format
+// that declares catalog.Facts.PrereleaseFlag and false for every other; the engine marks every item by the rule (Q-ARCH-1509).
 // It is an addition: ContractVersion stays 3 (ADR-182). discover.Delivering, Delivers(name, version) bool, says which versions the
 // repository's delivery rules deliver, so such a plan counts only those (DeliveredBy reads it; every version for an Upstream without it,
 // a download ahead's; remote-curation.md R-CUR-026, Q-CUR-226, ADR-283). discover.Hosted, ExtraHosts() []string, names the patterns of
@@ -7202,7 +7209,7 @@ describe the policy from the first stable release on.
 | Token formats | `qdr_*_` prefixes (INV-8) | A prefix never changes meaning. New token types get new prefixes. A second spelling of the same token (the Hub's `hf_qdr<type><rest>`, ADR-368) is no new type and is read only where a route declares it. |
 | Metrics, log and audit fields | Names and labels | Stable within a major. A renamed metric is emitted under both names for at least 2 minors ([operations-and-observability.md](operations-and-observability.md)). |
 | Bastion interface | `bastion.InterfaceVersion`, an integer of its own, carried in `Quader-Bastion-Interface` ([bastion.md](bastion.md) R-BAS-009) | Main installation and Bastion talk only at the same version; every change of the interface raises it, guarded by its surface file; a release that raises it says so in its notes |
-| Format contract | `formats.ContractVersion`, frozen since the end of M3 ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)), at 31 since the mirror engine marks a plan's pre-releases ([ADR-916](../decisions.md#adr-916--the-mirror-engine-marks-a-plans-pre-releases-and-a-plan-leaves-out-by-the-bounds-answer), [Q-ARCH-1509](#q-arch-1509--the-mirror-engine-marks-a-plans-pre-releases-from-the-formats-one-declaration)), at 30 since a format names its query credential ([ADR-912](../decisions.md#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused), [Q-ARCH-1505](#q-arch-1505--the-contract-names-a-formats-query-credential-and-the-port-of-trusted-publishing-loses-its-audience)), at 28 since a lookup's miss names the next level whose index is not read ([ADR-760](../decisions.md#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28), [remote-curation.md](remote-curation.md) Q-CUR-301), at 27 since a route names the authorization scheme it reads ([ADR-693](../decisions.md#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27), [Q-ARCH-1336](#q-arch-1336--a-route-names-the-authorization-scheme-it-reads-in-one-field)), at 26 since a cleanup run reads the formats' protections of a page at once ([ADR-681](../decisions.md#adr-681--a-cleanup-run-reads-the-formats-protections-of-a-page-at-once-and-the-format-contract-rises-to-26), [storage.md](storage.md) Q-STOR-829), at 24 since a format names the document that names an artifact ([ADR-447](../decisions.md#adr-447--the-document-that-names-an-artifact-is-the-formats-to-name), [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-570), at 19 since a remote keeps serving what its upstream deleted ([ADR-324](../decisions.md#adr-324--every-remote-keeps-serving-what-the-upstream-deleted-and-the-format-contract-rises-to-19), [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-494), at 18 since the blobs of a withheld image are withheld with it ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter), [formats/oci.md](formats/oci.md) Q-OCI-278), at 17 since an audit's internal names depend on the repository it reaches ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter), [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-301), at 16 since path patterns name packages and folders ([ADR-174](../decisions.md#adr-174--the-format-contract-names-the-file-of-a-version-decides-many-paths-at-once-and-gives-formats-the-versions-a-caller-may-read), [authorization.md](authorization.md) Q-AUTHZ-255), at 10 since the receipt attestations ([ADR-230](../decisions.md#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker), [signatures.md](signatures.md) R-SIG-044), at 9 since the gate per repository ([ADR-231](../decisions.md#adr-231--a-repository-can-serve-only-artifacts-with-a-verified-signature-a-gate-at-download-for-every-format-judged-from-stored-verdicts-and-failing-closed), [signatures.md](signatures.md) R-SIG-063), at 8 since the signatures ([ADR-228](../decisions.md#adr-228--the-format-contract-declares-every-formats-signatures-and-a-signature-is-never-a-version), [signatures.md](signatures.md) R-SIG-022), at 7 since the probes ([ADR-207](../decisions.md#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7), [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065), at 6 since the download limits ([ADR-206](../decisions.md#adr-206--download-limits-budgets-per-caller-and-repository-technical-tokens-on-three-levels-audit-and-enforce), [usage-and-limits.md](usage-and-limits.md) R-LIM-036), at 5 since the fetch of a version ([ADR-205](../decisions.md#adr-205--the-format-contract-declares-what-a-fetch-of-a-version-is-and-a-size-may-be-partial-or-not-known-the-contract-is-at-version-5)), at 4 since the upstream presets ([ADR-198](../decisions.md#adr-198--the-format-catalog-names-a-formats-upstream-presets-and-the-contract-is-at-version-4)), at 3 since the upload sessions ([ADR-178](../decisions.md#adr-178--the-upload-sessions-finalize-takes-an-offset-and-reports-the-received-count-and-the-contract-is-at-version-3)), after 2 of the project model ([ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project)) | Internal and compile-time checked; no external promise. Every change is an ADR; the rule for changing it is below |
+| Format contract | `formats.ContractVersion`, frozen since the end of M3 ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)), at 32 since both engines read one rule of a pre-release ([ADR-913](../decisions.md#adr-913--both-engines-read-one-rule-of-a-pre-release-and-a-flag-counts-only-where-the-format-declares-one), [Q-ARCH-1508](#q-arch-1508--both-engines-and-a-passs-bounds-read-one-rule-of-a-pre-release)), at 31 since the mirror engine marks a plan's pre-releases ([ADR-916](../decisions.md#adr-916--the-mirror-engine-marks-a-plans-pre-releases-and-a-plan-leaves-out-by-the-bounds-answer), [Q-ARCH-1509](#q-arch-1509--the-mirror-engine-marks-a-plans-pre-releases-from-the-formats-one-declaration)), at 30 since a format names its query credential ([ADR-912](../decisions.md#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused), [Q-ARCH-1505](#q-arch-1505--the-contract-names-a-formats-query-credential-and-the-port-of-trusted-publishing-loses-its-audience)), at 28 since a lookup's miss names the next level whose index is not read ([ADR-760](../decisions.md#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28), [remote-curation.md](remote-curation.md) Q-CUR-301), at 27 since a route names the authorization scheme it reads ([ADR-693](../decisions.md#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27), [Q-ARCH-1336](#q-arch-1336--a-route-names-the-authorization-scheme-it-reads-in-one-field)), at 26 since a cleanup run reads the formats' protections of a page at once ([ADR-681](../decisions.md#adr-681--a-cleanup-run-reads-the-formats-protections-of-a-page-at-once-and-the-format-contract-rises-to-26), [storage.md](storage.md) Q-STOR-829), at 24 since a format names the document that names an artifact ([ADR-447](../decisions.md#adr-447--the-document-that-names-an-artifact-is-the-formats-to-name), [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-570), at 19 since a remote keeps serving what its upstream deleted ([ADR-324](../decisions.md#adr-324--every-remote-keeps-serving-what-the-upstream-deleted-and-the-format-contract-rises-to-19), [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-494), at 18 since the blobs of a withheld image are withheld with it ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter), [formats/oci.md](formats/oci.md) Q-OCI-278), at 17 since an audit's internal names depend on the repository it reaches ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter), [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-301), at 16 since path patterns name packages and folders ([ADR-174](../decisions.md#adr-174--the-format-contract-names-the-file-of-a-version-decides-many-paths-at-once-and-gives-formats-the-versions-a-caller-may-read), [authorization.md](authorization.md) Q-AUTHZ-255), at 10 since the receipt attestations ([ADR-230](../decisions.md#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker), [signatures.md](signatures.md) R-SIG-044), at 9 since the gate per repository ([ADR-231](../decisions.md#adr-231--a-repository-can-serve-only-artifacts-with-a-verified-signature-a-gate-at-download-for-every-format-judged-from-stored-verdicts-and-failing-closed), [signatures.md](signatures.md) R-SIG-063), at 8 since the signatures ([ADR-228](../decisions.md#adr-228--the-format-contract-declares-every-formats-signatures-and-a-signature-is-never-a-version), [signatures.md](signatures.md) R-SIG-022), at 7 since the probes ([ADR-207](../decisions.md#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7), [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065), at 6 since the download limits ([ADR-206](../decisions.md#adr-206--download-limits-budgets-per-caller-and-repository-technical-tokens-on-three-levels-audit-and-enforce), [usage-and-limits.md](usage-and-limits.md) R-LIM-036), at 5 since the fetch of a version ([ADR-205](../decisions.md#adr-205--the-format-contract-declares-what-a-fetch-of-a-version-is-and-a-size-may-be-partial-or-not-known-the-contract-is-at-version-5)), at 4 since the upstream presets ([ADR-198](../decisions.md#adr-198--the-format-catalog-names-a-formats-upstream-presets-and-the-contract-is-at-version-4)), at 3 since the upload sessions ([ADR-178](../decisions.md#adr-178--the-upload-sessions-finalize-takes-an-offset-and-reports-the-received-count-and-the-contract-is-at-version-3)), after 2 of the project model ([ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project)) | Internal and compile-time checked; no external promise. Every change is an ADR; the rule for changing it is below |
 
 **Major version 0.** Quader releases stay on major version 0 until the owner decides otherwise
 ([ADR-124](../decisions.md#adr-124--releases-stay-on-major-version-0)); Semantic Release sets each version from the
@@ -18364,7 +18371,7 @@ manual's own page is [Q-UI-2430](api-and-ui.md#q-ui-2430--the-manual-says-what-w
 
 Status: **Decided by the development agent** on 2026-12-20 in building package FOLLOW-1 — selected from the options below; it stands
 until the owner objects. Built: `Engine.prereleases` of [catalogue.go](../../internal/remotecuration/catalogue/catalogue.go), wired with
-`formatPrerelease` of [wire_upstream_catalogue.go](../../internal/app/wire_upstream_catalogue.go). Tests:
+`formats.PrereleaseRuleOf` in [wire_upstream_catalogue.go](../../internal/app/wire_upstream_catalogue.go) (Q-ARCH-1508). Tests:
 `TestR_CUR_007_TheEngineFlagsAPreReleaseByTheFormatsRule`, `TestR_CUR_007_APreReleaseIsFlaggedByTheFormatsOwnRule`.
 
 Context: the tab Upstream showed the badge **Pre-release** only where a format's catalogue set the flag itself (npm, NuGet, pub, OCI,
@@ -18377,7 +18384,7 @@ question for a download's `includePrereleases` and the exposure rules.
 | (b) Each of the seven catalogues sets the flag | The flag stays the catalogue's | Seven copies of a rule the view adapter has, and the next format may forget it |
 
 **Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-007. The catalogues' own copies went with
-Q-ARCH-1507.
+Q-ARCH-1507; a catalogue's flag counts only where the format declares one since Q-ARCH-1508.
 
 ### Q-ARCH-1445 · `trimslash` is one of the setup functions, a guide's as a snippet's
 
@@ -18887,12 +18894,50 @@ plans kept their own copy of the number's rule (H-4688, closed by Q-ARCH-1509). 
 contract block and checks 11, 22 and 28; [api-and-ui.md](api-and-ui.md) Q-API-433; [remote-curation.md](remote-curation.md) R-CUR-007,
 R-CUR-010; [formats/vsx.md](formats/vsx.md) R-VSX-003, R-VSX-025, Q-VSX-114 to Q-VSX-116.
 
+### Q-ARCH-1508 · Both engines and a pass's bounds read one rule of a pre-release
+
+Status: **Decided by the development agent** on 2026-12-22 in building package CAT-PRE — selected from the options below; it stands
+until the owner objects. Built: `discover.PrereleaseRule` of [discover.go](../../internal/mirror/discover/discover.go),
+`formats.PrereleaseRuleOf` of [view.go](../../internal/formats/view.go), read by `Engine.prereleases` of
+[catalogue.go](../../internal/remotecuration/catalogue/catalogue.go), `MarkPrereleases` of [policy.go](../../internal/mirror/policy.go),
+`Bounds.LeavesOut` and `MirrorHost.Versions` of [background_download.go](../../internal/formathost/background_download.go)
+([ADR-913](../decisions.md#adr-913--both-engines-read-one-rule-of-a-pre-release-and-a-flag-counts-only-where-the-format-declares-one)).
+Tests: `TestR_CUR_007_TheEngineFlagsAPreReleaseByTheFormatsRule`, `TestR_CUR_007_APreReleaseIsFlaggedByTheFormatsOwnRule`,
+`TestR_REPO_051_TheBoundsLeaveOutAPreReleaseByTheirAnswer`, `TestR_REPO_051_TheEngineMarksThePreReleasesOfAPlanByTheFormatsDeclaration`,
+kit check 22 (`testformat.CatalogueFlagsPrereleases`), integration `vsxremote`.
+
+Context: the mirror engine dropped a plan's own flag unless the format declares `catalog.Facts.PrereleaseFlag` (Q-ARCH-1509,
+[repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-729); the catalogue's engine kept every `discover.FlagPrerelease` a catalogue
+set and added the view adapter's answer (Q-ARCH-1426), and a download's background planner read the catalogue's flag as it came. Only
+Open VSX's catalogue sets the flag today, and kit check 22 fails any other that does, so the rules agreed; a catalogue that flagged by a
+rule of its own would have made the tab Upstream, a download's `includePrereleases` and an exposure rule disagree with the lists and the
+mirror.
+
+```mermaid
+flowchart LR
+  R["formats.PrereleaseRuleOf: View.Prerelease + Facts.PrereleaseFlag"] --> O[discover.PrereleaseRule.Of]
+  O --> C[catalogue's engine: the badge, a preview]
+  O --> P[a download's planner]
+  O --> M[mirror engine: MarkPrereleases]
+  O --> B[a pass's Bounds.LeavesOut]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) One `discover.PrereleaseRule` (the number's answer, the data's flag where declared) built by `formats.PrereleaseRuleOf`; both engines, the bounds and the planner ask its `Of` (chosen) | One rule in one place; a stray flag decides nothing anywhere, in production and not only in the kit | `discover.Bounds.Prerelease` changes its type: `ContractVersion` 32 |
+| (b) The catalogue's engine checks the declaration itself beside the mirror's `MarkPrereleases` | No contract change | Two copies of the rule, and the bounds and the planner still count any flag |
+| (c) Leave the engine as it is; kit check 22 alone holds the catalogues | No change | The production path trusts what only the fixture's versions show |
+
+**Choice:** (a). The engine drops a catalogue's flag on a version the rule does not call a pre-release; kit check 22 still fails such a
+catalogue first (Q-ARCH-1507). A changed field type: `ContractVersion` 32. **Applied in the spec:** R-ARCH-008's contract block;
+[remote-curation.md](remote-curation.md) R-CUR-007; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-051, Q-REPO-728.
+
 ### Q-ARCH-1509 · The mirror engine marks a plan's pre-releases from the format's one declaration
 
 Status: **Decided by the development agent** on 2026-12-22 in building package MIRROR-PRE — selected from the options below; it stands
 until the owner objects. Built: `MarkPrereleases` of [policy.go](../../internal/mirror/policy.go) and `Engine.markPrereleases` of
 [engine.go](../../internal/mirror/engine.go), called on every plan in [fill.go](../../internal/mirror/fill.go) and
-[indexes.go](../../internal/mirror/indexes.go); `mirror.Options.Prerelease` wired with `formatPrerelease` in
+[indexes.go](../../internal/mirror/indexes.go); `mirror.Options.Prerelease` wired with `formats.PrereleaseRuleOf` (Q-ARCH-1508) in
 [wire_mirror.go](../../internal/app/wire_mirror.go); `discover.Bounds` of [discover.go](../../internal/mirror/discover/discover.go)
 ([ADR-916](../decisions.md#adr-916--the-mirror-engine-marks-a-plans-pre-releases-and-a-plan-leaves-out-by-the-bounds-answer)). Tests:
 `TestR_REPO_051_TheEngineMarksThePreReleasesOfAPlanByTheFormatsDeclaration`, `TestR_REPO_051_APassLeavesOutThePreReleasesTheEngineMarks`,

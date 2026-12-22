@@ -126,9 +126,9 @@ type Options struct {
 	// Guarded reports whether the configuration in effect can protect any term from the repository's upstream
 	// (repository.Routing.ProtectsSome); a site's search then carries no text (Q-CUR-279). nil guards nothing.
 	Guarded func(ctx context.Context, repoID int64) (bool, error)
-	// Prerelease is the format's own answer whether a version is a pre-release, its view adapter's (api-and-ui.md Q-API-433); nil marks
-	// none beyond what a catalogue flags itself.
-	Prerelease func(format, version string) bool
+	// Prerelease is the format's one rule of a pre-release (formats.PrereleaseRuleOf), by which the engine flags a lookup's versions as
+	// the mirror's engine marks a plan's items (architecture.md Q-ARCH-1508); nil calls no version a pre-release.
+	Prerelease func(format string) discover.PrereleaseRule
 	Metrics    *Metrics
 	Now        func() time.Time
 	Log        *slog.Logger
@@ -635,16 +635,26 @@ func (e *Engine) bound(t Target, p discover.PackageInfo, rq discover.VersionsReq
 	return p
 }
 
-// prereleases flags every version of the page that is a pre-release by the format's own rule (remote-curation.md R-CUR-007,
-// Q-ARCH-1426), whichever catalogue answered: the badge of the tab Upstream, a download's includePrereleases and an exposure rule then
-// say the same of one version. A flag the catalogue set itself, by the upstream's data, stays (Q-ARCH-1507); none is added twice.
+// prereleases flags every version of the page by the format's one rule of a pre-release (remote-curation.md R-CUR-007, architecture.md
+// Q-ARCH-1508), whichever catalogue answered: the number's answer, and a flag the catalogue set by the upstream's data only for a format
+// that declares one (catalog.Facts.PrereleaseFlag); a flag of any other format is its own rule and is dropped. The badge of the tab
+// Upstream, a download's includePrereleases, an exposure rule and the mirror then say the same of one version.
 func (e *Engine) prereleases(t Target, p discover.PackageInfo) discover.PackageInfo {
-	if e.o.Prerelease == nil {
-		return p
+	var rule discover.PrereleaseRule
+	if e.o.Prerelease != nil {
+		rule = e.o.Prerelease(t.Format)
 	}
 	for i, v := range p.Versions {
-		if !v.Flagged(discover.FlagPrerelease) && e.o.Prerelease(t.Format, v.Version) {
+		flagged := v.Flagged(discover.FlagPrerelease)
+		switch pre := rule.Of(v.Version, flagged); {
+		case pre && !flagged:
 			p.Versions[i].Flags = append(slices.Clip(v.Flags), discover.FlagPrerelease)
+		case !pre && flagged:
+			rest := slices.DeleteFunc(slices.Clone(v.Flags), func(f string) bool { return f == discover.FlagPrerelease })
+			p.Versions[i].Flags = nil
+			if len(rest) > 0 {
+				p.Versions[i].Flags = rest
+			}
 		}
 	}
 	return p

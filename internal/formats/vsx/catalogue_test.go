@@ -55,7 +55,7 @@ func (u *cannedUpstream) Artifact(context.Context, string, int64) ([]byte, bool,
 }
 
 func (u *cannedUpstream) VersionBounds() discover.Bounds {
-	return discover.Bounds{MaxVersions: u.maxVersions, IncludePrereleases: u.pre, Prerelease: viewAdapter{}.Prerelease}
+	return discover.Bounds{MaxVersions: u.maxVersions, IncludePrereleases: u.pre, Prerelease: discover.PrereleaseRule{Declared: true, Number: viewAdapter{}.Prerelease}}
 }
 
 func (u *cannedUpstream) Delivers(_, v string) bool { return v != u.refused }

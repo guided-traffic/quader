@@ -5734,14 +5734,16 @@ Priority: **MVP** · Covers: quader-only
 - **Versions.** `maxVersionsPerPackage` keeps the newest n versions of the plan, after the delivery rules have removed what they do
   not deliver (a version outside the range of its package's allow, a version a rule blocks; [remote-curation.md](remote-curation.md) R-CUR-026, Q-CUR-226) and
   `includePrereleases: false` has removed the pre-releases: the format's one answer, its view adapter's, which the engine marks every
-  item of a plan with, and the data's flag of a format that declares one (Q-REPO-729, [architecture.md](architecture.md) Q-ARCH-1509).
+  item of a plan with, and the data's flag of a format that declares one (Q-REPO-729, [architecture.md](architecture.md) Q-ARCH-1509), by
+  the one rule the catalogue's engine reads too (Q-ARCH-1508).
   A format may name versions that always count (npm: the version of the `latest` dist-tag,
   [formats/npm.md](formats/npm.md) Q-NPM-71; OCI: the tags an exact pattern of `oci.mirror.tags` names, Q-OCI-180). A version
   outside the bound is not stored by the pass and stays available to clients by pull-through. The bound counts **versions**, not
   items: a version may have many items (an OCI tag's child manifests, configurations and layers carry the tag as their version),
   which are kept or dropped together, and an artifact that two kept versions name is filled once per attempt (Q-REPO-295). A
   format whose versions cost a request each to plan reads the bounds through the optional `discover.Bounded` of the upstream it is
-  lent and leaves out the versions the engine would drop (Q-OCI-182), a pre-release by the bounds' answer alone (Q-REPO-730).
+  lent and leaves out the versions the engine would drop (Q-OCI-182), a pre-release by the bounds' answer alone (Q-REPO-730), which
+  counts a plan's flag only for a format that declares one (Q-REPO-728).
 - **Removed upstream.** The mirror deletes nothing (Q-REPO-144). What it stored of a version or package the upstream deleted stays
   served as for every remote (R-REPO-029, Q-REPO-494). A feed's deletion record makes the pass refresh that package's document and
   store nothing.
@@ -15152,6 +15154,25 @@ unstored, asked the gate of its digest's row.
 
 **Choice:** (a). **Applied in the spec:** R-REPO-041 (the withheld tail), [malware-scanning.md](malware-scanning.md) R-MAL-015.
 
+### Q-REPO-728 · The bounds count a plan's flag only where the format declares one
+
+Status: **Decided by the development agent** on 2026-12-22 in building package CAT-PRE — selected from the options below; it stands
+until the owner objects. Built: `Bounds.LeavesOut` of [discover.go](../../internal/mirror/discover/discover.go), which asks the format's
+`discover.PrereleaseRule` ([architecture.md](architecture.md) Q-ARCH-1508); `passUpstream.VersionBounds` of
+[mirror_host.go](../../internal/formathost/mirror_host.go) hands it in. Test: `TestR_REPO_051_TheBoundsLeaveOutAPreReleaseByTheirAnswer`.
+
+Context: a plan that leaves versions out before it reads them asks `Bounds.LeavesOut(version, flagged)` (Q-REPO-730). It counted
+`flagged` for every format, so a plan of a format without `catalog.Facts.PrereleaseFlag` could leave out a version by a rule of its own,
+which the engine, dropping that flag (Q-REPO-729), would have kept.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Bounds.Prerelease` is the format's `discover.PrereleaseRule`, and `LeavesOut` asks its `Of` (chosen) | The plan and the engine drop the same versions by one rule | A changed field type: `ContractVersion` 32 |
+| (b) Kit check 28 alone | No contract change | Shows only the fixture's versions |
+
+**Choice:** (a). Today Ansible, Conan, Maven and OCI pass `false` and Open VSX, which declares the flag, its `preRelease`; nothing they
+leave out changes. **Applied in the spec:** R-REPO-051; [architecture.md](architecture.md) R-ARCH-008.
+
 ### Q-REPO-729 · A plan's own pre-release flag counts only where the format declares one
 
 Status: **Decided by the development agent** on 2026-12-22 in building package MIRROR-PRE — selected from the options below; it stands
@@ -15167,7 +15188,8 @@ that is the upstream's `preRelease`, for any other format a rule of its own.
 | (a) The engine keeps a plan's flag only for a format that declares `PrereleaseFlag`, and drops it otherwise (chosen) | The declaration is the gate in production, not only in the kit; a stray rule decides nothing | A catalogue lookup per plan |
 | (b) The engine keeps every flag a plan sets, as the catalogue's engine keeps a catalogue's | Same as the catalogue | A format's own rule decides what a mirror stores until the kit's fixture happens to show it |
 
-**Choice:** (a). Kit check 28 fails such a flag besides. **Applied in the spec:** R-REPO-051.
+**Choice:** (a). Kit check 28 fails such a flag besides. The catalogue's engine and a pass's bounds read the same rule since
+[architecture.md](architecture.md) Q-ARCH-1508 and Q-REPO-728. **Applied in the spec:** R-REPO-051.
 
 ### Q-REPO-730 · A plan that leaves versions out asks the bounds which is a pre-release
 
