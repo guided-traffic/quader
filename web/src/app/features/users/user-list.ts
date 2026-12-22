@@ -218,7 +218,8 @@ export class UserList implements OnInit {
   }
 
   protected async add(): Promise<void> {
-    const ref = this.dialog.open<UserCreateDialog, undefined, User>(UserCreateDialog, { maxWidth: '36rem' });
+    // The shared dialog's width (Q-UI-2575): at 36 rem its tallest state scrolled its body at 1440 x 900 and broke the request ID.
+    const ref = this.dialog.open<UserCreateDialog, undefined, User>(UserCreateDialog);
     const created = await firstValueFrom(ref.closed);
     if (created) await this.router.navigate(['/admin/users', created.username]);
   }

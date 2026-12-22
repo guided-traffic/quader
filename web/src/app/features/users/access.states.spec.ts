@@ -23,7 +23,7 @@ import { UserCreateDialog } from './user-create-dialog';
 
 // The dialogs of the administration of people and accounts, opened as user-list.ts, group-list.ts, service-account-list.ts,
 // repository-service-accounts.ts and technical-tokens.ts open them.
-const newUser = () => openDialog(UserCreateDialog, { maxWidth: '36rem' });
+const newUser = () => openDialog(UserCreateDialog);
 const newGroup = () => openDialog(GroupCreateDialog, { maxWidth: '36rem' });
 const newRepositoryAccount = () =>
   openDialog(ServiceAccountCreateDialog, { maxWidth: '36rem', data: { project: 'platform-engineering', repository: 'release-candidates-npm' } });

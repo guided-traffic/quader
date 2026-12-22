@@ -46640,3 +46640,21 @@ a client whose clock runs behind refuses a signature from a key made "in the fut
 
 **Choice:** (a). **Applied in the spec:** R-UI-290.
 
+### Q-UI-2575 · New user takes the shared dialog's width
+
+Status: **Decided by the development agent on 2026-12-22** in building package POLISH-1 — selected from the options below; it stands
+until the owner objects. Built: `create` of [user-list.ts](../../web/src/app/features/users/user-list.ts). Tests: the states of
+`access.states.spec.ts` (English and German).
+
+Context: at 36 rem the New user dialog's tallest state (a refused subject with **More options** open) scrolled its body at 1440 × 900,
+and the failure's request ID broke its last letter onto a line of its own in German.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The shared width, 40 rem (chosen) | The request ID fits on one line at 1440 in every state; less height | A wider dialog |
+| (b) Let the failure's copy button wrap below the ID | Any width | The copy button leaves its text (render check `off-line`) |
+
+**Choice:** (a). The German refused state with **More options** open still scrolls its body a little at 1440 × 900, the one overlay
+scroll R-UI-215 allows. The other dialogs at 36 rem with a failure notice are not changed. **Applied in the spec:** none beyond this
+block; R-UI-215 stands as written.
+
