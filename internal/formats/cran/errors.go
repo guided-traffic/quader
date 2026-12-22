@@ -46,9 +46,9 @@ func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		h.Set("WWW-Authenticate", challenge)
 	case errs.MethodNotAllowed:
 		h.Set("Allow", strings.Join(e.Allow, ", "))
-		// An upload to a virtual repository without a deploy target (R-CRAN-021, R-REPO-021).
+		// An upload to a virtual repository without a deployment target (R-CRAN-021, R-REPO-021).
 		if rf, ok := formats.RefusalFrom(r); ok && e.Code == errs.CodeNoDeployTarget {
-			text = rf.Name.Key + " has no deploy target; upload to a local repository."
+			text = rf.Name.Key + " has no deployment target; upload to a local repository."
 		}
 	}
 	if e.RetryAfter > 0 || e.Kind == errs.RateLimited || e.Kind == errs.Unavailable {

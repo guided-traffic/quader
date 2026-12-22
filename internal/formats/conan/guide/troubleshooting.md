@@ -8,7 +8,7 @@ conan prints Quader's code and sentence for a refused upload, such as `conan_rev
 | 403 | `shadows_remote_package` | The first upload of this recipe would replace one a remote member of a virtual repository serves | A holder of manage uploads it, or claims the name first |
 | 404 | `not_found` | The recipe, the revision or the file does not exist here or is hidden from you | Check the reference and the remote |
 | 405 | `method_not_allowed` | An upload or a removal at a remote repository | Upload to a local repository, or through a virtual one |
-| 405 | `no_deploy_target` | An upload to a virtual repository without a deploy target | Upload to one of its local members |
+| 405 | `no_deploy_target` | An upload to a virtual repository without a deployment target | Upload to one of its local members |
 | 400 | `conan_invalid_reference` | A name, version, user or channel outside Conan's rule | Use lower-case letters, digits, `_`, `+`, `.` and `-` |
 | 400 | `conan_invalid_upload` | A file conan does not upload, one that arrived damaged, or a binary whose recipe revision is not here | Upload the recipe first, then its binaries |
 | 400 | `conan_revision_mismatch` | The revision's files are not what its manifest says | Create the package again and upload it |

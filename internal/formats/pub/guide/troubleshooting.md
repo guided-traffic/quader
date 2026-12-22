@@ -9,7 +9,7 @@ The client prints Quader's sentence for a refused publish, a `401` and a `403`.
 | 403 | `quota_exceeded` | The repository or its project is full | Delete what nobody needs; ask an administrator about the quota |
 | 404 | `not_found` | The package or the version does not exist here or is hidden from you | Check the name and the address |
 | 405 | `method_not_allowed` | A publish to a remote repository | Publish to a local repository, or through a virtual one |
-| 405 | `no_deploy_target` | A publish to a virtual repository without a deploy target | Publish to one of its local members |
+| 405 | `no_deploy_target` | A publish to a virtual repository without a deployment target | Publish to one of its local members |
 | 409 | `pub_version_exists` | The version is published with other content, is in the trash or was deleted less than 90 days ago | Publish a new version |
 | 409 | `pub_name_taken` | The repository holds the name in another spelling of case | Publish under the spelling the sentence names |
 | 413 | `payload_too_large` | The archive is larger than the upload limit of the repository | Make it smaller; `.pubignore` leaves files out |

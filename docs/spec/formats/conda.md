@@ -863,7 +863,7 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
 - **New Conda repository** offers local, remote and virtual. Local: the key. Remote: the key, **Upstream URL** with
   `https://conda.anaconda.org/conda-forge/` in the field, **conda-forge**, **bioconda** and Anaconda's channels with their terms
   (Q-CONDA-13) as one-click choices, **Authentication** at
-  None and **Test connection** beside the URL, its hint under it. Virtual: the key, **Members** and **Deploy target**. Periods, delivery
+  None and **Test connection** beside the URL, its hint under it. Virtual: the key, **Members** and **Deployment target**. Periods, delivery
   rules, the build interval and notes stay in the details. A key that is a subdir is refused under the field with the reason as it is typed (Q-CONDA-18).
 - **Upload package** in the toolbar of a local repository's page, and of a virtual one with a deploy target, for a caller who may deploy
   there: the `.conda` or `.tar.bz2` and **Subdir**, which offers `noarch` and the common platforms and takes any subdir CEP-26 allows. The

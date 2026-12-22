@@ -13,7 +13,7 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// Integration, area vsxvirtual: ovsx's requests through a virtual repository (R-VSX-032). They act on its deploy target, answer with the
+// Integration, area vsxvirtual: ovsx's requests through a virtual repository (R-VSX-032). They act on its deployment target, answer with the
 // virtual's address and need the action in the target; without a target each write is 405 with the sentence ovsx prints; a first publish
 // of a name a remote member serves needs manage. .vsix files of a few hundred bytes.
 func TestR_VSX_032_APublishThroughAVirtualGoesToItsDeployTarget(t *testing.T) {
@@ -75,9 +75,9 @@ func TestR_VSX_032_APublishThroughAVirtualGoesToItsDeployTarget(t *testing.T) {
 		}
 	})
 
-	t.Run("without a deploy target every write is refused with its sentence", func(t *testing.T) {
+	t.Run("without a deployment target every write is refused with its sentence", func(t *testing.T) {
 		e := e.at(t)
-		const sentence = project + "/" + bare + " has no deploy target; publish to a local repository."
+		const sentence = project + "/" + bare + " has no deployment target; publish to a local repository."
 		for _, a := range []testenv.Answer{
 			e.post(bare, "api/-/publish", e.lead, vsxtest.VSIX(hello)), e.post(bare, "api/acme/hello/delete", e.lead, []byte(`[]`)),
 			e.post(bare, "api/-/namespace/create", e.lead, []byte(`{"name":"acme"}`)), e.get(bare, "api/-/size-limit", e.lead),

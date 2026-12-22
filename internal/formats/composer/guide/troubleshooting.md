@@ -8,7 +8,7 @@ Quader answers a refusal with `{"error": …, "code": …}`, whose first 200 byt
 | 403 | `shadows_remote_package` | The first upload of this package would replace a package a remote member of a virtual repository serves | A holder of manage uploads it, or claims the name first |
 | 404 | `not_found` | The package, the version or the archive does not exist here or is hidden from you | Check the name and the repository |
 | 405 | `method_not_allowed` | An upload to a remote repository | Upload to a local repository, or through a virtual one |
-| 405 | `no_deploy_target` | An upload to a virtual repository without a deploy target | Upload to one of its local members |
+| 405 | `no_deploy_target` | An upload to a virtual repository without a deployment target | Upload to one of its local members |
 | 409 | `composer_version_exists` | The version is uploaded with another archive, or was and was deleted | Upload a new version |
 | 409 | `composer_too_many_versions` | The package holds 20,000 versions, the most its metadata lists | Delete versions nobody installs |
 | 413 | `payload_too_large` | The archive is larger than the upload limit of the repository | Leave out what the package does not need with `archive.exclude`; ask an administrator about the limit |

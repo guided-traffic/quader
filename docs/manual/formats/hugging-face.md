@@ -6,7 +6,7 @@ Cache models and datasets of the Hugging Face Hub for hf, datasets and llama.cpp
 |---|---|---|
 | Remote | the models and datasets of the Hub, or of a Hub-compatible upstream, each file checked against its commit's listing before it is kept | by the endpoint variable of the client: `HF_ENDPOINT` for `hf`, `huggingface_hub` and `datasets`, `MODEL_ENDPOINT` for llama.cpp |
 | Local | the models and datasets your clients commit, with their branches and tags | the same variables |
-| Virtual | its members' models and datasets at one address: each from the one member that has it, an upload into its deploy target | the same variables |
+| Virtual | its members' models and datasets at one address: each from the one member that has it, an upload into its deployment target | the same variables |
 
 A model or a dataset is a package, each commit of it a version; a dataset's name starts with `datasets/`. A file of a local repository exists only in a commit: Quader refuses a file uploaded on its own and a copy into a local repository.
 
@@ -70,7 +70,7 @@ A text file of up to 10 MB travels inside the commit, a larger or binary one by 
 
 ### Upload files on the screen
 
-**Upload files** on a local repository's page, or a virtual one's with a deploy target, makes one commit of chosen files or a folder:
+**Upload files** on a local repository's page, or a virtual one's with a deployment target, makes one commit of chosen files or a folder:
 
 | Field | Value |
 |---|---|
@@ -105,8 +105,8 @@ A dataset's pages say **Dataset card** where a model's say **Model card**, with 
 A virtual repository answers each model or dataset from one member: a claim or pin rule first, then the first local member that holds it, then a
 remote member that keeps it, then a remote member whose upstream has it. Two members' commits are never mixed.
 
-With `HF_ENDPOINT` at the virtual repository the commands above upload into its deploy target, and every address the client gets back is
-the virtual repository's. Without a deploy target an upload answers `405 no_deploy_target`.
+With `HF_ENDPOINT` at the virtual repository the commands above upload into its deployment target, and every address the client gets back is
+the virtual repository's. Without a deployment target an upload answers `405 no_deploy_target`.
 
 Creating a model a remote member already serves hides the upstream's model for every client. **That needs manage**: with deploy alone
 `hf repos create` is refused with `shadows_remote_package`; with manage the audit log records the shadowed remote.

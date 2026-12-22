@@ -1,4 +1,4 @@
-A version is deleted on its page, or with ovsx and a token that may **delete**{{if eq .Class "virtual"}} in the deploy target{{end}}:
+A version is deleted on its page, or with ovsx and a token that may **delete**{{if eq .Class "virtual"}} in the deployment target{{end}}:
 
 ```sh
 export OVSX_PAT="${{.TokenEnvVar}}"

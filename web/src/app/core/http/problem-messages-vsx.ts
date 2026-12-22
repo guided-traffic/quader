@@ -16,7 +16,7 @@ export function describeVsxProblem(code: string | null): string | null {
     case 'vsx_version_exists':
       return $localize`:@@problem.vsx_version_exists:This version is already published for this platform with other content, or it lies in the trash. A published version never changes: raise the version in package.json, package the extension again and upload the new file.`;
     case 'no_deploy_target':
-      return $localize`:@@problem.no_deploy_target:This virtual repository has no deploy target, so it cannot store an upload. Upload to a local repository, or ask someone who manages this one to choose a deploy target.`;
+      return $localize`:@@problem.no_deploy_target:This virtual repository has no deployment target, so it cannot store an upload. Upload to a local repository, or ask someone who manages this one to choose a deployment target.`;
     default:
       return null;
   }

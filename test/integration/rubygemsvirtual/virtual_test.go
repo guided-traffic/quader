@@ -42,7 +42,7 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 	status(t, e.push(other, gemtest.Spec{Name: "acme-other", Version: "1.0.0"}), http.StatusOK, "the push of acme-other")
 	if n := e.st.Number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id
 		WHERE r.key = $1 AND i.path = 'gems/shared-9.0.0.gem' AND i.trashed_at IS NULL`, local); n != 1 {
-		t.Fatalf("the push through the virtual repository stored %d .gem in its deploy target, want 1", n)
+		t.Fatalf("the push through the virtual repository stored %d .gem in its deployment target, want 1", n)
 	}
 	var built testenv.Answer
 
@@ -112,13 +112,13 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 		status(t, e.get(all, "versions", "If-None-Match", now.Header.Get("ETag")), http.StatusNotModified, "a revalidation")
 	})
 
-	// R-GEMS-021: a yank through the virtual repository yanks in its deploy target, and the next build appends the removal.
+	// R-GEMS-021: a yank through the virtual repository yanks in its deployment target, and the next build appends the removal.
 	t.Run("a yank through the virtual repository", func(t *testing.T) {
 		e := e.at(t)
 		a := e.send(http.MethodDelete, all, "api/v1/gems/yank", e.admin, []byte("gem_name=acme-new&version=1.0.0"),
 			"Content-Type", "application/x-www-form-urlencoded")
 		status(t, a, http.StatusOK, "the yank")
-		status(t, e.get(local, "info/acme-new"), http.StatusNotFound, "the deploy target's info of the yanked gem")
+		status(t, e.get(local, "info/acme-new"), http.StatusNotFound, "the deployment target's info of the yanked gem")
 		e.backdate(all)
 		e.versionsUntil("acme-new -1.0.0 ")
 	})
@@ -193,11 +193,11 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 		}
 	})
 
-	// R-GEMS-021: a virtual repository without a deploy target answers a push 405 with RubyGems' sentence.
-	t.Run("a push to a virtual repository without a deploy target", func(t *testing.T) {
+	// R-GEMS-021: a virtual repository without a deployment target answers a push 405 with RubyGems' sentence.
+	t.Run("a push to a virtual repository without a deployment target", func(t *testing.T) {
 		e := e.at(t)
 		a := e.push(bare, gemtest.Spec{Name: "acme-lost", Version: "1.0.0"})
-		if a.Status != http.StatusMethodNotAllowed || !strings.Contains(string(a.Body), project+"/"+bare+" has no deploy target; push to a local repository.") {
+		if a.Status != http.StatusMethodNotAllowed || !strings.Contains(string(a.Body), project+"/"+bare+" has no deployment target; push to a local repository.") {
 			t.Errorf("the push: %d %s", a.Status, a.Body)
 		}
 	})

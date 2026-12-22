@@ -7216,7 +7216,7 @@ export interface paths {
          *     `^[A-Za-z0-9@/._+:=-]+$`, values placed in XML are escaped. Needs `read` on the repository
          *     (`404` otherwise, like a missing repository); the publish snippets are present only when the
          *     caller holds `deploy` on the repository that receives the publish (`publishTarget`). A virtual
-         *     repository without a default deployment target has no publish snippets and `publishTarget:
+         *     repository without a deployment target has no publish snippets and `publishTarget:
          *     null`. The answer never matches `qdr_(pat|sat|cit)_` or `hf_qdr(pat|sat|cit)`.
          */
         get: operations["getClientSetup"];
@@ -22302,7 +22302,7 @@ export interface components {
             endpointPath: string;
             /** @description The caller's name; null for an anonymous caller. */
             username: string | null;
-            /** @description The qualified name `<project>/<key>` of the repository a publish goes to; null when the caller may not publish or a virtual repository has no default deployment target. */
+            /** @description The qualified name `<project>/<key>` of the repository a publish goes to; null when the caller may not publish or a virtual repository has no deployment target. */
             publishTarget: string | null;
             /**
              * Format: int64

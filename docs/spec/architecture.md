@@ -5016,7 +5016,7 @@ Priority: **MVP** · Covers: ART-002, ART-008, STOR-004, STOR-019, HA-005, REPO-
 
 1. Route, principal and repository as in R-ARCH-011.
    - A remote repository answers `405`.
-   - A virtual repository resolves to its default deployment target, or answers `405` with code
+   - A virtual repository resolves to its deployment target, or answers `405` with code
      `no_deploy_target` ([repositories-and-proxy.md](repositories-and-proxy.md)).
 2. The coarse check (`Route.Action`) runs before the body is read (R-ARCH-005).
 3. The format parses the request envelope, such as the npm publish document or a NuGet
@@ -5062,7 +5062,7 @@ Acceptance criteria:
 Priority: **MVP** · Covers: REPO-033, REPO-035, REPO-036, REPO-037, REPO-038
 
 The resolution algorithm, nesting rules, eligibility, pin rules, the merged-metadata cache and the
-default deployment target are owned by [repositories-and-proxy.md](repositories-and-proxy.md). The
+deployment target are owned by [repositories-and-proxy.md](repositories-and-proxy.md). The
 components act in this order:
 
 1. `repository` reads the virtual repository's effective member list from the snapshot.

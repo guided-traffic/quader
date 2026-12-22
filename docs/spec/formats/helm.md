@@ -830,7 +830,7 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
 - **New Helm repository** offers local, remote and virtual, with one line under the title: "For charts at an oci:// address, create an OCI
   repository" and its link (Q-UI-2031). Local: the key. Remote: the key, **Upstream URL** with the default preset's URL in the field and
   **Prometheus Community** as a one-click choice, **Authentication** at None and **Test connection** beside the URL, the hint of
-  R-HELM-014 under it. Virtual: the key, **Members** and **Deploy target**. Periods, mirror, delivery and notes stay in the details.
+  R-HELM-014 under it. Virtual: the key, **Members** and **Deployment target**. Periods, mirror, delivery and notes stay in the details.
 - **The version's page** shows the blocks an OCI chart's page shows (R-OCI-042, Q-UI-2030): **Chart** (app version, description, type,
   Kubernetes version, home, sources, keywords), **Maintainers**, the dependencies (name, range, repository, condition, alias), the README
   first where there is one, **Values**; and **Images**, the images the chart's annotation names as text (R-HELM-022), **Provenance**

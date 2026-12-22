@@ -15,7 +15,7 @@ Quader answers a refusal with Cargo's error list, whose `detail` Cargo prints af
 | 403 | `shadows_remote_package` | The first publish of this crate would replace a crate a remote member of a virtual repository serves | A holder of manage publishes it, or claims the name first |
 | 404 | `not_found` | The crate or the version does not exist here or is hidden from you | Check the name and the registry |
 | 405 | `method_not_allowed` | A publish or a yank to a remote repository | Publish to a local repository, or through a virtual one |
-| 405 | `no_deploy_target` | A publish or a yank to a virtual repository without a deploy target | Publish to one of its local members |
+| 405 | `no_deploy_target` | A publish or a yank to a virtual repository without a deployment target | Publish to one of its local members |
 | 409 | `cargo_name_taken` | The repository holds the crate under another spelling of case or of `-` and `_` | Publish under the spelling the detail names |
 | 409 | `cargo_version_exists` | The version is published with another `.crate`, or was and was deleted | Publish a new version |
 | 413 | `payload_too_large` | The publish is larger than the upload limit of the repository | Make the crate smaller; ask an administrator about the limit |

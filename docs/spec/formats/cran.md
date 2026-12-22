@@ -927,7 +927,7 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
 - **New CRAN repository** offers local, remote and virtual. Local: the key. Remote: the key, **Upstream URL** with
   `https://cloud.r-project.org/` in the field and **CRAN**, **Bioconductor**, **Bioconductor annotation** and **Bioconductor experiment**
   as the one-click choices, **Authentication** at None and **Test connection** beside the URL with its stages (R-UI-288) and the hint of
-  R-CRAN-019. Virtual: the key, **Members** and **Deploy target**. Periods, mirror, delivery rules and notes stay in the details.
+  R-CRAN-019. Virtual: the key, **Members** and **Deployment target**. Periods, mirror, delivery rules and notes stay in the details.
 - **A local repository's page** offers **Upload package** beside the curl line: the file, the path R-CRAN-013 proposes, the macOS build
   chosen where the file leaves it open.
 - **A package's page** (`acmehello`) shows its `Title`, its versions newest first, a held one R-REPO-079's mark, and says of a version

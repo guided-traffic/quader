@@ -179,7 +179,7 @@ curl -fsS -H "Authorization: Bearer $QUADER_TOKEN" -T installer-2.4.1.msi \
   declare versions immutable: whether a path may be rewritten is the permission model's decision
   alone.
 - A `PUT` to a remote generic repository answers 405 with a reason naming the class; to a virtual
-  one it follows the default deployment target or answers 405 `no_deploy_target` (R-ARCH-014,
+  one it follows the deployment target or answers 405 `no_deploy_target` (R-ARCH-014,
   R-GENERIC-028, P1).
 - Out of this page's MVP (specified elsewhere, P1): deploy by checksum ([storage.md](../storage.md)
   R-STOR-008), properties as matrix parameters or headers (R-STOR-009), multi-request upload

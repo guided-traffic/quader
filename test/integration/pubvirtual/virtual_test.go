@@ -18,7 +18,7 @@ import (
 )
 
 // Integration, area pubvirtual: one installation, two local members and a remote member of the stub in two virtual repositories, one with
-// the first local member as its deploy target, and a third over the first member and a remote whose upstream does not answer (R-PUB-018,
+// the first local member as its deployment target, and a third over the first member and a remote whose upstream does not answer (R-PUB-018,
 // R-PUB-019, R-PUB-020, R-PUB-022). Four package versions of about a kilobyte on the stub and four uploaded in the test. The subtests run in
 // order: the restricted caller reads what the first stored.
 func TestR_PUB_018_R_PUB_019_AVirtualRepositoryMergesItsMembers(t *testing.T) {
@@ -73,7 +73,7 @@ func TestR_PUB_018_R_PUB_019_AVirtualRepositoryMergesItsMembers(t *testing.T) {
 		}
 	})
 
-	t.Run("R-PUB-019 a publish through the virtual repository lands in its deploy target", func(t *testing.T) {
+	t.Run("R-PUB-019 a publish through the virtual repository lands in its deployment target", func(t *testing.T) {
 		e := e.at(t)
 		var where struct {
 			URL string `json:"url"`
@@ -91,7 +91,7 @@ func TestR_PUB_018_R_PUB_019_AVirtualRepositoryMergesItsMembers(t *testing.T) {
 			t.Errorf("the finalize: %d %.300s", a.Status, a.Body)
 		}
 		if l := read(t, e.get(first, "api/packages/"+claimed, e.dave), claimed); l.versions() != "1.0.0" {
-			t.Errorf("the deploy target lists %s, want 1.0.0", l.versions())
+			t.Errorf("the deployment target lists %s, want 1.0.0", l.versions())
 		}
 		if a := e.upload(all, e.carol, spec(claimed, "1.1.0", "")); a.Status != http.StatusForbidden {
 			t.Errorf("the upload of who may not deploy to the target: %d %.300s, want 403", a.Status, a.Body)
@@ -131,9 +131,9 @@ func TestR_PUB_018_R_PUB_019_AVirtualRepositoryMergesItsMembers(t *testing.T) {
 		}
 	})
 
-	t.Run("R-PUB-019 a virtual repository without a deploy target refuses a publish", func(t *testing.T) {
+	t.Run("R-PUB-019 a virtual repository without a deployment target refuses a publish", func(t *testing.T) {
 		e := e.at(t)
-		want := project + "/" + readOnly + " has no deploy target; publish to a local repository."
+		want := project + "/" + readOnly + " has no deployment target; publish to a local repository."
 		for what, a := range map[string]testenv.Answer{
 			"versions/new": e.get(readOnly, "api/packages/versions/new", e.admin),
 			"the upload":   e.upload(readOnly, e.admin, spec(claimed, "1.1.0", "")),

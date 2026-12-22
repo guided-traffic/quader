@@ -868,7 +868,7 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
 
 - **New PyPI repository** offers local, remote and virtual. Local: the key. Remote: the key, **Upstream URL** with `https://pypi.org/simple/`
   in the field and **PyPI** as the one-click choice, **Authentication** at None and **Test connection** beside the URL, the hint of
-  R-PYPI-014 under it. Virtual: the key, **Members** and **Deploy target**. Periods, mirror, delivery and notes stay in the details.
+  R-PYPI-014 under it. Virtual: the key, **Members** and **Deployment target**. Periods, mirror, delivery and notes stay in the details.
 - **The version's page** ([api-and-ui.md](../api-and-ui.md) Q-UI-2017) shows the summary, **Requires Python**, the license, the
   dependencies (`Requires-Dist` with their extras and markers as written), the project links, the README from the description
   (Markdown rendered, reStructuredText and plain text as text), and **Files**: one row per file, the kind (**Wheel** or **Source**), the

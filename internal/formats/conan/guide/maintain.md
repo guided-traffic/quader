@@ -6,4 +6,4 @@ conan remove "acme-hello/1.0.0#<revision>" -r {{registryname .Key}} -c   # one r
 conan remove "acme-hello/1.0.0:*" -r {{registryname .Key}} -c            # every binary of the newest recipe revision
 ```
 
-The next older revision is the latest again. A recipe deprecates itself with `deprecated` in its `conanfile.py`, which the version's page shows.{{if eq .Class "virtual"}} Through a virtual repository a removal goes to its deploy target.{{end}}
+The next older revision is the latest again. A recipe deprecates itself with `deprecated` in its `conanfile.py`, which the version's page shows.{{if eq .Class "virtual"}} Through a virtual repository a removal goes to its deployment target.{{end}}

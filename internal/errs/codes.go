@@ -1742,7 +1742,7 @@ var registry = []CodeInfo{
 	//
 	// >>> M1 repository
 	{CodeRepositoryDisabled, NotFound, "Repository disabled", "The repository is disabled and takes no part in resolution, download or deploy; the management API still works."},
-	{CodeRepositoryReferenced, Conflict, "Repository referenced", "Virtual repositories list this repository as a member or deploy target; delete with detach=true or remove the references first."},
+	{CodeRepositoryReferenced, Conflict, "Repository referenced", "Virtual repositories list this repository as a member or deployment target; delete with detach=true or remove the references first."},
 	{CodeVirtualCycle, Unprocessable, "Virtual repository cycle", "The virtual repository at the pointer contains, directly or through its own virtual members, the virtual repository being saved; a virtual repository never contains itself."},
 	{CodeVirtualTooDeep, Unprocessable, "Virtual repositories nested too deep", "Through the virtual member at the pointer, more virtual repositories would stand inside each other than repositories.max_virtual_depth allows."},
 	{CodeNotApplicable, Invalid, "Not applicable", "The setting does not apply to the repository's class or format."},
@@ -1756,7 +1756,7 @@ var registry = []CodeInfo{
 	{CodeTargetPathFixed, Unprocessable, "Target path fixed", "A copy into a repository of the source's own format takes each version at its own path, which the format's layout names; leave target.path out or name the source's path. A version is renamed only where its format can rename it."},
 	{CodeRenameNotSupported, Unprocessable, "Rename not supported", "The format cannot copy a version under another name or version: its files name them. Leave package and version out to copy the version as it is."},
 	{CodeNotDescribedYet, Conflict, "Not described yet", "The version is copied out of a remote repository that has not yet read from the cached file what a copy stores of it (an npm package's manifest and README, a Debian package's control data); it reads it in the background. The refusal asked for that read, so the same copy passes in a moment: copy the version again."},
-	{CodeNoDeployTarget, MethodNotAllowed, "No deploy target", "The virtual repository has no default deployment target, so it takes no deploys."},
+	{CodeNoDeployTarget, MethodNotAllowed, "No deployment target", "The virtual repository has no deployment target, so it takes no deploys."},
 	{CodeInvalidPath, Invalid, "Invalid path", "The path has an empty, \".\" or \"..\" segment, a NUL, a backslash, a control character or a bidirectional control, is not valid UTF-8, or exceeds the length limits."},
 	{CodeNotAdmitted, Forbidden, "Path not admitted", "The path does not match the repository's include patterns, or matches an exclude pattern."},
 	{CodeContentNotFound, NotFound, "Content not found", "No content the caller may read has the SHA-256 a deploy by checksum named; the client uploads the file with its body."},

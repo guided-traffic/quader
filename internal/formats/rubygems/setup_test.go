@@ -175,7 +175,7 @@ func TestR_GEMS_023_TheGuideNamesTheHostKeyAndThePushHost(t *testing.T) {
 		{"rubygems.configure", ClientBundler, []string{"bundle config set --global mirror.https://rubygems.org https://quader.example.com/api/rubygems/acme/gems-all/"}},
 		{"rubygems.publish", ClientGem, []string{
 			`spec.metadata["allowed_push_host"] = "https://quader.example.com/api/rubygems/acme/gems-all"`,
-			"--host https://quader.example.com/api/rubygems/acme/gems-all`", "passes the push to its deploy target",
+			"--host https://quader.example.com/api/rubygems/acme/gems-all`", "passes the push to its deployment target",
 		}},
 	} {
 		out := render(c.id, c.client)

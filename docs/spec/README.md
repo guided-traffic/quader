@@ -187,7 +187,7 @@ and Quader's own npm signature and receipt attestation of an item, about 2.5 KiB
 **INV-5 · Repository model.** Every repository belongs to exactly one project and has a key that is
 unique within its project, exactly one package format and one class: `local` (hosted), `remote` (pull-through proxy and cache of one upstream)
 or `virtual` (ordered aggregation of local and remote repositories of the same format, with one
-default deployment target). Federated repositories are not part of the MVP. A repository key and a project key are
+deployment target). Federated repositories are not part of the MVP. A repository key and a project key are
 path components of every container image reference, so both are components in the grammar of the OCI distribution
 specification ([Q-OCI-3](formats/oci.md#q-oci-3--repository-and-project-keys-follow-the-oci-component-grammar-for-every-format)):
 repository keys match `^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$` with 2 to 64 characters, project keys

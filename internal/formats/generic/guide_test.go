@@ -247,7 +247,7 @@ func TestR_GENERIC_031_TheGuidePerClass(t *testing.T) {
 			t.Errorf("a remote's guide has %s", id)
 		}
 	}
-	if got := virtual["generic.virtual.publish"]; !strings.Contains(got, "deploy target, `generic-local`") || !strings.Contains(virtual["generic.publish"], "--upload-file") {
+	if got := virtual["generic.virtual.publish"]; !strings.Contains(got, "deployment target, `generic-local`") || !strings.Contains(virtual["generic.publish"], "--upload-file") {
 		t.Errorf("a virtual repository with a target: %q", got)
 	}
 	if got := readOnly["generic.virtual.publish"]; !strings.Contains(got, "You cannot upload through `generic-all`") || strings.TrimSpace(readOnly["generic.publish"]) != "" {

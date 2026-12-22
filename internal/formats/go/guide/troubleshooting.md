@@ -11,7 +11,7 @@ Quader answers a refusal on Go's addresses with one line of text, `<code>: <deta
 | 403 | `go_sumdb_not_relayed` | The go command asked whether the repository passes a checksum database through, and it does not, here or for you | Set `GOSUMDB` as the configure step shows; name your own modules' prefixes in `GONOSUMDB` |
 | 404 | `not_found` | The module or the version does not exist here or is hidden from you; for a lookup in the checksum database, a module private to this repository | Check the path and the version; add a private module's prefix to `GONOSUMDB` |
 | 405 | `method_not_allowed` | An upload to a remote repository, which takes none | Upload to a local repository, or through a virtual one |
-| 405 | `no_deploy_target` | An upload to a virtual repository without a deploy target | Upload to one of its local members |
+| 405 | `no_deploy_target` | An upload to a virtual repository without a deployment target | Upload to one of its local members |
 | 409 | `go_version_exists` | The version is published, in the trash, or was deleted with other files | Publish a new version |
 | 409 | `go_path_confused` | The repository holds a module whose path differs from this one's only by case | Publish under the held module's path |
 | 413 | `payload_too_large` | The zip is larger than the upload limit of the repository | Make the module smaller; ask an administrator about the limit |

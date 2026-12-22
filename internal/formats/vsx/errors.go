@@ -47,9 +47,9 @@ func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		if len(e.Allow) > 0 {
 			h.Set("Allow", strings.Join(e.Allow, ", "))
 		}
-		// A publish to a virtual repository without a deploy target (R-VSX-032, R-REPO-021).
+		// A publish to a virtual repository without a deployment target (R-VSX-032, R-REPO-021).
 		if rf, ok := formats.RefusalFrom(r); ok && e.Code == errs.CodeNoDeployTarget {
-			text = rf.Name.String() + " has no deploy target; publish to a local repository."
+			text = rf.Name.String() + " has no deployment target; publish to a local repository."
 		}
 	}
 	if e.RetryAfter > 0 || e.Kind == errs.RateLimited || e.Kind == errs.Unavailable {

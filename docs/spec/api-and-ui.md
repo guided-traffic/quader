@@ -2162,7 +2162,7 @@ on:
   repository an anonymous caller reads). A snippet points a client at a preset only while it is named, so it works on an installation
   whose presets are off and tells no caller of a preset the caller could not list; none at a Bastion and in a format's guide
   ([formats/conda.md](formats/conda.md) R-CONDA-021, Q-CONDA-73; [architecture.md](architecture.md) Q-ARCH-1353).
-- A virtual repository without a default deployment target has no publish snippets and `publishTarget: null`;
+- A virtual repository without a deployment target has no publish snippets and `publishTarget: null`;
   a caller without `deploy` on the target gets no publish snippets either.
   A publish snippet names the registry URL of the repository the caller chose (Q-API-180); `publishTarget`
   names the repository that receives the publish.
@@ -5627,7 +5627,7 @@ menu ([package-version.ts](../../web/src/app/features/packages/package-version.t
   (copy) or `delete` on a local repository (move); a virtual, a disabled and a system repository offer neither
   ([Q-UI-2082](#q-ui-2082--copy-to-is-offered-to-every-signed-in-reader-and-the-dialog-finds-the-targets)).
 - Target repository: a select of the repositories the caller may deploy to (same format with a copier, or generic; local, or virtual
-  with a default deployment target, R-STOR-019), the source's own repository first, the others grouped by project; the field holds the
+  with a deployment target, R-STOR-019), the source's own repository first, the others grouped by project; the field holds the
   first local target that does not write into the source
   ([Q-UI-2083](#q-ui-2083--the-target-is-another-repository-until-the-caller-chooses-and-the-browse-shows-eight-folders)). A virtual
   target writes into the deployment target the list names to who may deploy through it
@@ -5885,7 +5885,7 @@ npmAlwaysAuth: true
 npmAuthToken: "${QUADER_TOKEN}"
 ```
 
-| Client | Install | Publish (local repository, or virtual with default deployment target) |
+| Client | Install | Publish (local repository, or virtual with deployment target) |
 |---|---|---|
 | npm | `npm install <package>` | `npm publish --registry https://quader.example.com/api/npm/web/npm-all/`, or `"publishConfig": {"registry": "…/api/npm/web/npm-all/"}` in `package.json` (the guide) |
 | pnpm | `pnpm add <package>` | `pnpm publish --registry https://quader.example.com/api/npm/web/npm-all/` |
@@ -20835,7 +20835,7 @@ Status: **Decided by the development agent** — selected from the options below
 [Q-UI-2101](#q-ui-2101--the-picker-offers-the-virtual-repositories-of-the-format-that-do-not-contain-this-one) on 2026-12-14: the editor offers virtual repositories of the own format, and the
 effective order is `effectiveMembers`; the rest stands.
 
-Context: R-UI-022 asks for two listboxes, five buttons, an effective resolution order that flattens nested virtual repositories, a default deployment target, a live region and the member of a 422 marked. The repository screen saves one document with one button; nested virtual repositories (R-REPO-018) and an `effectiveMembers` member do not exist (a virtual member answers `other_format`).
+Context: R-UI-022 asks for two listboxes, five buttons, an effective resolution order that flattens nested virtual repositories, a deployment target, a live region and the member of a 422 marked. The repository screen saves one document with one button; nested virtual repositories (R-REPO-018) and an `effectiveMembers` member do not exist (a virtual member answers `other_format`).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -20843,7 +20843,7 @@ Context: R-UI-022 asks for two listboxes, five buttons, an effective resolution 
 | (b) A tab "Members" with its own Save, patching `virtual.members` and `virtual.deployTarget` only (chosen) | The patch carries these two members with the loaded `ETag`; the form's other edits stay | The editor is one component with one purpose; the 412 and the 422 belong to it | Two save buttons on one screen |
 | (c) A separate route | `/repositories/<key>/members` | Own address | The repository detail has the stored document, the `ETag` and the permission already |
 
-**Choice:** (b). [virtual-members.ts](../../web/src/app/features/repositories/virtual-members.ts) offers the repositories of the same project and format that are local or remote, not the repository itself, not a member and not being deleted (a virtual repository never lists another project's repository, Q-REPO-212; a virtual member is refused by the API, so none is offered, which is also what excludes a cycle today). The buttons Add, Remove, Move up, Move down and Move to top work with the pointer and with Enter or Space on a focused button; Alt with the arrow up or down key and Alt with Home move the selected member inside the list; drag and drop is not built (it is optional in R-UI-022 and every drag has the buttons, WCAG 2.5.7). The live region says "npm-remote moved to position 2 of 3", "added at position", "removed". Removing the member that is the default deployment target clears the target and says so. A 422 whose pointer is `/virtual/members/<n>` is shown on that member with `aria-invalid`; any other refusal is the error notice; a 412 offers "Load the stored repository". The effective resolution order is the saved member list with the deployment target marked, because nothing is nested yet; the explanation of a path is `GET …/resolution?path=` shown as a table of members and decisions, in words for every decision the document lists.
+**Choice:** (b). [virtual-members.ts](../../web/src/app/features/repositories/virtual-members.ts) offers the repositories of the same project and format that are local or remote, not the repository itself, not a member and not being deleted (a virtual repository never lists another project's repository, Q-REPO-212; a virtual member is refused by the API, so none is offered, which is also what excludes a cycle today). The buttons Add, Remove, Move up, Move down and Move to top work with the pointer and with Enter or Space on a focused button; Alt with the arrow up or down key and Alt with Home move the selected member inside the list; drag and drop is not built (it is optional in R-UI-022 and every drag has the buttons, WCAG 2.5.7). The live region says "npm-remote moved to position 2 of 3", "added at position", "removed". Removing the member that is the deployment target clears the target and says so. A 422 whose pointer is `/virtual/members/<n>` is shown on that member with `aria-invalid`; any other refusal is the error notice; a 412 offers "Load the stored repository". The effective resolution order is the saved member list with the deployment target marked, because nothing is nested yet; the explanation of a path is `GET …/resolution?path=` shown as a table of members and decisions, in words for every decision the document lists.
 
 **Rationale:** the editor cannot show a flattening the API cannot produce, and a tab with its own save keeps a reorder from being swallowed by an unrelated edit. The development agent would revisit the flattening when R-REPO-018 is built and the API returns `effectiveMembers`, and the drag option if the owner asks for it.
 
@@ -46577,3 +46577,23 @@ hidden until the value passes it or the next submit, which shows it before anyth
 sending shows it again, though the field was corrected. Live in a dialog whose shared fields show a refusal and that stops a submit by a
 check of its own; such dialogs were not counted. What would end it: the shared fields given the answer and the pointer instead of a
 sentence, so that the field settles its refusal itself and shows its check apart from it.
+
+### Q-UI-2572 · The setting is the deployment target in every text a reader meets
+
+Status: **Decided by the development agent on 2026-12-22** in building package POLISH-1 — selected from the options below; it stands
+until the owner objects. Built: the error `no_deploy_target` of [codes.go](../../internal/errs/codes.go) ("No deployment target"), the
+explanations of [explain.go](../../internal/authz/explain.go), the refusals of the cran, pub, rubygems and vsx formats, the guides of
+`internal/formats/*/guide/`, the manual's format pages and the web's words.
+
+Context: one setting of a virtual repository was called "deploy target", "default deploy target" and "default deployment target" in the
+server's refusals, the guides, the spec and the screens. "Default" says that something else could be chosen at a deploy; nothing can.
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Deployment target** in every text a reader meets (refusals, explanations, guides, manual, screens, the spec's quoted texts and field names); the error code `no_deploy_target` and the API member `deployTarget` stay (chosen) | One word for one setting; no client changes | The spec's prose and code comments still say "deploy target" where they name the member |
+| (b) Also rename the code and the member to `deployment…` | The same word everywhere | A breaking change of every client for a word; the code is a key, not a text |
+| (c) Keep "deploy target" and drop "default" only | Fewer files | The screens already say **Deployment target** (R-REPO-021) |
+
+**Choice:** (a). R-REPO-021's heading is **Deployment target**. **Applied in the spec:** R-REPO-021
+([repositories-and-proxy.md](repositories-and-proxy.md)), the formats' quoted refusals.
+

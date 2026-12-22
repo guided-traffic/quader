@@ -12,7 +12,7 @@ Quader answers a refusal on Maven's addresses with one line of text, `<code>: <d
 | 403 | `shadows_remote_package` | The first deploy of this artifact would replace one a remote member of a virtual repository serves | A holder of manage deploys it, or claims the group first |
 | 404 | `not_found` | The file does not exist here or is hidden from you | Check the coordinates; a client sends no credential after a `404` |
 | 405 | `method_not_allowed` | A deploy to a remote repository, which takes none | Deploy to a local repository, or through a virtual one |
-| 405 | `no_deploy_target` | A deploy to a virtual repository without a deploy target | Deploy to one of its local members |
+| 405 | `no_deploy_target` | A deploy to a virtual repository without a deployment target | Deploy to one of its local members |
 | 409 | `maven_file_exists` | A release file, or a build's, is stored or was deleted with other bytes | Deploy a new version: a release never changes |
 | 409 | `pom_coordinates` | The POM's coordinates, its parent's applied, are not its path's | Deploy the POM at the path of its own coordinates |
 | 409 | `checksum_mismatch` | A checksum file does not match the file it names | Deploy the file again |

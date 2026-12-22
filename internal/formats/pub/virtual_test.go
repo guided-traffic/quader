@@ -293,7 +293,7 @@ func TestR_PUB_018_TheListingIsServedOnTheVirtualsAddress(t *testing.T) {
 	}
 }
 
-// noTargetResolver is the plan of a virtual repository without a deploy target.
+// noTargetResolver is the plan of a virtual repository without a deployment target.
 type noTargetResolver struct{ proceedResolver }
 
 func (noTargetResolver) DeployTarget(context.Context, *formats.Request) (*repository.Repository, error) {
@@ -311,7 +311,7 @@ func TestR_PUB_019_APublishWithoutADeployTargetNamesTheRepository(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := refusal().Name.String() + " has no deploy target; publish to a local repository."
+	want := refusal().Name.String() + " has no deployment target; publish to a local repository."
 	if upload.Code != http.StatusMethodNotAllowed || !strings.Contains(upload.Body.String(), "<Message>"+want+"</Message>") {
 		t.Errorf("the upload: %d %s", upload.Code, upload.Body)
 	}

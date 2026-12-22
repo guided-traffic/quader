@@ -119,8 +119,8 @@ export function stepSentence(s: ExplanationStep, x: PermissionExplanation): Valu
         : plain($localize`:@@why.step.gate-allow:Read on the virtual repository opens it; the content is decided on the member that holds it.`);
     case 'deploy-target':
       return s.result === 'deny'
-        ? plain($localize`:@@why.step.target-none:The virtual repository has no deploy target, so it takes no write.`)
-        : valueText((r) => $localize`:@@why.step.target:A write is decided on the deploy target ${r}:repository:.`, s.repository ?? '');
+        ? plain($localize`:@@why.step.target-none:The virtual repository has no deployment target, so it takes no write.`)
+        : valueText((r) => $localize`:@@why.step.target:A write is decided on the deployment target ${r}:repository:.`, s.repository ?? '');
     case 'bypass':
       return valueText((c) => $localize`:@@why.step.bypass:A system role holds ${c}:capability:, which passes every check.`, 'content:bypass');
     case 'level':

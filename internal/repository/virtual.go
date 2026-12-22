@@ -252,7 +252,7 @@ func (r Repository) WriteTarget() (Repository, error) {
 // no_deploy_target with the methods such a repository serves.
 func NoDeployTarget() error {
 	return errs.E(errs.MethodNotAllowed, errs.CodeNoDeployTarget,
-		"The virtual repository has no default deployment target, so it takes no deploys.", errs.WithAllow(FilesMethods(Virtual)...))
+		"The virtual repository has no deployment target, so it takes no deploys.", errs.WithAllow(FilesMethods(Virtual)...))
 }
 
 // relRef is a repository named by a row of the virtual tables.

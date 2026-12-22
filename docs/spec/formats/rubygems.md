@@ -836,7 +836,7 @@ class `virtual` in [routes.go](../../../internal/formats/rubygems/routes.go), th
 [errors.go](../../../internal/formats/rubygems/errors.go); integration `rubygemsvirtual`.
 
 `gem push --host <virtual>` and `gem yank --host <virtual>` act on the virtual repository's deploy target (R-REPO-021); without one they
-answer `405` "<repo> has no deploy target; push to a local repository". A push the target refuses answers the target's refusal.
+answer `405` "<repo> has no deployment target; push to a local repository". A push the target refuses answers the target's refusal.
 
 Acceptance criteria:
 
@@ -942,7 +942,7 @@ has one, else its first platform's.
 
 - **New RubyGems repository** offers local, remote and virtual (R-UI-067). The remote's plain path is the key, **Upstream URL**
   (`https://rubygems.org/` in the field; **rubygems.org** as the one-click choice), **Authentication** at None and **Test connection** with
-  its stages (R-GEMS-018). The virtual's is the key, **Members** and **Deploy target**. Access is the members and the visibility.
+  its stages (R-GEMS-018). The virtual's is the key, **Members** and **Deployment target**. Access is the members and the visibility.
 - **A gem's page** lists its versions newest first, each with its platforms; **a version's page** shows the summary, the description, the
   authors, the licenses, the homepage and the `metadata` links (`source_code_uri`, `changelog_uri`), **Requires Ruby**, **Dependencies**
   (runtime and development), the platform files with **Download**, the marks of a yanked and a held version, and the `gem` and Bundler

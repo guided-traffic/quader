@@ -5576,7 +5576,7 @@ unique per format only: a key would no longer identify one repository in `/files
 policies.
 
 **Spec:** [INV-5](spec/README.md#design-invariants), [R-REPO-001](spec/repositories-and-proxy.md#r-repo-001--repository-classes-format-and-immutable-identity), [R-REPO-002](spec/repositories-and-proxy.md#r-repo-002--repository-keys-and-client-addresses),
-[R-REPO-017](spec/repositories-and-proxy.md#r-repo-017--virtual-repository-membership), [R-REPO-021](spec/repositories-and-proxy.md#r-repo-021--default-deployment-target).
+[R-REPO-017](spec/repositories-and-proxy.md#r-repo-017--virtual-repository-membership), [R-REPO-021](spec/repositories-and-proxy.md#r-repo-021--deployment-target).
 
 ### ADR-017 · URL layout on two listeners (INV-6)
 
@@ -7400,7 +7400,7 @@ transiently yields a partial merge that is not cached.
 upstreams for names a later local member holds. First member wins for metadata: hides versions held
 by other members.
 
-**Spec:** [R-REPO-018](spec/repositories-and-proxy.md#r-repo-018--nested-virtual-repositories), [R-REPO-019](spec/repositories-and-proxy.md#r-repo-019--virtual-resolution-algorithm), [R-REPO-020](spec/repositories-and-proxy.md#r-repo-020--merged-metadata-and-its-cache), [R-REPO-021](spec/repositories-and-proxy.md#r-repo-021--default-deployment-target).
+**Spec:** [R-REPO-018](spec/repositories-and-proxy.md#r-repo-018--nested-virtual-repositories), [R-REPO-019](spec/repositories-and-proxy.md#r-repo-019--virtual-resolution-algorithm), [R-REPO-020](spec/repositories-and-proxy.md#r-repo-020--merged-metadata-and-its-cache), [R-REPO-021](spec/repositories-and-proxy.md#r-repo-021--deployment-target).
 
 ### ADR-036 · Dependency-confusion protection through namespace claims and pin rules
 
@@ -23180,10 +23180,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1224 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1225 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1224 questions</summary>
+<summary>Q-UI: 1225 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24411,6 +24411,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2555](spec/api-and-ui.md#q-ui-2555--a-number-inside-a-control-is-no-tab-stop-the-controls-focus-shows-its-sentence) | A number inside a control is no tab stop; the control's focus shows its sentence | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-UI-2557](spec/api-and-ui.md#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do) | A refused field says in the page's language what to do | Decided by the development agent on 2026-12-21 | (a). | [ADR-906](#adr-906--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it) |
 | [Q-UI-2558](spec/api-and-ui.md#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes) | The error of a field leaves once its value changes | Decided by the development agent on 2026-12-21 | (a). | [ADR-906](#adr-906--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it) |
+| [Q-UI-2572](spec/api-and-ui.md#q-ui-2572--the-setting-is-the-deployment-target-in-every-text-a-reader-meets) | The setting is the deployment target in every text a reader meets | Decided by the development agent on 2026-12-22 in building package POLISH-1 | (a) **Deployment target** in every text a reader meets (refusals, explanations, guides, manual, screens, the spec's quoted texts and field names); the error code `no_deploy_target` and the API member `deployTarget` stay | — |
 
 </details>
 

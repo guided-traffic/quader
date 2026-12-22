@@ -8,7 +8,7 @@ Quader answers a refusal with one line of plain text: its code, then a sentence.
 | 403 | `shadows_remote_package` | The first upload of this name would replace a package a remote member of a virtual repository serves | A holder of manage uploads it, or claims the name first |
 | 404 | `not_found` | The package, the version or the path does not exist here or is hidden from you | Check the address: R takes the repository's root, not `src/contrib/` |
 | 405 | `method_not_allowed` | An upload to a remote repository | Upload to a local repository, or through a virtual one |
-| 405 | `no_deploy_target` | An upload to a virtual repository without a deploy target | Upload to one of its local members |
+| 405 | `no_deploy_target` | An upload to a virtual repository without a deployment target | Upload to one of its local members |
 | 409 | `cran_version_exists` | The directory holds this version, or one R holds equal, with other bytes, or holds it in the trash | Upload a new version |
 | 409 | `cran_name_taken` | The repository holds the package under another spelling of its name | Upload it under that name |
 | 413 | `payload_too_large` | The file is above the repository's bound | Ask an administrator about the bound |

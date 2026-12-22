@@ -1550,7 +1550,7 @@ Acceptance criteria:
   R-ARCH-010 ([Q-ARCH-1101](architecture.md#q-arch-1101--checks-5-and-17-hold-a-member-that-cannot-be-asked-and-a-lost-object-on-the-in-memory-host)),
   in process, milliseconds per format.
 
-### R-REPO-021 · Default deployment target
+### R-REPO-021 · Deployment target
 Priority: **MVP** · Covers: REPO-038
 
 - `virtual.deployTarget` names a local repository of the virtual repository's own project among its direct members, never one

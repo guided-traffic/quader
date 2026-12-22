@@ -76,7 +76,7 @@ func archived(t *testing.T, body []byte) []string {
 }
 
 // Integration, area cranvirtual: one installation, the stub's root of five names (one below a Path, one archived version), a local that
-// claims a name it does not hold, a virtual repository over the two with the local as its deploy target and one without a target;
+// claims a name it does not hold, a virtual repository over the two with the local as its deployment target and one without a target;
 // packages of 300 to 700 bytes (R-CRAN-020, R-CRAN-021). The stub's counts show the index read once and a file asked only of the member
 // that serves it, never for a name the local holds or claims.
 func TestR_CRAN_020_AVirtualRepositoryMergesItsMembers(t *testing.T) {
@@ -86,7 +86,7 @@ func TestR_CRAN_020_AVirtualRepositoryMergesItsMembers(t *testing.T) {
 		})
 	})
 
-	t.Run("an upload through the virtual repository lands in its deploy target", func(t *testing.T) {
+	t.Run("an upload through the virtual repository lands in its deployment target", func(t *testing.T) {
 		e := e.at(t)
 		for _, s := range []crantest.Spec{hello09, hello10} {
 			p := src + "/" + crantest.SourceFile(s)
@@ -222,11 +222,11 @@ func TestR_CRAN_020_AVirtualRepositoryMergesItsMembers(t *testing.T) {
 		}
 	})
 
-	t.Run("a virtual repository without a deploy target refuses an upload", func(t *testing.T) {
+	t.Run("a virtual repository without a deployment target refuses an upload", func(t *testing.T) {
 		e := e.at(t)
 		p := src + "/" + crantest.SourceFile(extra)
 		a := e.put(bare, p, crantest.Build(extra))
-		want := "no_deploy_target: " + bare + " has no deploy target; upload to a local repository."
+		want := "no_deploy_target: " + bare + " has no deployment target; upload to a local repository."
 		if a.Status != http.StatusMethodNotAllowed || strings.TrimSpace(string(a.Body)) != want {
 			t.Fatalf("got %d %q, want 405 %q", a.Status, a.Body, want)
 		}

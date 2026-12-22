@@ -20,7 +20,7 @@ Every error answer below `/files/` is a JSON problem (`application/problem+json`
 | 404 | `not_cached_offline` | The repository is offline and has not stored the file | Ask whoever manages the repository to switch it online |
 | 405 | `method_not_allowed` | An upload: a remote repository fetches its files from its upstream and takes none; or a method other than `GET`, `HEAD` and `DELETE` | Upload to a local repository |{{else if eq .Class "virtual"}}
 | 405 | `method_not_allowed` | A delete, or a method other than `GET`, `HEAD` and `PUT` | Delete the file in the member that holds it |
-| 405 | `no_deploy_target` | An upload, and the repository has no deploy target to take it | Upload to a local member, or ask whoever manages the repository to choose a deploy target |{{else}}
+| 405 | `no_deploy_target` | An upload, and the repository has no deployment target to take it | Upload to a local member, or ask whoever manages the repository to choose a deployment target |{{else}}
 | 405 | `method_not_allowed` | A method other than `GET`, `HEAD`, `PUT` and `DELETE` | Use one of them |{{end}}
 | 409 | `path_conflict` | A path names a file or a folder, never both: the upload would put a file below a file, a file where a folder is, or a folder where a file is | Choose another path, or delete what is in the way |
 | 409 | `conflict` | The uploaded bytes differ from the `Repr-Digest` sent with them; nothing was stored | Upload again; when it persists, the file changed between computing the digest and the upload |

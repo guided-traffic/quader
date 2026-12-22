@@ -1699,7 +1699,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
   protected readonly membersFailure = signal<ApiError | null>(null);
 
   /**
-   * Stores the members and the default deployment target of a virtual repository (R-UI-022) with the loaded `ETag`. The patch carries
+   * Stores the members and the deployment target of a virtual repository (R-UI-022) with the loaded `ETag`. The patch carries
    * these two members only, so other unsaved edits of the form stay; a 412 or a refusal is shown by the member editor.
    */
   protected async saveMembers(change: MemberChange): Promise<void> {

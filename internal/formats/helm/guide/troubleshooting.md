@@ -10,7 +10,7 @@ Quader answers a refusal on Helm's addresses with `{"error": "<detail>"}`. Helm 
 | 403 | `shadows_remote_package` | The first upload of this chart would replace a chart a remote member of a virtual repository serves | A holder of manage uploads it, or claims the name first |
 | 404 | `not_found` | The chart, the version or the archive does not exist here or is hidden from you | Run `helm repo update quader`; check the chart's name |
 | 405 | `method_not_allowed` | An upload to a remote repository, which takes none | Upload to a local repository, or through a virtual one |
-| 405 | `no_deploy_target` | An upload to a virtual repository without a deploy target | Upload to one of its local members |
+| 405 | `no_deploy_target` | An upload to a virtual repository without a deployment target | Upload to one of its local members |
 | 409 | `helm_version_exists` | The chart version is published, in the trash, or was deleted with other bytes | Publish a new version |
 | 409 | `helm_name_confused` | The repository holds a chart whose name differs from this one's only by case | Publish under the held chart's name |
 | 409 | `helm_provenance_exists` | The version holds its provenance file already | Publish a new version to sign it again |

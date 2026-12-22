@@ -10,4 +10,4 @@ An index of a directory lists the packages of the members in the order of the me
 
 ### Uploads
 
-An upload to the virtual repository goes to its deploy target{{if .PublishTarget}} (`{{.PublishTarget}}`){{end}} and is listed in the virtual repository's index after the target has built its own.
+An upload to the virtual repository goes to its deployment target{{if .PublishTarget}} (`{{.PublishTarget}}`){{end}} and is listed in the virtual repository's index after the target has built its own.

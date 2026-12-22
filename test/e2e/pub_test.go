@@ -4,14 +4,14 @@ package e2e
 
 // The pub acceptance tests (formats/pub.md R-PUB-024, R-PUB-027, Q-PUB-32): `dart pub` of the official Dart image, one client pod
 // (test/e2e/pubclients, deploy/dev/pub-clients.yaml), against a private virtual repository over a local one and a remote of the counting
-// stub (test/pubstub, deploy/dev/pubstub.yaml) whose deploy target is the local one. Each case configures the client with the snippets
+// stub (test/pubstub, deploy/dev/pubstub.yaml) whose deployment target is the local one. Each case configures the client with the snippets
 // client-setup renders (R-PUB-025), and is what the client does that no cheaper tier shows:
 //
 //  1. Publish, resolve, lock, retract: two versions of a package of one line that depends on the stub's, `dart pub publish --force` to the
 //     virtual with the token from --env-var, which prints Quader's sentence; `dart pub add` in a new project with PUB_HOSTED_URL at the
 //     virtual resolves both packages; pubspec.lock holds no token and the SHA-256 Quader lists; after the newer version was retracted,
 //     `dart pub get --enforce-lockfile` with an empty cache installs it and a new project's `dart pub get` picks the older one. A publish to
-//     a virtual repository without a deploy target prints the sentence of its 405.
+//     a virtual repository without a deployment target prints the sentence of its 405.
 //  2. A revoked token: `dart pub get` deletes its entry, prints Quader's sentence of the 401 and stops with exit 69.
 //  3. A signed link (R-STOR-071): `dart pub get` of a local repository's package through a link refuses altered bytes, exit 75.
 //
@@ -37,7 +37,7 @@ import (
 )
 
 const (
-	// The set's repositories: pubVirtual's deploy target is pubLocal, pubNoTarget has none, pubLinks is the signed links' own.
+	// The set's repositories: pubVirtual's deployment target is pubLocal, pubNoTarget has none, pubLinks is the signed links' own.
 	pubLocal, pubRemote, pubVirtual, pubNoTarget, pubLinks = "pub-local", "pub-remote", "pub-all", "pub-no-target", "pub-links"
 	// pubSA reads and deploys on the set's repositories; its token is the client's credential.
 	pubSA = "e2e-pub"
@@ -314,7 +314,7 @@ func TestR_PUB_024_PubCases(t *testing.T) {
 		for _, version := range []string{pubOlder, pubNewer} {
 			script += pubPackageFiles(pubPackage, version, snippet("dart.publish.pubspec")+dependency) + publish
 		}
-		// The same project to a virtual repository without a deploy target, whose setup offers no publish: the client prints the sentence of
+		// The same project to a virtual repository without a deployment target, whose setup offers no publish: the client prints the sentence of
 		// its 405.
 		script += pubSnippets(t, e.adm, pubNoTarget, pubPackage, pubNewer)("dart.configure.token") +
 			pubPackageFiles(pubPackage, "2.0.0", "publish_to: "+pubURL(t, pubNoTarget)+"\n"+dependency) +
@@ -326,8 +326,8 @@ func TestR_PUB_024_PubCases(t *testing.T) {
 				t.Errorf("dart pub publish printed no %q:\n%s", want, tailLines(published, 40))
 			}
 		}
-		if want := repoRef(pubNoTarget) + " has no deploy target; publish to a local repository."; !strings.Contains(noTarget, want) || strings.Contains(noTarget, "publish-exit=0") {
-			t.Errorf("dart pub publish without a deploy target: want a failure with %q:\n%s", want, tailLines(noTarget, 20))
+		if want := repoRef(pubNoTarget) + " has no deployment target; publish to a local repository."; !strings.Contains(noTarget, want) || strings.Contains(noTarget, "publish-exit=0") {
+			t.Errorf("dart pub publish without a deployment target: want a failure with %q:\n%s", want, tailLines(noTarget, 20))
 		}
 
 		// A new project of the install snippet: both packages through the virtual, the lock with their addresses and Quader's SHA-256.

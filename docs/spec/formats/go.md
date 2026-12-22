@@ -842,7 +842,7 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
 
 - **New Go repository** offers local, remote and virtual. Local: the key. Remote: the key, **Upstream URL** with
   `https://proxy.golang.org/` in the field and **Go module mirror** as the one-click choice, **Authentication** at None and **Test
-  connection** beside the URL, the hint of R-GO-013 under it. Virtual: the key, **Members** and **Deploy target**. **Checksum database**
+  connection** beside the URL, the hint of R-GO-013 under it. Virtual: the key, **Members** and **Deployment target**. **Checksum database**
   (the preset's value in the field), **Private module paths**, periods, mirror, delivery and notes stay in the details.
 - **A version's page** shows **Module** (path, version, published, Go version of the `go` line, toolchain), **Requires** (each required
   module and version, indirect ones marked, linked to its page where the repository holds it), the README first where there is one,

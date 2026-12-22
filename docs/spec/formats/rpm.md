@@ -1111,7 +1111,7 @@ By "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-use
 - **New RPM repository** offers local, remote and virtual. A local's plain path is its key; the folder depth stands in the advanced
   settings with `0` in the field. A remote's is its key, **Upstream URL** with the six presets as one-click choices (Rocky Linux in the
   field), **Authentication** at None and **Test connection** (R-RPM-018); the upstream keys come with the preset and stand in the
-  details. A virtual's is its key, **Members**, **Deploy target**, and **Paths of remote members** once a remote member is chosen
+  details. A virtual's is its key, **Members**, **Deployment target**, and **Paths of remote members** once a remote member is chosen
   (R-RPM-019).
 - **The repository** lists its packages by name; its roots stand in **Indexes** (R-UI-291), each with its state, beside **Signing keys**
   (R-UI-290) in its settings, and a version's files name their roots (Q-RPM-76).

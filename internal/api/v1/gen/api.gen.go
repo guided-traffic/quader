@@ -19000,7 +19000,7 @@ type ClientSetup struct {
 	EndpointPath string `json:"endpointPath"`
 	Format       string `json:"format"`
 
-	// PublishTarget The qualified name `<project>/<key>` of the repository a publish goes to; null when the caller may not publish or a virtual repository has no default deployment target.
+	// PublishTarget The qualified name `<project>/<key>` of the repository a publish goes to; null when the caller may not publish or a virtual repository has no deployment target.
 	PublishTarget *string `json:"publishTarget"`
 
 	// RegistryUrl The package-manager endpoint URL of INV-6, absolute, with its trailing slash.

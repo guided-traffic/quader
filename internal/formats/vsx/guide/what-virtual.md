@@ -4,4 +4,4 @@ A virtual repository puts local and remote VS Code extension repositories behind
 - A search shows the local members' extensions first, then the remote members'.
 - Each member keeps its own rules: a remote's delivery rules and its minimum release age decide what it contributes, and a readme is shown to those who may read that member's wiki. Your own extensions are never held back by an age.
 - Reading needs read on this repository and on its members: a member you may not read is left out.
-- A publish goes to the deploy target, a local repository, with every check of that repository, and needs deploy there.{{if .PublishTarget}} For you that is `{{.PublishTarget}}`.{{end}} Without a deploy target it is answered with `405`.
+- A publish goes to the deployment target, a local repository, with every check of that repository, and needs deploy there.{{if .PublishTarget}} For you that is `{{.PublishTarget}}`.{{end}} Without a deployment target it is answered with `405`.

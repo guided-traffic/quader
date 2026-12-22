@@ -877,7 +877,7 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
 
 - **New Cargo repository** offers local, remote and virtual. Local: the key. Remote: the key, **Upstream URL** with
   `https://index.crates.io/` in the field and **crates.io** as the one-click choice, **Authentication** at None and **Test connection**
-  beside the URL with its stages (R-UI-288) and the hint of R-CARGO-018. Virtual: the key, **Members** and **Deploy target**. Periods,
+  beside the URL with its stages (R-UI-288) and the hint of R-CARGO-018. Virtual: the key, **Members** and **Deployment target**. Periods,
   mirror, delivery and notes stay in the details.
 - **A version's page** shows **Crate** in its details (name as published, Rust version, the native library of `links`, licence file,
   authors, categories, the `cksum`; the version, its date and its license stand in the page's facts as for every format, Q-CARGO-66),

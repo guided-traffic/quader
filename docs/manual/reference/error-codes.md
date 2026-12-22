@@ -253,7 +253,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | Code | Title and meaning |
 |---|---|
 | `method_not_allowed` | **Method not allowed.** The resource does not support the method; see the Allow header. |
-| `no_deploy_target` | **No deploy target.** The virtual repository has no default deployment target, so it takes no deploys. |
+| `no_deploy_target` | **No deployment target.** The virtual repository has no deployment target, so it takes no deploys. |
 | `npm_class_not_writable` | **npm repository is not writable.** The repository class takes no writes; publish to a local repository or to the deployment target of a virtual repository. |
 
 </details>
@@ -369,7 +369,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `repository_enabled` | **Repository enabled.** The cache of a remote repository is deleted only while the repository is disabled, a well-known registry while it is switched off: a repository that serves fetches what a client asks for again. Disable it first. |
 | `repository_in_use` | **Repository in use.** An object of the project still references the repository: a virtual repository's members, pin rules or deployment target, a project policy, or a CI mapping. Remove the references, then move it. |
 | `repository_not_distributed` | **Repository not distributed.** The Bastion named for the client setup does not distribute the repository, so it would refuse every read of it; the project's Owner chooses the Bastion in the repository's settings first. |
-| `repository_referenced` | **Repository referenced.** Virtual repositories list this repository as a member or deploy target; delete with detach=true or remove the references first. |
+| `repository_referenced` | **Repository referenced.** Virtual repositories list this repository as a member or deployment target; delete with detach=true or remove the references first. |
 | `role_binding_managed_by_configuration` | **Role binding managed by the Helm configuration.** The binding is declared in config.authz.role\_bindings of the Helm configuration and is applied by quader migrate; remove it there. |
 | `rpm_depth_conflict` | **Folder depth conflict.** The folder depth cannot change to this value: packages lie above it, two packages of one name, epoch, version, release and architecture would share a root, or the roots hold attached documents (comps.xml, modules.yaml, updateinfo.xml), which belong to the roots of the depth they were uploaded at. The detail says which. An upload that a change of the depth overtook is refused too: upload it again. |
 | `rpm_nevra_exists` | **RPM package exists in the root.** Another path of the same metadata root holds a package of this name, epoch, version, release and architecture; one root lists each once. The detail names the path: delete that package, or publish a new release. |

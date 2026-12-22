@@ -903,7 +903,7 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
 
 - **New Conan repository** offers local, remote and virtual. Local: the key. Remote: the key, **Upstream URL** with
   `https://center2.conan.io/` in the field and **ConanCenter** as the one-click choice, **Authentication** at None and **Test connection**
-  beside the URL with its stages (R-UI-288) and the hint of R-CONAN-020. Virtual: the key, **Members** and **Deploy target**. Periods,
+  beside the URL with its stages (R-UI-288) and the hint of R-CONAN-020. Virtual: the key, **Members** and **Deployment target**. Periods,
   mirror, delivery rules and notes stay in the details.
 - **No upload on the screen**: a Conan revision is uploaded by the client (Q-CONAN-14); the page shows the upload's snippet.
 - **A version's page** (`zlib/1.3.1`, `hello/1.0.0@acme/stable`) shows **Package** (description, license, homepage, the recipe's URL, topics,

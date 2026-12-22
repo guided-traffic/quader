@@ -6,7 +6,7 @@ Keep the C and C++ recipes and binaries you build with Conan 2, fetch those of C
 |---|---|---|
 | Local | the recipes and binaries you upload | `conan remote add` with the repository's URL |
 | Remote | another Conan remote's, such as ConanCenter's; what a client fetched stays | the same |
-| Virtual | local and remote repositories behind one URL; an upload goes to its deploy target | the same |
+| Virtual | local and remote repositories behind one URL; an upload goes to its deployment target | the same |
 
 A package is the recipe's name. Its version is the rest of the reference: `1.3.1`, or `1.3.1@acme/stable` with a user and a channel.
 
@@ -109,14 +109,14 @@ Binaries are stored when a client installs them. A **Download** on the tab **Ups
 
 ## One URL for everything: a virtual repository
 
-Create a repository of the class **Virtual**, add the local and the remote ones as members and pick the local one as **Deploy target**.
+Create a repository of the class **Virtual**, add the local and the remote ones as members and pick the local one as **Deployment target**.
 Clients then need one remote:
 
 ```sh
 conan remote add quader https://quader.example.com/api/conan/platform/cpp-all
 conan remote disable conancenter
 conan install --requires="zlib/[>=1.3 <2]" -r quader
-conan upload "hello/1.0.0" -r quader -c          # lands in the deploy target
+conan upload "hello/1.0.0" -r quader -c          # lands in the deployment target
 ```
 
 | What | How the virtual repository answers |
@@ -126,7 +126,7 @@ conan upload "hello/1.0.0" -r quader -c          # lands in the deploy target
 | A file | from the member that holds its revision |
 | A search | every member's recipes, each once |
 | A recipe your local repository holds | from the local one alone; no remote is asked for it |
-| `conan upload`, `conan remove` | go to the deploy target and nowhere else; without a deploy target they are refused with `no_deploy_target` |
+| `conan upload`, `conan remove` | go to the deployment target and nowhere else; without a deployment target they are refused with `no_deploy_target` |
 
 A revision a remote member lists is skipped by `conan upload` as "already in server": use **Copy to…**.
 

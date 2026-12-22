@@ -13,7 +13,7 @@ Quader answers a refusal with one line of text, `<code>: <detail>`, which the cl
 | 403 | `shadows_remote_package` | The first upload of this project would replace a project a remote member of a virtual repository serves | A holder of manage uploads it, or claims the name first |
 | 404 | `not_found` | The project, the version or the file does not exist here or is hidden from you | Check the name and the address; the index is the repository URL with `simple/` |
 | 405 | `method_not_allowed` | An upload to a remote repository, which takes none | Upload to a local repository, or through a virtual one |
-| 405 | `no_deploy_target` | An upload to a virtual repository without a deploy target | Upload to one of its local members |
+| 405 | `no_deploy_target` | An upload to a virtual repository without a deployment target | Upload to one of its local members |
 | 409 | `pypi_file_exists` | A file of this name is published, or was and was deleted, with other bytes | Publish a new version |
 | 413 | `payload_too_large` | The file is larger than the upload limit of the repository | Make the file smaller; ask an administrator about the limit |
 | 413 | `attestations_too_large` | The attestations of one file are longer than 256 KiB together | Attach fewer attestations to the file |

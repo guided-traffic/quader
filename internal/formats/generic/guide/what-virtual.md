@@ -3,4 +3,4 @@ A generic virtual repository{{if .Repository}}, `{{.Repository}}`,{{end}} puts l
 - A member of another format gives its stored files only, such as an npm tarball, under that format's own checks. Its upstream is never asked.
 - `<file>.sha256` (`.sha512`, `.sha1`, `.md5`) comes from the member that serves the file.
 - A folder lists the same folder of every member you may read, each name once, from the member that would serve it.
-- An upload goes to the repository's deploy target, which answers it; without one, uploading answers `405`.
+- An upload goes to the repository's deployment target, which answers it; without one, uploading answers `405`.

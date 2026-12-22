@@ -78,7 +78,7 @@ A generic virtual repository puts local and remote repositories of **any** forma
 | A file of a member of another format | Its stored files only, such as an npm tarball, under that format's checks; its upstream is never asked |
 | `<file>.sha256` and the others | From the member that serves the file |
 | A folder | The same folder of every member you may read, each name once; the page shows "from `<member>`" under each name |
-| An upload | Goes to the deploy target and answers as it would; without one, `405 no_deploy_target` |
+| An upload | Goes to the deployment target and answers as it would; without one, `405 no_deploy_target` |
 | A delete | `405 method_not_allowed`: delete in the member |
 
 Browsing, the clients and the status codes they share with a local repository are on [Generic files](files.md).

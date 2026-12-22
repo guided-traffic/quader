@@ -104,7 +104,7 @@ type ExplainStep struct {
 	// Reason is the reason code of R-AUTHZ-029 the step gives, "" for none.
 	Reason string
 	Detail string
-	// Repository is the repository the step is decided on where it is not the coordinate's own: a virtual repository's deploy target.
+	// Repository is the repository the step is decided on where it is not the coordinate's own: a virtual repository's deployment target.
 	Repository string
 	// Level is the visibility level of a level step.
 	Level string
@@ -180,7 +180,7 @@ type trace struct {
 	mark, gateMark int
 	// muted: the gate of a virtual repository is running, whose checks the gate's one step sums up.
 	muted bool
-	// repo is the repository the action is decided on when it is not the coordinate's own (a deploy target).
+	// repo is the repository the action is decided on when it is not the coordinate's own (a deployment target).
 	repo string
 	// readByGate: a read on a virtual repository, which its gate decided (R-AUTHZ-009 rule 2).
 	readByGate bool
@@ -393,10 +393,10 @@ func (t *trace) deployTarget(name qname.Repo, ok bool) {
 	}
 	s := ExplainStep{
 		Check: CheckDeployTarget, Result: ResultInfo, Repository: name.String(),
-		Detail: fmt.Sprintf("A write is decided on the deploy target %s.", name),
+		Detail: fmt.Sprintf("A write is decided on the deployment target %s.", name),
 	}
 	if !ok {
-		s.Result, s.Reason, s.Detail = ResultDeny, ReasonNoGrant, "The virtual repository has no deploy target, so it takes no write."
+		s.Result, s.Reason, s.Detail = ResultDeny, ReasonNoGrant, "The virtual repository has no deployment target, so it takes no write."
 	}
 	t.add(s)
 	if ok {

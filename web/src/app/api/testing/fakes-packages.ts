@@ -1708,7 +1708,7 @@ export function shellQuote(value: string): string {
 export class FakeClientSetupReads extends ClientSetupReads {
   calls: { repository: string; query: ClientSetupQuery }[] = [];
   failure: ApiError | null = null;
-  /** The virtual repository without a default deployment target has no publish snippets. */
+  /** The virtual repository without a deployment target has no publish snippets. */
   noTarget = new Set<string>(['web/npm-readonly']);
   /** Repositories the caller may read but not publish to. */
   readOnly = new Set<string>(['web/npm-remote']);

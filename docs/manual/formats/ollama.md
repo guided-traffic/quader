@@ -6,7 +6,7 @@ Push and pull models with Ollama, cache the Ollama library and Hugging Face's GG
 |---|---|---|
 | Local | the models you push, each tag a model or a model list | by a host your operator binds to the repository: `ollama pull <host>/<namespace>/<model>:<tag>` |
 | Remote | the models of `registry.ollama.ai` or of Hugging Face's Ollama view, fetched when a client first asks | the same, by the remote's bound host |
-| Virtual | its members' models under one host: a tag from the first member that has it, a push into its deploy target | the same, by the virtual repository's bound host |
+| Virtual | its members' models under one host: a tag from the first member that has it, a push into its deployment target | the same, by the virtual repository's bound host |
 
 A model is a package, each tag of it a version.
 

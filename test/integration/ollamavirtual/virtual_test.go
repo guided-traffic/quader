@@ -138,7 +138,7 @@ func TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository(t *testing.T) {
 		// On the bound host the token service grants push with pull, so the push reaches the 405 no_deploy_target in the registry's
 		// shape (R-REPO-021), as a session by path with the person's token does.
 		a := alice.Push(ro, "team/other", "1", other)
-		if a.Status != http.StatusMethodNotAllowed || !strings.Contains(string(a.Body), `"UNSUPPORTED"`) || !strings.Contains(string(a.Body), "no default deployment target") {
+		if a.Status != http.StatusMethodNotAllowed || !strings.Contains(string(a.Body), `"UNSUPPORTED"`) || !strings.Contains(string(a.Body), "no deployment target") {
 			t.Fatalf("a push without a deploy target: %d %s", a.Status, a.Body)
 		}
 		byPath := e.st.Do(e.rep, http.MethodPost, "/api/ollama/"+project+"/"+readOnly+"/v2/team/other/blobs/uploads/", e.aliceToken, nil)

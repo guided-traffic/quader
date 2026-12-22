@@ -2,4 +2,4 @@
 
 Modules and the providers of its local members are installed by an address on the host bound to this repository. The providers of a public registry are installed through its network mirror under their origin address, such as `registry.terraform.io/hashicorp/null`, from the remote members whose registry that is; the mirror serves a local member's providers only under the host bound to this repository or to that member.
 
-A publish to this repository goes to its deploy target. A virtual repository holds no key of its own: a provider version is served with the signature and the key of the member it comes from, so the key's ID that `init` names is that member's.
+A publish to this repository goes to its deployment target. A virtual repository holds no key of its own: a provider version is served with the signature and the key of the member it comes from, so the key's ID that `init` names is that member's.

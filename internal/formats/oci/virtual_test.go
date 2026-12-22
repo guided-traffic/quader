@@ -21,7 +21,7 @@ import (
 type noTarget struct{ proceedResolver }
 
 func (noTarget) DeployTarget(context.Context, *formats.Request) (*repository.Repository, error) {
-	return nil, errs.E(errs.MethodNotAllowed, errs.CodeNoDeployTarget, "The virtual repository has no default deployment target, so it takes no deploys.")
+	return nil, errs.E(errs.MethodNotAllowed, errs.CodeNoDeployTarget, "The virtual repository has no deployment target, so it takes no deploys.")
 }
 
 func memberOf(key string) vmember {

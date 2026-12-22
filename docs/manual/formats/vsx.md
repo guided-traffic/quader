@@ -72,7 +72,7 @@ public ones, and takes your pipeline's publish. Give your editors its address: *
 | an extension your local repository holds | the local repository alone; no remote is asked for its ID |
 | another extension's versions | every member that holds it; a version two hold, from the first |
 | a search | your extensions first, then Open VSX's |
-| **Upload extension**, `ovsx publish`, `ovsx unpublish` | the deploy target; without one `405 no_deploy_target` |
+| **Upload extension**, `ovsx publish`, `ovsx unpublish` | the deployment target; without one `405 no_deploy_target` |
 
 - Each member keeps its rules and its wiki: a block or a release age of a remote holds back that remote's versions only.
 - The first publish of an ID that a remote member serves needs **manage**.
@@ -225,7 +225,7 @@ A remote serves a stored file also when Open VSX drops the version or cannot be 
 | `malformed_request` | a query or search parameter Open VSX does not accept, or a query that names no extension |
 | `upstream_integrity_mismatch`, `upstream_package_mismatch`, `vsx_upstream_signature_invalid` | the upstream's file failed a check above; nothing was stored |
 | `upstream_error` | Open VSX answered with an error or not at all |
-| `no_deploy_target` | publish to a local repository; the virtual one has no deploy target |
+| `no_deploy_target` | publish to a local repository; the virtual one has no deployment target |
 | `shadows_remote_package` | a remote member of a virtual serves this ID |
 | `vulnerability_blocked` | a malicious-extension report names the version |
 | `malware_found` | the scan found malware |

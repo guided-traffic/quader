@@ -65,7 +65,7 @@ describe('Upload extension of a VS Code extension repository (R-VSX-029)', () =>
     const cases: readonly [number, string, string, string][] = [
       [409, 'vsx_version_exists', 'Extension acme.deploy-hints 1.2.0 is already published.', 'raise the version in package.json'],
       [400, 'vsx_invalid_package', 'The body is no .vsix Quader reads: its archive does not read.', 'package the extension again'],
-      [405, 'no_deploy_target', 'payments/vsx-own has no deploy target; publish to a local repository.', 'Upload to a local repository'],
+      [405, 'no_deploy_target', 'payments/vsx-own has no deployment target; publish to a local repository.', 'Upload to a local repository'],
       [413, 'payload_too_large', 'The .vsix is larger than 268435456 bytes.', "The server's message names the limit"],
     ];
     const d = await open();

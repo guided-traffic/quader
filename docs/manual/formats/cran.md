@@ -7,7 +7,7 @@ through Quader.
 |---|---|---|
 | Local | the packages you upload | `curl -T` or the screen to upload; R's `repos` to install |
 | Remote | another repository's, such as CRAN's; what a client fetched stays | R's `repos` |
-| Virtual | its members' packages behind one index; a package comes whole from the first member that holds it | R's `repos`; an upload goes to its deploy target |
+| Virtual | its members' packages behind one index; a package comes whole from the first member that holds it | R's `repos`; an upload goes to its deployment target |
 
 A package is the `Package` of its DESCRIPTION, such as `acmehello`. Its version is the `Version`, such as `1.0.0` or `1.0-2`.
 
@@ -171,7 +171,7 @@ install.packages("acmehello")
 | a package and all its versions | the first member, in your order, that holds it |
 | a package your local repository holds | the local one; no remote is asked, so a public namesake cannot take its place |
 | `Meta/archive.rds`, `Archive/`, a file | the member the index takes the package from first |
-| an upload to the virtual's URL | its deploy target; without one `405 no_deploy_target` |
+| an upload to the virtual's URL | its deployment target; without one `405 no_deploy_target` |
 
 A member that cannot answer is left out. A reader who may not fetch through a remote member sees only what Quader stores. Put CRAN before an R-universe: the first member wins a name, not the highest version.
 
@@ -210,7 +210,7 @@ An [exposure rule](../operate/endpoints.md#exposure-rules) narrows by names, ver
 
 ## Create a repository
 
-**New CRAN repository** asks the class and the key. A remote asks the upstream, a virtual its **Members** and its **Deploy target**.
+**New CRAN repository** asks the class and the key. A remote asks the upstream, a virtual its **Members** and its **Deployment target**.
 
 ![New CRAN repository with the class Local, and the key](../shots/new-cran.light.webp)
 

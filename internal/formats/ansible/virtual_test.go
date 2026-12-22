@@ -187,7 +187,7 @@ func (r *fakeResolver) Check(_ context.Context, _ *formats.Request, p formats.Pa
 
 func (r *fakeResolver) DeployTarget(context.Context, *formats.Request) (*repository.Repository, error) {
 	if r.target == nil {
-		return nil, errs.E(errs.MethodNotAllowed, errs.CodeNoDeployTarget, "The repository has no deploy target.")
+		return nil, errs.E(errs.MethodNotAllowed, errs.CodeNoDeployTarget, "The repository has no deployment target.")
 	}
 	return r.target, nil
 }
@@ -845,7 +845,7 @@ func TestR_ANS_024_APublishGoesToTheDeploymentTargetAndTheTaskNamesTheVirtualRep
 		return w.h.ServeRequest(rq, false)
 	}
 	if r := post(); r.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("without a deploy target: %d %s", r.Code, r.Body.String())
+		t.Fatalf("without a deployment target: %d %s", r.Code, r.Body.String())
 	} else if !strings.Contains(r.Body.String(), "no_deploy_target") {
 		t.Errorf("code: %s", r.Body.String())
 	}

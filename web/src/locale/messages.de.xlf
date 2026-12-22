@@ -2493,7 +2493,7 @@
         <note category="location">src/app/core/http/problem-messages-vsx.ts:19</note>
       </notes>
       <segment>
-        <source>This virtual repository has no deploy target, so it cannot store an upload. Upload to a local repository, or ask someone who manages this one to choose a deploy target.</source>
+        <source>This virtual repository has no deployment target, so it cannot store an upload. Upload to a local repository, or ask someone who manages this one to choose a deployment target.</source>
         <target>Dieses virtuelle Repository hat kein Veröffentlichungs&#xAD;ziel und kann deshalb keinen Upload speichern. Laden Sie in ein lokales Repository hoch, oder bitten Sie jemanden, der dieses verwaltet, ein Veröffentlichungs&#xAD;ziel zu wählen.</target>
       </segment>
     </unit>
@@ -34173,7 +34173,7 @@
         <note category="location">src/app/features/permissions/explanation-words.ts:122</note>
       </notes>
       <segment>
-        <source>The virtual repository has no deploy target, so it takes no write.</source>
+        <source>The virtual repository has no deployment target, so it takes no write.</source>
         <target>Das virtuelle Repository hat kein Veröffentlichungs&#xAD;ziel und nimmt daher keinen Schreibzugriff an.</target>
       </segment>
     </unit>
@@ -34182,7 +34182,7 @@
         <note category="location">src/app/features/permissions/explanation-words.ts:123</note>
       </notes>
       <segment>
-        <source>A write is decided on the deploy target <ph id="0" equiv="repository" disp="r"/>.</source>
+        <source>A write is decided on the deployment target <ph id="0" equiv="repository" disp="r"/>.</source>
         <target>Über einen Schreibzugriff entscheidet das Veröffentlichungs&#xAD;ziel <ph id="0" equiv="repository" disp="r"/>.</target>
       </segment>
     </unit>

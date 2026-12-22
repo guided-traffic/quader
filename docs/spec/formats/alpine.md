@@ -853,7 +853,7 @@ By the owner's "simple by default" (R-UI-067):
 - **New Alpine (apk) repository** offers local, remote and virtual. The local's plain path is the key and the visibility; its key is generated
   and stands in the details. The remote's is the key, **Upstream URL** (`https://cdn.alpinelinux.org/` in the field; **Alpine Linux** and
   **OpenWrt** as one-click choices), **Authentication** at None and **Test connection**, which sends the form's upstream keys; the upstream
-  keys come with the preset and stand behind the advanced settings. The virtual's is the key, **Members** and **Deploy target**. Remote and
+  keys come with the preset and stand behind the advanced settings. The virtual's is the key, **Members** and **Deployment target**. Remote and
   virtual say in one sentence which key their clients trust.
 - **Upload package** in the toolbar of a local repository's page, and of a virtual one with a deploy target, for a caller who may deploy
   there: the `.apk`, **Directory** (what the hosts' line names after the repository's address, `v3.25/main`) and **Architecture**, both

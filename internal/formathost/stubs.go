@@ -98,10 +98,10 @@ func (unsupportedResolver) Metadata(context.Context, *formats.Request, formats.P
 }
 
 // DeployTarget answers what R-REPO-021 says of a virtual repository without a
-// default deployment target, which is every one of a Host without the engine.
+// deployment target, which is every one of a Host without the engine.
 func (unsupportedResolver) DeployTarget(context.Context, *formats.Request) (*repository.Repository, error) {
 	return nil, errs.E(errs.MethodNotAllowed, errs.CodeNoDeployTarget,
-		"The virtual repository has no default deployment target, so it takes no deploys.", errs.WithAllow("GET", "HEAD"))
+		"The virtual repository has no deployment target, so it takes no deploys.", errs.WithAllow("GET", "HEAD"))
 }
 
 // ShadowCheck refuses the publish: whether a remote member of a virtual repository serves

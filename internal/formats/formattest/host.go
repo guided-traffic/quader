@@ -1357,7 +1357,7 @@ func (unsupportedResolver) Metadata(context.Context, *formats.Request, formats.P
 }
 
 func (unsupportedResolver) DeployTarget(context.Context, *formats.Request) (*repository.Repository, error) {
-	return nil, errs.E(errs.MethodNotAllowed, "no_deploy_target", "The repository has no deploy target.")
+	return nil, errs.E(errs.MethodNotAllowed, "no_deploy_target", "The repository has no deployment target.")
 }
 
 func (unsupportedResolver) ShadowCheck(context.Context, *formats.Request, string) (formats.ShadowOutcome, error) {

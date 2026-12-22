@@ -731,7 +731,7 @@ local that holds it, not through the virtual (Q-PUB-53).*
 The three publish requests through a virtual act on its deploy target (R-PUB-009) and need `deploy` there (R-AUTHZ-009, Q-PUB-52); the
 `url` and the `Location` the virtual answers are its own addresses, below the hosted URL the client publishes to, so the token goes with
 them [V-doc], and the finalize's sentence names the virtual. A virtual without a deploy target answers all three with `405`
-`no_deploy_target`, `Allow: GET, HEAD` and the sentence "<p>/<r> has no deploy target; publish to a local repository.", which the client
+`no_deploy_target`, `Allow: GET, HEAD` and the sentence "<p>/<r> has no deployment target; publish to a local repository.", which the client
 prints as the server's message (R-PUB-005).
 
 Acceptance criteria:
@@ -943,7 +943,7 @@ of `package-version.spec.ts`, the dialogs' specs, `repository-content.spec.ts`; 
 
 - **New Dart and Flutter (pub) repository**, the title by the display name, offers local, remote and virtual (R-UI-067). The remote's plain
   path is the key, **Upstream URL** (`https://pub.dev/` in the field; **pub.dev** as the one-click choice), **Authentication** at None and
-  **Test connection** with its stages (R-PUB-017). The virtual's is the key, **Members** and **Deploy target**. Access is the members and
+  **Test connection** with its stages (R-PUB-017). The virtual's is the key, **Members** and **Deployment target**. Access is the members and
   the visibility; no pub switch of its own.
 - **A package's page** lists its versions newest first, with the marks **Retracted** and **Discontinued** (Q-UI-2424) and of a held version.
   The format leads with its documentation (R-UI-218): a package's name opens its newest version.
