@@ -163,11 +163,20 @@ func TestR_REPO_053_AFailureOfTheHeadStartIsLeftToTheSweep(t *testing.T) {
 
 // TestR_REPO_053_APassStoppedWhileItReadsItsIndexesKeepsWhatItStored: a pause ends the read of the index in progress through its context,
 // the pass stays with the files it stored and their count, and its next attempt makes the step again and completes it. Milliseconds.
+//
+// The pause waits until the read of index two is in progress: set earlier, the reader meets it before that read, and the read that
+// waits for the pause's end would then be the next attempt's, which no pause ends (unit run 50990511706 hung there).
 func TestR_REPO_053_APassStoppedWhileItReadsItsIndexesKeepsWhatItStored(t *testing.T) {
 	g, l := indexRig(t, `{"concurrency":1}`)
 	l.names["one"] = []string{"a", "b"}
+	reading := make(chan struct{})
 	g.host.fill = func(it discover.Item, _ int) (FillResult, error) {
 		if it.Path == "a/-/1.0.0.tgz" {
+			select {
+			case <-reading:
+			case <-time.After(10 * time.Second):
+				t.Error("index two is not read while the package a is stored")
+			}
 			g.update(nil, `{"concurrency":1,"paused":true}`) // met before the package b
 		}
 		return FillResult{Bytes: it.Size}, nil
@@ -178,8 +187,14 @@ func TestR_REPO_053_APassStoppedWhileItReadsItsIndexesKeepsWhatItStored(t *testi
 			return nil
 		}
 		first = false
-		<-ctx.Done()
-		return ctx.Err()
+		close(reading)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(10 * time.Second):
+			t.Error("the pause did not end the read of index two")
+			return errors.New("not ended by the pause")
+		}
 	}
 	if _, err := g.run(); err != nil {
 		t.Fatal(err)
