@@ -48,24 +48,50 @@ describe('The signatures at a file (R-SIG-035, R-SIG-032)', () => {
   });
 
   // Q-SIG-530: the defect seen on Open VSX's page; the fact, the closed section's line and the details above the listed signature.
-  it("R-SIG-009 a .vsix with only its registry's signature reads unsigned nowhere above it: the fact, the section's line, the details", async () => {
+  // Q-UI-2582: the fact reads the details at once and names the registry's signature, whose it is and what its check found.
+  it("R-SIG-009 a .vsix with only its registry's signature reads unsigned nowhere above it: the fact names it, the section's line, the details", async () => {
     const vsx: FormatDescriptor = { ...GENERIC_FORMAT, name: 'vsx', signatureKinds: [{ name: 'Open VSX registry signature', role: 'registry' }] };
-    const { fixture, root, get } = await renderScreen(RepositoryFile, {
+    const registry = sigstoreEntry({ id: 41, role: 'registry', scheme: 'openvsx-ed25519', trust: null, identity: undefined, oidcIssuer: undefined, ci: undefined });
+    const { fixture, root } = await renderScreen(RepositoryFile, {
       inputs: { item: file('redhat/java/1.40.0/redhat.java-1.40.0.vsix', { signatures: { state: 'none', stale: false } }), format: 'vsx' },
       setup: (g) => {
         (g(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [vsx];
+        (g(SignaturesApi) as FakeSignaturesApi).fileAnswer = fileReport({ state: 'none', signatures: [registry], origin: null });
       },
     });
-    // The member carries the state alone, so the fact says what is missing whatever the details list.
-    expect(text(root.querySelector('[data-testid="signature-fact"]')!)).toBe('No signature of the publisher');
-    const registry = sigstoreEntry({ id: 41, role: 'registry', scheme: 'openvsx-ed25519', trust: null, identity: undefined, oidcIssuer: undefined, ci: undefined });
-    (get(SignaturesApi) as FakeSignaturesApi).fileAnswer = fileReport({ state: 'none', signatures: [registry], origin: null });
+    await settle(fixture);
+    const fact = root.querySelector('[data-testid="signature-fact"]')!;
+    expect(text(fact)).toBe('verifiedRegistry signature verified from Open VSX, not from the publisher');
+    expect(fact.querySelector('span.ok .material-icons')).not.toBeNull();
     await openSection(fixture, root, 'Signatures');
     expect(text(root.querySelector('[data-testid="signature-entry"]')!)).toContain('Origin confirmed by registry');
     const above = text(root.querySelector('.file-view')!).split('Origin confirmed by registry')[0]!;
     expect(above).toContain('No signature of the publisher, and who uploaded the file');
     expect(above).toContain('This format has no signatures of the publisher.');
     expect(above.replaceAll('No signature of the publisher', '')).not.toMatch(/No signature|no signatures\./);
+  });
+
+  it("R-SIG-009 a registry's signature without its key says so at the fact; a file whose details list none says that the publisher's is missing", async () => {
+    const keyless = sigstoreEntry({ id: 42, role: 'registry', scheme: 'openvsx-ed25519', state: 'no_key', trust: null, identity: undefined, oidcIssuer: undefined, ci: undefined });
+    const unsigned = file('acme/tools/1.0.0/acme.tools-1.0.0.vsix', { signatures: { state: 'none', stale: false } });
+    const first = await renderScreen(RepositoryFile, {
+      inputs: { item: unsigned, format: 'vsx' },
+      setup: (g) => {
+        (g(SignaturesApi) as FakeSignaturesApi).fileAnswer = fileReport({ state: 'none', signatures: [keyless], origin: null });
+      },
+    });
+    await settle(first.fixture);
+    const fact = first.root.querySelector('[data-testid="signature-fact"]')!;
+    expect(text(fact)).toBe('key_offRegistry signature, key unavailable from Open VSX, not from the publisher');
+    expect(fact.querySelector('span.warn')).not.toBeNull();
+    const second = await renderScreen(RepositoryFile, {
+      inputs: { item: unsigned, format: 'vsx' },
+      setup: (g) => {
+        (g(SignaturesApi) as FakeSignaturesApi).fileAnswer = fileReport({ state: 'none', signatures: [], origin: null });
+      },
+    });
+    await settle(second.fixture);
+    expect(text(second.root.querySelector('[data-testid="signature-fact"]')!)).toBe('No signature of the publisher');
   });
 
   it('R-SIG-032 a generic signature file says whose signature it is, by its longest suffix', async () => {

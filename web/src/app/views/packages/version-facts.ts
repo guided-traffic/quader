@@ -48,6 +48,10 @@ import { DependencyGroup, MetadataLink } from './version-metadata';
               @if (e.mark; as mark) {
                 &ngsp;<span class="badge">{{ mark }}</span>
               }
+              @if (e.status; as st) {
+                <!-- The mark of the tab Upstream for the same decision: its word, its icon and its tone (R-CUR-018). -->
+                &ngsp;<span [class]="st.look"><span class="material-icons" aria-hidden="true">{{ st.icon }}</span>{{ st.text }}</span>
+              }
             </li>
           }
         </ul>

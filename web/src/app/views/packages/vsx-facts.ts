@@ -1,4 +1,5 @@
 import { safeHttpUrl } from '../../features/packages/package-links';
+import { stateBadge } from '../../features/repositories/upstream/upstream-words';
 import { PackageDeliveryDecision } from '../../api/packages-api';
 import { SignatureOrigin, SignatureVersionReport } from '../../api/signatures-api';
 import { DependencyGroup, MetadataLink } from './version-metadata';
@@ -131,16 +132,12 @@ export function vsxNamed(m: Record<string, unknown>): string[] {
   return [...new Set([...strs(m['pack']), ...strs(m['dependencies'])])];
 }
 
-/** The word of a remote's decision on an extension (R-VSX-021): delivered, blocked by a rule, or not allowed by the mode. */
-export function decisionWord(d: PackageDeliveryDecision): string {
-  if (d.delivered) return $localize`:@@vsx.decision.delivered:Delivered`;
-  return d.reason === 'blocked' ? $localize`:@@vsx.decision.blocked:Blocked` : $localize`:@@vsx.decision.not-delivered:Not delivered`;
-}
-
 /**
  * The extension pack and the dependencies (R-VSX-025), one block of dependencies by the manifest's own words, `extensionPack` and
  * `extensionDependencies`: each extension with the decision of the remote's rules where the page read it, none while it reads or where it
- * has no remote to ask. A version that names neither has no block.
+ * has no remote to ask. The decision is the mark the tab Upstream gives the same decision (`stateBadge`, R-CUR-018): **Blocked** in the
+ * warning tone, **Delivered**, **Allowed**, **Not allowed** and **Outside the range** neutral (Q-UI-2581). A version that names neither has
+ * no block.
  */
 export function vsxDependencies(m: Record<string, unknown>, decisions: ReadonlyMap<string, PackageDeliveryDecision>): DependencyGroup[] {
   if (!isVsxExtension(m)) return [];
@@ -153,7 +150,7 @@ export function vsxDependencies(m: Record<string, unknown>, decisions: ReadonlyM
             text: null,
             entries: ids.map((id) => {
               const d = decisions.get(id);
-              return { alternatives: [{ name: id, written: id, qualifiers: '' }], mark: d ? decisionWord(d) : null };
+              return { alternatives: [{ name: id, written: id, qualifiers: '' }], mark: null, status: d ? stateBadge(d, false) : null };
             }),
           },
         ];

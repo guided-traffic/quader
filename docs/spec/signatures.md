@@ -553,8 +553,10 @@ four visible states, and the icon stands for what proves the publisher's origin.
      ([Q-SIG-464](#q-sig-464--a-kinds-name-is-worded-by-the-screen-keyed-by-the-descriptors-english-name)). Where the details list a
      registry's signature, this installation's own or a receipt, the state reads **No signature of the publisher**
      ([Q-SIG-235](#q-sig-235--no-badge-beside-listed-signatures-reads-no-signature-of-the-publisher)); a file's fact **Signature** reads
-     it for every file of the state `none`, since the member carries the state alone
-     ([Q-SIG-530](#q-sig-530--a-registrys-signature-alone-never-reads-as-no-signature-above-it)).
+     it for every file of the state `none` whose details list no registry's signature
+     ([Q-SIG-530](#q-sig-530--a-registrys-signature-alone-never-reads-as-no-signature-above-it)), and for one that lists it, what its
+     check found and whose it is: **Registry signature verified** "from Open VSX, not from the publisher"
+     ([Q-UI-2582](api-and-ui.md#q-ui-2582--a-files-fact-names-a-registrys-signature-by-its-check-and-whose-it-is)).
 - An invalid signature beside a better one does not change the badge; it is listed in the details with its reason, records its event and
   stands on the page Signatures under Security audit (R-SIG-038): it alarms and blocks nothing.
 - **Debian.** A package carries no badge; its details say "apt checks the signature of this repository's index, not of the package" and
@@ -8738,7 +8740,9 @@ The wake-ups' `KindSpec` carries the 3 attempts, so a woken job's last attempt c
 
 ### Q-SIG-530 · A registry's signature alone never reads as "No signature" above it
 
-Status: **Decided by the development agent on 2026-12-21** in building package SIG-WORDS; it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-21** in building package SIG-WORDS; it stands until the owner objects. **Superseded
+in part by [Q-UI-2582](api-and-ui.md#q-ui-2582--a-files-fact-names-a-registrys-signature-by-its-check-and-whose-it-is)**: a file's fact
+names a registry's signature its details list. Built:
 `knownKindsSentence` and `noPublisherSignature` of [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts), `factWord`
 and `signaturesHint` of [file-view.ts](../../web/src/app/views/files/file-view.ts). Tests: the `R-SIG-009` cases of
 [signatures.spec.ts](../../web/src/app/shared/signatures/signatures.spec.ts) and

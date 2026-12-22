@@ -25,7 +25,14 @@ import { CleanupBadge } from '../packages/cleanup-badge';
 import { SignatureBadge } from '../signatures/signature-badge';
 import { SignatureGate } from '../signatures/signature-gate';
 import { SignatureReport } from '../signatures/signature-report';
-import { hasSignatureBadge, noPublisherSignature, signatureStateWord } from '../signatures/signature-words';
+import {
+  hasSignatureBadge,
+  noPublisherSignature,
+  registryEntryOf,
+  registrySignatureMark,
+  registrySignatureWhose,
+  signatureStateWord,
+} from '../signatures/signature-words';
 
 /** The names of a signature beside its file in a generic repository, longest first (R-SIG-032). */
 const SIBLING_SUFFIXES = ['.sigstore.json', '.jws.sig', '.cose.sig', '.asc', '.sig'];
@@ -131,6 +138,12 @@ const SIBLING_SUFFIXES = ['.sigstore.json', '.jws.sig', '.cose.sig', '.asc', '.s
               >
             } @else if (badged(sig)) {
               <quader-signature-badge [state]="sig.state" [stale]="sig.stale" />
+            } @else if (registryFact(); as r) {
+              <!-- Only a registry's signature: whose it is and what its check found, never "no signature" above it (Q-UI-2582). -->
+              <span class="gate-fact" data-testid="signature-registry"
+                ><span [class]="r.tone"><span class="material-icons" aria-hidden="true">{{ r.icon }}</span>{{ r.word }}</span
+                >&ngsp;<span class="muted">{{ r.whose }}</span></span
+              >
             } @else {
               <span class="muted">{{ factWord(sig.state) }}</span>
             }
@@ -207,7 +220,8 @@ const SIBLING_SUFFIXES = ['.sigstore.json', '.jws.sig', '.cose.sig', '.asc', '.s
     </section>
   `,
   styleUrl: './file-view.scss',
-  // "Refused here" and its reason on one row, centred on each other (R-SIG-074); a scheduled deletion's badge and Keep apart.
+  // "Refused here" and its reason, and a registry's signature and whose it is, on one row, centred on each other (R-SIG-074, Q-UI-2582);
+  // a scheduled deletion's badge and Keep apart.
   styles: `
     /* The badge and its Keep a gap apart, wrapping on a phone (Q-UI-2143). */
     .cleanup-fact {
@@ -250,11 +264,33 @@ export class FileView {
   // ---- The signatures (R-SIG-035) ----
   private readonly signatureReads = inject(SignatureReads);
   protected readonly signaturesOpen = signal(false);
-  /** The details, read once the section is open. */
+  /**
+   * The fact of a file without a badge names a registry's signature its details list (Q-UI-2582), so the details are read at once for
+   * it; for any other file once the section is open.
+   */
+  private readonly factReads = computed(() => {
+    const sig = this.item().signatures;
+    return sig?.state === 'none' && sig.refused !== true;
+  });
+  private readonly reportAsked = computed(
+    () =>
+      (this.signaturesOpen() || this.factReads()) && this.signatures() && this.item().signatures
+        ? { repo: this.item().repository, path: this.item().path }
+        : undefined,
+    { equal: (a, b) => a?.repo === b?.repo && a?.path === b?.path },
+  );
   protected readonly signatureReport = resource({
-    params: () =>
-      this.signaturesOpen() && this.signatures() && this.item().signatures ? { repo: this.item().repository, path: this.item().path } : undefined,
+    params: this.reportAsked,
     loader: ({ params }) => this.signatureReads.file(params.repo, params.path),
+  });
+  /**
+   * The registry's signature the fact names in place of "No signature of the publisher" (Q-UI-2582): its check's mark and whose it is.
+   * None until the details are read, and none where they list no registry's signature; the fact then keeps Q-SIG-530's words.
+   */
+  protected readonly registryFact = computed(() => {
+    if (!this.factReads()) return null;
+    const e = registryEntryOf(valueOf(this.signatureReport)?.signatures ?? []);
+    return e ? { ...registrySignatureMark(e.state), whose: registrySignatureWhose(e) } : null;
   });
   protected readonly signatureFailure = failureOf(this.signatureReport);
   protected readonly badged = (s: SignatureStatus): boolean => hasSignatureBadge(s);

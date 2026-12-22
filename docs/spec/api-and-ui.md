@@ -47081,3 +47081,49 @@ under the top group **Match**, whose pointer is `/match` (`pointerOf`). So it wa
 | (b) Above the switch only; the top group shows no problem | One place in both views | Away from the group a person edits |
 
 **Choice:** (a). **Applied in the spec:** none beyond this block.
+
+### Q-UI-2581 · An extension's dependency takes the tab Upstream's mark of its delivery decision
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-3) — selected from the options below; it stands until the
+owner objects. Built: `vsxDependencies` of [vsx-facts.ts](../../web/src/app/views/packages/vsx-facts.ts) with `stateBadge` of
+[upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts), the entry's `status` of
+[version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts) drawn by
+[version-facts.ts](../../web/src/app/views/packages/version-facts.ts). Test: `vsx-facts.spec.ts` (web unit); rendered:
+`package-version-vsx-details`.
+
+Context: an extension's page lists its pack and its dependencies, each with the remote's decision (R-VSX-021, Q-VSX-77), as a neutral pill
+without an icon in words of its own: **Delivered**, **Blocked**, **Not delivered**. The tab Upstream of every format marks the same decision
+(the same answer of `delivery-rules/check`) as **Blocked** in the warning tone with its icon `block`, the others neutral with an icon
+(R-CUR-018), and in its own words.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The tab Upstream's mark whole: word, icon and tone (`stateBadge`); **Blocked** in the warning tone, **Delivered**, **Allowed**, **Not allowed** and **Outside the range** neutral (chosen)** | One decision reads the same on both pages; a status carries icon and word (the style guide's badge) | **Not delivered** becomes **Not allowed** or **Outside the range** |
+| (b) The tone and icon only, the words kept | No word changes | Two words for one decision on two pages |
+| (c) Neutral for all | Nothing changes | A block, which an editor removes, reads like a delivery |
+
+**Choice:** (a). The other formats' marks after a dependency (npm's optional peer, Go's indirect) are words, not statuses, and stay
+neutral pills. **Applied in the spec:** none beyond this block; R-VSX-021 and R-CUR-018 stand as written.
+
+### Q-UI-2582 · A file's fact names a registry's signature by its check and whose it is
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-3) — selected from the options below; it stands until the
+owner objects; supersedes [Q-SIG-530](signatures.md#q-sig-530--a-registrys-signature-alone-never-reads-as-no-signature-above-it) in part.
+Built: `registryFact` of [file-view.ts](../../web/src/app/views/files/file-view.ts); `registrySignatureMark`, `registrySignatureWhose` and
+`registryEntryOf` of [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts), whose words the platforms of an extension
+take too ([vsx-extension.ts](../../web/src/app/views/packages/vsx-extension.ts), Q-VSX-78). Tests: `repository-signatures.spec.ts` (web
+unit); rendered: `files-vsx-signatures`.
+
+Context: the page of a `.vsix` whose only signature is Open VSX's said in its fact **Signature** "No signature of the publisher", true, but
+not what is there: the extension's page says **Registry signature verified** for the same file (Q-VSX-78), and the details say it was
+checked. Q-SIG-530 kept the fact to the member `signatures`, which carries the state alone.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The file's page reads the details at once for a file of the state `none` that the gate does not refuse, and the fact names the first registry's signature they list: its check's mark (**Registry signature verified** in green, **Registry signature, key unavailable** in the warning tone, does not match, not checked yet, not readable) and "from Open VSX, not from the publisher"; else Q-SIG-530's words (chosen)** | Says whose signature it is and what was checked, in the words of the extension's page; no API field; the details' read is the section's own | One request more on such a file's page; the Bastion's catalogue, which reads no details, keeps Q-SIG-530's words |
+| (b) A member `registry` in `signatures` (Q-SIG-530's (c)) | No second request | A field and its query for every file and version read, for one fact |
+| (c) Words only, as Q-SIG-530 | Nothing more is read | Cannot say whose signature it is or what its check found |
+
+**Choice:** (a). The registry is named where the scheme is one registry's own (Open VSX, npm), else "not from the publisher" alone. A
+signature this installation made (`issuedBy`) is not named: Q-SIG-235's words stand for it. **Applied in the spec:** R-SIG-009,
+Q-SIG-530.

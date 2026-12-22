@@ -36,7 +36,12 @@ const metadata = (): Record<string, unknown> => ({
   dependencies: ['redhat.vscode-yaml', 'acme.portal-snippets'],
 });
 
-const decision = (delivered: boolean, reason?: 'blocked' | 'notAllowed'): PackageDeliveryDecision => ({ delivered, ...(reason ? { reason } : {}) }) as PackageDeliveryDecision;
+const decision = (delivered: boolean, reason?: 'blocked' | 'notAllowed'): PackageDeliveryDecision =>
+  ({
+    delivered,
+    ...(reason ? { reason } : {}),
+    decidedBy: reason === 'blocked' ? { kind: 'section', subject: 'badpub.*', effect: 'block' } : { mode: delivered ? 'allExceptBlocked' : 'onlyAllowed' },
+  }) as PackageDeliveryDecision;
 
 describe("A VS Code extension's version page (formats/vsx.md R-VSX-025)", () => {
   it('R-VSX-025 reads the extension, its platforms and its addresses, and skips what has the wrong type', () => {
@@ -63,7 +68,7 @@ describe("A VS Code extension's version page (formats/vsx.md R-VSX-025)", () => 
     expect(vsxExtension({ name: 'left-pad' })).toBeNull();
   });
 
-  it("R-VSX-025 the pack and the dependencies stand by the manifest's words, each with the remote's decision once it is read", () => {
+  it("R-VSX-025 R-CUR-018 the pack and the dependencies stand by the manifest's words, each with the tab Upstream's mark of the remote's decision once it is read", () => {
     expect(vsxNamed(metadata())).toEqual(['acme.portal-snippets', 'badpub.tracker', 'redhat.vscode-yaml']);
     const decisions = new Map([
       ['acme.portal-snippets', decision(true)],
@@ -71,12 +76,15 @@ describe("A VS Code extension's version page (formats/vsx.md R-VSX-025)", () => 
       ['redhat.vscode-yaml', decision(false, 'notAllowed')],
     ]);
     const groups = vsxDependencies(metadata(), decisions);
-    expect(groups.map((g) => [g.label, g.entries.map((e) => [e.alternatives[0]!.name, e.mark])])).toEqual([
-      ['extensionPack', [['acme.portal-snippets', 'Delivered'], ['badpub.tracker', 'Blocked']]],
-      ['extensionDependencies', [['redhat.vscode-yaml', 'Not delivered'], ['acme.portal-snippets', 'Delivered']]],
+    const marks = (gs: typeof groups) => gs.map((g) => [g.label, g.entries.map((e) => [e.alternatives[0]!.name, e.status && `${e.status.look} ${e.status.icon} ${e.status.text}`])]);
+    // Blocked in the warning tone with its icon, as the tab Upstream marks a block of every format; the rest neutral (Q-UI-2581).
+    expect(marks(groups)).toEqual([
+      ['extensionPack', [['acme.portal-snippets', 'badge check Delivered'], ['badpub.tracker', 'warn block Blocked']]],
+      ['extensionDependencies', [['redhat.vscode-yaml', 'badge remove_circle_outline Not allowed'], ['acme.portal-snippets', 'badge check Delivered']]],
     ]);
+    expect(groups.flatMap((g) => g.entries.map((e) => e.mark))).toEqual([null, null, null, null]);
     // Before the decisions are read, or without a remote to ask, the entries stand without a mark.
-    expect(vsxDependencies(metadata(), new Map()).flatMap((g) => g.entries.map((e) => e.mark))).toEqual([null, null, null, null]);
+    expect(vsxDependencies(metadata(), new Map()).flatMap((g) => g.entries.map((e) => e.status ?? null))).toEqual([null, null, null, null]);
     expect(vsxDependencies({ ...metadata(), pack: [], dependencies: [] }, new Map())).toEqual([]);
   });
 

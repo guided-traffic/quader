@@ -23249,10 +23249,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1245 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1247 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1245 questions</summary>
+<summary>Q-UI: 1247 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24501,6 +24501,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2578](spec/api-and-ui.md#q-ui-2578--a-pickers-click-is-an-edit-and-a-grant-refused-as-a-whole-leaves-on-an-edit-of-either-part) | A picker's click is an edit, and a grant refused as a whole leaves on an edit of either part | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2579](spec/api-and-ui.md#q-ui-2579--a-namespaces-page-names-a-format-of-several-words-after-the-noun-in-german) | A namespace's page names a format of several words after the noun in German | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2580](spec/api-and-ui.md#q-ui-2580--the-mapping-editor-says-a-refusal-of-the-whole-condition-once) | The mapping editor says a refusal of the whole condition once | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2581](spec/api-and-ui.md#q-ui-2581--an-extensions-dependency-takes-the-tab-upstreams-mark-of-its-delivery-decision) | An extension's dependency takes the tab Upstream's mark of its delivery decision | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2582](spec/api-and-ui.md#q-ui-2582--a-files-fact-names-a-registrys-signature-by-its-check-and-whose-it-is) | A file's fact names a registry's signature by its check and whose it is | Decided by the development agent on 2026-12-22 | (a). | — |
 
 </details>
 

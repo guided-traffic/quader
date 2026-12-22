@@ -97,7 +97,9 @@ describe('The views of a repository\'s files (R-UI-223)', () => {
     expect(text(sections[0]!)).toContain('MD5');
     expect(text(sections[0]!)).not.toContain('The file as the API describes it');
     const { root: main } = await renderScreen(FileView, { inputs: { item: file() } });
-    expect([...main.querySelectorAll('quader-disclosure')].map((d) => text(d.querySelector('.heading, button')!).replace('chevron_right', ''))).toEqual(['Signatures', 'Details']);
+    // The sections of the view, not a disclosure inside one: a file without a badge reads its report at once (Q-UI-2582).
+    const top = [...main.querySelectorAll('quader-disclosure')].filter((d) => !d.parentElement!.closest('quader-disclosure'));
+    expect(top.map((d) => text(d.querySelector('.heading, button')!).replace('chevron_right', ''))).toEqual(['Signatures', 'Details']);
   });
 
   it('R-STOR-041 a generic file a cleanup rule scheduled has the badge of a version as its fact Cleanup, and Keep says the file is kept', async () => {

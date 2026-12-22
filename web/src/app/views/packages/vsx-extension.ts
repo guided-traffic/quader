@@ -14,7 +14,7 @@ import { Loading } from '../../shared/ui/loading';
 import { NoValue } from '../../shared/ui/no-value';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { VSX_BLOCK_ACT, VsxBlockActInputs } from '../acts';
-import { originWords } from '../signatures/signature-words';
+import { originWords, registrySignatureMark } from '../signatures/signature-words';
 import { VsxExtension, VsxHolder, VsxSignature, vsxHolders } from './vsx-facts';
 
 /**
@@ -214,12 +214,13 @@ export class VsxExtensionView {
   protected readonly words = originWords;
   protected readonly link = repositoryCommands;
 
+  /** The words of a file's fact for the same check (Q-UI-2582), so the platform and the file's page say one thing. */
   protected signatureWord(s: VsxSignature): string {
     switch (s) {
       case 'verified':
-        return $localize`:@@vsx.signature.verified:Registry signature verified`;
+        return registrySignatureMark('valid').word;
       case 'key_unavailable':
-        return $localize`:@@vsx.signature.key-unavailable:Registry signature, key unavailable`;
+        return registrySignatureMark('no_key').word;
       default:
         return $localize`:@@sig.state.none:No signature`;
     }

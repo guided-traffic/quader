@@ -128,6 +128,50 @@ export function noPublisherSignature(): { readonly word: string; readonly senten
   };
 }
 
+/** The mark of a registry's signature (role `registry`, R-SIG-001): what its check found, in a word, its icon and its tone. */
+export interface RegistrySignatureMark {
+  readonly word: string;
+  readonly icon: string;
+  readonly tone: 'ok' | 'warn' | 'bad' | 'badge';
+}
+
+/**
+ * A registry's signature as a file's fact and an extension's platform say it (Q-VSX-78, Q-UI-2582): **Registry signature verified** where
+ * it matches the file by the key the remote stored, **Registry signature, key unavailable** where the upstream serves none, else what kept
+ * the check from a verdict. Green only for the match, a positive status (Q-UI-96).
+ */
+export function registrySignatureMark(state: SignatureEntry['state']): RegistrySignatureMark {
+  switch (state) {
+    case 'valid':
+      return { word: $localize`:@@sig.registry.verified:Registry signature verified`, icon: 'verified', tone: 'ok' };
+    case 'no_key':
+      return { word: $localize`:@@sig.registry.key-unavailable:Registry signature, key unavailable`, icon: 'key_off', tone: 'warn' };
+    case 'invalid':
+      return { word: $localize`:@@sig.registry.invalid:Registry signature does not match`, icon: 'gpp_bad', tone: 'bad' };
+    case 'pending':
+      return { word: $localize`:@@sig.registry.pending:Registry signature not checked yet`, icon: 'pending', tone: 'badge' };
+    default:
+      return { word: $localize`:@@sig.registry.unreadable:Registry signature not readable`, icon: 'help_outline', tone: 'badge' };
+  }
+}
+
+/**
+ * Whose a registry's signature is, after its mark (Q-UI-2582): the registry by name where the scheme is one registry's own (Open VSX,
+ * npm), and always that it is not the publisher's, which the badge of a file stands for (Q-SIG-1).
+ */
+export function registrySignatureWhose(e: Pick<SignatureEntry, 'scheme'>): string {
+  const registry = e.scheme === 'openvsx-ed25519' ? 'Open VSX' : e.scheme === 'npm-registry' ? 'npm' : null;
+  return registry
+    ? $localize`:@@sig.registry.whose:from ${registry}:registry:, not from the publisher`
+    : $localize`:@@sig.registry.whose-unnamed:not from the publisher`;
+}
+
+/** The registry's signature a file's fact names (Q-UI-2582): the first of role `registry` that this installation did not make, a matching one first. */
+export function registryEntryOf(signatures: readonly SignatureEntry[]): SignatureEntry | null {
+  const registry = signatures.filter((e) => e.role === 'registry' && !e.issuedBy);
+  return registry.find((e) => e.state === 'valid') ?? registry[0] ?? null;
+}
+
 /**
  * What the format knows, after the state's sentence (R-SIG-009): the kinds that count for the badge, or that it has none of them. Never
  * "no signatures" alone (Q-SIG-530): a format without a kind of the publisher may still list a registry's signature, this installation's

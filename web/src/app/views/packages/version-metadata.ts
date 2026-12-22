@@ -38,10 +38,21 @@ export interface DependencyAlternative {
   readonly qualifiers: string;
 }
 
-/** One dependency: its alternatives (Debian's `a | b`; one for every other format), and a word after it (npm's optional peer). */
+/** A status after a dependency, a badge with its icon and its tone (a VS Code extension's delivery decision, R-VSX-021). */
+export interface DependencyStatus {
+  readonly text: string;
+  readonly look: 'badge' | 'warn';
+  readonly icon: string;
+}
+
+/**
+ * One dependency: its alternatives (Debian's `a | b`; one for every other format), a word after it (npm's optional peer), and a status
+ * where the format decides one per dependency.
+ */
 export interface DependencyEntry {
   readonly alternatives: readonly DependencyAlternative[];
   readonly mark: string | null;
+  readonly status?: DependencyStatus | null;
 }
 
 /**

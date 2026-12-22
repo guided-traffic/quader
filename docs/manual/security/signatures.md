@@ -18,11 +18,12 @@ A signed version carries a badge beside its number and in its page's head; a sig
 | **Signed** | No anchor knows the signer or its key yet, or an administrator blocked it (**Signed · signer not trusted**) |
 | **Invalid signature** | The only signatures do not match the content or the named publisher |
 
-Without a badge the details say **Not checked yet** (seconds), **Scheme not supported**, **No signature** or, beside a registry's
-signature or a receipt, **No signature of the publisher**. A registry's signature reads "Origin confirmed by registry", never a badge.
+Without a badge the details say **Not checked yet**, **Scheme not supported**, **No signature** or, beside a registry's signature
+or a receipt, **No signature of the publisher**. A registry's signature is no badge; a file's **Signature** names it:
+**Registry signature verified** from Open VSX.
 
-The tab **Signatures** names the artifact's origin, then each signature with signer, time, certificate, anchor and an
-attestation's CI job (**Published from**). Repositories stand apart; a virtual one lists each readable member.
+The tab **Signatures** names the origin, then each signature with signer, time, certificate, anchor and CI job
+(**Published from**). A virtual repository lists each readable member.
 
 | Format | What is checked |
 |---|---|
