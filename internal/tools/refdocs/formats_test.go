@@ -22,6 +22,7 @@ var notShown = map[string]map[string]string{
 		"ItemsRestorer":        "the restore's hook; every format with rows of its own has it",
 		"VersionCopier":        "how a copy finds a version's files; whether it copies is the column Copy and move",
 		"MoveKeeper":           "what a move leaves behind; whether it moves is the column Copy and move",
+		"ItemLinker":           "how a format's files name each other to a backup's replay; whether they are journaled is the column Stored files journaled",
 		"CopyFetcher":          "what a copy out of a remote fetches first; part of Copy and move",
 		"RemovalLocker":        "the locks of a removal, an inner detail of the format's writers",
 		"ServeFacts":           "the rows the serve check reads in one statement, a speed detail",

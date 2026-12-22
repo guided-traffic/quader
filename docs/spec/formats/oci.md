@@ -395,7 +395,7 @@ name components (R-OCI-002), so the layout never collides with an image name:
   `artifactType`, `subject`, size, the summed size of its config and layers and the annotations a referrers answer needs (at most
   64 KiB, the rest is cut and the cut is recorded in `annotations_cut`); a row per reference from a manifest to a manifest or a
   blob of the same name, which carries the platform where an index names one for the child (the fact belongs to the edge: only the
-  index knows it, Q-OCI-28); and the mark of a manifest the journal replay withheld after a restore (`oci_tombstones`, R-OCI-033). They carry no blob reference (no `blob_sha256`
+  index knows it, Q-OCI-28). They carry no blob reference (no `blob_sha256`
   column, R-STOR-003 rule 1), so they never hold a blob against garbage collection; the items do.
 
 ```sql
@@ -427,15 +427,6 @@ CREATE TABLE oci_references (
   FOREIGN KEY (repo_id, name, manifest) REFERENCES oci_manifests (repo_id, name, digest) ON DELETE CASCADE
 );
 CREATE INDEX oci_references_target ON oci_references (repo_id, name, target);
-
-CREATE TABLE oci_tombstones (                                  -- a manifest the journal replay withheld, and its blobs with it (R-OCI-033); written by the replay only
-  repo_id      bigint NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,
-  name         text COLLATE "C" NOT NULL CHECK (length(name) BETWEEN 1 AND 255),
-  digest       bytea NOT NULL CHECK (octet_length(digest) = 32),
-  withheld_at  timestamptz NOT NULL DEFAULT now(),
-  deleted_by   uuid,                                          -- the principal of the journaled deletion
-  PRIMARY KEY (repo_id, name, digest)
-);
 
 ALTER TABLE remote_cache_entries ADD COLUMN media_type text CHECK (length(media_type) <= 255);  -- R-OCI-022
 ```
@@ -487,7 +478,7 @@ The format's `WriteError` (R-ARCH-008) maps every core error onto the distributi
 | Too large (manifest, blob, a storage quota of [storage.md](../storage.md) R-STOR-029, a full object store of R-STOR-036: `quota_exceeded`) | 413 | `SIZE_INVALID` with the refusal's detail as `message` |
 | No credential, invalid credential, insufficient scope | 401 | `UNAUTHORIZED` with the challenge of R-OCI-004 |
 | Denied by the decision point | 403 | `DENIED` |
-| A refusal of the registry itself: the push of a manifest the journal replay withheld (R-OCI-013, R-OCI-033), a deletion that would leave a dangling reference (R-OCI-018) | 409 | `DENIED` |
+| A refusal of the registry itself: a deletion that would leave a dangling reference (R-OCI-018) | 409 | `DENIED` |
 | Operation not offered (write to a remote, a delete through a virtual repository, an unsupported parameter) | 405 or 400 | `UNSUPPORTED` |
 | Rate limit (R-ARCH-005 step 7), and every refusal of the download limits (`rate_limited`, `download_limit_reached`, `upstream_limit_reached`, `too_many_parallel_transfers`, `caller_blocked`, [usage-and-limits.md](../usage-and-limits.md) R-LIM-020), the staged-bytes bound of the upload sessions (`upload_staging_limit`, [storage.md](../storage.md) R-STOR-011) | 429 | `TOOMANYREQUESTS` with `Retry-After`; the limit's `detail` as `message` |
 | Upstream rate limit without a stored copy (R-REPO-029: 503 with `Retry-After`) | 503 | `TOOMANYREQUESTS` |
@@ -659,12 +650,11 @@ Priority: **P1** · Covers: PKG-DOCKER-020, PKG-DOCKER-021, PKG-DOCKER-026, PKG-
    layer or index entry of a foreign media type is `MANIFEST_INVALID` naming it (R-OCI-056).
 4. **References.** Every config, layer and index entry must be stored under the name (`MANIFEST_BLOB_UNKNOWN` otherwise), whatever
    its `urls`: an index entry of a manifest type as a manifest, one of any other type as a blob (R-OCI-053). The `subject` is the
-   exception: it may name a manifest that does not exist (yet). An index
-   entry whose manifest the journal replay withheld is refused the same way. The check runs before anything is stored and again in the commit transaction, on rows held against a removal
+   exception: it may name a manifest that does not exist (yet). The check runs before anything is stored and again in the commit transaction, on rows held against a removal
    (Q-OCI-61). A stored target must have the size its descriptor declares (`MANIFEST_INVALID` naming the digest otherwise), so the
    sizes the screens sum are the stored ones.
 5. **Digest.** The digest is the SHA-256 of the received bytes. A `PUT` by digest whose digest differs answers 400
-   `DIGEST_INVALID`. A manifest whose digest the journal replay withheld under this name answers 409 `DENIED` until it is reinstated (R-OCI-033).
+   `DIGEST_INVALID`.
 6. **Tag.** A `PUT` by tag points the tag at the manifest: a new tag or one that points at the same digest needs `deploy`,
    one that points at another digest also `overwrite` (R-OCI-006). The answer is 201 with `Location`
    (`/v2/<p>/<r>/<name>/manifests/<digest>`) and `Docker-Content-Digest`.
@@ -745,7 +735,7 @@ Priority: **P1** · Covers: PKG-OCI-009, PKG-OCI-010, PKG-OCI-011
 - Pages hold at most 1,000 descriptors or 4 MiB; a longer list continues with `Link: <…>; rel="next"`, which repeats the
   `artifactType` filter and carries `last=<digest>`, the digest the page ended at (the list is in digest order). An answer that
   holds a manifest whose annotations were cut at 64 KiB when it was recorded (R-OCI-007) carries `Quader-Annotations-Cut: true`
-  (Q-OCI-70). A manifest the journal replay withheld is not listed (R-OCI-033).
+  (Q-OCI-70). A referrer in the trash can is not listed.
 - The list is read from the rows of R-OCI-007, so concurrent pushes of referrers to one subject never lose one: each push
   inserts its own row.
 - The referrers tag schema (`sha256-<hex>` tags) is not maintained by Quader: the API exists from the start, so clients never
@@ -821,14 +811,14 @@ The content-management category of the distribution specification is supported (
   so a restore from it brings the item back with its rows. A manifest in the trash holds nothing against a deletion, and its restore is
   refused with `oci_manifest_blob_unknown` while what it names is not live (Q-OCI-340). A hook that cascades follows the reason of its
   event: a manifest that goes to the trash takes its tags to the trash with it and not out of the repository for good
-  (`ItemsEvent.Cascade`, Q-OCI-24, [Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)). The trash writes `oci.manifest.deleted` with its journal entry
+  (`ItemsEvent.Cascade`, Q-OCI-24, [Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)). The trash writes `oci.manifest.deleted`
   ([Q-STOR-760](../storage.md#q-stor-760--the-trash-is-the-deletion-a-purge-frees-what-an-operation-holds)); the purge removes the rows,
   records nothing more, and leaves a manifest pushed again alone ([Q-STOR-757](../storage.md#q-stor-757--a-purge-leaves-a-path-that-holds-a-live-item-again)).
 - A removal that has no request (a retention run, the purge of the trash, `/files/` through a job) runs the same hook with the same
   cascade, recorded as the system actor `removal` (Q-OCI-24).
 - The refusals and the cascade are the hook's (Q-OCI-73): a manifest an index of the name lists, and a blob a manifest references, are
   refused with 409 `DENIED` unless the same removal takes the referencing manifest as well; a referrer that an index lists stays when
-  its subject goes; each removed manifest writes `oci.manifest.deleted` (R-OCI-033). Deleting a tag removes its version; deleting a
+  its subject goes; each removed manifest writes `oci.manifest.deleted`. Deleting a tag removes its version; deleting a
   blob changes no row of the format and raises no revision.
 - **Untagged manifests are kept for a window, then removed** (W-82, the owner's O1 of 2026-12-05: "Das muss konfigurierbar sein, ne?
   Mach den Default gerne auf 90Tage"; [Q-OCI-281](#q-oci-281--an-untagged-manifest-goes-when-its-mark-and-its-last-pull-are-older-than-the-window)).
@@ -848,7 +838,7 @@ The content-management category of the distribution specification is supported (
   - It removes the roots of the unreachable set (no manifest of the name lists them, they follow no subject the name holds) whose every
     unreachable manifest below them is due, each through the item store with the system actor `removal` under the name's package lock,
     so the hook's cascade applies (the children nothing else names, the referrers, the attachment tags) and every manifest writes
-    `oci.manifest.deleted` with its journal entry; the layers go in the sweep's blob phase. A child pulled by digest within the window
+    `oci.manifest.deleted`; the layers go in the sweep's blob phase, and the journal names both ([Q-OCI-359](#q-oci-359--a-replayed-removal-is-refused-by-nothing-and-a-withheld-image-takes-its-layers-with-it)). A child pulled by digest within the window
     keeps its whole image.
   - A run removes at most 10,000 manifests (a constant): the first run after the window of many marks ran out leaves the rest to the
     next hourly run. **An operator runs the task with `{"dryRun": true}` first** (`POST /api/v1/system/tasks/oci-sweep/run`): its
@@ -1317,7 +1307,7 @@ at any depth), `artifactType` (the manifest's own, else the media type of its co
 `platform` (`os/arch[/variant]`, `unknown/unknown` for an attestation, `""` for a child the index names without a platform), `digest`, `stored` and, when stored, `mediaType` and `size`. `Compare` is the tag order
 of the format (Q-OCI-17, Q-OCI-64) for the versions; a tag that is no version and a string that is no tag are no version of the format
 (`versionkey.NotVersion`) and sort before every version and among themselves by their bytes, and the lists order them by their time
-(Q-OCI-269); a tag whose manifest the journal replay withheld is not listed (R-OCI-033).
+(Q-OCI-269).
 The tags of a remote repository are listed the same way, read from its cache entries (R-OCI-036). With `group=content` the version list holds one entry per
 manifest, led by its first tag in this order, with the image's other tags as `aliases` ([api-and-ui.md](../api-and-ui.md) R-API-029,
 Q-API-432); a local tag's version row stores its manifest's digest for it (ADR-280).
@@ -1362,63 +1352,41 @@ Acceptance criteria:
 ### R-OCI-033 · OCI data in backups and restores
 Priority: **P1** · Covers: quader-only
 
-- `oci_manifests`, `oci_references` and `oci_tombstones` have the backup export class `data`; `upload_sessions` and
-  `upload_session_parts` are `transient` (R-STOR-011): a client restarts an upload after a restore.
-- Tags are mutable and digests verify themselves, so a restore keeps no reservation for a push: a tag moved after the snapshot
-  points where it pointed at the snapshot, and a digest can never come back with other bytes.
-- **A deleted image does not come back** (Q-OCI-30, Q-OCI-33). An image that was deleted may have been malicious, and a restore
-  returns the repository to the snapshot. The deletion of a manifest writes the audit event `oci.manifest.deleted` in the transaction
-  of the deletion; the event is in the revocation journal (R-HA-054) with an entry that names the repository, the image name, the
-  digest and the actor. A live deletion writes no mark, so a digest that was deleted can be pushed again.
-- **Replay withholds and never deletes** (R-HA-054, as npm's does, R-NPM-047). When the restored repository holds the manifest under
-  the name, the replay writes its mark in `oci_tombstones` and increments `packages.rev_seq` in one transaction (`applied`); the items
-  and their bytes stay stored. A manifest that is withheld already is `already in effect`; one the restored repository does not hold
-  is `subject unknown` and changes nothing, so a forged or mistaken entry costs availability until an administrator acts, never
-  integrity, access or data.
-- **What withheld means.** The serve check of the format (`ServeCheck`) refuses a manifest item or a tag item whose digest is marked
-  with the 404 `MANIFEST_UNKNOWN` of a missing manifest, on `/v2/` and on `/files/`, and a push of a manifest with a marked digest
-  under the same name answers 409 `DENIED` until the mark is removed (the same bytes cannot be pushed back around a withholding).
-  The check reads the manifest row and the mark with the item in the one statement of the download (the serve-facts kind `oci_local`
-  of R-ARCH-027, Q-OCI-33), so the hottest route costs no further query. A tag that points at a withheld manifest answers the same.
-  The tags list omits a tag whose manifest is withheld. A withheld manifest counts toward the repository's storage like a live one.
-- **The blobs go with the image** (Q-OCI-278). In an image name that carries a mark, a blob is served only while a manifest of the name
-  that is not withheld references it (`oci_references`: the config, the layers and an index's children); otherwise it answers the 404
-  `BLOB_UNKNOWN` of a blob that was never there, on every route that serves a stored item. A blob a kept manifest shares stays served,
-  a mount does not link such a blob into another name, and after the confirming delete the blobs stay refused until the sweep removes
-  them. A manifest's subject and its referrers are no references: a referrer is a manifest of its own and is withheld only by its own
-  mark. Every name without a mark pays nothing: each replica keeps the names with a mark in memory (the registered cache
-  `oci_withheld_names`, R-ARCH-032), emptied through the change area `oci_tombstones` that the replay and the reinstate notify, and names
-  a blob's rows to the item lookup (the serve-facts kind `oci_local_blob`) only for such a name or while it has not read the set; the rows
-  decide, so the set decides what a read costs and never what it answers. A remote repository's cache is not withheld; a virtual
-  repository serves a local member's blob as the member does.
-- **The way back.** The replay output lists every withheld manifest. An administrator confirms the withdrawal by deleting the
-  manifest through the management item API (R-STOR-018; the mark stays, so the digest stays refused), or reverses it with
-  `quader admin oci reinstate <projectKey>/<repoKey> <name>@<digest>`, which removes the mark only while the manifest row and its items
-  are stored with that digest (so it brings back the same bytes and never admits new ones), increments `rev_seq` and writes
-  `oci.reinstate` (not journaled). There is no other way to push a digest back: reinstating is the explicit
-  allowance.
-- The event, the table, the journal registration, the serve-facts kinds, the set of names with a mark, the replay handler and the command
-  are built; the entry of the event is `{"repository": <id>, "name", "digest", "actorId"}`, a claim that the replay checks against the
-  restored database.
-- **A restore from the trash is journaled too** ([Q-OCI-339](#q-oci-339--a-restore-from-the-trash-journals-the-manifests-it-brings-back)).
-  The deletion is journaled when the manifest goes to the trash (storage.md Q-STOR-760); `OnItemsRestored` of
-  [restore.go](../../../internal/formats/oci/restore.go) writes `oci.manifest.restored` with the same entry for every manifest the restore
-  brings back. Its replay lifts the mark of the digest under the name, raises `rev_seq` and notifies the set of names with a mark, only
-  while the manifest row and an item with that digest are stored (`applied`); without a mark it is `already in effect`, and a manifest the
-  restored database does not hold is `subject unknown`. A replay in the journal's order thus ends where the installation was: a deletion
-  and its restore withhold nothing (`TestR_OCI_033_ARestoreFromTheTrashReplaysAfterItsDeletion`, area `ocilocal`, about 1.2 s, one image of
-  a few hundred bytes).
+- `oci_manifests` and `oci_references` have the backup export class `data`; `upload_sessions` and `upload_session_parts` are `transient`
+  (R-STOR-011): a client restarts an upload after a restore.
+- **After a restore a local repository serves every tag, manifest and referrer as the source did** (R-HA-054). The files of an image follow
+  the platform's journal ([storage.md](../storage.md) Q-STOR-792), and its replay moves them through the trash can
+  ([Q-OCI-358](#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about)):
+
+| After the backup | After the restore |
+|---|---|
+| an image, a tag or a referrer was deleted, or a sweep removed it | in the trash can; pulls answer 404 `MANIFEST_UNKNOWN`. An administrator restores it from there |
+| it was restored from the trash can, or pushed again | served, also where the backup held it in the trash can |
+| a tag was moved to an image the backup holds | the tag names that image |
+| a tag was moved to an image first pushed after the backup | the tag names the image of the backup; the new image is lost with the time since the backup |
+| that tag was then deleted | the tag is gone |
+
+- **A withheld image is gone as a whole** (the owner's Q-OCI-278): its config and the layers no live manifest of the name names go to the trash
+  can with it and answer 404 `BLOB_UNKNOWN`; a layer a kept image shares stays. A restore from the trash can, or a push the journal names,
+  brings an image back with everything it names, or not at all.
+- **The replay deletes nothing** and no manifest is ever served over a missing layer: while it runs, each entry's transaction takes or
+  brings back a file with all that names it or all it names, and the sweeps count what the trash can keeps (R-OCI-019).
+- A forged or mistaken entry is a claim that the replay checks against the stored files ([H-606](../../security/oci-content.md#h-606--a-forged-journal-entry-withholds-a-manifest-until-an-administrator-acts),
+  [H-4714](../../security/oci-content.md#h-4714--a-forged-journal-entry-can-point-a-tag-at-another-stored-image-of-its-name)).
+- The serve check (`ServeCheck`) refuses a manifest or a tag item whose manifest row is missing with 404 `MANIFEST_UNKNOWN`, on `/v2/` and on
+  `/files/`, from the fact the item lookup read (R-ARCH-027, Q-OCI-33).
+
+Built: [linker.go](../../../internal/formats/oci/linker.go), [hooks_remove.go](../../../internal/formats/oci/hooks_remove.go),
+[hooks.go](../../../internal/formats/oci/hooks.go), [sweep.go](../../../internal/formatdata/oci/sweep.go),
+[00344_oci_replay_trash.sql](../../../internal/meta/postgres/migrations/00344_oci_replay_trash.sql).
 
 Acceptance criteria:
 
 - The restore drill of R-BAK-029 includes an image pushed before the snapshot: after the restore `docker pull` by tag and by
   digest succeeds and `tags/list` lists its tags.
-- An image deleted after the snapshot is withheld after the restore: `docker pull` by tag and by digest answers 404, the replay
-  reports the entry as applied, the items are still stored, and a push of the same digest answers 409 `DENIED` until
-  `quader admin oci reinstate` brings it back.
-- A layer only the withheld image names answers 404 `BLOB_UNKNOWN` by its digest, a layer a kept image shares 200; after the reinstate
-  the layer answers 200 at once (`TestR_OCI_033_TheBlobsOfAWithheldImageAreWithheldWithIt`,
-  `TestR_OCI_033_TheLayersOfAWithheldImageAreWithheldWithIt`).
+- After `quader admin post-restore` on a copy of the database, the tags list, every manifest by tag and by digest, the referrers and the
+  layers of each sequence in the table are what the source served, and nothing served names a missing file
+  (`TestR_OCI_033_APostRestoreServesEveryImageAsTheSourceDid`, area `ocilocal`).
 
 ### R-OCI-034 · Audit events and metrics
 Priority: **P1** · Covers: quader-only
@@ -2695,7 +2663,7 @@ flowchart LR
 - **Renaming**: the target name and tag may differ (`docker-staging/app:1.4.0-rc.2` → `docker-release/app:1.4.0`). Digests stay, so every
   signature still holds.
 - **In the target** the copy is decided as a push: `deploy` on each target path, `overwrite` for a tag that names another digest, the
-  shadowing check of a fresh name, the target's patterns, a digest the target withholds since a restore (`409`, R-OCI-033), the claim and the
+  shadowing check of a fresh name, the target's patterns, the claim and the
   first version's auto claim, `package.published` with `copiedFrom`, and a tag that named another image records it (R-OCI-058). The rows
   of each manifest are the source's under the target's repository and name ([Q-OCI-337](#q-oci-337--a-copied-manifests-rows-are-the-sources-under-the-target-name)).
   A target name or tag a push would refuse answers `oci_name_invalid` or `oci_tag_invalid`; an attachment tag is no version and is copied
@@ -2705,8 +2673,7 @@ flowchart LR
   [move.go](../../../internal/formats/oci/move.go), [storage.md](../storage.md) Q-STOR-778); integration
   `TestR_STOR_119_AMoveLeavesWhatAKeptTagNamesInTheSource` of [oci_move_test.go](../../../test/integration/files/oci_move_test.go).
 - **A remote source** copies only what it holds: its tag is the cached document, so the target's tag is linked to the manifest item it names;
-  a closure item the cache does not hold is refused per item with `oci_not_cached`, a manifest the journal replay withheld with
-  `oci_manifest_unknown`, and the rest of the unit with the first refusal's code ([Q-OCI-336](#q-oci-336--a-closure-item-the-source-cannot-give-refuses-the-version-item-by-item)).
+  a closure item the cache does not hold is refused per item with `oci_not_cached`, and the rest of the unit with the first refusal's code ([Q-OCI-336](#q-oci-336--a-closure-item-the-source-cannot-give-refuses-the-version-item-by-item)).
 
 Acceptance criteria: integration (area `files`, in process, about 1 s, where the object store's requests are counted): `app:1.0`, an index
 of two platforms with a Cosign signature by referrer and by `.sig` tag, copied from `oci-local` to `oci-release` as `app:1.0`: a pull
@@ -3788,6 +3755,9 @@ Status: **Decided by the development agent** — selected from the options below
 ### Q-OCI-30 · The deletion of a manifest is journaled, so a restore does not serve a deleted image again
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Superseded on 2026-12-22 by
+[Q-OCI-358](#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about): the platform's journal names the files, and
+`oci.manifest.deleted` is an audit event without an entry.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3835,6 +3805,9 @@ Status: **Decided by the development agent** — selected from the options below
 ### Q-OCI-33 · A manifest the journal replay withheld is refused by the serve check from facts read with the item, and an administrator reinstates it
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Superseded in part on 2026-12-22 by
+[Q-OCI-358](#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about): the kind `oci_local` returns the manifest row alone; the mark, the
+refused push and `quader admin oci reinstate` are gone.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5506,6 +5479,8 @@ spec:** R-OCI-030, [bastion.md](../bastion.md) R-BAS-104 and R-BAS-129, [api-and
 ### Q-OCI-278 · The blobs of a withheld image are withheld with it
 
 Status: **Decided by the owner on 2026-12-02** (decision queue D9, H-607; his answer: "a").
+The outcome stands; since 2026-12-22 the replay moves the blobs to the trash can with the image
+([Q-OCI-359](#q-oci-359--a-replayed-removal-is-refused-by-nothing-and-a-withheld-image-takes-its-layers-with-it)), and the set of names, the serve-facts kind and the area are gone.
 
 Context: the journal replay withholds a manifest after a restore (Q-OCI-33), but the serve check let every blob through, so the layers
 of a withheld image stayed downloadable by digest for anyone who may read the name. The malware gate already refuses an infected blob
@@ -5519,20 +5494,7 @@ by itself (R-MAL-013); what was left is content withheld for any other reason, a
 
 **Choice:** (a). The delivery rules, the signature gate and the vulnerability block decide blobs as before (Q-CUR-10).
 
-**How it is built.** The serve-facts kind `oci_local_blob` reads, in the one statement of the item lookup, whether the blob is served:
-the name has no mark, or a manifest of it that is not withheld references the blob (index `oci_references_target`). The format names
-the kind only for a name its replica's set holds, or while the set is not read (`Store.NameWithheld`, from memory); the set is the
-registered cache `oci_withheld_names` (one statement, a minute's safety period), read on a goroutine of its own when a blob read finds it
-missing, and emptied by the change area `oci_tombstones` (migration 00177) that the replay and the reinstate notify. A route that passed
-no key asks `Store.BlobServed`. `ServeFactsKey` takes the data ports, so a key may depend on what a port keeps in memory (the contract's
-version 18, ADR-150, R-ARCH-008, R-ARCH-025). The host asks the format's check of a mount's source in the target's own repository too
-(`linkable`), since the check now decides per name.
-
-**Applied in the spec:** [R-OCI-033](#r-oci-033--oci-data-in-backups-and-restores); [architecture.md](../architecture.md) R-ARCH-008
-(`ServeFactsKeyer`, `ServeOCILocalBlob`), R-ARCH-025 (version 18), R-ARCH-032 (`oci_withheld_names`). Code:
-[servecheck.go](../../../internal/formats/oci/servecheck.go), [withheld.go](../../../internal/formatdata/oci/withheld.go),
-`GetLiveItem` of [files.sql](../../../internal/meta/postgres/queries/files.sql), `linkable` and `heldAt` of
-[ingest.go](../../../internal/formathost/ingest.go). Security: [oci-content.md](../../security/oci-content.md#after-a-restore).
+**Applied in the spec:** [R-OCI-033](#r-oci-033--oci-data-in-backups-and-restores). Security: [oci-content.md](../../security/oci-content.md#after-a-restore).
 
 ### Q-OCI-279 · An official image of Docker Hub is one package, and a rule of either spelling applies to it
 
@@ -5597,7 +5559,7 @@ for the existing blob, the commit a cross-repository mount already uses (`items.
 |---|---|---|---|
 | (a) Before the fetch, link when a manifest recorded for the name names the digest and another name of the same remote holds a live item of it (chosen) | One fetch per remote and layer | The name's own manifest proves it owns the digest at the upstream, the digest proves the content; the answer is the bytes the upstream would give | One indexed read per blob miss; a name pulled before its manifest still fetches |
 | (b) Link on the digest alone | Any request for a stored digest | Also a blob requested without its manifest | A caller of one name could probe which digests other names hold; a blob the upstream does not serve under the name would be served |
-| (c) Store blobs once per repository, not per name | One path per digest | No link needed | Every per-name rule (the withheld mark of Q-OCI-278, the delivery rules, the sweep) keys on the name; a breaking change of the layout for one saving |
+| (c) Store blobs once per repository, not per name | One path per digest | No link needed | Every per-name rule (the withheld blobs of Q-OCI-278, the delivery rules, the sweep) keys on the name; a breaking change of the layout for one saving |
 | (d) Across repositories too | One fetch per installation | Saves the most | Other credentials, other rules, another tenant's blob; a caller of one repository would learn of another's content |
 
 **Choice:** (a), same repository only. The remote engine asks the format before a fetch sends anything (the contract's optional
@@ -6152,8 +6114,7 @@ OC-11 a signature manifest a referrers tag lists before it is stored; the job, n
 Status: **Decided by the development agent on 2026-12-13** in building package OC-8 — selected from the options below; it stands until the
 owner objects.
 
-Context: a remote's cache holds what clients pulled: a platform nobody pulled, or a layer of a pulled one, is not stored, and a manifest the
-journal replay withheld is stored and not served (R-OCI-033). R-STOR-119 answered `409` for a closure item the source does not hold, for the
+Context: a remote's cache holds what clients pulled: a platform nobody pulled, or a layer of a pulled one, is not stored. R-STOR-119 answered `409` for a closure item the source does not hold, for the
 whole request.
 
 | Option | For | Against |
@@ -6196,6 +6157,9 @@ owner objects.
 
 Status: **Decided by the development agent on 2026-12-14** in building package M8-P2 — selected from the options below; it stands until the
 owner objects. **Built.**
+Superseded on 2026-12-22 by
+[Q-OCI-358](#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about): the item store journals the restore, and the event
+`oci.manifest.restored` is gone.
 
 Context: the deletion of a manifest is journaled when it goes to the trash (storage.md Q-STOR-760). A restore from the trash brings the
 manifest back; a later restore of a backup taken before the deletion replays `oci.manifest.deleted` and withholds an image a person
@@ -6207,9 +6171,7 @@ restored on purpose [V, `replayManifestDeleted`].
 | (b) Journal nothing; the administrator reinstates after a restore | Nothing to build | An image restored from the trash is withheld after every backup restore until someone acts |
 | (c) The restore deletes the deletion's journal entry | No second event | The journal is append-only and already shipped to the object store |
 
-**Choice:** (a), as Ansible's `ansible.tombstone.cleared` does for its tombstone. The twin's case
-`TestR_OCI_033_ARestoreFromTheTrashJournalsTheManifestsItBringsBack` and the registration's `TestR_OCI_033_TheReplayHandlerIsRegisteredForTheRestoreEvent`
-hold the event, the integration case the replay. The Bastion feed yields no entry for the event: a restore widens what is served, as a
+**Choice:** (a), as Ansible's `ansible.tombstone.cleared` did for its tombstone. The Bastion feed yields no entry for the event: a restore widens what is served, as a
 publish does, and a Bastion's negative entry for the name ends after `negative_period` (bastion.md R-BAS-024, H-384). **Applied in the spec:** R-OCI-033; [storage.md](../storage.md) R-STOR-023.
 
 ### Q-OCI-340 · A manifest in the trash can holds nothing against a deletion
@@ -6603,7 +6565,100 @@ cache's place goes to the other tags first and to its commit tags after them. **
 [api-and-ui.md](../api-and-ui.md) R-API-029 and Q-UI-2395. Tested by `TestR_OCI_031_ACommitTagIsTheLatestOnlyOfAnImageThatHasNothingElse`
 (area `postgres`, about 0.2 s after the database's clone, rows of bytes).
 
+### Q-OCI-358 · An image's files follow the platform's journal, and a push is journaled by the file it was about
+
+Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-OCI) — selected from the options below; it stands until the
+owner objects. Supersedes [Q-OCI-30](#q-oci-30--the-deletion-of-a-manifest-is-journaled-so-a-restore-does-not-serve-a-deleted-image-again),
+[Q-OCI-339](#q-oci-339--a-restore-from-the-trash-journals-the-manifests-it-brings-back) and the mark of Q-OCI-33.
+**Built:** `StoredJournal` and no `RemovalJournal` in the descriptor ([format.go](../../../internal/formats/oci/format.go)), the format's
+`ItemLinker` ([linker.go](../../../internal/formats/oci/linker.go), [architecture.md](../architecture.md) Q-ARCH-1533). R-OCI-033.
+
+Context: the replay marked a deleted manifest in place, moved none out of the trash can, and knew neither a deleted tag nor a moved one.
+Measured through `quader admin post-restore` on copies of the database: sequences of pushes, deletions, restores, copies, moves and sweeps
+after which a client's view (tags list, each manifest by tag and digest, referrers, blobs) differs from the source's, replay margin 1 s and
+10 min.
+
+| Trash can, sweep of old images run after the backup | Sequences | Before: a tag, manifest or referrer differs | After | Only layers of a deleted image differ, before / after |
+|---|---|---|---|---|
+| on, no | 81 | 44 (45 at 10 min) | 10 | 18 / 26 |
+| on, yes | 87 | 48 (49) | 10 | 19 / 26 |
+| off, no | 54 | 27 (28) | 10 | 20 / 23 |
+| off, yes | 60 | 27 (28) | 9 | 1 / 1 |
+
+After the change the margin makes no difference, every one of the 9 or 10 is an image first stored after the backup, and no served manifest
+names a file that is not served. One sequence serves what the source does not: a tag moved to an image the backup does not hold stays on
+the backup's image. The layers are those of the images a deletion took: the source serves them until its sweep, the restored installation
+does not (Q-OCI-278).
+
+| What differed | Before | After |
+|---|---|---|
+| a tag deleted after the backup | served again | gone |
+| a tag moved to an image of the backup, or a new tag on one | the old image, or missing | as at the source |
+| in the trash can at the backup, restored after it | missing | served, with its tags, children and signatures |
+| deleted and pushed again (H-644), or moved away and back | withheld until reinstated | served |
+| what a sweep removed after the backup | served again | gone |
+| the layers of a deleted image, until the source's sweep | 404 | 404: withheld with the image, as the owner decided (Q-OCI-278) |
+| first pushed after the backup | lost | lost: the backup has no row and no file of it |
+
+| Option | For | Against |
+|---|---|---|
+| (a) The platform's journal; a push is journaled by the tag, or by the manifest pushed by its digest, and the replay finds the rest from the manifest rows (chosen) | One object per push whatever the number of layers; the trash can is the one way back | The format answers which files a file names |
+| (b) The platform's journal with every stored file | Nothing to ask | One object of about 360 bytes per layer too |
+| (c) The mark stays, with events for tags and sweeps beside it | The platform unchanged | Two ways back; an image in the trash can at the backup stays there |
+| (d) The platform's journal without stored files | No object per push | A tag that moved, and an image pushed again, are wrong after every restore |
+
+Objects a push writes into the journal bucket, derived from the entries' form (one object per event with an entry):
+
+| Journaled | Usual image: a tag, a manifest, a config, 8 layers | Index of 3 platforms, children pushed by digest | 10,000 usual images |
+|---|---|---|---|
+| (b) every file | 11 | 32 | 110,000, about 40 MB |
+| manifests and tags | 2 | 5 | 20,000, about 7 MB |
+| (a) the file the push was about | 1 | 4 | 10,000, about 3.6 MB |
+
+**Choice:** (a). `oci_tombstones`, its area and cache, the command `quader admin oci reinstate` and the events `oci.manifest.restored` and
+`oci.reinstate` are gone. `oci.manifest.deleted` stays as an audit event without an entry; it names the image where `artifact.deleted` names a
+path. Tests: `TestR_OCI_033_ATagNamesEveryFileOfItsImage`, `TestR_OCI_033_AReplayedTagGetsItsVersionAndPublishesNothing` (unit),
+`TestR_OCI_033_APostRestoreServesEveryImageAsTheSourceDid` (`ocilocal`).
+
+### Q-OCI-359 · A replayed removal is refused by nothing, and a withheld image takes its layers with it
+
+Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-OCI) — selected from the options below; it stands until the
+owner objects. **Built:** the replay's branches of [hooks_remove.go](../../../internal/formats/oci/hooks_remove.go) (`replayedRemoval`,
+`withholdLayers`); `Journal` of the sweeps' removals ([sweep.go](../../../internal/formatdata/oci/sweep.go),
+[sweep_untagged.go](../../../internal/formatdata/oci/sweep_untagged.go)). R-OCI-033, R-OCI-018, R-OCI-019.
+
+Context: the removal hook refuses a layer a manifest names and a manifest an index lists, and cascades downwards. At a replay both are
+wrong: the restored database can still hold the index the source no longer had, and a child the source kept (a tag was added to it after the
+backup) must stay.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The replay's removal refuses nothing, takes what still names the file (manifests that name a blob, indexes that list a manifest, a manifest's tags) and the layers nothing live names any more; every other file it takes stands in the entry (chosen) | "The source removed it" proves that nothing there named it; the order inside an entry does not matter; the owner's Q-OCI-278 holds | The hook has a branch for the replay |
+| (b) The hook as it is | No branch | An entry whose blobs sort before their manifests is refused; an index takes a child the source kept |
+| (c) No hook at a replay | Shortest | Tags without a manifest, versions without a tag, a revision that did not rise |
+
+```mermaid
+flowchart TD
+  E["entry of a removal:<br/>every file that went, cascades included"] --> T["trash can, one operation"]
+  T --> U["with each file: what still names it"]
+  T --> L["with each manifest: the layers no live manifest names"]
+  P["entry of a push: the tag"] --> M["its manifest, and all it names,<br/>back from the trash can or live"]
+  M -- "all there" --> K["tag linked, version, revision"]
+  M -- "one is missing" --> N["nothing changes"]
+```
+
+**Choice:** (a). The sweeps of R-OCI-018 and R-OCI-019 write an entry per image name and transaction, since a restored backup would serve
+again what they removed. Test: `TestR_OCI_033_AReplayedRemovalTakesWhatNamesTheFileAndTheLayersItLeavesUnnamed` (unit).
+
 ## What this does not cover
+
+### H-4715 · The catalog lists an image name whose manifests all lie in the trash can
+
+`OCICatalogNames` ([oci_lists.sql](../../../internal/meta/postgres/queries/oci_lists.sql)) names every image name with a manifest row, and
+the trash can keeps the rows (R-OCI-007). A name whose last image was deleted so stands in `/v2/_catalog` until the purge, with an empty
+tags list. The caller could read the name before; no bytes are served. **Live** with the trash can on, read from the statement, not
+measured; a restore shows it for the images its replay withheld. What makes it real: a client that mirrors a registry by its catalog. It
+closes with the condition on a live item that the referrers' statement has.
 
 ### H-579 · A holder of the stored-secret key ring can mint registry tokens
 

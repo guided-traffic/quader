@@ -157,8 +157,6 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'npm.unpublish',
   'npm.version.restored',
   'oci.manifest.deleted',
-  'oci.manifest.restored',
-  'oci.reinstate',
   'oci.settings.changed',
   'ollama.manifest.deleted',
   'ollama.manifest.restored',

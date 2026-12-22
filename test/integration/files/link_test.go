@@ -172,10 +172,9 @@ func TestR_STOR_008_TheHostLinksFromASourceItNamesByRepository(t *testing.T) {
 	}
 }
 
-// TestR_ARCH_027_TheItemLookupReadsTheManifestRowAndTheWithheldMarkOfAnOCIItem: the statement of the item lookup returns, for the key
-// of kind oci_local, whether the repository holds the row of the manifest the item's blob is and whether a tombstone withholds its
-// digest, in the one statement of the download (Q-OCI-33).
-func TestR_ARCH_027_TheItemLookupReadsTheManifestRowAndTheWithheldMarkOfAnOCIItem(t *testing.T) {
+// TestR_ARCH_027_TheItemLookupReadsTheManifestRowOfAnOCIItem: the statement of the item lookup returns, for the key
+// of kind oci_local, whether the repository holds the row of the manifest the item's blob is, in the one statement of the download (Q-OCI-33).
+func TestR_ARCH_027_TheItemLookupReadsTheManifestRowOfAnOCIItem(t *testing.T) {
 	f := newCommitFixture(t)
 	ctx := context.Background()
 	res, err := f.commit(t, "app/_tags/1", `{"schemaVersion":2}`, nil)
@@ -198,20 +197,16 @@ func TestR_ARCH_027_TheItemLookupReadsTheManifestRowAndTheWithheldMarkOfAnOCIIte
 		}
 		return it.Facts
 	}
-	if got := read(); got.OCIManifest || got.Tombstoned {
+	if got := read(); got.OCIManifest {
 		t.Fatalf("without rows: %+v", got)
 	}
 	f.e.exec(`INSERT INTO oci_manifests (repo_id, name, digest, media_type, size) VALUES ($1, 'app', $2, 'application/vnd.oci.image.manifest.v1+json', 19)`, ref.ID, res.Item.Digest[:])
-	if got := read(); !got.OCIManifest || got.Tombstoned {
+	if got := read(); !got.OCIManifest {
 		t.Fatalf("with the manifest row: %+v", got)
 	}
-	f.e.exec(`INSERT INTO oci_tombstones (repo_id, name, digest) VALUES ($1, 'app', $2)`, ref.ID, res.Item.Digest[:])
-	if got := read(); !got.OCIManifest || !got.Tombstoned {
-		t.Fatalf("withheld: %+v", got)
-	}
-	// Another image name reads neither row.
+	// Another image name does not read it.
 	ref.Facts.Package = "other"
-	if got := read(); got.OCIManifest || got.Tombstoned {
+	if got := read(); got.OCIManifest {
 		t.Fatalf("another name: %+v", got)
 	}
 }

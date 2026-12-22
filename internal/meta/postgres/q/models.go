@@ -1989,14 +1989,6 @@ type OciTagHistory struct {
 	ReplacedBy pgtype.UUID
 }
 
-type OciTombstone struct {
-	RepoID     int64
-	Name       string
-	Digest     []byte
-	WithheldAt pgtype.Timestamptz
-	DeletedBy  pgtype.UUID
-}
-
 type OllamaListedTag struct {
 	RepoID int64
 	Name   string

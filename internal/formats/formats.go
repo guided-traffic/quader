@@ -92,8 +92,11 @@ import (
 // upstream data's flag alone, which the mirror engine keeps beside the view adapter's answer only for a format that declares it.
 // Version 32 is one rule of a pre-release for both engines (architecture.md Q-ARCH-1508, ADR-913): discover.Bounds.Prerelease is a
 // discover.PrereleaseRule ([PrereleaseRuleOf]), so a plan's flag counts only for a format that declares one.
+// Version 33 is the image whose files follow the platform's journal (architecture.md Q-ARCH-1533, ADR-917): [ServeFactsKeyer.ServeFactsKey]
+// takes the repository and the path alone, since no format's key depends on what its port keeps in memory any more, and ServeOCILocalBlob
+// goes. [ItemLinker], [CommitEvent.Replay] and [ItemsEvent.Replay] are additions.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 32
+const ContractVersion = 33
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and
@@ -324,8 +327,8 @@ type Descriptor struct {
 	RemovalJournal string
 	// StoredJournal states that the platform journals each file a person stores in a local repository of the format, by a publish, a copy or
 	// a move (architecture.md Q-ARCH-1523): one object of the revocation journal per file. A backup's replay then brings bytes back from
-	// the trash that were stored again after their deletion. It is for a format whose files are few; Validate refuses it beside a
-	// RemovalJournal, whose format journals nothing here.
+	// the trash that were stored again after their deletion. It is for a format whose files are few, or whose files name each other, so
+	// that one names the rest ([ItemLinker]); Validate refuses it beside a RemovalJournal, whose format journals nothing here.
 	StoredJournal bool
 	// SigningKeys declares that the format's local and virtual repositories sign an index they build with keys of the platform's
 	// custody (repositories-and-proxy.md R-REPO-080, ADR-692): the kind of the keys and the rotation model. nil for a format that
@@ -505,6 +508,8 @@ type Capabilities struct {
 	// MoveKeeper names what a move leaves in the source because something there still names it (Q-STOR-778); nil for a format whose
 	// versions share no item.
 	MoveKeeper MoveKeeper
+	// ItemLinker says how a format's files name each other to a backup's replay (Q-ARCH-1533); nil for a format whose files stand alone.
+	ItemLinker ItemLinker
 	// CopyFetcher names the files a copy out of a remote repository fetches through it first (Q-STOR-808); nil for a format whose
 	// remotes' versions are whole once their row exists.
 	CopyFetcher CopyFetcher
@@ -624,6 +629,7 @@ func CapabilitiesOf(f Format) Capabilities {
 	if mk, ok := f.(MoveKeeper); ok {
 		c.MoveKeeper = mk
 	}
+	c.ItemLinker, _ = f.(ItemLinker)
 	c.CopyFetcher, _ = f.(CopyFetcher)
 	if v, ok := f.(VulnerabilityAdapter); ok {
 		c.Vulnerability = v
@@ -923,6 +929,9 @@ func Validate(f Format) error {
 	}
 	if d.StoredJournal && d.RemovalJournal != "" {
 		return fmt.Errorf("%q journals with events of its own (RemovalJournal), so the platform journals no stored file for it (StoredJournal)", id)
+	}
+	if !d.StoredJournal && CapabilitiesOf(f).ItemLinker != nil {
+		return fmt.Errorf("%q has an ItemLinker and no StoredJournal whose entries it would answer for (Q-ARCH-1533)", id)
 	}
 	if d.DataPort != nil && d.DataPort.Kind() != reflect.Interface {
 		return fmt.Errorf("%q: the data port %v is no interface type", id, d.DataPort)

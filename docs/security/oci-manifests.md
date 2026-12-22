@@ -48,14 +48,13 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
    parse is charged to the replica's memory guard before it starts, 25 times the body and at most 32 MiB, so pushes at the limits cannot
    pass the replica's memory together; one that finds no room within 2 s is 503 `UNAVAILABLE` with `Retry-After: 1`
    ([Q-ARCH-1080](../spec/architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)).
-5. The digest is the SHA-256 of the received bytes; a push by digest whose digest differs answers `DIGEST_INVALID`. A digest the journal
-   replay withheld under the name answers 409 until an administrator reinstates it ([oci-content.md](oci-content.md#after-a-restore)).
+5. The digest is the SHA-256 of the received bytes; a push by digest whose digest differs answers `DIGEST_INVALID`.
 6. Every config, layer and index entry must be stored under the same name (`MANIFEST_BLOB_UNKNOWN` otherwise): bytes that another name or
    repository holds do not count, and each must have the size its descriptor declares (`MANIFEST_INVALID` otherwise), so a screen never
    sums a claimed size of a stored blob. An index entry is what its media type says: a child manifest, or a blob such as a build cache's
    layers (R-OCI-053). The `subject` is not required. A config, layer or index entry of a foreign media type makes the manifest
    `MANIFEST_INVALID`: a client would fetch its bytes from outside Quader; `urls` make nothing foreign, and no URL a descriptor names is
-   ever requested (R-OCI-056, [Q-OCI-344](../spec/formats/oci.md#q-oci-344--an-image-with-a-foreign-layer-is-refused-and-foreign-is-the-media-type)). An index entry the replay withheld is refused the same way. The answers name the first reference missing, and the stored size of one whose size differs
+   ever requested (R-OCI-056, [Q-OCI-344](../spec/formats/oci.md#q-oci-344--an-image-with-a-foreign-layer-is-refused-and-foreign-is-the-media-type)). The answers name the first reference missing, and the stored size of one whose size differs
    ([H-2466](#h-2466--a-holder-of-deploy-without-read-learns-from-a-manifest-push-which-blobs-an-image-holds-and-their-sizes)).
 7. The shadowing check of R-REPO-048 runs while the name has no live version.
 8. The commit (below).
@@ -92,7 +91,7 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
 
 - [handlers_manifest_test.go](../../internal/formats/oci/handlers_manifest_test.go): the decision per name and tag before the body is
   read (`TestAuthorizationIsDecidedPerNameAndTagBeforeTheBodyIsRead`), the ownership pre-check before the body, `overwrite` for a moved
-  tag, the refusals of R-OCI-013 and the crafted inputs of R-OCI-020, a withheld digest, a push that fails in the transaction and leaves
+  tag, the refusals of R-OCI-013 and the crafted inputs of R-OCI-020, a push that fails in the transaction and leaves
   nothing, concurrent pushes of one tag, and a manifest or tag that reaches the repository another way.
 - [attachment_move_test.go](../../internal/formats/oci/attachment_move_test.go) and [manifest/extends_test.go](../../internal/formats/oci/manifest/extends_test.go):
   the growing attachment tag with `deploy`, every other move with `overwrite`, and the move decided again after a concurrent one (`TestR_OCI_055_…`).

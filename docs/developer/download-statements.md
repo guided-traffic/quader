@@ -103,11 +103,10 @@ it was read for) and `Item.EntryStored`.
  link source (a mount)         formathost/ingest.go: heldAt                items.Item.Facts
 ```
 
-* The format names the rows: `formats.ServeFactsKeyer.ServeFactsKey(ports, repo, path)` (an optional interface, found at `Register` as `Capabilities.ServeFacts`), implemented by
+* The format names the rows: `formats.ServeFactsKeyer.ServeFactsKey(repo, path)` (an optional interface, found at `Register` as `Capabilities.ServeFacts`), implemented by
   [npm](../../internal/formats/npm/servecheck.go), [NuGet](../../internal/formats/nuget/servecheck.go), [OCI](../../internal/formats/oci/servecheck.go),
   [Debian](../../internal/formats/deb/servecheck.go), [RPM](../../internal/formats/rpm/servecheck.go) and
-  [Alpine](../../internal/formats/apk/servecheck.go), the last three with the shared key of an index's unit (`indexhold.Key`). The zero key reads nothing. A key may depend on what the format's data port keeps in memory, never on a
-  statement: OCI names a blob's rows only for an image name its replica knows to carry a withheld mark ([oci.md](oci.md)).
+  [Alpine](../../internal/formats/apk/servecheck.go), the last three with the shared key of an index's unit (`indexhold.Key`). The zero key reads nothing.
 * `ServeCheck` computes the same key and uses `ItemRef.Facts` only when `Facts.For(key)` holds. A caller that did not pass the key (a fake, a route not listed above) makes the check
   ask the data port as before, so a route cannot serve on facts read for another version.
 * The facts live as long as the item of one request. Nothing is kept between requests ([R-ARCH-032](../spec/architecture.md#r-arch-032--no-state-between-requests-on-one-replica-inv-18)): a tombstone or a removal mark

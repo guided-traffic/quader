@@ -842,7 +842,8 @@ Status: **Built** (OL-7): [delete.go](../../../internal/formats/ollama/delete.go
 - A remote's cached tag is removed by a cleanup rule as its cache evicts it, with the rows of what goes and no journal entry: a replay
   writes no mark in a remote ([Q-OLL-64](#q-oll-64--a-rule-on-a-remote-ollama-repository-cleans-its-cached-tags-as-ocis-are-cleaned),
   storage.md R-STOR-039).
-- R-OCI-033 applies with the format's names: `ollama_manifests`, `ollama_references` and `ollama_tombstones` have the backup export
+- A model deleted after the backup is withheld by a mark of the format's own, as OCI's images were until
+  [Q-OCI-358](oci.md#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about) moved them to the platform's journal: `ollama_manifests`, `ollama_references` and `ollama_tombstones` have the backup export
   class `data`; the deletion of a manifest writes `ollama.manifest.deleted` into the revocation journal; the replay withholds a manifest
   the restored repository holds (`ollama_tombstones`), its serve check answers `MANIFEST_UNKNOWN` and its blobs that no kept manifest
   references `BLOB_UNKNOWN`, a push of the withheld digest answers 409 `DENIED`, and `quader admin ollama reinstate <p>/<r>

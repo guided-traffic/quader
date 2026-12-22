@@ -11600,7 +11600,7 @@ takes the audited repository and `PageKey` takes the context, the format and the
 signature, so `ContractVersion` is 17. **Revised again by the owner's answer of 2026-12-02**
 ([Q-OCI-278](spec/formats/oci.md#q-oci-278--the-blobs-of-a-withheld-image-are-withheld-with-it), option (a)): the blobs of a withheld
 image are withheld with it, and a blob's serve facts are named only for an image name the replica knows to carry a mark, so
-`ServeFactsKeyer.ServeFactsKey` takes the data ports; a changed signature, so `ContractVersion` is 18. The text below is the record of
+`ServeFactsKeyer.ServeFactsKey` takes the data ports; a changed signature, so `ContractVersion` is 18. Since 2026-12-22 the blobs go to the trash can with the image and the parameter is gone (version 33, [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file)). The text below is the record of
 the first decision.
 
 **Context.** Vulnerability scanning (M4b, [ADR-131](#adr-131--own-vulnerability-scanning-with-a-dashboard-in-the-beta)) matches
@@ -12238,8 +12238,8 @@ through the engine ([Q-OCI-16](spec/formats/oci.md#q-oci-16--what-a-mirror-of-a-
   through its members), and checks the item (live, untrashed, served, not blocked, readable by the caller), without a body.
 - `servefacts` gains the kind `oci_local` (`formats.ServeOCILocal`) and `Facts.OCIManifest`: the item lookup of a download returns the
   manifest row and whether a tombstone withholds the item's digest in its one statement (R-ARCH-027,
-  [Q-OCI-33](spec/formats/oci.md#q-oci-33--a-manifest-the-journal-replay-withheld-is-refused-by-the-serve-check-from-facts-read-with-the-item-and-an-administrator-reinstates-it)); the format's `ServeCheck` refuses a withheld manifest. The journal replay of
-  `oci.manifest.deleted` withholds and never deletes (R-HA-054); `quader admin oci reinstate` is the way back.
+  [Q-OCI-33](spec/formats/oci.md#q-oci-33--a-manifest-the-journal-replay-withheld-is-refused-by-the-serve-check-from-facts-read-with-the-item-and-an-administrator-reinstates-it)); the format's `ServeCheck` refuses a withheld manifest (since
+  [Q-OCI-358](spec/formats/oci.md#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about) the kind returns the manifest row alone, and a replay withholds through the trash can).
 - `discover.Upstream` gains `Artifact`, the fill of an artifact through the format's gate and the engine as a background request of
   the pass; an artifact above `max` answers `found` with no body.
 
@@ -12505,7 +12505,8 @@ replay handler and an administrator's command, and none of them may open a secon
   ([Q-OCI-30](spec/formats/oci.md#q-oci-30--the-deletion-of-a-manifest-is-journaled-so-a-restore-does-not-serve-a-deleted-image-again),
   [Q-OCI-33](spec/formats/oci.md#q-oci-33--a-manifest-the-journal-replay-withheld-is-refused-by-the-serve-check-from-facts-read-with-the-item-and-an-administrator-reinstates-it));
   `quader admin oci reinstate <projectKey>/<repoKey> <name>@<digest>` removes the mark while the manifest row and its item are stored
-  with the digest, raises the revision and writes `oci.reinstate`, which is not journaled.
+  with the digest, raises the revision and writes `oci.reinstate`, which is not journaled. Superseded on 2026-12-22 by
+  [Q-OCI-358](spec/formats/oci.md#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about): the platform's replay moves the files, and mark, handler and command are gone.
 
 **Consequences.** Every road of removal (the protocol, `/files/`, the items API, a retention run, the sweep, the cascade itself)
 keeps the graph of manifests whole and writes the journal entry a restore withholds the image by. The sweep takes the lock every
@@ -13592,7 +13593,9 @@ Since 2026-12-22 Ansible, npm and Debian state none: their files follow the plat
 know, the version numbers, npm's dist-tags and Debian's suites
 ([Q-ANS-172](spec/formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers),
 [Q-NPM-134](spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags),
-[Q-DEB-302](spec/formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed)). OCI, Ollama and NuGet state one.
+[Q-DEB-302](spec/formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed)).
+OCI states none either and has no event of its own in the journal
+([Q-OCI-358](spec/formats/oci.md#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about)). Ollama and NuGet state one.
 
 **Alternatives considered.** A boolean: it would not say why, and the reason is what a reviewer checks. Both journals for the six formats:
 two replays of one removal, a trash operation beside a tombstone. An optional interface on the format: a descriptor field is declarative
@@ -16951,7 +16954,12 @@ after the backup is withheld by the replay of its deletion, for good (H-4704).
 - `Descriptor.StoredJournal`: the item store writes each file a person publishes, copies or moves in as `stored` into the one entry of
   `artifact.deployed`, `artifact.copied` or `artifact.moved`, beside `removed` and `replaced`.
 - The replay brings such a file back from the trash can by its path and digest, and never one the restored database does not hold.
-- `Validate` refuses it beside a journal of the format's own. Ansible sets it.
+- `Validate` refuses it beside a journal of the format's own. Ansible, Debian and OCI set it.
+- **Extended on 2026-12-22** (package JOURNAL-OCI, [Q-ARCH-1533](spec/architecture.md#q-arch-1533--the-journal-names-what-a-push-was-about-and-the-replay-asks-the-format-for-the-rest)): the optional
+  interface `ItemLinker` (with `NamedFile`) lets a format whose files name each other by digest journal one file per push; the replay links a
+  pointer again and brings back what a file names. `CommitEvent.Replay` and `ItemsEvent.Replay` tell the hooks that a replay acts
+  ([Q-ARCH-1532](spec/architecture.md#q-arch-1532--the-entry-of-a-removal-names-its-cascade-and-a-sweep-asks-for-one)). `ServeFactsKeyer.ServeFactsKey` loses
+  the data ports and `ServeOCILocalBlob` goes, both of which only OCI's mark used: `ContractVersion` is 33.
 
 **Consequences.** One journal object per stored file of a format that sets it. `internal/formats/testdata/contract.txt` records the field.
 No other format changes.
@@ -16960,7 +16968,7 @@ No other format changes.
 commit, blind with the trash can off). The format journals its publish itself (its handler would move files out of the trash can).
 
 **Spec:** [architecture.md](spec/architecture.md) Q-ARCH-1522, Q-ARCH-1523; [storage.md](spec/storage.md) H-4704;
-[formats/ansible.md](spec/formats/ansible.md) Q-ANS-172.
+[formats/ansible.md](spec/formats/ansible.md) Q-ANS-172; [formats/oci.md](spec/formats/oci.md) Q-OCI-358.
 
 ## Decisions by the development agent
 
@@ -17536,10 +17544,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-441 questions on [spec/architecture.md](spec/architecture.md).
+443 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 441 questions</summary>
+<summary>Q-ARCH: 443 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17983,6 +17991,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1529](spec/architecture.md#q-arch-1529--a-leg-builds-a-set-the-cache-has-lost-since-the-runs-job-found-or-built-it) | A leg builds a set the cache has lost since the run's job found or built it | Decided by the development agent on 2026-12-22 | (b) A leg builds the set when it finds neither the entry nor a failure of the builder; it saves nothing | — |
 | [Q-ARCH-1530](spec/architecture.md#q-arch-1530--what-a-format-does-not-have-is-not_applicable-what-its-upstream-does-not-answer-catalogue_not_offered) | What a format does not have is not_applicable, what its upstream does not answer catalogue_not_offered | Decided by the development agent on 2026-12-22 in building package POLISH-5 | (a) The format's three cases are `422 not_applicable`; the code stays for the upstream's own | — |
 | [Q-ARCH-1531](spec/architecture.md#q-arch-1531--a-refused-lifetime-or-scope-of-a-token-is-422-in-the-management-api) | A refused lifetime or scope of a token is 422 in the management API | Decided by the development agent on 2026-12-22 in building package POLISH-5 | (a) 422 at every site of the management API | — |
+| [Q-ARCH-1532](spec/architecture.md#q-arch-1532--the-entry-of-a-removal-names-its-cascade-and-a-sweep-asks-for-one) | The entry of a removal names its cascade, and a sweep asks for one | Decided by the development agent on 2026-12-22 | (a) The cascade's files stand in the entry of the removal it follows; a system removal is journaled when the format asks | [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
+| [Q-ARCH-1533](spec/architecture.md#q-arch-1533--the-journal-names-what-a-push-was-about-and-the-replay-asks-the-format-for-the-rest) | The journal names what a push was about, and the replay asks the format for the rest | Decided by the development agent on 2026-12-22 | (a) An optional interface: which stored files the journal names, what a pointer points at, and what a file names | [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
 | [Q-ARCH-1534](spec/architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index) | One table of withheld indexes serves every format that builds an index | Decided by the development agent on 2026-12-22 | (a) One table with a row per withheld unit, written by the frame every index build uses, deleted by the publication of the build that read it | [ADR-172](#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote) |
 
 </details>
@@ -21430,10 +21440,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-185 questions on [spec/formats/oci.md](spec/formats/oci.md).
+187 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 185 questions</summary>
+<summary>Q-OCI: 187 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21605,7 +21615,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-336](spec/formats/oci.md#q-oci-336--a-closure-item-the-source-cannot-give-refuses-the-version-item-by-item) | A closure item the source cannot give refuses the version item by item | Decided by the development agent on 2026-12-13 in building package OC-8 | (a) `ClosureItem.Refusal`: the format names the item with its refusal, the platform reports it per item and the other items of the unit as "not copied" with the first refusal's code | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it), [ADR-580](#adr-580--a-copy-out-of-a-pypi-remote-asks-the-remotes-upstream-for-what-the-copy-needs-and-the-remote-lacks) |
 | [Q-OCI-337](spec/formats/oci.md#q-oci-337--a-copied-manifests-rows-are-the-sources-under-the-target-name) | A copied manifest's rows are the source's under the target name | Decided by the development agent on 2026-12-13 in building package OC-8 | (a) One statement copies each row and its references under the target's repository and name; a row the target holds stays | — |
 | [Q-OCI-338](spec/formats/oci.md#q-oci-338--the-target-name-and-tag-are-checked-as-a-push-checks-them) | The target name and tag are checked as a push checks them | Decided by the development agent on 2026-12-13 in building package OC-8 | (a) A target name or tag a push would refuse answers the push's code (`oci_name_invalid`, `oci_tag_invalid`); an attachment tag is neither a source nor a target version (`404`, `oci_tag_invalid`): it comes with its subject at its own name | — |
-| [Q-OCI-339](spec/formats/oci.md#q-oci-339--a-restore-from-the-trash-journals-the-manifests-it-brings-back) | A restore from the trash journals the manifests it brings back | Decided by the development agent on 2026-12-14 in building package M8-P2 | (a), as Ansible's `ansible.tombstone.cleared` does for its tombstone. | — |
+| [Q-OCI-339](spec/formats/oci.md#q-oci-339--a-restore-from-the-trash-journals-the-manifests-it-brings-back) | A restore from the trash journals the manifests it brings back | Decided by the development agent on 2026-12-14 in building package M8-P2 | (a), as Ansible's `ansible.tombstone.cleared` did for its tombstone. | — |
 | [Q-OCI-340](spec/formats/oci.md#q-oci-340--a-manifest-in-the-trash-can-holds-nothing-against-a-deletion) | A manifest in the trash can holds nothing against a deletion | Decided by the development agent on 2026-12-14 after CI's conformance run of v0.287.0 | (a) The refusals count only live manifests; a restore of a manifest whose config, layer or child is not live, or of a tag whose manifest is not, is refused with `oci_manifest_blob_unknown` and the unit stays in the trash | — |
 | [Q-OCI-341](spec/formats/oci.md#q-oci-341--a-charts-readme-and-values-are-read-once-per-digest-and-replica) | A chart's README and values are read once per digest and replica | Superseded on 2026-12-15 by [Q-OCI-348](spec/formats/oci.md#q-oci-348--a-charts-readme-and-values-are-read-once-and-kept-with-the-manifests-row) | (a). | [ADR-574](#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share) |
 | [Q-OCI-342](spec/formats/oci.md#q-oci-342--a-rule-on-a-remote-oci-repository-selects-the-tags-it-lists-and-removes-them-as-the-cache-evicts) | A rule on a remote OCI repository selects the tags it lists and removes them as the cache evicts | Decided by the development agent on 2026-12-15 | (a) The unit is each tag the repository lists (`oci_remote_tags`), named by the negative id of its entry as the listing names it; its removal is the entry and what no other tag entry of the name reaches, as the cache's eviction removes | — |
@@ -21622,6 +21632,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-355](spec/formats/oci.md#q-oci-355--an-images-tags-are-read-whole-in-the-largest-pages-the-upstream-gives-and-kept-per-replica) | An image's tags are read whole in the largest pages the upstream gives and kept per replica | Decided by the development agent on 2026-12-19 | (a), (b) and (c) where a read stops. | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
 | [Q-OCI-356](spec/formats/oci.md#q-oci-356--a-tag-that-is-a-hash-is-a-commit-tag-a-detail-never-a-name) | A tag that is a hash is a commit tag, a detail, never a name | Decided by the development agent on 2026-12-19 | (a). | [ADR-764](#adr-764--the-format-contract-gains-the-count-of-an-images-commit-tags) |
 | [Q-OCI-357](spec/formats/oci.md#q-oci-357--a-commit-tag-is-an-images-latest-only-where-the-image-has-no-other-tag) | A commit tag is an image's latest only where the image has no other tag | Decided by the development agent on 2026-12-19 | (a). | — |
+| [Q-OCI-358](spec/formats/oci.md#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about) | An image's files follow the platform's journal, and a push is journaled by the file it was about | Decided by the development agent on 2026-12-22 | (a) The platform's journal; a push is journaled by the tag, or by the manifest pushed by its digest, and the replay finds the rest from the manifest rows | [ADR-161](#adr-161--the-format-contract-gains-the-registry-root-the-upstream-handshake-head-revalidation-and-upload-sessions), [ADR-168](#adr-168--the-oci-data-port-reads-and-removes-for-the-deletion-the-sweep-and-the-replay), [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself), [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
+| [Q-OCI-359](spec/formats/oci.md#q-oci-359--a-replayed-removal-is-refused-by-nothing-and-a-withheld-image-takes-its-layers-with-it) | A replayed removal is refused by nothing, and a withheld image takes its layers with it | Decided by the development agent on 2026-12-22 | (a) The replay's removal refuses nothing, takes what still names the file (manifests that name a blob, indexes that list a manifest, a manifest's tags) and the layers nothing live names any more; every other file it takes stands in the entry | — |
 
 </details>
 

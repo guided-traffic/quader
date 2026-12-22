@@ -114,9 +114,10 @@ type Options struct {
 	// (formats.Descriptor.RemovalJournal), so the item store writes no entry of the revocation journal for its files (Q-STOR-792). Nil:
 	// the item store journals every format's.
 	OwnJournal func(format string) bool
-	// StoredJournal reports that the item store journals each file a person stores in a local repository of the format
-	// (formats.Descriptor.StoredJournal, Q-ARCH-1523). Nil: no format's.
-	StoredJournal func(format string) bool
+	// StoredJournal reports that the item store journals the file stored at the path of a local repository of the format
+	// (formats.Descriptor.StoredJournal, Q-ARCH-1523; formats.ItemLinker.JournalsStored, Q-ARCH-1533); lead is false for the companion
+	// of a commit. Nil: no format's.
+	StoredJournal func(format, path string, lead bool) bool
 }
 
 // Store is the item store.
@@ -136,7 +137,7 @@ type Store struct {
 	noDl     func(ctx context.Context) bool
 	cursors  CursorKeys
 	ownJrnl  func(format string) bool
-	stored   func(format string) bool
+	stored   func(format, path string, lead bool) bool
 }
 
 // New creates the store.

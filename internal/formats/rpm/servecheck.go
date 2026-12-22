@@ -32,7 +32,7 @@ func (f *Format) ServeCheck(ctx context.Context, h formats.Host, repo formats.Re
 
 // ServeFactsKey implements [formats.ServeFactsKeyer]: the lookup of a metadata file reads whether its root is withheld in its own
 // statement.
-func (f *Format) ServeFactsKey(_ formats.DataPorts, repo formats.RepoRef, p formats.Path) formats.ServeKey {
+func (f *Format) ServeFactsKey(repo formats.RepoRef, p formats.Path) formats.ServeKey {
 	root, ok := indexUnit(repo, p.Path)
 	if !ok {
 		return formats.ServeKey{}

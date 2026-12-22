@@ -28,7 +28,11 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 	case *attestationCommit:
 		return f.commitAttestationReferrer(ctx, tx, c, p)
 	}
-	if name, kind, tail, ok := splitLayout(c.Path.Path); ok && kind == dirBlobs {
+	if name, kind, tail, ok := splitLayout(c.Path.Path); ok && kind == dirTags && c.Replay && c.Digests.SHA256 != nil {
+		var sum [32]byte
+		copy(sum[:], c.Digests.SHA256)
+		return f.commitTagItem(ctx, tx, c, &pushed{name: name, tag: tail, m: &manifest.Manifest{Digest: digestText(sum), Sum: sum}, linked: true, replay: true})
+	} else if ok && kind == dirBlobs {
 		// A blob is named by its digest: whatever commits one, an upload, a mount linking an item of another repository, a fill, holds
 		// the bytes of the name, and an item whose name is no digest or whose commit carries no SHA-256 is refused (fail closed,
 		// Q-OCI-113). A mount whose source is not an image blob of that digest is refused here, in the transaction (R-OCI-012).
@@ -93,9 +97,11 @@ func (f *Format) commitTagItem(ctx context.Context, tx formats.Tx, c formats.Com
 		// An attachment tag (the referrers tag, cosign's .sig, .att, .sbom) is stored and served as every tag and gets no version row:
 		// it is in no version list, no count and no search (signatures.md R-SIG-024, Q-SIG-32). It is a write to the name, never a
 		// publish or a claim, so the shadowing rule of a first version does not apply.
-		if err := c.Packages.Claim(ctx, formats.Target{Package: p.name, Path: TagPath(p.name, p.tag), Actions: []formats.Action{formats.ActionDeploy}},
-			formats.OwnershipWrite{}); err != nil {
-			return err
+		if !p.replay {
+			if err := c.Packages.Claim(ctx, formats.Target{Package: p.name, Path: TagPath(p.name, p.tag), Actions: []formats.Action{formats.ActionDeploy}},
+				formats.OwnershipWrite{}); err != nil {
+				return err
+			}
 		}
 		_, _, err = c.Packages.BumpRevision(ctx, pkg)
 		return err
@@ -123,6 +129,17 @@ func (f *Format) commitTagItem(ctx context.Context, tx formats.Tx, c formats.Com
 			return err
 		}
 		existing = nil
+	}
+	if p.replay {
+		// The push claimed and published when it ran, and the backup or the journal of the name's ownership holds that: the replay gives
+		// the tag its version again and no more.
+		if existing == nil {
+			if _, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: p.tag, DisplayVersion: p.tag, LeadItem: &c.Item, CreatedBy: c.Actor}); err != nil {
+				return err
+			}
+		}
+		_, _, err = c.Packages.BumpRevision(ctx, pkg)
+		return err
 	}
 	// A tag that moved is a change by an owner or a writer and never a claim; a new tag publishes a version.
 	if err := c.Packages.Claim(ctx, formats.Target{Package: p.name, Version: p.tag, Path: TagPath(p.name, p.tag), Actions: []formats.Action{formats.ActionDeploy}},

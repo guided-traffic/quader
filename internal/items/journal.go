@@ -93,11 +93,12 @@ func (s *Store) journals(repo RepoRef, asked bool) bool {
 	return s.ownJrnl == nil || !s.ownJrnl(repo.Format)
 }
 
-// removalEntries returns, for each file a removal's batch took, the journal entry its artifact.deleted carries: the last file of each
-// entry's slice carries the entry, every other file none.
-func (s *Store) removalEntries(w who, repo RepoRef, removed []q.DeleteItemsByIDRow) ([]json.RawMessage, error) {
+// removalEntries returns, for each file a removal's batch took, its cascades included (Q-ARCH-1532), the journal entry its
+// artifact.deleted carries: the last file of each entry's slice carries the entry, every other file none.
+func (s *Store) removalEntries(w who, repo RepoRef, removed []takenFile) ([]json.RawMessage, error) {
 	files := make([]entryFile, len(removed))
-	for i, r := range removed {
+	for i, t := range removed {
+		r := t.row
 		files[i] = entryFile{EntryFile: EntryFile{Path: r.Path, SHA256: hex.EncodeToString(r.BlobSha256)}, version: r.VersionID}
 	}
 	op := ""
@@ -130,9 +131,9 @@ func (s *Store) overwriteEntry(repo RepoRef, asked bool, op, path string, replac
 // storedEntry is the journal entry of a file that a publish, a copy or a move stored in a local repository of a format that asks for it
 // (formats.Descriptor.StoredJournal, Q-ARCH-1523): the path and the digest. The file's own event carries it as the Stored of its
 // [ChangeEntry], and the replay brings the file back where a deletion replayed before it put the same bytes into the trash. nil when the
-// file is not journaled.
-func (s *Store) storedEntry(repo RepoRef, path string, digest []byte, actor audit.Actor) (json.RawMessage, error) {
-	if s.stored == nil || !s.stored(repo.Format) || !s.journals(repo, true) {
+// file is not journaled: lead is false for the companion of a commit, which a format whose lead names it leaves out (Q-ARCH-1533).
+func (s *Store) storedEntry(repo RepoRef, path string, lead bool, digest []byte, actor audit.Actor) (json.RawMessage, error) {
+	if s.stored == nil || !s.stored(repo.Format, path, lead) || !s.journals(repo, true) {
 		return nil, nil
 	}
 	return json.Marshal(FilesEntry{Repository: repo.ID, ActorID: actorID(actor), Files: []EntryFile{{Path: path, SHA256: hex.EncodeToString(digest)}}})
@@ -476,6 +477,7 @@ var replayActor = audit.Actor{Kind: "system", Name: "restore"}
 type matched struct {
 	live    []q.ReplayFilesAtRow // live files with the digest
 	trashed []q.ReplayFilesAtRow // trashed files with the digest
+	moved   []q.ReplayFilesAtRow // live files with another digest
 }
 
 func (s *Store) match(ctx context.Context, qs *q.Queries, repo RepoRef, e FilesEntry) (matched, error) {
@@ -490,13 +492,14 @@ func (s *Store) match(ctx context.Context, qs *q.Queries, repo RepoRef, e FilesE
 	}
 	var m matched
 	for _, r := range rows {
-		if hex.EncodeToString(r.BlobSha256) != want[r.Path] {
-			continue
-		}
-		if r.Trashed {
+		switch same := hex.EncodeToString(r.BlobSha256) == want[r.Path]; {
+		case same && r.Trashed:
 			m.trashed = append(m.trashed, r)
-		} else if !r.Generated {
+		case r.Trashed || r.Generated:
+		case same:
 			m.live = append(m.live, r)
+		default:
+			m.moved = append(m.moved, r)
 		}
 	}
 	return m, nil
@@ -529,7 +532,11 @@ func (s *Store) Withhold(ctx context.Context, tx meta.Tx, _ journal.Env, o journ
 	if err != nil {
 		return journal.Result{}, err
 	}
-	if len(m.live) == 0 {
+	lost, err := s.lostPointers(ctx, qs, *repo, e, m)
+	if err != nil {
+		return journal.Result{}, err
+	}
+	if m.live = append(m.live, lost...); len(m.live) == 0 {
 		if len(m.trashed) > 0 {
 			res.Outcome = journal.AlreadyInEffect
 		}
@@ -544,7 +551,7 @@ func (s *Store) Withhold(ctx context.Context, tx meta.Tx, _ journal.Env, o journ
 		rows[i] = subtreeRow{ID: r.ID, Path: r.Path, Kind: KindFile, Digest: r.BlobSha256, Size: r.Size, VersionID: r.VersionID}
 	}
 	refusal, err := inUnit(ctx, tx, unitSavepoint{qs}, func() error {
-		if err := asRefusal(s.removeRows(ctx, tx, qs, who{actor: replayActor, trash: op}, *repo, rows, scopeOf(rows)), rows[0].Path); err != nil {
+		if err := asRefusal(s.removeRows(ctx, tx, qs, who{actor: replayActor, trash: op, replay: true}, *repo, rows, scopeOf(rows)), rows[0].Path); err != nil {
 			return err
 		}
 		for _, p := range parentsOf(rows) {
@@ -684,14 +691,17 @@ func (s *Store) bringBack(ctx context.Context, tx meta.Tx, o journal.Object, res
 		return o.Result(journal.SubjectUnknown, fmt.Sprintf("repository %d", e.Repository)), err
 	}
 	res := o.Result(journal.SubjectUnknown, subjectOf(*repo, e))
-	if !restore && (s.stored == nil || !s.stored(repo.Format)) {
+	if !restore && (s.stored == nil || !s.stored(repo.Format, e.Files[0].Path, true)) {
 		res.Outcome = journal.Skipped
-		res.Detail, err = json.Marshal(map[string]string{"reason": "the repository's format journals no stored file"})
+		res.Detail, err = json.Marshal(map[string]string{"reason": "the repository's format journals no such stored file"})
 		return res, err
 	}
 	if in, err := held.Event(ctx, qs, o); err != nil || in {
 		res.Outcome = journal.AlreadyInEffect // what lies in the trash can now was removed after the act (Q-ARCH-1524)
 		return res, err
+	}
+	if target, ok := s.pointsAt(*repo, e.Files[0]); !restore && ok {
+		return s.linkPointer(ctx, tx, qs, res, *repo, e.Files[0], target)
 	}
 	m, err := s.match(ctx, qs, *repo, e)
 	if err != nil {
@@ -728,7 +738,10 @@ func (s *Store) liftUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, res jo
 	for _, u := range units {
 		var n int
 		refusal, err := inUnit(ctx, tx, unitSavepoint{qs}, func() error {
-			var err error
+			u, err := s.withNamed(ctx, tx, qs, u)
+			if err != nil {
+				return err
+			}
 			n, _, err = s.restoreUnit(ctx, tx, qs, spec, u, map[string]bool{})
 			return err
 		})

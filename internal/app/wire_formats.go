@@ -398,8 +398,8 @@ type formatConfigs struct {
 	Replay bool
 }
 
-// caches and changes are the replica's: the OCI port keeps the set of image names with a withheld mark in a registered cache, and its
-// reinstate notifies the change area oci_tombstones (R-OCI-033, Q-OCI-278); a restore passes neither. It binds nothing of the process: a
+// caches and changes are the replica's: the Ollama port keeps the set of model names with a withheld mark in a registered cache, and its
+// reinstate notifies the change area ollama_tombstones (R-OLL-020, Q-OLL-35); a restore passes neither. It binds nothing of the process: a
 // replica then makes the process's hooks follow the ports (bindProcessHooks), a restore's command what the replay reaches
 // (BindReplayHooks).
 func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, cfg formatConfigs, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, *repokeys.Custody, error) {
@@ -441,11 +441,8 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	}
 	ociOpts := ocidata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom,
-		Actor:  func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
-		Caches: caches, Log: log.With("component", "oci-withheld-names"), DeclaredUntaggedRetention: ociCfg.UntaggedManifestRetention,
-	}
-	if changes != nil {
-		ociOpts.Notifier = changes
+		Actor:                     func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		DeclaredUntaggedRetention: ociCfg.UntaggedManifestRetention,
 	}
 	if fetches != nil {
 		ociOpts.Signatures = fetches
@@ -523,7 +520,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	})
 	// A push of a tag is recorded as package.published in its transaction (formats/ollama.md R-OLL-009).
-	// The Ollama port keeps the set of model names with a withheld mark as the OCI port does (R-OLL-020); a remote's own key is sealed
+	// The Ollama port keeps the set of model names with a withheld mark (R-OLL-020); a remote's own key is sealed
 	// with the stored-secret key ring (formats/ollama.md R-OLL-011).
 	ollamaOpts := ollamadata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Ring: ring, Blobs: ansibleBlobs(blobs),

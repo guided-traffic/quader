@@ -186,9 +186,12 @@ type who struct {
 	// reason is the reason of a permanent removal's events, "" for "delete" (a cascade's follows its removal, Q-STOR-744).
 	reason string
 	// journal writes the revocation journal's entry of the files the removal takes (Q-STOR-792): a person's removal or a person's rule's
-	// in a local repository of a format that journals no removal of its own. A cascade, a removal of the system and the replay's own
-	// withholding write none.
+	// in a local repository of a format that journals no removal of its own, or a format's sweep that asks for it (RemoveSpec.Journal).
+	// The files a storage hook's cascade takes ride in the entry of the removal it follows (Q-ARCH-1532); the replay's own withholding
+	// writes none.
 	journal bool
+	// replay marks the replay's own withholding (RemovedEvent.Replay).
+	replay bool
 	// moved receives, for a move's removal of its sources, the journal's entry of each source that carries one, by its path: the copy's
 	// half records artifact.moved for the file with it (Q-STOR-801).
 	moved map[string]json.RawMessage
@@ -334,8 +337,13 @@ func (s *Store) removeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, w who
 			ev.Items[j] = Removed{Item: Ref{ID: r.ID, Repo: repo, Path: r.Path}, Size: r.Size.Int64, Version: r.VersionID}
 			copy(ev.Items[j].Digest[:], r.BlobSha256)
 		}
+		cascaded := &takenFiles{}
 		if len(removed) > 0 {
-			if err := s.hooks.OnItemsRemoved(ctx, tx, ev); err != nil {
+			hctx := ctx
+			if w.journal && w.reason != reasonMove {
+				hctx = context.WithValue(ctx, takenKey{}, cascaded)
+			}
+			if err := s.hooks.OnItemsRemoved(hctx, tx, ev); err != nil {
 				return err
 			}
 			// A removed file's links end for good, in the removing transaction and journaled, so that a later upload to the path
@@ -348,18 +356,27 @@ func (s *Store) removeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, w who
 				return err
 			}
 		}
-		entries, err := s.removalEntries(w, repo, removed)
+		taken := make([]takenFile, 0, len(removed)+len(cascaded.files))
+		for _, r := range removed {
+			taken = append(taken, takenFile{by: w, row: r})
+		}
+		if outer, ok := ctx.Value(takenKey{}).(*takenFiles); ok && !w.journal {
+			outer.files = append(outer.files, taken...) // the removal this cascade follows records them, with its entry
+			continue
+		}
+		taken = append(taken, cascaded.files...)
+		entries, err := s.removalEntries(w, repo, taken)
 		if err != nil {
 			return err
 		}
-		for j, r := range removed {
+		for j, t := range taken {
 			if w.reason == reasonMove {
 				if entries[j] != nil {
-					w.moved[r.Path] = entries[j]
+					w.moved[t.row.Path] = entries[j]
 				}
 				continue // the copy's half records artifact.moved for the file, with the entry (R-STOR-019, Q-STOR-801)
 			}
-			if err := s.recordDeleted(ctx, tx, w, repo, r.Path, r.BlobSha256, r.Size.Int64, entries[j]); err != nil {
+			if err := s.recordDeleted(ctx, tx, t.by, repo, t.row.Path, t.row.BlobSha256, t.row.Size.Int64, entries[j]); err != nil {
 				return err
 			}
 		}
@@ -376,6 +393,18 @@ func (s *Store) removeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, w who
 	}
 	return nil
 }
+
+// takenFile is a file a removal took, with who took it.
+type takenFile struct {
+	by  who
+	row q.DeleteItemsByIDRow
+}
+
+// takenFiles collects, for a journaled removal, the files the cascades of its storage hook took (Q-ARCH-1532): the entry names everything
+// that left with the removal, so the replay needs no rule of the format to find it. It travels in the hook's context.
+type takenFiles struct{ files []takenFile }
+
+type takenKey struct{}
 
 // removeChunk is the number of files one statement of removeRows takes, and one event of the storage hooks carries, beyond the files of
 // a version that the chunk completes.
@@ -408,7 +437,7 @@ func versionChunks(rows []subtreeRow, ids []int64, size int) [][]int64 {
 // takeFiles moves the files to the trash in the removal's operation, or deletes them for good, and returns what it took with the event
 // the storage hooks get: the reason "trash" with the operation, else the removal's reason.
 func (s *Store) takeFiles(ctx context.Context, qs *q.Queries, w who, repo RepoRef, ids []int64) ([]q.DeleteItemsByIDRow, RemovedEvent, error) {
-	ev := RemovedEvent{Repo: repo, Reason: ReasonDelete, Actor: actorID(w.actor), By: w.actor, Source: w.source}
+	ev := RemovedEvent{Repo: repo, Reason: ReasonDelete, Actor: actorID(w.actor), By: w.actor, Source: w.source, Replay: w.replay}
 	if w.trash.on() {
 		ev.Reason, ev.Operation = ReasonTrash, w.trash.id
 		removed, err := s.trashRows(ctx, qs, repo, w.trash, w.actor, ids)
@@ -846,6 +875,11 @@ type RemoveSpec struct {
 	// Reason is the reason of a permanent removal's events, "" for "delete": a cascade passes the reason of the removal it follows. A
 	// purge's cascade ("purge") purges what Operation holds at the paths and never a live item (Q-STOR-760).
 	Reason string
+	// Journal asks for the revocation journal's entry of a removal that asks for no trash can: a format's sweep, whose files a restored
+	// backup would serve again (Q-ARCH-1532). A removal with Trash is journaled anyway.
+	Journal bool
+	// Replay is RemovedEvent.Replay of the removal a cascade follows.
+	Replay bool
 }
 
 // RemoveIn removes the files at the paths of spec, in the transaction of the caller,
@@ -898,7 +932,10 @@ func (s *Store) RemoveIn(ctx context.Context, tx meta.Tx, spec RemoveSpec) error
 			return err
 		}
 	}
-	w := who{actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint, reason: spec.Reason, journal: spec.Operation == "" && s.journals(spec.Repo, spec.Trash)}
+	w := who{
+		actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint, reason: spec.Reason, replay: spec.Replay,
+		journal: spec.Operation == "" && s.journals(spec.Repo, spec.Trash || spec.Journal),
+	}
 	switch trash, err := trashFor(ctx, qs, spec.Repo, spec.Trash); {
 	case spec.Operation != "":
 		w.trash = joinTrashOp(spec.Operation)

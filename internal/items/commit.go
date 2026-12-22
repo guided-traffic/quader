@@ -145,6 +145,8 @@ type CommitSpec struct {
 	// marked generated, and the event names the lead item it belongs to.
 	generated bool
 	lead      Ref
+	// replay is set for the link of a pointer the replay of the journal makes (CommitEvent.Replay): it is journaled already.
+	replay bool
 }
 
 // Companion is a file that is committed with the lead of a [CommitSpec], in the
@@ -469,7 +471,7 @@ func (s *Store) linkFile(ctx context.Context, tx meta.Tx, repo RepoRef, spec Com
 		if err := s.hooks.OnCommit(ctx, tx, CommitEvent{
 			Origin: spec.Origin, Repo: repo, Item: ref, Lead: spec.lead, Digests: sp.Digests, Verified: spec.Verified, MediaType: spec.MediaType,
 			UpstreamURL: spec.UpstreamURL, Payload: spec.Payload, Actor: p.actor, Replaced: out.overwritten, ReplacedSHA256: prior,
-			Generated: spec.generated, By: spec.Actor, Content: s.contentOf(ctx, sp),
+			Generated: spec.generated, By: spec.Actor, Replay: spec.replay, Content: s.contentOf(ctx, sp),
 		}); err != nil {
 			return err
 		}
@@ -619,9 +621,9 @@ func (s *Store) recordCommitted(ctx context.Context, tx meta.Tx, repo RepoRef, s
 		return nil
 	}
 	sp, repoKey := spec.Spooled, repo.Name
-	if !spec.generated {
+	if !spec.generated && !spec.replay {
 		var err error
-		if change.Stored, err = s.storedEntry(repo, spec.Path.Path, sp.SHA256[:], spec.Actor); err != nil {
+		if change.Stored, err = s.storedEntry(repo, spec.Path.Path, spec.lead.ID == 0, sp.SHA256[:], spec.Actor); err != nil {
 			return err
 		}
 	}

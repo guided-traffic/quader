@@ -34,8 +34,8 @@ func (e *env) manifestIn(repoID int64, name, body string, subject *[32]byte, art
 	return sum(body)
 }
 
-// TestTheTagsListPagesAcrossManyTags: 2,500 tag items of an image name come in pages in byte order, a withheld tag is
-// not listed, and a name the repository holds nothing of has no page (R-OCI-015, R-OCI-033).
+// TestTheTagsListPagesAcrossManyTags: 2,500 tag items of an image name come in pages in byte order, and a name the
+// repository holds nothing of has no page (R-OCI-015).
 //
 // Mechanism of R-OCI-015, not a proof of its criteria: it checks hidden-tag handling or an edge case; the criteria are the n=2
 // paging and the conformance content-discovery category.
@@ -99,14 +99,6 @@ func TestTheTagsListPagesAcrossManyTags(t *testing.T) {
 			}
 		}
 	})
-	t.Run("a tag whose manifest was withheld is not listed", func(t *testing.T) {
-		e := e.at(t)
-		e.st.Exec(`INSERT INTO oci_tombstones (repo_id, name, digest) VALUES ($1, 'small', $2)`, e.repoID, sumBytes(`{"other":1}`))
-		page, err := e.store.Tags(ctx, e.repoID, "small", "", 10)
-		if err != nil || strings.Join(page.Tags, ",") != "a,b" {
-			t.Fatalf("%+v %v", page, err)
-		}
-	})
 	t.Run("the 404 of a name rests on what the repository holds", func(t *testing.T) {
 		e := e.at(t)
 		e.item("blobsonly/_blobs/"+dg("layer"), "layer")
@@ -123,7 +115,7 @@ func TestTheTagsListPagesAcrossManyTags(t *testing.T) {
 }
 
 // TestReferrersAreReadFromTheRowsInDigestOrder: the referrers of a subject, filtered by artifact type, paged by the cursor
-// digest, without the manifests of another subject, another name or another repository, and without a withheld one (R-OCI-016).
+// digest, without the manifests of another subject, another name or another repository, and without one in the trash can (R-OCI-016).
 //
 // Mechanism of R-OCI-016, not a proof of its criteria: it checks paging, bounds or hidden rows of the referrers list; the
 // criteria are the concurrent signatures with the artifactType filter and the conformance referrers specifications.
@@ -187,16 +179,16 @@ func TestReferrersAreReadFromTheRowsInDigestOrder(t *testing.T) {
 			t.Fatalf("%v %v", none, err)
 		}
 	})
-	t.Run("a withheld referrer is not listed", func(t *testing.T) {
+	t.Run("a referrer in the trash can is not listed", func(t *testing.T) {
 		e := e.at(t)
-		e.st.Exec(`INSERT INTO oci_tombstones (repo_id, name, digest) VALUES ($1, 'app', $2)`, e.repoID, made[0][:])
+		e.st.Exec(`UPDATE items SET trashed_at = now() WHERE repo_id = $1 AND path = $2`, e.repoID, fmt.Sprintf("app/_manifests/sha256:%x", made[0]))
 		after, err := e.store.Referrers(ctx, e.repoID, "app", subject, "", nil, 100)
 		if err != nil || len(after) != 3 {
 			t.Fatalf("%d referrers, want 3 (%v)", len(after), err)
 		}
 		for _, m := range after {
 			if m.Digest == made[0] {
-				t.Error("the withheld referrer is listed")
+				t.Error("the trashed referrer is listed")
 			}
 		}
 	})

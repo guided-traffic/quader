@@ -86,22 +86,9 @@ func (viewAdapter) Stored(ctx context.Context, ports formats.DataPorts, q format
 	return formats.Stored{Versions: tags}, err
 }
 
-// Withheld returns the tags of the repositories that point at a manifest the journal replay withheld (R-OCI-033): the screens list
-// none of them.
-func (viewAdapter) Withheld(ctx context.Context, ports formats.DataPorts, repos []string) ([]formats.VersionID, error) {
-	if len(repos) == 0 {
-		return nil, nil
-	}
-	st, err := viewPort(ports)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := st.WithheldVersions(ctx, repos)
-	out := make([]formats.VersionID, len(ids))
-	for i, id := range ids {
-		out[i] = formats.VersionID(id)
-	}
-	return out, err
+// Withheld returns none: a manifest a backup's replay withholds lies in the trash can with its tags (R-OCI-033).
+func (viewAdapter) Withheld(context.Context, formats.DataPorts, []string) ([]formats.VersionID, error) {
+	return nil, nil
 }
 
 // Find returns the tags whose image description of the annotations (the tag's manifest's, else an index's first platform's, R-OCI-039)

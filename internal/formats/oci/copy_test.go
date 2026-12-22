@@ -141,7 +141,7 @@ func TestR_OCI_059_ATagsClosureIsItsIndexChildrenBlobsReferrersAndAttachmentTags
 
 // TestR_OCI_059_ARemoteCopiesOnlyWhatItCached: a remote's tag is a cached document, so the target's tag is linked to the manifest item it
 // names; a platform no client pulled is refused with oci_not_cached, and so is a layer of a cached platform the cache does not hold.
-// A withheld manifest is refused as a pull of it is. Milliseconds, the in-memory host, bytes.
+// Milliseconds, the in-memory host, bytes.
 func TestR_OCI_059_ARemoteCopiesOnlyWhatItCached(t *testing.T) {
 	fx := newFixture(t, formattest.HostOptions{Class: formats.Remote})
 	cfg, layer := []byte("{}"), []byte("cached layer")
@@ -174,18 +174,9 @@ func TestR_OCI_059_ARemoteCopiesOnlyWhatItCached(t *testing.T) {
 	if g := pairs(got); !slices.Equal(g, want) {
 		t.Fatalf("closure\n%s\nwant\n%s", strings.Join(g, "\n"), strings.Join(want, "\n"))
 	}
-
-	fx.twin.withheld[mkey{repo, "app", hexOf(sha(amd))}] = true
-	got, err = fx.f.VersionClosure(t.Context(), fx.h, fx.h.Ref(), formats.CopyVersion{Package: "app", Version: "1.0", TargetPackage: "app", TargetVersion: "1.0"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Contains(pairs(got), ManifestPath("app", sha(amd))+" -> "+ManifestPath("app", sha(amd))+" !"+errs.CodeOCIManifestUnknown) {
-		t.Errorf("a withheld manifest is copied: %v", pairs(got))
-	}
 }
 
-// TestR_OCI_059_ACopiedTagIsAVersionOfTheTargetWithTheSourcesRows: OnItemsCopied in the target refuses a digest the target withholds,
+// TestR_OCI_059_ACopiedTagIsAVersionOfTheTargetWithTheSourcesRows: OnItemsCopied in the target
 // records the copied manifests' rows under the target name, gives the target tag a version led by its tag item, claims and auto-claims
 // the name as a push does, records package.published naming the source, and a copy that moved the tag records the image it named.
 // Milliseconds, the in-memory host, bytes.
@@ -218,13 +209,6 @@ func TestR_OCI_059_ACopiedTagIsAVersionOfTheTargetWithTheSourcesRows(t *testing.
 			return fx.f.OnItemsCopied(t.Context(), tx, ev)
 		})
 	}
-	// A platform the target withholds since a restore refuses the copy, as its push is refused (R-OCI-033).
-	held := mkey{2, "release/app", hexOf(p.arm)}
-	fx.twin.withheld[held] = true
-	if e, ok := errs.As(copyIt()); !ok || e.Code != errs.CodeConflict {
-		t.Fatalf("a copy of a digest the target withholds: %v, want conflict", e)
-	}
-	delete(fx.twin.withheld, held)
 	if err := copyIt(); err != nil {
 		t.Fatalf("OnItemsCopied: %v", err)
 	}

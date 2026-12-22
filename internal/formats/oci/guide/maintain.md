@@ -18,4 +18,4 @@ A remote repository is a cache: its images are removed through the package scree
 
 ### After a restore
 
-When Quader is restored from a backup, an image that was deleted after the backup is withheld instead of served again, because it may have been removed on purpose: it answers `404` until an administrator reinstates it or confirms the deletion.
+When Quader is restored from a backup, tags and images are served as they were before the restore. An image that was deleted after the backup goes to the trash can again and answers `404`; it can be restored from there. An image that was pushed after the backup is lost, so push it again; a tag that had moved to it points at the image of the backup.

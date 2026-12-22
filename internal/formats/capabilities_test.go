@@ -71,6 +71,28 @@ func TestR_ARCH_008_ValidateRefusesAStoredJournalBesideAnOwnJournal(t *testing.T
 	}
 }
 
+// linked is a format with the hook of files that name each other (Q-ARCH-1533).
+type linked struct{ fake }
+
+func (linked) JournalsStored(string, bool) bool     { return true }
+func (linked) PointsAt(NamedFile) (NamedFile, bool) { return NamedFile{}, false }
+func (linked) NamedBy(context.Context, Tx, any, RepoRef, []NamedFile) ([]NamedFile, error) {
+	return nil, nil
+}
+
+// TestR_ARCH_008_ValidateRefusesAnItemLinkerWithoutAStoredJournal: the linker answers for the entries of stored files (Q-ARCH-1533), so a
+// format that has it and asks for none is a mistake.
+func TestR_ARCH_008_ValidateRefusesAnItemLinkerWithoutAStoredJournal(t *testing.T) {
+	d := valid("linked")
+	if err := Validate(linked{fake{d: d}}); err == nil || !strings.Contains(err.Error(), "ItemLinker") {
+		t.Fatalf("Validate = %v", err)
+	}
+	d.StoredJournal = true
+	if err := Validate(linked{fake{d: d}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // scannable is a format with the optional vulnerability adapter (R-VULN-009, ADR-150).
 type scannable struct{ fake }
 

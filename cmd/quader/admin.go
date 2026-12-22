@@ -24,7 +24,6 @@ commands:
   maintenance pause-deletions --reason <text> | resume-deletions   set or clear the deletion pause (R-HA-025)
   secrets status [--json]                      the key ring of the stored secrets: key IDs, sealed values, canaries, the replicas' rings (R-ARCH-021)
   backup check [--json]                        verify the declared platform protection: archive_mode, bucket versioning (R-HA-023)
-  oci reinstate <projectKey>/<repoKey> <name>@<digest>   put back a manifest a journal replay withheld (R-OCI-033)
   ollama reinstate <projectKey>/<repoKey> <namespace>/<model>@<digest>   put back a model a journal replay withheld (R-OLL-020)
   import npm|nuget --from <source> --to <repository> [--package <name>]... [--state <file>]   copy the packages of an existing registry into a local repository (R-IMP-001)
   bastion create <name> [--description <text>]   register a Bastion (R-BAS-004)
@@ -72,8 +71,6 @@ func adminCmd(args []string, s streams) error {
 		return secretsCmd(args[1:], s)
 	case "post-restore":
 		return postRestoreCmd(args[1:], s)
-	case "oci":
-		return ociAdminCmd(args[1:], s)
 	case "ollama":
 		return ollamaAdminCmd(args[1:], s)
 	case "import":

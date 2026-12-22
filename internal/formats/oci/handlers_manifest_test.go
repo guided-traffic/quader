@@ -611,30 +611,6 @@ func (s shadowResolver) ShadowCheck(_ context.Context, _ *formats.Request, name 
 	return s.check(name)
 }
 
-func TestR_OCI_033_APushOfAWithheldDigestIsRefusedWith409(t *testing.T) {
-	fx := newFixture(t, formattest.HostOptions{})
-	cfg := fx.blob("app", []byte("{}"))
-	m := imageManifestBytes(cfg)
-	fx.twin.withheld[mkey{fx.h.Ref().ID, "app", hexOf(sha(m))}] = true
-	for _, ref := range []string{"1", sha(m)} {
-		fx.wantStatus(fx.put("app/manifests/"+ref, m, ctImage), http.StatusConflict, "DENIED")
-	}
-	if _, ok, _ := fx.h.Items().Stat(context.Background(), fx.h.Ref(), formats.Path{Path: ManifestPath("app", sha(m))}); ok {
-		t.Fatal("a withheld digest was stored again")
-	}
-	// The mark is per name: the same bytes under another name are another manifest.
-	cfg2 := fx.blob("other", []byte("{}"))
-	if cfg2 != cfg {
-		t.Fatal("the same config bytes")
-	}
-	fx.wantStatus(fx.put("other/manifests/1", m, ctImage), http.StatusCreated, "")
-	// An index that names a withheld child is refused as well.
-	child := imageManifestBytes(cfg, cfg)
-	fx.wantStatus(fx.put("app/manifests/"+sha(child), child, ctImage), http.StatusCreated, "")
-	fx.twin.withheld[mkey{fx.h.Ref().ID, "app", hexOf(sha(child))}] = true
-	fx.wantStatus(fx.put("app/manifests/idx", indexOf(sha(child)+" linux/amd64"), ctIndex), http.StatusBadRequest, "MANIFEST_BLOB_UNKNOWN")
-}
-
 // Mechanism of R-OCI-013, not a proof of its criteria: it checks the parser, one step of the commit transaction or a store query;
 // the criteria are the refusals by size and media type, the foreign layer, the artifact round trip and the concurrent tag.
 func TestAPushThatFailsInTheTransactionLeavesNothing(t *testing.T) {
@@ -835,20 +811,11 @@ func TestR_OCI_031_ThePackageViewShowsTheDigestTheSizeAndThePlatformsOfATag(t *t
 	if md["size"] != int64(27) {
 		t.Fatalf("size = %v, want the summed size of the children", md["size"])
 	}
-	// Newest first, and a tag whose manifest was withheld is listed by Withheld and not by Stored.
+	// Newest first.
 	fx.image("multi", "2", "second")
 	stored, _ := view.Stored(ctx, fx.h, formats.StoredQuery{Repo: fx.h.Ref(), Package: "multi", Limit: 10})
 	if len(stored.Versions) != 2 || stored.Versions[0] != "2" || stored.Versions[1] != "1" {
 		t.Fatalf("stored = %v", stored.Versions)
-	}
-	fx.twin.withheld[mkey{fx.h.Ref().ID, "multi", hexOf(sha(idx))}] = true
-	stored, _ = view.Stored(ctx, fx.h, formats.StoredQuery{Repo: fx.h.Ref(), Package: "multi", Limit: 10})
-	if len(stored.Versions) != 1 || stored.Versions[0] != "2" {
-		t.Fatalf("stored with a withheld tag = %v", stored.Versions)
-	}
-	ids, _ := view.Withheld(ctx, fx.h, []string{"it/main"})
-	if len(ids) != 1 || ids[0] != vs[0].ID {
-		t.Fatalf("withheld = %v", ids)
 	}
 }
 

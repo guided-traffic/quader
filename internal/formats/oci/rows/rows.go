@@ -119,8 +119,6 @@ type Blob struct {
 	Since time.Time
 }
 
-// ManifestDeleted is the deletion of a manifest to record in the transaction that removes its item (R-OCI-018, R-OCI-033): the
-// audit event oci.manifest.deleted with its journal entry.
 // Published is a version an image name was given (R-REPO-048, R-OPS-014): a new tag, or the first manifest of the name pushed by its
 // digest. Its event package.published carries what the guards of a first version decided.
 type Published struct {
@@ -150,6 +148,8 @@ type ShadowPair struct {
 	Virtual, Remote string
 }
 
+// ManifestDeleted is the deletion of a manifest to record in the transaction that removes its item (R-OCI-018): the audit event
+// oci.manifest.deleted.
 type ManifestDeleted struct {
 	RepoID int64
 	// RepoKey is "<projectKey>/<repoKey>".
@@ -161,30 +161,6 @@ type ManifestDeleted struct {
 	Deleted int
 	// Actor is the principal id behind the removal, "" for a removal that no principal asked for (a retention run, a job).
 	Actor string
-}
-
-// ManifestRestored is the event oci.manifest.restored of a manifest a restore brought back from the trash can, with its journal entry (R-OCI-033,
-// storage.md R-STOR-023): the replay after a backup restore lifts the mark the deletion's entry wrote.
-type ManifestRestored struct {
-	RepoID int64
-	// RepoKey is "<projectKey>/<repoKey>".
-	RepoKey string
-	Name    string
-	Digest  [32]byte
-	// Actor is the principal id behind the restore.
-	Actor string
-}
-
-// Tombstone is the mark of a manifest the journal replay withheld after a restore (R-OCI-033, Q-OCI-33): the manifest keeps its items
-// and its bytes, and is neither served nor accepted again until an administrator reinstates it.
-type Tombstone struct {
-	RepoID int64
-	Name   string
-	Digest [32]byte
-	// WithheldAt is when the replay withheld the manifest.
-	WithheldAt time.Time
-	// DeletedBy is the principal id behind the journaled deletion, "" for none (a retention run).
-	DeletedBy string
 }
 
 // Graph is the manifest graph of one image name in one repository as the exposure of an endpoint reads it (formats/oci.md R-OCI-057):

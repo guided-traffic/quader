@@ -39,7 +39,7 @@ func TestServeFactsKey(t *testing.T) {
 		{"a member's package file through a virtual repository", virtual, "members/deb-local/pool/h/hello/hello_2.10-3_amd64.deb", servefacts.None},
 	}
 	for _, c := range cases {
-		if got := f.ServeFactsKey(nil, c.repo, formats.Path{Path: c.path}).Kind; got != c.want {
+		if got := f.ServeFactsKey(c.repo, formats.Path{Path: c.path}).Kind; got != c.want {
 			t.Errorf("%s: kind %q, want %q", c.name, got, c.want)
 		}
 	}

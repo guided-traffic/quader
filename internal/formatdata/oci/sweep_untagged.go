@@ -17,7 +17,8 @@ import (
 // manifest graph, marks what no tag reaches and clears the mark of what a tag reaches again, and removes through the item store each root
 // whose every unreachable manifest is due (untagged.go). A tag or a manifest in the trash reaches what it names until its entry leaves the
 // trash (storage.md Q-STOR-744), so a restore finds its image whole. The storage hook cascades as for a person's delete: the children nothing else
-// names, the referrers, the attachment tags, the event oci.manifest.deleted per manifest with its journal entry. The layers the removed
+// names, the referrers, the attachment tags, the event oci.manifest.deleted per manifest. The removal is journaled as a person's is, so
+// a restored backup does not serve what the retention took (Q-OCI-359). The layers the removed
 // manifests referenced fall to the blob phase, in the same run or the next.
 
 // MaxManifestsPerRun bounds the manifests one run removes, cascade included: the first run after an upgrade, or after the window of
@@ -130,7 +131,7 @@ func (s *Sweeper) untaggedName(ctx context.Context, rm Remover, ref items.RepoRe
 					more = true
 					break
 				}
-				if err := rm.RemoveIn(ctx, tx, items.RemoveSpec{Repo: ref, Paths: []string{manifestItemPath(name, d)}, Actor: systemSweep}); err != nil {
+				if err := rm.RemoveIn(ctx, tx, items.RemoveSpec{Repo: ref, Paths: []string{manifestItemPath(name, d)}, Actor: systemSweep, Journal: true}); err != nil {
 					return err
 				}
 				budget.left -= p.Below[d]

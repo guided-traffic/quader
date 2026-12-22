@@ -231,10 +231,15 @@ func ownRemovalJournal(format string) bool {
 	return ok && f.Descriptor().RemovalJournal != ""
 }
 
-// storedJournal reports a format whose stored files the item store journals (formats.Descriptor.StoredJournal, architecture.md Q-ARCH-1523).
-func storedJournal(format string) bool {
+// storedJournal reports that the item store journals the file stored at path in a repository of the format (formats.Descriptor.StoredJournal,
+// architecture.md Q-ARCH-1523): every file, or those a format whose files name each other picks (formats.ItemLinker, Q-ARCH-1533).
+func storedJournal(format, path string, lead bool) bool {
 	f, ok := formats.Lookup(format)
-	return ok && f.Descriptor().StoredJournal
+	if !ok || !f.Descriptor().StoredJournal {
+		return false
+	}
+	l := formats.CapabilitiesFor(formats.ID(format)).ItemLinker
+	return l == nil || l.JournalsStored(path, lead)
 }
 
 // contentTypes is the table of content types of stored files (operations-and-observability.md R-OPS-034): Quader's own part with the

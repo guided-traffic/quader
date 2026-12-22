@@ -49,8 +49,6 @@ const (
 	ServeNPMRemote  = servefacts.NPMRemote
 	ServeNuGetLocal = servefacts.NuGetLocal
 	ServeOCILocal   = servefacts.OCILocal
-	// ServeOCILocalBlob is whether a manifest of the image name that is not withheld references a blob (R-OCI-033).
-	ServeOCILocalBlob = servefacts.OCILocalBlob
 	// ServeIndexUnit is whether an index a job builds waits for a build after a restore (internal/formats/indexhold); ServeDebRemote the digest and
 	// size a parsed index announces for a remote path (R-DEB-022).
 	ServeIndexUnit = servefacts.IndexUnit
@@ -61,11 +59,8 @@ const (
 // for a path of a repository, the rows the check will want, or the zero key when it wants none. The host passes the key to the
 // item lookup, which returns the rows with the item as [ItemRef.Facts]. The check computes the same key itself and uses the
 // facts only when they were read for it, so a route that did not pass the key stays correct and only costs its own query.
-//
-// d hands out the format's data port: a format whose key depends on what its port keeps in memory reads it there (OCI names a
-// blob's rows only for an image name with a withheld mark, R-OCI-033), never with a statement.
 type ServeFactsKeyer interface {
-	ServeFactsKey(d DataPorts, repo RepoRef, p Path) ServeKey
+	ServeFactsKey(repo RepoRef, p Path) ServeKey
 }
 
 // PackageID, VersionID and RevSeq are the ids of the generic package rows and the
@@ -184,6 +179,9 @@ type CommitEvent struct {
 	// path's lock: the manifest a moved OCI tag named (formats/oci.md R-OCI-058). Nil when it replaced none.
 	Replaced       bool
 	ReplacedSHA256 []byte
+	// Replay is true when a backup's replay links a pointer of an [ItemLinker] again (Q-ARCH-1533): Payload is nil, nobody pushed it, so
+	// nothing is claimed or published.
+	Replay bool
 	// Packages writes the generic package rows in this transaction (C-2).
 	Packages PackageWriter
 	// Data is the format's bound data port (C-3); nil without Descriptor.DataPort.
@@ -207,7 +205,10 @@ type ItemsEvent struct {
 	Repo  RepoRef
 	Items []RemovedItem
 	// Reason is "delete", "trash", "move", "purge" or "restore".
-	Reason   string
+	Reason string
+	// Replay is true for a removal a backup's replay repeats (Q-ARCH-1532). The source made it, so nothing live there named the items,
+	// and the journal names whatever else it took: the hook refuses nothing, takes what still names the items, and cascades no further.
+	Replay   bool
 	Actor    string
 	Packages PackageWriter
 	Data     any

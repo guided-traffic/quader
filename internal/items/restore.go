@@ -61,6 +61,8 @@ type TrashFile struct {
 	Size      int64
 	Version   int64
 	Generated bool
+	// Operation is the deletion the file lies in: the unit's, but for a unit the replay completed from others (withNamed).
+	Operation string
 }
 
 // TrashUnit is what a restore or a permanent removal takes whole or not at all (Q-STOR-767): the files of one deletion that belong to one
@@ -168,7 +170,7 @@ func (s *Store) cutUnits(files []q.TrashedFilesOfOperationsRow, repoOf map[strin
 			plan.Units = append(plan.Units, TrashUnit{Key: key, Repo: repo, Operation: f.Operation, Package: pkg})
 		}
 		plan.Units[i].Files = append(plan.Units[i].Files, TrashFile{
-			ID: f.ID, Path: f.Path, SHA256: f.BlobSha256, Size: f.Size, Version: f.VersionID, Generated: f.Generated,
+			ID: f.ID, Path: f.Path, SHA256: f.BlobSha256, Size: f.Size, Version: f.VersionID, Generated: f.Generated, Operation: f.Operation,
 		})
 		if seeds == nil || seeds[f.ID] {
 			taken[key] = true
@@ -359,12 +361,10 @@ func (s *Store) restoreUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec
 		return 0, nil, err
 	}
 	ev := RestoredEvent{Repo: u.Repo, Operation: u.Operation, Actor: actorID(spec.Actor), By: spec.Actor, Source: spec.Source}
-	var bytes int64
 	for _, r := range back {
 		it := Removed{Item: Ref{ID: r.ID, Repo: u.Repo, Path: r.Path}, Size: r.Size, Version: r.VersionID}
 		copy(it.Digest[:], r.BlobSha256)
 		ev.Items = append(ev.Items, it)
-		bytes += r.Size
 	}
 	if err := s.restored(ctx, tx, ev); err != nil {
 		return 0, nil, err
@@ -374,7 +374,7 @@ func (s *Store) restoreUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec
 			return 0, nil, err
 		}
 	}
-	if err := s.leaveOperation(ctx, qs, u.Operation, len(back), bytes); err != nil {
+	if err := s.leaveOperations(ctx, qs, u, back); err != nil {
 		return 0, nil, err
 	}
 	entries, err := s.restoreEntries(spec, u, back)
@@ -501,6 +501,30 @@ func (s *Store) leaveOperation(ctx context.Context, qs *q.Queries, op string, n 
 	}
 	_, err := qs.DeleteEmptiedTrashOperations(ctx, []string{op})
 	return err
+}
+
+// leaveOperations is leaveOperation of a restored unit's files, each from the operation it lay in.
+func (s *Store) leaveOperations(ctx context.Context, qs *q.Queries, u TrashUnit, back []q.UntrashItemsRow) error {
+	of := make(map[int64]string, len(u.Files))
+	for _, f := range u.Files {
+		of[f.ID] = f.Operation
+	}
+	var ops []string
+	n, bytes := map[string]int{}, map[string]int64{}
+	for _, r := range back {
+		op := of[r.ID]
+		if n[op] == 0 {
+			ops = append(ops, op)
+		}
+		n[op]++
+		bytes[op] += r.Size
+	}
+	for _, op := range ops {
+		if err := s.leaveOperation(ctx, qs, op, n[op], bytes[op]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // recordTrashEvent writes artifact.restored or artifact.purged for one file (Q-STOR-748), with the revocation journal's entry the event

@@ -69,6 +69,8 @@ type CommitEvent struct {
 	Generated bool
 	// By is the actor of the commit as its audit row records it: the origin of an upload (signatures.md R-SIG-010).
 	By audit.Actor
+	// Replay is true when the replay of the journal links a pointer again (Linker, Q-ARCH-1533): nobody pushed it, so nothing is claimed.
+	Replay bool
 	// Content reads the committed bytes, bounded, for a hook that names what they carry (the signatures of R-SIG-011).
 	Content Content
 }
@@ -105,6 +107,9 @@ type RemovedEvent struct {
 	// one: a delete of a subtree tells the hook in events of at most 5,000 files, or in the batches of a job, and a hook that refuses a
 	// removal for what still references an item must not count what the same removal takes next. Nil: only the items of this event.
 	InScope func(ctx context.Context, path string) (bool, error)
+	// Replay is true for a removal the replay of the journal repeats (Q-ARCH-1532): the source made it, so nothing live there named the
+	// files, and the entries name whatever else it took. A hook refuses nothing then: it takes what still names the files, and no more.
+	Replay bool
 }
 
 // Hooks are the storage hooks of the formats, injected by the composition root
@@ -143,6 +148,16 @@ func CascadeGuardFrom(ctx context.Context) CascadeGuard {
 // lock and waits for those rows (R-ARCH-019 retries the one the database ends, but the order is the cheaper answer).
 type RemovalLocker interface {
 	LockRemoval(ctx context.Context, tx meta.Tx, repo RepoRef, paths []string) error
+}
+
+// Linker is an optional interface of Hooks for a format whose files name each other by digest (formats.ItemLinker, Q-ARCH-1533): the
+// replay of the journal brings a file back with every file it names, and links a pointer again. internal/formathost implements it.
+type Linker interface {
+	// PointsAt is the file a pointer, a path that names another file's bytes (an OCI tag), points at with the digest; false for any
+	// other path.
+	PointsAt(repo RepoRef, f EntryFile) (EntryFile, bool)
+	// NamedBy lists the files that files name, directly or through one another: without one of them they are not served.
+	NamedBy(ctx context.Context, tx meta.Tx, repo RepoRef, files []EntryFile) ([]EntryFile, error)
 }
 
 // NoHooks is the Hooks of a store without formats: it does nothing.

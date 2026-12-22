@@ -66,26 +66,6 @@ func (q *Queries) OCIGetManifest(ctx context.Context, arg OCIGetManifestParams) 
 	return i, err
 }
 
-const oCIGetTombstone = `-- name: OCIGetTombstone :one
-SELECT withheld_at
-FROM oci_tombstones
-WHERE repo_id = $1::bigint AND name = $2::text AND digest = $3::bytea
-`
-
-type OCIGetTombstoneParams struct {
-	RepoID int64
-	Name   string
-	Digest []byte
-}
-
-// The withheld mark of a manifest the journal replay withheld after a restore (R-OCI-033).
-func (q *Queries) OCIGetTombstone(ctx context.Context, arg OCIGetTombstoneParams) (pgtype.Timestamptz, error) {
-	row := q.db.QueryRow(ctx, oCIGetTombstone, arg.RepoID, arg.Name, arg.Digest)
-	var withheld_at pgtype.Timestamptz
-	err := row.Scan(&withheld_at)
-	return withheld_at, err
-}
-
 const oCIListReferences = `-- name: OCIListReferences :many
 SELECT target, kind, COALESCE(platform, '')::text AS platform
 FROM oci_references
@@ -132,8 +112,9 @@ FROM oci_manifests
 WHERE repo_id = $1::bigint AND name = $2::text AND subject = $3::bytea
   AND ($4::text = '' OR artifact_type = $4::text)
   AND ($5::bytea IS NULL OR digest > $5::bytea)
-  AND NOT EXISTS (SELECT 1 FROM oci_tombstones t
-                  WHERE t.repo_id = oci_manifests.repo_id AND t.name = oci_manifests.name AND t.digest = oci_manifests.digest)
+  AND EXISTS (SELECT 1 FROM items i
+              WHERE i.repo_id = oci_manifests.repo_id AND i.path = oci_manifests.name || '/_manifests/sha256:' || encode(oci_manifests.digest, 'hex')
+                AND i.kind = 'file' AND i.trashed_at IS NULL)
 ORDER BY digest
 LIMIT $6::int
 `
@@ -164,7 +145,7 @@ type OCIListReferrersRow struct {
 }
 
 // The manifests whose subject is the digest, in digest order after the cursor, optionally of one artifact type (R-OCI-016).
-// A NULL cursor starts at the first digest. A manifest the journal replay withheld is not listed (R-OCI-033).
+// A NULL cursor starts at the first digest. A manifest in the trash can keeps its row (R-OCI-007) and is not listed.
 func (q *Queries) OCIListReferrers(ctx context.Context, arg OCIListReferrersParams) ([]OCIListReferrersRow, error) {
 	rows, err := q.db.Query(ctx, oCIListReferrers,
 		arg.RepoID,

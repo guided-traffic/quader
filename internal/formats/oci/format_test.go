@@ -351,24 +351,19 @@ func TestAnImageNameOutsideTheGrammarAnswersNameInvalidBeforeTheHandler(t *testi
 	}
 }
 
-// memTombstones is the in-memory twin of the part of the data port the serve check reads.
-type memTombstones struct {
+// memRows is the in-memory twin of the part of the data port the serve check reads: the manifest rows by digest.
+type memRows struct {
 	Store
-	manifests, withheld map[[32]byte]bool
+	manifests map[[32]byte]bool
 }
 
-func (m memTombstones) Manifest(_ context.Context, _ int64, _ string, d [32]byte) (rows.Manifest, bool, error) {
+func (m memRows) Manifest(_ context.Context, _ int64, _ string, d [32]byte) (rows.Manifest, bool, error) {
 	return rows.Manifest{}, m.manifests[d], nil
 }
 
-func (m memTombstones) Tombstone(_ context.Context, _ int64, _ string, d [32]byte) (rows.Tombstone, bool, error) {
-	return rows.Tombstone{}, m.withheld[d], nil
-}
-
-// The serve check of a manifest and a tag item decides on the facts the item lookup read, or on the data port when it did not: a
-// withheld manifest and a manifest without its row are a missing manifest; a remote repository is not checked (R-OCI-033, Q-OCI-33).
-// The blobs are TestR_OCI_033_TheBlobsOfAWithheldImageAreWithheldWithIt.
-func TestServeCheckWithholdsAManifestTheJournalReplayWithheld(t *testing.T) {
+// The serve check of a manifest and a tag item decides on the fact the item lookup read, or on the data port when it did not: a manifest
+// without its row is a missing manifest; a blob and a remote repository are not checked (R-OCI-033, Q-OCI-33).
+func TestServeCheckRefusesAManifestWithoutItsRow(t *testing.T) {
 	f := New()
 	const dgst = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
 	local := formats.RepoRef{ID: 7, Name: qname.Repo{Project: "it", Key: "main"}, Class: formats.Local, Format: ID}
@@ -377,20 +372,15 @@ func TestServeCheckWithholdsAManifestTheJournalReplayWithheld(t *testing.T) {
 	}
 	h := formattest.NewHost(f, formattest.HostOptions{Data: unbuiltStore{}})
 	for _, path := range []string{ManifestPath("app", dgst), TagPath("team/app", "1")} {
-		key := f.ServeFactsKey(h, local, formats.Path{Path: path})
+		key := f.ServeFactsKey(local, formats.Path{Path: path})
 		if key.Kind != formats.ServeOCILocal || key.Package == "" {
 			t.Fatalf("key of %q = %+v", path, key)
 		}
 		if err := check(local, path, servefacts.Facts{Key: key, OCIManifest: true}, h); err != nil {
 			t.Errorf("%s served: %v", path, err)
 		}
-		for name, facts := range map[string]servefacts.Facts{
-			"withheld":        {Key: key, OCIManifest: true, Tombstoned: true},
-			"without its row": {Key: key},
-		} {
-			if err := check(local, path, facts, h); errs.KindOf(err) != errs.NotFound {
-				t.Errorf("%s %s: %v", path, name, err)
-			}
+		if err := check(local, path, servefacts.Facts{Key: key}, h); errs.KindOf(err) != errs.NotFound {
+			t.Errorf("%s without its row: %v", path, err)
 		}
 	}
 	for name, c := range map[string]struct {
@@ -398,9 +388,10 @@ func TestServeCheckWithholdsAManifestTheJournalReplayWithheld(t *testing.T) {
 		path string
 	}{
 		"a remote repository": {formats.RepoRef{ID: 8, Name: local.Name, Class: formats.Remote, Format: ID}, ManifestPath("app", dgst)},
+		"a blob":              {local, BlobPath("app", dgst)},
 		"a path outside":      {local, "app/other"},
 	} {
-		if k := f.ServeFactsKey(h, c.repo, formats.Path{Path: c.path}); !k.Zero() {
+		if k := f.ServeFactsKey(c.repo, formats.Path{Path: c.path}); !k.Zero() {
 			t.Errorf("%s has the key %+v", name, k)
 		}
 		if err := check(c.repo, c.path, servefacts.Facts{}, h); err != nil {
@@ -409,18 +400,14 @@ func TestServeCheckWithholdsAManifestTheJournalReplayWithheld(t *testing.T) {
 	}
 	t.Run("without facts the data port decides", func(t *testing.T) {
 		body := []byte(`{"schemaVersion":2}`)
-		sum := sha256.Sum256(body)
-		gh := formattest.NewHost(f, formattest.HostOptions{Data: memTombstones{manifests: map[[32]byte]bool{sum: true}, withheld: map[[32]byte]bool{}}})
 		path := TagPath("app", "1")
-		gh.PutItem(path, "application/json", body)
-		repo := gh.Ref()
-		if err := check(repo, path, servefacts.Facts{}, gh); err != nil {
-			t.Fatalf("a manifest with its row: %v", err)
-		}
-		gh2 := formattest.NewHost(f, formattest.HostOptions{Data: memTombstones{manifests: map[[32]byte]bool{sum: true}, withheld: map[[32]byte]bool{sum: true}}})
-		gh2.PutItem(path, "application/json", body)
-		if err := check(gh2.Ref(), path, servefacts.Facts{}, gh2); errs.KindOf(err) != errs.NotFound {
-			t.Fatalf("a withheld manifest: %v", err)
+		for _, held := range []bool{true, false} {
+			gh := formattest.NewHost(f, formattest.HostOptions{Data: memRows{manifests: map[[32]byte]bool{sha256.Sum256(body): held}}})
+			gh.PutItem(path, "application/json", body)
+			err := check(gh.Ref(), path, servefacts.Facts{}, gh)
+			if held && err != nil || !held && errs.KindOf(err) != errs.NotFound {
+				t.Errorf("the row held %t: %v", held, err)
+			}
 		}
 	})
 }

@@ -94,7 +94,7 @@ func TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps(t *testing.T) {
 	}
 	// Every table that only one part of the lookup reads; the call of a kind runs its own and no other.
 	parts := []string{
-		"npm_tombstones", "index_holds", "nuget_tombstone", "nuget_version", "oci_tombstones", "oci_manifests",
+		"npm_tombstones", "index_holds", "nuget_tombstone", "nuget_version", "oci_manifests",
 		"oci_references", "deb_remote_entries", "npm_remote_versions", "remote_cache_entries", "vuln_finding",
 	}
 	for kind, c := range map[string]struct{ own, all string }{"npm_local": {"npm_tombstones", npmAll}, "index_unit": {"index_holds", debAll}} {

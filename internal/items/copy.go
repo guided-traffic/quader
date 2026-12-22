@@ -725,7 +725,7 @@ func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec Co
 		delete(removed, r.source) // a source a closure names twice carries its removal's entry once
 		var err error
 		if !r.unchanged {
-			if entry.Stored, err = s.storedEntry(spec.To, r.target, r.digest, spec.Actor); err != nil {
+			if entry.Stored, err = s.storedEntry(spec.To, r.target, true, r.digest, spec.Actor); err != nil {
 				return CopyResult{}, err
 			}
 		}

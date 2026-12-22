@@ -134,9 +134,7 @@ func pushManifest(h *formattest.Host, path string, body []byte) error {
 func conformance() formattest.Fixture {
 	const uploadNoRow = "an upload session and the blob it commits are no package row and no row of the format's tables: no document the revision keys changes"
 	return formattest.Fixture{
-		// The journal of a removal is oci.manifest.deleted, one per manifest (R-OCI-033).
-		Journaled: func(h *formattest.Host) []string { return h.FormatData(ID).(*twin).journaled() },
-		Rejects:   []string{"app/manifests/%2e%2e", "../app/manifests/1", "app/manifests/1%00"},
+		Rejects: []string{"app/manifests/%2e%2e", "../app/manifests/1", "app/manifests/1%00"},
 		Paths: []formattest.PathCase{
 			{Path: "app/_manifests/" + digestZero, Want: formats.PathInfo{Kind: formats.Content, Package: "app"}},
 			{Path: "team/app/_blobs/" + digestZero, Want: formats.PathInfo{Kind: formats.Content, Package: "team/app"}},

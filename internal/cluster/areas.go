@@ -197,16 +197,6 @@ func init() {
 	RegisterArea(Area{Name: AreaClientCertificates, Owner: "R-REPO-034", Class: ChangeArea, PayloadVersion: 1})
 }
 
-// AreaOCITombstones carries a write or a removal of a withheld mark of an OCI manifest (formats/oci.md R-OCI-033, Q-OCI-278): the
-// journal replay that withholds a manifest and the reinstate command. Every replica reads its set of image names with a mark again,
-// which decides whether a blob read names its references to the item lookup. The payload is {"repository": <id>, "name": "<image name>"}.
-// Its cluster_epoch row is seeded by 00177_oci_tombstones_area.
-const AreaOCITombstones = "oci_tombstones"
-
-func init() {
-	RegisterArea(Area{Name: AreaOCITombstones, Owner: "R-OCI-033", Class: ChangeArea, PayloadVersion: 1})
-}
-
 // AreaOllamaTombstones carries a write or a removal of a withheld mark of an Ollama manifest (formats/ollama.md R-OLL-020, Q-OLL-35): the
 // journal replay that withholds a manifest and the reinstate command. Every replica reads its set of model names with a mark again, which
 // decides whether a read of a manifest, a tag or a blob asks the rows. The payload is {"repository": <id>, "name": "<model name>"}. Its

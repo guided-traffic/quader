@@ -46,19 +46,14 @@ LIMIT 1;
 
 -- name: OCIListReferrers :many
 -- The manifests whose subject is the digest, in digest order after the cursor, optionally of one artifact type (R-OCI-016).
--- A NULL cursor starts at the first digest. A manifest the journal replay withheld is not listed (R-OCI-033).
+-- A NULL cursor starts at the first digest. A manifest in the trash can keeps its row (R-OCI-007) and is not listed.
 SELECT repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut, created_at, attachment, image
 FROM oci_manifests
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND subject = sqlc.arg(subject)::bytea
   AND (sqlc.arg(artifact_type)::text = '' OR artifact_type = sqlc.arg(artifact_type)::text)
   AND (sqlc.narg(after)::bytea IS NULL OR digest > sqlc.narg(after)::bytea)
-  AND NOT EXISTS (SELECT 1 FROM oci_tombstones t
-                  WHERE t.repo_id = oci_manifests.repo_id AND t.name = oci_manifests.name AND t.digest = oci_manifests.digest)
+  AND EXISTS (SELECT 1 FROM items i
+              WHERE i.repo_id = oci_manifests.repo_id AND i.path = oci_manifests.name || '/_manifests/sha256:' || encode(oci_manifests.digest, 'hex')
+                AND i.kind = 'file' AND i.trashed_at IS NULL)
 ORDER BY digest
 LIMIT sqlc.arg(max_rows)::int;
-
--- name: OCIGetTombstone :one
--- The withheld mark of a manifest the journal replay withheld after a restore (R-OCI-033).
-SELECT withheld_at
-FROM oci_tombstones
-WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND digest = sqlc.arg(digest)::bytea;

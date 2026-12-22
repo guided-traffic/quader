@@ -198,12 +198,6 @@ WHERE t.repo_id = sqlc.arg(repo_id)::bigint AND t.path = ANY(sqlc.arg(paths)::te
   AND NOT EXISTS (SELECT 1 FROM items l WHERE l.repo_id = t.repo_id AND l.path = t.path AND l.kind = 'file' AND l.trashed_at IS NULL)
 ORDER BY 1;
 
--- name: OCIWithheldAmong :many
--- The digests among the given ones that the journal replay withheld under the name (R-OCI-033).
-SELECT digest
-FROM oci_tombstones
-WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND digest = ANY(sqlc.arg(digests)::bytea[]);
-
 -- name: OCITagViews :many
 -- The tags with the given version ids and the rows of the manifests they point at, for the package view (R-OCI-031): the lead item
 -- of the version is the tag item, whose blob is the manifest's; the tag of a remote repository (a negative id, R-OCI-036) is its cache
@@ -286,26 +280,14 @@ LEFT JOIN oci_manifests c ON c.repo_id = r.repo_id AND c.name = r.name AND c.dig
 ORDER BY t.id, r.platform NULLS LAST, r.target;
 
 -- name: OCIStoredTags :many
--- The tags a local repository serves of a name, newest push first: live versions whose manifest the replay did not withhold.
+-- The tags a local repository serves of a name, newest push first: its live versions.
 SELECT pv.version::text AS tag
 FROM package_versions pv
 JOIN packages p ON p.id = pv.package_id
 JOIN items i ON i.id = pv.lead_item_id
 WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(name)::text AND pv.trashed_at IS NULL AND i.trashed_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM oci_tombstones t WHERE t.repo_id = p.repo_id AND t.name = p.name AND t.digest = i.blob_sha256)
 ORDER BY pv.id DESC
 LIMIT sqlc.arg(max_rows)::int;
-
--- name: OCIWithheldVersions :many
--- The live versions (tags) of the repositories (by "<project>/<repository>") that point at a manifest the replay withheld.
-SELECT pv.id
-FROM package_versions pv
-JOIN packages p ON p.id = pv.package_id
-JOIN repositories r ON r.id = p.repo_id
-JOIN project rp ON rp.id = r.project_id
-JOIN items i ON i.id = pv.lead_item_id
-JOIN oci_tombstones t ON t.repo_id = p.repo_id AND t.name = p.name AND t.digest = i.blob_sha256
-WHERE pv.trashed_at IS NULL AND (rp.key || '/' || r.key) = ANY(sqlc.arg(repos)::text[]);
 
 -- name: OCITagFacts :many
 -- The facts of the manifests the tags with the given version ids point at, for the package screens (R-OCI-039, R-OCI-040): the tag's own

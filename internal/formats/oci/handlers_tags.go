@@ -85,8 +85,7 @@ type tagsDoc struct {
 }
 
 // handleTagsList is GET /v2/<p>/<r>/<name>/tags/list?n=&last= (R-OCI-015): the tags of the image name in byte order, a page of at
-// most n (1,000 at most), starting after `last`, with a Link to the next page when more follow. A tag whose manifest a journal replay
-// withheld is not listed (R-OCI-033). A name the repository holds a manifest or a blob of, but no tag, answers an empty list; a name
+// most n (1,000 at most), starting after `last`, with a Link to the next page when more follow. A name the repository holds a manifest or a blob of, but no tag, answers an empty list; a name
 // it holds nothing of answers 404 NAME_UNKNOWN.
 func (f *Format) handleTagsList(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	switch rq.Repo.Class {

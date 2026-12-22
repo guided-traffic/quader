@@ -23,7 +23,7 @@ import (
 )
 
 // twin is the in-memory twin of the data port for the tests of the handlers: the rows of the manifests a push wrote, the references,
-// the withheld marks, and the reads of the package view over the in-memory Host's items and package rows. The methods of the list
+// and the reads of the package view over the in-memory Host's items and package rows. The methods of the list
 // and delete side are not built here (they panic on the embedded nil interface, which a test of that side replaces).
 type twin struct {
 	Store
@@ -32,7 +32,6 @@ type twin struct {
 	mu        sync.Mutex
 	manifests map[mkey]rows.Manifest
 	refs      map[mkey][]rows.Reference
-	withheld  map[mkey]bool
 	// lists is the state of the list and delete side (store_twin_test.go).
 	lists *lists
 	// calls counts the port's calls by name, for the tests that pin what a request asks.
@@ -50,8 +49,6 @@ type twin struct {
 	configReads []mkey
 	// attestations are the manifest digests AttestationReferrers names as Quader's attestation referrers (R-SIG-054).
 	attestations map[[32]byte]bool
-	// namesUnread makes NameWithheld answer as a replica that has not read its set of image names with a mark yet.
-	namesUnread bool
 	// history holds the records of earlier images by tag and digest, renewed as the port renews them (R-OCI-058); earlier is what
 	// EarlierImages answers, by version id.
 	history map[historyKey]rows.TagReplaced
@@ -117,7 +114,7 @@ type mkey struct {
 }
 
 func newTwin() *twin {
-	return &twin{manifests: map[mkey]rows.Manifest{}, refs: map[mkey][]rows.Reference{}, withheld: map[mkey]bool{}, calls: map[string]int{}}
+	return &twin{manifests: map[mkey]rows.Manifest{}, refs: map[mkey][]rows.Reference{}, calls: map[string]int{}}
 }
 
 func (t *twin) note(name string) {
@@ -202,55 +199,11 @@ func (t *twin) LayerOfTypes(_ context.Context, _ formats.Tx, repo int64, name st
 func (t *twin) References(_ context.Context, _ formats.Tx, repo int64, name string, d [32]byte) ([]rows.Reference, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return append([]rows.Reference(nil), t.refs[mkey{repo, name, d}]...), nil
-}
-
-func (t *twin) Tombstone(_ context.Context, repo int64, name string, d [32]byte) (rows.Tombstone, bool, error) {
-	t.note("Tombstone")
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return rows.Tombstone{RepoID: repo, Name: name, Digest: d}, t.withheld[mkey{repo, name, d}], nil
-}
-
-// NameWithheld answers from the marks, as the replica's set of names does once it is read; namesUnread makes it answer as a set not yet
-// read does.
-func (t *twin) NameWithheld(repo int64, name string) (bool, bool) {
-	t.note("NameWithheld")
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.namesUnread {
-		return false, false
+	refs, ok := t.refs[mkey{repo, name, d}]
+	if !ok {
+		refs = t.refs[manifestKey(name, d)] // seeded by putManifest, of the one repository under test
 	}
-	for k, w := range t.withheld {
-		if w && k.repo == repo && k.name == name {
-			return true, true
-		}
-	}
-	return false, true
-}
-
-func (t *twin) BlobServed(_ context.Context, repo int64, name string, blob [32]byte) (bool, error) {
-	t.note("BlobServed")
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	marked := false
-	for k, w := range t.withheld {
-		marked = marked || (w && k.repo == repo && k.name == name)
-	}
-	if !marked {
-		return true, nil
-	}
-	for k, refs := range t.refs {
-		if k.repo != repo || k.name != name || t.withheld[k] {
-			continue
-		}
-		for _, r := range refs {
-			if r.Target == blob {
-				return true, nil
-			}
-		}
-	}
-	return false, nil
+	return append([]rows.Reference(nil), refs...), nil
 }
 
 func (t *twin) ExistingItems(ctx context.Context, tx formats.Tx, repo int64, paths []string) (map[string]int64, error) {
@@ -285,18 +238,6 @@ func (t *twin) TrashedOnly(_ context.Context, _ formats.Tx, _ int64, paths []str
 	return out, nil
 }
 
-func (t *twin) WithheldAmong(_ context.Context, _ formats.Tx, repo int64, name string, ds [][32]byte) ([][32]byte, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	var out [][32]byte
-	for _, d := range ds {
-		if t.withheld[mkey{repo, name, d}] {
-			out = append(out, d)
-		}
-	}
-	return out, nil
-}
-
 // tagDigest is the digest the tag item of a tag holds.
 func (t *twin) tagDigest(ctx context.Context, name, tag string) ([32]byte, bool) {
 	it, ok, _ := t.host.Items().Stat(ctx, t.host.Ref(), formats.Path{Path: TagPath(name, tag)})
@@ -318,30 +259,8 @@ func (t *twin) StoredTags(ctx context.Context, repo int64, name string, limit in
 	}
 	var out []string
 	for i := len(vs) - 1; i >= 0 && len(out) < limit; i-- {
-		if d, ok := t.tagDigest(ctx, name, vs[i].Version); ok && !t.isWithheld(repo, name, d) {
+		if _, ok := t.tagDigest(ctx, name, vs[i].Version); ok {
 			out = append(out, vs[i].Version)
-		}
-	}
-	return out, nil
-}
-
-func (t *twin) isWithheld(repo int64, name string, d [32]byte) bool {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.withheld[mkey{repo, name, d}]
-}
-
-func (t *twin) WithheldVersions(ctx context.Context, _ []string) ([]int64, error) {
-	if t.host == nil {
-		return nil, nil
-	}
-	var out []int64
-	for key := range t.withheld {
-		vs, _, _ := t.host.Packages().Versions(ctx, t.host.Ref(), key.name)
-		for _, v := range vs {
-			if d, ok := t.tagDigest(ctx, key.name, v.Version); ok && d == key.digest {
-				out = append(out, int64(v.ID))
-			}
 		}
 	}
 	return out, nil

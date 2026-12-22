@@ -32,7 +32,7 @@ func digests(raw [][]byte) [][32]byte {
 }
 
 // Tags lists the tags of an image name after the cursor in byte order, at most limit, and reports the last tag of a page that is
-// followed by more (R-OCI-015). A tag whose manifest the journal replay withheld is not listed (R-OCI-033).
+// followed by more (R-OCI-015).
 func (s *Store) Tags(ctx context.Context, repoID int64, name, after string, limit int) (rows.TagPage, error) {
 	var page rows.TagPage
 	if limit <= 0 {
@@ -45,7 +45,7 @@ func (s *Store) Tags(ctx context.Context, repoID int64, name, after string, limi
 	}
 	err := s.read(ctx, nil, func(qs *q.Queries) error {
 		paths, err := qs.OCITagPage(ctx, q.OCITagPageParams{
-			RepoID: repoID, Parent: dir, AfterPath: afterPath, Name: name, MaxRows: int32(limit + 1), //nolint:gosec // limit is bounded by the caller (1,000)
+			RepoID: repoID, Parent: dir, AfterPath: afterPath, MaxRows: int32(limit + 1), //nolint:gosec // limit is bounded by the caller (1,000)
 		})
 		if err != nil {
 			return err
@@ -64,7 +64,7 @@ func (s *Store) Tags(ctx context.Context, repoID int64, name, after string, limi
 }
 
 // Referrers lists the manifests whose subject is the digest, in digest order after the cursor, at most limit (R-OCI-016); a
-// non-empty artifactType keeps only the manifests of that type. A manifest the journal replay withheld is not listed.
+// non-empty artifactType keeps only the manifests of that type. A manifest in the trash can is not listed.
 func (s *Store) Referrers(ctx context.Context, repoID int64, name string, subject [32]byte, artifactType string, after *[32]byte, limit int) ([]rows.Manifest, error) {
 	if limit <= 0 {
 		return nil, nil
@@ -190,15 +190,8 @@ func (s *Store) Children(ctx context.Context, tx meta.Tx, repoID int64, name str
 	return out, nil
 }
 
-// journalEntry is the entry of oci.manifest.deleted (R-OCI-033): the repository, the image name, the digest and the principal of
-// the deletion, and no secret. The replay treats it as a claim to be checked against the restored database.
-func journalEntry(in rows.ManifestDeleted) ([]byte, error) {
-	return json.Marshal(map[string]any{
-		"repository": in.RepoID, "name": in.Name, "digest": "sha256:" + hex.EncodeToString(in.Digest[:]), "actorId": in.Actor,
-	})
-}
-
-// RecordManifestDeleted writes oci.manifest.deleted with its journal entry in the transaction of the removal.
+// RecordManifestDeleted writes oci.manifest.deleted in the transaction of the removal. The item store journals the removal (storage.md
+// Q-STOR-792, Q-OCI-358).
 func (s *Store) RecordManifestDeleted(ctx context.Context, tx meta.Tx, in rows.ManifestDeleted) error {
 	digest := "sha256:" + hex.EncodeToString(in.Digest[:])
 	// The image is the unit the removed files' events name, so that the audit log shows the delete as one row (R-OPS-056).
@@ -206,34 +199,16 @@ func (s *Store) RecordManifestDeleted(ctx context.Context, tx meta.Tx, in rows.M
 	if err != nil {
 		return err
 	}
-	entry, err := journalEntry(in)
-	if err != nil {
-		return err
-	}
-	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventOCIManifestDeleted, in.RepoKey, in.Name, in.Actor, details, entry))
-}
-
-// RecordManifestRestored writes oci.manifest.restored with its journal entry in the transaction of the restore (storage.md R-STOR-023).
-func (s *Store) RecordManifestRestored(ctx context.Context, tx meta.Tx, in rows.ManifestRestored) error {
-	digest := "sha256:" + hex.EncodeToString(in.Digest[:])
-	details, err := json.Marshal(map[string]any{"name": in.Name, "digest": digest, "unit": in.Name})
-	if err != nil {
-		return err
-	}
-	entry, err := journalEntry(rows.ManifestDeleted{RepoID: in.RepoID, Name: in.Name, Digest: in.Digest, Actor: in.Actor})
-	if err != nil {
-		return err
-	}
-	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventOCIManifestRestored, in.RepoKey, in.Name, in.Actor, details, entry))
+	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventOCIManifestDeleted, in.RepoKey, in.Name, in.Actor, details))
 }
 
 // event completes an audit event of the OCI data port: the repository, the image name as the subject, the actor of the request when
 // it is the principal with the id, and the source.
-func (s *Store) event(ctx context.Context, typ, repoKey, name, actorID string, details, journal []byte) audit.Event {
+func (s *Store) event(ctx context.Context, typ, repoKey, name, actorID string, details []byte) audit.Event {
 	ev := audit.Event{
 		Type: typ, Outcome: audit.Success,
 		Subject:    audit.Subject{Kind: "package", Name: repoKey + "/" + name},
-		Repository: repoKey, Path: name, Details: details, Journal: journal,
+		Repository: repoKey, Path: name, Details: details,
 	}
 	if s.o.Source != nil {
 		ev.Source = s.o.Source(ctx)

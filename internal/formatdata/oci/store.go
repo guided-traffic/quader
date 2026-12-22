@@ -3,23 +3,20 @@
 // format runs no SQL; this package holds it, and the composition root binds one value per replica.
 //
 // It is a domain package: it imports neither the format nor the edge, so the values that cross the port are those of
-// internal/formats/oci/rows, a leaf both import. It owns the three tables of migration 00055_oci and registers them with the
+// internal/formats/oci/rows, a leaf both import. It owns the tables of migration 00055_oci and registers them with the
 // backup (tables.go), so that the package must be linked wherever the migrated schema is checked against the registry
 // (cmd/quader/registry.go).
 //
-// The listings (store_lists.go), the sweep of unreferenced blobs (store_sweep.go, sweep.go), the journal replay and the
-// reinstate command (journal_replay.go, reinstate.go) are built; a method that is not built yet answers not_implemented, so
-// nothing is silently empty.
+// The listings are in store_lists.go, the sweep of unreferenced blobs in store_sweep.go and sweep.go. A backup's replay goes through the item
+// store and the format's hooks and has nothing here (R-OCI-033).
 package oci
 
 import (
 	"context"
 	"io"
-	"log/slog"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
-	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 )
@@ -28,7 +25,7 @@ import (
 type Options struct {
 	// DB reads outside a transaction.
 	DB meta.Runner
-	// Recorder records the events of the writes in their transactions (oci.manifest.deleted, oci.reinstate).
+	// Recorder records the events of the writes in their transactions (oci.manifest.deleted, package.published).
 	Recorder audit.Recorder
 	// Source gives the source of an audit event for the request in ctx; nil gives none.
 	Source func(ctx context.Context) audit.Source
@@ -42,13 +39,6 @@ type Options struct {
 	Blobs BlobOpener
 	// Jobs queues the job oci-describe (describe.go) in the transaction of a commit; nil queues none (a restore stores nothing).
 	Jobs Jobs
-	// Caches is the replica's registry, which holds the set of image names with a withheld mark (withheld.go); nil keeps none, and every
-	// blob read of a local repository then asks the rows.
-	Caches *cache.Registry
-	// Notifier records the change area oci_tombstones in the transaction of a reinstate; nil records none (withheld.go).
-	Notifier Notifier
-	// Log receives what the read of the set in the background logs; nil discards it.
-	Log *slog.Logger
 	// DeclaredUntaggedRetention is oci.untagged_manifest_retention: a positive value is declared by the configuration and wins over the
 	// administrator's setting, which is then read-only (store_settings.go); 0 declares nothing.
 	DeclaredUntaggedRetention time.Duration
@@ -66,10 +56,7 @@ type SignatureFetchQueue interface {
 }
 
 // Store implements the data port of the format.
-type Store struct {
-	o        Options
-	withheld *withheldNames
-}
+type Store struct{ o Options }
 
 // New creates the store.
 func New(o Options) (*Store, error) {
@@ -79,7 +66,7 @@ func New(o Options) (*Store, error) {
 	if o.Recorder == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "oci: the data port needs an audit recorder")
 	}
-	return &Store{o: o, withheld: newWithheldNames(o.Caches)}, nil
+	return &Store{o: o}, nil
 }
 
 // stamp renders a time for a statement that casts it to timestamptz.

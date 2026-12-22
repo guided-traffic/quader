@@ -104,8 +104,8 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 //   - A removed manifest item takes its row and the references it names, its tags, its referrers (the manifests whose subject it is,
 //     unless an index of the name lists them) and, for an index, every child manifest that no other manifest and no tag of the name
 //     references; the hook cascades through [formats.ItemsEvent.Cascade], which runs it again for what it removes. It records the
-//     audit event oci.manifest.deleted with the journal entry a restore's replay withholds the manifest by (R-OCI-033), raises the
-//     package's revision, and refuses, rolling the removal back, a manifest that an index of the name lists.
+//     audit event oci.manifest.deleted, raises the package's revision, and refuses, rolling the removal back, a manifest that an index of
+//     the name lists.
 //   - A removed blob item is refused while a manifest of the name references the blob.
 //
 // A manifest or a blob that another removal of the same event takes as well (a folder deleted with its subtree), or that an event this
@@ -113,9 +113,14 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 //
 // Every reason takes the same items (storage.md Q-STOR-744): a manifest that goes to the trash takes its tags, its referrers, its
 // attachments and its children into the same trash operation, and a restore brings them back together. The trash keeps the rows
-// (R-OCI-007), so the sweeps keep what a trashed manifest references, and records oci.manifest.deleted with its journal entry: the trash
+// (R-OCI-007), so the sweeps keep what a trashed manifest references, and records oci.manifest.deleted: the trash
 // is the deletion (storage.md Q-STOR-760). The purge removes the rows and records nothing more. A purge leaves the rows of a manifest or
 // a blob whose path holds a live item again (the same image pushed while the old item lay in the trash): they are that item's.
+//
+// A removal a backup's replay repeats (ItemsEvent.Replay, Q-OCI-359) is refused by nothing and takes no manifest below it: the source
+// removed the items, so no manifest there named them, and the journal names whatever else went. What the restored database still holds and
+// that names a removed item goes with it: the manifests that name a blob or list a manifest, and the tags of a manifest. The layers that
+// no live manifest names any more go too, as the owner decided (Q-OCI-278).
 //
 // The ownership of the image name was decided before, in the same transaction, by the route and by the generic layer for a raw delete.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
@@ -336,6 +341,9 @@ func (f *Format) onLocalRemoved(ctx context.Context, tx formats.Tx, st Store, e 
 		if holders, err = liveHolders(ctx, tx, st, e.Repo.ID, name, holders); err != nil {
 			return err
 		}
+		if e.Replay {
+			scoped, holders = append(scoped, holders...), nil
+		}
 		if len(holders) > 0 {
 			return errs.E(errs.Conflict, errs.CodeOCIReferenced,
 				"The blob "+digestText(d)+" is referenced by the manifest "+digestText(holders[0])+" of "+name+" and cannot be deleted.")
@@ -351,6 +359,11 @@ func (f *Format) onLocalRemoved(ctx context.Context, tx formats.Tx, st Store, e 
 			return err
 		}
 		changed = true
+	}
+	if e.Replay {
+		if err := withholdLayers(ctx, tx, st, e, name, g); err != nil {
+			return err
+		}
 	}
 	if changed {
 		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
@@ -386,6 +399,9 @@ func (f *Format) manifestRemoved(ctx context.Context, tx formats.Tx, st Store, e
 	if holders, err = liveHolders(ctx, tx, st, e.Repo.ID, name, holders); err != nil {
 		return err
 	}
+	if e.Replay {
+		scoped, holders = append(scoped, holders...), nil
+	}
 	if len(holders) > 0 {
 		return errs.E(errs.Conflict, errs.CodeOCIReferenced,
 			"The manifest "+digestText(d)+" is listed by the index "+digestText(holders[0])+" of "+name+"; delete the index first.")
@@ -397,6 +413,9 @@ func (f *Format) manifestRemoved(ctx context.Context, tx formats.Tx, st Store, e
 	tagsOf, err := st.TagsPointingAt(ctx, tx, e.Repo.ID, name, d)
 	if err != nil {
 		return err
+	}
+	if e.Replay {
+		return f.replayedRemoval(ctx, tx, st, e, name, d, tagsOf)
 	}
 	referrers, err := st.SubjectManifests(ctx, tx, e.Repo.ID, name, d)
 	if err != nil {
@@ -474,6 +493,65 @@ func (f *Format) manifestRemoved(ctx context.Context, tx formats.Tx, st Store, e
 	}
 	if e.Reason == "purge" {
 		return nil // the trash recorded and journaled the deletion (storage.md Q-STOR-760)
+	}
+	return st.RecordManifestDeleted(ctx, tx, rows.ManifestDeleted{
+		RepoID: e.Repo.ID, RepoKey: e.Repo.Name.String(), Name: name, Digest: d, Deleted: len(paths), Actor: e.Actor,
+	})
+}
+
+// withholdLayers takes the config and the layers of the manifests a replay removed that no live manifest of the name names: a withheld image
+// is gone as a whole, a leaked secret in a layer included (Q-OCI-278). The replay brings them back with whatever names them ([Format.NamedBy]).
+func withholdLayers(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, name string, g *removedName) error {
+	seen := map[[32]byte]bool{}
+	var paths []string
+	for _, d := range sortedDigests(g.manifests) {
+		refs, err := st.References(ctx, tx, e.Repo.ID, name, d)
+		if err != nil {
+			return err
+		}
+		for _, r := range refs {
+			if r.Kind != rows.KindBlob || g.blobs[r.Target] || seen[r.Target] {
+				continue
+			}
+			seen[r.Target] = true
+			by, err := st.ReferencedBy(ctx, tx, e.Repo.ID, name, r.Target)
+			if err != nil {
+				return err
+			}
+			held, scoped, err := outside(ctx, e, name, by, g.manifests)
+			if err != nil {
+				return err
+			}
+			if held, err = liveHolders(ctx, tx, st, e.Repo.ID, name, append(held, scoped...)); err != nil {
+				return err
+			}
+			if len(held) == 0 {
+				paths = append(paths, BlobPath(name, digestText(r.Target)))
+			}
+		}
+	}
+	live, err := st.ExistingItems(ctx, tx, e.Repo.ID, paths)
+	if err != nil {
+		return err
+	}
+	paths = slices.DeleteFunc(paths, func(p string) bool { _, ok := live[p]; return !ok })
+	if len(paths) == 0 {
+		return nil
+	}
+	return e.Cascade(ctx, paths...)
+}
+
+// replayedRemoval completes the removal of a manifest a replay repeats: its tags go with it, no manifest below it does (Q-OCI-359). A replay
+// always moves to the trash, so the rows stay.
+func (f *Format) replayedRemoval(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, name string, d [32]byte, tags []string) error {
+	paths := make([]string, len(tags))
+	for i, t := range tags {
+		paths[i] = TagPath(name, t)
+	}
+	if len(paths) > 0 {
+		if err := e.Cascade(ctx, paths...); err != nil {
+			return err
+		}
 	}
 	return st.RecordManifestDeleted(ctx, tx, rows.ManifestDeleted{
 		RepoID: e.Repo.ID, RepoKey: e.Repo.Name.String(), Name: name, Digest: d, Deleted: len(paths), Actor: e.Actor,

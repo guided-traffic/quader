@@ -14,9 +14,8 @@ var _ formats.ItemsRestorer = (*Format)(nil)
 
 // OnItemsRestored runs in the transaction that brought an image's files back from the trash can (storage.md R-STOR-023, Q-OCI-339). The
 // trash kept the manifest rows and their references (R-OCI-007), and the item store made the tags' version rows live again, so nothing
-// is rebuilt. The trash journaled each manifest's deletion (Q-STOR-760), so the restore records oci.manifest.restored with its journal
-// entry: a replay after a backup restore from before the deletion would otherwise withhold the image the person brought back
-// (R-OCI-033). The package's revision rises, so documents and caches read the name again.
+// is rebuilt. The package's revision rises, so documents and caches read the name again. The item store journals the restore, and a backup's
+// replay brings the unit back through this hook with everything it names (R-OCI-033, Q-OCI-358).
 //
 // A manifest in the trash holds nothing against a deletion (Q-OCI-340), so what it names may have gone while it lay there: a restored
 // manifest whose config, layer or child is not live, and a restored tag whose manifest is not, is refused with
@@ -42,7 +41,7 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 	for _, name := range names {
 		g := groups[name]
 		if len(g.tags) == 0 && len(g.manifests) == 0 {
-			continue // blobs alone name no manifest a deletion journaled
+			continue // blobs alone name nothing
 		}
 		pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, name, name)
 		if err != nil {
@@ -50,13 +49,6 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 		}
 		if err := restoredWhole(ctx, tx, st, e.Repo.ID, name, g); err != nil {
 			return err
-		}
-		for _, d := range sortedDigests(g.manifests) {
-			if err := st.RecordManifestRestored(ctx, tx, rows.ManifestRestored{
-				RepoID: e.Repo.ID, RepoKey: e.Repo.Name.String(), Name: name, Digest: d, Actor: e.Actor,
-			}); err != nil {
-				return err
-			}
 		}
 		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
 			return err

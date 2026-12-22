@@ -319,31 +319,6 @@ func TestTheItemsAManifestNamesAreHeldAgainstARemovalInTheTransaction(t *testing
 	}
 }
 
-// Mechanism of R-OCI-033, not a proof of its criteria: it checks a data-port read; the criteria are the restore drill and the
-// refusals for a withheld image.
-func TestWithheldAmongAndTheTombstoneRead(t *testing.T) {
-	e := newEnv(t)
-	ctx := context.Background()
-	e.st.Exec("INSERT INTO oci_tombstones (repo_id, name, digest) VALUES ($1, 'app', $2)", e.repoID, sumBytes("gone"))
-	got, err := e.store.WithheldAmong(ctx, nil, e.repoID, "app", [][32]byte{sum("gone"), sum("kept")})
-	if err != nil || len(got) != 1 || got[0] != sum("gone") {
-		t.Fatalf("WithheldAmong = %v, %v", got, err)
-	}
-	if got, _ := e.store.WithheldAmong(ctx, nil, e.repoID, "other", [][32]byte{sum("gone")}); len(got) != 0 {
-		t.Fatalf("the mark is per name: %v", got)
-	}
-	if got, err := e.store.WithheldAmong(ctx, nil, e.repoID, "app", nil); err != nil || len(got) != 0 {
-		t.Fatalf("no digests: %v %v", got, err)
-	}
-	tomb, ok, err := e.store.Tombstone(ctx, e.repoID, "app", sum("gone"))
-	if err != nil || !ok || tomb.WithheldAt.IsZero() || tomb.Digest != sum("gone") {
-		t.Fatalf("Tombstone = %+v %v %v", tomb, ok, err)
-	}
-	if _, ok, err := e.store.Tombstone(ctx, e.repoID, "app", sum("kept")); ok || err != nil {
-		t.Fatalf("an unmarked digest: %v %v", ok, err)
-	}
-}
-
 func sumBytes(s string) []byte {
 	d := sum(s)
 	return d[:]
@@ -445,7 +420,7 @@ func TestTheViewReadsTheTagsTheirManifestsAndThePlatformsOfAnIndex(t *testing.T)
 		t.Fatalf("no tags: %v %v", v, err)
 	}
 
-	// Stored lists newest push first; a withheld manifest's tag is not served, and Withheld names its version.
+	// Stored lists newest push first.
 	stored, err := e.store.StoredTags(ctx, e.repoID, "multi", 10)
 	if err != nil || strings.Join(stored, ",") != "3,2,1" {
 		t.Fatalf("StoredTags = %v, %v", stored, err)
@@ -455,22 +430,6 @@ func TestTheViewReadsTheTagsTheirManifestsAndThePlatformsOfAnIndex(t *testing.T)
 	}
 	if zero, _ := e.store.StoredTags(ctx, e.repoID, "multi", 0); len(zero) != 0 {
 		t.Fatalf("limit 0: %v", zero)
-	}
-	e.st.Exec("INSERT INTO oci_tombstones (repo_id, name, digest) VALUES ($1, 'multi', $2)", e.repoID, sumBytes("idx"))
-	stored, _ = e.store.StoredTags(ctx, e.repoID, "multi", 10)
-	if strings.Join(stored, ",") != "3,2" {
-		t.Fatalf("StoredTags with a withheld manifest = %v", stored)
-	}
-	ids, err := e.store.WithheldVersions(ctx, []string{"it/oci-local", "it/oci-other"})
-	if err != nil || len(ids) != 1 || ids[0] != vIdx {
-		t.Fatalf("WithheldVersions = %v, %v", ids, err)
-	}
-	if ids, _ := e.store.WithheldVersions(ctx, []string{"it/nothing"}); len(ids) != 0 {
-		t.Fatalf("another repository: %v", ids)
-	}
-	e.st.Exec("UPDATE package_versions SET trashed_at = now() WHERE id = $1", vIdx)
-	if ids, _ := e.store.WithheldVersions(ctx, []string{"it/oci-local"}); len(ids) != 0 {
-		t.Fatalf("a trashed version is not listed: %v", ids)
 	}
 }
 

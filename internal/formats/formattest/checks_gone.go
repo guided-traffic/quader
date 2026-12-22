@@ -87,7 +87,7 @@ func (g *goneRemote) Artifact(ctx context.Context, rq *formats.Request, p format
 	if gate := caps.Remote.Gate; gate != nil {
 		var key formats.ServeKey
 		if k := caps.ServeFacts; k != nil {
-			key = k.ServeFactsKey(rq.Host, rq.RepoRef(), p)
+			key = k.ServeFactsKey(rq.RepoRef(), p)
 		}
 		if _, _, err := gate.BeforeArtifactWith(ctx, rq.Host, rq, p, formats.ServeFacts{Key: key}); err != nil {
 			return err

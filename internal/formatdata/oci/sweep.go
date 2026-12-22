@@ -33,7 +33,7 @@ func SweepJobSpec(h jobs.Handler) jobs.KindSpec {
 	return jobs.KindSpec{Queue: "maintenance", DedupMode: jobs.Exclusive, MaxAttempts: 3, Handler: h}
 }
 
-// sweepBatch is the number of candidates read per statement; each is removed in a transaction of its own.
+// sweepBatch is the number of candidates read per statement, and the most blobs of one image name removed in a transaction.
 const sweepBatch = 200
 
 // systemSweep is the actor of the removals the sweep makes: a removal that no request asked for (Q-OCI-24).
@@ -152,10 +152,11 @@ func (s *Sweeper) Run(ctx context.Context, run *jobs.Run) error {
 }
 
 // Sweep runs both phases in every local OCI repository: first the manifests no tag reached for the repository's retention
-// (sweep_untagged.go, R-OCI-018), then the blob items older than the grace that no manifest of their name references (R-OCI-019). Each
-// blob item is removed in a transaction of its own that first locks the package row of the image name, as a manifest push does, and
-// reads again whether a manifest references the blob and an upload session holds it: a push that committed a manifest between the scan
-// and the removal keeps its blob. A repository that fails does not keep the others from being swept; the run fails at its end.
+// (sweep_untagged.go, R-OCI-018), then the blob items older than the grace that no manifest of their name references (R-OCI-019). The
+// blobs of one image name go in a transaction that first locks the package row of the name, as a manifest push does, and
+// reads again whether a manifest references each and an upload session holds it: a push that committed a manifest between the scan
+// and the removal keeps its blobs. The transaction writes one entry of the revocation journal for all of them, so a restored backup does not
+// serve a layer the sweep took (Q-OCI-359). A repository that fails does not keep the others from being swept; the run fails at its end.
 func (s *Sweeper) Sweep(ctx context.Context, args SweepArgs) (SweepResult, error) {
 	rm := s.o.Items()
 	if rm == nil {
@@ -234,23 +235,25 @@ func (s *Sweeper) sweepRepo(ctx context.Context, rm Remover, ref items.RepoRef, 
 		if err != nil {
 			return res, err
 		}
-		for _, b := range batch {
-			res.Scanned++
-			if dry {
-				res.Removed++ // what the run would remove, without the re-check under the lock
-				after = b.Path
-				continue
+		res.Scanned += len(batch)
+		if dry {
+			res.Removed += len(batch) // what the run would remove, without the re-check under the lock
+		}
+		for i := 0; i < len(batch) && !dry; {
+			n := i + 1
+			for n < len(batch) && batch[n].Name == batch[i].Name {
+				n++
 			}
-			removed, err := s.removeOne(ctx, rm, ref, b, before)
+			removed, err := s.removeBlobs(ctx, rm, ref, batch[i:n], before)
 			if err != nil {
 				return res, err
 			}
-			if removed {
-				res.Removed++
-			} else {
-				res.Kept++
-			}
-			after = b.Path
+			res.Removed += removed
+			res.Kept += n - i - removed
+			i = n
+		}
+		if len(batch) > 0 {
+			after = batch[len(batch)-1].Path
 		}
 		if len(batch) < s.o.Batch {
 			return res, nil
@@ -258,11 +261,11 @@ func (s *Sweeper) sweepRepo(ctx context.Context, rm Remover, ref items.RepoRef, 
 	}
 }
 
-// removeOne removes one blob item in its own transaction, under the lock of the image name's package row.
-func (s *Sweeper) removeOne(ctx context.Context, rm Remover, ref items.RepoRef, b rows.Blob, before time.Time) (bool, error) {
-	removed := false
+// removeBlobs removes blob items of one image name in a transaction, under the lock of the name's package row, and says how many went.
+func (s *Sweeper) removeBlobs(ctx context.Context, rm Remover, ref items.RepoRef, blobs []rows.Blob, before time.Time) (int, error) {
+	removed := 0
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		removed = false
+		removed = 0
 		qs, err := txQueries(tx)
 		if err != nil {
 			return err
@@ -272,23 +275,42 @@ func (s *Sweeper) removeOne(ctx context.Context, rm Remover, ref items.RepoRef, 
 		// A name that holds only blobs has no package row, and none is made for it (a row without a version is a row nobody reads): the blob
 		// rows arbitrate there. A push holds the rows of its layers FOR SHARE until its own rows are written, so the removal below waits
 		// for it, and the hook then reads the references it committed and refuses (R-OCI-007, Q-OCI-61).
-		if _, err := qs.LockPackage(ctx, q.LockPackageParams{RepoID: ref.ID, Name: b.Name}); err != nil {
+		if _, err := qs.LockPackage(ctx, q.LockPackageParams{RepoID: ref.ID, Name: blobs[0].Name}); err != nil {
 			return err
 		}
-		still, err := s.o.Store.StillUnreferenced(ctx, tx, b, before)
-		if err != nil || !still {
+		var paths []string
+		for _, b := range blobs {
+			still, err := s.o.Store.StillUnreferenced(ctx, tx, b, before)
+			if err != nil {
+				return err
+			}
+			if still {
+				paths = append(paths, b.Path)
+			}
+		}
+		if len(paths) == 0 {
+			return nil
+		}
+		if err := rm.RemoveIn(ctx, tx, items.RemoveSpec{Repo: ref, Paths: paths, Actor: systemSweep, Journal: true}); err != nil {
 			return err
 		}
-		if err := rm.RemoveIn(ctx, tx, items.RemoveSpec{Repo: ref, Paths: []string{b.Path}, Actor: systemSweep}); err != nil {
-			return err
-		}
-		removed = true
+		removed = len(paths)
 		return nil
 	})
 	var refused *errs.Error
 	if errors.As(err, &refused) && refused.Code == errs.CodeOCIReferenced {
-		// The hook of the removal found a reference a push committed while the removal waited for its blob row: the blob stays.
-		return false, nil
+		if len(blobs) == 1 {
+			// The hook of the removal found a reference a push committed while the removal waited for its blob row: the blob stays.
+			return 0, nil
+		}
+		total := 0
+		for i := range blobs { // one of them is referenced now; the others go on their own
+			n, err := s.removeBlobs(ctx, rm, ref, blobs[i:i+1], before)
+			if total += n; err != nil {
+				return total, err
+			}
+		}
+		return total, nil
 	}
 	return removed, err
 }

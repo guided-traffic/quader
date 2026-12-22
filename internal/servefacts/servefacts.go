@@ -22,14 +22,10 @@ const (
 	NPMRemote Kind = "npm_remote"
 	// NuGetLocal is the version row and the tombstone of a version in a local NuGet repository (R-NUGET-007).
 	NuGetLocal Kind = "nuget_local"
-	// OCILocal is the manifest row and the withheld mark of a manifest in a local OCI repository (R-OCI-033, Q-OCI-33). The key
+	// OCILocal is the manifest row of a manifest or a tag in a local OCI repository (R-OCI-033, Q-OCI-33). The key
 	// names the image name (Package); the digest is the item's own blob, so a tag item and a manifest item of one digest read the
 	// same rows.
 	OCILocal Kind = "oci_local"
-	// OCILocalBlob is whether a blob of the key's image name in a local OCI repository is served: the name carries no withheld mark, or
-	// a manifest of it that the journal replay did not withhold references the blob (R-OCI-033, Q-OCI-278). The format names it only
-	// for a name its replica knows to carry a mark, or before the replica read which do, so every other blob read reads nothing here.
-	OCILocalBlob Kind = "oci_local_blob"
 	// IndexUnit is whether an index a job builds is withheld until its next build, because a restore's replay took a file out that it
 	// names (index_holds, R-REPO-081, Q-ARCH-1534). The key's Package is the format's unit: a Debian suite, an apk directory, an rpm root.
 	IndexUnit Kind = "index_unit"
@@ -78,13 +74,10 @@ type DebRemoteFacts struct {
 // Facts are the rows read for a key. Key is zero when nothing was read.
 type Facts struct {
 	Key Key
-	// Tombstoned: the version has a tombstone (NPMLocal, NuGetLocal), the manifest of the item is withheld (OCILocal), or the index is withheld (IndexUnit).
+	// Tombstoned: the version has a tombstone (NPMLocal, NuGetLocal), or the index is withheld (IndexUnit).
 	Tombstoned bool
 	// OCIManifest: the repository holds the row of the manifest the item's blob is, under the key's image name (OCILocal).
 	OCIManifest bool
-	// OCIBlobServed: the key's image name carries no withheld mark, or a manifest of it that is not withheld references the item's blob
-	// (OCILocalBlob).
-	OCIBlobServed bool
 	// Stored and Listed: the repository holds a live NuGet row for the version, and it is listed (NuGetLocal).
 	Stored, Listed bool
 	NPMRemote      NPMRemoteFacts

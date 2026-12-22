@@ -38,6 +38,7 @@ R-STOR-018](../spec/storage.md), [R-ARCH-009, R-ARCH-014, R-ARCH-019](../spec/ar
 | [commit.go](../../internal/items/commit.go) | `Spool`, `CommitSpec`, `Commit`, the link protocol (`linkFile`, `ensureParents`, `lockAncestors`), `CreateFolder`, `ErrOverwriteDenied`, `PathConflict`, `CreateOnlyFailed` |
 | [hooks.go](../../internal/items/hooks.go) | `Origin`, `Ref`, `CommitEvent`, `RemovedEvent` (each removed item names the package version it belonged to), `Hooks`, `NoHooks`; `internal/formathost` implements `Hooks` over the format registry ([formats.md](formats.md)) |
 | [read.go](../../internal/items/read.go) | `Live` (PostgreSQL only), `ContentError`, `Open` (the verifying reader or a range), `DownloadStats` |
+| [journal_links.go](../../internal/items/journal_links.go) | the replay of a format whose files name each other (`formats.ItemLinker`, Q-ARCH-1533): the pointer of a push, and what comes back with it |
 | [children.go](../../internal/items/children.go) | `Children`: keyset batches, the cursor, the scan limit; visibility is a callback |
 | [delete.go](../../internal/items/delete.go) | `Delete` (at once or by the job), `RunDeleteJob`, `DeleteJobKind` / `DeleteJobSpec`, `DeleteArgs`, `versionChunks` and `wholeVersions` (a version's files in one statement and one batch, Q-STOR-800) |
 | [trash.go](../../internal/items/trash.go) | the trash can: `trashFor` (the decision), `trashOp` (one `trash_operations` row), `unitOf` (the package and the version an operation names: one package, a file of no version taking its neighbours', Q-API-540), `trashRows`, `trashReplaced` (the overwrite's entry), `PurgeExpiredTrash`, the storage settings' row (`StorageSettings`, `SetStorageSettings`, `ValidateTrash`) |
@@ -230,7 +231,7 @@ A person's removal, a person's overwrite and a restore from the trash in a local
 1,000 files, cut only between versions; an overwrite writes the replaced digest on its own `artifact.deployed`, `artifact.copied` or
 `artifact.moved`; a move's removal of its source (`moveSources`, `who.moved`) rides on the moved files' `artifact.moved` beside it, which
 `linkUnit` records after the removal (Q-STOR-801); a restore the same on `artifact.restored`; the stored file itself rides on the same events for a format with
-`Descriptor.StoredJournal` (`Options.StoredJournal`, Q-ARCH-1523); a format that states `Descriptor.RemovalJournal` gets none
+`Descriptor.StoredJournal` (`Options.StoredJournal`, Q-ARCH-1523), narrowed by a format's `ItemLinker` to what the write was about; a format that states `Descriptor.RemovalJournal` gets none
 (`Options.OwnJournal`). The delete job's batch takes along the rest of its versions (`ListVersionFilesInRemoval`), so a version spans
 two entries only beyond 10,000 files or 960 KiB of paths (Q-STOR-800); then `cutWithin` makes them the parts of one group, each with
 `part: {i, sums}`, and the replayer hands `Withhold` the group as one entry (`filesPart`, `decodeEntry`, Q-STOR-805). The replay
@@ -238,6 +239,12 @@ two entries only beyond 10,000 files or 960 KiB of paths (Q-STOR-800); then `cut
 entry whose own audit event the restored database holds is `already in effect` before any file is looked at, in all three
 ([held.Event](../../internal/journal/held/held.go), Q-ARCH-1524). `Lift` restores what the deletion of the entry holds, by its own operation or by `replay_of`, and `Stored` the one file of its
 path and digest (`liftSeeds`, Q-ARCH-1522), both with `RestoreSpec.replay` so they journal nothing again (Q-STOR-792).
+
+**Cascades and links** ([Q-ARCH-1532](../spec/architecture.md#q-arch-1532--the-entry-of-a-removal-names-its-cascade-and-a-sweep-asks-for-one),
+[Q-ARCH-1533](../spec/architecture.md#q-arch-1533--the-journal-names-what-a-push-was-about-and-the-replay-asks-the-format-for-the-rest)): what a storage hook's cascade removes joins the entry of the removal it follows
+(`takenFiles`); a format's sweep sets `RemoveSpec.Journal` to get an entry. The hook reads `Replay` of the event and decides what a fact of
+the past asks for. For a format with `ItemLinker`, [journal_links.go](../../internal/items/journal_links.go) links a pointer again
+(`PointsAt`) and completes what comes back with what its files name (`withNamed`), all of it or nothing.
 
 ## Tests
 

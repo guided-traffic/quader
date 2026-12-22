@@ -56,7 +56,7 @@ func (a remoteAdapter) BeforeArtifactWith(ctx context.Context, h formats.Host, r
 		return formats.Digests{}, have, nil
 	}
 	repo := rq.RepoRef()
-	key := a.f.ServeFactsKey(h, repo, p)
+	key := a.f.ServeFactsKey(repo, p)
 	facts := have.DebRemote
 	if !have.For(key) {
 		st, err := storeOf(h.FormatData(ID))

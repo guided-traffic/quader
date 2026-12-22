@@ -34,8 +34,7 @@ const closureReferrersPage = 1000
 //
 // A local repository holds every item its manifests name. A remote holds what its clients pulled: an item of the closure its cache
 // does not hold is refused with oci_not_cached, and so is the copy. A remote's tags and attachment tags are cached documents, no items:
-// the target's tag item is linked to the manifest item the document names. A manifest the journal replay withheld is refused with
-// oci_manifest_unknown, as a pull of it is.
+// the target's tag item is linked to the manifest item the document names.
 func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, repo formats.RepoRef, v formats.CopyVersion) ([]formats.ClosureItem, error) {
 	if err := copyNames(v); err != nil {
 		return nil, err
@@ -188,14 +187,6 @@ func sortedKeys(m map[string][32]byte) []string {
 // the refusal of an item the source cannot give.
 func (w *closureWalk) items(ctx context.Context, root [32]byte, v formats.CopyVersion) ([]formats.ClosureItem, error) {
 	remote := w.repo.Class != formats.Local
-	withheld, err := w.st.WithheldAmong(ctx, nil, w.repo.ID, w.name, w.held)
-	if err != nil {
-		return nil, err
-	}
-	refused := make(map[[32]byte]bool, len(withheld))
-	for _, d := range withheld {
-		refused[d] = true
-	}
 	var paths []string
 	for _, d := range w.held {
 		paths = append(paths, ManifestPath(w.name, digestText(d)))
@@ -235,10 +226,7 @@ func (w *closureWalk) items(ctx context.Context, root [32]byte, v formats.CopyVe
 	}
 	for _, d := range w.held {
 		ci := item(ManifestPath(w.name, digestText(d)), ManifestPath(v.TargetPackage, digestText(d)))
-		switch {
-		case refused[d]:
-			ci.Refusal = errs.E(errs.NotFound, errs.CodeOCIManifestUnknown, "The manifest "+digestText(d)+" is withheld since a restore and is not served; it is not copied.")
-		case w.foreign[d] != nil:
+		if w.foreign[d] != nil {
 			ci.Refusal = w.foreign[d]
 		}
 		out = append(out, ci)
@@ -293,15 +281,6 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 	pkg, _, err := e.Packages.EnsureLocked(ctx, e.Target, name, name)
 	if err != nil {
 		return err
-	}
-	// A digest the target withholds since a restore is refused as its push is (R-OCI-033): an administrator reinstates it first.
-	withheld, err := st.WithheldAmong(ctx, tx, e.Target.ID, name, digests)
-	if err != nil {
-		return err
-	}
-	if len(withheld) > 0 {
-		return errs.E(errs.Conflict, errs.CodeConflict,
-			"The manifest "+digestText(withheld[0])+" was deleted in the target and is withheld after a restore; an administrator reinstates it before it is copied there.")
 	}
 	if err := st.CopyManifests(ctx, tx, rows.ManifestCopy{
 		FromRepoID: e.Source.ID, FromName: e.Package, ToRepoID: e.Target.ID, ToName: name, Digests: digests,

@@ -13,7 +13,7 @@ import (
 // (indexhold.Check, Q-ARCH-1526, Q-ARCH-1534). apt keeps the lists it has on a 503. Package files are let through: the ones a
 // replay took out are in the trash can.
 func (f *Format) ServeCheck(ctx context.Context, h formats.Host, repo formats.RepoRef, it formats.ItemRef, _ formats.ServeMode) error {
-	key := f.ServeFactsKey(h, repo, formats.Path{Path: it.Path})
+	key := f.ServeFactsKey(repo, formats.Path{Path: it.Path})
 	if key.Kind != formats.ServeIndexUnit {
 		return nil
 	}
@@ -25,7 +25,7 @@ func (f *Format) ServeCheck(ctx context.Context, h formats.Host, repo formats.Re
 // (servefacts.IndexUnit); a file of a remote repository that is no index and no release document reads the digest and size its newest
 // parsed index lists for the path (servefacts.DebRemote), which the remote adapter's gate announces (R-DEB-022). The zero key is a path
 // the check lets through.
-func (f *Format) ServeFactsKey(_ formats.DataPorts, repo formats.RepoRef, p formats.Path) formats.ServeKey {
+func (f *Format) ServeFactsKey(repo formats.RepoRef, p formats.Path) formats.ServeKey {
 	switch repo.Class {
 	case formats.Local, formats.Virtual:
 		rest, ok := strings.CutPrefix(p.Path, dirDists+"/")

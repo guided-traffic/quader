@@ -1,4 +1,4 @@
-contract version 32
+contract version 33
 formats.AWSKey: field ID string
 formats.AWSKey: field Secret string
 formats.AWSKey: field Token string
@@ -60,6 +60,7 @@ formats.Capabilities: field Deprecator Deprecator
 formats.Capabilities: field DocumentRewriter DocumentRewriter
 formats.Capabilities: field DownloadPather DownloadPather
 formats.Capabilities: field ImageScanned ImageScanned
+formats.Capabilities: field ItemLinker ItemLinker
 formats.Capabilities: field ItemsCopier ItemsCopier
 formats.Capabilities: field ItemsRestorer ItemsRestorer
 formats.Capabilities: field ModuleLayout ModuleLayouter
@@ -137,6 +138,7 @@ formats.CommitEvent: field Path Path
 formats.CommitEvent: field Payload any
 formats.CommitEvent: field Replaced bool
 formats.CommitEvent: field ReplacedSHA256 []byte
+formats.CommitEvent: field Replay bool
 formats.CommitEvent: field Repo RepoRef
 formats.CommitEvent: field Size int64
 formats.CommitEvent: field UpstreamURL string
@@ -402,6 +404,9 @@ formats.Item: field Modified time.Time
 formats.Item: field Ref ItemRef
 formats.Item: field Size int64
 formats.Item: field Version VersionID
+formats.ItemLinker: method JournalsStored(string, bool) bool
+formats.ItemLinker: method NamedBy(context.Context, Tx, any, RepoRef, []NamedFile) ([]NamedFile, error)
+formats.ItemLinker: method PointsAt(NamedFile) (NamedFile, bool)
 formats.ItemRef: field Facts ServeFacts
 formats.ItemRef: field ID int64
 formats.ItemRef: field Path string
@@ -420,6 +425,7 @@ formats.ItemsEvent: field InScope func(context.Context, string) (bool, error)
 formats.ItemsEvent: field Items []RemovedItem
 formats.ItemsEvent: field Packages PackageWriter
 formats.ItemsEvent: field Reason string
+formats.ItemsEvent: field Replay bool
 formats.ItemsEvent: field Repo RepoRef
 formats.ItemsRestorer: method OnItemsRestored(context.Context, Tx, ItemsEvent) error
 formats.KeyKind: type string
@@ -474,6 +480,8 @@ formats.NameQuery: field ViaSettings json.RawMessage
 formats.NameServer: method ServesName(context.Context, Host, NameQuery) (bool, bool, error)
 formats.NameSpeller: method NameSpellings(string, string) (string, string)
 formats.NameSpellingRewriter: method NameSpellingRewrite(string) []catalog.Rewrite
+formats.NamedFile: field Path string
+formats.NamedFile: field SHA256 string
 formats.NewVersion: field Attributes json.RawMessage
 formats.NewVersion: field CreatedBy string
 formats.NewVersion: field DisplayVersion string
@@ -776,7 +784,7 @@ formats.RouteKind: type uint8
 formats.ScreenPublisher: method ScreenPublish() (string, string)
 formats.ServeDebRemoteFacts: alias servefacts.DebRemoteFacts
 formats.ServeFacts: alias servefacts.Facts
-formats.ServeFactsKeyer: method ServeFactsKey(DataPorts, RepoRef, Path) ServeKey
+formats.ServeFactsKeyer: method ServeFactsKey(RepoRef, Path) ServeKey
 formats.ServeKey: alias servefacts.Key
 formats.ServeKind: alias servefacts.Kind
 formats.ServeMode: type uint8
@@ -1130,7 +1138,7 @@ formats.AuthSchemeNone: value AuthScheme = ""
 formats.AuthSchemeToken: value AuthScheme = "token"
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 32
+formats.ContractVersion: value = 33
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"
@@ -1219,7 +1227,6 @@ formats.ServeNPMLocal: value = servefacts.NPMLocal
 formats.ServeNPMRemote: value = servefacts.NPMRemote
 formats.ServeNuGetLocal: value = servefacts.NuGetLocal
 formats.ServeOCILocal: value = servefacts.OCILocal
-formats.ServeOCILocalBlob: value = servefacts.OCILocalBlob
 formats.ServeStored: value ServeMode = iota + 1 (place 0 of its group)
 formats.SetupFileNameRef: value = "<name>"
 formats.SetupFileRef: value = "<file>"

@@ -22,8 +22,6 @@ type lists struct {
 	tags    map[string]map[string][32]byte // by name, then tag
 	blobs   map[string]bool                // names that hold a blob item
 	deleted []rows.ManifestDeleted
-	// restored are the events oci.manifest.restored (storage.md R-STOR-023).
-	restored []rows.ManifestRestored
 	// held are the tags a remote holds, by name (HeldTags): a test that drops a tag upstream seeds them with holdTags.
 	held map[string][]string
 }
@@ -194,24 +192,6 @@ func (t *twin) RecordManifestDeleted(_ context.Context, _ formats.Tx, in rows.Ma
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.l().deleted = append(t.l().deleted, in)
-	return nil
-}
-
-// journaled are the events oci.manifest.deleted, "<name>@sha256:<digest>" in order.
-func (t *twin) journaled() []string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	var out []string
-	for _, d := range t.l().deleted {
-		out = append(out, fmt.Sprintf("%s@sha256:%x", d.Name, d.Digest))
-	}
-	return out
-}
-
-func (t *twin) RecordManifestRestored(_ context.Context, _ formats.Tx, in rows.ManifestRestored) error {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.l().restored = append(t.l().restored, in)
 	return nil
 }
 

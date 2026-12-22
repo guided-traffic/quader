@@ -319,7 +319,7 @@ func (h *Host) linkSource(ctx context.Context, rq *formats.Request, from formats
 // decided as a pull through the source decides them, with nothing recorded and nothing waited for (sgate.Serve.Hold, the question
 // /files/ asks for a screen). A refusal and a check still pending both make the item not linkable, so a link never takes content its
 // caller could not pull from the source at that moment. The format's check is asked of every source, the target's own repository
-// included, because it decides per path: a blob of an image name with a withheld mark is not linked into another name (R-OCI-033).
+// included, because it decides per path.
 // The checks of the serve point are not asked when the holder is the target itself: the link adds nothing its own serve point does
 // not decide.
 func (h *Host) linkable(ctx context.Context, rq, srq *formats.Request, f formats.Format, holder repository.Repository, it items.Item) (bool, error) {
@@ -346,7 +346,7 @@ func (h *Host) linkable(ctx context.Context, rq, srq *formats.Request, f formats
 // virtual repository maps it per member (Q-OCI-129). Each lookup reads the rows the format's serve check decides on with the item
 // (R-ARCH-027), so the check of linkable costs no statement of its own.
 func (h *Host) heldAt(ctx context.Context, srq *formats.Request, sp formats.SourceSpeller, m repository.Repository, ref items.RepoRef, path string) (items.Item, bool, error) {
-	ref.Facts = serveKeyOf(h, repoRef(m), formats.Path{Path: path})
+	ref.Facts = serveKeyOf(repoRef(m), formats.Path{Path: path})
 	it, found, err := h.o.Items.Live(ctx, ref, path)
 	if err != nil || found || sp == nil || m.Class != repository.Remote {
 		return it, found, err
@@ -359,7 +359,7 @@ func (h *Host) heldAt(ctx context.Context, srq *formats.Request, sp formats.Sour
 		if !ok[0] {
 			continue
 		}
-		ref.Facts = serveKeyOf(h, repoRef(m), alt)
+		ref.Facts = serveKeyOf(repoRef(m), alt)
 		if it, found, err = h.o.Items.Live(ctx, ref, alt.Path); err != nil || found {
 			return it, found, err
 		}
@@ -542,7 +542,7 @@ func (s itemStore) Stat(ctx context.Context, repo formats.RepoRef, p formats.Pat
 	if err != nil {
 		return formats.Item{}, false, err
 	}
-	ref.Facts = serveKeyOf(s.h, repo, p)
+	ref.Facts = serveKeyOf(repo, p)
 	it, found, err := s.h.o.Items.Live(ctx, ref, p.Path)
 	if err != nil {
 		return formats.Item{}, false, err
@@ -700,7 +700,7 @@ func (s itemStore) row(ctx context.Context, it formats.Item) (items.Item, error)
 	if err != nil {
 		return items.Item{}, err
 	}
-	ref.Facts = serveKeyOf(s.h, it.Ref.Repo, formats.Path{Path: it.Ref.Path})
+	ref.Facts = serveKeyOf(it.Ref.Repo, formats.Path{Path: it.Ref.Path})
 	row, found, err := s.h.o.Items.Live(ctx, ref, it.Ref.Path)
 	if err != nil {
 		return items.Item{}, err

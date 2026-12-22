@@ -52,17 +52,6 @@ type Store interface {
 	Referrers(ctx context.Context, repoID int64, name string, subject [32]byte, artifactType string, after *[32]byte, limit int) ([]rows.Manifest, error)
 	// Tags lists the tags of an image name after the cursor, at most limit (R-OCI-015).
 	Tags(ctx context.Context, repoID int64, name, after string, limit int) (rows.TagPage, error)
-	// Tombstone reads the withheld mark of a digest under an image name; found is false when there is none. The serve check
-	// reads the same fact with the item (servefacts.OCILocal) and asks the port only when the lookup did not.
-	Tombstone(ctx context.Context, repoID int64, name string, digest [32]byte) (t rows.Tombstone, found bool, err error)
-	// NameWithheld reports from the replica's memory whether the image name carries a withheld mark in the repository (R-OCI-033,
-	// Q-OCI-278); known is false while the replica has not read the set of such names, and the caller then decides as if it did. It
-	// runs no statement: the serve check of every blob asks it.
-	NameWithheld(repoID int64, name string) (withheld, known bool)
-	// BlobServed reports whether a blob of the image name is served: the name carries no withheld mark, or a manifest of it that is not
-	// withheld references the blob. The item lookup reads the same fact with the item (servefacts.OCILocalBlob); the serve check asks
-	// the port only when the lookup did not.
-	BlobServed(ctx context.Context, repoID int64, name string, blob [32]byte) (bool, error)
 	// UnreferencedBlobs lists up to limit blob items of the repository that no manifest references and that are older than the
 	// grace period, for the sweep (R-OCI-019).
 	UnreferencedBlobs(ctx context.Context, repoID int64, before time.Time, limit int) ([]rows.Blob, error)
@@ -75,9 +64,6 @@ type Store interface {
 	// TrashedOnly returns those of the item paths whose file is in the trash can and that hold no live file: a manifest there refuses no
 	// deletion (Q-OCI-340). A path that holds no file at all is not returned. With a transaction it reads in it.
 	TrashedOnly(ctx context.Context, tx formats.Tx, repoID int64, paths []string) (map[string]bool, error)
-	// WithheldAmong returns those of the digests that carry a withheld mark under the image name (R-OCI-033). With a transaction it
-	// reads in it: the commit transaction takes no second connection of the pool.
-	WithheldAmong(ctx context.Context, tx formats.Tx, repoID int64, name string, digests [][32]byte) ([][32]byte, error)
 	// TagViews reads, for the tags with the given version ids (of any number of image names), the facts of the manifests they point at
 	// and, for an index, its children (R-OCI-031); a version that is not a stored tag of a recorded manifest is absent.
 	TagViews(ctx context.Context, versionIDs []int64) ([]rows.TagView, error)
@@ -104,12 +90,8 @@ type Store interface {
 	// size of its manifest and, for an index, its children and the ones the repository holds (R-OCI-031, Q-OCI-221). One read for
 	// any number of tags; a version that is not a stored tag of a recorded manifest is absent.
 	TagSizes(ctx context.Context, versionIDs []int64) (map[int64]rows.TagSize, error)
-	// StoredTags lists the tags a local repository serves of an image name, newest push first, at most limit: the live versions
-	// whose manifest the journal replay did not withhold.
+	// StoredTags lists the tags a local repository serves of an image name, newest push first, at most limit.
 	StoredTags(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
-	// WithheldVersions returns the ids of the live tags of the repositories (by "<project>/<repository>") that point at a
-	// withheld manifest.
-	WithheldVersions(ctx context.Context, repos []string) ([]int64, error)
 	// AttestationReferrers returns those of the manifest digests that are the referrers of Quader's own attestations in one of the
 	// repositories (R-SIG-054): a virtual repository leaves them out of its referrers where a member holds an older cosign signature tag.
 	AttestationReferrers(ctx context.Context, repoIDs []int64, digests [][32]byte) ([][32]byte, error)
@@ -132,12 +114,8 @@ type Store interface {
 	SubjectManifests(ctx context.Context, tx formats.Tx, repoID int64, name string, subject [32]byte) ([][32]byte, error)
 	// Children lists the manifests that a manifest names (the entries of an index).
 	Children(ctx context.Context, tx formats.Tx, repoID int64, name string, manifest [32]byte) ([][32]byte, error)
-	// RecordManifestDeleted writes the audit event oci.manifest.deleted with the journal entry a restore's replay withholds the
-	// manifest by (R-OCI-033).
+	// RecordManifestDeleted writes the audit event oci.manifest.deleted. The item store journals the removal (storage.md Q-STOR-792).
 	RecordManifestDeleted(ctx context.Context, tx formats.Tx, in rows.ManifestDeleted) error
-	// RecordManifestRestored writes the audit event oci.manifest.restored with the journal entry a restore's replay lifts the
-	// deletion's mark by (storage.md R-STOR-023, R-OCI-033).
-	RecordManifestRestored(ctx context.Context, tx formats.Tx, in rows.ManifestRestored) error
 	// RecordPublished writes the audit event package.published of a version the name was given, with the outcome of the name's auto
 	// claim and of its shadowing check, and the security event repository.remote_package_shadowed when the version shadows a remote
 	// member's name on the strength of manage (R-REPO-048).

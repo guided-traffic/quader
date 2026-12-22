@@ -791,7 +791,6 @@ FROM package_versions pv
 JOIN packages p ON p.id = pv.package_id
 JOIN items i ON i.id = pv.lead_item_id
 WHERE p.repo_id = $1::bigint AND p.name = $2::text AND pv.trashed_at IS NULL AND i.trashed_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM oci_tombstones t WHERE t.repo_id = p.repo_id AND t.name = p.name AND t.digest = i.blob_sha256)
 ORDER BY pv.id DESC
 LIMIT $3::int
 `
@@ -802,7 +801,7 @@ type OCIStoredTagsParams struct {
 	MaxRows int32
 }
 
-// The tags a local repository serves of a name, newest push first: live versions whose manifest the replay did not withhold.
+// The tags a local repository serves of a name, newest push first: its live versions.
 func (q *Queries) OCIStoredTags(ctx context.Context, arg OCIStoredTagsParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, oCIStoredTags, arg.RepoID, arg.Name, arg.MaxRows)
 	if err != nil {
@@ -1242,71 +1241,6 @@ func (q *Queries) OCIViewDeprecated(ctx context.Context, arg OCIViewDeprecatedPa
 			return nil, err
 		}
 		items = append(items, version_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const oCIWithheldAmong = `-- name: OCIWithheldAmong :many
-SELECT digest
-FROM oci_tombstones
-WHERE repo_id = $1::bigint AND name = $2::text AND digest = ANY($3::bytea[])
-`
-
-type OCIWithheldAmongParams struct {
-	RepoID  int64
-	Name    string
-	Digests [][]byte
-}
-
-// The digests among the given ones that the journal replay withheld under the name (R-OCI-033).
-func (q *Queries) OCIWithheldAmong(ctx context.Context, arg OCIWithheldAmongParams) ([][]byte, error) {
-	rows, err := q.db.Query(ctx, oCIWithheldAmong, arg.RepoID, arg.Name, arg.Digests)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := [][]byte{}
-	for rows.Next() {
-		var digest []byte
-		if err := rows.Scan(&digest); err != nil {
-			return nil, err
-		}
-		items = append(items, digest)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const oCIWithheldVersions = `-- name: OCIWithheldVersions :many
-SELECT pv.id
-FROM package_versions pv
-JOIN packages p ON p.id = pv.package_id
-JOIN repositories r ON r.id = p.repo_id
-JOIN project rp ON rp.id = r.project_id
-JOIN items i ON i.id = pv.lead_item_id
-JOIN oci_tombstones t ON t.repo_id = p.repo_id AND t.name = p.name AND t.digest = i.blob_sha256
-WHERE pv.trashed_at IS NULL AND (rp.key || '/' || r.key) = ANY($1::text[])
-`
-
-// The live versions (tags) of the repositories (by "<project>/<repository>") that point at a manifest the replay withheld.
-func (q *Queries) OCIWithheldVersions(ctx context.Context, repos []string) ([]int64, error) {
-	rows, err := q.db.Query(ctx, oCIWithheldVersions, repos)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []int64{}
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

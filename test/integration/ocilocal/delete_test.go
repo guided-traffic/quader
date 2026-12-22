@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"strings"
+	"slices"
 	"testing"
 	"time"
 
@@ -45,7 +45,8 @@ func (e *env) multiPlatform() fixture {
 
 // TestR_OCI_018_ARawDeleteOfAnIndexTakesItsTagsReferrersAndExclusiveChildren: the delete of an index through the item store removes the
 // index, its tags and their versions, its referrers and the children no other manifest and no tag names; a child a second index lists
-// and a child a tag points at stay. Every removed manifest writes oci.manifest.deleted with a journal entry (R-OCI-018, R-OCI-033).
+// and a child a tag points at stay. Every removed manifest writes oci.manifest.deleted, and the one journal
+// entry of the delete names every file that went (R-OCI-018, R-OCI-033, Q-ARCH-1532).
 func TestR_OCI_018_ARawDeleteOfAnIndexTakesItsTagsReferrersAndExclusiveChildren(t *testing.T) {
 	e := newEnv(t)
 	e.trashOff()
@@ -99,7 +100,7 @@ func TestR_OCI_018_ARawDeleteOfAnIndexTakesItsTagsReferrersAndExclusiveChildren(
 		t.Errorf("rev_seq %d -> %d", rev, got)
 	}
 
-	t.Run("each removed manifest writes oci.manifest.deleted with a journal entry", func(t *testing.T) {
+	t.Run("each removed manifest writes oci.manifest.deleted, and one journal entry names every file that went", func(t *testing.T) {
 		e := e.at(t)
 		got := map[string]int{}
 		e.st.Query(`SELECT details->>'digest', (details->>'deleted')::int FROM audit_event WHERE action = 'oci.manifest.deleted' AND repository = 'it/docker-local'`,
@@ -115,20 +116,21 @@ func TestR_OCI_018_ARawDeleteOfAnIndexTakesItsTagsReferrersAndExclusiveChildren(
 		if len(got) != 3 || got[dg(f.index.digest)] != 3 || got[dg(f.signature.digest)] != 0 || got[dg(f.c1.digest)] != 0 {
 			t.Fatalf("events %v, want the index (3 more items), its signature and the exclusive child", got)
 		}
-		entries := e.strings(`SELECT entry::text FROM revocation_outbox WHERE event = 'oci.manifest.deleted'`)
-		if len(entries) != 3 {
-			t.Fatalf("%d journal entries, want 3", len(entries))
+		entries := e.strings(`SELECT entry::text FROM revocation_outbox`)
+		if len(entries) != 1 {
+			t.Fatalf("%d journal entries, want the delete's: %v", len(entries), entries)
 		}
-		for _, s := range entries {
-			var en struct {
-				Repository int64  `json:"repository"`
-				Name       string `json:"name"`
-				Digest     string `json:"digest"`
-				ActorID    string `json:"actorId"`
-			}
-			if err := json.Unmarshal([]byte(s), &en); err != nil || en.Repository != repo || en.Name != "app" || !strings.HasPrefix(en.Digest, "sha256:") || en.ActorID == "" {
-				t.Errorf("entry %s (%v)", s, err)
-			}
+		var en struct{ Files []struct{ Path string } }
+		if err := json.Unmarshal([]byte(entries[0]), &en); err != nil {
+			t.Fatal(err)
+		}
+		var named []string
+		for _, x := range en.Files {
+			named = append(named, x.Path)
+		}
+		slices.Sort(named)
+		if want := slices.Sorted(slices.Values(gone)); !slices.Equal(named, want) {
+			t.Errorf("the entry names %v, want %v", named, want)
 		}
 	})
 }

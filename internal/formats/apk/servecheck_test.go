@@ -100,7 +100,7 @@ func TestR_APK_009_TheIndexesOfALocalDirectoryAreItsUnit(t *testing.T) {
 		if c.unit != "" {
 			want = indexhold.Key(c.unit)
 		}
-		if got := New().ServeFactsKey(nil, formats.RepoRef{ID: 1, Class: c.class}, formats.Path{Path: c.path}); got != want {
+		if got := New().ServeFactsKey(formats.RepoRef{ID: 1, Class: c.class}, formats.Path{Path: c.path}); got != want {
 			t.Errorf("%s %s: key %+v, want %+v", c.class, c.path, got, want)
 		}
 	}

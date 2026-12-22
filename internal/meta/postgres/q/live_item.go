@@ -61,7 +61,6 @@ type GetLiveItemRow struct {
 	FactKind               string
 	FactTombstoned         bool
 	FactOciManifest        bool
-	FactOciBlobServed      bool
 	FactDebRemoteKnown     bool
 	FactDebRemoteSha256    []byte
 	FactDebRemoteSize      int64
@@ -163,7 +162,6 @@ func (q *Queries) GetLiveItem(ctx context.Context, arg GetLiveItemParams) ([]Get
 			&i.FactKind,
 			&i.FactTombstoned,
 			&i.FactOciManifest,
-			&i.FactOciBlobServed,
 			&i.FactDebRemoteKnown,
 			&i.FactDebRemoteSha256,
 			&i.FactDebRemoteSize,

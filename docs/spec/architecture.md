@@ -543,7 +543,7 @@ connection through an edge proxy that balances per request.
 
 | Per-replica state | Lifetime | Why it does not break INV-18 |
 |---|---|---|
-| Registered in-process caches (R-ARCH-018): the repository snapshot; the proxy's copies of the claims and pin-rule trie, gone packages, circuit state, global offline switch and cache invalidations ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-023, R-REPO-029, R-REPO-031, R-REPO-045); the grant index; the identity caches `auth_tokens`, `auth_sessions`, `auth_principals` and `auth_settings` ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-023); the rendition cache; the README renderer's finished renderings (`readme_renderings`, [api-and-ui.md](api-and-ui.md) R-UI-008); the merged-metadata cache; the per-remote upstream HTTP clients with their connection pools (`proxy_upstream_clients`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-049, Q-REPO-89); the OCI image names with a withheld mark (`oci_withheld_names`, [formats/oci.md](formats/oci.md) Q-OCI-278); the Ollama model names with a withheld mark (`ollama_withheld_names`, [formats/ollama.md](formats/ollama.md) Q-OLL-35); the merged listings of Hugging Face commits (`huggingface_listings`, [formats/huggingface.md](formats/huggingface.md) Q-HF-18) and the content of its stored documents by their blob (`huggingface_documents`, Q-HF-54); the tiles of the Go checksum databases a remote proved (`gomod_sumdb_tiles`, [formats/go.md](formats/go.md) R-GO-012); CI issuer keys; from M4b the advisory source state `vuln_source_state`, the rendered NuGet vulnerability page `vuln_nuget_page` and the version report of a caller without a credential `vuln_anonymous_version_report` ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-027, Q-VULN-302) | Until evicted, invalidated or `SafetyTTL` | Each is a copy of PostgreSQL state. It is self-validating (`rev_seq`, epochs) or kept within the propagation bound of R-ARCH-018, and a fill never re-inserts a value that a change has already invalidated (R-ARCH-018), so another replica gives the same answer from PostgreSQL. An epoch that went backwards or was reused after a PostgreSQL failover flushes the area on every replica, for every change area (R-ARCH-018, change-area step 5). |
+| Registered in-process caches (R-ARCH-018): the repository snapshot; the proxy's copies of the claims and pin-rule trie, gone packages, circuit state, global offline switch and cache invalidations ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-023, R-REPO-029, R-REPO-031, R-REPO-045); the grant index; the identity caches `auth_tokens`, `auth_sessions`, `auth_principals` and `auth_settings` ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-023); the rendition cache; the README renderer's finished renderings (`readme_renderings`, [api-and-ui.md](api-and-ui.md) R-UI-008); the merged-metadata cache; the per-remote upstream HTTP clients with their connection pools (`proxy_upstream_clients`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-049, Q-REPO-89); the Ollama model names with a withheld mark (`ollama_withheld_names`, [formats/ollama.md](formats/ollama.md) Q-OLL-35); the merged listings of Hugging Face commits (`huggingface_listings`, [formats/huggingface.md](formats/huggingface.md) Q-HF-18) and the content of its stored documents by their blob (`huggingface_documents`, Q-HF-54); the tiles of the Go checksum databases a remote proved (`gomod_sumdb_tiles`, [formats/go.md](formats/go.md) R-GO-012); CI issuer keys; from M4b the advisory source state `vuln_source_state`, the rendered NuGet vulnerability page `vuln_nuget_page` and the version report of a caller without a credential `vuln_anonymous_version_report` ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-027, Q-VULN-302) | Until evicted, invalidated or `SafetyTTL` | Each is a copy of PostgreSQL state. It is self-validating (`rev_seq`, epochs) or kept within the propagation bound of R-ARCH-018, and a fill never re-inserts a value that a change has already invalidated (R-ARCH-018), so another replica gives the same answer from PostgreSQL. An epoch that went backwards or was reused after a PostgreSQL failover flushes the area on every replica, for every change area (R-ARCH-018, change-area step 5). |
 | The last read advisory data state per ecosystem, kept beside the registered cache `vuln_source_state` ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-027, Q-VULN-72) | Replaced by every successful read of the state; kept while the read fails | The answer a caller gets when the refill is slow or failed, so that no download waits for the database. A copy of PostgreSQL state that only a repository with `onMissingData: block` reads, and only when no finding blocks already; its age shows through the state's synced time (`Stale`). It outlives the cache's `SafetyTTL` on purpose: a state read that fails says nothing about the data, and the download's own lookup reads PostgreSQL anyway. |
 | Metadata-bytes cache, keyed by blob digest ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-025) | Until evicted | Self-validating: which digest a request serves is always read from PostgreSQL, and the key is the content address, so every replica serves the same bytes. |
 | Negative cache of unknown repository names, a project key with a repository key (R-ARCH-011 step 2) | Until evicted, at most `SafetyTTL` | A copy of a PostgreSQL miss. Every `repo_config` change evicts it on every replica within the bound of R-ARCH-018, so a new repository answers `404` on a replica only if that replica missed the name shortly before the creation, and for at most that bound ([api-and-ui.md](api-and-ui.md) R-API-052). |
@@ -1617,8 +1617,10 @@ package formats
 // which carries the view adapter's answer, and discover.Item.Prerelease is the data's flag alone.
 // Version 32 is one rule of a pre-release for both engines (ADR-913, Q-ARCH-1508): discover.Bounds.Prerelease is a
 // discover.PrereleaseRule, so a plan's flag counts only for a format that declares one.
+// Version 33 is the image whose files follow the platform's journal (ADR-917, Q-ARCH-1533): ServeFactsKeyer.ServeFactsKey takes the
+// repository and the path alone, and the kind ServeOCILocalBlob goes; ItemLinker, CommitEvent.Replay and ItemsEvent.Replay are additions.
 // A format declares the literal it was written against.
-const ContractVersion = 32
+const ContractVersion = 33
 
 // The types of other packages under the names a format spells them: one type each, no mirrors
 // (Q-ARCH-188, Q-ARCH-189). A format imports this package and nothing else of the core.
@@ -1745,8 +1747,8 @@ type Descriptor struct {
 	// states it to journal a move's removal as a deletion's (Q-STOR-807).
 	RemovalJournal string
 	// StoredJournal states that the platform journals each file a person stores in a local repository of the format, by a publish, a copy
-	// or a move (Q-ARCH-1523), so that a backup's replay brings back from the trash what was stored again after its deletion. Register
-	// refuses it beside a RemovalJournal.
+	// or a move (Q-ARCH-1523), so that a backup's replay brings back from the trash what was stored again after its deletion; an ItemLinker
+	// narrows it to the files a write was about (Q-ARCH-1533). Register refuses it beside a RemovalJournal.
 	StoredJournal bool
 	// SigningKeys declares that the local and virtual repositories sign an index they build with keys of the platform's custody
 	// (internal/repokeys, repositories-and-proxy.md R-REPO-080, ADR-692), and the remote ones too where Remotes says so (ADR-835); nil
@@ -2593,6 +2595,23 @@ type ItemsRestorer interface {
 	OnItemsRestored(ctx context.Context, tx Tx, e ItemsEvent) error
 }
 
+// ItemLinker is the optional hook of a format with Descriptor.StoredJournal whose files name each other by digest (OCI: a tag its
+// manifest, a manifest its layers and children; Q-ARCH-1533): the journal names what a write was about, and a backup's replay asks the
+// format for the rest. JournalsStored reports whether the journal names the file stored at path, lead false for the companion of a
+// commit; PointsAt is the file a pointer points at, a path that is written again with another file's bytes; NamedBy lists the files
+// that files name, directly or through one another, from the rows the trash keeps.
+type ItemLinker interface {
+	JournalsStored(path string, lead bool) bool
+	PointsAt(f NamedFile) (NamedFile, bool)
+	NamedBy(ctx context.Context, tx Tx, data any, repo RepoRef, files []NamedFile) ([]NamedFile, error)
+}
+
+// NamedFile is a file of a repository with its SHA-256 in hex, as the revocation journal names it.
+type NamedFile struct {
+	Path   string
+	SHA256 string
+}
+
 // RemovalLocker is the optional hook of a format whose writers take a lock of their own first (a package row): LockRemoval runs in the
 // transaction of a removal, before the item store deletes the rows of the files at paths, with the writer of the transaction, so that the
 // removal waits in the order a commit does. It decides nothing and removes nothing (ADR-168).
@@ -2672,6 +2691,7 @@ type ClosureItem struct {
 // interface and a field here (R-ARCH-025).
 type Capabilities struct {
 	ItemsRestorer ItemsRestorer // nil for a format without a restore hook
+	ItemLinker    ItemLinker    // nil for a format whose files do not name each other by digest (Q-ARCH-1533)
 	RemovalLocker RemovalLocker // nil for a format without one (ADR-168)
 	ItemsCopier   ItemsCopier   // nil for a format that takes no copy (Descriptor.NoCopy, ADR-480)
 	VersionCopier VersionCopier // nil for a format whose version is the items of its row (ADR-480)
@@ -3028,15 +3048,13 @@ func (v RangeVerdict) String() string
 // (ServeFacts.For), so a route that did not pass the key stays correct and costs its own query. The types are those of the
 // leaf package internal/servefacts: ServeKey{Kind, Package, Version} with the kinds ServeNPMLocal (the tombstone of a local
 // npm version), ServeNPMRemote (the facts of a remote npm tarball, ServeNPMRemoteFacts), ServeNuGetLocal (the version row
-// and the tombstone of a local NuGet version), ServeOCILocal (the manifest row and the withheld mark of a local OCI manifest,
-// Q-OCI-33), ServeOCILocalBlob (whether a local OCI blob is served, Q-OCI-278), ServeIndexUnit (whether an index a job
+// and the tombstone of a local NuGet version), ServeOCILocal (the manifest row of a local OCI manifest,
+// Q-OCI-33), ServeIndexUnit (whether an index a job
 // builds waits for a build after a restore, Q-ARCH-1534) and ServeDebRemote (the SHA-256 and size the newest parsed index of a remote Debian
 // repository lists for a path, ServeDebRemoteFacts, Q-ARCH-381); ServeKind is the type of a kind. Every kind is the rows of one
-// statement the check ran before (NPMTombstoned, NPMRemoteTarballFacts, NuGetServeState). d hands out the format's data port: a key
-// may depend on what the port keeps in memory, never on a statement (OCI names a blob's rows only for an image name with a withheld
-// mark, Q-OCI-278).
+// statement the check ran before (NPMTombstoned, NPMRemoteTarballFacts, NuGetServeState).
 type ServeFactsKeyer interface {
-	ServeFactsKey(d DataPorts, repo RepoRef, p Path) ServeKey
+	ServeFactsKey(repo RepoRef, p Path) ServeKey
 }
 
 // VulnerabilityAdapter lets the core match stored versions against OSV advisories (vulnerability-scanning.md R-VULN-009).
@@ -3807,7 +3825,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 75: 38 on the format and 37 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 76: 39 on the format and 37 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from eleven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3815,6 +3833,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | On the format | Field of `Capabilities` | For | Source |
 |---|---|---|---|
 | `ItemsRestorer` | `ItemsRestorer` | the format's own state of items restored from the trash, in the restoring transaction | R-STOR-022, Q-ARCH-256 |
+| `ItemLinker` | `ItemLinker` | the files that name each other by digest (an OCI tag, its manifest, its layers), so the journal names one file per push and a replay finds the rest | R-HA-054, [Q-ARCH-1533](#q-arch-1533--the-journal-names-what-a-push-was-about-and-the-replay-asks-the-format-for-the-rest) |
 | `RemovalLocker` | `RemovalLocker` | the locks the format's writers take first (a package row), taken before a removal deletes item rows | [ADR-168](../decisions.md#adr-168--the-oci-data-port-reads-and-removes-for-the-deletion-the-sweep-and-the-replay) |
 | `ItemsCopier` | `ItemsCopier` | the target's rows of a copied version, written from the source's in the copy's transaction and decided as a publish; without it a format with package names declares `Descriptor.NoCopy` | R-STOR-019, Q-STOR-741, ADR-480 |
 | `VersionCopier` | `VersionCopier` | the closure of a version a copy takes (an OCI tag with its manifests and blobs, a PyPI release with its companions) and each item's target path; a rename only with `Descriptor.CopyRenames`; the path the copy names and its target, for a format that copies parts of a version (Conan's revisions) | R-STOR-119, Q-STOR-740, ADR-480, Q-STOR-771, Q-ARCH-1403 |
@@ -4080,16 +4099,16 @@ func (m *MemberRules) Refusal(rq *Request, name string) error
 // ItemsEvent.Cascade(ctx, paths ...string) error removes the files at the paths of the event's repository in the transaction of the
 // event and runs OnItemsRemoved again for them, as the actor of the removal or as the system actor "removal" when the removal had no
 // request (a retention run, the purge of the trash, a job): the hook of an OCI manifest removes its tags and the manifests nobody else
-// names from there. ItemsEvent.InScope(ctx, path) (bool, error) says whether the live file at a path belongs to the same removal as the event (the delete of a subtree reaches a hook
+// names from there. ItemsEvent.Replay is set for the removal a backup's replay repeats, and CommitEvent.Replay for the pointer it links again
+// (Q-ARCH-1532, Q-ARCH-1533): the hook claims, publishes and refuses nothing. ItemsEvent.InScope(ctx, path) (bool, error) says whether the live file at a path belongs to the same removal as the event (the delete of a subtree reaches a hook
 // in events of at most 5,000 files, or in the batches of a job): a hook that refuses a removal because something still references an item must not count what
 // the same removal takes in another event (Q-OCI-73). Route.PackageParam names the placeholder that holds the package of the route, so the core knows the image name
 // format-neutrally. EndpointFacts.Bound is true on a host whose root is bound to the repository, and EndpointFacts.BoundRepo is that repository as the match read it (for a host bound to a virtual repository the virtual one, while Request.Repo of a write is its deployment target; the zero value when Bound is false), EndpointFacts.HostRoot(host) is the repository the endpoint binds another host to (ADR-355), and LinkBuilder.ClientName gives the
 // name as that host's client spells it. Prepared.Aliases are further paths the fetched document is entered under as artifacts in the
 // fill transaction (R-OCI-022).
 
-// The serve-facts kind OCILocal (formats.ServeOCILocal) and Facts.OCIManifest: the item lookup of a download returns the manifest row and
-// whether a tombstone withholds the item's digest in its one statement (R-ARCH-027, Q-OCI-33). The kind OCILocalBlob
-// (formats.ServeOCILocalBlob) and Facts.OCIBlobServed: whether a blob of an image name with a withheld mark is served (Q-OCI-278). ItemsEvent.Cascade follows the reason of
+// The serve-facts kind OCILocal (formats.ServeOCILocal) and Facts.OCIManifest: the item lookup of a download returns the manifest row in its one
+// statement (R-ARCH-027, Q-OCI-33). ItemsEvent.Cascade follows the reason of
 // its event once the trash can exists. LinkBuilder.ClientName is called with the addressed request, not one derived through Member.
 
 // SessionRef names a session in a call: its id and the binding the format started it with. Every call repeats both.
@@ -7242,7 +7261,7 @@ describe the policy from the first stable release on.
 | Token formats | `qdr_*_` prefixes (INV-8) | A prefix never changes meaning. New token types get new prefixes. A second spelling of the same token (the Hub's `hf_qdr<type><rest>`, ADR-368) is no new type and is read only where a route declares it. |
 | Metrics, log and audit fields | Names and labels | Stable within a major. A renamed metric is emitted under both names for at least 2 minors ([operations-and-observability.md](operations-and-observability.md)). |
 | Bastion interface | `bastion.InterfaceVersion`, an integer of its own, carried in `Quader-Bastion-Interface` ([bastion.md](bastion.md) R-BAS-009) | Main installation and Bastion talk only at the same version; every change of the interface raises it, guarded by its surface file; a release that raises it says so in its notes |
-| Format contract | `formats.ContractVersion`, frozen since the end of M3 ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)), at 32 since both engines read one rule of a pre-release ([ADR-913](../decisions.md#adr-913--both-engines-read-one-rule-of-a-pre-release-and-a-flag-counts-only-where-the-format-declares-one), [Q-ARCH-1508](#q-arch-1508--both-engines-and-a-passs-bounds-read-one-rule-of-a-pre-release)), at 31 since the mirror engine marks a plan's pre-releases ([ADR-916](../decisions.md#adr-916--the-mirror-engine-marks-a-plans-pre-releases-and-a-plan-leaves-out-by-the-bounds-answer), [Q-ARCH-1509](#q-arch-1509--the-mirror-engine-marks-a-plans-pre-releases-from-the-formats-one-declaration)), at 30 since a format names its query credential ([ADR-912](../decisions.md#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused), [Q-ARCH-1505](#q-arch-1505--the-contract-names-a-formats-query-credential-and-the-port-of-trusted-publishing-loses-its-audience)), at 28 since a lookup's miss names the next level whose index is not read ([ADR-760](../decisions.md#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28), [remote-curation.md](remote-curation.md) Q-CUR-301), at 27 since a route names the authorization scheme it reads ([ADR-693](../decisions.md#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27), [Q-ARCH-1336](#q-arch-1336--a-route-names-the-authorization-scheme-it-reads-in-one-field)), at 26 since a cleanup run reads the formats' protections of a page at once ([ADR-681](../decisions.md#adr-681--a-cleanup-run-reads-the-formats-protections-of-a-page-at-once-and-the-format-contract-rises-to-26), [storage.md](storage.md) Q-STOR-829), at 24 since a format names the document that names an artifact ([ADR-447](../decisions.md#adr-447--the-document-that-names-an-artifact-is-the-formats-to-name), [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-570), at 19 since a remote keeps serving what its upstream deleted ([ADR-324](../decisions.md#adr-324--every-remote-keeps-serving-what-the-upstream-deleted-and-the-format-contract-rises-to-19), [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-494), at 18 since the blobs of a withheld image are withheld with it ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter), [formats/oci.md](formats/oci.md) Q-OCI-278), at 17 since an audit's internal names depend on the repository it reaches ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter), [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-301), at 16 since path patterns name packages and folders ([ADR-174](../decisions.md#adr-174--the-format-contract-names-the-file-of-a-version-decides-many-paths-at-once-and-gives-formats-the-versions-a-caller-may-read), [authorization.md](authorization.md) Q-AUTHZ-255), at 10 since the receipt attestations ([ADR-230](../decisions.md#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker), [signatures.md](signatures.md) R-SIG-044), at 9 since the gate per repository ([ADR-231](../decisions.md#adr-231--a-repository-can-serve-only-artifacts-with-a-verified-signature-a-gate-at-download-for-every-format-judged-from-stored-verdicts-and-failing-closed), [signatures.md](signatures.md) R-SIG-063), at 8 since the signatures ([ADR-228](../decisions.md#adr-228--the-format-contract-declares-every-formats-signatures-and-a-signature-is-never-a-version), [signatures.md](signatures.md) R-SIG-022), at 7 since the probes ([ADR-207](../decisions.md#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7), [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065), at 6 since the download limits ([ADR-206](../decisions.md#adr-206--download-limits-budgets-per-caller-and-repository-technical-tokens-on-three-levels-audit-and-enforce), [usage-and-limits.md](usage-and-limits.md) R-LIM-036), at 5 since the fetch of a version ([ADR-205](../decisions.md#adr-205--the-format-contract-declares-what-a-fetch-of-a-version-is-and-a-size-may-be-partial-or-not-known-the-contract-is-at-version-5)), at 4 since the upstream presets ([ADR-198](../decisions.md#adr-198--the-format-catalog-names-a-formats-upstream-presets-and-the-contract-is-at-version-4)), at 3 since the upload sessions ([ADR-178](../decisions.md#adr-178--the-upload-sessions-finalize-takes-an-offset-and-reports-the-received-count-and-the-contract-is-at-version-3)), after 2 of the project model ([ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project)) | Internal and compile-time checked; no external promise. Every change is an ADR; the rule for changing it is below |
+| Format contract | `formats.ContractVersion`, frozen since the end of M3 ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)), at 33 since no serve-facts key depends on a port's memory ([ADR-917](../decisions.md#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file), [Q-ARCH-1533](#q-arch-1533--the-journal-names-what-a-push-was-about-and-the-replay-asks-the-format-for-the-rest)), at 32 since both engines read one rule of a pre-release ([ADR-913](../decisions.md#adr-913--both-engines-read-one-rule-of-a-pre-release-and-a-flag-counts-only-where-the-format-declares-one), [Q-ARCH-1508](#q-arch-1508--both-engines-and-a-passs-bounds-read-one-rule-of-a-pre-release)), at 31 since the mirror engine marks a plan's pre-releases ([ADR-916](../decisions.md#adr-916--the-mirror-engine-marks-a-plans-pre-releases-and-a-plan-leaves-out-by-the-bounds-answer), [Q-ARCH-1509](#q-arch-1509--the-mirror-engine-marks-a-plans-pre-releases-from-the-formats-one-declaration)), at 30 since a format names its query credential ([ADR-912](../decisions.md#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused), [Q-ARCH-1505](#q-arch-1505--the-contract-names-a-formats-query-credential-and-the-port-of-trusted-publishing-loses-its-audience)), at 28 since a lookup's miss names the next level whose index is not read ([ADR-760](../decisions.md#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28), [remote-curation.md](remote-curation.md) Q-CUR-301), at 27 since a route names the authorization scheme it reads ([ADR-693](../decisions.md#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27), [Q-ARCH-1336](#q-arch-1336--a-route-names-the-authorization-scheme-it-reads-in-one-field)), at 26 since a cleanup run reads the formats' protections of a page at once ([ADR-681](../decisions.md#adr-681--a-cleanup-run-reads-the-formats-protections-of-a-page-at-once-and-the-format-contract-rises-to-26), [storage.md](storage.md) Q-STOR-829), at 24 since a format names the document that names an artifact ([ADR-447](../decisions.md#adr-447--the-document-that-names-an-artifact-is-the-formats-to-name), [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-570), at 19 since a remote keeps serving what its upstream deleted ([ADR-324](../decisions.md#adr-324--every-remote-keeps-serving-what-the-upstream-deleted-and-the-format-contract-rises-to-19), [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-494), at 18 since the blobs of a withheld image are withheld with it ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter), [formats/oci.md](formats/oci.md) Q-OCI-278), at 17 since an audit's internal names depend on the repository it reaches ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter), [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-301), at 16 since path patterns name packages and folders ([ADR-174](../decisions.md#adr-174--the-format-contract-names-the-file-of-a-version-decides-many-paths-at-once-and-gives-formats-the-versions-a-caller-may-read), [authorization.md](authorization.md) Q-AUTHZ-255), at 10 since the receipt attestations ([ADR-230](../decisions.md#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker), [signatures.md](signatures.md) R-SIG-044), at 9 since the gate per repository ([ADR-231](../decisions.md#adr-231--a-repository-can-serve-only-artifacts-with-a-verified-signature-a-gate-at-download-for-every-format-judged-from-stored-verdicts-and-failing-closed), [signatures.md](signatures.md) R-SIG-063), at 8 since the signatures ([ADR-228](../decisions.md#adr-228--the-format-contract-declares-every-formats-signatures-and-a-signature-is-never-a-version), [signatures.md](signatures.md) R-SIG-022), at 7 since the probes ([ADR-207](../decisions.md#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7), [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065), at 6 since the download limits ([ADR-206](../decisions.md#adr-206--download-limits-budgets-per-caller-and-repository-technical-tokens-on-three-levels-audit-and-enforce), [usage-and-limits.md](usage-and-limits.md) R-LIM-036), at 5 since the fetch of a version ([ADR-205](../decisions.md#adr-205--the-format-contract-declares-what-a-fetch-of-a-version-is-and-a-size-may-be-partial-or-not-known-the-contract-is-at-version-5)), at 4 since the upstream presets ([ADR-198](../decisions.md#adr-198--the-format-catalog-names-a-formats-upstream-presets-and-the-contract-is-at-version-4)), at 3 since the upload sessions ([ADR-178](../decisions.md#adr-178--the-upload-sessions-finalize-takes-an-offset-and-reports-the-received-count-and-the-contract-is-at-version-3)), after 2 of the project model ([ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project)) | Internal and compile-time checked; no external promise. Every change is an ADR; the rule for changing it is below |
 
 **Major version 0.** Quader releases stay on major version 0 until the owner decides otherwise
 ([ADR-124](../decisions.md#adr-124--releases-stay-on-major-version-0)); Semantic Release sets each version from the
@@ -19199,7 +19218,7 @@ resumed run stops again. Read from the code on 2026-12-22, the replayed entries 
 | `repository.signing_key.promoted`, `.retired`: `KeysChanged` (`app.BindReplayHooks`) | `deb-index`, `rpm-index`, `apk-index` | yes |
 | `repository.narrowed` with removed Debian upstream keys | `deb-index`; `vuln-rescan` with `jobs.EnqueueTx` | yes |
 | `remote-curation` discards; signing, signatures, malware entries | the examination cleanup with `jobs.EnqueueTx`; none | yes |
-| the own journals of npm, NuGet, OCI, Ollama and Debian, and Ansible's entries of a tombstone | none: their handlers write rows only (since Q-ARCH-1515 a clearing's `ansible-reindex`, since Q-DEB-302 `deb-index` for `deb.coordinates.changed`) | — |
+| the own journals of npm, NuGet, OCI (gone since Q-OCI-358), Ollama and Debian, and Ansible's entries of a tombstone | none: their handlers write rows only (since Q-ARCH-1515 a clearing's `ansible-reindex`, since Q-DEB-302 `deb-index` for `deb.coordinates.changed`) | — |
 
 Only `terraform-reindex` was missing; the npm and Ansible reindexes are queued by no replayed entry. 22 kinds that a format's data port
 enqueues on other paths (a describe, a remote's parse, a virtual's build) were not declared either, and a hook that a later change lets a
@@ -19358,7 +19377,8 @@ Status: **Decided by the development agent on 2026-12-22** (package ANSIBLE-JOUR
 the owner objects. An addition to the format contract, `ContractVersion` stays
 ([ADR-917](../decisions.md#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file)). Built: `Descriptor.StoredJournal`
 ([formats.go](../../internal/formats/formats.go)), `storedEntry`, `ChangeEntry`, `Stored` of [journal.go](../../internal/items/journal.go);
-Ansible and Debian ([Q-DEB-303](formats/debian.md#q-deb-303--debian-journals-every-stored-package-file)) set it. Unit `TestR_HA_054_AStoredFileIsJournaledForAFormatThatAsksForIt`, `TestR_ARCH_008_ValidateRefusesAStoredJournalBesideAnOwnJournal`.
+Ansible, Debian ([Q-DEB-303](formats/debian.md#q-deb-303--debian-journals-every-stored-package-file)) and, one file per push, OCI
+([Q-OCI-358](formats/oci.md#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about)) set it. Unit `TestR_HA_054_AStoredFileIsJournaledForAFormatThatAsksForIt`, `TestR_ARCH_008_ValidateRefusesAStoredJournalBesideAnOwnJournal`.
 
 Context: the platform journals what leaves a repository, not what enters it. A file deleted and stored again with the same bytes after the
 backup is so withheld by the replay for good (measured for Ansible and generic). Ansible's case is H-4700; H-4704 names the formats that have it.
@@ -19641,6 +19661,46 @@ account refuse the same value (H-4702).
 
 **Choice:** (a). The OAuth answers of a device login and of the CI exchange keep RFC 6749's 400 and their own `invalid_scope`.
 **Applied in the spec:** R-AUTH-024, R-AUTH-026, R-AUTH-027, R-EP-011, R-BAS-004, R-AUTHZ-005.
+
+### Q-ARCH-1532 · The entry of a removal names its cascade, and a sweep asks for one
+
+Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-OCI) — selected from the options below; it stands until the
+owner objects. **Built:** `takenFiles`, `RemoveSpec.Journal`, `RemovedEvent.Replay` of [delete.go](../../internal/items/delete.go) and
+[hooks.go](../../internal/items/hooks.go). R-HA-054, [storage.md](storage.md) R-STOR-022, Q-STOR-792.
+
+Context: the platform journaled the files a person's removal took, not those a storage hook's cascade took with them, nor those a format's
+sweep took. An OCI index takes its platforms, their tags and signatures: the replay knew the index alone, and what a sweep had removed was
+served again.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The cascade's files stand in the entry of the removal it follows; a system removal is journaled when the format asks (chosen) | One object per removal; the replay needs no rule of the format to find what went; true for every format whose hook cascades | An entry can hold files of several actors; it names the actor of the removal |
+| (b) Each cascade writes its own entry | No collecting | More objects, and with the trash can off several operations for one act |
+| (c) The replay runs the cascade again | Nothing in the entry | The restored database holds other references than the source did, so it takes a child the source kept |
+
+**Choice:** (a). The hook learns by `Replay` that the removal is the replay's: a format whose hook refuses or cascades decides there what a
+fact of the past asks for. Only OCI reads it ([Q-OCI-359](formats/oci.md#q-oci-359--a-replayed-removal-is-refused-by-nothing-and-a-withheld-image-takes-its-layers-with-it)).
+
+### Q-ARCH-1533 · The journal names what a push was about, and the replay asks the format for the rest
+
+Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-OCI) — selected from the options below; it stands until the
+owner objects. An addition to the format contract; the parameter that `ServeFactsKey` lost with OCI's mark makes it `ContractVersion` 33
+([ADR-917](../decisions.md#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file)). **Built:** `ItemLinker`
+([linker.go](../../internal/formats/linker.go)), [journal_links.go](../../internal/items/journal_links.go); OCI has it. R-ARCH-008, R-HA-054.
+
+Context: `StoredJournal` ([Q-ARCH-1523](#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)) writes an object per stored
+file. An image is a tag, a manifest and its layers, about 11 files, and its manifest names all the others. A tag is also no file of its
+own: it is written again with another manifest's bytes, so its bytes are in no trash can.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An optional interface: which stored files the journal names, what a pointer points at, and what a file names (chosen) | One object per push; the platform moves the files and knows nothing of images; a unit comes back whole or not at all | Three methods for one format today, Ollama next |
+| (b) Every stored file | No interface | Eleven objects per image; a tag still needs a rule |
+| (c) The format replays its own event of a push | The platform unchanged | A second handler that moves files through the trash can, beside the platform's |
+
+**Choice:** (a). `withNamed` completes what comes back from whichever deletion holds it, and the format's restore hook refuses a unit that
+still misses a file. A pointer whose target the backup does not hold stays as the backup has it; a removal's entry also takes a pointer
+that stands elsewhere only because its last target is lost.
 
 ## What this does not cover
 

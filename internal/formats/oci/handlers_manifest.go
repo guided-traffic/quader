@@ -200,6 +200,8 @@ type pushed struct {
 	// linked says the tag item is committed as a link to the stored manifest, which the hook of the tag then checks again in the
 	// transaction.
 	linked bool
+	// replay says that a backup's replay links the tag again (formats.CommitEvent.Replay, Q-OCI-358).
+	replay bool
 	// shadowSkipped says that the shadowing check asked nothing because the name held a live version when it ran; a commit that
 	// then finds the push to be the name's first version asks the client to retry, so that the check runs (R-REPO-048).
 	shadowSkipped bool
@@ -312,12 +314,6 @@ func (f *Format) handleManifestPut(ctx context.Context, addr *formats.Request, w
 	}
 	if byDigest && ref != m.Digest {
 		return errDigestInvalid("The digest of the manifest is " + m.Digest + ", not the one in the request.")
-	}
-	if _, withheld, err := st.Tombstone(ctx, repo.ID, name, m.Sum); err != nil {
-		return err
-	} else if withheld {
-		return errs.E(errs.Conflict, errs.CodeConflict,
-			"The manifest "+m.Digest+" was deleted and is withheld after a restore; an administrator reinstates it before it is pushed again.")
 	}
 	if addr.Repo.Class == formats.Virtual {
 		if err := f.linkFromMembers(ctx, addr, rq, st, name, len(live), m, 0); err != nil {
@@ -482,16 +478,13 @@ func readItem(ctx context.Context, rq *formats.Request, it formats.Item) ([]byte
 }
 
 // checkReferences is R-OCI-013 step 4: everything the manifest names must be stored under the name at the size its descriptor
-// declares, the subject excepted (an index entry of no manifest type is a blob, R-OCI-053; a foreign layer refused the parse, R-OCI-056),
-// and a child of an index must not be a manifest the journal replay withheld. With a transaction the rows are held against a removal until it ends.
+// declares, the subject excepted (an index entry of no manifest type is a blob, R-OCI-053; a foreign layer refused the parse, R-OCI-056).
+// With a transaction the rows are held against a removal until it ends.
 func checkReferences(ctx context.Context, st Store, tx formats.Tx, repoID int64, name string, m *manifest.Manifest) error {
 	var paths []string
 	required := m.References()
-	var children [][32]byte
 	for _, r := range required {
 		if r.Kind == manifest.KindManifest {
-			sum, _ := manifest.ParseDigest(r.Digest)
-			children = append(children, sum)
 			paths = append(paths, ManifestPath(name, r.Digest))
 		} else {
 			paths = append(paths, BlobPath(name, r.Digest))
@@ -521,14 +514,6 @@ func checkReferences(ctx context.Context, st Store, tx formats.Tx, repoID int64,
 			return errs.E(errs.Invalid, errs.CodeOCIManifestInvalid,
 				"The manifest declares "+strconv.FormatInt(r.Size, 10)+" bytes for "+r.Digest+", which is stored with "+strconv.FormatInt(size, 10)+" bytes.")
 		}
-	}
-	withheld, err := st.WithheldAmong(ctx, tx, repoID, name, children)
-	if err != nil {
-		return err
-	}
-	if len(withheld) > 0 {
-		return errs.E(errs.Invalid, errs.CodeOCIManifestBlobUnknown,
-			"The manifest names a manifest that was deleted and is withheld after a restore: sha256:"+hex.EncodeToString(withheld[0][:])+".")
 	}
 	return nil
 }

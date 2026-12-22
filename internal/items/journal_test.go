@@ -282,7 +282,7 @@ func TestR_STOR_022_AnOverwriteIsJournaledWithTheContentItReplaced(t *testing.T)
 	op, actor := "0192f0c4-0000-7000-8000-000000000002", audit.Actor{Kind: "user", ID: "0192f0c4-0000-7000-8000-0000000000bb", Name: "bob"}
 	replaced := []byte(strings.Repeat("\x5a", 32))
 	local := RepoRef{ID: 11, Class: "local", Format: "generic"}
-	s := &Store{ownJrnl: func(format string) bool { return format == "oci" }}
+	s := &Store{ownJrnl: func(format string) bool { return format == "nuget" }}
 	raw, err := s.overwriteEntry(local, true, op, "docs/a.txt", replaced, actor)
 	if err != nil {
 		t.Fatal(err)
@@ -298,7 +298,7 @@ func TestR_STOR_022_AnOverwriteIsJournaledWithTheContentItReplaced(t *testing.T)
 	}{
 		"a remote's fill":               {RepoRef{ID: 11, Class: "remote", Format: "generic"}, true},
 		"a write that asked no trash":   {local, false},
-		"a format with its own journal": {RepoRef{ID: 12, Class: "local", Format: "oci"}, true},
+		"a format with its own journal": {RepoRef{ID: 12, Class: "local", Format: "nuget"}, true},
 	} {
 		if raw, err := s.overwriteEntry(c.repo, c.asked, op, "a", replaced, actor); raw != nil || err != nil {
 			t.Errorf("%s: entry %s, %v", name, raw, err)
@@ -349,11 +349,11 @@ func TestR_STOR_022_AMoveJournalsTheRemovalOfItsSource(t *testing.T) {
 	actor := audit.Actor{Kind: "user", ID: "0192f0c4-0000-7000-8000-0000000000cc", Name: "carol"}
 	op := "0192f0c4-0000-7000-8000-000000000003"
 	from, to := RepoRef{ID: 21, Class: "local", Format: "huggingface"}, RepoRef{ID: 22, Class: "local", Format: "huggingface"}
-	s := &Store{ownJrnl: func(format string) bool { return format == "oci" }}
+	s := &Store{ownJrnl: func(format string) bool { return format == "nuget" }}
 	digest := func(b byte) []byte { return []byte(strings.Repeat(string(rune(b)), 32)) }
-	removed := []q.DeleteItemsByIDRow{
-		{Path: "models/acme/tiny/c1/config.json", BlobSha256: digest('a'), VersionID: 4},
-		{Path: "models/acme/tiny/c1/model.gguf", BlobSha256: digest('b'), VersionID: 4},
+	removed := []takenFile{
+		{row: q.DeleteItemsByIDRow{Path: "models/acme/tiny/c1/config.json", BlobSha256: digest('a'), VersionID: 4}},
+		{row: q.DeleteItemsByIDRow{Path: "models/acme/tiny/c1/model.gguf", BlobSha256: digest('b'), VersionID: 4}},
 	}
 	entries, err := s.removalEntries(who{actor: actor, reason: reasonMove, journal: s.journals(from, true)}, from, removed)
 	if err != nil {
@@ -376,8 +376,8 @@ func TestR_STOR_022_AMoveJournalsTheRemovalOfItsSource(t *testing.T) {
 	}
 	src, why := decodeEntry(journal.Object{Entry: e.Removed}, false)
 	if why != "" || src.Repository != from.ID || src.Operation != "" || src.ActorID != actor.ID || len(src.Files) != 2 ||
-		src.Files[0] != (EntryFile{Path: removed[0].Path, SHA256: strings.Repeat("61", 32)}) ||
-		src.Files[1] != (EntryFile{Path: removed[1].Path, SHA256: strings.Repeat("62", 32)}) {
+		src.Files[0] != (EntryFile{Path: removed[0].row.Path, SHA256: strings.Repeat("61", 32)}) ||
+		src.Files[1] != (EntryFile{Path: removed[1].row.Path, SHA256: strings.Repeat("62", 32)}) {
 		t.Fatalf("the source's removal %s: %+v %q", e.Removed, src, why)
 	}
 	if string(e.Replaced) != string(replaced) {
@@ -407,7 +407,7 @@ func TestR_STOR_022_AMoveJournalsTheRemovalOfItsSource(t *testing.T) {
 		}
 	}
 
-	for _, repo := range []RepoRef{{ID: 23, Class: "remote", Format: "huggingface"}, {ID: 24, Class: "local", Format: "oci"}} {
+	for _, repo := range []RepoRef{{ID: 23, Class: "remote", Format: "huggingface"}, {ID: 24, Class: "local", Format: "nuget"}} {
 		out, err := s.removalEntries(who{actor: actor, reason: reasonMove, journal: s.journals(repo, true)}, repo, removed)
 		if err != nil || out[0] != nil || out[1] != nil {
 			t.Errorf("a move out of %s %s journaled its removal: %q, %v", repo.Class, repo.Format, out, err)
@@ -422,8 +422,8 @@ func TestR_STOR_022_AMoveJournalsTheRemovalOfItsSource(t *testing.T) {
 func TestR_HA_054_AStoredFileIsJournaledForAFormatThatAsksForIt(t *testing.T) {
 	actor := audit.Actor{Kind: "user", ID: "0192f0c4-0000-7000-8000-0000000000dd", Name: "dora"}
 	digest := []byte(strings.Repeat("\x5a", 32))
-	s := &Store{ownJrnl: func(f string) bool { return f == "oci" }, stored: func(f string) bool { return f == "ansible" || f == "oci" }}
-	raw, err := s.storedEntry(RepoRef{ID: 31, Class: "local", Format: "ansible"}, "collections/acme/tools/a.tar.gz", digest, actor)
+	s := &Store{ownJrnl: func(f string) bool { return f == "nuget" }, stored: func(f, path string, lead bool) bool { return f == "ansible" || f == "nuget" || f == "oci" && lead }}
+	raw, err := s.storedEntry(RepoRef{ID: 31, Class: "local", Format: "ansible"}, "collections/acme/tools/a.tar.gz", true, digest, actor)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -432,12 +432,16 @@ func TestR_HA_054_AStoredFileIsJournaledForAFormatThatAsksForIt(t *testing.T) {
 		e.Files[0] != (EntryFile{Path: "collections/acme/tools/a.tar.gz", SHA256: strings.Repeat("5a", 32)}) {
 		t.Fatalf("entry %s: %+v %q", raw, e, why)
 	}
-	for name, repo := range map[string]RepoRef{
-		"a format that does not ask":    {ID: 32, Class: "local", Format: "generic"},
-		"a remote's cache":              {ID: 33, Class: "remote", Format: "ansible"},
-		"a format with its own journal": {ID: 34, Class: "local", Format: "oci"},
+	for name, c := range map[string]struct {
+		repo RepoRef
+		lead bool
+	}{
+		"a format that does not ask":                 {RepoRef{ID: 32, Class: "local", Format: "generic"}, true},
+		"a remote's cache":                           {RepoRef{ID: 33, Class: "remote", Format: "ansible"}, true},
+		"a format with its own journal":              {RepoRef{ID: 34, Class: "local", Format: "nuget"}, true},
+		"a file its commit's lead names (R-OCI-033)": {RepoRef{ID: 35, Class: "local", Format: "oci"}, false},
 	} {
-		if raw, err := s.storedEntry(repo, "a", digest, actor); raw != nil || err != nil {
+		if raw, err := s.storedEntry(c.repo, "a", c.lead, digest, actor); raw != nil || err != nil {
 			t.Errorf("%s: entry %s, %v", name, raw, err)
 		}
 	}

@@ -1,7 +1,7 @@
 //go:build integration
 
 // Package ocilocal tests what a replica does with a local OCI repository: the deletion cascade of the storage hook behind a raw delete,
-// the sweep of unreferenced blobs, the journal replay and reinstate (R-OCI-018, R-OCI-019, R-OCI-033). The state they start from is
+// the sweep of unreferenced blobs, the journal replay (R-OCI-018, R-OCI-019, R-OCI-033). The state they start from is
 // what a push leaves: items committed through the replica's item store, and the format's rows written through the data port. The
 // data port's reads, which need no replica, are tested in test/integration/oci.
 package ocilocal
@@ -66,6 +66,8 @@ type env struct {
 	tokEvict, tokManage string
 	store               *ocidata.Store
 	events              *captured
+	// registry are the registry tokens of the restore test (v2), by replica and image name.
+	registry map[string]string
 }
 
 // at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
@@ -91,7 +93,7 @@ func (c *captured) Record(context.Context, audit.Event) {}
 func newEnv(t *testing.T, extra ...string) *env {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "ocilocal", Env: extra})
-	e := &env{t: t, st: st, events: &captured{}}
+	e := &env{t: t, st: st, events: &captured{}, registry: map[string]string{}}
 	admin := st.User("ops")
 	st.Bind("admin", admin)
 	e.tokAdmin = st.Token(admin, scope.Scope{Inherit: true, Admin: true})
@@ -119,8 +121,7 @@ func newEnv(t *testing.T, extra ...string) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(e.db.Close)
-	// The reinstate notifies the replica's change log, as the administrator's command does (admin_oci.go).
-	e.store, err = ocidata.New(ocidata.Options{DB: e.db, Recorder: e.events, Notifier: e.r.App.Changes()})
+	e.store, err = ocidata.New(ocidata.Options{DB: e.db, Recorder: e.events})
 	if err != nil {
 		t.Fatal(err)
 	}

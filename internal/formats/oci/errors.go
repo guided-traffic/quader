@@ -84,8 +84,8 @@ func registryError(e *errs.Error) (status int, code string) {
 	case errs.Unauthenticated:
 		return status, codeUnauthorized
 	case errs.Forbidden, errs.Conflict:
-		// 403 from the decision point, 409 from a refusal of the registry itself (a push of a withheld digest, a deletion that would
-		// leave a dangling reference): both are DENIED (R-OCI-008, R-OCI-013, R-OCI-018).
+		// 403 from the decision point, 409 from a refusal of the registry itself (a deletion that would leave a dangling
+		// reference): both are DENIED (R-OCI-008, R-OCI-013, R-OCI-018).
 		return status, codeDenied
 	case errs.NotFound:
 		return status, codeNameUnknown

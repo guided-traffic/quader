@@ -303,25 +303,6 @@ func (s *Store) References(ctx context.Context, tx meta.Tx, repoID int64, name s
 	return out, err
 }
 
-// Tombstone reads the withheld mark of a digest under an image name.
-func (s *Store) Tombstone(ctx context.Context, repoID int64, name string, digest [32]byte) (rows.Tombstone, bool, error) {
-	var out rows.Tombstone
-	found := false
-	err := s.read(ctx, nil, func(qs *q.Queries) error {
-		out, found = rows.Tombstone{}, false
-		at, err := qs.OCIGetTombstone(ctx, q.OCIGetTombstoneParams{RepoID: repoID, Name: name, Digest: digest[:]})
-		if postgres.IsNoRows(err) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		out, found = rows.Tombstone{RepoID: repoID, Name: name, Digest: digest, WithheldAt: at.Time}, true
-		return nil
-	})
-	return out, found, err
-}
-
 // ExistingItems returns the paths among the given ones that are live files of the repository, with their sizes. In a transaction
 // the rows are held against a concurrent removal until it ends.
 func (s *Store) ExistingItems(ctx context.Context, tx meta.Tx, repoID int64, paths []string) (map[string]int64, error) {
@@ -359,32 +340,6 @@ func (s *Store) TrashedOnly(ctx context.Context, tx meta.Tx, repoID int64, paths
 			out[p] = true
 		}
 		return err
-	})
-	return out, err
-}
-
-// WithheldAmong returns the digests among the given ones that carry a withheld mark under the image name.
-func (s *Store) WithheldAmong(ctx context.Context, tx meta.Tx, repoID int64, name string, digests [][32]byte) ([][32]byte, error) {
-	if len(digests) == 0 {
-		return nil, nil
-	}
-	in := make([][]byte, len(digests))
-	for i := range digests {
-		in[i] = digests[i][:]
-	}
-	var out [][32]byte
-	err := s.read(ctx, tx, func(qs *q.Queries) error {
-		out = out[:0]
-		rs, err := qs.OCIWithheldAmong(ctx, q.OCIWithheldAmongParams{RepoID: repoID, Name: name, Digests: in})
-		if err != nil {
-			return err
-		}
-		for _, r := range rs {
-			var d [32]byte
-			copy(d[:], r)
-			out = append(out, d)
-		}
-		return nil
 	})
 	return out, err
 }
@@ -458,16 +413,6 @@ func (s *Store) StoredTags(ctx context.Context, repoID int64, name string, limit
 	var out []string
 	err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
 		out, err = qs.OCIStoredTags(ctx, q.OCIStoredTagsParams{RepoID: repoID, Name: name, MaxRows: int32(min(max(limit, 0), math.MaxInt32))})
-		return err
-	})
-	return out, err
-}
-
-// WithheldVersions returns the live tags of the repositories that point at a withheld manifest.
-func (s *Store) WithheldVersions(ctx context.Context, repos []string) ([]int64, error) {
-	var out []int64
-	err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
-		out, err = qs.OCIWithheldVersions(ctx, repos)
 		return err
 	})
 	return out, err

@@ -343,7 +343,7 @@ func TestR_NPM_025_TheGateRevalidatesOnlyForATarballThatIsNotCached(t *testing.T
 		}
 		for _, v := range []string{"1.0.1", "7.7.7"} {
 			p := formats.Path{Path: "evil/-/evil-" + v + ".tgz"}
-			key := f.ServeFactsKey(nil, h.Ref(), p)
+			key := f.ServeFactsKey(h.Ref(), p)
 			facts, _ := twin.TarballFacts(ctx, h.Ref().ID, "evil", v)
 			have := formats.ServeFacts{Key: key, NPMRemote: formats.ServeNPMRemoteFacts{Known: facts.Known, Integrity: facts.Integrity, Shasum: facts.Shasum}}
 			if _, _, err := gate.BeforeArtifactWith(ctx, h, requestFor(t, h, p.Path), p, have); err != nil {

@@ -11,30 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const oCIBlobServed = `-- name: OCIBlobServed :one
-SELECT (NOT EXISTS (SELECT 1 FROM oci_tombstones t WHERE t.repo_id = $1::bigint AND t.name = $2::text)
-     OR EXISTS (
-        SELECT 1 FROM oci_references r
-         WHERE r.repo_id = $1::bigint AND r.name = $2::text AND r.target = $3::bytea
-           AND NOT EXISTS (SELECT 1 FROM oci_tombstones t WHERE t.repo_id = r.repo_id AND t.name = r.name AND t.digest = r.manifest)))::boolean
-`
-
-type OCIBlobServedParams struct {
-	RepoID int64
-	Name   string
-	Target []byte
-}
-
-// Whether a blob of the image name is served: the name carries no withheld mark, or a manifest of it that is not withheld references the
-// blob. The serve check of a blob asks it when the item lookup did not read it (the serve-facts kind oci_local_blob reads the same,
-// R-OCI-033).
-func (q *Queries) OCIBlobServed(ctx context.Context, arg OCIBlobServedParams) (bool, error) {
-	row := q.db.QueryRow(ctx, oCIBlobServed, arg.RepoID, arg.Name, arg.Target)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const oCIBlobStillUnreferenced = `-- name: OCIBlobStillUnreferenced :one
 SELECT COALESCE(NOT EXISTS (SELECT 1 FROM oci_references r
                    WHERE r.repo_id = $1::bigint AND r.name = $2::text AND r.target = $3::bytea)
@@ -127,26 +103,6 @@ func (q *Queries) OCIDeleteManifest(ctx context.Context, arg OCIDeleteManifestPa
 	return result.RowsAffected(), nil
 }
 
-const oCIDeleteTombstone = `-- name: OCIDeleteTombstone :execrows
-DELETE FROM oci_tombstones
-WHERE repo_id = $1::bigint AND name = $2::text AND digest = $3::bytea
-`
-
-type OCIDeleteTombstoneParams struct {
-	RepoID int64
-	Name   string
-	Digest []byte
-}
-
-// Reinstates a withheld manifest: removes the mark (R-OCI-033).
-func (q *Queries) OCIDeleteTombstone(ctx context.Context, arg OCIDeleteTombstoneParams) (int64, error) {
-	result, err := q.db.Exec(ctx, oCIDeleteTombstone, arg.RepoID, arg.Name, arg.Digest)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const oCIHoldsName = `-- name: OCIHoldsName :one
 SELECT EXISTS (
   SELECT 1 FROM items
@@ -168,59 +124,6 @@ func (q *Queries) OCIHoldsName(ctx context.Context, arg OCIHoldsNameParams) (boo
 	var held bool
 	err := row.Scan(&held)
 	return held, err
-}
-
-const oCIManifestItemStored = `-- name: OCIManifestItemStored :one
-SELECT EXISTS (
-  SELECT 1 FROM items
-  WHERE repo_id = $1::bigint AND path = $2::text
-    AND kind = 'file' AND trashed_at IS NULL AND blob_sha256 = $3::bytea
-)::boolean AS stored
-`
-
-type OCIManifestItemStoredParams struct {
-	RepoID int64
-	Path   string
-	Digest []byte
-}
-
-// Whether the manifest's item is stored (live) with the digest: the replay withholds and the command reinstates only a manifest
-// the repository holds with exactly that content (R-OCI-033).
-func (q *Queries) OCIManifestItemStored(ctx context.Context, arg OCIManifestItemStoredParams) (bool, error) {
-	row := q.db.QueryRow(ctx, oCIManifestItemStored, arg.RepoID, arg.Path, arg.Digest)
-	var stored bool
-	err := row.Scan(&stored)
-	return stored, err
-}
-
-const oCIPutTombstone = `-- name: OCIPutTombstone :execrows
-INSERT INTO oci_tombstones (repo_id, name, digest, withheld_at, deleted_by)
-VALUES ($1::bigint, $2::text, $3::bytea, $4::text::timestamptz,
-        NULLIF($5::text, '')::uuid)
-ON CONFLICT (repo_id, name, digest) DO NOTHING
-`
-
-type OCIPutTombstoneParams struct {
-	RepoID     int64
-	Name       string
-	Digest     []byte
-	WithheldAt string
-	DeletedBy  string
-}
-
-// The mark of a manifest the journal replay withheld (R-OCI-033); a mark that is there stays.
-func (q *Queries) OCIPutTombstone(ctx context.Context, arg OCIPutTombstoneParams) (int64, error) {
-	result, err := q.db.Exec(ctx, oCIPutTombstone,
-		arg.RepoID,
-		arg.Name,
-		arg.Digest,
-		arg.WithheldAt,
-		arg.DeletedBy,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const oCIRemoteHeldTags = `-- name: OCIRemoteHeldTags :many
@@ -252,40 +155,6 @@ func (q *Queries) OCIRemoteHeldTags(ctx context.Context, arg OCIRemoteHeldTagsPa
 			return nil, err
 		}
 		items = append(items, tag)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const oCIReplayRepository = `-- name: OCIReplayRepository :many
-SELECT r.id, (p.key || '/' || r.key)::text AS ref
-FROM repositories r
-JOIN project p ON p.id = r.project_id
-WHERE r.id = $1::bigint AND r.format = 'oci' AND r.class = 'local'
-`
-
-type OCIReplayRepositoryRow struct {
-	ID  int64
-	Ref string
-}
-
-// The local OCI repository a journal entry names. An entry about any other repository (a forged one included) finds nothing and is
-// "subject unknown".
-func (q *Queries) OCIReplayRepository(ctx context.Context, repoID int64) ([]OCIReplayRepositoryRow, error) {
-	rows, err := q.db.Query(ctx, oCIReplayRepository, repoID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []OCIReplayRepositoryRow{}
-	for rows.Next() {
-		var i OCIReplayRepositoryRow
-		if err := rows.Scan(&i.ID, &i.Ref); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -370,31 +239,26 @@ WHERE i.repo_id = $1::bigint
   AND i.parent_path = $2::text
   AND i.kind = 'file' AND i.trashed_at IS NULL
   AND i.path > $3::text
-  AND NOT EXISTS (SELECT 1 FROM oci_tombstones t
-                  WHERE t.repo_id = i.repo_id AND t.name = $4::text AND t.digest = i.blob_sha256)
 ORDER BY i.path
-LIMIT $5::int
+LIMIT $4::int
 `
 
 type OCITagPageParams struct {
 	RepoID    int64
 	Parent    string
 	AfterPath string
-	Name      string
 	MaxRows   int32
 }
 
-// The listings, the deletion cascade, the sweep and the journal replay of the OCI format's data port (internal/formatdata/oci;
-// R-OCI-015 to R-OCI-019, R-OCI-033). The package is a domain package and imports no driver types, so a digest travels as bytea
+// The listings, the deletion cascade and the sweep of the OCI format's data port (internal/formatdata/oci;
+// R-OCI-015 to R-OCI-019). The package is a domain package and imports no driver types, so a digest travels as bytea
 // and a time as text cast to timestamptz.
-// The tag items of an image name after a cursor path, in byte order (R-OCI-015). A tag whose manifest the journal replay withheld
-// is not listed (R-OCI-033). parent is "<name>/_tags", after_path "" or "<name>/_tags/<last>".
+// The tag items of an image name after a cursor path, in byte order (R-OCI-015). parent is "<name>/_tags", after_path "" or "<name>/_tags/<last>".
 func (q *Queries) OCITagPage(ctx context.Context, arg OCITagPageParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, oCITagPage,
 		arg.RepoID,
 		arg.Parent,
 		arg.AfterPath,
-		arg.Name,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -497,31 +361,6 @@ func (q *Queries) OCITagsPointingAt(ctx context.Context, arg OCITagsPointingAtPa
 	return items, nil
 }
 
-const oCITombstoneRead = `-- name: OCITombstoneRead :one
-SELECT withheld_at, COALESCE(deleted_by::text, '')::text AS deleted_by
-FROM oci_tombstones
-WHERE repo_id = $1::bigint AND name = $2::text AND digest = $3::bytea
-`
-
-type OCITombstoneReadParams struct {
-	RepoID int64
-	Name   string
-	Digest []byte
-}
-
-type OCITombstoneReadRow struct {
-	WithheldAt pgtype.Timestamptz
-	DeletedBy  string
-}
-
-// The mark of a withheld manifest with the principal of the deletion (empty for none).
-func (q *Queries) OCITombstoneRead(ctx context.Context, arg OCITombstoneReadParams) (OCITombstoneReadRow, error) {
-	row := q.db.QueryRow(ctx, oCITombstoneRead, arg.RepoID, arg.Name, arg.Digest)
-	var i OCITombstoneReadRow
-	err := row.Scan(&i.WithheldAt, &i.DeletedBy)
-	return i, err
-}
-
 const oCIUnreferencedBlobs = `-- name: OCIUnreferencedBlobs :many
 SELECT i.path::text AS path,
        left(i.parent_path, length(i.parent_path) - 7)::text AS name,
@@ -580,37 +419,6 @@ func (q *Queries) OCIUnreferencedBlobs(ctx context.Context, arg OCIUnreferencedB
 			&i.Digest,
 			&i.CreatedAt,
 		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const oCIWithheldNames = `-- name: OCIWithheldNames :many
-SELECT DISTINCT repo_id, name FROM oci_tombstones ORDER BY repo_id, name
-`
-
-type OCIWithheldNamesRow struct {
-	RepoID int64
-	Name   string
-}
-
-// The image names that carry a withheld mark, per repository: the set every replica keeps in memory, so that a blob of any other name is
-// served without a lookup (R-OCI-033, Q-OCI-278). Marks are written by a journal replay only, so the set is small.
-func (q *Queries) OCIWithheldNames(ctx context.Context) ([]OCIWithheldNamesRow, error) {
-	rows, err := q.db.Query(ctx, oCIWithheldNames)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []OCIWithheldNamesRow{}
-	for rows.Next() {
-		var i OCIWithheldNamesRow
-		if err := rows.Scan(&i.RepoID, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

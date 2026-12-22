@@ -62,7 +62,7 @@ var (
 		"ansible_version_docs", "cargo_versions", "conda_builds", "conda_index_revisions", "conda_shards", "deb_binaries", "file_link", "deb_remote_files", "deb_remote_indexes", "deb_remote_releases", "deb_remote_signature_events", "deb_suites",
 		"gomod_sumdb_records", "gomod_versions", "helm_index_revisions", "helm_remote_entries", "helm_versions",
 		"items", "mirror_pending", "mirror_state", "npm_packages", "npm_remote_packages", "npm_tombstones", "nuget_symbol_file",
-		"nuget_tombstone", "nuget_version", "oci_manifests", "oci_tombstones", "ollama_manifests", "ollama_tombstones", "packages", "pypi_files", "remote_cache_entries", "remote_download",
+		"nuget_tombstone", "nuget_version", "oci_manifests", "ollama_manifests", "ollama_tombstones", "packages", "pypi_files", "remote_cache_entries", "remote_download",
 		"maven_builds", "maven_files", "remote_download_bulks", "remote_download_limits", "remote_examinations",
 		"remote_cache_invalidations", "remote_upstream_state", "remote_url_map", "repository_usage", "signature_attachments", "signature_fetches",
 		"signature_refusals", "status_badge", "tf_tombstones", "tf_versions", "trash_operations",

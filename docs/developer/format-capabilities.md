@@ -165,7 +165,7 @@ Names for a mirror: `discover.Lister.MirrorReach`, what the lines of its scope r
 | `maven` | yes | – | – | – | yes | – | yes | – | – | – |
 | `npm` | yes | version | yes | – | yes | yes | yes | – | – | – |
 | `nuget` | yes | version | yes | – | yes | – | yes | yes | – | – |
-| `oci` | yes, under another name too | – | yes | – | yes | – | – | yes | – | – |
+| `oci` | yes, under another name too | – | yes | – | yes | – | – | – | yes | – |
 | `ollama` | yes, under another name too | – | – | – | – | – | – | yes | – | – |
 | `pypi` | yes | – | – | yes | yes | – | yes | – | – | – |
 | `rpm` | – | – | – | – | yes | – | – | – | – | – |

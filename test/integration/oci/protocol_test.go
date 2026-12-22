@@ -46,7 +46,6 @@ func TestProtocol(t *testing.T) {
 		{"R-OCI-017_the_catalog_lists_what_the_caller_may_read", catalog},
 		{"R-OCI-018_deleting_an_index_and_the_refusal_to_delete_a_child", deletes},
 		{"R-OCI-020_crafted_manifests_are_refused_before_a_blob_is_looked_up", crafted},
-		{"R-OCI-033_a_withheld_manifest_is_refused_on_the_pull_and_the_push", withheld},
 		{"R-OCI-053_both_forms_of_a_build_cache_are_pushed_and_pulled_back", buildCaches},
 		{"R-OCI-055_an_attachment_tag_that_only_grows_moves_with_deploy", attachmentTagMoves},
 		{"R-OCI-056_an_image_with_a_foreign_layer_is_refused", foreignLayers},
@@ -658,20 +657,6 @@ func crafted(t *testing.T, p *proto) {
 	if n := p.items(repoLocal, "crf/app/_tags/%") + p.items(repoLocal, "crf/app/_manifests/%"); n != 0 {
 		t.Fatalf("crafted manifests left %d items", n)
 	}
-}
-
-// withheld: R-OCI-033, the part of the second criterion a protocol client sees.
-func withheld(t *testing.T, p *proto) {
-	img := newImage("withheld")
-	want(t, p.pushImage(p.as("pusher"), repoLocal, "wh/app", "1", img), 201, "")
-	want(t, p.as1("reader", "GET", repo(repoLocal, "wh/app")+"/manifests/1", nil), 200, "")
-	p.st.Exec(`INSERT INTO oci_tombstones (repo_id, name, digest) SELECT id, 'wh/app', decode($1, 'hex') FROM repositories WHERE key = $2`, strings.TrimPrefix(img.digest(), "sha256:"), repoLocal)
-	want(t, p.as1("reader", "GET", repo(repoLocal, "wh/app")+"/manifests/1", nil), 404, "MANIFEST_UNKNOWN")
-	want(t, p.as1("reader", "GET", repo(repoLocal, "wh/app")+"/manifests/"+img.digest(), nil), 404, "MANIFEST_UNKNOWN")
-	want(t, p.putManifest(p.next(), p.as("pusher"), repoLocal, "wh/app", "2", manifestType, img.manifest), 409, "DENIED")
-	want(t, p.putManifest(p.next(), p.as("pusher"), repoLocal, "wh/app", img.digest(), manifestType, img.manifest), 409, "DENIED")
-	// The same bytes under another name are another manifest.
-	want(t, p.pushImage(p.as("pusher"), repoLocal, "wh/other", "1", img), 201, "")
 }
 
 // withDigest adds the digest parameter that finishes an upload to the session's location.

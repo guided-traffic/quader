@@ -117,7 +117,7 @@ func (h *Hooks) OnCommit(ctx context.Context, tx meta.Tx, e items.CommitEvent) e
 	ev := formats.CommitEvent{
 		Origin: origin(e.Origin), Repo: refOf(e.Repo), Item: itemRef(e.Item), Path: formats.Path{Path: e.Item.Path},
 		Size: e.Digests.Size, Digests: digestsOf(e.Digests), Verified: verifiedOf(e.Verified), UpstreamURL: e.UpstreamURL, Payload: e.Payload,
-		Actor: e.Actor, Replaced: e.Replaced, ReplacedSHA256: e.ReplacedSHA256, Data: h.d.Bindings.Get(f.Descriptor().ID),
+		Actor: e.Actor, Replaced: e.Replaced, ReplacedSHA256: e.ReplacedSHA256, Replay: e.Replay, Data: h.d.Bindings.Get(f.Descriptor().ID),
 	}
 	if e.Lead.ID != 0 {
 		ev.Lead = itemRef(e.Lead)
@@ -233,7 +233,7 @@ func (h *Hooks) cascade(tx meta.Tx, e items.RemovedEvent) func(context.Context, 
 		if by == (audit.Actor{}) {
 			by = systemRemoval
 		}
-		spec := items.RemoveSpec{Repo: e.Repo, Paths: paths, Actor: by, Source: e.Source, InScope: e.InScope, Operation: e.Operation}
+		spec := items.RemoveSpec{Repo: e.Repo, Paths: paths, Actor: by, Source: e.Source, InScope: e.InScope, Operation: e.Operation, Replay: e.Replay}
 		if e.Operation == "" || e.Reason == items.ReasonPurge {
 			spec.Reason = e.Reason
 		}
@@ -251,7 +251,7 @@ func (h *Hooks) OnItemsRemoved(ctx context.Context, tx meta.Tx, e items.RemovedE
 	if err != nil {
 		return err
 	}
-	ev := formats.ItemsEvent{Repo: refOf(e.Repo), Reason: e.Reason, Actor: e.Actor, Packages: w, Data: h.d.Bindings.Get(f.Descriptor().ID)}
+	ev := formats.ItemsEvent{Repo: refOf(e.Repo), Reason: e.Reason, Replay: e.Replay, Actor: e.Actor, Packages: w, Data: h.d.Bindings.Get(f.Descriptor().ID)}
 	ev.Cascade = h.cascade(tx, e)
 	ev.InScope = e.InScope
 	ev.Items = make([]formats.RemovedItem, len(e.Items))
@@ -326,6 +326,44 @@ func (h *Hooks) OnDocumentsRemoved(ctx context.Context, tx meta.Tx, repo items.R
 	return rd.DropDocumentRows(ctx, tx, formats.RemovedDocuments{
 		Repo: refOf(repo), Documents: docs, Packages: w, Data: h.d.Bindings.Get(f.Descriptor().ID), Evidence: evidence,
 	})
+}
+
+var _ items.Linker = (*Hooks)(nil)
+
+// PointsAt implements [items.Linker] (formats.ItemLinker, architecture.md Q-ARCH-1533).
+func (h *Hooks) PointsAt(repo items.RepoRef, e items.EntryFile) (items.EntryFile, bool) {
+	l := h.linker(repo)
+	if l == nil {
+		return items.EntryFile{}, false
+	}
+	to, ok := l.PointsAt(formats.NamedFile(e))
+	return items.EntryFile(to), ok
+}
+
+// NamedBy implements [items.Linker].
+func (h *Hooks) NamedBy(ctx context.Context, tx meta.Tx, repo items.RepoRef, files []items.EntryFile) ([]items.EntryFile, error) {
+	l := h.linker(repo)
+	if l == nil {
+		return nil, nil
+	}
+	in := make([]formats.NamedFile, len(files))
+	for i, f := range files {
+		in[i] = formats.NamedFile(f)
+	}
+	named, err := l.NamedBy(ctx, tx, h.d.Bindings.Get(formats.ID(repo.Format)), refOf(repo), in)
+	out := make([]items.EntryFile, len(named))
+	for i, f := range named {
+		out[i] = items.EntryFile(f)
+	}
+	return out, err
+}
+
+func (h *Hooks) linker(repo items.RepoRef) formats.ItemLinker {
+	f, ok := h.d.lookup(repo.Format)
+	if !ok {
+		return nil
+	}
+	return formats.CapabilitiesOf(f).ItemLinker
 }
 
 // LockRemoval implements [items.RemovalLocker].
@@ -497,10 +535,10 @@ func (s *FilesSeam) DeliveryVersion(repo repository.Repository, path string, fac
 		return "", false, false
 	}
 	p := formats.Path{Path: path}
-	return servefacts.FileVersion(serveKeyOf(s.d.Bindings, repoRef(repo), p), f.Classify(p).Version, facts)
+	return servefacts.FileVersion(serveKeyOf(repoRef(repo), p), f.Classify(p).Version, facts)
 }
 
 // ServeFactsKey implements [files.Formats]: the rows the format's ServeCheck decides on for a path, read by the item lookup.
 func (s *FilesSeam) ServeFactsKey(repo repository.Repository, path string) servefacts.Key {
-	return serveKeyOf(s.d.Bindings, repoRef(repo), formats.Path{Path: path})
+	return serveKeyOf(repoRef(repo), formats.Path{Path: path})
 }

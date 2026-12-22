@@ -315,12 +315,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.npm.version.restored:npm version restored from the trash can`;
     case 'oci.manifest.deleted':
       return $localize`:@@audit.action.oci.manifest.deleted:Image manifest deleted`;
-    case 'oci.manifest.restored':
-      return $localize`:@@audit.action.oci.manifest.restored:Image manifest restored from the trash can`;
     case 'oci.settings.changed':
       return $localize`:@@audit.action.oci.settings.changed:Retention of untagged images changed`;
-    case 'oci.reinstate':
-      return $localize`:@@audit.action.oci.reinstate:Withheld image manifest reinstated`;
     case 'ollama.manifest.deleted':
       return $localize`:@@audit.action.ollama.manifest.deleted:Ollama model manifest deleted`;
     case 'ollama.manifest.restored':
