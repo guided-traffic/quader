@@ -253,7 +253,7 @@ type NewUser struct {
 
 // CreateUser creates a user with origin admin and pending identity links
 // (R-AUTH-016). A reserved username answers 422 reserved_name, an invalid one
-// 400 username_invalid, an existing one 409.
+// 422 username_invalid at /username, an existing one 409.
 func (m *Manager) CreateUser(ctx context.Context, c Caller, in NewUser) (User, error) {
 	if err := m.checkNewUser(in); err != nil {
 		return User{}, err

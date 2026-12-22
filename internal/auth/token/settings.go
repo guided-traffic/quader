@@ -182,8 +182,8 @@ func (s *SettingsStore) effective(row Settings) Effective {
 }
 
 // Update applies a patch (R-AUTH-040): each value at most its YAML ceiling
-// (400 exceeds_ceiling), each default at most its maximum (400
-// default_above_maximum). It records settings.auth.changed with the before
+// (422 exceeds_ceiling), each default at most its maximum (422
+// default_above_maximum), each naming its bounds at the member. It records settings.auth.changed with the before
 // and after values and the change in the area auth in the same transaction.
 func (s *SettingsStore) Update(ctx context.Context, c principal.Caller, p SettingsPatch) (Settings, error) {
 	var after Settings

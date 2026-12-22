@@ -141,15 +141,15 @@ func TestR_AUTH_040_RuntimeSettings(t *testing.T) {
 	ctx := context.Background()
 	day := func(n int) *time.Duration { d := time.Duration(n) * 24 * time.Hour; return &d }
 
-	t.Run("a value above its YAML ceiling is 400 exceeds_ceiling", func(t *testing.T) {
+	t.Run("a value above its YAML ceiling is 422 exceeds_ceiling", func(t *testing.T) {
 		_, err := a.settings.Update(ctx, admin, token.SettingsPatch{Expected: errs.AnyRevision, PATMaxTTL: day(400)})
-		wantCode(t, err, 400, errs.CodeExceedsCeiling)
+		wantCode(t, err, 422, errs.CodeExceedsCeiling)
 	})
-	t.Run("a default above the maximum is 400 default_above_maximum", func(t *testing.T) {
+	t.Run("a default above the maximum is 422 default_above_maximum", func(t *testing.T) {
 		_, err := a.settings.Update(ctx, admin, token.SettingsPatch{Expected: errs.AnyRevision, PATMaxTTL: day(30), PATDefaultTTL: day(60)})
-		wantCode(t, err, 400, errs.CodeDefaultAboveMaximum)
+		wantCode(t, err, 422, errs.CodeDefaultAboveMaximum)
 		_, err = a.settings.Update(ctx, admin, token.SettingsPatch{Expected: errs.AnyRevision, SATDefaultTTL: ptr(30 * time.Second)})
-		wantCode(t, err, 400, errs.CodeInvalidTTL)
+		wantCode(t, err, 422, errs.CodeInvalidTTL)
 	})
 	t.Run("lowering the maximum refuses longer tokens and leaves existing ones alone", func(t *testing.T) {
 		a := a.at(t)

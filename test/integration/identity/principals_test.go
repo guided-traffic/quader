@@ -598,7 +598,7 @@ func TestR_AUTH_016_DisableEnableDelete(t *testing.T) {
 		_, err = a.manager.CreateUser(ctx, admin, principal.NewUser{Name: "breakglass"})
 		wantCode(t, err, 422, "reserved_name")
 		_, err = a.manager.CreateUser(ctx, admin, principal.NewUser{Name: "Dave Smith"})
-		wantCode(t, err, 400, errs.CodeUsernameInvalid)
+		wantCode(t, err, 422, errs.CodeUsernameInvalid)
 		got, err := a.manager.UpdateUser(ctx, admin, "dave", principal.UserPatch{Expected: errs.AnyRevision, DisplayName: ptr("Dave D."), Email: ptr("d@example.org")})
 		if err != nil || got.DisplayName != "Dave D." || got.Email != "d@example.org" || got.ID != u.ID {
 			t.Fatalf("%+v %v", got, err)
