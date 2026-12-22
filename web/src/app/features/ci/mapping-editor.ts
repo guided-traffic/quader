@@ -22,6 +22,7 @@ import { ConflictFields, ConflictResolver } from '../../shared/conflict-dialog';
 import { DraftStore } from '../../shared/drafts';
 import { CopyButton } from '../../shared/copy-button';
 import { ErrorNotice } from '../../shared/error-notice';
+import { SettlesOnEdit } from '../../shared/field-edit';
 import { ErrorSummary, ProblemWords, SummaryItem, fieldMessage, problemsAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { HasUnsavedChanges } from '../../shared/unsaved-guard';
@@ -118,6 +119,7 @@ const DERIVED_POINTERS = ['/grants/serviceAccounts', '/grants/groupsFromClaim', 
     PrincipalField,
     ProjectNeeds,
     SelectField,
+    SettlesOnEdit,
     TextField,
     ManagedByNote,
   ],
@@ -621,7 +623,19 @@ export class MappingEditor implements HasUnsavedChanges {
   protected patch(change: Partial<MappingForm>): void {
     this.form.update((f) => ({ ...f, ...change }));
   }
+  /**
+   * An edit of the grants, typed or by a click (R-UI-044, Q-UI-2588): grants refused as a whole (`empty_grant`) leave on any of them, and
+   * `list`, a list a button added to, where the list itself was refused. A shared field settles its own member besides.
+   */
+  protected grantsEdited(list = '/grants'): void {
+    const e = this.saveError();
+    for (const at of new Set(['/grants', list])) if (e?.fieldErrors.has(at)) e.settle(at);
+  }
   protected setMatch(match: MappingForm['match']): void {
+    // A condition added or removed by its button moves its neighbours' places, so no refusal of the condition stands; one refused as a
+    // whole (`unprotected_write`) leaves on any edit.
+    const e = this.saveError();
+    if (e && (e.fieldErrors.has('/match') || leafCount(match) !== leafCount(this.form().match))) e.settle('/match');
     this.patch({ match });
     if (this.view() === 'json') this.jsonText.set(JSON.stringify(conditionFromNode(match), null, 2));
   }
@@ -963,19 +977,25 @@ export class MappingEditor implements HasUnsavedChanges {
   protected addInline(): void {
     const first = this.bounds()?.allowedRepositories[0] ?? (this.project() ? this.offeredRepositories()[0] : undefined);
     this.patch({ inline: [...this.form().inline, newInlineRow(first ? { repositories: first } : {})] });
+    this.grantsEdited();
   }
   protected setRow(id: number, change: Partial<InlineRow>): void {
     this.patch({ inline: this.form().inline.map((r) => (r.id === id ? { ...r, ...change } : r)) });
   }
   protected removeRow(id: number): void {
     this.patch({ inline: this.form().inline.filter((r) => r.id !== id) });
+    // The grants after it take its place, so a refusal that names a place names another grant now.
+    this.saveError()?.settle('/grants/inline');
+    this.grantsEdited();
   }
   protected toggleAction(row: InlineRow, action: string, on: boolean): void {
     this.setRow(row.id, { actions: on ? [...row.actions, action] : row.actions.filter((a) => a !== action) });
   }
   protected addRepository(row: InlineRow, key: string): void {
     const have = row.repositories.split('\n').map((l) => l.trim());
-    if (!have.includes(key)) this.setRow(row.id, { repositories: [row.repositories.trim(), key].filter((s) => s !== '').join('\n') });
+    if (have.includes(key)) return;
+    this.setRow(row.id, { repositories: [row.repositories.trim(), key].filter((s) => s !== '').join('\n') });
+    this.grantsEdited(`/grants/inline/${this.form().inline.findIndex((r) => r.id === row.id)}/repositories`);
   }
 
   /* ---- the snippet ---- */

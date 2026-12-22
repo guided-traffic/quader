@@ -286,6 +286,51 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     expect(text(root.querySelector('.inline-grant')!)).toContain('This principal cannot hold this action');
   });
 
+  it('R-UI-044 a click that changes the grants or the condition is an edit: the form is unsaved and the refusal of what was changed leaves', async () => {
+    const { root, fixture, get } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com', mapping: 'team-a-release' } });
+    const editor = fixture.componentInstance;
+    const grants = (): string[] => [...root.querySelectorAll('section[aria-labelledby="ci-m-grants"] .field-error')].map((e) => text(e));
+    const refuse = async (pointer: string, problem: string): Promise<void> => {
+      ci(get).failure = new ApiError(422, { code: 'validation_failed', errors: [{ pointer, code: 'invalid_value', reason: 'refused', problem }] }, 'r');
+      await answerOf(fixture, () => buttonByText(root, 'Save mapping').click());
+    };
+
+    // A policy's chip removed: the form knows it changed, and its refusal leaves.
+    expect(editor.hasUnsavedChanges()).toBe(false);
+    pick(root, 'team-web-publish');
+    await settle(fixture);
+    await refuse('/grants/policies/0', 'unknown_policy');
+    expect(grants()).toEqual(['A policy of the list does not exist.']);
+    (picker(root).querySelector('.chip-remove') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(editor.hasUnsavedChanges()).toBe(true);
+    expect(grants()).toEqual([]);
+    expect(root.querySelector('quader-error-summary .summary')).toBeNull();
+    expect((buttonByText(root, 'Save mapping') as HTMLButtonElement).disabled).toBe(false);
+
+    // The grants refused as a whole: adding an inline grant settles it.
+    await refuse('/grants', 'empty_grant');
+    expect(grants()).toEqual(['The mapping grants nothing. Add a policy, a group or an inline grant.']);
+    buttonByText(root, 'Add inline grant').click();
+    await settle(fixture);
+    expect(grants()).toEqual([]);
+
+    // A refused inline grant removed: its refusal goes with it and does not move to the grant that takes its place.
+    await refuse('/grants/inline/0/actions', 'action_not_allowed');
+    expect(grants()).toEqual(['This principal cannot hold this action.']);
+    buttonByText(root, 'Remove grant').click();
+    await settle(fixture);
+    expect(grants()).toEqual([]);
+
+    // A condition refused as a whole: the button that adds what it lacks corrects it.
+    await refuse('/match', 'unprotected_write');
+    const condition = (): Element | null => root.querySelector('section[aria-labelledby="ci-m-condition"] .field-error');
+    expect(condition()).not.toBeNull();
+    buttonByText(root, 'Add condition').click();
+    await settle(fixture);
+    expect(condition()).toBeNull();
+  });
+
   it('R-CI-013 R-AUTHZ-005 a path pattern refused for a repository whose packages have no path says why at its field', async () => {
     const { root, fixture, get } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com' } });
     await fillMinimalNewMapping(root, fixture, false);

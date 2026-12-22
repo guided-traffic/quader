@@ -7996,7 +7996,7 @@ specific criteria:
 | 2.4.11 Focus not obscured | A list's head scrolls with the page and sticks over no row (R-UI-215); a side column that sticks stands beside the page's content; an editor's save bar sticks at the panel's lower edge |
 | 2.5.7 Dragging movements | Every drag interaction has a button alternative (R-UI-022) |
 | 2.5.8 Target size | Interactive targets at least 24 × 24 CSS px |
-| 3.3.1 and 3.3.3 Errors | Field errors as text next to the field plus a summary at the top, in the page's language: the screen words a refused field from its code and figures and says what to do; the server's English `detail` stands under the technical details only ([Q-UI-2557](#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do)). An error leaves once the person changes its field, its line in the summary with it, and the summary with its last line; nothing comes back before the next refused save ([Q-UI-2558](#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes)); a check of the screen shows at once and as it stands, apart from the refusal, which reaches a field only with its member's pointer ([Q-UI-2562](#q-ui-2562--a-shared-field-is-given-the-answer-and-its-pointer), [Q-UI-2564](#q-ui-2564--a-shared-fields-error-is-its-check-as-it-stands-a-refusal-reaches-it-only-with-its-pointer)). A control is read with its error (`aria-invalid`, `aria-describedby`); a group's error with the group's own control, the mapping editor's **Match** ([Q-UI-2580](#q-ui-2580--the-mapping-editor-says-a-refusal-of-the-whole-condition-once)) |
+| 3.3.1 and 3.3.3 Errors | Field errors as text next to the field plus a summary at the top, in the page's language: the screen words a refused field from its code and figures and says what to do; the server's English `detail` stands under the technical details only ([Q-UI-2557](#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do)). An error leaves once the person changes its field, by typing or by a click that adds or removes ([Q-UI-2578](#q-ui-2578--a-pickers-click-is-an-edit-and-a-grant-refused-as-a-whole-leaves-on-an-edit-of-either-part), [Q-UI-2588](#q-ui-2588--a-click-that-changes-a-mappings-grants-or-condition-settles-what-the-server-refused-of-them)), its line in the summary with it, and the summary with its last line; nothing comes back before the next refused save ([Q-UI-2558](#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes)); a check of the screen shows at once and as it stands, apart from the refusal, which reaches a field only with its member's pointer ([Q-UI-2562](#q-ui-2562--a-shared-field-is-given-the-answer-and-its-pointer), [Q-UI-2564](#q-ui-2564--a-shared-fields-error-is-its-check-as-it-stands-a-refusal-reaches-it-only-with-its-pointer)). A control is read with its error (`aria-invalid`, `aria-describedby`); a group's error with the group's own control, the mapping editor's **Match** ([Q-UI-2580](#q-ui-2580--the-mapping-editor-says-a-refusal-of-the-whole-condition-once)) |
 | 3.3.7 Redundant entry | The wizard never asks twice for what was entered in an earlier step |
 | 3.3.8 Accessible authentication | No cognitive tests; pasting allowed in every token field; login happens at the identity provider |
 | 4.1.2 Name, role, value; 4.1.3 Status messages | Custom widgets built on `@angular/aria` or the CDK accessibility patterns ([Angular Aria](https://angular.dev/guide/aria/overview)); status messages through live regions |
@@ -47247,3 +47247,21 @@ The control was pressed while a section folded (79 of the 93), while a row opene
 
 **Choice:** (a). The walks of the 35 screens wait with `settleAct` where they acted too early; each then passed.
 **Applied in the spec:** none; [web-ui.md](../developer/web-ui.md#renders-of-every-screen).
+
+### Q-UI-2588 · A click that changes a mapping's grants or condition settles what the server refused of them
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-4) — selected from the options below; it stands until the
+owner objects. Built: `grantsEdited` and `setMatch` of [mapping-editor.ts](../../web/src/app/features/ci/mapping-editor.ts), whose form carries
+`[quaderSettles]`. Test: `ci-editor-screens.spec.ts` (web unit, about 0.2 s).
+
+Context: Q-UI-2578 made a picker's click an edit. In the mapping editor three refusals still stood until the next save: that of the grants
+as a whole (`/grants`, `empty_grant`) after **Add inline grant**, that of an inline grant after the grant was removed, and that of the whole
+condition after a condition was added or removed. The buttons fire no event, and no field of the section is the refusal's own.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The editor's own acts settle what they change: every edit of the section settles `/grants`, a removed grant the list, a condition added or removed `/match` (chosen)** | Each refusal leaves with the edit that can correct it, and no other | The editor names three pointers |
+| (b) The buttons announce a `change`, as the pickers do | Nothing new | The event says nothing of which member changed; a removed grant's refusal has no control left |
+
+**Choice:** (a). An edit inside a condition settles that condition alone: a condition refused as a whole is corrected by another condition,
+not by another value. **Applied in the spec:** R-UI-044.

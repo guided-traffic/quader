@@ -40,7 +40,7 @@
 <quader-ci-warnings [warnings]="warnings()" />
 
 @if (!loadError() && (isNew() || loaded())) {
-  <form data-agent-form="createCiMapping replaceCiMapping createProjectCiMapping replaceProjectCiMapping" (submit)="save($event)" novalidate>
+  <form data-agent-form="createCiMapping replaceCiMapping createProjectCiMapping replaceProjectCiMapping" (submit)="save($event)" novalidate [quaderSettles]="saveError()">
     <fieldset class="plain" [disabled]="!writable()">
       <legend class="visually-hidden" i18n="@@ci.editor.legend">Mapping</legend>
 
@@ -151,6 +151,7 @@
             class="json-input"
             rows="12"
             spellcheck="false"
+            data-pointer="/match"
             [readOnly]="!writable()"
             [value]="jsonText()"
             [attr.aria-invalid]="jsonError() || fieldError('/match') ? 'true' : null"
@@ -196,7 +197,7 @@
         }
       </section>
 
-      <section class="card" aria-labelledby="ci-m-grants">
+      <section class="card" aria-labelledby="ci-m-grants" (input)="grantsEdited()" (change)="grantsEdited()">
         <h2 id="ci-m-grants" tabindex="-1" i18n="@@ci.editor.grants">Grants</h2>
         <quader-agent-mark [on]="marks.has('grants')" />
         @if (delegation()) {
@@ -308,7 +309,7 @@
               [refusal]="saveError()" [words]="problemWords" [pointer]="'/grants/inline/' + i + '/' + row.kind + '/include'"
             />
             <quader-text-field width="full" i18n-label="@@ci.editor.exclude" label="Exclude" [name]="'exclude-' + i" type="textarea" [value]="row.exclude" (valueChange)="setRow(row.id, { exclude: $event })" [refusal]="saveError()" [words]="problemWords" [pointer]="'/grants/inline/' + i + '/' + row.kind + '/exclude'" />
-            <fieldset class="actions-set">
+            <fieldset class="actions-set" [attr.data-pointer]="'/grants/inline/' + i + '/actions'">
               <legend class="field-label" i18n="@@ci.editor.actions">Actions</legend>
               @for (a of actionChoices(); track a) {
                 <quader-checkbox [checked]="row.actions.includes(a)" (checkedChange)="toggleAction(row, a, $event)">{{ a }}</quader-checkbox>
