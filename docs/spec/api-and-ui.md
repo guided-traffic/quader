@@ -7988,7 +7988,7 @@ specific criteria:
 | 2.4.11 Focus not obscured | A list's head scrolls with the page and sticks over no row (R-UI-215); a side column that sticks stands beside the page's content; an editor's save bar sticks at the panel's lower edge |
 | 2.5.7 Dragging movements | Every drag interaction has a button alternative (R-UI-022) |
 | 2.5.8 Target size | Interactive targets at least 24 × 24 CSS px |
-| 3.3.1 and 3.3.3 Errors | Field errors as text next to the field plus a summary at the top, in the page's language: the screen words a refused field from its code and figures and says what to do; the server's English `detail` stands under the technical details only ([Q-UI-2557](#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do)). An error leaves once the person changes its field, its line in the summary with it, and the summary with its last line; nothing comes back before the next refused save ([Q-UI-2558](#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes)); a check of the screen shows at once and as it stands, apart from the refusal, which reaches a field only with its member's pointer ([Q-UI-2562](#q-ui-2562--a-shared-field-is-given-the-answer-and-its-pointer), [Q-UI-2564](#q-ui-2564--a-shared-fields-error-is-its-check-as-it-stands-a-refusal-reaches-it-only-with-its-pointer)) |
+| 3.3.1 and 3.3.3 Errors | Field errors as text next to the field plus a summary at the top, in the page's language: the screen words a refused field from its code and figures and says what to do; the server's English `detail` stands under the technical details only ([Q-UI-2557](#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do)). An error leaves once the person changes its field, its line in the summary with it, and the summary with its last line; nothing comes back before the next refused save ([Q-UI-2558](#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes)); a check of the screen shows at once and as it stands, apart from the refusal, which reaches a field only with its member's pointer ([Q-UI-2562](#q-ui-2562--a-shared-field-is-given-the-answer-and-its-pointer), [Q-UI-2564](#q-ui-2564--a-shared-fields-error-is-its-check-as-it-stands-a-refusal-reaches-it-only-with-its-pointer)). A control is read with its error (`aria-invalid`, `aria-describedby`); a group's error with the group's own control, the mapping editor's **Match** ([Q-UI-2580](#q-ui-2580--the-mapping-editor-says-a-refusal-of-the-whole-condition-once)) |
 | 3.3.7 Redundant entry | The wizard never asks twice for what was entered in an earlier step |
 | 3.3.8 Accessible authentication | No cognitive tests; pasting allowed in every token field; login happens at the identity provider |
 | 4.1.2 Name, role, value; 4.1.3 Status messages | Custom widgets built on `@angular/aria` or the CDK accessibility patterns ([Angular Aria](https://angular.dev/guide/aria/overview)); status messages through live regions |
@@ -46638,7 +46638,9 @@ The dialog **New project** shows no notice for a refusal of its key, display nam
 Status: **Decided by the development agent on 2026-12-22** (package WORDS-3) — selected from the options below; it stands until the
 owner objects. Built: `ProblemWords` of [field-errors.ts](../../web/src/app/shared/field-errors.ts) and the input `words` of the shared
 fields; given by the forms whose sentence says more than the code's (a token lifetime's bound, an owner's kind, a delegation's or a
-policy's bounds, the dismissal of a finding, a CI mapping's patterns). Unit `field-errors.spec.ts`.
+policy's bounds, the dismissal of a finding, a CI mapping's patterns, the empty grant of **Every job of this issuer**, `everyJobWords` of
+[every-job.ts](../../web/src/app/features/ci/every-job.ts), which offers repositories and policies only). Unit `field-errors.spec.ts`,
+`every-job.spec.ts`.
 
 Context: some forms word a refused member in their own sentence: "Enter a lifetime from 1 hour to 90 days." says more than the
 code's bounds in seconds. A field given the answer and its pointer said only the code's words.
@@ -47065,7 +47067,9 @@ test reads it in both languages. Dart and Flutter (pub) has no namespaces, so no
 ### Q-UI-2580 · The mapping editor says a refusal of the whole condition once
 
 Status: **Decided by the development agent on 2026-12-22** (package WORDS-4) — selected from the options below; it stands until the
-owner objects. Built: [mapping-editor.html](../../web/src/app/features/ci/mapping-editor.html). Tests: `ci-delegation-screens.spec.ts`,
+owner objects. Built: [mapping-editor.html](../../web/src/app/features/ci/mapping-editor.html); in POLISH-3 the group's select **Match**
+and the JSON view's field are read with the sentence (`aria-describedby` of
+[condition-builder.ts](../../web/src/app/features/ci/condition-builder.ts), `jsonDescribedBy`). Tests: `ci-delegation-screens.spec.ts`,
 `ci-editor-screens.spec.ts` (web unit); rendered: `delegate-ci-editor` (`refused`).
 
 Context: a problem at `/match` (`outside_delegation`, `unprotected_write`) stood twice in the builder: above the switch Builder/JSON and

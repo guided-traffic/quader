@@ -92,7 +92,8 @@ describe('What every job of an issuer reads (R-CI-039, R-UI-035)', () => {
     const area = root.querySelector('textarea[name="every-job-repositories"]') as HTMLTextAreaElement;
     const picker = root.querySelector('quader-ci-name-picker') as HTMLElement;
     const pickerError = (): string | null => picker.querySelector('.field-error')?.textContent?.trim() ?? null;
-    const empty = 'The mapping grants nothing. Add a policy, a group or an inline grant.';
+    // The form's own words (Q-UI-2563): it offers repositories and policies, not the groups and inline grants of the code's sentence.
+    const empty = 'Every job would read nothing. Name a repository or a policy.';
     const unknown = 'A policy of the list does not exist.';
 
     // Nothing to read: refused at /grants, said at the policies; typing a repository corrects it.

@@ -2,7 +2,7 @@ import { Component, DestroyRef, computed, effect, inject, input, signal, untrack
 import { PolicyApi } from '../../api/authz-api';
 import { CiApi, CiGrants, CiIssuer, CiMapping, CiMappingInput } from '../../api/ci-api';
 import { collectAll } from '../../api/pagination';
-import { ApiError } from '../../api/problem';
+import { ApiError, FieldProblem } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { TextField } from '../../shared/access/fields';
@@ -11,7 +11,7 @@ import { AgentForms, AgentMark, lacks, openWhen } from '../../shared/agent-fill'
 import { agentFill } from '../../shared/agent-fill-map';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
-import { fieldErrorAt } from '../../shared/field-errors';
+import { ProblemWords, fieldErrorAt, fieldMessage } from '../../shared/field-errors';
 import { SettlesOnEdit } from '../../shared/field-edit';
 import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
@@ -94,7 +94,6 @@ export function everyJobReads(g: CiGrants): EveryJobReads {
   return { repositories, policies: [...(g.policies ?? [])], groups: [...(g.groups ?? [])] };
 }
 
-/** The lines of a textarea: one repository or pattern per line, blank lines dropped. */
 /**
  * Whether the form says the refused member at one of its fields (R-UI-044, Q-UI-2564): the repositories, the policies, and the grant
  * refused as a whole, `/grants` itself, at the policies. A member it does not edit, such as a group the API set, is not.
@@ -112,6 +111,18 @@ export function everyJobNotice(error: ApiError | null): ApiError | null {
   return refused.length > 0 && refused.every(everyJobSaysAtField) ? null : error;
 }
 
+/**
+ * The form's own words of a refusal (Q-UI-2563): a grant refused as empty (`empty_grant`) names what this form offers, repositories and
+ * policies, where the code's sentence names a group and an inline grant too, which the mapping editor offers and this form does not.
+ */
+export function everyJobWords(problem: FieldProblem): string {
+  if (problem.reason === 'refused' && problem.problem === 'empty_grant') {
+    return $localize`:@@ci.every-job.empty-grant:Every job would read nothing. Name a repository or a policy.`;
+  }
+  return fieldMessage(problem);
+}
+
+/** The lines of a textarea: one repository or pattern per line, blank lines dropped. */
 function lines(text: string): string[] {
   return text
     .split('\n')
@@ -164,6 +175,7 @@ function lines(text: string): string[] {
             i18n-hint="@@ci.every-job.repositories-hint"
             hint="One repository or pattern per line, for example upstream/*."
             [refusal]="saveError()"
+            [words]="words"
             pointer="/grants/inline"
           />
           <quader-ci-name-picker
@@ -176,6 +188,7 @@ function lines(text: string): string[] {
             [value]="policies()"
             (valueChange)="policies.set($event)"
             [refusal]="saveError()"
+            [words]="words"
             pointer="/grants/policies"
             [error]="fieldError('/grants')"
           />
@@ -296,6 +309,7 @@ export class EveryJob {
   protected readonly policyOptions = signal<readonly string[] | null>(null);
   protected readonly policiesLoading = signal(false);
   protected readonly loadingPolicies = $localize`:@@ci.every-job.policies-loading:Loading policies…`;
+  protected readonly words: ProblemWords = everyJobWords;
 
   protected readonly writable = computed(() => this.session.has('ci:write'));
   protected readonly reads = computed(() => everyJobReads(this.current()?.grants ?? {}));
@@ -359,7 +373,7 @@ export class EveryJob {
   }
 
   protected fieldError(pointer: string): string | null {
-    return fieldErrorAt(this.saveError(), pointer);
+    return fieldErrorAt(this.saveError(), pointer, everyJobWords);
   }
 
   protected async load(): Promise<void> {

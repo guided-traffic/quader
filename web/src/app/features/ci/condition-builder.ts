@@ -150,7 +150,15 @@ const OPERATOR_LABELS: Record<Operator, string> = {
         <div class="group" role="group" [attr.aria-label]="groupLabel(n.kind)" [attr.data-pointer]="pointer()">
           <div class="group-head">
             <label [for]="idOf('kind')" i18n="@@ci.cond.group">Match</label>
-            <select class="select-input" [id]="idOf('kind')" [disabled]="c.readonly()" (change)="update({ kind: $any($event.target).value })">
+            <!-- A problem of the group, the whole condition's at the top (/match), is read with its select (R-UI-044). -->
+            <select
+              class="select-input"
+              [id]="idOf('kind')"
+              [disabled]="c.readonly()"
+              [attr.aria-invalid]="problem() ? 'true' : null"
+              [attr.aria-describedby]="problem() ? idOf('error') : null"
+              (change)="update({ kind: $any($event.target).value })"
+            >
               <option value="all" [selected]="n.kind === 'all'" i18n="@@ci.cond.all">all of these</option>
               <option value="any" [selected]="n.kind === 'any'" i18n="@@ci.cond.any">any of these</option>
             </select>
@@ -233,6 +241,13 @@ const OPERATOR_LABELS: Record<Operator, string> = {
       background: var(--quader-surface-raised);
       color: var(--quader-on-surface);
       font: inherit;
+    }
+    /* A control the server refused is marked as every refused field is (the global rule of _controls.scss, which the border above
+       would hide): a leaf's claim or value, and the group's Match under a refusal of the whole condition. */
+    .text-input[aria-invalid='true'],
+    .select-input[aria-invalid='true'] {
+      border-color: var(--quader-status-bad);
+      border-width: 2px;
     }
     /* As high as a field: its check box and word stand on the middle of the fields' line and of the Remove button beside it
        (R-UI-175), not 6 px under the button's middle at the row's foot. */

@@ -584,6 +584,11 @@ export class MappingEditor implements HasUnsavedChanges {
     return first ? this.problemText(first) : null;
   }
   protected readonly errorAt = (pointer: string): string | null => this.fieldError(pointer);
+  /** The JSON view's sentences its field is read with (R-UI-044): the whole condition's refusal above it and its own parse error below. */
+  protected jsonDescribedBy(): string | null {
+    const ids = [this.fieldError('/match') ? 'ci-m-match-error' : null, this.jsonError() ? 'ci-m-json-error' : null].filter((id) => id !== null);
+    return ids.length > 0 ? ids.join(' ') : null;
+  }
   /** The form's words of a refused problem, which its shared fields say it in (Q-UI-2563). */
   protected readonly problemWords: ProblemWords = (problem) => this.problemText(problem);
 

@@ -259,7 +259,9 @@ describe("The delegate's CI mappings (R-UI-035, R-CI-023)", () => {
     expect([...condition.querySelectorAll('.field-error')].map((p) => text(p))).toEqual([
       "The condition must pin one of the delegation's IDs at its top, with equals or in: project_id 4242.",
     ]);
-    expect(condition.querySelector('quader-ci-condition-builder .group .field-error')).not.toBeNull();
+    const groupError = condition.querySelector('quader-ci-condition-builder .group .field-error')!;
+    // Read with the top group's select Match (R-UI-044).
+    expect(condition.querySelector('quader-ci-condition-builder .group-head select')!.getAttribute('aria-describedby')).toBe(groupError.id);
     expect(summary).toContain('The delegation allows a token lifetime of 15 minutes at most.');
     // The pin's one click adds a delegation's ID to the condition's top-level pin.
     buttonByText(root.querySelector('[data-testid="ci-delegation-pins"]')!, '4242').click();

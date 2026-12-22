@@ -193,7 +193,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     });
   });
 
-  it('R-CI-011 the server refusal unprotected_write is shown next to the condition in clear words', async () => {
+  it('R-CI-011 R-UI-044 the server refusal unprotected_write is shown next to the condition in clear words, and read with its control', async () => {
     const { root, fixture } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com' } });
     await fillMinimalNewMapping(root, fixture, true);
     await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
@@ -201,10 +201,15 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     expect(errors).toHaveLength(1);
     expect(errors[0]!.closest('quader-ci-condition-builder')).not.toBeNull();
     expect(text(errors[0]!)).toContain('must require protected refs');
-    // In the JSON view the builder is gone, and the sentence stands above the JSON.
+    // The top group's select Match is read with the sentence (R-UI-044).
+    const match = root.querySelector('quader-ci-condition-builder .group-head select') as HTMLSelectElement;
+    expect(match.getAttribute('aria-invalid')).toBe('true');
+    expect(match.getAttribute('aria-describedby')).toBe(errors[0]!.id);
+    // In the JSON view the builder is gone, and the sentence stands above the JSON, which is read with it.
     buttonByText(root, 'JSON').click();
     await settle(fixture);
     expect(text(root.querySelector('#ci-m-match-error')!)).toContain('must require protected refs');
+    expect(root.querySelector('#ci-m-json')!.getAttribute('aria-describedby')).toBe('ci-m-match-error');
   });
 
   it('R-CI-011 allowing unprotected refs shows a visible warning and the save shows the warning the server returns', async () => {

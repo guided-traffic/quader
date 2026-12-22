@@ -153,8 +153,8 @@
             spellcheck="false"
             [readOnly]="!writable()"
             [value]="jsonText()"
-            [attr.aria-invalid]="jsonError() ? 'true' : null"
-            [attr.aria-describedby]="jsonError() ? 'ci-m-json-error' : null"
+            [attr.aria-invalid]="jsonError() || fieldError('/match') ? 'true' : null"
+            [attr.aria-describedby]="jsonDescribedBy()"
             (input)="editJson($any($event.target).value)"
           ></textarea>
           @if (jsonError(); as text) {

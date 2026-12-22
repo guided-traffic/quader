@@ -69,10 +69,10 @@ export function fieldMessage(problem: FieldProblem): string {
  */
 export type ProblemWords = (problem: FieldProblem) => string;
 
-/** The text for the field problem at `pointer` of a failed write, or null. */
-export function fieldErrorAt(error: ApiError | null, pointer: string): string | null {
+/** The text for the field problem at `pointer` of a failed write, or null: in the form's own `words` where it gives them (Q-UI-2563). */
+export function fieldErrorAt(error: ApiError | null, pointer: string, words: ProblemWords = fieldMessage): string | null {
   const problem = error?.fieldErrors.get(pointer);
-  return problem ? fieldMessage(problem) : null;
+  return problem ? words(problem) : null;
 }
 
 /**
