@@ -50,6 +50,13 @@ func TestR_API_009_ACodeIsNamedWithAStatusItIsSentWith(t *testing.T) {
 		key := fmt.Sprintf("%d %s", status, code)
 		named[key] = true
 		statuses := sent[code]
+		if one, held := kindStatus[code]; held && status != 0 {
+			// The code has one status wherever it is sent (TestR_API_009_ARefusalHasTheStatusOfItsKind), also where it is used loosely.
+			if checked++; status != one {
+				t.Errorf("R-API-009 %s names %d %q, whose one status is %d", at, status, code, one)
+			}
+			return
+		}
 		if status == 0 || len(statuses) == 0 || statuses[0] || src.loose[code] || standard[code] {
 			return
 		}
