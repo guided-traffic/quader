@@ -19,9 +19,8 @@ func errNoSuchFile() error {
 }
 
 // handlePoolGet is GET pool/<path>: the package file of a local repository, served with the streaming, range and conditional rules of
-// the core (R-STOR-012), after the read permission on its name and version is decided. A file the replay withheld is the serve check's
-// (ServeCheck), which the core runs for every item it serves. A remote or virtual repository's pool is served by the work packages of
-// those classes.
+// the core (R-STOR-012), after the read permission on its name and version is decided. A remote or virtual repository's pool is
+// served by the handlers of those classes.
 func (f *Format) handlePoolGet(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	if rq.Repo.Class == formats.Virtual {
 		return f.handleVirtualPool(ctx, rq, w)

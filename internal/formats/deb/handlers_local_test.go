@@ -164,8 +164,8 @@ func TestR_DEB_006_TheSameFileNameOfAnotherEpochIsRefused(t *testing.T) {
 	}
 }
 
-// R-DEB-013: deleting a file through its route removes the stored file and writes the journaled event; the bytes are no longer served.
-func TestR_DEB_013_DeleteRemovesTheFileAndJournalsIt(t *testing.T) {
+// R-DEB-013: deleting a file through its route removes the stored file and writes deb.package.deleted; the bytes are no longer served.
+func TestR_DEB_013_DeleteRemovesTheFileAndRecordsIt(t *testing.T) {
 	h, tw := newHost(t)
 	if r := put(t, h, "hello_2.10-3_amd64.deb", hello(t, "2.10-3", nil), suiteQuery("stable")); r.Code != http.StatusCreated {
 		t.Fatalf("seed = %d %s", r.Code, r.Body.String())
