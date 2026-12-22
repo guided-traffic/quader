@@ -64,9 +64,16 @@ describe('Signing keys panel', () => {
   it('R-UI-290 R-UI-283 lists every key by its creation with its state, type, origin, its fingerprint behind its button and its public certificate, primary first, and never a private key', async () => {
     const { r } = await render([RETIRED, NEXT, PRIMARY_KEY, WITHHELD]);
     expect(states(r.root)).toEqual(['primary', 'next', 'withheld', 'retired']);
-    expect([...r.root.querySelectorAll('thead th')].map((th) => text(th))).toEqual(['Key created', 'State', 'Type', 'Origin', 'In this state since', 'Actions']);
+    expect([...r.root.querySelectorAll('thead th')].map((th) => text(th).replace(/info$/, ''))).toEqual(['Key created', 'State', 'Type', 'Origin', 'In this state since', 'Actions']);
     const first = rows(r.root)[0]!;
     expect(first.querySelector('th time')?.getAttribute('datetime')).toBe(PRIMARY_KEY.keyCreatedAt);
+    // A generated key is dated an hour before Quader made it (Q-DEB-30): Key created reads an hour before In this state since, and the
+    // column's help says why (Q-UI-2574).
+    expect(Date.parse(PRIMARY_KEY.createdAt) - Date.parse(PRIMARY_KEY.keyCreatedAt)).toBe(3_600_000);
+    const help = r.root.querySelector('thead th quader-help button')!;
+    expect(help.getAttribute('aria-label')).toBe('About the column Key created');
+    const described = (help.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '');
+    expect(described.join(' ')).toContain('Quader dates a key it generates one hour before it makes it');
     expect(text(first)).toContain('Primary');
     expect(text(first)).toContain('EdDSA Ed25519');
     expect(text(first)).toContain('Generated');

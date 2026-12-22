@@ -15802,6 +15802,8 @@ command and the promotion's confirmation). One panel, **Signing keys**, in the
 details of every repository whose format declares keys (R-API-089), made from Debian's (`deb-signing-keys.ts`), which it replaces:
 
 - The keys, the primary first, each named by its state and creation date; the fingerprint is a detail with a copy action (R-UI-283).
+  The column **Key created**'s help says why a generated key is dated an hour before it was made, which puts it an hour before
+  **In this state since** ([Q-UI-2574](#q-ui-2574--key-created-says-why-it-stands-an-hour-before-the-keys-state)).
 - **Rotate**: create the next key (generate, or import in the advanced part), then promote it. The panel says what the format's
   rotation model means for clients in one sentence: for `co-sign`, that clients keep working through the promotion; for `announce`, that
   clients which keep the key in a file fetch it again before the promotion, with the format's command, and how long the next key has
@@ -46617,4 +46619,24 @@ titles it knew; sentences still pasted a display name before a noun ("VS Code ex
 | (b) A unit per format and title | Each title free | 25 formats × 4 titles × 2 languages to keep |
 
 **Choice:** (a). **Applied in the spec:** none beyond this block; R-UI-272 and Q-UI-353 stand as written.
+
+### Q-UI-2574 · Key created says why it stands an hour before the key's state
+
+Status: **Decided by the development agent on 2026-12-22** in building package POLISH-1 — selected from the options below; it stands
+until the owner objects. Built: `keyCreatedHelp` of [public-keys.ts](../../web/src/app/features/repositories/public-keys.ts), the
+column help of [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts) and
+[terraform-signing-keys.ts](../../web/src/app/features/repositories/terraform-signing-keys.ts). Tests: `repository-signing-keys.spec.ts`,
+`terraform-signing-keys.spec.ts` (web unit).
+
+Context: a generated key's **Key created** stood an hour before **In this state since**. Both times pass through the same time pipe; no
+time zone is involved. A generated key is dated an hour back on purpose (`keyLead` of [custody.go](../../internal/repokeys/custody.go),
+[Q-DEB-30](formats/debian.md#q-deb-30--release-dates-and-signature-times-trail-the-database-clock-by-a-minute-key-creation-times-by-an-hour)):
+a client whose clock runs behind refuses a signature from a key made "in the future".
+
+| Option | For | Against |
+|---|---|---|
+| (a) The column's help says why (chosen) | The hour stays where clients need it; the reader learns why | One more help icon |
+| (b) Show the time the key was made, the key's own date as a detail | The two times agree | The key's own date is what a client checks; two dates for one key |
+
+**Choice:** (a). **Applied in the spec:** R-UI-290.
 

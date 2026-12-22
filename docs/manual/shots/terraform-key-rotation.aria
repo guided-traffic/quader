@@ -4,8 +4,10 @@
   - table "Signing keys of this repository":
     - caption: Signing keys of this repository
     - rowgroup:
-      - row "Key created State Type":
-        - columnheader "Key created"
+      - row "Key created About the column Key created State Type":
+        - columnheader "Key created About the column Key created":
+          - text: Key created
+          - button "About the column Key created"
         - columnheader "State"
         - columnheader "Type"
     - rowgroup:

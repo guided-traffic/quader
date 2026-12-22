@@ -14,7 +14,7 @@ import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { HashDetails, HashFact, fingerprintFact, keyIdFact } from '../../shared/ui/hash-details';
 import { Loading } from '../../shared/ui/loading';
-import { PublicKeyBlock, PublicKeys } from './public-keys';
+import { PublicKeyBlock, PublicKeys, keyCreatedHelp } from './public-keys';
 
 const ORDER: Readonly<Record<TerraformSigningKeyState, number>> = { primary: 0, next: 1, retired: 2 };
 
@@ -287,7 +287,7 @@ export class TerraformSigningKeys {
   protected readonly publicKeyHeading = $localize`:@@terraform.keys.public-key:Public key`;
   protected readonly rotationNote = $localize`:@@terraform.keys.rotation.note:In progress`;
   protected readonly columns: readonly TableColumn[] = [
-    { id: 'created', label: $localize`:@@terraform.keys.col.created:Key created` },
+    { id: 'created', label: $localize`:@@terraform.keys.col.created:Key created`, help: keyCreatedHelp() },
     { id: 'state', label: $localize`:@@terraform.keys.col.state:State` },
     { id: 'type', label: $localize`:@@terraform.keys.col.type:Type` },
   ];

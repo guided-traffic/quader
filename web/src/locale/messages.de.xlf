@@ -52399,6 +52399,15 @@
         <target>Gelesene Pakete: <ph id="0" equiv="read" disp="o.read"/>, neu geschrieben: <ph id="1" equiv="rewritten" disp="o.rewritten"/>.</target>
       </segment>
     </unit>
+    <unit id="signing-keys.col.created-help">
+      <notes>
+        <note category="location">src/app/features/repositories/public-keys.ts:17</note>
+      </notes>
+      <segment>
+        <source>Quader dates a key it generates one hour before it makes it, so that a client whose clock runs up to an hour behind still accepts its signatures.</source>
+        <target>Quader datiert einen Schlüssel, den es erzeugt, eine Stunde vor seiner Erzeugung, damit ein Client, dessen Uhr bis zu einer Stunde nachgeht, seine Signaturen noch annimmt.</target>
+      </segment>
+    </unit>
     <unit id="repo.detail.advanced">
       <notes>
         <note category="location">src/app/features/repositories/remote-cache.ts:50,51</note>

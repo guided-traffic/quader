@@ -40,7 +40,9 @@ describe('Terraform signing keys panel', () => {
     const retired = terraformKey('D0E3000000000000000000000000000000005566', 'retired', { keyCreatedAt: '2026-09-14T08:00:00Z' });
     const { r } = await render([retired, TERRAFORM_PRIMARY]);
     expect(states(r.root)).toEqual(['primary', 'retired']);
-    expect([...r.root.querySelectorAll('thead th')].map((th) => text(th))).toEqual(['Key created', 'State', 'Type']);
+    expect([...r.root.querySelectorAll('thead th')].map((th) => text(th).replace(/info$/, ''))).toEqual(['Key created', 'State', 'Type']);
+    // A generated key is dated an hour before Quader made it (Q-DEB-30): the column's help says why (Q-UI-2574).
+    expect(r.root.querySelector('thead th quader-help button')?.getAttribute('aria-label')).toBe('About the column Key created');
     const [primary, old] = [...r.root.querySelectorAll('tbody tr')];
     expect(text(primary!)).toContain('Primary');
     // A hash is a detail (R-UI-283, Q-UI-1967): neither the fingerprint nor the key ID stands in the row.

@@ -16,7 +16,7 @@ import { HashDetails, HashFact, fingerprintFact, keyIdFact } from '../../shared/
 import { formatTime } from '../../shared/time-format';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
-import { PublicKeyBlock, PublicKeys } from './public-keys';
+import { PublicKeyBlock, PublicKeys, keyCreatedHelp } from './public-keys';
 import { CodeWindow } from '../../shared/code/code-window';
 
 /** When a key was created: its name wherever the panel names one key, its fingerprint a detail behind its button (R-UI-283, Q-UI-1967). */
@@ -446,7 +446,7 @@ export class RepositorySigningKeys {
   protected readonly generatedText = $localize`:@@signing-keys.origin.generated:Generated`;
   protected readonly caption = $localize`:@@signing-keys.caption:Signing keys of this repository`;
   protected readonly columns = computed<readonly TableColumn[]>(() => [
-    { id: 'created', label: $localize`:@@signing-keys.col.created:Key created` },
+    { id: 'created', label: $localize`:@@signing-keys.col.created:Key created`, help: keyCreatedHelp() },
     { id: 'state', label: $localize`:@@signing-keys.col.state:State` },
     { id: 'type', label: $localize`:@@signing-keys.col.type:Type` },
     { id: 'origin', label: $localize`:@@signing-keys.col.origin:Origin` },

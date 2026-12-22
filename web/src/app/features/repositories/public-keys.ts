@@ -9,6 +9,15 @@ export interface PublicKeyBlock {
 }
 
 /**
+ * The help of the column **Key created** of both signing-key panels (Q-UI-2574): a key Quader generates is dated an hour before the
+ * transaction that makes it (`keyLead` of internal/repokeys/custody.go, Q-DEB-30), so the column reads an hour earlier than the moment the
+ * key was made and than its **In this state since**; the help says why, for every row.
+ */
+export function keyCreatedHelp(): string {
+  return $localize`:@@signing-keys.col.created-help:Quader dates a key it generates one hour before it makes it, so that a client whose clock runs up to an hour behind still accepts its signatures.`;
+}
+
+/**
  * The armored public keys of a signing-key panel (Terraform's R-TF-021, Debian's R-DEB-015), below the panel's table and at its full
  * width (Q-UI-2062): one fold per key, named by its state where there is more than one, the key in a block that wraps its lines, with
  * its copy button. In a cell of the table the opened key widened the table past the panel and scrolled it sideways.
