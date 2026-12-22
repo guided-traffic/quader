@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/outbound"
@@ -55,14 +56,16 @@ func (p *probeCheck) own(ctx context.Context, s *outbound.Step, name string) err
 	return nil
 }
 
-// fetch is a format's stage's request of a path below the upstream URL, through the test's client and with the repository's credential
-// as the probe was: the whole body streams to body, its first 64 KiB kept. A path that leaves the URL, a refused redirect, a failed
+// fetch is a format's stage's request of a path below the upstream URL, with the query after its "?" where it has one, through the test's
+// client and with the repository's credential as the probe was: the whole body streams to body, its first 64 KiB kept. A path that leaves the URL, a refused redirect, a failed
 // request and a body past maxStageFetchBytes are errors.
 func (p *probeCheck) fetch(ctx context.Context, s *outbound.Step, rel string, body io.Writer) (catalog.ProbeAnswer, error) {
-	u, err := upstreamurl.Path(p.cl.origin, rel)
+	path, query, _ := strings.Cut(rel, "?")
+	u, err := upstreamurl.Path(p.cl.origin, path)
 	if err != nil {
 		return catalog.ProbeAnswer{}, outbound.Failed(outbound.ReasonRequestFailed, "the path the format asks cannot be sent to the upstream")
 	}
+	u.RawQuery = query
 	asked := addressOf(u)
 	ctx = outbound.WithCall(ctx, outbound.Call{Repo: p.cl.key, FlightRole: probeFlightRole})
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)

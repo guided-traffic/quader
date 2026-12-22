@@ -653,8 +653,11 @@ Status: **Built** (2026-12-21, package VSX-8): the hints and the stages, [probe_
 (`ProbeHinter`, `ProbeStager`); unit `TestR_VSX_017_…` of [probe_hint_test.go](../../../internal/formats/vsx/probe_hint_test.go), the
 probe of R-REPO-065 in the kit, integration `vsxremote` ([catalogue_test.go](../../../test/integration/vsxremote/catalogue_test.go)).
 
-The stages of R-UI-288, then two of the format: **Registry**, `GET api/version` (a JSON with `version`, the fact `registryVersion`), and
-**Extension API**, `GET api/redhat/vscode-yaml` (Q-VSX-23): the document read as a remote reads it, the facts `held` and `latest`, and
+The stages of R-UI-288, then two of the format: **Registry**, `GET api/version` (a JSON with `version`, the fact `registryVersion`), then
+`GET api/-/search?size=1` with the remote's credential (Q-VSX-113): Open VSX's page passes with the fact `extensionsListed`, a `401` or
+`403` fails with `vsx_registry_refused`, a `404` or `410` with `vsx_registry_absent` (a Quader repository that does not exist, asked with a
+credential; without one Quader answers `401` as for a private one), another answer with `vsx_registry_unreadable`, each with its request
+and answer; and **Extension API**, `GET api/redhat/vscode-yaml` (Q-VSX-23): the document read as a remote reads it, the facts `held` and `latest`, and
 `x-ratelimit-limit` and `x-ratelimit-remaining` where the registry sends them. A registry that answers its JSON `404` for the extension
 passes with `held: no` (Q-VSX-67); a `429` fails with the hint below, another answer with `vsx_extension_unreadable`. The format's hints:
 
@@ -667,7 +670,9 @@ passes with `held: no` (Q-VSX-67); a `429` fails with the hint below, another an
 
 Acceptance criteria:
 
-- Unit (`vsx`, `probe_hint_test.go`): each hint and each stage's verdict; kit: the probe; integration `vsxremote`: the test against the stub.
+- Unit (`vsx`, `probe_hint_test.go`): each hint and each stage's verdict; kit: the probe; integration `vsxremote`: the test against the stub,
+  and against repositories of the installation: a public one passes, one that does not exist fails the stage Registry with
+  `vsx_registry_absent` with a token and `vsx_registry_refused` without one, a refused token with `vsx_registry_refused`.
 
 ### R-VSX-018 · The upstream catalogue and the mirror
 Priority: **P2** · Covers: PKG-AI-018
@@ -2951,7 +2956,7 @@ the exchange's token alike. Quader never read it, and its log redacts `token`; a
 
 | Option | For | Against |
 |---|---|---|
-| (a) A constant answer (`Route.Constant`), `{"version": "1.5.0"}`, without `maxExtensionSize` and `trustedPublishingAudience` (chosen) | ovsx sends its token in the header to every repository; every name gets the same bytes before any lookup, so an anonymous caller learns nothing of any repository; the mechanism and its checks exist | No size bound in it: ovsx 1.5.0 reads one there only from a registry below 1.3.0 and asks `api/-/size-limit` with its token; no audience (Q-VSX-111); a remote's connection test of a Quader upstream passes its **Registry** stage whatever the repository |
+| (a) A constant answer (`Route.Constant`), `{"version": "1.5.0"}`, without `maxExtensionSize` and `trustedPublishingAudience` (chosen) | ovsx sends its token in the header to every repository; every name gets the same bytes before any lookup, so an anonymous caller learns nothing of any repository; the mechanism and its checks exist | No size bound in it: ovsx 1.5.0 reads one there only from a registry below 1.3.0 and asks `api/-/size-limit` with its token; no audience (Q-VSX-111); a remote's connection test of a Quader upstream learns nothing of the repository from it, so its stage Registry asks the search (Q-VSX-113) |
 | (b) The constant to an anonymous caller, the read with the size bound to one with a credential | A reader gets the size bound | The stage reads a credential on a constant route; ovsx sends none there, so no client gets the field |
 | (c) As (a), with the audience from the configuration | A job needs no `OVSX_OIDC_AUDIENCE` | A constant answer is made of constant expressions alone (archtest `CheckConstantAnswers`); a configuration value opens that rule for every format |
 | (d) The read, answered to an anonymous caller (`Route.AnswersAnonymous`, ADR-550) | The per-repository fields stay | `200` against `404` tells which keys name a repository (Q-VSX-106 (b)) |
@@ -2998,6 +3003,28 @@ nothing, so nobody learns it leaked.
 
 **Choice:** (a). **Applied in the spec:** R-VSX-027; [identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-001;
 [architecture.md](../architecture.md) Q-ARCH-1505.
+
+### Q-VSX-113 · The stage Registry asks the registry's search with the remote's credential
+
+Status: **Decided by the development agent** on 2026-12-22 in building package VSX-TOKENURL — selected from the options below; it stands
+until the owner objects. Built: `probeRegistry` of [probe_hint.go](../../../internal/formats/vsx/probe_hint.go), a query in the stages'
+`Fetch` ([probe_own.go](../../../internal/proxy/upstream/probe_own.go)); unit
+`TestR_VSX_017_TheRegistryStageAsksTheRegistryItself`, `TestR_REPO_024_AFormatsOwnStagesFollowTheProbe`, integration `vsxremote`
+([rest_test.go](../../../test/integration/vsxremote/rest_test.go), [catalogue_test.go](../../../test/integration/vsxremote/catalogue_test.go)).
+
+Context: the connection test's probe is `api/version`. A Quader repository answers it with one constant for every name and every caller
+(Q-VSX-110), so against a Quader address the stages Credential and Registry passed whatever the repository and the credential were, and a
+missing repository passed the stage Extension too, whose JSON `404` reads as "not held" (Q-VSX-67). R-UI-288 wants each stage to say what
+it learned.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The stage Registry asks `api/-/search?size=1` with the remote's credential: Open VSX's page passes and names `extensionsListed`; `401`, `403` fail with `vsx_registry_refused`, `404`, `410` with `vsx_registry_absent`, each with its request and answer (chosen) | Every Open VSX registry answers its search to whoever may read it [V-doc], and a Quader repository answers it itself; one small request | One request more for every test; the stage Credential still passes on a Quader address, whose probe is the constant |
+| (b) `api/-/size-limit` | A Quader repository answers it itself | It needs `deploy`, which a remote's account rarely has; open-vsx.org answers it only to a publisher's token |
+| (c) The probe path itself a route of the repository | The stage Credential judges the credential | A probe path carries no query, so the search would ask open-vsx.org's default page of 18 hits; the version would need a request of its own |
+| (d) The stage Extension tells Quader's `repository_not_found` from Open VSX's `404` | No request more | Reads one product's error code; a wrong credential on a public repository still passes |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-017.
 
 ## What this does not cover
 

@@ -30,7 +30,7 @@ func stagedStage(ctx context.Context, name string, r catalog.ProbeRun) catalog.P
 	case "fetch":
 		file, sum, _ := strings.Cut(r.Carry.(string), " ")
 		h := sha256.New()
-		a, err := r.Fetch(ctx, file, h)
+		a, err := r.Fetch(ctx, file+"?from=index", h)
 		if err != nil {
 			return catalog.ProbeVerdict{Code: "stagedfmt_unreachable", Message: err.Error()}
 		}
@@ -45,7 +45,7 @@ func stagedStage(ctx context.Context, name string, r catalog.ProbeRun) catalog.P
 
 // TestR_REPO_024_AFormatsOwnStagesFollowTheProbe: a format's own stages run after Format, in order (Q-ARCH-1462): the first reads the
 // probe's whole answer, beyond the 64 KiB of the stage Format and within the format's bound, and carries what it read to the next, which
-// asks a path below the URL through the test's client, follows its redirect and streams the whole body; its failure fails the test there
+// asks a path below the URL with a query through the test's client, follows its redirect and streams the whole body; its failure fails the test there
 // with its exchange and leaves nothing after it. The probe asks the format's fallback path when its own answers 404, and not otherwise.
 // Milliseconds; answers of 64 KiB at most beside one of 128 KiB.
 func TestR_REPO_024_AFormatsOwnStagesFollowTheProbe(t *testing.T) {
@@ -53,6 +53,10 @@ func TestR_REPO_024_AFormatsOwnStagesFollowTheProbe(t *testing.T) {
 	sum := sha256.Sum256(file)
 	index := "files/a " + hex.EncodeToString(sum[:]) + "\n" + strings.Repeat("files/b 00\n", maxProbeBody/11)
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/files/a") && r.URL.RawQuery != "from=index" {
+			http.Error(w, "the stage's query is missing", http.StatusBadRequest)
+			return
+		}
 		switch r.URL.Path {
 		case "/gz/index.gz", "/plain/index", "/bad/index.gz":
 			_, _ = w.Write([]byte(index))
@@ -113,7 +117,7 @@ func TestR_REPO_024_AFormatsOwnStagesFollowTheProbe(t *testing.T) {
 
 	res, _ = test(503, "/bad/")
 	st := wantFailure(t, res, "fetch", "stagedfmt_mismatch")
-	if st.Exchange == nil || !strings.HasSuffix(st.Exchange.URL, "/bad/files/a") {
+	if st.Exchange == nil || !strings.HasSuffix(st.Exchange.URL, "/bad/files/a?from=index") {
 		t.Errorf("the failed stage shows %+v, want its own request", st.Exchange)
 	}
 

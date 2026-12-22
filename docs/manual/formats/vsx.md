@@ -27,11 +27,11 @@ administrator switches on `upstream/open-vsx` in [Upstream registries](../admini
 
 ![New VS Code extension repository with the class Remote and Open VSX as its upstream](../shots/new-vsx.light.webp)
 
-**Test connection** shows the address, DNS, TCP, TLS, HTTP, credential and format stages, then two of its own:
+**Test connection** shows the address, DNS, TCP, TLS, HTTP, credential and format stages, then its own:
 
 | Stage | Asks | Shows | Fails when |
 |---|---|---|---|
-| **Registry** | `api/version` | the registry's version | the answer names no version |
+| **Registry** | `api/version`, `api/-/search` | the version | no version; search refused or absent |
 | **Extension API** | `api/redhat/vscode-yaml` | its newest version, the request limit and what is left | `429`, or an answer that is no Open VSX document; a registry without the extension passes |
 
 The stage **Format** names a mistyped address, such as the Visual Studio Marketplace, whose terms allow Microsoft's products only.

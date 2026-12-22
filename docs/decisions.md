@@ -16759,8 +16759,8 @@ flowchart LR
 
 **Consequences.** ovsx keeps its token out of the URL on every repository of an endpoint with anonymous requests, and a token that still
 arrives in a URL fails the publish where its user sees it. `api/version` tells nobody which repositories exist. A remote's connection test
-of a Quader upstream passes its **Registry** stage whatever the repository. ovsx still puts the token into the URL where it cannot read
-`api/version` (H-4684), behind a Bastion and on a closed endpoint (H-4685).
+asks the registry's search with its credential in the stage Registry, which a Quader repository answers itself (Q-VSX-113). ovsx still
+puts the token into the URL where it cannot read `api/version` (H-4684), behind a Bastion and on a closed endpoint (H-4685).
 
 **Alternatives considered.** The constant to an anonymous caller and the read with the size bound to one with a credential (ovsx sends
 none there). The audience from the configuration in the constant (opens archtest's rule for every format). `AnswersAnonymous` of ADR-550
@@ -16768,7 +16768,7 @@ none there). The audience from the configuration in the constant (opens archtest
 `allowed_audiences`). The query ignored as before (the leak stays silent). The query refused everywhere (no publish behind a Bastion or on
 a closed endpoint).
 
-**Spec:** [formats/vsx.md](spec/formats/vsx.md) R-VSX-010, R-VSX-027, R-VSX-032, R-VSX-034, Q-VSX-110 to Q-VSX-112;
+**Spec:** [formats/vsx.md](spec/formats/vsx.md) R-VSX-010, R-VSX-017, R-VSX-027, R-VSX-032, R-VSX-034, Q-VSX-110 to Q-VSX-113;
 [identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-001; [architecture.md](spec/architecture.md) R-ARCH-008,
 Q-ARCH-1505; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-003, Q-REPO-725.
 
@@ -24305,10 +24305,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-100 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+101 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 100 questions</summary>
+<summary>Q-VSX: 101 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24412,6 +24412,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-110](spec/formats/vsx.md#q-vsx-110--apiversion-is-one-constant-answer-for-every-repository-and-every-caller) | `api/version` is one constant answer for every repository and every caller | Decided by the development agent on 2026-12-22 in building package VSX-TOKENURL | (a) A constant answer (`Route.Constant`), `{"version": "1.5.0"}`, without `maxExtensionSize` and `trustedPublishingAudience` | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login), [ADR-912](#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused) |
 | [Q-VSX-111](spec/formats/vsx.md#q-vsx-111--the-setup-names-the-audience-and-apiversion-names-none) | The setup names the audience, and `api/version` names none | Decided by the development agent on 2026-12-22 in building package VSX-TOKENURL | (a) The setup keeps `OVSX_OIDC_AUDIENCE: <server.base_url>` and GitLab's `id_tokens` `aud` | [ADR-912](#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused) |
 | [Q-VSX-112](spec/formats/vsx.md#q-vsx-112--a-token-in-the-query-of-a-vs-code-extension-request-is-refused) | A token in the query of a VS Code extension request is refused | Decided by the development agent on 2026-12-22 in building package VSX-TOKENURL | (a) `401 credentials_required` with the challenge before any credential is read, on an endpoint that admits anonymous requests; a Bastion's forward and a closed endpoint are decided by their header | [ADR-912](#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused) |
+| [Q-VSX-113](spec/formats/vsx.md#q-vsx-113--the-stage-registry-asks-the-registrys-search-with-the-remotes-credential) | The stage Registry asks the registry's search with the remote's credential | Decided by the development agent on 2026-12-22 in building package VSX-TOKENURL | (a) The stage Registry asks `api/-/search?size=1` with the remote's credential: Open VSX's page passes and names `extensionsListed`; `401`, `403` fail with `vsx_registry_refused`, `404`, `410` with `vsx_registry_absent`, each with its request and answer | [ADR-912](#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused) |
 
 </details>
 

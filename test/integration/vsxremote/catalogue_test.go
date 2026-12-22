@@ -78,7 +78,13 @@ func (s stage) fact(name string) string {
 // its stream, which carries the whole result (R-UI-288).
 func (e *env) connectionTest(reg string) map[string]stage {
 	e.t.Helper()
-	b, err := json.Marshal(map[string]any{"format": "vsx", "remote": map[string]any{"url": e.run.URL(reg)}})
+	return e.connectionTestOf(map[string]any{"url": e.run.URL(reg)})
+}
+
+// connectionTestOf runs the unsaved connection test of a remote with these settings and returns its stages by name.
+func (e *env) connectionTestOf(remote map[string]any) map[string]stage {
+	e.t.Helper()
+	b, err := json.Marshal(map[string]any{"format": "vsx", "remote": remote})
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -86,7 +92,7 @@ func (e *env) connectionTest(reg string) map[string]stage {
 	_, done, ok := strings.Cut(string(a.Body), "event: done\ndata: ")
 	var res struct{ Stages []stage }
 	if a.Status != http.StatusOK || !ok || json.Unmarshal([]byte(strings.SplitN(done, "\n", 2)[0]), &res) != nil {
-		e.t.Fatalf("the connection test of %s: %d %.500s", reg, a.Status, a.Body)
+		e.t.Fatalf("the connection test of %v: %d %.500s", remote, a.Status, a.Body)
 	}
 	out := map[string]stage{}
 	for _, s := range res.Stages {
@@ -110,8 +116,9 @@ func catalogueCases(t *testing.T, e *env) {
 				t.Errorf("the stage %s: %+v, want passed", name, got[name])
 			}
 		}
-		if s := got["registry"]; s.fact("registryVersion") != "0.29.0" {
-			t.Errorf("the stage registry names the version %q", s.fact("registryVersion"))
+		if s := got["registry"]; s.fact("registryVersion") != "0.29.0" || s.fact("extensionsListed") != "4" {
+			t.Errorf("the stage registry names the version %q and %q extensions, want 0.29.0 and the stub's 4",
+				s.fact("registryVersion"), s.fact("extensionsListed"))
 		}
 		if s := got["extension"]; s.fact("held") != "yes" || s.fact("latest") != yaml.Version || s.fact("extensionAsked") != "redhat.vscode-yaml" {
 			t.Errorf("the stage extension: %+v, want redhat.vscode-yaml held at %s", s, yaml.Version)

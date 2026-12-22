@@ -640,7 +640,8 @@ type ProbeRun struct {
 	// Settings is the format's member of the repository document the test is of, as the form holds it before it is saved, nil without
 	// one: a stage that verifies what its upstream signed reads the keys here, as Entry.Verify does (architecture.md Q-ARCH-1492).
 	Settings json.RawMessage
-	// Fetch sends GET <upstream URL><rel> through the test's client, as every request of the test: the repository's credential, the
+	// Fetch sends GET <upstream URL><rel> through the test's client, as every request of the test, with the query after rel's "?" where it
+	// has one (formats/vsx.md Q-VSX-113): the repository's credential, the
 	// egress, TLS and redirect rules. The whole body streams to body (nil reads it to its end), bounded by the test's time and by the
 	// stage's bytes; the answer keeps its first 64 KiB. The stage names the request and its status, and a failure of the stage shows the
 	// exchange. A request that fails, or whose body is not read to its end, is the error.

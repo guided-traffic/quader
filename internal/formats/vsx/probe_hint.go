@@ -22,12 +22,17 @@ import (
 //	           429                                                     ─▶ HintRateLimited (x-ratelimit-limit, Retry-After named)
 //	           a web page, or 404 or 410 of api/version                ─▶ HintNotRegistry
 //	registry   api/version, a JSON object with its version             ─▶ the version named; anything else ─▶ ReasonRegistryUnreadable
+//	           GET api/-/search?size=1, with the remote's credential    ─▶ Open VSX's page: the extensions it lists named;
+//	                                                                      401, 403 ─▶ ReasonRegistryRefused; 404, 410 ─▶ ReasonRegistryAbsent;
+//	                                                                      429 ─▶ HintRateLimited; anything else ─▶ ReasonRegistryUnreadable
 //	extension  GET api/redhat/vscode-yaml (≤ 8 MiB)                    ─▶ its newest version and the rate limit's headers named;
 //	                                                                      Open VSX's 404 passes: the API answers, without the extension;
 //	                                                                      429 ─▶ HintRateLimited; anything else ─▶ ReasonExtensionUnreadable
 //
-// A refusal is the stage Credential's. A hint and a stage's code fail the stage, and the screen says them in its language by the code
-// (connection-test-words.ts).
+// A refusal of the probe is the stage Credential's. A Quader repository answers api/version with one constant for every name and every
+// caller (Q-VSX-110), so the probe there learns nothing of the repository or the credential: the stage registry asks the search, which the
+// repository answers itself, with the credential (Q-VSX-113). A hint and a stage's code fail the stage, and the screen says them in its
+// language by the code (connection-test-words.ts).
 const (
 	HintMarketplace    = "vsx_marketplace"
 	HintGalleryAddress = "vsx_gallery_address"
@@ -38,6 +43,8 @@ const (
 // The codes of the format's own stages.
 const (
 	ReasonRegistryUnreadable  = "vsx_registry_unreadable"
+	ReasonRegistryRefused     = "vsx_registry_refused"
+	ReasonRegistryAbsent      = "vsx_registry_absent"
 	ReasonExtensionUnreadable = "vsx_extension_unreadable"
 )
 
@@ -50,6 +57,7 @@ const (
 // The facts of the format's own stages.
 const (
 	factRegistryVersion    = "registryVersion"
+	factListed             = "extensionsListed"
 	factExtensionAsked     = "extensionAsked"
 	factHeld               = "held"
 	factLatest             = "latest"
@@ -127,15 +135,21 @@ func (remoteAdapter) ProbeStageBytes() int64 { return maxFileDocBytes }
 func (remoteAdapter) ProbeStage(ctx context.Context, name string, r formats.ProbeRun) formats.ProbeVerdict {
 	switch name {
 	case StageRegistry:
-		return probeRegistry(r.Answer)
+		return probeRegistry(ctx, r)
 	case StageExtension:
 		return probeDocument(ctx, r)
 	}
 	return formats.ProbeVerdict{Code: ReasonRegistryUnreadable, Message: "The VS Code extension format has no stage " + name + "."}
 }
 
-// probeRegistry reads api/version: a JSON object whose version names the registry's release.
-func probeRegistry(a formats.ProbeAnswer) formats.ProbeVerdict {
+// probeSearch is what the stage registry asks of the registry itself: the first page of its search with one hit, which Open VSX answers
+// to every caller who may read the registry and a Quader repository answers itself (Q-VSX-113).
+const probeSearch = pathSearch + "?size=1"
+
+// probeRegistry reads api/version, a JSON object whose version names the registry's release, then asks the registry's search with the
+// remote's credential: its page passes and names how many extensions the registry lists.
+func probeRegistry(ctx context.Context, r formats.ProbeRun) formats.ProbeVerdict {
+	a := r.Answer
 	var v struct {
 		Version *string `json:"version"`
 	}
@@ -143,7 +157,39 @@ func probeRegistry(a formats.ProbeAnswer) formats.ProbeVerdict {
 		return formats.ProbeVerdict{Code: ReasonRegistryUnreadable, Message: a.Address + " answered, but not with an Open VSX registry's " +
 			"version: a JSON object whose version names its release."}
 	}
-	return formats.ProbeVerdict{Facts: []formats.ProbeFact{{Name: factRegistryVersion, Value: short(strings.TrimSpace(*v.Version))}}}
+	facts := []formats.ProbeFact{{Name: factRegistryVersion, Value: short(strings.TrimSpace(*v.Version))}}
+	if r.Fetch == nil {
+		return formats.ProbeVerdict{Facts: facts, Code: ReasonRegistryUnreadable, Message: "The test cannot ask the upstream."}
+	}
+	body := &boundedBuffer{max: maxSearchBytes}
+	s, err := r.Fetch(ctx, probeSearch, body)
+	switch {
+	case errors.Is(err, errProbeDocumentBound):
+		return formats.ProbeVerdict{Facts: facts, Code: ReasonRegistryUnreadable, Message: s.Address + " answered more than the " +
+			strconv.Itoa(maxSearchBytes>>20) + " MiB a remote reads of a search."}
+	case err != nil:
+		return formats.ProbeVerdict{Facts: facts, Err: err}
+	case s.Status == http.StatusTooManyRequests:
+		return formats.ProbeVerdict{Facts: facts, Code: HintRateLimited, Message: rateLimited(s.Address, s.Header)}
+	case s.Status == http.StatusUnauthorized || s.Status == http.StatusForbidden:
+		return formats.ProbeVerdict{Facts: facts, Code: ReasonRegistryRefused, Message: s.Address + " answered " + strconv.Itoa(s.Status) +
+			": the registry refuses the remote's credential, or reads nothing to a caller without one. Set the token of an account " +
+			"that may read it."}
+	case s.Status == http.StatusNotFound || s.Status == http.StatusGone:
+		return formats.ProbeVerdict{Facts: facts, Code: ReasonRegistryAbsent, Message: s.Address + " answered " + strconv.Itoa(s.Status) +
+			": no registry answers its search at this address. On a Quader instance the address names a repository that does not " +
+			"exist or is disabled: check its project and its name."}
+	}
+	var page struct {
+		TotalSize  *int              `json:"totalSize"`
+		Extensions []json.RawMessage `json:"extensions"`
+	}
+	if s.Status < http.StatusOK || s.Status >= http.StatusMultipleChoices || s.WebPage() ||
+		json.Unmarshal(body.b.Bytes(), &page) != nil || page.Extensions == nil || page.TotalSize == nil || *page.TotalSize < 0 {
+		return formats.ProbeVerdict{Facts: facts, Code: ReasonRegistryUnreadable, Message: s.Address + " answered " +
+			strconv.Itoa(s.Status) + ", not with the page of Open VSX's search."}
+	}
+	return formats.ProbeVerdict{Facts: append(facts, formats.ProbeFact{Name: factListed, Value: strconv.Itoa(*page.TotalSize)})}
 }
 
 // errProbeDocumentBound ends the stage extension's read of a document past maxAnswerBytes.

@@ -194,4 +194,39 @@ func TestR_VSX_010_TheRESTAPIAnswersAsTheiaAndOvsxAsk(t *testing.T) {
 			t.Errorf("the chain's query %v", got)
 		}
 	})
+
+	t.Run("R-VSX-017 R-UI-288 the connection test of a repository of this installation asks the repository itself", func(t *testing.T) {
+		e := e.at(t)
+		// api/version is the same constant for every name (Q-VSX-110); the stage registry's search is the repository's (Q-VSX-113).
+		at := func(key string) string {
+			return "http://" + testenv.DefaultHost + "/api/vsx/" + project + "/" + key + "/"
+		}
+		for _, c := range []struct {
+			name, reason string
+			remote       map[string]any
+		}{
+			{"a public repository", "", map[string]any{"url": at(public)}},
+			// Without a credential the installation answers a missing name as a private one, 401: it names no repository's existence.
+			{"a repository that does not exist, asked without a credential", "vsx_registry_refused", map[string]any{"url": at("vsx-none")}},
+			{"a repository that does not exist", "vsx_registry_absent", map[string]any{
+				"url": at("vsx-none"), "authMode": "bearer", "password": map[string]any{"value": e.alice},
+			}},
+			{"a refused credential", "vsx_registry_refused", map[string]any{
+				"url": at(remote), "authMode": "bearer", "password": map[string]any{"value": "qdr_pat_" + "notatoken"},
+			}},
+			{"a repository read with alice's token", "", map[string]any{
+				"url": at(remote), "authMode": "bearer", "password": map[string]any{"value": e.alice},
+			}},
+		} {
+			got := e.connectionTestOf(c.remote)
+			reg := got["registry"]
+			switch {
+			case c.reason == "" && (reg.State != "passed" || reg.fact("extensionsListed") == ""):
+				t.Errorf("%s: the stage registry %+v, want passed with the extensions listed", c.name, reg)
+			case c.reason != "" && (reg.State != "failed" || reg.Reason != c.reason || got["credential"].State != "passed" ||
+				got["extension"].State != "not_reached" || !strings.HasSuffix(reg.fact("request"), "/api/-/search")):
+				t.Errorf("%s: the stages %+v, want registry failed with %s on its own request, the extension not reached", c.name, got, c.reason)
+			}
+		}
+	})
 }

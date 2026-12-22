@@ -130,6 +130,8 @@ const REASONS: Readonly<Record<string, string>> = {
   vsx_not_registry: $localize`:@@upstream.test.hint.vsx-not-registry:The address answered, but not as an Open VSX registry: api/version names no version. Use the address ovsx takes as --registryUrl, such as https://open-vsx.org/.`,
   vsx_rate_limited: $localize`:@@upstream.test.hint.vsx-rate-limited:The registry limits the requests from Quader for now; the server's note names when to try again.`,
   vsx_registry_unreadable: $localize`:@@upstream.test.vsx-registry-unreadable:The address answered api/version, but not with the version of an Open VSX registry.`,
+  vsx_registry_refused: $localize`:@@upstream.test.vsx-registry-refused:The registry refused its search to the remote: the credential is wrong, or none is set where the registry reads nothing without one.`,
+  vsx_registry_absent: $localize`:@@upstream.test.vsx-registry-absent:No registry answers a search at this address. On a Quader instance the address names a repository that does not exist or is disabled: check its project and its name.`,
   vsx_extension_unreadable: $localize`:@@upstream.test.vsx-extension-unreadable:The registry did not answer an extension's document as Open VSX's API does; the server's note says why.`,
   hex_web_page: $localize`:@@upstream.test.hint.hex-web-page:The address answered with a web page, not as a Hex repository. Use the repository's address, not its website's: hex.pm's is https://repo.hex.pm/.`,
   hex_no_names: $localize`:@@upstream.test.hint.hex-no-names:The address is no Hex repository: it serves no names, the list of packages every Hex repository has. Use the address mix hex.repo add takes, such as https://repo.hex.pm/.`,

@@ -90,20 +90,60 @@ func TestR_VSX_017_TheHintsNameAMistypedAddress(t *testing.T) {
 	}
 }
 
-// TestR_VSX_017_TheRegistryStageNamesTheVersion: the stage registry names the release api/version answers and fails an answer that names
-// none with vsx_registry_unreadable (R-VSX-017). Microseconds.
-func TestR_VSX_017_TheRegistryStageNamesTheVersion(t *testing.T) {
+// TestR_VSX_017_TheRegistryStageAsksTheRegistryItself: the stage registry names the release api/version answers and fails an answer that
+// names none with vsx_registry_unreadable; then it asks api/-/search?size=1 with the remote's credential (Q-VSX-113): Open VSX's page
+// passes and names how many extensions the registry lists, a Quader repository that does not exist fails with vsx_registry_absent, a
+// refused or missing credential with vsx_registry_refused, a 429 with the rate limit, a web page and an answer of another shape with
+// vsx_registry_unreadable (R-VSX-017). Microseconds; answers of a few hundred bytes.
+func TestR_VSX_017_TheRegistryStageAsksTheRegistryItself(t *testing.T) {
 	ctx := context.Background()
+	search := func(status int, ct, body string) func(context.Context, string, io.Writer) (formats.ProbeAnswer, error) {
+		return func(_ context.Context, p string, w io.Writer) (formats.ProbeAnswer, error) {
+			if p != "api/-/search?size=1" {
+				t.Errorf("the stage asked %s", p)
+			}
+			_, err := w.Write([]byte(body))
+			return formats.ProbeAnswer{
+				Address: "https://open-vsx.org/api/-/search", Status: status, ContentType: ct,
+				Header: http.Header{"Content-Type": {ct}}, Body: []byte(body),
+			}, err
+		}
+	}
+	// open-vsx.org's page of its search, in the shape the catalogue's tests record [V-live].
+	page := `{"offset":0,"totalSize":5123,"extensions":[{"namespace":"redhat","name":"vscode-yaml","version":"1.18.0"}]}`
+	pass := search(http.StatusOK, "application/json", page)
 	for body, want := range map[string]string{`{"version":"v1.5.0-ef.1"}`: "v1.5.0-ef.1", `{"version":""}`: "", `{}`: "", `[]`: "", `v1.5.0`: ""} {
 		v := remoteAdapter{}.ProbeStage(ctx, StageRegistry, formats.ProbeRun{Answer: formats.ProbeAnswer{
 			Address: kitUpstream + pathVersion,
 			Status:  http.StatusOK, Body: []byte(body),
-		}})
+		}, Fetch: pass})
 		switch {
-		case want != "" && (v.Code != "" || factOf(v, factRegistryVersion) != want):
-			t.Errorf("%s: %+v, want a pass naming %s", body, v, want)
+		case want != "" && (v.Code != "" || factOf(v, factRegistryVersion) != want || factOf(v, factListed) != "5123"):
+			t.Errorf("%s: %+v, want a pass naming %s and 5123 extensions", body, v, want)
 		case want == "" && v.Code != ReasonRegistryUnreadable:
 			t.Errorf("%s: %+v, want %s", body, v, ReasonRegistryUnreadable)
+		}
+	}
+	version := formats.ProbeAnswer{Address: kitUpstream + pathVersion, Status: http.StatusOK, Body: []byte(versionAnswer)}
+	for _, c := range []struct {
+		name, code, listed string
+		fetch              func(context.Context, string, io.Writer) (formats.ProbeAnswer, error)
+	}{
+		{"an empty registry", "", "0", search(http.StatusOK, "application/json", `{"offset":0,"totalSize":0,"extensions":[]}`)},
+		{"a Quader repository that does not exist", ReasonRegistryAbsent, "", search(http.StatusNotFound, "application/json",
+			`{"error":"it/vsx-none does not exist.","code":"repository_not_found"}`)},
+		{"a refused credential", ReasonRegistryRefused, "", search(http.StatusUnauthorized, "application/json",
+			`{"error":"The credential is not valid.","code":"credentials_invalid"}`)},
+		{"a credential without read", ReasonRegistryRefused, "", search(http.StatusForbidden, "application/json", `{"error":"forbidden"}`)},
+		{"429", HintRateLimited, "", search(http.StatusTooManyRequests, "application/json", "")},
+		{"a web page", ReasonRegistryUnreadable, "", search(http.StatusOK, "text/html", "<html></html>")},
+		{"another shape", ReasonRegistryUnreadable, "", search(http.StatusOK, "application/json", `{"extensions":null}`)},
+		{"a server's error", ReasonRegistryUnreadable, "", search(http.StatusBadGateway, "application/json", `{}`)},
+	} {
+		v := remoteAdapter{}.ProbeStage(ctx, StageRegistry, formats.ProbeRun{Answer: version, Fetch: c.fetch})
+		if v.Code != c.code || v.Err != nil || factOf(v, factRegistryVersion) != registryVersion || factOf(v, factListed) != c.listed ||
+			(c.code != "" && !strings.Contains(v.Message, "https://open-vsx.org/api/-/search")) {
+			t.Errorf("%s: %+v, want the code %q and %q listed", c.name, v, c.code, c.listed)
 		}
 	}
 }

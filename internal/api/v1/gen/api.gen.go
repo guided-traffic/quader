@@ -18813,7 +18813,7 @@ type ConnectionTestStage struct {
 	// `apk_index_unreadable`, `rpm_upstream_signature_invalid`, `rpm_upstream_keys_missing` or `rpm_repomd_unreadable`. The format's own
 	// stages (Q-ARCH-1462): `response_too_large`, `probe_error`, the request's reasons for a file a stage asks, and CRAN's
 	// `cran_index_unreadable`, `cran_file_absent` or `cran_file_mismatch`, VS Code extensions' `vsx_registry_unreadable`,
-	// `vsx_extension_unreadable` or `vsx_rate_limited`, Hex's `hex_key_missing`, `hex_key_list_absent`, `hex_key_list_expired`,
+	// `vsx_registry_refused`, `vsx_registry_absent`, `vsx_extension_unreadable` or `vsx_rate_limited`, Hex's `hex_key_missing`, `hex_key_list_absent`, `hex_key_list_expired`,
 	// `hex_key_list_unverified`, `hex_names_unverified`, `hex_names_not_current`, `hex_names_expired`, `hex_names_unreadable` or
 	// `hex_other_repository`. The formats' hints, of the
 	// upstream's stage `format` (ADR-329), whose `detail` is the format's sentence naming the address asked:
