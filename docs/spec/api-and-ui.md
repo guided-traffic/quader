@@ -13406,8 +13406,9 @@ main installation", for anonymous visitors from the internet who want to know wh
   nach dem Klick eine Liste auf gehen, aus der der Nutzer eine Spache wählen kann."
   - The language button names the language in force and opens a menu of every language the Bastion serves, each in its own words, the
     current one checked ([Q-UI-2597](#q-ui-2597--the-bastions-list-of-languages-comes-with-the-page-their-names-from-the-browser)); a
-    choice opens the same address in that language's build (`/ui/<locale>/…`), nothing changes before it. Below 48 rem the button is its
-    icon and arrow, its name stays its accessible one. An address without a language is [bastion.md](bastion.md) R-BAS-117's.
+    choice opens the same address in that language's build (`/ui/<locale>/…`), nothing changes before it. A second click on the button
+    closes the menu, in Safari too (Q-UI-2606). Below 48 rem the button is its icon and arrow, its name stays its accessible one. An
+    address without a language is [bastion.md](bastion.md) R-BAS-117's.
   - The mode button is R-UI-002's toggle: its icon and its name say the mode it switches to ("Switch to dark mode"). Without a choice the
     pages follow the visitor's system, also while they are open; a choice is kept in the browser while it differs from the system
     ([Q-UI-2596](#q-ui-2596--a-visitors-mode-is-kept-while-it-differs-from-the-systems)) and shows from the first paint
@@ -47729,3 +47730,20 @@ Context: a browser gives a `<legend>` 2 px of padding at either side. Nineteen s
 **Choice:** (a). The legends in a frame, a policy's **Entry 1** and those of a token's form, keep 4 px between the frame's line and their
 words, and the words start where the fields do. No picture of the documentation shows a heading that moved. **Applied in the spec:** none;
 [ui-style-guide.md](../developer/ui-style-guide.md) has the rule.
+
+### Q-UI-2606 · A second click on a menu's button closes the menu in Safari
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-7) — selected from the options below; it stands until the
+owner objects. Built: `provideMenuTriggerPress` of [menu-trigger-press.ts](../../web/src/app/core/menu-trigger-press.ts), in both
+applications. Test: `menu-trigger-press.spec.ts` (web unit).
+
+Context: the Bastion's top bar was opened in Chromium, Firefox and WebKit. All was alike but one thing: in WebKit the second click on the
+language's button left the menu open. Safari gives a pressed button no focus; the menu closed because the focus left it, and the click that
+followed opened it again. Every menu of the product did so.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The press of an open menu's button gives the button the focus, once for the document (chosen)** | Every menu, also the next | A listener of our own beside the CDK's |
+| (b) A directive on each menu's button | No listener for the document | Each new menu has to remember it |
+
+**Choice:** (a). **Applied in the spec:** R-UI-227.

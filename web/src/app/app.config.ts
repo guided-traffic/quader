@@ -16,6 +16,7 @@ import {
   resilienceInterceptor,
 } from './core/http/interceptors';
 import { loadGoneScreen } from './core/gone-script';
+import { provideMenuTriggerPress } from './core/menu-trigger-press';
 import { withServedBuild } from './core/served-build';
 import { QuaderTitleStrategy } from './core/title-strategy';
 
@@ -33,6 +34,7 @@ export { CSRF_COOKIE, CSRF_HEADER };
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    provideMenuTriggerPress(),
     ...provideApiServices(),
     // A screen whose script the server no longer holds is loaded from the server (Q-UI-1370), and so is the next screen once the
     // server serves another build than the window runs (R-UI-213).

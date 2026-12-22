@@ -3,6 +3,7 @@ import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/
 import { TitleStrategy, provideRouter, withComponentInputBinding, withNavigationErrorHandler } from '@angular/router';
 import { loadGoneScreen } from '../app/core/gone-script';
 import { DOCS_SERVED } from '../app/core/help-topics';
+import { provideMenuTriggerPress } from '../app/core/menu-trigger-press';
 import { REPOSITORIES_SHOWN } from '../app/core/repositories-shown';
 import { QuaderTitleStrategy, TITLE_SUFFIX } from '../app/core/title-strategy';
 import { bastionDataInterceptor } from './data/http';
@@ -20,6 +21,7 @@ import { BASTION_ROUTES } from './app.routes';
 export const bastionConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    provideMenuTriggerPress(),
     ...provideBastionReads(),
     { provide: REPOSITORIES_SHOWN, useFactory: () => inject(BastionStateStore).repositoriesShown },
     // A Bastion serves no documentation site: a shared view links none (R-UI-050).
