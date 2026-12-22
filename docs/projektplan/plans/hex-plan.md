@@ -1,11 +1,12 @@
 # Hex · Elixir, Erlang and Gleam packages in the local, remote and virtual class
 
-> **State (2026-12-21):** specified; HEX-2, the leaves of the term formats, landed with chain 60, HEX-4, the registry's leaf, with chain 62;
+> **State (2026-12-22):** specified; HEX-2, the leaves of the term formats, landed with chain 60, HEX-4, the registry's leaf, with chain 62;
 > HEX-1, HEX-3 and HEX-5 landed with chain 67; HEX-6, the class local with the publish, the deploy and the signed registry, with chain 70;
 > HEX-7 (documentation, retirement, revert and copies), HEX-8 (the remote of hex.pm), HEX-9 (its connection test, search and mirror) and
 > HEX-11 (advisories, dependents, release lines and exposure) with chain 72; HEX-10 (the class virtual), HEX-REPLACE (a remote takes a
 > release its upstream replaced, and a change of its keys drops what the old ones checked), ANON-ROUTE (Mix's daily version check
-> answered without a credential) and HEX-CACHE (a registry document signed once for each content) with chain 73; next is HEX-12;
+> answered without a credential) and HEX-CACHE (a registry document signed once for each content) with chain 73; HEX-12 (the setup, the guide, the upload and the release pages), HEX-13 (the e2e set `hex` with Mix and rebar3)
+> and SIGN-PORT (the registry signed by the data port, no opened key in the format's code) with chain 74: the format is built whole;
 > planned by the owner's order of 2026-12-20 ("CRAN, Editor-Erweiterungen und Hex so einplanen"), built after Conan, after the open
 > security gaps of the following week, and after CRAN and the editor extensions. Specified in this change: [formats/hex.md](../../spec/formats/hex.md) (R-HEX-001 to R-HEX-027, Q-HEX-1 to
 > Q-HEX-39, H-4450 to H-4465) and on the owning pages the preset's row of R-REPO-062 with the sentence on its probe
@@ -97,8 +98,6 @@ change):
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| HEX-12 | The screens and the setup: the snippets for Mix and rebar3 per class, the guide with its CI lines, the client in the web's list, the creation flows with the preset, the package and release pages' blocks, the documentation's download, the format's wiki level decided with the README (Q-HEX-66, H-4640), Hex's key-file address (`public_key`) in `web/src/app/features/repositories/repository-signing-keys.ts` (its `keyFiles` names apk's `-/keys/<keyName>` for every `rsa` format today), the renders and the manual's shot | R-HEX-022, R-HEX-023 | `internal/formats/hex/setup.go`, `internal/formats/hex/guide/`, `web/src/app/features/setup/clients.ts`, `web/src/app/features/guides/guide-titles.ts`, `web/src/app/shared/per-format.ts`, `web/src/app/features/repositories/` (creation), `web/src/app/views/packages/` (the release blocks), `web/e2e/renders/` (the `hex-*` screens), `docs/manual/` | unit (`hex`): every snippet, no token's value, 0.2 s; web unit under 1 s; renders `hex-*` and `setup-hex-*`, about 10 tests | 2 | HEX-9 (landed), HEX-11 (landed) |
-| HEX-13 | The e2e set `hex`: the client image (`test/e2e/hexclients`: `elixir:1.20.5-otp-29-slim` by digest, the Hex archive held to its SHA-512, the rebar3 escript held to its SHA-256), the stub in the cluster, the two cases, the leg's word in `FORMATS` and `format_paths`, `workflow_job_owner`, `pin_owner`, `e2e-hex`, the nightly's `format-hex`, the lanes' minutes, test-cost.md's section | R-HEX-021, R-HEX-027 | `test/e2e/hex_test.go`, `test/e2e/hexclients/`, `deploy/dev/{hexstub,hex-clients}.yaml`, `deploy/dev/e2e.sh`, `.github/scripts/{e2e-legs,client-images}.sh`, `tools/versions.env`, `.github/workflows/release.yml`, `.github/workflows/performance.yml`, `internal/tools/ciworkflows/`, `docs/developer/test-cost.md` | e2e, two cases, two packages of one module; the step about 60 s, the leg about 9 runner-minutes | 2 | HEX-9 (landed), HEX-10 (landed) |
 
 Hex: 29.5 builder-days [I]. At most four builders, and no two at once in the same file:
 

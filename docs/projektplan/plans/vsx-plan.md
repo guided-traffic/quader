@@ -1,13 +1,14 @@
 # vsx · VS Code extensions for the editors that read an Open VSX registry, in the classes remote, local and virtual
 
-> **State (2026-12-21):** specified; VSX-1 to VSX-5, the rule leaves, the readers of a `.vsix` and its signature, the remote, the
+> **State (2026-12-22):** specified; VSX-1 to VSX-5, the rule leaves, the readers of a `.vsix` and its signature, the remote, the
 > editors' gallery and Open VSX's read API, landed with chain 63; VSX-6 and VSX-7, the store's check of the signature, OSV's `VSCode`
 > records, the malware gate's answers and the curation (the delivery rules, the minimum release age, the control manifest), with chain 66;
 > VSX-8, the connection test, the upstream's search and lookup and the mirror by IDs and patterns, with chain 69; VSX-9, the editors'
 > setup, the guide and the extension's page, with chain 70; VSX-10, the end-to-end set with code-server, with chain 71; VSX-11,
 > the class local with its publish, removal, copy, answers and search and the repository's own wiki level, and VSX-12,
 > the class virtual with its merge, search and control manifest and a publish to its deploy target, with chain 72; VSX-13, the screens and
-> the setup of a local and a virtual with the page's upload, with chain 73: the format is built whole. It is the second
+> the setup of a local and a virtual with the page's upload, with chain 73: the format is built whole; VSX-TRUST (ovsx's trusted publishing through the CI federation) and VSX-TOKENURL (ovsx's
+> token kept out of the URL, the remote's test reads the search) and PRE-MARK (Open VSX's pre-release flag in every list) with chain 74. It is the second
 > format of the owner's order of 2026-12-20 ("CRAN, Editor-Erweiterungen und Hex so einplanen"), built after Conan and after the next
 > week's open security gaps; the local and the virtual
 > class follow the remote by the owner's word of the same day ("Ja, lokal und virtuell nach VSX-10 einplanen"). Specified:
