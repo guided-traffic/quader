@@ -12114,7 +12114,7 @@
     <unit id="ci.editor.actions">
       <notes>
         <note category="location">src/app/features/ci/ci-view-dialogs.ts:122,123</note>
-        <note category="location">src/app/features/ci/mapping-editor.html:311,312</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:312,313</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -16595,7 +16595,7 @@
     </unit>
     <unit id="ci.editor.json">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:147,149</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:148,150</note>
       </notes>
       <segment>
         <source>Condition as JSON</source>
@@ -16604,7 +16604,7 @@
     </unit>
     <unit id="ci.editor.reads-as">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:164</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:165</note>
       </notes>
       <segment>
         <source>Reads as:</source>
@@ -16613,7 +16613,7 @@
     </unit>
     <unit id="ci.editor.too-deep">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:167,169</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:168,170</note>
       </notes>
       <segment>
         <source>A condition may be nested four levels deep at most.</source>
@@ -16622,7 +16622,7 @@
     </unit>
     <unit id="ci.editor.too-many">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:170,171</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:171,172</note>
       </notes>
       <segment>
         <source>A condition may have 64 conditions at most.</source>
@@ -16631,7 +16631,7 @@
     </unit>
     <unit id="ci.editor.unpinned-claims">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:175,176</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:176,177</note>
       </notes>
       <segment>
         <source>This issuer is public, so the top level must pin an ID: an equals or in condition on one of <ph id="0" equiv="INTERPOLATION" disp="{{ pinList() }}"/>. The server refuses the save otherwise.</source>
@@ -16640,7 +16640,7 @@
     </unit>
     <unit id="ci.editor.unprotected-claim">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:181,182</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:182,183</note>
       </notes>
       <segment>
         <source>The grants can publish, overwrite or delete, so the top level must require <ph id="0" equiv="INTERPOLATION" disp="{{ protectionName() }}"/> = true. Otherwise anyone who can push a branch can publish.</source>
@@ -16649,7 +16649,7 @@
     </unit>
     <unit id="ci.editor.add-protected">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:183,185</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:184,186</note>
       </notes>
       <segment>
         <source>Require protected refs</source>
@@ -16658,7 +16658,7 @@
     </unit>
     <unit id="ci.editor.write-pins">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:192,193</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:193,194</note>
       </notes>
       <segment>
         <source>The grants can publish, overwrite or delete, so the top level must pin these claims with equals: <ph id="0" equiv="INTERPOLATION" disp="{{ missing }}"/>. The server refuses the save otherwise.</source>
@@ -16667,7 +16667,7 @@
     </unit>
     <unit id="ci.editor.grants">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:199,200</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:200,201</note>
         <note category="location">src/app/features/ci/mapping-editor.ts:343</note>
         <note category="location">src/app/features/ci/mapping-editor.ts:571</note>
       </notes>
@@ -16678,7 +16678,7 @@
     </unit>
     <unit id="ci.editor.grants-hint-delegation">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:203,206</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:204,207</note>
       </notes>
       <segment>
         <source> A mapping of a delegation grants inline only, on the delegation&apos;s repositories and with its actions. Inline grants are frozen when the token is issued. </source>
@@ -16687,7 +16687,7 @@
     </unit>
     <unit id="ci.editor.grants-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:207,209</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:208,210</note>
       </notes>
       <segment>
         <source> A matching job receives the union of its policies, groups and inline grants. Manage is never granted. Policies and groups are evaluated when the token is used; inline grants are frozen when the token is issued. </source>
@@ -16696,7 +16696,7 @@
     </unit>
     <unit id="ci.editor.own-rights">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:212,215</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:213,216</note>
       </notes>
       <segment>
         <source>You write this mapping as a Maintainer of the project: it grants only what you hold yourself here.</source>
@@ -16705,7 +16705,7 @@
     </unit>
     <unit id="ci.editor.policies">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:218,219</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:219,220</note>
       </notes>
       <segment>
         <source>Policies</source>
@@ -16714,7 +16714,7 @@
     </unit>
     <unit id="ci.editor.policies-add">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:220,221</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:221,222</note>
       </notes>
       <segment>
         <source>Add a policy</source>
@@ -16723,7 +16723,7 @@
     </unit>
     <unit id="ci.editor.project-policies">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:229,231</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:230,232</note>
       </notes>
       <segment>
         <source>Only the permission policies of this project can be named. Groups are global and not available here.</source>
@@ -16732,7 +16732,7 @@
     </unit>
     <unit id="ci.editor.groups">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:234,235</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:235,236</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -16741,7 +16741,7 @@
     </unit>
     <unit id="ci.editor.groups-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:243,246</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:244,247</note>
       </notes>
       <segment>
         <source>Type the name of a group.</source>
@@ -16750,7 +16750,7 @@
     </unit>
     <unit id="ci.editor.inline">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:249,250</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:250,251</note>
       </notes>
       <segment>
         <source>Inline grants</source>
@@ -16759,7 +16759,7 @@
     </unit>
     <unit id="ci.editor.inline-project">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:251,253</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:252,254</note>
       </notes>
       <segment>
         <source>Inline grants reach the repositories of this project only; @any means every one of them.</source>
@@ -16768,7 +16768,7 @@
     </unit>
     <unit id="ci.editor.remove-grant">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:261,263</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:262,264</note>
       </notes>
       <segment>
         <source>Remove grant</source>
@@ -16777,7 +16777,7 @@
     </unit>
     <unit id="ci.editor.repositories">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:270,271</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:271,272</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -16786,7 +16786,7 @@
     </unit>
     <unit id="ci.editor.delegation-repos">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:280</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:281</note>
       </notes>
       <segment>
         <source>Repositories of the delegation</source>
@@ -16795,7 +16795,7 @@
     </unit>
     <unit id="ci.editor.project-repos">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:288</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:289</note>
       </notes>
       <segment>
         <source>Repositories of the project</source>
@@ -16804,7 +16804,7 @@
     </unit>
     <unit id="ci.editor.kind">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:297</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:298</note>
       </notes>
       <segment>
         <source>Applies to</source>
@@ -16813,7 +16813,7 @@
     </unit>
     <unit id="ci.editor.include">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:302</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:303</note>
       </notes>
       <segment>
         <source>Include</source>
@@ -16822,7 +16822,7 @@
     </unit>
     <unit id="ci.editor.exclude">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:309</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:310</note>
       </notes>
       <segment>
         <source>Exclude</source>
@@ -16831,7 +16831,7 @@
     </unit>
     <unit id="ci.editor.ownership">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:319</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:320</note>
       </notes>
       <segment>
         <source>Ownership of package names</source>
@@ -16840,7 +16840,7 @@
     </unit>
     <unit id="ci.editor.shared-ownership">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:323,326</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:324,327</note>
       </notes>
       <segment>
         <source>Without a binding the mapping owns the names it claims, so every project it matches co-owns them (shared_ownership).</source>
@@ -16849,7 +16849,7 @@
     </unit>
     <unit id="ci.editor.add-grant">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:329,332</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:330,333</note>
       </notes>
       <segment>
         <source>Add inline grant</source>
@@ -16858,7 +16858,7 @@
     </unit>
     <unit id="ci.editor.derived">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:340,341</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:341,342</note>
         <note category="location">src/app/features/ci/mapping-editor.ts:570</note>
       </notes>
       <segment>
@@ -16868,7 +16868,7 @@
     </unit>
     <unit id="ci.editor.triggering-user">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:353,355</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:354,356</note>
       </notes>
       <segment>
         <source>Only what the person who started the job may do</source>
@@ -16877,7 +16877,7 @@
     </unit>
     <unit id="ci.editor.triggering-user-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:357,359</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:358,360</note>
       </notes>
       <segment>
         <source> Quader finds the person by their account at the login provider below, which has to be the same server as this CI system. The job then does only what that person may do in Quader. </source>
@@ -16886,7 +16886,7 @@
     </unit>
     <unit id="ci.editor.login-provider">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:362,363</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:363,364</note>
       </notes>
       <segment>
         <source>Login provider</source>
@@ -16895,7 +16895,7 @@
     </unit>
     <unit id="ci.editor.if-unknown">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:372,373</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:373,374</note>
       </notes>
       <segment>
         <source>If no person is found</source>
@@ -16904,7 +16904,7 @@
     </unit>
     <unit id="ci.editor.mapping-only-warning">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:383,386</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:384,387</note>
       </notes>
       <segment>
         <source>A job whose person Quader does not know, or no longer knows, gets all of this mapping&apos;s grants.</source>
@@ -16913,7 +16913,7 @@
     </unit>
     <unit id="ci.editor.service-accounts">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:391,393</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:392,394</note>
       </notes>
       <segment>
         <source>Service accounts</source>
@@ -16922,7 +16922,7 @@
     </unit>
     <unit id="ci.editor.service-accounts-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:401,403</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:402,404</note>
       </notes>
       <segment>
         <source>The job also gets what these service accounts may do when the token is used.</source>
@@ -16931,7 +16931,7 @@
     </unit>
     <unit id="ci.editor.claim-groups">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:412,414</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:413,415</note>
       </notes>
       <segment>
         <source>Add the groups a claim names</source>
@@ -16940,7 +16940,7 @@
     </unit>
     <unit id="ci.editor.claim-groups-claim">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:420</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:421</note>
       </notes>
       <segment>
         <source>Claim</source>
@@ -16949,7 +16949,7 @@
     </unit>
     <unit id="ci.editor.claim-groups-claim-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:425,427</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:426,428</note>
       </notes>
       <segment>
         <source>A list of names in the job&apos;s ID token, such as GitLab&apos;s groups_direct.</source>
@@ -16958,7 +16958,7 @@
     </unit>
     <unit id="ci.editor.claim-groups-template">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:430,431</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:431,432</note>
       </notes>
       <segment>
         <source>Group name</source>
@@ -16967,7 +16967,7 @@
     </unit>
     <unit id="ci.editor.claim-groups-allowed">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:441,442</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:442,443</note>
       </notes>
       <segment>
         <source>Allowed groups</source>
@@ -16976,7 +16976,7 @@
     </unit>
     <unit id="ci.editor.claim-groups-allowed-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:448,451</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:449,452</note>
       </notes>
       <segment>
         <source>One pattern per line. A name counts only when a group of that name exists and a pattern matches it.</source>
@@ -16985,7 +16985,7 @@
     </unit>
     <unit id="ci.editor.claim-groups-public">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:453,455</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:454,456</note>
       </notes>
       <segment>
         <source> Groups from a claim are not offered: on a public issuer anyone can create a group and join it. </source>
@@ -16994,7 +16994,7 @@
     </unit>
     <unit id="ci.editor.options">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:463,464</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:464,465</note>
         <note category="location">src/app/features/ci/mapping-editor.ts:572</note>
       </notes>
       <segment>
@@ -17004,7 +17004,7 @@
     </unit>
     <unit id="ci.editor.max-ttl">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:468,469</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:469,470</note>
         <note category="location">src/app/features/ci/mapping-editor.ts:344</note>
         <note category="location">src/app/features/ci/mapping-editor.ts:568</note>
       </notes>
@@ -17015,7 +17015,7 @@
     </unit>
     <unit id="ci.editor.allow-unprotected">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:478,480</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:479,481</note>
         <note category="location">src/app/features/ci/mapping-editor.ts:345</note>
       </notes>
       <segment>
@@ -17025,7 +17025,7 @@
     </unit>
     <unit id="ci.editor.allow-unprotected-warning">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:485,487</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:486,488</note>
       </notes>
       <segment>
         <source> Anyone who can push a branch of a matching project can run a pipeline on it and publish, overwrite or delete with these grants. Protected refs are the guard; use this only where every branch is trusted. The option is recorded in the audit log. </source>
@@ -17034,7 +17034,7 @@
     </unit>
     <unit id="ci.editor.create">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:497,498</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:498,499</note>
       </notes>
       <segment>
         <source>Create mapping</source>
@@ -17043,7 +17043,7 @@
     </unit>
     <unit id="ci.editor.save">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:499,501</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:500,502</note>
       </notes>
       <segment>
         <source>Save mapping</source>
@@ -17052,7 +17052,7 @@
     </unit>
     <unit id="ci.editor.test">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:504,505</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:505,506</note>
       </notes>
       <segment>
         <source>Test with claims</source>
@@ -17061,7 +17061,7 @@
     </unit>
     <unit id="ci.editor.snippet">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:506,509</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:507,510</note>
       </notes>
       <segment>
         <source>CI snippet</source>
@@ -17070,7 +17070,7 @@
     </unit>
     <unit id="ci.editor.test-stored">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:511,515</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:512,516</note>
       </notes>
       <segment>
         <source>Test with claims uses the saved mapping. Save your changes first to test them.</source>
@@ -17079,7 +17079,7 @@
     </unit>
     <unit id="ci.editor.snippet-title">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:518,519</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:519,520</note>
       </notes>
       <segment>
         <source>CI snippet</source>
@@ -17088,7 +17088,7 @@
     </unit>
     <unit id="ci.editor.snippet-hint-any">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:520,522</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:521,523</note>
       </notes>
       <segment>
         <source> The pipeline file of the CI system for this mapping: the ID token with the audience of the issuer, the exchange and the client configuration. It holds no secret. </source>
@@ -17097,7 +17097,7 @@
     </unit>
     <unit id="ci.editor.snippet-format">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:522</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:523</note>
       </notes>
       <segment>
         <source>Package client</source>
@@ -17106,7 +17106,7 @@
     </unit>
     <unit id="ci.editor.snippet-copy">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:528,529</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:529,530</note>
       </notes>
       <segment>
         <source>Copy the snippet</source>
@@ -17115,7 +17115,7 @@
     </unit>
     <unit id="ci.editor.snippet-copy-note">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:529,531</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:530,532</note>
       </notes>
       <segment>
         <source>Copy the snippet</source>
@@ -17124,7 +17124,7 @@
     </unit>
     <unit id="ci.editor.snippet-aria">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:531</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:532</note>
       </notes>
       <segment>
         <source>CI snippet</source>
@@ -17133,7 +17133,7 @@
     </unit>
     <unit id="ci.mapping.loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:537,539</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:538,540</note>
       </notes>
       <segment>
         <source>Loading the mapping.</source>

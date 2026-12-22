@@ -254,7 +254,12 @@ describe("The delegate's CI mappings (R-UI-035, R-CI-023)", () => {
     const grant = root.querySelector('.inline-grant') as HTMLElement;
     expect(text(grant)).toContain('The delegation grants on web/npm-team-* only.');
     expect(text(grant.querySelector('.actions-set')!)).toContain('The delegation allows these actions only: read, deploy.');
-    expect(text(root.querySelector('#ci-m-match-error')!)).toContain("pin one of the delegation's IDs");
+    // The condition's sentence stands once, under its top group Match, not again above the builder.
+    const condition = root.querySelector('section[aria-labelledby="ci-m-condition"]')!;
+    expect([...condition.querySelectorAll('.field-error')].map((p) => text(p))).toEqual([
+      "The condition must pin one of the delegation's IDs at its top, with equals or in: project_id 4242.",
+    ]);
+    expect(condition.querySelector('quader-ci-condition-builder .group .field-error')).not.toBeNull();
     expect(summary).toContain('The delegation allows a token lifetime of 15 minutes at most.');
     // The pin's one click adds a delegation's ID to the condition's top-level pin.
     buttonByText(root.querySelector('[data-testid="ci-delegation-pins"]')!, '4242').click();

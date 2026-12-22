@@ -138,12 +138,13 @@
           <button type="button" class="btn btn-default switch" [attr.aria-pressed]="view() === 'builder'" (click)="showBuilder()" i18n="@@ci.editor.view-builder">Builder</button>
           <button type="button" class="btn btn-default switch" [attr.aria-pressed]="view() === 'json'" (click)="showJson()" i18n="@@ci.editor.view-json">JSON</button>
         </div>
-        @if (fieldError('/match'); as text) {
-          <p class="field-error" id="ci-m-match-error">{{ text }}</p>
-        }
         @if (view() === 'builder') {
+          <!-- The builder says a problem of the whole condition under its top group, Match (pointerOf's /match). -->
           <quader-ci-condition-builder [value]="form().match" [readonly]="!writable()" [errorAt]="errorAt" [claims]="facts().claims" (valueChange)="setMatch($event)" />
         } @else {
+          @if (fieldError('/match'); as text) {
+            <p class="field-error" id="ci-m-match-error">{{ text }}</p>
+          }
           <label class="block-label" for="ci-m-json" i18n="@@ci.editor.json">Condition as JSON</label>
           <textarea
             id="ci-m-json"

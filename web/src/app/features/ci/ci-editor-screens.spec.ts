@@ -197,8 +197,14 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     const { root, fixture } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com' } });
     await fillMinimalNewMapping(root, fixture, true);
     await answerOf(fixture, () => buttonByText(root, 'Create mapping').click());
-    const error = root.querySelector('#ci-m-match-error');
-    expect(text(error!)).toContain('must require protected refs');
+    const errors = root.querySelectorAll('section[aria-labelledby="ci-m-condition"] .field-error');
+    expect(errors).toHaveLength(1);
+    expect(errors[0]!.closest('quader-ci-condition-builder')).not.toBeNull();
+    expect(text(errors[0]!)).toContain('must require protected refs');
+    // In the JSON view the builder is gone, and the sentence stands above the JSON.
+    buttonByText(root, 'JSON').click();
+    await settle(fixture);
+    expect(text(root.querySelector('#ci-m-match-error')!)).toContain('must require protected refs');
   });
 
   it('R-CI-011 allowing unprotected refs shows a visible warning and the save shows the warning the server returns', async () => {

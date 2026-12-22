@@ -46951,3 +46951,19 @@ picker after its chip was gone, in the mapping editor too.
 **Choice:** (a). The principal field had the same gap (a removed chip, Backspace on an empty text) and announces too. The form's notice
 repeated the sentence, also once corrected: it follows Q-UI-2564's rule by `everyJobNotice`, which counts `/grants` itself as said at the
 policies, but no member below `/grants` the form does not edit (a group the API set). **Applied in the spec:** R-UI-044.
+
+### Q-UI-2580 · The mapping editor says a refusal of the whole condition once
+
+Status: **Decided by the development agent on 2026-12-22** (package WORDS-4) — selected from the options below; it stands until the
+owner objects. Built: [mapping-editor.html](../../web/src/app/features/ci/mapping-editor.html). Tests: `ci-delegation-screens.spec.ts`,
+`ci-editor-screens.spec.ts` (web unit); rendered: `delegate-ci-editor` (`refused`).
+
+Context: a problem at `/match` (`outside_delegation`, `unprotected_write`) stood twice in the builder: above the switch Builder/JSON and
+under the top group **Match**, whose pointer is `/match` (`pointerOf`). So it was since the screens were built (2026-11-02).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Under Match in the builder; above the JSON in the JSON view, where no group stands (chosen)** | The sentence stands at the part it is about | None |
+| (b) Above the switch only; the top group shows no problem | One place in both views | Away from the group a person edits |
+
+**Choice:** (a). **Applied in the spec:** none beyond this block.
