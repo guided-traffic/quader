@@ -3848,6 +3848,23 @@ test.describe('the controls of a form stand a field\'s room apart (field-apart)'
     expect(ruled, describe(ruled)).toEqual([]);
   });
 
+  test('R-UI-176 two fields 8 px apart are found, 12 px apart pass: the check holds the form\'s rhythm, not a floor below it', async ({ page }) => {
+    // A screen that spaced its fields by hand at 8 px passed the check while it asked for 8 (Q-UI-2566).
+    const spaced = (px: number): string => form(field('Name') + field('Description')).replaceAll('margin-block-end:12px', `margin-block-end:${px}px`);
+    const found = only(await check(page, spaced(8)), 'field-apart');
+    expect(found.map((f) => f.detail), describe(found)).toEqual([expect.stringMatching(/^the field starts 8 px below the field before it: .* 12 px apart/)]);
+    const fine = only(await check(page, spaced(12)), 'field-apart');
+    expect(fine, describe(fine)).toEqual([]);
+    // A box's help sign is a target of 24 px on its line of 21 and reaches below the box's row: what it holds, the icon, is the box's
+    // last pixel, not the target (New user's External user, 11 px measured to the target).
+    const help =
+      `<quader-checkbox style="display:block;margin-block-end:12px"><label class="check-row" style="line-height:21px"><input type="checkbox" /><span>External user</span>` +
+      `<button type="button" style="display:inline-flex;align-items:center;justify-content:center;inline-size:24px;block-size:24px;margin-block:-1.5px;padding:0;border:0;background:none;vertical-align:top">` +
+      `<span style="display:block;inline-size:16px;block-size:16px;background:#666"></span></button></label></quader-checkbox>`;
+    const helped = only(await check(page, form(help + field('Link to the identity provider'))), 'field-apart');
+    expect(helped, describe(helped)).toEqual([]);
+  });
+
   test('R-UI-176 an open list of suggestions over the field below takes no room: absolute or fixed, it is no finding', async ({ page }) => {
     // The owner filter of Tokens (`owner-search`): quader-principal-field's list hangs under its field, absolute or in the top layer.
     const suggest = (position: string): string =>

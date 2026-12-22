@@ -2434,8 +2434,11 @@ export function layoutFindings(): LayoutFinding[] {
   // "Es fehlt Platz zwischen 'Externer Benutzer' und 'Mit dem Identitätsanbieter verknüpfen'": a field keeps 12 px below itself, a check
   // box none, and New user's select stood against the box above it. Of two controls of a form that follow each other as siblings (a
   // field, a check box, a group in a fieldset; a line of the assistant between them that shows nothing is left out), stacked one under the
-  // other, the later one starts at least 8 px below the earlier one's last pixel. Two check boxes of a group stand closer by design and
-  // are not measured; controls side by side are no column.
+  // other, the later one starts the form's rhythm, FIELD_APART_PX, below the earlier one's last pixel, within half a pixel. Two check boxes
+  // of a group stand closer by design and are not measured; controls side by side are no column. Until 2026-12-22 the check asked for
+  // 8 px and passed a screen that spaced its fields by 8 (Q-UI-2566).
+  /** The form's rhythm, `--quader-space-3` of _tokens.scss (the function runs in the page and sees no module scope). */
+  const FIELD_APART_PX = 12;
   const FIELD = 'quader-text-field, quader-select-field, quader-size-field, quader-principal-field, .field';
   const CONTROL = `${FIELD}, quader-checkbox, fieldset`;
   /** Whether `d`, or an element between it and `host`, is out of the flow: placed absolute or fixed, or shown in the top layer. */
@@ -2445,6 +2448,17 @@ export function layoutFindings(): LayoutFinding[] {
       if (position === 'absolute' || position === 'fixed' || x.matches(':popover-open')) return true;
     }
     return false;
+  };
+  /** Whether an element draws something of its own: it holds no element, or a text of its own, or a background or a border. */
+  const paints = (d: Element): boolean => {
+    if (d.childElementCount === 0) return true;
+    if (Array.from(d.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && /\S/.test(n.textContent ?? ''))) return true;
+    const style = getComputedStyle(d);
+    return (
+      style.backgroundImage !== 'none' ||
+      !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(style.backgroundColor) ||
+      ['top', 'right', 'bottom', 'left'].some((side) => parseFloat(style.getPropertyValue(`border-${side}-width`)) > 0)
+    );
   };
   for (const el of document.querySelectorAll(CONTROL)) {
     // The `.field` inside a field's component is the component; a control inside a check box's row is the box.
@@ -2459,21 +2473,23 @@ export function layoutFindings(): LayoutFinding[] {
     if (b.top < a.top + a.height / 2 || Math.min(a.right, b.right) - Math.max(a.left, b.left) <= 0) continue;
     // The earlier control's last pixel, not its box: a host of `display: inline-block` (quader-select-field) holds its field's margin.
     // What floats over the form (an open list of suggestions, absolute or in the top layer) takes no room and is left out with its content.
+    // A pixel is what an element paints: a box that only holds others and draws nothing of its own (the help sign's button, a target of
+    // 24 px on a line of 21 that reaches 1.5 px below the box's row) is as low as what it holds.
     let bottom = a.top;
     for (const d of [prev, ...prev.querySelectorAll('*')]) {
       if (d !== prev && (!shown(d) || floating(d, prev))) continue;
       const r = d.getBoundingClientRect();
-      if (r.height > 0 && (d !== prev || prev.children.length === 0)) bottom = Math.max(bottom, r.bottom);
+      if (r.height > 0 && paints(d)) bottom = Math.max(bottom, r.bottom);
     }
     const gap = b.top - bottom;
-    if (gap >= 8) continue;
+    if (gap >= FIELD_APART_PX - 0.5) continue;
     const kind = (x: Element): string => (x.tagName === 'QUADER-CHECKBOX' ? 'check box' : x.tagName === 'FIELDSET' ? 'group' : 'field');
     add(
       'field-apart',
       el,
       visibleText(el),
-      `the ${kind(el)} starts ${Math.round(gap)} px below the ${kind(prev)} before it: controls of a form keep at least 8 px between them, ` +
-        'a field 12 px below itself',
+      `the ${kind(el)} starts ${Math.round(gap)} px below the ${kind(prev)} before it: the controls of a form stand ${FIELD_APART_PX} px ` +
+        'apart (--quader-space-3), a field keeps it below itself and a box or a group that a field follows before it',
     );
   }
 

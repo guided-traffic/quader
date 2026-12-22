@@ -46104,6 +46104,7 @@ margin of their own; the others had none to miss.
 the earlier one's last pixel; two check boxes of one group are left out, and so is what floats over the form (an open list of suggestions,
 placed absolute, fixed or in the top layer), which takes no room. In `make ui-states` it found New user and no other dialog. *Changed on
 2026-12-21: the check counted the owner filter's open list of suggestions on Tokens as the field's last pixel and failed the picture.*
+*Changed on 2026-12-22: the check asks for the rhythm of 12 px itself ([Q-UI-2566](#q-ui-2566--field-apart-holds-the-forms-rhythm-of-12-px)).*
 **Applied in the spec:** none; the developer pages [ui-style-guide.md](../developer/ui-style-guide.md#forms) and
 [web-ui.md](../developer/web-ui.md).
 
@@ -46643,6 +46644,30 @@ account, a user and a group, a CI job's grants, the settings General, Authentica
 upstream and mirror settings, a virtual's members, a role's bindings, a Bastion's egress, a registry preset and the delivery and
 exposure rules. Live where such a form also stops a submit by a check of its own; those were not counted. What would end it: each of
 those forms given its fields' pointers.
+
+### Q-UI-2566 · field-apart holds the form's rhythm of 12 px
+
+Status: **Decided by the development agent on 2026-12-22** (package RENDER-TOOLS) — selected from the options below; it stands until the
+owner objects. Built: `field-apart` of [layout.ts](../../web/e2e/renders/layout.ts); the fields of a download limits profile
+([figure-fields.ts](../../web/src/app/features/limits/figure-fields.ts)) and of a filter drawer's group
+([_list-screens.scss](../../web/src/styles/_list-screens.scss)). Tests: the fixtures of `field-apart` in `layout-checks.spec.ts`
+(`make ui-layout-test`, about 0.1 s an engine); `make ui-states`.
+
+Context: the rhythm of a form is 12 px (`--quader-space-3`, [Q-UI-2451](#q-ui-2451--a-check-box-or-a-group-that-a-field-follows-keeps-a-fields-room-before-it)),
+and `field-apart` failed only below 8, so a screen that spaced its fields by hand at 8 px passed. Held at 12, the check found, in every
+screen at 1,440 px and in `make ui-states`: the fields of a download limits profile stacked at 390 px (`.field` of `<quader-figure-fields>`
+kept 8 px), the vulnerability filters' **Package name** and **Version** and the drawer's other fields of one group (the group's gap of
+8 px), and New user's select 11 px under **External user**, measured to the help sign's target of 24 px, which reaches 1.5 px below its
+line.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The check asks for 12 px, half a pixel spared, measured from the earlier control's last painted pixel; the screens it finds take the rhythm (chosen)** | One number in the style guide and the check; a box that only holds others (the help sign's button) is no pixel a person sees | Two screens change by 4 px |
+| (b) 12 px for two fields, 8 for a box against a field | The drawer stays as it is | Two rhythms where the style guide names one |
+| (c) Keep 8 as a floor | Nothing changes | The check passes what the rhythm forbids |
+
+**Choice:** (a). The boxes of a group still stand closer, and the drawer's group keeps 8 px between its boxes. **Applied in the spec:**
+none; [ui-style-guide.md](../developer/ui-style-guide.md#forms) and [web-ui.md](../developer/web-ui.md).
 
 ### Q-UI-2572 · The setting is the deployment target in every text a reader meets
 

@@ -128,7 +128,8 @@ export function readTexts(texts: FigureTexts): { figures: Record<Figure, number 
       flex-direction: column;
       align-items: flex-start;
       gap: var(--quader-space-1);
-      margin-block-end: var(--quader-space-2);
+      /* The form's rhythm (Q-UI-2451): stacked on a narrow screen, the fields of a group stand 12 px apart, as every form's. */
+      margin-block-end: var(--quader-space-3);
     }
     .field-error {
       margin: 0;

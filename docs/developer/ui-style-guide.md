@@ -389,7 +389,7 @@ The button has `aria-expanded` and `aria-controls`. A closed region is `visibili
 - The controls of a form stand 12 px apart, one under the other: a field keeps that room below itself; a check box and a group in a
   `fieldset` keep none, so the boxes of a group stand close, and the global rule of [_controls.scss](../../web/src/styles/_controls.scss)
   gives them the field's room where a field follows ([Q-UI-2451](../spec/api-and-ui.md#q-ui-2451--a-check-box-or-a-group-that-a-field-follows-keeps-a-fields-room-before-it)).
-  A screen does not space them by hand; the layout check `field-apart` finds two controls less than 8 px apart.
+  A screen does not space them by hand; the layout check `field-apart` finds two controls less than 12 px apart ([Q-UI-2566](../spec/api-and-ui.md#q-ui-2566--field-apart-holds-the-forms-rhythm-of-12-px)).
 - A thing that is on or off and changes at once, without a save (a public registry of **Upstream registries**), is a switch,
   `<quader-switch [checked] [label] (checkedChange)>` ([switch.ts](../../web/src/app/shared/ui/switch.ts),
   [Q-UI-830](../spec/api-and-ui.md#q-ui-830--upstream-registries-is-one-list-grouped-by-format-with-a-switch-and-a-level-in-each-row)).
