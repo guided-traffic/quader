@@ -4587,3 +4587,17 @@ machine (`darwin/arm64`, beside other sessions' runs at a load of about 40) [V] 
 The 61 sequences of the measurement (78.6 s before the change, 110 s after it) and the 800 publishes of the journal object's cost (62 s) are
 no tests. No e2e leg and no client image. With 25 formats nothing grows: npm sets no `StoredJournal`, and a format that moves onto the
 platform's journal brings one case of its own.
+
+## 161. What the replay that shows every Debian package file as before adds (JOURNAL-DEB, 2026-12-22)
+
+Debian's files follow the platform's journal (formats/debian.md Q-DEB-302, Q-DEB-303, architecture.md Q-ARCH-1526). Measured on the
+development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/deb`, `internal/formats/deb` | `TestR_DEB_032_OnlyTheCoordinatesOfAFileAreReplayed`, `TestR_DEB_032_AReplayedChangeKeepsTheBoundsOfARepository`, `TestR_DEB_032_AnIndexTheReplayLeftBehindIsNotServed`; kit check 9 replays Debian's removals too | 0.00 s each | the twin | none measurable |
+| Integration, `deblocal` | `TestR_DEB_032_APostRestoreListsEveryPackageFileAsTheSourceDid`: ten packages in one run of `quader admin post-restore` on a copy of the database, in place of three replay tests in process | 14.7 s; the three replaced were not measured | 13 packages of a few hundred bytes | its shard: about 12 s [I] |
+| Integration, `postgres` | the serve-facts kind `deb_suite` in place of `deb_local`, in `TestDebMigrations` | as before | rows only | none measurable |
+
+The 82 sequences of the measurement (129.5 s before the change, 164.9 s after it) are no test. No e2e leg and no client image. With 25
+formats nothing grows: the case is Debian's own, and another format whose index a job builds adds one check to its own case.
