@@ -1,6 +1,7 @@
 package errs
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -54,8 +55,8 @@ type sentCode struct {
 type source struct {
 	sent  []sentCode
 	named map[string]bool
-	// loose holds every value named outside a site's code, a comparison and a case (a struct's member, a variable, the argument of
-	// another function): such a code may be sent by a way the walk does not read.
+	// loose holds every value named outside a site's code, a comparison, a case and a census list (a struct's member, a variable,
+	// the argument of another function): such a code may be sent by a way the walk does not read.
 	loose map[string]bool
 	// funcs are the functions and methods by directory, receiver type and name ("../../internal/api/v1.Server.GetLimitCeilings"), with
 	// what each sends, uses loosely and calls by name.
@@ -101,6 +102,13 @@ func readSource(t *testing.T) source {
 }
 
 var walkedSource = sync.OnceValues(walkSource)
+
+// censusLists are the functions that only list codes for a census of the tests, by directory and name: a code they name is no loose
+// use, since what they list is sent by its own sites and handed on at the status it was sent with.
+var censusLists = map[string]string{
+	"../../internal/repository.entryCodes": "the refusals of a batch's entry, which batchFailure.err answers with the first entry's " +
+		"kind and code at the status it was sent with",
+}
 
 func walkSource() (source, error) {
 	type file struct {
@@ -284,8 +292,10 @@ func walkSource() (source, error) {
 		for _, d := range fl.f.Decls {
 			fn := &function{loose: map[string]bool{}}
 			rtype, recv := recvType(d), ""
+			census := false
 			if fd, ok := d.(*ast.FuncDecl); ok {
 				key := fl.dir + "." + fd.Name.Name
+				census = rtype == "" && censusLists[key] != ""
 				if rtype != "" {
 					key = fl.dir + "." + rtype + "." + fd.Name.Name
 					if names := fd.Recv.List[0].Names; len(names) == 1 {
@@ -365,7 +375,7 @@ func walkSource() (source, error) {
 					}
 					if v, ok := value(fl, x.(ast.Expr), 0); ok {
 						out.named[v] = true
-						if !sends[x] && !compared[x] {
+						if !sends[x] && !compared[x] && !census {
 							out.loose[v], fn.loose[v] = true, true
 						}
 					}
@@ -402,6 +412,11 @@ func walkSource() (source, error) {
 			calls = append(calls, c)
 		}
 		fn.calls = calls
+	}
+	for key := range censusLists {
+		if out.funcs[key] == nil {
+			return source{}, fmt.Errorf("the census list %s is not declared any more: take it off censusLists", key)
+		}
 	}
 	slices.SortFunc(out.sent, func(a, b sentCode) int { return strings.Compare(a.at, b.at) })
 	return out, nil
