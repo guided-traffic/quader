@@ -418,7 +418,6 @@ function whole(text: string): number | null {
     }
     .section-legend {
       margin: 0 0 var(--quader-space-2);
-      padding: 0;
       font-size: 1rem;
       font-weight: 600;
     }

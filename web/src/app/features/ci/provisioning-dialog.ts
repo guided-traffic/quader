@@ -322,7 +322,6 @@ function entries(text: string): string[] {
     }
     legend {
       margin-block-end: var(--quader-space-2);
-      padding: 0;
     }
     .scope-option {
       display: grid;

@@ -212,7 +212,6 @@ function setAt(target: Record<string, unknown>, key: string, value: unknown): vo
     }
     /* A group's name under the topic's heading, smaller than it, so the two levels read apart. */
     legend {
-      padding: 0;
       margin-block-end: var(--quader-space-1);
       color: var(--quader-text-muted);
       font: var(--quader-type-body-small);

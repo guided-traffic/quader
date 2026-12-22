@@ -24618,6 +24618,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2601](spec/api-and-ui.md#q-ui-2601--a-link-that-begins-with-an-icon-is-text-with-an-inline-icon-not-a-flex-box) | A link that begins with an icon is text with an inline icon, not a flex box | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2602](spec/api-and-ui.md#q-ui-2602--grants-nothing-says-why-in-one-mark-for-both-lists-of-policies) | Grants nothing says why, in one mark for both lists of policies | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2604](spec/api-and-ui.md#q-ui-2604--a-list-of-every-projects-policies-or-accounts-is-in-the-order-of-the-names-it-shows) | A list of every project's policies or accounts is in the order of the names it shows | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2605](spec/api-and-ui.md#q-ui-2605--a-groups-heading-starts-where-its-content-does-by-one-rule) | A group's heading starts where its content does, by one rule | Decided by the development agent on 2026-12-22 | (a). | — |
 
 </details>
 

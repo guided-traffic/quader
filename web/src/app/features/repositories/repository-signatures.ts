@@ -239,7 +239,6 @@ export function anchorOptions(
     }
     .anchors legend {
       margin-block-end: var(--quader-space-2);
-      padding: 0;
       font-weight: 600;
     }
     .anchors > .check-row + .check-row {

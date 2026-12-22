@@ -426,7 +426,6 @@ function count(n: number): string {
       border: 0;
 
       legend {
-        padding: 0;
         margin-block-end: var(--quader-space-1);
       }
     }
@@ -487,9 +486,6 @@ function count(n: number): string {
       padding: 0;
       border: 0;
 
-      legend {
-        padding: 0;
-      }
     }
     .bound-row {
       display: flex;

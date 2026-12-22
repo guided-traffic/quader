@@ -57,6 +57,12 @@
   padding: var(--quader-space-2) var(--quader-space-3);
   border: 1px solid var(--quader-border);
   border-radius: var(--quader-radius-m);
+
+  // The heading stands in the frame's line: 4 px part the two, and its words start where the entry's fields do.
+  > legend {
+    margin-inline-start: calc(-1 * var(--quader-space-1));
+    padding-inline: var(--quader-space-1);
+  }
 }
 
 .actions-row,

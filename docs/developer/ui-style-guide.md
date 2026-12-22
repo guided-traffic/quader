@@ -404,6 +404,8 @@ The button has `aria-expanded` and `aria-controls`. A closed region is `visibili
   `fieldset` keep none, so the boxes of a group stand close, and the global rule of [_controls.scss](../../web/src/styles/_controls.scss)
   gives them the field's room where a field follows ([Q-UI-2451](../spec/api-and-ui.md#q-ui-2451--a-check-box-or-a-group-that-a-field-follows-keeps-a-fields-room-before-it)).
   A screen does not space them by hand; the layout check `field-apart` finds two controls less than 12 px apart ([Q-UI-2566](../spec/api-and-ui.md#q-ui-2566--field-apart-holds-the-forms-rhythm-of-12-px)).
+- A group's `<legend>` needs no line of its own for its edge: `main.scss` takes the browser's 2 px away, so it starts where the group's
+  fields do. One in the group's frame keeps 4 px to the line on both sides and a margin of -4 px ([Q-UI-2605](../spec/api-and-ui.md#q-ui-2605--a-groups-heading-starts-where-its-content-does-by-one-rule)).
 - A thing that is on or off and changes at once, without a save (a public registry of **Upstream registries**), is a switch,
   `<quader-switch [checked] [label] (checkedChange)>` ([switch.ts](../../web/src/app/shared/ui/switch.ts),
   [Q-UI-830](../spec/api-and-ui.md#q-ui-830--upstream-registries-is-one-list-grouped-by-format-with-a-switch-and-a-level-in-each-row)).

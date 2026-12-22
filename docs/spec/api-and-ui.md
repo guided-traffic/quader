@@ -47712,3 +47712,20 @@ took 28 ms. The policies are read whole and sorted in memory, as before
 ([Q-AUTHZ-28](authorization.md#q-authz-28--the-shapes-the-requirements-leave-open)): no index serves their page. **Applied in the spec:**
 R-UI-026, R-UI-027, [authorization.md](authorization.md) R-AUTHZ-021,
 [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-020.
+
+### Q-UI-2605 · A group's heading starts where its content does, by one rule
+
+Status: **Decided by the development agent on 2026-12-22** (package POLISH-7) — selected from the options below; it stands until the
+owner objects. Built: `legend` of [main.scss](../../web/src/styles/main.scss). Test: none; a render shows it.
+
+Context: a browser gives a `<legend>` 2 px of padding at either side. Nineteen stylesheets took it away; the headings without that line,
+**Mode** and **Delivery mode** among them, stood 2 px right of their fields.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `legend { padding: 0 }` once, the nineteen lines removed (chosen)** | A new group is right from the start | A legend in its group's frame sets its own padding |
+| (b) The line in each stylesheet that lacks it | No other screen can move | The next group forgets it again |
+
+**Choice:** (a). The legends in a frame, a policy's **Entry 1** and those of a token's form, keep 4 px between the frame's line and their
+words, and the words start where the fields do. No picture of the documentation shows a heading that moved. **Applied in the spec:** none;
+[ui-style-guide.md](../developer/ui-style-guide.md) has the rule.

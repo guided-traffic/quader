@@ -99,10 +99,6 @@ export const MODE_FIELDS: readonly string[] = ['/message', '/retryAfterSeconds']
       padding: 0;
       border: 0;
     }
-    .theme-field > legend {
-      /* The browser's 2 px beside a legend would set the label off its control's edge. */
-      padding-inline: 0;
-    }
     .segmented .btn {
       gap: var(--quader-space-2);
     }

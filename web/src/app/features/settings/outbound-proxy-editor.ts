@@ -222,7 +222,6 @@ import { FillField, agentFill, guarded } from '../../shared/agent-fill-map';
     }
     .section-legend {
       margin-block-end: var(--quader-space-2);
-      padding: 0;
       font-size: 1rem;
       font-weight: 600;
     }

@@ -288,7 +288,6 @@ export function formatPartNodes(nodes: readonly SettingNode[], part: FormatPart)
       border: 0;
 
       legend {
-        padding: 0;
         margin-block-end: var(--quader-space-1);
       }
     }

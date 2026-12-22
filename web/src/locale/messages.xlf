@@ -8865,7 +8865,7 @@
       <notes>
         <note category="location">src/app/features/bastions/bastion-limit-details.ts:153,155</note>
         <note category="location">src/app/features/bastions/bastion-limit-details.ts:187</note>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:284</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:283</note>
         <note category="location">src/app/features/bastions/presets.ts:116</note>
       </notes>
       <segment>
@@ -8890,7 +8890,7 @@
     </unit>
     <unit id="bastion.details.exempt-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:285</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:284</note>
       </notes>
       <segment>
         <source>No flood figure, timeout or block applies to them.</source>
@@ -8898,7 +8898,7 @@
     </unit>
     <unit id="bastion.details.anonymous">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:358</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:357</note>
       </notes>
       <segment>
         <source>Anonymous callers</source>
@@ -8906,7 +8906,7 @@
     </unit>
     <unit id="bastion.details.signed-in">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:360</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:359</note>
       </notes>
       <segment>
         <source>Signed-in callers</source>
@@ -8914,7 +8914,7 @@
     </unit>
     <unit id="bastion.details.pages">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:362</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:361</note>
       </notes>
       <segment>
         <source>Pages of the web interface</source>
@@ -8922,7 +8922,7 @@
     </unit>
     <unit id="bastion.details.failed">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:364</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:363</note>
       </notes>
       <segment>
         <source>Failed sign-ins</source>
@@ -8930,7 +8930,7 @@
     </unit>
     <unit id="bastion.details.blocks">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:366</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:365</note>
       </notes>
       <segment>
         <source>Blocks</source>
@@ -8938,7 +8938,7 @@
     </unit>
     <unit id="bastion.details.slots">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:368</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:367</note>
       </notes>
       <segment>
         <source>Slots to the main installation</source>
@@ -8946,7 +8946,7 @@
     </unit>
     <unit id="bastion.details.ceiling">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:370</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:369</note>
       </notes>
       <segment>
         <source>Anonymous ceiling</source>
@@ -8954,7 +8954,7 @@
     </unit>
     <unit id="bastion.details.throughput">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:372</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:371</note>
       </notes>
       <segment>
         <source>Throughput by class</source>
@@ -8962,7 +8962,7 @@
     </unit>
     <unit id="bastion.details.slots-hint">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:379</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:378</note>
       </notes>
       <segment>
         <source>The requests this Bastion&apos;s replicas send to the main installation at once, together.</source>
@@ -8970,7 +8970,7 @@
     </unit>
     <unit id="bastion.details.ceiling-hint">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:381</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:380</note>
       </notes>
       <segment>
         <source>What all anonymous callers of this Bastion together may ask of the main installation. Empty is unlimited.</source>
@@ -8978,7 +8978,7 @@
     </unit>
     <unit id="bastion.details.throughput-hint">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:383</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:382</note>
       </notes>
       <segment>
         <source>The anonymous callers&apos; share of the maximum throughput, and what each class may read an hour. Empty is unlimited.</source>
@@ -8986,7 +8986,7 @@
     </unit>
     <unit id="limits.unlimited">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:398</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:397</note>
         <note category="location">src/app/features/bastions/bastion-limits.ts:342</note>
         <note category="location">src/app/features/limits/figure-fields.ts:80,81</note>
         <note category="location">src/app/features/limits/figures.ts:85</note>
@@ -9002,7 +9002,7 @@
     </unit>
     <unit id="bastion.preset.none">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:411</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:410</note>
         <note category="location">src/app/features/bastions/presets.ts:116</note>
       </notes>
       <segment>
@@ -9011,7 +9011,7 @@
     </unit>
     <unit id="bastion.details.burst-needs-rate">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:425</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:424</note>
       </notes>
       <segment>
         <source>A burst needs requests a second.</source>
@@ -9019,7 +9019,7 @@
     </unit>
     <unit id="bastion.details.saved">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:460</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:459</note>
       </notes>
       <segment>
         <source>The limits of <ph id="0" equiv="name" disp="name"/> are saved.</source>
@@ -13685,7 +13685,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:73</note>
         <note category="location">src/app/features/ci/issuer-form.ts:137</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:452</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:451</note>
       </notes>
       <segment>
         <source>Available to projects</source>
@@ -13723,7 +13723,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:77</note>
         <note category="location">src/app/features/ci/issuer-form.ts:141</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:445</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:444</note>
       </notes>
       <segment>
         <source>Public issuer</source>
@@ -14109,7 +14109,7 @@
     </unit>
     <unit id="ci.form.source.helm">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:443</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:442</note>
       </notes>
       <segment>
         <source>Helm configuration</source>
@@ -14117,7 +14117,7 @@
     </unit>
     <unit id="ci.form.source.helm-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:444</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:443</note>
       </notes>
       <segment>
         <source>Its settings are set in config.ci.issuers of the Helm configuration and changed there. Its mappings are managed here.</source>
@@ -14125,7 +14125,7 @@
     </unit>
     <unit id="ci.form.public-help-own">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:448</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:447</note>
       </notes>
       <segment>
         <source>On for a CI anyone can use, such as gitlab.com or github.com: its jobs read only what is public and what their mappings grant. Off only for your organization&apos;s own CI, such as an internal GitLab: its jobs also read what is internal, and a read-only mapping may match by path alone, so it also grants to a repository that takes over a freed path. Switching it on ends the tokens the issuer gave.</source>
@@ -14133,7 +14133,7 @@
     </unit>
     <unit id="ci.form.path-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:449</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:448</note>
       </notes>
       <segment>
         <source>One member of the claim path per line; one line for a top-level claim. Empty: the CI system has no such claim.</source>
@@ -14141,7 +14141,7 @@
     </unit>
     <unit id="ci.form.profiles-loading">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:450</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:449</note>
       </notes>
       <segment>
         <source>Loading the CI systems…</source>
@@ -14149,7 +14149,7 @@
     </unit>
     <unit id="ci.form.available-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:453</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:452</note>
       </notes>
       <segment>
         <source>On, the Owners of every project can choose this issuer for the mappings of their project. Off, no project is offered it: the mappings projects already have on it are kept but give nothing, and the tokens they gave end at once.</source>
@@ -14157,7 +14157,7 @@
     </unit>
     <unit id="ci.yes">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:454</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:453</note>
         <note category="location">src/app/features/ci/project-ci.ts:83</note>
       </notes>
       <segment>
@@ -14166,7 +14166,7 @@
     </unit>
     <unit id="ci.no">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:455</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:454</note>
         <note category="location">src/app/features/ci/project-ci.ts:84</note>
       </notes>
       <segment>
@@ -14175,7 +14175,7 @@
     </unit>
     <unit id="ci.form.browse-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:480</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:479</note>
       </notes>
       <segment>
         <source>The provider connection the mapping editor searches with for repositories and branches, so that nobody types their IDs. The default is the connection on the host that runs this CI system.</source>
@@ -14183,7 +14183,7 @@
     </unit>
     <unit id="ci.form.browse-none">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:501</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:500</note>
       </notes>
       <segment>
         <source>None: the condition is typed by hand</source>
@@ -14191,7 +14191,7 @@
     </unit>
     <unit id="ci.form.audiences-hint-no-base">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:532</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:531</note>
       </notes>
       <segment>
         <source>One per line. This server has no base URL, so name the audiences.</source>
@@ -14199,7 +14199,7 @@
     </unit>
     <unit id="ci.form.audiences-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:534</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:533</note>
       </notes>
       <segment>
         <source>One per line. Empty: the base URL of this server and npm:host.</source>
@@ -14207,7 +14207,7 @@
     </unit>
     <unit id="ci.form.audiences-hint-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:536</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:535</note>
       </notes>
       <segment>
         <source>One per line.</source>
@@ -14215,7 +14215,7 @@
     </unit>
     <unit id="ci.form.audiences-required-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:539</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:538</note>
       </notes>
       <segment>
         <source>One per line. For Entra, the client ID of Quader&apos;s app registration; its tokens never name this server&apos;s address.</source>
@@ -14223,7 +14223,7 @@
     </unit>
     <unit id="ci.form.recipe-other">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:545</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:544</note>
       </notes>
       <segment>
         <source>Another system: name its claims yourself</source>
@@ -14231,7 +14231,7 @@
     </unit>
     <unit id="ci.form.name-invalid">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:682</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:681</note>
       </notes>
       <segment>
         <source>Use two to 64 characters: lower-case letters, digits, dot, underscore or hyphen, starting with a letter or digit.</source>
@@ -14239,7 +14239,7 @@
     </unit>
     <unit id="ci.form.url-invalid">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:687</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:686</note>
       </notes>
       <segment>
         <source>The issuer URL must be an https URL.</source>
@@ -14247,7 +14247,7 @@
     </unit>
     <unit id="ci.form.draft-restored">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:953</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:952</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the issuer again.</source>
@@ -14255,7 +14255,7 @@
     </unit>
     <unit id="ci.form.created">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:1049</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:1048</note>
       </notes>
       <segment>
         <source>CI issuer created.</source>
@@ -14263,7 +14263,7 @@
     </unit>
     <unit id="ci.form.saved">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:1073</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:1072</note>
       </notes>
       <segment>
         <source>CI issuer saved.</source>
@@ -17225,7 +17225,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.choose-issuer">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:370</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:369</note>
       </notes>
       <segment>
         <source>Choose an issuer…</source>
@@ -17233,7 +17233,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.issuer-disabled">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:373</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:372</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="issuer" disp="i.name"/> (disabled)</source>
@@ -17241,7 +17241,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.pick">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:383</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:382</note>
       </notes>
       <segment>
         <source>Pick from <ph id="0" equiv="provider" disp="providerName(kind)"/>…</source>
@@ -17249,7 +17249,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.project-name-hint">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:475</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:474</note>
       </notes>
       <segment>
         <source>The audit log names the pipeline ci:<ph id="0" equiv="issuer" disp="issuer"/>/<ph id="1" equiv="project" disp="this.project"/>/<ph id="2" equiv="name" disp="name"/>.</source>
@@ -17257,7 +17257,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.name-hint">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:476</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:475</note>
       </notes>
       <segment>
         <source>The audit log names the pipeline ci:<ph id="0" equiv="issuer" disp="issuer"/>/provisioning:<ph id="1" equiv="name" disp="name"/>.</source>
@@ -17265,7 +17265,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.ttl-hint">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:481</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:480</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="lifetime" disp="formatDuration(ttl, this.locale)"/>, within the limits of the issuer and of the installation.</source>
@@ -17273,7 +17273,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.ttl-empty">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:482</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:481</note>
       </notes>
       <segment>
         <source>Empty: the limits of the issuer and of the installation.</source>
@@ -17281,7 +17281,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.name-taken">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:490</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:489</note>
       </notes>
       <segment>
         <source>The issuer has a provisioning pipeline of this name. Choose another name.</source>
@@ -17289,7 +17289,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.name-mapping">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:491</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:490</note>
       </notes>
       <segment>
         <source>The project has a mapping of this name. Choose another name.</source>
@@ -17297,7 +17297,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.connect-denied">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:506</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:505</note>
       </notes>
       <segment>
         <source>The provider was not allowed to connect your account, so nothing can be picked.</source>
@@ -17305,7 +17305,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.connect-failed">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:508</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:507</note>
       </notes>
       <segment>
         <source>Your account could not be connected, so nothing can be picked. Try again.</source>
@@ -17313,7 +17313,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.project-saved">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:672</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:671</note>
       </notes>
       <segment>
         <source>The project <ph id="0" equiv="project" disp="this.project"/> is now administered by <ph id="1" equiv="pipeline" disp="w.pipeline"/>.</source>
@@ -17321,7 +17321,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.saved">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:673</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:672</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="pipeline" disp="w.pipeline"/> provisions this installation now.</source>
@@ -17329,7 +17329,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.pick-first">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:685</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:684</note>
       </notes>
       <segment>
         <source>Pick the pipeline first.</source>
@@ -34830,7 +34830,7 @@
         <note category="location">src/app/features/repositories/repository-download-links.ts:131</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:103</note>
         <note category="location">src/app/features/repositories/repository-names.ts:317</note>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:345</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:344</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:109</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:167</note>
         <note category="location">src/app/features/repositories/repository-visibility.ts:340</note>
@@ -35308,7 +35308,7 @@
     <unit id="props.key.empty">
       <notes>
         <note category="location">src/app/features/properties/properties-dialog.ts:473</note>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:652</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:651</note>
       </notes>
       <segment>
         <source>Enter a key.</source>
@@ -35317,7 +35317,7 @@
     <unit id="props.key.long">
       <notes>
         <note category="location">src/app/features/properties/properties-dialog.ts:475</note>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:654</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:653</note>
       </notes>
       <segment>
         <source>A key has at most 255 characters.</source>
@@ -35326,7 +35326,7 @@
     <unit id="props.key.character">
       <notes>
         <note category="location">src/app/features/properties/properties-dialog.ts:477</note>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:656</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:655</note>
       </notes>
       <segment>
         <source>A key has no = , ; or | and no control characters.</source>
@@ -35351,7 +35351,7 @@
     <unit id="props.value.long">
       <notes>
         <note category="location">src/app/features/properties/properties-dialog.ts:488</note>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:666</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:665</note>
       </notes>
       <segment>
         <source>A value has at most 2,400 characters.</source>
@@ -35384,7 +35384,7 @@
     <unit id="propset.properties">
       <notes>
         <note category="location">src/app/features/property-sets/property-set-editor.ts:94,95</note>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:512</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:511</note>
       </notes>
       <segment>
         <source>Properties</source>
@@ -35409,7 +35409,7 @@
     <unit id="propset.type">
       <notes>
         <note category="location">src/app/features/property-sets/property-set-editor.ts:119,120</note>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:481</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:480</note>
       </notes>
       <segment>
         <source>Value</source>
@@ -35450,7 +35450,7 @@
     <unit id="propset.repositories">
       <notes>
         <note category="location">src/app/features/property-sets/property-set-editor.ts:189</note>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:483</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:482</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -35514,7 +35514,7 @@
     </unit>
     <unit id="propset.new-title">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:382</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:381</note>
       </notes>
       <segment>
         <source>New property set</source>
@@ -35522,7 +35522,7 @@
     </unit>
     <unit id="propset.name">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:478</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:477</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -35530,7 +35530,7 @@
     </unit>
     <unit id="propset.name-hint">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:479</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:478</note>
       </notes>
       <segment>
         <source>Letters, digits, dots, hyphens and underscores, at most 64.</source>
@@ -35538,7 +35538,7 @@
     </unit>
     <unit id="propset.description">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:480</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:479</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -35546,7 +35546,7 @@
     </unit>
     <unit id="propset.type-help">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:482</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:481</note>
       </notes>
       <segment>
         <source>Free: any text. One of a list: the editor offers the allowed values as a choice. Several of a list: as boxes to tick.</source>
@@ -35554,7 +35554,7 @@
     </unit>
     <unit id="propset.repositories-help">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:484</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:483</note>
       </notes>
       <segment>
         <source>Local and remote repositories whose editor of properties offers this set&apos;s keys. A repository&apos;s manager can choose its sets in its settings too.</source>
@@ -35562,7 +35562,7 @@
     </unit>
     <unit id="propset.type.any">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:490</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:489</note>
       </notes>
       <segment>
         <source>Free</source>
@@ -35570,7 +35570,7 @@
     </unit>
     <unit id="propset.type.single">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:492</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:491</note>
       </notes>
       <segment>
         <source>One of a list</source>
@@ -35578,7 +35578,7 @@
     </unit>
     <unit id="propset.type.multi">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:494</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:493</note>
       </notes>
       <segment>
         <source>Several of a list</source>
@@ -35586,7 +35586,7 @@
     </unit>
     <unit id="propset.remove">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:532</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:531</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="key" disp="p.property"/></source>
@@ -35594,7 +35594,7 @@
     </unit>
     <unit id="propset.remove-n">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:532</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:531</note>
       </notes>
       <segment>
         <source>Remove property <ph id="0" equiv="n" disp="i + 1"/></source>
@@ -35602,7 +35602,7 @@
     </unit>
     <unit id="propset.unassign">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:552</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:551</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="repository" disp="r"/></source>
@@ -35610,7 +35610,7 @@
     </unit>
     <unit id="propset.saved">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:579</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:578</note>
       </notes>
       <segment>
         <source>Property set <ph id="0" equiv="name" disp="saved.set.name"/> saved.</source>
@@ -35618,7 +35618,7 @@
     </unit>
     <unit id="propset.delete.title">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:593</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:592</note>
       </notes>
       <segment>
         <source>Delete the property set <ph id="0" equiv="name" disp="name"/>?</source>
@@ -35626,7 +35626,7 @@
     </unit>
     <unit id="propset.delete.text">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:594</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:593</note>
       </notes>
       <segment>
         <source>The keys already set on files keep their values; editors no longer offer the set.</source>
@@ -35634,7 +35634,7 @@
     </unit>
     <unit id="propset.delete.action">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:595</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:594</note>
       </notes>
       <segment>
         <source>Delete property set</source>
@@ -35642,7 +35642,7 @@
     </unit>
     <unit id="propset.deleted">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:603</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:602</note>
       </notes>
       <segment>
         <source>Property set <ph id="0" equiv="name" disp="name"/> deleted.</source>
@@ -35650,7 +35650,7 @@
     </unit>
     <unit id="propset.problem.name">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:646</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:645</note>
       </notes>
       <segment>
         <source>Enter a name of letters, digits, dots, hyphens and underscores, at most 64.</source>
@@ -35658,7 +35658,7 @@
     </unit>
     <unit id="propset.problem.description">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:648</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:647</note>
       </notes>
       <segment>
         <source>A description has at most 1,024 characters.</source>
@@ -35666,7 +35666,7 @@
     </unit>
     <unit id="propset.problem.too-many">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:650</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:649</note>
       </notes>
       <segment>
         <source>A set has at most 200 properties.</source>
@@ -35674,7 +35674,7 @@
     </unit>
     <unit id="propset.problem.reserved">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:658</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:657</note>
       </notes>
       <segment>
         <source>Keys below quader. are set by Quader.</source>
@@ -35682,7 +35682,7 @@
     </unit>
     <unit id="propset.problem.twice">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:660</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:659</note>
       </notes>
       <segment>
         <source>This key is in the set twice.</source>
@@ -35690,7 +35690,7 @@
     </unit>
     <unit id="propset.problem.allowed-empty">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:662</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:661</note>
       </notes>
       <segment>
         <source>Enter at least one allowed value.</source>
@@ -35698,7 +35698,7 @@
     </unit>
     <unit id="propset.problem.allowed-many">
       <notes>
-        <note category="location">src/app/features/property-sets/property-set-editor.ts:664</note>
+        <note category="location">src/app/features/property-sets/property-set-editor.ts:663</note>
       </notes>
       <segment>
         <source>At most 1,000 allowed values.</source>
@@ -36252,7 +36252,7 @@
     <unit id="repo.bastions.label">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:81</note>
-        <note category="location">src/app/features/repositories/repository-bastions.ts:137</note>
+        <note category="location">src/app/features/repositories/repository-bastions.ts:136</note>
       </notes>
       <segment>
         <source>Bastions</source>
@@ -41625,7 +41625,7 @@
         <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:399,400</note>
         <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:47,48</note>
         <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:123,124</note>
-        <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:223,224</note>
+        <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:222,223</note>
         <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:119,120</note>
       </notes>
       <segment>
@@ -45033,7 +45033,7 @@
     </unit>
     <unit id="repo.format.block.whole">
       <notes>
-        <note category="location">src/app/features/repositories/format-settings.ts:433</note>
+        <note category="location">src/app/features/repositories/format-settings.ts:432</note>
       </notes>
       <segment>
         <source>Show the whole text</source>
@@ -45041,7 +45041,7 @@
     </unit>
     <unit id="repo.format.block.line">
       <notes>
-        <note category="location">src/app/features/repositories/format-settings.ts:459</note>
+        <note category="location">src/app/features/repositories/format-settings.ts:458</note>
       </notes>
       <segment>
         <source>1 line</source>
@@ -45049,7 +45049,7 @@
     </unit>
     <unit id="repo.format.block.lines">
       <notes>
-        <note category="location">src/app/features/repositories/format-settings.ts:460</note>
+        <note category="location">src/app/features/repositories/format-settings.ts:459</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="this.numbers.format(lines)"/> lines</source>
@@ -47269,7 +47269,7 @@
     </unit>
     <unit id="repo.bastions.help">
       <notes>
-        <note category="location">src/app/features/repositories/repository-bastions.ts:138</note>
+        <note category="location">src/app/features/repositories/repository-bastions.ts:137</note>
       </notes>
       <segment>
         <source>Also serve this repository through a Bastion, outside your network. Who may read it there is decided by its visibility, as here. An administrator decides which Bastions this project may use.</source>
@@ -47277,7 +47277,7 @@
     </unit>
     <unit id="distribution.disabled-now">
       <notes>
-        <note category="location">src/app/features/repositories/repository-bastions.ts:139</note>
+        <note category="location">src/app/features/repositories/repository-bastions.ts:138</note>
         <note category="location">src/app/shared/ui/distribution-mark.ts:39</note>
         <note category="location">src/app/shared/ui/distribution-mark.ts:54</note>
       </notes>
@@ -47287,7 +47287,7 @@
     </unit>
     <unit id="repo.bastions.read-only">
       <notes>
-        <note category="location">src/app/features/repositories/repository-bastions.ts:163</note>
+        <note category="location">src/app/features/repositories/repository-bastions.ts:162</note>
       </notes>
       <segment>
         <source>Distributed through <ph id="0" equiv="names" disp="list"/>.</source>
@@ -49175,7 +49175,7 @@
     </unit>
     <unit id="repo.new.formats">
       <notes>
-        <note category="location">src/app/features/repositories/repository-format-chooser.ts:215</note>
+        <note category="location">src/app/features/repositories/repository-format-chooser.ts:214</note>
       </notes>
       <segment>
         <source>Package formats</source>
@@ -50314,7 +50314,7 @@
     <unit id="repo.gate.only-verified">
       <notes>
         <note category="location">src/app/features/repositories/repository-signatures.ts:110,111</note>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:492</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:491</note>
       </notes>
       <segment>
         <source>Only artifacts with a verified signature can be downloaded from this repository</source>
@@ -50428,7 +50428,7 @@
     <unit id="repo.signatures.fetch">
       <notes>
         <note category="location">src/app/features/repositories/repository-signatures.ts:203,204</note>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:498</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:497</note>
       </notes>
       <segment>
         <source>Fetch the upstream&apos;s signatures</source>
@@ -50452,7 +50452,7 @@
     </unit>
     <unit id="repo.gate.no-copy">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:344</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:343</note>
       </notes>
       <segment>
         <source>This repository keeps no copy of downloaded artifacts, and only a kept copy is verified.</source>
@@ -50460,7 +50460,7 @@
     </unit>
     <unit id="repo.signatures.hint-gate-remote">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:349</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:348</note>
       </notes>
       <segment>
         <source>Whether only artifacts with a verified signature can be downloaded, and whether Quader fetches the upstream&apos;s signatures.</source>
@@ -50468,7 +50468,7 @@
     </unit>
     <unit id="repo.signatures.hint-gate">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:350</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:349</note>
       </notes>
       <segment>
         <source>Whether only artifacts with a verified signature can be downloaded from this repository.</source>
@@ -50476,7 +50476,7 @@
     </unit>
     <unit id="repo.gate.ask-title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:481</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:480</note>
       </notes>
       <segment>
         <source>Refuse downloads of artifacts without an accepted signature?</source>
@@ -50484,7 +50484,7 @@
     </unit>
     <unit id="repo.gate.ask-confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:484</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:483</note>
       </notes>
       <segment>
         <source>Save and refuse them</source>
@@ -50492,7 +50492,7 @@
     </unit>
     <unit id="repo.gate.what">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:495</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:494</note>
       </notes>
       <segment>
         <source>Artifacts without a signature that a trust anchor of this repository knows are refused. A signature says who signed an artifact, not that it is safe.</source>
@@ -50500,7 +50500,7 @@
     </unit>
     <unit id="repo.gate.virtual">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:496</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:495</note>
       </notes>
       <segment>
         <source>Applies to everything this repository serves from its members.</source>
@@ -50508,7 +50508,7 @@
     </unit>
     <unit id="repo.signatures.help">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:500</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:499</note>
       </notes>
       <segment>
         <source>Quader asks the upstream in the background for the signatures of what this repository stores, at most 600 requests an hour. Switch it off for an upstream with tight rate limits, such as Docker Hub without an account.</source>
@@ -50516,7 +50516,7 @@
     </unit>
     <unit id="repo.gate.examples">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:507</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:506</note>
       </notes>
       <segment>
         <source>The newest <ph id="0" equiv="count" disp="count"/> of them:</source>
@@ -55633,7 +55633,7 @@
     </unit>
     <unit id="upstream.preview.edit-stale">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:647</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:643</note>
       </notes>
       <segment>
         <source>Somebody else changed this sync meanwhile. Close the dialog and open it again to see its bounds.</source>
@@ -55641,7 +55641,7 @@
     </unit>
     <unit id="upstream.preview.edit-gone">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:649</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:645</note>
       </notes>
       <segment>
         <source>This sync was removed meanwhile. Close the dialog; there is nothing left to change.</source>
@@ -56837,7 +56837,7 @@
     </unit>
     <unit id="upstream.decline.title">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:201,202</note>
+        <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:200,201</note>
       </notes>
       <segment>
         <source>Decline <ph id="0" equiv="INTERPOLATION" disp="{{ data.subject }}"/></source>
@@ -56845,7 +56845,7 @@
     </unit>
     <unit id="upstream.decline.reason">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:209,210</note>
+        <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:208,209</note>
       </notes>
       <segment>
         <source>Reason</source>
@@ -56853,7 +56853,7 @@
     </unit>
     <unit id="upstream.decline.reason-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:214,216</note>
+        <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:213,215</note>
       </notes>
       <segment>
         <source>Those who asked read it.</source>
@@ -56861,7 +56861,7 @@
     </unit>
     <unit id="upstream.decline.discard">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:218,219</note>
+        <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:217,218</note>
       </notes>
       <segment>
         <source>Discard what was fetched for examination</source>
@@ -56869,7 +56869,7 @@
     </unit>
     <unit id="upstream.decline.submit">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:224,227</note>
+        <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:223,226</note>
       </notes>
       <segment>
         <source>Decline</source>
@@ -56877,7 +56877,7 @@
     </unit>
     <unit id="upstream.decline.reason-required">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:237</note>
+        <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:236</note>
       </notes>
       <segment>
         <source>Say why, in a sentence.</source>
@@ -61597,7 +61597,7 @@
     </unit>
     <unit id="agent.settings.title">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:451</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:450</note>
       </notes>
       <segment>
         <source>Assistant</source>
@@ -61605,7 +61605,7 @@
     </unit>
     <unit id="agent.settings.endpoint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:616</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:615</note>
       </notes>
       <segment>
         <source>Endpoint</source>
@@ -61613,7 +61613,7 @@
     </unit>
     <unit id="agent.settings.endpoint-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:617</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:616</note>
       </notes>
       <segment>
         <source>The base address of an OpenAI-compatible API, such as https://models.example.com/v1.</source>
@@ -61621,7 +61621,7 @@
     </unit>
     <unit id="agent.settings.endpoint-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:618</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:617</note>
       </notes>
       <segment>
         <source>Plain http only to the machine itself. Empty switches the assistant off and removes the key.</source>
@@ -61629,7 +61629,7 @@
     </unit>
     <unit id="agent.settings.model">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:619</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:618</note>
       </notes>
       <segment>
         <source>Model</source>
@@ -61637,7 +61637,7 @@
     </unit>
     <unit id="agent.settings.model-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:620</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:619</note>
       </notes>
       <segment>
         <source>The model&apos;s name as the endpoint lists it.</source>
@@ -61645,7 +61645,7 @@
     </unit>
     <unit id="agent.settings.key">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:621</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:620</note>
       </notes>
       <segment>
         <source>API key</source>
@@ -61653,7 +61653,7 @@
     </unit>
     <unit id="agent.settings.key-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:622</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:621</note>
       </notes>
       <segment>
         <source>Sent to the endpoint alone, as a bearer token. Quader seals it and never shows it again. Empty for an endpoint that asks for none.</source>
@@ -61661,7 +61661,7 @@
     </unit>
     <unit id="agent.settings.docs">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:623</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:622</note>
       </notes>
       <segment>
         <source>Documentation search</source>
@@ -61669,7 +61669,7 @@
     </unit>
     <unit id="agent.settings.docs-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:624</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:623</note>
       </notes>
       <segment>
         <source>The address of the manual&apos;s search service. Empty: the assistant does not search the manual.</source>
@@ -61677,7 +61677,7 @@
     </unit>
     <unit id="agent.settings.docs-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:625</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:624</note>
       </notes>
       <segment>
         <source>With it the assistant looks up how Quader works before it answers.</source>
@@ -61685,7 +61685,7 @@
     </unit>
     <unit id="agent.settings.docs-declared">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:626</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:625</note>
       </notes>
       <segment>
         <source>From the Helm configuration: docsSearch.enabled sets config.agent.docs_search_url.</source>
@@ -61693,7 +61693,7 @@
     </unit>
     <unit id="agent.settings.turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:627</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:626</note>
       </notes>
       <segment>
         <source>Questions per user and day</source>
@@ -61701,7 +61701,7 @@
     </unit>
     <unit id="agent.settings.turns-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:628</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:627</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TURNS_MAX)"/>.</source>
@@ -61709,7 +61709,7 @@
     </unit>
     <unit id="agent.settings.tokens">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:629</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:628</note>
       </notes>
       <segment>
         <source>Tokens per user and day</source>
@@ -61717,7 +61717,7 @@
     </unit>
     <unit id="agent.settings.tokens-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:630</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:629</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(TOKENS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TOKENS_MAX)"/>.</source>
@@ -61725,7 +61725,7 @@
     </unit>
     <unit id="agent.settings.tokens-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:631</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:630</note>
       </notes>
       <segment>
         <source>What the model reads and writes for one user in a day, counted as the endpoint reports it. The day ends at midnight UTC.</source>
@@ -61733,7 +61733,7 @@
     </unit>
     <unit id="agent.settings.retention">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:632</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:631</note>
       </notes>
       <segment>
         <source>Keep the usage for (days)</source>
@@ -61741,7 +61741,7 @@
     </unit>
     <unit id="agent.settings.retention-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:633</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:632</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(RETENTION_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(RETENTION_MAX)"/>.</source>
@@ -61749,7 +61749,7 @@
     </unit>
     <unit id="agent.settings.retention-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:634</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:633</note>
       </notes>
       <segment>
         <source>How long each user&apos;s questions and tokens of a day are kept for the usage page. Older days are deleted at night.</source>
@@ -61757,7 +61757,7 @@
     </unit>
     <unit id="agent.settings.signed-in">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:635</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:634</note>
       </notes>
       <segment>
         <source>Every signed-in user</source>
@@ -61765,7 +61765,7 @@
     </unit>
     <unit id="agent.settings.signed-in-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:636</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:635</note>
       </notes>
       <segment>
         <source>Off, only the users and groups you list may use the assistant.</source>
@@ -61773,7 +61773,7 @@
     </unit>
     <unit id="agent.settings.allow">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:637</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:636</note>
       </notes>
       <segment>
         <source>Only these users and groups</source>
@@ -61781,7 +61781,7 @@
     </unit>
     <unit id="agent.settings.allow-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:638</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:637</note>
       </notes>
       <segment>
         <source>A member of a listed group counts as listed.</source>
@@ -61789,7 +61789,7 @@
     </unit>
     <unit id="agent.settings.deny">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:639</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:638</note>
       </notes>
       <segment>
         <source>Users and groups kept out</source>
@@ -61797,7 +61797,7 @@
     </unit>
     <unit id="agent.settings.deny-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:640</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:639</note>
       </notes>
       <segment>
         <source>Kept out even when they are on the other list.</source>
@@ -61805,7 +61805,7 @@
     </unit>
     <unit id="agent.settings.anonymous">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:641</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:640</note>
       </notes>
       <segment>
         <source>Visitors who are not signed in</source>
@@ -61813,7 +61813,7 @@
     </unit>
     <unit id="agent.settings.anonymous-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:642</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:641</note>
       </notes>
       <segment>
         <source>They get help with what is public, such as finding a public repository and setting up a client. They read nothing else, and share the limits under Advanced.</source>
@@ -61821,7 +61821,7 @@
     </unit>
     <unit id="agent.settings.anonymous-unavailable">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:643</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:642</note>
       </notes>
       <segment>
         <source>From the Helm configuration: endpoints.default.auth.anonymous is off, so no visitor reaches Quader without signing in.</source>
@@ -61829,7 +61829,7 @@
     </unit>
     <unit id="agent.settings.anon-turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:644</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:643</note>
       </notes>
       <segment>
         <source>Questions per address and hour</source>
@@ -61837,7 +61837,7 @@
     </unit>
     <unit id="agent.settings.anon-turns-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:645</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:644</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(ANON_TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(ANON_TURNS_MAX)"/>.</source>
@@ -61845,7 +61845,7 @@
     </unit>
     <unit id="agent.settings.anon-turns-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:646</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:645</note>
       </notes>
       <segment>
         <source>Counted for each client address; a whole network behind one address shares them.</source>
@@ -61853,7 +61853,7 @@
     </unit>
     <unit id="agent.settings.anon-tokens">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:647</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:646</note>
       </notes>
       <segment>
         <source>Tokens per day, all visitors together</source>
@@ -61861,7 +61861,7 @@
     </unit>
     <unit id="agent.settings.anon-tokens-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:648</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:647</note>
       </notes>
       <segment>
         <source>One budget every visitor who is not signed in shares. Once it is spent, visitors wait for midnight UTC; signed-in users keep their own.</source>
@@ -61869,7 +61869,7 @@
     </unit>
     <unit id="agent.settings.anon-at-once">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:649</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:648</note>
       </notes>
       <segment>
         <source>Visitors answered at once</source>
@@ -61877,7 +61877,7 @@
     </unit>
     <unit id="agent.settings.anon-at-once-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:650</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:649</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(AT_ONCE_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(AT_ONCE_MAX)"/>.</source>
@@ -61885,7 +61885,7 @@
     </unit>
     <unit id="agent.settings.anon-at-once-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:651</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:650</note>
       </notes>
       <segment>
         <source>How many answers to visitors run at the same time on every server together.</source>
@@ -61893,7 +61893,7 @@
     </unit>
     <unit id="agent.settings.deny-heading">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:665</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:664</note>
       </notes>
       <segment>
         <source>Keep users or groups out</source>
@@ -61901,7 +61901,7 @@
     </unit>
     <unit id="agent.settings.deny-heading-count">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:666</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:665</note>
       </notes>
       <segment>
         <source>Kept out (<ph id="0" equiv="count" disp="formatCount(n)"/>)</source>
@@ -61909,7 +61909,7 @@
     </unit>
     <unit id="agent.settings.key.stored">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:673</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:672</note>
       </notes>
       <segment>
         <source>A key is stored. Type a new one to replace it.</source>
@@ -61917,7 +61917,7 @@
     </unit>
     <unit id="agent.settings.key.stored-read">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:674</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:673</note>
       </notes>
       <segment>
         <source>A key is stored.</source>
@@ -61925,7 +61925,7 @@
     </unit>
     <unit id="agent.settings.key.reference">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:676</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:675</note>
       </notes>
       <segment>
         <source>The key is read from a file of the installation. Type one to store it instead.</source>
@@ -61933,7 +61933,7 @@
     </unit>
     <unit id="agent.settings.saved">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:789</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:788</note>
       </notes>
       <segment>
         <source>The assistant&apos;s setting is saved.</source>
@@ -61941,7 +61941,7 @@
     </unit>
     <unit id="agent.problem.endpoint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:818</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:817</note>
       </notes>
       <segment>
         <source>Enter an https:// address, or http:// to the machine itself, without a query.</source>
@@ -61949,7 +61949,7 @@
     </unit>
     <unit id="agent.problem.docs">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:820</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:819</note>
       </notes>
       <segment>
         <source>Enter an https:// address, or http:// to the machine itself, without a query.</source>
@@ -61957,7 +61957,7 @@
     </unit>
     <unit id="agent.problem.turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:822</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:821</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TURNS_MAX)"/>.</source>
@@ -61965,7 +61965,7 @@
     </unit>
     <unit id="agent.problem.tokens">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:824</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:823</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(TOKENS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TOKENS_MAX)"/>.</source>
@@ -61973,7 +61973,7 @@
     </unit>
     <unit id="agent.problem.retention">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:826</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:825</note>
       </notes>
       <segment>
         <source>Enter a whole number of days from <ph id="0" equiv="min" disp="formatCount(RETENTION_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(RETENTION_MAX)"/>.</source>
@@ -61981,7 +61981,7 @@
     </unit>
     <unit id="agent.problem.anon-turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:828</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:827</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(ANON_TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(ANON_TURNS_MAX)"/>.</source>
@@ -61989,7 +61989,7 @@
     </unit>
     <unit id="agent.problem.at-once">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:830</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:829</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(AT_ONCE_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(AT_ONCE_MAX)"/>.</source>
@@ -63427,7 +63427,7 @@
     </unit>
     <unit id="general.theme.declared">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:149</note>
+        <note category="location">src/app/features/settings/general-settings.ts:145</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.ui.default_theme).</source>
@@ -63435,7 +63435,7 @@
     </unit>
     <unit id="general.visibility.default-restricted">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:200</note>
+        <note category="location">src/app/features/settings/general-settings.ts:196</note>
       </notes>
       <segment>
         <source>A restricted level cannot be the default.</source>
@@ -63443,7 +63443,7 @@
     </unit>
     <unit id="general.visibility.restrict-default">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:206</note>
+        <note category="location">src/app/features/settings/general-settings.ts:202</note>
       </notes>
       <segment>
         <source>This is the default project visibility, which cannot be restricted.</source>
@@ -63451,7 +63451,7 @@
     </unit>
     <unit id="general.visibility.summary-internal">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:213</note>
+        <note category="location">src/app/features/settings/general-settings.ts:209</note>
       </notes>
       <segment>
         <source>New projects are internal.</source>
@@ -63459,7 +63459,7 @@
     </unit>
     <unit id="general.visibility.summary-public">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:216</note>
+        <note category="location">src/app/features/settings/general-settings.ts:212</note>
       </notes>
       <segment>
         <source>New projects are public.</source>
@@ -63467,7 +63467,7 @@
     </unit>
     <unit id="general.visibility.summary-private">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:219</note>
+        <note category="location">src/app/features/settings/general-settings.ts:215</note>
       </notes>
       <segment>
         <source>New projects are private.</source>
@@ -63475,7 +63475,7 @@
     </unit>
     <unit id="general.visibility.summary-restricted">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:224</note>
+        <note category="location">src/app/features/settings/general-settings.ts:220</note>
       </notes>
       <segment>
         <source>Restricted to administrators: <ph id="0" equiv="levels" disp="names"/>.</source>
@@ -63483,7 +63483,7 @@
     </unit>
     <unit id="general.mode.summary-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:231</note>
+        <note category="location">src/app/features/settings/general-settings.ts:227</note>
       </notes>
       <segment>
         <source>Read-only mode is on: every write is refused.</source>
@@ -63491,7 +63491,7 @@
     </unit>
     <unit id="general.mode.summary-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:232</note>
+        <note category="location">src/app/features/settings/general-settings.ts:228</note>
       </notes>
       <segment>
         <source>Refuse every write during a migration or an incident.</source>
@@ -63499,7 +63499,7 @@
     </unit>
     <unit id="general.banner.severity.info">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:236</note>
+        <note category="location">src/app/features/settings/general-settings.ts:232</note>
       </notes>
       <segment>
         <source>Notice</source>
@@ -63507,7 +63507,7 @@
     </unit>
     <unit id="general.banner.severity.warning">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:237</note>
+        <note category="location">src/app/features/settings/general-settings.ts:233</note>
       </notes>
       <segment>
         <source>Warning</source>
@@ -63515,7 +63515,7 @@
     </unit>
     <unit id="general.banner.severity.critical">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:238</note>
+        <note category="location">src/app/features/settings/general-settings.ts:234</note>
       </notes>
       <segment>
         <source>Critical</source>
@@ -63523,7 +63523,7 @@
     </unit>
     <unit id="general.base-url.config">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:272</note>
+        <note category="location">src/app/features/settings/general-settings.ts:268</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.server.base_url).</source>
@@ -63531,7 +63531,7 @@
     </unit>
     <unit id="general.base-url.request">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:273</note>
+        <note category="location">src/app/features/settings/general-settings.ts:269</note>
       </notes>
       <segment>
         <source>Derived from the request, because config.server.base_url is not set. This is for development only.</source>
@@ -63539,7 +63539,7 @@
     </unit>
     <unit id="general.banner.message-hint">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:276</note>
+        <note category="location">src/app/features/settings/general-settings.ts:272</note>
       </notes>
       <segment>
         <source>Plain text. A link is written [text](https://example.com). Other links stay text. At most <ph id="0" equiv="max" disp="MESSAGE_MAX"/> characters.</source>
@@ -63547,7 +63547,7 @@
     </unit>
     <unit id="general.mode.message-hint">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:277</note>
+        <note category="location">src/app/features/settings/general-settings.ts:273</note>
       </notes>
       <segment>
         <source>Shown to every user and sent with every refused write. At most <ph id="0" equiv="max" disp="MAINTENANCE_MESSAGE_MAX"/> characters.</source>
@@ -63555,7 +63555,7 @@
     </unit>
     <unit id="general.visibility.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:388</note>
+        <note category="location">src/app/features/settings/general-settings.ts:384</note>
       </notes>
       <segment>
         <source>Visibility settings saved.</source>
@@ -63563,7 +63563,7 @@
     </unit>
     <unit id="general.time-format.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:477</note>
+        <note category="location">src/app/features/settings/general-settings.ts:473</note>
       </notes>
       <segment>
         <source>Time format saved.</source>
@@ -63571,7 +63571,7 @@
     </unit>
     <unit id="general.theme.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:505</note>
+        <note category="location">src/app/features/settings/general-settings.ts:501</note>
       </notes>
       <segment>
         <source>Theme saved.</source>
@@ -63579,7 +63579,7 @@
     </unit>
     <unit id="general.banner.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:550</note>
+        <note category="location">src/app/features/settings/general-settings.ts:546</note>
       </notes>
       <segment>
         <source>Banner saved.</source>
@@ -63587,7 +63587,7 @@
     </unit>
     <unit id="general.mode.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:580</note>
+        <note category="location">src/app/features/settings/general-settings.ts:576</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode is on.</source>
@@ -63595,7 +63595,7 @@
     </unit>
     <unit id="general.mode.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:581</note>
+        <note category="location">src/app/features/settings/general-settings.ts:577</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode is off.</source>
@@ -63603,7 +63603,7 @@
     </unit>
     <unit id="general.mode.confirm-title">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:593</note>
+        <note category="location">src/app/features/settings/general-settings.ts:589</note>
       </notes>
       <segment>
         <source>Switch to read-only maintenance mode?</source>
@@ -63611,7 +63611,7 @@
     </unit>
     <unit id="general.mode.confirm-1">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:595</note>
+        <note category="location">src/app/features/settings/general-settings.ts:591</note>
       </notes>
       <segment>
         <source>Every user&apos;s writes are refused with 503 until you switch the mode off again: publishing, pushing, deleting and every change of the configuration.</source>
@@ -63619,7 +63619,7 @@
     </unit>
     <unit id="general.mode.confirm-2">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:596</note>
+        <note category="location">src/app/features/settings/general-settings.ts:592</note>
       </notes>
       <segment>
         <source>Downloads, sign-in, creating and revoking tokens, and this switch keep working.</source>
@@ -63627,7 +63627,7 @@
     </unit>
     <unit id="general.mode.confirm">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:598</note>
+        <note category="location">src/app/features/settings/general-settings.ts:594</note>
       </notes>
       <segment>
         <source>Switch on</source>
@@ -64808,7 +64808,7 @@
     <unit id="proxy.defaults">
       <notes>
         <note category="location">src/app/features/settings/outbound-proxy-editor.ts:142</note>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:397</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:396</note>
       </notes>
       <segment>
         <source>Default for</source>
@@ -64864,7 +64864,7 @@
     </unit>
     <unit id="proxy.new-title">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:274</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:273</note>
       </notes>
       <segment>
         <source>New outbound proxy</source>
@@ -64872,7 +64872,7 @@
     </unit>
     <unit id="proxy.name">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:390</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:389</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -64880,7 +64880,7 @@
     </unit>
     <unit id="proxy.name-hint">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:391</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:390</note>
       </notes>
       <segment>
         <source>Lower-case letters, digits, dots, hyphens and underscores, at most 64.</source>
@@ -64888,7 +64888,7 @@
     </unit>
     <unit id="proxy.url">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:392</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:391</note>
       </notes>
       <segment>
         <source>Address</source>
@@ -64896,7 +64896,7 @@
     </unit>
     <unit id="proxy.url-hint">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:393</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:392</note>
       </notes>
       <segment>
         <source>The proxy&apos;s scheme, host and port, such as http://egress.example.com:3128.</source>
@@ -64904,7 +64904,7 @@
     </unit>
     <unit id="proxy.username">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:394</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:393</note>
       </notes>
       <segment>
         <source>Username</source>
@@ -64912,7 +64912,7 @@
     </unit>
     <unit id="proxy.username-help">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:395</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:394</note>
       </notes>
       <segment>
         <source>Sent to the proxy alone, with the password, as Proxy-Authorization; an upstream never sees it. Empty for a proxy that asks for none.</source>
@@ -64920,7 +64920,7 @@
     </unit>
     <unit id="proxy.password">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:396</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:395</note>
       </notes>
       <segment>
         <source>Password</source>
@@ -64928,7 +64928,7 @@
     </unit>
     <unit id="proxy.defaults-help">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:398</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:397</note>
       </notes>
       <segment>
         <source>What uses this proxy without naming it. Each can have one default; a remote repository can name another proxy, or none, in its upstream details.</source>
@@ -64936,7 +64936,7 @@
     </unit>
     <unit id="proxy.bypass">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:399</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:398</note>
       </notes>
       <segment>
         <source>Hosts reached without the proxy</source>
@@ -64944,7 +64944,7 @@
     </unit>
     <unit id="proxy.bypass-hint">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:400</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:399</note>
       </notes>
       <segment>
         <source>One host or pattern per line, such as *.internal.example.com.</source>
@@ -64952,7 +64952,7 @@
     </unit>
     <unit id="proxy.bypass-help">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:401</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:400</note>
       </notes>
       <segment>
         <source>A host that matches is connected to directly. Quader&apos;s rules of which addresses it may reach apply either way.</source>
@@ -64960,7 +64960,7 @@
     </unit>
     <unit id="proxy.password.stored">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:406</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:405</note>
       </notes>
       <segment>
         <source>A password is stored. Type a new one to replace it.</source>
@@ -64968,7 +64968,7 @@
     </unit>
     <unit id="proxy.password.reference">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:408</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:407</note>
       </notes>
       <segment>
         <source>The password is read from a file of the installation. Type one to store it instead.</source>
@@ -64976,7 +64976,7 @@
     </unit>
     <unit id="proxy.scope.repositories-hint">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:420</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:419</note>
       </notes>
       <segment>
         <source>Remote repositories whose outbound proxy is the installation default.</source>
@@ -64984,7 +64984,7 @@
     </unit>
     <unit id="proxy.scope.system-hint">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:421</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:420</note>
       </notes>
       <segment>
         <source>What else Quader fetches from the internet: vulnerability data, sign-in keys of identity providers and CI systems.</source>
@@ -64992,7 +64992,7 @@
     </unit>
     <unit id="proxy.saved">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:487</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:486</note>
       </notes>
       <segment>
         <source>Outbound proxy <ph id="0" equiv="name" disp="saved.proxy.name"/> saved.</source>
@@ -65000,7 +65000,7 @@
     </unit>
     <unit id="proxy.delete.title">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:501</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:500</note>
       </notes>
       <segment>
         <source>Delete the outbound proxy <ph id="0" equiv="name" disp="name"/>?</source>
@@ -65008,7 +65008,7 @@
     </unit>
     <unit id="proxy.delete.text">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:502</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:501</note>
       </notes>
       <segment>
         <source>What used it as its default connects directly, or through the proxy of the environment where one is configured.</source>
@@ -65016,7 +65016,7 @@
     </unit>
     <unit id="proxy.delete.action">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:503</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:502</note>
       </notes>
       <segment>
         <source>Delete outbound proxy</source>
@@ -65024,7 +65024,7 @@
     </unit>
     <unit id="proxy.deleted">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:511</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:510</note>
       </notes>
       <segment>
         <source>Outbound proxy <ph id="0" equiv="name" disp="name"/> deleted.</source>
@@ -65032,7 +65032,7 @@
     </unit>
     <unit id="proxy.problem.name">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:537</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:536</note>
       </notes>
       <segment>
         <source>Enter a name of lower-case letters, digits, dots, hyphens and underscores, at most 64.</source>
@@ -65040,7 +65040,7 @@
     </unit>
     <unit id="proxy.problem.url">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:539</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:538</note>
       </notes>
       <segment>
         <source>Enter an http:// or https:// address with a host and a port.</source>
@@ -65048,7 +65048,7 @@
     </unit>
     <unit id="proxy.problem.url-port">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:541</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:540</note>
       </notes>
       <segment>
         <source>Enter the proxy&apos;s port, such as :3128.</source>
@@ -65056,7 +65056,7 @@
     </unit>
     <unit id="proxy.problem.username">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:543</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:542</note>
       </notes>
       <segment>
         <source>A username has no colon and no line break.</source>
@@ -65064,7 +65064,7 @@
     </unit>
     <unit id="proxy.problem.bypass-many">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:545</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:544</note>
       </notes>
       <segment>
         <source>At most 256 hosts.</source>
@@ -86320,7 +86320,7 @@
     </unit>
     <unit id="ollama-key.field.key-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:396</note>
+        <note category="location">src/app/shared/access/token-form.ts:401</note>
       </notes>
       <segment>
         <source>The line of the Ollama server&apos;s key: ~/.ollama/id_ed25519.pub on macOS, /usr/share/ollama/.ollama/id_ed25519.pub for the Linux service, <ph id="0" equiv="windows" disp="&apos;C:\\Users\\&lt;username&gt;\\.ollama\\id_ed25519.pub&apos;"/> on Windows.</source>
@@ -86328,7 +86328,7 @@
     </unit>
     <unit id="token-form.err.description">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:435</note>
+        <note category="location">src/app/shared/access/token-form.ts:440</note>
       </notes>
       <segment>
         <source>Enter a description.</source>
@@ -86336,7 +86336,7 @@
     </unit>
     <unit id="token-form.err.name">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:440</note>
+        <note category="location">src/app/shared/access/token-form.ts:445</note>
       </notes>
       <segment>
         <source>Enter the name of the system: lower-case letters, digits and -, for example nightly-mirror.</source>
@@ -86344,7 +86344,7 @@
     </unit>
     <unit id="token-form.err.date">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:444</note>
+        <note category="location">src/app/shared/access/token-form.ts:449</note>
       </notes>
       <segment>
         <source>Pick the expiry date.</source>
@@ -86352,7 +86352,7 @@
     </unit>
     <unit id="token-form.err.repositories">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:449</note>
+        <note category="location">src/app/shared/access/token-form.ts:454</note>
       </notes>
       <segment>
         <source>Name at least one repository.</source>
@@ -86360,7 +86360,7 @@
     </unit>
     <unit id="token-form.err.actions">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:452</note>
+        <note category="location">src/app/shared/access/token-form.ts:457</note>
       </notes>
       <segment>
         <source>Choose at least one action.</source>
@@ -86368,7 +86368,7 @@
     </unit>
     <unit id="token-form.life.default">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:592</note>
+        <note category="location">src/app/shared/access/token-form.ts:597</note>
       </notes>
       <segment>
         <source>Server default</source>
@@ -86376,7 +86376,7 @@
     </unit>
     <unit id="token-form.life.d7">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:593</note>
+        <note category="location">src/app/shared/access/token-form.ts:598</note>
       </notes>
       <segment>
         <source>7 days</source>
@@ -86384,7 +86384,7 @@
     </unit>
     <unit id="token-form.life.d30">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:594</note>
+        <note category="location">src/app/shared/access/token-form.ts:599</note>
       </notes>
       <segment>
         <source>30 days</source>
@@ -86392,7 +86392,7 @@
     </unit>
     <unit id="token-form.life.d90">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:595</note>
+        <note category="location">src/app/shared/access/token-form.ts:600</note>
       </notes>
       <segment>
         <source>90 days</source>
@@ -86400,7 +86400,7 @@
     </unit>
     <unit id="token-form.life.d365">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:596</note>
+        <note category="location">src/app/shared/access/token-form.ts:601</note>
       </notes>
       <segment>
         <source>1 year</source>
@@ -86408,7 +86408,7 @@
     </unit>
     <unit id="token-form.life.custom">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:597</note>
+        <note category="location">src/app/shared/access/token-form.ts:602</note>
       </notes>
       <segment>
         <source>Custom date</source>
@@ -86416,7 +86416,7 @@
     </unit>
     <unit id="token-form.life.never">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:599</note>
+        <note category="location">src/app/shared/access/token-form.ts:604</note>
       </notes>
       <segment>
         <source>Never expires</source>
@@ -86424,7 +86424,7 @@
     </unit>
     <unit id="ollama-key.err.taken">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:647</note>
+        <note category="location">src/app/shared/access/token-form.ts:652</note>
       </notes>
       <segment>
         <source>This key is registered already. A server&apos;s key belongs to one user; remove it there first.</source>
@@ -93989,7 +93989,7 @@
     </unit>
     <unit id="visibility.restrict.private">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:317</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:316</note>
       </notes>
       <segment>
         <source>Only an administrator can make a project or a repository private.</source>
@@ -93997,7 +93997,7 @@
     </unit>
     <unit id="visibility.restrict.internal">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:319</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:318</note>
       </notes>
       <segment>
         <source>Only an administrator can make a project or a repository internal.</source>
@@ -94005,7 +94005,7 @@
     </unit>
     <unit id="visibility.restrict.public">
       <notes>
-        <note category="location">src/app/shared/ui/visibility-level.ts:321</note>
+        <note category="location">src/app/shared/ui/visibility-level.ts:320</note>
       </notes>
       <segment>
         <source>Only an administrator can make a project or a repository public.</source>

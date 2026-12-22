@@ -308,6 +308,11 @@ export function ollamaKeyComment(line: string): string {
       inline-size: 100%;
       box-sizing: border-box;
     }
+    /* The heading stands in the frame's line: 4 px part the two, and its words start where the group's fields do. */
+    legend {
+      margin-inline-start: calc(-1 * var(--quader-space-1));
+      padding-inline: var(--quader-space-1);
+    }
     .hint {
       flex-basis: 100%;
       margin: 0;

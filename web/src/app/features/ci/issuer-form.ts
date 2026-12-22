@@ -403,7 +403,6 @@ export function audiencesOf(base: string): readonly string[] {
     }
     .algorithms legend {
       margin-block-end: var(--quader-space-1);
-      padding: 0;
     }
     .presets {
       display: flex;

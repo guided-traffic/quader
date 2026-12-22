@@ -81,7 +81,6 @@ let nextGroupId = 1;
       border: 0;
     }
     legend {
-      padding: 0;
       margin-block-end: var(--quader-space-2);
     }
     .bastion + .bastion,

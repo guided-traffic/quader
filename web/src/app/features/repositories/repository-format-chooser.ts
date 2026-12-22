@@ -127,7 +127,6 @@ export function matchingFormats(formats: readonly FormatDescriptor[], query: str
       border: 0;
 
       legend {
-        padding: 0;
         margin-block-end: var(--quader-space-2);
       }
 
