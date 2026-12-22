@@ -751,7 +751,8 @@ func (s *Server) checkRule(ctx context.Context, l LimitsServices, snap limits.Sn
 	}
 	eff, _ := x.FiguresOfProfile(rule.Profile, rule.Overrides)
 	if fig, why, ok := eff.Validate(); !ok {
-		return errs.E(errs.Invalid, codeInvalidFigure, fig.String()+" "+why+".")
+		return errs.E(errs.Invalid, codeInvalidFigure, fig.String()+" "+why+".",
+			errs.WithFields(figureField("/overrides/"+fig.String(), why)))
 	}
 	writer, err := s.holds(ctx, string(authz.LimitsWrite))
 	if err != nil {
@@ -999,9 +1000,11 @@ func ceilingRep(c limits.Ceiling) map[string]any {
 	return map[string]any{"uncachedBytesPerHour": opt(c.UncachedBytesPerHour), "upstreamRequestsPerHour": opt(c.UpstreamRequestsPerHour)}
 }
 
+// ceilingsOf reads the ceilings of a remote repository (R-LIM-015); a repository of another class answers 422 not_applicable before the
+// limits are read.
 func (s *Server) ceilingsOf(ctx context.Context, projectKey, repoKey string) (LimitsServices, [2]limits.Ceiling, limits.Place, error) {
-	l, snap, _, err := s.snapshot(ctx)
 	var out [2]limits.Ceiling
+	l, err := s.limitsServices()
 	if err != nil {
 		return l, out, limits.Place{}, err
 	}
@@ -1010,7 +1013,11 @@ func (s *Server) ceilingsOf(ctx context.Context, projectKey, repoKey string) (Li
 		return l, out, place, err
 	}
 	if repo.Class != repository.Remote {
-		return l, out, place, errs.E(errs.Invalid, errs.CodeNotApplicable, "Only a remote repository has ceilings.")
+		return l, out, place, errs.E(errs.Unprocessable, errs.CodeNotApplicable, "Only a remote repository has ceilings.")
+	}
+	snap, err := l.Store.Snapshot(ctx)
+	if err != nil {
+		return l, out, place, err
 	}
 	out[0] = limits.Ceiling{RepoID: place.RepoID, Class: limits.CeilingAnonymous}
 	out[1] = limits.Ceiling{RepoID: place.RepoID, Class: limits.CeilingSignedIn}

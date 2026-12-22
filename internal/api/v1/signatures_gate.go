@@ -77,7 +77,7 @@ func gateRepository(ctx context.Context, sv SignatureServices, name qname.Repo) 
 		return repo, err
 	}
 	if repo.Format == "deb" || repo.Upstream.System() {
-		return repo, errs.E(errs.Invalid, errs.CodeNotApplicable,
+		return repo, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 			"This repository has no signature gate: a Debian repository's packages carry no publisher's signature, and a system repository serves the product's own content.")
 	}
 	return repo, nil
