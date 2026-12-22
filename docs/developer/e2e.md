@@ -5970,10 +5970,11 @@ lane 2 of the nightly; it does not hold Semantic Release back.
 The Hex format ([R-HEX-021](../spec/formats/hex.md#r-hex-021--the-clients), [R-HEX-027](../spec/formats/hex.md#r-hex-027--test-suites-and-their-cost))
 has a set of its own, `hex`, with one client pod: Mix of Elixir 1.20.5 with the Hex client 2.8.0, and rebar3 3.28.1. One installation holds
 `hex-all`, a virtual over `hex-local` (its deploy target) and `hex-remote`, a remote of the Hex test upstream [test/hexstub](../../test/hexstub)
-in the cluster; a service account reads and deploys on `hex-*`. Each case runs in a `HOME` of its own below `/tmp/quader-hex/` and writes
-the setup's lines of R-HEX-022 itself, until the snippets exist ([Q-HEX-132](../spec/formats/hex.md#q-hex-132--the-set-writes-the-setups-lines-itself-until-the-snippets-exist)):
-the virtual's key file and `mix hex.repo set hexpm --url … --public-key … --no-oauth-exchange` for Mix, the global `rebar.config` for
-rebar3. The token goes in `HEX_REPOS_KEY` and `HEX_API_KEY` from standard input; every output the test keeps has `<token>` in its place.
+in the cluster; a service account reads and deploys on `hex-*`. Each case runs in a `HOME` of its own below `/tmp/quader-hex/` and runs
+the virtual's snippets of R-HEX-022 as `client-setup` renders them: `mix hex.repo set hexpm … --no-oauth-exchange` and `HEX_API_URL` for
+Mix, the global `rebar.config` with the stack's CA added for rebar3. The image holds no `curl`, so the test writes the key file Mix's snippet
+fetches ([H-4686](../spec/formats/hex.md#h-4686--the-e2e-set-does-not-run-mixs-fetch-of-the-key-file)). The token goes in `QUADER_TOKEN`
+from standard input; every output the test keeps has `<token>` in its place.
 What the clients asked is read from Quader's request records of the `packages` replicas, each client known by its user agent.
 
 ```mermaid
@@ -5992,7 +5993,7 @@ flowchart LR
 | reach and trust | the pod mounts the ConfigMap `quader-e2e-hex-ca` at `/etc/quader-ca` and names it in `HEX_CACERTS_PATH`, which Mix reads; rebar3 reads it from `ssl_cacerts_path` of its global configuration. The [entrypoint](../../test/e2e/hexclients/entrypoint.sh) refuses to start without it and starts the forwarder on `127.0.0.1:<edge port>` |
 | pod | [deploy/dev/hex-clients.yaml](../../deploy/dev/hex-clients.yaml), rendered by `e2e.sh` (`named_clients_up hex`): `quader-e2e-hex-mix` in the namespace `quader-e2e-hex` under Pod Security `restricted`, user 1000, no capability, `HOME=/tmp`; a NetworkPolicy that admits DNS and the edge alone. No `hostAliases`: no client step took longer than 5 s [V], so none waits on a host it cannot reach |
 | stub | [deploy/dev/hexstub.yaml](../../deploy/dev/hexstub.yaml), marker `HEX-13 hex` of `e2e.sh`, switch `QUADER_E2E_HEXSTUB=1`: one pod behind the Service `hexstub` on 443; `NewE2E` of [e2e.go](../../test/hexstub/e2e.go) serves the repository `e2e` with `tiny` 0.1.0 without a publication time. Its control API ([control.go](../../test/hexstub/control.go)) behind the token of the Secret `quader-hexstub` gives out the root keys made at start and replaces or resets the release ([Q-HEX-130](../spec/formats/hex.md#q-hex-130--the-e2e-stub-gives-out-its-root-keys-and-replaces-its-release-through-a-control-api)) |
-| tests | [hex_test.go](../../test/e2e/hex_test.go): `hexTry` and `hexMust` (a script through `kubectl exec`), `hexCase` and `hexIn` (a case's directory and `HOME`), `newHexEnv` (the account, the stub's keys, the three repositories, the virtual's key; the remote reads again after a second), `mix`, `api` and `rebar3` (the setup's lines), `hexEverywhere` (a grant seen by every `packages` replica), `hexRequests` (the records of the virtual's paths since a time), `mixLock` and `rebarLock` |
+| tests | [hex_test.go](../../test/e2e/hex_test.go): `hexTry` and `hexMust` (a script through `kubectl exec`), `hexCase` and `hexIn` (a case's directory and `HOME`), `newHexEnv` (the account, the stub's keys, the three repositories, the virtual's key and snippets; the remote reads again after a second), `mix`, `api` and `rebar3` (the snippets of `client-setup`, `hexKeyFile` in place of the fetch of the key), `hexEverywhere` (a grant seen by every `packages` replica), `hexRequests` (the records of the virtual's paths since a time), `mixLock` and `rebarLock` |
 
 | Test | What it proves |
 |---|---|

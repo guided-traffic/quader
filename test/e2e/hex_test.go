@@ -5,9 +5,9 @@ package e2e
 // The Hex acceptance tests (formats/hex.md R-HEX-021, R-HEX-027, Q-HEX-38): Mix 1.20 of the official Elixir image with the Hex client and
 // rebar3, one client pod (test/e2e/hexclients, deploy/dev/hex-clients.yaml) whose network policy admits the edge alone, against a private
 // virtual repository over a local one and a remote of the counting stub (test/hexstub, deploy/dev/hexstub.yaml) whose deploy target is the
-// local one. Each case has a HOME and projects of its own below /tmp/quader-hex, writes the virtual's public key and the configuration of
-// R-HEX-022 (Mix: `mix hex.repo set hexpm` with the key file and --no-oauth-exchange; rebar3: its global configuration), and takes the token
-// in HEX_REPOS_KEY and HEX_API_KEY from its standard input. What each case shows is what a client does with Quader's answers and no cheaper
+// local one. Each case has a HOME and projects of its own below /tmp/quader-hex, runs the virtual's snippets of R-HEX-022 as client-setup
+// renders them (Mix: the variable, the key file and `mix hex.repo set hexpm` with --no-oauth-exchange, HEX_API_URL of the publish; rebar3: the
+// variable and its global configuration with the key), and takes the token in QUADER_TOKEN from its standard input. What each case shows is what a client does with Quader's answers and no cheaper
 // tier shows:
 //
 //  1. Mix: `mix deps.get` and `mix hex.publish package` of acme_hello, which depends on the stub's tiny, through the virtual to its deploy
@@ -57,8 +57,9 @@ const (
 	hexPkg, hexVer = "acme_hello", "1.0.0"
 	// hexWork is the directory of the cases in the pod: each case has its own below it, its HOME included.
 	hexWork = "/tmp/quader-hex"
-	// hexKeyFile is the virtual's public key in a case's HOME, the file `mix hex.repo set --public-key` reads.
-	hexKeyFile = "~/quader-hex-all.pem"
+	// hexCA is the stack's CA in the pod: Mix reads it from HEX_CACERTS_PATH of the pod, rebar3 from ssl_cacerts_path of its global
+	// configuration, which a site with a private CA adds to the setup's.
+	hexCA = "/etc/quader-ca/ca.crt"
 )
 
 // hexPod is the clients' pod and its namespace; a missing setting is a failure, never a skip.
@@ -72,15 +73,17 @@ func hexPod(t testing.TB) (ns, pod string) {
 }
 
 // hexTry runs a shell script in the clients' pod and returns its output (both streams) and the error of a non-zero exit. A token reaches
-// the script on its standard input as HEX_REPOS_KEY and HEX_API_KEY, the variables of the setup (R-HEX-022), never on a command line, and
-// stands as <token> in the output, so no log of the set holds one.
+// the script on its standard input as QUADER_TOKEN, the reference of the setup's snippets, and as HEX_REPOS_KEY and HEX_API_KEY, which the
+// snippets export from it (R-HEX-022) and a later script of a case reads without them; never on a command line. It stands as <token> in the
+// output, so no log of the set holds one.
 func hexTry(t testing.TB, token, script string) (string, error) {
 	t.Helper()
 	ns, pod := hexPod(t)
 	pre := ""
 	var stdin io.Reader
 	if token != "" {
-		pre, stdin = "read -r HEX_REPOS_KEY; export HEX_REPOS_KEY HEX_API_KEY=\"$HEX_REPOS_KEY\"\n", strings.NewReader(token+"\n")
+		pre = "read -r QUADER_TOKEN; export QUADER_TOKEN HEX_REPOS_KEY=\"$QUADER_TOKEN\" HEX_API_KEY=\"$QUADER_TOKEN\"\n"
+		stdin = strings.NewReader(token + "\n")
 	}
 	args := []string{"--context", cfg.kubeContext, "-n", ns, "exec", "-c", "client"}
 	if stdin != nil {
@@ -210,13 +213,20 @@ func TestR_HEX_021_HexClients(t *testing.T) {
 
 // ── the installation of the set ──────────────────────────────────────────────
 
-// hexEnv is the set's installation: the administrator, the service account's token, the test upstream's control and the virtual
-// repository's public key.
+// hexEnv is the set's installation: the administrator, the service account's token, the test upstream's control, the virtual
+// repository's public key and its snippets.
 type hexEnv struct {
 	adm   *api
 	token string
 	stub  *stubControl
 	key   string
+	// snippets are the virtual repository's snippets of Mix and rebar3 by ID, as client-setup renders them with the token's reference.
+	snippets map[string]hexSnippet
+}
+
+// hexSnippet is a snippet of client-setup: shell lines, or the content of the file it names.
+type hexSnippet struct {
+	File, Content string
 }
 
 func newHexEnv(t *testing.T) *hexEnv {
@@ -253,6 +263,21 @@ func newHexEnv(t *testing.T) *hexEnv {
 	if !strings.HasPrefix(e.key, "-----BEGIN PUBLIC KEY-----") {
 		t.Fatalf("the virtual repository's public_key is no PEM key: %q", e.key)
 	}
+	e.snippets = map[string]hexSnippet{}
+	for _, client := range []string{"mix", "rebar3"} {
+		var setup struct {
+			Snippets []struct {
+				ID       string `json:"id"`
+				FileName string `json:"fileName"`
+				Content  string `json:"content"`
+			} `json:"snippets"`
+		}
+		e.adm.get(repoAPI(hexVirtual)+"/client-setup?client="+client+"&credentials=env").
+			want(t, "client setup of "+hexVirtual+" for "+client, 200).JSON(t, &setup)
+		for _, s := range setup.Snippets {
+			e.snippets[s.ID] = hexSnippet{File: s.FileName, Content: s.Content}
+		}
+	}
 	return e
 }
 
@@ -276,29 +301,83 @@ func (e *hexEnv) get(t testing.TB, path string) reply {
 	return newAPI(t).do(http.MethodGet, "/api/hex/"+repoRef(hexVirtual)+"/"+path, nil, "Authorization", e.token).want(t, "GET "+path, 200)
 }
 
-// mix is the setup of Mix for the virtual repository (R-HEX-022): the key file, then `mix hex.repo set hexpm` with it and without the OAuth
-// exchange; the token is HEX_REPOS_KEY of the script.
+// snippet is a snippet of client-setup by ID; a missing one fails the test.
+func (e *hexEnv) snippet(t testing.TB, id string) hexSnippet {
+	t.Helper()
+	s, ok := e.snippets[id]
+	if !ok {
+		t.Fatalf("client-setup of %s has no snippet %s: %v", hexVirtual, id, sortedKeys(e.snippets))
+	}
+	return s
+}
+
+// mix is Mix's configure snippets for the virtual repository (R-HEX-022): the token's variable, then the key file and `mix hex.repo set
+// hexpm` with --no-oauth-exchange. The pod holds no curl, so the snippet's fetch of the key file becomes the file the test read from the
+// same public_key with the same token (hexKeyFile, H-4686); every other line runs as rendered.
 func (e *hexEnv) mix(t testing.TB) string {
 	t.Helper()
-	return hexFile(hexKeyFile, e.key) +
-		"mix hex.repo set hexpm --url " + hexURL(t, hexVirtual) + " --public-key " + hexKeyFile + " --no-oauth-exchange\n"
+	repo, err := hexKeyFile(e.snippet(t, "mix.configure.repo").Content, e.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(repo, "--url "+hexURL(t, hexVirtual)+" ") {
+		t.Fatalf("Mix's snippet names no --url %s, the address the pod's forwarder reaches:\n%s", hexURL(t, hexVirtual), repo)
+	}
+	return e.snippet(t, "mix.configure.env").Content + repo
 }
 
-// api is the environment of a Mix command that speaks to the virtual repository's API (R-HEX-022): HEX_API_URL; the key is HEX_API_KEY.
+// api is the environment of a Mix command that speaks to the virtual repository's API: HEX_API_URL as the publish snippet sets it
+// (R-HEX-022); the key is HEX_API_KEY of the script, which the snippet's export line sets to the same token.
 func (e *hexEnv) api(t testing.TB) string {
 	t.Helper()
-	return "HEX_API_URL=" + hexURL(t, hexVirtual) + "/api "
+	publish := e.snippet(t, "mix.publish").Content
+	url, err := hexAPIURL(publish)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return url + " "
 }
 
-// rebar3 is rebar3's global configuration for the virtual repository (R-HEX-022): its URL as the CDN of the repository hexpm, the key in
-// place of hex.pm's root keys, no OAuth exchange; and the dev CA in ssl_cacerts_path, as a site with a private CA names it.
+// rebar3 is rebar3's configure snippets for the virtual repository (R-HEX-022): the token's variable and the global configuration with
+// the address, the primary key in its text, no root keys and no OAuth exchange; the stack's CA in ssl_cacerts_path follows it, as a site
+// with a private CA adds it.
 func (e *hexEnv) rebar3(t testing.TB) string {
 	t.Helper()
-	key := strings.ReplaceAll(strings.TrimSpace(e.key), "\n", `\n`) + `\n`
-	return "mkdir -p ~/.config/rebar3\n" + hexFile("~/.config/rebar3/rebar.config",
-		`{rebar_packages_cdn, "`+hexURL(t, hexVirtual)+`"}.`+"\n"+
-			`{hex, [{repos, [#{name => <<"hexpm">>, repo_public_key => <<"`+key+`">>, repo_root_keys => undefined, oauth_exchange => false}]}]}.`+"\n"+
-			`{ssl_cacerts_path, "/etc/quader-ca/ca.crt"}.`+"\n")
+	config := e.snippet(t, "rebar3.configure.config")
+	if !strings.Contains(config.Content, strings.TrimSpace(e.key)) {
+		t.Fatalf("rebar3's snippet holds not the key the virtual's public_key serves:\n%s", config.Content)
+	}
+	return e.snippet(t, "rebar3.configure.env").Content + "mkdir -p ~/.config/rebar3\n" +
+		hexFile(config.File, config.Content+`{ssl_cacerts_path, "`+hexCA+`"}.`+"\n")
+}
+
+// hexKeyFile is Mix's configure snippet with its fetch of the key (the line that runs curl -o <file>) replaced by the key written to that
+// file: the clients' image holds no curl.
+func hexKeyFile(snippet, key string) (string, error) {
+	lines := strings.SplitAfter(snippet, "\n")
+	for i, l := range lines {
+		f := strings.Fields(l)
+		if len(f) == 0 || f[0] != "curl" {
+			continue
+		}
+		at := slices.Index(f, "-o")
+		if at < 0 || at+1 >= len(f) {
+			return "", errors.New("the snippet of Mix fetches the key without -o <file>:\n" + snippet)
+		}
+		lines[i] = hexFile(f[at+1], key)
+		return strings.Join(lines, ""), nil
+	}
+	return "", errors.New("the snippet of Mix fetches no key file with curl:\n" + snippet)
+}
+
+// hexAPIURL is the assignment HEX_API_URL=<address> of the publish snippet's command.
+func hexAPIURL(snippet string) (string, error) {
+	for _, f := range strings.Fields(snippet) {
+		if strings.HasPrefix(f, "HEX_API_URL=") {
+			return f, nil
+		}
+	}
+	return "", errors.New("the publish snippet sets no HEX_API_URL:\n" + snippet)
 }
 
 // hexEverywhere waits until every packages replica answers a tarball no member holds in the virtual repository with the status, asked with

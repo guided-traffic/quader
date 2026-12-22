@@ -1004,7 +1004,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 - **The e2e cases** (Q-HEX-38), in the client pod with the stack's CA in `HEX_CACERTS_PATH`, over the virtual repository (a local as
   deploy target and a remote of the stub, whose root keys the test reads from the stub, Q-HEX-130): (1) Mix: the setup's commands of
-  R-HEX-022 (written by the test, Q-HEX-132), `mix hex.publish package --yes` of `acme_hello` (depending on the stub's `tiny`) through
+  R-HEX-022 as `client-setup` renders them (the key file written by the test, H-4686), `mix hex.publish package --yes` of `acme_hello` (depending on the stub's `tiny`) through
   the virtual; `mix hex.info` of both, the stub's release without a date (Q-HEX-111); a consumer's `mix deps.get` that brings both,
   writes both checksums into `mix.lock` and reads the installs file without a credential (Q-HEX-113); the same again with Hex's cache,
   answered `304` (Q-HEX-118); `mix hex.retire` of the release and `mix hex.audit` failing on it; the stub replaces `tiny`'s release,
@@ -2615,7 +2615,8 @@ with a Mix plugin.
 ### Q-HEX-132 · The set writes the setup's lines itself until the snippets exist
 
 Status: **Decided by the development agent** on 2026-12-22 in building package HEX-13 — selected from the options below; it stands until
-the owner objects. Built: `mix` and `rebar3` of `hexEnv` ([hex_test.go](../../../test/e2e/hex_test.go)).
+the owner objects. Built until both landed with chain 74; since then `mix`, `api` and `rebar3` of `hexEnv`
+([hex_test.go](../../../test/e2e/hex_test.go)) read the snippets of `client-setup`, and only the key file is the test's (H-4686).
 
 Context: R-HEX-022's snippets (HEX-12) are built beside HEX-13. The sets of other formats run the lines that `client-setup` renders.
 
@@ -2628,11 +2629,11 @@ Context: R-HEX-022's snippets (HEX-12) are built beside HEX-13. The sets of othe
 
 ## What this does not cover
 
-### H-4686 · The e2e set does not run the setup's snippets
+### H-4686 · The e2e set does not run Mix's fetch of the key file
 
-Component: R-HEX-022, R-HEX-027 (Q-HEX-132). Subject: a user who copies a snippet. **Live** while the set writes the setup's lines itself:
-a snippet that differs from them is not run by a client in CI; its unit tests hold its text. What would end it: the set reads the snippets
-of `client-setup`, as the other formats' sets do.
+Component: R-HEX-022, R-HEX-027 (Q-HEX-132). Subject: a user who copies Mix's snippet. **Live**: the set runs every snippet of
+`client-setup` but the `curl` line that fetches `public_key` into the key file, since the client image holds no `curl`; the test writes
+the file from the same route with the same token. Its unit tests hold the line's text. What would end it: `curl` in the client image.
 
 ### H-4687 · `mix deps.update` does not take a replaced release
 
