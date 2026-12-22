@@ -169,18 +169,17 @@ With the old installation stopped, `--set restore.existingBlobs=reuse` keeps the
 
 ## Restore to a point in time
 
-This needs PostgreSQL archived to a bucket other than the connections', and each connection's bucket versioned (or a
-`storage.gc.grace_period` that covers the window). Declare the window as `config.backup.recovery_window` and `object_versioning`: a
-window longer than the grace period without versioning stops the start. The daily task `backup-check` checks both and fires
-`QuaderBackupCheckFailed`.
+This needs PostgreSQL archived to a bucket other than the connections', and each connection's bucket versioned or a
+`storage.gc.grace_period` that covers the window. Declare `config.backup.recovery_window` and `object_versioning`: with neither, Quader
+does not start. The daily task `backup-check` checks both (`QuaderBackupCheckFailed`).
 
-1. Upgrade with `postRestore.hold=true` and every role and pool at zero, delete running backup Jobs, and wait 30 seconds.
-2. Recover PostgreSQL into a new cluster at the time *t* (with CloudNativePG, `bootstrap.recovery` with `recoveryTarget.targetTime`).
-3. Upgrade again, still on hold, with the new `config.database.host`, `postRestore.enabled=true` and `postRestore.restoredTo=<t>`. Its
-   Job ends sessions, gives the installation a new keyspace, verifies every blob, replays the journal from *t* and pauses deletions.
-4. If it reported missing blobs and the buckets are versioned, `quader admin storage restore-versions --before <t>` removes the newer
-   delete markers.
-5. Upgrade with the normal values, which keep the new database host.
+1. Upgrade with `postRestore.hold=true` and every role and pool at zero, delete running backup Jobs, wait 30 seconds.
+2. Recover PostgreSQL into a new cluster at *t* (CloudNativePG: `bootstrap.recovery` with `recoveryTarget.targetTime`).
+3. Still on hold, upgrade with the new `config.database.host`, `postRestore.enabled=true` and `postRestore.restoredTo=<t>`. Its Job ends
+   sessions, verifies blobs, replays the journal from *t*, pauses deletions and queues builds of the Debian, RPM and Alpine indexes.
+4. If it reported missing blobs, `quader admin storage restore-versions --before <t>` removes the newer delete markers.
+5. Upgrade with the normal values and the new database host. Backups exit `4` until `backup.adoptTarget: true` is set once; `apt` and
+   `apk` 2 may meet a 404 until an index is built.
 6. Verify, then resume deletions:
 
 ```shell

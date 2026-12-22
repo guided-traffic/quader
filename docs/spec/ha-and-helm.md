@@ -3859,15 +3859,16 @@ keyspace.
    - sets the deletion pause (below), so GC and the orphan sweep delete nothing until an operator
      resumes them;
    - ends every UI session (`quader admin sessions end --all`, R-AUTH-015);
-   - runs three fix-ups of [backup-and-restore.md](backup-and-restore.md) R-BAK-022 in one
+   - runs the fix-ups that the table of [backup-and-restore.md](backup-and-restore.md) R-BAK-022 names for it, in the same
      transaction: a new random `system_state.keyspace_id`, so that no replica reads a lock,
      negative-cache entry or counter written after *t* (R-HA-057, rule 7), and the offset of 2^32
      on every column registered with `meta.RegisterRevisionColumn` (`packages.rev_seq`,
      `repositories.config_version`, `cluster_epoch.epoch` and the others R-BAK-022 lists). A PITR
      brings back the old keyspace ID and the old revision counters exactly as a backup restore
      does. A Valkey flush instead would leave the revision counters uncovered: a client holding an
-     `ETag` from after *t* would get `304` for different content, and an `If-Match` would match it. The third withholds every package
-     index whose build was outstanding at *t* until it has run ([Q-ARCH-1535](architecture.md#q-arch-1535--a-restore-also-withholds-every-index-whose-build-was-outstanding-in-the-backup));
+     `ETag` from after *t* would get `304` for different content, and an `If-Match` would match it. They also queue a full build of
+     every Debian, RPM and Alpine index, because APT and apk 2 keep an index newer than the restored one (Q-ARCH-1543), and withhold every
+     package index whose build was outstanding at *t* until it has run ([Q-ARCH-1535](architecture.md#q-arch-1535--a-restore-also-withholds-every-index-whose-build-was-outstanding-in-the-backup));
    - writes the new incarnation of those fix-ups into every connection's marker (`_connection`, storage.md R-STOR-051), so a
      replica of the database before *t* that is still running writes and deletes nothing and one started later is refused
      ([backup-and-restore.md](backup-and-restore.md) Q-BAK-133, Q-BAK-134, Q-BAK-137);
@@ -3883,7 +3884,7 @@ keyspace.
      run after a failed one with the same *t* resumes at the replay, and a run for another *t* while one is unfinished
      is refused (Q-HA-157);
    - prints a reminder that access granted after *t* is gone and that revocations newer than the
-     last shipped journal entry are undone (H-37).
+     last shipped journal entry are undone (H-37), and one that Quader's own backup target has to be adopted once (step 6).
 5. **Repair missing blobs** if step 4 reported any and the bucket is versioned:
    `quader admin storage restore-versions --before <t>` removes the delete markers younger than *t* from the keys of the
    referenced blobs whose object is missing, on each connection or the one `--connection` names (it runs the check of
@@ -3894,7 +3895,9 @@ keyspace.
    `s3:DeleteObjectVersion`, passed only to this command (`--credentials-file`, the file of `post-restore`). The runtime
    credential deliberately lacks these permissions (R-HA-023). A run that removed markers writes the audit event
    `system.storage.versions_restored`.
-6. **Start.** `helm upgrade` with the normal values, which also resumes the backup CronJob. The
+6. **Start.** `helm upgrade` with the normal values, which also resumes the backup CronJob. If Quader writes backups, set
+   `backup.adoptTarget: true` in it once: the target names the incarnation before the restore, and a backup exits `4` until it is
+   adopted ([backup-and-restore.md](backup-and-restore.md) R-BAK-002). The
    migration Job brings an older restored schema forward and writes everything the values declare over what the replay left (the
    role bindings, CI issuers, trust anchors, Bastion registrations and upstream accounts): the values in force, never older ones,
    since an older values file brings back what it declares ([Q-AUTHZ-235](authorization.md#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)).

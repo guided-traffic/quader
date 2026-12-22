@@ -50,7 +50,7 @@ func countingFixups(n *int) []fixup.Fixup {
 	}
 	return []fixup.Fixup{
 		mk("jobs", fixup.OrderJobs), mk("system_state", fixup.OrderSystemState), mk("revisions", fixup.OrderRevisions),
-		mk("index_holds", fixup.OrderIndexHolds),
+		mk("index_builds", fixup.OrderFormats), mk("index_holds", fixup.OrderIndexHolds),
 	}
 }
 
@@ -78,8 +78,8 @@ func TestR_HA_025_ReplicasAreHeldUntilThePostRestoreHasReplayed(t *testing.T) {
 	if err := e.db.CheckSchema(ctx, "0.1.0"); !errors.Is(err, postgres.ErrRestoreInProgress) {
 		t.Fatalf("after a failed run the marker must stay: %v", err)
 	}
-	if cleanups != 4 {
-		t.Fatalf("the clean-up ran %d fix-ups, want 4", cleanups)
+	if cleanups != 5 {
+		t.Fatalf("the clean-up ran %d fix-ups, want 5", cleanups)
 	}
 
 	// Another restore point while this one is unfinished is refused.
@@ -94,7 +94,7 @@ func TestR_HA_025_ReplicasAreHeldUntilThePostRestoreHasReplayed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resumed PostRestore: %v", err)
 	}
-	if cleanups != 4 || !strings.Contains(strings.Join(rep.Steps, "\n"), "resuming") {
+	if cleanups != 5 || !strings.Contains(strings.Join(rep.Steps, "\n"), "resuming") {
 		t.Errorf("the clean-up was repeated (%d fix-ups) or the resume not reported:\n%s", cleanups, strings.Join(rep.Steps, "\n"))
 	}
 	if !errors.Is(ok.during, postgres.ErrRestoreInProgress) {

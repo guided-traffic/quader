@@ -4626,7 +4626,7 @@ nothing grows by itself: the check is tested once, and a new format that builds 
 | Integration, `rpmvirtual` | two roots, one with only the virtual repository's build outstanding | 29.9, 24.7 and 20.8 s, before 20.2 s | four packages of a few hundred bytes | its shard: about 3 s [I] |
 | Integration, `apkvirtual` | one directory | 13.5 and 13.9 s, before 19.2 s under a higher load | two packages of about 600 bytes | its shard: under 1 s [I] |
 | Integration, `deblocal` | two suites, one as RPM's | 13.5 and 11.3 s, before 14.7 s | four packages of a few hundred bytes | its shard: about 1 s [I] |
-| Integration, `backup` | `TestR_BAK_022_ARestoreBuildsEveryIndexInFullWhateverBuildWaited`: the restore's fix-ups on rows, no restore | 1.8 s | 21 repository and 15 job rows | its shard: about 2 s [I] |
+| Integration, `backup` | `TestR_BAK_022_ARestoreBuildsEveryIndexInFullWhateverBuildWaited`: the restore's fix-ups on rows, no restore; since RESTORE-FULL (Q-ARCH-1543) `quader admin post-restore` on the same rows too | 1.8 s, of which the second command 0.1 to 0.2 s | 21 repository and 15 job rows, the job rows twice | its shard: about 2 s [I], RESTORE-FULL under 0.5 s of it [I] |
 | Unit, `rpm`, `archtest`, web | a case each in tests that stand | under 0.1 s | none | none measurable |
 | Render, `repository-settings-deb-virtual` | the state `index`, six pictures, in English and in German | about 2 s [I] | none | its part of `ui-layout`: about 4 s [I] |
 

@@ -68,7 +68,7 @@ Verified by the two reviews of the plan with probe scripts in containers (`debia
 | Fact | How it was verified | Where this page uses it |
 |---|---|---|
 | A release signed by keys A and B updates with a keyring holding only A, only B, or both; a keyring holding only an unknown key C fails | `apt-get update --error-on=any` on Debian 13 (`sqv`) and Ubuntu 22.04 (`gpgv`) | Rotation by co-signing (R-DEB-017, Q-DEB-11) |
-| Served an older `Date` after a newer one, APT keeps the newer list, exits 0 and prints nothing | Date now − 3600 s after a current one | Rollback protection is per client only (R-DEB-019, H-624) |
+| Served an older `Date` after a newer one, APT keeps the newer list, exits 0 and prints nothing | Date now − 3600 s after a current one; again on 2026-12-22 with APT 3.0.4 and 2.6, where the install of a package only the newer list knows fails with 404 ([Q-ARCH-1543](../architecture.md#q-arch-1543--post-restore-runs-every-fix-up-that-does-not-repair-the-export-the-full-index-builds-included)) | Rollback protection is per client only (R-DEB-019, H-624) |
 | APT refuses a `Release` `Date` more than 10 s ahead of the client clock ("not valid yet"); +5 s passes, +30 s fails | Dates now + 5 s, + 30 s, + 600 s | Dates trail the database clock (R-DEB-010, Q-DEB-30) |
 | `sqv` refuses a signature created after the client's now (2 s ahead fails); `gpgv` accepts + 5 s | Signatures 1, 2, 3, 5 s ahead | Signature times trail the database clock (R-DEB-016, Q-DEB-30) |
 | `sqv` refuses a signature made before its key's creation time | A key created 30 s in the future, a key created after its signature | Key creation time one hour back (R-DEB-015, Q-DEB-30) |
@@ -1870,9 +1870,11 @@ Priority: **P2** · Covers: quader-only
   `deb_remote_entries` are the remote's cache rows: a restore without remote caches (R-BAK-008) deletes them with the cache.
 - **Revision columns.** `deb_suites.change_seq` and `built_seq` are raised by 2^32 (R-BAK-022), so no `changeSeq` a client held
   before is reached falsely.
-- **Fix-up.** `quader backup restore` enqueues a full build of every Debian local and virtual repository, which runs when workers start. A
-  build of the changed suites alone that waited or ran in the backup becomes that full build, so one waits per repository. Its
-  `Date` is later than every earlier one (R-DEB-010), so clients take the rebuilt indexes.
+- **Fix-up.** `quader backup restore` and `quader admin post-restore` enqueue a full build of every Debian local and virtual repository,
+  which runs when workers start. A build of the changed suites alone that waited or ran in the restored database becomes that full build,
+  so one waits per repository. Its `Date` is later than every earlier one (R-DEB-010), so clients take the rebuilt indexes; an APT that
+  holds a newer `Release` than the restored one keeps it silently until then, and its installs of a version the restore undid fail with
+  404 ([Q-ARCH-1543](../architecture.md#q-arch-1543--post-restore-runs-every-fix-up-that-does-not-repair-the-export-the-full-index-builds-included)).
 - **Every package file is as at the source** ([Q-DEB-302](#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed), [Q-DEB-303](#q-deb-303--debian-journals-every-stored-package-file)). The platform's journal moves the files
   ([ha-and-helm.md](../ha-and-helm.md) R-HA-054, [storage.md](../storage.md) Q-STOR-792); Debian's storage hooks take the version rows and
   the suites with them, as for the act they repeat. Debian adds one entry, `deb.coordinates.changed`: the repository, the path, the

@@ -376,7 +376,8 @@ directory's previous pair of indexes or its new pair, never one of each. What ap
   [V-doc] (Q-APK-33).
 - **A directory without a live package** loses both indexes and its row in the build after its last package left (R-APK-006).
 - **A build never reads a package file**: everything it lists comes from the data port's rows.
-- **After a restore** both indexes of a directory the replay took a package out of, or whose build was outstanding in the backup (Q-ARCH-1535), answer `503` until its build published
+- **After a restore** every directory is built again in full, by `quader backup restore` and `quader admin post-restore` alike: apk 2 asks with
+  the time of its last download and so keeps a newer index than the restored one ([Q-ARCH-1543](../architecture.md#q-arch-1543--post-restore-runs-every-fix-up-that-does-not-repair-the-export-the-full-index-builds-included)). Both indexes of a directory the replay took a package out of, or whose build was outstanding in the backup (Q-ARCH-1535), answer `503` until its build published
   ([Q-ARCH-1534](../architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index), Q-APK-79), and so does
   their merge in a virtual repository (Q-APK-80). Package files, `-/keys/` and every other directory are served. Without a usable signing key
   the directory stays refused, with `Retry-After: 60` and a sentence that says so; the index state reads `failed`, `no_signing_key`.

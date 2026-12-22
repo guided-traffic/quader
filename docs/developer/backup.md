@@ -158,7 +158,9 @@ the same-bucket check of R-BAK-002 what it compares against the source.
    (Q-ARCH-1513). A kind only a registry knows stops the replay at the entry, also when it runs again.
 
 **A restore fix-up.** Add a file to `internal/backup/fixup/` that calls `fixup.Register(fixup.Fixup{Name, Order, Apply})` from
-`init`; the transaction is the one of step 6. A remote-cache purge of a format uses `fixup.RegisterPurger`.
+`init`; the transaction is the one of step 6. `quader admin post-restore` runs the orders of `pitrOrders`
+([postrestore.go](../../internal/backup/postrestore/postrestore.go)), `OrderFormats` among them: a fix-up of another order that does not
+only repair what a backup leaves out belongs there too, and in the table of [R-BAK-022](../spec/backup-and-restore.md#r-bak-022--state-a-restore-rebuilds-or-invalidates). A remote-cache purge of a format uses `fixup.RegisterPurger`.
 
 **A table.** `tables.Register(name, class, options)` in the package that owns it, in the same change as its migration; the migration
 test fails otherwise (R-BAK-004).
@@ -441,7 +443,7 @@ link them (`internal/backup/fixup` imports both, `internal/app` binds them).
 | `journal_replay.go` in `internal/auth/token`, `internal/auth/principal`, `internal/authz`, `internal/project` | the handlers and comparators of the identity and authorization events |
 | [blob/restoreversions](../../internal/blob/restoreversions/restoreversions.go), [blob/s3/versions.go](../../internal/blob/s3/versions.go), [cmd/quader/admin_restoreversions.go](../../cmd/quader/admin_restoreversions.go) | `quader admin storage restore-versions`: finds the copies without an object on each connection (or the one `--connection` names), lists the versions of each such key on its connection, removes the delete markers younger than *t* |
 | [maintenance](../../internal/maintenance/deletions.go), [cmd/quader/admin_maintenance.go](../../cmd/quader/admin_maintenance.go), [queries/maintenance.sql](../../internal/meta/postgres/queries/maintenance.sql) | the deletion pause in `system_state` (with what a restore onto existing blob stores left for the sweep, `SetRestore`): `quader admin maintenance pause-deletions` and `resume-deletions`, `State` and `ResumeAs` behind `GET` and `POST /api/v1/system/maintenance/deletions[/resume]`, the gauge `quader_deletions_paused_since_timestamp_seconds` ([gauge.go](../../internal/maintenance/gauge.go)); one audit event per change |
-| [backup/postrestore](../../internal/backup/postrestore/postrestore.go), [cmd/quader/admin_postrestore.go](../../cmd/quader/admin_postrestore.go) | `quader admin post-restore`: replica rows, deletion pause, sessions, the fix-ups of orders jobs, system state, revisions and index holds (Q-ARCH-1535), `restored_at`, replay, `system.restored` |
+| [backup/postrestore](../../internal/backup/postrestore/postrestore.go), [cmd/quader/admin_postrestore.go](../../cmd/quader/admin_postrestore.go) | `quader admin post-restore`: replica rows, deletion pause, sessions, the fix-ups of orders jobs, system state, revisions, formats and index holds (`pitrOrders`, Q-ARCH-1543), `restored_at`, replay, `system.restored` |
 
 After the audit of the journal: the reader returns every copy and every version (`journal.AllVersions`, `Object.Warning`), the replayer
 starts at `min(t, newest audit event) - margin` (`Options.Newest`), the shipper quarantines a row that cannot be encoded

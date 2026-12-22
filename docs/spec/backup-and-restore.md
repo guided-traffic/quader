@@ -175,6 +175,8 @@ Objects Quader writes below `backup.target.prefix`:
   harmless. Without `restored_from`, or with a marker of another lineage, the flag exits `4`. A
   restored installation that shall back up into its predecessor's target sets the value once
   (R-BAK-021 step 9).
+  A point-in-time restore of the platform changes the incarnation too: `quader admin post-restore` records the one before it in
+  `restored_from`, so the next backup into the same target needs the value once as well.
 - **Empty prefix only.** The marker is written only on a prefix that holds nothing below `backups/` and `pool/`. A prefix that
   holds objects there but no marker was not written by this lane, and the run exits `4` (Q-BAK-25).
 - **Separate failure domain.** At start, `create` MUST refuse with exit `2` a target on the same
@@ -1607,23 +1609,29 @@ A restore moves the installation back to `snapshotAt`. Derived state that outliv
 database MUST NOT be mistaken for restored state (Q-BAK-5). Transient tables are empty after the
 load; the other fix-ups run in one transaction after the schema is brought forward (R-BAK-021
 step 6), so that columns added by later migrations are covered too. `restored_at` and the audit
-event belong to the finishing transaction of step 9 instead, as the table states:
+event belong to the finishing transaction of step 9 instead, as the table states.
 
-| State | Fix-up |
-|---|---|
-| Transient tables | Empty (R-BAK-004): every UI session and login flow ends; upload sessions are gone |
-| `job` | Rows in `running` return to `queued` with `locked_by` and `locked_until` cleared and `attempt` unchanged; rows in `cancelling` become `cancelled`, because their cancellation was requested before the snapshot; scheduled slots keep their rows, so no slot runs twice |
-| `system_state` `keyspace_id` | New random UUID. Every Valkey key and channel carries its first 12 hex digits as `<ks>` ([architecture.md](architecture.md) R-ARCH-030), so entries written by the old installation, including a shared Valkey's, are never read. Replicas read it once at start-up, and they stay unready while `restore_in_progress` is set ([architecture.md](architecture.md) R-ARCH-024 step 3), so none runs with the old keyspace after a restore |
-| `system_state` `incarnation` | New random UUID (R-BAK-002). The keys of the registry tokens are derived with it ([formats/oci.md](formats/oci.md) R-OCI-005, Q-OCI-282), so every registry token in flight fails once and its client asks for a new one on the `401`; a copy restored with the source's key ring refuses the source's registry tokens |
-| `system_state` `restored_from` | `{"installationId", "incarnation", "backupId", "snapshotAt"}` of the backup; the condition of target adoption (R-BAK-002) |
-| `system_state` `installation_id` | Kept: the installation keeps its identity for webhooks, support bundles and the target marker |
-| Revision columns | Every column registered with `meta.RegisterRevisionColumn` grows by 2^32 |
-| Index builds of Debian, RPM and Alpine | One full build waits for every repository that keeps an index, due at once; a partial one that waited or ran in the backup becomes it (`indexjob.EnqueueFull`). Test: `TestR_BAK_022_ARestoreBuildsEveryIndexInFullWhateverBuildWaited` |
-| `index_holds` | A row for every index unit of a Debian, RPM or Alpine repository whose build was outstanding, and its build queued: the index answers `503` until then ([Q-ARCH-1535](architecture.md#q-arch-1535--a-restore-also-withholds-every-index-whose-build-was-outstanding-in-the-backup)) |
-| Storage usage counters | `storage_usage_recount()` recomputes `repository_usage` and `storage_usage_totals` from `items`, `tf_doc_pages` and `blobs` and empties `storage_usage_deltas` ([storage.md](storage.md) R-STOR-003, R-STOR-047), because the `blobs` class filter drops rows that the exported physical totals still count |
-| `mirror_state` (from phase 6b) | The pass in progress (`pass_*` columns), `pass_requested_*`, `rate_limited_until` and `bound_reached` are cleared and `next_pass_at` set to the restore time, so the first pass after the restore is due at once and continues from the last complete pass's cursor; a restore without remote caches (R-BAK-008) also clears `feed_cursor`, `last_full_pass_at` and `patterns_fingerprint`, so that pass is full ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-058, Q-REPO-147) |
-| `system_state` `restored_at` | Set in the finishing transaction of R-BAK-021 step 9, not with the step-6 fix-ups, so it records when the restore finished and is in place before any replica starts serving. Readers: single-use CI issuers refuse subject tokens whose `iat` is not later than it plus `clock_skew` ([ci-federation.md](ci-federation.md) R-CI-018); a format's gate that asks for the document of a version no stored document listed (npm, Ansible) counts a stored document as current only if it was validated after it (`RemoteFetcher.EnsureCurrent`) |
-| Audit | `system.restored` is written when the restore finishes (R-BAK-021 step 9) |
+`quader admin post-restore` cleans up after a restore of PostgreSQL by the platform to a time *t* ([ha-and-helm.md](ha-and-helm.md) R-HA-025).
+It runs every fix-up but those that repair what a backup leaves out ([Q-ARCH-1543](architecture.md#q-arch-1543--post-restore-runs-every-fix-up-that-does-not-repair-the-export-the-full-index-builds-included)):
+
+| State | Fix-up of `quader backup restore` | `quader admin post-restore` |
+|---|---|---|
+| Transient tables | Empty (R-BAK-004): every UI session and login flow ends; upload sessions are gone | Kept as of *t*, but `replica` is emptied and every session ended |
+| `job` | Rows in `running` return to `queued` with `locked_by` and `locked_until` cleared and `attempt` unchanged; rows in `cancelling` become `cancelled`, because their cancellation was requested before the snapshot; scheduled slots keep their rows, so no slot runs twice | The same |
+| `system_state` `keyspace_id` | New random UUID. Every Valkey key and channel carries its first 12 hex digits as `<ks>` ([architecture.md](architecture.md) R-ARCH-030), so entries written by the old installation, including a shared Valkey's, are never read. Replicas read it once at start-up, and they stay unready while `restore_in_progress` is set ([architecture.md](architecture.md) R-ARCH-024 step 3), so none runs with the old keyspace after a restore | The same |
+| `system_state` `incarnation` | New random UUID (R-BAK-002). The keys of the registry tokens are derived with it ([formats/oci.md](formats/oci.md) R-OCI-005, Q-OCI-282), so every registry token in flight fails once and its client asks for a new one on the `401`; a copy restored with the source's key ring refuses the source's registry tokens | The same |
+| `system_state` `restored_from` | `{"installationId", "incarnation", "backupId", "snapshotAt"}` of the backup; the condition of target adoption (R-BAK-002) | The installation, the incarnation the database had and *t*, without a `backupId`: the installation adopts its own target the same way |
+| `system_state` `installation_id` | Kept: the installation keeps its identity for webhooks, support bundles and the target marker | Kept |
+| Revision columns | Every column registered with `meta.RegisterRevisionColumn` grows by 2^32 | The same |
+| Index builds of Debian, RPM and Alpine | One full build waits for every repository that keeps an index, due at once; a partial one that waited or ran in the backup becomes it (`indexjob.EnqueueFull`). Test: `TestR_BAK_022_ARestoreBuildsEveryIndexInFullWhateverBuildWaited` | The same |
+| `index_holds` | A row for every index unit of a Debian, RPM or Alpine repository whose build was outstanding, and its build queued: the index answers `503` until then ([Q-ARCH-1535](architecture.md#q-arch-1535--a-restore-also-withholds-every-index-whose-build-was-outstanding-in-the-backup)) | The same |
+| Storage usage counters | `storage_usage_recount()` recomputes `repository_usage` and `storage_usage_totals` from `items`, `tf_doc_pages` and `blobs` and empties `storage_usage_deltas` ([storage.md](storage.md) R-STOR-003, R-STOR-047), because the `blobs` class filter drops rows that the exported physical totals still count | No: no blob row was dropped |
+| `blob_copies`, `storage_connections` | The connections of the configuration and a copy row per restored blob (R-BAK-030) | No: its own rows name its copies; it reports those without an object |
+| Remote caches | Emptied when the backup left them out (R-BAK-008) | No: nothing was left out |
+| Deletion pause | Only with `--existing-blobs reuse` (R-BAK-025) | Always: the bucket holds objects newer than *t* |
+| `mirror_state` (from phase 6b) | The pass in progress (`pass_*` columns), `pass_requested_*`, `rate_limited_until` and `bound_reached` are cleared and `next_pass_at` set to the restore time, so the first pass after the restore is due at once and continues from the last complete pass's cursor; a restore without remote caches (R-BAK-008) also clears `feed_cursor`, `last_full_pass_at` and `patterns_fingerprint`, so that pass is full ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-058, Q-REPO-147) | No: `mirror_pending` came back with it, so the pass in progress goes on |
+| `system_state` `restored_at` | Set in the finishing transaction of R-BAK-021 step 9, not with the step-6 fix-ups, so it records when the restore finished and is in place before any replica starts serving. Readers: single-use CI issuers refuse subject tokens whose `iat` is not later than it plus `clock_skew` ([ci-federation.md](ci-federation.md) R-CI-018); a format's gate that asks for the document of a version no stored document listed (npm, Ansible) counts a stored document as current only if it was validated after it (`RemoteFetcher.EnsureCurrent`) | Set in its first transaction; no replica serves before its last |
+| Audit | `system.restored` is written when the restore finishes (R-BAK-021 step 9) | The same, with the source `pitr` |
 
 - **Revision columns.** Values that clients hold as `ETag` or send as `If-Match` would otherwise
   repeat with different content after the restore: a package document whose `rev_seq` was 6 in

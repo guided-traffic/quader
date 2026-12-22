@@ -19,13 +19,13 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// pitrOrders are the orders of the registered fix-ups a platform restore needs (R-HA-025 step 4): the jobs that were running
-// go back to the queue, the keyspace and the incarnation are new, the revision columns carry the offset of R-BAK-022, and an index
-// whose build was outstanding is withheld until that build (Q-ARCH-1535). The storage recount and the mirror state belong to the
-// restore of a backup, whose database comes from a snapshot rather than from the live database; a PITR keeps its own usage counters
-// and mirror rows.
+// pitrOrders are the orders of the registered fix-ups a platform restore needs (R-HA-025 step 4, Q-ARCH-1543): the jobs that were
+// running go back to the queue, the keyspace and the incarnation are new, the revision columns carry the offset of R-BAK-022, every
+// stored index is built again, and one whose build was outstanding is withheld until that build (Q-ARCH-1535). The other core fix-ups
+// repair what the export leaves out, which a platform restore brings back with the rest of the database: the counters of the blobs
+// the class filter drops, the copy rows, and the pending names of a mirror's pass.
 func pitrOrders() []int {
-	return []int{fixup.OrderJobs, fixup.OrderSystemState, fixup.OrderRevisions, fixup.OrderIndexHolds}
+	return []int{fixup.OrderJobs, fixup.OrderSystemState, fixup.OrderRevisions, fixup.OrderFormats, fixup.OrderIndexHolds}
 }
 
 // Options configure [New].
@@ -110,8 +110,8 @@ type doneValue struct {
 // PostRestore runs the steps of R-HA-025 step 4 and reports them one line each:
 //
 //  1. in one transaction, the first: the marker that gates the replicas is committed, the rows of replica go, the deletion
-//     pause is set, every session ends, the fix-ups of jobs, system state and revision columns run (a new keyspace and
-//     incarnation, the offset 2^32 on the revision columns) and system_state.restored_at is set;
+//     pause is set, every session ends, the fix-ups of [pitrOrders] run (a new keyspace and incarnation, the offset 2^32 on the
+//     revision columns, a full build of every stored index) and system_state.restored_at is set;
 //  2. the revocation journal is replayed (unless the operator skipped it) and its lines are listed;
 //  3. in the last transaction system.restored is written, the restore point is recorded and the marker is deleted.
 //

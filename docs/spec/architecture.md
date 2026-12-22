@@ -19195,11 +19195,11 @@ operator skipped the journal and with it every later revocation.
 | Option | For | Against |
 |---|---|---|
 | (a) The replay's ports and the replay's item store get a queue that writes declared kinds with `jobs.EnqueueTx` in the entry's transaction (`jobs.DeclaredQueue`); the removal of cached files keeps the refusing queue (chosen) | The build exists exactly when the entry commits, as every enqueue of Quader (R-ARCH-016, Q-HA-180); the index kinds are declared for the restore's fix-up already (Q-ARCH-1392); no registry in the restore's process | Workers find the rows by polling, not by a wake-up |
-| (b) No queue: a replica rebuilds what the raised change sequence marks | Nothing new | Only Debian has that safety net (`deb-index-refresh`); a local RPM or Alpine repository rebuilds only at its next change, and `admin post-restore` runs no format fix-up, so its index stays signed by the withheld key |
+| (b) No queue: a replica rebuilds what the raised change sequence marks | Nothing new | Only Debian has that safety net (`deb-index-refresh`); a local RPM or Alpine repository rebuilds only at its next change, and `admin post-restore` ran no format fix-up then, so its index stays signed by the withheld key |
 | (c) The restore commands build the job registry and a `jobs.Queue` | The replica's own path | The worker wiring and every kind's handler in a process that runs no job |
 
-**Choice:** (a). A kind only a replica's registry knows is refused as before, so no other work leaves the restore's process. The fix-up of
-`quader backup restore` queues full builds before the replay; the replay's build coalesces into them.
+**Choice:** (a). A kind only a replica's registry knows is refused as before, so no other work leaves the restore's process. A restore's
+fix-up queues full builds before the replay; the replay's build coalesces into them.
 
 ### Q-ARCH-1513 · Every job kind a format's code enqueues is declared
 
@@ -19580,9 +19580,51 @@ nothing withheld that index. Measured through `quader admin post-restore` before
 | (c) The replay reads the entries before the restore point again | No new rule | The build may have failed for days; the journal is not kept for this |
 | (d) Every index of every repository | One line | Every client waits for every build after every restore |
 
-**Choice:** (a). The builds are queued with the holds, since `post-restore` queues no full build. A repository whose build had been
+**Choice:** (a). The builds are queued with the holds; the full builds a restore queues ([Q-ARCH-1543](#q-arch-1543--post-restore-runs-every-fix-up-that-does-not-repair-the-export-the-full-index-builds-included)) take them in. A repository whose build had been
 failing, for want of a signing key for example, answers `503` after the restore and says why, where it served its old index before: the
 rule of Q-ARCH-1534. A virtual repository whose own build failed over a remote member keeps serving, because no local member moved on.
+
+### Q-ARCH-1543 · post-restore runs every fix-up that does not repair the export, the full index builds included
+
+Status: **Decided by the development agent on 2026-12-22** (package RESTORE-FULL) — selected from the options below; it stands until the
+owner objects. **Built:** `pitrOrders` of [postrestore.go](../../internal/backup/postrestore/postrestore.go), `rewriteSystemState` of
+[system_state.go](../../internal/backup/fixup/system_state.go). R-BAK-022, R-BAK-002, R-HA-025, R-DEB-032, R-RPM-012, R-APK-009. Test:
+`TestR_BAK_022_ARestoreBuildsEveryIndexInFullWhateverBuildWaited` (integration, area `backup`), for both commands.
+
+Context: `quader backup restore` queued a full build of every Debian, RPM and Alpine index, `quader admin post-restore` none. An index the
+source built again after *t* came back as it was at *t*, dated before the one clients hold. Measured with the pinned clients: the client
+holds an index that lists `a` 2.0, the server goes back to the one with `a` 1.0, then the client updates and installs `a`:
+
+| Client | The restored, older index | The same time, other content | An index built after the restore |
+|---|---|---|---|
+| APT 3.0.4 (Debian 13), 2.6.2 (Debian 12) | `update` exits 0 without a word and keeps the newer list; the install fails with 404, and `a=1.0` is "not found" | the server's `304` keeps the newer list, same failure; without conditional requests it is taken | taken, installs |
+| apk-tools 2.14.13 (Alpine 3.22) | `update` gets `304`, because apk 2 asks with the time of its last download; the install fails | not measured | taken, installs |
+| apk-tools 3.0.12 (Alpine 3.25) | taken, installs: it asks without a condition | not measured | taken, installs |
+| dnf 4.20 (AlmaLinux 10), dnf5 5.4.6 (Fedora 45) | taken, installs | not measured | taken, installs |
+
+Such a client stays there until the next build of the suite or the directory. zypper was not measured.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The full build of every index, in the first transaction, once per restore point (chosen) | The same promise after both restores, one piece of code (`indexjob.EnqueueFull`); the replay's own builds coalesce into it | Builds nobody needed: the cost below |
+| (b) Only the indexes the source built after *t* | Fewer builds | Nobody knows them: the restored database is of *t*, and the journal names removals, not every upload |
+| (c) None; the operator rebuilds with `POST …/reindex` | No cost | Clients fail silently, repository by repository |
+
+**Choice:** (a). What it costs an installation:
+
+| Part | Cost |
+|---|---|
+| The command | about 0.7 ms per repository (2,000 repositories: 1.4 s, measured) |
+| A Debian suite, one architecture | rendering and compressing 10,000 packages 0.5 s, 100,000 packages 4.8 s (measured, `darwin/arm64`, without the database and the blob store) |
+| An RPM root | about 15 MB copied for 10,000 packages, 150 MB for 100,000 (estimated, [formats/rpm.md](formats/rpm.md) R-RPM-012) |
+| At once | `jobs.workers.index` builds per replica (2 by default), after the replicas have started; the restored index is served meanwhile, unless it is withheld |
+
+- **A repeat** for the same *t* queues nothing: the first run committed the jobs. A run for another *t* is another restore and queues again.
+- **The other fix-ups** were compared one by one; the table of [R-BAK-022](backup-and-restore.md#r-bak-022--state-a-restore-rebuilds-or-invalidates)
+  says which command runs which and why. One more was missing without a reason: `restored_from`. post-restore draws a new incarnation, so
+  Quader's own backups refused their target with exit `4`, and `--adopt-target` refused as well, because nothing named the lineage. It now
+  records the incarnation the database had. Two post-restores of one database without a backup between them leave a target that names the
+  incarnation before the first: that one is not adopted, and the backups take a new target.
 
 ### Q-ARCH-1528 · A clients image's key takes its set's own rows and the code of the tar, and nothing of another set
 

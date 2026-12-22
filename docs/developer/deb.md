@@ -238,9 +238,9 @@ What the index builder stands on (T-17 WP4a):
 | `Store.Reindex`: the full build of the reindex endpoint; `indexjob.Args{Full, Reindex}` are the arguments the builder reads (`Reindex` implies `Full`) | the same files |
 | `POST …/reindex`: 202 with the job, 409 `reindex_running`, 422 `not_applicable` for a remote and for another format; `v1.Reindexer` is implemented by a format's data port and offered by `App.reindexers`; `Store.KeepsIndex` (`v1.OwnIndexer`) lets a local and a virtual Debian repository be reindexed (Q-REPO-681) | [api/v1/reindex.go](../../internal/api/v1/reindex.go), [app/wire_formats.go](../../internal/app/wire_formats.go) |
 
-A reindex of unchanged rows publishes a new generation too (Q-DEB-61). The restore's fix-up ([backup/fixup/deb.go](../../internal/backup/fixup/deb.go))
+A reindex of unchanged rows publishes a new generation too (Q-DEB-61). The fix-up of both restore commands ([backup/fixup/deb.go](../../internal/backup/fixup/deb.go))
 enqueues a full build of every local and virtual repository with `indexjob.EnqueueFull`, which needs no queue and upgrades a build that
-waited in the backup (R-DEB-032).
+waited in the restored database (R-DEB-032).
 
 ## Coverage of a package by a signed release (signatures.md R-SIG-030)
 

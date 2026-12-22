@@ -8,7 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
-// The RPM fix-up of a restore (formats/rpm.md R-RPM-012, R-BAK-022): a restore enqueues a full build of every local and virtual rpm repository. The
+// The RPM fix-up of a restore (formats/rpm.md R-RPM-012, R-BAK-022): a restore of a backup and quader admin post-restore enqueue a full build of every local and virtual rpm repository. The
 // job rows of the snapshot may be gone or stale and the journal replay raised change_seq of what it withheld; the builds run when the
 // workers start, and each published generation carries a revision later than every earlier one.
 //

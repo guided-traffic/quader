@@ -330,6 +330,10 @@ a missing member, an oversized value or a digest that is not the expected shape 
   point that completed changes nothing; a run after a failed one resumes at the replay. The chart renders the Job with the
   owner credential: it should be switched off after the restore, and it refuses replicas while it is on (the chart's part).
   A failed post-restore leaves the installation not ready until it is run again, on purpose.
+- **The backup target after a platform restore.** post-restore draws a new incarnation and records the one before it in `restored_from`
+  ([system_state.go](../../internal/backup/fixup/system_state.go)), so the restored installation can adopt its target once, and from then
+  on an instance that still runs on the database before the restore gets exit `4` there
+  ([Q-ARCH-1543](../spec/architecture.md#q-arch-1543--post-restore-runs-every-fix-up-that-does-not-repair-the-export-the-full-index-builds-included)).
 - **The shipper waits for no other job.** `revocation-journal-ship` has the queue `journal` to itself, so an orphan sweep, `gc-full`
   or a scrub holding the slot of `maintenance` for hours does not keep a removal in PostgreSQL alone: the window in which a restore
   undoes it ([H-37](../spec/ha-and-helm.md#h-37--a-database-restore-revives-revoked-credentials-and-removed-grants)) is the

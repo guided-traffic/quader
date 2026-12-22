@@ -535,8 +535,8 @@ sequenceDiagram
 - **Retention.** A superseded generation's files stay for `rpm.metadata_keep` (and the three newest generations always), so a client
   that read an older `repomd.xml` still fetches what it names; removals run only inside the job. A root without packages and documents
   publishes an empty generation; a root that a change of the depth left is retired (Q-RPM-46).
-- **A restore** raises every root's sequences (R-ARCH-009), and the fixup `rpm-index` builds every root of every local and virtual
-  repository once the restore is done. Until a root's build published, its `repodata/` answers `503` when the replay took a package out of
+- **A restore** raises every root's sequences (R-ARCH-009), and the fix-up `rpm-index` of both restore commands builds every root of every local and
+  virtual repository once the restore is done. dnf 4 and 5 take a restored, older `repomd.xml` as well ([Q-ARCH-1543](../architecture.md#q-arch-1543--post-restore-runs-every-fix-up-that-does-not-repair-the-export-the-full-index-builds-included)). Until a root's build published, its `repodata/` answers `503` when the replay took a package out of
   it, here and in every virtual repository above ([Q-ARCH-1534](../architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index),
   Q-RPM-203) or its build was outstanding in the backup (Q-ARCH-1535): every file but `repomd.xml.key`, which no build writes. The package
   files and every other root are served.

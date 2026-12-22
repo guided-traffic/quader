@@ -17544,10 +17544,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-447 questions on [spec/architecture.md](spec/architecture.md).
+448 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 447 questions</summary>
+<summary>Q-ARCH: 448 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17998,6 +17998,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1536](spec/architecture.md#q-arch-1536--the-lander-watches-a-pushs-release-to-its-end-not-its-tests-alone) | The lander watches a push's release to its end, not its tests alone | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-ARCH-1537](spec/architecture.md#q-arch-1537--a-releases-tags-and-labels-come-from-the-checkout-not-from-githubs-api) | A release's tags and labels come from the checkout, not from GitHub's API | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-ARCH-1541](spec/architecture.md#q-arch-1541--postgresql-is-never-pid-1-of-a-compose-files-container-and-a-test-says-that-its-connection-was-lost) | PostgreSQL is never PID 1 of a compose file's container, and a test says that its connection was lost | Decided by the development agent on 2026-12-22 | (a) `init: true` and a check without a shell | — |
+| [Q-ARCH-1543](spec/architecture.md#q-arch-1543--post-restore-runs-every-fix-up-that-does-not-repair-the-export-the-full-index-builds-included) | post-restore runs every fix-up that does not repair the export, the full index builds included | Decided by the development agent on 2026-12-22 | (a) The full build of every index, in the first transaction, once per restore point | — |
 
 </details>
 

@@ -85,7 +85,8 @@ flowchart LR
    each build to an `Observer` made by `app.indexObserver(<format ID>)`.
 2. Withhold its index after a restore: set the raiser's `Replay` from the data port's options, call `Raiser.Left` where the hook of a removal
    raises a unit, embed `indexjob.Holds` in the data port, hand `ReadHolds`' token to `Publish`, treat a held unit as changed, and call
-   `indexhold.Check` from `ServeCheck` with `indexhold.Key` in `ServeFactsKey`. Register a fix-up at `fixup.OrderIndexHolds` that hands
+   `indexhold.Check` from `ServeCheck` with `indexhold.Key` in `ServeFactsKey`. Register a fix-up at `fixup.OrderFormats` that hands every
+   repository with an index to `indexjob.EnqueueFull`, and one at `fixup.OrderIndexHolds` that hands
    `indexjob.HoldPending` the units whose build was outstanding: `change_seq` above `built_seq`, and for a stored merge the ones built from
    an earlier generation of a local member. `CheckIndexesWithheld`
    ([indexholds.go](../../internal/archtest/indexholds.go)) fails a format that raises units and leaves a part out.
@@ -108,6 +109,6 @@ flowchart LR
 | unit | [index_state_test.go](../../internal/api/v1/index_state_test.go), [index_state_deb_test.go](../../internal/api/v1/index_state_deb_test.go) | the wait under the handler's bound, a remote and a format without an index, Debian's member releases | under 2 s |
 | unit | [indexhold_test.go](../../internal/formats/indexhold/indexhold_test.go), [indexholds_test.go](../../internal/archtest/indexholds_test.go) | the answer of a withheld index; a format that withholds none | under 0.1 s |
 | integration | [rpmvirtual](../../test/integration/rpmvirtual/replay_test.go), [apkvirtual](../../test/integration/apkvirtual/replay_test.go), [deblocal](../../test/integration/deblocal/replay_test.go) | a restore through the command: no index names a file that is not served, of a file deleted before the restore point too | [test-cost.md](test-cost.md) |
-| integration | [backup](../../test/integration/backup/restore_index_builds_test.go) | the restore's fix-ups leave one full build per repository, whatever build waited in the backup | [test-cost.md](test-cost.md) |
+| integration | [backup](../../test/integration/backup/restore_index_builds_test.go) | the fix-ups of both restore commands leave one full build per repository, whatever build waited; a repeated post-restore queues none | [test-cost.md](test-cost.md) |
 | integration | [deblocal](../../test/integration/deblocal), [debvirtual](../../test/integration/debvirtual) | Debian's state, wait and metric cases on the shared route and metrics | unchanged |
 | web unit | `repository-index-state.spec.ts` | the panel for Debian and for another format, the reasons, the reread, the rebuild and where it is offered | about 0.4 s |

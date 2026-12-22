@@ -64,11 +64,12 @@ else deletes an index item; the periodic task only enqueues.
 
 ## After a restore
 
-`quader backup restore` enqueues a full build of every local and virtual repository (the fix-up of R-BAK-022, R-DEB-032), and the journal's replay
+`quader backup restore` and `quader admin post-restore` enqueue a full build of every local and virtual repository (the fix-up of R-BAK-022,
+R-DEB-032, [Q-ARCH-1543](../spec/architecture.md#q-arch-1543--post-restore-runs-every-fix-up-that-does-not-repair-the-export-the-full-index-builds-included)), and the journal's replay
 queues one for each repository whose files, suites or keys it changed. Until that build published, no index that names a file the replay took out
 is served: the index files of the suites the file left answer 503, by-hash included, here and in every virtual repository above. The same
 holds for a suite whose build was outstanding in the backup ([Q-ARCH-1535](../spec/architecture.md#q-arch-1535--a-restore-also-withholds-every-index-whose-build-was-outstanding-in-the-backup),
-([Q-ARCH-1526](../spec/architecture.md#q-arch-1526--an-index-a-replay-left-behind-answers-503-until-its-build),
+[Q-ARCH-1526](../spec/architecture.md#q-arch-1526--an-index-a-replay-left-behind-answers-503-until-its-build),
 [Q-ARCH-1534](../spec/architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index)).
 A suite whose build fails, for want of a
 usable key for example, stays at 503 rather than show the backup's list. A forged entry can change the suites a stored file is listed in

@@ -20,7 +20,7 @@ import (
 )
 
 // TestR_HA_025_PostRestoreRunsTheStepsAndReplaysTheJournal: the clean-up of a platform restore deletes the replica rows, sets
-// the deletion pause, ends the sessions, runs the fix-ups of jobs, system state and revisions in one transaction, sets
+// the deletion pause, ends the sessions, runs its subset of the fix-ups in one transaction, sets
 // restored_at, replays the revocation journal (a token revoked after the restore point is revoked again), writes
 // system.restored, and a second run reports the replay as already in effect.
 func TestR_HA_025_PostRestoreRunsTheStepsAndReplaysTheJournal(t *testing.T) {
@@ -67,13 +67,13 @@ func TestR_HA_025_PostRestoreRunsTheStepsAndReplaysTheJournal(t *testing.T) {
 		t.Fatal("a refused post-restore must change nothing")
 	}
 
-	pr := mk([]fixup.Fixup{fx("jobs", fixup.OrderJobs), fx("system_state", fixup.OrderSystemState), fx("revisions", fixup.OrderRevisions), fx("storage_usage", fixup.OrderStorageUsage), fx("index_holds", fixup.OrderIndexHolds)})
+	pr := mk([]fixup.Fixup{fx("jobs", fixup.OrderJobs), fx("system_state", fixup.OrderSystemState), fx("revisions", fixup.OrderRevisions), fx("storage_usage", fixup.OrderStorageUsage), fx("index_builds", fixup.OrderFormats), fx("index_holds", fixup.OrderIndexHolds)})
 	rep, err := pr.PostRestore(ctx, backup.PostRestoreOptions{RestoredTo: restorePoint})
 	if err != nil {
 		t.Fatalf("PostRestore: %v", err)
 	}
-	if strings.Join(ran, ",") != "jobs,system_state,revisions,index_holds" {
-		t.Errorf("fix-ups run = %v, want the PITR subset jobs, system_state, revisions, index_holds", ran)
+	if strings.Join(ran, ",") != "jobs,system_state,revisions,index_builds,index_holds" {
+		t.Errorf("fix-ups run = %v, want the PITR subset jobs, system_state, revisions, index_builds, index_holds", ran)
 	}
 	text := strings.Join(rep.Steps, "\n")
 	for _, want := range []string{"deleted 1 replica rows", "deletion pause set", "ended 1 sessions", "restored_at set", "token.revoked", "applied", "system.restored written", "H-37"} {
