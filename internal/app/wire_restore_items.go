@@ -41,17 +41,15 @@ func ReplayContent(cfg *config.Config, log *slog.Logger) func(ctx context.Contex
 
 // restoreItemStore builds the item store of RestoreItems and ReplayContent. A storage hook's cascade (a Helm chart's provenance file)
 // removes through the store itself, in the removing transaction. db is the restore's session or the database of `quader admin
-// post-restore`; both read outside a transaction, as the item store's lookup does (items.Runner).
+// post-restore`; both read outside a transaction, as the item store's lookup does (items.Runner). Its ports bind nothing of the process
+// (Q-ARCH-1511): they live over a session that ends with the restore, and a process that runs a replica keeps the replica's hooks.
 func restoreItemStore(cfg *config.Config, db meta.Runner, rec audit.Recorder, log *slog.Logger) (*items.Store, error) {
 	run, ok := db.(items.Runner)
 	if !ok {
 		return nil, errRestoreRunner
 	}
-	ports, custody, err := formatPorts(db, rec, nil, refusedJobs{}, nil, formatConfigs{}, signaturePorts{}, log, nil, nil)
+	ports, _, err := formatPorts(db, rec, nil, refusedJobs{}, nil, formatConfigs{}, signaturePorts{}, log, nil, nil)
 	if err != nil {
-		return nil, err
-	}
-	if err := bindProcessHooks(ports, custody); err != nil {
 		return nil, err
 	}
 	bindings, err := bindFormatPorts(formats.List(), ports)

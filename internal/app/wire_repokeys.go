@@ -3,8 +3,10 @@ package app
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sync"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	ollamadata "github.com/guided-traffic/quader/internal/formatdata/ollama"
 	rpmdata "github.com/guided-traffic/quader/internal/formatdata/rpm"
@@ -38,9 +40,10 @@ var repoKeyHooks struct {
 	done map[formats.ID]bool
 }
 
-// bindProcessHooks makes the process's hooks follow the data ports and the custody of a replica or a restore: the creation hooks of the
-// formats with signing keys, Terraform's and Ollama's, Debian's hooks of removed keys and changed claims, and RPM's of a change of the
-// folder depth. A composition of ports for one task of its own (migrationDocuments) does not call it, so it never takes them over.
+// bindProcessHooks makes the process's hooks follow the data ports and the custody of a replica: the creation hooks of the formats with
+// signing keys, Terraform's and Ollama's, Debian's hooks of removed keys and changed claims, and RPM's of a change of the folder depth.
+// A composition of ports for one task of its own (migrationDocuments, the restore's item store) does not call it, so it never takes them
+// over; the commands of a restore bind what the journal's replay reaches with BindReplayHooks.
 func bindProcessHooks(ports map[formats.ID]any, custody *repokeys.Custody) error {
 	deb, okDeb := ports[debformat.ID].(*debdata.Store)
 	tf, okTF := ports[terraformformat.ID].(*terraformdata.Store)
@@ -57,11 +60,47 @@ func bindProcessHooks(ports map[formats.ID]any, custody *repokeys.Custody) error
 	return bindRepoKeys(ports, custody)
 }
 
-// bindRepoKeys binds every format that declares signing keys to the custody (R-REPO-080): its kind and rotation, whether its remotes
-// have keys (Q-HEX-4), its data port's hooks, and the creation hook that gives a new repository with keys its first key in the
-// transaction that creates it, which then follows custody (repokeys.Follow). A declaring
-// format whose port lacks KeysChanged stops the start-up. The restore composes the ports too, so the journal's replay finds the bindings.
+// BindReplayHooks makes the process's hooks that the journal's replay reaches follow data ports over db (Q-ARCH-1511): every format's
+// binding of its signing keys, which the replay of a key's promotion or retirement reads (repokeys.Declared), and Debian's hook of
+// removed upstream keys, which the replay of a narrowing runs. The replay creates no repository and signs nothing, so the custody, its
+// key ring and the creation hooks stay unbound. It is for `quader backup restore` and `quader admin post-restore`, whose process runs
+// no replica and ends with the session; a process that runs a replica keeps the replica's hooks, which the replay reaches as well.
+// The ports' job queue refuses, as the item store's: the hook of a format whose key change queues an index build fails the entry
+// (H-4697).
+func BindReplayHooks(db meta.Runner, rec audit.Recorder, log *slog.Logger) error {
+	ports, _, err := formatPorts(db, rec, nil, refusedJobs{}, nil, formatConfigs{}, signaturePorts{}, log, nil, nil)
+	if err != nil {
+		return err
+	}
+	deb, ok := ports[debformat.ID].(*debdata.Store)
+	if !ok {
+		return fmt.Errorf("formats: the replay's hooks need the data port of deb")
+	}
+	bindDebHooks(deb)
+	_, err = bindKeyFormats(ports)
+	return err
+}
+
+// bindRepoKeys binds every format that declares signing keys to the custody (R-REPO-080): its declaration and hooks (bindKeyFormats),
+// and the creation hook that gives a new repository with keys its first key in the transaction that creates it, which then follows
+// custody (repokeys.Follow).
 func bindRepoKeys(ports map[formats.ID]any, custody *repokeys.Custody) error {
+	ids, err := bindKeyFormats(ports)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		registerRepoKeyHook(id)
+	}
+	repokeys.Follow(custody)
+	return nil
+}
+
+// bindKeyFormats binds every format that declares signing keys (repokeys.Bind): its kind and rotation, whether its remotes have keys
+// (Q-HEX-4), and its data port's hooks. A declaring format whose port lacks KeysChanged stops the start-up. It returns the formats
+// bound.
+func bindKeyFormats(ports map[formats.ID]any) ([]formats.ID, error) {
+	var ids []formats.ID
 	for _, d := range formats.Descriptors() {
 		sk := d.SigningKeys
 		if sk == nil {
@@ -69,23 +108,22 @@ func bindRepoKeys(ports map[formats.ID]any, custody *repokeys.Custody) error {
 		}
 		kind, ok := repokeys.KindOf(string(sk.Kind))
 		if !ok {
-			return fmt.Errorf("formats: %q declares the signing-key kind %q, which no custody kind implements", d.ID, sk.Kind)
+			return nil, fmt.Errorf("formats: %q declares the signing-key kind %q, which no custody kind implements", d.ID, sk.Kind)
 		}
 		port, ok := ports[d.ID].(keyedPort)
 		if !ok {
-			return fmt.Errorf("formats: %q declares signing keys, and its data port has no KeysChanged", d.ID)
+			return nil, fmt.Errorf("formats: %q declares signing keys, and its data port has no KeysChanged", d.ID)
 		}
 		f := repokeys.Format{Kind: kind, Rotation: repokeys.Rotation(sk.Rotation), Remotes: sk.Remotes, Changed: port.KeysChanged}
 		if c, ok := ports[d.ID].(keyedCreatePort); ok {
 			f.Created = c.RepositoryCreated
 		}
 		if err := repokeys.Bind(string(d.ID), f); err != nil {
-			return err
+			return nil, err
 		}
-		registerRepoKeyHook(d.ID)
+		ids = append(ids, d.ID)
 	}
-	repokeys.Follow(custody)
-	return nil
+	return ids, nil
 }
 
 func registerRepoKeyHook(id formats.ID) {

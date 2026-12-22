@@ -398,7 +398,8 @@ type formatConfigs struct {
 
 // caches and changes are the replica's: the OCI port keeps the set of image names with a withheld mark in a registered cache, and its
 // reinstate notifies the change area oci_tombstones (R-OCI-033, Q-OCI-278); a restore passes neither. It binds nothing of the process: a
-// replica and a restore then make the process's hooks follow the ports (bindProcessHooks).
+// replica then makes the process's hooks follow the ports (bindProcessHooks), a restore's command what the replay reaches
+// (BindReplayHooks).
 func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, cfg formatConfigs, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, *repokeys.Custody, error) {
 	debCfg, ociCfg := cfg.Deb, cfg.OCI
 	// The custody of the signing keys of every format that declares them (R-REPO-080); the formats' ports read the keys through it.
@@ -464,7 +465,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		Blobs: debBlobs(blobs),
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	}
-	// The index build's queue: the restore's refusing queue has no Running and enqueues no build, as it enqueues no job.
+	// The index build's queue. The restore's refusing queue is one too (it has Running for NuGet): an enqueue through it fails (H-4697).
 	if jq, ok := queue.(debdata.Jobs); ok {
 		debOpts.Jobs = jq
 	}
@@ -479,7 +480,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		// configuration, and wakes the job signature-verify in the post's transaction (R-SIG-011).
 		Signatures: sigstore.New(sig.storeOptions(db)),
 	}
-	// The reindex queue: the restore's refusing queue has no Running and enqueues no job.
+	// The reindex queue. The restore's refusing queue is one too (it has Running for NuGet): an enqueue through it fails.
 	if jq, ok := queue.(ansibledata.Jobs); ok {
 		ansibleOpts.Jobs = jq
 	}
@@ -502,7 +503,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		DB: db, Ring: ring, Recorder: rec, Source: caller.SourceFrom, Blobs: ansibleBlobs(blobs), Ranges: terraformRanges(blobs),
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	}
-	// The reindex queue: the restore's refusing queue has no Running and enqueues no job.
+	// The reindex queue. The restore's refusing queue is one too (it has Running for NuGet): an enqueue through it fails.
 	if jq, ok := queue.(terraformdata.Jobs); ok {
 		tfOpts.Jobs = jq
 	}
@@ -576,7 +577,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Keys: custody, IndexDelay: cfg.Apk.IndexDelay,
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	}
-	// The index build's queue: the restore's refusing queue has no Running and enqueues no build, as it enqueues no job.
+	// The index build's queue. The restore's refusing queue is one too (it has Running for NuGet): an enqueue through it fails (H-4697).
 	if jq, ok := queue.(indexjob.Queue); ok {
 		apkOpts.Jobs = jq
 	}

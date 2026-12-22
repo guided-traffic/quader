@@ -89,7 +89,7 @@ func TestR_ARCH_009_AMissingDataPortBindingIsAStartupError(t *testing.T) {
 
 // TestR_REPO_067_PortsComposedForATaskTakeOverNoHookOfTheProcess: the data ports `quader migrate` composes to drop a remote's documents
 // (migrationDocuments, Q-REPO-720) hold no key ring; the creation hooks of the signing keys, Terraform and Ollama, Debian's and RPM's
-// hooks keep following the ports a replica or a restore bound (bindProcessHooks), so a repository with keys that the same run creates
+// hooks keep following the ports a replica bound (bindProcessHooks), so a repository with keys that the same run creates
 // after the drop is created as before. Milliseconds; ports over a runner that runs nothing.
 func TestR_REPO_067_PortsComposedForATaskTakeOverNoHookOfTheProcess(t *testing.T) {
 	compose := func() (map[formats.ID]any, *repokeys.Custody) {

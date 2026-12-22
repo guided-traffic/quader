@@ -35,7 +35,7 @@ func upstreamChanged(inv *invalidation.Service, docs func() (remotecache.Documen
 
 // migrationDocuments are the format hooks that drop a remote's document rows when `quader migrate` reconciles a preset whose keys the
 // catalog changed (Q-REPO-720): the formats' data ports over the migration's session, with signals that publish nothing, as the restore
-// builds them (restoreItemStore). Built at the first use, once. Unlike the restore's, the process's hooks do not follow them
+// builds them (restoreItemStore). Built at the first use, once. Like the restore's, the process's hooks do not follow them
 // (bindProcessHooks): they hold no key ring, and a repository with keys that the same run creates after them would fail its creation.
 func migrationDocuments(db meta.Runner, rec audit.Recorder, log *slog.Logger) func() (remotecache.Documents, error) {
 	return sync.OnceValues(func() (remotecache.Documents, error) {

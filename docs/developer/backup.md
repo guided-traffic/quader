@@ -228,7 +228,9 @@ Tests: `reuse_test.go` (unit), `test/integration/backup/restore_reuse_test.go`.
 **The journal.** `restoreJournal` in `cmd/quader/backup_restore.go` points a client at each connection of `manifest.source.connections`
 (`sourceLocations`: the client settings of the restoring connection of the same id, or of its first, at the source's bucket, prefix and
 endpoint), opens them with `replay.OpenJournal` and builds the replayer over the restore's session; `Reachable` (check 8) lists today's
-day prefix and fails only when no connection can be listed.
+day prefix and fails only when no connection can be listed. `app.BindReplayHooks` binds the process hooks the replay reaches (the
+signing-key bindings, Debian's hook of removed keys); the item store binds none, so a test process keeps its replica's
+([Q-ARCH-1511](../spec/architecture.md#q-arch-1511--the-restores-item-store-binds-nothing-of-the-process-and-its-commands-bind-what-the-replay-reaches)).
 
 **The remote-cache purge (step 7).** The purgers need `fixup.Env.Items`, the storage delete path. `Deps.Items` builds it on the restore's
 session; `app.RestoreItems` ([wire_restore_items.go](../../internal/app/wire_restore_items.go)) composes the item store with the format hooks

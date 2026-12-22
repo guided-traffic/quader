@@ -141,6 +141,10 @@ func (r postRestoreRunner) PostRestore(ctx context.Context, opts backup.PostRest
 			if err != nil {
 				return nil, err
 			}
+			// No replica runs in this process: the replay's process-wide hooks follow ports over its database (Q-ARCH-1511).
+			if err := app.BindReplayHooks(db, rec, r.env.log); err != nil {
+				return nil, err
+			}
 			return replay.New(replay.Options{
 				DB: db, Reader: reader, Recorder: rec, Notifier: changes, StorageConnections: storageConnectionIDs(cfg), Content: content,
 				AdminBinding: authz.HasAdminBinding, Log: r.env.log,

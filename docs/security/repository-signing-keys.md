@@ -227,3 +227,15 @@ The rule keeps the key out of a format's reach, not the content: Hex's `SignRegi
 what the format's code hands them, while a merge or a cut runs. No API lets a caller choose the bytes, and what is signed is Quader's
 rendering of rows and published indexes. Live on every request path that signs (Hex's registry, apk's merge and cut, RPM's cut); real for
 a defect in a format's rendering that lets a caller steer the signed bytes, which would then carry the repository's signature.
+
+### H-4697 · The replay of a restore fails on a key change of Debian, RPM or Alpine
+
+Stage: `quader backup restore` and `quader admin post-restore`, the replay of `repository.signing_key.promoted` and `.retired`.
+
+The format's hook of a key change (`KeysChanged`) queues an index build through the restore's job queue, which refuses every job
+(`refusedJobs` of [wire_restore_items.go](../../internal/app/wire_restore_items.go); since it also serves NuGet it has `Running`, so the
+ports of Debian, RPM and Alpine take it). The entry's transaction fails with "the restore's item store only removes cached files", and a
+key retired or replaced after the snapshot stays primary or next: it signs and is served until an administrator retires it again.
+Measured on 2026-12-22 for a Debian promotion through `BindReplayHooks`; RPM's and Alpine's hooks queue the same way, and Debian's hook
+of removed upstream keys (the replay of a narrowing) does too, read from the code. Hex's hook queues nothing. Dormant: no installation
+runs; live for a restore whose journal holds such an entry. A test process does not show it, since its replica's hooks have a queue.

@@ -19065,7 +19065,8 @@ brackets. A fenced heading of an ID no spec page defines stays an example.
 ### Q-ARCH-1497 · Composing the data ports binds nothing of the process
 
 Status: **Decided by the development agent on 2026-12-22** (package TIDY-1) — selected from the options below; it stands until the owner
-objects. Built: `bindProcessHooks` of [wire_repokeys.go](../../internal/app/wire_repokeys.go), `repokeys.Follow`; unit
+objects. Superseded in part by [Q-ARCH-1511](#q-arch-1511--the-restores-item-store-binds-nothing-of-the-process-and-its-commands-bind-what-the-replay-reaches):
+the restore's item store binds nothing either. Built: `bindProcessHooks` of [wire_repokeys.go](../../internal/app/wire_repokeys.go), `repokeys.Follow`; unit
 `TestR_REPO_067_PortsComposedForATaskTakeOverNoHookOfTheProcess`, integration `TestR_REPO_067_Reconcile` of the area `upstream`.
 
 Context: the repository hooks of Debian, Terraform, Ollama and RPM and the signing-key custody's creation hook are registered once per
@@ -19100,6 +19101,29 @@ a catalogue entry.
 
 **Choice:** (a). The example quotes RMT-004 word for word. A fenced heading of an ID the catalogue does not define stays an example, and
 only defined IDs are counted, since Q- and H- headings share the catalogue's shape.
+
+### Q-ARCH-1511 · The restore's item store binds nothing of the process, and its commands bind what the replay reaches
+
+Status: **Decided by the development agent on 2026-12-22** (package TIDY-2) — selected from the options below; it stands until the owner
+objects. Built: `restoreItemStore` of [wire_restore_items.go](../../internal/app/wire_restore_items.go), `BindReplayHooks` of
+[wire_repokeys.go](../../internal/app/wire_repokeys.go), called by `quader backup restore` and `quader admin post-restore`; unit
+`TestR_HA_054_ARestoreOrAReplayTakesOverNoHookOfTheProcess`.
+
+Context: after Q-ARCH-1497 the restore's item store (`RestoreItems`, `ReplayContent`, and through it testenv's `ReplayEntry`) still bound
+every process hook to its ports: a custody without a key ring, a job queue that refuses, and a session that ends with the restore. In a
+process that runs a replica (the integration tests) a later creation of a repository with keys failed. The replay reaches two of the
+hooks: the formats' signing-key bindings (R-REPO-080's replay of a promotion or retirement) and Debian's hook of removed upstream keys
+(R-HA-054's replay of a narrowing). It creates no repository and signs nothing.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The item store binds nothing; the two commands bind the signing-key bindings and Debian's hook (`BindReplayHooks`) (chosen) | A process with a replica keeps its hooks; the commands bind only what the replay reaches, without the key ring | One more composition of the ports in each command |
+| (b) The item store binds every hook with the key ring | One call | The hooks still follow a session that ends; the restore opens private keys it never uses |
+| (c) The replay takes its hooks from `journal.Env` | No process state | Every handler and the repository's hook registry change |
+
+**Choice:** (a). A process that runs a replica replays with the replica's hooks, which write in the replay's transaction as well. The
+commands' ports keep the item store's refusing job queue, which fails a key change of Debian, RPM and Alpine
+([H-4697](../security/repository-signing-keys.md#h-4697--the-replay-of-a-restore-fails-on-a-key-change-of-debian-rpm-or-alpine)).
 
 ## What this does not cover
 

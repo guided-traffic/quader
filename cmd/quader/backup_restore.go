@@ -188,6 +188,10 @@ func restoreJournal(cfg *config.Config, out *outbound.Factory, log *slog.Logger)
 		if err != nil {
 			return nil, err
 		}
+		// No replica runs in this process: the replay's process-wide hooks follow ports over the restore's session (Q-ARCH-1511).
+		if err := app.BindReplayHooks(e.Runner, e.Recorder, log); err != nil {
+			return nil, err
+		}
 		return journalSource{reader: reader, Replayer: replay.New(replay.Options{
 			DB: e.Runner, Reader: reader, Recorder: e.Recorder, StorageConnections: storageConnectionIDs(cfg), Content: content,
 			AdminBinding: authz.HasAdminBinding, Log: log,
