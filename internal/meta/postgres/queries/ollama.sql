@@ -223,3 +223,22 @@ SELECT COALESCE(NOT EXISTS (SELECT 1 FROM ollama_references r
                    WHERE s.repo_id = sqlc.arg(repo_id)::bigint AND s.binding = sqlc.arg(name)::text
                      AND s.digest = sqlc.arg(digest)::bytea AND s.state IN ('open', 'completing', 'assembled')), false)::boolean
   AS unnamed;
+
+-- name: OllamaUnrecordedManifests :one
+-- The manifests stored under a model name that have no row (Q-OLL-80), as a file of their own or as a list's child, which is a blob:
+-- nobody knows which files they name, so ollama-sweep leaves the name. With trash those in the trash can count, since a restore brings them
+-- back; the range of the path is what the index items_trash filters by. trash: reads the trashed rows.
+SELECT count(*)::bigint AS n
+FROM (SELECT i.blob_sha256 AS digest FROM items i
+       WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.parent_path = sqlc.arg(name)::text || '/_manifests' AND i.kind = 'file'
+         AND i.trashed_at IS NULL
+      UNION
+      SELECT i.blob_sha256 FROM items i
+       WHERE sqlc.arg(trash)::boolean AND i.repo_id = sqlc.arg(repo_id)::bigint AND i.kind = 'file' AND i.trashed_at IS NOT NULL
+         AND i.parent_path = sqlc.arg(name)::text || '/_manifests'
+         AND i.path > sqlc.arg(name)::text || '/_manifests/' AND i.path < sqlc.arg(name)::text || '/_manifests0'
+      UNION
+      SELECT r.target FROM ollama_references r
+       WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AND r.kind = 'child') f
+WHERE NOT EXISTS (SELECT 1 FROM ollama_manifests m
+                  WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.name = sqlc.arg(name)::text AND m.digest = f.digest);

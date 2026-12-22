@@ -16,12 +16,6 @@ import (
 // nothing in that repository; the run reports it as held with the reason, and a later run sweeps it once the reports go through. The
 // blob phase is not held: it removes what no manifest references, which no pull by digest can reach.
 
-// HeldRepository is a repository the manifest phase left, with the reason.
-type HeldRepository struct {
-	Repository string `json:"repository"`
-	Reason     string `json:"reason"`
-}
-
 // heldReason is the reason the manifest phase leaves a repository whose rows of BastionServedUnknown are rows, "" for none.
 func heldReason(rows []q.BastionServedUnknownRow, now, start time.Time) string {
 	es := make([]servedknown.Entry, len(rows))

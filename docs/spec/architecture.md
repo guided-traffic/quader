@@ -19935,11 +19935,13 @@ looked like any other of the system.
 
 | Option | For | Against |
 |---|---|---|
-| (a) A frame `internal/formatdata/layersweep`; a format gives two statements and its repositories; the removal carries a reason, `unreferenced`, which its cascade inherits (chosen) | The race is closed and tested in one place; an auditor reads why | A package more |
+| (a) A frame `internal/formatdata/layersweep`; a format gives its statements and its repositories; the removal carries a reason, `unreferenced`, which its cascade inherits (chosen) | The race is closed and tested in one place; an auditor reads why | A package more |
 | (b) A copy for Ollama | OCI untouched | Two copies of what must not differ |
 | (c) One job for both formats | One task | Named after neither, with two formats' tables in one place |
 
-**Choice:** (a). The jobs keep their format's name, so an operator can stop one. `artifact.deleted` has `reason` only where no person and no
+**Choice:** (a). The jobs keep their format's name, so an operator can stop one. The frame leaves a name whole that holds a manifest without its
+row (`Holds`, [Q-OCI-71](formats/oci.md#q-oci-71--the-sweep-removes-one-blob-item-per-transaction-under-the-lock-of-the-names-package-and-reads-the-references-again)); a format gives
+the statement that counts them. `artifact.deleted` has `reason` only where no person and no
 rule asked for the removal; the actor says the rest. `maven-sweep` decides by age and asks the pause alone.
 
 ### Q-ARCH-1544 · The point-in-time drill ends with a backup that adopts its target

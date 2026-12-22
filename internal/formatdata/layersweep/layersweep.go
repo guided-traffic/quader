@@ -11,6 +11,8 @@ package layersweep
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"strconv"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -45,6 +47,9 @@ type Layer struct {
 type Source interface {
 	// UnnamedLayers lists up to limit of them that are older than before, in path order after the path after.
 	UnnamedLayers(ctx context.Context, repoID int64, before time.Time, after string, limit int) ([]Layer, error)
+	// Unrecorded counts the live manifests stored under the name that have no row, with trash also those in the trash can. With a
+	// transaction it reads in it.
+	Unrecorded(ctx context.Context, tx meta.Tx, repoID int64, name string, trash bool) (int64, error)
 	// StillUnnamed asks the same of one of them in the transaction that removes it, under the lock of its name.
 	StillUnnamed(ctx context.Context, tx meta.Tx, repoID int64, l Layer, before time.Time) (bool, error)
 }
@@ -57,17 +62,71 @@ type Sweep struct {
 	Source Source
 	// Referenced is the code the format's storage hook refuses a file with that a manifest names.
 	Referenced string
+	// Holds are the names the sweep leaves whole.
+	Holds *Holds
 	// Batch is the number of candidates read per statement; 0 is [Batch].
 	Batch int
+}
+
+// HeldRepository is a repository a run left in part, with the reason.
+type HeldRepository struct {
+	Repository string `json:"repository"`
+	Reason     string `json:"reason"`
 }
 
 // Result is what a sweep did. In a dry run Removed is what it would have removed.
 type Result struct {
 	// Scanned is the number of candidates read, Kept those that a manifest, an upload session or a concurrent change took out of the
-	// sweep between the scan and the removal.
+	// sweep between the scan and the removal, and those of a name in [Holds].
 	Scanned, Removed, Kept int
 	// Paused is set when the deletion pause ended the sweep (ha-and-helm.md R-HA-025).
 	Paused bool
+}
+
+// Holds are the names of one repository a run leaves whole: a manifest stored there has no row, so nobody knows which files it names, and the
+// sweep would remove them for good (Q-OCI-71, Q-OLL-80). Every phase of a run asks the same Holds, so a name is logged once.
+type Holds struct {
+	Source Source
+	Repo   items.RepoRef
+	// Task is the job the log line names, Thing what a person pushes again: "image" or "model".
+	Task, Thing string
+	Log         *slog.Logger
+
+	names map[string]bool
+	first string
+}
+
+// Check reports whether the run leaves the name. In the transaction of a removal, after the lock of the name's package row, the answer holds
+// until the transaction ends: every writer and every remover of a manifest's row takes that lock first. A nil transaction is a dry run. With
+// trash a manifest in the trash can counts, which a removal of layers asks: its restore brings back a manifest, not the layers.
+func (h *Holds) Check(ctx context.Context, tx meta.Tx, name string, trash bool) (bool, error) {
+	if h.names[name] {
+		return true, nil
+	}
+	n, err := h.Source.Unrecorded(ctx, tx, h.Repo.ID, name, trash)
+	if err != nil || n == 0 {
+		return false, err
+	}
+	if h.names == nil {
+		h.names, h.first = map[string]bool{}, name
+	}
+	h.names[name] = true
+	h.Log.Warn(h.Task+" left every file of a name: manifests stored there have no row, so the files they name are not known",
+		"repository", h.Repo.Name.String(), "name", name, "manifests", n, "help", "push the "+h.Thing+" again")
+	return true, nil
+}
+
+// Held is the entry of the run's result, none where no name was left.
+func (h *Holds) Held() []HeldRepository {
+	if len(h.names) == 0 {
+		return nil
+	}
+	where := h.first
+	if n := len(h.names); n > 1 {
+		where = strconv.Itoa(n) + " names, the first of them " + h.first
+	}
+	return []HeldRepository{{Repository: h.Repo.Name.String(), Reason: "No file removed below " + where +
+		": a manifest stored there has no row, so the files it names are not known. Push the " + h.Thing + " again; the log names each."}}
 }
 
 // Paused reports the deletion pause in the transaction of a removal (ha-and-helm.md R-HA-025).
@@ -83,7 +142,8 @@ func Paused(ctx context.Context, tx meta.Tx) (bool, error) {
 // Run sweeps the repository of what is older than before. The files of one name go in one transaction that first locks the package
 // row of the name, as a manifest push does, and asks the source again: a push that committed a manifest between the scan and the
 // removal keeps its files. The transaction writes one entry of the revocation journal for all of them, so a restored backup does not
-// serve what the sweep took (Q-ARCH-1532). A dry run counts the candidates and removes nothing.
+// serve what the sweep took (Q-ARCH-1532). A name where a manifest has no row keeps every file ([Holds]). A dry run counts the
+// candidates and removes nothing.
 func (s Sweep) Run(ctx context.Context, repo items.RepoRef, before time.Time, dry bool) (Result, error) {
 	var res Result
 	limit := s.Batch
@@ -100,15 +160,21 @@ func (s Sweep) Run(ctx context.Context, repo items.RepoRef, before time.Time, dr
 			return res, err
 		}
 		res.Scanned += len(batch)
-		if dry {
-			res.Removed += len(batch) // what the run would remove, without the question asked again under the lock
-		}
-		for i := 0; i < len(batch) && !dry; {
+		for i := 0; i < len(batch); {
 			n := i + 1
 			for n < len(batch) && batch[n].Name == batch[i].Name {
 				n++
 			}
-			removed, paused, err := s.remove(ctx, repo, batch[i:n], before)
+			var removed int
+			var paused bool
+			if dry { // what the run would remove, without the question asked again under the lock
+				var held bool
+				if held, err = s.Holds.Check(ctx, nil, batch[i].Name, true); err == nil && !held {
+					removed = n - i
+				}
+			} else if !s.Holds.names[batch[i].Name] {
+				removed, paused, err = s.remove(ctx, repo, batch[i:n], before)
+			}
 			res.Removed += removed
 			if err != nil || paused {
 				res.Paused = paused
@@ -140,6 +206,9 @@ func (s Sweep) remove(ctx context.Context, repo items.RepoRef, layers []Layer, b
 		// arbitrate there. A push holds the rows of its layers FOR SHARE until its own rows are written, so the removal below waits for
 		// it, and the hook then reads the references it committed and refuses (R-OCI-007, Q-OCI-61).
 		if _, err := q.New(ptx).LockPackage(ctx, q.LockPackageParams{RepoID: repo.ID, Name: layers[0].Name}); err != nil {
+			return err
+		}
+		if held, err := s.Holds.Check(ctx, tx, layers[0].Name, true); err != nil || held {
 			return err
 		}
 		var paths []string

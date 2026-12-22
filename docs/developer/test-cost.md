@@ -4698,8 +4698,14 @@ development machine (`darwin/arm64`, load 25 to 40 beside other sessions' runs) 
 | Integration, `ollamalocal` | `TestR_OLL_020_ALayerOnlyDeletedModelsSharedLeavesWithTheSweep`: eight subtests on the area's shared installation | 4.4 s | models of four files of a few hundred bytes | its shard: about 4 s [I] |
 | Integration, `ollamalocal` | three model names more in `TestR_OLL_020_APostRestoreServesEveryModelAsTheSourceDid`, each with a run of the task | 2.2 s | the same | its shard: about 2 s [I] |
 | Integration, `ocilocal`, `mavenlocal` | a layer a trashed image names, and a run while deletions are paused, in `TestR_OCI_018_WhatTheTrashHoldsIsReachable`; the pause in the snapshot sweep's subtest | one or two runs of a sweep each | bytes | none measurable |
+| Unit, `internal/formats/ollama` and `/oci` | a push writes the row a stored manifest lost: `TestR_OLL_005_APushWritesTheRowAStoredModelLost` (nine cases), `TestR_OCI_007_APushWritesTheRowAStoredManifestLost` (three) | under 0.01 s each | the twins, files of bytes | none measurable |
+| Integration, `ollamalocal` | the guard of a manifest without its row: a ninth subtest on the shared installation, three such names and a neighbour | 2.2 s | seven pushes of files of a few hundred bytes | its shard: about 2 s [I] |
+| Integration, `ocilocal` | two subtests in the installation of `TestR_OCI_019_TheSweepRemovesOnlyUnreferencedBlobsAfterTheGrace`: the guard, and an image deleted twice whose one deletion was purged | 1.3 s and 0.6 s | files of a few hundred bytes | its shard: about 2 s [I] |
 
-No e2e leg and no client image. With 25 formats nothing grows: a format that shares files gives the frame two statements and tests those.
+A measurement, run once and not kept: the guard's query over 860,000 items, 100,000 of them in the trash can (seeded by SQL in 26 s), whose
+numbers stand in formats/oci.md Q-OCI-71.
+
+No e2e leg and no client image. With 25 formats nothing grows: a format that shares files gives the frame three statements and tests those.
 
 ## 167. What a symbol package's own rows and the check of stored builds add (SYMBOL-PUSH, 2026-12-22)
 

@@ -328,6 +328,36 @@ func (q *Queries) OCITagsPointingAt(ctx context.Context, arg OCITagsPointingAtPa
 	return items, nil
 }
 
+const oCIUnrecordedManifests = `-- name: OCIUnrecordedManifests :one
+SELECT count(*)::bigint AS n
+FROM (SELECT i.blob_sha256 FROM items i
+       WHERE i.repo_id = $1::bigint AND i.parent_path = $2::text || '/_manifests' AND i.kind = 'file'
+         AND i.trashed_at IS NULL
+      UNION
+      SELECT i.blob_sha256 FROM items i
+       WHERE $3::boolean AND i.repo_id = $1::bigint AND i.kind = 'file' AND i.trashed_at IS NOT NULL
+         AND i.parent_path = $2::text || '/_manifests'
+         AND i.path > $2::text || '/_manifests/' AND i.path < $2::text || '/_manifests0') f
+WHERE NOT EXISTS (SELECT 1 FROM oci_manifests m
+                  WHERE m.repo_id = $1::bigint AND m.name = $2::text AND m.digest = f.blob_sha256)
+`
+
+type OCIUnrecordedManifestsParams struct {
+	RepoID int64
+	Name   string
+	Trash  bool
+}
+
+// The manifests stored under an image name that have no row (Q-OCI-71): nobody knows which files they name, so oci-sweep leaves the name.
+// With trash those in the trash can count, since a restore brings them back; the range of the path is what the index items_trash filters by.
+// trash: reads the trashed rows.
+func (q *Queries) OCIUnrecordedManifests(ctx context.Context, arg OCIUnrecordedManifestsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, oCIUnrecordedManifests, arg.RepoID, arg.Name, arg.Trash)
+	var n int64
+	err := row.Scan(&n)
+	return n, err
+}
+
 const oCIUnreferencedBlobs = `-- name: OCIUnreferencedBlobs :many
 SELECT i.path::text AS path,
        left(i.parent_path, length(i.parent_path) - 7)::text AS name,

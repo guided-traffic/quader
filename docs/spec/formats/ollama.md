@@ -844,6 +844,9 @@ Status: **Built** (OL-7; on the platform's journal since 2026-12-22, package JOU
   can included, no unfinished upload of the name holds its digest, and it is older than `oci.unreferenced_blob_grace` (# default `24h`), in a
   local repository. That covers a layer two deleted models shared, a list's child, and what a push left that broke off before its manifest.
   Until then the layer stays stored and readable by its digest under the name.
+- **A name that holds a model without its row keeps every file**, as OCI's does
+  ([Q-OCI-71](oci.md#q-oci-71--the-sweep-removes-one-blob-item-per-transaction-under-the-lock-of-the-names-package-and-reads-the-references-again)):
+  a manifest, live or in the trash can, or a list's child. The run logs the name once at `warn`; a push of the model writes the row.
 
 ```mermaid
 flowchart LR
@@ -855,8 +858,8 @@ flowchart LR
   S -->|"asked again under the name's lock"| X["removed: audit event with the reason,<br/>journal entry, bytes freed by gc"]
 ```
 
-- The sweep removes nothing while deletions are paused (R-HA-025) and ends with `paused`; its result holds `scanned`, `removed` and `kept`,
-  and `{"dryRun": true}` counts alone. Each file writes `artifact.deleted` with `reason: unreferenced` as the system actor `removal`, and each
+- The sweep removes nothing while deletions are paused (R-HA-025) and ends with `paused`; its result holds `scanned`, `removed`, `kept`
+  and `held`, the repositories where it left a name with the reason; `{"dryRun": true}` counts alone. Each file writes `artifact.deleted` with `reason: unreferenced` as the system actor `removal`, and each
   name's files one journal entry, which a restore replays (Q-ARCH-1532). `quader_ollama_sweep_blobs_removed_total` counts them.
 - A remote's cached tag is removed by a cleanup rule as its cache evicts it, with the rows of what goes and no journal entry: a replay
   acts in no remote ([Q-OLL-64](#q-oll-64--a-rule-on-a-remote-ollama-repository-cleans-its-cached-tags-as-ocis-are-cleaned),
@@ -907,6 +910,8 @@ Acceptance criteria:
 - The shared layer of two deleted models stays while either can be restored, and is gone with its trace after the last purge and a sweep. A
   push of a manifest alone, at the moment of the sweep, either keeps its files or is refused with `MANIFEST_BLOB_UNKNOWN`, never stored without
   one (`TestR_OLL_020_ALayerOnlyDeletedModelsSharedLeavesWithTheSweep`, `ollamalocal`).
+- A model, a list's child and two models in the trash can without their rows keep every file of their names, the neighbour name is swept, and
+  after a push each name is swept as before (the same test).
 
 ### R-OLL-021 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
@@ -1916,6 +1921,13 @@ expensive case is a GGUF under two tags with different templates. Who takes a fi
 | A restore from the trash can | The trash can keeps the rows, so the layer is named until the last purge |
 | A copy or a move into the name | The copied files are new, so the grace holds; the target's manifests name them |
 
+**What if a manifest has no row?** Then its layers look unnamed, whatever lost the row, and the sweep deletes for good. So the frame leaves
+such a name whole: the decision, its options and its cost stand in
+[Q-OCI-71](oci.md#q-oci-71--the-sweep-removes-one-blob-item-per-transaction-under-the-lock-of-the-names-package-and-reads-the-references-again)
+(amended 2026-12-22). Ollama's own part: a list's child counts by the list's reference, since it is stored as a blob; and a push of a stored
+model or list writes the rows it lacks, the children's too (`recordStored` of
+[handlers_manifest.go](../../../internal/formats/ollama/handlers_manifest.go), `TestR_OLL_005_APushWritesTheRowAStoredModelLost`, unit).
+
 The grace is OCI's key `oci.unreferenced_blob_grace`: both answer the same question, how long a push may take between a layer and its
 manifest. No screen changes: the repository's package list never showed such a layer, and the tab **Files** shows it as what it is, a file
 under `_blobs`, until the sweep. Tests: `TestR_OLL_020_ALayerOnlyDeletedModelsSharedLeavesWithTheSweep` and the histories `swept*` of
@@ -1943,7 +1955,8 @@ trash can is off, a deletion leaves the rows and the layers of a model whose ear
 them ([H-4732](#h-4732--with-the-trash-can-off-deleting-a-whole-name-can-cost-an-earlier-deletion-its-restore) is the exception). Tests:
 `TestR_OLL_005_APurgeLeavesTheRowsAnotherFileNeeds`, `TestR_OLL_005_ALayerATrashedModelNamesIsDeletedIntoTheTrashAlone`,
 `TestR_OLL_005_APermanentRemovalLeavesWhatADeletionInTheTrashNeeds`,
-`TestR_OCI_007_AManifestKeepsItsRowWhileAnotherDeletionHoldsIt` (unit).
+`TestR_OCI_007_AManifestKeepsItsRowWhileAnotherDeletionHoldsIt` (unit); OCI's history with the sweep behind it is a case of
+`TestR_OCI_019_TheSweepRemovesOnlyUnreferencedBlobsAfterTheGrace` (`ocilocal`).
 
 ## What this does not cover
 

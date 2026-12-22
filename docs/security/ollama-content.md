@@ -47,11 +47,15 @@ The job `ollama-sweep` runs hourly on a `worker` replica ([sweep.go](../../inter
   name's folder on the tab **Files**; a model in the trash can does not refuse it (Q-OLL-81).
 - The audit log names each file (`artifact.deleted`, `reason: unreferenced`, the system actor `removal`).
 - While deletions are paused, for instance after a restore, it removes nothing (R-HA-025).
+- A name that holds a model without its row is left whole, a list's child and the trash can included: the row alone says which layers the model
+  names ([OCI's rule](oci-content.md#the-sweep-of-untagged-manifests-and-unreferenced-blobs)).
 
 ## What this does not cover
 
 - [H-4732](../spec/formats/ollama.md#h-4732--with-the-trash-can-off-deleting-a-whole-name-can-cost-an-earlier-deletion-its-restore): with the
   trash can off, the deletion of a whole name can cost an earlier deletion its restore.
+- [H-4735](oci-content.md#h-4735--a-manifest-without-its-row-waits-for-a-person): a model whose row is lost keeps its name from the sweep until
+  somebody pushes it again.
 
 ### H-3203 · A forged journal entry withholds a model until an administrator acts
 

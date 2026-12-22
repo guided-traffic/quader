@@ -3,8 +3,11 @@
 package ocilocal
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -123,6 +126,87 @@ func TestR_OCI_019_TheSweepRemovesOnlyUnreferencedBlobsAfterTheGrace(t *testing.
 		if res.Removed != 0 || e.itemCount(repoLocal, kept) != 1 {
 			t.Fatalf("%+v", res)
 		}
+	})
+	later := func() time.Time { return time.Now().Add(25 * time.Hour) }
+	serves := func(e *env, name, want string) {
+		e.t.Helper()
+		if got := e.shown([]history{{name: name}}, false)[0]; got != name+": "+want {
+			e.t.Fatalf("a client sees %q, want %q", got, want)
+		}
+	}
+	t.Run("an image deleted twice outlives the purge of one of its deletions", func(t *testing.T) {
+		e := e.at(t)
+		e.history("twice", "pA:1 xA pA:1 xA U R")
+		_, err := e.sweeper(24*time.Hour, later).Sweep(context.Background(), ocidata.SweepArgs{})
+		must(t, err)
+		if n := e.st.Number(`SELECT count(*) FROM items WHERE parent_path = 'twice/_blobs' AND trashed_at IS NULL`); n != 2 {
+			t.Errorf("%d files of the restored image after the sweep, want its configuration and its layer", n)
+		}
+		serves(e, "twice", "1=A A")
+	})
+	t.Run("an image without its row keeps every layer of its name until it is pushed again", func(t *testing.T) {
+		e := e.at(t)
+		loose := func(name string) string { return put(repoLocal, name, "loose layer of "+name) }
+		lose := func(name, letter string) {
+			d := sha256Of(pushedOf(name)[letter].body)
+			e.st.Exec(`DELETE FROM oci_manifests WHERE repo_id = $1 AND name = $2 AND digest = $3`, e.repoID(repoLocal), name, d[:])
+		}
+		_, err := e.sweeper(24*time.Hour, later).Sweep(context.Background(), ocidata.SweepArgs{}) // what the subtests before left
+		must(t, err)
+		e.history("rowless", "pA:1")
+		e.history("rowless-index", "pI:1")
+		e.history("rowless-not", "pA:1")
+		lose("rowless", "A")
+		lose("rowless-index", "I")
+		kept, indexKept, gone := loose("rowless"), loose("rowless-index"), loose("rowless-not")
+		var log bytes.Buffer
+		sweep := func(dry bool) ocidata.SweepResult {
+			t.Helper()
+			sw, err := ocidata.NewSweeper(ocidata.SweepOptions{
+				Store: e.store, DB: e.db, Grace: 24 * time.Hour, Now: later, Batch: 2, Log: slog.New(slog.NewJSONHandler(&log, nil)),
+				Items: func() layersweep.Remover { return e.r.App.Items() },
+				Retention: func(context.Context) (ocidata.UntaggedRetention, error) {
+					return ocidata.UntaggedRetention{Days: 90}, nil
+				},
+			})
+			must(t, err)
+			res, err := sw.Sweep(context.Background(), ocidata.SweepArgs{DryRun: dry})
+			must(t, err)
+			return res
+		}
+		marked := func() int64 {
+			return e.st.Number(`SELECT count(*) FROM oci_manifests WHERE name = 'rowless-index' AND unreachable_since IS NOT NULL`)
+		}
+		if res := sweep(true); res.Removed != 1 || res.Kept != 4 || len(res.Held) != 1 {
+			t.Errorf("a dry run: %+v, want the neighbour's loose layer to go and the four files of the two names to stay", res)
+		}
+		log.Reset()
+		res := sweep(false)
+		if res.Removed != 1 || res.Kept != 4 || e.itemCount(repoLocal, gone) != 0 || e.itemCount(repoLocal, kept) != 1 {
+			t.Errorf("%+v, want the neighbour's loose layer removed and the four files of the two names kept", res)
+		}
+		if n := marked(); n != 0 {
+			t.Errorf("%d images of the index without its row are marked as untagged", n)
+		}
+		if len(res.Held) != 1 || res.Held[0].Repository != project+"/"+repoLocal || !strings.Contains(res.Held[0].Reason, "2 names") {
+			t.Errorf("held %+v, want the repository with its two names", res.Held)
+		}
+		for _, name := range []string{"rowless", "rowless-index"} {
+			if line := `"name":"` + name + `","manifests":1,`; strings.Count(log.String(), line) != 1 || !strings.Contains(log.String(), `"level":"WARN"`) {
+				t.Errorf("the log does not name %s once:\n%s", name, log.String())
+			}
+		}
+
+		e.history("rowless", "pA:1")
+		e.history("rowless-index", "pI:1")
+		if res := sweep(false); res.Removed != 2 || res.Kept != 0 || len(res.Held) != 0 || e.itemCount(repoLocal, indexKept) != 0 {
+			t.Errorf("after the pushes %+v, want the two loose layers removed", res)
+		}
+		if n := marked(); n != 0 {
+			t.Errorf("%d images of the pushed index are marked", n)
+		}
+		serves(e, "rowless", "1=A A")
+		serves(e, "rowless-index", "1=I A B I")
 	})
 }
 

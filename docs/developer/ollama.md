@@ -151,7 +151,7 @@ of [hooks_remove.go](../../internal/formats/ollama/hooks_remove.go)).
 | keeps its row until the last file that holds it is purged: its own item or a list's child, live or of any deletion | `onPurged`, `dropRow`, `manifestFiles` |
 
 **What nobody names any more** goes with the task `ollama-sweep` ([sweep.go](../../internal/formatdata/ollama/sweep.go), Q-OLL-80): the
-statements `OllamaSweepRepositories`, `OllamaUnnamedBlobs` and `OllamaBlobStillUnnamed` of
+statements `OllamaSweepRepositories`, `OllamaUnnamedBlobs`, `OllamaUnrecordedManifests` and `OllamaBlobStillUnnamed` of
 [ollama.sql](../../internal/meta/postgres/queries/ollama.sql) under the frame [layersweep](../../internal/formatdata/layersweep/layersweep.go),
 wired by `startOllamaSweep` ([wire_formats.go](../../internal/app/wire_formats.go)). The rest is [OCI's](oci.md), which runs on the same frame.
 
@@ -198,9 +198,9 @@ a change here asks for both.
 | `TestR_REPO_048_AStoredTagOfAnOllamaRemoteIsItsStoredDocument` | unit ([virtual_remotes_folder_test.go](../../internal/formathost/virtual_remotes_folder_test.go)): the virtual engine's seam reads a stored tag as the stored `<name>/_tags` (Q-OLL-63), and asks no upstream | paths only |
 | `TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository` | integration `ollamavirtual`, one replica, `test/ollamastub` in process, the client of [test/ollamaclient](../../test/ollamaclient/client.go) | a model of 1 KiB, two of 256 B, the stub's model of 128 B |
 | `TestR_OLL_020_APostRestoreServesEveryModelAsTheSourceDid` | integration `ollamalocal`, an installation of its own: `quader admin post-restore` on a copy of the database (`testenv.RestorePoint`), the client's view before and after | 16 model names, files of a few hundred bytes |
-| `TestR_OLL_020_ALayerOnlyDeletedModelsSharedLeavesWithTheSweep` | integration `ollamalocal`, on the shared installation ([sweep_test.go](../../test/integration/ollamalocal/sweep_test.go)): the sweep's statements, and its locks against a push in the middle of it | models of four files of a few hundred bytes; 4.4 s |
+| `TestR_OLL_020_ALayerOnlyDeletedModelsSharedLeavesWithTheSweep` | integration `ollamalocal`, on the shared installation ([sweep_test.go](../../test/integration/ollamalocal/sweep_test.go)): the sweep's statements, its locks against a push in the middle of it, and a model without its row | models of four files of a few hundred bytes; 6.6 s |
 | `TestR_OLL_021_OllamaClient`, `TestR_OLL_021_PullPushPull` | e2e, set `ollama` ([ollama_test.go](../../test/e2e/ollama_test.go)): the real `ollama serve` of the pinned release behind the test upstream's CONNECT proxy, a remote, a local and a virtual repository on bound hosts ([e2e.md](e2e.md#the-ollama-tests)) | the stub's `library/smollm2:135m`: a GGUF of 128 B, four text layers and a config |
 
-The package runs in about 0.4 s, the area `ollamaremote` in about 9 to 16 s, the area `ollamalocal` in about 26 s (shard A; 19 s measured before the sweep, whose tests add 7 s); its tests
+The package runs in about 0.4 s, the area `ollamaremote` in about 9 to 16 s, the area `ollamalocal` in about 28 s (shard A; 19 s measured before the sweep, whose tests add 9 s); its tests
 of the bound host share one installation ([shared_test.go](../../test/integration/ollamalocal/shared_test.go)), each with names of its own.
 The e2e set takes about 5 s (the whole step with the stub and the pod 34 to 38 s), its leg `e2e (ollama)` about 9 minutes in CI.

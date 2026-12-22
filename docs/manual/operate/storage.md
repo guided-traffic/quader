@@ -132,6 +132,6 @@ Four tasks give space back:
 | `remote-cache-cleanup` | In a remote repository whose `remote.cache.unusedRetentionHours` is above 0, the cached files and documents no client used for that period; what the upstream dropped does not come back | daily, 03:00 UTC |
 
 The 90 days are `PUT /api/v1/settings/oci` (`untaggedManifestRetentionDays`), or `oci.untagged_manifest_retention` in the values, which
-wins; a repository may set its own. **Run a sweep first as a dry run**:
+wins; a repository may set its own. **Start with a dry run**:
 `POST /api/v1/system/tasks/<task>/run` with `{"dryRun": true}`; `manifestsUnreachable`, `manifestsMarked`, `manifestsRemoved`,
-`buildsRemoved` or `removed` say what it would do. `oci-sweep`'s first run only marks what no tag reaches.
+`buildsRemoved` or `removed` say what it would do, `held` what it leaves. `oci-sweep`'s first run only marks what no tag reaches.

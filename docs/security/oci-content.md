@@ -60,6 +60,9 @@ The blob phase runs on the frame [layersweep](../../internal/formatdata/layerswe
   commits a reference while the sweep waits for the lock keeps its blob, and the manifest push reads its layers again inside its commit
   transaction with the rows held (`ExistingItems`, `FOR SHARE`), so a layer cannot go between the check and the manifest's rows; the integration test `TestAPushThatCommitsBetweenTheScanAndTheRemovalKeepsItsBlob`
   holds this against a real database.
+- **A name that holds a manifest without its row is left whole**: the row alone says which layers and images it names. The question is asked in the
+  transaction of the removal, under the name's lock, and before a layer goes also for the trash can. The run warns in the log and lists the
+  repository in `held` (Q-OCI-71).
 - The sweep never deletes an object of the blob store: it removes items, and the garbage collection of R-STOR-024 collects the object
   once no item references it.
 
@@ -106,6 +109,15 @@ unreferenced and is then reused (a client finds it with `HEAD` and skips the upl
 commit changes no row) can be swept before the manifest that names it arrives. The push then answers `MANIFEST_BLOB_UNKNOWN` and the
 client uploads the layer again; nothing dangles and nothing is disclosed. **Live today**; real for CI that pushes a layer, fails before
 the manifest, and pushes it again after more than the grace.
+
+### H-4735 · A manifest without its row waits for a person
+
+Component: `oci-sweep` and `ollama-sweep` (Q-OCI-71). Subject: an image or a model whose manifest is stored and whose row is lost. Its bytes are
+safe, since the sweep leaves the name whole, but nothing writes the row until the image is pushed again: an image answers 404
+`MANIFEST_UNKNOWN`, a model is served, and the name's loose layers stay stored and readable by digest for who may read the repository. In the
+trash can it ends with a push of the same image or the purge. **Dormant**: the one fault known to lose a row, an image deleted twice with
+one deletion purged and the other restored, is fixed. What makes it real: an installation where that happened before 2026-12-22, or a
+fault not known. The log line of the hourly run names each case. It closes when the run reads the stored manifest and writes its row.
 
 ### H-4714 · A forged journal entry can point a tag at another stored image of its name
 

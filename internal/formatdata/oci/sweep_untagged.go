@@ -40,7 +40,7 @@ type untaggedBudget struct{ left int }
 func (b *untaggedBudget) spent() bool { return b.left <= 0 }
 
 // sweepUntagged runs the manifest phase in one repository with its window.
-func (s *Sweeper) sweepUntagged(ctx context.Context, rm layersweep.Remover, ref items.RepoRef, window time.Duration, dry bool, budget *untaggedBudget) (SweepResult, error) {
+func (s *Sweeper) sweepUntagged(ctx context.Context, rm layersweep.Remover, ref items.RepoRef, window time.Duration, holds *layersweep.Holds, dry bool, budget *untaggedBudget) (SweepResult, error) {
 	var res SweepResult
 	after := ""
 	for {
@@ -56,7 +56,7 @@ func (s *Sweeper) sweepUntagged(ctx context.Context, rm layersweep.Remover, ref 
 			return res, err
 		}
 		for _, name := range names {
-			got, err := s.untaggedName(ctx, rm, ref, name, window, dry, budget)
+			got, err := s.untaggedName(ctx, rm, ref, name, window, holds, dry, budget)
 			res.add(got)
 			if err != nil {
 				return res, err
@@ -74,7 +74,7 @@ func (s *Sweeper) sweepUntagged(ctx context.Context, rm layersweep.Remover, ref 
 
 // untaggedName runs the phase for one image name: transactions of at most untaggedRootsPerTx removals each, until no due root is left,
 // the run's budget is spent, deletions are paused (ha-and-helm.md R-HA-025), or a dry run has counted.
-func (s *Sweeper) untaggedName(ctx context.Context, rm layersweep.Remover, ref items.RepoRef, name string, window time.Duration, dry bool, budget *untaggedBudget) (SweepResult, error) {
+func (s *Sweeper) untaggedName(ctx context.Context, rm layersweep.Remover, ref items.RepoRef, name string, window time.Duration, holds *layersweep.Holds, dry bool, budget *untaggedBudget) (SweepResult, error) {
 	var res SweepResult
 	for first := true; ; first = false {
 		var got SweepResult
@@ -96,6 +96,10 @@ func (s *Sweeper) untaggedName(ctx context.Context, rm layersweep.Remover, ref i
 				}
 				// A name without a package row has no lock a push would wait for: it is marked, nothing of it is removed.
 				locked = len(pkgs) == 1
+			}
+			// The children of an index without its row look as if nothing listed them. Those of an index in the trash can lie there with it.
+			if held, err := holds.Check(ctx, tx, name, false); err != nil || held {
+				return err
 			}
 			g, err := readGraph(ctx, qs, ref.ID, name)
 			if err != nil {

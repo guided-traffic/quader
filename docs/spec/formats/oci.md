@@ -875,17 +875,23 @@ Priority: **P1** · Covers: PKG-DOCKER-019, PKG-DOCKER-031
 - The frame is [layersweep](../../../internal/formatdata/layersweep/layersweep.go), which Ollama's sweep shares
   ([ollama.md](ollama.md) Q-OLL-80): `artifact.deleted` carries `reason: unreferenced`, and while deletions are paused (R-HA-025) neither phase
   removes anything and the run ends with `paused`.
+- **A name that holds a manifest without its row keeps every file** ([Q-OCI-71](#q-oci-71--the-sweep-removes-one-blob-item-per-transaction-under-the-lock-of-the-names-package-and-reads-the-references-again)):
+  the row says which layers the image names, so without it neither phase removes or marks anything below the name. The run logs the name once
+  at `warn` and lists the repository in `held`; a push of the image writes the row, and the next run sweeps the name again.
 - The blob object itself is collected by the garbage collection of R-STOR-024 once no item references it.
 - A remote's cached blobs are not swept: they are cache entries, evicted by R-STOR-045.
 - The same task's first phase is the retention of untagged manifests (R-OCI-018): the manifests it removes free their layers for the
   blob phase of the same run. Its result holds `scanned`, `removed` and `kept` of the blobs and `manifestsUnreachable`,
-  `manifestsMarked`, `manifestsRemoved`, `manifestsKept` and `bounded`; `{"dryRun": true}` (`dryRun` in the result) counts and changes
-  nothing. `quader_oci_sweep_manifests_removed_total` counts the manifests it removed.
+  `manifestsMarked`, `manifestsRemoved`, `manifestsKept` and `bounded`, and `held`, the repositories it left in part with the reason;
+  `{"dryRun": true}` (`dryRun` in the result) counts and changes nothing. `quader_oci_sweep_manifests_removed_total` counts the manifests it removed.
 
 Acceptance criteria:
 
 - A blob uploaded and never referenced is gone from `<name>/_blobs/` after the grace and a sweep (fake clock), and the object
   after the next collection; a blob referenced by a manifest stays.
+- An image, or an index, without its row keeps every layer and every image of its name through a dry run and a run, the neighbour name is
+  swept, and after a push of the image the name is swept as before; an image deleted twice whose one deletion was purged and whose other
+  one was restored is served whole after a sweep (`TestR_OCI_019_TheSweepRemovesOnlyUnreferencedBlobsAfterTheGrace`, `ocilocal`).
 - An untagged manifest marked and created longer than the window ago is removed with its layer in one run; one pulled by digest within
   the window stays and counts as kept; a tag pushed again clears the mark; a dry run changes nothing; a repository's own value wins
   (`TestR_OCI_018_AnUntaggedImageGoesAfterTheWindowUnlessPulledByDigest`, `test/integration/ocilocal`, about 4 s, bytes; the decision
@@ -4127,6 +4133,30 @@ blobs arbitrate, because a push holds them `FOR SHARE` until its own rows are wr
 push committed. What the grace does **not** protect is a blob that was created long ago, stayed unreferenced, and is reused: a client that
 finds it with `HEAD`, or uploads the same bytes again (an identical commit changes no row), can see it swept before its manifest arrives;
 the push then answers `MANIFEST_BLOB_UNKNOWN` and the client uploads again ([H-643](../../security/oci-content.md#h-643--a-blob-reused-after-the-grace-can-be-swept-before-its-manifest-arrives)). The development agent would revisit the scan with an index when a repository holds so many blob items that the hourly scan costs more than the job queue's lease, and the grace when a client is found that reuses blobs that late.
+
+**Amended on 2026-12-22 (package SHARED-LAYER): a name that holds a manifest without its row is left whole.** Both phases read from the rows
+what an image names. A lost row therefore turned the sweep into lost bytes: an image deleted twice lost its row with the purge of one
+deletion, the restore of the other one brought it back, and the next run took its layers for good. That cause is fixed
+([Q-OLL-81](ollama.md#q-oll-81--a-model-in-the-trash-can-refuses-no-deletion-into-it-and-keeps-its-rows-to-the-last-purge)); the next one, whatever
+it is, must not cost data either.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The sweep leaves the name and says so (chosen) | Holds for every cause, known or not; asked in the transaction that removes, under the lock every writer and remover of a row takes first, so nothing changes between the answer and the removal | The name's loose layers stay until the image is pushed again or purged ([H-4735](../../security/oci-content.md#h-4735--a-manifest-without-its-row-waits-for-a-person)) |
+| (b) A count by hand before a rollout | Nothing to build | Holds once, for one fault |
+| (c) The run reads the stored manifest and writes its row | Heals | The parser is the format's, the sweep its data port's, which may not import it: a new hook through the composition root. **The next step**, if a row is ever lost again |
+
+- **What counts:** a file under `<name>/_manifests` whose digest has no row in `oci_manifests`. Before a layer goes, one in the trash can counts
+  too: its restore brings back the manifest, not the layers. The first phase asks for live ones only: the images of an index without its row
+  look untagged, those of an index in the trash can lie there with it.
+- **What it says:** one line at `warn` per name and run with the repository, the name, the number of manifests and what helps, and one entry of
+  `held` per repository. No metric: `quader_oci_sweep_blobs_removed_total` counts what went. The scrub (R-STOR-027) reads bytes, not rows.
+- **A push writes the row.** The advice was wrong before: a push of bytes that are stored is an identical commit, which runs no hook, so it
+  answered 201 and the image stayed `MANIFEST_UNKNOWN`. `recordStored` of
+  [handlers_manifest.go](../../../internal/formats/oci/handlers_manifest.go) writes the row beside it, by tag and by digest
+  (`TestR_OCI_007_APushWritesTheRowAStoredManifestLost`, unit).
+- **Cost** [V, PostgreSQL 18, 860,000 items, 100,000 of them in the trash can]: 0.1 ms for a name of 20 manifests, 7 ms where the trash can is
+  asked too, 27 to 31 ms for a name of 20,000. Once per name that has something to remove, not per layer.
 
 **Applied in the spec:** R-OCI-019.
 

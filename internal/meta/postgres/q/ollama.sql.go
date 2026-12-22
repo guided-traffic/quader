@@ -701,6 +701,39 @@ func (q *Queries) OllamaUnnamedBlobs(ctx context.Context, arg OllamaUnnamedBlobs
 	return items, nil
 }
 
+const ollamaUnrecordedManifests = `-- name: OllamaUnrecordedManifests :one
+SELECT count(*)::bigint AS n
+FROM (SELECT i.blob_sha256 AS digest FROM items i
+       WHERE i.repo_id = $1::bigint AND i.parent_path = $2::text || '/_manifests' AND i.kind = 'file'
+         AND i.trashed_at IS NULL
+      UNION
+      SELECT i.blob_sha256 FROM items i
+       WHERE $3::boolean AND i.repo_id = $1::bigint AND i.kind = 'file' AND i.trashed_at IS NOT NULL
+         AND i.parent_path = $2::text || '/_manifests'
+         AND i.path > $2::text || '/_manifests/' AND i.path < $2::text || '/_manifests0'
+      UNION
+      SELECT r.target FROM ollama_references r
+       WHERE r.repo_id = $1::bigint AND r.name = $2::text AND r.kind = 'child') f
+WHERE NOT EXISTS (SELECT 1 FROM ollama_manifests m
+                  WHERE m.repo_id = $1::bigint AND m.name = $2::text AND m.digest = f.digest)
+`
+
+type OllamaUnrecordedManifestsParams struct {
+	RepoID int64
+	Name   string
+	Trash  bool
+}
+
+// The manifests stored under a model name that have no row (Q-OLL-80), as a file of their own or as a list's child, which is a blob:
+// nobody knows which files they name, so ollama-sweep leaves the name. With trash those in the trash can count, since a restore brings them
+// back; the range of the path is what the index items_trash filters by. trash: reads the trashed rows.
+func (q *Queries) OllamaUnrecordedManifests(ctx context.Context, arg OllamaUnrecordedManifestsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, ollamaUnrecordedManifests, arg.RepoID, arg.Name, arg.Trash)
+	var n int64
+	err := row.Scan(&n)
+	return n, err
+}
+
 const ollamaVersionSizes = `-- name: OllamaVersionSizes :many
 WITH v AS (
   SELECT pv.id, p.repo_id, p.name::text AS name, i.blob_sha256 AS digest

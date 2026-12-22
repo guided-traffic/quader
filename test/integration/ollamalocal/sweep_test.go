@@ -3,7 +3,9 @@
 package ollamalocal
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -27,6 +29,7 @@ type sweepEnv struct {
 	db    *postgres.DB
 	store *ollamadata.Store
 	grace time.Duration
+	log   *slog.Logger
 }
 
 func newSweepEnv(t *testing.T) *sweepEnv {
@@ -56,7 +59,7 @@ func (e *sweepEnv) at(t *testing.T) *sweepEnv {
 func (e *sweepEnv) sweep(late time.Duration, dry bool, during func()) ollamadata.SweepResult {
 	e.t.Helper()
 	sw, err := ollamadata.NewSweeper(ollamadata.SweepOptions{
-		Store: e.store, DB: e.db, Grace: e.grace, Batch: 2, Now: func() time.Time { return time.Now().Add(25*time.Hour - late) },
+		Store: e.store, DB: e.db, Log: e.log, Grace: e.grace, Batch: 2, Now: func() time.Time { return time.Now().Add(25*time.Hour - late) },
 		Items: func() layersweep.Remover { return duringRemoval{Remover: e.r.App.Items(), during: during} },
 	})
 	if err != nil {
@@ -112,6 +115,12 @@ func (e *sweepEnv) upload(name, letter string) {
 func (e *sweepEnv) push(name, tag, letter string) testenv.Answer {
 	m := storedOf("m/" + name)[letter]
 	return e.v2(http.MethodPut, "m/"+name, "manifests/"+tag, m.body, m.mediaType)
+}
+
+// lose deletes the row of a manifest of the name and with it what the manifest names, as a fault of Quader's would.
+func (e *sweepEnv) lose(name, letter string) {
+	e.st.Exec(`DELETE FROM ollama_manifests m USING repositories r WHERE r.id = m.repo_id AND r.key = $1 AND m.name = $2 AND m.digest = decode($3, 'hex')`,
+		private, "m/"+name, strings.TrimPrefix(sha(storedOf("m/" + name)[letter].body), "sha256:"))
 }
 
 // left are the live items of the name in the private repository.
@@ -289,5 +298,47 @@ func TestR_OLL_020_ALayerOnlyDeletedModelsSharedLeavesWithTheSweep(t *testing.T)
 		e.expect("the source's copy of the layer", e.sweep(0, false, nil), 1, 0)
 		e.steps(name, "N")
 		e.serves(name, "1=A A")
+	})
+
+	t.Run("a model without its row keeps every file of its name until it is pushed again", func(t *testing.T) {
+		e := e.at(t)
+		var log bytes.Buffer
+		e.log = slog.New(slog.NewJSONHandler(&log, nil))
+		e.steps("rowless", "pA:1")
+		e.steps("rowless-child", "pL:1")
+		e.steps("rowless-trash", "pA:1 pB:2 d1 d2") // the layer both named is live
+		e.upload("rowless-not", "A")
+		e.lose("rowless", "A")
+		e.lose("rowless-child", "A")
+		e.lose("rowless-trash", "B")
+		e.lose("rowless-trash", "A")
+		if res := e.sweep(0, true, nil); res.Removed != 4 || res.Kept != 8 || len(res.Held) != 1 {
+			t.Errorf("a dry run: %+v, want the neighbour's four files to go and the eight files of the three names to stay", res)
+		}
+		log.Reset()
+		res := e.sweep(0, false, nil)
+		e.expect("three names with a model without its row", res, 4, 8)
+		if n := e.left("rowless-not"); n != 0 {
+			t.Errorf("%d files left of the neighbour name", n)
+		}
+		if len(res.Held) != 1 || !strings.HasSuffix(res.Held[0].Repository, private) || !strings.Contains(res.Held[0].Reason, "3 names") {
+			t.Errorf("held %+v, want the repository with its three names", res.Held)
+		}
+		for name, manifests := range map[string]string{"rowless": "1", "rowless-child": "1", "rowless-trash": "2"} {
+			line := `"name":"m/` + name + `","manifests":` + manifests + `,`
+			if strings.Count(log.String(), line) != 1 || !strings.Contains(log.String(), `"level":"WARN"`) {
+				t.Errorf("the log does not name %s once with its %s manifests:\n%s", name, manifests, log.String())
+			}
+		}
+
+		e.serves("rowless", "1=A A") // still whole
+		e.steps("rowless", "pA:1")
+		e.steps("rowless-child", "pL:1")
+		e.steps("rowless-trash", "R U pB:2")
+		e.upload("rowless", "B")
+		e.expect("after the pushes", e.sweep(0, false, nil), 3, 0)
+		e.serves("rowless", "1=A A")
+		e.serves("rowless-child", "1=L A B L")
+		e.serves("rowless-trash", "2=B B")
 	})
 }

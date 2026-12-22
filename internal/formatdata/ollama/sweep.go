@@ -90,8 +90,10 @@ type SweepResult struct {
 	Scanned int `json:"scanned"`
 	Removed int `json:"removed"`
 	// Kept is the number of candidates a manifest, an upload session or a concurrent change took out of the sweep between the scan and the
-	// removal.
+	// removal, and of those in a name the run left (Held).
 	Kept int `json:"kept"`
+	// Held are the repositories where the run left the files of a name, because a model stored there has no row (Q-OLL-80).
+	Held []layersweep.HeldRepository `json:"held,omitempty"`
 	// Paused is set when the deletion pause ended the run (ha-and-helm.md R-HA-025); the run after the pause does the rest.
 	Paused bool `json:"paused,omitempty"`
 }
@@ -128,11 +130,14 @@ func (s *Sweeper) Sweep(ctx context.Context, args SweepArgs) (SweepResult, error
 	}); err != nil {
 		return total, err
 	}
-	sweep := layersweep.Sweep{DB: s.o.DB, Items: rm, Source: s.o.Store, Referenced: errs.CodeOllamaReferenced, Batch: s.o.Batch}
 	var failed []error
 	for _, r := range repos {
 		ref := items.RepoRef{ID: r.ID, Name: qname.Repo{Project: r.ProjectKey, Key: r.RepoKey}, Class: "local", Format: "ollama"}
-		got, err := sweep.Run(ctx, ref, before, args.DryRun)
+		holds := &layersweep.Holds{Source: s.o.Store, Repo: ref, Task: SweepJobKind, Thing: "model", Log: s.o.Log}
+		got, err := layersweep.Sweep{
+			DB: s.o.DB, Items: rm, Source: s.o.Store, Referenced: errs.CodeOllamaReferenced, Holds: holds, Batch: s.o.Batch,
+		}.Run(ctx, ref, before, args.DryRun)
+		total.Held = append(total.Held, holds.Held()...)
 		total.Scanned += got.Scanned
 		total.Removed += got.Removed
 		total.Kept += got.Kept
@@ -178,6 +183,15 @@ func (s *Store) UnnamedLayers(ctx context.Context, repoID int64, before time.Tim
 		return nil
 	})
 	return out, err
+}
+
+// Unrecorded implements [layersweep.Source].
+func (s *Store) Unrecorded(ctx context.Context, tx meta.Tx, repoID int64, name string, trash bool) (n int64, err error) {
+	err = s.read(ctx, tx, func(qs *q.Queries) error {
+		n, err = qs.OllamaUnrecordedManifests(ctx, q.OllamaUnrecordedManifestsParams{RepoID: repoID, Name: name, Trash: trash})
+		return err
+	})
+	return n, err
 }
 
 // StillUnnamed implements [layersweep.Source].

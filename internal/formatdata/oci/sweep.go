@@ -92,7 +92,7 @@ type SweepResult struct {
 	Scanned int `json:"scanned"`
 	Removed int `json:"removed"`
 	// Kept is the number of blob candidates a manifest, an upload session or a concurrent change took out of the sweep between the scan
-	// and the removal.
+	// and the removal, and of those in a name the run left (Held).
 	Kept int `json:"kept"`
 	// ManifestsUnreachable is the number of manifests no tag reaches, marked or not; ManifestsMarked those the run marked for the
 	// first time; ManifestsRemoved those it removed, cascade included; ManifestsKept the unreachable roots marked for longer than the
@@ -103,8 +103,9 @@ type SweepResult struct {
 	ManifestsKept        int `json:"manifestsKept"`
 	// Bounded is set when the run stopped removing at MaxManifestsPerRun; the next run continues.
 	Bounded bool `json:"bounded"`
-	// Held are the repositories whose untagged images the run did not remove, because a Bastion's pulls by digest are not known (served.go).
-	Held []HeldRepository `json:"held,omitempty"`
+	// Held are the repositories the run left in part, each with the reason: a Bastion's pulls by digest are not known (served.go), or a name
+	// holds a manifest without its row (Q-OCI-71).
+	Held []layersweep.HeldRepository `json:"held,omitempty"`
 	// Paused is set when the deletion pause ended the run (ha-and-helm.md R-HA-025); the run after the pause does the rest.
 	Paused bool `json:"paused,omitempty"`
 }
@@ -171,6 +172,7 @@ func (s *Sweeper) Sweep(ctx context.Context, args SweepArgs) (SweepResult, error
 			break
 		}
 		ref := items.RepoRef{ID: r.ID, Name: qname.Repo{Project: r.ProjectKey, Key: r.RepoKey}, Class: "local", Format: "oci"}
+		holds := &layersweep.Holds{Source: s.o.Store, Repo: ref, Task: SweepJobKind, Thing: "image", Log: s.o.Log}
 		var err error
 		if s.o.Retention != nil {
 			window := instance.Window()
@@ -179,22 +181,25 @@ func (s *Sweeper) Sweep(ctx context.Context, args SweepArgs) (SweepResult, error
 			}
 			var why string
 			if why, err = s.servedHold(ctx, ref.ID, window); err == nil && why != "" {
-				total.Held = append(total.Held, HeldRepository{Repository: ref.Name.String(), Reason: why})
+				total.Held = append(total.Held, layersweep.HeldRepository{Repository: ref.Name.String(), Reason: why})
 				s.o.Log.Info("oci-sweep held the untagged images of a repository: a Bastion's pulls are not known", "repository", ref.Name.String(), "reason", why)
 			} else if err == nil {
 				var got SweepResult
-				got, err = s.sweepUntagged(ctx, rm, ref, window, args.DryRun, budget)
+				got, err = s.sweepUntagged(ctx, rm, ref, window, holds, args.DryRun, budget)
 				total.add(got)
 			}
 		}
 		if err == nil && !total.Paused {
 			var got layersweep.Result
-			got, err = layersweep.Sweep{DB: s.o.DB, Items: rm, Source: s.o.Store, Referenced: errs.CodeOCIReferenced, Batch: s.o.Batch}.Run(ctx, ref, before, args.DryRun)
+			got, err = layersweep.Sweep{
+				DB: s.o.DB, Items: rm, Source: s.o.Store, Referenced: errs.CodeOCIReferenced, Holds: holds, Batch: s.o.Batch,
+			}.Run(ctx, ref, before, args.DryRun)
 			total.add(SweepResult{Scanned: got.Scanned, Removed: got.Removed, Kept: got.Kept, Paused: got.Paused})
 			if got.Removed > 0 && s.o.Removed != nil && !args.DryRun {
 				s.o.Removed(got.Removed)
 			}
 		}
+		total.Held = append(total.Held, holds.Held()...)
 		if err != nil {
 			if ctx.Err() != nil {
 				return total, err
