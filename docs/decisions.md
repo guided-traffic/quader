@@ -23244,10 +23244,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1238 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1239 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1238 questions</summary>
+<summary>Q-UI: 1239 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24480,6 +24480,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2562](spec/api-and-ui.md#q-ui-2562--a-shared-field-is-given-the-answer-and-its-pointer) | A shared field is given the answer and its pointer | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2563](spec/api-and-ui.md#q-ui-2563--a-forms-own-words-for-a-refused-problem-go-to-the-shared-field) | A form's own words for a refused problem go to the shared field | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2564](spec/api-and-ui.md#q-ui-2564--a-shared-fields-error-is-its-check-as-it-stands-a-refusal-reaches-it-only-with-its-pointer) | A shared field's error is its check as it stands; a refusal reaches it only with its pointer | Decided by the development agent on 2026-12-22 | (a). | [ADR-906](#adr-906--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it) |
+| [Q-UI-2565](spec/api-and-ui.md#q-ui-2565--a-german-title-names-a-format-of-several-words-after-the-noun) | A German title names a format of several words after the noun | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2566](spec/api-and-ui.md#q-ui-2566--field-apart-holds-the-forms-rhythm-of-12-px) | field-apart holds the form's rhythm of 12 px | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2567](spec/api-and-ui.md#q-ui-2567--hash-primary-reads-a-hash-as-a-step-of-a-path-in-a-links-or-a-buttons-text) | hash-primary reads a hash as a step of a path in a link's or a button's text | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2568](spec/api-and-ui.md#q-ui-2568--the-project-switchers-field-takes-the-focus-once-its-panel-is-drawn) | The project switcher's field takes the focus once its panel is drawn | Decided by the development agent on 2026-12-22 | (a). | — |

@@ -78,33 +78,46 @@ export function formatModifier(name: string, label: string): string {
  * The titles that name a format (Q-UI-2513, Q-UI-2573), in one place so that format-titles.spec.ts reads every format's in English and
  * German: a format's name stands before the noun (`formatModifier`), Generic's as the adjective it is ("New generic repository",
  * "Neues generisches Repository", never "Neues Generisch-Repository"). `label` is the name the screen shows, `formatDisplayName`'s.
+ *
+ * A name of several words or with a parenthesis ("Dart und Flutter (pub)", "OCI (Docker)") is no first part of a German compound: it
+ * stays as written (Q-UI-1639), so its German title names it after the noun ("Neues Repository für Dart und Flutter (pub)"), by a
+ * unit of its own whose English is the same title (Q-UI-2565). A singular of a plural name (`formatModifier`) is a compound already.
  */
+
+/** Whether the name before a noun is the name as shown and holds a space or a parenthesis, so German names it after the noun. */
+function nameOfWords(name: string, label: string): boolean {
+  return formatModifier(name, label) === label && /[\s()]/.test(label);
+}
 
 /** "New npm repository": the title of the creation form. */
 export function newRepositoryHeading(name: string, label: string): string {
-  return name === 'generic'
-    ? $localize`:@@repo.create.heading.generic:New generic repository`
+  if (name === 'generic') return $localize`:@@repo.create.heading.generic:New generic repository`;
+  return nameOfWords(name, label)
+    ? $localize`:@@repo.create.heading.words:New ${label}:format: repository`
     : $localize`:@@repo.create.heading:New ${formatModifier(name, label)}:format: repository`;
 }
 
 /** "New npm repository set" (R-UI-023): the title of a repository set's form. */
 export function newSetHeading(name: string, label: string): string {
-  return name === 'generic'
-    ? $localize`:@@repo.set.heading.generic:New generic repository set`
+  if (name === 'generic') return $localize`:@@repo.set.heading.generic:New generic repository set`;
+  return nameOfWords(name, label)
+    ? $localize`:@@repo.set.heading.words:New ${label}:format: repository set`
     : $localize`:@@repo.set.heading:New ${formatModifier(name, label)}:format: repository set`;
 }
 
 /** "npm settings": the heading of the format's own settings, in the creation form and on a repository's page. */
 export function formatSettingsHeading(name: string, label: string): string {
-  return name === 'generic'
-    ? $localize`:@@repo.settings.format-heading.generic:Generic repository settings`
+  if (name === 'generic') return $localize`:@@repo.settings.format-heading.generic:Generic repository settings`;
+  return nameOfWords(name, label)
+    ? $localize`:@@repo.settings.format-heading.words:${label}:format: settings`
     : $localize`:@@repo.settings.format-heading:${formatModifier(name, label)}:format: settings`;
 }
 
 /** "npm repositories": the title of a format's guide page. */
 export function formatRepositoriesHeading(name: string, label: string): string {
-  return name === 'generic'
-    ? $localize`:@@guides.format.heading.generic:Generic repositories`
+  if (name === 'generic') return $localize`:@@guides.format.heading.generic:Generic repositories`;
+  return nameOfWords(name, label)
+    ? $localize`:@@guides.format.heading.words:${label}:format: repositories`
     : $localize`:@@guides.format.heading:${formatModifier(name, label)}:format: repositories`;
 }
 

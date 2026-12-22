@@ -34,6 +34,12 @@ const BEFORE_NOUN: Readonly<Record<string, readonly [en: string, de: string]>> =
   vsx: ['VS Code extension', 'VS Code-Erweiterungs'],
 };
 
+/**
+ * The formats whose German titles name them after the noun (Q-UI-2565): a name of several words or with a parenthesis stays as
+ * written, and German joins no such name to a noun by a hyphen ("Neues Dart und Flutter (pub)-Repository" reads as two things).
+ */
+const AFTER_NOUN_IN_GERMAN: ReadonlySet<string> = new Set(['ansible', 'apk', 'deb', 'huggingface', 'oci', 'pub', 'rpm']);
+
 /** The four titles of a format, as the screens build them from the name the UI shows (withFormatWords). */
 function titles(name: string): readonly string[] {
   const label = formatDisplayName(name, SERVED_FORMAT_NAMES[name]);
@@ -53,12 +59,22 @@ describe('R-UI-272 the titles that name a format', () => {
     expect(titles('generic')).toEqual(['New generic repository', 'New generic repository set', 'Generic repository settings', 'Generic repositories']);
   });
 
-  it('R-UI-272 in German every title is one compound or the adjective, never "VS Code extensions-Repository" or "Generisch-Repository"', () => {
+  it('R-UI-272 in German every title is one compound, the adjective or the name after the noun, never "VS Code extensions-Repository" or "Dart und Flutter (pub)-Repository"', () => {
     loadTranslations(germanTranslations());
     try {
       for (const [name, [, de]] of Object.entries(BEFORE_NOUN)) {
-        expect(titles(name), name).toEqual([`Neues ${de}-Repository`, `Neues ${de}-Repository-Set`, `${de}-Einstellungen`, `${de}-Repositorys`]);
+        expect(titles(name), name).toEqual(
+          AFTER_NOUN_IN_GERMAN.has(name)
+            ? [`Neues Repository für ${de}`, `Neues Repository-Set für ${de}`, `Einstellungen für ${de}`, `Repositorys für ${de}`]
+            : [`Neues ${de}-Repository`, `Neues ${de}-Repository-Set`, `${de}-Einstellungen`, `${de}-Repositorys`],
+        );
       }
+      expect(titles('pub')).toEqual([
+        'Neues Repository für Dart und Flutter (pub)',
+        'Neues Repository-Set für Dart und Flutter (pub)',
+        'Einstellungen für Dart und Flutter (pub)',
+        'Repositorys für Dart und Flutter (pub)',
+      ]);
       expect(titles('generic')).toEqual([
         'Neues generisches Repository',
         'Neues generisches Repository-Set',

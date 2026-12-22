@@ -14626,6 +14626,9 @@ Set up client "Docker CLI (with Buildx)" ([Q-UI-1638](#q-ui-1638--the-products-o
   sentence in an error notice (the server's words, `lang="en"`, beside the reader's sentence, R-UI-216); the comments inside a set-up
   snippet (code a reader pastes, English by the project's rule); advisory summaries, signers, licences and packages' descriptions
   (content, not the product's text).
+- **A format's name in a German title** joins the noun as a compound where it is one word ("Neues npm-Repository") and stands after it
+  where it has several words or a parenthesis ("Neues Repository für Dart und Flutter (pub)", "Einstellungen für OCI (Docker)"),
+  so the name stays as written ([Q-UI-2565](#q-ui-2565--a-german-title-names-a-format-of-several-words-after-the-noun)).
 - **The filter of the repository list** matches the stored description, as the server's `q` does (R-REPO-012): a German reader finds
   `upstream/debian-security` by "debian" or "security", not by "Sicherheit".
 
@@ -46669,6 +46672,28 @@ the person submitted, or is cleared on the field's change. A form whose notice s
 when every refused member stands at one of the form's fields, also once corrected. Left without a pointer: fields with a live check
 only, and the fields whose refusal a summary settles (the keys of a Debian upstream, the visibility of a new set). **Applied in the
 spec:** R-UI-044.
+
+### Q-UI-2565 · A German title names a format of several words after the noun
+
+Status: **Decided by the development agent on 2026-12-22** (package WORDS-3) — selected from the options below; it stands until the
+owner objects. Built: the units `*.words` of `newRepositoryHeading`, `newSetHeading`, `formatSettingsHeading` and
+`formatRepositoriesHeading` of [format-names.ts](../../web/src/app/core/format-names.ts); test `format-titles.spec.ts` (web unit, every
+format's four titles in English and German).
+
+Context: the German title of a pub repository read "Neues Dart und Flutter (pub)-Repository": the hyphen joins only "(pub)" to the
+noun, and "und" splits the title in two. The same form stood for every name of several words or with a parenthesis ("OCI (Docker)",
+"Debian (APT)", "Ansible Galaxy", "Hugging Face"). German joins such a name to a noun only by hyphens between all its words
+("Dart-und-Flutter-(pub)-Repository"), which would change a name Q-UI-1639 keeps as written.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Such a name stands after the noun: "Neues Repository für Dart und Flutter (pub)", "Einstellungen für OCI (Docker)"; a name of one word keeps the compound ("Neues npm-Repository") (chosen)** | Reads right for every name; the name stays as written | Two forms of the German titles |
+| (b) Hyphens between all words: "Neues Dart-und-Flutter-(pub)-Repository" | One form | Changes the product's name; hard to read with a parenthesis |
+| (c) "für" for every format: "Neues Repository für npm" | One form | Longer than the compound where the compound reads right |
+| (d) A shorter German name for pub alone ("Dart/Flutter (pub)") | One unit | The other names with a parenthesis keep the fault |
+
+**Choice:** (a). The English titles stay ("New Dart and Flutter (pub) repository"). The singular of a plural name ("VS Code-Erweiterungs",
+"ClamAV-Definitions") is made for the compound and keeps it (Q-UI-2513). **Applied in the spec:** R-UI-272.
 
 ### H-4671 · A refusal handed on from outside the batch's package is worded only if its code has a sentence
 

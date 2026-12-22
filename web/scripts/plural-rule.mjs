@@ -22,12 +22,14 @@ const LOOKBACK = 15;
  */
 export const NO_COUNT = new Map([
   ['guides.format.heading', "a format's name, no count"],
+  ['guides.format.heading.words', "a format's name, no count"],
   ['malware.model.malicious', "a model file's form (pickle, safetensors), no count"],
   ['malware.model.clean-pickle', "a model file's form (pickle, safetensors), no count"],
   ['key-failure.security', 'a host name, no count'],
   ['ns.description.project', "a format's name, no count"],
   ['ns.description.all', "a format's name, no count"],
   ['repo.settings.format-heading', "a format's name, no count"],
+  ['repo.settings.format-heading.words', "a format's name, no count"],
   ['repo.links.not-applicable', "a format's name, no count"],
   ['repo.list.ask', 'the owners by name, no count'],
   ['repo.format.heading-plain', "a format's name, no count"],
