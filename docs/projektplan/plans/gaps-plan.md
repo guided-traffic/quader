@@ -84,8 +84,8 @@ marked]:
 - **Duplicates across groups** (15 of the 36) go into the other group's heading, whose verdict holds: H-4033 (G6) is H-569's case
   (G3) and goes with [GAP-1](#gap-1--restore-narrowings); H-2484 (G3) joins H-385 (G1); H-4049 (G6) is Helm's H-3303 (G5), H-4435
   (G6) the platform's H-311 (G2), H-4164 (G2) Alpine's H-4025 (G6); H-585, H-606, H-629 and H-3203 (G5) are the journal's H-553 (G3);
-  [GAP-82](#gap-82--duplicates-merged) lists every pair. Within G5, H-3204 (Ollama) is H-644's case and goes with
-  [GAP-3](#gap-3--restore-replays-pushes); H-4448 (G6) stays with VSX-11 of its own plan.
+  [GAP-82](#gap-82--duplicates-merged) lists every pair. Within G5, H-3204 (Ollama) was H-644's case; both ended
+  with chain 79; H-4448 (G6) stays with VSX-11 of its own plan.
 - **H-555 (G3, DUP)** is a duplicate only in its part (1), which is H-46; its parts (2) and (3) stay as an accepted limit. It is
   narrowed, not deleted.
 - **No heading was left undecided.** The OWNER rows the brief of 2026-12-21 settled are written as decided: H-4475 (the owner's
@@ -131,7 +131,7 @@ its own set. All times are estimates [I] until the package has run them.
 | **A** | **Data and security** | | | | |
 | [GAP-1](#gap-1--restore-narrowings) | RESTORE-NARROWINGS | H-569, H-2460, H-885, H-1002; with H-4033 | 3 | — | — |
 | [GAP-2](#gap-2--restore-withhold) | RESTORE-WITHHOLD | H-630; narrows H-50 | 2 | — | — |
-| [GAP-3](#gap-3--restore-replays-pushes) | RESTORE-REPLAYS-PUSHES | H-644, H-51; with H-3204 | 3 | — | — |
+| [GAP-3](#gap-3--restore-replays-pushes) | RESTORE-REPLAYS-PUSHES | H-51 (H-644 and H-3204 ended with chain 79) | 3, fewer without them | — | — |
 | [GAP-4](#gap-4--bastion-keys) | BASTION-KEYS | H-460, H-451, H-428, H-1318, H-2316; narrows H-2280 | 3 | — | GAP-32, GAP-42, GAP-43 |
 | [GAP-5](#gap-5--bastion-reports) | BASTION-REPORTS | H-2576; narrows H-2282 | 2 | — | — |
 | [GAP-6](#gap-6--storage-reads) | STORAGE-READS | H-3742; narrows H-1252, H-558 | 1 | — | — |
@@ -245,7 +245,7 @@ A restore withholds a NuGet version deleted for cause and keeps Debian's rollbac
 
 - **Closes:** [H-630](../../spec/formats/debian.md#h-630--a-restore-without-remote-caches-forgets-the-newest-upstream-release-a-remote-had-seen).
 - **Narrows** (the heading stays with its rest): [H-50](../../spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers).
-- **Change:** NuGet's replay withholds a version a journaled deletion names (a mark the serve check refuses, lifted by a new `quader admin nuget reinstate` or confirmed by a delete), as npm (R-NPM-047), OCI (R-OCI-033) and Ollama do; the stale reason "the trash can is P1" leaves the code and R-NUGET-033. H-50 keeps its accepted rest (numbers freed by an unshipped, disabled or skipped journal). Debian's rollback floor (`floor_date`) moves from the cache table `deb_remote_releases`, which the purger drops after a restore without remote caches, to a table the restore keeps; the remote reads it when it stores a release.
+- **Change:** NuGet's replay withholds a version a journaled deletion names (a mark the serve check refuses, lifted by a new `quader admin nuget reinstate` or confirmed by a delete), as npm, OCI and Ollama did until chains 77 and 79 moved them to the platform's journal (JOURNAL-NUGET does the same for NuGet and changes this package); the stale reason "the trash can is P1" leaves the code and R-NUGET-033. H-50 keeps its accepted rest (numbers freed by an unshipped, disabled or skipped journal). Debian's rollback floor (`floor_date`) moves from the cache table `deb_remote_releases`, which the purger drops after a restore without remote caches, to a table the restore keeps; the remote reads it when it stores a release.
 - **Files:** `internal/formatdata/nuget/journal_replay.go`, `internal/formats/nuget/servecheck.go`, the admin command beside `quader admin oci reinstate`, a migration, `internal/formatdata/deb/` (the release record), `internal/backup/fixup/deb.go`; spec `formats/nuget.md`, `formats/debian.md`; security `nuget-publish.md`, `deb-remote.md`.
 - **Tests:** unit, about 0.2 s; integration `nuget` (a restore case, about 1 s) and `debremote` (the floor after a purge, about 1 s), bytes.
 - **What CI gains:** `make test` +0.2 s; integration +2 s on the legs of `nuget` and `debremote`.
@@ -256,8 +256,8 @@ A restore withholds a NuGet version deleted for cause and keeps Debian's rollbac
 
 A restore keeps a manifest pushed again and npm's tag and deprecation changes.
 
-- **Closes:** [H-644](../../security/oci-content.md#h-644--a-manifest-that-was-deleted-and-pushed-again-after-the-snapshot-is-withheld-by-the-replay), [H-51](../../spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot).
-- **Goes with it** (duplicates): [H-3204](../../security/ollama-content.md#h-3204--a-model-deleted-and-pushed-again-after-the-snapshot-is-withheld-by-the-replay).
+- **Closes:** [H-51](../../spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot). H-644 (OCI) and H-3204 (Ollama), a manifest pushed again after its deletion, ended with JOURNAL-OCI and
+  JOURNAL-OLLAMA (chain 79) as a consequence of the platform's journal; what this package says about the two formats is done.
 - **Change:** A manifest push is journaled for OCI and Ollama, and the replay skips a deletion that a later push of the same digest follows. npm journals `dist_tag.set`, `dist_tag.delete` and `deprecate` and replays them in time order after a restore, so a tag moved off a harmful release stays moved. The new entries share the accepted limit of H-553 (a journal object written with the runtime credential).
 - **Files:** `internal/formats/oci/handlers_manifest.go`, `internal/formatdata/oci/journal_replay.go`, the Ollama twins, `internal/formatdata/npm/journal_replay.go`, the audit event registry (`internal/audit/events_*.go`); spec `formats/oci.md`, `formats/ollama.md`, `formats/npm.md`; security `oci-content.md`, `ollama-content.md`.
 - **Tests:** unit, about 0.3 s; integration `oci` and `npm`, one restore case each, about 1.5 s each, bytes.
@@ -1585,8 +1585,8 @@ triage file is corrected and says so.
 | [H-2460](../../security/visibility.md#h-2460--a-restore-to-before-someone-joined-a-group-that-marks-its-members-external-leaves-them-internal) | the principal's replay | `internal/auth/principal/journal_replay.go:24` | agreed [V] |
 | [H-50](../../spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers) | NuGet's replay | `internal/formatdata/nuget/journal_replay.go:16-20`, `:236-242` | agreed; narrowed by GAP-2 [V] |
 | [H-630](../../spec/formats/debian.md#h-630--a-restore-without-remote-caches-forgets-the-newest-upstream-release-a-remote-had-seen) | the release record and the restore's fixup | `internal/meta/postgres/migrations/00062_deb_remote.sql:9-19`, `internal/backup/fixup/deb.go:17-20` | agreed [V] |
-| [H-644](../../security/oci-content.md#h-644--a-manifest-that-was-deleted-and-pushed-again-after-the-snapshot-is-withheld-by-the-replay) | OCI's replay | `internal/formatdata/oci/journal_replay.go:30` | agreed [V] |
-| [H-3204](../../security/ollama-content.md#h-3204--a-model-deleted-and-pushed-again-after-the-snapshot-is-withheld-by-the-replay) | Ollama's replay | `internal/formatdata/ollama/journal_replay.go:26-31` | agreed: it registers only the deletion [V] |
+| H-644 (ended with chain 79) | OCI's replay | `internal/formatdata/oci/journal_replay.go:30` | agreed [V] |
+| H-3204 (ended with chain 79) | Ollama's replay | `internal/formatdata/ollama/journal_replay.go:26-31` | agreed: it registers only the deletion [V] |
 | [H-51](../../spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot) | npm's replay | `internal/formatdata/npm/journal_replay.go:27-33` | agreed [V] |
 | [H-460](../../spec/bastion.md#h-460--without-a-signing-key-the-entries-on-the-volume-are-not-authenticated) | the Bastion role's key rule and the chart | `internal/config/bastion_role.go:397-398`, `deploy/helm/quader-bastion/values.yaml:183-184` | agreed (also H-2316) [V] |
 | [H-451](../../spec/bastion.md#h-451--a-ranged-read-of-a-cached-artifact-is-not-verified) | the xorb read and the cache's range read | `internal/bastion/engine/xet.go:185-196`, `internal/bastion/cache/store.go:370-373` | agreed on the mechanism; the heading's sentence on `OpenRange` is wrong for xorb reads, corrected in GAP-4 or GAP-81 [V] |
@@ -1735,6 +1735,10 @@ Chain 78 (JOURNAL-DEB, CLIENT-KEYS, POLISH-5, INDEX-WAIT, BASTION-MENU) changes 
 [G5.md](gaps-triage/G5.md), H-4711 ACCEPT and H-4716 PLANNED for INDEX-WAIT-2 in [G4.md](gaps-triage/G4.md). Retitled and narrowed: H-4702
 (POLISH-5, six codes instead of nine, ACCEPT). H-4710 (JOURNAL-DEB) came and went inside the chain. None of them belongs to a GAP package.
 The count is 1,451.
+
+Chain 79 (JOURNAL-OCI, INDEX-WAIT-2, PG-INIT, POLISH-6, RESTORE-FULL, JOURNAL-OLLAMA) changes six headings [V]. Removed, their rows deleted:
+H-644 and H-3204 of GAP-3, which keeps H-51 (JOURNAL-OCI, JOURNAL-OLLAMA), and H-4716 (INDEX-WAIT-2). Added: H-4714 and H-4723 DUP of H-553
+and H-4722 PLANNED in [G5.md](gaps-triage/G5.md). H-4715 (JOURNAL-OCI) came and went inside the chain. The count is 1,451.
 
 Headings otherwise added, removed or retitled: none [V]. The first package's builder takes the count again
 ([step 5](#continue-in-a-separate-session)).
