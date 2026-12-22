@@ -392,9 +392,13 @@ export class DataTable {
     return (!!c.wrap || !!c.sortable) && !c.hideLabel;
   }
 
-  /** A label as what goes before its last word, with the space or hyphen after which it breaks, and its last word. */
+  /**
+   * A label as what goes before its last word, with the space, hyphen or soft hyphen after which it breaks, and its last word. The German
+   * file marks a compound's joint with a soft hyphen (`&#xAD;`, Q-UI-1091), which the browser draws as a hyphen only where the line breaks
+   * there; inside the last word, which never breaks, it was no break, and "Schweregrad" held its column at 148 px (Q-UI-2569).
+   */
   protected labelParts(label: string): readonly [string, string] {
-    const at = Math.max(label.lastIndexOf(' '), label.lastIndexOf('-'));
+    const at = Math.max(label.lastIndexOf(' '), label.lastIndexOf('-'), label.lastIndexOf('\u00AD'));
     return [label.slice(0, at + 1), label.slice(at + 1)];
   }
 

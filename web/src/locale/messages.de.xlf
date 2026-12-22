@@ -94956,7 +94956,7 @@
       </notes>
       <segment>
         <source>Severity</source>
-        <target>Schweregrad</target>
+        <target>Schwere&#xAD;grad</target>
       </segment>
     </unit>
     <unit id="vuln.col.status">

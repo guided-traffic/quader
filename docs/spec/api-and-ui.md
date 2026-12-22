@@ -10733,8 +10733,9 @@ renders, 2026-11-18).
   ([Q-UI-1069](#q-ui-1069--a-column-of-relative-times-holds-the-widest-relative-time-of-its-language)); one whose cells hold a
   stamp is as wide as the widest stamp of the reader's form, today's or a day's, so midnight does not change it
   ([Q-UI-2145](#q-ui-2145--a-column-of-stamps-holds-the-widest-stamp-of-the-readers-form)).
-  A header longer than every value under it may wrap between its words and after a hyphen, its help sign after its last word, so the
-  column's least width is its longest word; a sortable header may wrap in every list, inside its sort button, the arrow with its last
+  A header longer than every value under it may wrap between its words, after a hyphen and at a soft hyphen its translation puts in a
+  long compound (German "Schwere-" / "grad", [Q-UI-2569](#q-ui-2569--a-header-of-one-word-breaks-where-its-translation-puts-a-soft-hyphen)),
+  its help sign after its last word, so the column's least width is its longest word; a sortable header may wrap in every list, inside its sort button, the arrow with its last
   word and the help sign beside the arrow; the lists of a repository's images and packages are tables at 1,440 px with the side bar in
   English and German, and stack at 1,024 px with it
   ([Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least)).
@@ -46718,6 +46719,15 @@ shows. A comparison of the pictures was measured and not built: the noise of an 
 the smallest real change (0.21). What would end it: a picture comparison that leaves out what the snapshot masks, built and measured
 over several days of runs without a false failure.
 
+### H-4682 · A header of one word is as wide as the word where its translation marks no break
+
+Stage: R-UI-174, [Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least),
+[Q-UI-2569](#q-ui-2569--a-header-of-one-word-breaks-where-its-translation-puts-a-soft-hyphen). A header breaks between its words, after a
+hyphen and at a soft hyphen of its translation; a long compound without one keeps its column as wide as the word and its signs. The render
+check `stacked` finds the list that stands as cards for it only on the screens that name their tables (`tables` of `screens.ts`) and in the
+German pass only on the screens marked for it. Live in German for any compound header but **Schweregrad**. What would end it: a check of the
+headers of every list, in each language, wider than their columns' values, which names the word to mark.
+
 ### Q-UI-2566 · field-apart holds the form's rhythm of 12 px
 
 Status: **Decided by the development agent on 2026-12-22** (package RENDER-TOOLS) — selected from the options below; it stands until the
@@ -46781,6 +46791,33 @@ panel was drawn and found no field. A person who opened the panel had to click i
 
 **Choice:** (a). Escape still gives the focus back to the button, where the mark lights as on any focused row. **Applied in the spec:**
 R-UI-002.
+
+### Q-UI-2569 · A header of one word breaks where its translation puts a soft hyphen
+
+Status: **Decided by the development agent on 2026-12-22** (package RENDER-FIX) — selected from the options below; it stands until the
+owner objects. Built: `labelParts` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts); `vuln.col.severity` of
+[messages.de.xlf](../../web/src/locale/messages.de.xlf) is `Schwere&#xAD;grad`. Tests: "R-UI-174 a header of one word breaks where its
+translation puts a soft hyphen" of `data-table.spec.ts` (web unit, about 0.1 s). Rendered: `vulnerabilities`, `vulnerabilities-filtered`,
+`vulnerabilities-epss` and `security` as admin in German.
+
+Context: in German the vulnerability report stood as cards at 1,024 px for an administrator (the render check `stacked`, four screens),
+against [Q-UI-999](#q-ui-999--a-findings-status-stands-under-its-severity-and-its-repository-under-its-package-so-the-findings-keep-one-form).
+Measured on a fresh instance with the list's own measurement (each column at its least width): 710 px against a room of 697. **Severity**
+with its sort arrow and its help sign was the widest part of its column: "Schweregrad" 148 px over values of 101 ("Triage nötig",
+"EPSS 0,012 %"); the select column, **Identifier** (9 rem), **Package** ("image-convert-tools") and **Detected** (the widest relative
+time, Q-UI-1069) were as wide as what they hold. A header may wrap between its words and after a hyphen ([Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least)),
+not inside its last word, which stands with the arrow on one unbroken line: a soft hyphen there, the German file's mark of a compound's
+joint ([Q-UI-1091](#q-ui-1091--a-long-german-word-carries-soft-hyphens-at-the-joints-of-its-compound-and-a-heading-never-breaks-inside-a-word)),
+was no break. A plain user, without the select column, needed 662 and kept the table.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A header breaks at a soft hyphen of its label as after a hyphen, its last part with the arrow and the sign one piece; the German **Schweregrad** gets its soft hyphen (`&#xAD;`), though Q-UI-1091 asks for one only past 20 letters (chosen)** | 664 of 697 px: "Schwere-" over "grad ↓ ⓘ" at 1,024 px, one word where the line has room; Q-UI-1091's mark, which needs no dictionary; the accessible name reads the word whole (measured in Chromium) | A compound of 20 letters or fewer without the mark keeps its width (H-4682) |
+| (b) `hyphens: auto` on the headers | No change of a translation | Rejected by Q-UI-1091: a dictionary of the platform, so CI and macOS may lay the list out differently |
+| (c) A shorter German word ("Schwere") | Nothing to build | Not the word a German reader knows for a CVSS severity; rejected for a header before (Q-UI-1666 option b) |
+| (d) **Identifier** narrower than 9 rem | Room for every language | 699 of 697 still stacks; the identifier is a name column (Q-UI-308) |
+
+**Choice:** (a). **Applied in the spec:** R-UI-174.
 
 ### Q-UI-2572 · The setting is the deployment target in every text a reader meets
 

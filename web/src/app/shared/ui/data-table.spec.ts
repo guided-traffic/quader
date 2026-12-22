@@ -357,6 +357,33 @@ describe('Data table', () => {
     expect(await seriousViolations(root)).toEqual([]);
   });
 
+  it('R-UI-174 a header of one word breaks where its translation puts a soft hyphen, its last part and the arrow one piece', async () => {
+    @Component({
+      imports: [DataTable],
+      template: `
+        <quader-data-table caption="Things" [columns]="columns">
+          <tr><th scope="row">one</th><td>Kritisch</td></tr>
+        </quader-data-table>
+      `,
+    })
+    class Compound {
+      readonly columns: readonly TableColumn[] = [
+        { id: 'name', label: 'Name' },
+        { id: 'severity', label: 'Schwere\u00ADgrad', sortable: true },
+      ];
+    }
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({ imports: [Compound] }).compileComponents();
+    const fixture = TestBed.createComponent(Compound);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const sort = (fixture.nativeElement as HTMLElement).querySelectorAll('thead th')[1]!.querySelector<HTMLButtonElement>('button.th-sort')!;
+    // Drawn as one word where the line has room, as "Schwere-" over "grad" where it has not (Q-UI-2569).
+    expect(sort.querySelector('.th-text')!.firstChild!.textContent).toBe('Schwere\u00AD');
+    expect(sort.querySelector('.th-text > .th-last')!.firstChild!.textContent).toBe('grad');
+  });
+
   it('R-UI-292 a fact whose one shown text is the dash, with a sentence for the ear beside it, has no value and leaves the card\'s line of facts', async () => {
     @Component({
       imports: [DataTable],
