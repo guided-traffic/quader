@@ -110,7 +110,7 @@ const (
 	OrderMirrorState  = 500
 	OrderFormats      = 600
 	// OrderIndexHolds withholds the indexes whose build was outstanding (Q-ARCH-1535): after OrderJobs, whose reset decides which builds
-	// wait, and after OrderFormats, whose full build a build queued here would otherwise stand in for.
+	// wait, and after OrderFormats, whose waiting full build is the one that lifts the holds.
 	OrderIndexHolds = 700
 )
 

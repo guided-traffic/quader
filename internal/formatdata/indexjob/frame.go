@@ -69,6 +69,27 @@ func Enqueue(ctx context.Context, tx meta.Tx, q Queue, kind string, repoID int64
 	return err
 }
 
+// EnqueueFull leaves each repository with one waiting full build that is due at once, in tx: a restore's fix-up, which holds no queue
+// (R-BAK-022). A build of the changed units that waits already, from the backup's own jobs, is upgraded; a waiting reindex stays one.
+func EnqueueFull(ctx context.Context, tx meta.Tx, kind jobs.Kind, repos []int64) error {
+	upgrade := func(waiting json.RawMessage) (json.RawMessage, bool) {
+		var a Args
+		_ = json.Unmarshal(waiting, &a) //nolint:errcheck // arguments we wrote; a malformed one is upgraded like an automatic build
+		if a.Normalized().Full {
+			return waiting, false
+		}
+		out, _ := json.Marshal(Args{Full: true}) //nolint:errcheck // a struct of two booleans marshals
+		return out, true
+	}
+	for _, id := range repos {
+		// The kind of the row is the declared one.
+		if _, err := jobs.EnqueueTx(ctx, tx, kind, Spec("", id, 0, Args{Full: true}, upgrade, "")); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Reindex enqueues the full build the reindex endpoint asks for (R-REPO-016, Q-ARCH-384), in the caller's transaction. A build that
 // waits automatically is upgraded to a full reindex and moved to now; the job it returns is that one. A reindex that meets a reindex
 // that waits or runs enqueues nothing and reports the conflict with that job. A build that runs automatically does not conflict: the

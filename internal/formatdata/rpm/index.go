@@ -141,12 +141,7 @@ func EnqueueFullBuilds(ctx context.Context, tx meta.Tx) error {
 	if err != nil {
 		return err
 	}
-	for _, id := range ids {
-		if _, err := jobs.EnqueueTx(ctx, tx, indexKind, indexjob.Spec(IndexJobKind, id, 0, indexjob.Args{Full: true}, nil, "")); err != nil {
-			return err
-		}
-	}
-	return nil
+	return indexjob.EnqueueFull(ctx, tx, indexKind, ids)
 }
 
 // Roots lists the roots of a repository at its folder depth with their index state (R-RPM-012, R-API-090).

@@ -131,12 +131,7 @@ func EnqueueFullBuilds(ctx context.Context, tx meta.Tx) error {
 	if err != nil {
 		return err
 	}
-	for _, id := range ids {
-		if _, err := jobs.EnqueueTx(ctx, tx, indexKind, indexjob.Spec(IndexJobKind, id, 0, indexjob.Args{Full: true}, nil, "")); err != nil {
-			return err
-		}
-	}
-	return nil
+	return indexjob.EnqueueFull(ctx, tx, indexKind, ids)
 }
 
 // Keys returns the key files a client fetches (R-APK-011): the primary key's and, during a rotation, the next key's, in that order.

@@ -1870,7 +1870,8 @@ Priority: **P2** · Covers: quader-only
   `deb_remote_entries` are the remote's cache rows: a restore without remote caches (R-BAK-008) deletes them with the cache.
 - **Revision columns.** `deb_suites.change_seq` and `built_seq` are raised by 2^32 (R-BAK-022), so no `changeSeq` a client held
   before is reached falsely.
-- **Fix-up.** A restore enqueues a full build of every Debian local and virtual repository, which runs when workers start; its
+- **Fix-up.** `quader backup restore` enqueues a full build of every Debian local and virtual repository, which runs when workers start. A
+  build of the changed suites alone that waited or ran in the backup becomes that full build, so one waits per repository. Its
   `Date` is later than every earlier one (R-DEB-010), so clients take the rebuilt indexes.
 - **Every package file is as at the source** ([Q-DEB-302](#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed), [Q-DEB-303](#q-deb-303--debian-journals-every-stored-package-file)). The platform's journal moves the files
   ([ha-and-helm.md](../ha-and-helm.md) R-HA-054, [storage.md](../storage.md) Q-STOR-792); Debian's storage hooks take the version rows and

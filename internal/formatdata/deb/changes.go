@@ -6,7 +6,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
-	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -107,12 +106,7 @@ func EnqueueFullBuilds(ctx context.Context, tx meta.Tx) error {
 	if err != nil {
 		return err
 	}
-	for _, id := range ids {
-		if _, err := jobs.EnqueueTx(ctx, tx, indexKind, indexjob.Spec(IndexJobKind, id, 0, indexjob.Args{Full: true}, nil, "")); err != nil {
-			return err
-		}
-	}
-	return nil
+	return indexjob.EnqueueFull(ctx, tx, indexKind, ids)
 }
 
 // Queries gives the statements of the store a transaction of the composition root runs (the lookup of a repository for a build).
