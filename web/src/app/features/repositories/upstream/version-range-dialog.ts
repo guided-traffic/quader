@@ -5,6 +5,7 @@ import { ApiError } from '../../../api/problem';
 import { AgentMark } from '../../../shared/agent-fill';
 import { agentFill, flag, text } from '../../../shared/agent-fill-map';
 import { ErrorNotice } from '../../../shared/error-notice';
+import { SettlesOnEdit } from '../../../shared/field-edit';
 import { asApiError } from '../../../shared/paged-resource';
 import { Busy } from '../../../shared/ui/busy';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
@@ -37,10 +38,10 @@ const AT = '/range';
  */
 @Component({
   selector: 'quader-version-range-dialog',
-  imports: [AgentMark, Busy, DialogClose, DialogTitle, ErrorNotice],
+  imports: [AgentMark, Busy, DialogClose, DialogTitle, ErrorNotice, SettlesOnEdit],
   template: `
     <h2 quaderDialogTitle data-agent-form="switchDeliveryRule" i18n="@@upstream.range.title">Limit the versions of {{ data.name }}</h2>
-    <form data-agent-form="switchDeliveryRule" (submit)="submit($event)" novalidate>
+    <form data-agent-form="switchDeliveryRule" (submit)="submit($event)" novalidate [quaderSettles]="failure()">
       <div class="dialog-body">
         <p class="lead" i18n="@@upstream.range.lead">The package is delivered with the versions in the range; a version outside it is not, unless its own switch is on. Leave both fields empty to deliver every version.</p>
         @if (!data.delivered) {
@@ -49,7 +50,7 @@ const AT = '/range';
         @if (data.format === 'oci') {
           <p class="hint" data-testid="version-range-tags" i18n="@@upstream.range.oci-tags">A tag that is no version, such as latest, lies outside every range: docker pull without a tag asks for latest and is refused until latest's own switch is on.</p>
         }
-        <div class="bound-row">
+        <div class="bound-row" data-pointer="/range/fromVersion">
           <label class="field-label" for="range-from-version" i18n="@@upstream.preview.from-version">From version</label>
           <input
             id="range-from-version"
@@ -71,7 +72,7 @@ const AT = '/range';
           }
           <quader-agent-mark [on]="marks.has('range.fromVersion')" />
         </div>
-        <div class="bound-row">
+        <div class="bound-row" data-pointer="/range/toVersion">
           <label class="field-label" for="range-to-version" i18n="@@upstream.preview.to-version">Up to version</label>
           <div class="to-row">
             <input

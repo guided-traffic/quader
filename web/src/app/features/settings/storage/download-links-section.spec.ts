@@ -173,7 +173,7 @@ describe('Admin area › Settings › Storage: the section Download links (R-UI-
     expect(field(root, 'links-life').getAttribute('aria-invalid')).toBe('true');
   });
 
-  it('R-UI-200 the server\'s refusal of an address stands at its field', async () => {
+  it('R-UI-200 R-UI-044 the server\'s refusal of an address stands at its field until the address changes', async () => {
     const { fixture, root, api } = await render(ADMIN);
     api.failure = new ApiError(
       422,
@@ -188,6 +188,11 @@ describe('Admin area › Settings › Storage: the section Download links (R-UI-
     button(root, /^\s*Save changes/).click();
     await settle(fixture);
     expect(text(root.querySelector('[data-testid="links-address-default"]')!)).toContain("Use an address outside Quader's own hosts");
+    expect(root.querySelector('quader-error-notice')).toBeNull();
+    // The corrected address loses its refusal at once (R-UI-044), and no notice takes its place.
+    type(field(root, 'links-address-default'), 'https://objects.example.com');
+    await settle(fixture);
+    expect(text(root.querySelector('[data-testid="links-address-default"]')!)).not.toContain("Use an address outside Quader's own hosts");
     expect(root.querySelector('quader-error-notice')).toBeNull();
   });
 

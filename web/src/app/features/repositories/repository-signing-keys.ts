@@ -289,7 +289,7 @@ export function keyErrorText(error: ApiError, kind: KeyKind = 'openpgp'): string
                     autocomplete="off"
                     aria-describedby="signing-import-key-d"
                     [value]="secret()"
-                    (input)="secret.set($any($event.target).value)"
+                    (input)="secret.set($any($event.target).value); keyEdited()"
                   ></textarea>
                   <p id="signing-import-key-d" class="hint" i18n="@@signing-keys.import.hint">
                     For an archive whose clients already trust a key. It is sent once over this connection and sealed on the server;
@@ -305,7 +305,7 @@ export function keyErrorText(error: ApiError, kind: KeyKind = 'openpgp'): string
                     autocomplete="off"
                     aria-describedby="signing-import-pass-d"
                     [value]="passphrase()"
-                    (input)="passphrase.set($any($event.target).value)"
+                    (input)="passphrase.set($any($event.target).value); keyEdited()"
                   />
                   <p id="signing-import-pass-d" class="hint" i18n="@@signing-keys.import.pass-hint">
                     Only if the key is protected. It is used once and never stored.
@@ -459,6 +459,12 @@ export class RepositorySigningKeys {
   protected sentence(state: SigningKeyState): string {
     return stateSentence(state, this.rotation());
   }
+  /** A refusal of the key typed leaves once the key or its passphrase changes (R-UI-044); another failure stands. */
+  protected keyEdited(): void {
+    const code = this.actionFailure()?.code;
+    if (code === 'signing_key_known' || code === 'signing_key_unsupported') this.actionFailure.set(null);
+  }
+
   protected errorText(error: ApiError): string | null {
     return keyErrorText(error, this.kind());
   }

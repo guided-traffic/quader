@@ -15,6 +15,7 @@ import {
 } from '../../shared/ui/visibility-level';
 import { ApiError } from '../../api/problem';
 import { ErrorNotice } from '../../shared/error-notice';
+import { SettlesOnEdit } from '../../shared/field-edit';
 import { fieldErrorAt, fieldMessage, problemsAt } from '../../shared/field-errors';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { Busy } from '../../shared/ui/busy';
@@ -60,7 +61,7 @@ export interface VisibilityChange {
  */
 @Component({
   selector: 'quader-repository-visibility',
-  imports: [Busy, Checkbox, Disclosure, ErrorNotice, NgTemplateOutlet, RepositoryBastions, VisibilityLevelControl],
+  imports: [Busy, Checkbox, Disclosure, ErrorNotice, NgTemplateOutlet, RepositoryBastions, SettlesOnEdit, VisibilityLevelControl],
   template: `
     @if (levelsShown()) {
       <section class="visibility" aria-labelledby="repo-visibility">
@@ -71,9 +72,10 @@ export interface VisibilityChange {
       <ng-container [ngTemplateOutlet]="body" />
     }
     <ng-template #body>
-      <form data-agent-form="updateRepository" (submit)="submit($event)" novalidate>
+      <form data-agent-form="updateRepository" (submit)="submit($event)" novalidate [quaderSettles]="failure()">
         @if (levelsShown()) {
           <quader-visibility-level
+            data-pointer="/visibility/artifacts"
             i18n-label="@@repo.visibility.level"
             label="Visibility level"
             [subject]="managed() ? 'upstream' : 'artifacts'"
@@ -85,7 +87,7 @@ export interface VisibilityChange {
             [disabled]="!canWrite()"
           />
           @if (unlistedShown()) {
-            <div class="unlisted">
+            <div class="unlisted" data-pointer="/unlisted">
               <quader-checkbox
                 [checked]="unlisted()"
                 (checkedChange)="unlisted.set($event)"
@@ -111,6 +113,7 @@ export interface VisibilityChange {
                 one is chosen here.
               </p>
               <quader-visibility-level
+                data-pointer="/visibility/wiki"
                 [label]="wikiHeading"
                 [labelHidden]="true"
                 subject="wiki"
@@ -125,6 +128,7 @@ export interface VisibilityChange {
           }
         }
         <quader-repository-bastions
+          data-pointer="/bastions"
           [offered]="offered()"
           [stored]="storedBastions()"
           [(chosen)]="chosen"
@@ -310,16 +314,16 @@ export class RepositoryVisibilityBlock {
     const messages = problemsAt(failure.fieldErrors, '/bastions').map((p) => fieldMessage(p));
     return messages.length > 0 ? [...new Set(messages)].join(' ') : null;
   });
-  /** A refusal that names no level and no Bastion shown here is the block's. */
+  /**
+   * A refusal that names no level and no Bastion shown here is the block's. It reads what the answer refused, not what still stands:
+   * a refusal the person corrected at its field does not come back as a notice.
+   */
   protected readonly blockFailure = computed(() => {
     const failure = this.failure();
-    return failure &&
-      this.artifactsError() === null &&
-      this.wikiError() === null &&
-      this.bastionsError() === null &&
-      this.unlistedError() === null
-      ? failure
-      : null;
+    if (!failure) return null;
+    const here = (p: string): boolean =>
+      p === '/visibility/artifacts' || (p === '/visibility/wiki' && this.hasWiki()) || p === '/unlisted' || p === '/bastions' || p.startsWith('/bastions/');
+    return [...failure.refusedFields.keys()].some(here) ? null : failure;
   });
 
   /**

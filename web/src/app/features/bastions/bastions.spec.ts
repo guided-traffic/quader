@@ -992,13 +992,17 @@ describe('The addresses a Bastion connects from (R-UI-243)', () => {
     await settle(fixture);
     await answerOf(fixture, () => button(egress, 'Save changes').click());
     expect(api.calls).toEqual(['setEgress partners 198.51.100.16/28 0.0.0.0/0']);
-    expect(text(egress.querySelector('.field-error')!)).toContain('A network of every address, such as 0.0.0.0/0, is not allowed.');
+    expect(text(egress.querySelector('.field-error')!)).toContain('A network of every address, such as 0.0.0.0/0, is not allowed. List the addresses that are meant.');
     expect(fields(egress)[1]!.getAttribute('aria-invalid')).toBe('true');
     expect(fields(egress).map((f) => f.value)).toEqual(['198.51.100.16/28', '0.0.0.0/0']);
-    expect(egress.querySelector('quader-error-notice')).not.toBeNull();
+    // A refusal of entries alone stands at them, with no notice besides.
+    expect(egress.querySelector('quader-error-notice')).toBeNull();
 
+    // The corrected entry's error leaves at once (R-UI-044), before the next save.
     type(fields(egress)[1]!, '2001:db8:4::/64');
     await settle(fixture);
+    expect(egress.querySelector('.field-error')).toBeNull();
+    expect(fields(egress)[1]!.getAttribute('aria-invalid')).toBeNull();
     await answerOf(fixture, () => button(egress, 'Save changes').click());
     expect(api.calls.at(-1)).toBe('setEgress partners 198.51.100.16/28 2001:db8:4::/64');
     expect(egress.querySelector('.field-error')).toBeNull();
@@ -1009,6 +1013,26 @@ describe('The addresses a Bastion connects from (R-UI-243)', () => {
     await answerOf(fixture, () => button(egress, 'Save changes').click());
     expect(api.calls.at(-1)).toBe('setEgress partners ');
     expect(warnings(root, 'partners').querySelectorAll('[data-testid="bastion-egress-unlisted"]')).toHaveLength(2);
+  });
+
+  it('R-UI-243 a refusal stays at its entry when another field leaves, and leaves with its own entry', async () => {
+    const { fixture, root } = await renderScreen(BastionList);
+    const egress = section(root, 'partners');
+    button(egress, 'Add address').click();
+    await settle(fixture);
+    type(fields(egress)[1]!, '0.0.0.0/0');
+    await settle(fixture);
+    await answerOf(fixture, () => button(egress, 'Save changes').click());
+    expect(fields(egress)[1]!.getAttribute('aria-invalid')).toBe('true');
+    // The first entry leaves: the refused one moves up, and its error with it.
+    egress.querySelectorAll<HTMLButtonElement>('.row button')[0]!.click();
+    await settle(fixture);
+    expect(fields(egress).map((f) => f.value)).toEqual(['0.0.0.0/0']);
+    expect(fields(egress)[0]!.getAttribute('aria-invalid')).toBe('true');
+    expect(egress.querySelectorAll('.field-error')).toHaveLength(1);
+    egress.querySelectorAll<HTMLButtonElement>('.row button')[0]!.click();
+    await settle(fixture);
+    expect(egress.querySelector('.field-error')).toBeNull();
   });
 
   it('R-UI-243 who may only read sees the networks as text and the warnings, and is offered no field and no Add', async () => {

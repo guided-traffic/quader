@@ -46534,20 +46534,25 @@ in the singular for one; the checks of a signing identity keep their words of R-
 ### Q-UI-2558 · The error of a field leaves once its value changes
 
 Status: **Decided by the development agent on 2026-12-21** (package SETTING-WORDS) — selected from the options below; it stands until the
-owner objects. Built: `settle` and `refusedFields` of [problem.ts](../../web/src/app/api/problem.ts), `editedAway` of
-[field-edit.ts](../../web/src/app/shared/field-edit.ts), the listener of `ErrorSummary` in
-[field-errors.ts](../../web/src/app/shared/field-errors.ts); unit `field-errors.spec.ts`.
+owner objects. Built: `settle` and `refusedFields` of [problem.ts](../../web/src/app/api/problem.ts), `editedAway` and
+`SettlesOnEdit` of [field-edit.ts](../../web/src/app/shared/field-edit.ts), the listener of `ErrorSummary` in
+[field-errors.ts](../../web/src/app/shared/field-errors.ts); unit `field-errors.spec.ts`, and the forms' own specs (the networks of a
+Bastion, **Download links**, the description of a repository).
 
 Context: a field error stood after the person corrected the field, until the next save.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) Built once in the shared parts: the answer forgets a problem whose control the summary sees changed (`settle`), every view built from it follows; a shared field hides its own error after an edit until the next submit (chosen)** | No form wires it; the summary and the control agree | A line that leads to a section of several controls stays until the next save |
+| **(a) Built once in the shared parts: the answer forgets a problem whose control the summary sees changed (`settle`), every view built from it follows; a shared field hides its own error after an edit until the next submit; a form without a summary names its fields' pointers for `[quaderSettles]` (chosen)** | A form with a summary wires nothing; the summary and the control agree | A form without a summary that draws an answer's error itself marks each such field |
 | (b) Each form compares its draft with the refused body | Exact for every member | Thirty forms to wire, and each new one forgets |
 | (c) The summary matches a line by its message | No pointer needed | "Fill in this field." stands at several fields |
 
 **Choice:** (a). A refused member of a list (`/includePatterns/3`) leaves only when its line changes: the answer keeps the request's lists
-of text, and no single value of the body (`ApiError.sentLists`). **Applied in the spec:** R-UI-044.
+of text, and no single value of the body (`ApiError.sentLists`). Of the summary's lines whose control holds the changed one, the
+innermost leaves: a line that leads to a section leaves on an edit inside it, unless the edited control has a line of its own. A shared
+field's hidden error ends once its error changes (gone, or another sentence): the same sentence for a later value shows again. A
+refusal of fields alone that stands at the form's fields is no notice besides them, also once they are corrected (`refusedFields`).
+**Applied in the spec:** R-UI-044.
 
 ### H-4671 · A refusal another check hands on is worded only if that check's code has a sentence
 
@@ -46562,12 +46567,13 @@ mapping rules (`FieldOfClaims`). Live only if one of those checks gains a code w
 general sentence under the field and the English detail under **Technical details**. What would end it: the codes of those three checks
 written as lists the census reads.
 
-### H-4672 · An error a form draws itself stays until the next save where no summary settles it
+### H-4672 · A shared field hides an error by its sentence, not by where it came from
 
-Stage: R-UI-044, [Q-UI-2558](#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes). A shared field hides its error after an
-edit (`editedAway`), and an error a form draws itself from `ApiError.fieldErrors` leaves when `ErrorSummary` settles its pointer. A form
-that draws its own `<p class="field-error">` and shows no summary has nothing that settles: its error stands until the next save (the
-public addresses of **Download links**, the networks of a Bastion; 46 files draw their own field error, counted 2026-12-21, not each
-from the server). A line of the summary that leads to a section of several controls stays until the next save too, and a live check
-whose sentence stays the same after an edit is hidden until the next submit. Live, a matter of reading. What would end it: the summary
-shown in those forms, or `editedAway` given to their own field markup.
+Stage: R-UI-044, [Q-UI-2558](#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes). `editedAway` hides the error a shared
+field showed when its value changed, by its sentence: it cannot tell a refusal of the last answer from a check of the screen. Two cases
+follow. A check of the screen whose sentence stays the same through the next values (a name with a capital letter, then another one) is
+hidden until the value passes it or the next submit, which shows it before anything is sent. In a form with no summary and no
+`[quaderSettles]`, the answer's refusal at a shared field is hidden, not settled: a submit that a check of the screen stops before
+sending shows it again, though the field was corrected. Live in a dialog whose shared fields show a refusal and that stops a submit by a
+check of its own; such dialogs were not counted. What would end it: the shared fields given the answer and the pointer instead of a
+sentence, so that the field settles its refusal itself and shows its check apart from it.

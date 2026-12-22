@@ -372,6 +372,7 @@ export class DownloadLinksSection {
 
   protected setAddress(c: DownloadLinkConnection, value: string): void {
     this.addresses.update((a) => ({ ...a, [c.name]: value }));
+    this.settle(this.addressPointer(c));
     // A typed address makes the last test's result stale.
     this.tests.update((t) => Object.fromEntries(Object.entries(t).filter(([name]) => name !== c.name)));
   }
@@ -381,6 +382,11 @@ export class DownloadLinksSection {
     const want = this.wantedAddress(c);
     if (want === null || want === c.publicAddress || isHttpsOrigin(want)) return null;
     return this.addressInvalidText;
+  }
+
+  /** The person changed the field at `pointer`: the last save's refusal there leaves (R-UI-044); the other fields' stand. */
+  protected settle(pointer: string): void {
+    this.saveError()?.settle(pointer);
   }
 
   /** What stands at a field: the client's check after a save was tried, else the server's refusal of the last save. */

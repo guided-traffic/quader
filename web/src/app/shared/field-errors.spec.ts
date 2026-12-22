@@ -1,8 +1,9 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, Type, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { ApiError, FieldProblem } from '../api/problem';
 import { TextField } from './access/fields';
+import { SettlesOnEdit } from './field-edit';
 import { ErrorSummary, SummaryItem, fieldErrorAt, fieldMessage } from './field-errors';
 
 /** A refusal of a save as the interceptor builds it: the problems and the lists of text the request sent. */
@@ -48,6 +49,68 @@ class Host {
 class LiveHost {
   readonly name = signal('');
   readonly check = computed(() => (/^[a-z]*$/.test(this.name()) ? null : this.name().includes(' ') ? 'No spaces.' : 'Lower case only.'));
+}
+
+/** A summary whose lines lead to a section of several controls (`/scope`) and to one control inside it (`/scope/actions`). */
+@Component({
+  imports: [ErrorSummary],
+  template: `
+    <form>
+      <quader-error-summary [items]="items()" [error]="error()" />
+      <fieldset id="f-scope">
+        <input id="f-scope-name" name="name" />
+        <input id="f-scope-actions" name="actions" />
+      </fieldset>
+    </form>
+  `,
+})
+class SectionHost {
+  readonly error = signal<ApiError | null>(null);
+  readonly items = computed<readonly SummaryItem[]>(() =>
+    [...(this.error()?.fieldErrors ?? [])].map(([pointer, problem]) => ({
+      label: pointer,
+      message: fieldMessage(problem),
+      targetId: pointer === '/scope' ? 'f-scope' : 'f-scope-actions',
+      pointer,
+    })),
+  );
+}
+
+/** A form that draws its errors itself and shows no summary: the directive settles a field's pointer on its edit. */
+@Component({
+  imports: [SettlesOnEdit],
+  template: `
+    <form [quaderSettles]="error()">
+      <div data-pointer="/minSize"><input id="min" /></div>
+      @if (at('/minSize'); as text) {
+        <p class="field-error" id="min-error">{{ text }}</p>
+      }
+      <div data-pointer="/linkLifeSeconds"><input id="life" /></div>
+      @if (at('/linkLifeSeconds'); as text) {
+        <p class="field-error" id="life-error">{{ text }}</p>
+      }
+    </form>
+  `,
+})
+class OwnErrorsHost {
+  readonly error = signal<ApiError | null>(null);
+  at(pointer: string): string | null {
+    return fieldErrorAt(this.error(), pointer);
+  }
+}
+
+async function mount<T>(type: Type<T>) {
+  TestBed.resetTestingModule();
+  await TestBed.configureTestingModule({ imports: [type] }).compileComponents();
+  const fixture = TestBed.createComponent(type);
+  document.body.appendChild(fixture.nativeElement);
+  return fixture;
+}
+
+function typeInto(fixture: { detectChanges(): void }, el: HTMLInputElement, value: string): void {
+  el.value = value;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  fixture.detectChanges();
 }
 
 async function render(error: ApiError) {
@@ -138,6 +201,52 @@ describe('A refused field after its correction (R-UI-044)', () => {
     expect(error()).toBe('Lower case only.');
     type('web team');
     expect(error()).toBe('No spaces.');
+    // The same sentence for the next value stays edited away; once the value passed, the sentence of a new wrong value shows again.
+    type('web teams');
+    expect(error()).toBeNull();
+    type('web');
+    expect(error()).toBeNull();
+    type('web x');
+    await fixture.whenStable();
+    expect(error()).toBe('No spaces.');
+    fixture.nativeElement.remove();
+  });
+
+  it('R-UI-044 a line that leads to a section leaves on an edit inside it, unless a line of the edited control itself stands', async () => {
+    const fixture = await mount(SectionHost);
+    fixture.componentInstance.error.set(
+      refusal([
+        { pointer: '/scope', code: 'invalid_value', reason: 'at_least_one' },
+        { pointer: '/scope/actions', code: 'required' },
+      ]),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const lines = (): number => root.querySelectorAll('quader-error-summary li').length;
+    expect(lines()).toBe(2);
+    typeInto(fixture, root.querySelector<HTMLInputElement>('#f-scope-actions')!, 'read');
+    expect(fixture.componentInstance.error()!.settled('/scope/actions')).toBe(true);
+    expect(fixture.componentInstance.error()!.settled('/scope')).toBe(false);
+    typeInto(fixture, root.querySelector<HTMLInputElement>('#f-scope-name')!, 'web');
+    expect(lines()).toBe(0);
+    fixture.nativeElement.remove();
+  });
+
+  it('R-UI-044 a form that draws its own errors loses the error of the edited field, and the others stand', async () => {
+    const fixture = await mount(OwnErrorsHost);
+    fixture.componentInstance.error.set(
+      refusal([
+        { pointer: '/minSize', code: 'out_of_range', min: 1, unit: 'bytes' },
+        { pointer: '/linkLifeSeconds', code: 'required' },
+      ]),
+    );
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('#min-error')).not.toBeNull();
+    typeInto(fixture, root.querySelector<HTMLInputElement>('#min')!, '5');
+    expect(root.querySelector('#min-error')).toBeNull();
+    expect(root.querySelector('#life-error')?.textContent).toContain('Fill in this field.');
     fixture.nativeElement.remove();
   });
 });

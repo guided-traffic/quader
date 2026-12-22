@@ -4,6 +4,7 @@ import { SigningApi, SigningCertificateUpload, SigningIdentity, SigningKeyReques
 import { SelectField, TextField } from '../../shared/access/fields';
 import { DraftStore } from '../../shared/drafts';
 import { ErrorNotice } from '../../shared/error-notice';
+import { SettlesOnEdit } from '../../shared/field-edit';
 import { fieldErrorAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { SIGNING_REQUEST_KEY_TYPES, signingFieldError, signingKeyTypeText } from '../../shared/signatures/signing-words';
@@ -382,10 +383,10 @@ export class SigningCertificateDialog {
  */
 @Component({
   selector: 'quader-signing-import-dialog',
-  imports: [AgentMark, Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, TextField],
+  imports: [AgentMark, Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, SettlesOnEdit, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="importSigningIdentity" i18n="@@signing.import.heading">Import key and certificate</h2>
-    <form data-agent-form="importSigningIdentity" (submit)="submit($event)" novalidate>
+    <form data-agent-form="importSigningIdentity" (submit)="submit($event)" novalidate [quaderSettles]="error()">
       <div class="dialog-body">
         <p class="lead" i18n="@@signing.import.lead">
           For a CA that hands out the key and the certificate together, or a key moved from another installation. The key is sent once and
@@ -394,7 +395,7 @@ export class SigningCertificateDialog {
         @if (otherError(); as e) {
           <quader-error-notice [error]="e" />
         }
-        <div class="field">
+        <div class="field" data-pointer="/key">
           <label class="field-label" for="signing-import-key" i18n="@@signing.import.key">Private key (PEM)</label>
           <textarea
             id="signing-import-key"

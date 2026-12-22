@@ -104,7 +104,7 @@
                 [readonly]="!canWrite()"
                 [attr.aria-invalid]="shownError('/minSize', minSizeError()) ? 'true' : null"
                 aria-describedby="links-min-size-hint links-min-size-error"
-                (input)="minSize.set($any($event.target).value)"
+                (input)="minSize.set($any($event.target).value); settle('/minSize')"
               />
               <p id="links-min-size-hint" class="hint" i18n="@@links.min-size.hint">Smaller files are always delivered by Quader.</p>
               @if (shownError('/minSize', minSizeError()); as text) {
@@ -126,7 +126,7 @@
                 [readonly]="!canWrite()"
                 [attr.aria-invalid]="shownError('/linkLifeSeconds', linkLifeError()) ? 'true' : null"
                 aria-describedby="links-life-hint links-life-error"
-                (input)="linkLife.set($any($event.target).value)"
+                (input)="linkLife.set($any($event.target).value); settle('/linkLifeSeconds')"
               />
               <p id="links-life-hint" class="hint" i18n="@@links.life.hint">A link can be passed on while it is valid.</p>
               @if (shownError('/linkLifeSeconds', linkLifeError()); as text) {

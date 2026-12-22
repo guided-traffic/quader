@@ -7,6 +7,7 @@ import { Endpoint, EndpointsApi } from '../../api/endpoints-api';
 import { CreateTokenRequest, TokenScope, TokenScopeAccount, TokenWarning, TokensApi } from '../../api/tokens-api';
 import { SessionStore } from '../../core/session-store';
 import { SelectField, SelectOption, TextField } from './fields';
+import { SettlesOnEdit } from '../field-edit';
 import { fieldMessage } from '../field-errors';
 import { ErrorNotice } from '../error-notice';
 import { asApiError } from '../paged-resource';
@@ -109,9 +110,9 @@ export function ollamaKeyComment(line: string): string {
  */
 @Component({
   selector: 'quader-token-form',
-  imports: [AgentMark, Busy, Checkbox, ErrorNotice, Loading, SelectField, TextField],
+  imports: [AgentMark, Busy, Checkbox, ErrorNotice, Loading, SelectField, SettlesOnEdit, TextField],
   template: `
-    <form data-agent-form="createToken createServiceAccountTechnicalToken createProjectServiceAccountTechnicalToken createRepositoryServiceAccountTechnicalToken" class="form" (submit)="submit($event)" novalidate>
+    <form data-agent-form="createToken createServiceAccountTechnicalToken createProjectServiceAccountTechnicalToken createRepositoryServiceAccountTechnicalToken" class="form" (submit)="submit($event)" novalidate [quaderSettles]="failure()">
       @if (mode() === 'technical') {
         <quader-text-field
           width="name"
@@ -240,7 +241,7 @@ export function ollamaKeyComment(line: string): string {
             i18n-hint="@@token-form.packages-hint"
             hint="One pattern per line, for example @team-a/*. Empty means every package."
           />
-          <fieldset class="actions">
+          <fieldset class="actions" data-pointer="/scope/actions">
             <legend i18n="@@token-form.actions">Actions</legend>
             @for (a of actionList; track a) {
               <quader-checkbox [checked]="actions().includes(a)" (checkedChange)="toggle(a, $event)">{{ a }}</quader-checkbox>

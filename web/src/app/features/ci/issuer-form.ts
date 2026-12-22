@@ -14,6 +14,7 @@ import { SelectField, SelectOption, TextField } from '../../shared/access/fields
 import { ConflictResolver } from '../../shared/conflict-dialog';
 import { DraftStore } from '../../shared/drafts';
 import { ErrorNotice } from '../../shared/error-notice';
+import { SettlesOnEdit } from '../../shared/field-edit';
 import { fieldErrorAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { changedMembers, overwriteBody } from './ci-common';
@@ -106,7 +107,7 @@ export function audiencesOf(base: string): readonly string[] {
 
 @Component({
   selector: 'quader-ci-issuer-form',
-  imports: [AgentMark, Busy, Checkbox, ConnectionTest, ErrorNotice, Disclosure, Help, SelectField, TextField],
+  imports: [AgentMark, Busy, Checkbox, ConnectionTest, ErrorNotice, Disclosure, Help, SelectField, SettlesOnEdit, TextField],
   template: `
     @if (configured()) {
       <!-- An issuer of the Helm configuration (Q-CI-16): a lock and two words, what they mean behind the sign, as a declared Bastion's
@@ -162,7 +163,7 @@ export function audiencesOf(base: string): readonly string[] {
       @if (error(); as e) {
         <quader-error-notice [error]="e" />
       }
-      <form data-agent-form="createCiIssuer replaceCiIssuer" class="form-grid" (submit)="submit($event)" novalidate>
+      <form data-agent-form="createCiIssuer replaceCiIssuer" class="form-grid" (submit)="submit($event)" novalidate [quaderSettles]="error()">
         @if (isNew()) {
           <div class="field" role="group" aria-labelledby="ci-form-system-label">
             <span id="ci-form-system-label" class="field-label" i18n="@@ci.form.system">CI system</span>
@@ -270,7 +271,7 @@ export function audiencesOf(base: string): readonly string[] {
           [hint]="audienceRequired() ? audiencesRequiredHint : audiencesHint()"
         />
         <quader-agent-mark [on]="marks.has('allowedAudiences')" />
-        <quader-checkbox [checked]="publicIssuer()" [help]="publicHelp" [about]="publicName" (checkedChange)="publicIssuer.set($event)">
+        <quader-checkbox data-pointer="/publicIssuer" [checked]="publicIssuer()" [help]="publicHelp" [about]="publicName" (checkedChange)="publicIssuer.set($event)">
           <ng-container i18n="@@ci.form.public-check-any">Public issuer: every mapping must pin an ID of a repository or a group</ng-container>
         </quader-checkbox>
         @if (fieldError('/publicIssuer'); as text) {
@@ -300,7 +301,7 @@ export function audiencesOf(base: string): readonly string[] {
           <quader-agent-mark [on]="marks.any(...advancedMembers)" [fields]="advancedMarked()" />
           <quader-text-field width="full" i18n-label="@@ci.form.discovery" label="Discovery document" name="discoveryUrl" [(value)]="discoveryUrl" [error]="fieldError('/discoveryUrl')" i18n-hint="@@ci.form.discovery-hint" hint="Empty: the issuer URL followed by /.well-known/openid-configuration" />
           <quader-text-field width="full" i18n-label="@@ci.form.jwks" label="Key set URL" name="jwksUri" [(value)]="jwksUri" [error]="fieldError('/jwksUri')" i18n-hint="@@ci.form.jwks-hint" hint="Empty: the jwks_uri of the discovery document" />
-          <fieldset class="algorithms">
+          <fieldset class="algorithms" data-pointer="/allowedAlgorithms">
             <legend class="field-label" i18n="@@ci.form.algorithms">Signing algorithms</legend>
             @for (a of algorithms; track a) {
               <quader-checkbox [checked]="algorithmSet().includes(a)" (checkedChange)="toggleAlgorithm(a, $event)">{{ a }}</quader-checkbox>

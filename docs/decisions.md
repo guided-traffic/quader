@@ -16432,11 +16432,12 @@ R-REPO-011, Q-REPO-720 to Q-REPO-722; [formats/hex.md](spec/formats/hex.md) Q-HE
 registry. The format contract gains `SettingRule` on
 `catalog.SettingViolation`, its kinds and units, and a finding names the member it refuses (an unknown member, the second of two equal
 entries), an addition under [ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1); the contract's version does not change. A
-form needs no wiring for the clearing. Open:
+form with a summary needs no wiring for the clearing; one without a summary that draws an answer's error itself marks the field's pointer
+for `[quaderSettles]`. Open:
 a refusal another check hands on with a code the census reads no list of
 ([H-4671](spec/api-and-ui.md#h-4671--a-refusal-another-check-hands-on-is-worded-only-if-that-checks-code-has-a-sentence)), and an error
-a form draws itself where no summary settles it
-([H-4672](spec/api-and-ui.md#h-4672--an-error-a-form-draws-itself-stays-until-the-next-save-where-no-summary-settles-it)).
+a shared field hides by its sentence, not by where it came from
+([H-4672](spec/api-and-ui.md#h-4672--a-shared-field-hides-an-error-by-its-sentence-not-by-where-it-came-from)).
 
 **Alternatives considered.** A localised detail (the server does not know the page's language). One code per setting (hundreds of
 codes). Clearing per form against its draft (every form wired).

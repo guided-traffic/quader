@@ -170,7 +170,7 @@ function unsignedText(n: number): string {
                         autocomplete="off"
                         aria-describedby="terraform-import-key-d"
                         [value]="secret()"
-                        (input)="secret.set($any($event.target).value)"
+                        (input)="secret.set($any($event.target).value); keyEdited()"
                       ></textarea>
                       <p id="terraform-import-key-d" class="hint" i18n="@@terraform.keys.import.hint">
                         An RSA key of at least 3072&nbsp;bits. It is sent once over this connection and sealed on the server; it is never shown
@@ -186,7 +186,7 @@ function unsignedText(n: number): string {
                         autocomplete="off"
                         aria-describedby="terraform-import-pass-d"
                         [value]="passphrase()"
-                        (input)="passphrase.set($any($event.target).value)"
+                        (input)="passphrase.set($any($event.target).value); keyEdited()"
                       />
                       <p id="terraform-import-pass-d" class="hint" i18n="@@terraform.keys.import.pass-hint">
                         Only if the key is protected. It is used once and never stored.
@@ -292,6 +292,12 @@ export class TerraformSigningKeys {
     { id: 'type', label: $localize`:@@terraform.keys.col.type:Type` },
   ];
   protected readonly stateText = terraformKeyStateText;
+  /** A refusal of the key typed leaves once the key or its passphrase changes (R-UI-044); another failure stands. */
+  protected keyEdited(): void {
+    const code = this.actionFailure()?.code;
+    if (code === 'terraform_key_in_use' || code === 'terraform_key_unsupported') this.actionFailure.set(null);
+  }
+
   protected readonly errorText = terraformKeyErrorText;
 
   /** The key's fingerprint and the key ID the clients print once they verified a signature, behind the button of its row. */

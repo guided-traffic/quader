@@ -4,6 +4,7 @@ import { ActivatedRoute } from '@angular/router';
 import { ApiError } from '../../api/problem';
 import { Schema } from '../../api/types';
 import { ErrorNotice } from '../../shared/error-notice';
+import { SettlesOnEdit } from '../../shared/field-edit';
 import { fieldErrorAt } from '../../shared/field-errors';
 import { Busy } from '../../shared/ui/busy';
 import { Checkbox } from '../../shared/ui/checkbox';
@@ -52,7 +53,7 @@ export function weakenedMembers(from: Required<VulnerabilitySettings>, to: Requi
  */
 @Component({
   selector: 'quader-repository-vulnerabilities',
-  imports: [Busy, Checkbox, Disclosure, ErrorNotice],
+  imports: [Busy, Checkbox, Disclosure, ErrorNotice, SettlesOnEdit],
   template: `
     <quader-disclosure
       id="vulnerabilities"
@@ -63,11 +64,12 @@ export function weakenedMembers(from: Required<VulnerabilitySettings>, to: Requi
       [note]="dirty() ? unsavedNote : ''"
       [(expanded)]="open"
     >
-      <form data-agent-form="updateRepository" (submit)="submit($event)" novalidate>
+      <form data-agent-form="updateRepository" (submit)="submit($event)" novalidate [quaderSettles]="failure()">
         @if (otherError(); as e) {
           <quader-error-notice [error]="e" />
         }
         <quader-checkbox
+          data-pointer="/vulnerabilities/enabled"
           [checked]="enabled()"
           [disabled]="readOnly() || locked().enabled"
           [unavailable]="locked().enabled ? lockedText : ''"
@@ -80,7 +82,7 @@ export function weakenedMembers(from: Required<VulnerabilitySettings>, to: Requi
         @if (errorAt('enabled'); as e) {
           <p class="field-error" role="alert">{{ e }}</p>
         }
-        <fieldset class="match" [disabled]="readOnly() || !enabled()">
+        <fieldset class="match" data-pointer="/vulnerabilities/matchPublicAdvisories" [disabled]="readOnly() || !enabled()">
           <legend i18n="@@repo.vuln.match">Public advisories apply to</legend>
           @for (m of matches(); track m) {
             <label class="match-option">
@@ -107,6 +109,7 @@ export function weakenedMembers(from: Required<VulnerabilitySettings>, to: Requi
           <!-- The image database names no malicious package, so the box would act on nothing in a repository of images (Q-UI-2179). -->
           @if (!images()) {
             <quader-checkbox
+              data-pointer="/vulnerabilities/blockMalicious"
               [checked]="blockMalicious()"
               [disabled]="readOnly() || !enabled() || locked().blockMalicious"
               [unavailable]="locked().blockMalicious ? lockedText : ''"
@@ -121,6 +124,7 @@ export function weakenedMembers(from: Required<VulnerabilitySettings>, to: Requi
             }
           }
           <quader-checkbox
+            data-pointer="/vulnerabilities/onMissingData"
             [checked]="missingBlocks()"
             [disabled]="readOnly() || !enabled() || locked().onMissingData || heldMissing()"
             [unavailable]="locked().onMissingData ? lockedText : heldMissing() ? noCopyText : ''"

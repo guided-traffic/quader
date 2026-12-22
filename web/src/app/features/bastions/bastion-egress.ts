@@ -116,7 +116,7 @@ interface Row {
         </p>
       }
     }
-    @if (error(); as e) {
+    @if (notice(); as e) {
       <quader-error-notice [error]="e" />
     }
   `,
@@ -191,6 +191,16 @@ export class BastionEgress {
   protected readonly noneText = $localize`:@@bastion.egress.none:No address is listed.`;
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
+  /** The rows the last save sent, in the order of the request's list: its pointers count them. */
+  private readonly sentRows = signal<readonly number[]>([]);
+  /** A failure whose refused entries all stand at their fields shows no notice besides them, also once they are corrected. */
+  protected readonly notice = computed(() => {
+    const e = this.error();
+    const sent = this.sentRows().length;
+    const refused = e ? [...e.refusedFields.keys()] : [];
+    const atRows = refused.length > 0 && refused.every((p) => /^\/egress\/\d+$/.test(p) && Number(p.slice('/egress/'.length)) < sent);
+    return atRows ? null : e;
+  });
   /** Who may change a registration (`endpoints:write`) gets the fields; who may only read gets the networks as text (Q-UI-960). */
   protected readonly mayWrite = computed(() => this.session.has('endpoints:write'));
   /** A registration the configuration declares takes its networks from there (R-BAS-127): its fields and acts are unavailable. */
@@ -247,15 +257,17 @@ export class BastionEgress {
     return $localize`:@@bastion.egress.field-label:Address or network ${i + 1}:position: of ${this.bastion().name}:name:`;
   }
 
-  /** The refusal of the entry the field holds: the server's pointer counts the entries sent, which leave out the empty fields. */
+  /**
+   * The refusal of the entry the field holds. The server's pointer counts the entries sent, which leave out the empty fields; the rows
+   * sent are kept by their identity, so a refusal stays at its field when another field empties or leaves.
+   */
   protected errorAt(i: number): string | null {
-    const rows = this.rows();
-    if (rows[i]?.text.trim() === '') return null;
-    const sent = rows.slice(0, i).filter((r) => r.text.trim() !== '').length;
-    return fieldErrorAt(this.error(), `/egress/${sent}`);
+    const sent = this.sentRows().indexOf(this.rows()[i]?.id ?? -1);
+    return sent < 0 ? null : fieldErrorAt(this.error(), `/egress/${sent}`);
   }
 
   protected setRow(id: number, text: string): void {
+    this.settle(id);
     this.rows.update((rows) => rows.map((r) => (r.id === id ? { ...r, text } : r)));
   }
 
@@ -264,19 +276,28 @@ export class BastionEgress {
   }
 
   protected removeRow(id: number): void {
+    this.settle(id);
     this.rows.update((rows) => {
       const rest = rows.filter((r) => r.id !== id);
       return rest.length > 0 ? rest : [{ id: this.nextId++, text: '' }];
     });
   }
 
+  /** The refusal of the entry `id` held leaves once that entry changes or leaves (R-UI-044); the others stand. */
+  private settle(id: number): void {
+    const sent = this.sentRows().indexOf(id);
+    if (sent >= 0) this.error()?.settle(`/egress/${sent}`);
+  }
+
   /** Sends the fields' list. */
   protected async save(): Promise<void> {
+    this.sentRows.set(this.rows().filter((r) => r.text.trim() !== '').map((r) => r.id));
     await this.send(this.entries(), $localize`:@@bastion.egress.saved:Addresses saved.`);
   }
 
   /** Adds the address of a contact to the server's list, in one PATCH (Q-UI-1482). */
   protected async add(address: string): Promise<void> {
+    this.sentRows.set([]);
     await this.send([...this.listed(), address], $localize`:@@bastion.egress.added:${address}:address: added.`);
   }
 

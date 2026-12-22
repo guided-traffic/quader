@@ -2,7 +2,7 @@ import { Component, DestroyRef, ElementRef, Injector, LOCALE_ID, afterNextRender
 import { ApiError, FieldProblem } from '../api/problem';
 import { describeProblem } from '../core/http/problem-messages';
 import { failureReport } from './failure-report';
-import { onSubmitAttempt } from './field-edit';
+import { listMemberUnchanged, onSubmitAttempt } from './field-edit';
 import { fieldWords } from './field-words';
 import { TechnicalDetails } from './technical-details';
 
@@ -179,9 +179,12 @@ export class ErrorSummary {
   private edited(target: EventTarget | null): void {
     if (!(target instanceof Element)) return;
     const error = this.error();
-    for (const item of this.items()) {
-      const control = document.getElementById(item.targetId);
-      if (!control || !(control === target || (control.contains(target) && oneControl(control)))) continue;
+    // The lines whose control is the changed one or holds it; of a section that holds the control of another line, that line alone.
+    const holding = this.items()
+      .map((item) => ({ item, control: document.getElementById(item.targetId) }))
+      .filter((h): h is { item: SummaryItem; control: HTMLElement } => !!h.control && h.control.contains(target));
+    const innermost = holding.filter((h) => !holding.some((o) => o.control !== h.control && h.control.contains(o.control)));
+    for (const { item } of innermost) {
       if (!item.pointer) {
         this.editedTargets.update((e) => ({ error, ids: [...(e.error === error ? e.ids : []), item.targetId] }));
       } else if (error && !error.settled(item.pointer) && !listMemberUnchanged(error, item.pointer, target)) {
@@ -202,30 +205,4 @@ export class ErrorSummary {
     document.getElementById(id)?.focus();
     afterNextRender(() => document.getElementById(id)?.focus(), { injector: this.injector });
   }
-}
-
-/**
- * Whether `pointer` is a member of a list that the textarea `target` holds one per line and that line is still the one the refused
- * request sent: a change of another line leaves that member's problem standing (Q-UI-2558). False for any other pointer or control.
- */
-function listMemberUnchanged(error: ApiError, pointer: string, target: Element): boolean {
-  const cut = pointer.lastIndexOf('/');
-  const index = Number(pointer.slice(cut + 1));
-  const sent = error.sentLists.get(pointer.slice(0, cut));
-  if (!(target instanceof HTMLTextAreaElement) || !sent || !Number.isInteger(index) || index >= sent.length) return false;
-  const lines = target.value
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l !== '');
-  return lines[index] === sent[index]?.trim();
-}
-
-/**
- * Whether `container` holds one control: an input, a select or a textarea, the radio buttons of one name counted once. A line that leads
- * to a section of several controls cannot tell which one its problem is at, so a change in the section leaves it standing.
- */
-function oneControl(container: Element): boolean {
-  const names = new Set<unknown>();
-  for (const c of container.querySelectorAll<HTMLInputElement>('input, select, textarea')) names.add(c.name || c);
-  return names.size <= 1;
 }

@@ -8309,7 +8309,7 @@
     </unit>
     <unit id="bastion.egress.helm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-egress.ts:200</note>
+        <note category="location">src/app/features/bastions/bastion-egress.ts:210</note>
       </notes>
       <segment>
         <source>Set in bastions.declared of the Helm configuration.</source>
@@ -8317,7 +8317,7 @@
     </unit>
     <unit id="bastion.egress.heading">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-egress.ts:203</note>
+        <note category="location">src/app/features/bastions/bastion-egress.ts:213</note>
       </notes>
       <segment>
         <source>Addresses this Bastion connects from</source>
@@ -8325,7 +8325,7 @@
     </unit>
     <unit id="bastion.egress.note">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-egress.ts:204</note>
+        <note category="location">src/app/features/bastions/bastion-egress.ts:214</note>
       </notes>
       <segment>
         <source>The main installation believes the caller&apos;s address a Bastion forwards only from these addresses. While none is listed, all callers count as the Bastion&apos;s own address.</source>
@@ -8333,7 +8333,7 @@
     </unit>
     <unit id="bastion.egress.field-label">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-egress.ts:247</note>
+        <note category="location">src/app/features/bastions/bastion-egress.ts:257</note>
       </notes>
       <segment>
         <source>Address or network <ph id="0" equiv="position" disp="i + 1"/> of <ph id="1" equiv="name" disp="this.bastion().name"/></source>
@@ -8341,7 +8341,7 @@
     </unit>
     <unit id="bastion.egress.saved">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-egress.ts:275</note>
+        <note category="location">src/app/features/bastions/bastion-egress.ts:295</note>
       </notes>
       <segment>
         <source>Addresses saved.</source>
@@ -8349,7 +8349,7 @@
     </unit>
     <unit id="bastion.egress.added">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-egress.ts:280</note>
+        <note category="location">src/app/features/bastions/bastion-egress.ts:301</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="address" disp="address"/> added.</source>
@@ -13588,9 +13588,9 @@
     </unit>
     <unit id="ci.form.name">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:68</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:131</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:218,219</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:69</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:132</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:219,220</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -13598,9 +13598,9 @@
     </unit>
     <unit id="ci.form.issuer">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:69</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:133</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:230,232</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:70</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:134</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:231,233</note>
       </notes>
       <segment>
         <source>Issuer URL</source>
@@ -13608,9 +13608,9 @@
     </unit>
     <unit id="ci.form.description">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:70</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:134</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:252</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:71</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:135</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:253</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -13618,8 +13618,8 @@
     </unit>
     <unit id="ci.form.enabled">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:71</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:135</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:72</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:136</note>
       </notes>
       <segment>
         <source>Enabled</source>
@@ -13627,9 +13627,9 @@
     </unit>
     <unit id="ci.form.available">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:72</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:136</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:451</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:73</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:137</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:452</note>
       </notes>
       <segment>
         <source>Available to projects</source>
@@ -13637,8 +13637,8 @@
     </unit>
     <unit id="ci.form.audiences">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:73</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:137</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:74</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:138</note>
       </notes>
       <segment>
         <source>Accepted audiences</source>
@@ -13646,8 +13646,8 @@
     </unit>
     <unit id="ci.form.exclusive">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:74</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:138</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:75</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:139</note>
       </notes>
       <segment>
         <source>Only these audiences</source>
@@ -13655,9 +13655,9 @@
     </unit>
     <unit id="ci.form.algorithms">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:75</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:139</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:304,305</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:76</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:140</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:305,306</note>
       </notes>
       <segment>
         <source>Signing algorithms</source>
@@ -13665,9 +13665,9 @@
     </unit>
     <unit id="ci.form.public">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:76</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:140</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:444</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:77</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:141</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:445</note>
       </notes>
       <segment>
         <source>Public issuer</source>
@@ -13675,8 +13675,8 @@
     </unit>
     <unit id="ci.form.pin-claims">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:77</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:141</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:78</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:142</note>
       </notes>
       <segment>
         <source>Pin claims</source>
@@ -13684,8 +13684,8 @@
     </unit>
     <unit id="ci.form.required-claims">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:78</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:142</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:79</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:143</note>
       </notes>
       <segment>
         <source>Required claims</source>
@@ -13693,9 +13693,9 @@
     </unit>
     <unit id="ci.form.skew">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:79</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:143</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:321</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:80</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:144</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:322</note>
       </notes>
       <segment>
         <source>Clock skew (seconds)</source>
@@ -13703,9 +13703,9 @@
     </unit>
     <unit id="ci.form.max-ttl">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:80</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:144</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:322</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:81</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:145</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:323</note>
       </notes>
       <segment>
         <source>Maximum token lifetime (seconds)</source>
@@ -13713,9 +13713,9 @@
     </unit>
     <unit id="ci.form.discovery">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:81</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:145</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:301</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:82</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:146</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:302</note>
       </notes>
       <segment>
         <source>Discovery document</source>
@@ -13723,9 +13723,9 @@
     </unit>
     <unit id="ci.form.jwks">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:82</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:146</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:302</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:83</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:147</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:303</note>
       </notes>
       <segment>
         <source>Key set URL</source>
@@ -13733,9 +13733,9 @@
     </unit>
     <unit id="ci.form.ca">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:83</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:147</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:325</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:84</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:148</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:326</note>
       </notes>
       <segment>
         <source>CA bundle</source>
@@ -13743,8 +13743,8 @@
     </unit>
     <unit id="ci.form.proxy">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:84</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:148</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:85</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:149</note>
       </notes>
       <segment>
         <source>Outbound proxy</source>
@@ -13752,9 +13752,9 @@
     </unit>
     <unit id="ci.form.browse">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:85</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:149</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:329,330</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:86</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:150</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:330,331</note>
       </notes>
       <segment>
         <source>Pipeline picker</source>
@@ -13762,8 +13762,8 @@
     </unit>
     <unit id="ci.form.single-use">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:86</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:323,324</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:87</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:324,325</note>
       </notes>
       <segment>
         <source>Reject a second exchange of the same ID token</source>
@@ -13771,8 +13771,8 @@
     </unit>
     <unit id="ci.form.tolerated">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:87</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:151</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:88</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:152</note>
       </notes>
       <segment>
         <source>Audiences beside this server&apos;s</source>
@@ -13780,9 +13780,9 @@
     </unit>
     <unit id="ci.form.protection-claim">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:88</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:154</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:316</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:89</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:155</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:317</note>
       </notes>
       <segment>
         <source>Claim of a protected branch</source>
@@ -13790,9 +13790,9 @@
     </unit>
     <unit id="ci.form.repository-claim">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:89</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:155</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:317</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:90</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:156</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:318</note>
       </notes>
       <segment>
         <source>Claim of the repository ID</source>
@@ -13800,9 +13800,9 @@
     </unit>
     <unit id="ci.form.ref-claim">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:90</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:156</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:318</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:91</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:157</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:319</note>
       </notes>
       <segment>
         <source>Claim of the branch</source>
@@ -13810,9 +13810,9 @@
     </unit>
     <unit id="ci.form.environment-claim">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:91</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:157</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:319</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:92</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:158</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:320</note>
       </notes>
       <segment>
         <source>Claim of the environment</source>
@@ -13820,7 +13820,7 @@
     </unit>
     <unit id="ci.form.removed">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:122,124</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:123,125</note>
       </notes>
       <segment>
         <source> The issuer is no longer in the Helm configuration. It is disabled and kept, so its mappings and issued tokens stay; you can delete it now. </source>
@@ -13828,8 +13828,8 @@
     </unit>
     <unit id="ci.form.system">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:132</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:168,169</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:133</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:169,170</note>
       </notes>
       <segment>
         <source>CI system</source>
@@ -13837,7 +13837,7 @@
     </unit>
     <unit id="ci.form.recipe">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:181,182</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:182,183</note>
       </notes>
       <segment>
         <source>Which CI system</source>
@@ -13845,7 +13845,7 @@
     </unit>
     <unit id="ci.form.host">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:194,195</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:195,196</note>
       </notes>
       <segment>
         <source>Where it runs</source>
@@ -13853,7 +13853,7 @@
     </unit>
     <unit id="ci.form.name-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:223,225</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:224,226</note>
       </notes>
       <segment>
         <source>Lower-case letters, digits, dot, underscore and hyphen. It cannot be changed later.</source>
@@ -13861,7 +13861,7 @@
     </unit>
     <unit id="ci.form.issuer-hint-any">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:238,240</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:239,241</note>
       </notes>
       <segment>
         <source>The iss of the CI system&apos;s ID tokens, https only, compared exactly.</source>
@@ -13869,7 +13869,7 @@
     </unit>
     <unit id="ci.form.test">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:243,245</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:244,246</note>
       </notes>
       <segment>
         <source>Test connection</source>
@@ -13877,7 +13877,7 @@
     </unit>
     <unit id="ci.form.enabled-check">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:254,255</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:255,256</note>
       </notes>
       <segment>
         <source>Enabled (disabling revokes the tokens issued through this issuer)</source>
@@ -13885,7 +13885,7 @@
     </unit>
     <unit id="ci.form.available-check">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:258,259</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:259,260</note>
       </notes>
       <segment>
         <source>Available to projects: their Owners may give its pipelines rights</source>
@@ -13893,7 +13893,7 @@
     </unit>
     <unit id="ci.form.audiences-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:264,266</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:265,267</note>
       </notes>
       <segment>
         <source>Accepted audiences</source>
@@ -13901,7 +13901,7 @@
     </unit>
     <unit id="ci.form.public-check-any">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:274,275</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:275,276</note>
       </notes>
       <segment>
         <source>Public issuer: every mapping must pin an ID of a repository or a group</source>
@@ -13909,7 +13909,7 @@
     </unit>
     <unit id="ci.form.pin-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:283,285</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:284,286</note>
       </notes>
       <segment>
         <source>Pin claims</source>
@@ -13917,7 +13917,7 @@
     </unit>
     <unit id="ci.form.pin-hint-any">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:289,291</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:290,292</note>
       </notes>
       <segment>
         <source>One per line. Immutable ID claims only.</source>
@@ -13925,7 +13925,7 @@
     </unit>
     <unit id="ci.form.advanced">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:295,296</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:296,297</note>
       </notes>
       <segment>
         <source>More settings</source>
@@ -13933,7 +13933,7 @@
     </unit>
     <unit id="ci.form.advanced-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:297,299</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:298,300</note>
       </notes>
       <segment>
         <source>Discovery, algorithms, claims, lifetimes and the connection to the issuer.</source>
@@ -13941,7 +13941,7 @@
     </unit>
     <unit id="ci.form.discovery-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:301,302</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:302,303</note>
       </notes>
       <segment>
         <source>Empty: the issuer URL followed by /.well-known/openid-configuration</source>
@@ -13949,7 +13949,7 @@
     </unit>
     <unit id="ci.form.jwks-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:302,303</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:303,304</note>
       </notes>
       <segment>
         <source>Empty: the jwks_uri of the discovery document</source>
@@ -13957,7 +13957,7 @@
     </unit>
     <unit id="ci.form.exclusive-check">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:312,313</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:313,314</note>
       </notes>
       <segment>
         <source>Accept only tokens whose audience is in the list above</source>
@@ -13965,7 +13965,7 @@
     </unit>
     <unit id="ci.form.tolerated-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:313</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:314</note>
       </notes>
       <segment>
         <source>Audiences beside this server&apos;s</source>
@@ -13973,7 +13973,7 @@
     </unit>
     <unit id="ci.form.tolerated-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:313,314</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:314,315</note>
       </notes>
       <segment>
         <source>One pattern per line. A token may name them beside this server&apos;s audience, never alone.</source>
@@ -13981,7 +13981,7 @@
     </unit>
     <unit id="ci.form.required-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:314</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:315</note>
       </notes>
       <segment>
         <source>Required claims</source>
@@ -13989,7 +13989,7 @@
     </unit>
     <unit id="ci.form.required-hint-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:314,315</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:315,316</note>
       </notes>
       <segment>
         <source>One per line.</source>
@@ -13997,7 +13997,7 @@
     </unit>
     <unit id="ci.form.skew-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:321,322</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:322,323</note>
       </notes>
       <segment>
         <source>0 to 300</source>
@@ -14005,7 +14005,7 @@
     </unit>
     <unit id="ci.form.max-ttl-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:322,323</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:323,324</note>
       </notes>
       <segment>
         <source>Empty: only the global maximum applies</source>
@@ -14013,7 +14013,7 @@
     </unit>
     <unit id="ci.form.proxy-check">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:324,325</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:325,326</note>
       </notes>
       <segment>
         <source>Fetch discovery and keys through the outbound proxy</source>
@@ -14021,7 +14021,7 @@
     </unit>
     <unit id="ci.form.ca-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:325,326</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:326,327</note>
       </notes>
       <segment>
         <source>A reference such as file:/path or env:NAME, for an instance behind a private CA</source>
@@ -14029,7 +14029,7 @@
     </unit>
     <unit id="ci.form.validate">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:341,342</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:342,343</note>
       </notes>
       <segment>
         <source>Check the discovery document and the keys before saving</source>
@@ -14037,7 +14037,7 @@
     </unit>
     <unit id="ci.form.create">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:347,348</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:348,349</note>
       </notes>
       <segment>
         <source>Create issuer</source>
@@ -14045,7 +14045,7 @@
     </unit>
     <unit id="ci.form.save-changes">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:349,351</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:350,352</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -14053,7 +14053,7 @@
     </unit>
     <unit id="ci.form.source.helm">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:442</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:443</note>
       </notes>
       <segment>
         <source>Helm configuration</source>
@@ -14061,7 +14061,7 @@
     </unit>
     <unit id="ci.form.source.helm-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:443</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:444</note>
       </notes>
       <segment>
         <source>Its settings are set in config.ci.issuers of the Helm configuration and changed there. Its mappings are managed here.</source>
@@ -14069,7 +14069,7 @@
     </unit>
     <unit id="ci.form.public-help-own">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:447</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:448</note>
       </notes>
       <segment>
         <source>On for a CI anyone can use, such as gitlab.com or github.com: its jobs read only what is public and what their mappings grant. Off only for your organization&apos;s own CI, such as an internal GitLab: its jobs also read what is internal, and a read-only mapping may match by path alone, so it also grants to a repository that takes over a freed path. Switching it on ends the tokens the issuer gave.</source>
@@ -14077,7 +14077,7 @@
     </unit>
     <unit id="ci.form.path-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:448</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:449</note>
       </notes>
       <segment>
         <source>One member of the claim path per line; one line for a top-level claim. Empty: the CI system has no such claim.</source>
@@ -14085,7 +14085,7 @@
     </unit>
     <unit id="ci.form.profiles-loading">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:449</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:450</note>
       </notes>
       <segment>
         <source>Loading the CI systems…</source>
@@ -14093,7 +14093,7 @@
     </unit>
     <unit id="ci.form.available-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:452</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:453</note>
       </notes>
       <segment>
         <source>On, the Owners of every project can choose this issuer for the mappings of their project. Off, no project is offered it: the mappings projects already have on it are kept but give nothing, and the tokens they gave end at once.</source>
@@ -14101,7 +14101,7 @@
     </unit>
     <unit id="ci.yes">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:453</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:454</note>
         <note category="location">src/app/features/ci/project-ci.ts:83</note>
       </notes>
       <segment>
@@ -14110,7 +14110,7 @@
     </unit>
     <unit id="ci.no">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:454</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:455</note>
         <note category="location">src/app/features/ci/project-ci.ts:84</note>
       </notes>
       <segment>
@@ -14119,7 +14119,7 @@
     </unit>
     <unit id="ci.form.browse-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:479</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:480</note>
       </notes>
       <segment>
         <source>The provider connection the mapping editor searches with for repositories and branches, so that nobody types their IDs. The default is the connection on the host that runs this CI system.</source>
@@ -14127,7 +14127,7 @@
     </unit>
     <unit id="ci.form.browse-none">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:500</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:501</note>
       </notes>
       <segment>
         <source>None: the condition is typed by hand</source>
@@ -14135,7 +14135,7 @@
     </unit>
     <unit id="ci.form.audiences-hint-no-base">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:531</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:532</note>
       </notes>
       <segment>
         <source>One per line. This server has no base URL, so name the audiences.</source>
@@ -14143,7 +14143,7 @@
     </unit>
     <unit id="ci.form.audiences-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:533</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:534</note>
       </notes>
       <segment>
         <source>One per line. Empty: the base URL of this server and npm:host.</source>
@@ -14151,7 +14151,7 @@
     </unit>
     <unit id="ci.form.audiences-hint-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:535</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:536</note>
       </notes>
       <segment>
         <source>One per line.</source>
@@ -14159,7 +14159,7 @@
     </unit>
     <unit id="ci.form.audiences-required-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:538</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:539</note>
       </notes>
       <segment>
         <source>One per line. For Entra, the client ID of Quader&apos;s app registration; its tokens never name this server&apos;s address.</source>
@@ -14167,7 +14167,7 @@
     </unit>
     <unit id="ci.form.recipe-other">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:544</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:545</note>
       </notes>
       <segment>
         <source>Another system: name its claims yourself</source>
@@ -14175,7 +14175,7 @@
     </unit>
     <unit id="ci.form.name-invalid">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:681</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:682</note>
       </notes>
       <segment>
         <source>Use two to 64 characters: lower-case letters, digits, dot, underscore or hyphen, starting with a letter or digit.</source>
@@ -14183,7 +14183,7 @@
     </unit>
     <unit id="ci.form.url-invalid">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:686</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:687</note>
       </notes>
       <segment>
         <source>The issuer URL must be an https URL.</source>
@@ -14191,7 +14191,7 @@
     </unit>
     <unit id="ci.form.draft-restored">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:952</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:953</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the issuer again.</source>
@@ -14199,7 +14199,7 @@
     </unit>
     <unit id="ci.form.created">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:1048</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:1049</note>
       </notes>
       <segment>
         <source>CI issuer created.</source>
@@ -14207,7 +14207,7 @@
     </unit>
     <unit id="ci.form.saved">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:1072</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:1073</note>
       </notes>
       <segment>
         <source>CI issuer saved.</source>
@@ -21268,7 +21268,7 @@
         <note category="location">src/app/features/repositories/repository-signatures.ts:223,225</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:51,53</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:105,107</note>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:144,146</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:148,150</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:351,353</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:460,462</note>
       </notes>
@@ -34679,8 +34679,8 @@
         <note category="location">src/app/features/repositories/repository-signatures.ts:345</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:101</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:167</note>
-        <note category="location">src/app/features/repositories/repository-visibility.ts:336</note>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:240</note>
+        <note category="location">src/app/features/repositories/repository-visibility.ts:340</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:244</note>
       </notes>
       <segment>
         <source>Unsaved changes</source>
@@ -36076,7 +36076,7 @@
     <unit id="repo.visibility.level">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:77</note>
-        <note category="location">src/app/features/repositories/repository-visibility.ts:78,79</note>
+        <note category="location">src/app/features/repositories/repository-visibility.ts:80,81</note>
         <note category="location">src/app/features/upstream/upstream-actions.ts:45,47</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:57,58</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:71,72</note>
@@ -36089,7 +36089,7 @@
     <unit id="repo.visibility.wiki-fold">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:79</note>
-        <note category="location">src/app/features/repositories/repository-visibility.ts:272</note>
+        <note category="location">src/app/features/repositories/repository-visibility.ts:276</note>
       </notes>
       <segment>
         <source>Wiki visibility</source>
@@ -36107,7 +36107,7 @@
     <unit id="repo.visibility.unlisted">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:84</note>
-        <note category="location">src/app/features/repositories/repository-visibility.ts:239</note>
+        <note category="location">src/app/features/repositories/repository-visibility.ts:243</note>
       </notes>
       <segment>
         <source>Unlisted</source>
@@ -41488,7 +41488,7 @@
         <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:47,48</note>
         <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:123,124</note>
         <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:223,224</note>
-        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:118,119</note>
+        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:119,120</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -46822,7 +46822,7 @@
         <note category="location">src/app/features/repositories/repository-signatures.ts:219,220</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:47,48</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:101,102</note>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:140,141</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:144,145</note>
         <note category="location">src/app/features/repositories/virtual-members.html:56,57</note>
       </notes>
       <segment>
@@ -47871,7 +47871,7 @@
     <unit id="repo.visibility.heading">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:257,258</note>
-        <note category="location">src/app/features/repositories/repository-visibility.ts:67,68</note>
+        <note category="location">src/app/features/repositories/repository-visibility.ts:68,69</note>
         <note category="location">src/app/features/upstream/upstream-registry.ts:245</note>
       </notes>
       <segment>
@@ -50906,7 +50906,7 @@
     </unit>
     <unit id="signing-keys.actions-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:496</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:502</note>
       </notes>
       <segment>
         <source>Actions for the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
@@ -50914,7 +50914,7 @@
     </unit>
     <unit id="hash.mix-fingerprint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:507</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:513</note>
       </notes>
       <segment>
         <source>Fingerprint in Mix</source>
@@ -50922,7 +50922,7 @@
     </unit>
     <unit id="signing-keys.fingerprints-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:514</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:520</note>
       </notes>
       <segment>
         <source>Fingerprint of the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
@@ -50930,7 +50930,7 @@
     </unit>
     <unit id="signing-keys.done.created">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:570</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:576</note>
       </notes>
       <segment>
         <source>The next key was created. Both keys sign from the next build.</source>
@@ -50938,7 +50938,7 @@
     </unit>
     <unit id="signing-keys.done.created.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:571</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:577</note>
       </notes>
       <segment>
         <source>The next key was created. The key file announces it from the next build.</source>
@@ -50946,7 +50946,7 @@
     </unit>
     <unit id="signing-keys.done.imported">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:582</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:588</note>
       </notes>
       <segment>
         <source>The key was imported as the next key. Both keys sign from the next build.</source>
@@ -50954,7 +50954,7 @@
     </unit>
     <unit id="signing-keys.done.imported.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:583</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:589</note>
       </notes>
       <segment>
         <source>The key was imported as the next key. The key file announces it from the next build.</source>
@@ -50962,7 +50962,7 @@
     </unit>
     <unit id="signing-keys.promote.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:594</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:600</note>
       </notes>
       <segment>
         <source>Promote the next key</source>
@@ -50970,7 +50970,7 @@
     </unit>
     <unit id="signing-keys.promote.line1">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:596</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:602</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, becomes the primary key. The old primary key is retired: it stops signing, leaves the key file clients fetch and its private key is erased.</source>
@@ -50978,7 +50978,7 @@
     </unit>
     <unit id="signing-keys.promote.line2">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:598</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:604</note>
       </notes>
       <segment>
         <source>A client that never replaced its key file fails to update from then on.</source>
@@ -50986,7 +50986,7 @@
     </unit>
     <unit id="signing-keys.promote.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:600</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:606</note>
       </notes>
       <segment>
         <source>Promote</source>
@@ -50994,7 +50994,7 @@
     </unit>
     <unit id="signing-keys.done.promoted">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:605</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:611</note>
       </notes>
       <segment>
         <source>The key was promoted.</source>
@@ -51002,7 +51002,7 @@
     </unit>
     <unit id="signing-keys.confirm.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:615</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:621</note>
       </notes>
       <segment>
         <source>Confirm the retirement of the key</source>
@@ -51010,7 +51010,7 @@
     </unit>
     <unit id="signing-keys.remove.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:616</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:622</note>
       </notes>
       <segment>
         <source>Remove the next key</source>
@@ -51018,7 +51018,7 @@
     </unit>
     <unit id="signing-keys.confirm.line1">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:619</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:625</note>
       </notes>
       <segment>
         <source>The key created <ph id="0" equiv="date" disp="keyDate(k)"/> is retired and its private key is erased. This cannot be undone.</source>
@@ -51026,7 +51026,7 @@
     </unit>
     <unit id="signing-keys.remove.line1">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:620</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:626</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, stops signing and leaves the key file clients fetch. Its private key is erased and the key cannot be imported again.</source>
@@ -51034,7 +51034,7 @@
     </unit>
     <unit id="signing-keys.confirm.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:623</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:629</note>
       </notes>
       <segment>
         <source>Retire the key</source>
@@ -51042,7 +51042,7 @@
     </unit>
     <unit id="signing-keys.remove.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:624</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:630</note>
       </notes>
       <segment>
         <source>Remove the key</source>
@@ -51050,7 +51050,7 @@
     </unit>
     <unit id="signing-keys.done.retired">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:629</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:635</note>
       </notes>
       <segment>
         <source>The key was retired.</source>
@@ -51058,7 +51058,7 @@
     </unit>
     <unit id="signing-keys.done.reinstated">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:637</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:643</note>
       </notes>
       <segment>
         <source>The key was reinstated.</source>
@@ -51203,7 +51203,7 @@
     </unit>
     <unit id="repo.visibility.unlisted-weakness">
       <notes>
-        <note category="location">src/app/features/repositories/repository-visibility.ts:99,101</note>
+        <note category="location">src/app/features/repositories/repository-visibility.ts:101,103</note>
       </notes>
       <segment>
         <source> The path is the secret: a path that can be guessed is found, and a file is withdrawn only by deleting or moving it. </source>
@@ -51211,7 +51211,7 @@
     </unit>
     <unit id="repo.visibility.wiki-text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-visibility.ts:110,112</note>
+        <note category="location">src/app/features/repositories/repository-visibility.ts:112,114</note>
       </notes>
       <segment>
         <source> The wiki is the README and the documentation of the packages. It has the repository&apos;s visibility level unless a lower one is chosen here. </source>
@@ -51219,7 +51219,7 @@
     </unit>
     <unit id="repo.visibility.save">
       <notes>
-        <note category="location">src/app/features/repositories/repository-visibility.ts:150,151</note>
+        <note category="location">src/app/features/repositories/repository-visibility.ts:154,155</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -51227,7 +51227,7 @@
     </unit>
     <unit id="repo.visibility.save-for">
       <notes>
-        <note category="location">src/app/features/repositories/repository-visibility.ts:151,153</note>
+        <note category="location">src/app/features/repositories/repository-visibility.ts:155,157</note>
       </notes>
       <segment>
         <source> (visibility)</source>
@@ -51235,7 +51235,7 @@
     </unit>
     <unit id="repo.visibility.read-only">
       <notes>
-        <note category="location">src/app/features/repositories/repository-visibility.ts:155,157</note>
+        <note category="location">src/app/features/repositories/repository-visibility.ts:159,161</note>
       </notes>
       <segment>
         <source> Only the project&apos;s Owner and holders of repositories:write-config change the visibility. </source>
@@ -51243,7 +51243,7 @@
     </unit>
     <unit id="repo.visibility.unlisted-help">
       <notes>
-        <note category="location">src/app/features/repositories/repository-visibility.ts:240</note>
+        <note category="location">src/app/features/repositories/repository-visibility.ts:244</note>
       </notes>
       <segment>
         <source>Whoever reads the repository by its visibility level opens a file only by its exact address and sees no list of files, here or at a Bastion.</source>
@@ -51251,7 +51251,7 @@
     </unit>
     <unit id="repo.visibility.wiki-above-repository">
       <notes>
-        <note category="location">src/app/features/repositories/repository-visibility.ts:296</note>
+        <note category="location">src/app/features/repositories/repository-visibility.ts:300</note>
       </notes>
       <segment>
         <source>The wiki cannot be more open than the repository.</source>
@@ -51259,7 +51259,7 @@
     </unit>
     <unit id="repo.vuln.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:60,61</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:61,62</note>
       </notes>
       <segment>
         <source>Vulnerability scanning</source>
@@ -51267,7 +51267,7 @@
     </unit>
     <unit id="repo.vuln.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:62,63</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:63,64</note>
       </notes>
       <segment>
         <source>Whether this repository&apos;s versions are checked against advisories, and what is blocked.</source>
@@ -51275,8 +51275,8 @@
     </unit>
     <unit id="repo.vuln.enabled">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:78,79</note>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:341</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:80,81</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:345</note>
       </notes>
       <segment>
         <source>Check this repository&apos;s versions for vulnerabilities</source>
@@ -51284,7 +51284,7 @@
     </unit>
     <unit id="repo.vuln.match">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:84,85</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:86,87</note>
       </notes>
       <segment>
         <source>Public advisories apply to</source>
@@ -51292,8 +51292,8 @@
     </unit>
     <unit id="repo.vuln.block-malicious">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:117,118</note>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:343</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:120,121</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:347</note>
       </notes>
       <segment>
         <source>Block malicious packages</source>
@@ -51301,8 +51301,8 @@
     </unit>
     <unit id="repo.vuln.block-missing">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:131,132</note>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:345</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:135,136</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:349</note>
       </notes>
       <segment>
         <source>Block versions that cannot be checked yet</source>
@@ -51310,7 +51310,7 @@
     </unit>
     <unit id="repo.vuln.save-for">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:141,143</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:145,147</note>
       </notes>
       <segment>
         <source> (vulnerability scanning)</source>
@@ -51318,7 +51318,7 @@
     </unit>
     <unit id="repo.vuln.no-copy">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:263</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:267</note>
       </notes>
       <segment>
         <source>This repository keeps no copy of downloaded images, and only a kept copy is scanned.</source>
@@ -51326,7 +51326,7 @@
     </unit>
     <unit id="repo.vuln.match-locked">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:307</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:311</note>
       </notes>
       <segment>
         <source>Only an administrator or someone who triages vulnerabilities can choose a value that applies fewer advisories.</source>
@@ -51334,7 +51334,7 @@
     </unit>
     <unit id="repo.vuln.match.never-images">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:313</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:317</note>
       </notes>
       <segment>
         <source>No image</source>
@@ -51342,7 +51342,7 @@
     </unit>
     <unit id="repo.vuln.match.every-image">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:313</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:317</note>
       </notes>
       <segment>
         <source>Every image</source>
@@ -51350,7 +51350,7 @@
     </unit>
     <unit id="repo.vuln.match.auto">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:317</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:321</note>
       </notes>
       <segment>
         <source>Public packages</source>
@@ -51358,7 +51358,7 @@
     </unit>
     <unit id="repo.vuln.match.always">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:319</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:323</note>
       </notes>
       <segment>
         <source>Every package</source>
@@ -51366,7 +51366,7 @@
     </unit>
     <unit id="repo.vuln.match.never">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:321</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:325</note>
       </notes>
       <segment>
         <source>No package</source>
@@ -51374,7 +51374,7 @@
     </unit>
     <unit id="repo.vuln.match.auto-images">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:327</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:331</note>
       </notes>
       <segment>
         <source>Every image is checked by what it holds. This is the default.</source>
@@ -51382,7 +51382,7 @@
     </unit>
     <unit id="repo.vuln.match.auto-remote">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:329</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:333</note>
       </notes>
       <segment>
         <source>Checked when the upstream is a known public registry of the format. This is the default.</source>
@@ -51390,7 +51390,7 @@
     </unit>
     <unit id="repo.vuln.match.auto-local">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:330</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:334</note>
       </notes>
       <segment>
         <source>Checked unless a name claim marks the package as internal. This is the default.</source>
@@ -51398,7 +51398,7 @@
     </unit>
     <unit id="repo.vuln.match.always-images">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:333</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:337</note>
       </notes>
       <segment>
         <source>Every image is checked by what it holds.</source>
@@ -51406,7 +51406,7 @@
     </unit>
     <unit id="repo.vuln.match.always-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:334</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:338</note>
       </notes>
       <segment>
         <source>Checked whatever the upstream or a name claim says, for copies of public packages.</source>
@@ -51414,7 +51414,7 @@
     </unit>
     <unit id="repo.vuln.match.never-images-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:336</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:340</note>
       </notes>
       <segment>
         <source>No image is checked against public advisories: the images are counted as not covered.</source>
@@ -51422,7 +51422,7 @@
     </unit>
     <unit id="repo.vuln.match.never-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:337</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:341</note>
       </notes>
       <segment>
         <source>Nothing is checked against public advisories: the versions are counted as not covered.</source>
@@ -51430,7 +51430,7 @@
     </unit>
     <unit id="repo.vuln.locked">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:340</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:344</note>
       </notes>
       <segment>
         <source>Only an administrator or someone who triages vulnerabilities can loosen this.</source>
@@ -51438,7 +51438,7 @@
     </unit>
     <unit id="repo.vuln.enabled-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:342</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:346</note>
       </notes>
       <segment>
         <source>Off, the versions are neither checked nor blocked, and the open findings are resolved; on again, they are found again with their earlier statuses.</source>
@@ -51446,7 +51446,7 @@
     </unit>
     <unit id="repo.vuln.block-malicious-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:344</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:348</note>
       </notes>
       <segment>
         <source>A version an advisory names as malicious cannot be downloaded until its finding is dismissed.</source>
@@ -51454,7 +51454,7 @@
     </unit>
     <unit id="repo.vuln.block-missing-images">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:348</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:352</note>
       </notes>
       <segment>
         <source>An image is refused until its scan has finished. Off, it is served while it waits.</source>
@@ -51462,7 +51462,7 @@
     </unit>
     <unit id="repo.vuln.block-missing-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:349</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:353</note>
       </notes>
       <segment>
         <source>A version is refused while the advisory data of its ecosystem has never been imported completely. Off, it is served while it waits.</source>
@@ -53052,7 +53052,7 @@
     </unit>
     <unit id="terraform.keys.done.created">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:372</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:378</note>
       </notes>
       <segment>
         <source>The next key was created. It signs every new provider version, and a job signs the stored ones.</source>
@@ -53060,7 +53060,7 @@
     </unit>
     <unit id="terraform.keys.done.imported">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:383</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:389</note>
       </notes>
       <segment>
         <source>The key was imported as the next key. It signs every new provider version, and a job signs the stored ones.</source>
@@ -53068,7 +53068,7 @@
     </unit>
     <unit id="terraform.keys.done.resign">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:395</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:401</note>
       </notes>
       <segment>
         <source>The job that signs every provider version with the next key was started.</source>
@@ -53076,7 +53076,7 @@
     </unit>
     <unit id="terraform.keys.promote.title">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:402</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:408</note>
       </notes>
       <segment>
         <source>Promote the next key</source>
@@ -53084,7 +53084,7 @@
     </unit>
     <unit id="terraform.keys.promote.line1">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:404</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:410</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, becomes the primary key: every download answer names it from then on. The old primary key is retired and its private key is erased.</source>
@@ -53092,7 +53092,7 @@
     </unit>
     <unit id="terraform.keys.promote.line2">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:405</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:411</note>
       </notes>
       <segment>
         <source>Terraform and OpenTofu trust the key the answer names, so installs go on working and lock files keep their checksums.</source>
@@ -53100,7 +53100,7 @@
     </unit>
     <unit id="terraform.keys.promote.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:407</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:413</note>
       </notes>
       <segment>
         <source>Promote</source>
@@ -53108,7 +53108,7 @@
     </unit>
     <unit id="terraform.keys.done.promoted">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:413</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:419</note>
       </notes>
       <segment>
         <source>The next key is the primary key now.</source>
@@ -53116,7 +53116,7 @@
     </unit>
     <unit id="terraform.keys.remove.title">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:421</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:427</note>
       </notes>
       <segment>
         <source>Remove the next key</source>
@@ -53124,7 +53124,7 @@
     </unit>
     <unit id="terraform.keys.remove.line1">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:423</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:429</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, stops signing and leaves the key file clients fetch. Its private key and its signatures are erased, and the key cannot be imported again.</source>
@@ -53132,7 +53132,7 @@
     </unit>
     <unit id="terraform.keys.remove.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:425</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:431</note>
       </notes>
       <segment>
         <source>Remove the key</source>
@@ -53140,7 +53140,7 @@
     </unit>
     <unit id="terraform.keys.done.removed">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:431</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:437</note>
       </notes>
       <segment>
         <source>The next key was removed.</source>
@@ -55322,7 +55322,7 @@
     <unit id="upstream.preview.from-version">
       <notes>
         <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:271,273</note>
-        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:53,55</note>
+        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:54,56</note>
       </notes>
       <segment>
         <source>From version</source>
@@ -55331,7 +55331,7 @@
     <unit id="upstream.preview.from-version.empty">
       <notes>
         <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:279,280</note>
-        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:61,62</note>
+        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:62,63</note>
       </notes>
       <segment>
         <source>The oldest</source>
@@ -55340,7 +55340,7 @@
     <unit id="upstream.preview.to-version">
       <notes>
         <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:292,293</note>
-        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:75,77</note>
+        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:76,78</note>
       </notes>
       <segment>
         <source>Up to version</source>
@@ -55349,7 +55349,7 @@
     <unit id="upstream.preview.to-version.empty">
       <notes>
         <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:301,302</note>
-        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:84,85</note>
+        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:85,86</note>
       </notes>
       <segment>
         <source>The newest</source>
@@ -55366,7 +55366,7 @@
     <unit id="upstream.preview.to-inclusive.included">
       <notes>
         <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:314,315</note>
-        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:99,100</note>
+        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:100,101</note>
       </notes>
       <segment>
         <source>included</source>
@@ -55375,7 +55375,7 @@
     <unit id="upstream.preview.to-inclusive.below">
       <notes>
         <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:315,317</note>
-        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:100,103</note>
+        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:101,104</note>
       </notes>
       <segment>
         <source>below it</source>
@@ -58914,7 +58914,7 @@
     </unit>
     <unit id="upstream.range.title">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:42,43</note>
+        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:43,44</note>
       </notes>
       <segment>
         <source>Limit the versions of <ph id="0" equiv="INTERPOLATION" disp="{{ data.name }}"/></source>
@@ -58922,7 +58922,7 @@
     </unit>
     <unit id="upstream.range.lead">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:45,46</note>
+        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:46,47</note>
       </notes>
       <segment>
         <source>The package is delivered with the versions in the range; a version outside it is not, unless its own switch is on. Leave both fields empty to deliver every version.</source>
@@ -58930,7 +58930,7 @@
     </unit>
     <unit id="upstream.range.turns-on">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:47,49</note>
+        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:48,50</note>
       </notes>
       <segment>
         <source>Saving allows the package with these versions.</source>
@@ -58938,7 +58938,7 @@
     </unit>
     <unit id="upstream.range.oci-tags">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:50,52</note>
+        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:51,53</note>
       </notes>
       <segment>
         <source>A tag that is no version, such as latest, lies outside every range: docker pull without a tag asks for latest and is refused until latest&apos;s own switch is on.</source>
@@ -58946,7 +58946,7 @@
     </unit>
     <unit id="upstream.range.to-inclusive.label">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:94,95</note>
+        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:95,96</note>
       </notes>
       <segment>
         <source>Whether the version itself is delivered</source>
@@ -58954,7 +58954,7 @@
     </unit>
     <unit id="upstream.range.save">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:119,121</note>
+        <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:120,122</note>
       </notes>
       <segment>
         <source>Save</source>
@@ -65861,7 +65861,7 @@
     </unit>
     <unit id="signing.key.lead">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:69,71</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:70,72</note>
       </notes>
       <segment>
         <source> Quader makes the key and keeps it sealed; it never leaves Quader. You get a certificate request for your CA. </source>
@@ -65869,7 +65869,7 @@
     </unit>
     <unit id="signing.key.replace-lead">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:72,74</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:73,75</note>
       </notes>
       <segment>
         <source>The current identity signs until the new one is current.</source>
@@ -65877,7 +65877,7 @@
     </unit>
     <unit id="signing.key.cn">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:77</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:78</note>
       </notes>
       <segment>
         <source>Common name</source>
@@ -65885,7 +65885,7 @@
     </unit>
     <unit id="signing.key.o">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:82</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:83</note>
       </notes>
       <segment>
         <source>Organization</source>
@@ -65893,7 +65893,7 @@
     </unit>
     <unit id="signing.key.c">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:90,91</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:91,92</note>
       </notes>
       <segment>
         <source>Country</source>
@@ -65901,7 +65901,7 @@
     </unit>
     <unit id="signing.key.c-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:94,96</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:95,97</note>
       </notes>
       <segment>
         <source>Two letters, such as DE.</source>
@@ -65909,7 +65909,7 @@
     </unit>
     <unit id="signing.key.uri">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:103,104</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:104,105</note>
       </notes>
       <segment>
         <source>URI</source>
@@ -65917,7 +65917,7 @@
     </unit>
     <unit id="signing.key.uri-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:107,109</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:108,110</note>
       </notes>
       <segment>
         <source>The identity a verifier names, such as cosign&apos;s --certificate-identity.</source>
@@ -65925,9 +65925,9 @@
     </unit>
     <unit id="signing.key.more">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:110,111</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:307,308</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:430,431</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:111,112</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:308,309</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:431,432</note>
         <note category="location">src/app/features/settings/signing-identity.html:199,200</note>
       </notes>
       <segment>
@@ -65936,7 +65936,7 @@
     </unit>
     <unit id="signing.key.ou">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:113</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:114</note>
       </notes>
       <segment>
         <source>Organizational unit</source>
@@ -65944,7 +65944,7 @@
     </unit>
     <unit id="signing.key.l">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:117</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:118</note>
       </notes>
       <segment>
         <source>Locality</source>
@@ -65952,7 +65952,7 @@
     </unit>
     <unit id="signing.key.st">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:121</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:122</note>
       </notes>
       <segment>
         <source>State or province</source>
@@ -65960,7 +65960,7 @@
     </unit>
     <unit id="signing.key.email">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:125</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:126</note>
       </notes>
       <segment>
         <source>E-mail address</source>
@@ -65968,7 +65968,7 @@
     </unit>
     <unit id="signing.key.type">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:132,134</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:133,135</note>
       </notes>
       <segment>
         <source>Key type</source>
@@ -65976,7 +65976,7 @@
     </unit>
     <unit id="signing.key.type-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:138,140</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:139,141</note>
       </notes>
       <segment>
         <source>npm&apos;s client takes an ECDSA P-256 key alone: with another type, packages of local npm repositories carry no registry signature.</source>
@@ -65984,9 +65984,9 @@
     </unit>
     <unit id="signing.dialog.cancel">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:144,145</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:323,324</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:446,447</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:145,146</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:324,325</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:447,448</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -65994,7 +65994,7 @@
     </unit>
     <unit id="signing.key.submit">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:145,147</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:146,148</note>
       </notes>
       <segment>
         <source>Create signing key</source>
@@ -66002,7 +66002,7 @@
     </unit>
     <unit id="signing.key.heading-replace">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:173</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:174</note>
       </notes>
       <segment>
         <source>Replace signing identity</source>
@@ -66010,7 +66010,7 @@
     </unit>
     <unit id="signing.key.heading">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:174</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:175</note>
         <note category="location">src/app/features/settings/signing-identity.html:194,198</note>
       </notes>
       <segment>
@@ -66019,7 +66019,7 @@
     </unit>
     <unit id="signing.cert.heading">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:296,297</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:297,298</note>
         <note category="location">src/app/features/settings/signing-identity.html:188,189</note>
       </notes>
       <segment>
@@ -66028,7 +66028,7 @@
     </unit>
     <unit id="signing.cert.lead">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:300,302</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:301,303</note>
       </notes>
       <segment>
         <source> The certificate your CA issued for the request, with its chain: the certificate first, then its intermediates, the root last. </source>
@@ -66036,8 +66036,8 @@
     </unit>
     <unit id="signing.cert.chain">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:305</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:428</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:306</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:429</note>
       </notes>
       <segment>
         <source>Certificate and chain (PEM)</source>
@@ -66045,8 +66045,8 @@
     </unit>
     <unit id="signing.cert.ca">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:312,314</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:435,437</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:313,315</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:436,438</note>
       </notes>
       <segment>
         <source>Root certificate (PEM)</source>
@@ -66054,8 +66054,8 @@
     </unit>
     <unit id="signing.cert.ca-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:317,319</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:440,442</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:318,320</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:441,443</note>
       </notes>
       <segment>
         <source>Only if the chain does not end in the root.</source>
@@ -66063,7 +66063,7 @@
     </unit>
     <unit id="signing.cert.submit">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:324,326</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:325,327</note>
       </notes>
       <segment>
         <source>Upload certificate</source>
@@ -66071,7 +66071,7 @@
     </unit>
     <unit id="signing.import.heading">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:387,388</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:388,389</note>
         <note category="location">src/app/features/settings/signing-identity.html:203,205</note>
       </notes>
       <segment>
@@ -66080,7 +66080,7 @@
     </unit>
     <unit id="signing.import.lead">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:391,394</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:392,395</note>
       </notes>
       <segment>
         <source> For a CA that hands out the key and the certificate together, or a key moved from another installation. The key is sent once and sealed on the server; it is never shown again. </source>
@@ -66088,7 +66088,7 @@
     </unit>
     <unit id="signing.import.key">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:398,400</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:399,401</note>
       </notes>
       <segment>
         <source>Private key (PEM)</source>
@@ -66096,7 +66096,7 @@
     </unit>
     <unit id="signing.import.key-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:411,413</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:412,414</note>
       </notes>
       <segment>
         <source> PKCS#8 or SEC 1, encrypted or not. PKCS#12 is not taken: convert it with <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">openssl pkcs12 -in &lt;file&gt; -nodes</pc>.</pc></source>
@@ -66104,7 +66104,7 @@
     </unit>
     <unit id="signing.import.passphrase">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:421,423</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:422,424</note>
       </notes>
       <segment>
         <source>Passphrase</source>
@@ -66112,7 +66112,7 @@
     </unit>
     <unit id="signing.import.passphrase-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:426,428</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:427,429</note>
       </notes>
       <segment>
         <source>Only if the key is encrypted. It is used once and never stored.</source>
@@ -66120,7 +66120,7 @@
     </unit>
     <unit id="signing.import.submit">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:447,450</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:448,451</note>
       </notes>
       <segment>
         <source>Import</source>
@@ -68118,7 +68118,7 @@
       <notes>
         <note category="location">src/app/features/settings/storage/download-links-section.html:62,63</note>
         <note category="location">src/app/features/settings/storage/download-links-section.ts:268</note>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:482</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:488</note>
       </notes>
       <segment>
         <source>Deliver large downloads by signed links of the object store</source>
@@ -68183,7 +68183,7 @@
     <unit id="links.min-size">
       <notes>
         <note category="location">src/app/features/settings/storage/download-links-section.html:94,95</note>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:484</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:490</note>
       </notes>
       <segment>
         <source>Minimum size in MiB</source>
@@ -68200,7 +68200,7 @@
     <unit id="links.life">
       <notes>
         <note category="location">src/app/features/settings/storage/download-links-section.html:116,117</note>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:486</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:492</note>
       </notes>
       <segment>
         <source>Link valid for, in seconds</source>
@@ -68408,7 +68408,7 @@
     </unit>
     <unit id="links.saved">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:436</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:442</note>
       </notes>
       <segment>
         <source>Download link settings saved.</source>
@@ -68416,7 +68416,7 @@
     </unit>
     <unit id="conflict.links.address">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:489</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:495</note>
       </notes>
       <segment>
         <source>Public address of <ph id="0" equiv="connection" disp="c.name"/></source>
@@ -85949,7 +85949,7 @@
     </unit>
     <unit id="token-form.package-patterns-hide-index">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:31</note>
+        <note category="location">src/app/shared/access/token-form.ts:32</note>
       </notes>
       <segment>
         <source>This scope reads a Debian, RPM or Alpine repository by package: APT, dnf and apk would get no index of it through this token and install nothing from it. Let the scope read such a repository whole, without package patterns.</source>
@@ -85957,7 +85957,7 @@
     </unit>
     <unit id="ollama-key.err.empty">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:84</note>
+        <note category="location">src/app/shared/access/token-form.ts:85</note>
       </notes>
       <segment>
         <source>Paste the line of the Ollama server&apos;s id_ed25519.pub.</source>
@@ -85965,7 +85965,7 @@
     </unit>
     <unit id="ollama-key.err.algorithm">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:88</note>
+        <note category="location">src/app/shared/access/token-form.ts:89</note>
       </notes>
       <segment>
         <source>This is a key of the type <ph id="0" equiv="algorithm" disp="algorithm"/>. Ollama signs with its ed25519 key: paste the line of id_ed25519.pub.</source>
@@ -85973,7 +85973,7 @@
     </unit>
     <unit id="ollama-key.err.form">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:90</note>
+        <note category="location">src/app/shared/access/token-form.ts:91</note>
       </notes>
       <segment>
         <source>Paste the whole line of id_ed25519.pub, which starts with ssh-ed25519 AAAA.</source>
@@ -85981,7 +85981,7 @@
     </unit>
     <unit id="token-form.name">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:120,121</note>
+        <note category="location">src/app/shared/access/token-form.ts:121,122</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -85989,7 +85989,7 @@
     </unit>
     <unit id="token-form.name-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:125,127</note>
+        <note category="location">src/app/shared/access/token-form.ts:126,128</note>
       </notes>
       <segment>
         <source>The system that uses this token, for example nightly-mirror. It cannot be changed.</source>
@@ -85997,7 +85997,7 @@
     </unit>
     <unit id="token-form.description-optional">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:131,133</note>
+        <note category="location">src/app/shared/access/token-form.ts:132,134</note>
       </notes>
       <segment>
         <source>Description (optional)</source>
@@ -86005,7 +86005,7 @@
     </unit>
     <unit id="ollama-key.field.key">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:142,144</note>
+        <note category="location">src/app/shared/access/token-form.ts:143,145</note>
       </notes>
       <segment>
         <source>Public key</source>
@@ -86013,8 +86013,8 @@
     </unit>
     <unit id="token-form.description">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:153,155</note>
-        <note category="location">src/app/shared/access/token-form.ts:165,167</note>
+        <note category="location">src/app/shared/access/token-form.ts:154,156</note>
+        <note category="location">src/app/shared/access/token-form.ts:166,168</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -86022,7 +86022,7 @@
     </unit>
     <unit id="ollama-key.field.description-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:159,161</note>
+        <note category="location">src/app/shared/access/token-form.ts:160,162</note>
       </notes>
       <segment>
         <source>The server the key belongs to, for example gpu-01. The key&apos;s comment fills it.</source>
@@ -86030,7 +86030,7 @@
     </unit>
     <unit id="token-form.description-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:171,173</note>
+        <note category="location">src/app/shared/access/token-form.ts:172,174</note>
       </notes>
       <segment>
         <source>What the token is for, for example the machine or the job.</source>
@@ -86038,7 +86038,7 @@
     </unit>
     <unit id="token-form.lifetime">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:177,179</note>
+        <note category="location">src/app/shared/access/token-form.ts:178,180</note>
       </notes>
       <segment>
         <source>Lifetime</source>
@@ -86046,7 +86046,7 @@
     </unit>
     <unit id="token-form.life.capped">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:186,189</note>
+        <note category="location">src/app/shared/access/token-form.ts:187,190</note>
       </notes>
       <segment>
         <source> The installation caps the lifetime of service-account tokens. A longer lifetime is refused. </source>
@@ -86054,7 +86054,7 @@
     </unit>
     <unit id="token-form.expires">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:193,195</note>
+        <note category="location">src/app/shared/access/token-form.ts:194,196</note>
       </notes>
       <segment>
         <source>Expires on (UTC)</source>
@@ -86062,7 +86062,7 @@
     </unit>
     <unit id="token-form.scope">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:204,205</note>
+        <note category="location">src/app/shared/access/token-form.ts:205,206</note>
       </notes>
       <segment>
         <source>Scope</source>
@@ -86070,7 +86070,7 @@
     </unit>
     <unit id="token-form.scope-admin">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:208,211</note>
+        <note category="location">src/app/shared/access/token-form.ts:209,212</note>
       </notes>
       <segment>
         <source>Administrator: everything on this installation</source>
@@ -86078,7 +86078,7 @@
     </unit>
     <unit id="token-form.scope-all">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:213,215</note>
+        <note category="location">src/app/shared/access/token-form.ts:214,216</note>
       </notes>
       <segment>
         <source>All repository permissions of the owner, without administration</source>
@@ -86086,7 +86086,7 @@
     </unit>
     <unit id="token-form.scope-restricted">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:217,219</note>
+        <note category="location">src/app/shared/access/token-form.ts:218,220</note>
       </notes>
       <segment>
         <source>Only the repositories and actions below</source>
@@ -86094,7 +86094,7 @@
     </unit>
     <unit id="token-form.repositories">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:224,226</note>
+        <note category="location">src/app/shared/access/token-form.ts:225,227</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -86102,7 +86102,7 @@
     </unit>
     <unit id="token-form.repositories-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:231,233</note>
+        <note category="location">src/app/shared/access/token-form.ts:232,234</note>
       </notes>
       <segment>
         <source>One project/key or pattern per line, for example web/npm-internal or web/npm-team-*; or a class such as @any-local.</source>
@@ -86110,7 +86110,7 @@
     </unit>
     <unit id="token-form.packages">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:236,238</note>
+        <note category="location">src/app/shared/access/token-form.ts:237,239</note>
       </notes>
       <segment>
         <source>Package patterns (optional)</source>
@@ -86118,7 +86118,7 @@
     </unit>
     <unit id="token-form.packages-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:241,243</note>
+        <note category="location">src/app/shared/access/token-form.ts:242,244</note>
       </notes>
       <segment>
         <source>One pattern per line, for example @team-a/*. Empty means every package.</source>
@@ -86126,7 +86126,7 @@
     </unit>
     <unit id="token-form.actions">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:244,245</note>
+        <note category="location">src/app/shared/access/token-form.ts:245,246</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -86134,7 +86134,7 @@
     </unit>
     <unit id="token-form.scope-checking">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:256,258</note>
+        <note category="location">src/app/shared/access/token-form.ts:257,259</note>
       </notes>
       <segment>
         <source>Checking the scope.</source>
@@ -86142,7 +86142,7 @@
     </unit>
     <unit id="token-form.endpoints">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:275,276</note>
+        <note category="location">src/app/shared/access/token-form.ts:276,277</note>
       </notes>
       <segment>
         <source>Endpoints</source>
@@ -86150,7 +86150,7 @@
     </unit>
     <unit id="token-form.endpoints-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:277,280</note>
+        <note category="location">src/app/shared/access/token-form.ts:278,281</note>
       </notes>
       <segment>
         <source> Valid only on the endpoints you tick. Tick none and the token is accepted wherever its type is accepted. A further endpoint accepts only service-account tokens bound to it. </source>
@@ -86158,7 +86158,7 @@
     </unit>
     <unit id="token-form.cancel">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:290,292</note>
+        <note category="location">src/app/shared/access/token-form.ts:291,293</note>
       </notes>
       <segment>
         <source> Cancel </source>
@@ -86166,7 +86166,7 @@
     </unit>
     <unit id="ollama-key.field.key-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:394</note>
+        <note category="location">src/app/shared/access/token-form.ts:395</note>
       </notes>
       <segment>
         <source>The line of the Ollama server&apos;s key: ~/.ollama/id_ed25519.pub on macOS, /usr/share/ollama/.ollama/id_ed25519.pub for the Linux service, <ph id="0" equiv="windows" disp="&apos;C:\\Users\\&lt;username&gt;\\.ollama\\id_ed25519.pub&apos;"/> on Windows.</source>
@@ -86174,7 +86174,7 @@
     </unit>
     <unit id="token-form.life.default">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:561</note>
+        <note category="location">src/app/shared/access/token-form.ts:562</note>
       </notes>
       <segment>
         <source>Server default</source>
@@ -86182,7 +86182,7 @@
     </unit>
     <unit id="token-form.life.d7">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:562</note>
+        <note category="location">src/app/shared/access/token-form.ts:563</note>
       </notes>
       <segment>
         <source>7 days</source>
@@ -86190,7 +86190,7 @@
     </unit>
     <unit id="token-form.life.d30">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:563</note>
+        <note category="location">src/app/shared/access/token-form.ts:564</note>
       </notes>
       <segment>
         <source>30 days</source>
@@ -86198,7 +86198,7 @@
     </unit>
     <unit id="token-form.life.d90">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:564</note>
+        <note category="location">src/app/shared/access/token-form.ts:565</note>
       </notes>
       <segment>
         <source>90 days</source>
@@ -86206,7 +86206,7 @@
     </unit>
     <unit id="token-form.life.d365">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:565</note>
+        <note category="location">src/app/shared/access/token-form.ts:566</note>
       </notes>
       <segment>
         <source>1 year</source>
@@ -86214,7 +86214,7 @@
     </unit>
     <unit id="token-form.life.custom">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:566</note>
+        <note category="location">src/app/shared/access/token-form.ts:567</note>
       </notes>
       <segment>
         <source>Custom date</source>
@@ -86222,7 +86222,7 @@
     </unit>
     <unit id="token-form.life.never">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:568</note>
+        <note category="location">src/app/shared/access/token-form.ts:569</note>
       </notes>
       <segment>
         <source>Never expires</source>
@@ -86230,7 +86230,7 @@
     </unit>
     <unit id="ollama-key.err.taken">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:612</note>
+        <note category="location">src/app/shared/access/token-form.ts:613</note>
       </notes>
       <segment>
         <source>This key is registered already. A server&apos;s key belongs to one user; remove it there first.</source>
@@ -86238,7 +86238,7 @@
     </unit>
     <unit id="token-form.err.description">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:659</note>
+        <note category="location">src/app/shared/access/token-form.ts:660</note>
       </notes>
       <segment>
         <source>Enter a description.</source>
@@ -86246,7 +86246,7 @@
     </unit>
     <unit id="token-form.err.name">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:664</note>
+        <note category="location">src/app/shared/access/token-form.ts:665</note>
       </notes>
       <segment>
         <source>Enter the name of the system: lower-case letters, digits and -, for example nightly-mirror.</source>
@@ -86254,7 +86254,7 @@
     </unit>
     <unit id="token-form.err.date">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:668</note>
+        <note category="location">src/app/shared/access/token-form.ts:669</note>
       </notes>
       <segment>
         <source>Pick the expiry date.</source>
@@ -86262,7 +86262,7 @@
     </unit>
     <unit id="token-form.err.repositories">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:673</note>
+        <note category="location">src/app/shared/access/token-form.ts:674</note>
       </notes>
       <segment>
         <source>Name at least one repository.</source>
@@ -86270,7 +86270,7 @@
     </unit>
     <unit id="token-form.err.actions">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:676</note>
+        <note category="location">src/app/shared/access/token-form.ts:677</note>
       </notes>
       <segment>
         <source>Choose at least one action.</source>

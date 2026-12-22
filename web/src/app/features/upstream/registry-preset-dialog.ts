@@ -255,11 +255,15 @@ export class RegistryPresetDialog {
     return this.error(`extraHosts/${i}/pattern`);
   }
 
+  /** A changed host's refusal leaves (R-UI-044); the other hosts' stand. */
   protected setHost(i: number, change: Partial<HostRow>): void {
+    this.failure()?.settle(`${this.prefix}/extraHosts/${i}`);
     this.hosts.update((rows) => rows.map((h, j) => (j === i ? { ...h, ...change } : h)));
   }
 
+  /** A removed host takes the list's refusals with it: the refused positions no longer name the rows that stand there. */
   protected removeHost(i: number): void {
+    this.failure()?.settle(`${this.prefix}/extraHosts`);
     this.hosts.update((rows) => rows.filter((_, j) => j !== i));
   }
 
