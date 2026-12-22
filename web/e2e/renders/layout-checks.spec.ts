@@ -7,6 +7,7 @@ import { expect, test } from './fixture-page';
 import {
   CODE_BLOCK_SCROLL,
   hashPrimary,
+  headerWords,
   LayoutFinding,
   innerScroll,
   judge,
@@ -1730,7 +1731,7 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
   });
 
   // A list's head as the data table builds it, at its least width (Q-UI-1666): a sortable header, a plain one, and **Malware-Scan** with
-  // its help sign marked `wrap-label`, its last word and the sign one piece. The same header unmarked is a header in two lines.
+  // its help sign marked `wrap-label`, its last word and the sign joined (Q-UI-2583). The same header unmarked is a header in two lines.
   const help =
     '<quader-help class="quader-help"><button type="button" class="help-sign" aria-label="Über die Spalte Malware-Scan"><span class="material-icons" aria-hidden="true">info</span></button></quader-help>';
   const head = (wrap: boolean): string =>
@@ -1739,7 +1740,7 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
        <th scope="col"><span class="th-inner"><span>Neueste</span></span></th>
        ${
          wrap
-           ? `<th scope="col" class="wrap-label"><span class="th-inner"><span class="th-label">Malware-<span class="th-last"><span>Scan</span>${help}</span></span></span></th>`
+           ? `<th scope="col" class="wrap-label"><span class="th-inner"><span class="th-label"><span>Malware-Scan</span><span class="th-join"><span class="th-wj" aria-hidden="true"></span>${help}</span></span></span></th>`
            : `<th scope="col" style="white-space:normal"><span class="th-inner"><span>Malware-Scan</span>${help}</span></th>`
        }
      </tr></thead><tbody><tr><th scope="row">acme</th><td>1.0</td><td>Geprüft</td></tr></tbody></table></div></div></div>`;
@@ -1750,11 +1751,15 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     expect(found, describe(found)).toEqual([]);
     const cell = await page.evaluate(() => {
       const th = document.querySelector('th.wrap-label')!;
+      const text = th.querySelector('.th-label > span')!.firstChild!;
       const range = document.createRange();
-      range.selectNodeContents(th.querySelector('.th-label')!.firstChild!);
-      const sign = th.querySelector('.help-sign')!.getBoundingClientRect();
-      const last = th.querySelector('.th-last > span')!.getBoundingClientRect();
+      range.setStart(text, 0);
+      range.setEnd(text, 'Malware-'.length);
       const first = range.getBoundingClientRect();
+      range.setStart(text, 'Malware-'.length);
+      range.setEnd(text, 'Malware-Scan'.length);
+      const last = range.getBoundingClientRect();
+      const sign = th.querySelector('.help-sign')!.getBoundingClientRect();
       return {
         width: th.getBoundingClientRect().width,
         word: first.width,
@@ -1775,13 +1780,13 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
   });
 
   // A list's head as the data table builds it, at its least width (Q-UI-1666): sortable headers wrap inside their buttons, the last word
-  // and the arrow one piece, the help sign beside the arrow; "Downloaded total" has a first line longer than its last. `marked` false is
+  // and the arrow joined (Q-UI-2583), the help sign beside the arrow; "Downloaded total" has a first line longer than its last. `marked` false is
   // the head before: the same buttons in two lines without `wrap-label`; `centred` puts the head on the middle of each cell.
   const sortHelp = (about: string): string =>
     `<quader-help class="quader-help"><button type="button" class="help-sign" aria-label="About the column ${about}"><span class="material-icons" aria-hidden="true">info</span></button></quader-help>`;
   const sortable = (lead: string, last: string, help: boolean, marked: boolean): string =>
     `<th scope="col" aria-sort="none"${marked ? ' class="wrap-label"' : ' style="white-space:normal"'}><span class="th-inner"><button type="button" class="th-sort">` +
-    `<span class="th-text">${lead}<span class="th-last">${last}<span class="material-icons th-arrow" aria-hidden="true">unfold_more</span></span></span>` +
+    `<span class="th-text">${lead}${last}<span class="th-join"><span class="th-wj" aria-hidden="true"></span><span class="material-icons th-arrow" aria-hidden="true">unfold_more</span></span></span>` +
     `</button>${help ? sortHelp(`${lead}${last}`) : ''}</span></th>`;
   const sortHead = (marked: boolean): string =>
     `<div class="quader-data-table"><div class="table-frame"><div class="table-scroll"><table class="data" style="inline-size:0"><thead><tr>
@@ -1804,8 +1809,9 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
         const cell = inner.closest('th')!;
         const style = getComputedStyle(cell);
         const range = document.createRange();
+        // The text's first line.
         range.selectNodeContents(inner.querySelector('.th-text')!.firstChild!);
-        const first = range.getBoundingClientRect();
+        const first = range.getClientRects()[0]!;
         return {
           lines: Math.round(button.height / 16),
           firstLonger: first.width > arrow.right - button.left,
@@ -1840,7 +1846,7 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
   const figuresHead = (marked: boolean, figure: string, value = '3.3 TB'): string =>
     `<div class="quader-data-table"><div class="table-frame"><div class="table-scroll"><table class="data" style="inline-size:0"><thead><tr>
        <th scope="col"><span class="th-inner"><span>Caller</span></span></th>
-       <th scope="col" class="num${marked ? ' wrap-label' : ''}" aria-sort="none"${marked ? '' : ' style="white-space:normal"'}><span class="th-inner"><button type="button" class="th-sort"><span class="th-text">From the <span class="th-last">cache<span class="material-icons th-arrow" aria-hidden="true">unfold_more</span></span></span></button></span></th>
+       <th scope="col" class="num${marked ? ' wrap-label' : ''}" aria-sort="none"${marked ? '' : ' style="white-space:normal"'}><span class="th-inner"><button type="button" class="th-sort"><span class="th-text">From the cache<span class="th-join"><span class="th-wj" aria-hidden="true"></span><span class="material-icons th-arrow" aria-hidden="true">unfold_more</span></span></span></button></span></th>
      </tr></thead><tbody><tr><th scope="row">release</th><td class="num"${figure}>${value}</td></tr></tbody></table></div></div></div>`;
   test('R-UI-171 a right-aligned sortable header wraps over its figures and passes; the same header unmarked and a figure in two lines are found', async ({
     page,
@@ -3905,5 +3911,109 @@ test.describe('the controls of a form stand a field\'s room apart (field-apart)'
       const found = only(await check(page, form(suggest(position) + field('Type'))), 'field-apart');
       expect(found, `${position}: ${describe(found)}`).toEqual([]);
     }
+  });
+});
+
+test.describe('a list that stands as cards for a word of a header its translation does not mark (R-UI-174)', () => {
+  // The German vulnerability report before Q-UI-2569: "Schweregrad" with its sort arrow over values of 101 px kept the list's columns 13 px
+  // wider than its room at 1,024 px. As the data table builds a header (data-table.ts): a sortable one wraps inside its button.
+  const list = (label: string, o: { px: number; sortable?: boolean; stacked?: boolean; values?: [string, string] }): string => {
+    const head = o.sortable
+      ? `<button type="button" class="th-sort"><span class="th-text">${label}<span class="th-join"><span class="th-wj" aria-hidden="true"></span><span class="material-icons th-arrow" aria-hidden="true">arrow_downward</span></span></span></button>`
+      : `<span>${label}</span>`;
+    const [a, b] = o.values ?? ['Triage nötig', 'EPSS 0,012 %'];
+    return `<div class="quader-data-table${o.stacked ? ' stacked' : ''}" style="inline-size: ${o.px}px"><div class="table-frame"><div class="table-scroll">
+      <table class="data"><caption class="visually-hidden">Findings</caption><thead><tr>
+        <th scope="col"><span class="th-inner"><span>Package</span></span></th>
+        <th scope="col"${o.sortable ? ' class="wrap-label"' : ''}><span class="th-inner">${head}</span></th>
+        <th scope="col"><span class="th-inner"><span>ID</span></span></th>
+      </tr></thead><tbody>
+        <tr><th scope="row">image-convert-tools</th><td data-label="${label}">${a}</td><td data-label="ID">CVE-2026-1234</td></tr>
+        <tr><th scope="row">left-pad</th><td data-label="${label}">${b}</td><td data-label="ID">GHSA-abcd-efgh-ijkl</td></tr>
+      </tbody></table></div></div></div>`;
+  };
+  type Options = Parameters<typeof list>[1];
+  /** The list's columns at their least widths, and what its frame takes of its width, measured as a table of 900 px. */
+  const least = async (page: Page, label: string, o: Omit<Options, 'px'>): Promise<{ need: number; frame: number }> => {
+    await check(page, list(label, { ...o, px: 900, stacked: false }), '', true, 'de');
+    return page.evaluate(() => {
+      const table = document.querySelector<HTMLElement>('table.data')!;
+      table.style.inlineSize = '0px';
+      return { need: table.getBoundingClientRect().width, frame: 900 - document.querySelector('.table-scroll')!.clientWidth };
+    });
+  };
+  const words = async (page: Page, label: string, o: Options, lang = 'de'): Promise<LayoutFinding[]> => {
+    await check(page, list(label, o), '', true, lang);
+    return page.evaluate(headerWords);
+  };
+
+  test('R-UI-174 a list stacked for a compound of a sortable header is found and names the word; marked at its joint the list fits', async ({
+    page,
+  }) => {
+    const whole = await least(page, 'Schweregrad', { sortable: true });
+    const marked = await least(page, 'Schwere\u00ADgrad', { sortable: true });
+    expect(marked.need, 'the mark narrows the column').toBeLessThan(whole.need - 8);
+    // A room between the two: the word whole does not fit it, marked it does.
+    const px = Math.round(whole.frame + (whole.need + marked.need) / 2);
+    const found = await words(page, 'Schweregrad', { sortable: true, stacked: true, px });
+    expect(found.map((f) => `${f.check} ${f.text}`), describe(found)).toEqual(['header-word Findings']);
+    expect(found[0]!.detail).toMatch(/^stands as cards: its columns need \d+ px and have \d+, \d+ with one mark in its header word "Schweregrad" \(\d+ px\): mark the word at a joint/);
+    // The page is as it was: the measurement set the cards and the header's text back in the same task.
+    expect(await page.locator('.quader-data-table').getAttribute('class')).toBe('quader-data-table stacked');
+    expect(await page.locator('.th-text').evaluate((e) => e.firstChild!.nodeValue)).toBe('Schweregrad');
+    const fits = await words(page, 'Schwere\u00ADgrad', { sortable: true, stacked: true, px });
+    expect(fits, describe(fits)).toEqual([]);
+    // The table it then is breaks the word at its mark, which no check takes for a word broken inside itself.
+    const table = await check(page, list('Schwere\u00ADgrad', { sortable: true, px }), '', true, 'de');
+    expect(table, describe(table)).toEqual([]);
+    const lines = await page.locator('.th-text').evaluate((e) => {
+      const range = document.createRange();
+      range.selectNodeContents(e.firstChild!);
+      return new Set(Array.from(range.getClientRects()).map((r) => Math.round(r.top))).size;
+    });
+    expect(lines, 'the lines of the header').toBe(2);
+  });
+
+  test('R-UI-174 a list too narrow without the word, a list that stands as a table and an English page are no finding', async ({ page }) => {
+    const whole = await least(page, 'Schweregrad', { sortable: true });
+    const marked = await least(page, 'Schwere\u00ADgrad', { sortable: true });
+    const narrow = await words(page, 'Schweregrad', { sortable: true, stacked: true, px: Math.round(marked.frame + marked.need - 40) });
+    expect(narrow, describe(narrow)).toEqual([]);
+    const table = await words(page, 'Schweregrad', { sortable: true, px: 900 });
+    expect(table, describe(table)).toEqual([]);
+    // English marks no joints (Q-UI-1091 is German's): the list the German page is found for is not judged.
+    const english = await words(page, 'Schweregrad', { sortable: true, stacked: true, px: Math.round(whole.frame + (whole.need + marked.need) / 2) }, 'en');
+    expect(english, describe(english)).toEqual([]);
+  });
+
+  test('R-UI-174 a word of eight letters is judged and one of seven is not', async ({ page }) => {
+    // "Neueste" is one word; "Laufzeit" is about the shortest compound with a joint. Either, marked, would let its list fit.
+    const judged = async (whole: string, marked: string): Promise<LayoutFinding[]> => {
+      const values: [string, string] = ['ja', 'nein'];
+      const wide = await least(page, whole, { sortable: true, values });
+      const thin = await least(page, marked, { sortable: true, values });
+      expect(thin.need, `a mark narrows the column of ${whole}`).toBeLessThan(wide.need - 8);
+      return words(page, whole, { sortable: true, stacked: true, values, px: Math.round(wide.frame + (wide.need + thin.need) / 2) });
+    };
+    const eight = await judged('Laufzeit', 'Lauf\u00ADzeit');
+    expect(eight.map((f) => f.detail), describe(eight)).toEqual([expect.stringContaining('header word "Laufzeit"')]);
+    const seven = await judged('Neueste', 'Neu\u00ADeste');
+    expect(seven, describe(seven)).toEqual([]);
+  });
+
+  test('R-UI-174 a word without a joint is no finding', async ({ page }) => {
+    // "Repositories" is no compound: the list stands as cards for it, and no mark belongs in it.
+    const wide = await least(page, 'Repositories', { sortable: true });
+    const found = await words(page, 'Repositories', { sortable: true, stacked: true, px: Math.round(wide.frame + wide.need - 6) });
+    expect(found, describe(found)).toEqual([]);
+  });
+
+  test('R-UI-174 a header that does not wrap names its word and that its column must wrap first', async ({ page }) => {
+    const values: [string, string] = ['Hoch', 'Mittel'];
+    const whole = await least(page, 'Schweregrad', { values });
+    // "Schweregrad" is about 45 px wider than "Mittel": 20 px less room than the list needs.
+    const px = Math.round(whole.frame + whole.need - 20);
+    const found = await words(page, 'Schweregrad', { stacked: true, values, px });
+    expect(found.map((f) => f.detail), describe(found)).toEqual([expect.stringMatching(/"Schweregrad" \(\d+ px, a header that does not wrap: declare its column `wrap`\)/)]);
   });
 });

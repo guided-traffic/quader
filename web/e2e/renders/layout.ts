@@ -13,8 +13,8 @@ export interface LayoutFinding {
    * `empty-cell`, `cell-overflow`, `card-overflow`, `clipped`, `label-cut`, `cramped`, `stacked-fits`, `sideways`, `empty-scroll`, `tab-scrollbar`, `english`,
    * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `legal-apart`, `loading-place`, `loading-scroll`,
    * `name-over`, `column-lines`, `column-side`, `switch-apart`, `facts-apart`, `facts-lines`, `copy-apart`, `field-apart`, `hash-primary`,
-   * `sidebar-scroll`,
-   * `contrast` (contrast.ts).
+   * `sidebar-scroll`, `header-word`,
+   * `contrast` (contrast.ts), `press-moved` (presses.ts).
    */
   readonly check: string;
   /** The element, as a path of up to four tags with their first two classes. */
@@ -667,7 +667,9 @@ export function layoutFindings(): LayoutFinding[] {
       for (let i = 0; i < text.length && !broken; i++) {
         range.setStart(n, i);
         range.setEnd(n, i + 1);
-        const r = range.getClientRects()[0];
+        // The last box, as for a heading (`heading-broken`): the first letter after a soft hyphen has the hyphen's box before its own.
+        const rects = range.getClientRects();
+        const r = rects[rects.length - 1];
         if (!r) continue;
         if (
           top !== null &&
@@ -3000,6 +3002,202 @@ export function stackedFits(): LayoutFinding[] {
     }
   }
   return [...found.values()];
+}
+
+/**
+ * `header-word`: a list that stands as cards because a header's word is wider than its column's values (R-UI-174, Q-UI-2583; run in the
+ * page, in the window's first height, as `stackedFits`). A header breaks between its words, after a hyphen and at a soft hyphen of its
+ * translation (Q-UI-1666, Q-UI-2569); a word without one, the last with its sort arrow and help sign, is its column's least width, and
+ * "Schweregrad" held the German vulnerability report's column 47 px wider than its values, so the list stood as cards at 1,024 px. A
+ * header wider than its values costs a list nothing while the list stands as a table, and most such words have no joint to mark
+ * ("Version", "Latest"): the check judges a list that stands as cards. It measures the list as the list measures itself (its columns at
+ * their least widths against its region, `stackedFits`), then each header at its least width (`min-content`), each value of its column
+ * on one line and the column's declared least width; a list whose columns would fit without the width its header words add over their
+ * values is a finding, which names the words to mark. Everything changed for the measurement is set back in the same task.
+ */
+export function headerWords(): LayoutFinding[] {
+  // A translation marks its compounds' joints (German, Q-UI-1091); English has no joints to mark, so an English page is not judged.
+  if (/^en(-|$)/i.test(document.documentElement.lang)) return [];
+  const SLACK = 1;
+  function pathOf(el: Element): string {
+    const parts: string[] = [];
+    for (let e: Element | null = el; e && e !== document.body && parts.length < 4; e = e.parentElement) {
+      parts.unshift(
+        e.tagName.toLowerCase() +
+          Array.from(e.classList)
+            .filter((c) => !c.startsWith('ng-') && !['quader-measure-heads', 'quader-measure-any', 'quader-measure-wrap', 'as-table'].includes(c))
+            .slice(0, 2)
+            .map((c) => '.' + c)
+            .join(''),
+      );
+    }
+    return parts.join(' > ');
+  }
+  /** The texts a header shows, without its icons (the sort arrow), its help sign and its text for assistive technology only. */
+  function labelNodes(th: Element): Text[] {
+    const nodes: Text[] = [];
+    const walker = document.createTreeWalker(th, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const parent = n.parentElement;
+      if (!parent || !/\S/.test(n.nodeValue ?? '')) continue;
+      if (parent.closest('.material-icons, quader-help, .visually-hidden, .cdk-visually-hidden, [hidden]')) continue;
+      nodes.push(n as Text);
+    }
+    return nodes;
+  }
+  /** A word of a header: its text, the text node it stands in and where in it. */
+  type Word = { word: string; node: Text; at: number };
+  /**
+   * The word that is a header's least width: of its texts split after a space, a hyphen or a soft hyphen, the widest piece, the last one
+   * measured with the arrow and the sign it never parts from. A header that does not wrap is one piece. Null where that piece is more
+   * than one word (a header that does not wrap, of words).
+   */
+  function widestWord(th: Element): Word | null {
+    const nodes = labelNodes(th);
+    if (!th.classList.contains('wrap-label')) {
+      const label = nodes.map((n) => n.nodeValue ?? '').join('');
+      if (nodes.length !== 1 || /\s/.test(label.trim())) return null;
+      return { word: label.trim(), node: nodes[0]!, at: label.search(/\S/) };
+    }
+    const range = document.createRange();
+    let top: Word & { width: number } = { word: '', node: nodes[0]!, at: 0, width: -1 };
+    // The last piece, with what stands beside it on its line: the arrow and the help sign.
+    const last = th.querySelector('.th-text, .th-label');
+    for (const n of nodes) {
+      const text = n.nodeValue ?? '';
+      let start = 0;
+      for (const piece of text.split(/(?<=[\s\-\u00AD])/)) {
+        range.setStart(n, start);
+        range.setEnd(n, start + piece.length);
+        const at = start + piece.search(/\S/);
+        start += piece.length;
+        if (!/\S/.test(piece)) continue;
+        let width = range.getBoundingClientRect().width;
+        if (n === nodes[nodes.length - 1] && start === text.length && last) {
+          // From the piece's start to the end of its header's text box: the arrow and the sign on its line.
+          const rects = Array.from(range.getClientRects());
+          const r = rects[rects.length - 1];
+          if (r) width = Math.max(width, th.querySelector('.th-inner')!.getBoundingClientRect().right - r.left);
+        }
+        if (width > top.width) top = { word: piece.trim().replace(/[\-\u00AD]+$/, ''), node: n, at, width };
+      }
+    }
+    return top.word === '' ? null : top;
+  }
+  const hosts = Array.from(document.querySelectorAll<HTMLElement>('.quader-data-table')).filter((h) => {
+    if (!h.classList.contains('stacked')) return false;
+    const r = h.getBoundingClientRect();
+    return (
+      r.width > 1 &&
+      (r.height > 1 || h.classList.contains('stacked-elsewhere')) &&
+      !h.closest('.visually-hidden, .cdk-visually-hidden, [hidden]') &&
+      getComputedStyle(h).visibility !== 'hidden'
+    );
+  });
+  if (hosts.length === 0) return [];
+  const style = document.createElement('style');
+  const nonce =
+    document.querySelector('quader-root')?.getAttribute('ngcspnonce') ??
+    document.querySelector('meta[name="csp-nonce"]')?.getAttribute('content');
+  if (nonce) style.nonce = nonce;
+  // A header that may wrap (one that does not, as if its column were declared `wrap`); one that may break anywhere besides, what any
+  // mark can give at most. Its icons (the arrow's ligature) stay whole.
+  const heads = '.quader-measure-heads > .table-frame > .table-scroll > table.data > thead';
+  style.textContent = `
+    ${heads} th.quader-measure-wrap, ${heads} th.quader-measure-wrap *:not(.material-icons) { white-space: normal !important; }
+    ${heads} th.quader-measure-any, ${heads} th.quader-measure-any *:not(.material-icons) {
+      white-space: normal !important; overflow-wrap: anywhere !important; word-break: break-all !important; }`;
+  document.head.append(style);
+  /** Where a mark may stand in a word: between two letters, with at least this many on either side. */
+  const PART = 3;
+  /** The letters a word has at least before it is judged: no header word of fewer is a compound with a joint to mark (Q-UI-2583). */
+  const LETTERS = 8;
+  /** Header words of LETTERS or more without a joint that leaves PART letters on either side: each named a list and stays whole. */
+  const WHOLE = new Set(['Anfragen', 'Berechtigungen', 'Beschreibung', 'Repositories', 'Upstream', 'Zuordnungen']);
+  const found: LayoutFinding[] = [];
+  const widths = new Map<HTMLTableElement, string>();
+  const texts = new Map<Text, string>();
+  try {
+    for (const host of hosts) {
+      const table = host.querySelector<HTMLTableElement>(':scope > .table-frame > .table-scroll > table.data');
+      const region = host.querySelector<HTMLElement>(':scope > .table-frame > .table-scroll');
+      const head = table?.tHead?.rows[0];
+      if (!table || !region || !head) continue;
+      // The list's need and room, as `stackedFits` measures them, as a table.
+      widths.set(table, table.style.inlineSize);
+      host.classList.replace('stacked', 'as-table');
+      host.classList.add('quader-measure-heads');
+      table.style.inlineSize = '0px';
+      const least = (): number => table.getBoundingClientRect().width;
+      const need = least();
+      const has = region.clientWidth;
+      // The headers whose word, free to break anywhere, gives the list's need more than the slack: the only ones a mark can help.
+      const words: (Word & { th: HTMLElement; over: number; wraps: boolean; mark: number })[] = [];
+      for (const th of Array.from(head.cells)) {
+        if (th.getBoundingClientRect().width <= 1) continue;
+        const word = widestWord(th);
+        if (word === null || word.word.replace(/[^\p{L}]/gu, '').length < LETTERS || WHOLE.has(word.word)) continue;
+        th.classList.add('quader-measure-any');
+        const over = need - least();
+        th.classList.remove('quader-measure-any');
+        if (over > SLACK) words.push({ ...word, th, over, wraps: th.classList.contains('wrap-label'), mark: -1 });
+      }
+      for (const w of words) w.th.classList.add('quader-measure-any');
+      const any = least();
+      for (const w of words) w.th.classList.remove('quader-measure-any');
+      // Where even that leaves the list too wide, no mark makes it fit. Else each word's best single mark, between two letters, measured.
+      let loose = any;
+      if (words.length > 0 && need > has && any <= has) {
+        for (const w of words) {
+          const text = w.node.nodeValue ?? '';
+          texts.set(w.node, text);
+          if (!w.wraps) w.th.classList.add('quader-measure-wrap');
+          let best = need;
+          for (let k = PART; k <= w.word.length - PART; k++) {
+            w.node.nodeValue = text.slice(0, w.at + k) + '\u00AD' + text.slice(w.at + k);
+            const n = least();
+            if (n < best) [best, w.mark] = [n, k];
+          }
+          w.node.nodeValue = text;
+          w.over = need - best;
+        }
+        for (const w of words) if (w.mark > 0) w.node.nodeValue = (w.node.nodeValue ?? '').slice(0, w.at + w.mark) + '\u00AD' + (w.node.nodeValue ?? '').slice(w.at + w.mark);
+        loose = least();
+        for (const w of words) {
+          w.node.nodeValue = texts.get(w.node)!;
+          texts.delete(w.node);
+          w.th.classList.remove('quader-measure-wrap');
+        }
+      }
+      table.style.inlineSize = widths.get(table)!;
+      host.classList.remove('quader-measure-heads');
+      host.classList.replace('as-table', 'stacked');
+      const caption = (table.caption?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      const helping = words.filter((w) => w.over > SLACK);
+      if (need <= has || helping.length === 0 || loose > has) continue;
+      const named = helping.map((w) => `"${w.word}" (${Math.round(w.over)} px${w.wraps ? '' : ', a header that does not wrap: declare its column `wrap`'})`);
+      found.push({
+        check: 'header-word',
+        what: pathOf(host),
+        text: caption,
+        detail:
+          `stands as cards: its columns need ${Math.round(need)} px and have ${has}, ${Math.round(loose)} with one mark in its header ` +
+          `${helping.length === 1 ? 'word' : 'words'} ${named.join(', ')}: mark the ${helping.length === 1 ? 'word' : 'words'} at a joint ` +
+          'with a soft hyphen (&#xAD;) in the translation',
+        count: 1,
+      });
+    }
+  } finally {
+    for (const [node, text] of texts) node.nodeValue = text;
+    for (const h of hosts) {
+      h.querySelectorAll('.quader-measure-any, .quader-measure-wrap').forEach((th) => th.classList.remove('quader-measure-any', 'quader-measure-wrap'));
+      h.classList.remove('quader-measure-heads');
+      h.classList.replace('as-table', 'stacked');
+    }
+    for (const [table, width] of widths) table.style.inlineSize = width;
+    style.remove();
+  }
+  return found;
 }
 
 /**

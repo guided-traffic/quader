@@ -20,7 +20,9 @@ A German word of more than 20 letters carries a soft hyphen, written `&#xAD;`, a
 letters is longer: `Authentifizierungs&#xAD;einstellungen`, `Berechtigungs&#xAD;richtlinien`. The browser draws nothing there
 unless the line is too short, and then breaks at the joint with a hyphen; without it the word broke between two letters
 ("Authentifizierungseinstellung" / "en" in a heading at 390 px, [Q-UI-1091](../../../docs/spec/api-and-ui.md#q-ui-1091--a-long-german-word-carries-soft-hyphens-at-the-joints-of-its-compound-and-a-heading-never-breaks-inside-a-word)).
-`make web-i18n-check` names a word without one. The table below writes the terms without their soft hyphens.
+`make web-i18n-check` names a word without one. A shorter compound that heads a list's column carries one where the word keeps
+the list from standing as a table, which the render check `header-word` names in the German pass: `Sicht&#xAD;barkeit`,
+`Vor&#xAD;gemerkt` ([Q-UI-2583](../../../docs/spec/api-and-ui.md#q-ui-2583--a-list-that-stands-as-cards-for-a-headers-word-names-the-word-and-a-header-breaks-at-its-soft-hyphen-in-every-engine)). The table below writes the terms without their soft hyphens.
 
 `make web-i18n-check` holds the German file to the terms of [glossary.json](glossary.json), each a term that once had a second
 word ("Dienstkonto" beside "Servicekonto", "Besitzer" and "Owner" beside "Eigentümer"): a target whose source names the term

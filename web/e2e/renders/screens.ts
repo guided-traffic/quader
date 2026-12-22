@@ -8081,9 +8081,9 @@ export const screens: readonly Screen[] = [
   { id: 'search-none', path: '/ui/search?q=no-such-repository', kinds: ['admin'] },
   // Guides (R-UI-124): the formats as tiles, the repositories of a format, the guide of a class without a repository.
   { id: 'guides', path: '/ui/guides', kinds: ['anonymous', ...all], expected: noSession },
-  // A format's repositories in the repository list's columns and compact cards (R-UI-292); in German too, whose columns need 700 px, 3 more
-  // than 1,024 px leaves beside the side bar, so the list is no table there.
-  { id: 'guides-format', path: '/ui/guides/npm', kinds: all, de: ['plain'] },
+  // A format's repositories in the repository list's columns and compact cards (R-UI-292), a table from 1,024 px in German too, where
+  // **Sichtbarkeit** breaks at its soft hyphen (Q-UI-2583).
+  { id: 'guides-format', path: '/ui/guides/npm', kinds: all, de: ['plain'], tables: 'quader-data-table' },
   // The trail names the format as people read it: Guides / OCI (Docker), not its key (Q-UI-553).
   { id: 'guides-format-oci', path: '/ui/guides/oci', kinds: ['plain'] },
   // ClamAV's definitions: upstream/clamav answers freshclam while the seed's switch is on, so it is listed with Set up client (Q-UI-908).

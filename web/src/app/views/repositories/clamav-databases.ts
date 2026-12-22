@@ -142,7 +142,8 @@ export class ClamavDatabases {
   protected readonly outdatedText = outdatedNote();
   protected readonly columns: readonly TableColumn[] = [
     { id: 'database', label: $localize`:@@clamav.col.database:Database` },
-    { id: 'in-use', label: $localize`:@@clamav.col.in-use:In use` },
+    // Longer than its numbers in German ("In Verwendung"): it wraps, so the database's column keeps its room at 1,024 px (Q-UI-2583).
+    { id: 'in-use', label: $localize`:@@clamav.col.in-use:In use`, wrap: true },
     { id: 'built', label: $localize`:@@clamav.col.built:Built` },
     { id: 'age', label: $localize`:@@clamav.col.age:Age` },
     { id: 'versions', label: $localize`:@@repo.content.versions:Versions`, numeric: true },

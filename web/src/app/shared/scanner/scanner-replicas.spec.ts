@@ -36,7 +36,8 @@ async function render(inputs: Record<string, unknown>) {
 describe('The scanner replicas (R-OPS-048)', () => {
   it('R-UI-038 the System page shows each replica with its node, version, state and why, since when, heartbeat and tool, and passes axe', async () => {
     const { root } = await render({ list: list(), kind: 'clamav', view: 'system' });
-    const headers = [...root.querySelectorAll('thead th .th-inner > span:first-child')].map((s) => text(s));
+    // A header that wraps holds its help sign beside its label.
+    const headers = [...root.querySelectorAll('thead th .th-inner > span:first-child')].map((s) => text(s).replace(/info$/, ''));
     expect(headers.slice(0, 7)).toEqual(['Name', 'Node', 'Version', 'State', 'State changed', 'Heartbeat', 'Tool']);
     const rows = [...root.querySelectorAll('tbody tr')];
     expect(rows).toHaveLength(2);

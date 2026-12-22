@@ -10743,6 +10743,8 @@ renders, 2026-11-18).
   ([Q-UI-2145](#q-ui-2145--a-column-of-stamps-holds-the-widest-stamp-of-the-readers-form)).
   A header longer than every value under it may wrap between its words, after a hyphen and at a soft hyphen its translation puts in a
   long compound (German "Schwere-" / "grad", [Q-UI-2569](#q-ui-2569--a-header-of-one-word-breaks-where-its-translation-puts-a-soft-hyphen)),
+  in every engine, and the render check `header-word` names a word that keeps a list as cards for want of that mark
+  ([Q-UI-2583](#q-ui-2583--a-list-that-stands-as-cards-for-a-headers-word-names-the-word-and-a-header-breaks-at-its-soft-hyphen-in-every-engine)),
   its help sign after its last word, so the column's least width is its longest word; a sortable header may wrap in every list, inside its sort button, the arrow with its last
   word and the help sign beside the arrow; the lists of a repository's images and packages are tables at 1,440 px with the side bar in
   English and German, and stack at 1,024 px with it
@@ -15937,8 +15939,9 @@ open, less 55 px without it):
 | A project's repositories | 618 px (682 px before) | 1,440, 1,100, 1,024 px with the side bar; 800 px (side bar hidden) | 600, 390 px | about 945 px window with the side bar, 673 px without |
 | Every project's (administrator) | 807 px (about 990 px before) | 1,440, 1,280 px | 1,100 px and below | about 1,134 px window with the side bar |
 
-In German the project's list needs 642 px (**Sichtbarkeit** with its help is the wider header) and stays a table at 1,024 px with the
-side bar, stacking below about 969 px (697 px without it); the list of every project needs 834 px and stacks below about 1,161 px.
+In German the project's list needs 607 px, since **Sichtbarkeit** breaks at its soft hyphen
+([Q-UI-2583](#q-ui-2583--a-list-that-stands-as-cards-for-a-headers-word-names-the-word-and-a-header-breaks-at-its-soft-hyphen-in-every-engine)),
+and stacks below about 934 px with the side bar (662 px without it); the list of every project needs 810 px and stacks below about 1,137 px.
 
 **The compact card (draft B1)**, an opt-in of the data table: a column marked `fact` (visibility, class, size) puts its value on the card's
 one line of facts, without its column's name, and the card's actions (Set up client and ⋮) stand in its top end corner
@@ -15977,12 +15980,12 @@ plus 55 px without the side bar, plus 327 px with it, so a threshold under 1,024
 
 | List | Least width of its columns, EN (before) | DE | A table from (window) | Card heights at 600 px, EN (before) |
 |---|---|---|---|---|
-| A format's under **Guides** (npm) | 677 px (870) | 700 px | EN: 732 px without the side bar, at 1,024 px with it (1,197 before); DE: 755 px without, 1,027 px with it (derived), so cards at 1,024 px | 110–138 px (150–166) |
-| The search's **Repositories** ("web") | 677 px (694) | 700 px | as **Guides** | 110–138 px (126–142) |
+| A format's under **Guides** (npm) | 677 px (870) | 676 px | EN and DE: 732 px without the side bar, at 1,024 px with it (1,197 before) | 110–138 px (150–166) |
+| The search's **Repositories** ("web") | 636 px (694) | 624 px | as **Guides** | 110–138 px (126–142) |
 | A project's at a Bastion (no side bar) | 366 px | 366 px | 413 px | 102–134 px at 390 px |
-| The projects list (administrator) | 974 px (1,030) | 1,007 px | EN: 1,301 px with the side bar (1,357 before); DE: 1,334 px | 126–162 px (142–178) |
+| The projects list (administrator) | 974 px (1,030) | 986 px | EN: 1,301 px with the side bar (1,357 before); DE: 1,313 px | 126–162 px (142–178) |
 
-The project's list and the list of every project measure as UI-4 left them (618 and 807 px in English, 641 and 833 px in German).
+The project's list and the list of every project measure as UI-4 left them in English (618 and 807 px); in German they need 607 and 810 px.
 
 Acceptance criteria:
 
@@ -46729,15 +46732,6 @@ shows. A comparison of the pictures was measured and not built: the noise of an 
 the smallest real change (0.21). What would end it: a picture comparison that leaves out what the snapshot masks, built and measured
 over several days of runs without a false failure.
 
-### H-4682 · A header of one word is as wide as the word where its translation marks no break
-
-Stage: R-UI-174, [Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least),
-[Q-UI-2569](#q-ui-2569--a-header-of-one-word-breaks-where-its-translation-puts-a-soft-hyphen). A header breaks between its words, after a
-hyphen and at a soft hyphen of its translation; a long compound without one keeps its column as wide as the word and its signs. The render
-check `stacked` finds the list that stands as cards for it only on the screens that name their tables (`tables` of `screens.ts`) and in the
-German pass only on the screens marked for it. Live in German for any compound header but **Schweregrad**. What would end it: a check of the
-headers of every list, in each language, wider than their columns' values, which names the word to mark.
-
 ### H-4689 · A walk that acts while its screen moves fails only now and then
 
 Stage: [Q-UI-2519](#q-ui-2519--a-walk-acts-on-what-stands-still), [Q-UI-2571](#q-ui-2571--the-audit-logs-walk-opens-the-second-row-once-the-first-rows-items-have-folded).
@@ -46813,7 +46807,9 @@ R-UI-002.
 ### Q-UI-2569 · A header of one word breaks where its translation puts a soft hyphen
 
 Status: **Decided by the development agent on 2026-12-22** (package RENDER-FIX) — selected from the options below; it stands until the
-owner objects. Built: `labelParts` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts); `vuln.col.severity` of
+owner objects. Built: the header of [data-table.ts](../../web/src/app/shared/ui/data-table.ts), its last part joined as
+[Q-UI-2583](#q-ui-2583--a-list-that-stands-as-cards-for-a-headers-word-names-the-word-and-a-header-breaks-at-its-soft-hyphen-in-every-engine)
+corrected; `vuln.col.severity` of
 [messages.de.xlf](../../web/src/locale/messages.de.xlf) is `Schwere&#xAD;grad`. Tests: "R-UI-174 a header of one word breaks where its
 translation puts a soft hyphen" of `data-table.spec.ts` (web unit, about 0.1 s). Rendered: `vulnerabilities`, `vulnerabilities-filtered`,
 `vulnerabilities-epss` and `security` as admin in German.
@@ -46830,7 +46826,7 @@ was no break. A plain user, without the select column, needed 662 and kept the t
 
 | Option | For | Against |
 |---|---|---|
-| **(a) A header breaks at a soft hyphen of its label as after a hyphen, its last part with the arrow and the sign one piece; the German **Schweregrad** gets its soft hyphen (`&#xAD;`), though Q-UI-1091 asks for one only past 20 letters (chosen)** | 664 of 697 px: "Schwere-" over "grad ↓ ⓘ" at 1,024 px, one word where the line has room; Q-UI-1091's mark, which needs no dictionary; the accessible name reads the word whole (measured in Chromium) | A compound of 20 letters or fewer without the mark keeps its width (H-4682) |
+| **(a) A header breaks at a soft hyphen of its label as after a hyphen, its last part with the arrow and the sign one piece; the German **Schweregrad** gets its soft hyphen (`&#xAD;`), though Q-UI-1091 asks for one only past 20 letters (chosen)** | 664 of 697 px: "Schwere-" over "grad ↓ ⓘ" at 1,024 px, one word where the line has room; Q-UI-1091's mark, which needs no dictionary; the accessible name reads the word whole (measured in Chromium) | A compound of 20 letters or fewer without the mark keeps its width (the check `header-word` names it, Q-UI-2583) |
 | (b) `hyphens: auto` on the headers | No change of a translation | Rejected by Q-UI-1091: a dictionary of the platform, so CI and macOS may lay the list out differently |
 | (c) A shorter German word ("Schwere") | Nothing to build | Not the word a German reader knows for a CVSS severity; rejected for a header before (Q-UI-1666 option b) |
 | (d) **Identifier** narrower than 9 rem | Room for every language | 699 of 697 still stacks; the identifier is a name column (Q-UI-308) |
@@ -47155,3 +47151,65 @@ checked. Q-SIG-530 kept the fact to the member `signatures`, which carries the s
 **Choice:** (a). The registry is named where the scheme is one registry's own (Open VSX, npm), else "not from the publisher" alone. A
 signature this installation made (`issuedBy`) is not named: Q-SIG-235's words stand for it. **Applied in the spec:** R-SIG-009,
 Q-SIG-530.
+
+### Q-UI-2583 · A list that stands as cards for a header's word names the word, and a header breaks at its soft hyphen in every engine
+
+Status: **Decided by the development agent on 2026-12-22** (package RENDER-CHECKS) — selected from the options below; it stands until the
+owner objects. Built: the check `header-word`, `headerWords` of [layout.ts](../../web/e2e/renders/layout.ts), run by `shoot` of
+[render.spec.ts](../../web/e2e/renders/render.spec.ts); the header of [data-table.ts](../../web/src/app/shared/ui/data-table.ts) and
+`.th-join` of [_list-screens.scss](../../web/src/styles/_list-screens.scss). Tests: the five fixtures "a list that stands as cards for a
+word of a header its translation does not mark" and the R-UI-171 fixtures of the data table's headers in `layout-checks.spec.ts`
+(`make ui-layout-test`, 0.07 to 0.4 s each an engine); "R-UI-174 a header of one word keeps its translation's soft hyphen, its last part
+and the arrow joined" of `data-table.spec.ts` (web unit). Rendered in German and English: `guides-format`, `search-results`, `cleanup-admin`, `clamav-databases`, `projects-details`, `admin-system-workers`,
+`vulnerabilities`, `repositories`.
+
+Context: a long compound header without a soft hyphen keeps its column as wide as the word, and only the check `stacked` found the list it
+turned into cards, on the screens that name their tables. A check as first asked, a header wider than its column's widest value and one
+word with no mark, would name 66 words on 348 of the 1,203 screens of an English pass and 75 on 291 of 930 in German [V]. More than half
+of those lists have the room and stand as tables, where a wide header costs nothing; and an English word has no joint to mark. Proving the check in Firefox and WebKit found a second fault: neither broke at the
+soft hyphen of **Schweregrad** ([Q-UI-2569](#q-ui-2569--a-header-of-one-word-breaks-where-its-translation-puts-a-soft-hyphen)), which stood just before
+the span that kept the last part with the arrow; Chromium did.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The check judges a list that stands as cards on a page that is not English: it measures the list as a table, gives each header's widest word of 8 letters or more, but for a few that have no joint (`WHOLE`), one soft hyphen between two letters, three or more on each side, at the place that narrows the list most, and finds the list whose columns would then fit; it names the words (chosen)** | Only a word that costs a list its table; the browser measures the mark itself, in every engine; a header that does not wrap is named with what it needs first (declare the column `wrap`) | The best place between letters can save more than the word's joint: the replicas' list, promised 1,108 of its 1,113 px, still needed 1,114 once **Heartbeat** was marked |
+| (b) Every header wider than its column's widest value | What was first asked | Found on 348 of 1,203 screens in English and 291 of 930 in German, nearly all for nothing: a list with room, or a word with no joint |
+| (c) The browser's hyphenation (`hyphens: auto`) as the simulated mark | The real joints | A dictionary of the platform (Q-UI-1091); Linux Chromium has none, so CI and macOS judge apart |
+
+For the header itself, measured at the table's least width with the app's stylesheet:
+
+| Option | Chromium | Firefox | WebKit |
+|---|---|---|---|
+| **(a) The label one text; the arrow (or the help sign) in a span that does not wrap and starts with a word joiner the stylesheet draws in a hidden span (chosen)** | breaks at the soft hyphen, arrow with the last word | the same | the same |
+| (b) The last part and the arrow in a span that does not wrap (Q-UI-2569) | the same | no break at the soft hyphen before the span | no break |
+| (c) A word joiner before the arrow, no span | the same | "From the cache" in four lines, the arrow alone | the same |
+
+**Choice:** (a) and (a). The joiner is drawn, so the header's text and its accessible name stay the label's. The check `broken` takes a letter's last box, as
+`heading-broken` does: Chromium gives the first letter after a soft hyphen the hyphen's box besides, and the header, one text now, was
+named as a word broken inside itself on every screen where it broke at its mark.
+
+**Eight letters.** Of the 75 German header words measured, the six of fewer than 8 letters (**Klasse**, **Commits**, **Malware**,
+**Neueste**, **Version**, **Zustand**) are no compounds; **Klasse** was named on three screens, 4 px short at 390 px, and has nothing to
+mark. The shortest with a joint that leaves three letters on each side is **Download**, of 8; then **Datenbank**, **Heartbeat** and
+**Medientyp**, of 9.
+
+**What the German pass named,** each list once [V]:
+
+| Word | List, where it stood as cards | Now |
+|---|---|---|
+| Sichtbarkeit | a format's repositories under **Guides**, the search's **Repositories**, 1,024 px | `Sicht&#xAD;barkeit`, the column `wrap` |
+| Vorgemerkt | the cleanup rules, 1,024 px | `Vor&#xAD;gemerkt`, `wrap` |
+| Datenbank | ClamAV's databases, one outdated, 1,024 px | stays whole: **In Verwendung** beside it wraps, and the list fits |
+| Heartbeat | a scanner's replicas, 1,440 px | `Heart&#xAD;beat`, `wrap`; **Zustand geändert** wraps too |
+| Eigentümer, Mitglieder | the projects with their details, 1,440 px | `Eigen&#xAD;tümer`, `Mit&#xAD;glieder`, `wrap` |
+| Beschreibung | a delegate's permission policies, 1,024 px | stays: no compound |
+| Berechtigungen, Zuordnungen | the CI pipelines, 1,024 px | stay: no compound, and a joint after two letters |
+| Anfragen, Upstream | the usage by caller, 1,024 px, cards in English too | stay: a joint after two letters |
+
+The words that stay, with **Repositories**, are the check's `WHOLE`. A German list that needs one of them broken stands as cards, as the
+English list does where its words are too wide.
+
+**Where it runs.** The check judges the German pass (`UI_RENDERS_LOCALE=de`), which the landing's gate runs over the screens a change
+reaches; CI's legs of `ui-layout` render English, where the check answers at once.
+
+**Applied in the spec:** R-UI-174.

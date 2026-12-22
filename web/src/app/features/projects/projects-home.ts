@@ -256,9 +256,9 @@ export class ProjectsHome {
       help: $localize`:@@projects.help.role:Your role in the project; a dash when you see it through a system role and are no member.`,
     },
     // On demand (Q-UI-1041): the Owners wrap, a list of names.
-    { id: 'owners', label: $localize`:@@projects.col.owners:Owners` },
+    { id: 'owners', label: $localize`:@@projects.col.owners:Owners`, wrap: true },
     { id: 'repositories', label: $localize`:@@projects.col.repositories:Repositories`, numeric: true },
-    { id: 'members', label: $localize`:@@projects.col.members:Members`, numeric: true },
+    { id: 'members', label: $localize`:@@projects.col.members:Members`, numeric: true, wrap: true },
     {
       id: 'size',
       label: $localize`:@@projects.col.size:Size`,

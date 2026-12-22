@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Page, expect, test } from '@playwright/test';
-import { LayoutFinding, emptyScroll, findingLine, hashPrimary, innerScroll, judge, layoutFindings, loadingPlace, panelOverflow, panelSideways, sidebarScroll, stackedFits } from './layout';
+import { LayoutFinding, emptyScroll, findingLine, hashPrimary, headerWords, innerScroll, judge, layoutFindings, loadingPlace, panelOverflow, panelSideways, sidebarScroll, stackedFits } from './layout';
 import { bastionEdge, edge, inShard, locale, manifestDir, outDir, passId } from './paths';
 import { getsOf, trackRequests, watchCalls } from './requests';
 import { awaitAnswersOnUnroute } from './routes';
@@ -244,6 +244,8 @@ async function shoot(
   const loads = view.height <= heightOf(width) && scheme === 'light' ? await page.evaluate(loadingPlace) : [];
   // A list stacked although its columns fit (R-UI-174), in the window a person has, where the table decides with the panel's scrollbar.
   const fits = view.height <= heightOf(width) && scheme === 'light' ? await page.evaluate(stackedFits) : [];
+  // A list that stands as cards because a header's word is wider than its values (R-UI-174, Q-UI-2583), measured as `stacked-fits`.
+  const words = view.height <= heightOf(width) && scheme === 'light' ? await page.evaluate(headerWords) : [];
   // A page longer than its visible content (R-UI-215, tall-page.ts), in the window a person has, before it grows to the page.
   const tall = view.height <= heightOf(width) && scheme === 'light' ? await page.evaluate(tallPage, TALL_PAGE_MARGIN) : [];
   const overlaid = await page.evaluate(() =>
@@ -312,6 +314,8 @@ async function shoot(
     findings.push(...side);
     findings.push(...loads);
     findings.push(...fits);
+    // A list that stands as cards for a word of a header its translation does not mark (R-UI-174, Q-UI-2583).
+    findings.push(...words);
     findings.push(...tall);
     if (width >= 1024) {
       for (const r of regions) findings.push({ check: 'sideways', what: r.what, text: '', detail: `the region scrolls ${r.overflowX} px sideways`, count: 1 });

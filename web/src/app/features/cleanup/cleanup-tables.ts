@@ -101,6 +101,7 @@ export class CleanupRules {
       id: 'marks',
       label: $localize`:@@cleanup.col.scheduled:Scheduled`,
       numeric: true,
+      wrap: true,
       help: $localize`:@@cleanup.col.scheduled-help:The versions the rule holds scheduled for deletion.`,
     },
   ];

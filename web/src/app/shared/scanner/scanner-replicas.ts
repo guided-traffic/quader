@@ -429,8 +429,9 @@ export class ScannerReplicas {
       id: 'since',
       label: $localize`:@@scanners.col.since:State changed`,
       help: $localize`:@@scanners.col.since-help:When the replica entered the state it shows, or the reason beside it changed.`,
+      wrap: true,
     },
-    { id: 'heartbeat', label: $localize`:@@scanners.col.heartbeat:Heartbeat` },
+    { id: 'heartbeat', label: $localize`:@@scanners.col.heartbeat:Heartbeat`, wrap: true },
     this.podDatabases()
       ? { id: 'tool', label: $localize`:@@scanners.col.tool:Tool`, help: this.podDatabaseColumn.help }
       : { id: 'tool', label: $localize`:@@scanners.col.tool:Tool` },

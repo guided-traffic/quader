@@ -597,19 +597,29 @@ td.class-cell .material-icons {
       white-space: nowrap;
     }
 
-    // A header that may wrap (a sortable one, or one declared `wrap`, Q-UI-1666) wraps between its words and after a hyphen, and only
-    // where the list has no room for it on one line: its least width is its longest word, or its last word with the help sign, not its
-    // label. The last word and the sign are one unbreakable piece of the running text, so the sign stands after the last word
-    // ("Malware-" / "Scan ⓘ") and never alone on a line; a sign kept in the label's room by a negative margin (the help anchor's way)
-    // made Chromium count the room once more in the least width. The sign is centred on its line as on every line (R-UI-175).
+    // A header that may wrap (a sortable one, or one declared `wrap`, Q-UI-1666) wraps between its words, after a hyphen and at a soft
+    // hyphen, and only where the list has no room for it on one line: its least width is its longest word, or its last word with the help
+    // sign, not its label. The sign (or the sort arrow) stands in a span that does not wrap and begins with a word joiner, so it never
+    // leaves the last word ("Malware-" / "Scan ⓘ") and never stands alone on a line; the label is one text before it, where every engine
+    // breaks at a soft hyphen. Measured in Chromium, Firefox and WebKit: a joiner without the span let Firefox and WebKit put the arrow on a
+    // line of its own, and a span that kept the last word with the arrow kept them from breaking at a soft hyphen before it (Q-UI-2583).
+    // The joiner is drawn in a hidden span, so the header's text and name stay its label's. A sign kept in the label's room by a negative
+    // margin (the help anchor's way) made Chromium count the room once more in the least width. The sign is centred on its line as on
+    // every line (R-UI-175). A header never breaks inside a word, also where its list stands in text that may (`overflow-wrap: anywhere`
+    // of a name's page): there the sign left the word "Names" for a line of its own (Q-UI-2583).
     thead th.wrap-label {
       white-space: normal;
+      overflow-wrap: normal;
 
-      .th-last {
+      .th-join {
         white-space: nowrap;
       }
 
-      .th-last .help-sign {
+      .th-wj::before {
+        content: '\2060';
+      }
+
+      .th-label .help-sign {
         margin-inline-start: var(--quader-space-1);
       }
 

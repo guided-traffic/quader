@@ -327,21 +327,25 @@ describe('Data table', () => {
     const heads = [...root.querySelectorAll<HTMLElement>('thead th')];
     // A sortable header may wrap without being declared so; a hidden label does not.
     expect(heads.map((h) => h.classList.contains('wrap-label'))).toEqual([false, true, true, true, true, false]);
-    // The label reads whole; it breaks after the hyphen or the last space, and the help sign stands in the piece of the last word.
-    expect(heads[1]!.querySelector('.th-label')!.textContent).toBe('Malware-Scaninfo');
-    expect(heads[1]!.querySelector('.th-label')!.firstChild!.textContent).toBe('Malware-');
-    expect(heads[1]!.querySelector('.th-last > span')!.textContent).toBe('Scan');
-    expect(heads[1]!.querySelector('.th-last quader-help .help-sign')!.getAttribute('aria-label')).toBe('About the column Malware-Scan');
+    // The label reads whole and breaks where its text may (after the hyphen, at a space); a span that does not wrap, begun by a word joiner
+    // the stylesheet draws, holds the help sign to the last word (Q-UI-2583).
+    const label = heads[1]!.querySelector('.th-label')!;
+    expect(label.textContent).toBe('Malware-Scaninfo');
+    expect(label.firstChild!.textContent).toBe('Malware-Scan');
+    expect(label.children[1]!.classList).toContain('th-join');
+    expect(label.children[1]!.querySelector('.help-sign')!.getAttribute('aria-label')).toBe('About the column Malware-Scan');
     expect(heads[1]!.querySelectorAll('.help-sign')).toHaveLength(1);
-    expect(heads[2]!.querySelector('.th-label')!.firstChild!.textContent).toBe('Last malware ');
-    expect(heads[2]!.querySelector('.th-last > span')!.textContent).toBe('scan');
-    // A sortable header is one button whose label wraps inside it: the words before the last, then the last word and the arrow as one
-    // piece, so the arrow never stands alone on a line. The button is named by the label alone.
+    // Without a help sign the label stands alone.
+    expect(heads[2]!.querySelector('.th-label')!.innerHTML.replace(/<!--.*?-->/g, '')).toBe('<span>Last malware scan</span>');
+    // A sortable header is one button whose label wraps inside it: the label, then the arrow joined to its last word, so the arrow never
+    // stands alone on a line. The button is named by the label alone.
     const sort = heads[3]!.querySelector<HTMLButtonElement>('button.th-sort')!;
     expect(heads[3]!.querySelector('.th-label')).toBeNull();
-    expect(sort.querySelector('.th-text')!.firstChild!.textContent).toBe('Number of ');
-    expect(sort.querySelector('.th-text > .th-last')!.firstChild!.textContent).toBe('downloads');
-    expect(sort.querySelector('.th-last > .th-arrow')!.textContent).toBe('arrow_downward');
+    const text = sort.querySelector('.th-text')!;
+    expect(text.firstChild!.textContent).toBe('Number of downloads');
+    expect(text.children[0]!.classList).toContain('th-join');
+    expect(text.children[0]!.lastElementChild!.classList).toContain('th-arrow');
+    expect(sort.querySelector('.th-arrow')!.textContent).toBe('arrow_downward');
     expect(sort.querySelector('.th-arrow')!.getAttribute('aria-hidden')).toBe('true');
     expect(heads[3]!.getAttribute('aria-sort')).toBe('descending');
     // Its help sign is no part of the button (a button in a button is no control), but its next sibling, which the stylesheet places
@@ -357,7 +361,7 @@ describe('Data table', () => {
     expect(await seriousViolations(root)).toEqual([]);
   });
 
-  it('R-UI-174 a header of one word breaks where its translation puts a soft hyphen, its last part and the arrow one piece', async () => {
+  it('R-UI-174 a header of one word keeps its translation\'s soft hyphen, its last part and the arrow joined', async () => {
     @Component({
       imports: [DataTable],
       template: `
@@ -379,9 +383,11 @@ describe('Data table', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const sort = (fixture.nativeElement as HTMLElement).querySelectorAll('thead th')[1]!.querySelector<HTMLButtonElement>('button.th-sort')!;
-    // Drawn as one word where the line has room, as "Schwere-" over "grad" where it has not (Q-UI-2569).
-    expect(sort.querySelector('.th-text')!.firstChild!.textContent).toBe('Schwere\u00AD');
-    expect(sort.querySelector('.th-text > .th-last')!.firstChild!.textContent).toBe('grad');
+    // Drawn as one word where the line has room, as "Schwere-" over "grad" where it has not (Q-UI-2569); the soft hyphen stands in the
+    // label's one text, where Firefox and WebKit break at it too, and the arrow is joined to "grad" (Q-UI-2583).
+    const text = sort.querySelector('.th-text')!;
+    expect(text.firstChild!.textContent).toBe('Schwere\u00ADgrad');
+    expect(text.children[0]!.classList).toContain('th-join');
   });
 
   it('R-UI-292 a fact whose one shown text is the dash, with a sentence for the ear beside it, has no value and leaves the card\'s line of facts', async () => {

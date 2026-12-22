@@ -258,10 +258,10 @@ const REMEASURE = 'quader-remeasure';
                     <span class="th-inner">
                       @if (c.sortable && wraps(c)) {
                         <!-- A sortable header that may wrap (Q-UI-1666): the label wraps inside its button, its last word and the
-                             arrow one piece; the help sign after the button stands beside the arrow (_list-screens.scss). -->
-                        @let parts = labelParts(c.label);
+                             arrow joined (th-join, Q-UI-2583); the help sign after the button stands
+                             beside the arrow (_list-screens.scss). -->
                         <button type="button" class="th-sort" (click)="toggle(c)">
-                          <span class="th-text">{{ parts[0] }}<span class="th-last">{{ parts[1] }}<span class="material-icons th-arrow" aria-hidden="true" [class.sorted]="isSorted(c)">{{ arrow(c) }}</span></span></span>
+                          <span class="th-text">{{ c.label }}<span class="th-join"><span class="th-wj" aria-hidden="true"></span><span class="material-icons th-arrow" aria-hidden="true" [class.sorted]="isSorted(c)">{{ arrow(c) }}</span></span></span>
                         </button>
                       } @else if (c.sortable) {
                         <!-- A sortable header whose label is for assistive technology only: the arrow alone. -->
@@ -270,10 +270,10 @@ const REMEASURE = 'quader-remeasure';
                           <span class="material-icons th-arrow" aria-hidden="true" [class.sorted]="isSorted(c)">{{ arrow(c) }}</span>
                         </button>
                       } @else if (wraps(c)) {
-                        <!-- A header that may wrap (Q-UI-1666): its last word and the help sign never part, so the sign stands after
-                             the last word and the least width is the longest word or the last word with the sign. -->
-                        @let parts = labelParts(c.label);
-                        <span class="th-label">{{ parts[0] }}<span class="th-last"><span>{{ parts[1] }}</span>@if (c.help) {<quader-help [text]="c.help" [about]="c.label" [column]="true" />}</span></span>
+                        <!-- A header that may wrap (Q-UI-1666): its last word and the help sign never part (th-join, Q-UI-2583),
+                             so the sign stands after the last word and the least width is the longest word or the last word with the
+                             sign. -->
+                        <span class="th-label"><span>{{ c.label }}</span>@if (c.help) {<span class="th-join"><span class="th-wj" aria-hidden="true"></span><quader-help [text]="c.help" [about]="c.label" [column]="true" /></span>}</span>
                       } @else {
                         <span [class.visually-hidden]="c.hideLabel">{{ c.label }}</span>
                       }
@@ -390,16 +390,6 @@ export class DataTable {
   /** The header wraps (Q-UI-1666): sortable or declared so, and not hidden. */
   protected wraps(c: TableColumn): boolean {
     return (!!c.wrap || !!c.sortable) && !c.hideLabel;
-  }
-
-  /**
-   * A label as what goes before its last word, with the space, hyphen or soft hyphen after which it breaks, and its last word. The German
-   * file marks a compound's joint with a soft hyphen (`&#xAD;`, Q-UI-1091), which the browser draws as a hyphen only where the line breaks
-   * there; inside the last word, which never breaks, it was no break, and "Schweregrad" held its column at 148 px (Q-UI-2569).
-   */
-  protected labelParts(label: string): readonly [string, string] {
-    const at = Math.max(label.lastIndexOf(' '), label.lastIndexOf('-'), label.lastIndexOf('\u00AD'));
-    return [label.slice(0, at + 1), label.slice(at + 1)];
   }
 
   constructor() {

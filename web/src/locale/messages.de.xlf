@@ -20047,7 +20047,7 @@
     <unit id="cleanup.col.package">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-model.ts:144</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:355</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:356</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -20066,7 +20066,7 @@
     <unit id="cleanup.col.version">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-model.ts:155</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:356</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:357</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -21327,7 +21327,7 @@
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:216</note>
         <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:291</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:419</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:420</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -21867,7 +21867,7 @@
     <unit id="cleanup.run.report">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-page.html:161,163</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:175,177</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:176,178</note>
       </notes>
       <segment>
         <source>Report (CSV)</source>
@@ -22088,8 +22088,8 @@
     <unit id="cleanup.col.rule">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-tables.ts:96</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:212</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:312</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:213</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:313</note>
       </notes>
       <segment>
         <source>Rule</source>
@@ -22129,12 +22129,12 @@
       </notes>
       <segment>
         <source>Scheduled</source>
-        <target>Vorgemerkt</target>
+        <target>Vor&#xAD;gemerkt</target>
       </segment>
     </unit>
     <unit id="cleanup.col.scheduled-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:104</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:105</note>
       </notes>
       <segment>
         <source>The versions the rule holds scheduled for deletion.</source>
@@ -22143,7 +22143,7 @@
     </unit>
     <unit id="cleanup.run.deletion-pause">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:159,162</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:160,163</note>
       </notes>
       <segment>
         <source>See the deletion pause</source>
@@ -22152,7 +22152,7 @@
     </unit>
     <unit id="cleanup.run.stop">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:166,167</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:167,168</note>
       </notes>
       <segment>
         <source>Stop</source>
@@ -22161,7 +22161,7 @@
     </unit>
     <unit id="cleanup.run.details">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:172,173</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:173,174</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -22170,7 +22170,7 @@
     </unit>
     <unit id="cleanup.runs.caption">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:208</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:209</note>
       </notes>
       <segment>
         <source>Runs, newest first</source>
@@ -22179,7 +22179,7 @@
     </unit>
     <unit id="cleanup.runs.empty">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:209</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:210</note>
       </notes>
       <segment>
         <source>No run yet.</source>
@@ -22188,7 +22188,7 @@
     </unit>
     <unit id="cleanup.col.started">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:211</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:212</note>
       </notes>
       <segment>
         <source>Started</source>
@@ -22197,7 +22197,7 @@
     </unit>
     <unit id="cleanup.col.kind">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:213</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:214</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -22206,7 +22206,7 @@
     </unit>
     <unit id="cleanup.col.status">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:214</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:215</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -22215,7 +22215,7 @@
     </unit>
     <unit id="cleanup.col.outcome">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:215</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:216</note>
       </notes>
       <segment>
         <source>Outcome</source>
@@ -22224,9 +22224,9 @@
     </unit>
     <unit id="cleanup.col.actions">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:216</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:319</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:358</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:217</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:320</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:359</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -22235,7 +22235,7 @@
     </unit>
     <unit id="cleanup.marks.on-button">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:263,266</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:264,267</note>
       </notes>
       <segment>
         <source>On the button</source>
@@ -22244,7 +22244,7 @@
     </unit>
     <unit id="cleanup.keep">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:269,270</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:270,271</note>
         <note category="location">src/app/features/packages/cleanup-mark-acts.ts:40,41</note>
       </notes>
       <segment>
@@ -22254,7 +22254,7 @@
     </unit>
     <unit id="cleanup.marks.caption-files">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:289</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:290</note>
       </notes>
       <segment>
         <source>Files scheduled for deletion</source>
@@ -22263,7 +22263,7 @@
     </unit>
     <unit id="cleanup.marks.caption-tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:291</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:292</note>
       </notes>
       <segment>
         <source>Tags scheduled for deletion</source>
@@ -22272,7 +22272,7 @@
     </unit>
     <unit id="cleanup.marks.caption">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:292</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:293</note>
       </notes>
       <segment>
         <source>Versions scheduled for deletion</source>
@@ -22281,7 +22281,7 @@
     </unit>
     <unit id="cleanup.marks.empty-files">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:296</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:297</note>
       </notes>
       <segment>
         <source>No file is scheduled for deletion.</source>
@@ -22290,7 +22290,7 @@
     </unit>
     <unit id="cleanup.marks.empty-tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:298</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:299</note>
       </notes>
       <segment>
         <source>No tag is scheduled for deletion.</source>
@@ -22299,7 +22299,7 @@
     </unit>
     <unit id="cleanup.marks.empty">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:299</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:300</note>
       </notes>
       <segment>
         <source>No version is scheduled for deletion.</source>
@@ -22308,7 +22308,7 @@
     </unit>
     <unit id="cleanup.col.executes-help-files">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:304</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:305</note>
       </notes>
       <segment>
         <source>When the file is deleted: at a time the rule sets, or when someone deletes the rule&apos;s scheduled files. A file downloaded since stays.</source>
@@ -22317,7 +22317,7 @@
     </unit>
     <unit id="cleanup.col.executes-help-tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:306</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:307</note>
       </notes>
       <segment>
         <source>When the tag is deleted: at a time the rule sets, or when someone deletes the rule&apos;s scheduled tags. A tag downloaded since stays.</source>
@@ -22326,7 +22326,7 @@
     </unit>
     <unit id="cleanup.col.executes-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:307</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:308</note>
       </notes>
       <segment>
         <source>When the version is deleted: at a time the rule sets, or when someone deletes the rule&apos;s scheduled versions. A version downloaded since stays.</source>
@@ -22335,7 +22335,7 @@
     </unit>
     <unit id="cleanup.col.marked">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:313</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:314</note>
       </notes>
       <segment>
         <source>Scheduled on</source>
@@ -22344,7 +22344,7 @@
     </unit>
     <unit id="cleanup.col.executes">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:316</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:317</note>
       </notes>
       <segment>
         <source>Deletion on</source>
@@ -22353,7 +22353,7 @@
     </unit>
     <unit id="cleanup.exception.remove">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:337,338</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:338,339</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -22362,7 +22362,7 @@
     </unit>
     <unit id="cleanup.exceptions.caption">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:352</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:353</note>
       </notes>
       <segment>
         <source>Kept versions</source>
@@ -22371,7 +22371,7 @@
     </unit>
     <unit id="cleanup.exceptions.empty">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:353</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:354</note>
       </notes>
       <segment>
         <source>No version is kept against this rule.</source>
@@ -22380,7 +22380,7 @@
     </unit>
     <unit id="cleanup.col.kept">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:357</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:358</note>
       </notes>
       <segment>
         <source>Kept on</source>
@@ -22389,7 +22389,7 @@
     </unit>
     <unit id="cleanup.kept.unmarked">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:388,390</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:389,391</note>
       </notes>
       <segment>
         <source>Its scheduled deletion was removed.</source>
@@ -22398,7 +22398,7 @@
     </unit>
     <unit id="cleanup.kept.caption">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:417</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:418</note>
       </notes>
       <segment>
         <source>What the rule matched but kept, and why</source>
@@ -22407,7 +22407,7 @@
     </unit>
     <unit id="cleanup.col.why">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:422</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:423</note>
       </notes>
       <segment>
         <source>Why it was kept</source>
@@ -23313,7 +23313,7 @@
     <unit id="repo.col.actions">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:118</note>
-        <note category="location">src/app/features/repositories/repository-class.ts:46</note>
+        <note category="location">src/app/features/repositories/repository-class.ts:48</note>
         <note category="location">src/app/features/repositories/upstream/upstream-package.ts:409</note>
         <note category="location">src/app/features/search/search-files.ts:345</note>
         <note category="location">src/app/features/settings/storage/damaged-blobs.ts:125</note>
@@ -32411,7 +32411,7 @@
       <notes>
         <note category="location">src/app/features/packages/package-list.html:2,5</note>
         <note category="location">src/app/features/repositories/content/repository-content.html:41,43</note>
-        <note category="location">src/app/features/repositories/repository-class.ts:54</note>
+        <note category="location">src/app/features/repositories/repository-class.ts:56</note>
         <note category="location">src/app/views/packages/client-command-menu.ts:185,186</note>
         <note category="location">src/app/views/packages/client-command-menu.ts:246,247</note>
         <note category="location">src/app/views/packages/client-command-menu.ts:262,263</note>
@@ -39404,7 +39404,7 @@
       </notes>
       <segment>
         <source>Visibility</source>
-        <target>Sichtbarkeit</target>
+        <target>Sicht&#xAD;barkeit</target>
       </segment>
     </unit>
     <unit id="projects.col.role">
@@ -39433,7 +39433,7 @@
       </notes>
       <segment>
         <source>Owners</source>
-        <target>Eigentümer</target>
+        <target>Eigen&#xAD;tümer</target>
       </segment>
     </unit>
     <unit id="projects.col.repositories">
@@ -39453,7 +39453,7 @@
       </notes>
       <segment>
         <source>Members</source>
-        <target>Mitglieder</target>
+        <target>Mit&#xAD;glieder</target>
       </segment>
     </unit>
     <unit id="projects.col.size">
@@ -53179,7 +53179,7 @@
     </unit>
     <unit id="repo.col.class">
       <notes>
-        <note category="location">src/app/features/repositories/repository-class.ts:38</note>
+        <note category="location">src/app/features/repositories/repository-class.ts:40</note>
         <note category="location">src/app/features/repositories/repository-detail.html:138,139</note>
         <note category="location">src/app/features/repositories/repository-detail.html:732,733</note>
         <note category="location">src/app/features/repositories/repository-list.html:70,71</note>
@@ -53193,7 +53193,7 @@
     </unit>
     <unit id="repo.help.class">
       <notes>
-        <note category="location">src/app/features/repositories/repository-class.ts:39</note>
+        <note category="location">src/app/features/repositories/repository-class.ts:41</note>
       </notes>
       <segment>
         <source>Local repositories hold what you upload, remote repositories fetch and cache from another registry, virtual repositories combine other repositories behind one address.</source>
@@ -53202,7 +53202,7 @@
     </unit>
     <unit id="repo.list.setup-for">
       <notes>
-        <note category="location">src/app/features/repositories/repository-class.ts:58</note>
+        <note category="location">src/app/features/repositories/repository-class.ts:60</note>
       </notes>
       <segment>
         <source>Set up client for <ph id="0" equiv="key" disp="key"/></source>
@@ -53211,7 +53211,7 @@
     </unit>
     <unit id="repo.class.local">
       <notes>
-        <note category="location">src/app/features/repositories/repository-class.ts:92</note>
+        <note category="location">src/app/features/repositories/repository-class.ts:94</note>
       </notes>
       <segment>
         <source>Local</source>
@@ -53220,7 +53220,7 @@
     </unit>
     <unit id="repo.class.remote">
       <notes>
-        <note category="location">src/app/features/repositories/repository-class.ts:94</note>
+        <note category="location">src/app/features/repositories/repository-class.ts:96</note>
       </notes>
       <segment>
         <source>Remote</source>
@@ -53229,7 +53229,7 @@
     </unit>
     <unit id="repo.class.virtual">
       <notes>
-        <note category="location">src/app/features/repositories/repository-class.ts:96</note>
+        <note category="location">src/app/features/repositories/repository-class.ts:98</note>
       </notes>
       <segment>
         <source>Virtual</source>
@@ -53238,7 +53238,7 @@
     </unit>
     <unit id="repo.class.system">
       <notes>
-        <note category="location">src/app/features/repositories/repository-class.ts:98</note>
+        <note category="location">src/app/features/repositories/repository-class.ts:100</note>
         <note category="location">src/app/features/system/dashboard.ts:124</note>
       </notes>
       <segment>
@@ -53248,7 +53248,7 @@
     </unit>
     <unit id="repo.class.local.help">
       <notes>
-        <note category="location">src/app/features/repositories/repository-class.ts:107</note>
+        <note category="location">src/app/features/repositories/repository-class.ts:109</note>
       </notes>
       <segment>
         <source>Holds content that is deployed to Quader.</source>
@@ -53257,7 +53257,7 @@
     </unit>
     <unit id="repo.class.remote.help">
       <notes>
-        <note category="location">src/app/features/repositories/repository-class.ts:109</note>
+        <note category="location">src/app/features/repositories/repository-class.ts:111</note>
       </notes>
       <segment>
         <source>Caches content from an upstream registry.</source>
@@ -53266,7 +53266,7 @@
     </unit>
     <unit id="repo.class.virtual.help">
       <notes>
-        <note category="location">src/app/features/repositories/repository-class.ts:111</note>
+        <note category="location">src/app/features/repositories/repository-class.ts:113</note>
       </notes>
       <segment>
         <source>Presents several repositories under one address.</source>
@@ -53275,7 +53275,7 @@
     </unit>
     <unit id="repo.class.system.help">
       <notes>
-        <note category="location">src/app/features/repositories/repository-class.ts:113</note>
+        <note category="location">src/app/features/repositories/repository-class.ts:115</note>
       </notes>
       <segment>
         <source>Filled by this installation itself, on a schedule; nobody publishes to it.</source>
@@ -53284,7 +53284,7 @@
     </unit>
     <unit id="repo.class.apk.remote-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-class.ts:130</note>
+        <note category="location">src/app/features/repositories/repository-class.ts:132</note>
       </notes>
       <segment>
         <source>Clients keep trusting the keys of Alpine or OpenWrt their image already holds; the indexes pass through as the upstream signed them.</source>
@@ -53293,7 +53293,7 @@
     </unit>
     <unit id="repo.class.apk.virtual-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-class.ts:132</note>
+        <note category="location">src/app/features/repositories/repository-class.ts:134</note>
       </notes>
       <segment>
         <source>Clients add this repository&apos;s key: it signs the indexes merged from the members.</source>
@@ -53302,7 +53302,7 @@
     </unit>
     <unit id="repo.class.deb.remote-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-class.ts:140</note>
+        <note category="location">src/app/features/repositories/repository-class.ts:142</note>
       </notes>
       <segment>
         <source>Clients keep trusting the archive&apos;s own keys and see what it lists now; versions the archive dropped are not listed.</source>
@@ -53311,7 +53311,7 @@
     </unit>
     <unit id="repo.class.deb.virtual-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-class.ts:142</note>
+        <note category="location">src/app/features/repositories/repository-class.ts:144</note>
       </notes>
       <segment>
         <source>Clients add this repository&apos;s key, and it also lists versions the archive dropped.</source>
@@ -101263,7 +101263,7 @@
     <unit id="scanners.col.name">
       <notes>
         <note category="location">src/app/shared/scanner/scanner-replicas.ts:424</note>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:441</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:442</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -101291,7 +101291,7 @@
     <unit id="scanners.col.state">
       <notes>
         <note category="location">src/app/shared/scanner/scanner-replicas.ts:427</note>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:442</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:443</note>
       </notes>
       <segment>
         <source>State</source>
@@ -101318,18 +101318,18 @@
     </unit>
     <unit id="scanners.col.heartbeat">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:433</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:434</note>
       </notes>
       <segment>
         <source>Heartbeat</source>
-        <target>Heartbeat</target>
+        <target>Heart&#xAD;beat</target>
       </segment>
     </unit>
     <unit id="scanners.col.tool">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:435</note>
         <note category="location">src/app/shared/scanner/scanner-replicas.ts:436</note>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:443</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:437</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:444</note>
       </notes>
       <segment>
         <source>Tool</source>
@@ -101338,7 +101338,7 @@
     </unit>
     <unit id="scanners.col.updater-database">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:449</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:450</note>
       </notes>
       <segment>
         <source>Definitions it holds</source>
@@ -101347,7 +101347,7 @@
     </unit>
     <unit id="scanners.col.database">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:450</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:451</note>
       </notes>
       <segment>
         <source>Signature database</source>
@@ -101356,7 +101356,7 @@
     </unit>
     <unit id="scanners.col.slots">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:457</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:458</note>
       </notes>
       <segment>
         <source>Slots</source>
@@ -101365,7 +101365,7 @@
     </unit>
     <unit id="scanners.col.slots-help">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:459</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:460</note>
       </notes>
       <segment>
         <source>The scans the replica runs now, of the scans it runs at a time.</source>
@@ -101374,7 +101374,7 @@
     </unit>
     <unit id="scanners.col.calls">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:467</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:468</note>
       </notes>
       <segment>
         <source>Working on</source>
@@ -101383,7 +101383,7 @@
     </unit>
     <unit id="scanners.col.calls-help">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:468</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:469</note>
       </notes>
       <segment>
         <source>What the replica checks now, by its own report, and for how long.</source>
@@ -117264,7 +117264,7 @@
     </unit>
     <unit id="clamav.col.in-use">
       <notes>
-        <note category="location">src/app/views/repositories/clamav-databases.ts:145</note>
+        <note category="location">src/app/views/repositories/clamav-databases.ts:146</note>
       </notes>
       <segment>
         <source>In use</source>
@@ -117273,7 +117273,7 @@
     </unit>
     <unit id="clamav.col.built">
       <notes>
-        <note category="location">src/app/views/repositories/clamav-databases.ts:146</note>
+        <note category="location">src/app/views/repositories/clamav-databases.ts:147</note>
       </notes>
       <segment>
         <source>Built</source>
@@ -117282,7 +117282,7 @@
     </unit>
     <unit id="clamav.col.age">
       <notes>
-        <note category="location">src/app/views/repositories/clamav-databases.ts:147</note>
+        <note category="location">src/app/views/repositories/clamav-databases.ts:148</note>
       </notes>
       <segment>
         <source>Age</source>
@@ -117291,7 +117291,7 @@
     </unit>
     <unit id="repo.content.versions">
       <notes>
-        <note category="location">src/app/views/repositories/clamav-databases.ts:148</note>
+        <note category="location">src/app/views/repositories/clamav-databases.ts:149</note>
         <note category="location">src/app/views/repositories/content-shape.ts:275</note>
       </notes>
       <segment>
