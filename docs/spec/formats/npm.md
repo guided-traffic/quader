@@ -686,6 +686,8 @@ Priority: **MVP** · Covers: PKG-NPM-016
   that is not a reuse. The restore removes the tombstone and the version reappears in documents.
   The trash can is P1 (R-STOR-022): in the MVP an unpublish deletes the version permanently, and
   only its tombstone remains.
+- A provenance bundle restored without its tarball comes back as a file and brings no version back: the version stays in the trash can
+  until its tarball is restored ([Q-NPM-136](#q-npm-136--a-provenance-bundle-alone-brings-no-version-back)).
 - A restore of a backup (INV-19) returns the tombstones, like every other table, to the backup's
   snapshot. The journal replay repeats the unpublishes and the trash-can restores made
   after the snapshot: a number the source kept taken stays taken, also one the backup never held
@@ -6319,6 +6321,22 @@ it, p90 97 and 91 ms (400 publishes each, alternating in one replica, load 38). 
 | (b) `StoredJournal` | Holds also if a number could be stored again | Doubles nothing a client sees; 10,000 objects of an import that no replay ever acts on |
 
 **Choice:** (a). It would be revisited with an operation that frees an unpublished number (Q-NPM-8 (b)).
+
+### Q-NPM-136 · A provenance bundle alone brings no version back
+
+Status: **Decided by the development agent on 2026-12-22** (package TRASH-REST) — selected from the options below; it stands until the
+owner objects.
+
+Context: a `.sigstore` file deleted by hand, then its version, then the purge of the tarball alone. The restore of the bundle made the
+version live again: the package page listed a version that no client can install (it was the gap H-4736).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The bundle comes back as a file, its version goes back into the trash can (chosen) | The state a tarball deleted by hand leaves; what is restored with the bundle comes back too; a later restore of the tarball makes the version whole | The file has no use until then |
+| (b) The restore refuses the bundle with `409` `npm_version_unpublished` | The person reads why | A restore takes the files of one package and deletion whole or not at all ([Q-STOR-767](../storage.md#q-stor-767--a-restore-and-a-permanent-removal-take-whole-units-of-one-deletion)): a folder deleted with one such bundle in it could never be restored again |
+
+**Choice:** (a). The hook asks for the versions the document holds, under the lock of the package's row: a tarball that left took a tombstone,
+so its version is not among them. **Applied in the spec:** R-NPM-008.
 
 ## What this does not cover
 

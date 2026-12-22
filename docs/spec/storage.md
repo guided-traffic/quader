@@ -15613,14 +15613,6 @@ the trash can of the whole installation was not emptied. On the other side a ver
 
 ## What this does not cover
 
-### H-4736 · A signature restored without its package brings back an empty version
-
-Component: npm's removal and restore hooks ([hooks_remove.go](../../internal/formats/npm/hooks_remove.go)). Subject: a version published with
-provenance whose `.sigstore` file was deleted alone, then its tarball, whose deletion was purged; the restore of the `.sigstore` makes the
-version live again without a tarball. **Live, rare.** The npm client is told nothing wrong: the document, the tarball and the bundle
-answer `404`. The package page lists a version that cannot be installed. What makes it real: a bundle deleted by hand through the files
-view. A deletion of the version removes it. It closes when the hook leaves a version without its tarball in the trash can.
-
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
 
 Anyone who can read the bucket prefix reads every blob of every repository; anyone who can write

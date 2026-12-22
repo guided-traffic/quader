@@ -236,7 +236,7 @@ func (f *Format) removeVersions(ctx context.Context, tx formats.Tx, st Store, pw
 // A package that has no latest tag gets one (R-NPM-016), whoever removed the tombstone.
 // A restored tarball without a served signature gets the work of a publish, so that
 // npm audit signatures finds it signed as soon as after a publish (signatures.md
-// R-SIG-050, Q-SIG-507).
+// R-SIG-050, Q-SIG-507). A provenance bundle alone brings no version back (keepOut).
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
 		return nil
@@ -249,12 +249,22 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 	if err != nil {
 		return err
 	}
-	ids := map[string]formats.VersionID{} // package/version -> the version row the event names
+	ids := map[string]formats.VersionID{}                // package/version -> the version row the event names
+	bundles := map[string]map[string]formats.VersionID{} // package -> version -> row, of the bundles
 	var tarballs []int64
 	for _, it := range e.Items {
-		if info := f.Classify(formats.Path{Path: it.Item.Path}); it.Version != 0 && strings.HasSuffix(it.Item.Path, tarballSuffix) {
+		if it.Version == 0 {
+			continue
+		}
+		switch info := f.Classify(formats.Path{Path: it.Item.Path}); {
+		case strings.HasSuffix(it.Item.Path, tarballSuffix):
 			ids[info.Package+"@"+info.Version] = it.Version
 			tarballs = append(tarballs, it.Item.ID)
+		case strings.HasSuffix(it.Item.Path, sigstoreSuffix):
+			if bundles[info.Package] == nil {
+				bundles[info.Package] = map[string]formats.VersionID{}
+			}
+			bundles[info.Package][info.Version] = it.Version
 		}
 	}
 	pkgs := make([]string, 0, len(groups))
@@ -286,6 +296,9 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 				return err
 			}
 		}
+		if err := keepOut(ctx, tx, st, e.Packages, pkg, bundles[p]); err != nil {
+			return err
+		}
 		_, at, err := e.Packages.BumpRevision(ctx, pkg)
 		if err != nil {
 			return err
@@ -297,6 +310,28 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 		}
 	}
 	return st.SignRestored(ctx, tx, tarballs)
+}
+
+// keepOut puts the versions back into the trash can whose provenance bundle came back
+// without the tarball, neither with it nor stored before: the document would not hold
+// them, and the package page would list a version nobody can install (Q-NPM-136).
+func keepOut(ctx context.Context, tx formats.Tx, st Store, pw formats.PackageWriter, pkg formats.PackageRef, bundles map[string]formats.VersionID) error {
+	if len(bundles) == 0 {
+		return nil
+	}
+	live, err := st.LiveVersions(ctx, tx, int64(pkg.ID))
+	if err != nil {
+		return err
+	}
+	for _, v := range live {
+		delete(bundles, v.Version)
+	}
+	for _, id := range bundles {
+		if err := pw.TrashOrDeleteVersion(ctx, id, false); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // restoreLatest gives a package that came back from nothing its latest tag.

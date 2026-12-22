@@ -233,7 +233,8 @@ and the items API. Its writer is bound to no request and asks no ownership quest
 of an npm repository is decided on the package and the version `Classify` gives it, and the repository's name patterns are matched against that package (Q-AUTHZ-160).
 `removeVersions` takes versions out of a locked package: tags first (the format holds the SemVer order), then `Store.Tombstone` for the versions the document holds, then `TrashOrDeleteVersion`. A version
 that is stored and tombstoned (a restore's replay sets the tombstone before the files go, R-NPM-047) loses its row and keeps its tombstone. The route calls `removeVersions` itself for a version whose files were not there. `OnItemsRestored` clears the
-tombstone of a version that is stored again with the integrity the tombstone holds, and gives a package without `latest` the highest version, also when the replay removed the tombstone before it (the trash can is P1; the kit drives it).
+tombstone of a version that is stored again with the integrity the tombstone holds, and gives a package without `latest` the highest version, also when the replay removed the tombstone before it (the trash can is P1; the kit drives it). A restored provenance bundle whose tarball is gone
+brings no version back: `keepOut` puts the version into the trash can again (Q-NPM-136).
 
 ## Exposure
 
@@ -578,7 +579,6 @@ set -a; . .dev/integration/env; set +a; go test -count=1 -p 1 -tags integration 
 - The order in which libnpmpublish, pnpm and Yarn write the members of the body (the scanner does not assume one).
 - Publish with pnpm, Yarn 1 and Yarn 2+ in the unit and integration tiers: the clients run in the end-to-end client matrix only ([e2e.md](e2e.md)), which is not part of `make test`.
 - The revocation criterion of R-NPM-019 (`npm ping` fails on every replica within 2 s of a revocation) is not tested here: the authentication stage's bound is tested in the identity area (R-AUTH-023); ping and whoami answer 401 for the subject that stage produces.
-- `OnItemsRestored` is driven through the kit only: the trash can is P1.
 - Compression of documents is tested with gzip only; a client that sends another coding gets the identity form.
 - Publish, `npm view`, `npm unpublish`, `npm dist-tag`, `pnpm` and Yarn against the documents in the unit and integration tiers: the real clients run in the end-to-end client matrix ([e2e.md](e2e.md)).
 - The audit with real clients is not in the unit and integration tiers: npm 10, 11 and 12, pnpm 10, 11 and 12 and Yarn 4 were run by hand on

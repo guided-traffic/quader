@@ -545,6 +545,51 @@ func TestR_NPM_008_RestoreBringsBackTheOriginalBytes(t *testing.T) {
 	})
 }
 
+// TestR_NPM_008_ABundleAloneBringsNoVersionBack: the provenance bundle of a version whose tarball is gone comes back as a file and its
+// version stays out of the package, also beside a version that comes back whole; with its tarball, stored or restored, the version is live.
+// Unit over the conformance kit's host, milliseconds, two tarballs of a few hundred bytes and a bundle.
+func TestR_NPM_008_ABundleAloneBringsNoVersionBack(t *testing.T) {
+	const tarball, bundle, other = "lodash/-/lodash-4.17.21.tgz", "lodash/-/lodash-4.17.21.sigstore", "lodash/-/lodash-4.17.20.tgz"
+	for _, c := range []struct {
+		name            string
+		remove, restore []string
+		live            []string
+	}{
+		{"the tarball is gone", []string{bundle, tarball}, []string{bundle}, []string{"4.17.20"}},
+		{"the tarball is gone, another version comes back", []string{tarball, bundle, other}, []string{bundle, other}, []string{"4.17.20"}},
+		{"both come back", []string{bundle, tarball}, []string{bundle, tarball}, []string{"4.17.20", "4.17.21"}},
+		{"the tarball stayed", []string{bundle}, []string{bundle}, []string{"4.17.20", "4.17.21"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			rf := newRepo(t)
+			ctx := context.Background()
+			rf.publish("lodash", "4.17.20")
+			if err := serveOK(rf.h, http.MethodPut, "lodash", publishWithBundle(t, "lodash", "4.17.21", bundleSample), 201); err != nil {
+				t.Fatal(err)
+			}
+			for _, p := range c.remove {
+				if err := rf.h.Remove(ctx, nil, "trash", p); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := rf.h.Restore(ctx, nil, c.restore...); err != nil {
+				t.Fatal(err)
+			}
+			vs, _, err := rf.h.Packages().Versions(ctx, rf.h.Ref(), "lodash")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var live []string
+			for _, v := range vs {
+				live = append(live, v.Version)
+			}
+			if slices.Sort(live); !slices.Equal(live, c.live) || len(versionsOf(jsonOf(t, rf.get("lodash")))) != len(c.live) {
+				t.Fatalf("live %v, want %v", live, c.live)
+			}
+		})
+	}
+}
+
 // TestR_NPM_047_AReplayedRestoreGivesThePackageItsLatestTag: a restore's replay removes the tombstone before the files come back, so the
 // hook finds none; the package that came back from nothing gets its latest tag all the same, and no second npm.version.restored is
 // recorded. Unit over the conformance kit's host, milliseconds, one tarball of a few hundred bytes.
