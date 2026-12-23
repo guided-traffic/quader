@@ -266,6 +266,10 @@ to 193 bytes by [00276](../../../internal/meta/postgres/migrations/00276_hugging
   stored path, so it never adds a segment.
 - **File path.** Segments joined by `/`, none empty, `.` or `..`, no control characters, at most 1,024 bytes; another path answers 404
   `EntryNotFound`.
+- **A name a write stores**, a new branch, a new tag or a commit's file, also keeps the rules of a request's path (R-ARCH-005,
+  `formats.CheckPath`): no bidirectional control, no empty, `.` or `..` segment, none above 255 bytes; another answers 400. An upstream's
+  listing may name a file that breaks them, which is neither served nor stored
+  ([Q-HF-184](#q-hf-184--a-name-that-comes-in-a-body-keeps-the-rules-of-a-name-in-a-url-an-upstreams-listing-does-not-have-to)).
 - **Canonical paths** (Q-HF-6):
 
   | What | Stored at | Kind |
@@ -280,8 +284,8 @@ to 193 bytes by [00276](../../../internal/meta/postgres/migrations/00276_hugging
 - **Coordinates.** The package is the model ID; a version is a commit. A version's screen names the branches and tags that resolve to it
   in the stored refs (R-HF-014). A dataset's paths are the twins below `datasets/` and `api/datasets/` (R-HF-041).
 
-Acceptance criteria (unit): the grammar's table of names, revisions and paths, each refused case with its error code; the canonical path of
-each row above from a request.
+Acceptance criteria (unit): the grammar's table of names, revisions and paths, each refused case with its error code; the names a write
+stores beside those a listing may hold; the canonical path of each row above from a request.
 
 ### R-HF-003 · The routes
 Priority: **P2** · Covers: PKG-HF-006, PKG-HF-007, PKG-HF-018
@@ -762,7 +766,7 @@ The upstream's documents are untrusted (R-ARCH-028):
 |---|---|---|
 | Model info, refs | 16 MiB | remote fill |
 | A commit's listing: entries / bytes / upstream pages | 100,000 / 64 MiB / 1,000 | R-HF-005 |
-| A path / an `oid` / an `lfs.oid` | 1,024 bytes / 40 hex / 64 hex | R-HF-005 |
+| A path (R-HF-002's file path, not the rules of a stored name) / an `oid` / an `lfs.oid` | 1,024 bytes / 40 hex / 64 hex | R-HF-005 |
 | A size | 0 to 2^53 − 1 | R-HF-005 |
 | A form of `paths-info`: paths | 1,000 | R-HF-005 |
 
@@ -1118,7 +1122,8 @@ branch moves meanwhile is built again on the new head ([Q-HF-95](#q-hf-95--a-com
 | `deletedFolder` | `path`, a trailing `/` allowed | every path below it leaves; 404 when none does |
 
 - **The listing** is the parent's (the head of `{rev}`), less the deletions, plus the files; for one path a later line wins. A path
-  follows R-HF-002 and has no segment `.git`.
+  follows R-HF-002's rule of a name a write stores and has no segment `.git`.
+- **Summary and description** hold no control character other than tab, line feed and carriage return (R-HF-038).
 - **`parentCommit`** (Q-HF-76): 5 to 40 hexadecimal characters, as the client allows [V-code], compared without case as a prefix of the
   head of `{rev}`; another head answers 412 naming it. Without it the commit goes on the head its transaction finds, so two commits on one
   branch never lose one.
@@ -1147,7 +1152,9 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-HF-005
 
 Status: **Built** (FC-12, FC-20 the e2e case): [refs_write.go](../../../internal/formats/huggingface/refs_write.go); unit
-`TestR_HF_026_BranchesAndTagsAreCreatedAndDeleted`, the integration case of R-HF-025, e2e
+`TestR_HF_026_BranchesAndTagsAreCreatedAndDeleted`, `TestR_HF_026_ATagsNameAndMessageAreHeldToTheirRules`,
+`TestR_HF_026_AModelTakesNoNamePastItsBound`, integration `TestR_HF_026_AModelsNamesAreCountedWhileTheirCommitIsLive` and the case of
+R-HF-025, e2e
 `TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual`. A name's write is audited by its write decision. A name with
 `/` travels as one encoded segment (`feature%2Fx`, as `hf` quotes it [V-code] `hf_api.py` `create_branch`, `create_commit`) and is read
 back by it (FC-46): integration `TestR_HF_026_ABranchWithASlashIsWrittenAndReadByItsEncodedName`.
@@ -1160,8 +1167,13 @@ back by it (FC-46): integration `TestR_HF_026_ABranchWithASlashIsWrittenAndReadB
 | `DELETE …/tag/{tag}` | 200 |
 
 - **Names** ([Q-HF-77](#q-hf-77--branch-and-tag-names-read-one-way-main-stays-a-tag-does-not-move)): R-HF-002's revision grammar, not
-  40 hexadecimal characters (that is a commit) and not starting with `refs/`; a branch and a tag never share a name (409). A `/` in a name
-  is sent encoded in its segment and answered as `refs/heads/feature/x` in the refs.
+  40 hexadecimal characters (that is a commit) and not starting with `refs/`; a branch and a tag never share a name (409). A tag's name
+  comes in the body and keeps the rules of a branch's in the URL
+  ([Q-HF-184](#q-hf-184--a-name-that-comes-in-a-body-keeps-the-rules-of-a-name-in-a-url-an-upstreams-listing-does-not-have-to)).
+  A `/` in a name is sent encoded in its segment and answered as `refs/heads/feature/x` in the refs.
+- **Number** ([Q-HF-185](#q-hf-185--a-new-name-past-10000-branches-and-tags-is-refused-and-so-is-a-restore)): a model holds
+  at most 10,000 branches and tags, those a deleted model left in the trash not among them. A new name past that answers 422
+  `huggingface_too_many_refs` with the bound; a taken name still answers 409.
 - A tag never moves: it is deleted and created again.
 - A create needs `deploy`, a delete `delete` on the model's path. A deleted name is no trash entry: it holds no content (R-HF-036).
 
@@ -1622,7 +1634,9 @@ integration `TestR_HF_036_AModelRemovedOnTheScreenGoesToTheTrashWhole`.
 - A trashed commit, its listing and its refs are invisible to every route; a restore brings them back with their items through
   `OnItemsRestored` (R-STOR-023). A name is one row of the model, which a model created again under the ID takes with its first commit. So a
   commit writes its names into its version's attributes when it goes to the trash can (`keepNames`), and its restore puts back those no
-  live commit holds (`giveNamesBack`). A restore of a model or a dataset whose ID was created again since restores nothing and names
+  live commit holds (`giveNamesBack`). A restore that would bring the model above 10,000 names restores nothing and names
+  `huggingface_too_many_refs` ([Q-HF-185](#q-hf-185--a-new-name-past-10000-branches-and-tags-is-refused-and-so-is-a-restore)).
+  A restore of a model or a dataset whose ID was created again since restores nothing and names
   `package_exists` for each of its files, the trash can's answer for a refused unit
   ([Q-HF-80](#q-hf-80--a-model-is-removed-to-the-trash-as-one-operation-a-commit-a-ref-names-is-not-removed-alone)).
 - A removal and a restore are journaled by the item store, as for every format
@@ -1710,6 +1724,10 @@ Every upload is untrusted input (R-ARCH-028):
 | preupload | 1,000 files (the client sends 256 [V-code]), 1 MiB of body, a sample of 512 bytes | 400 |
 | commit: one line, the operations, the body | 16 MiB, 100,000, the repository's `storage.maxUploadSize` and `storage.upload.max_size`, counted as it arrives | 400, 400, 413 |
 | commit: a `file` decoded, `summary`, `description` | 10,000,000 bytes, 1 KiB, 64 KiB | 400 |
+| a tag's message ([Q-HF-186](#q-hf-186--a-tags-message-has-at-most-4-kib-and-the-three-texts-hold-no-control-characters)) | 4 KiB | 400 |
+| `summary`, `description`, a tag's message: control characters | tab, line feed and carriage return | 400 |
+| a new branch's or tag's name, a commit's file path | R-HF-002's rule of a name a write stores | 400 |
+| branches and tags of a model | 10,000 ([Q-HF-185](#q-hf-185--a-new-name-past-10000-branches-and-tags-is-refused-and-so-is-a-restore)) | 422 |
 | commit: the listing it makes | R-HF-016's 100,000 entries | 400 |
 | LFS batch | 1,000 objects, 1 MiB of body | 400 |
 | an LFS object, a reassembled file | the session's bound (R-STOR-117) | 413 |
@@ -3024,7 +3042,9 @@ objects.
 | (b) Branches and tags apart, as git keeps them | git's freedom | — | `resolve/v1/…` names two commits; the Hub's precedence is not verified [NV] |
 | (c) Tags that move | Fewer steps for a moving label | — | A pinned revision changes under its readers |
 
-**Choice:** (a). **Applied in the spec:** R-HF-026.
+**Choice:** (a). What a name may hold beyond the grammar is [Q-HF-184](#q-hf-184--a-name-that-comes-in-a-body-keeps-the-rules-of-a-name-in-a-url-an-upstreams-listing-does-not-have-to);
+how many a model holds is [Q-HF-185](#q-hf-185--a-new-name-past-10000-branches-and-tags-is-refused-and-so-is-a-restore).
+**Applied in the spec:** R-HF-026.
 
 ### Q-HF-78 · A local commit's files are items of the commit
 
@@ -4028,6 +4048,68 @@ stamp's capital inside the name, and German's "vom" before a word that takes no 
 
 **Choice:** (a). The Bastion's pages for crawlers write "Commit from 2026-11-29 17:45 UTC" and never today's word: the server knows no
 reader's day (api-and-ui.md Q-UI-2419). **Applied in the spec:** R-HF-014.
+
+### Q-HF-184 · A name that comes in a body keeps the rules of a name in a URL; an upstream's listing does not have to
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-HF-1, SR-047 and SR-204 of the security review) — selected from
+the options below; it stands until the owner objects. Code: `validRefName` of [refs_write.go](../../../internal/formats/huggingface/refs_write.go),
+`ValidFilePath` and `ValidListedPath` of [names.go](../../../internal/formats/huggingface/names.go), `formats.CheckPath`. Tests:
+`TestR_HF_002_NamesAndRevisions`, `TestR_HF_026_ATagsNameAndMessageAreHeldToTheirRules`.
+
+Context: a tag's name and a commit's file paths come in a body, which `repository.CleanPath` never sees. A tag `a/../b` or a file with a
+right-to-left override was stored, listed, and then refused by every route that names it in its URL, the delete included. What a commit
+or a tag stores in a local repository is now held to that rule. The options are for a remote's listing, which passed the same check:
+
+| Option | For | Against |
+|---|---|---|
+| (a) Local writes only; a listing keeps R-HF-016's rule (chosen) | One odd file name of an upstream takes no whole model away; the file itself is neither served nor stored, since a request's path and a background fill keep the rule | Such a name can stand in a listing |
+| (b) Refuse the listing | One rule | A model becomes unreadable for one name with a left-to-right mark, which real file names hold |
+| (c) Leave the entry out | A readable model | A client is told a model is complete that is not |
+
+**Choice:** (a), the line `fillPath` of [mirror_host.go](../../../internal/formathost/mirror_host.go) takes: it refuses the one file and
+the pass goes on. A format package reaches the rule through `formats.CheckPath`, an addition to the frozen format contract:
+`ContractVersion` stays 35. **Applied in the spec:** R-HF-002, R-HF-016, R-HF-025, R-HF-026, R-HF-038.
+
+### Q-HF-185 · A new name past 10,000 branches and tags is refused, and so is a restore
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-HF-1, SR-047 of the security review) — selected from the options
+below; it stands until the owner objects. Code: `checkNames` of [refs_write.go](../../../internal/formats/huggingface/refs_write.go),
+`giveNamesBack` of [repos.go](../../../internal/formats/huggingface/repos.go), `HuggingFaceCountLocalRefs` and
+`HuggingFaceLocalPackageNames` of [huggingface_local.sql](../../../internal/meta/postgres/queries/huggingface_local.sql). Tests:
+`TestR_HF_026_AModelTakesNoNamePastItsBound`, `TestR_HF_026_AModelsNamesAreCountedWhileTheirCommitIsLive`.
+
+Context: the refs route and the read of a cleanup run stop at `rows.MaxLocalRefs` (10,000), and no write counted. Past it the refs
+answered 413 to every client, and the cleanup run failed for the whole page of models, so one writer stopped the cleanup of others.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The write is refused at the bound the readers have, 422 with the bound in the sentence; a restore from the trash past it is refused whole (chosen) | The answer comes to who causes it; no reader meets more than it reads | One count per new name, under the package row's lock |
+| (b) A restore drops the names past the bound | The files come back at once | Names vanish unseen |
+| (c) Readers in pages, no bound | No limit | The Hub's refs answer has no pages, and one model's names fill a cleanup run's memory |
+
+**Choice:** (a). Names count while their commit is live, for the write and for the cleanup run alike: the names a deleted model left in the
+trash do not add to those of the model created again under its ID. The refusal has a code of its own, `huggingface_too_many_refs`, which
+the trash can's answer shows. **Applied in the spec:** R-HF-026, R-HF-036, R-HF-038.
+
+### Q-HF-186 · A tag's message has at most 4 KiB, and the three texts hold no control characters
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-HF-1, SR-047 and SR-321 of the security review) — selected from
+the options below; it stands until the owner objects. Code: `maxTagMessage` and `plainText` of
+[refs_write.go](../../../internal/formats/huggingface/refs_write.go), `Header` of [commit.go](../../../internal/formats/huggingface/commit.go).
+Tests: `TestR_HF_026_ATagsNameAndMessageAreHeldToTheirRules`, `TestR_HF_025_CommitReaderHoldsTheBodyToItsForm`.
+
+Context: a message of up to 64 KiB for each of a model's 10,000 names is 640 MiB of rows that no quota counts, read by every refs request
+and written into one commit's attributes by the trash. Quader stores the message and answers it nowhere.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 4 KiB per message (chosen) | With Q-HF-185 at most about 40 MiB a model; no new counter | A longer annotation is refused |
+| (b) A sum per model | Exact | One more query and one more bound to explain, for a text nobody reads |
+| (c) Count it against the quota | Uniform | The quota counts files, not rows |
+
+**Choice:** (a), and the refs read no longer loads the messages. A commit's summary and description and a tag's message are the caller's own
+input, so a control character other than tab, line feed and carriage return is refused with 400 where their length is checked, not
+replaced: U+0000 failed the statement in the database after the files were taken. **Applied in the spec:** R-HF-025, R-HF-038.
 
 ### Q-HF-151 · A search page asks each kind for half of it
 

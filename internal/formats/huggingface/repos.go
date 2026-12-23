@@ -272,7 +272,8 @@ func keepNames(ctx context.Context, tx formats.Tx, pw formats.PackageWriter, st 
 }
 
 // giveNamesBack points the branches and tags the package's restored commits kept in the trash at them again, but for a name a live
-// commit holds, and takes them out of the attributes.
+// commit holds, and takes them out of the attributes. A restore that brings the model above its bound of names is refused whole with 422
+// (Q-HF-185): the person deletes names and restores again, and none is left out unseen.
 func giveNamesBack(ctx context.Context, tx formats.Tx, e formats.ItemsEvent, st Store, pkg formats.PackageRef, id string) error {
 	live, err := e.Packages.Versions(ctx, pkg)
 	if err != nil {
@@ -303,7 +304,11 @@ func giveNamesBack(ctx context.Context, tx formats.Tx, e formats.ItemsEvent, st 
 			return err
 		}
 	}
-	return nil
+	held, err := st.CountLocalRefs(ctx, tx, e.Repo.ID, id)
+	if err != nil {
+		return err
+	}
+	return checkNames(id, held)
 }
 
 // setAttributes replaces a commit's attributes.

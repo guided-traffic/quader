@@ -432,6 +432,34 @@ func TestR_HF_002_NamesAndRevisions(t *testing.T) {
 			t.Errorf("ValidRevision(%q) = %v", rev, !want)
 		}
 	}
+	for _, c := range []struct {
+		name         string
+		stored, read bool // a write may store it; an upstream's listing may name it
+	}{
+		{"feature/x", true, true},
+		{".gitattributes", true, true},
+		{"caf\u00e9 notes.txt", true, true},
+		{seg + "/" + seg, true, true},
+		{"invoice\u202efdp.exe", false, true},
+		{"left\u200eto-right", false, true},
+		{strings.Repeat("a", 256), false, true},
+		{"a/../b", false, false},
+		{"a/./b", false, false},
+		{"a//b", false, false},
+		{"a/", false, false},
+		{"/a", false, false},
+		{"a\u0085b", false, false},
+	} {
+		if validRefName(c.name) != c.stored {
+			t.Errorf("validRefName(%q) = %v", c.name, !c.stored)
+		}
+		if err := checkCommitPath(c.name); (err == nil) != c.stored || (err != nil && errs.KindOf(err) != errs.Invalid) {
+			t.Errorf("checkCommitPath(%q) = %v, want it taken: %v", c.name, err, c.stored)
+		}
+		if ValidListedPath(c.name) != c.read {
+			t.Errorf("ValidListedPath(%q) = %v", c.name, !c.read)
+		}
+	}
 }
 
 func mustURL(t *testing.T, s string) *url.URL {

@@ -200,6 +200,15 @@ func (m *memStore) LocalRefs(_ context.Context, _ int64, model string) ([]rows.L
 	return m.liveRefs(model), nil
 }
 
+func (m *memStore) CountLocalRefs(_ context.Context, _ formats.Tx, _ int64, model string) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.names > 0 {
+		return m.names, nil
+	}
+	return len(m.liveRefs(model)), nil
+}
+
 func (m *memStore) LocalPackageExists(_ context.Context, _ int64, model string) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

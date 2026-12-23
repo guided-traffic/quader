@@ -4,6 +4,8 @@ import (
 	"net/url"
 	"strings"
 	"unicode"
+
+	"github.com/guided-traffic/quader/internal/formats"
 )
 
 // The grammars of R-HF-002 and R-HF-041: a model or dataset ID, the package name with its repository type, a revision, a file path, and
@@ -138,9 +140,14 @@ func ValidRevision(rev string) bool {
 	return true
 }
 
-// ValidFilePath reports whether p is the path of a file of a commit: segments joined by "/", none empty, "." or "..", no control
-// character or backslash, at most 1,024 bytes (R-HF-002).
-func ValidFilePath(p string) bool {
+// ValidFilePath reports whether a commit may store a file at p (R-HF-002, Q-HF-184): a path of ValidListedPath that also keeps the rules
+// of a request's path, since it comes in a commit's body and every read of the file names it in a URL.
+func ValidFilePath(p string) bool { return ValidListedPath(p) && formats.CheckPath(p) == nil }
+
+// ValidListedPath reports whether a commit's listing or a request may name a file p: segments joined by "/", none empty, "." or "..", no
+// control character or backslash, at most 1,024 bytes (R-HF-002, R-HF-016). An upstream's listing is held to no more, so that one odd
+// name takes no model away (Q-HF-184): the dispatcher refuses the request for such a file, and a background fill does not fetch it.
+func ValidListedPath(p string) bool {
 	if p == "" || len(p) > MaxFilePathBytes {
 		return false
 	}
@@ -315,11 +322,11 @@ func parseStored(p string) (stored, bool) {
 func parseFile(rest string) (stored, bool) {
 	seg := strings.SplitN(rest, "/", 4)
 	switch {
-	case len(seg) == 4 && IsCommit(seg[2]) && ValidID(seg[0]+"/"+seg[1]) && ValidFilePath(seg[3]):
+	case len(seg) == 4 && IsCommit(seg[2]) && ValidID(seg[0]+"/"+seg[1]) && ValidListedPath(seg[3]):
 		return stored{kind: kindFile, id: seg[0] + "/" + seg[1], commit: seg[2], file: seg[3]}, true
 	case len(seg) >= 3 && IsCommit(seg[1]) && ValidID(seg[0]):
 		file := strings.Join(seg[2:], "/")
-		if ValidFilePath(file) {
+		if ValidListedPath(file) {
 			return stored{kind: kindFile, id: seg[0], commit: seg[1], file: file}, true
 		}
 	}

@@ -85,7 +85,8 @@ const (
 	KindTag    = "tag"
 )
 
-// LocalRef is a branch or a tag of a package and the commit it names, with that commit's version row.
+// LocalRef is a branch or a tag of a package and the commit it names, with that commit's version row. Message is a tag's, which a read of
+// one name and LocalNames carry and a list does not.
 type LocalRef struct {
 	Name, Kind string
 	Commit     string
@@ -101,7 +102,8 @@ type LocalView struct {
 	Names   []LocalRef
 }
 
-// MaxLocalRefs bounds the branches and tags of a package the routes read: the bound of a remote's refs (R-HF-016).
+// MaxLocalRefs bounds the branches and tags of a package, the bound of a remote's refs (R-HF-016): a write that would pass it is refused
+// (R-HF-026, Q-HF-185), so what reads them never meets more.
 const MaxLocalRefs = 10_000
 
 // Published is a commit of a package in a local repository, the publish of a version (formats/huggingface.md R-HF-022, Q-HF-117): the

@@ -18,8 +18,9 @@ comparison as anything but what it is after the one decode. It refuses, with `40
 bytes that are not UTF-8, an empty, `.` or `..` segment, NUL, a backslash, any control character (C0, DEL and C1), a
 bidirectional control, a path above 4096 bytes and a segment above 255. A path is a file or a folder, never both, which the items store enforces
 ([storage.md](../spec/storage.md) R-STOR-007). A path a mirror pass takes from its upstream's index passes the same rules
-(`repository.CheckPath`) before it is filled. The path that authorization, the include and exclude patterns, the
-item lookup and the object key derivation see is therefore one string, and none of them re-decodes it. The object key
+(`repository.CheckPath`) before it is filled, and so does a name that a Hugging Face client sends in a body, a commit's file path or a new
+tag ([huggingface.md](huggingface.md#what-stands-between-the-bytes-and-a-stored-file)), before it is stored.
+The path that authorization, the include and exclude patterns, the item lookup and the object key derivation see is therefore one string, and none of them re-decodes it. The object key
 of a blob is derived from the content digest only ([blob-store.md](../developer/blob-store.md)); no path reaches it.
 
 ## Patterns as routing rules
@@ -334,14 +335,17 @@ trusted and whose consumers pick files by reading names; the remedy is to grant 
 publish.
 
 A name whose display order differs from its bytes is not among them. The bidirectional controls (U+061C, U+200E, U+200F,
-U+202A to U+202E, U+2066 to U+2069, [internal/bidi](../../internal/bidi/bidi.go)) are refused in every path, so
-`invoice<U+202E>fdp.exe` cannot list as `invoiceexe.pdf`; a download's `Content-Disposition` names the last segment of
-such a checked path. Still admitted, because scripts and emoji need them or they reorder nothing: the joiners U+200C
-and U+200D, the zero-width space U+200B and the byte order mark U+FEFF, which can make two paths look alike.
+U+202A to U+202E, U+2066 to U+2069, [internal/bidi](../../internal/bidi/bidi.go)) are refused in every path that is requested or
+stored, so `invoice<U+202E>fdp.exe` cannot list as `invoiceexe.pdf`; a download's `Content-Disposition` names the last segment of
+such a checked path. One listing can still show such a name: a remote Hugging Face model's, which repeats the upstream's file names.
+That file is neither served nor stored (Q-HF-184). Still admitted, because scripts and emoji need them or they reorder nothing: the
+joiners U+200C and U+200D, the zero-width space U+200B and the byte order mark U+FEFF, which can make two paths look alike.
 
 | Name chosen by a user or an upstream | Bidirectional controls |
 |---|---|
 | Path of any format, item path of the API, path of a mirror pass, Debian `Filename` of an upstream index | refused |
+| File path of a Hugging Face commit, name of a new branch or tag | refused |
+| File name in the listing of a remote Hugging Face model | shown as the upstream sent it; the file is neither served nor stored |
 | npm name looked up, npm dependency name of a manifest | refused (the dependency is left out) |
 | Project display name, registry preset label, user display name set by an administrator, personal or service-account token description | refused |
 | User display name sent by the identity provider | taken out |

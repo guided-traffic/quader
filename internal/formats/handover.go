@@ -43,6 +43,10 @@ func (noHandover) Remote(context.Context, *Request, string) (*url.URL, error) {
 // that builds a path for another repository's route checks it with the rules that route will apply.
 func CleanPath(escaped string) (Path, error) { return repository.CleanPath(escaped) }
 
+// CheckPath holds a decoded path or name that no request path carried, one from a body, to the rules of a request's own path
+// (R-ARCH-005, repository.CheckPath): a format that stores such a name asks it first, so no route refuses what a write took.
+func CheckPath(decoded string) error { return repository.CheckPath(decoded) }
+
 // ServeFile implements [FileHandover]: not found.
 func (noHandover) ServeFile(http.ResponseWriter, *Request, string, string) error {
 	return errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "No repository has the requested key.")

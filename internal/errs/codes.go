@@ -75,6 +75,9 @@ const (
 	CodeBlockEnded        = "block_ended"
 	// CodePackageExists: a restore from the trash of a package whose name was created again since (huggingface.md Q-HF-80).
 	CodePackageExists = "package_exists"
+	// CodeHuggingFaceTooManyRefs: huggingface_too_many_refs (Unprocessable), a new branch or tag, or a restore from the trash, that would
+	// bring a model or a dataset above 10,000 branches and tags (huggingface.md Q-HF-185).
+	CodeHuggingFaceTooManyRefs = "huggingface_too_many_refs"
 )
 
 // Codes of the M1 areas. Each area adds its constants only inside its own
@@ -1509,6 +1512,7 @@ var registry = []CodeInfo{
 	{CodeProfileImmutable, Conflict, "Profile Unlimited", "The figures of the profile Unlimited stay empty."},
 	{CodeBlockEnded, Conflict, "Block ended", "The block of the caller has ended already."},
 	{CodePackageExists, Conflict, "Package exists", "A package of this name was created again since its versions went to the trash; delete it first to restore them."},
+	{CodeHuggingFaceTooManyRefs, Unprocessable, "Too many branches and tags", "A Hugging Face model or dataset holds at most 10,000 branches and tags, and the new name or the restore from the trash would bring it above that. Delete branches or tags it no longer needs, then try again. Nothing was changed."},
 	{CodeShuttingDown, Unavailable, "Shutting down", "The replica is draining; retry on another replica."},
 	{CodeServerBusy, Unavailable, "Server busy", "The replica is at server.max_in_flight or another concurrency bound; retry after the Retry-After period, the request can succeed on another replica."},
 	{CodeDatabaseTimeout, Unavailable, "Database timeout", "A statement exceeded its time limit (statement_timeout or lock_timeout); retry after the Retry-After period."},

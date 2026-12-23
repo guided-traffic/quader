@@ -421,7 +421,7 @@ func matchModel(op string) func(string) (formats.Params, bool) {
 			p[paramRev] = rev
 			if sub != "" {
 				path, err := url.PathUnescape(sub)
-				if err != nil || !ValidFilePath(path) {
+				if err != nil || !ValidListedPath(path) {
 					return nil, false
 				}
 				p[paramFile] = path
@@ -455,7 +455,7 @@ func matchFile(escaped string) (formats.Params, bool) {
 		return nil, false
 	}
 	path, err := url.PathUnescape(file)
-	if err != nil || !ValidFilePath(path) {
+	if err != nil || !ValidListedPath(path) {
 		return nil, false
 	}
 	return formats.Params{paramModel: id, paramRev: rev, paramFile: path}, true

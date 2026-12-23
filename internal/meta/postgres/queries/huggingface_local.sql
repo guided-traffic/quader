@@ -38,14 +38,23 @@ SELECT path::text AS path, size, sha256, git_sha1
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: HuggingFaceLocalRefs :many
--- The branches and tags of a package whose commit is live, by kind and name, at most max_rows.
-SELECT r.name::text AS name, r.kind, c.commit_id::text AS commit_id, r.version_id, r.message, r.created_at
+-- The branches and tags of a package whose commit is live, by kind and name, at most max_rows; without the tags' messages, which no list
+-- shows.
+SELECT r.name::text AS name, r.kind, c.commit_id::text AS commit_id, r.version_id, r.created_at
   FROM huggingface_refs r
   JOIN huggingface_commits c ON c.version_id = r.version_id
   JOIN package_versions pv ON pv.id = r.version_id
  WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.package = sqlc.arg(package)::text AND pv.trashed_at IS NULL
  ORDER BY r.kind, r.name
  LIMIT sqlc.arg(max_rows)::int;
+
+-- name: HuggingFaceCountLocalRefs :one
+-- How many branches and tags of a package name a live commit: what a new name and a restore from the trash are held to under the package
+-- row's lock (R-HF-026, R-HF-036, Q-HF-185).
+SELECT count(*)
+  FROM huggingface_refs r
+  JOIN package_versions pv ON pv.id = r.version_id
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.package = sqlc.arg(package)::text AND pv.trashed_at IS NULL;
 
 -- name: HuggingFaceLocalRef :many
 -- A branch or tag of a package by its name, when its commit is live. At most one row.
@@ -115,15 +124,17 @@ SELECT c.version_id, c.summary, COALESCE(r.name, '')::text AS name, COALESCE(r.k
  ORDER BY c.version_id, r.kind, r.name;
 
 -- name: HuggingFaceLocalPackageNames :many
--- The commits the branches and tags of the given packages name, by package and name, at most max_rows per package: a cleanup run's
--- protections of a page of packages in one statement (R-HF-004, storage.md Q-STOR-829).
+-- The live commits the branches and tags of the given packages name, by package and name, at most max_rows per package: a cleanup run's
+-- protections of a page of packages in one statement (R-HF-004, storage.md Q-STOR-829). The names a deleted model left on its commits in
+-- the trash stay out: with those of the model created again under its ID they could pass the bound of one model (Q-HF-185).
 SELECT m.package::text AS package, n.name::text AS name, n.kind::text AS kind, n.commit_id::text AS commit_id
   FROM (SELECT unnest(sqlc.arg(packages)::text[]) AS package) m
  CROSS JOIN LATERAL (
        SELECT r.name, r.kind, c.commit_id
          FROM huggingface_refs r
          JOIN huggingface_commits c ON c.version_id = r.version_id
-        WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.package = m.package
+         JOIN package_versions pv ON pv.id = r.version_id
+        WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.package = m.package AND pv.trashed_at IS NULL
         ORDER BY r.name
         LIMIT sqlc.arg(max_rows)::int
        ) n

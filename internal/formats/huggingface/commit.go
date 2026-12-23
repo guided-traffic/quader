@@ -170,6 +170,10 @@ func (cr *commitReader) Header() (commitHeader, error) {
 		return commitHeader{}, refuseCommit("the summary is longer than %d bytes", maxSummary)
 	case len(v.Description) > maxDescription:
 		return commitHeader{}, refuseCommit("the description is longer than %d bytes", maxDescription)
+	case !plainText(*v.Summary):
+		return commitHeader{}, refuseCommit("the summary holds a control character other than tab, line feed and carriage return")
+	case !plainText(v.Description):
+		return commitHeader{}, refuseCommit("the description holds a control character other than tab, line feed and carriage return")
 	}
 	h := commitHeader{Summary: *v.Summary, Description: v.Description}
 	if v.ParentCommit != nil {

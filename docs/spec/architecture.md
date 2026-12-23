@@ -3273,6 +3273,9 @@ func NoTrustedPublishing() TrustedPublishing
 // path for another repository's route checks it as that route will.
 func CleanPath(escaped string) (Path, error)
 
+// CheckPath holds a decoded path or name that no request path carried, one from a body, to the rules of a request's own path (R-ARCH-005).
+func CheckPath(decoded string) error
+
 // CapabilitiesOf reads the capabilities off a format: the one place that asserts to an interface of this package.
 func CapabilitiesOf(f Format) Capabilities
 

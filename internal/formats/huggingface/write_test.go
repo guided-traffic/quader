@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/huggingface/rows"
 )
 
 // send serves a request with a body through a host.
@@ -47,7 +48,9 @@ func headerLine(parent string) string {
 // TestR_HF_025_CommitReaderHoldsTheBodyToItsForm: the NDJSON reader reads the header first and once, a regular file decoded from base64,
 // an LFS file by its SHA-256 and size, a deleted file and a deleted folder; it refuses a body without a header, a second header, an
 // unknown key, a line or a regular file over its bound, a parentCommit of fewer than 5 or more than 40 hexadecimal characters, and a
-// segment .git (R-HF-025, R-HF-038). Unit tier, microseconds; lines of a few dozen bytes, the bounds lowered to reach them.
+// segment .git, a path that breaks the rules of a client's path and a control character other than tab, line feed and carriage return in
+// the summary or the description (R-HF-025, R-HF-038, Q-HF-184, Q-HF-186). Unit tier, microseconds; lines of a few dozen bytes, the
+// bounds lowered to reach them.
 func TestR_HF_025_CommitReaderHoldsTheBodyToItsForm(t *testing.T) {
 	read := func(body string) ([]commitOp, commitHeader, error) {
 		cr := newCommitReader(strings.NewReader(body))
@@ -67,7 +70,7 @@ func TestR_HF_025_CommitReaderHoldsTheBodyToItsForm(t *testing.T) {
 	}
 	oid := strings.Repeat("ab", 32)
 	ops, h, err := read(ndjson(
-		`{"key":"header","value":{"summary":"Add","description":"why","parentCommit":"ABCDE"}}`,
+		`{"key":"header","value":{"summary":"Add","description":"why\r\n\tso","parentCommit":"ABCDE"}}`,
 		"",
 		fileLine("a.txt", "hi"),
 		`{"key":"lfsFile","value":{"path":"w/m.bin","algo":"sha256","oid":"`+oid+`","size":12}}`,
@@ -78,7 +81,7 @@ func TestR_HF_025_CommitReaderHoldsTheBodyToItsForm(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h.Summary != "Add" || h.Description != "why" || h.Parent != "abcde" {
+	if h.Summary != "Add" || h.Description != "why\r\n\tso" || h.Parent != "abcde" {
 		t.Errorf("header %+v", h)
 	}
 	want := []commitOp{
@@ -116,6 +119,11 @@ func TestR_HF_025_CommitReaderHoldsTheBodyToItsForm(t *testing.T) {
 		"a line that is no object":   ndjson(headerLine(""), `[1]`),
 		"a line that is no JSON":     ndjson(headerLine(""), `{"key":`),
 		"a path with ..":             ndjson(headerLine(""), fileLine("a/../b", "a")),
+		"a path with U+202E":         ndjson(headerLine(""), fileLine("invoice\u202efdp.exe", "a")),
+		"a deleted path with U+202E": ndjson(headerLine(""), `{"key":"deletedFile","value":{"path":"a\u202eb"}}`),
+		"NUL in the summary":         ndjson(`{"key":"header","value":{"summary":"a\u0000b"}}`),
+		"NUL in the description":     ndjson(`{"key":"header","value":{"summary":"a","description":"b\u0000"}}`),
+		"ESC in the description":     ndjson(`{"key":"header","value":{"summary":"a","description":"\u001b[2J"}}`),
 		"an oid of 63 characters":    ndjson(headerLine(""), `{"key":"lfsFile","value":{"path":"a","algo":"sha256","oid":"`+oid[:63]+`"}}`),
 	} {
 		if _, _, err := read(body); errs.KindOf(err) != errs.Invalid {
@@ -480,6 +488,92 @@ func TestR_HF_026_BranchesAndTagsAreCreatedAndDeleted(t *testing.T) {
 	}
 	if r := get(t, h, http.MethodGet, testModel+"/resolve/from-tag/config.json"); r.Header().Get(headerRepoCommit) != keptCommit {
 		t.Errorf("the branch from the tag points at %s, want %s", r.Header().Get(headerRepoCommit), keptCommit)
+	}
+}
+
+// TestR_HF_026_ATagsNameAndMessageAreHeldToTheirRules: a tag's name comes in the body and keeps the rules of a name in a URL, so no tag is
+// stored that no route can name again; its message holds at most 4 KiB and no control character but tab, line feed and carriage return;
+// each refusal is 400 and stores nothing (R-HF-026, R-HF-038, Q-HF-184, Q-HF-186). Unit tier, milliseconds; bodies of up to 4 KiB.
+func TestR_HF_026_ATagsNameAndMessageAreHeldToTheirRules(t *testing.T) {
+	h := localHost(t)
+	api := "api/models/" + testModel
+	before := get(t, h, http.MethodGet, api+"/refs").Body.String()
+	for _, c := range []struct{ tag, message string }{
+		{"v2\u202e0.1", ""},
+		{"a/../b", ""},
+		{"a//b", ""},
+		{"v2/", ""},
+		{strings.Repeat("a", 256), ""},
+		{"v2", strings.Repeat("m", maxTagMessage+1)},
+		{"v2", "a\x00b"},
+		{"v2", "\x1b[2J"},
+	} {
+		body, err := json.Marshal(map[string]string{"tag": c.tag, "message": c.message})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp := send(t, h, http.MethodPost, api+"/tag/main", string(body)); resp.Code != http.StatusBadRequest {
+			t.Errorf("the tag %.20q with a message of %d bytes: %d %s, want 400", c.tag, len(c.message), resp.Code, resp.Body.String())
+		}
+	}
+	if after := get(t, h, http.MethodGet, api+"/refs").Body.String(); after != before {
+		t.Errorf("the refs after the refusals: %s, want %s", after, before)
+	}
+	body, err := json.Marshal(map[string]string{"tag": "v2", "message": strings.Repeat("m", maxTagMessage-3) + "\r\n\t"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp := send(t, h, http.MethodPost, api+"/tag/main", string(body)); resp.Code != http.StatusOK {
+		t.Errorf("a message of 4 KiB with line breaks: %d %s, want 200", resp.Code, resp.Body.String())
+	}
+}
+
+// TestR_HF_026_AModelTakesNoNamePastItsBound: a model takes its 10,000th branch or tag and answers the next one 422 with the bound; a
+// taken name stays 409, which a client with exist_ok passes; a restore from the trash can that brings a model above the bound is refused
+// with the same sentence, one that reaches it is not (R-HF-026, R-HF-036, R-HF-038, Q-HF-185). The store's count is set, not filled. Unit
+// tier, milliseconds; the fixture's files.
+func TestR_HF_026_AModelTakesNoNamePastItsBound(t *testing.T) {
+	const sentence = "holds at most 10000 branches and tags"
+	h := localHost(t)
+	st, api := h.FormatData(ID).(*memStore), "api/models/"+testModel
+	st.names = rows.MaxLocalRefs - 1
+	if resp := send(t, h, http.MethodPost, api+"/branch/last", `{}`); resp.Code != http.StatusOK {
+		t.Errorf("the last branch: %d %s, want 200", resp.Code, resp.Body.String())
+	}
+	st.names = rows.MaxLocalRefs
+	for path, body := range map[string]string{"/branch/more": `{}`, "/tag/main": `{"tag":"more"}`} {
+		resp := send(t, h, http.MethodPost, api+path, body)
+		if resp.Code != http.StatusUnprocessableEntity || !strings.Contains(resp.Body.String(), sentence) {
+			t.Errorf("%s past the bound: %d %s, want 422 naming it", path, resp.Code, resp.Body.String())
+		}
+	}
+	if resp := send(t, h, http.MethodPost, api+"/branch/last", `{}`); resp.Code != http.StatusConflict {
+		t.Errorf("a taken name at the bound: %d %s, want 409", resp.Code, resp.Body.String())
+	}
+	if refs := get(t, h, http.MethodGet, api+"/refs"); refs.Code != http.StatusOK || strings.Contains(refs.Body.String(), `"more"`) {
+		t.Errorf("the refs after the refusals: %d %s", refs.Code, refs.Body.String())
+	}
+
+	var paths []string
+	for _, c := range []string{keptCommit, refusedCommit} {
+		for _, f := range commitFiles(c) {
+			paths = append(paths, FilePath(testModel, c, f.path))
+		}
+	}
+	for names, want := range map[int]bool{rows.MaxLocalRefs: true, rows.MaxLocalRefs + 1: false} {
+		h := localHost(t)
+		if err := h.Remove(context.Background(), nil, "trash", paths...); err != nil {
+			t.Fatal(err)
+		}
+		h.FormatData(ID).(*memStore).names = names
+		err := h.Restore(context.Background(), nil, paths[0])
+		var e *errs.Error
+		if want && err != nil {
+			t.Errorf("a restore that reaches the bound: %v", err)
+		}
+		if !want && (!errors.As(err, &e) || e.Kind != errs.Unprocessable || !strings.Contains(e.Detail, sentence)) {
+			t.Errorf("a restore past the bound: %v, want 422 naming it", err)
+		}
 	}
 }
 

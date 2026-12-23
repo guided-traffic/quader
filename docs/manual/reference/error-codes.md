@@ -469,7 +469,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>84 codes</summary>
+<summary>85 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -501,6 +501,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `hex_invalid_package` | **Invalid Hex package.** The tarball is not a Hex package Quader reads: no tar of VERSION 3, CHECKSUM, metadata.config and contents.tar.gz, a CHECKSUM that is not the members' checksum, a metadata.config whose terms do not read, a contents.tar.gz the client would not unpack, a new name outside hex.pm's rule or reserved, a version with build metadata, or a requirement Hex does not read; or a documentation that is no gzipped tar the client unpacks. The detail names what is wrong. Nothing was stored. |
 | `hex_version_exists` | **Hex version published.** The repository holds this version with other bytes, or holds it in the trash: a published version is never replaced, with replace=true too. Publish a new version, or restore the one in the trash. |
 | `hex_wrong_path` | **Hex tarball at the wrong path.** A tarball is deployed at tarballs/\<name\>-\<version\>.tar of its own name and version, and published at api/packages/\<name\>/releases of its own name. The detail names the path it belongs at. Nothing was stored. |
+| `huggingface_too_many_refs` | **Too many branches and tags.** A Hugging Face model or dataset holds at most 10,000 branches and tags, and the new name or the restore from the trash would bring it above that. Delete branches or tags it no longer needs, then try again. Nothing was changed. |
 | `idempotency_key_reused` | **Idempotency key reused.** The Idempotency-Key was used before with another method, route or body. Use a new key for a different request. |
 | `invalid_figure` | **Invalid figure.** A figure of a rule or a profile is not a whole number of at least 1, or empty for unlimited; a burst needs its rate and is at least the rate. |
 | `invalid_name` | **Invalid name.** The name is not a package name of the repository's format. Write it as the format's clients name it; a pattern belongs in a section rule. |

@@ -12,6 +12,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const huggingFaceCountLocalRefs = `-- name: HuggingFaceCountLocalRefs :one
+SELECT count(*)
+  FROM huggingface_refs r
+  JOIN package_versions pv ON pv.id = r.version_id
+ WHERE r.repo_id = $1::bigint AND r.package = $2::text AND pv.trashed_at IS NULL
+`
+
+type HuggingFaceCountLocalRefsParams struct {
+	RepoID  int64
+	Package string
+}
+
+// How many branches and tags of a package name a live commit: what a new name and a restore from the trash are held to under the package
+// row's lock (R-HF-026, R-HF-036, Q-HF-185).
+func (q *Queries) HuggingFaceCountLocalRefs(ctx context.Context, arg HuggingFaceCountLocalRefsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, huggingFaceCountLocalRefs, arg.RepoID, arg.Package)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const huggingFaceDeleteLocalRef = `-- name: HuggingFaceDeleteLocalRef :execrows
 DELETE FROM huggingface_refs
  WHERE repo_id = $1::bigint AND package = $2::text AND name = $3::text
@@ -386,7 +407,8 @@ SELECT m.package::text AS package, n.name::text AS name, n.kind::text AS kind, n
        SELECT r.name, r.kind, c.commit_id
          FROM huggingface_refs r
          JOIN huggingface_commits c ON c.version_id = r.version_id
-        WHERE r.repo_id = $2::bigint AND r.package = m.package
+         JOIN package_versions pv ON pv.id = r.version_id
+        WHERE r.repo_id = $2::bigint AND r.package = m.package AND pv.trashed_at IS NULL
         ORDER BY r.name
         LIMIT $3::int
        ) n
@@ -406,8 +428,9 @@ type HuggingFaceLocalPackageNamesRow struct {
 	CommitID string
 }
 
-// The commits the branches and tags of the given packages name, by package and name, at most max_rows per package: a cleanup run's
-// protections of a page of packages in one statement (R-HF-004, storage.md Q-STOR-829).
+// The live commits the branches and tags of the given packages name, by package and name, at most max_rows per package: a cleanup run's
+// protections of a page of packages in one statement (R-HF-004, storage.md Q-STOR-829). The names a deleted model left on its commits in
+// the trash stay out: with those of the model created again under its ID they could pass the bound of one model (Q-HF-185).
 func (q *Queries) HuggingFaceLocalPackageNames(ctx context.Context, arg HuggingFaceLocalPackageNamesParams) ([]HuggingFaceLocalPackageNamesRow, error) {
 	rows, err := q.db.Query(ctx, huggingFaceLocalPackageNames, arg.Packages, arg.RepoID, arg.MaxRows)
 	if err != nil {
@@ -487,7 +510,7 @@ func (q *Queries) HuggingFaceLocalRef(ctx context.Context, arg HuggingFaceLocalR
 }
 
 const huggingFaceLocalRefs = `-- name: HuggingFaceLocalRefs :many
-SELECT r.name::text AS name, r.kind, c.commit_id::text AS commit_id, r.version_id, r.message, r.created_at
+SELECT r.name::text AS name, r.kind, c.commit_id::text AS commit_id, r.version_id, r.created_at
   FROM huggingface_refs r
   JOIN huggingface_commits c ON c.version_id = r.version_id
   JOIN package_versions pv ON pv.id = r.version_id
@@ -507,11 +530,11 @@ type HuggingFaceLocalRefsRow struct {
 	Kind      string
 	CommitID  string
 	VersionID int64
-	Message   string
 	CreatedAt pgtype.Timestamptz
 }
 
-// The branches and tags of a package whose commit is live, by kind and name, at most max_rows.
+// The branches and tags of a package whose commit is live, by kind and name, at most max_rows; without the tags' messages, which no list
+// shows.
 func (q *Queries) HuggingFaceLocalRefs(ctx context.Context, arg HuggingFaceLocalRefsParams) ([]HuggingFaceLocalRefsRow, error) {
 	rows, err := q.db.Query(ctx, huggingFaceLocalRefs, arg.RepoID, arg.Package, arg.MaxRows)
 	if err != nil {
@@ -526,7 +549,6 @@ func (q *Queries) HuggingFaceLocalRefs(ctx context.Context, arg HuggingFaceLocal
 			&i.Kind,
 			&i.CommitID,
 			&i.VersionID,
-			&i.Message,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err

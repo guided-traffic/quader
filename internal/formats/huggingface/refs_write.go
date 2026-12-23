@@ -3,9 +3,11 @@ package huggingface
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
+	"unicode"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -19,14 +21,22 @@ import (
 // maxRefBody bounds the body of a branch's or a tag's write, and of create_repo and delete_repo (R-HF-038).
 const maxRefBody = 64 << 10
 
-// maxTagMessage bounds a tag's message: the column's bound (migration 00268).
-const maxTagMessage = 64 << 10
+// maxTagMessage bounds a tag's message (R-HF-038, Q-HF-186).
+const maxTagMessage = 4 << 10
 
-// validRefName reports whether name may name a new branch or tag (Q-HF-77): a revision of R-HF-002 that is not 40 hexadecimal
-// characters, which names a commit, and does not start with refs/.
+// validRefName reports whether name may name a new branch or tag (Q-HF-77, Q-HF-184): a revision of R-HF-002 that is not 40 hexadecimal
+// characters, which names a commit, does not start with refs/ and keeps the rules of a request's path, which every read and the delete
+// of the name carry it in; a tag's name comes in a body.
 func validRefName(name string) bool {
 	_, isCommit := CommitOf(name)
-	return ValidRevision(name) && !isCommit && !strings.HasPrefix(name, "refs/")
+	return ValidRevision(name) && !isCommit && !strings.HasPrefix(name, "refs/") && formats.CheckPath(name) == nil
+}
+
+// plainText reports whether a text a client writes beside its files, a summary, a description or a tag's message, holds no control
+// character but tab, line feed and carriage return (R-HF-038, Q-HF-186): the database takes no U+0000, and a terminal that prints a
+// commit's text obeys the others.
+func plainText(s string) bool {
+	return !strings.ContainsFunc(s, func(r rune) bool { return unicode.IsControl(r) && r != '\t' && r != '\n' && r != '\r' })
 }
 
 // readSmallJSON reads a write's JSON body of at most maxRefBody bytes into v: a larger one is 413, an empty one leaves v as it is, and
@@ -51,12 +61,23 @@ func readSmallJSON(r io.Reader, v any) error {
 // refusedName is the 400 of a name that cannot name a branch or a tag.
 func refusedName(name string) error {
 	return errs.E(errs.Invalid, errs.CodeInvalid,
-		"The name "+quote(name)+" cannot name a branch or a tag: not 40 hexadecimal characters, not starting with refs/, no control characters.")
+		"The name "+quote(name)+" cannot name a branch or a tag: at most 255 bytes, not 40 hexadecimal characters, not starting with refs/, "+
+			"no empty, . or .. segment, no backslash, no control and no bidirectional character.")
 }
 
 // nameTaken is the 409 of a name the model has already, as a branch or a tag; huggingface_hub with exist_ok passes it.
 func nameTaken(id, name string) error {
 	return errs.E(errs.Conflict, errs.CodeConflict, upperFirst(named(id))+" has a branch or a tag "+quote(name)+" already.")
+}
+
+// checkNames holds a model's number of branches and tags to rows.MaxLocalRefs (Q-HF-185), which its refs route and a cleanup run read:
+// held names under the package row's lock, with the one a write is about to add among them.
+func checkNames(id string, held int) error {
+	if held <= rows.MaxLocalRefs {
+		return nil
+	}
+	return errs.E(errs.Unprocessable, errs.CodeHuggingFaceTooManyRefs,
+		fmt.Sprintf("%s holds at most %d branches and tags. Delete some, then try again.", upperFirst(named(id)), rows.MaxLocalRefs))
 }
 
 // refWrite runs fn under the model's package row lock, after the caller's action on the model was decided, the model was found and
@@ -126,8 +147,8 @@ func resolveIn(ctx context.Context, tx formats.Tx, lw localWrite, id, rev string
 	return lc, nil
 }
 
-// createName points a new name at the commit rev resolves to: a name the model has is 409. A row of the name left by a trashed commit
-// is replaced: it named a commit no route shows.
+// createName points a new name at the commit rev resolves to: a name the model has is 409, one past the model's bound 422. A row of the
+// name left by a trashed commit is replaced: it named a commit no route shows.
 func createName(ctx context.Context, tx formats.Tx, lw localWrite, id, name, kind, rev, message string) error {
 	if _, found, err := lw.st.LocalRefIn(ctx, tx, lw.repo.ID, id, name); err != nil || found {
 		if err != nil {
@@ -137,6 +158,13 @@ func createName(ctx context.Context, tx formats.Tx, lw localWrite, id, name, kin
 	}
 	target, err := resolveIn(ctx, tx, lw, id, rev)
 	if err != nil {
+		return err
+	}
+	held, err := lw.st.CountLocalRefs(ctx, tx, lw.repo.ID, id)
+	if err != nil {
+		return err
+	}
+	if err := checkNames(id, held+1); err != nil {
 		return err
 	}
 	if _, err := lw.st.DeleteLocalRef(ctx, tx, lw.repo.ID, id, name); err != nil {
@@ -211,7 +239,10 @@ func (f Format) tagCreate(ctx context.Context, rq *formats.Request, w http.Respo
 			return refusedName(body.Tag)
 		}
 		if len(body.Message) > maxTagMessage {
-			return errs.E(errs.Invalid, errs.CodeInvalid, "The message of a tag is at most 64 KiB.")
+			return errs.E(errs.Invalid, errs.CodeInvalid, "The message of a tag is at most 4 KiB.")
+		}
+		if !plainText(body.Message) {
+			return errs.E(errs.Invalid, errs.CodeInvalid, "The message of a tag holds a control character other than tab, line feed and carriage return.")
 		}
 		return nil
 	}

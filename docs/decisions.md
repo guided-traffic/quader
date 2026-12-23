@@ -20766,10 +20766,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-113 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+116 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 113 questions</summary>
+<summary>Q-HF: 116 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20886,6 +20886,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-152](spec/formats/huggingface.md#q-hf-152--a-datasets-commands-name-it-by-its-hub-id-and-the-kind-dataset) | A dataset's commands name it by its Hub ID and the kind `dataset` | Decided by the development agent on 2026-12-19 | (a) The web asks with the Hub ID and the kind `dataset`, which it reads from the name (Q-HF-145); the format's install templates of that kind write `hf download --repo-type dataset` and `load_dataset`, and the web offers `hf` and `datasets` | — |
 | [Q-HF-182](spec/formats/huggingface.md#q-hf-182--a-clients-path-reads-as-the-document-the-request-is-decided-on) | A client's path reads as the document the request is decided on | Decided by the development agent on 2026-12-19 (package STORED-PATH-2) | the format states the mapping as `formats.StoredPather`, and the fixture's `Canonical` goes. | — |
 | [Q-HF-183](spec/formats/huggingface.md#q-hf-183--a-commits-name-on-the-readers-today-says-today-in-lower-case) | A commit's name on the reader's today says "today" in lower case | Decided by the development agent on 2026-12-19 | (a). | — |
+| [Q-HF-184](spec/formats/huggingface.md#q-hf-184--a-name-that-comes-in-a-body-keeps-the-rules-of-a-name-in-a-url-an-upstreams-listing-does-not-have-to) | A name that comes in a body keeps the rules of a name in a URL; an upstream's listing does not have to | Decided by the development agent on 2026-12-23 | (a), the line `fillPath` of [mirror_host.go](../internal/formathost/mirror_host.go) takes: it refuses the one file and the pass goes on. | — |
+| [Q-HF-185](spec/formats/huggingface.md#q-hf-185--a-new-name-past-10000-branches-and-tags-is-refused-and-so-is-a-restore) | A new name past 10,000 branches and tags is refused, and so is a restore | Decided by the development agent on 2026-12-23 | (a) The write is refused at the bound the readers have, 422 with the bound in the sentence; a restore from the trash past it is refused whole | — |
+| [Q-HF-186](spec/formats/huggingface.md#q-hf-186--a-tags-message-has-at-most-4-kib-and-the-three-texts-hold-no-control-characters) | A tag's message has at most 4 KiB, and the three texts hold no control characters | Decided by the development agent on 2026-12-23 | (a), and the refs read no longer loads the messages. | — |
 
 </details>
 

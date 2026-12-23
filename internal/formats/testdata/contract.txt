@@ -1079,6 +1079,7 @@ formats.BindingPackage: func(string) string
 formats.CapabilitiesFor: func(ID) Capabilities
 formats.CapabilitiesOf: func(Format) Capabilities
 formats.CatalogEntry: func(Format) catalog.Entry
+formats.CheckPath: func(string) error
 formats.CleanPath: func(string) (Path, error)
 formats.DefaultSignatureFetchLimits: func() SignatureFetchLimits
 formats.Delivery: func(*Request) *rules.Set

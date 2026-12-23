@@ -133,6 +133,11 @@ caller's own uploads. A caller with `deploy` in one place cannot test by hash wh
 - **The commit** takes an LFS file only from the caller's own assembled upload for that model or from a file a live commit of the model
   stores and the caller may read (Q-HF-75, Q-HF-65; built by FC-12 and FC-13): to anyone else the hash answers as unknown, so knowing a hash yields
   nothing and a commit is no test of what the model holds.
+- **Names from a body**, a new tag's and a commit's file paths, keep the rules of a request's path
+  ([repository-model.md](repository-model.md#canonical-paths), Q-HF-184), and a commit's texts and a tag's message hold no control character
+  but tab and line breaks (Q-HF-186).
+- **Branches and tags** are counted under the package row's lock: a name past 10,000 and a restore past it are refused, so one writer
+  cannot stop the refs of a model or the cleanup run of a repository (Q-HF-185).
 - **Untrusted input** is bounded before it is read: R-HF-038's table; a commit's body counted against the upload limit as it arrives,
   each regular file staged once ([Q-HF-127](../spec/formats/huggingface.md#q-hf-127--a-commits-body-is-read-as-it-arrives-and-each-regular-file-is-spooled-once)); a chunk's declared lengths before it is decompressed, its LZ4
   frame stopped at the first byte past them, a shard's counts never trusted beyond its bytes ([xet](../../internal/formats/huggingface/xet),

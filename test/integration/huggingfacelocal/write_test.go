@@ -3,6 +3,7 @@
 package huggingfacelocal
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -415,5 +417,54 @@ func TestR_HF_026_ABranchWithASlashIsWrittenAndReadByItsEncodedName(t *testing.T
 	}
 	if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'package.published' AND repository = $1`, project+"/"+repo); n != 2 {
 		t.Errorf("%d package.published events, want the create's and the commit's", n)
+	}
+}
+
+// TestR_HF_026_AModelsNamesAreCountedWhileTheirCommitIsLive: the count a new name is held to, and the names a cleanup run reads, are those
+// of a package whose commit is live: a model's branches and tags do not count for the model beside it, and the names a deleted model left
+// on its commits in the trash do not count for the model created again under its ID, so they cannot fail the cleanup run of the
+// repository (formats/huggingface.md R-HF-026, R-HF-004, Q-HF-185). Integration; two models of a file of 5 bytes and five names, under a
+// second beside the stack's start.
+func TestR_HF_026_AModelsNamesAreCountedWhileTheirCommitIsLive(t *testing.T) {
+	e := newEnv(t)
+	do := func(method, path string, body any) {
+		t.Helper()
+		if a := e.st.Do(e.r, method, base+path, e.writer, body); a.Status != http.StatusOK {
+			t.Fatalf("%s %s: %d %s", method, path, a.Status, a.Body)
+		}
+	}
+	const other = "acme/other"
+	create := func(name string) {
+		do(http.MethodPost, "api/repos/create", map[string]any{"name": name, "organization": "acme"})
+	}
+	for _, id := range []string{model, other} {
+		create(strings.TrimPrefix(id, "acme/"))
+		do(http.MethodPost, "api/models/"+id+"/commit/main", ndjson(`{"key":"header","value":{"summary":"Add"}}`, fileLine("a.txt", "hello")))
+		do(http.MethodPost, "api/models/"+id+"/branch/dev", map[string]any{})
+	}
+	do(http.MethodPost, "api/models/"+other+"/tag/main", map[string]any{"tag": "v1"})
+	do(http.MethodDelete, "api/repos/delete", map[string]any{"name": "other", "organization": "acme"})
+	create("other")
+
+	ctx := context.Background()
+	repoID := e.st.Number(`SELECT r.id FROM repositories r JOIN project p ON p.id = r.project_id WHERE p.key = $1 AND r.key = $2`, project, repo)
+	if n := e.st.Number(`SELECT count(*) FROM huggingface_refs WHERE package = $1`, other); n != 3 {
+		t.Errorf("%d rows of names of %s, want main and the two the trash keeps", n, other)
+	}
+	names, err := e.port.LocalPackageNames(ctx, repoID, []string{model, other})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]int{model: 2, other: 1} {
+		var n int
+		if err := e.db.InTx(ctx, func(tx meta.Tx) (err error) {
+			n, err = e.port.CountLocalRefs(ctx, tx, repoID, id)
+			return err
+		}); err != nil || n != want {
+			t.Errorf("the names of %s: %d (%v), want %d", id, n, err, want)
+		}
+		if len(names[id]) != want {
+			t.Errorf("the names a cleanup run reads of %s: %+v, want %d", id, names[id], want)
+		}
 	}
 }

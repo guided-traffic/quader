@@ -72,6 +72,9 @@ type LocalStore interface {
 	LocalFilesBySHA256(ctx context.Context, repoID int64, pkg, itemPrefix string, sums [][32]byte) (map[[32]byte]rows.StoredFile, error)
 	// LocalRefs reads the branches and tags of a package whose commit is live, by kind and name, at most rows.MaxLocalRefs + 1.
 	LocalRefs(ctx context.Context, repoID int64, pkg string) ([]rows.LocalRef, error)
+	// CountLocalRefs counts, in tx, the branches and tags of a package whose commit is live: a write that holds the package row refuses a
+	// name past rows.MaxLocalRefs (R-HF-026, Q-HF-185).
+	CountLocalRefs(ctx context.Context, tx formats.Tx, repoID int64, pkg string) (int, error)
 	// LocalPackageExists reports whether a package holds a live commit.
 	LocalPackageExists(ctx context.Context, repoID int64, pkg string) (bool, error)
 	// LocalNames reads, in tx, the branches and tags of the commits of the given version rows, by version row, each with its name, kind
@@ -80,7 +83,7 @@ type LocalStore interface {
 	// LocalCommitViews reads what the screens name the commits of the given version rows by (R-HF-037): each local commit's summary and
 	// the branches and tags that name it; a version row that holds no local commit is absent, so a remote's commits read none.
 	LocalCommitViews(ctx context.Context, versionIDs []int64) (map[int64]rows.LocalView, error)
-	// LocalPackageNames reads the commits the branches and tags of the given packages name, by package and name, at most
+	// LocalPackageNames reads the live commits the branches and tags of the given packages name, by package and name, at most
 	// rows.MaxLocalRefs + 1 per package, in one statement: a cleanup run's protections of a page of packages (R-HF-004, storage.md
 	// Q-STOR-829).
 	LocalPackageNames(ctx context.Context, repoID int64, pkgs []string) (map[string][]rows.LocalRef, error)

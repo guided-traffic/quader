@@ -191,9 +191,19 @@ func (s *Store) LocalRefs(ctx context.Context, repoID int64, pkg string) ([]rows
 	}
 	out := make([]rows.LocalRef, 0, len(found))
 	for _, r := range found {
-		out = append(out, rows.LocalRef{Name: r.Name, Kind: r.Kind, Commit: r.CommitID, VersionID: r.VersionID, Message: r.Message, CreatedAt: r.CreatedAt.Time})
+		out = append(out, rows.LocalRef{Name: r.Name, Kind: r.Kind, Commit: r.CommitID, VersionID: r.VersionID, CreatedAt: r.CreatedAt.Time})
 	}
 	return out, nil
+}
+
+// CountLocalRefs implements the port.
+func (s *Store) CountLocalRefs(ctx context.Context, tx meta.Tx, repoID int64, pkg string) (int, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return 0, err
+	}
+	n, err := qs.HuggingFaceCountLocalRefs(ctx, q.HuggingFaceCountLocalRefsParams{RepoID: repoID, Package: pkg})
+	return int(n), wrap(err, "the number of names of "+pkg)
 }
 
 // LocalPackageExists implements the port.

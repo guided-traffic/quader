@@ -193,6 +193,8 @@ type memStore struct {
 	loc *memLocal
 	// bySHA256 counts the calls of LocalFilesBySHA256.
 	bySHA256 int
+	// names is the count CountLocalRefs answers instead of the twin's rows, where a test sets it: a model at its bound without its rows.
+	names int
 }
 
 func (m *memStore) File(_ context.Context, _ int64, path string, max int64) ([]byte, bool, error) {

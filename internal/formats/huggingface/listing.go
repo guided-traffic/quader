@@ -219,7 +219,7 @@ func checkEntry(e Entry) error {
 	switch {
 	case e.Type != entryFile && e.Type != entryDirectory:
 		return upstreamBroken("an entry of a listing of the type " + quote(e.Type))
-	case !ValidFilePath(e.Path):
+	case !ValidListedPath(e.Path):
 		return upstreamBroken("an entry of a listing with the path " + quote(e.Path) + ", which is no path of a file")
 	case !hexOf(e.OID, 40):
 		return upstreamBroken("an entry of a listing whose oid is no git object id")
@@ -439,7 +439,7 @@ func (l *Listing) PathsInfo(paths []string) []Entry {
 		seen[p] = true
 		if e, ok := l.Find(p); ok {
 			out = append(out, e)
-		} else if ValidFilePath(p) && l.isDir(p) {
+		} else if ValidListedPath(p) && l.isDir(p) {
 			out = append(out, Entry{Type: entryDirectory, Path: p})
 		}
 	}
