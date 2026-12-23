@@ -12,20 +12,21 @@ by severity and renumbered and the summary table is filled.
 
 ## Review progress and how to continue
 
-**State when the first session ended (2026-12-18):** modules 1 to 9 are `done` and entered (SEC-001 to SEC-049: 3 High,
-8 Medium, the rest Low or Info). Modules 10 to 17 are open; module 10 was running and was stopped without a report, so
-it starts again. The summary table is still empty and the ids are still provisional: both are the last step. Pointers
-the finished modules left for module 10: the entropy and storage of file-link and download-link secrets; whether the
-`Ingest().Bound` spool bound holds on every path (PyPI's upload form does not wrap its body, SEC-033); range requests of
-`internal/files` and the `/files/` layer.
+**State (2026-12-23):** modules 1 to 9 were reviewed at commit `49704f74cf` (2026-12-18) and are entered as SEC-001 to
+SEC-049. The second session reviews modules 10 to 18 at commit `4cbed434e1` (2026-12-23), 808 commits later: the line
+numbers of a finding are those of its module's commit. Module 18 was added by the development agent: seven formats were
+built after the first commit and no module's scope named them. The owner lifted "one reviewer at a time" on 2026-12-23
+("Du kannst nun kompllet parallel arbeiten."), and said of the whole review: "Jetzt also erstmal alles Sammeln ohne direkt
+zu fixen." The summary table is still empty and the ids are still provisional: both are the last step. The catalogue of
+[features](../features/security-scanning-and-curation.md) already uses `SEC-<n>`, so the final ids get the prefix `SR-`.
 
 A session that continues the review reads this section, takes the first module whose status is not `done`, starts one
 reviewer for it with the common brief and the module's scope and focus below, and enters the result: findings under
 [Findings](#findings) with the next free id, documented gaps in their table, the sound defences and the unread parts in
-theirs, every asymmetric-crypto use in the [inventory](#asymmetric-cryptography-in-use), and the module's status here. One reviewer at a time (owner, 2026-12-18). A reviewer that was stopped in an
+theirs, every asymmetric-crypto use in the [inventory](#asymmetric-cryptography-in-use), and the module's status here. A reviewer that was stopped in an
 earlier session cannot be resumed from another session: its module starts again.
 
-When every module is `done`: sort the findings by severity, renumber them `SEC-001` upward, fix the cross-references
+When every module is `done`: sort the findings by severity, renumber them `SR-001` upward, fix the cross-references
 under "Dependencies", fill the summary table, and replace this section's first paragraph by the date the review ended.
 
 | # | Module | Status | Findings |
@@ -39,14 +40,15 @@ under "Dependencies", fill the summary table, and replace this section's first p
 | 7 | Language formats (npm, PyPI, Cargo, Go, Maven, NuGet) | done | SEC-033 to SEC-035 |
 | 8 | OS and infrastructure formats (deb, rpm, apk, conda, Ansible, Terraform, generic) | done | SEC-036 to SEC-042 |
 | 9 | Outbound requests, proxy, mirror, virtual (SSRF) | done | SEC-043 to SEC-049 |
-| 10 | Stored content and file serving | started, not reported | |
-| 11 | Cryptography, repo-wide, and the signing packages | started, not reported | |
-| 12 | Bastion | started, not reported | |
-| 13 | Backup, import, configuration, logging, CLI | started, not reported | |
-| 14 | Scanners, external processes, the format host | started, not reported | |
-| 15 | CI federation, the assistant, documentation search | started, not reported | |
-| 16 | SQL and coordination, deployment artefacts, secrets in the repository | started, not reported | |
-| 17 | Web UI and untrusted markup | started, not reported | |
+| 10 | Stored content and file serving | done (at `4cbed434e1`) | SEC-050 to SEC-057 |
+| 11 | Cryptography, repo-wide, and the signing packages | running (at `4cbed434e1`) | |
+| 12 | Bastion | running (at `4cbed434e1`) | |
+| 13 | Backup, import, configuration, logging, CLI | running (at `4cbed434e1`) | |
+| 14 | Scanners, external processes, the format host | running (at `4cbed434e1`) | |
+| 15 | CI federation, the assistant, documentation search | running (at `4cbed434e1`) | |
+| 16 | SQL and coordination, deployment artefacts, secrets in the repository | running (at `4cbed434e1`) | |
+| 17 | Web UI and untrusted markup | running (at `4cbed434e1`) | |
+| 18 | Formats added after the first commit (Composer, Conan, CRAN, Hex, pub, RubyGems, VS Code extensions) | running (at `4cbed434e1`) | |
 
 <details>
 <summary>The common brief every reviewer gets</summary>
@@ -54,7 +56,7 @@ under "Dependencies", fill the summary table, and replace this section's first p
 ```markdown
 # Common brief: defensive security review of Quader (read-only)
 
-Repository: /Users/hans.fischer/github/guided-traffic/quader (Go backend, ~1M lines; Angular UI under web/).
+Repository: <the checkout> (Go backend, ~1M lines; Angular UI under web/).
 Quader is a self-hosted artifact repository manager (OCI, npm, Maven, PyPI, deb, rpm, ... as local, remote/proxy and virtual
 repositories). It is pre-alpha. The maintainer asked for a defensive security review whose findings are fixed later in a
 separate session. Trust boundaries: public HTTP API, file uploads, upstream registries (untrusted answers), plugin/scanner
@@ -157,6 +159,9 @@ Focus: SQL built with `fmt.Sprintf` or concatenation, `ORDER BY` from request pa
 
 **17 · Web UI and untrusted markup.** `web/src` and the build configuration under `web/`, `internal/formats/untrusted`, every caller of goldmark and bluemonday, `internal/webui`, `internal/formats/{guide,setup}.go`, `internal/api/v1/setup_snippets.go`; `docs/security/{untrusted-markup,documentation,ui-asset-store,user-avatars}.md`.
 Focus: Angular sinks (`[innerHTML]`, `bypassSecurityTrust*`, direct DOM writes, programmatic `href`, `window.open`, `location`), untrusted SVG, client-side markdown, rendering of README, descriptions, vulnerability texts, assistant output, audit details and property values; iframes; `postMessage` without an origin check; return URLs in the router; where credentials live in the browser, secrets in URLs; the CSRF token sent to other origins; runtime third-party resources; values of another user interpolated into shell snippets a reader copies; the sanitiser policy (elements, attributes, schemes, `style`, clobbering), sanitise-then-transform order, sanitised documents served from the application origin; the quality of the Content-Security-Policy and Trusted Types.
+
+**18 · Formats added after the first commit.** `internal/formats/{composer,conan,cran,hex,pub,rubygems,vsx}`, the helpers `internal/formats/{indexhold,yamlscan}`, their stores under `internal/formatdata/`, their pages under `docs/spec/formats/`. Up to 15 findings.
+Focus, per format: the focus of modules 7 and 8 (authorization on every write and read route and the client's login routes; the fine-grained decision made unconditionally before the commit; name, version and file-name validation; the publish body bounded and its parts counted; archive, Ruby marshal, YAML, DCF, protobuf and XML parsers on hostile input; field injection into generated indexes; documents read differently by Quader and by the client; costs not bounded by the input; client checksums; remote and virtual modes with upstream signatures, upstream-named URLs and markup; index signing and every MD5, SHA-1 and asymmetric use).
 
 </details>
 
@@ -1407,6 +1412,190 @@ Focus: Angular sinks (`[innerHTML]`, `bypassSecurityTrust*`, direct DOM writes, 
   `ErrEgressDenied`.
 - **Dependencies:** SEC-043.
 
+### SEC-050: Copying an item skips the gates and delivery rules a download of the source must pass
+
+- **Severity / CWE:** Medium / CWE-863
+- **Status:** Confirmed for the missing check (not verified: for which formats a version that was only examined is already
+  described well enough to be copied; npm has a `not_described_yet` refusal)
+- **Module:** Stored content and file serving
+- **Location:** `internal/files/copy.go:515` (`decideUnits`), `:579` (`refuseUnit`), `:284` (`runCopy`);
+  `internal/items/copy.go:795` (`lockSources`), `:828` (`linkCopy`); entry `internal/api/v1/copy_api.go:25-84`, which adds
+  no check of its own
+- **Description:** Source paths are decided only with `PathsAllowed(..., read)`, or `delete` for a move. Target paths are
+  decided with `deploy`, the patterns, the quota and `overwrite`. Nothing asks whether the source file would be served to
+  this caller now: the copy skips the repository's include and exclude patterns, the format's `ServeCheck`, the malware,
+  vulnerability and signature gates, the remote delivery rules, and the state "withheld by examination". Deploy by
+  checksum asks all of this through `servable` (`internal/files/deploy_checksum.go:164`), and
+  `internal/formathost/ingest.go` (`linkSource`) states the principle: "so a link can never check less than a read".
+- **Trigger condition:** A caller with `read` on the source and `deploy` on any local repository that can take the copy,
+  for example in a project of their own without policies. The strongest case is a remote in delivery mode `onlyAllowed`:
+  a reader asks for an unapproved version, the default examination on request stores it undelivered, and the reader
+  copies it by path or by package and version into the other repository.
+- **Impact:** The caller downloads content the source repository withholds, without the approval. For content held by a
+  malware, vulnerability or signature gate, only the target's policy counts. The copy's answer also confirms that an
+  examined, withheld version exists, which Q-CUR-283 means to hide.
+- **Fix recommendation:** Ask per source file before a unit is allowed, and again in every job batch.
+  ```go
+  ok, err := s.servable(ctx, c, op.source, f.Source)
+  if err != nil { return nil, nil, nil, err }
+  if !ok { /* refuse the unit with the gate's code; a withheld path answers as missing */ }
+  ```
+  Use a batched form for large plans. If the owner keeps "the target's gates decide" for scans, apply this at least to
+  delivery rules and examinations.
+- **Regression test:** `internal/files`: a remote whose rules do not deliver a stored version, and a caller with `read`
+  there and `deploy` on a local repository: the copy by path and by version is refused and nothing appears in the
+  target. The same with a malware hold. One integration case in the npm area.
+- **Dependencies:** none. Q-STOR-765 (`docs/spec/storage.md`) and Q-MAL-158 (`docs/spec/malware-scanning.md`) let the
+  target's gates decide a copy; neither mentions delivery rules, examinations or the source's gates.
+
+### SEC-051: A cleanup preview's `bytesFreed` says exactly whether other repositories hold the same content
+
+- **Severity / CWE:** Low / CWE-203, CWE-200
+- **Status:** Confirmed
+- **Module:** Stored content and file serving
+- **Location:** `internal/meta/postgres/queries/cleanup.sql:284-300` (`CleanupVersionsFreed`, `CleanupItemsFreed`),
+  `:527-549` (`CleanupCachedItems`, column `shared`); `internal/cleanup/run.go` (`freed`, `preview`, `removeUnits`);
+  `internal/cleanup/draft.go:47`; `internal/api/v1/cleanup_api.go:208,877,1187`
+- **Description:** The queries look for another holder of the blob in `items` over all repositories, trash included, with
+  no filter for what the caller may read. The result is returned per item and in total by the preview of an unsaved
+  rule, by the run's items and by the CSV report.
+- **Trigger condition:** A caller with `manage` and `delete` on one repository, for example a project Owner, stores a
+  file there and previews a rule that selects it (a rule needs at least one condition, such as a minimum age).
+- **Impact:** `bytesFreed` is 0 instead of the file's size when any other item in the installation holds the same bytes,
+  private and hidden repositories included: an exact, repeatable existence test for known content. The documented
+  deduplication signal is a timing signal only. No content is disclosed.
+- **Fix recommendation:** For callers who are not instance administrators, count only holders in repositories they may
+  read (or only in the same project), or label the value an estimate. Keep the exact figure for administrators.
+- **Regression test:** `internal/cleanup` (integration): one blob in two projects; the Owner of the first previews a rule
+  on their file with and without the second copy, and both answers are identical.
+- **Dependencies:** none. The figure is specified (R-STOR-042); H-13 and H-552 (`docs/spec/storage.md`) accept only the
+  timing signal of an upload.
+
+### SEC-052: A repository's property sets name every other repository the set is assigned to
+
+- **Severity / CWE:** Low / CWE-200
+- **Status:** Confirmed for an authenticated reader (not verified: an anonymous reader of a public repository; the action
+  branch of `decide` in `internal/api/v1/authorize.go` has no separate refusal for anonymous callers, the final decision
+  was not traced)
+- **Module:** Stored content and file serving
+- **Location:** `internal/api/v1/properties_api.go:333` (`ListRepositoryPropertySets`), `:352`
+  (`SetRepositoryPropertySets`), `:146` (`propertySetRep`); `internal/meta/postgres/queries/properties.sql:42-58`
+  (`ListPropertySets`)
+- **Description:** The repository-scoped answers use the same representation as the administrator's list. Its
+  `repositories` field holds `<projectKey>/<repoKey>` of every assigned repository, unfiltered.
+- **Trigger condition:** `read` on one local or remote repository with an assigned set (`manage` for the `PUT`), where an
+  administrator assigned the same set to repositories of other projects.
+- **Impact:** Names of projects and of private or hidden repositories are disclosed, although R-AUTHZ-016 answers 404
+  for them.
+- **Fix recommendation:** Leave `repositories` empty in both repository-scoped answers, or filter it to repositories the
+  caller may read.
+- **Regression test:** `internal/api/v1`: one set assigned to a readable repository and to a private one in another
+  project; the reader's answer does not contain the private name.
+- **Dependencies:** none. Same class as SEC-023. H-2830 (`docs/spec/storage.md`) gives exactly this content as the reason
+  why the instance-wide list needs `repositories:read-config`, but does not say that the repository-scoped answer returns
+  it too.
+
+### SEC-053: Copy and move results name source files the caller may not read
+
+- **Severity / CWE:** Low / CWE-200, CWE-862
+- **Status:** Confirmed
+- **Module:** Stored content and file serving
+- **Location:** `internal/files/copy.go:579-600` (`refuseUnit`), `:130-154` (`Copy`, which prepends the plan's messages
+  and versions); `internal/items/copy.go:252` (`planFiles`), `:272` (`generatedSkipped`), `:280` (`planVersions`)
+- **Description:** A refused source item is reported with its full path, and every other file of its unit is listed as
+  "Not copied". The plan's own messages are written before any per-path decision and returned unfiltered. Listing,
+  search and delete leave such names out.
+- **Trigger condition:** A caller whose `read` grant excludes paths or packages below a folder they may read sends a copy
+  of that folder. `dryRun` is enough, and `deploy` on the target is not needed as long as the target is visible.
+- **Impact:** Names of excluded files, packages and versions; no content.
+- **Fix recommendation:** Decide `read` on all planned source paths first, also for a move. Drop unreadable ones from
+  messages and versions, or report only a count without paths.
+- **Regression test:** `internal/files`: a grant with an exclude below a readable folder; a dry run of the folder does
+  not contain the excluded name in `messages` or `versions`.
+- **Dependencies:** SEC-050 touches the same decision (`decideUnits`, `refuseUnit`). Same class as SEC-023.
+
+### SEC-054: The deduplication keys of copy, move, restore and delete jobs leave out options and the caller
+
+- **Severity / CWE:** Low / CWE-1023
+- **Status:** Confirmed
+- **Module:** Stored content and file serving
+- **Location:** `internal/files/copy.go:655` (`enqueueCopy`); `internal/files/trash.go:574` (`enqueueRestore`), `:581-600`
+  (`selectionKey`); `internal/items/delete.go:574`; `internal/jobs/queue.go` (`insertJob`); `internal/jobs/kinds.go:20`
+- **Description:** The copy key holds the kind, the source, the target and the target path. It omits `dryRun`,
+  `overwrite`, `stopOnError`, `copyProperties`, the target package and version, and the caller. The restore key omits
+  options and caller and cuts the id list to 200 characters, so different selections can share a key. The delete key is
+  only repository and path. An exclusive job with the same key makes the queue return the existing job.
+- **Trigger condition:** A request above `storage.delete.max_sync_items` while a job with the same key is queued or
+  running, for example a real move during its own dry run, or a second user's request.
+- **Impact:** The second request is answered 202 with the first job and never runs. A caller may believe content was
+  moved, restored or overwritten when it was not, and the returned job may belong to another user. No rights are gained.
+- **Fix recommendation:** Key by a SHA-256 over the canonical request, all options and the full id list, plus the
+  subject. If parallel runs on one path must be excluded, answer 409 when the running job's arguments differ.
+- **Regression test:** `internal/files`: queue a large copy with `dryRun: true`, then the same copy without it, and expect
+  a second job. For the trash, two id lists that share their first 200 characters.
+- **Dependencies:** none. Same class as SEC-021 (a job seen by principal, not by request).
+
+### SEC-055: Ansible and Helm multipart uploads have no overall bound
+
+- **Severity / CWE:** Low / CWE-770
+- **Status:** Confirmed for the code path; not verified whether an outer deadline ends such a request
+- **Module:** Stored content and file serving (the `Ingest().Bound` pointer of module 7)
+- **Location:** `internal/formats/ansible/publish.go:117-172` (`readPublish`); `internal/formats/helm/upload.go:155-190`
+  (`readUpload`); `internal/formats/helm/upload_prov.go:160-200` (`readProvUpload`), `:202` (`discard`)
+- **Description:** Neither reader wraps `rq.Body` in `Ingest().Bound`, and neither counts parts. After the first part,
+  `pre.left = -1` lifts the only stream limit. Ansible reads 64 KiB of each unknown part and lets the parser drain the
+  rest without a limit; the `sha256` part may repeat without end. Helm charges only the bodies of unknown parts, so empty
+  parts and part headers cost nothing. Cargo, RubyGems, pub and the Hugging Face commit use `Bound`.
+- **Trigger condition:** Any holder of `deploy` on a local Ansible or Helm repository sends one form with an endless run
+  of small, empty or unknown parts.
+- **Impact:** One request holds a handler, a memory slot and bandwidth past the repository's upload limit. Nothing is
+  stored, no data is exposed.
+- **Fix recommendation:** Wrap the body in `Bound` before `multipart.NewReader`, limit the number of parts to a small
+  constant, and refuse repeated `sha256` parts and unknown parts above the form's allowance.
+- **Regression test:** `internal/formats/ansible` and `internal/formats/helm`: a generated reader that yields empty parts
+  is refused after a fixed number of bytes or parts.
+- **Dependencies:** SEC-033 is the same flaw in PyPI; one shared bounded multipart reader serves the three. H-322 covers
+  only slow requests that hold memory slots. The npm publish body was not checked against this pattern.
+
+### SEC-056: An `http://` STS endpoint is accepted without the opt-in the S3 endpoint needs
+
+- **Severity / CWE:** Low / CWE-319
+- **Status:** Confirmed
+- **Module:** Stored content and file serving
+- **Location:** `internal/config/storage_connections.go:74-75`; `internal/config/backup.go:121,198`;
+  `internal/config/storage.go:582` (`checkEndpointURL`); used in `internal/blob/s3/credentials.go:73-84`
+- **Description:** `endpoint` must be https unless `allow_insecure_endpoint` is set. `sts_endpoint` is checked only for
+  user information and is then used as the STS base URL.
+- **Trigger condition:** An operator configures an `http://` STS endpoint together with web identity or a role. No API
+  user can trigger it.
+- **Impact:** A party on the network path reads the service-account token sent to STS and the temporary S3 credentials
+  in the answer. The configuration check gives no warning.
+- **Fix recommendation:** `checkEndpointURL(r, key+" sts_endpoint", c.STSEndpoint, c.AllowInsecureEndpoint)` when the
+  value is set, also for the backup source connections and the backup target.
+- **Regression test:** `internal/config`: an http `sts_endpoint` is refused without the opt-in in all three places and
+  accepted with it.
+- **Dependencies:** none.
+
+### SEC-057: Multipart and encrypted writes are recorded as verified although the uploaded bytes were not compared with the ingest digest
+
+- **Severity / CWE:** Info / CWE-354
+- **Status:** Confirmed in the code
+- **Module:** Stored content and file serving
+- **Location:** `internal/blob/transfer.go:191` and after (`putMultipart`, `uploadPart`, `sendChecksum`, `putOn`);
+  `internal/blob/sealedwrite.go:82-107` (`putSealed`); `internal/blob/connections.go:169-174` (`Verifies`)
+- **Description:** The SHA-256 is computed when the body is spooled. The upload reads the spool file a second time and
+  sends a checksum of that second read, which is never compared with the first. The copy is still recorded as verified.
+  A single `PutObject` on a plain connection is not affected, because it sends the ingest digest.
+- **Trigger condition:** The spool file changes on disk between hashing and upload, through a disk fault or another
+  process with the same user ID. No API user can cause it.
+- **Impact:** A damaged object is recorded as verified. A drain may rely on that mark when it removes other copies.
+  Verified downloads and the scrub still detect the damage.
+- **Fix recommendation:** Hash the plaintext again during the upload pass and abort before `CompleteMultipart` when it
+  differs from the ingest digest. For a sealed single part, compare before sending.
+- **Regression test:** `internal/blob`: change the spool file after ingest and before the upload; the multipart and the
+  sealed write fail and no verified copy is recorded.
+- **Dependencies:** none.
+
 ## Asymmetric cryptography in use
 
 The owner's policy for this review: no RSA, post-quantum schemes where possible. Every asymmetric use a reviewer met in
@@ -1430,6 +1619,24 @@ findings.
 | Management API n–z | `internal/proxy/upstream/source.go:329` | `rsa.SignPKCS1v15` (RS256) | JWT of a Google service account for an upstream | third-party (the provider's key format) |
 | Management API n–z | `internal/formats/apk/adb/keys.go:22-24,107` | RSA 2048 to 16384 verification keys | apk signature verification | third-party |
 | Management API n–z | `internal/signatures/scheme/rawkey/pki/certs.go:66-70` | RSA bounds for verified signatures | Artifact signature verification | third-party |
+| OS formats | `internal/formats/apk/adb/sign.go:107`; `internal/repokeys/rsa.go:9,32,63` | RSA 4096 generated, 2048 to 8192 imported; v3 index signed with it | apk repository key. v2 forces RSA; v3 allows ECDSA P-256 (Q-APK-4 chose RSA) | own; forced for v2 only |
+| OS formats | `internal/formats/apk/apkfile/signature.go:9,64-68,92,99-108`; `internal/formats/apk/apkindex/apkindex.go:13,312,336` | RSA PKCS #1 v1.5 over SHA-1, SHA-256, SHA-512 (verify); RSA with SHA-256 (sign, `.SIGN.RSA256.`) | apk v2 signatures and index signing; DSA refused (H-4027); SHA-1 only for upstreams that still sign `.SIGN.RSA.` | third-party (verify), own key with forced algorithm (sign) |
+| OS formats | `internal/formats/apk/adb/sign.go:8,32,68-70`; `internal/formats/apk/adb/keys.go:8,110`; `internal/formats/apk/remote.go:5` | RSA PKCS #1 v1.5 with SHA-512, or ECDSA P-256 | apk v3 verification with the upstream's keys | third-party |
+| OS formats | `internal/repokeys/rsa.go:10,126,182-183` | HMAC-SHA1 as PBKDF2 PRF | Import of an older PKCS #8 file; never written | own (import only, could be refused) |
+| OS formats | `internal/repokeys/openpgp.go:18` | OpenPGP: generated keys are Ed25519; importing RSA is allowed | deb and rpm repository keys | own (not post-quantum; RSA import not forced) |
+| OS formats | `internal/formatdata/terraform/keys.go:33,64-76,93`; `internal/formatdata/terraform/rotation.go:110` | OpenPGP RSA 3072; an imported key must be RSA of at least 3072 bits | Terraform provider signing key. The registry protocol's `gpg_public_keys` are RSA/DSA in practice (Q-TF-9); whether current Terraform and OpenTofu accept EdDSA keys was not verified | own key, algorithm largely forced |
+| OS formats | `internal/formats/rpm/rpmfile/rpmfile.go:96-104` | RPM header signature tags DSA 267, RSA 268, SHA1 269 | Read and recorded only | third-party |
+| OS formats | `internal/formats/rpm/remote.go:5,236-237,261`; `internal/formatdata/rpm/remote_parse.go:6,318`; `internal/formats/rpm/repodata/upstream.go:45-46` | SHA-1 as binding checksum | An rpm upstream's repodata and packages when it lists only `sha`/`sha1`; MD5 refused (Q-RPM-38) | third-party (old upstreams only; see SEC-040) |
+| OS formats | `internal/formats/apk/apkfile/members.go:6,84` | SHA-1 | Identity of an apk v2 package (H-4025) | third-party (forced by apk v2) |
+| OS formats | `internal/formats/deb/index/release.go:4,119`; `index/merge.go:7,45,93`; `index/packages.go:22,51` | MD5 (`MD5Sum`) | Compatibility field in `Release` and `Packages` (R-DEB-011); SHA256 beside it, by-hash serves SHA256/SHA512 only | own choice (could be dropped for modern apt) |
+| OS formats | `internal/formatdata/deb/remote_descriptions.go:4,37` | MD5 (`Description-md5`) | apt's key for translated descriptions; no security boundary | third-party (forced) |
+| OS formats | `internal/formats/conda/condapkg/record.go:19,167,217-220` | MD5 (`md5` member) | conda records list md5 beside sha256; no trust decision seen | third-party (forced) |
+| OS formats | `internal/formats/terraform/git_pack.go:10,109,283` | SHA-1 | Git object and pack ids; no collision detection (H-3734) | third-party (forced by Git) |
+| OS formats | `internal/formats/clamav/cvd/header.go:30,42-45,73` | MD5 and the legacy RSA signature fields of a CVD header | Parsed here, verified elsewhere; H-1163 notes the legacy signature is checked, not the detached one | third-party (forced by the CVD format) |
+| Stored content | `internal/blob/spool.go:463` | MD5, SHA-1 | Digest set offered to clients that ask for them; SHA-256 is the identity | third-party |
+| Stored content | `internal/blob/spool_segment.go:30`; `internal/blob/transfer.go:325`; `internal/blob/conformance.go:147`; `internal/blob/scrub/repair.go:282,294`; `internal/blob/reconcile/copy.go:344` | MD5 | `Content-MD5` of writes to S3 stores without additional checksums (single parts, multipart parts, the start check's probes, repair and reconciliation copies) | third-party |
+| Stored content | `internal/blob/blobtest/mem.go:170,179` | MD5 | ETag and `Content-MD5` of the in-memory S3 store; no production code imports it | test |
+| Stored content | whole scope | none | No asymmetric algorithm in the module's scope; `internal/blob/failurecode.go` imports `crypto/tls` and `crypto/x509` only to classify connection errors | none |
 
 ## Documented gaps the review met again
 
@@ -1443,59 +1650,12 @@ They get no section of their own, except a gap of severity High (SEC-043).
 | H-322 (`api-edge.md`) | No whole-request read deadline; a body trickled under the stall timeout holds a slot | Low | `internal/httpserver/server.go:58,188-190` |
 | H-41 (`roles-and-trust-boundaries.md`) | The ops listener serves `/metrics` without authentication by default (`metrics.auth: none`); no pprof or debug handler is registered | Low | `internal/httpserver/ops.go:27-30`, `internal/config/metrics.go:13` |
 | H-210 (`login-and-sessions.md`) | Anyone who reaches the local login can keep the local administrator locked: every attempt is counted before name and password are compared (not with a declared security key) | Low | `internal/auth/oidc/breakglass.go:481-518,676-697`, `internal/api/login/login.go:236` |
-=====
-| Authorization | Deny by default; an unknown repository is refused before any lookup | `internal/authz/decide.go` (`evaluateWith`, `refusal`) |
-| Authorization | A stale or unconfirmed index fails closed (503/412), never allows | `internal/authz/wait.go`, `engine.go` |
-| Authorization | Valkey carries no authority: `ApplyChange` discards the payload, `hintLoop` reads epochs from PostgreSQL | `internal/authz/engine.go` |
-| Authorization | An undeclared operation is denied; project-role and delegate admission errors mean "not admitted" | `internal/api/v1/authorize.go` |
-| Authorization | A token exercises roles only with `admin: true` and an admin owner | `internal/authz/decide.go` (`capabilities`), `project_role.go` |
-| Authorization | Role bindings need `roles:write`; CI, Bastion, level principals, project accounts and auto-join groups refused under a row lock | `internal/authz/bindings.go` |
-| Authorization | A project policy cannot leave its project (name from the path, key selectors bound under row locks, the index skips foreign accounts) | `internal/authz/store.go`, `validate.go`, `index.go` |
-| Authorization | Delegated manager limits enforced under the policy lock (own entry, held actions only, never `manage`) | `internal/authz/delegate.go` |
-| Authorization | Levels: project level needs `projects:write`, restricted levels `security-settings:write`, repository ≤ project, a raise asks for recent authentication | `internal/repository/visibility.go`, `internal/project/visibility.go` |
-| Authorization | Virtual repositories: members of the own project or `upstream/<key>` only; each member decided on its own grants with the ceiling on the addressed repository | `internal/repository/validate_virtual.go`, `internal/authz/populate.go` |
-| Authorization | Batch endpoints decide every entry; the project comes from the path; batch-get filters every key before the lookup | `internal/api/v1/repositories_batch_api.go`, `internal/repository/batch.go` |
-| Authorization | Upstream secrets are write-only (`{"set": true}` or the reference); `credentialCheck` carries state only, for configuration readers | `internal/repository/remote.go`, `internal/api/v1/repositories_credential.go` |
-| Authorization | Owner (Restricted) writes: no installation `secretRef`, kept credentials refused when hosts widen, proxy, client certificate and private addresses fixed, no weakening of the gates | `internal/repository/delegated.go`, `service.go` |
-| Authorization | Names are ASCII-only with no case folding; reserved repository keys refused | `internal/qname/qname.go`, `internal/repository/key.go` |
-| Authorization | Listing shapes and the compiled row filter follow `evaluateWith` | `internal/authz/visible.go`, `rows_compiled.go`, `internal/rowfilter/rowfilter.go` |
 | H-282 (`egress.md:377`) | The connection-test stream hands the caller the first 1 KiB and the headers (minus the sensitive ones) of a failed stage's response; `testUpstream` and `testRepositoryUpstream` are open to a project Owner. Reported as Suspicion: the callers and the egress policy's ordering were not read (modules 5, 9, 15) | Info | `internal/api/v1/conntest_stream.go:49-73`, `internal/outbound/probe.go` (`ExchangeBodyLimit`) |
 | H-282, H-971 (`egress.md`) | The upstream test returns up to 1 KiB of an arbitrary admitted URL's answer to a project Owner (credential headers and known secrets redacted; 60 tests per hour per principal, a nil limiter admits everything). Second report of the row above, from the handler side; that the prober applies the egress policy was not verified here (module 9) | Low | `internal/api/v1/upstream_api.go:60-112`, `internal/repository/upstream.go:105-185`, `internal/outbound/conntest.go:57-68,320-340`, `internal/outbound/probe.go:214` |
 | H-2434 (`object-store-connections.md`) | The security administrator (`settings:read` without `content:metadata-read`) reads project, repository and path of damaged blobs and storage findings; the sibling image-scan view withholds such names | Info | `internal/api/v1/storage_damaged_api.go:57-106,170-189`, `internal/api/v1/storage_history_api.go:208-292` |
-=====
-| Registry formats | Upload session binding: UUIDv4 id, scope of addressed repository + binding + principal, `deploy` decided again on every call | `internal/formathost/uploads.go`, `internal/uploads/service.go` |
-| Registry formats | Session digest verification (incremental SHA-256, compared at close, sha256 only) and offset handling | `internal/uploads/finalize.go`, `append.go` |
-| Registry formats | Session size, part, open-session and staged-byte bounds; quota admitted before the start | `internal/uploads/bound.go`, `held.go` |
-| Registry formats | OCI cross-repository mount: source read decided as the caller, one 202 answer for missing or unreadable, registry-token pull check | `internal/formathost/ingest.go`, `internal/api/registry/enforce.go`, `internal/formats/oci/handlers_mount.go` |
-| Registry formats | OCI name, tag and digest grammar and storage layout (no decoding, no traversal, reserved segments cannot collide) | `internal/formats/oci/{names,routes,paths}.go` |
-| Registry formats | OCI manifest push: 4 MiB bound, memory charge, referenced blobs and children required under the name at the declared size, repeated in the transaction; a tag move needs overwrite | `internal/formats/oci/handlers_manifest.go` |
-| Registry formats | Tag list, referrers and catalog filtered per item with scan budgets | `internal/formats/oci/handlers_tags.go`, `handlers_referrers.go`, `internal/api/registry/catalog.go` |
-| Registry formats | OCI delete: authorized on the item path, ownership claim under the package lock, virtual refused | `internal/formats/oci/handlers_delete.go` |
-| Registry formats | Upstream token handshake: realm host rule in the engine, scope taken from the request, token cache keyed by credential | `internal/proxy/authenticator.go`, `internal/formats/oci/remote_auth.go` |
-| Registry formats | Upstream content: by-digest fills verified, a tag's body checked against the announced digest and media type | `internal/formats/oci/remote.go`, `internal/formats/ollama/remote_handlers.go` |
-| Registry formats | Upstream URL building: every segment escaped; `.`, `..`, NUL and backslash refused | `internal/upstreamurl` |
-| Registry formats | Hugging Face id, revision and file-path grammar; `.git` segments refused; the upstream's `sha` validated | `internal/formats/huggingface/{names,commit,remote}.go` |
-| Registry formats | Hugging Face virtual resolution: read authorized on the virtual repository and per member; writes only to a local deployment target | `internal/formats/huggingface/virtual.go` |
-| Registry formats | Xet token and session binding: registry-token form with a ceiling, upload id bound to the model by a keyed hash | `internal/formats/huggingface/xet_token.go`, `internal/api/dispatch/dispatcher.go` |
-| Registry formats | Helm: bounded tar.gz reader, nothing unpacked, YAML node budget, hand-escaped index, provenance bound to the archive digest | `internal/formats/chartarchive/chartarchive.go`, `internal/formats/helm/{chart/reader,index/write,upload,upload_prov}.go` |
 | H-4066 (`docs/spec/formats/cargo.md`) | The Cargo index line takes its dependencies from the publish JSON, not from the crate's `Cargo.toml`: the resolver and a reviewer of the archive see different dependencies | Low | `internal/formats/cargo/index/publish.go:19,89-90`, `internal/formats/cargo/publish.go` |
 | H-334 (`nuget-publish.md`) | A NuGet push (and symbol push) is spooled and its archive parsed before the permission on the declared id is decided; inherent to the protocol | Low | `internal/formats/nuget/handlers_publish.go:40-60`, `handlers_symbols.go` |
 | H-2720 (`docs/spec/identity-and-authentication.md`) | npm's login routes tell an anonymous caller whether a repository key exists (identity routes skip the coarse check, the lookup answers 404 for a missing key) | Low | `internal/api/dispatch/dispatcher.go:458`, `internal/formats/npm/routes.go:110-116,143-144` |
-=====
-| OS formats | deb control parsing and rendering: strict deb822, validated again on write, no field injection into `Packages`/`Release` | `internal/formats/deb/control/parse.go` |
-| OS formats | deb package reader: bounded ar/tar, control at most 16 MiB, ratio and entry limits, never extracted | `internal/formats/deb/debfile/debfile.go` |
-| OS formats | deb upload: identity grammar, then `Authorize` on name, version and path, ownership, shadow check | `internal/formats/deb/handlers_upload.go` |
-| OS formats | deb remote trust chain: `InRelease` and `Release.gpg` verified, fail closed, anti-rollback date, index SHA-256 against the release, by-hash SHA256/SHA512 only | `internal/formats/deb/remote.go` |
-| OS formats | rpm header parser: size checked before allocation, entry bounds, overlap and duplicate tags refused, payload never read | `internal/formats/rpm/rpmfile/header.go` |
-| OS formats | rpm repodata rendering: escaping, control characters refused in identifiers | `internal/formats/rpm/repodata/render.go` |
-| OS formats | rpm upstream XML: no DTD, strict decoder, token, element and depth limits, relative locations only, MD5 refused | `internal/formats/rpm/repodata/stream.go` |
-| OS formats | apk v2 reader and `APKINDEX`: bounded members, datahash verified, index values only from line-split sources (no newline injection) | `internal/formats/apk/apkfile/apkfile.go` |
-| OS formats | apk and conda uploads authorize name, version and path before the body, unconditionally | `internal/formats/apk/upload.go`, `internal/formats/conda/upload.go` |
-| OS formats | conda package reader: exactly three stored zip members, bounded info tar, identity checked against file name and path | `internal/formats/conda/condapkg/package.go` |
-| OS formats | Ansible archive reader (contained links, name cleaning, every member's SHA-256 against `FILES.json`) and YAML handling (anchors, aliases and tags refused) | `internal/formats/ansible/collection/{archive,runtime}.go` |
-| OS formats | Ansible doc markup: everything HTML-escaped, http/https links only, bounded nesting, no template execution | `internal/formats/ansible/docgen/markup.go` |
-| OS formats | Terraform source locations (strict validators, `file:` refused, credentials stripped, checksum binding), pack object verification, provider zip and multipart bounds | `internal/formats/terraform/{module_location,provider_zip}.go` |
-| OS formats | Central path cleaning, panic recovery and download headers in front of every format route; generic remote redirects limited to same-origin hops with read authorization per hop | `internal/formats/{route,serve}.go`, `internal/formats/generic/names.go` |
 | H-40 (`egress.md`) | Through an outbound proxy the target is checked by Quader's own name resolution only; the proxy resolves again, and the dial-time hook sees only the proxy's address. With DNS that answers Quader and the proxy differently, the deny list, the allow list and the generic remote's private-address refusal are bypassed for whatever the proxy reaches | Medium | `internal/outbound/factory.go:512-557` (`checkedProxy`) |
 
 ## Checked and found sound
@@ -1530,10 +1690,21 @@ One line per defence the review read and found to hold, so that a later review s
 | Authentication | Scan listener: one credential per route kind, path read in both escapings | `internal/auth/scan.go` |
 | Authentication | SCIM: only the connector's service-account token, cannot reach the local administrator (its power over role holders is H-2730) | `internal/scim/service.go`, `internal/auth/principal/scim.go` |
 | Authentication | Technical and upload tokens: creation confined to administrator, project Owner or the account's own token; fixed scope | `internal/api/v1/technical_tokens_api.go`, `upload_tokens_api.go` |
-| Authorization | `internal/authz/{exposure*,ci,ci_scope,ownership_ci,reach,reach_package,holders,grants_of,explain,journal_replay*,declared,reservation,policy_list*,pattern,selector,path_*,audit,catchup}.go`: not read or skimmed; the CI and exposure logic only where `decide.go` calls it | time |
-| Authorization | `internal/repository/{routing,claims,shadowing,upstream_*,validate_remote,validate_mirror,remote_sources,reservations,delete,reader,journal_replay*}.go` and the per-format `validate_*.go`; `internal/project/{lookup,journal_replay,service}.go` (the principal prefix lookup is documented as H-392 / H-2790) | routing, remote and mirror, not access decisions; time |
-| Authorization | Handlers that decide for themselves outside the module's files: `storage_quota_api.go`, `upstream_repositories_api.go`, `repositories_quick_setup_api.go`, item properties, technical-token creation. `patchItemProperties` / `deleteItemProperties` declare `action: read`; whether the handler then requires `annotate` is not verified (handed to module 4) | other modules |
-| Authorization | Equivalence of the PostgreSQL functions `readable_packages` / `row_readable` (migration 00193) with the Go decision | SQL not read; module 16 |
+| Authorization | Deny by default; an unknown repository is refused before any lookup | `internal/authz/decide.go` (`evaluateWith`, `refusal`) |
+| Authorization | A stale or unconfirmed index fails closed (503/412), never allows | `internal/authz/wait.go`, `engine.go` |
+| Authorization | Valkey carries no authority: `ApplyChange` discards the payload, `hintLoop` reads epochs from PostgreSQL | `internal/authz/engine.go` |
+| Authorization | An undeclared operation is denied; project-role and delegate admission errors mean "not admitted" | `internal/api/v1/authorize.go` |
+| Authorization | A token exercises roles only with `admin: true` and an admin owner | `internal/authz/decide.go` (`capabilities`), `project_role.go` |
+| Authorization | Role bindings need `roles:write`; CI, Bastion, level principals, project accounts and auto-join groups refused under a row lock | `internal/authz/bindings.go` |
+| Authorization | A project policy cannot leave its project (name from the path, key selectors bound under row locks, the index skips foreign accounts) | `internal/authz/store.go`, `validate.go`, `index.go` |
+| Authorization | Delegated manager limits enforced under the policy lock (own entry, held actions only, never `manage`) | `internal/authz/delegate.go` |
+| Authorization | Levels: project level needs `projects:write`, restricted levels `security-settings:write`, repository ≤ project, a raise asks for recent authentication | `internal/repository/visibility.go`, `internal/project/visibility.go` |
+| Authorization | Virtual repositories: members of the own project or `upstream/<key>` only; each member decided on its own grants with the ceiling on the addressed repository | `internal/repository/validate_virtual.go`, `internal/authz/populate.go` |
+| Authorization | Batch endpoints decide every entry; the project comes from the path; batch-get filters every key before the lookup | `internal/api/v1/repositories_batch_api.go`, `internal/repository/batch.go` |
+| Authorization | Upstream secrets are write-only (`{"set": true}` or the reference); `credentialCheck` carries state only, for configuration readers | `internal/repository/remote.go`, `internal/api/v1/repositories_credential.go` |
+| Authorization | Owner (Restricted) writes: no installation `secretRef`, kept credentials refused when hosts widen, proxy, client certificate and private addresses fixed, no weakening of the gates | `internal/repository/delegated.go`, `service.go` |
+| Authorization | Names are ASCII-only with no case folding; reserved repository keys refused | `internal/qname/qname.go`, `internal/repository/key.go` |
+| Authorization | Listing shapes and the compiled row filter follow `evaluateWith` | `internal/authz/visible.go`, `rows_compiled.go`, `internal/rowfilter/rowfilter.go` |
 | Management API a–m | Item properties: the declared `action: read` is deliberate; `annotate` is decided on the path before anything changes, and for `recursive=true` on every item in the write transaction | `internal/files/properties.go:222-274` |
 | Management API a–m | Copy, move, copy of a package version: read (delete for a move) per source item, deploy/overwrite per target path, quota; the job decides again per batch | `internal/files/copy.go` |
 | Management API a–m | Cleanup rules, runs, marks: `manage` on the rule's repository with the hidden 404; instance rules admin-only; a run by id decided on its rule's repository | `internal/api/v1/cleanup_api.go` |
@@ -1564,9 +1735,21 @@ One line per defence the review read and found to hold, so that a later review s
 | Management API n–z | Remote downloads looked up by `(id, repository)`; upstream excerpts withheld from non-managers | `internal/api/v1/remote_downloads_api.go` |
 | Management API n–z | Status badges decide as the anonymous caller, one picture for every refusal, only the renderer's own bytes | `internal/api/v1/status_badges_api.go` |
 | Management API n–z | Storage quota, Terraform docs, embedded icon and licence decided by sight, read scope or wiki scope; nosniff and sandbox CSP on embedded content | `internal/api/v1/storage_quota_api.go`, `terraform_docs.go`, `package_embedded_api.go` |
-| Registry formats | `internal/formats/oci/{remote_handlers,exposure,copy,move,restore,signatures*,mirror*}.go`, the rest of `virtual_read.go`, `manifest/config.go`; `internal/formats/ollama/{virtual,remote,held,delete,move,restore}.go`; `internal/formats/huggingface/{listing,preupload,refs_write}.go`, the `xet/` parser package, the rest of `local.go` and `repos.go`; `internal/formats/helm/{handlers_local,handlers_virtual,handlers_remote,remote_fill,mirror,copy}.go` | time |
-| Registry formats | The stores under `internal/formatdata/{oci,ollama}` beyond `ExistingItems`; `internal/uploads/{rows,fill,sealed,hashstate}.go` and `finalize.go` after line 200; `internal/formathost/{quota,remote,virtual,links}.go`; the top-level `internal/formats/*.go` contract beyond what the handlers call | time |
-| Registry formats | The remote engine beyond `internal/proxy/authenticator.go` (redirect following, egress policy, `Authorization` on redirects) and the internals of `internal/formats/untrusted` were taken as given | modules 9, 17 |
+| Registry formats | Upload session binding: UUIDv4 id, scope of addressed repository + binding + principal, `deploy` decided again on every call | `internal/formathost/uploads.go`, `internal/uploads/service.go` |
+| Registry formats | Session digest verification (incremental SHA-256, compared at close, sha256 only) and offset handling | `internal/uploads/finalize.go`, `append.go` |
+| Registry formats | Session size, part, open-session and staged-byte bounds; quota admitted before the start | `internal/uploads/bound.go`, `held.go` |
+| Registry formats | OCI cross-repository mount: source read decided as the caller, one 202 answer for missing or unreadable, registry-token pull check | `internal/formathost/ingest.go`, `internal/api/registry/enforce.go`, `internal/formats/oci/handlers_mount.go` |
+| Registry formats | OCI name, tag and digest grammar and storage layout (no decoding, no traversal, reserved segments cannot collide) | `internal/formats/oci/{names,routes,paths}.go` |
+| Registry formats | OCI manifest push: 4 MiB bound, memory charge, referenced blobs and children required under the name at the declared size, repeated in the transaction; a tag move needs overwrite | `internal/formats/oci/handlers_manifest.go` |
+| Registry formats | Tag list, referrers and catalog filtered per item with scan budgets | `internal/formats/oci/handlers_tags.go`, `handlers_referrers.go`, `internal/api/registry/catalog.go` |
+| Registry formats | OCI delete: authorized on the item path, ownership claim under the package lock, virtual refused | `internal/formats/oci/handlers_delete.go` |
+| Registry formats | Upstream token handshake: realm host rule in the engine, scope taken from the request, token cache keyed by credential | `internal/proxy/authenticator.go`, `internal/formats/oci/remote_auth.go` |
+| Registry formats | Upstream content: by-digest fills verified, a tag's body checked against the announced digest and media type | `internal/formats/oci/remote.go`, `internal/formats/ollama/remote_handlers.go` |
+| Registry formats | Upstream URL building: every segment escaped; `.`, `..`, NUL and backslash refused | `internal/upstreamurl` |
+| Registry formats | Hugging Face id, revision and file-path grammar; `.git` segments refused; the upstream's `sha` validated | `internal/formats/huggingface/{names,commit,remote}.go` |
+| Registry formats | Hugging Face virtual resolution: read authorized on the virtual repository and per member; writes only to a local deployment target | `internal/formats/huggingface/virtual.go` |
+| Registry formats | Xet token and session binding: registry-token form with a ceiling, upload id bound to the model by a keyed hash | `internal/formats/huggingface/xet_token.go`, `internal/api/dispatch/dispatcher.go` |
+| Registry formats | Helm: bounded tar.gz reader, nothing unpacked, YAML node budget, hand-escaped index, provenance bound to the archive digest | `internal/formats/chartarchive/chartarchive.go`, `internal/formats/helm/{chart/reader,index/write,upload,upload_prov}.go` |
 | Language formats | Per-package authorization on every publish, unpublish, yank, dist-tag, relist and delete, ownership claimed again in the commit transaction | `internal/formats/{npm/publish,npm/handlers_unpublish,npm/handlers_disttags,pypi/upload,pypi/yank,cargo/publish,cargo/yank,go/upload,maven/upload,nuget/handlers_publish,nuget/handlers_delete}.go` |
 | Language formats | Reads and lists filtered per caller (`Authorize`, `PathsAllowed`, `ReadScope`), search included | `internal/formats/nuget/{handlers_search,documents}.go`, `go/handlers_local.go`, `pypi/handlers_local.go`, `npm/search.go` |
 | Language formats | npm publish JSON: streaming scanner with a metadata budget, depth 64, at most 4 attachments, base64 streamed to the spool | `internal/formats/npm/publish/scan.go` |
@@ -1582,13 +1765,20 @@ One line per defence the review read and found to hold, so that a later review s
 | Language formats | Served links come from the endpoint's base URL, never the Host header | `nuget/index.go`, `npm/remote/rewrite.go` |
 | Language formats | PyPI simple HTML escapes every upstream value and hex-validates digests | `internal/formats/pypi/index/{index,parse}.go` |
 | Language formats | Every `io.ReadAll` in scope sits behind a `LimitReader`, `MaxBytesReader` or a size-checked `SectionReader`; relayed upstream content types get the sandbox CSP and nosniff wrapper (the comment at `npm/handlers_audit.go`, "a volatile route has no content wrapper", is stale) | `internal/formats/serve.go:64-70` |
-| OS formats | deb: `mirror.go`, `copy.go`, `hooks.go`, `handlers_{dists,local,virtual,keys}.go`, `remote_{gate,fill,reparse}.go`, `index/held.go`, `control/relations.go`, `version/`; `internal/formatdata/deb` beyond the first 330 lines of `remote_store.go` | time |
-| OS formats | rpm: `handlers.go`, `handlers_virtual.go`, `exposed.go`, `remote_{snapshot,catalogue,probe}.go`, `repodata/merge.go`, `deps.go`, `files.go`, `signatures.go`, `keys/`; all of `internal/formatdata/rpm`. For `modules.yaml` (`repodata/attached.go:79`, `yaml.Unmarshal` into a struct, anchors not refused) the reviewer relied on yaml.v3's built-in alias limit without measuring | time |
-| OS formats | apk: `routes.go`, `virtual.go`, `exposed.go`, `handlers_keys.go`, the rest of `adb/write.go`, the key parsing of `adb/keys.go`. conda: `delete.go`, `handlers_*.go`, `virtual.go`, `build.go`, `repodata/merge.go`, the reader side of `repodata/shards.go`, `condapkg/about.go`, the rest of `remote.go`; `internal/formatdata/conda` | time |
-| OS formats | Ansible: `handlers_{local,remote,virtual}.go`, `remote.go`, `remote_docs.go`, `galaxydoc/`, `docgen/docgen.go`, `scan.go`, `changelog.go`, `fragments.go`, `roles.go`, `role_search.go`, `mirror.go`; all of `internal/formatdata/ansible` | time |
-| OS formats | Terraform: `handlers.go`, `provider_{handlers,upload}.go`, `upload.go`, `archive.go`, `module_{repack,transcode}.go`, `virtual*.go`, `mirror_*.go`, `signatures.go`, `sums.go`, `hclread/`, `moduledoc/`, `format.go`; `providerdocs/` skimmed (fixed host `api.opentofu.org`); `internal/formatdata/terraform` beyond `keys.go`. Which keys verify an upstream provider's `SHA256SUMS` was not traced | time |
-| OS formats | generic: `virtual.go`, `signatures.go`, `checksum.go`, `modulelayout.go`, `setup.go`; catalog: only the function list (`settings.go` validation unread); clamav: `handlers.go`, `hooks.go`, `format.go`, `cvd/levels.go` | time |
-| OS formats | Not verified anywhere: whether background jobs in `internal/formatdata/*` recover panics; the verification internals of `internal/openpgp`; the remote engine's host allow-list (`internal/proxy`), assumed as the SSRF boundary for upstream-named URLs (conda `base_url`, Terraform `download_url` and module sources, deb and rpm locations); client-side claims (dnf, conda/rattler, ansible-galaxy) are reasoned, not run | modules 9, 11, 16 |
+| OS formats | deb control parsing and rendering: strict deb822, validated again on write, no field injection into `Packages`/`Release` | `internal/formats/deb/control/parse.go` |
+| OS formats | deb package reader: bounded ar/tar, control at most 16 MiB, ratio and entry limits, never extracted | `internal/formats/deb/debfile/debfile.go` |
+| OS formats | deb upload: identity grammar, then `Authorize` on name, version and path, ownership, shadow check | `internal/formats/deb/handlers_upload.go` |
+| OS formats | deb remote trust chain: `InRelease` and `Release.gpg` verified, fail closed, anti-rollback date, index SHA-256 against the release, by-hash SHA256/SHA512 only | `internal/formats/deb/remote.go` |
+| OS formats | rpm header parser: size checked before allocation, entry bounds, overlap and duplicate tags refused, payload never read | `internal/formats/rpm/rpmfile/header.go` |
+| OS formats | rpm repodata rendering: escaping, control characters refused in identifiers | `internal/formats/rpm/repodata/render.go` |
+| OS formats | rpm upstream XML: no DTD, strict decoder, token, element and depth limits, relative locations only, MD5 refused | `internal/formats/rpm/repodata/stream.go` |
+| OS formats | apk v2 reader and `APKINDEX`: bounded members, datahash verified, index values only from line-split sources (no newline injection) | `internal/formats/apk/apkfile/apkfile.go` |
+| OS formats | apk and conda uploads authorize name, version and path before the body, unconditionally | `internal/formats/apk/upload.go`, `internal/formats/conda/upload.go` |
+| OS formats | conda package reader: exactly three stored zip members, bounded info tar, identity checked against file name and path | `internal/formats/conda/condapkg/package.go` |
+| OS formats | Ansible archive reader (contained links, name cleaning, every member's SHA-256 against `FILES.json`) and YAML handling (anchors, aliases and tags refused) | `internal/formats/ansible/collection/{archive,runtime}.go` |
+| OS formats | Ansible doc markup: everything HTML-escaped, http/https links only, bounded nesting, no template execution | `internal/formats/ansible/docgen/markup.go` |
+| OS formats | Terraform source locations (strict validators, `file:` refused, credentials stripped, checksum binding), pack object verification, provider zip and multipart bounds | `internal/formats/terraform/{module_location,provider_zip}.go` |
+| OS formats | Central path cleaning, panic recovery and download headers in front of every format route; generic remote redirects limited to same-origin hops with read authorization per hop | `internal/formats/{route,serve}.go`, `internal/formats/generic/names.go` |
 | Outbound | No server-side HTTP client outside the factory; the exceptions are OTLP (H-53), pod links, and the database and Valkey dialers | `internal/outbound/factory.go` |
 | Outbound | The egress policy runs at dial time on the resolved literal: IPv4-mapped, zoned, NAT64, 0.0.0.0/8 and metadata addresses; decimal or octal hosts end as literals in the same check | `internal/outbound/policy.go` |
 | Outbound | Connection tests copy the factory client (`rt.again()`): the same `Control` hook, proxy selector and trust store | `internal/outbound/conntest.go` |
@@ -1604,6 +1794,21 @@ One line per defence the review read and found to hold, so that a later review s
 | Outbound | Size and time bounds: 64 KiB token answers, 32 MiB discovery, artifact limits, a 64 KiB tail withheld until the digest check | `internal/proxy/integrity.go`, `internal/proxy/get.go` |
 | Outbound | Dependency-confusion guard: claims drop non-claiming members, the automatic claim runs at first publish and copy for every format with names, `ShadowCheck` fails closed without `manage`, configuration changes need a constant-time confirmation token over the exact name set (residual: SEC-046) | `internal/repository/{routing,shadowing}.go`, `internal/virtual/shadow.go` |
 | Outbound | Upstream test: central authorization (`repositories:write-config` or Owner), rate limit per principal, token-login body concealed | `internal/api/v1/upstream_api.go`, `internal/proxy/upstream/probe.go` |
+| Stored content | Encrypted segments: AES-256-GCM per segment; truncation, reordering and swapping refused, nothing released before authentication | `internal/blob/blobcrypt/read.go` |
+| Stored content | A random data key per object, HKDF subkeys, a wrap bound to its key id with a commitment | `internal/blob/blobcrypt/record.go` |
+| Stored content | Storage-key creation, export, import and destruction | `internal/blob/keys/{draw,export,destroy}.go` |
+| Stored content | Plaintext objects refused on encrypted connections, encrypted records refused on plain ones | `internal/blob/{sealedonly,sealedread}.go` |
+| Stored content | Object keys built only from validated digests, never from user paths | `internal/blob/key.go` |
+| Stored content | Whole downloads verified, the end held back until the digest matches | `internal/blob/download.go` |
+| Stored content | Spool files: private mode, random names, removal on every path | `internal/blob/spool.go` |
+| Stored content | Garbage collection, orphan sweep and drain claim under the blob lock; a drain confirms a verified survivor first | `internal/blob/{gc,sweep}.go`, `internal/blob/reconcile/drain.go` |
+| Stored content | S3 client: TLS, credential sources, presigned URLs without user-controlled parameters (apart from SEC-056) | `internal/blob/s3/{client,credentials}.go` |
+| Stored content | Served files: closed content-type table without active types, `nosniff`, disposition, range parsing | `internal/items/content_types.go`, `internal/httpserver/content/content.go` |
+| Stored content | File links: random secret, only its hash stored, one refusal for every failure, revoked with the file | `internal/filelinks/filelinks.go`, `internal/api/rawfiles/link.go` |
+| Stored content | Download links and host handover: signed, scoped, expiring | `internal/downloadlinks/{links,handover,hosts}.go` |
+| Stored content | Deploy by checksum and cross-repository mounts accept only SHA-256 and only sources the caller could download | `internal/files/deploy_checksum.go`, `internal/formathost/ingest.go` |
+| Stored content | Download limits keyed on the authenticated subject, atomic admission, saturating sums; cleanup re-evaluates under the package lock | `internal/limits/{engine,subject}.go`, `internal/cleanup/run.go` |
+| Stored content | Offline tool path safety, README sanitiser, reserved property namespaces | `internal/blob/offline/{names,pull}.go`, `internal/packages/readme/render.go`, `internal/properties` |
 
 ## Not reviewed / limits of the review
 
@@ -1616,6 +1821,10 @@ standards, not on a test.
 | Authentication | Skimmed or partly read: `internal/auth/session/{end.go from line 300,standing.go,cleanup.go}`; `internal/auth/oidc/breakglass_ledger.go`; `internal/auth/token/{technical,bastion,settings,tasks,lastused,journal_replay}.go`; `internal/auth/principal/{serviceaccounts,repoaccounts,projectaccounts,store,dormancy,journal_replay*,claimstate,suggest}.go`; `internal/scim/{patch,protocol,discovery}.go`; `internal/clientcerts/{store,reseal}.go`; `internal/auth/registrytoken/{challenge,blob,scan,xet}.go`; `internal/auth/{standing,explain_subject,ci_principals}.go` | time |
 | Authentication | Inbound client-certificate authentication (`internal/auth/certificate.go`): the chain comes from the TLS handshake, the subject is the name; no user mapping or revocation list was found in the code read, and the listener's TLS configuration was not read. `internal/clientcerts` is the store of *outbound* client certificates | outside the module's scope; module 11 reads the TLS configuration |
 | Authentication | The connect flow's domain (`internal/ci/account`) and the route dispatcher behind `DownloadGrantRoute` | modules 15 and 1 |
+| Authorization | `internal/authz/{exposure*,ci,ci_scope,ownership_ci,reach,reach_package,holders,grants_of,explain,journal_replay*,declared,reservation,policy_list*,pattern,selector,path_*,audit,catchup}.go`: not read or skimmed; the CI and exposure logic only where `decide.go` calls it | time |
+| Authorization | `internal/repository/{routing,claims,shadowing,upstream_*,validate_remote,validate_mirror,remote_sources,reservations,delete,reader,journal_replay*}.go` and the per-format `validate_*.go`; `internal/project/{lookup,journal_replay,service}.go` (the principal prefix lookup is documented as H-392 / H-2790) | routing, remote and mirror, not access decisions; time |
+| Authorization | Handlers that decide for themselves outside the module's files: `storage_quota_api.go`, `upstream_repositories_api.go`, `repositories_quick_setup_api.go`, item properties, technical-token creation. `patchItemProperties` / `deleteItemProperties` declare `action: read`; whether the handler then requires `annotate` is not verified (handed to module 4) | other modules |
+| Authorization | Equivalence of the PostgreSQL functions `readable_packages` / `row_readable` (migration 00193) with the Go decision | SQL not read; module 16 |
 | Management API a–m | `internal/api/v1/document.go`; the rendering helpers of `ansible_docs.go` (lines 380-455, 565-955); `backups_api.go` after line 260 | no request input or response mapping only |
 | Management API a–m | `index_state.go`: the `waitFor` long poll is open to every reader (anonymous on a public repository); the wait behind `IndexStateService.Wait` was not traced, so resource holding by many anonymous waiters is unassessed | time |
 | Management API a–m | `GetMalwareSignatures` (`malware_member.go`, public) shows the scanner's engine and signature versions to anonymous callers; the code comment calls this intended (Q-MAL-132), the spec was not checked | not checked |
@@ -1625,27 +1834,27 @@ standards, not on a test.
 | Management API n–z | Helper files read partly or not at all: `signatures_{covering,receipt,versionlist,gate_members,gate_platforms,services}.go`, `signatures_views.go:1-330,510-730`, `signatures_gate.go:1-255`, `signatures_gate_releases.go:200-443`, `usage_api.go:700-1020`, `patch.go`, `store.go`, `services.go:1-114`, `setup_facts.go`, the bodies of `storage_history_api.go` and `storage_overview_api.go`, `system_deletions_api.go`, `system_proxy_offline_api.go`, `oci_settings_api.go`, `ollama_remote_key.go` (non-public half) | time |
 | Management API n–z | The cost of a 1024-byte `pathGlob` with many `**` as a PostgreSQL pattern in item search | not analysed; module 16 |
 | Management API n–z | Four of 628 operations were missing from the reviewer's permission table (a different YAML layout) and were not identified | tooling |
+| Registry formats | `internal/formats/oci/{remote_handlers,exposure,copy,move,restore,signatures*,mirror*}.go`, the rest of `virtual_read.go`, `manifest/config.go`; `internal/formats/ollama/{virtual,remote,held,delete,move,restore}.go`; `internal/formats/huggingface/{listing,preupload,refs_write}.go`, the `xet/` parser package, the rest of `local.go` and `repos.go`; `internal/formats/helm/{handlers_local,handlers_virtual,handlers_remote,remote_fill,mirror,copy}.go` | time |
+| Registry formats | The stores under `internal/formatdata/{oci,ollama}` beyond `ExistingItems`; `internal/uploads/{rows,fill,sealed,hashstate}.go` and `finalize.go` after line 200; `internal/formathost/{quota,remote,virtual,links}.go`; the top-level `internal/formats/*.go` contract beyond what the handlers call | time |
+| Registry formats | The remote engine beyond `internal/proxy/authenticator.go` (redirect following, egress policy, `Authorization` on redirects) and the internals of `internal/formats/untrusted` were taken as given | modules 9, 17 |
 | Language formats | Core mechanisms the conclusions rely on but that were not audited here: the authentication stage for NuGet API key, Cargo bare token and PyPI Basic; `Host.Authorize`; `Resolver().ShadowCheck`, claims and pin rules (the dependency-confusion guard); the `internal/proxy` host rule and size limits; the `Ingest` spool bound | modules 2, 3, 9, 10 |
 | Language formats | npm: `tarball/tarball.go` beyond its limits, `merge/merge.go`, `handlers_virtual.go`, `handlers_audit_{local,ranges}.go`, `handlers_signatures.go`, `signatures.go`, `deploy.go`, `copy.go`, `hooks*.go`, `mirror*.go`, `catalogue*.go`, `semver/*`, `document/*`, `internal/formatdata/npm/*` | time |
 | Language formats | NuGet: `nupkg/{scan,contents}.go`, `nuspec/nuspec.go` after line 140, `registration/*`, `search_{remote,virtual}.go`, `handlers_{remote,virtual}.go`, `virtual.go`, `merge/*`, `remote/catalog.go`, `remote_fill.go`, `hooks*.go`, `copy.go`, `vuln_*.go`, `handlers_embedded.go`, `version/*`, `internal/formatdata/nuget/*`; `docs/security/nuget-{remote,virtual,package-facts}.md` | time |
 | Language formats | Go: `handlers_{remote,virtual}.go`, `virtual.go`, most of `verify.go`, `delete.go`, `copy.go`, `hooks.go`, `gomodfile/*`, `version/*`, the body of `modzip/modzip.go` | time |
 | Language formats | PyPI, Maven, Cargo, searched for authorization calls and bounds only: `pypi/{handlers_remote,handlers_virtual,virtual,remote_yank,attestations,copy,hooks_remote}.go`, `pypi/pep440/*`; `maven/{handlers_remote,handlers_virtual,virtual,remote_fill,hooks,copy,signatures}.go`, `maven/jar/jar.go`, `maven2/version/*`; `cargo/crate/tomlscan.go`, `cargo/{remote_index,delete,copy,hooks}.go`, `cargo/semver/*` | time |
 | Language formats | SQL in `internal/formatdata/{npm,nuget}` was not reviewed for injection | module 16 |
-| OS formats | `internal/formats/apk/adb/sign.go:107`; `internal/repokeys/rsa.go:9,32,63` | RSA 4096 generated, 2048 to 8192 imported; v3 index signed with it | apk repository key. v2 forces RSA; v3 allows ECDSA P-256 (Q-APK-4 chose RSA) | own; forced for v2 only |
-| OS formats | `internal/formats/apk/apkfile/signature.go:9,64-68,92,99-108`; `internal/formats/apk/apkindex/apkindex.go:13,312,336` | RSA PKCS #1 v1.5 over SHA-1, SHA-256, SHA-512 (verify); RSA with SHA-256 (sign, `.SIGN.RSA256.`) | apk v2 signatures and index signing; DSA refused (H-4027); SHA-1 only for upstreams that still sign `.SIGN.RSA.` | third-party (verify), own key with forced algorithm (sign) |
-| OS formats | `internal/formats/apk/adb/sign.go:8,32,68-70`; `internal/formats/apk/adb/keys.go:8,110`; `internal/formats/apk/remote.go:5` | RSA PKCS #1 v1.5 with SHA-512, or ECDSA P-256 | apk v3 verification with the upstream's keys | third-party |
-| OS formats | `internal/repokeys/rsa.go:10,126,182-183` | HMAC-SHA1 as PBKDF2 PRF | Import of an older PKCS #8 file; never written | own (import only, could be refused) |
-| OS formats | `internal/repokeys/openpgp.go:18` | OpenPGP: generated keys are Ed25519; importing RSA is allowed | deb and rpm repository keys | own (not post-quantum; RSA import not forced) |
-| OS formats | `internal/formatdata/terraform/keys.go:33,64-76,93`; `internal/formatdata/terraform/rotation.go:110` | OpenPGP RSA 3072; an imported key must be RSA of at least 3072 bits | Terraform provider signing key. The registry protocol's `gpg_public_keys` are RSA/DSA in practice (Q-TF-9); whether current Terraform and OpenTofu accept EdDSA keys was not verified | own key, algorithm largely forced |
-| OS formats | `internal/formats/rpm/rpmfile/rpmfile.go:96-104` | RPM header signature tags DSA 267, RSA 268, SHA1 269 | Read and recorded only | third-party |
-| OS formats | `internal/formats/rpm/remote.go:5,236-237,261`; `internal/formatdata/rpm/remote_parse.go:6,318`; `internal/formats/rpm/repodata/upstream.go:45-46` | SHA-1 as binding checksum | An rpm upstream's repodata and packages when it lists only `sha`/`sha1`; MD5 refused (Q-RPM-38) | third-party (old upstreams only; see SEC-040) |
-| OS formats | `internal/formats/apk/apkfile/members.go:6,84` | SHA-1 | Identity of an apk v2 package (H-4025) | third-party (forced by apk v2) |
-| OS formats | `internal/formats/deb/index/release.go:4,119`; `index/merge.go:7,45,93`; `index/packages.go:22,51` | MD5 (`MD5Sum`) | Compatibility field in `Release` and `Packages` (R-DEB-011); SHA256 beside it, by-hash serves SHA256/SHA512 only | own choice (could be dropped for modern apt) |
-| OS formats | `internal/formatdata/deb/remote_descriptions.go:4,37` | MD5 (`Description-md5`) | apt's key for translated descriptions; no security boundary | third-party (forced) |
-| OS formats | `internal/formats/conda/condapkg/record.go:19,167,217-220` | MD5 (`md5` member) | conda records list md5 beside sha256; no trust decision seen | third-party (forced) |
-| OS formats | `internal/formats/terraform/git_pack.go:10,109,283` | SHA-1 | Git object and pack ids; no collision detection (H-3734) | third-party (forced by Git) |
-| OS formats | `internal/formats/clamav/cvd/header.go:30,42-45,73` | MD5 and the legacy RSA signature fields of a CVD header | Parsed here, verified elsewhere; H-1163 notes the legacy signature is checked, not the detached one | third-party (forced by the CVD format) |
+| OS formats | deb: `mirror.go`, `copy.go`, `hooks.go`, `handlers_{dists,local,virtual,keys}.go`, `remote_{gate,fill,reparse}.go`, `index/held.go`, `control/relations.go`, `version/`; `internal/formatdata/deb` beyond the first 330 lines of `remote_store.go` | time |
+| OS formats | rpm: `handlers.go`, `handlers_virtual.go`, `exposed.go`, `remote_{snapshot,catalogue,probe}.go`, `repodata/merge.go`, `deps.go`, `files.go`, `signatures.go`, `keys/`; all of `internal/formatdata/rpm`. For `modules.yaml` (`repodata/attached.go:79`, `yaml.Unmarshal` into a struct, anchors not refused) the reviewer relied on yaml.v3's built-in alias limit without measuring | time |
+| OS formats | apk: `routes.go`, `virtual.go`, `exposed.go`, `handlers_keys.go`, the rest of `adb/write.go`, the key parsing of `adb/keys.go`. conda: `delete.go`, `handlers_*.go`, `virtual.go`, `build.go`, `repodata/merge.go`, the reader side of `repodata/shards.go`, `condapkg/about.go`, the rest of `remote.go`; `internal/formatdata/conda` | time |
+| OS formats | Ansible: `handlers_{local,remote,virtual}.go`, `remote.go`, `remote_docs.go`, `galaxydoc/`, `docgen/docgen.go`, `scan.go`, `changelog.go`, `fragments.go`, `roles.go`, `role_search.go`, `mirror.go`; all of `internal/formatdata/ansible` | time |
+| OS formats | Terraform: `handlers.go`, `provider_{handlers,upload}.go`, `upload.go`, `archive.go`, `module_{repack,transcode}.go`, `virtual*.go`, `mirror_*.go`, `signatures.go`, `sums.go`, `hclread/`, `moduledoc/`, `format.go`; `providerdocs/` skimmed (fixed host `api.opentofu.org`); `internal/formatdata/terraform` beyond `keys.go`. Which keys verify an upstream provider's `SHA256SUMS` was not traced | time |
+| OS formats | generic: `virtual.go`, `signatures.go`, `checksum.go`, `modulelayout.go`, `setup.go`; catalog: only the function list (`settings.go` validation unread); clamav: `handlers.go`, `hooks.go`, `format.go`, `cvd/levels.go` | time |
+| OS formats | Not verified anywhere: whether background jobs in `internal/formatdata/*` recover panics; the verification internals of `internal/openpgp`; the remote engine's host allow-list (`internal/proxy`), assumed as the SSRF boundary for upstream-named URLs (conda `base_url`, Terraform `download_url` and module sources, deb and rpm locations); client-side claims (dnf, conda/rattler, ansible-galaxy) are reasoned, not run | modules 9, 11, 16 |
 | Outbound | `internal/proxy/{engine,metadata,artifact,flight,slots,negative,background,probe,downloads}.go`, `offline/`, `invalidation/`: checked against `docs/security/remote-repositories.md` and by grep only; `internal/proxy/upstream/{secret_check,ratelimit,probe_body}.go` and `probe.go:520-721`; `internal/outbound/trust.go`; `internal/outboundproxies/{store,snapshot,reseal}.go` | time |
 | Outbound | `internal/{remotecache,fills,cache}`: not read (grep found no outbound requests). `internal/mirror`: only `host.go`, `bounds.go`, the head of `policy.go` and `discover/page.go`. `internal/remotecuration`: only `queue/client.go`; H-1725 and H-1730 taken from the document | time |
 | Outbound | `internal/virtual/{mcache,explain,types}.go`, `metadata.go:200-394`; `internal/repository/shadowing.go` after line 140, the body of `claims.go`, `pins.go`, `routing.go:470-840` | time |
 | Outbound | The connection tests of the assistant's endpoint and of CI issuers (`internal/agent/endpointcheck.go`, `internal/ci/issuers_test_connection.go`); the rate limiter's behaviour when the key-value store is down | module 15; not checked |
+| Stored content | `internal/items`: `restore`, `journal`, `journal_links`, `publish`, `publish_virtual`, `sidecars`, `stats`, `children`, `cursor`, `hooks`, `erase`, `referrers`, `copy_report`, the later parts of `search.go`, `commit.go` and `delete.go`. `internal/cleanup`: `marks`, `cachedtags`, `served`, `validate`, `model`, the rest of `service.go`. `internal/limits`: `errors`, `figures`, `metrics`, `model`, `store/names.go`, `usage/{cleanup,read}.go`, the rest of `store/store.go` and `usage/buffer.go` | scope too large to read whole; paths that take untrusted input or decide access came first |
+| Stored content | `internal/packages`: the body of `view/service.go` (only its function list and access checks), `view/{current,images,latest,model,newest,order,prerelease}.go`, `runtimes`, `folds.go`, `packages.go`, `restored.go`, `dependents/fill.go` | time |
+| Stored content | `internal/blob`: `record`, `startcheck`, `sql`, `errors`, `buffers`, `metrics`, `conformance*` (read for hash use only), `usagefold`, `gcjob`, `tables`, most of `copies.go`, the subpackages `verify`, `history`, `summary`, `object`; `reconcile` except `copy` and `drain`; `scrub` except `repair`; `offline/source.go`; `s3/{idle,journalstore}.go`, `s3/s3target`; `internal/downloadlinks/metrics.go` | time |
+| Stored content | `docs/security/{stored-content-format,stored-content-keys,stored-content-visibility,download-links,object-store-connections}.md`: gap headings and keyword hits only, not compared with the code line by line | time |
