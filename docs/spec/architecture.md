@@ -7727,6 +7727,12 @@ Priority: **MVP** · Covers: quader-only
 - The bounds the list leaves open have defaults of their own, which a format can only tighten
   (Q-ARCH-217): JSON nesting of 64 levels and 2,000,000 values per document, XML nesting of 64
   elements, and 2 GiB of inflated bytes for a pass that keeps nothing.
+- An xz or Zstandard stream decodes with a dictionary or window of at most 64 MiB (`untrusted.MaxWindow`), whatever its header
+  declares: a decoder allocates it before the first byte. One that declares more is refused with `413`
+  ([Q-ARCH-1560](#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)), and so is an xz stream whose many
+  small blocks would allocate far more dictionary than they hold content
+  ([Q-ARCH-1561](#q-arch-1561--the-dictionaries-of-an-xz-streams-blocks-are-bounded-together)). A decoder is opened in
+  `untrusted` alone; the architecture test lists the exceptions with their reasons.
 - `internal/formats/untrusted` holds the helpers that enforce these bounds, and formats read
   untrusted bytes through them: `Limit` and `ReadAll` (a byte cap that fails instead of cutting),
   `DecodeJSON` and `DecodeXML` (byte cap, then a scan for depth and values or for declarations, then
@@ -7807,6 +7813,11 @@ Acceptance criteria:
   more (`TestR_ARCH_028_AWholeTextIsNotSplitBeforeItIsCounted`).
 - A text of one line more than its reader takes is refused before its first line is handed over; an entry past a list's bound is
   refused before it is decoded (`TestR_ARCH_028_ATextIsCountedBeforeItIsWalked`, `TestR_ARCH_028_AListIsReadEntryByEntry`).
+- An xz block that declares 4 GiB and a Zstandard frame that declares 512 MiB are refused before a byte is decoded, 200 xz blocks of one
+  byte with 64 MiB each are refused at the second, and what `xz -9` and `zstd --ultra -21` write is read
+  (`TestR_ARCH_028_ADeclaredWindowPastTheBoundIsRefusedBeforeItIsAllocated`,
+  `TestR_ARCH_028_TheDictionariesOfAnXZStreamAreBoundedTogether`, unit). The architecture test names a file outside `untrusted` that opens
+  an xz, LZMA or Zstandard decoder and is not listed with its reason (`TestR_ARCH_028_DecodersAreOpenedThroughUntrustedAlone`).
 
 ## Deferred
 
@@ -13114,8 +13125,8 @@ may be xz (R-DEB-023). R-ARCH-028 gives every untrusted input one bounded reader
 
 **Choice:** (a).
 
-**Rationale:** the readers are the only importers of the xz module, so a bound cannot be forgotten. `NewAr` is declared and answers
-`not_implemented` until the package-file libraries are built (T-17's plan, WP1); the xz and Zstandard readers are built.
+**Rationale:** the decoders are opened in this package alone, which an architecture test holds
+([Q-ARCH-1560](#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)), so a bound cannot be forgotten.
 
 **Applied in the spec:** R-ARCH-028 (the readers), R-DEB-034. Code: `internal/formats/untrusted/{ar,xz,zstd}.go`.
 
@@ -20107,6 +20118,50 @@ Context: the pattern of Q-ARCH-1555 stood in six formats, and nothing would have
 
 **Choice:** (a) The walks and an architecture test. `SplitSeq` is allowed: it allocates nothing per piece. An entry whose function no
 longer splits fails the test, so a reader that is mended leaves the list with the same change. **Applied in the spec:** R-ARCH-028.
+
+### Q-ARCH-1560 · A foreign stream decodes with a dictionary or window of at most 64 MiB
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-STREAM-1) — selected from the options below; it stands until the
+owner objects. Built: `MaxWindow` of [xz.go](../../internal/formats/untrusted/xz.go), `NewZstdReaderWindow` of
+[zstd.go](../../internal/formats/untrusted/zstd.go), `CheckDecoders` of [decoders.go](../../internal/archtest/decoders.go).
+
+Context: the header of an xz block or a Zstandard frame declares how much memory its decoder allocates, up to 4 GiB for xz. The readers of
+a Debian control archive, of the indexes of Debian, RPM, conda and CRAN upstreams and of a Terraform module's `tar.xz` bounded the
+decompressed bytes alone. Measured on 2026-12-23: an xz stream of 120 bytes, four blocks that declare 4 GiB each, took 8.6 GB of resident
+memory in the xz module's own reader.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 64 MiB for both formats (chosen) | The number of the data archive's walk (Q-DEB-141) and of the malware walk; every xz preset, and `zstd` up to level 21 | A file above 64 MiB written with `zstd --ultra -22`, which declares 128 MiB, is refused |
+| (b) 128 MiB | What the `zstd` tool reads without a flag | Twice the memory per open reader, on paths where many run at once |
+| (c) The caller's cap on the decompressed bytes, up to 4 GiB, as before | Nothing is refused | A few bytes take a replica's memory |
+
+**Choice:** (a). Read on 2026-12-23: Fedora 43's metadata and its updates, and the classic indexes of conda-forge and Anaconda's `main`,
+declare 4 MiB; conda-forge's shard index declares its size, 1.2 MB; Debian stable's `Packages.xz` declares 8 MiB.
+
+- xz is read by Quader's own parse of the container, every check verified as in Q-ARCH-1386; the xz module decodes the LZMA2 chunks alone.
+  A failure of the source stays the source's error, so a job tries again what the store failed to give.
+- The architecture test names every other file of the binary that opens a decoder of the two modules. `DecodersAllowed` lists the
+  exceptions with their reasons; three of them read without this bound, a backup's two readers and the image layer's.
+
+**Applied in the spec:** R-ARCH-028, [formats/debian.md](formats/debian.md) R-DEB-034, [formats/rpm.md](formats/rpm.md) R-RPM-016,
+[formats/cran.md](formats/cran.md) R-CRAN-018, [formats/terraform.md](formats/terraform.md) Q-TF-110.
+
+### Q-ARCH-1561 · The dictionaries of an xz stream's blocks are bounded together
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-STREAM-1) — selected from the options below; it stands until the
+owner objects. Built: `dictionary` of [xzblocks.go](../../internal/formats/untrusted/xzblocks.go), for every xz reader of `untrusted`.
+
+Context: the decoder of every xz block gets a dictionary of its own. A block takes some 24 bytes, so within Q-ARCH-1560 a file of a few
+kilobytes still makes Quader allocate and clear 64 MiB hundreds of times.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A dictionary is cut to the uncompressed size its block states, and all of a stream's together stay within 64 MiB and 64 times the bytes decoded so far (chosen) | A real file passes: `xz` with threads states the sizes, and blocks of 1 MiB at `xz -9` without them stay within it (run with `xz` 5.8.5) | `xz -9 -T1 --block-size` below 1 MiB is refused, and so are more than eight tiny streams of `xz -6 -T1` put one after another |
+| (b) One dictionary for all blocks | No budget | The module's decoder cannot be given one; a decoder of Quader's own |
+| (c) A bound on the number of blocks | Simple | A large file has many blocks, and a few hundred small ones are already too much |
+
+**Choice:** (a). A block that decompresses to more than it states is refused, as `xz -d` refuses it. **Applied in the spec:** R-ARCH-028.
 
 ## What this does not cover
 

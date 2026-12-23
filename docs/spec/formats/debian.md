@@ -1977,10 +1977,10 @@ format reads it through `internal/formats/untrusted` with these bounds, which on
 |---|---|
 | `.deb` archive (`untrusted.NewAr`) | at most 8 members, names of at most 16 bytes, member sizes that add up to the body; the upload skips the data archive and never decompresses it |
 | Data archive (R-DEB-039, read by the job `deb-contents` after the file is stored) | gz, xz or Zstandard, inflated as a stream and never extracted; 2 GiB inflated, 200,000 entries, 2 minutes per file, a dictionary or window of 64 MiB (xz parsed block by block by Quader); kept: the changelog's newest 64 KiB, the copyright's first 64 KiB, 10,000 file names and 1 MiB of them; links and devices are names, never followed (the option of [ansible.md](ansible.md#q-ans-91--a-symbolic-link-that-stays-inside-a-collection-is-admitted-and-never-followed) Q-ANS-91 is not needed: no entry is opened by its name); a crossed bound refuses the archive's facts and never the file (Q-DEB-141) |
-| Control archive | 16 MiB compressed, 64 MiB decompressed, 1,000 entries, a ratio of 100:1, `control` at most 1 MiB, no link in place of `control` |
+| Control archive | 16 MiB compressed, 64 MiB decompressed, a dictionary or window of 64 MiB ([Q-ARCH-1560](../architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)), 1,000 entries, a ratio of 100:1, `control` at most 1 MiB, no link in place of `control` |
 | deb822 paragraphs (control, `Release`, `Packages`, `Sources`) | 512 fields per paragraph, 1 MiB per field, field names and continuation lines as R-DEB-007 |
 | Release documents | 16 MiB, 100,000 checksum lines; one cleartext message; a `Hash` armor header, when present, matches its signatures |
-| `Packages` and `Sources` of a remote; a member index a virtual build merges | R-DEB-023: 1 GiB decompressed, 1,000,000 paragraphs |
+| `Packages` and `Sources` of a remote; a member index a virtual build merges | R-DEB-023: 1 GiB decompressed, a dictionary or window of 64 MiB, 1,000,000 paragraphs |
 | OpenPGP input | `deb.upstreamKeys`: 256 KiB, 32 certificates; an imported secret key: 64 KiB; 32 signatures per document |
 | Every pass | the 30 s deadline of R-ARCH-028, except the parse job (its own timeout of 10 minutes) and the reading of a data archive (2 minutes per file) |
 
@@ -2804,7 +2804,9 @@ after the review of 2026-11-08: the OpenPGP module brings a third module.
 | (d) `gpg` or `sqv` as a subprocess | The verifiers clients use | Same code as clients | A binary in the image, a keyring on disk and a process per signature |
 
 **Choice:** (a). The OpenPGP use sits behind the leaf package `internal/openpgp`, so no other package imports the module; the
-generator asks the module for algorithm 22 explicitly (Q-DEB-10).
+generator asks the module for algorithm 22 explicitly (Q-DEB-10). Since 2026-12-23 the xz module's own reader opens no foreign stream: it
+allocates the dictionary a block declares, so Quader parses the container and hands the module the LZMA2 chunks alone
+([Q-ARCH-1560](../architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)).
 
 **Rationale:** parsing untrusted OpenPGP is a job for a maintained library. The development agent would revisit the choice if a
 module stops being maintained, and the xz writer if WP8's bound test misses with it.

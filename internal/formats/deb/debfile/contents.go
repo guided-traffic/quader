@@ -32,7 +32,7 @@ const (
 	// MaxEntries is the entries the walk reads before it stops.
 	MaxEntries = 200_000
 	// MaxDictionary is the dictionary or window a compressed stream may declare: the decoder holds that many bytes.
-	MaxDictionary = 64 << 20
+	MaxDictionary = untrusted.MaxWindow
 	// ReadTimeout bounds the reading of one package file.
 	ReadTimeout = 2 * time.Minute
 	// MaxChangelog is the newest part of the changelog that is kept.

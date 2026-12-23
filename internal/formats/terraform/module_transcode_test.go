@@ -5,7 +5,9 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
+	"hash/crc32"
 	"io"
 	"net/http"
 	"slices"
@@ -21,8 +23,8 @@ import (
 )
 
 // TestR_TF_017_ATarXzOrTarBz2IsStoredAsTarGz: a location's tar.xz or tar.bz2 is transcoded into the tar.gz that is stored, with the same
-// entries (Q-TF-110); the fetched bytes are held to the location's checksum, and an archive that expands past the format's bound is
-// refused. Microseconds; the testdata module (bz2 made with bzip2 1.0.8 from module.tar.gz), under 1 KiB.
+// entries (Q-TF-110); the fetched bytes are held to the location's checksum, and an archive that expands past the format's bound or
+// declares a dictionary past the readers' (Q-ARCH-1560) is refused. Microseconds; the testdata module (bz2 made with bzip2 1.0.8 from module.tar.gz), under 1 KiB.
 func TestR_TF_017_ATarXzOrTarBz2IsStoredAsTarGz(t *testing.T) {
 	ctx := context.Background()
 	l := Format{}.Descriptor().Limits
@@ -35,6 +37,10 @@ func TestR_TF_017_ATarXzOrTarBz2IsStoredAsTarGz(t *testing.T) {
 	xw, _ := xz.NewWriter(&xzBuf)
 	_, _ = xw.Write(plain)
 	_ = xw.Close()
+	// The one block's header, 12 bytes after the stream's, declares a dictionary of 4 GiB.
+	huge := bytes.Clone(xzBuf.Bytes())
+	huge[bytes.Index(huge[12:24], []byte{0x21, 1})+14] = 40
+	binary.LittleEndian.PutUint32(huge[20:], crc32.ChecksumIEEE(huge[12:20]))
 	want, err := tarNames(ctx, bytes.NewReader(fixture("module.tar.gz")), l, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -51,6 +57,7 @@ func TestR_TF_017_ATarXzOrTarBz2IsStoredAsTarGz(t *testing.T) {
 		{"tar.bz2 with its checksum", fixture("module.tar.bz2"), packing{packed: packedBzip2, sha256: sumOf(fixture("module.tar.bz2"))}, l, true},
 		{"tar.bz2 with another checksum", fixture("module.tar.bz2"), packing{packed: packedBzip2, sha256: sumOf(plain)}, l, false},
 		{"a tar.gz named tar.xz", fixture("module.tar.gz"), packing{packed: packedXz}, l, false},
+		{"a tar.xz that declares a dictionary of 4 GiB", huge, packing{packed: packedXz}, l, false},
 		{"past the bound", xzBuf.Bytes(), packing{packed: packedXz}, untrusted.Limits{UncompressedBytes: 512}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

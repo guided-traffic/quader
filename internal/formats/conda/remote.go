@@ -51,8 +51,6 @@ const (
 	maxShardBytes = 64 << 20
 	// maxTermsBytes bounds terms.json.
 	maxTermsBytes = 1 << 20
-	// maxClassicWindow is the Zstandard window a stored classic index may declare: the decoder holds that much while it streams.
-	maxClassicWindow = 64 << 20
 )
 
 // The periods of a remote (Q-CONDA-12): an index is fresh for 1,200 s, the max-age conda-forge sends [V-live]; an absence is remembered
@@ -392,12 +390,12 @@ func checkClassic(ctx context.Context, r io.Reader, zst bool) error {
 	return nil
 }
 
-// classicReader is the decompressed stream of a stored classic index: a .zst within R-ARCH-028's StreamBytes and maxClassicWindow.
+// classicReader is the decompressed stream of a stored classic index: a .zst within R-ARCH-028's StreamBytes and window.
 func classicReader(r io.Reader, zst bool) (io.Reader, func(), error) {
 	if !zst {
 		return r, func() {}, nil
 	}
-	zr, err := untrusted.NewZstdReaderWindow(r, untrusted.DefaultLimits().StreamBytes, maxClassicWindow)
+	zr, err := untrusted.NewZstdReaderMax(r, untrusted.DefaultLimits().StreamBytes)
 	if err != nil {
 		return nil, nil, err
 	}

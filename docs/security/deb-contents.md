@@ -30,7 +30,7 @@ archive's bounds, which the upload applies, are on [deb-index.md](deb-index.md) 
 | Step | What is decided | Bound | On crossing it |
 |---|---|---|---|
 | 1 | The compression: gzip, xz, Zstandard or none; bzip2 and lzma are not read | — | refused, `unsupported_compression` |
-| 2 | xz is parsed by Quader block by block: a block header's LZMA2 dictionary is read before the decoder is made, and only a lone LZMA2 filter is accepted. The xz module would otherwise allocate the dictionary a header declares, up to 4 GiB, before decoding a byte | 64 MiB per block | refused, `too_large` |
+| 2 | xz is parsed by Quader block by block: a block header's LZMA2 dictionary is read before the decoder is made, and only a lone LZMA2 filter is accepted. The xz module would otherwise allocate the dictionary a header declares, up to 4 GiB, before decoding a byte | 64 MiB per block, and all blocks together within 64 MiB and 64 times the bytes decoded ([Q-ARCH-1561](../spec/architecture.md#q-arch-1561--the-dictionaries-of-an-xz-streams-blocks-are-bounded-together)) | refused, `too_large` |
 | 3 | Zstandard's window | 64 MiB per frame | refused, `too_large` |
 | 4 | Every byte the decompressor hands out counts, the content of skipped entries included | 2 GiB | refused, `too_large` |
 | 5 | Every tar header counts | 200,000 entries | refused, `too_many_entries` |

@@ -17563,10 +17563,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-457 questions on [spec/architecture.md](spec/architecture.md).
+459 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 457 questions</summary>
+<summary>Q-ARCH: 459 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18027,6 +18027,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1549](spec/architecture.md#q-arch-1549--a-lists-sorts-in-the-server-are-the-descriptions-compared-by-a-test) | A list's sorts in the server are the description's, compared by a test | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-ARCH-1555](spec/architecture.md#q-arch-1555--a-foreign-documents-parts-are-counted-first-and-read-one-at-a-time) | A foreign document's parts are counted first and read one at a time | Decided by the development agent on 2026-12-23 | (a) Walks in `untrusted` that count first. | — |
 | [Q-ARCH-1556](spec/architecture.md#q-arch-1556--an-architecture-test-keeps-a-whole-text-from-being-split-before-it-is-counted) | An architecture test keeps a whole text from being split before it is counted | Decided by the development agent on 2026-12-23 | (a) The walks and an architecture test. | — |
+| [Q-ARCH-1560](spec/architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib) | A foreign stream decodes with a dictionary or window of at most 64 MiB | Decided by the development agent on 2026-12-23 | (a) 64 MiB for both formats | — |
+| [Q-ARCH-1561](spec/architecture.md#q-arch-1561--the-dictionaries-of-an-xz-streams-blocks-are-bounded-together) | The dictionaries of an xz stream's blocks are bounded together | Decided by the development agent on 2026-12-23 | (a) A dictionary is cut to the uncompressed size its block states, and all of a stream's together stay within 64 MiB and 64 times the bytes decoded so far | — |
 
 </details>
 

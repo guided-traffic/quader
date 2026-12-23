@@ -4,8 +4,10 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"hash/crc32"
 	"io"
 	"strings"
 	"testing"
@@ -204,20 +206,23 @@ func TestInvalidArchives(t *testing.T) {
 	ctl := compress(t, ".gz", tarOf(t, tarEntry{name: "./control", data: goodControl}))
 	data := compress(t, ".gz", tarOf(t, tarEntry{name: "./usr/x", data: "x"}))
 	bin := arMember{"debian-binary", "2.0\n"}
+	damaged := compress(t, ".xz", tarOf(t, tarEntry{name: "./control", data: goodControl}))
+	damaged[40] ^= 1 // in the one block's LZMA2 data
 	cases := map[string][]byte{
-		"no ar archive":              []byte("this is a text file"),
-		"debian-binary is not first": arOf(arMember{"control.tar.gz", string(ctl)}, bin, arMember{"data.tar.gz", string(data)}),
-		"debian-binary of version 3": arOf(arMember{"debian-binary", "3.0\n"}, arMember{"control.tar.gz", string(ctl)}, arMember{"data.tar.gz", string(data)}),
-		"a duplicate control.tar.gz": arOf(bin, arMember{"control.tar.gz", string(ctl)}, arMember{"control.tar.gz", string(ctl)}, arMember{"data.tar.gz", string(data)}),
-		"no data archive":            arOf(bin, arMember{"control.tar.gz", string(ctl)}),
-		"an unknown member":          arOf(bin, arMember{"control.tar.gz", string(ctl)}, arMember{"data.tar.gz", string(data)}, arMember{"extra", "x"}),
-		"data before control":        arOf(bin, arMember{"data.tar.gz", string(data)}, arMember{"control.tar.gz", string(ctl)}),
-		"the control is not gzip":    arOf(bin, arMember{"control.tar.gz", "not gzip at all"}, arMember{"data.tar.gz", string(data)}),
-		"the control is not xz":      arOf(bin, arMember{"control.tar.xz", "not xz at all, really"}, arMember{"data.tar.gz", string(data)}),
-		"no control file":            debOf(t, ".gz", []tarEntry{{name: "./md5sums", data: "x"}}),
-		"control twice":              debOf(t, ".gz", []tarEntry{{name: "./control", data: goodControl}, {name: "control", data: goodControl}}),
-		"control is a link":          debOf(t, ".gz", []tarEntry{{name: "./control", typeflag: tar.TypeSymlink, link: "/etc/passwd"}}),
-		"control is a directory":     debOf(t, ".gz", []tarEntry{{name: "./control/", typeflag: tar.TypeDir}}),
+		"no ar archive":               []byte("this is a text file"),
+		"debian-binary is not first":  arOf(arMember{"control.tar.gz", string(ctl)}, bin, arMember{"data.tar.gz", string(data)}),
+		"debian-binary of version 3":  arOf(arMember{"debian-binary", "3.0\n"}, arMember{"control.tar.gz", string(ctl)}, arMember{"data.tar.gz", string(data)}),
+		"a duplicate control.tar.gz":  arOf(bin, arMember{"control.tar.gz", string(ctl)}, arMember{"control.tar.gz", string(ctl)}, arMember{"data.tar.gz", string(data)}),
+		"no data archive":             arOf(bin, arMember{"control.tar.gz", string(ctl)}),
+		"an unknown member":           arOf(bin, arMember{"control.tar.gz", string(ctl)}, arMember{"data.tar.gz", string(data)}, arMember{"extra", "x"}),
+		"data before control":         arOf(bin, arMember{"data.tar.gz", string(data)}, arMember{"control.tar.gz", string(ctl)}),
+		"the control is not gzip":     arOf(bin, arMember{"control.tar.gz", "not gzip at all"}, arMember{"data.tar.gz", string(data)}),
+		"the control is not xz":       arOf(bin, arMember{"control.tar.xz", "not xz at all, really"}, arMember{"data.tar.gz", string(data)}),
+		"the control's xz is damaged": arOf(bin, arMember{"control.tar.xz", string(damaged)}, arMember{"data.tar.gz", string(data)}),
+		"no control file":             debOf(t, ".gz", []tarEntry{{name: "./md5sums", data: "x"}}),
+		"control twice":               debOf(t, ".gz", []tarEntry{{name: "./control", data: goodControl}, {name: "control", data: goodControl}}),
+		"control is a link":           debOf(t, ".gz", []tarEntry{{name: "./control", typeflag: tar.TypeSymlink, link: "/etc/passwd"}}),
+		"control is a directory":      debOf(t, ".gz", []tarEntry{{name: "./control/", typeflag: tar.TypeDir}}),
 	}
 	for name, d := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -273,6 +278,12 @@ func TestBounds(t *testing.T) {
 	})
 	t.Run("a control file above 1 MiB", func(t *testing.T) {
 		tooLarge(t, debOf(t, ".gz", []tarEntry{{name: "./control", data: goodControl + "X-Big: " + strings.Repeat("a", 2<<20) + "\n"}}))
+	})
+	t.Run("a control archive whose xz block declares a dictionary of 4 GiB", func(t *testing.T) {
+		ctl := compress(t, ".xz", tarOf(t, tarEntry{name: "./control", data: goodControl}))
+		ctl[bytes.Index(ctl[12:24], []byte{0x21, 1})+14] = 40
+		binary.LittleEndian.PutUint32(ctl[20:], crc32.ChecksumIEEE(ctl[12:20]))
+		tooLarge(t, arOf(arMember{"debian-binary", "2.0\n"}, arMember{"control.tar.xz", string(ctl)}, arMember{"data.tar.gz", "x"}))
 	})
 	t.Run("more than eight members", func(t *testing.T) {
 		ms := []arMember{{"debian-binary", "2.0\n"}}

@@ -22,6 +22,11 @@ import (
 // lone LZMA2 filter (what dpkg-deb and xz write by default), and ends at the stream's index: the index, the footer and a second stream
 // are not read, and the checks are not verified (the stored file's digest was, when it was stored). A malformed container is refused,
 // a dictionary or a size over the bounds is TooLarge.
+//
+// Every block gets a dictionary of its own, so a stream of many small blocks would allocate one after another. A block that states its
+// uncompressed size gets a dictionary of at most that size, and the dictionaries of all blocks together stay within the larger of
+// maxDict and [MaxWindow] plus dictPerByte times the bytes decoded so far; past it the stream is TooLarge under [ErrWindow]
+// (Q-ARCH-1561).
 func NewXZBlocksReader(r io.Reader, max, maxDict int64) (io.Reader, error) {
 	return newXZBlocks(r, max, maxDict, false)
 }
@@ -38,24 +43,46 @@ func NewXZStreamsReader(r io.Reader, max, maxDict int64) (io.Reader, error) {
 // format reserves is passed over, as liblzma does), the sizes a block header states, the zero padding, every record of the index against
 // the block it describes, and the stream footer against the header and the index. The tar reader reads a Conan archive with it
 // ([XzCompressed]): an archive whose check fails is refused at the upload, not at the client's extraction (architecture.md Q-ARCH-1386).
+// [NewXZReader] and [NewXZReaderMax] read with it too.
 func newXZVerified(r io.Reader, max, maxDict int64) (io.Reader, error) {
-	br := bufio.NewReaderSize(r, 64<<10)
-	head := make([]byte, 12)
-	if _, err := io.ReadFull(br, head); err != nil || !xzStreamHeader(head) || !xzHeaderCRC(head) {
-		return nil, Refused("The content is not a valid xz stream.")
-	}
-	x := &xzBlocks{br: br, check: xzCheckSize(head[7]), maxDict: maxDict, streams: true, verify: &xzVerify{flags: head[7]}}
-	return Limit(x, max), nil
+	return openXZ(r, max, &xzBlocks{maxDict: maxDict, streams: true, verify: &xzVerify{}})
 }
 
 func newXZBlocks(r io.Reader, max, maxDict int64, streams bool) (io.Reader, error) {
-	br := bufio.NewReaderSize(r, 64<<10)
+	return openXZ(r, max, &xzBlocks{maxDict: maxDict, streams: streams})
+}
+
+// openXZ reads the header of r's first stream into x.
+func openXZ(r io.Reader, max int64, x *xzBlocks) (io.Reader, error) {
+	x.src = &sourceReader{r: r}
+	x.br = bufio.NewReaderSize(x.src, 64<<10)
 	head := make([]byte, 12)
-	if _, err := io.ReadFull(br, head); err != nil || !xzStreamHeader(head) {
-		return nil, Refused("The content is not a valid xz stream.")
+	if _, err := io.ReadFull(x.br, head); err != nil || !xzStreamHeader(head) || x.verify != nil && !xzHeaderCRC(head) {
+		return nil, x.failure(Refused("The content is not a valid xz stream."))
 	}
-	x := &xzBlocks{br: br, check: xzCheckSize(head[7]), maxDict: maxDict, streams: streams}
+	x.check = xzCheckSize(head[7])
+	if x.verify != nil {
+		x.verify.flags = head[7]
+	}
 	return Limit(x, max), nil
+}
+
+// dictPerByte is what the dictionaries of a stream's blocks may add up to for each byte decoded (Q-ARCH-1561): blocks of 1 MiB with the
+// 64 MiB dictionary of xz -9 pass.
+const dictPerByte = 64
+
+// sourceReader keeps the first error of its source other than its end, so that a source that fails is told from content that is refused.
+type sourceReader struct {
+	r   io.Reader
+	err error
+}
+
+func (s *sourceReader) Read(p []byte) (int, error) {
+	n, err := s.r.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) && s.err == nil {
+		s.err = err
+	}
+	return n, err
 }
 
 // xzHeaderCRC verifies the CRC32 of a stream header's flags.
@@ -68,15 +95,26 @@ func xzStreamHeader(h []byte) bool {
 }
 
 type xzBlocks struct {
+	src     *sourceReader
 	br      *bufio.Reader
 	check   int
 	maxDict int64
 	streams bool
 	block   io.Reader // the LZMA2 decoder of the current block, nil between blocks
 	counted *countingReader
+	decoded int64 // the bytes all blocks decoded to so far
+	dicts   int64 // the sum of the dictionaries allocated so far
 	done    bool
 	err     error
 	verify  *xzVerify // nil where nothing is verified
+}
+
+// failure is the error a read ends with: the source's where a read of it failed, else err.
+func (x *xzBlocks) failure(err error) error {
+	if x.src.err != nil {
+		return x.src.err
+	}
+	return err
 }
 
 // xzVerify is what a verifying reader keeps of the current stream and block.
@@ -130,17 +168,18 @@ func (c *countingReader) ReadByte() (byte, error) {
 func (x *xzBlocks) Read(p []byte) (int, error) {
 	for x.err == nil {
 		if x.block == nil {
-			if x.done && x.streams {
-				x.err = x.nextStream()
-				continue
-			}
-			if x.done {
+			switch {
+			case !x.done:
+				x.end(x.nextBlock())
+			case x.streams:
+				x.end(x.nextStream())
+			default:
 				return 0, io.EOF
 			}
-			x.err = x.nextBlock()
 			continue
 		}
 		n, err := x.block.Read(p)
+		x.decoded += int64(n)
 		if v := x.verify; v != nil && n > 0 {
 			v.out += int64(n)
 			if v.sum != nil {
@@ -148,19 +187,26 @@ func (x *xzBlocks) Read(p []byte) (int, error) {
 			}
 		}
 		if errors.Is(err, io.EOF) {
-			x.err = x.endBlock()
+			x.end(x.endBlock())
 			if n > 0 {
 				return n, nil
 			}
 			continue
 		}
 		if err != nil {
-			x.err = Refused("The content is not a valid xz stream.")
+			x.end(Refused("The content is not a valid xz stream."))
 			return n, x.err
 		}
 		return n, nil
 	}
 	return 0, x.err
+}
+
+// end keeps the error a step of the read ended with, if any.
+func (x *xzBlocks) end(err error) {
+	if err != nil {
+		x.err = x.failure(err)
+	}
 }
 
 // nextBlock reads a block header, or the index indicator that ends the stream's blocks.
@@ -183,21 +229,39 @@ func (x *xzBlocks) nextBlock() error {
 			return err
 		}
 	}
-	dict, err := blockDict(hdr)
+	dict, err := x.dictionary(hdr)
 	if err != nil {
 		return err
 	}
-	if dict > x.maxDict {
-		return windowTooLarge(fmt.Sprintf("an xz block declares a dictionary of %d bytes, more than %d", dict, x.maxDict))
-	}
 	x.counted = &countingReader{r: x.br}
-	dec, err := lzma.Reader2Config{DictCap: int(max(dict, lzma.MinDictCap))}.NewReader2(x.counted)
+	dec, err := lzma.Reader2Config{DictCap: dict}.NewReader2(x.counted)
 	if err != nil {
 		return Refused("An xz block cannot be decoded.")
 	}
 	x.block = struct{ io.Reader }{dec}
 	x.counted.n += int64(len(hdr))
 	return nil
+}
+
+// dictionary is the dictionary the decoder of the block with the header hdr gets: what the header declares, cut to the uncompressed size
+// it states, and TooLarge where the declared one is past maxDict or the stream's dictionaries together are past their budget.
+func (x *xzBlocks) dictionary(hdr []byte) (int, error) {
+	dict, size, err := blockDict(hdr)
+	if err != nil {
+		return 0, err
+	}
+	if dict > x.maxDict {
+		return 0, windowTooLarge(fmt.Sprintf("an xz block declares a dictionary of %d bytes, more than %d", dict, x.maxDict))
+	}
+	if size >= 0 {
+		dict = min(dict, size)
+	}
+	dict = max(dict, lzma.MinDictCap)
+	x.dicts += dict
+	if x.dicts > max(x.maxDict, MaxWindow)+dictPerByte*x.decoded {
+		return 0, windowTooLarge(fmt.Sprintf("the blocks of an xz stream declare dictionaries of %d bytes together for %d bytes of content", x.dicts, x.decoded))
+	}
+	return int(dict), nil
 }
 
 // nextStream reads past a stream's index (its indicator was read) and footer, passes over stream padding, and starts the stream that
@@ -384,49 +448,42 @@ func (v *xzVerify) index(got [][2]uint64, crc hash.Hash32, tail []byte, size int
 	return nil
 }
 
-// blockDict reads the dictionary size of the lone LZMA2 filter of a block header (the xz file format, 3.1).
-func blockDict(h []byte) (int64, error) {
+// blockDict reads the dictionary size of the lone LZMA2 filter of a block header and the uncompressed size the header states, -1 where
+// it states none (the xz file format, 3.1).
+func blockDict(h []byte) (dict, size int64, err error) {
 	flags := h[1]
 	if flags&0x3C != 0 || flags&0x03 != 0 {
-		return 0, Refused("An xz block uses a filter chain Quader does not read; only a lone LZMA2 filter is read.")
+		return 0, 0, Refused("An xz block uses a filter chain Quader does not read; only a lone LZMA2 filter is read.")
 	}
 	i := 2
-	vli := func() (uint64, bool) {
-		var v uint64
-		for k := 0; k < 9 && i < len(h)-4; k++ {
-			c := h[i]
-			i++
-			v |= uint64(c&0x7F) << (7 * k)
-			if c&0x80 == 0 {
-				return v, true
-			}
+	size = -1
+	for _, flag := range [2]byte{0x40, 0x80} {
+		if flags&flag == 0 {
+			continue
 		}
-		return 0, false
-	}
-	if flags&0x40 != 0 {
-		if _, ok := vli(); !ok {
-			return 0, Refused("An xz block header is not valid.")
+		var n uint64
+		var ok bool
+		if n, i, ok = headerVLI(h, i); !ok || n > 1<<62 {
+			return 0, 0, Refused("An xz block header is not valid.")
+		}
+		if flag == 0x80 {
+			size = int64(n) //nolint:gosec // G115: bounded above
 		}
 	}
-	if flags&0x80 != 0 {
-		if _, ok := vli(); !ok {
-			return 0, Refused("An xz block header is not valid.")
-		}
-	}
-	id, ok := vli()
+	id, i, ok := headerVLI(h, i)
 	if !ok || id != 0x21 {
-		return 0, Refused("An xz block uses a filter Quader does not read; only LZMA2 is read.")
+		return 0, 0, Refused("An xz block uses a filter Quader does not read; only LZMA2 is read.")
 	}
-	size, ok := vli()
-	if !ok || size != 1 || i >= len(h)-4 {
-		return 0, Refused("An xz block header is not valid.")
+	props, i, ok := headerVLI(h, i)
+	if !ok || props != 1 || i >= len(h)-4 {
+		return 0, 0, Refused("An xz block header is not valid.")
 	}
 	bits := h[i] & 0x3F
 	if h[i]&0xC0 != 0 || bits > 40 {
-		return 0, Refused("An xz block header is not valid.")
+		return 0, 0, Refused("An xz block header is not valid.")
 	}
 	if bits == 40 {
-		return 0xFFFFFFFF, nil
+		return 0xFFFFFFFF, size, nil
 	}
-	return int64(2|bits&1) << (bits/2 + 11), nil
+	return int64(2|bits&1) << (bits/2 + 11), size, nil
 }

@@ -673,7 +673,8 @@ package CRAN-7 the remote's document with its periods and absences and the join 
   double vectors, attribute pair lists, symbols and their references; any other type (a closure, an environment, a promise, byte code,
   an external pointer, an ALTREP class other than the compact sequences and wrapped vectors) refuses the document, as do a stream
   that is not XDR, bytes after the value and text not valid in its encoding (Q-CRAN-44). Bounds: 256 MiB inflated (an expanded compact
-  sequence counted in), 3,000,000 nodes, each object the reader builds (Q-CRAN-42), a depth of 16, each checked against the count a
+  sequence counted in), an xz dictionary of 64 MiB
+  ([Q-ARCH-1560](../architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)), 3,000,000 nodes, each object the reader builds (Q-CRAN-42), a depth of 16, each checked against the count a
   vector declares before it is allocated (CRAN's file is 38 MB inflated [V-live] and holds about 1.9 million nodes at a depth of 4
   [M], H-4425, H-4500). What the served file carries is rendered
   anew by R-CRAN-009's writer: the upstream's row names and times, joined with the remote's stored source versions that are not the
@@ -1787,7 +1788,8 @@ reader holds a vector in about 150 bytes and a string in 24 bytes and its text, 
 | (b) The same count, 2,000,000 | Less memory at the bounds | CRAN's file is refused once it grows by 4 %, and every CRAN remote loses its archived versions |
 | (c) Vectors, lists and attributes only, 2,000,000; strings bounded by bytes | CRAN's file at about 721,000 | 256 MiB of empty strings is 33 million strings, about 800 MB, outside the count |
 
-**Choice:** (a). **Applied in the spec:** R-CRAN-018.
+**Choice:** (a). The count bounds what the reader builds; what the decompressor holds is bounded apart, by Q-ARCH-1560. **Applied in the
+spec:** R-CRAN-018.
 
 ### Q-CRAN-43 · The writer writes the bytes of R 4.6.2 in a UTF-8 locale
 

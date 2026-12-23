@@ -3092,7 +3092,9 @@ building LO-112 — they stand until the owner objects.
 | (b) Store `tar.xz` and `tar.bz2` as they came | Two more archive types | Every reader of an archive | The bytes as fetched | Every reader of the format learns two types |
 
 **Choice:** (a). A `403` or `401` of a source is `502 terraform_module_source_refused` naming a private source and a server without
-archives. `checksum=` is checked over the fetched bytes, before transcoding; the format's bound of uncompressed bytes holds. A single
+archives. `checksum=` is checked over the fetched bytes, before transcoding; the format's bound of uncompressed bytes holds, and a
+`tar.xz` whose dictionary is past 64 MiB is refused
+([Q-ARCH-1560](../architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)). A single
 `gz`, `xz` or `bz2` is refused: go-getter's decompressors unpack it into no directory.
 
 **Applied in the spec:** R-TF-017. Code: `hgSource` of [module_sources.go](../../../internal/formats/terraform/module_sources.go),

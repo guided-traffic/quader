@@ -11,8 +11,6 @@ import (
 	"log/slog"
 	"strings"
 
-	"github.com/ulikunitz/xz"
-
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -80,9 +78,9 @@ func transcode(ctx context.Context, r io.Reader, w io.Writer, note packing, l un
 	var plain io.Reader
 	switch note.packed {
 	case packedXz:
-		xr, err := xz.NewReader(raw)
+		xr, err := untrusted.NewXZReaderMax(raw, l.UncompressedBytes+1) // the copy below names the format's bound
 		if err != nil {
-			return invalidArchive("The archive is not the tar.xz archive its location names: " + err.Error() + ".")
+			return invalidArchive("The archive is not the tar.xz archive its location names: " + decodeReason(err) + ".")
 		}
 		plain = xr
 	case packedBzip2:
@@ -94,7 +92,7 @@ func transcode(ctx context.Context, r io.Reader, w io.Writer, note packing, l un
 	n, err := io.Copy(zw, io.LimitReader(contextReader{ctx, plain}, l.UncompressedBytes+1))
 	switch {
 	case err != nil:
-		return invalidArchive("The " + note.packed + " archive does not decompress: " + err.Error() + ".")
+		return invalidArchive("The " + note.packed + " archive does not decompress: " + decodeReason(err) + ".")
 	case n > l.UncompressedBytes:
 		return invalidArchive("The " + note.packed + " archive expands to more than the format's bound of uncompressed bytes.")
 	}
@@ -106,6 +104,14 @@ func transcode(ctx context.Context, r io.Reader, w io.Writer, note packing, l un
 		return invalidArchive("The archive's SHA-256 is not the checksum its location gives.")
 	}
 	return zw.Close()
+}
+
+// decodeReason is why a decompressor ended: the sentence of a refusal without its code, else the error's text.
+func decodeReason(err error) string {
+	if e, ok := errs.As(err); ok && e.Detail != "" {
+		return strings.TrimSuffix(e.Detail, ".")
+	}
+	return err.Error()
 }
 
 // contextReader stops a read once ctx ends.

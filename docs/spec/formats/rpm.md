@@ -703,8 +703,9 @@ of [remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go) (Q-RPM-10
   SHA-256, or SHA-512 as openSUSE names its files (`502` `upstream_integrity_mismatch` and nothing stored otherwise, Q-RPM-56,
   Q-RPM-64).
 - **The parse.** When a root's `repomd.xml` changes, a job (`rpm-remote-parse`, keyed `parse:<repository id>`) reads that root's
-  `primary` once, streaming and bounded (R-RPM-003's string bounds; 2,000,000 packages per root, 4 GiB decompressed, a token 256 KiB,
-  a package element 64 MiB; Q-RPM-38), into rows: name, `<EVR>`, arch,
+  `primary` once, streaming and bounded (R-RPM-003's string bounds; 2,000,000 packages per root, 4 GiB decompressed, a dictionary or
+  window of 64 MiB ([Q-ARCH-1560](../architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)),
+  a token 256 KiB, a package element 64 MiB; Q-RPM-38), into rows: name, `<EVR>`, arch,
   `location href`, size and SHA-256 of each package. The rows serve the package lists and pages, the shadowing check, the advisories
   and the digest check of a package's fill: a package the rows name is held to their checksum (SHA-1, SHA-256 or SHA-512; `502`
   `upstream_integrity_mismatch` otherwise); one they do not name yet is stored, and the parse that names it removes it when its SHA-256

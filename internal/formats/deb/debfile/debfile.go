@@ -234,12 +234,10 @@ func controlFile(member io.Reader, ext string, lim untrusted.Limits) ([]byte, er
 	return file, nil
 }
 
-// tarError keeps the 413 of a crossed bound and turns every other failure of the archive into 422.
+// tarError keeps the 413 of a crossed bound and turns every other failure of the archive, a decompressor's refusal included, into 422
+// deb_invalid_archive.
 func tarError(err error) error {
-	if untrusted.IsTooLarge(err) {
-		return err
-	}
-	if _, ok := errs.As(err); ok {
+	if e, ok := errs.As(err); ok && e.Code != untrusted.CodeRefused {
 		return err
 	}
 	return invalid("the control archive cannot be read")
