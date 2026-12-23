@@ -30,7 +30,7 @@ func chocolateyLine(summary, description string) string {
 func firstParagraph(md string) string {
 	var lines []string
 	fence := ""
-	for _, l := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
+	for l := range strings.SplitSeq(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
 		t := strings.TrimSpace(l)
 		if fence != "" {
 			if strings.HasPrefix(t, fence) {

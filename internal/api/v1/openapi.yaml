@@ -58279,6 +58279,9 @@ components:
           - gomod_bytes
           - module_zip_bytes
           - provenance_bytes
+          - upstream_document_lines
+          - upstream_document_values
+          - upstream_list_entries
           - path_name_bytes
           - path_redirects
           - role_document_bytes

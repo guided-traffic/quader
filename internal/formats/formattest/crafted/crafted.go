@@ -20,8 +20,20 @@ import (
 	"hash/crc32"
 	"io"
 	"math"
+	"runtime"
 	"sync"
 )
+
+// Allocated runs fn and returns the bytes the process allocated meanwhile: what a reader costs on a document of its byte bound that a
+// count should refuse first (R-ARCH-028). A test that calls it does not run in parallel with another.
+func Allocated(fn func()) uint64 {
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	fn()
+	runtime.ReadMemStats(&after)
+	return after.TotalAlloc - before.TotalAlloc
+}
 
 // Input is one crafted upload. A format's Inspect reads it through Open (a
 // stream, once per call) or, for an archive that needs random access, through

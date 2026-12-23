@@ -13,7 +13,8 @@ import (
 // before any decoder builds a tree from it (R-ARCH-028 "JSON decoders run with
 // depth limits", Q-ARCH-217). It does not validate the document: a decoder does,
 // after this scan has bounded what the decoder can cost. A bound that is crossed
-// is TooLarge, found at the byte that crosses it.
+// is TooLarge, found at the byte that crosses it; the number of values carries the
+// bound's key, for a remote's failed download (remote-curation.md R-CUR-034).
 func CheckJSON(data []byte, l Limits) error {
 	l = effective(l)
 	depth, values := 0, 1
@@ -44,7 +45,8 @@ func CheckJSON(data []byte, l Limits) error {
 			values++
 		}
 		if values > l.JSONMembers {
-			return TooLarge(fmt.Sprintf("the document holds more than %d values", l.JSONMembers))
+			return TooLarge(fmt.Sprintf("the document holds more than %d values", l.JSONMembers),
+				errs.WithBound(errs.BoundUpstreamDocumentValues, int64(l.JSONMembers), int64(values)))
 		}
 	}
 	return nil

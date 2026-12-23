@@ -109,7 +109,7 @@ func certChain(pems []string) string {
 	b.WriteString("cert_chain:\n")
 	for _, p := range pems {
 		b.WriteString("- |\n")
-		for _, line := range strings.Split(strings.TrimRight(p, "\n"), "\n") {
+		for line := range strings.SplitSeq(strings.TrimRight(p, "\n"), "\n") {
 			b.WriteString("  " + line + "\n")
 		}
 	}

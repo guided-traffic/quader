@@ -213,7 +213,8 @@ name and path is R-CRAN-010's and R-CRAN-011's (CRAN-4).
 
 A package file is read in a stream through the untrusted readers (R-ARCH-028), never extracted (Q-CRAN-5): a tar is read as it arrives, a
 zip from its spool. Every member is digested as it passes and kept nowhere; only the DESCRIPTION, `SHA256`, `SHA256.sig` and `MD5` are
-held, each within its bound. The pass has bounds of its own: 100,000 members and 2 GiB inflated (Q-CRAN-46).
+held, each within its bound. The pass has bounds of its own: 100,000 members and 2 GiB inflated (Q-CRAN-46). The lines of `SHA256` and
+`MD5` are counted before the file is taken apart (R-ARCH-028).
 
 | Kind | Archive | Read |
 |---|---|---|

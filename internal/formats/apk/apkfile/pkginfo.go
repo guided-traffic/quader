@@ -34,14 +34,16 @@ func single(key string) bool {
 func parsePkgInfo(b []byte) (*pkgInfo, error) {
 	p := &pkgInfo{}
 	seen := map[string]bool{}
-	for n, line := range bytes.Split(b, []byte("\n")) {
+	n := 0
+	for line := range bytes.SplitSeq(b, []byte("\n")) {
+		n++
 		l := strings.TrimSuffix(string(line), "\r")
 		if l == "" || l[0] == '#' {
 			continue
 		}
 		key, val, ok := strings.Cut(l, " = ")
 		if !ok || key == "" {
-			return nil, fmt.Errorf("line %d of .PKGINFO is not `key = value`", n+1)
+			return nil, fmt.Errorf("line %d of .PKGINFO is not `key = value`", n)
 		}
 		if single(key) {
 			if seen[key] {

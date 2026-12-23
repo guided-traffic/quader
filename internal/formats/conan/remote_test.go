@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conan/conantest"
+	"github.com/guided-traffic/quader/internal/formats/conan/manifest"
 	"github.com/guided-traffic/quader/internal/formats/conan/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
@@ -254,6 +255,11 @@ func TestR_CONAN_018_AFileIsHeldToItsRevision(t *testing.T) {
 	}
 	if _, err := inspect(h, newTwin(), recipe.Stored("conanfile.py"), recipe.File("conanfile.py").Data); err == nil {
 		t.Error("a file without its stored manifest was taken")
+	}
+	// A manifest of more lines than Quader reads is Quader's refusal, not a file of another revision (remote-curation.md R-CUR-034).
+	_, err := inspect(h, st, recipe.Stored("conanmanifest.txt"), []byte("1"+strings.Repeat("\n", manifest.MaxLines+1)))
+	if b, ok := errs.BoundOf(err); !ok || b.Key != errs.BoundUpstreamDocumentLines || upstreamCode(err) != errs.CodeUpstreamIntegrityMismatch {
+		t.Errorf("a manifest of too many lines: %v, the bound %+v (%t)", err, b, ok)
 	}
 }
 

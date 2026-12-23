@@ -33,7 +33,7 @@ func readList(body io.ReaderAt, size int64, module string) *moduleList {
 		return nil
 	}
 	l := &moduleList{module: module}
-	for _, line := range strings.Split(string(doc), "\n") {
+	for line := range strings.SplitSeq(string(doc), "\n") {
 		f := strings.Fields(line)
 		if len(f) == 0 {
 			continue

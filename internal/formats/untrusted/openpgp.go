@@ -75,10 +75,10 @@ func dearmor(b []byte) ([]byte, error) {
 	if i < 0 {
 		return nil, errOpenPGP()
 	}
-	lines := bytes.Split(b[i+len(armorBegin):], []byte("\n"))
+	_, rest, _ := bytes.Cut(b[i+len(armorBegin):], []byte("\n"))
 	var body bytes.Buffer
 	inBody := false
-	for _, raw := range lines[1:] {
+	for raw := range bytes.SplitSeq(rest, []byte("\n")) {
 		line := bytes.TrimSpace(raw)
 		switch {
 		case bytes.HasPrefix(line, []byte(armorEnd)):

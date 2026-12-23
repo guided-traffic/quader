@@ -177,12 +177,12 @@ func SignatureCount(b []byte) (int, error) {
 	if len(b) > MaxSignSize {
 		return 0, fmt.Errorf("the detached signature has %d bytes, above %d", len(b), MaxSignSize)
 	}
-	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
-	if len(lines) == 0 || strings.TrimSpace(lines[0]) != signMagic {
+	first, rest, _ := strings.Cut(string(b), "\n")
+	if strings.TrimSpace(first) != signMagic {
 		return 0, fmt.Errorf("the detached signature does not start with %s", signMagic)
 	}
 	n := 0
-	for _, l := range lines[1:] {
+	for l := range strings.SplitSeq(rest, "\n") {
 		if strings.TrimSpace(l) != "" {
 			n++
 		}

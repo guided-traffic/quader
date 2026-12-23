@@ -224,7 +224,7 @@ func remoteListed(ctx context.Context, rq *formats.Request, module string) ([]st
 // once.
 func listed(doc []byte, module string) []string {
 	var out []string
-	for _, line := range strings.Split(string(doc), "\n") {
+	for line := range strings.SplitSeq(string(doc), "\n") {
 		f := strings.Fields(line)
 		if len(f) == 0 || version.Check(module, f[0]) != nil || slices.Contains(out, f[0]) {
 			continue

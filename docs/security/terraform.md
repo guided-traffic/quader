@@ -310,6 +310,8 @@ download answer ──keys──▶ signature over SHA256SUMS ──▶ line of 
 
 - The answer must name the platform asked for and the zip by the name R-TF-006 gives it, so the file a client asks for is the file the
   upstream signed; its URLs must be `http` or `https` without user information.
+- An upstream's `SHA256SUMS` is held to its lines before it is taken apart (Q-ARCH-1555), so a file of millions of empty lines is refused
+  at the cost of its own bytes (`502`), and the remote does not try it again.
 - The remote's credential goes to the upstream's host only; the zips, `SHA256SUMS` and its signature come from the extra hosts of the
   remote, which never receive it (`sendCredentials: false` in both presets). A path whose `<hostname>` is not the upstream's is `404`
   before anything is fetched.

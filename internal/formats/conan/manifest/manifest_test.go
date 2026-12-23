@@ -1,12 +1,14 @@
 package manifest
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
 )
 
 func read(t *testing.T, path string) []byte {
@@ -164,5 +166,22 @@ func TestR_CONAN_012_AManifestConanDoesNotWriteIsRefused(t *testing.T) {
 	}
 	if _, err := Parse([]byte("1\nlib/libz.so.1: " + sum + "\nshare/man/man3/IO::Handle.3pm: " + sum + "\nü/ß: " + sum)); err != nil {
 		t.Errorf("paths Conan writes: %v", err)
+	}
+}
+
+// R-CONAN-012, R-CUR-034: a manifest of 2 MB of line feeds is refused by the count of its lines, before anything is allocated per line,
+// and a remote's download names the bound as Quader's own. Milliseconds; the 2 MB are made here.
+func TestR_CONAN_012_TooManyLinesAreCountedBeforeTheyAreTakenApart(t *testing.T) {
+	data := append([]byte("1"), bytes.Repeat([]byte("\n"), 2_000_000)...)
+	var err error
+	used := crafted.Allocated(func() { _, err = Parse(data) })
+	if code(err) != errs.CodeConanInvalidManifest || !strings.Contains(detail(err), "it has more than 100000 lines") {
+		t.Fatalf("%v, want 400 conan_invalid_manifest", err)
+	}
+	if used > 2*uint64(len(data)) {
+		t.Errorf("Parse allocated %d bytes to refuse %d", used, len(data))
+	}
+	if b, ok := errs.BoundOf(err); !ok || b != (errs.Bound{Key: errs.BoundUpstreamDocumentLines, Limit: MaxLines, Value: 2_000_000}) {
+		t.Errorf("the bound %+v (%t)", b, ok)
 	}
 }

@@ -25,10 +25,12 @@ func checkUploadedSums(uploaded []byte, digests map[string][]byte, zips []string
 	if text == "" {
 		return sumsMismatch("The uploaded SHA256SUMS is empty.")
 	}
-	for i, line := range strings.Split(text, "\n") {
+	n := 0
+	for line := range strings.SplitSeq(text, "\n") {
+		n++
 		sum, file, err := sumsLine(strings.TrimSuffix(line, "\r"))
 		if err != nil {
-			return sumsMismatch(fmt.Sprintf("Line %d of the uploaded SHA256SUMS is not \"<sha256>  <file>\".", i+1))
+			return sumsMismatch(fmt.Sprintf("Line %d of the uploaded SHA256SUMS is not \"<sha256>  <file>\".", n))
 		}
 		want, ok := digests[file]
 		switch {

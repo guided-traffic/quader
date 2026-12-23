@@ -7741,8 +7741,14 @@ Priority: **MVP** · Covers: quader-only
   (Q-ARCH-1386, [formats/conan.md](formats/conan.md) R-CONAN-012); `ZipReader.OpenEntry` streams one entry for
   such a reader; `ZipReader.CheckEntry` reports the bounds of one entry, its declared size and ratio, without
   reading it, for a pass that rejects an entry instead of the archive, [vulnerability-scanning.md](vulnerability-scanning.md)
-  Q-VULN-116) and `CountTarGz` (the streaming pass). A bound that is crossed answers `413`; a structure the
+  Q-VULN-116), `WalkText`, `WalkArray`, `WalkObject` and `SkipValue` (the parts of a document one at a time) and `CountTarGz` (the
+  streaming pass). A bound that is crossed answers `413`; a structure the
   helpers refuse answers `422`. A format maps both to the codes of its own protocol.
+- A count is compared before anything is allocated per counted thing
+  ([Q-ARCH-1555](#q-arch-1555--a-foreign-documents-parts-are-counted-first-and-read-one-at-a-time)): the lines of a text before it is
+  taken apart, an entry of a JSON list before it is decoded. `strings.Split` or `bytes.Split` of a whole text at its line feeds in a
+  format's code fails the architecture test, outside a list with a reason per entry
+  ([Q-ARCH-1556](#q-arch-1556--an-architecture-test-keeps-a-whole-text-from-being-split-before-it-is-counted)).
 - These limits bind entries whose content is read into memory. A format MAY add a streaming pass
   that only counts entries and sums their sizes without keeping content, for example to record
   npm's `dist.unpackedSize`. That pass uses the format's own finite limits, declared on its spec
@@ -7797,6 +7803,10 @@ Acceptance criteria:
 - The architecture test names a package of the binary that creates, writes or moves a file (package
   `os`, `*os.Root`) and is not listed with the names it writes under, and a listed package that writes
   none any more (`TestR_ARCH_028_FilesAreWrittenOnlyWhereTheirNamesAreTheProductsOwn`).
+- The architecture test names a function of a format that splits a whole text at its line feeds, and an allowance that names none any
+  more (`TestR_ARCH_028_AWholeTextIsNotSplitBeforeItIsCounted`).
+- A text of one line more than its reader takes is refused before its first line is handed over; an entry past a list's bound is
+  refused before it is decoded (`TestR_ARCH_028_ATextIsCountedBeforeItIsWalked`, `TestR_ARCH_028_AListIsReadEntryByEntry`).
 
 ## Deferred
 
@@ -20061,6 +20071,42 @@ silence.
 **Choice:** (a). What it found, each removed from the server since nothing read it (`sort` there is now an unknown parameter, 400): the
 signature releases, findings and refusals, the malware finds, the Ansible import tasks and tombstones, a Bastion's projects; and the
 parameter `order` of the two usage exports, taken and used but not described. **Applied in the spec:** none.
+
+### Q-ARCH-1555 · A foreign document's parts are counted first and read one at a time
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-DECODE-1) — selected from the options below; it stands until the
+owner objects. **Built:** [walk.go](../../internal/formats/untrusted/walk.go). R-ARCH-028.
+
+Context: three readers of checksum lists and manifests split the whole text into lines and compared their number with the bound
+afterwards. 16 MiB of line feeds became 256 MiB of string headers before the refusal. The JSON lists of other formats are decoded whole
+in the same way.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Walks in `untrusted`: `WalkText` counts in a pass that allocates nothing and then hands over one piece at a time; `WalkArray` and `WalkObject` go over the token reader of `encoding/json` (chosen)** | One package holds every bound on foreign content; a refusal carries its bound key by itself | Reading tokens is slower than one decode; a document is read once per fill or request |
+| (b) A copy per format | No shared contract | What the code had: each copy counts, or forgets to |
+
+**Choice:** (a) Walks in `untrusted` that count first. They bound the count alone: the bytes are bounded before, the nesting by
+`CheckJSON`. `null` is no empty list and is refused. `internal/formats/conan/manifest`
+imports the standard library and `errs` only and counts with `bytes.Count` itself.
+**Applied in the spec:** R-ARCH-028; R-TF-016, R-CONAN-012, R-CRAN-004; [remote-curation.md](remote-curation.md) R-CUR-034, H-4538.
+
+### Q-ARCH-1556 · An architecture test keeps a whole text from being split before it is counted
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-DECODE-1) — selected from the options below; it stands until the
+owner objects. **Built:** `CheckWholeSplits` of [wholesplit.go](../../internal/archtest/wholesplit.go), its list `WholeSplitAllowed`.
+R-ARCH-028.
+
+Context: the pattern of Q-ARCH-1555 stood in six formats, and nothing would have told the next one.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The walks and an architecture test: `Split` and `SplitAfter` of `strings` and `bytes` with a constant separator that starts with a line break fail in the format packages, outside a list with a reason per entry (chosen)** | The next format cannot add it; no package is loaded for it alone | A list to keep |
+| (b) The walks alone | Less to build | Nothing stops the next copy |
+| (c) A linter's rule on every `Split` | No code of our own | Hundreds of harmless hits on `"/"` and `","` |
+
+**Choice:** (a) The walks and an architecture test. `SplitSeq` is allowed: it allocates nothing per piece. An entry whose function no
+longer splits fails the test, so a reader that is mended leaves the list with the same change. **Applied in the spec:** R-ARCH-028.
 
 ## What this does not cover
 

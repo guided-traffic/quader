@@ -54,14 +54,16 @@ func valueProblem(v string) string {
 	if strings.HasSuffix(v, "\n") {
 		return "the value ends with a line break, which R does not read back"
 	}
-	for i, l := range strings.Split(v, "\n") {
+	n := 0
+	for l := range strings.SplitSeq(v, "\n") {
+		n++
 		if l == "" {
 			continue
 		}
 		if strings.Trim(l, " \t") != l {
 			return "a line of the value starts or ends with white space"
 		}
-		if i > 0 && l == "." {
+		if n > 1 && l == "." {
 			return "a line of the value is a lone dot, which R reads as an empty line"
 		}
 	}

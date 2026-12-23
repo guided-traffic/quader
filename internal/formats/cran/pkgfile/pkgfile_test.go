@@ -20,6 +20,8 @@ import (
 	"github.com/klauspost/compress/zstd"
 	"github.com/ulikunitz/xz"
 
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -643,4 +645,31 @@ func FuzzR_CRAN_004_ReadZip(f *testing.F) {
 			t.Fatalf("read %+v", p)
 		}
 	})
+}
+
+// R-CRAN-004, R-CUR-034: a sums file of 2 MB of line feeds is refused by the count of its lines, before anything is allocated per line,
+// and a remote's download names the bound as Quader's own. At the bound it is read.
+// Milliseconds; the 2 MB are made here.
+func TestR_CRAN_004_TooManySumsAreCountedBeforeTheyAreTakenApart(t *testing.T) {
+	data := bytes.Repeat([]byte("\n"), 2_000_000)
+	c := newCollector(TarGz)
+	c.top = "acmehello"
+	var err error
+	used := crafted.Allocated(func() { err = c.holdSHA256(data) })
+	wantRefusal(t, err, RuleSums, "acmehello/SHA256", "SHA256 has more lines than the archive may hold members")
+	if used > 2*uint64(len(data)) {
+		t.Errorf("holdSHA256 allocated %d bytes to refuse %d", used, len(data))
+	}
+
+	defer func(m int) { bounds.members = m }(bounds.members)
+	bounds.members = 2
+	line := func(name string) string { return strings.Repeat("a", 32) + " *" + name + "\n" }
+	if ls, err := parseSums([]byte(line("a")+line("b")), md5File, parseMD5Line); err != nil || len(ls) != 2 || ls[1].line != 2 || ls[1].path != "b" {
+		t.Errorf("two lines at a bound of two: %+v, %v", ls, err)
+	}
+	err = c.holdMD5([]byte(line("a") + line("b") + line("c")))
+	wantRefusal(t, err, RuleSums, "acmehello/MD5", "MD5 has more lines than the archive may hold members")
+	if b, ok := errs.BoundOf(err); !ok || b != (errs.Bound{Key: errs.BoundUpstreamDocumentLines, Limit: 2, Value: 3}) {
+		t.Errorf("the bound %+v (%t)", b, ok)
+	}
 }

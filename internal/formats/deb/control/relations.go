@@ -240,7 +240,7 @@ func LongDescription(description string) []DescriptionBlock {
 		}
 		lines, open = lines[:0], false
 	}
-	for _, line := range strings.Split(rest, "\n") {
+	for line := range strings.SplitSeq(rest, "\n") {
 		if line == "." {
 			end()
 			continue

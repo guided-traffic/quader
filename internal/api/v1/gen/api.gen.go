@@ -7249,6 +7249,9 @@ const (
 	TestedFileBytes          RemoteDownloadBoundKey = "tested_file_bytes"
 	TokenBytes               RemoteDownloadBoundKey = "token_bytes"
 	UpstreamDocumentBytes    RemoteDownloadBoundKey = "upstream_document_bytes"
+	UpstreamDocumentLines    RemoteDownloadBoundKey = "upstream_document_lines"
+	UpstreamDocumentValues   RemoteDownloadBoundKey = "upstream_document_values"
+	UpstreamListEntries      RemoteDownloadBoundKey = "upstream_list_entries"
 	VsixBytes                RemoteDownloadBoundKey = "vsix_bytes"
 	VsixEngineBytes          RemoteDownloadBoundKey = "vsix_engine_bytes"
 	VsixMemberBytes          RemoteDownloadBoundKey = "vsix_member_bytes"
@@ -7361,6 +7364,12 @@ func (e RemoteDownloadBoundKey) Valid() bool {
 	case TokenBytes:
 		return true
 	case UpstreamDocumentBytes:
+		return true
+	case UpstreamDocumentLines:
+		return true
+	case UpstreamDocumentValues:
+		return true
+	case UpstreamListEntries:
 		return true
 	case VsixBytes:
 		return true

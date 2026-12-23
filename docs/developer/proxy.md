@@ -716,7 +716,7 @@ job remote-download (queue downloads, one attempt, exclusive per row)
   it: a format's unspecific code (`upstream_error`, `upstream_failed`, an error of no shape of Quader's) after a success read whole is
   `upstream_invalid` at `parse`, after any other answer the class of its status. A bound marked with `errs.WithBound` anywhere in the
   cause chain is `bound`, side `quader`, whatever code a wrapper gave it; each format marks its own bounds where it decides them
-  ([formats.md](formats.md#how-to-add-a-format), Q-CUR-317), and the shared readers' bounds carry no mark yet (H-4538). Every code
+  ([formats.md](formats.md#how-to-add-a-format), Q-CUR-317), and of the shared readers' bounds the counts of lines, JSON values and list entries carry one (the others: H-4538). Every code
   raised with an upstream kind has a row of `codeRows`; `TestR_CUR_034_EveryUpstreamCodeHasItsClass` reads the syntax trees of the formats and the engine and fails a code
   without one. `Failure.Recourse` decides the retry (`settle` and the bulk's expansion in the queue, Q-CUR-312).
 - **Metrics.** `quader_remote_downloads_total{repo,origin,outcome}` with the origin `probe` for the decisions (`ProbeCounter`, the queue's

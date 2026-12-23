@@ -392,7 +392,7 @@ func Licenses(copyright string) []string {
 	}
 	var out []string
 	seen := map[string]bool{}
-	for _, line := range strings.Split(copyright, "\n") {
+	for line := range strings.SplitSeq(copyright, "\n") {
 		v, ok := strings.CutPrefix(line, "License:")
 		if !ok {
 			continue

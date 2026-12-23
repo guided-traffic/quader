@@ -200,3 +200,28 @@ func TestR_API_030_TemplatesAreParsedFromTheCodesOwnTextOnly(t *testing.T) {
 		wantClean(t, CheckTemplates(module, pkgs))
 	})
 }
+
+// R-ARCH-028: what a foreign document holds is counted before it is taken apart. The check names every Split and SplitAfter at a line's
+// end in the formats, their data ports and their host that is not allowed with its reason, and an allowance that names none any more.
+// Source parse with types, shared; a fixture module.
+func TestR_ARCH_028_AWholeTextIsNotSplitBeforeItIsCounted(t *testing.T) {
+	t.Run("R-ARCH-028 the fixture: a split into lines, paragraphs and CRLF lines is named; the Seq forms, SplitN, another separator and "+
+		"a package outside the trees are not", func(t *testing.T) {
+		allowed := map[string]string{
+			"internal/formats/f/split.go Kept": "needs the slice",
+			"internal/formats/f/gone.go Old":   "splits nothing any more",
+		}
+		wantNamed(t, CheckWholeSplits("example.test/fix", untrustedFixture(t), WholeSplitTrees, allowed),
+			"internal/formats/f/split.go Lines strings.Split",
+			"internal/formats/f/split.go Paragraphs bytes.SplitAfter",
+			"internal/formats/f/gone.go Old",
+		)
+		if vs := CheckWholeSplits("example.test/fix", untrustedFixture(t), []string{"internal/api"}, nil); len(vs) != 0 {
+			t.Errorf("outside the trees: %v", Strings(vs))
+		}
+	})
+	t.Run("R-ARCH-028 the current tree", func(t *testing.T) {
+		module, pkgs := realTyped(t)
+		wantClean(t, CheckWholeSplits(module, pkgs, WholeSplitTrees, WholeSplitAllowed))
+	})
+}

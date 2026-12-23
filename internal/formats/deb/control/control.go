@@ -154,8 +154,9 @@ func (p Paragraph) Validate() error {
 		if strings.HasPrefix(f.Value, " ") || strings.HasPrefix(f.Value, "\t") {
 			return &Error{Field: f.Name, Reason: "the value starts with white space"}
 		}
-		for i, line := range strings.Split(f.Value, "\n") {
-			if i > 0 && strings.TrimSpace(line) == "" && line != "" {
+		_, continued, _ := strings.Cut(f.Value, "\n")
+		for line := range strings.SplitSeq(continued, "\n") {
+			if strings.TrimSpace(line) == "" && line != "" {
 				return &Error{Field: f.Name, Reason: "a continuation line is blank"}
 			}
 		}
@@ -175,15 +176,18 @@ func (p Paragraph) Bytes() ([]byte, error) {
 	}
 	var b bytes.Buffer
 	for _, f := range p.Fields {
-		lines := strings.Split(f.Value, "\n")
+		first, continued, more := strings.Cut(f.Value, "\n")
 		b.WriteString(f.Name)
 		b.WriteString(":")
-		if lines[0] != "" {
+		if first != "" {
 			b.WriteString(" ")
-			b.WriteString(lines[0])
+			b.WriteString(first)
 		}
 		b.WriteString("\n")
-		for _, l := range lines[1:] {
+		if !more {
+			continue
+		}
+		for l := range strings.SplitSeq(continued, "\n") {
 			b.WriteString(" ")
 			if l == "" {
 				l = "."

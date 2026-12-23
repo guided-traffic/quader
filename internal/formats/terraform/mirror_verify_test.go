@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
 	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 )
@@ -236,4 +238,28 @@ func jsonOf(t *testing.T, v any) []byte {
 		t.Fatal(err)
 	}
 	return b
+}
+
+// R-TF-016: a SHA256SUMS of 2 MB of line feeds is refused by the count of its lines, before anything is allocated per line; one of as
+// many lines as Quader reads is read. Milliseconds; the 2 MB are made here.
+func TestR_TF_016_TooManySumsAreCountedBeforeTheyAreTakenApart(t *testing.T) {
+	data := bytes.Repeat([]byte("\n"), 2_000_000)
+	var err error
+	used := crafted.Allocated(func() { _, err = parseSums(data) })
+	if e, ok := errs.As(err); !ok || e.Code != errs.CodeTerraformUpstreamUnverified || !strings.Contains(e.Detail, "has more than 1024 lines") {
+		t.Fatalf("%v, want 502 terraform_upstream_unverified", err)
+	}
+	if b, ok := errs.BoundOf(err); !ok || b != (errs.Bound{Key: errs.BoundSumsLines, Limit: maxSumsLines, Value: 2_000_000}) {
+		t.Errorf("the bound %+v (%t)", b, ok)
+	}
+	if used > 2*uint64(len(data)) {
+		t.Errorf("parseSums allocated %d bytes to refuse %d", used, len(data))
+	}
+	var at strings.Builder
+	for i := range maxSumsLines {
+		fmt.Fprintf(&at, "%064x  %d.zip\r\n", i, i)
+	}
+	if sums, err := parseSums([]byte(at.String())); err != nil || len(sums) != maxSumsLines {
+		t.Errorf("a SHA256SUMS of %d lines: %d read, %v", maxSumsLines, len(sums), err)
+	}
 }

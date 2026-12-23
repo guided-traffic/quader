@@ -198,7 +198,7 @@ func depEVR(e repodata.Dependency) string {
 // paragraphs splits a description at its blank lines into the blocks the details show as text (the shape of Debian's longDescription).
 func paragraphs(s string) []map[string]any {
 	var out []map[string]any
-	for _, p := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n\n") {
+	for p := range strings.SplitSeq(strings.ReplaceAll(s, "\r\n", "\n"), "\n\n") {
 		if p = strings.TrimSpace(p); p != "" {
 			out = append(out, map[string]any{"text": p, "verbatim": false})
 		}

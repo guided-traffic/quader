@@ -12,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/terraform/version"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // The documents of a remote's providers (R-TF-015, R-TF-016): what Quader reads of the upstream's provider registry protocol, and the
@@ -173,28 +174,31 @@ func absoluteURL(base *url.URL, raw string) (*url.URL, error) {
 var errBadURL = fmt.Errorf("not an absolute http or https URL")
 
 // parseSums reads a SHA256SUMS of the upstream: "<hex>  <file>" or "<hex> *<file>" per line, LF or CRLF. A line that is not one, or a
-// file named twice, refuses it.
+// file named twice, refuses it; so do more than maxSumsLines, counted before the document is taken apart (R-ARCH-028).
 func parseSums(data []byte) (map[string][]byte, error) {
-	out := map[string][]byte{}
-	text := strings.TrimSuffix(string(data), "\n")
-	if text == "" {
+	data = bytes.TrimSuffix(data, []byte("\n"))
+	if len(data) == 0 {
 		return nil, verifyRefused("the upstream's SHA256SUMS is empty")
 	}
-	lines := strings.Split(text, "\n")
-	if len(lines) > maxSumsLines {
-		// Quader's bound, not a sum that fails: a download names it as Quader's and does not retry it (remote-curation.md R-CUR-034).
-		return nil, verifyRefused(fmt.Sprintf("the upstream's SHA256SUMS has more than %d lines", maxSumsLines),
-			errs.WithBound(errs.BoundSumsLines, maxSumsLines, int64(len(lines))))
-	}
-	for i, line := range lines {
-		sum, file, err := sumsLine(strings.TrimSuffix(line, "\r"))
+	out := map[string][]byte{}
+	err := untrusted.WalkText(data, "\n", maxSumsLines, func(line []byte) error {
+		sum, file, err := sumsLine(strings.TrimSuffix(string(line), "\r"))
 		if err != nil {
-			return nil, verifyRefused(fmt.Sprintf("line %d of the upstream's SHA256SUMS is not \"<sha256>  <file>\"", i+1))
+			return verifyRefused(fmt.Sprintf("line %d of the upstream's SHA256SUMS is not \"<sha256>  <file>\"", len(out)+1))
 		}
 		if _, dup := out[file]; dup {
-			return nil, verifyRefused(fmt.Sprintf("the upstream's SHA256SUMS names %q twice", shortName(file)))
+			return verifyRefused(fmt.Sprintf("the upstream's SHA256SUMS names %q twice", shortName(file)))
 		}
 		out[file] = sum
+		return nil
+	})
+	if b, over := errs.BoundOf(err); over {
+		// Quader's bound, not a sum that fails: a download names it as Quader's and does not retry it (remote-curation.md R-CUR-034).
+		return nil, verifyRefused(fmt.Sprintf("the upstream's SHA256SUMS has more than %d lines", maxSumsLines),
+			errs.WithBound(errs.BoundSumsLines, b.Limit, b.Value))
+	}
+	if err != nil {
+		return nil, err
 	}
 	return out, nil
 }

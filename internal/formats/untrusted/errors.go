@@ -13,8 +13,8 @@ const CodeRefused = errs.CodeContentRefused
 
 // TooLarge is the error of a bound crossed: a Limits field, a declared size, an
 // entry count or a ratio (413).
-func TooLarge(detail string) *errs.Error {
-	return errs.E(errs.TooLarge, errs.CodeTooLarge, detail)
+func TooLarge(detail string, opts ...errs.Option) *errs.Error {
+	return errs.E(errs.TooLarge, errs.CodeTooLarge, detail, opts...)
 }
 
 // ErrWindow is under the TooLarge error of a decompression whose window or dictionary is past the bound its reader was given: the

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -15,16 +14,6 @@ import (
 
 // The bounds of NuGet's mirror discovery on what an upstream sends (R-REPO-051, Q-NUGET-107 to Q-NUGET-109; Q-NUGET-83 is the
 // client path's budget, which the plan shares).
-
-// allocated runs fn and returns the bytes the process allocated meanwhile. Tests of this file do not run in parallel.
-func allocated(fn func()) uint64 {
-	var before, after runtime.MemStats
-	runtime.GC()
-	runtime.ReadMemStats(&before)
-	fn()
-	runtime.ReadMemStats(&after)
-	return after.TotalAlloc - before.TotalAlloc
-}
 
 // A version list of millions of entries: the plan refuses it before it builds the entries, in a bounded allocation.
 func TestR_REPO_051_AHostileVersionListIsRefusedWithinABoundedAllocation(t *testing.T) {
@@ -39,7 +28,7 @@ func TestR_REPO_051_AHostileVersionListIsRefusedWithinABoundedAllocation(t *test
 	f.docs["acme.big/index.json"] = doc.Bytes()
 
 	var err error
-	used := allocated(func() { _, err = lister(t).MirrorPlan(context.Background(), f, "acme.big") })
+	used := crafted.Allocated(func() { _, err = lister(t).MirrorPlan(context.Background(), f, "acme.big") })
 	if e, ok := errs.As(err); !ok || e.Code != errs.CodeNuGetInvalidUpstreamDocument {
 		t.Fatalf("error %v: want nuget_invalid_upstream_document", err)
 	}
@@ -117,7 +106,7 @@ func TestR_REPO_051_ADiscoveryBodyIsInflatedWithinTheDiscoveryBound(t *testing.T
 	f := newFakeUpstream(true, true)
 	f.pages[fakeCatLog] = crafted.GzipZeros(300 << 20)
 	var err error
-	used := allocated(func() {
+	used := crafted.Allocated(func() {
 		_, err = lister(t).MirrorNames(context.Background(), f, discover.PageRequest{Method: discover.MethodFeed, Scope: admit("acme.")})
 	})
 	if e, ok := errs.As(err); !ok || e.Code != errs.CodeUpstreamItemTooLarge {

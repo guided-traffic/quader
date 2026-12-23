@@ -946,6 +946,7 @@ content (the signature checks do, [artifact-signatures.md](../security/artifact-
 | [limits.go](../../internal/formats/untrusted/limits.go) | `Limits`, `DefaultLimits`, `Tighten` (never loosens), `Bound` (the document cap: `DocumentBytes`, else `ManifestEntryBytes`) |
 | [bounded.go](../../internal/formats/untrusted/bounded.go) | `Limit` and `ReadAll` (fail with `TooLarge` instead of cutting), `WithContext`, `Limits.Context` (the deadline) |
 | [json.go](../../internal/formats/untrusted/json.go) | `CheckJSON` (one pass over the bytes for nesting depth and number of values, strings skipped), `DecodeJSON`, `UnmarshalJSON` |
+| [walk.go](../../internal/formats/untrusted/walk.go) | The parts of a document one at a time, counted before anything is allocated for them: `WalkText(doc, sep, max, fn)` for lines (`"\n"`) or paragraphs (`"\n\n"`), with `PieceBytes(max)` for the length of one; `WalkArray(dec, max, fn)` and `WalkObject(dec, max, fn)` over a `json.Decoder`; `SkipValue(dec)` passes a value and keeps nothing of it |
 | [msgpack.go](../../internal/formats/untrusted/msgpack.go) | `CheckMsgpack` (one walk: the document bound, nesting and number of values by the JSON bounds, every declared length against what is left), `NewMsgpackReader` and `DecodeMsgpack` (a cursor: `Peek`, `ReadMapHeader`, `ReadString`, `ReadInt`, `Skip` hands out a value's bytes), `MsgpackWriter` (the shortest encodings; `JSON` converts a JSON value as conda's indexer does, R-CONDA-006) |
 | [xml.go](../../internal/formats/untrusted/xml.go) | `CheckXML` (any declaration, so any document type declaration, is refused; nesting depth; well-formedness; UTF-8 only), `DecodeXML`, `UnmarshalXML` |
 | [tar.go](../../internal/formats/untrusted/tar.go), [tar_codec.go](../../internal/formats/untrusted/tar_codec.go) | `NewTarGz` (options `ContainedSymlinks`, `GlobalHeaders`, `SourceSize`, `StopBefore` to end a walk before an entry it never hands out; `PassBounds` for a pass that digests each entry and keeps nothing; `Uncompressed`, `ZstdCompressed`, `Bzip2Compressed`, `XzCompressed` (its checks verified) for a tar that is not gzip-compressed, every bound alike), `TarReader` (`Next`, `Read`, `ReadEntry`), `CountTarGz` |
@@ -968,6 +969,12 @@ What a format still does itself: the rules of its own protocol (npm's single fir
 its own finite limits, as R-ARCH-028 allows a streaming pass), which entry is the manifest, and the mapping of the two error kinds to its codes. `CountTarGz` is the generic form of the counting pass
 (`dist.unpackedSize`); npm's own pass stays in `tarball`. Names are never file-system paths: nothing in the package writes to disk.
 
+**Count first, then take apart.** A foreign text is never split whole and counted afterwards: 16 MiB of line feeds become 256 MiB of string
+headers ([Q-ARCH-1555](../spec/architecture.md#q-arch-1555--a-foreign-documents-parts-are-counted-first-and-read-one-at-a-time)). Use a
+walk, or `SplitSeq` where a bound on the count is not needed. `CheckWholeSplits`
+([wholesplit.go](../../internal/archtest/wholesplit.go)) refuses `strings.Split(text, "\n")` in a format's code; an exception enters
+`WholeSplitAllowed` with its reason and leaves it with the code.
+
 **A bound of a remote's download carries a key.** A format that refuses what an upstream sent because it crossed a bound of Quader's
 marks the error with `errs.WithBound(errs.BoundX, limit, value)` ([R-CUR-034](../spec/remote-curation.md#r-cur-034--a-failure-says-whose-it-is-and-whether-another-attempt-can-change-it)),
 so the queue's failure is class `bound` with `{"key", "limit", "value"}`. The key is a value of [bounds.go](../../internal/errs/bounds.go)
@@ -978,6 +985,9 @@ A new bound adds, in the same change: its `BoundKey` with English words to `boun
 its English and German words to `boundWords` of
 [download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts) and `messages.de.xlf` (the web build fails on
 a key without words). A bound that means the same as one listed takes that key.
+The walks and `CheckJSON` set theirs themselves: `upstream_document_lines`, `upstream_list_entries` and `upstream_document_values`. A
+format keeps the cause when it wraps their refusal (`errs.WithCause`), or marks its wrapper with a more specific key, which is found
+first (Terraform's `sha256sums_lines`).
 
 What is not covered: an archive in several parts is refused, not read; the zip reader takes sizes from the central directory and does not look at a local header's own sizes or data descriptor;
 an entry whose compressed stream is longer than the central directory says is read only up to the declared compressed size by the standard library and refused as damaged (this path is not covered by a

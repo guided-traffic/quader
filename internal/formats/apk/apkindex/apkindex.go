@@ -196,7 +196,7 @@ func parse(text []byte) ([]apkfile.Info, error) {
 func entry(para string) (apkfile.Info, error) {
 	var i apkfile.Info
 	seen := map[byte]bool{}
-	for _, line := range strings.Split(para, "\n") {
+	for line := range strings.SplitSeq(para, "\n") {
 		if len(line) < 2 || line[1] != ':' {
 			return i, fmt.Errorf("the line %q is not <letter>:<value>", short(line))
 		}

@@ -493,7 +493,7 @@ func encodeBounds(bs []pageBound) []byte {
 
 func decodeBounds(b []byte) []pageBound {
 	var out []pageBound
-	for _, line := range strings.Split(string(b), "\n") {
+	for line := range strings.SplitSeq(string(b), "\n") {
 		if lo, hi, ok := strings.Cut(line, " "); ok {
 			out = append(out, pageBound{lo, hi})
 		}

@@ -278,7 +278,7 @@ func splitYAML(data []byte) [][]byte {
 
 func stripComments(b []byte) []byte {
 	var out []byte
-	for _, line := range bytes.SplitAfter(b, []byte("\n")) {
+	for line := range bytes.SplitAfterSeq(b, []byte("\n")) {
 		if t := bytes.TrimSpace(line); len(t) > 0 && t[0] != '#' {
 			out = append(out, line...)
 		}

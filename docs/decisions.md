@@ -17563,10 +17563,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-455 questions on [spec/architecture.md](spec/architecture.md).
+457 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 455 questions</summary>
+<summary>Q-ARCH: 457 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18025,6 +18025,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1546](spec/architecture.md#q-arch-1546--every-formats-removals-follow-the-platforms-journal-and-the-descriptor-states-nothing) | Every format's removals follow the platform's journal, and the descriptor states nothing | Decided by the development agent on 2026-12-22 | (a) The field and what only it needs go | [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself), [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
 | [Q-ARCH-1548](spec/architecture.md#q-arch-1548--the-kit-holds-every-format-to-a-file-deleted-twice) | The kit holds every format to a file deleted twice | Decided by the development agent on 2026-12-22 | (a) A check of the format contract's kit, with the platform's facts for the hook to ask | — |
 | [Q-ARCH-1549](spec/architecture.md#q-arch-1549--a-lists-sorts-in-the-server-are-the-descriptions-compared-by-a-test) | A list's sorts in the server are the description's, compared by a test | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-ARCH-1555](spec/architecture.md#q-arch-1555--a-foreign-documents-parts-are-counted-first-and-read-one-at-a-time) | A foreign document's parts are counted first and read one at a time | Decided by the development agent on 2026-12-23 | (a) Walks in `untrusted` that count first. | — |
+| [Q-ARCH-1556](spec/architecture.md#q-arch-1556--an-architecture-test-keeps-a-whole-text-from-being-split-before-it-is-counted) | An architecture test keeps a whole text from being split before it is counted | Decided by the development agent on 2026-12-23 | (a) The walks and an architecture test. | — |
 
 </details>
 

@@ -3,11 +3,14 @@ package pkgfile
 import (
 	"bytes"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"path"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // The sums files of a package (formats/cran.md R-CRAN-004, R-CRAN-027, Q-CRAN-46), as R 4.6.2 writes and checks them:
@@ -35,9 +38,10 @@ type sumLine struct {
 
 // holdSHA256 holds the SHA256 file to the members.
 func (c *collector) holdSHA256(data []byte) error {
-	lines, err := parseSums(data, sha256File, parseSHA256Line)
-	if err != nil {
-		return c.sumsError(sha256File, err.Error())
+	lines, refused := parseSums(data, sha256File, parseSHA256Line)
+	if refused != nil {
+		refused.Member = c.member(sha256File)
+		return refused
 	}
 	named := make(map[string]bool, len(lines))
 	for _, l := range lines {
@@ -64,9 +68,10 @@ func (c *collector) holdSHA256(data []byte) error {
 
 // holdMD5 holds the MD5 file to the members.
 func (c *collector) holdMD5(data []byte) error {
-	lines, err := parseSums(data, md5File, parseMD5Line)
-	if err != nil {
-		return c.sumsError(md5File, err.Error())
+	lines, refused := parseSums(data, md5File, parseMD5Line)
+	if refused != nil {
+		refused.Member = c.member(md5File)
+		return refused
 	}
 	for _, l := range lines {
 		if l.path == md5File {
@@ -103,31 +108,40 @@ func (c *collector) sumsError(file, reason string) *Error {
 }
 
 // parseSums splits a sums file into lines, each ended by "\n" or "\r\n" as R's readLines ends them, the last one also by the file's end,
-// and parses each; no path twice, at most one line per member the pass admits.
-func parseSums(data []byte, file string, parse func(string) (sumLine, string)) ([]sumLine, error) {
-	text := strings.TrimSuffix(string(data), "\n")
-	if text == "" {
-		return nil, fmt.Errorf("%s is empty", file)
+// and parses each; no path twice, at most one line per member the pass admits, counted before the file is taken apart: 16 MiB of line
+// feeds fit an archive of about 170 KB within its ratio (R-ARCH-028). The refusal names no member; the caller does.
+func parseSums(data []byte, file string, parse func(string) (sumLine, string)) ([]sumLine, *Error) {
+	refused := func(cause error, format string, a ...any) *Error {
+		return &Error{Rule: RuleSums, Reason: fmt.Sprintf(format, a...), Err: cause}
 	}
-	raw := strings.Split(text, "\n")
-	if len(raw) > bounds.members {
-		return nil, fmt.Errorf("%s has more lines than the archive may hold members", file)
+	data = bytes.TrimSuffix(data, []byte("\n"))
+	if len(data) == 0 {
+		return nil, refused(nil, "%s is empty", file)
 	}
-	lines := make([]sumLine, 0, len(raw))
-	seen := make(map[string]bool, len(raw))
-	for i, s := range raw {
-		l, why := parse(strings.TrimSuffix(s, "\r"))
+	var lines []sumLine
+	seen := map[string]bool{}
+	err := untrusted.WalkText(data, "\n", bounds.members, func(line []byte) error {
+		n := len(lines) + 1
+		l, why := parse(strings.TrimSuffix(string(line), "\r"))
 		if why != "" {
-			return nil, fmt.Errorf("line %d of %s %s", i+1, file, why)
+			return refused(nil, "line %d of %s %s", n, file, why)
 		}
 		if seen[l.path] {
-			return nil, fmt.Errorf("line %d of %s names %s a second time", i+1, file, cut(l.path))
+			return refused(nil, "line %d of %s names %s a second time", n, file, cut(l.path))
 		}
 		seen[l.path] = true
-		l.line = i + 1
+		l.line = n
 		lines = append(lines, l)
+		return nil
+	})
+	var e *Error
+	switch {
+	case err == nil:
+		return lines, nil
+	case errors.As(err, &e):
+		return nil, e
 	}
-	return lines, nil
+	return nil, refused(err, "%s has more lines than the archive may hold members", file)
 }
 
 // parseSHA256Line reads "<64 hex digits> <size> <path>".

@@ -213,7 +213,7 @@ func fencedCode(md string) []string {
 	var out []string
 	var cur []string
 	in := false
-	for _, line := range strings.Split(md, "\n") {
+	for line := range strings.SplitSeq(md, "\n") {
 		if fence.MatchString(line) {
 			if in {
 				out = append(out, strings.Join(cur, "\n"))

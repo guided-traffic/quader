@@ -36,6 +36,11 @@ var (
 	BoundModuleZipBytes = BoundKey{"module_zip_bytes", "bytes of a module zip"}
 	// PyPI.
 	BoundProvenanceBytes = BoundKey{"provenance_bytes", "bytes of a file's provenance"}
+	// What an upstream's document of any format holds, for a reader that has no bound of a name of its own (architecture.md R-ARCH-028):
+	// the walks of internal/formats/untrusted mark their refusals with these.
+	BoundUpstreamDocumentLines  = BoundKey{"upstream_document_lines", "lines of a document of the upstream"}
+	BoundUpstreamDocumentValues = BoundKey{"upstream_document_values", "values of a JSON document of the upstream"}
+	BoundUpstreamListEntries    = BoundKey{"upstream_list_entries", "entries of a list of the upstream"}
 	// Generic.
 	BoundPathNameBytes = BoundKey{"path_name_bytes", "bytes of the upstream's name of a path"}
 	BoundPathRedirects = BoundKey{"path_redirects", "paths of the upstream one path is redirected through"}
@@ -100,6 +105,7 @@ func BoundKeys() []BoundKey {
 		BoundReleaseDocumentBytes,
 		BoundGoModBytes, BoundModuleZipBytes,
 		BoundProvenanceBytes,
+		BoundUpstreamDocumentLines, BoundUpstreamDocumentValues, BoundUpstreamListEntries,
 		BoundPathNameBytes, BoundPathRedirects,
 		BoundRoleDocumentBytes,
 		BoundSumsLines, BoundSumsSignatureBytes,

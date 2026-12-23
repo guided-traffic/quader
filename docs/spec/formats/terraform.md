@@ -889,7 +889,8 @@ Status: **Built** (TF-6; the signature of the role `registry` FC-25).
 - One fill per version and platform: the upstream's download answer, its `SHA256SUMS`, its signature and the zip. Quader verifies the
   signature over `SHA256SUMS` with the keys the upstream returned and the zip's SHA-256 against its line and `shasum`, as the client would
   have; a failure stores nothing and answers `502` with the reason
-  ([Q-TF-14](#q-tf-14--a-remote-verifies-the-upstreams-signature-at-the-fill-and-keeps-the-signed-files)).
+  ([Q-TF-14](#q-tf-14--a-remote-verifies-the-upstreams-signature-at-the-fill-and-keeps-the-signed-files)). The lines of a `SHA256SUMS`
+  are counted before it is taken apart (R-ARCH-028).
 - Stored with the version: the upstream's `SHA256SUMS`, its signature and the returned keys, byte for byte; the signature is a signature
   of the role `registry` (R-SIG-002) whose subject is the `SHA256SUMS`, checked with the keys the download answer names, and the
   `SHA256SUMS` is the document that covers each zip it names: the zip's and the version's signature panel list it with its signature, and

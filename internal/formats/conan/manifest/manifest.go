@@ -12,6 +12,7 @@
 package manifest
 
 import (
+	"bytes"
 	"crypto/md5" //nolint:gosec // Conan's revision is the MD5 of its manifest; Quader compares it, it trusts nothing to it
 	"encoding/hex"
 	"fmt"
@@ -68,30 +69,35 @@ func Parse(data []byte) (*Manifest, error) {
 	case !utf8.Valid(data):
 		return nil, invalid("it is not UTF-8")
 	}
-	lines := strings.Split(string(data), "\n")
-	if len(lines)-1 > MaxLines {
-		return nil, invalid("it has more than %d lines", MaxLines)
+	// Counted before the text is taken apart: 16 MiB of line feeds would cost a slice header each (R-ARCH-028). The bound is Quader's own,
+	// which a remote's failed download says (remote-curation.md R-CUR-034).
+	if n := bytes.Count(data, []byte("\n")); n > MaxLines {
+		return nil, refused(fmt.Sprintf("it has more than %d lines", MaxLines),
+			errs.WithBound(errs.BoundUpstreamDocumentLines, MaxLines, int64(n)))
 	}
-	if !timeLine(lines[0]) {
-		return nil, invalid("its first line %q is not the time in seconds", cut(lines[0]))
+	first, rest, _ := strings.Cut(string(data), "\n")
+	if !timeLine(first) {
+		return nil, invalid("its first line %q is not the time in seconds", cut(first))
 	}
-	m := &Manifest{sums: make(map[string]string, len(lines)-1)}
-	for i, line := range lines[1:] {
+	m := &Manifest{sums: map[string]string{}}
+	n := 1
+	for line := range strings.SplitSeq(rest, "\n") {
+		n++
 		if line == "" {
 			continue
 		}
 		at := strings.LastIndex(line, ": ")
 		if at < 0 {
-			return nil, invalid("line %d is not a path, \": \" and an MD5", i+2)
+			return nil, invalid("line %d is not a path, \": \" and an MD5", n)
 		}
 		p, sum := line[:at], line[at+2:]
 		switch {
 		case !md5Hex(sum):
-			return nil, invalid("line %d names %q with %q, which is no MD5 in lower-case hexadecimal", i+2, cut(p), cut(sum))
+			return nil, invalid("line %d names %q with %q, which is no MD5 in lower-case hexadecimal", n, cut(p), cut(sum))
 		case !ValidPath(p):
-			return nil, invalid("line %d names the path %q, which Conan does not write", i+2, cut(p))
+			return nil, invalid("line %d names the path %q, which Conan does not write", n, cut(p))
 		case unlisted(p):
-			return nil, invalid("line %d names %s, which Conan never lists", i+2, p)
+			return nil, invalid("line %d names %s, which Conan never lists", n, p)
 		}
 		if _, twice := m.sums[p]; twice {
 			return nil, invalid("it names %q twice", cut(p))
@@ -200,8 +206,10 @@ func hexDigits(s string) bool {
 	return true
 }
 
-func invalid(format string, a ...any) *errs.Error {
-	return errs.E(errs.Invalid, errs.CodeConanInvalidManifest, "The manifest is not one Conan writes: "+fmt.Sprintf(format, a...)+".")
+func invalid(format string, a ...any) *errs.Error { return refused(fmt.Sprintf(format, a...)) }
+
+func refused(why string, opts ...errs.Option) *errs.Error {
+	return errs.E(errs.Invalid, errs.CodeConanInvalidManifest, "The manifest is not one Conan writes: "+why+".", opts...)
 }
 
 func mismatch(format string, a ...any) *errs.Error {

@@ -463,7 +463,7 @@ an upload, [complete.go](../../../internal/formats/conan/complete.go), [hooks.go
 
 When `conanmanifest.txt` arrives, Quader reads it (at most 16 MiB and 100,000 lines, Q-CONAN-39: the time on its first line, then
 `path: md5` lines split at their last `: `, each path once, neither the manifest nor an archive among them) and checks, in one pass over
-the pending files, before the revision is listed (Q-CONAN-11):
+the pending files, before the revision is listed (Q-CONAN-11). The lines are counted before the manifest is taken apart (R-ARCH-028).
 
 | Check | Recipe revision | Package revision | Refusal (`400`) |
 |---|---|---|---|
