@@ -207,17 +207,25 @@ func (k *kept) named(ctx context.Context, path string, folder bool) (bool, error
 		}
 		return k.emptied(ctx, path)
 	}
-	if refused, err := k.refuses(ctx, pc.Package); err != nil || refused {
+	if !folder {
+		return k.version(ctx, pc.Package, pc.Version)
+	}
+	if refused, err := k.refuses(ctx, pc.Package); err != nil || refused || k.withheld.Empty() {
 		return refused, err
 	}
-	if k.withheld.Empty() {
-		return false, nil
+	name, _ := k.repo.Delivery().Fold(pc.Package, pc.Version)
+	return k.withheld.Package(name), nil
+}
+
+// version reports whether an examination or a claim keeps the version of the package.
+func (k *kept) version(ctx context.Context, pkg, version string) (bool, error) {
+	if err := k.load(ctx); err != nil {
+		return false, err
 	}
-	name, version := k.repo.Delivery().Fold(pc.Package, pc.Version)
-	if folder {
-		return k.withheld.Package(name), nil
+	if refused, err := k.refuses(ctx, pkg); err != nil || refused || k.withheld.Empty() {
+		return refused, err
 	}
-	return k.withheld.Version(name, version), nil
+	return k.withheld.Version(k.repo.Delivery().Fold(pkg, version)), nil
 }
 
 // refuses reports whether a global claim keeps the package name from the remote, asked once per name.

@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 )
@@ -48,7 +49,7 @@ func newCopyEnv(t *testing.T) *copyEnv {
 	}
 	seam := copyOwnershipSeam{formathost.NewFilesSeam(func() (formats.Host, error) { return nil, nil }, deps)}
 	r := e.newReplica("a", replicaOpts{
-		worker: true, quota: true, hooks: formathost.NewHooks(deps), formats: seam,
+		worker: true, quota: true, malware: true, hooks: formathost.NewHooks(deps), formats: seam,
 		storage: func(c *config.Storage) { c.Delete.MaxSyncItems = 2 },
 	})
 	r.createRepository("gen-staging", nil)
@@ -70,6 +71,7 @@ func newCopyEnv(t *testing.T) *copyEnv {
 	})
 	for path, content := range map[string]string{
 		"tools/widget/2.3/a.bin": "alpha", "tools/widget/2.3/sub/b.bin": "beta",
+		"held/1/bad.bin": "bad", "held/1/good.bin": "good", "swap/1/s.bin": "planned",
 		"move/1/x.bin": "ex", "owned/1/o.bin": "oh", "job/1.bin": "one", "job/2.bin": "two", "job/3.bin": "three",
 	} {
 		if res := r.put("ci", "/files/it/gen-staging/"+path, content); res.status != 201 {
@@ -120,7 +122,8 @@ func codes(out map[string]any) []string {
 // TestR_STOR_019_CopyAndMove runs the copy and the move of R-STOR-019 against PostgreSQL and the object store, in process: a copy
 // between generic repositories repeated, a dry run without deploy, a target over its quota, a generic file into a format's repository,
 // an overwrite whose replaced content goes to the trash can, a move, a rename over a file and the replay of both moves' journal entries,
-// and the job of a tree above storage.delete.max_sync_items. About 3 s; eleven files of at most five bytes.
+// what the source refuses a download of and what was replaced since the plan, and the job of a tree above storage.delete.max_sync_items.
+// About 3 s; fourteen files of at most eight bytes.
 func TestR_STOR_019_CopyAndMove(t *testing.T) {
 	c := newCopyEnv(t)
 	r := c.r
@@ -310,6 +313,61 @@ func TestR_STOR_019_CopyAndMove(t *testing.T) {
 		}
 		if got := r.get("ci", "/files/it/gen-release/owned/1/o.bin"); got.status != 404 {
 			t.Errorf("the target was written: %d", got.status)
+		}
+	})
+
+	t.Run("R-STOR-019 a file with malware is neither copied nor moved, and the file beside it is", func(t *testing.T) {
+		c := c.at(t)
+		r := r.at(t)
+		c.e.exec(`INSERT INTO malware_scan (sha256, state, signature, db_version, db_built_at, holder_repo_id, size, due, scanned_at, first_found_at)
+			SELECT blob_sha256, 'infected', 'Win.Test.EICAR_HDB-1', 'main-1', now(), repo_id, size, false, now(), now() FROM items WHERE path = 'held/1/bad.bin'
+			ON CONFLICT (sha256) DO UPDATE SET state = 'infected', signature = EXCLUDED.signature, due = false, scanned_at = now(), first_found_at = now()`)
+		for _, op := range []string{"copy", "move"} {
+			status, out := c.copy(t, "mover", op, "gen-staging", "held/1", "gen-release", "held/"+op, nil)
+			if cs := codes(out); status != 200 || out["files"] != 1.0 || len(cs) != 1 || cs[0] != errs.CodeMalwareFound {
+				t.Fatalf("%s: %d %v", op, status, out)
+			}
+			if bad, good := r.get("ci", "/files/it/gen-release/held/"+op+"/bad.bin"), r.get("ci", "/files/it/gen-release/held/"+op+"/good.bin"); bad.status != 404 || good.status != 200 {
+				t.Errorf("%s: the target answers %d for the infected file and %d for the other", op, bad.status, good.status)
+			}
+		}
+		if got := r.get("ci", "/files/it/gen-staging/held/1/bad.bin"); got.status != http.StatusForbidden {
+			t.Errorf("the infected file left the source: %d", got.status)
+		}
+	})
+
+	t.Run("R-STOR-019 a file replaced after its plan was decided is source_gone, never copied unasked", func(t *testing.T) {
+		r := r.at(t)
+		ref := func(key string) items.RepoRef {
+			repo, err := r.reader.ByName(t.Context(), qr(key))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return items.RepoOf(repo)
+		}
+		from, to := ref("gen-staging"), ref("gen-release")
+		plan, err := r.items.PlanCopy(t.Context(), items.PlanSpec{Repo: from, Path: "swap/1", TargetPath: "swap/1", Target: to})
+		if err != nil || len(plan.Units) != 1 {
+			t.Fatalf("plan: %+v, %v", plan, err)
+		}
+		if res := r.put("mover", "/files/it/gen-staging/swap/1/s.bin", "replaced"); res.status != 200 && res.status != 201 && res.status != 204 {
+			t.Fatalf("replace: %d %s", res.status, res.body)
+		}
+		for _, move := range []bool{false, true} {
+			res, err := r.items.Copy(t.Context(), items.CopySpec{From: from, To: to, Units: plan.Units, Move: move})
+			if err != nil || res.Files != 0 || len(res.Messages) != 1 || res.Messages[0].Code != items.CopySourceGone {
+				t.Errorf("move %v: %+v, %v", move, res, err)
+			}
+		}
+		if got := r.get("ci", "/files/it/gen-release/swap/1/s.bin"); got.status != 404 {
+			t.Errorf("the target holds the file: %d", got.status)
+		}
+	})
+
+	t.Run("R-STOR-019 a path that holds nothing is a 404", func(t *testing.T) {
+		c := c.at(t)
+		if status, out := c.copy(t, "ci", "copy", "gen-staging", "none/here", "gen-release", "none/here", nil); status != 404 || out["code"] != errs.CodeNotFound {
+			t.Errorf("%d %v", status, out)
 		}
 	})
 

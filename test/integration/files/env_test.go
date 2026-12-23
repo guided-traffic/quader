@@ -63,6 +63,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/jobs"
+	mgate "github.com/guided-traffic/quader/internal/malware/gate"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/outbound"
@@ -537,6 +538,8 @@ type replicaOpts struct {
 	links func(r *replica) *filelinks.Service
 	// quota admits deploys and copies against the repositories' storage quotas (R-STOR-029); false admits every one.
 	quota bool
+	// malware wires the download gate of the malware scanning, not strict: only a verdict of infected refuses (R-MAL-013).
+	malware bool
 }
 
 // replica is one in-process web replica with a listener of its own.
@@ -741,6 +744,9 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	}
 	if o.quota {
 		fo.Quota = quota.New(quota.Options{DB: r.db})
+	}
+	if o.malware {
+		fo.Malware = mgate.New(mgate.Options{Enabled: true})
 	}
 	if r.files, err = files.New(fo); err != nil {
 		t.Fatal(err)

@@ -150,6 +150,8 @@ export interface CopyReport {
   readonly refused: readonly CopyMessage[];
   /** The items no unit took (`not_in_a_version`, `generated_item`): left out by design, not refused. */
   readonly leftOut: number;
+  /** The source's files and folders the reader may not read: counted, never named (R-STOR-019). */
+  readonly unreadable: number;
 }
 
 /** The report of a copy's result. */
@@ -162,16 +164,23 @@ export function reportOf(result: CopyResult): CopyReport {
     versions: result.versions,
     refused: result.messages.filter((m) => m.level === 'error'),
     leftOut: result.messages.filter((m) => m.level === 'info').length,
+    unreadable: result.unreadable,
   };
 }
 
 /**
  * The refusals the same request passes in a moment (Q-UI-2414): the server has queued what the copy waits for, a remote's description of
- * the version (`not_described_yet`, formats/npm.md Q-NPM-133). Its status is 409, which `refusedAsAsked` of error-notice.ts does not count
+ * the version (`not_described_yet`, formats/npm.md Q-NPM-133) or the source's check of a file, for which a download waits and a copy does
+ * not (storage.md Q-STOR-865). The status of the first is 409, which `refusedAsAsked` of error-notice.ts does not count
  * as a refusal as asked (Q-UI-2409), so the dialog offers the copy again as the notice offers Retry. A refusal that waits for an upstream
  * or a person (`pypi_page_stale`, `go_not_cached`) is not one: the copy would only refuse again.
  */
-const PASSES_IN_A_MOMENT: ReadonlySet<string> = new Set<CopyCode>(['not_described_yet']);
+const PASSES_IN_A_MOMENT: ReadonlySet<string> = new Set<CopyCode>([
+  'not_described_yet',
+  'malware_check_pending',
+  'signature_check_pending',
+  'unavailable',
+]);
 
 /** A refusal of this code passes in a moment (`PASSES_IN_A_MOMENT`). */
 export function waitsAMoment(code: string | undefined): boolean {
@@ -216,7 +225,7 @@ export function outcomeText(v: CopyVersionResult, dry: boolean, move: boolean): 
  */
 export function refusedAll(r: CopyReport, move: boolean): boolean {
   const takes = r.files + r.folders + (move ? r.unchanged : 0) > 0 || r.versions.some((v) => v.outcome === 'done');
-  return !takes && !passesInAMoment(r) && (r.refused.length > 0 || r.versions.some((v) => v.outcome === 'refused'));
+  return !takes && !passesInAMoment(r) && (r.refused.length + r.unreadable > 0 || r.versions.some((v) => v.outcome === 'refused'));
 }
 
 /** The report shows at most this many versions, groups of refusals or paths of one group; the rest is a count (R-UI-215: nothing scrolls in the dialog). */
@@ -263,8 +272,18 @@ export function copyRefusals(): Record<CopyCode, string> {
     type_conflict: $localize`:@@copy.refusal.type-conflict:The target has a file where a folder would go, or a folder where a file would go.`,
     not_admitted: $localize`:@@copy.refusal.not-admitted:The target's include and exclude patterns do not admit this path.`,
     forbidden: $localize`:@@copy.refusal.forbidden:You do not have the permission this needs.`,
+    payload_too_large: $localize`:@@copy.refusal.too-large:It is larger than the files the target takes.`,
     quota_exceeded: $localize`:@@copy.refusal.quota:The target's storage quota would be exceeded.`,
     source_gone: $localize`:@@copy.refusal.source-gone:The source changed while the copy ran.`,
+    malware_found: $localize`:@@copy.refusal.malware-found:Malware was found in it, so the source does not hand it out.`,
+    malware_not_checked: $localize`:@@copy.refusal.malware-not-checked:It could not be checked for malware; an instance auditor can release it.`,
+    malware_check_pending: $localize`:@@copy.refusal.malware-pending:The source is still checking it for malware; try again shortly.`,
+    vulnerability_blocked: $localize`:@@copy.refusal.vulnerability-blocked:The source blocks it for a finding; the finding has to be dismissed there first.`,
+    vulnerability_data_missing: $localize`:@@copy.refusal.vulnerability-data:The source blocks it until the advisories for its format are imported.`,
+    not_allowed_in_repository: $localize`:@@copy.refusal.not-allowed:The source's rules do not deliver it.`,
+    signature_not_verified: $localize`:@@copy.refusal.signature:The source hands out only what has a verified signature, and it has none.`,
+    signature_check_pending: $localize`:@@copy.refusal.signature-pending:The source is still checking its signature; try again shortly.`,
+    unavailable: $localize`:@@copy.refusal.unavailable:The source holds it back for a moment; try again shortly.`,
     shadows_remote_package: $localize`:@@copy.refusal.shadows:A remote repository beside the target serves this package name.`,
     shadow_check_unavailable: $localize`:@@copy.refusal.shadow-check:Whether a remote repository serves this package name could not be checked; try again later.`,
     generated_item: $localize`:@@copy.refusal.generated:The target builds this file itself; a copy never replaces it.`,
@@ -336,7 +355,7 @@ export function refusalText(code: string | undefined): string {
   return code !== undefined && Object.hasOwn(said, code) ? said[code]! : $localize`:@@copy.refusal.other:The target refused it.`;
 }
 
-/** A result that needs nothing more said than "done": nothing refused. */
+/** A result that needs nothing more said than "done": nothing refused, and nothing left behind that the reader may not read. */
 export function clean(result: CopyResult): boolean {
-  return result.messages.every((m) => m.level !== 'error');
+  return !(result.unreadable > 0) && result.messages.every((m) => m.level !== 'error');
 }

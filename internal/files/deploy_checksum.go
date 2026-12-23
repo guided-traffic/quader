@@ -147,38 +147,15 @@ func (s *Service) linkable(ctx context.Context, c Caller, refs []items.Referrer)
 		if err != nil {
 			return false, err
 		}
+		k := s.keptFrom(c, repo, nil, serves)
 		for j, p := range paths {
 			if j >= len(allowed) || !allowed[j] {
 				continue
 			}
-			if ok, err := s.servable(ctx, c, repo, p); err != nil || ok {
-				return ok, err
+			if _, found, code, err := s.asDownload(ctx, c, k, p, nil); err != nil || found && code == "" {
+				return err == nil, err
 			}
 		}
 	}
 	return false, nil
-}
-
-// servable reports whether a download of the file at the path would be served to the caller now, by the checks of Stat after its
-// decision: the repository's patterns, what is kept from the caller (kept), the format's serve check and the gates, asked without a wait and without a record (Hold).
-func (s *Service) servable(ctx context.Context, c Caller, repo repository.Repository, path string) (bool, error) {
-	class := s.classify(repo, path, false)
-	if !admits(repo, path, false, class) {
-		return false, nil
-	}
-	ref := items.RepoOf(repo)
-	ref.Vuln = s.enforce.PolicyOf(repo)
-	if s.formats != nil {
-		ref.Facts = s.formats.ServeFactsKey(repo, path)
-	}
-	it, found, err := s.keptFrom(c, repo, nil, serves).live(ctx, ref, path)
-	if err != nil || !found || it.Kind != items.KindFile {
-		return false, err
-	}
-	// A file its format hides or refuses is not one the caller may download; the refusal is an answer, not a failure.
-	if hidden := s.formats != nil && s.formats.ServeCheck(ctx, repo, it) != nil; hidden {
-		return false, nil
-	}
-	code, err := s.serveOf(ctx, c, repo.Name, repo, repo, it, class).Hold(ctx)
-	return err == nil && code == "", err
 }

@@ -2388,9 +2388,13 @@ const (
 	CopyCodeInvalidName               CopyCode = "invalid_name"
 	CopyCodeInvalidVersion            CopyCode = "invalid_version"
 	CopyCodeKeptInSource              CopyCode = "kept_in_source"
+	CopyCodeMalwareCheckPending       CopyCode = "malware_check_pending"
+	CopyCodeMalwareFound              CopyCode = "malware_found"
+	CopyCodeMalwareNotChecked         CopyCode = "malware_not_checked"
 	CopyCodeMavenFileExists           CopyCode = "maven_file_exists"
 	CopyCodeNameReserved              CopyCode = "name_reserved"
 	CopyCodeNotAdmitted               CopyCode = "not_admitted"
+	CopyCodeNotAllowedInRepository    CopyCode = "not_allowed_in_repository"
 	CopyCodeNotDescribedYet           CopyCode = "not_described_yet"
 	CopyCodeNotFound                  CopyCode = "not_found"
 	CopyCodeNotInAVersion             CopyCode = "not_in_a_version"
@@ -2411,6 +2415,7 @@ const (
 	CopyCodeOllamaNotCached           CopyCode = "ollama_not_cached"
 	CopyCodeOllamaReferenced          CopyCode = "ollama_referenced"
 	CopyCodePackageOwnedByOtherOwner  CopyCode = "package_owned_by_other_owner"
+	CopyCodePayloadTooLarge           CopyCode = "payload_too_large"
 	CopyCodePubNameTaken              CopyCode = "pub_name_taken"
 	CopyCodePubVersionExists          CopyCode = "pub_version_exists"
 	CopyCodePypiFileExists            CopyCode = "pypi_file_exists"
@@ -2421,11 +2426,16 @@ const (
 	CopyCodeRubygemsVersionExists     CopyCode = "rubygems_version_exists"
 	CopyCodeShadowCheckUnavailable    CopyCode = "shadow_check_unavailable"
 	CopyCodeShadowsRemotePackage      CopyCode = "shadows_remote_package"
+	CopyCodeSignatureCheckPending     CopyCode = "signature_check_pending"
+	CopyCodeSignatureNotVerified      CopyCode = "signature_not_verified"
 	CopyCodeSourceGone                CopyCode = "source_gone"
 	CopyCodeTerraformVersionDeleted   CopyCode = "terraform_version_deleted"
 	CopyCodeTerraformVersionExists    CopyCode = "terraform_version_exists"
 	CopyCodeTypeConflict              CopyCode = "type_conflict"
+	CopyCodeUnavailable               CopyCode = "unavailable"
 	CopyCodeVsxVersionExists          CopyCode = "vsx_version_exists"
+	CopyCodeVulnerabilityBlocked      CopyCode = "vulnerability_blocked"
+	CopyCodeVulnerabilityDataMissing  CopyCode = "vulnerability_data_missing"
 )
 
 // Valid indicates whether the value is a known member of the CopyCode enum.
@@ -2491,11 +2501,19 @@ func (e CopyCode) Valid() bool {
 		return true
 	case CopyCodeKeptInSource:
 		return true
+	case CopyCodeMalwareCheckPending:
+		return true
+	case CopyCodeMalwareFound:
+		return true
+	case CopyCodeMalwareNotChecked:
+		return true
 	case CopyCodeMavenFileExists:
 		return true
 	case CopyCodeNameReserved:
 		return true
 	case CopyCodeNotAdmitted:
+		return true
+	case CopyCodeNotAllowedInRepository:
 		return true
 	case CopyCodeNotDescribedYet:
 		return true
@@ -2537,6 +2555,8 @@ func (e CopyCode) Valid() bool {
 		return true
 	case CopyCodePackageOwnedByOtherOwner:
 		return true
+	case CopyCodePayloadTooLarge:
+		return true
 	case CopyCodePubNameTaken:
 		return true
 	case CopyCodePubVersionExists:
@@ -2557,6 +2577,10 @@ func (e CopyCode) Valid() bool {
 		return true
 	case CopyCodeShadowsRemotePackage:
 		return true
+	case CopyCodeSignatureCheckPending:
+		return true
+	case CopyCodeSignatureNotVerified:
+		return true
 	case CopyCodeSourceGone:
 		return true
 	case CopyCodeTerraformVersionDeleted:
@@ -2565,7 +2589,13 @@ func (e CopyCode) Valid() bool {
 		return true
 	case CopyCodeTypeConflict:
 		return true
+	case CopyCodeUnavailable:
+		return true
 	case CopyCodeVsxVersionExists:
+		return true
+	case CopyCodeVulnerabilityBlocked:
+		return true
+	case CopyCodeVulnerabilityDataMissing:
 		return true
 	default:
 		return false
@@ -19384,7 +19414,9 @@ type ContentLocation struct {
 // CopyCode Why an item of a copy or a move was refused or left out (R-STOR-019, Q-UI-2090): the platform's codes (`exists` to
 // `kept_in_source`), the generic codes a target format's copier refuses a unit with, and each format's own. `not_described_yet`
 // refuses a version a remote cached whose description in the background has not run; the refusal queued it, so the same copy passes
-// in a moment (formats/npm.md Q-NPM-133). The list is closed:
+// in a moment (formats/npm.md Q-NPM-133). `malware_found` to `unavailable` are what a download of the file from the source would
+// answer (Q-STOR-865); after `malware_check_pending`, `signature_check_pending` and `unavailable` the same copy passes once the
+// source has checked the file. The list is closed:
 // `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList` holds every code a copier names to it, and the copy dialog has a
 // sentence for each (`copyRefusals` of copy-model.ts), so a new code fails the build until it is listed and said.
 type CopyCode string
@@ -19394,7 +19426,9 @@ type CopyMessage struct {
 	// Code Why an item of a copy or a move was refused or left out (R-STOR-019, Q-UI-2090): the platform's codes (`exists` to
 	// `kept_in_source`), the generic codes a target format's copier refuses a unit with, and each format's own. `not_described_yet`
 	// refuses a version a remote cached whose description in the background has not run; the refusal queued it, so the same copy passes
-	// in a moment (formats/npm.md Q-NPM-133). The list is closed:
+	// in a moment (formats/npm.md Q-NPM-133). `malware_found` to `unavailable` are what a download of the file from the source would
+	// answer (Q-STOR-865); after `malware_check_pending`, `signature_check_pending` and `unavailable` the same copy passes once the
+	// source has checked the file. The list is closed:
 	// `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList` holds every code a copier names to it, and the copy dialog has a
 	// sentence for each (`copyRefusals` of copy-model.ts), so a new code fails the build until it is listed and said.
 	Code  CopyCode         `json:"code"`
@@ -19424,6 +19458,10 @@ type CopyResult struct {
 
 	// Unchanged The files the target held with the same bytes already.
 	Unchanged int `json:"unchanged"`
+
+	// Unreadable The source's files and folders that were not taken because the caller may not read them. No message names them; a version
+	// that holds one is refused whole.
+	Unreadable int `json:"unreadable"`
 
 	// Versions What the operation did with each version it took whole (a target of the source's format with package names), in the order of
 	// the source's paths; empty for a copy of files (a generic target). The dialog's report names these, not the items (R-UI-013).

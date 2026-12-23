@@ -149,9 +149,10 @@ func (s *FilesSeam) CopyFacts(repo repository.Repository) files.CopyFacts {
 	}
 	d := f.Descriptor()
 	caps := formats.CapabilitiesOf(f)
+	sa := f.Signatures()
 	return files.CopyFacts{
 		Known: true, Files: d.ServedAtFiles(), PackageNames: d.PackageNames, Copier: caps.ItemsCopier != nil, NoCopy: d.NoCopy,
-		Claims: d.PinsAndClaims,
+		Claims: d.PinsAndClaims, ReadToSign: sa != nil && sa.Declaration().ReadToSign,
 	}
 }
 

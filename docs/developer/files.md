@@ -270,8 +270,9 @@ route with `Version` set).
 flowchart TD
   P["prepareCopy: coarse read and deploy,<br/>resolve, copySources, copyMode"] --> L["planCopy: Store.PlanCopy / PlanVersion<br/>units of files or versions"]
   L -- "more than max_sync_items" --> J["job items-copy / items-move<br/>(CopyJob: plan again, batches)"]
-  L --> F["remote source: fetchUnits fetches what<br/>CopyFetching names, plans the unit again"]
-  F --> D["decideUnits: read or delete, deploy,<br/>patterns, overwrite, quota per unit"]
+  L --> RU["readUnits: read per unit;<br/>unreadable files counted, not named"]
+  RU --> F["remote source: fetchUnits fetches what<br/>CopyFetching names, plans the unit again"]
+  F --> D["decideUnits: a move's delete, deploy, patterns,<br/>upload limit, overwrite, sourceGates, quota per unit"]
   D --> S["Store.Copy: one transaction; Extra holds the credential,<br/>a move's CheckRemoval, the recorded write"]
   D --> SH["claims format: shadowUnits,<br/>one check per name"] --> S
   S --> U["per unit: SAVEPOINT + Mark, linkCopy, OnItemsCopied,<br/>a move's removeRows (reason move), RELEASE or ROLLBACK TO + Discard"]
@@ -280,6 +281,11 @@ flowchart TD
 - `copyMode` picks the plan by the target's format: a generic target takes files (Q-STOR-752); any other target takes versions of its
   own format through its `ItemsCopier` (else `422 copy_not_supported` with the format's `NoCopy`) and refuses another format
   (`not_a_package`, Q-STOR-751).
+- The source's side is [files/copy_source.go](../../internal/files/copy_source.go) (Q-STOR-865, Q-STOR-866). `Caller.sees` answers whether the
+  caller may know a repository, for the target and for `TrashRepo`. `planSight` is `PlanSpec.See`: the store leaves out the rows it calls
+  kept and names none it calls unread. `asDownload` asks of one file what `Stat` and the gates would answer, for a copy and for a deploy by
+  checksum; `sourceGates` asks it once per source path and run, one read of the item each, and compares the digest with the plan's.
+  `lockSources` of items/copy.go compares it again in the transaction.
 - Out of a remote `fetchUnits` asks `CopyFetching.CopyFetches` (the host's `FilesSeam`, the source format's `formats.CopyFetcher`) which
   files a version unit lacks, decides the caller's `read` on them, and fetches each through `CopyFetch`: a GET of the format's own route
   of the remote (at `DownloadPather`'s path, where the format has one) with the caller's subject and index, its body discarded; a fetch that brought a file has the unit planned again by
@@ -439,6 +445,7 @@ the request's index (`Decider.Begin(ctx, sub, key)`, R-ARCH-011 step 2, Q-ARCH-4
 |---|---|---|
 | unit | [internal/files](../../internal/files/files_test.go), [internal/items](../../internal/items/items_test.go), [edge](../../internal/api/edge/) (`content_test.go`, `conditional_test.go`, `digest_test.go`, `links_test.go`), [rawfiles](../../internal/api/rawfiles/) (`rawfiles_test.go`, `access_test.go`), [httpserver/content_test.go](../../internal/httpserver/content_test.go) | the generic layer's decisions on one holder and the post-body re-check, the content response (R-ARCH-007 headers, 200/206/304/412/416, HEAD without an open, abort on a failed body, counting), range and conditional rules, `Repr-Digest`, the item description, the directory index escaping, invalid paths before everything else, one index per request, route parity with the document, the content header wrapper |
 | unit | [files/sidecars_test.go](../../internal/files/sidecars_test.go), [sidecar](../../internal/sidecar/sidecar_test.go), kit check 26 ([kit_sidecars_test.go](../../internal/formats/formattest/kit_sidecars_test.go)) | the checksum files: the path rule, the hex answer, the parse, both decisions, pending and recorded declarations; in memory, milliseconds |
+| unit | [files/copy_source_test.go](../../internal/files/copy_source_test.go) | every gate of a download refuses a copy and a move with its code, the writer's pass, what the source keeps, a replaced file, no message with an unreadable path, the target's upload limit, a hidden target and trash repository |
 | unit | [files/copy_test.go](../../internal/files/copy_test.go), [items/copy_unit_test.go](../../internal/items/copy_unit_test.go), kit check 31 ([kit_copy_test.go](../../internal/formats/formattest/kit_copy_test.go)) | the copy's mode by the target's format, a refused item refusing its unit, the target paths of a folder's files, a rename only with a closure; the kit copies the test format's version into a second repository; milliseconds |
 | integration | [copy_test.go](../../test/integration/files/copy_test.go) (`TestR_STOR_019_CopyAndMove`) | a repeated copy unchanged without nesting and without an object-store request, dry runs without `deploy` and without `delete`, the quota, generic into a format (`not_a_package`), a move with `artifact.moved`, a move the source's format refuses, the job `items-copy`; under a second of subtests, files of a few bytes |
 | unit | [files/deploy_checksum_test.go](../../internal/files/deploy_checksum_test.go), [rawfiles/deploy_checksum_test.go](../../internal/api/rawfiles/deploy_checksum_test.go) | the deploy by checksum: a link, a hidden referrer answered as unknown content, a `sha-512` mismatch, the malformed explicit form, the upload limit and a virtual's target, the transparent form linked or uploaded, switched off; the header's forms |

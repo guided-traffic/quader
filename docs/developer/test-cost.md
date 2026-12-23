@@ -4810,3 +4810,20 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 The installs with code-server and the read of 30 extensions of open-vsx.org were measurements, run once; nothing of them is kept. With 25
 formats a format adds one row to its own refusal table: the guard is tested once.
+
+## 176. What the source's gates of a copy add (SRF-COPY-1, 2026-12-23)
+
+A copy or move takes only what the caller could download from the source (storage.md Q-STOR-865, Q-STOR-866). Measured on the
+development machine (`darwin/arm64`, load 25 to 32 beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/files`, `internal/items`, `internal/api/v1` | every gate of a download for a copy and a move, the writer's pass, what the source keeps, a replaced file, the names of a message, the upload limit, a hidden target and trash repository, the codes of the API | under 0.01 s each, the codes 0.25 s (they type-check the packages, as before) | rows in memory | none measurable |
+| Web unit and states | the sentences of the new codes, the count, one state of the dialog | under 0.1 s; the state's pictures about 1 s [I] | | none measurable |
+| Integration, `files` | three cases of `TestR_STOR_019_CopyAndMove`: a file with malware, a file replaced after the plan, a path that holds nothing | 0.06 s, 0.05 s and under 0.01 s | three files of bytes | none measurable |
+| Integration, `npm` | one more copy at the end of `TestR_NPM_050_…`: the described version, blocked by a rule | about 0.3 s [I] | the 1 KB tarball the test has | none measurable |
+
+A measurement, run once and not kept: a dry run of 2001 files in one request took 16 to 18 s, with the malware protection on as well as
+off, and 25 to 36 s in a busier minute; the same dry run before the change took 19 to 39 s. The gates are 2.1 to 3.0 ms of each file with
+the malware protection on, about a sixth of the copy; the rest is the savepoint and the statements of each unit, as before. No e2e leg and
+no client image. With 25 formats nothing grows: the gates are the platform's, and one format's test shows a delivery rule.

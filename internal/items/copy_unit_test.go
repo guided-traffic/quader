@@ -3,6 +3,7 @@ package items
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -14,11 +15,11 @@ import (
 // explicit folder, each at the target path plus its path below the source path (never nested: the path itself lands at the target
 // path), and skips a file Quader generates. Microseconds, no data.
 func TestR_STOR_019_AFoldersFilesLandBelowTheTargetPathAsUnitsOfTheirOwn(t *testing.T) {
-	rows := []q.ListCopyItemsRow{
-		{ID: 1, Path: "tools/widget/2.3", Kind: KindFolder},
-		{ID: 2, Path: "tools/widget/2.3/a.bin", Kind: KindFile, Size: 3},
-		{ID: 3, Path: "tools/widget/2.3/index.json", Kind: KindFile, Generated: true},
-		{ID: 4, Path: "tools/widget/2.3/sub/b.bin", Kind: KindFile, Size: 4, VersionID: 9},
+	rows := []sourceRow{
+		{q.ListCopyItemsRow{ID: 1, Path: "tools/widget/2.3", Kind: KindFolder}, false},
+		{q.ListCopyItemsRow{ID: 2, Path: "tools/widget/2.3/a.bin", Kind: KindFile, Size: 3}, false},
+		{q.ListCopyItemsRow{ID: 3, Path: "tools/widget/2.3/index.json", Kind: KindFile, Generated: true}, false},
+		{q.ListCopyItemsRow{ID: 4, Path: "tools/widget/2.3/sub/b.bin", Kind: KindFile, Size: 4, VersionID: 9}, false},
 	}
 	p := planFiles(PlanSpec{Path: "tools/widget/2.3", TargetPath: "release/2.3"}, rows)
 	if p.Items != 3 || len(p.Units) != 3 || len(p.Messages) != 1 || p.Messages[0].Code != errs.CodeGeneratedItem {
@@ -35,6 +36,41 @@ func TestR_STOR_019_AFoldersFilesLandBelowTheTargetPathAsUnitsOfTheirOwn(t *test
 	}
 	if got := TargetOf("a", "x", "a"); got != "x" {
 		t.Errorf("TargetOf of the path itself: %q", got)
+	}
+}
+
+// TestR_STOR_019_ThePlanNamesNothingTheCallerMayNotKnow: a row the source keeps from the caller is planned as if it were not there; one
+// the caller may not read is named by no message, a file of its own stays a unit that the generic layer counts, and a version of which
+// the caller may read no row is cut from its rows without asking its format for a closure (R-STOR-019). Microseconds, no data.
+func TestR_STOR_019_ThePlanNamesNothingTheCallerMayNotKnow(t *testing.T) {
+	rows := []q.ListCopyItemsRow{
+		{ID: 1, Path: "a/kept.bin", Kind: KindFile},
+		{ID: 2, Path: "a/unread.bin", Kind: KindFile},
+		{ID: 3, Path: "a/unread.json", Kind: KindFile, Generated: true},
+		{ID: 4, Path: "a/unread-1.tgz", Kind: KindFile, VersionID: 9, Package: "a", Version: "1"},
+		{ID: 5, Path: "a/unread-1.sig", Kind: KindFile, VersionID: 9, Package: "a", Version: "1"},
+		{ID: 6, Path: "a/kept-2.tgz", Kind: KindFile, VersionID: 10, Package: "a", Version: "2"},
+	}
+	spec := PlanSpec{Path: "a", TargetPath: "b", See: func(_ context.Context, rows []Child) ([]Sight, error) {
+		out := make([]Sight, len(rows))
+		for i, r := range rows {
+			if out[i] = SightUnread; strings.HasPrefix(r.Abs, "a/kept") {
+				out[i] = SightKept
+			}
+		}
+		return out, nil
+	}}
+	seen, err := sighted(t.Context(), spec, rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := planFiles(spec, seen); len(p.Messages) != 0 || len(p.Units) != 3 || p.Units[0].Key != "a/unread.bin" {
+		t.Errorf("a plan of files: %+v", p)
+	}
+	s := &Store{hooks: closureHooks{named: true, closure: []ClosurePath{{Source: "a/unread-1.tgz", Refusal: errs.E(errs.Conflict, errs.CodeConflict, "x")}}}}
+	p, err := s.planVersions(t.Context(), spec, seen)
+	if err != nil || len(p.Messages) != 0 || len(p.Refused) != 0 || len(p.Units) != 1 || !p.Units[0].Unread || len(p.Units[0].Files) != 2 {
+		t.Errorf("a plan of versions: %+v, %v", p, err)
 	}
 }
 

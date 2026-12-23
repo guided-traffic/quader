@@ -39,7 +39,7 @@ func describedPackage(t testing.TB) (*corpus.Package, corpus.Version) {
 // (R-NPM-051). The package API answers the description, the licence, the dependencies and the deprecation of the entry, the README
 // renders, and a version nobody fetched has no row. While its row is missing, the version's page takes the README and the facts of a local
 // publish of the same tarball (api-and-ui.md Q-UI-2413), and a copy of it is refused with the reason; once described, a copy into a local
-// repository stores the README, the description and the licence a publish of the tarball would (Q-NPM-131). One publish and two copies of
+// repository stores the README, the description and the licence a publish of the tarball would (Q-NPM-131). One publish and three copies of
 // the cached tarball (about 1 KB) and a few reads, about a second past the stack.
 func TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument(t *testing.T) {
 	r := newRemoteEnv(t, remoteOptions{Valkey: true})
@@ -223,6 +223,14 @@ func TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument(t *tes
 	if d := r.view(rep, rLocal3, p.Name, r.tokA); d.Status != http.StatusOK || json.Unmarshal(d.Body, &target) != nil ||
 		!strings.Contains(target.Readme, "Version "+v.Version+" of a synthetic package.") {
 		t.Errorf("the target's package document: %d, readme %.200q", d.Status, target.Readme)
+	}
+
+	// Once a rule blocks the package, a copy takes the stored version no more than a download does (R-STOR-019, R-STOR-119).
+	r.st.MustPutDeliveryRule(rep, r.opsPAT, rRemote, testenv.PackageRule(p.Name, "block"))
+	r.st.WaitDelivered(t, rep, r.opsPAT, rRemote, p.Name, "", false)
+	if _, blocked := r.copyVersion(rep, r.tokA, rRemote, p.Name, v.Version, rLocal3, false); blocked.Files+blocked.Unchanged != 0 ||
+		len(errorCodes(blocked)) != 1 || errorCodes(blocked)[0] != "not_allowed_in_repository" {
+		t.Errorf("the copy of the blocked version: %+v", blocked)
 	}
 }
 

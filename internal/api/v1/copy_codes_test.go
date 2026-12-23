@@ -55,6 +55,16 @@ func TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList(t *testing.T) {
 	for _, v := range []string{errs.CodePackageOwnedByOtherOwner, errs.CodeNameReserved} {
 		add(v, "internal/authz (a copied version's ownership check)")
 	}
+	// What the source's gates answer a copy (files.sourceGates, Q-STOR-865): the codes of the serve decision's Hold, and those a format's
+	// serve check refuses a stored file with.
+	for _, dir := range []string{filepath.Join("..", "..", "signatures", "gate", "serve.go"), filepath.Join("..", "..", "files", "copy_source.go")} {
+		for _, name := range fileCodes(t, dir) {
+			add(values[name], dir)
+		}
+	}
+	for _, v := range []string{errs.CodeOCIManifestUnknown, errs.CodeUnavailable, errs.CodeTooLarge, errs.CodeQuotaExceeded, errs.CodeNotAdmitted} {
+		add(v, "a serve check, or internal/files/copy.go")
+	}
 	if len(want) < 20 {
 		t.Fatalf("only %d codes found: the scan reads nothing", len(want))
 	}
@@ -196,6 +206,21 @@ func reachedCodes(t *testing.T, file string) []string {
 		walk(name, 0)
 	}
 	return codes
+}
+
+// fileCodes are the names of the errs.Code… constants the file names.
+func fileCodes(t *testing.T, file string) []string {
+	t.Helper()
+	var out []string
+	ast.Inspect(parseGo(t, file), func(n ast.Node) bool {
+		if sel, ok := n.(*ast.SelectorExpr); ok && strings.HasPrefix(sel.Sel.Name, "Code") {
+			if id, ok := sel.X.(*ast.Ident); ok && id.Name == "errs" {
+				out = append(out, sel.Sel.Name)
+			}
+		}
+		return true
+	})
+	return out
 }
 
 // itemsCopyCodes are the values of the item store's code constants of a copy (CopyExists and its neighbours).

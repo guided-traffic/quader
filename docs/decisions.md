@@ -22956,10 +22956,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-383 questions on [spec/storage.md](spec/storage.md).
+385 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 383 questions</summary>
+<summary>Q-STOR: 385 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23346,6 +23346,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-860](spec/storage.md#q-stor-860--the-index-of-the-trash-can-begins-with-the-repository-and-the-path) | The index of the trash can begins with the repository and the path | Decided by the development agent on 2026-12-22 | (a), 12 MB as before. | — |
 | [Q-STOR-861](spec/storage.md#q-stor-861--the-host-asks-a-copys-package-ownership-where-the-formats-hook-did-not) | The host asks a copy's package ownership where the format's hook did not | Decided by the development agent on 2026-12-23 | (b), as a publish that is not the first: a name that has versions and no owner needs `manage` (R-AUTHZ-018 rule 3). | — |
 | [Q-STOR-862](spec/storage.md#q-stor-862--a-copy-does-not-exchange-a-file-that-belongs-to-a-stored-one) | A copy does not exchange a file that belongs to a stored one | Decided by the development agent on 2026-12-23 | (a) Refuse the unit | — |
+| [Q-STOR-865](spec/storage.md#q-stor-865--a-copy-takes-only-what-the-caller-could-download-from-the-source-at-that-moment) | A copy takes only what the caller could download from the source at that moment | Decided by the development agent on 2026-12-23 | (a) All that a download asks, for a copy and a move | — |
+| [Q-STOR-866](spec/storage.md#q-stor-866--a-copy-counts-what-the-caller-may-not-read-and-names-none-of-it) | A copy counts what the caller may not read and names none of it | Decided by the development agent on 2026-12-23 | (a) `unreadable` counts them; a version that holds one is refused whole, and its messages name the readable files alone | — |
 
 </details>
 

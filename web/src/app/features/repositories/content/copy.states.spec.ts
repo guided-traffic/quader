@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CopyApi } from '../../../api/copy-api';
+import { CopyApi, CopyCode } from '../../../api/copy-api';
 import { FilesApi } from '../../../api/files-api';
 import { RepositoriesApi } from '../../../api/repositories-api';
 import { FakeFilesApi, FakeRepositoriesApi, GENERIC_FORMAT, PACKAGE_FORMAT } from '../../../api/testing/fakes-catalog';
@@ -81,6 +81,35 @@ describe('the copy and move dialog in a browser (R-UI-013, R-UI-173, R-UI-175, R
       });
       await click(panel, 'Dry run');
       await until(() => !!panel.querySelector('[data-testid="copy-report"]'), 'the report');
+    });
+  });
+
+  it('R-STOR-019 what the source holds back or the reader may not read, by reason, beside what is copied', async () => {
+    await expectState('copy-dialog-held-report', async () => {
+      const { panel, get } = await openDialog(CopyDialog, { width: '40rem', data: file, setup: (g) => fill(g) });
+      await until(() => !!panel.querySelector('.browse'), 'the browse');
+      const held = (name: string, code: CopyCode) => ({
+        level: 'error' as const,
+        path: `customer-portal/2026.12.0-rc.4/windows-x64/${name}`,
+        code,
+        text: 'The source does not serve you this file now, so it is not copied.',
+      });
+      (get(CopyApi) as FakeCopyApi).answer = () => ({
+        done: true,
+        result: copyResult({
+          files: 3,
+          bytes: 734_003_200,
+          unreadable: 4,
+          messages: [
+            held('customer-portal-setup-helper.exe', 'malware_found'),
+            held('customer-portal-installer-2026.12.0-rc.4-windows-x64.msi', 'malware_check_pending'),
+            held('customer-portal-symbols.zip', 'vulnerability_blocked'),
+            held('customer-portal-debug-image.iso', 'payload_too_large'),
+          ],
+        }),
+      });
+      await click(panel, 'Dry run');
+      await until(() => !!panel.querySelector('[data-testid="copy-unreadable"]'), 'the report');
     });
   });
 

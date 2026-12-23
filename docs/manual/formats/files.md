@@ -22,7 +22,7 @@ A file's page shows its path, **Download**, **Delete** if you may, **Size**, **M
 | Upload files, create a folder | **Upload files** and **New folder** above a folder's list | deploy on the folder |
 | Replace a file with other bytes | **Replace files that already exist** in the upload dialog | deploy and overwrite |
 | Delete a file, a folder | **Delete** on the file's page; **More actions for this folder** › **Delete folder** | delete on every file in it |
-| Copy or move a file, a folder | **More actions** beside **Delete** on the file's page; **More actions for this folder** › **Copy to…** or **Move to…** | read (copy) or delete (move) on it, deploy where it lands |
+| Copy or move a file, a folder | **More actions** beside **Delete** on the file's page; **More actions for this folder** › **Copy to…** or **Move to…** | read on it, for a move delete too, deploy where it lands |
 
 **Download** uses your sign-in and needs no token. A file the malware scan or the signature gate refuses offers none; its address answers with the reason.
 
@@ -46,8 +46,10 @@ The browser computes each file's SHA-256 and Quader checks it on arrival. It upl
 
 ## Copy and move
 
-**Copy to…** and **Move to…** open a dialog: choose the **Target repository**, open its folders or type **Target folder**, check
-**Lands at**, then select **Dry run** and **Copy** or **Move**. The copy refers to the same stored bytes; a large one runs in the background.
+**Copy to…** and **Move to…** open a dialog: choose **Target repository** and **Target folder**, check **Lands at**, then select
+**Dry run** and **Copy** or **Move**. Large copies run in the background.
+
+Only files you could download are taken; release held ones first. Unreadable ones are counted.
 
 ## With curl, wget or PowerShell
 

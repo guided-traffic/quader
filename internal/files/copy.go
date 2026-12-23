@@ -28,6 +28,8 @@ type CopyFacts struct {
 	Known, Files, PackageNames, Copier bool
 	NoCopy                             string
 	Claims                             bool
+	// ReadToSign says that who may write to a repository of the format reads through its signature gate (signatures.md Q-SIG-211).
+	ReadToSign bool
 }
 
 // Copiers is an optional interface of [Formats]: the copy facts of a repository's format. A seam without it treats every repository
@@ -120,13 +122,16 @@ type copyOp struct {
 	srcClass PathClass
 	// claims says the target's format holds claims: each version's package name passes the shadowing check (Q-STOR-761).
 	claims bool
+	// limit is the target's storage.maxUploadSize in bytes, 0 for none: a file above it is refused as its deploy is.
+	limit int64
 }
 
 // Copy implements the copy and the move of R-STOR-019 and the version copy of R-STOR-119. The request is decided coarsely first
-// (`read` on the source path, the target visible), then its units are planned, every item is decided (`read`, or `delete` for a move,
-// on the source; `deploy` on the target path; the target's patterns; its quota; `overwrite` where asked), and the item store runs the
-// allowed units in one transaction, each in a savepoint, reporting the refused ones per item. Above storage.delete.max_sync_items items
-// it queues the job `items-copy` or `items-move` (202), which decides again on every batch.
+// (`read` on the source path, the target visible), then its units are planned from what the source shows the caller, every item is decided
+// (`read` on the source, for a move `delete` too; `deploy` on the target path; the target's patterns, upload limit and quota; `overwrite`
+// where asked; and what a download from the source would answer, copy_source.go), and the item store runs the allowed units in one
+// transaction, each in a savepoint, reporting the refused ones per item. Above storage.delete.max_sync_items items it queues the job
+// `items-copy` or `items-move` (202), which decides again on every batch.
 func (s *Service) Copy(ctx context.Context, c Caller, req CopyRequest) (CopyOutcome, error) {
 	store, ok := s.items.(CopyStore)
 	if !ok {
@@ -136,21 +141,27 @@ func (s *Service) Copy(ctx context.Context, c Caller, req CopyRequest) (CopyOutc
 	if err != nil {
 		return CopyOutcome{}, err
 	}
-	plan, err := s.planCopy(ctx, store, op)
+	plan, held, err := s.planCopy(ctx, c, store, op)
 	if err != nil {
 		return CopyOutcome{}, err
+	}
+	if !held {
+		return CopyOutcome{}, notFound() // nothing lies there, or nothing the source does not keep from the caller: both read alike
 	}
 	if plan.Items > store.MaxSyncItems() {
 		job, err := s.enqueueCopy(ctx, c, store, op)
 		return CopyOutcome{Job: job}, err
 	}
-	res, err := s.runCopy(ctx, c, store, op, plan.Units, nil)
+	// The versions the plan refused (their format refused an item of the closure) stand before those the run took or refused.
+	res, err := s.planned(ctx, c, op, plan)
 	if err != nil {
 		return CopyOutcome{}, err
 	}
-	res.Messages = append(plan.Messages, res.Messages...)
-	// The versions the plan refused (their format refused an item of the closure) stand before those the run took or refused.
-	res.Versions = append(plan.Versions, res.Versions...)
+	out, err := s.runCopy(ctx, c, store, op, plan.Units, nil)
+	if err != nil {
+		return CopyOutcome{}, err
+	}
+	res.Add(out)
 	return CopyOutcome{Result: res}, nil
 }
 
@@ -187,10 +198,11 @@ func (s *Service) prepareCopy(ctx context.Context, c Caller, req CopyRequest) (c
 	if _, err := c.decide(ctx, req.Source, req.SourcePath, st.class, authz.KindMetadata, authz.Read); err != nil {
 		return copyOp{}, err
 	}
-	dec := c.Access.Decide(ctx, coordinate(req.Target, req.TargetPath, tt.class, authz.KindWrite, authz.Deploy))
-	if !dec.Allowed() && dec.Status() != 403 {
-		// A target the caller cannot see is the decision's 404; one it sees and may not deploy to is reported per item.
-		return copyOp{}, dec.Err()
+	at := coordinate(req.Target, req.TargetPath, tt.class, authz.KindWrite, authz.Deploy)
+	dec := c.Access.Decide(ctx, at)
+	if err := c.sees(ctx, at, dec); err != nil {
+		// A target the caller may not know is a 404 (SR-211); one it sees and may not deploy to is reported per item.
+		return copyOp{}, err
 	}
 	if err := s.refuseWrite(ctx); err != nil {
 		return copyOp{}, err
@@ -206,7 +218,11 @@ func (s *Service) prepareCopy(ctx context.Context, c Caller, req CopyRequest) (c
 	if tgt, err = writtenTo(tgt, false); err != nil {
 		return copyOp{}, err
 	}
-	op := copyOp{req: req, source: src, target: tgt, deploy: dec, srcClass: st.class}
+	limit, err := maxUpload(tgt)
+	if err != nil {
+		return copyOp{}, err
+	}
+	op := copyOp{req: req, source: src, target: tgt, deploy: dec, srcClass: st.class, limit: limit}
 	if err := s.copySources(op); err != nil {
 		return copyOp{}, err
 	}
@@ -267,22 +283,42 @@ func (s *Service) copyMode(op *copyOp) error {
 	return nil
 }
 
-// planCopy cuts the units of the operation.
-func (s *Service) planCopy(ctx context.Context, store CopyStore, op copyOp) (items.CopyPlan, error) {
+// planCopy cuts the units of the operation from what the source shows the caller (planSight). held is false when the path holds nothing,
+// or nothing but what the source keeps from the caller. A version the source keeps is answered as one it does not hold, whatever the
+// source's format says of a missing version.
+func (s *Service) planCopy(ctx context.Context, c Caller, store CopyStore, op copyOp) (plan items.CopyPlan, held bool, err error) {
 	if v := op.req.Version; v != nil {
+		missing := errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no version "+v.Version+" of "+v.Package+".")
+		if kept, err := s.keptFrom(c, op.source, nil, serves).version(ctx, v.Package, v.Version); err != nil || kept {
+			if err == nil {
+				err = missing
+			}
+			return items.CopyPlan{}, false, err
+		}
 		named := *v
 		named.Target = items.RepoOf(op.target)
-		return store.PlanVersion(ctx, items.RepoOf(op.source), named)
+		plan, err = store.PlanVersion(ctx, items.RepoOf(op.source), named)
+		if errs.KindOf(err) == errs.NotFound {
+			err = missing
+		}
+		return plan, true, err
 	}
-	return store.PlanCopy(ctx, items.PlanSpec{
+	rows := 0
+	plan, err = store.PlanCopy(ctx, items.PlanSpec{
 		Repo: items.RepoOf(op.source), Path: op.req.SourcePath, TargetPath: op.req.TargetPath, Target: items.RepoOf(op.target), Versions: op.versions,
+		See: s.planSight(c, op, &rows),
 	})
+	return plan, rows > 0, err
 }
 
 // runCopy decides every item of the units and runs the allowed ones in one transaction; hold, when set, runs first in it (a job's
 // credential).
 func (s *Service) runCopy(ctx context.Context, c Caller, store CopyStore, op copyOp, units []items.CopyUnit, hold func(context.Context, meta.Tx) error) (items.CopyResult, error) {
-	units, next, fetchMsgs, err := s.fetchUnits(ctx, c, store, op, units)
+	mine, readMsgs, unread, err := s.readUnits(ctx, c, op, units)
+	if err != nil {
+		return items.CopyResult{}, err
+	}
+	whole, next, fetchMsgs, err := s.fetchUnits(ctx, c, store, op, mine)
 	if err != nil {
 		return items.CopyResult{}, err
 	}
@@ -290,7 +326,7 @@ func (s *Service) runCopy(ctx context.Context, c Caller, store CopyStore, op cop
 	if err != nil {
 		return items.CopyResult{}, err
 	}
-	msgs = append(fetchMsgs, msgs...)
+	msgs = slices.Concat(readMsgs, fetchMsgs, msgs)
 	binding := &CopyBinding{Index: c.Access.Index(), Subject: c.Subject, Actor: c.Actor, Source: c.Source, Target: op.target}
 	if op.claims {
 		var refused []items.CopyMessage
@@ -300,8 +336,11 @@ func (s *Service) runCopy(ctx context.Context, c Caller, store CopyStore, op cop
 		}
 		msgs = append(msgs, refused...)
 	}
-	stopped := op.req.StopOnError && len(msgs) > 0
-	res := items.CopyResult{Messages: msgs, Versions: refusedVersions(units, allowed, msgs), Stopped: stopped}
+	res := items.CopyResult{
+		Messages: msgs, Unreadable: unread, Versions: append(refusedVersions(units, mine, readMsgs), refusedVersions(whole, allowed, msgs)...),
+		Stopped: op.req.StopOnError && len(msgs)+unread > 0,
+	}
+	items.OrderVersions(res.Versions, units)
 	if len(allowed) == 0 {
 		return res, nil
 	}
@@ -438,7 +477,7 @@ func (s *Service) fetchUnits(ctx context.Context, c Caller, store CopyStore, op 
 	if len(paths) == 0 {
 		return units, units, nil, nil
 	}
-	readable, err := c.Access.PathsAllowed(ctx, authz.Coordinate{Repository: op.req.Source, Kind: authz.KindArtifact}, authz.Read, paths, s.classifier(op.source))
+	readable, err := s.readable(ctx, c, op.source, op.req.Source, paths)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -476,8 +515,8 @@ func (s *Service) fetchUnit(ctx context.Context, c Caller, store CopyStore, op c
 	found := false
 	for i, p := range want {
 		if !readable[i] {
-			return u, unitRefused(u, errs.E(errs.Forbidden, errs.CodeForbidden, "The action read is not permitted on "+op.req.Source.String()+"/"+p+
-				", which the copy fetches through the remote first."), "", ""), nil
+			return u, unitRefused(u, errs.E(errs.Forbidden, errs.CodeForbidden,
+				"The copy would fetch a file of the version through the remote that you may not read."), "", ""), nil
 		}
 		got, err := seam.CopyFetch(ctx, op.source, c.Access.Index(), c.Subject, p)
 		if err != nil {
@@ -509,9 +548,9 @@ func sourceFiles(units []items.CopyUnit) []string {
 	return out
 }
 
-// decideUnits decides every item of the units before the transaction (R-STOR-019): the source action on each source path, `deploy`
-// and the patterns on each target path, the target's quota per unit, and `overwrite` on the target paths when the request asks for
-// it. A refused item refuses its unit, reported per item; under stopOnError the units after the first refused one are not run.
+// decideUnits decides every item of the units the caller may read before the transaction (R-STOR-019): `delete` on each source path of a
+// move, `deploy`, the patterns and the upload limit on each target path, what the source's gates answer a download of each file
+// (sourceGates), the target's quota per unit, and `overwrite` on the target paths when the request asks for it. A refused item refuses its unit, reported per item; under stopOnError the units after the first refused one are not run.
 func (s *Service) decideUnits(ctx context.Context, c Caller, op copyOp, units []items.CopyUnit) ([]items.CopyUnit, []items.CopyMessage, func(string) bool, error) {
 	var srcPaths, tgtPaths []string
 	for _, u := range units {
@@ -521,13 +560,12 @@ func (s *Service) decideUnits(ctx context.Context, c Caller, op copyOp, units []
 		}
 		tgtPaths = append(tgtPaths, u.Folders...)
 	}
-	srcAction, srcKind := authz.Read, authz.KindArtifact
+	srcOK := slices.Repeat([]bool{true}, len(srcPaths))
 	if op.req.Move {
-		srcAction, srcKind = authz.Delete, authz.KindWrite
-	}
-	srcOK, err := c.Access.PathsAllowed(ctx, authz.Coordinate{Repository: op.req.Source, Kind: srcKind}, srcAction, srcPaths, s.classifier(op.source))
-	if err != nil {
-		return nil, nil, nil, err
+		var err error
+		if srcOK, err = c.allowedPaths(ctx, op.req.Source, authz.Delete, srcPaths, s.classifier(op.source)); err != nil {
+			return nil, nil, nil, err
+		}
 	}
 	tgtOK, err := c.allowedPaths(ctx, op.req.Target, authz.Deploy, tgtPaths, s.classifier(op.target))
 	if err != nil {
@@ -548,9 +586,13 @@ func (s *Service) decideUnits(ctx context.Context, c Caller, op copyOp, units []
 	var allowed []items.CopyUnit
 	var msgs []items.CopyMessage
 	var admitted int64
+	gates := s.gatesOf(c, op)
 	si, ti := 0, 0
 	for _, u := range units {
-		refused := s.refuseUnit(ctx, op, u, srcOK[si:si+len(u.Files)], tgtOK[ti:ti+len(u.Files)+len(u.Folders)], admitted)
+		refused, err := s.refuseUnit(ctx, op, gates, u, srcOK[si:si+len(u.Files)], tgtOK[ti:ti+len(u.Files)+len(u.Folders)], admitted)
+		if err != nil {
+			return nil, nil, nil, err
+		}
 		si += len(u.Files)
 		ti += len(u.Files) + len(u.Folders)
 		if refused != nil {
@@ -575,41 +617,19 @@ func unitSize(u items.CopyUnit) int64 {
 }
 
 // refuseUnit returns the messages of a refused unit, nil for an allowed one: the first refused item names the code, every other
-// item of the unit is reported as not copied with it.
-func (s *Service) refuseUnit(ctx context.Context, op copyOp, u items.CopyUnit, srcOK, tgtOK []bool, admitted int64) []items.CopyMessage {
-	refuse := func(path, code, text string) []items.CopyMessage {
-		msgs := []items.CopyMessage{{Level: "error", Path: path, Code: code, Text: text}}
-		for _, f := range u.Files {
-			if f.Source != path {
-				msgs = append(msgs, items.CopyMessage{Level: "error", Path: f.Source, Code: code, Text: "Not copied: " + path + " of the same unit was refused."})
-			}
-		}
-		return msgs
+// item of the unit is reported as not copied with it. The rights, the patterns and the limit cost no statement and come first; the
+// source's gates read a row per file.
+func (s *Service) refuseUnit(ctx context.Context, op copyOp, gates *sourceGates, u items.CopyUnit, srcOK, tgtOK []bool, admitted int64) ([]items.CopyMessage, error) {
+	if path, code, text := s.refusedTarget(op, u, srcOK, tgtOK); code != "" {
+		return refusedWith(u, path, code, text), nil
 	}
-	action := authz.Read
-	if op.req.Move {
-		action = authz.Delete
-	}
-	for i, f := range u.Files {
-		if !srcOK[i] {
-			return refuse(f.Source, errs.CodeForbidden, "The action "+string(action)+" is not permitted on the source.")
-		}
-	}
-	targets := make([]string, 0, len(tgtOK))
 	for _, f := range u.Files {
-		targets = append(targets, f.Target)
-	}
-	targets = append(targets, u.Folders...)
-	for i, p := range targets {
-		src := p
-		if i < len(u.Files) {
-			src = u.Files[i].Source
+		code, text, err := gates.refusal(ctx, f)
+		if err != nil {
+			return nil, err
 		}
-		if !tgtOK[i] {
-			return refuse(src, errs.CodeForbidden, "The action deploy is not permitted on "+op.req.Target.String()+"/"+p+".")
-		}
-		if !admits(op.target, p, i >= len(u.Files), s.classify(op.target, p, i >= len(u.Files))) {
-			return refuse(src, errs.CodeNotAdmitted, "The target path is not admitted by the include and exclude patterns of "+op.target.Name.String()+".")
+		if code != "" {
+			return refusedWith(u, f.Source, code, text), nil
 		}
 	}
 	if size := unitSize(u); size > 0 {
@@ -618,10 +638,54 @@ func (s *Service) refuseUnit(ctx context.Context, op copyOp, u items.CopyUnit, s
 			if len(u.Files) > 0 {
 				path = u.Files[0].Source
 			}
-			return refuse(path, errs.CodeQuotaExceeded, "A storage quota of the target does not admit the copy.")
+			return refusedWith(u, path, errs.CodeQuotaExceeded, "A storage quota of the target does not admit the copy."), nil
 		}
 	}
-	return nil
+	return nil, nil
+}
+
+// refusedTarget is the first item of the unit that the caller's rights, the target's patterns or the target's upload limit refuse: its
+// source path, the code and the text; "" for none. A file that Quader generates is not measured, as its write is not.
+func (s *Service) refusedTarget(op copyOp, u items.CopyUnit, srcOK, tgtOK []bool) (path, code, text string) {
+	for i, f := range u.Files {
+		if !srcOK[i] {
+			return f.Source, errs.CodeForbidden, "The action " + string(authz.Delete) + " is not permitted on the source."
+		}
+	}
+	targets := make([]string, 0, len(tgtOK))
+	for _, f := range u.Files {
+		targets = append(targets, f.Target)
+	}
+	targets = append(targets, u.Folders...)
+	for i, p := range targets {
+		src, folder := u.Key, i >= len(u.Files)
+		if !folder {
+			src = u.Files[i].Source
+		}
+		if !tgtOK[i] {
+			return src, errs.CodeForbidden, "The action deploy is not permitted on " + op.req.Target.String() + "/" + p + "."
+		}
+		if !admits(op.target, p, folder, s.classify(op.target, p, folder)) {
+			return src, errs.CodeNotAdmitted, "The target path is not admitted by the include and exclude patterns of " + op.target.Name.String() + "."
+		}
+	}
+	for _, f := range u.Files {
+		if op.limit > 0 && f.Size > op.limit && !f.Generated {
+			return f.Source, errs.CodeTooLarge, "The file exceeds the upload limit of " + op.target.Name.String() + ", " + strconv.FormatInt(op.limit, 10) + " bytes."
+		}
+	}
+	return "", "", ""
+}
+
+// refusedWith reports a unit refused for the item at path: that item with the code and the text, every other as not copied with it.
+func refusedWith(u items.CopyUnit, path, code, text string) []items.CopyMessage {
+	msgs := []items.CopyMessage{{Level: "error", Path: path, Code: code, Text: text}}
+	for _, f := range u.Files {
+		if f.Source != path {
+			msgs = append(msgs, items.CopyMessage{Level: "error", Path: f.Source, Code: code, Text: "Not copied: " + path + " of the same unit was refused."})
+		}
+	}
+	return msgs
 }
 
 // CopyJobArgs are the arguments of the jobs `items-copy` and `items-move`: the request, the repositories by their ids (a job follows
@@ -724,11 +788,15 @@ func (s *Service) runCopyJob(ctx context.Context, run *jobs.Run, a CopyJobArgs, 
 	if err != nil {
 		return items.CopyResult{}, err
 	}
-	plan, err := s.planCopy(ctx, store, op)
+	// A path that holds nothing any more is done: an attempt before this one moved it.
+	plan, _, err := s.planCopy(ctx, c, store, op)
 	if err != nil {
 		return items.CopyResult{}, err
 	}
-	res := items.CopyResult{Messages: plan.Messages, Versions: plan.Versions}
+	res, err := s.planned(ctx, c, op, plan)
+	if err != nil {
+		return items.CopyResult{}, err
+	}
 	hold := func(ctx context.Context, tx meta.Tx) error { return st.Hold(ctx, tx, j) }
 	batch, done := store.BatchSize(), 0
 	for i := 0; i < len(plan.Units); {

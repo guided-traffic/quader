@@ -5738,10 +5738,13 @@ export interface paths {
          *     `422 target_path_fixed`), written there by the format's copier; a format without one answers `422 copy_not_supported` with
          *     its reason, and a repository of another format answers `422 not_a_package`.
          *
-         *     The service decides `read` on the source path (`404` otherwise) and that the target is visible; then, before the
-         *     transaction, `read` on every source item, `deploy` and the include and exclude patterns on every target path, the target's
-         *     quota per unit and, with `overwrite`, `overwrite` on the target paths. A refused item refuses its unit, reported per item in
-         *     `messages` with `forbidden`, `not_admitted` or `quota_exceeded`. Into a format with claims the shadowing check of R-REPO-048
+         *     The service decides `read` on the source path and that the caller may know the target (`404` otherwise). A path that holds
+         *     nothing, or nothing but what the source keeps from the caller, is a `404`. Then, before the transaction, it decides `read` on
+         *     every source item, `deploy`, the include and exclude patterns and `storage.maxUploadSize` on every target path, the target's
+         *     quota per unit and, with `overwrite`, `overwrite` on the target paths; and it asks of every source file what its download would
+         *     answer the caller now (Q-STOR-865). A refused item refuses its unit, reported per item in `messages` with `forbidden`,
+         *     `not_admitted`, `payload_too_large`, `quota_exceeded` or the code of the download (`malware_found`, `vulnerability_blocked`, …).
+         *     Items the caller may not read are counted in `unreadable` and never named. Into a format with claims the shadowing check of R-REPO-048
          *     runs once per package name with the caller as publisher (`shadows_remote_package`, `shadow_check_unavailable` per item), and
          *     the format decides claims and package ownership for the caller. In the transaction each unit runs in a savepoint: a target
          *     item that holds the same bytes counts as `unchanged`, other bytes are `exists` unless `overwrite`, a folder where a file
@@ -5767,7 +5770,7 @@ export interface paths {
         /**
          * Move a file or folder to another path or repository
          * @description A copy (see `copyContent`) and the removal of the sources with the reason `move`, in one transaction per unit (R-STOR-019,
-         *     Q-STOR-743): `delete` on every source item in place of `read`, and a local source repository only. The source format's
+         *     Q-STOR-743): `delete` on every source item beside `read`, and a local source repository only. The source format's
          *     removal hook runs (npm and NuGet keep the version's tombstone in the source). Until the trash can exists the sources are
          *     removed as a delete removes them. Above `storage.delete.max_sync_items` items the move runs as the job `items-move`
          *     (`202`). The audit records `artifact.moved` per file and no `artifact.deleted`.
@@ -8221,8 +8224,8 @@ export interface paths {
          * Copy a version with its closure to another repository
          * @description Promotes a version: copies it with its closure, which its format names (`VersionCopier`, otherwise the items of the version),
          *     into a local repository of the same format or a virtual repository's deployment target (R-STOR-119, Q-STOR-740), as `copyContent`
-         *     copies: metadata only, `read` on each source item, `deploy` on each target path, `overwrite` where asked and needed, the
-         *     target's patterns and quota, the target format's copier in the transaction, `dryRun`, the per-item codes, and above
+         *     copies: metadata only, `read` on each source item and what its download would answer, `deploy` on each target path, `overwrite`
+         *     where asked and needed, the target's patterns, upload limit and quota, the target format's copier in the transaction, `dryRun`, the per-item codes, and above
          *     `storage.delete.max_sync_items` items the job `items-copy` (`202`). `package` and `version` default to the source's; another
          *     name or version only where the format can rename (`422 rename_not_supported`). A copy, never a move.
          */
@@ -15104,12 +15107,14 @@ export interface components {
          * @description Why an item of a copy or a move was refused or left out (R-STOR-019, Q-UI-2090): the platform's codes (`exists` to
          *     `kept_in_source`), the generic codes a target format's copier refuses a unit with, and each format's own. `not_described_yet`
          *     refuses a version a remote cached whose description in the background has not run; the refusal queued it, so the same copy passes
-         *     in a moment (formats/npm.md Q-NPM-133). The list is closed:
+         *     in a moment (formats/npm.md Q-NPM-133). `malware_found` to `unavailable` are what a download of the file from the source would
+         *     answer (Q-STOR-865); after `malware_check_pending`, `signature_check_pending` and `unavailable` the same copy passes once the
+         *     source has checked the file. The list is closed:
          *     `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList` holds every code a copier names to it, and the copy dialog has a
          *     sentence for each (`copyRefusals` of copy-model.ts), so a new code fails the build until it is listed and said.
          * @enum {string}
          */
-        CopyCode: "exists" | "type_conflict" | "not_admitted" | "forbidden" | "quota_exceeded" | "source_gone" | "shadows_remote_package" | "shadow_check_unavailable" | "generated_item" | "not_in_a_version" | "kept_in_source" | "package_owned_by_other_owner" | "name_reserved" | "conflict" | "not_found" | "rename_not_supported" | "copy_not_supported" | "invalid_name" | "invalid_version" | "not_described_yet" | "ansible_invalid_version" | "ansible_version_exists" | "ansible_version_tombstoned" | "cargo_name_taken" | "cargo_version_exists" | "composer_too_many_versions" | "composer_version_exists" | "conan_not_cached" | "conan_recipe_missing" | "cran_name_taken" | "cran_version_exists" | "deb_distribution_required" | "deb_filename_conflict" | "deb_version_exists" | "go_not_cached" | "go_path_confused" | "go_version_exists" | "helm_name_confused" | "helm_provenance_exists" | "helm_provenance_unavailable" | "helm_version_exists" | "hex_version_exists" | "maven_file_exists" | "npm_invalid_name" | "npm_version_exists" | "npm_version_unpublished" | "nuget_symbol_package_exists" | "nuget_version_deleted" | "nuget_version_exists" | "nuget_version_reserved" | "oci_manifest_unknown" | "oci_name_invalid" | "oci_not_cached" | "oci_referenced" | "oci_tag_invalid" | "oci_unsupported" | "ollama_manifest_unknown" | "ollama_not_cached" | "ollama_referenced" | "pub_name_taken" | "pub_version_exists" | "pypi_file_exists" | "pypi_page_stale" | "rubygems_name_taken" | "rubygems_version_exists" | "terraform_version_deleted" | "terraform_version_exists" | "vsx_version_exists";
+        CopyCode: "exists" | "type_conflict" | "not_admitted" | "forbidden" | "payload_too_large" | "quota_exceeded" | "source_gone" | "malware_found" | "malware_not_checked" | "malware_check_pending" | "vulnerability_blocked" | "vulnerability_data_missing" | "not_allowed_in_repository" | "signature_not_verified" | "signature_check_pending" | "unavailable" | "shadows_remote_package" | "shadow_check_unavailable" | "generated_item" | "not_in_a_version" | "kept_in_source" | "package_owned_by_other_owner" | "name_reserved" | "conflict" | "not_found" | "rename_not_supported" | "copy_not_supported" | "invalid_name" | "invalid_version" | "not_described_yet" | "ansible_invalid_version" | "ansible_version_exists" | "ansible_version_tombstoned" | "cargo_name_taken" | "cargo_version_exists" | "composer_too_many_versions" | "composer_version_exists" | "conan_not_cached" | "conan_recipe_missing" | "cran_name_taken" | "cran_version_exists" | "deb_distribution_required" | "deb_filename_conflict" | "deb_version_exists" | "go_not_cached" | "go_path_confused" | "go_version_exists" | "helm_name_confused" | "helm_provenance_exists" | "helm_provenance_unavailable" | "helm_version_exists" | "hex_version_exists" | "maven_file_exists" | "npm_invalid_name" | "npm_version_exists" | "npm_version_unpublished" | "nuget_symbol_package_exists" | "nuget_version_deleted" | "nuget_version_exists" | "nuget_version_reserved" | "oci_manifest_unknown" | "oci_name_invalid" | "oci_not_cached" | "oci_referenced" | "oci_tag_invalid" | "oci_unsupported" | "ollama_manifest_unknown" | "ollama_not_cached" | "ollama_referenced" | "pub_name_taken" | "pub_version_exists" | "pypi_file_exists" | "pypi_page_stale" | "rubygems_name_taken" | "rubygems_version_exists" | "terraform_version_deleted" | "terraform_version_exists" | "vsx_version_exists";
         /** @description The outcome of one item of a copy or a move that did not simply succeed. */
         CopyMessage: {
             /** @enum {string} */
@@ -15152,6 +15157,11 @@ export interface components {
              *     the source's paths; empty for a copy of files (a generic target). The dialog's report names these, not the items (R-UI-013).
              */
             versions: components["schemas"]["CopyVersionResult"][];
+            /**
+             * @description The source's files and folders that were not taken because the caller may not read them. No message names them; a version
+             *     that holds one is refused whole.
+             */
+            unreadable: number;
         };
         /** @description The outcome of one version of a copy or a move (R-STOR-019, R-STOR-119). */
         CopyVersionResult: {
@@ -43451,7 +43461,8 @@ export interface operations {
                      *           "text": "The target exists with other content and overwrite is false."
                      *         }
                      *       ],
-                     *       "versions": []
+                     *       "versions": [],
+                     *       "unreadable": 0
                      *     }
                      */
                     "application/json": components["schemas"]["CopyResult"];

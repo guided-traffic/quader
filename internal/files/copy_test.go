@@ -71,17 +71,26 @@ func TestR_STOR_019_TheTargetsFormatDecidesHowACopyIsTaken(t *testing.T) {
 // TestR_STOR_019_ARefusedItemRefusesItsWholeUnit: one item a unit may not take refuses the unit, reported for every file of it; the
 // first refused unit ends the rest under stopOnError. Microseconds, no data.
 func TestR_STOR_019_ARefusedItemRefusesItsWholeUnit(t *testing.T) {
-	s := &Service{}
+	sum := make([]byte, 32)
+	u := items.CopyUnit{Key: "v1", Files: []items.CopyFile{{Source: "p/1/a", Target: "p/1/a", SHA256: sum}, {Source: "p/1/b", Target: "p/1/b", SHA256: sum}}}
+	s := &Service{items: &store{found: true, live: items.Item{Kind: items.KindFile}}}
 	op := copyOp{target: repository.Repository{Format: "generic"}}
-	u := items.CopyUnit{Key: "v1", Files: []items.CopyFile{{Source: "p/1/a", Target: "p/1/a"}, {Source: "p/1/b", Target: "p/1/b"}}}
-	msgs := s.refuseUnit(t.Context(), op, u, []bool{true, false}, []bool{true, true}, 0)
+	refuse := func(srcOK, tgtOK []bool) []items.CopyMessage {
+		t.Helper()
+		msgs, err := s.refuseUnit(t.Context(), op, s.gatesOf(Caller{}, op), u, srcOK, tgtOK, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return msgs
+	}
+	msgs := refuse([]bool{true, false}, []bool{true, true})
 	if len(msgs) != 2 || msgs[0].Path != "p/1/b" || msgs[0].Code != errs.CodeForbidden || msgs[1].Path != "p/1/a" || msgs[1].Code != errs.CodeForbidden {
 		t.Fatalf("a unit with one refused source: %+v", msgs)
 	}
-	if msgs := s.refuseUnit(t.Context(), op, u, []bool{true, true}, []bool{true, false}, 0); len(msgs) != 2 || msgs[0].Path != "p/1/b" {
+	if msgs := refuse([]bool{true, true}, []bool{true, false}); len(msgs) != 2 || msgs[0].Path != "p/1/b" {
 		t.Fatalf("a unit with one refused target: %+v", msgs)
 	}
-	if msgs := s.refuseUnit(t.Context(), op, u, []bool{true, true}, []bool{true, true}, 0); msgs != nil {
+	if msgs := refuse([]bool{true, true}, []bool{true, true}); msgs != nil {
 		t.Fatalf("an allowed unit: %+v", msgs)
 	}
 }

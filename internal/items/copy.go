@@ -71,6 +71,9 @@ type CopyUnit struct {
 	// Shadow is what the shadowing check of the target found of the version's package name (R-STOR-019, R-REPO-048): the zero value
 	// for a target without claims, and for a name the check let pass without shadowing anything.
 	Shadow ShadowNote
+	// Unread marks a version whose every row the caller may not read (SightUnread): Files are those rows alone, its format was not asked
+	// for its closure, and it is counted, never named and never run.
+	Unread bool
 }
 
 // ShadowNote is the outcome of a shadowing check that let a unit pass (Q-STOR-761): the pairs (virtual, remote) in which a remote
@@ -97,11 +100,30 @@ type CopyMessage struct {
 type CopyPlan struct {
 	Units    []CopyUnit
 	Messages []CopyMessage
-	// Versions are the versions the plan refused, whose closure the format refused an item of (copy_report.go): no unit runs them.
-	Versions []CopyVersionResult
+	// Refused are the versions whose closure the format refused an item of: no unit runs them.
+	Refused []ClosureRefusal
 	// Items counts the files and folders of the units, the measure storage.delete.max_sync_items bounds.
 	Items int
 }
+
+// ClosureRefusal is a version whose closure its format refused an item of (ClosurePath.Refusal), with a message per source path of the
+// closure, the refused items first ([ClosureRefused] makes its result).
+type ClosureRefusal struct {
+	Version  *CopyVersion
+	Messages []CopyMessage
+}
+
+// Sight is what the caller of a copy may know of a row of the source.
+type Sight int
+
+const (
+	// SightShown is a row the caller may read.
+	SightShown Sight = iota
+	// SightUnread is a row the caller may not read: no message of the plan names it.
+	SightUnread
+	// SightKept is a row the source keeps from the caller: planned as if the path held nothing.
+	SightKept
+)
 
 // PlanSpec is the path of a copy whose units [Store.PlanCopy] cuts.
 type PlanSpec struct {
@@ -113,6 +135,8 @@ type PlanSpec struct {
 	// path goes with its closure, at its own paths; an item of no version is skipped with not_in_a_version. Without it every
 	// file and explicit folder is a unit of its own, at TargetPath plus its path below Path.
 	Versions bool
+	// See answers what the caller may know of each row before a unit is cut; it is asked once, of every row. Nil shows every row.
+	See func(ctx context.Context, rows []Child) ([]Sight, error)
 }
 
 // CopyVersionKey is the closure question of a unit put to the source's format (formats.VersionCopier).
@@ -215,10 +239,42 @@ func (s *Store) PlanCopy(ctx context.Context, spec PlanSpec) (CopyPlan, error) {
 	}); err != nil {
 		return CopyPlan{}, err
 	}
-	if !spec.Versions {
-		return planFiles(spec, rows), nil
+	seen, err := sighted(ctx, spec, rows)
+	if err != nil {
+		return CopyPlan{}, err
 	}
-	return s.planVersions(ctx, spec, rows)
+	if !spec.Versions {
+		return planFiles(spec, seen), nil
+	}
+	return s.planVersions(ctx, spec, seen)
+}
+
+// sourceRow is a row of the source as the caller may know it.
+type sourceRow struct {
+	q.ListCopyItemsRow
+	unread bool
+}
+
+// sighted asks spec.See of the rows and leaves out those the source keeps from the caller.
+func sighted(ctx context.Context, spec PlanSpec, rows []q.ListCopyItemsRow) ([]sourceRow, error) {
+	var sight []Sight
+	if spec.See != nil {
+		asked := make([]Child, len(rows))
+		for i, r := range rows {
+			asked[i] = Child{Abs: r.Path, Path: r.Path, Kind: r.Kind}
+		}
+		var err error
+		if sight, err = spec.See(ctx, asked); err != nil {
+			return nil, err
+		}
+	}
+	out := make([]sourceRow, 0, len(rows))
+	for i, r := range rows {
+		if sight == nil || sight[i] != SightKept {
+			out = append(out, sourceRow{r, sight != nil && sight[i] == SightUnread})
+		}
+	}
+	return out, nil
 }
 
 // listCopyItems reads the files and explicit folders of the subtree in keyset batches.
@@ -249,7 +305,7 @@ func TargetOf(from, to, p string) string {
 
 // planFiles cuts one unit per file and explicit folder. A file Quader generates from rows is never copied (Q-STOR-742): the target
 // builds its own.
-func planFiles(spec PlanSpec, rows []q.ListCopyItemsRow) CopyPlan {
+func planFiles(spec PlanSpec, rows []sourceRow) CopyPlan {
 	var p CopyPlan
 	for _, r := range rows {
 		target := TargetOf(spec.Path, spec.TargetPath, r.Path)
@@ -257,7 +313,9 @@ func planFiles(spec PlanSpec, rows []q.ListCopyItemsRow) CopyPlan {
 		case r.Kind == KindFolder:
 			p.Units = append(p.Units, CopyUnit{Key: r.Path, Folders: []string{target}})
 		case r.Generated:
-			p.Messages = append(p.Messages, generatedSkipped(r.Path))
+			if !r.unread {
+				p.Messages = append(p.Messages, generatedSkipped(r.Path))
+			}
 			continue
 		default:
 			p.Units = append(p.Units, CopyUnit{Key: r.Path, Files: []CopyFile{{
@@ -276,37 +334,54 @@ func generatedSkipped(path string) CopyMessage {
 	}
 }
 
-// planVersions cuts one unit per version with a file under the path, in the order of its first file, each with its closure.
-func (s *Store) planVersions(ctx context.Context, spec PlanSpec, rows []q.ListCopyItemsRow) (CopyPlan, error) {
+// planVersions cuts one unit per version with a file under the path, in the order of its first file, each with its closure. A version of
+// whose rows the caller may read none is cut from those rows alone (CopyUnit.Unread): its closure is not asked for, whose refusals would
+// name it.
+func (s *Store) planVersions(ctx context.Context, spec PlanSpec, rows []sourceRow) (CopyPlan, error) {
 	var p CopyPlan
-	seen := map[int64]bool{}
+	var order []int64
+	first := map[int64]sourceRow{}
+	unread := map[int64][]CopyFile{}
 	for _, r := range rows {
 		switch {
 		case r.Kind == KindFolder:
-			continue
-		case r.VersionID == 0 && r.Generated:
+		case r.VersionID != 0:
+			at, known := first[r.VersionID]
+			if !known {
+				order = append(order, r.VersionID)
+			}
+			if !known || at.unread && !r.unread {
+				first[r.VersionID] = r
+			}
+			if r.unread {
+				unread[r.VersionID] = append(unread[r.VersionID], CopyFile{ID: r.ID, Source: r.Path, Target: r.Path, SHA256: r.BlobSha256, Size: r.Size, Version: r.VersionID})
+			}
+		case r.unread: // no version takes it, and a message would name it
+		case r.Generated:
 			p.Messages = append(p.Messages, generatedSkipped(r.Path))
-			continue
-		case r.VersionID == 0:
+		default:
 			p.Messages = append(p.Messages, CopyMessage{
 				Level: "info", Path: r.Path, Code: CopyNotInAVersion,
 				Text: "The file belongs to no version, and a copy into a repository of this format takes whole versions.",
 			})
-			continue
-		case seen[r.VersionID]:
+		}
+	}
+	for _, id := range order {
+		r := first[id]
+		v := CopyVersion{
+			ID: id, Package: r.Package, Version: r.Version, TargetPackage: r.Package, TargetVersion: r.Version, Path: spec.Path, Target: spec.Target,
+		}
+		if r.unread {
+			p.Units = append(p.Units, CopyUnit{Key: versionKey(v), Version: &v, Files: unread[id], Unread: true})
+			p.Items += len(unread[id])
 			continue
 		}
-		seen[r.VersionID] = true
-		u, refused, err := s.versionUnit(ctx, spec.Repo, CopyVersion{
-			ID: r.VersionID, Package: r.Package, Version: r.Version,
-			TargetPackage: r.Package, TargetVersion: r.Version, Path: spec.Path, Target: spec.Target,
-		})
+		u, refused, err := s.versionUnit(ctx, spec.Repo, v)
 		if err != nil {
 			return CopyPlan{}, err
 		}
 		if len(refused) > 0 {
-			p.Messages = append(p.Messages, refused...)
-			p.Versions = append(p.Versions, ClosureRefused(u.Version, refused))
+			p.Refused = append(p.Refused, ClosureRefusal{Version: u.Version, Messages: refused})
 			continue
 		}
 		p.Units = append(p.Units, u)
@@ -336,7 +411,7 @@ func takenDropped(msgs []CopyMessage, units []CopyUnit) []CopyMessage {
 
 // PlanVersion reads the unit of one version (R-STOR-119): v names the source's package and version and the target's; a version the
 // repository does not hold is a 404. A version the source keeps no row of (an OCI remote's tag) is found by its format's closure; a
-// unit the format refuses an item of comes back as the plan's messages, without the unit.
+// unit the format refuses an item of comes back as the plan's refusal, without the unit.
 func (s *Store) PlanVersion(ctx context.Context, repo RepoRef, v CopyVersion) (CopyPlan, error) {
 	var found []q.FindCopyVersionRow
 	if err := s.read(ctx, func(qs *q.Queries) error {
@@ -354,7 +429,7 @@ func (s *Store) PlanVersion(ctx context.Context, repo RepoRef, v CopyVersion) (C
 		return CopyPlan{}, err
 	}
 	if len(refused) > 0 {
-		return CopyPlan{Messages: refused, Versions: []CopyVersionResult{ClosureRefused(u.Version, refused)}}, nil
+		return CopyPlan{Refused: []ClosureRefusal{{Version: u.Version, Messages: refused}}}, nil
 	}
 	return CopyPlan{Units: []CopyUnit{u}, Items: len(u.Files)}, nil
 }
@@ -364,11 +439,7 @@ func (s *Store) PlanVersion(ctx context.Context, repo RepoRef, v CopyVersion) (C
 // the messages of a unit whose closure the format refused an item of: the refused items with their codes, every other item as not
 // copied; the unit then names the version and holds no file.
 func (s *Store) versionUnit(ctx context.Context, repo RepoRef, v CopyVersion) (CopyUnit, []CopyMessage, error) {
-	key := "v" + strconv.FormatInt(v.ID, 10)
-	if v.ID == 0 {
-		key = "v:" + v.Package + "@" + v.Version
-	}
-	u := CopyUnit{Key: key, Version: &v}
+	u := CopyUnit{Key: versionKey(v), Version: &v}
 	var closure []ClosurePath
 	named := false
 	if h, ok := s.hooks.(CopyHooks); ok {
@@ -406,8 +477,17 @@ func (s *Store) versionUnit(ctx context.Context, repo RepoRef, v CopyVersion) (C
 	return u, nil, err
 }
 
+// versionKey is the key of a version's unit, by its name for a version the source keeps no row of.
+func versionKey(v CopyVersion) string {
+	if v.ID == 0 {
+		return "v:" + v.Package + "@" + v.Version
+	}
+	return "v" + strconv.FormatInt(v.ID, 10)
+}
+
 // closureFiles reads the source items a format's closure names, in the closure's order; a source path may stand more than once. An item
-// the closure names that the source does not hold (removed since the format read it) is a 409.
+// the closure names that the source does not hold (removed since the format read it) is a 409, which does not name it: whether the caller
+// may read it is not decided yet.
 func closureFiles(ctx context.Context, qs *q.Queries, repo RepoRef, v CopyVersion, closure []ClosurePath) ([]CopyFile, error) {
 	paths := make([]string, 0, len(closure))
 	seen := make(map[string]bool, len(closure))
@@ -429,7 +509,7 @@ func closureFiles(ctx context.Context, qs *q.Queries, repo RepoRef, v CopyVersio
 	for _, c := range closure {
 		r, ok := at[c.Source]
 		if !ok {
-			return nil, errs.E(errs.Conflict, errs.CodeConflict, "The version "+v.Version+" of "+v.Package+" is not whole in the source: "+c.Source+", which its format names, is missing.")
+			return nil, errs.E(errs.Conflict, errs.CodeConflict, "The version "+v.Version+" of "+v.Package+" is not whole in the source: a file its format names is missing.")
 		}
 		files = append(files, CopyFile{ID: r.ID, Source: r.Path, Target: c.Target, SHA256: r.BlobSha256, Size: r.Size, Version: r.VersionID, Generated: r.Generated})
 	}
@@ -512,7 +592,9 @@ type CopyResult struct {
 	Messages  []CopyMessage `json:"messages"`
 	// Versions is what the copy did with each version unit (copy_report.go); empty for a copy of files.
 	Versions []CopyVersionResult `json:"versions"`
-	Stopped  bool                `json:"-"`
+	// Unreadable counts the source's files and folders that were not taken because the caller may not read them; no message names them.
+	Unreadable int  `json:"unreadable"`
+	Stopped    bool `json:"-"`
 }
 
 // Add adds the counts and messages of o.
@@ -523,6 +605,7 @@ func (r *CopyResult) Add(o CopyResult) {
 	r.Bytes += o.Bytes
 	r.Messages = append(r.Messages, o.Messages...)
 	r.Versions = append(r.Versions, o.Versions...)
+	r.Unreadable += o.Unreadable
 	r.Stopped = r.Stopped || o.Stopped
 }
 
@@ -790,8 +873,8 @@ type copySource struct {
 	Version    int64
 }
 
-// lockSources reads the unit's sources again in the transaction, FOR SHARE (FOR UPDATE for a move): a source that is gone refuses
-// the unit.
+// lockSources reads the unit's sources again in the transaction, FOR SHARE (FOR UPDATE for a move): a source that is gone, or that holds
+// other bytes than the generic layer asked the source's gates about, refuses the unit.
 func (s *Store) lockSources(ctx context.Context, qs *q.Queries, spec CopySpec, u CopyUnit) (map[int64]copySource, error) {
 	ids := make([]int64, len(u.Files))
 	for i, f := range u.Files {
@@ -816,7 +899,7 @@ func (s *Store) lockSources(ctx context.Context, qs *q.Queries, spec CopySpec, u
 		}
 	}
 	for _, f := range u.Files {
-		if src, ok := out[f.ID]; !ok || src.Path != f.Source {
+		if src, ok := out[f.ID]; !ok || src.Path != f.Source || !bytes.Equal(src.BlobSha256, f.SHA256) {
 			return nil, &unitRefusal{path: f.Source, code: CopySourceGone, text: "The source was removed or replaced while the copy ran."}
 		}
 	}

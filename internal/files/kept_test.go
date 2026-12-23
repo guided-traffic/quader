@@ -297,6 +297,13 @@ func keptRoads() []keptRoad {
 			})
 			return found(err)
 		}},
+		{name: "a copy", finds: func(ctx context.Context, svc *Service, c Caller, path string) (bool, error) {
+			with, st := *svc, &sourceStore{store: store{byPath: map[string]items.Item{path: {Path: path, Kind: items.KindFile}}}}
+			with.items = st
+			_, err := with.Copy(ctx, c, CopyRequest{Source: qr("pkg-remote"), SourcePath: path, Target: qr("generic-local"), TargetPath: "copy"})
+			ok, err := found(err)
+			return ok && len(st.ran) == 1, err
+		}},
 		{name: "the hold of a version's content", finds: func(ctx context.Context, svc *Service, c Caller, path string) (bool, error) {
 			held, err := svc.Hold(ctx, c, qr("pkg-remote"), path)
 			ok, err := found(err)

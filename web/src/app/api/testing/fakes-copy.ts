@@ -4,7 +4,7 @@ import { ApiError } from '../problem';
 
 /** A copy that took one file and refused nothing. */
 export function copyResult(over: Partial<CopyResult> = {}): CopyResult {
-  return { files: 1, folders: 0, unchanged: 0, bytes: 2048, messages: [], versions: [], ...over };
+  return { files: 1, folders: 0, unchanged: 0, bytes: 2048, messages: [], versions: [], unreadable: 0, ...over };
 }
 
 /** One call of the fake: the operation, the source (a version's repository, or the input's), and the input as sent. */

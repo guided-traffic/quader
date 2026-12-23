@@ -265,12 +265,20 @@ ownership and a folder batch (`TestR_STOR_018_EveryBatchOfTheDeleteJobAsksTheFor
 ## A copy, a move and their job
 
 A copy or a move (R-STOR-019, R-STOR-119, [files/copy.go](../../internal/files/copy.go)) is decided in two steps. At the request: `read` on
-the source path (a source the caller cannot see answers its 404), `deploy` on the target path (a target it cannot see answers its 404, one
-it sees without `deploy` is reported per item). Then on every item, before the transaction: `read` (a move: `delete`) on each source item,
-`deploy` and the include and exclude patterns on each target path, `overwrite` on a target that holds other content, and the target's
-storage quota per unit; a refused item refuses its unit, reported per item. A move asks the source's format about the removal of its
+the source path (a source the caller cannot see answers its 404), `deploy` on the target path (a target the caller may not know answers
+the 404 of a missing one before its class or format is told, one it sees without `deploy` is reported per item). Then on every item,
+before the transaction: `read` on each source item and for a move `delete`, `deploy`, the include and exclude patterns and
+`storage.maxUploadSize` on each target path, `overwrite` on a target that holds other content, and the target's storage quota per unit; a
+refused item refuses its unit, reported per item. A source item without `read` is counted and never named (Q-STOR-866). A move asks the source's format about the removal of its
 sources in the transaction, before anything changes, as a delete does: the package ownership of R-AUTHZ-018 refuses the whole move
 (Q-AUTHZ-161). A dry run takes every step and rolls the transaction back. No byte is read: the target's items reference the source's blobs.
+
+**The source holds back from a copy what it holds back from a download** (Q-STOR-865, [files/copy_source.go](../../internal/files/copy_source.go)).
+Each source file is asked as the caller's download of it at that moment: what an examination, a global claim or the endpoint's rules keep
+from the caller is not there (a version kept whole is a 404); the source's patterns, the format's serve check, the malware gate, the
+vulnerability block, the delivery rules and the signature gate refuse the unit with the download's code, for a move as for a copy. So
+`deploy` on a repository with weaker settings is no way around the source's. The transaction locks each source and compares its digest with
+the one that was asked about; a file replaced in between is `source_gone`.
 
 A copy out of a remote may ask its upstream before the transaction: a file the source's format names as missing from a version (a Helm
 chart's `.prov`) is fetched through the remote as a GET of the caller, after its `read` on the path, through the populate check, the
@@ -294,7 +302,7 @@ Maven and PyPI refuse a file name the target holds or held with other bytes, `ov
 ([formats/maven.md](../spec/formats/maven.md) Q-MVN-6, [formats/pypi.md](../spec/formats/pypi.md) R-PYPI-010): a copy cannot replace a
 file a client may have cached.
 
-The target judges what it receives, for every format, as it judges a publish (Q-STOR-765): its vulnerability policy evaluates each copied
+The target judges what it receives as well, for every format, as it judges a publish (Q-STOR-765): its vulnerability policy evaluates each copied
 item and blocks it there whatever the source decided (Q-VULN-369), the malware scan gets the row of each blob linked anew and the target's
 gate decides its downloads (Q-MAL-158), and a copied OCI manifest is scanned as the target's image. A unit's signature attachments follow
 its items, and a checked signature that reaches the target's project for the first time is trusted only once the trust step has computed it
@@ -307,7 +315,7 @@ format ([Q-STOR-801](../spec/storage.md#q-stor-801--a-move-journals-its-sources-
 
 ```mermaid
 flowchart LR
-  Q["request"] --> C["read on the source,<br/>deploy on the target"] --> I["per item: read or delete,<br/>deploy, patterns, overwrite, quota"]
+  Q["request"] --> C["read on the source,<br/>deploy on the target"] --> I["per item: read, a move's delete, deploy,<br/>patterns, upload limit, overwrite, quota,<br/>what the source would answer a download"]
   I --> S["claims format: shadowing<br/>check per name"]
   S --> T["one transaction: the move's removal check,<br/>a savepoint per unit, the target's OnItemsCopied<br/>with the caller's ownership"]
 ```

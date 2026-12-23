@@ -61,9 +61,9 @@ func (s *Service) trashStore() (TrashStore, error) {
 // TrashRepo resolves the repository a trash request names, with the path it names: a repository the caller cannot see is the 404 of a
 // missing one, as for a copy's target; what the caller may do there is decided per entry.
 func (s *Service) TrashRepo(ctx context.Context, c Caller, name qname.Repo, path string) (int64, error) {
-	dec := c.Access.Decide(ctx, coordinate(name, path, PathClass{}, authz.KindWrite, authz.Deploy))
-	if !dec.Allowed() && dec.Status() != 403 {
-		return 0, dec.Err()
+	at := coordinate(name, path, PathClass{}, authz.KindWrite, authz.Deploy)
+	if err := c.sees(ctx, at, c.Access.Decide(ctx, at)); err != nil {
+		return 0, err
 	}
 	repo, err := s.repos.ByName(ctx, name)
 	if err != nil {

@@ -196,6 +196,7 @@ export async function* notDescribedCopy(page: Page): AsyncGenerator<string> {
           versions: [
             { package: name, version, targetPackage: name, targetVersion: version, outcome: 'refused', code: 'not_described_yet', text, files: 1 },
           ],
+          unreadable: 0,
         }),
   );
   const acts = page.locator('main [data-testid="version-acts"]');

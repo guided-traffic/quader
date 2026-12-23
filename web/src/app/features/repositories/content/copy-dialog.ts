@@ -297,6 +297,9 @@ export const BROWSE_FOLDERS = 8;
           @if (r.report.leftOut > 0) {
             <p class="hint">{{ leftOutText(r.report.leftOut) }}</p>
           }
+          @if (r.report.unreadable > 0) {
+            <p class="hint" data-testid="copy-unreadable">{{ unreadableText(r.report.unreadable) }}</p>
+          }
           @if (nothingToCopy()) {
             <p class="hint" data-testid="copy-nothing">{{ nothingText }}</p>
           }
@@ -826,6 +829,12 @@ export class CopyDialog {
     return n === 1
       ? $localize`:@@copy.report.left-out-one:1\u00a0file is left out: it belongs to no version, or the target builds it itself.`
       : $localize`:@@copy.report.left-out:${this.count(n)}:count:\u00a0files are left out: they belong to no version, or the target builds them itself.`;
+  }
+
+  protected unreadableText(n: number): string {
+    return n === 1
+      ? $localize`:@@copy.report.unreadable-one:1\u00a0file or folder is not taken: you may not read it in the source.`
+      : $localize`:@@copy.report.unreadable:${this.count(n)}:count:\u00a0files and folders are not taken: you may not read them in the source.`;
   }
 
   protected count(n: number): string {

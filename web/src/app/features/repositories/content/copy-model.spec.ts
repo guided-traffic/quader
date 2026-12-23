@@ -1,5 +1,8 @@
-import { CopyVersionResult } from '../../../api/copy-api';
-import { CopyReport, CopySource, copyRefusals, outcomeOf, outcomeText, passesInAMoment, refusalText, refusedAll, versionLine } from './copy-model';
+import { CopyCode, CopyVersionResult } from '../../../api/copy-api';
+import { copyResult } from '../../../api/testing/fakes-copy';
+import {
+  CopyReport, CopySource, clean, copyRefusals, outcomeOf, outcomeText, passesInAMoment, refusalText, refusedAll, reportOf, versionLine,
+} from './copy-model';
 
 // The copy dialog's sentences of a refused item (storage.md R-STOR-019, Q-UI-2090): the record is typed over the API's list CopyCode
 // (generated from api/openapi.yaml), so a missing or an unknown code fails the build; here, that each code says something of its own.
@@ -37,8 +40,9 @@ describe('The copy dialog\'s refusals (R-STOR-019)', () => {
 });
 
 describe('A report that takes nothing (R-UI-013)', () => {
-  const report = (over: Partial<CopyReport>): CopyReport => ({ files: 0, folders: 0, unchanged: 0, bytes: 0, versions: [], refused: [], leftOut: 0, ...over });
+  const report = (over: Partial<CopyReport>): CopyReport => ({ files: 0, folders: 0, unchanged: 0, bytes: 0, versions: [], refused: [], leftOut: 0, unreadable: 0, ...over });
   const refused = { level: 'error', path: 'a.zip', code: 'exists', text: 'x' } as const;
+  const item = (code: CopyCode) => ({ level: 'error', path: 'a.zip', code, text: 'x' }) as const;
   const version = (outcome: 'done' | 'unchanged' | 'refused') =>
     ({ package: 'p', version: '1', targetPackage: 'p', targetVersion: '1', outcome, files: 1 }) as CopyReport['versions'][number];
 
@@ -52,15 +56,33 @@ describe('A report that takes nothing (R-UI-013)', () => {
   it('R-UI-013 a version a remote has not described yet passes in a moment: said plainly, and never refused all of it', () => {
     expect(refusalText('not_described_yet')).toBe('Quader is still reading this version in the source; try again in a moment.');
     const waiting = { ...version('refused'), code: 'not_described_yet' as const };
-    const item = { level: 'error', path: 'lib/-/lib-1.0.0.tgz', code: 'not_described_yet', text: 'x' } as const;
-    expect(passesInAMoment(report({ versions: [waiting], refused: [item] }))).toBe(true);
-    expect(refusedAll(report({ versions: [waiting], refused: [item] }), false)).toBe(false);
+    const file = { level: 'error', path: 'lib/-/lib-1.0.0.tgz', code: 'not_described_yet', text: 'x' } as const;
+    expect(passesInAMoment(report({ versions: [waiting], refused: [file] }))).toBe(true);
+    expect(refusedAll(report({ versions: [waiting], refused: [file] }), false)).toBe(false);
     // Beside a refusal that repeats it still passes in a moment, by file as by version.
-    expect(refusedAll(report({ refused: [refused, item] }), false)).toBe(false);
+    expect(refusedAll(report({ refused: [refused, file] }), false)).toBe(false);
     expect(refusedAll(report({ versions: [version('refused'), waiting] }), false)).toBe(false);
     // A refusal that waits for an upstream is no such refusal: the copy would only refuse again.
     expect(passesInAMoment(report({ versions: [{ ...version('refused'), code: 'pypi_page_stale' }] }))).toBe(false);
     expect(passesInAMoment(report({ refused: [refused] }))).toBe(false);
+  });
+
+  it('R-STOR-019 a check of the source that is still running passes in a moment and says to try again; what it holds does not', () => {
+    for (const code of ['malware_check_pending', 'signature_check_pending', 'unavailable'] as const) {
+      expect(refusalText(code), code).toContain('try again shortly');
+      expect(refusedAll(report({ refused: [item(code)] }), false), code).toBe(false);
+    }
+    for (const code of ['malware_found', 'malware_not_checked', 'vulnerability_blocked', 'signature_not_verified'] as const) {
+      expect(refusedAll(report({ refused: [item(code)] }), false), code).toBe(true);
+    }
+  });
+
+  it('R-STOR-019 what the reader may not read is counted: a copy of nothing else is refused whole, and a run that left it out is not clean', () => {
+    expect(reportOf(copyResult({ unreadable: 2 })).unreadable).toBe(2);
+    expect(refusedAll(report({ unreadable: 2 }), false)).toBe(true);
+    expect(refusedAll(report({ files: 1, unreadable: 2 }), false)).toBe(false);
+    expect(clean(copyResult({ unreadable: 1 }))).toBe(false);
+    expect(clean(copyResult())).toBe(true);
   });
 
   it('R-UI-013 anything taken, or nothing refused, is not refused all of it', () => {

@@ -147,7 +147,7 @@ func optCopyCode(code string) *gen.CopyCode {
 func copyResultRep(res items.CopyResult) gen.CopyResult {
 	out := gen.CopyResult{
 		Files: res.Files, Folders: res.Folders, Unchanged: res.Unchanged, Bytes: res.Bytes, Messages: []gen.CopyMessage{},
-		Versions: []gen.CopyVersionResult{},
+		Versions: []gen.CopyVersionResult{}, Unreadable: res.Unreadable,
 	}
 	for _, m := range res.Messages {
 		out.Messages = append(out.Messages, gen.CopyMessage{Level: gen.CopyMessageLevel(m.Level), Path: m.Path, Code: gen.CopyCode(m.Code), Text: m.Text})

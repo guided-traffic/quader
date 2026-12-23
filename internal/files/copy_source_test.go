@@ -1,0 +1,491 @@
+package files
+
+import (
+	"context"
+	"maps"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/malware"
+	mgate "github.com/guided-traffic/quader/internal/malware/gate"
+	"github.com/guided-traffic/quader/internal/qname"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/servefacts"
+	sgate "github.com/guided-traffic/quader/internal/signatures/gate"
+	"github.com/guided-traffic/quader/internal/vuln"
+	"github.com/guided-traffic/quader/internal/vuln/advisory"
+	"github.com/guided-traffic/quader/internal/vuln/enforce"
+)
+
+var _ CopyStore = (*sourceStore)(nil)
+
+// sourceStore is an item store whose source holds the files of byPath, each a unit of its own or, with version set, all of them one
+// version; ran are the units the transaction was handed.
+type sourceStore struct {
+	store
+	version *items.CopyVersion
+	ran     []items.CopyUnit
+}
+
+func (s *sourceStore) plan(ctx context.Context, see func(context.Context, []items.Child) ([]items.Sight, error)) (items.CopyPlan, error) {
+	var p items.CopyPlan
+	paths := slices.Sorted(maps.Keys(s.byPath))
+	sight := make([]items.Sight, len(paths))
+	if see != nil {
+		rows := make([]items.Child, len(paths))
+		for i, path := range paths {
+			rows[i] = items.Child{Abs: path, Kind: items.KindFile}
+		}
+		var err error
+		if sight, err = see(ctx, rows); err != nil {
+			return p, err
+		}
+	}
+	for i, path := range paths {
+		if sight[i] == items.SightKept {
+			continue
+		}
+		it := s.byPath[path]
+		f := items.CopyFile{ID: it.ID, Source: path, Target: path, SHA256: it.Digest[:], Size: it.Size, Generated: it.Generated}
+		if s.version != nil && len(p.Units) == 1 {
+			p.Units[0].Files = append(p.Units[0].Files, f)
+			continue
+		}
+		p.Units = append(p.Units, items.CopyUnit{Key: path, Version: s.version, Files: []items.CopyFile{f}})
+	}
+	p.Items = len(paths)
+	return p, nil
+}
+
+func (s *sourceStore) PlanCopy(ctx context.Context, spec items.PlanSpec) (items.CopyPlan, error) {
+	return s.plan(ctx, spec.See)
+}
+
+func (s *sourceStore) PlanVersion(ctx context.Context, _ items.RepoRef, _ items.CopyVersion) (items.CopyPlan, error) {
+	return s.plan(ctx, nil)
+}
+
+func (s *sourceStore) Copy(_ context.Context, spec items.CopySpec) (items.CopyResult, error) {
+	s.ran = append(s.ran, spec.Units...)
+	return items.CopyResult{Files: len(sourceFiles(spec.Units))}, nil
+}
+
+func (*sourceStore) EnqueueJob(context.Context, jobs.EnqueueSpec) (items.DeleteResult, error) {
+	return items.DeleteResult{}, nil
+}
+
+func (*sourceStore) MaxSyncItems() int { return 100 }
+func (*sourceStore) BatchSize() int    { return 10 }
+
+// rights answers the decision point per repository and action: denied are "<action> <repository key> <path prefix>", hidden the
+// repositories the caller may not know. A refused write is a 403 whatever else the caller holds, as in authz (R-AUTHZ-016).
+type rights struct {
+	*access
+	denied []string
+	hidden string
+}
+
+func (r *rights) allows(a authz.Action, repo qname.Repo, path string) bool {
+	if repo.Key == r.hidden {
+		return false
+	}
+	for _, d := range r.denied {
+		f := strings.Fields(d)
+		if f[0] == string(a) && f[1] == repo.Key && (len(f) == 2 || strings.HasPrefix(path, f[2])) {
+			return false
+		}
+	}
+	return true
+}
+
+func (r *rights) Decide(_ context.Context, c authz.Coordinate) authz.Decision {
+	for _, a := range c.Actions {
+		switch {
+		case r.allows(a, c.Repository, c.Path):
+		case a == authz.Read && c.Repository.Key == r.hidden:
+			return authz.Decision{Outcome: authz.DenyHidden}
+		default:
+			return authz.Decision{Outcome: authz.DenyVisible, Reason: authz.ReasonNoGrant}
+		}
+	}
+	return authz.Decision{Outcome: authz.Allow}
+}
+
+func (r *rights) PathsAllowed(_ context.Context, base authz.Coordinate, a authz.Action, paths []string, _ authz.Classifier) ([]bool, error) {
+	out := make([]bool, len(paths))
+	for i, p := range paths {
+		out[i] = r.allows(a, base.Repository, p)
+	}
+	return out, nil
+}
+
+// noData is a data state in which no ecosystem's advisories were ever imported completely.
+type noData struct{}
+
+func (noData) State(string) advisory.DataState { return advisory.DataState{} }
+
+// sourceSeam is the format of the copy tests: it gives the paths of "copier" and "signed" a package and a version, its serve check
+// answers hides for heldPath, and "signed" is a format whose signing tools read the artifact first.
+type sourceSeam struct {
+	copySeam
+	hides error
+}
+
+func (s *sourceSeam) Classify(repo repository.Repository, p repository.Cleaned) PathClass {
+	if repo.Format == "copier" || repo.Format == "signed" {
+		repo.Format = "pkgfmt"
+	}
+	return s.packageSeam.Classify(repo, p)
+}
+
+func (s *sourceSeam) DeliveryVersion(repo repository.Repository, path string, _ servefacts.Facts) (string, bool, bool) {
+	return s.Classify(repo, repository.Cleaned{Path: path}).Version, true, true
+}
+
+func (s *sourceSeam) ServeCheck(_ context.Context, _ repository.Repository, it items.Item) error {
+	if it.Path == heldPath {
+		return s.hides
+	}
+	return nil
+}
+
+func (s *sourceSeam) CopyFacts(repo repository.Repository) CopyFacts {
+	f := s.copySeam.CopyFacts(repo)
+	f.ReadToSign = repo.Format == "signed"
+	return f
+}
+
+// noSignatures is the store of a signature gate that knows no signature of anything.
+type noSignatures struct{ sgate.Store }
+
+func (noSignatures) GateSnapshot(context.Context) (*sgate.Snapshot, error) {
+	return &sgate.Snapshot{}, nil
+}
+
+func (noSignatures) GateRows(context.Context, string, []int64, [][32]byte) ([]sgate.Row, error) {
+	return nil, nil
+}
+
+func (noSignatures) GateReleased(context.Context, int64, [][32]byte) (map[[32]byte]bool, error) {
+	return nil, nil
+}
+
+const heldPath, freePath = "ui/-/ui-1.0.0.tgz", "ui/-/ui-0.9.0.tgz"
+
+// heldSource is a service whose repository "held" (local, or a remote with rules that block ui 1.0.0) holds heldPath as the item says
+// and freePath, and whose generic repository "open" takes any file.
+func heldSource(t *testing.T, held items.Item, source, target func(*repository.Repository), strict bool, more ...func(*Options)) (*Service, *sourceStore) {
+	t.Helper()
+	held.Path, held.Kind = heldPath, items.KindFile
+	st := &sourceStore{store: store{byPath: map[string]items.Item{heldPath: held, freePath: {
+		ID: 2, Path: freePath, Kind: items.KindFile, Size: 1, Malware: malware.Verdict{Known: true, State: malware.StateClean},
+	}}}}
+	src := repository.Repository{ID: "1", Name: qr("held"), Class: repository.Local, Format: "copier"}
+	tgt := repository.Repository{ID: "2", Name: qr("open"), Class: repository.Local, Format: "generic"}
+	if source != nil {
+		source(&src)
+	}
+	if target != nil {
+		target(&tgt)
+	}
+	o := Options{
+		Items: st, Formats: &sourceSeam{}, Repos: repos{"held": src, "open": tgt},
+		Malware:    mgate.New(mgate.Options{Enabled: true, OnlyChecked: func() bool { return strict }}),
+		Enforce:    enforce.New(enforce.Options{Enabled: true, States: noData{}}),
+		Signatures: sgate.New(sgate.Options{Enabled: true, Store: noSignatures{}}),
+	}
+	for _, f := range more {
+		if f != nil {
+			f(&o)
+		}
+	}
+	svc, err := New(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return svc, st
+}
+
+// TestR_STOR_019_ACopyTakesNothingADownloadWouldNotServe: a copy and a move of a file the source would not serve the caller now refuse
+// it with the code its download answers, for each gate of a download, and take the file beside it (SR-030): malware found, not checked and
+// being checked, an open block, the delivery rules, the source's patterns, the format's own serve check. Unit tier, a store of two rows, no bodies,
+// microseconds.
+func TestR_STOR_019_ACopyTakesNothingADownloadWouldNotServe(t *testing.T) {
+	verdict := func(s malware.State) items.Item {
+		return items.Item{ID: 1, Size: 1, Malware: malware.Verdict{Known: true, State: s}}
+	}
+	clean := verdict(malware.StateClean)
+	blocked := clean
+	blocked.VersionID, blocked.Policy = 7, vuln.Policy{Enabled: true, BlockMalicious: true, Enforcement: vuln.EnforceBlocks}
+	blocked.Block = vuln.BlockRow{FindingID: "f", AdvisoryID: "MAL-1", Kind: advisory.KindMalicious, Status: vuln.StatusNeedsTriage}
+	missing := clean
+	missing.VersionID = 7
+	missing.Policy = vuln.Policy{Enabled: true, Enforcement: vuln.EnforceBlocks, OnMissingData: vuln.MissingBlock, Covered: true, Ecosystem: "npm"}
+	ruled := func(r *repository.Repository) {
+		r.Class = repository.Remote
+		with, err := repository.WithRules(*r, rc.AllExceptBlocked, []rules.Rule{{Kind: rc.KindVersion, Name: "ui", Version: "1.0.0", Effect: rc.Block}}, rules.Canon{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		*r = with
+	}
+	narrowed := func(r *repository.Repository) { *r = built(t, "filesfmt", `{"excludePatterns":["ui/-/ui-1*"]}`) }
+	hidden := func(err error) func(*Options) {
+		return func(o *Options) { o.Formats = &sourceSeam{hides: err} }
+	}
+	for _, tc := range []struct {
+		name   string
+		held   items.Item
+		source func(*repository.Repository)
+		strict bool
+		code   string
+		with   func(*Options)
+	}{
+		{"malware found", verdict(malware.StateInfected), nil, false, errs.CodeMalwareFound, nil},
+		{"not checked for malware", verdict(malware.StateUnscannable), nil, true, errs.CodeMalwareNotChecked, nil},
+		{"being checked for malware", verdict(malware.StatePending), nil, true, errs.CodeMalwareCheckPending, nil},
+		{"an open malicious finding", blocked, nil, false, errs.CodeVulnerabilityBlocked, nil},
+		{"no advisory data", missing, nil, false, errs.CodeVulnerabilityDataMissing, nil},
+		{"the delivery rules", clean, ruled, false, errs.CodeNotAllowedInRepository, nil},
+		{"the source's patterns", clean, narrowed, false, errs.CodeNotFound, nil},
+		{"hidden by its format", clean, nil, false, errs.CodeOCIManifestUnknown, hidden(errs.E(errs.NotFound, errs.CodeOCIManifestUnknown, "x"))},
+		{"held back by its format", clean, nil, false, errs.CodeUnavailable, hidden(errs.E(errs.Unavailable, errs.CodeUnavailable, "x"))},
+	} {
+		for _, move := range []bool{false, true} {
+			if move && tc.code == errs.CodeNotAllowedInRepository {
+				continue // a move takes from a local repository only
+			}
+			t.Run(tc.name, func(t *testing.T) {
+				svc, st := heldSource(t, tc.held, tc.source, nil, tc.strict, tc.with)
+				out, err := svc.Copy(t.Context(), caller2(&rights{access: &access{}}), CopyRequest{Source: qr("held"), SourcePath: "ui", Target: qr("open"), Move: move})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := sourceFiles(st.ran); !slices.Equal(got, []string{freePath}) {
+					t.Errorf("move %v: the transaction was handed %v, want %s alone", move, got, freePath)
+				}
+				if m := out.Result.Messages; len(m) != 1 || m[0].Path != heldPath || m[0].Code != tc.code {
+					t.Errorf("move %v: messages %+v, want %s with %s", move, m, heldPath, tc.code)
+				}
+			})
+		}
+	}
+}
+
+// built is the local repository "held" of the format with the document as the snapshot loads it.
+func built(t *testing.T, format, doc string) repository.Repository {
+	t.Helper()
+	r, err := repository.Build(1, 1, qr("held"), repository.Local, format, []byte(doc), filesCatalog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// TestR_STOR_019_AWriterCopiesWhatItMayReadToSign: the signature gate of the source refuses a copy as it refuses the download
+// (signature_not_verified), except for a caller who may write to the source where the format's signing tools read the artifact first
+// (signatures.md Q-SIG-211). Unit tier, two rows, microseconds.
+func TestR_STOR_019_AWriterCopiesWhatItMayReadToSign(t *testing.T) {
+	reader := caller2(&rights{access: &access{}, denied: []string{"deploy held"}})
+	writer := caller2(&rights{access: &access{}})
+	for _, tc := range []struct {
+		name, format string
+		c            Caller
+		takes        int
+	}{
+		{"a reader", "signed", reader, 0},
+		{"a writer", "signed", writer, 2},
+		{"a writer of a format that signs elsewhere", "copier", writer, 0},
+	} {
+		gated := func(r *repository.Repository) { *r = built(t, tc.format, `{"signatures":{"onlyVerified":true}}`) }
+		svc, st := heldSource(t, items.Item{ID: 1, Size: 1}, gated, nil, false)
+		out, err := svc.Copy(t.Context(), tc.c, CopyRequest{Source: qr("held"), SourcePath: "ui", Target: qr("open")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(st.ran) != tc.takes || len(out.Result.Messages) != 2-tc.takes {
+			t.Errorf("%s: %d files taken, messages %+v", tc.name, len(st.ran), out.Result.Messages)
+		}
+		for _, m := range out.Result.Messages {
+			if m.Code != errs.CodeSignatureNotVerified {
+				t.Errorf("%s: %+v", tc.name, m)
+			}
+		}
+	}
+}
+
+// TestR_STOR_019_WhatTheSourceKeepsIsNotThere: a version a request's examination withholds from the caller (R-CUR-015) is left out of a
+// copy without a message; a path that holds nothing else, and the version by its name, answer exactly as ones that hold nothing. Who may
+// decide the remote's requests copies it. Unit tier, two rows, microseconds.
+func TestR_STOR_019_WhatTheSourceKeepsIsNotThere(t *testing.T) {
+	remote := func(r *repository.Repository) { r.Class, r.Format = repository.Remote, "copier" }
+	withheld := func(o *Options) {
+		o.Examined = func(context.Context, []int64) (map[int64]rc.Withheld, error) {
+			return map[int64]rc.Withheld{1: rc.NewWithheld([]string{"ui"}, map[string][]string{"ui": {"1.0.0"}}, func(_, v string) bool { return v == "0.9.0" })}, nil
+		}
+	}
+	reader := caller2(&manager{access: &access{allow: true}})
+	ask := func(c Caller, req CopyRequest, only ...string) (items.CopyResult, []string, error) {
+		svc, st := heldSource(t, items.Item{ID: 1, Size: 1}, remote, nil, false, withheld)
+		for p := range st.byPath {
+			if len(only) > 0 && !slices.Contains(only, p) {
+				delete(st.byPath, p)
+			}
+		}
+		req.Source, req.Target = qr("held"), qr("open")
+		out, err := svc.Copy(t.Context(), c, req)
+		return out.Result, sourceFiles(st.ran), err
+	}
+	res, ran, err := ask(reader, CopyRequest{SourcePath: "ui"})
+	if err != nil || !slices.Equal(ran, []string{freePath}) || len(res.Messages) != 0 || res.Unreadable != 0 {
+		t.Errorf("a folder with a withheld version: %v ran, %+v, %v", ran, res, err)
+	}
+	if _, ran, err := ask(caller2(&manager{access: &access{allow: true}, decides: true}), CopyRequest{SourcePath: "ui"}); err != nil || len(ran) != 2 {
+		t.Errorf("who decides the requests: %v ran, %v", ran, err)
+	}
+	_, _, kept := ask(reader, CopyRequest{SourcePath: "ui"}, heldPath)
+	_, _, empty := ask(reader, CopyRequest{SourcePath: "ui"}, "none")
+	if errs.KindOf(kept) != errs.NotFound || kept.Error() != empty.Error() {
+		t.Errorf("a path that holds a withheld version alone: %v, one that holds nothing: %v", kept, empty)
+	}
+
+	svc, _ := heldSource(t, items.Item{ID: 1}, remote, nil, false, withheld)
+	version := func(v string) error {
+		op := copyOp{req: CopyRequest{Version: &items.CopyVersion{Package: "ui", Version: v}}, source: svc.repos.(repos)["held"]}
+		_, _, err := svc.planCopy(t.Context(), reader, noVersion{}, op)
+		return err
+	}
+	missing := strings.ReplaceAll(version("0.9.0").Error(), "0.9.0", "1.0.0")
+	if err := version("1.0.0"); errs.KindOf(err) != errs.NotFound || err.Error() != missing {
+		t.Errorf("a withheld version by its name: %v, one the source does not hold: %s", err, missing)
+	}
+}
+
+// noVersion is a source whose format says in its own words that it holds no version.
+type noVersion struct{ CopyStore }
+
+func (noVersion) PlanVersion(context.Context, items.RepoRef, items.CopyVersion) (items.CopyPlan, error) {
+	return items.CopyPlan{}, errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no tag.")
+}
+
+// TestR_STOR_019_AFileReplacedSinceThePlanIsGone: the gates are asked about the bytes the source holds now, so a file whose bytes are not
+// the planned ones, and one that is gone, is refused as source_gone. Unit tier, two rows, microseconds.
+func TestR_STOR_019_AFileReplacedSinceThePlanIsGone(t *testing.T) {
+	svc, _ := heldSource(t, items.Item{ID: 1}, nil, nil, false)
+	g := svc.gatesOf(caller2(&rights{access: &access{}}), copyOp{source: svc.repos.(repos)["held"]})
+	zero, other := make([]byte, 32), append(make([]byte, 31), 1)
+	for _, tc := range []struct {
+		f    items.CopyFile
+		code string
+	}{
+		{items.CopyFile{Source: heldPath, SHA256: zero}, ""},
+		{items.CopyFile{Source: heldPath, SHA256: other}, items.CopySourceGone},
+		{items.CopyFile{Source: "ui/-/ui-2.0.0.tgz", SHA256: zero}, items.CopySourceGone},
+	} {
+		if code, _, err := g.refusal(t.Context(), tc.f); err != nil || code != tc.code {
+			t.Errorf("%s with %x: %q %v, want %q", tc.f.Source, tc.f.SHA256[31], code, err, tc.code)
+		}
+	}
+}
+
+// TestR_STOR_019_AMessageNamesOnlyWhatTheCallerMayRead: a file the caller may not read is not named by a copy or a move, whose message
+// would tell its path (SR-136), and a move of a file the caller may delete and not read is refused (R-STOR-019). Unit tier, two rows,
+// microseconds.
+func TestR_STOR_019_AMessageNamesOnlyWhatTheCallerMayRead(t *testing.T) {
+	for _, move := range []bool{false, true} {
+		svc, st := heldSource(t, items.Item{ID: 1, Size: 1}, nil, nil, false)
+		c := caller2(&rights{access: &access{}, denied: []string{"read held " + heldPath}})
+		out, err := svc.Copy(t.Context(), c, CopyRequest{Source: qr("held"), SourcePath: "ui", Target: qr("open"), Move: move})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := sourceFiles(st.ran); !slices.Equal(got, []string{freePath}) {
+			t.Errorf("move %v: the transaction was handed %v, want %s alone", move, got, freePath)
+		}
+		if out.Result.Unreadable != 1 || len(out.Result.Messages) != 0 {
+			t.Errorf("move %v: %d files counted as unreadable, messages %+v", move, out.Result.Unreadable, out.Result.Messages)
+		}
+	}
+	// A version the caller may read a part of is refused for the part it may read, and the rest is counted.
+	svc, st := heldSource(t, items.Item{ID: 1, Size: 1}, nil, nil, false)
+	st.version = &items.CopyVersion{Package: "ui", Version: "1.0.0", TargetPackage: "ui", TargetVersion: "1.0.0"}
+	c := caller2(&rights{access: &access{}, denied: []string{"read held " + heldPath}})
+	out, err := svc.Copy(t.Context(), c, CopyRequest{Source: qr("held"), SourcePath: "ui", Target: qr("open")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := out.Result
+	if len(st.ran) != 0 || res.Unreadable != 1 || len(res.Messages) != 1 || res.Messages[0].Path != freePath || res.Messages[0].Code != errs.CodeForbidden ||
+		strings.Contains(res.Messages[0].Text, heldPath) || len(res.Versions) != 1 || res.Versions[0].Outcome != items.VersionRefused {
+		t.Errorf("a version read in part: %+v", res)
+	}
+	// So is one whose format refused an item of its closure, whose own message would name it.
+	refused, err := svc.planned(t.Context(), c, copyOp{req: CopyRequest{Source: qr("held")}, source: repository.Repository{Format: "copier"}}, items.CopyPlan{
+		Refused: []items.ClosureRefusal{{Version: st.version, Messages: []items.CopyMessage{
+			{Level: "error", Path: heldPath, Code: errs.CodeOCINotCached, Text: heldPath + " is not cached"},
+			{Level: "error", Path: freePath, Code: errs.CodeOCINotCached, Text: "Not copied: " + heldPath + " was refused."},
+		}}},
+	})
+	if err != nil || refused.Unreadable != 1 || len(refused.Messages) != 1 || strings.Contains(refused.Messages[0].Text+refused.Versions[0].Text, heldPath) {
+		t.Errorf("a refused closure read in part: %+v, %v", refused, err)
+	}
+}
+
+// TestR_STOR_019_ACopyHoldsTheTargetsUploadLimit: a file above the target's storage.maxUploadSize is refused with the code its deploy
+// answers (SR-237); one that Quader generates is not measured. Unit tier, two rows, microseconds.
+func TestR_STOR_019_ACopyHoldsTheTargetsUploadLimit(t *testing.T) {
+	limited := func(r *repository.Repository) { r.Config = []byte(`{"storage":{"maxUploadSize":5}}`) }
+	svc, st := heldSource(t, items.Item{ID: 1, Size: 6}, nil, limited, false)
+	req := CopyRequest{Source: qr("held"), SourcePath: "ui", Target: qr("open")}
+	out, err := svc.Copy(t.Context(), caller2(&rights{access: &access{}}), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := out.Result.Messages; len(m) != 1 || m[0].Path != heldPath || m[0].Code != errs.CodeTooLarge || len(st.ran) != 1 {
+		t.Errorf("six bytes into a limit of five: %+v, %d units ran", m, len(st.ran))
+	}
+	svc, st = heldSource(t, items.Item{ID: 1, Size: 6, Generated: true}, nil, limited, false)
+	if _, err := svc.Copy(t.Context(), caller2(&rights{access: &access{}}), req); err != nil || len(st.ran) != 2 {
+		t.Errorf("a generated file above the limit: %v, %d units ran", err, len(st.ran))
+	}
+}
+
+// TestR_AUTHZ_016_ARepositoryTheCallerMayNotKnowIsMissing: the target of a copy (SR-211) and the repository of a trash request (SR-212)
+// that is hidden from the caller answers as one that does not exist, whatever its class and format; one the caller sees and may not
+// deploy to does not. Unit tier, no data, microseconds.
+func TestR_AUTHZ_016_ARepositoryTheCallerMayNotKnowIsMissing(t *testing.T) {
+	virtual := func(r *repository.Repository) { r.Class = repository.Virtual }
+	ask := func(c Caller, target func(*repository.Repository), key string) (copied, trash error) {
+		svc, _ := heldSource(t, items.Item{ID: 1}, nil, target, false)
+		_, copied = svc.Copy(t.Context(), c, CopyRequest{Source: qr("held"), SourcePath: "ui", Target: qr(key)})
+		_, trash = svc.TrashRepo(t.Context(), c, qr(key), "")
+		return copied, trash
+	}
+	text := func(err error) string {
+		if e, ok := errs.As(err); ok {
+			return e.Code + ": " + e.Detail
+		}
+		return ""
+	}
+	wantCopy, wantTrash := ask(caller2(&rights{access: &access{}, hidden: "ghost"}), nil, "ghost")
+	for name, target := range map[string]func(*repository.Repository){"local": nil, "virtual": virtual} {
+		copied, trash := ask(caller2(&rights{access: &access{}, hidden: "open"}), target, "open")
+		if errs.KindOf(copied) != errs.NotFound || text(copied) != text(wantCopy) {
+			t.Errorf("a copy to a hidden %s repository: %v, to a missing one: %v", name, copied, wantCopy)
+		}
+		if errs.KindOf(trash) != errs.NotFound || text(trash) != text(wantTrash) {
+			t.Errorf("the trash of a hidden %s repository: %v, of a missing one: %v", name, trash, wantTrash)
+		}
+	}
+	copied, trash := ask(caller2(&rights{access: &access{}, denied: []string{"deploy open", "manage open"}}), nil, "open")
+	if copied != nil || trash != nil {
+		t.Errorf("a repository the caller sees: copy %v, trash %v", copied, trash)
+	}
+}

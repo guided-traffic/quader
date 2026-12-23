@@ -2814,11 +2814,17 @@ the units are decided, `fetchUnits` of [files/copy.go](../../internal/files/copy
 [formathost/copy.go](../../internal/formathost/copy.go) and `formats.CopyFetcher`
 ([Q-STOR-808](#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction)).
 
+Built (package SRF-COPY-1): the source's side of a copy and a move, in [files/copy_source.go](../../internal/files/copy_source.go)
+([Q-STOR-865](#q-stor-865--a-copy-takes-only-what-the-caller-could-download-from-the-source-at-that-moment),
+[Q-STOR-866](#q-stor-866--a-copy-counts-what-the-caller-may-not-read-and-names-none-of-it)).
+
 ```mermaid
 flowchart LR
-  R["copy or move: source path, target"] --> U["units: a version with its closure;<br/>a file where the format has no versions"]
-  U --> F["out of a remote: fetch what the format<br/>names as missing, as the caller's read"]
-  F --> C{"per unit: read, deploy, overwrite,<br/>patterns, shadowing, quota"}
+  R["copy or move: source path, target"] --> U["units: a version with its closure;<br/>a file where the format has no versions;<br/>without what the source keeps from the caller"]
+  U --> RD{"per unit: read"}
+  RD -- "not readable" --> N["counted, not named"]
+  RD --> F["out of a remote: fetch what the format<br/>names as missing, as the caller's read"]
+  F --> C{"per unit: a move's delete, deploy, overwrite,<br/>patterns, upload limit, what a download from the<br/>source would answer, quota, shadowing"}
   F -- "fetch failed" --> M
   C -- "refused" --> M["per-item code; savepoint rolled back"]
   C -- "allowed" --> I["item rows on the same blobs"] --> H["target's OnItemsCopied:<br/>its rows, decided as a publish"]
@@ -2865,6 +2871,16 @@ Content-Type: application/json
 - A file whose target path is an existing folder, or a folder whose target path is an existing
   file, is a per-item conflict (`type_conflict`) that `overwrite` does not resolve: a folder is
   never replaced by a file or the other way round.
+- **The source's checks.** A file is taken only when the caller could download it from the source at that moment, for a copy and for a
+  move. Per source file, in this order: what the source keeps from the caller (a request's examination, a global claim, the endpoint's
+  rules), the source's include and exclude patterns, the format's serve check, and the gates of a download (malware, the vulnerability
+  block, the delivery rules, signatures), asked without a wait. What is kept is left out as if the path held nothing: a path or a version
+  that is kept whole is a `404`. Every other refusal refuses its unit with the code the download would answer. A job asks again before each
+  batch, and the transaction refuses a file whose bytes are not those that were asked about (`source_gone`)
+  ([Q-STOR-865](#q-stor-865--a-copy-takes-only-what-the-caller-could-download-from-the-source-at-that-moment)).
+- A target the caller may not know is a `404`, before its class or format is told (R-AUTHZ-016).
+- A file above the target's `storage.maxUploadSize` is refused as its deploy is (`payload_too_large`); a file Quader generates is not
+  measured.
 - Every target path MUST be admitted by the target repository's include and exclude patterns
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-005); a path they do not admit
   is reported per item (`not_admitted`).
@@ -2901,8 +2917,10 @@ Content-Type: application/json
     repository contains, where nothing is exposed, and then copy or move the package into a shared
     one.
 - Permissions: copy needs `read` on each source item and `deploy` on each target path; move
-  needs `delete` on each source item and `deploy` on each target path; replacing an existing
-  target item needs `overwrite` (the replaced content goes to the trash can, Q-STOR-746).
+  needs `delete` on each source item besides; replacing an existing
+  target item needs `overwrite` (the replaced content goes to the trash can, Q-STOR-746). A source item the caller may not read is counted
+  in `unreadable` and named by no message
+  ([Q-STOR-866](#q-stor-866--a-copy-counts-what-the-caller-may-not-read-and-names-none-of-it)).
 - Properties are copied when `copyProperties` is true (default); download statistics are not.
   Copied items get the caller and the current time as creator. `stopOnError` defaults to false
   ([Q-STOR-754](#q-stor-754--a-copy-goes-on-after-a-refused-unit-and-a-formats-namespace-travels-with-its-version)).
@@ -2927,7 +2945,10 @@ Content-Type: application/json
 - `dryRun: true` runs the operation's transaction and rolls it back, so it reports exactly the per-item codes a real run would, the
   target format's included, and changes nothing.
 - Per-item codes: `exists`, `type_conflict`, `not_admitted`, `forbidden`, `shadows_remote_package`,
-  `shadow_check_unavailable`, `quota_exceeded`, `source_gone` (the source changed while the operation ran), `not_described_yet` (a
+  `shadow_check_unavailable`, `payload_too_large`, `quota_exceeded`, `source_gone` (the source changed while the operation ran), the
+  source's refusals of a download (`malware_found`, `malware_not_checked`, `malware_check_pending`, `vulnerability_blocked`,
+  `vulnerability_data_missing`, `not_allowed_in_repository`, `signature_not_verified`, `signature_check_pending`, `not_found`,
+  `unavailable`), `not_described_yet` (a
   remote's version its description has not read yet, which the same copy takes in a moment,
   [formats/npm.md](formats/npm.md#q-npm-133--a-copy-refused-until-the-remote-has-described-the-version-answers-a-code-of-its-own)
   Q-NPM-133), the target format's own
@@ -2937,7 +2958,7 @@ Content-Type: application/json
 - The audit records `artifact.copied` or `artifact.moved` per file in the operation's transaction
   ([operations-and-observability.md](operations-and-observability.md) R-OPS-037); a move records no `artifact.deleted`, and its
   `artifact.moved` journals the source's removal ([Q-STOR-801](#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved)).
-- Response `200`: `{"files": 12, "folders": 3, "unchanged": 0, "bytes": 81233920, "messages": [{"level": "error", "path": "tools/widget/2.3/a.bin", "code": "exists", "text": "target exists and overwrite is false"}], "versions": []}`.
+- Response `200`: `{"files": 12, "folders": 3, "unchanged": 0, "bytes": 81233920, "messages": [{"level": "error", "path": "tools/widget/2.3/a.bin", "code": "exists", "text": "target exists and overwrite is false"}], "versions": [], "unreadable": 0}`.
   Above `storage.delete.max_sync_items` items the operation runs as a background job (`202`), whose result is this body.
 - `versions` names each version the operation took or refused, in the order of the request's units: `package`, `version`,
   `targetPackage`, `targetVersion`, `outcome` (`done`, `unchanged` for a version the target held with the same content, `refused` with the
@@ -2951,6 +2972,8 @@ Acceptance criteria:
   setup and issues no S3 request.
 - A dry run of a move without `delete` on the source lists one `forbidden` message per item and
   changes nothing.
+- A file whose malware verdict is `infected` is neither copied nor moved (`malware_found`); the file beside it is
+  (`TestR_STOR_019_CopyAndMove`; every other gate: `TestR_STOR_019_ACopyTakesNothingADownloadWouldNotServe`).
 - Copying `tools/widget/2.3` from `generic-staging` to `generic-release` twice with
   `overwrite: false` succeeds both times; the second response reports every file as `unchanged`
   and no `error` message, and the target tree has no `2.3/2.3` folder.
@@ -2994,8 +3017,9 @@ Content-Type: application/json
 - **What is copied** is the version's closure, which the format names: `VersionCopier`, an optional interface of the format contract
   ([architecture.md](architecture.md) R-ARCH-008), answers the source items the version needs to be whole in the target and each one's target
   path (for OCI: R-OCI-059). A format without it copies the items whose `version_id` is the version.
-- **How**: as R-STOR-019 copies, in one operation: metadata only, no byte moves; `read` on each source item, `deploy` on each target path,
-  `overwrite` where a target item holds other content; the target's patterns, the format's per-item refusals, the shadowing check and the
+- **How**: as R-STOR-019 copies, in one operation: metadata only, no byte moves; `read` on each source item and what a download of it
+  from the source would answer (a version the source keeps from the caller is the `404` of one it does not hold), `deploy` on each target
+  path, `overwrite` where a target item holds other content; the target's patterns and upload limit, the format's per-item refusals, the shadowing check and the
   target's hooks in the transaction; `dryRun`; the per-item codes; above `storage.delete.max_sync_items` items a job (`202`).
 - `package` and `version` default to the source's; another name or version only where the format states that it renames
   (`Descriptor.CopyRenames`; OCI does: digests do not change); elsewhere `422 rename_not_supported`, decided by the platform before the
@@ -14406,7 +14430,8 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 
 Context: a publish's commit runs the storage hooks of the vulnerability evaluation, the malware scan, the image scan and the grade in its
 transaction; a copy commits no item, it links them, and the hook wrappers only handed `OnItemsCopied` on (M8-2). A version copied from a
-repository whose policy let it pass into one whose policy blocks it was served by the target unchecked.
+repository whose policy let it pass into one whose policy blocks it was served by the target unchecked. The target judges as well as the
+source, not in its place: what the source would not serve the caller is not copied (Q-STOR-865).
 
 | Option | For | Against |
 |---|---|---|
@@ -15735,6 +15760,46 @@ Context: a copy with `overwrite` of a version the target held replaced the files
 | (b) Take the new file and write the format's row anew | A promotion can correct it | A way to change a published version that no publish has |
 
 **Choice:** (a). Hex documentation (Q-HEX-61) and Conan's `metadata/` files (R-CONAN-013) are made to be replaced and stay so.
+**Applied in the spec:** R-STOR-019.
+
+### Q-STOR-865 · A copy takes only what the caller could download from the source at that moment
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-COPY-1) — selected from the options below; it stands until the
+owner objects. **Built:** `sourceGates` of [files/copy_source.go](../../internal/files/copy_source.go), on the check a deploy by checksum
+asks too (`asDownload`); unit `TestR_STOR_019_ACopyTakesNothingADownloadWouldNotServe`, `TestR_STOR_019_WhatTheSourceKeepsIsNotThere`,
+`TestR_STOR_019_AWriterCopiesWhatItMayReadToSign`.
+
+Context: a copy asked the source only for `read`. A holder of `read` on the source and `deploy` on any repository took content past the
+source's malware verdict, vulnerability block, delivery rules, signature gate or examination, wherever the target's settings were weaker.
+
+| Option | For | Against |
+|---|---|---|
+| (a) All that a download asks, for a copy and a move (chosen) | One rule, no setting; what the source holds back stays there until it is released | Held content is released or unblocked at the source before it moves |
+| (b) Only what the target cannot judge itself | Fewer checks | Open wherever the target's gate is weaker |
+| (c) As (a), but a holder of `delete` moves held content | Quarantined content could be moved aside | An infected blob is refused in every repository, so nothing is gained for malware; for a block and a signature it is the bypass |
+
+**Choice:** (a). The gates are asked as the caller and without a wait: right after an upload into a repository that serves only checked
+artifacts, a copy answers `malware_check_pending` where a download would wait; the same copy passes once the scan is done. Who may write to
+the source passes its signature gate where the format's signing tools read the artifact first, as in a pull (Q-SIG-211); the copy's
+`artifact.copied` is its trace. **Applied in the spec:** R-STOR-019, R-STOR-119, Q-STOR-765.
+
+### Q-STOR-866 · A copy counts what the caller may not read and names none of it
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-COPY-1) — selected from the options below; it stands until the
+owner objects. **Built:** `readUnits` and `planSight` of [files/copy_source.go](../../internal/files/copy_source.go); unit
+`TestR_STOR_019_AMessageNamesOnlyWhatTheCallerMayRead`, `TestR_STOR_019_ThePlanNamesNothingTheCallerMayNotKnow`.
+
+Context: a copy of a folder answered `forbidden` with the path of each file the caller may not read, so the messages listed what a listing
+hides.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `unreadable` counts them; a version that holds one is refused whole, and its messages name the readable files alone (chosen) | The caller learns that the copy is not whole | The number tells that something is there |
+| (b) They are left out without a word | Nothing is told | A person believes the copy is whole |
+| (c) They are named | The person knows what to ask for | The paths are told |
+
+**Choice:** (a). Readable is `read` on the file and in a listing, as a deploy by checksum asks (Q-STOR-783). A move asks `read` beside
+`delete`. A path that holds nothing, or only what the source keeps from the caller, is a `404`; before, it was an empty result.
 **Applied in the spec:** R-STOR-019.
 
 ## What this does not cover

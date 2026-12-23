@@ -1,0 +1,271 @@
+package files
+
+import (
+	"bytes"
+	"context"
+	"slices"
+
+	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
+)
+
+// What the source of a copy or a move gives the caller (storage.md R-STOR-019, Q-STOR-865): content enters another repository by
+// reference only when the caller could download it from the source at that moment. What the source keeps from the caller is left out of
+// the plan (planSight), what the caller may not read is counted and never named (readUnits), and every other file is asked as its
+// download would be (sourceGates).
+
+// sees decides whether the caller may know the repository, before its class, its format or its existence is told (R-AUTHZ-016). dec is
+// the decision on deploy at the coordinate at: a refused write is a 403 whatever else the caller holds, for a repository that does not
+// exist too, so only the read of the repository says whether it is hidden. It is nil for a caller who may write there or manage it.
+func (c Caller) sees(ctx context.Context, at authz.Coordinate, dec authz.Decision) error {
+	if dec.Allowed() {
+		return nil
+	}
+	if dec.Status() != 403 {
+		return dec.Err()
+	}
+	at.Actions = []authz.Action{authz.Manage}
+	if c.Access.Decide(ctx, at).Allowed() {
+		return nil
+	}
+	read := authz.Coordinate{Repository: at.Repository, Kind: authz.KindMetadata, Actions: []authz.Action{authz.Read}}
+	if d := c.Access.Decide(ctx, read); d.Outcome == authz.DenyHidden {
+		return d.Err()
+	}
+	return nil
+}
+
+// readable answers for each path of a repository whether the caller may read the file and find it in a listing: a copy names and takes
+// nothing else.
+func (s *Service) readable(ctx context.Context, c Caller, repo repository.Repository, name qname.Repo, paths []string) ([]bool, error) {
+	if len(paths) == 0 {
+		return nil, nil
+	}
+	ok, err := c.Access.PathsAllowed(ctx, authz.Coordinate{Repository: name, Kind: authz.KindArtifact}, authz.Read, paths, s.classifier(repo))
+	if err != nil {
+		return nil, err
+	}
+	listed, err := c.allowedPaths(ctx, name, authz.Read, paths, s.classifier(repo))
+	if err != nil {
+		return nil, err
+	}
+	for i := range ok {
+		ok[i] = ok[i] && listed[i]
+	}
+	return ok, nil
+}
+
+// planSight is what the plan of a copy does with each row of the source: a row the source keeps from the caller is left out, one the
+// caller may not read is planned without a message that names it. held counts the rows that are not kept.
+func (s *Service) planSight(c Caller, op copyOp, held *int) func(context.Context, []items.Child) ([]items.Sight, error) {
+	return func(ctx context.Context, rows []items.Child) ([]items.Sight, error) {
+		paths := make([]string, len(rows))
+		shown := make([]bool, len(rows))
+		for i, r := range rows {
+			paths[i], shown[i] = r.Abs, true
+		}
+		if err := s.keptFrom(c, op.source, nil, serves).clear(ctx, rows, shown); err != nil {
+			return nil, err
+		}
+		ok, err := s.readable(ctx, c, op.source, op.req.Source, paths)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]items.Sight, len(rows))
+		for i := range rows {
+			switch {
+			case !shown[i]:
+				out[i] = items.SightKept
+				continue
+			case !ok[i]:
+				out[i] = items.SightUnread
+			}
+			*held++
+		}
+		return out, nil
+	}
+}
+
+// planned turns a plan into the result a copy starts with: its messages, and the versions whose format refused an item of the closure.
+// Such a version that also holds a file the caller may not read is reported as readUnits reports one.
+func (s *Service) planned(ctx context.Context, c Caller, op copyOp, plan items.CopyPlan) (items.CopyResult, error) {
+	res := items.CopyResult{Messages: plan.Messages}
+	var paths []string
+	for _, r := range plan.Refused {
+		for _, m := range r.Messages {
+			paths = append(paths, m.Path)
+		}
+	}
+	ok, err := s.readable(ctx, c, op.source, op.req.Source, paths)
+	if err != nil {
+		return items.CopyResult{}, err
+	}
+	at := 0
+	for _, r := range plan.Refused {
+		n := len(r.Messages)
+		if msgs, unread := unreadable(paths[at:at+n], ok[at:at+n]); unread > 0 {
+			res.Unreadable += unread
+			r.Messages = msgs
+		}
+		at += n
+		res.Messages = append(res.Messages, r.Messages...)
+		if len(r.Messages) > 0 {
+			v := items.ClosureRefused(r.Version, r.Messages)
+			v.Files = n
+			res.Versions = append(res.Versions, v)
+		}
+	}
+	return res, nil
+}
+
+// unreadable reports a unit that holds files the caller may not read: how many, and for each file the caller may read a message that
+// says so without naming the others.
+func unreadable(paths []string, ok []bool) (msgs []items.CopyMessage, unread int) {
+	seen := make(map[string]bool, len(paths))
+	for i, p := range paths {
+		if seen[p] {
+			continue // a source path a closure names twice
+		}
+		seen[p] = true
+		if !ok[i] {
+			unread++
+			continue
+		}
+		msgs = append(msgs, items.CopyMessage{
+			Level: "error", Path: p, Code: errs.CodeForbidden, Text: "Not copied: the version holds a file you may not read.",
+		})
+	}
+	return msgs, unread
+}
+
+// readUnits decides `read` on every source path of the units, for a copy and for a move (R-STOR-019), before anything else is asked of
+// them or fetched for them: next are the units the caller may read whole, and unread counts the files and folders it may not, which no
+// message names (SR-136). Under stopOnError the units after the first refused one go nowhere.
+func (s *Service) readUnits(ctx context.Context, c Caller, op copyOp, units []items.CopyUnit) (next []items.CopyUnit, msgs []items.CopyMessage, unread int, err error) {
+	var paths []string
+	for _, u := range units {
+		paths = append(paths, sourcePaths(u)...)
+	}
+	ok, err := s.readable(ctx, c, op.source, op.req.Source, paths)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	at := 0
+	for _, u := range units {
+		n := len(sourcePaths(u))
+		of, may := paths[at:at+n], ok[at:at+n]
+		at += n
+		if u.Unread {
+			// Its closure was never asked for (items.CopyUnit.Unread): it runs under no circumstances.
+			may = make([]bool, n)
+		}
+		if !slices.Contains(may, false) {
+			next = append(next, u)
+			continue
+		}
+		m, bad := unreadable(of, may)
+		msgs, unread = append(msgs, m...), unread+bad
+		if op.req.StopOnError {
+			break
+		}
+	}
+	return next, msgs, unread, nil
+}
+
+// sourcePaths are the source paths of a unit: its files', or the folder's of a unit that is an explicit folder.
+func sourcePaths(u items.CopyUnit) []string {
+	if len(u.Files) == 0 && len(u.Folders) > 0 {
+		return []string{u.Key}
+	}
+	return sourceFiles([]items.CopyUnit{u})
+}
+
+// asDownload asks of the stored file at the path what its download would answer the caller now, by the checks of Stat after its decision
+// and in their order: what the repository keeps from the caller (k), its patterns, the format's serve check and the gates, asked without
+// a wait and without a record (Hold). code is the code of the refusal; found is false for a path that holds nothing or whose item is
+// kept, which read alike. mayWrite, when set, answers the writer's pass of the signature gate (signatures.md Q-SIG-211).
+func (s *Service) asDownload(ctx context.Context, c Caller, k *kept, path string, mayWrite func(context.Context) (bool, error)) (it items.Item, found bool, code string, err error) {
+	repo := k.repo
+	it, found, err = k.live(ctx, s.liveRef(repo, path, true), path)
+	if err != nil || !found || it.Kind != items.KindFile {
+		return items.Item{}, false, "", err
+	}
+	class := s.classify(repo, path, false)
+	if !admits(repo, path, false, class) {
+		return it, true, errs.CodeNotFound, nil
+	}
+	if s.formats != nil {
+		if err := s.formats.ServeCheck(ctx, repo, it); err != nil {
+			// A refusal is an answer: the format hides the file, or holds it back for a moment. A failure ends the request.
+			if e, ok := errs.As(err); ok && e.Kind != errs.Internal {
+				return it, true, e.Code, nil
+			}
+			return items.Item{}, false, "", err
+		}
+	}
+	srv := s.serveOf(ctx, c, repo.Name, repo, repo, it, class)
+	srv.SignaturesOf.MayWrite = mayWrite
+	code, err = srv.Hold(ctx)
+	return it, true, code, err
+}
+
+// sourceGates asks the source's gates for the files of one run of a copy: what is kept is read once, and a file two units share (a layer
+// of two tags) is asked once.
+type sourceGates struct {
+	s     *Service
+	c     Caller
+	kept  *kept
+	write func(path string) func(context.Context) (bool, error)
+	asked map[string]heldFile
+}
+
+// heldFile is what the source answered of a file: the digest it holds now, "" for a file that is gone, and the code that refuses it.
+type heldFile struct {
+	digest []byte
+	code   string
+}
+
+func (s *Service) gatesOf(c Caller, op copyOp) *sourceGates {
+	g := &sourceGates{s: s, c: c, kept: s.keptFrom(c, op.source, nil, serves), asked: map[string]heldFile{}}
+	if s.facts(op.source).ReadToSign {
+		g.write = func(path string) func(context.Context) (bool, error) {
+			return func(ctx context.Context) (bool, error) {
+				ok, err := c.allowedPaths(ctx, op.req.Source, authz.Deploy, []string{path}, s.classifier(op.source))
+				return err == nil && len(ok) == 1 && ok[0], err
+			}
+		}
+	}
+	return g
+}
+
+// refusal is the code and the text the file is refused with, "" for one the source serves the caller now. A file that is gone, kept from
+// the caller or replaced since it was planned is source_gone: it was planned with other bytes, or the caller is not told that it is there.
+func (g *sourceGates) refusal(ctx context.Context, f items.CopyFile) (code, text string, err error) {
+	h, ok := g.asked[f.Source]
+	if !ok {
+		var mayWrite func(context.Context) (bool, error)
+		if g.write != nil {
+			mayWrite = g.write(f.Source)
+		}
+		it, found, code, err := g.s.asDownload(ctx, g.c, g.kept, f.Source, mayWrite)
+		if err != nil {
+			return "", "", err
+		}
+		if found {
+			h = heldFile{digest: it.Digest[:], code: code}
+		}
+		g.asked[f.Source] = h
+	}
+	switch {
+	case !bytes.Equal(h.digest, f.SHA256):
+		return items.CopySourceGone, "The source was removed or replaced while the copy ran.", nil
+	case h.code == errs.CodeMalwareCheckPending || h.code == errs.CodeSignatureCheckPending || h.code == errs.CodeUnavailable:
+		return h.code, "The source is still checking this file; try again shortly.", nil
+	case h.code != "":
+		return h.code, "The source does not serve you this file now, so it is not copied.", nil
+	}
+	return "", "", nil
+}
