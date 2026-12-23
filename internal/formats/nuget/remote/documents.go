@@ -3,6 +3,7 @@ package remote
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -11,55 +12,86 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
-// Decode returns the JSON of a stored upstream document. A registration hive may be stored
+// Decode returns the text of a stored upstream document. A registration hive may be stored
 // gzip-coded whatever the request asked for - the upstream's blob carries the coding itself -
 // so a stream that starts with the gzip magic is inflated, bounded: the result is never larger
 // than max bytes (R-ARCH-028). Anything else is returned as it is, and the bound applies to it
-// too.
+// too. It charges nothing: it is for an answer of a few MiB that is read once; the readers of this
+// package, whose documents may be large and are read per request, charge what they inflate.
 func Decode(doc []byte, max int64) ([]byte, error) {
-	if len(doc) >= 2 && doc[0] == 0x1f && doc[1] == 0x8b {
-		zr, err := gzip.NewReader(bytes.NewReader(doc))
-		if err != nil {
-			return nil, upstream("The upstream document is not a valid gzip stream: " + shorten(err.Error()))
-		}
-		defer func() { _ = zr.Close() }()
-		out, err := io.ReadAll(io.LimitReader(zr, max+1))
-		if err != nil {
-			return nil, upstream("The upstream document is not a valid gzip stream: " + shorten(err.Error()))
-		}
-		doc = out
-	}
-	if int64(len(doc)) > max {
-		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream document is larger than the limit of documents held in memory.")
-	}
-	return doc, nil
+	return decode(doc, max, NewMeter(context.Background()))
 }
 
-// VersionList reads the version list of the flat container, {"versions": [...]}, and returns
-// the version strings as the upstream wrote them. Normalizing them is the caller's (the
-// version rules are R-NUGET-003's).
-func VersionList(doc []byte, max int64) ([]string, error) {
-	doc, err := Decode(doc, max)
+// decode is Decode with the text charged to m, an inflated one while it is inflated.
+func decode(doc []byte, max int64, m *workmem.Meter) ([]byte, error) {
+	if !gzipCoded(doc) {
+		if int64(len(doc)) > max {
+			return nil, tooLarge()
+		}
+		return doc, m.Add(int64(len(doc)))
+	}
+	invalidGzip := func(err error) error {
+		return upstream("The upstream document is not a valid gzip stream: " + shorten(err.Error()))
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(doc))
 	if err != nil {
-		return nil, err
+		return nil, invalidGzip(err)
 	}
-	var d struct {
-		Versions *[]string `json:"versions"`
+	defer func() { _ = zr.Close() }()
+	out, err := io.ReadAll(io.LimitReader(charged{zr, m}, max+1))
+	if noRoom := m.Add(0); noRoom != nil {
+		return nil, noRoom
 	}
-	if err := json.Unmarshal(doc, &d); err != nil {
-		return nil, invalid("The upstream's version list is not the document {\"versions\": [...]}: " + shorten(err.Error()))
+	if err != nil {
+		return nil, invalidGzip(err)
 	}
-	if d.Versions == nil {
-		return nil, invalid("The upstream's version list has no \"versions\" member.")
+	if int64(len(out)) > max {
+		return nil, tooLarge()
 	}
-	return *d.Versions, nil
+	return out, nil
+}
+
+// charged charges what it reads of an inflating stream before the next bytes are asked for.
+type charged struct {
+	r io.Reader
+	m *workmem.Meter
+}
+
+func (c charged) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	if noRoom := c.m.Add(inflateCost * int64(n)); noRoom != nil {
+		return n, noRoom
+	}
+	return n, err
+}
+
+func gzipCoded(doc []byte) bool { return len(doc) >= 2 && doc[0] == 0x1f && doc[1] == 0x8b }
+
+func tooLarge() error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream document is larger than the limit of documents held in memory.")
+}
+
+// StoredXML reports whether a stored document, gzip-coded or not, starts as XML (IsXML). Only its first bytes are inflated.
+func StoredXML(doc []byte) bool {
+	if !gzipCoded(doc) {
+		return IsXML(doc)
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(doc))
+	if err != nil {
+		return false
+	}
+	defer func() { _ = zr.Close() }()
+	head, err := io.ReadAll(io.LimitReader(zr, 512))
+	return err == nil && IsXML(head)
 }
 
 // invalid is the error of a document that is not what its path promises.
-func invalid(detail string) error {
-	return errs.E(errs.UpstreamFailed, errs.CodeNuGetInvalidUpstreamDocument, detail)
+func invalid(detail string, opts ...errs.Option) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeNuGetInvalidUpstreamDocument, detail, opts...)
 }
 
 // Leaf is one version of a registration page as the upstream wrote it.
@@ -67,8 +99,18 @@ type Leaf struct {
 	// PackageContent is the address of the package the leaf names: its own member, else the
 	// catalog entry's. Empty when the upstream gave none.
 	PackageContent string
-	// Entry is the catalog entry, member by member.
-	Entry map[string]json.RawMessage
+	// Entry is the catalog entry as its JSON text. It is taken apart where it is converted (Members), so
+	// that one entry's members are held at a time and not those of every version.
+	Entry json.RawMessage
+}
+
+// Members are the members of a catalog entry, nil for a text that is no object.
+func Members(entry json.RawMessage) map[string]json.RawMessage {
+	var e map[string]json.RawMessage
+	if json.Unmarshal(entry, &e) != nil {
+		return nil
+	}
+	return e
 }
 
 // PageRef is a page of a registration index: its bounds as the upstream wrote them, its
@@ -86,47 +128,66 @@ type PageRef struct {
 // Index is a registration index: the pages in the order the upstream listed them.
 type Index struct{ Pages []PageRef }
 
-type rawLeaf struct {
-	PackageContent string                     `json:"packageContent"`
-	CatalogEntry   map[string]json.RawMessage `json:"catalogEntry"`
-}
-
-type rawPage struct {
-	ID    string          `json:"@id"`
-	Lower string          `json:"lower"`
-	Upper string          `json:"upper"`
-	Items json.RawMessage `json:"items"`
-}
-
-// leaves reads the leaves of a page, at most limit of them: a page that holds more is refused
-// before a leaf is decoded, so a fill never converts or maps more leaves than one rendering reads
-// (Q-NUGET-83).
-func (p rawPage) leaves(limit int) ([]Leaf, bool, error) {
-	if len(bytes.TrimSpace(p.Items)) == 0 || string(bytes.TrimSpace(p.Items)) == "null" {
-		return nil, false, nil
+// leaf reads the leaf that comes next.
+func (r *docReader) leaf() (Leaf, error) {
+	var l struct {
+		PackageContent string          `json:"packageContent"`
+		CatalogEntry   json.RawMessage `json:"catalogEntry"`
 	}
-	var items []json.RawMessage
-	if err := json.Unmarshal(p.Items, &items); err != nil {
-		return nil, true, invalid("A page of the upstream's registration has leaves that are no list of leaf objects: " + shorten(err.Error()))
+	if err := r.value(&l); err != nil {
+		return Leaf{}, err
 	}
-	if len(items) > limit {
-		return nil, true, invalid("The upstream's registration lists more than " + strconv.Itoa(MaxLeaves) + " versions; Quader reads at most that many of one ID.")
+	if t := bytes.TrimSpace(l.CatalogEntry); len(t) > 0 && t[0] != '{' && string(t) != "null" {
+		return Leaf{}, untrusted.Refused("a leaf's catalog entry is no object")
 	}
-	raw := make([]rawLeaf, len(items))
-	for i, it := range items {
-		if err := json.Unmarshal(it, &raw[i]); err != nil {
-			return nil, true, invalid("A page of the upstream's registration has leaves that are no list of leaf objects: " + shorten(err.Error()))
+	if l.PackageContent == "" {
+		var e struct {
+			PackageContent json.RawMessage `json:"packageContent"`
+		}
+		if err := json.Unmarshal(l.CatalogEntry, &e); err == nil {
+			l.PackageContent = stringOf(e.PackageContent)
 		}
 	}
-	out := make([]Leaf, 0, len(raw))
-	for _, l := range raw {
-		pc := l.PackageContent
-		if pc == "" {
-			pc = stringOf(l.CatalogEntry["packageContent"])
+	return Leaf{PackageContent: l.PackageContent, Entry: l.CatalogEntry}, nil
+}
+
+// page reads the page that comes next, with at most left leaves: the leaf after them is refused before
+// it is decoded, so a fill never converts or maps more leaves than one rendering reads (Q-NUGET-83).
+func (r *docReader) page(left int) (PageRef, error) {
+	var p PageRef
+	err := r.object(func(key string) error {
+		switch {
+		case member(key, "@id"):
+			return r.value(&p.ID)
+		case member(key, "lower"):
+			return r.value(&p.Lower)
+		case member(key, "upper"):
+			return r.value(&p.Upper)
+		case member(key, "items"):
+			p.Leaves, p.Inline = nil, !r.null()
+			if !p.Inline {
+				return nil
+			}
+			err := r.list(left, func() error {
+				l, err := r.leaf()
+				p.Leaves = append(p.Leaves, l)
+				return err
+			})
+			if _, over := errs.BoundOf(err); over {
+				return tooManyLeaves()
+			}
+			return refused(err, "A page of the upstream's registration has leaves that are no list of leaf objects", invalid)
 		}
-		out = append(out, Leaf{PackageContent: pc, Entry: l.CatalogEntry})
-	}
-	return out, true, nil
+		return nil
+	})
+	return p, err
+}
+
+// tooManyLeaves is the refusal of a registration's leaf after the last one Quader reads, which may be fewer than MaxLeaves into the
+// document it stands in.
+func tooManyLeaves() error {
+	return invalid("The upstream's registration lists more than "+strconv.Itoa(MaxLeaves)+" versions; Quader reads at most that many of one ID.",
+		errs.WithBound(errs.BoundUpstreamListEntries, MaxLeaves, MaxLeaves+1))
 }
 
 // MaxPages is the most pages one registration index may list, inlined or not (Q-NUGET-83). Every
@@ -142,65 +203,80 @@ const MaxLeaves = 32768
 
 // ParseIndex reads a registration index (R-NUGET-009 shape): a list of pages, each inlined
 // with its leaves or listed by bounds and address. The coding of the stored bytes is undone
-// first (Decode). An index that lists more than MaxPages pages, or inlines more than MaxLeaves
-// leaves over all its pages, is refused.
-func ParseIndex(doc []byte, max int64) (*Index, error) {
-	doc, err := Decode(doc, max)
+// first, within max bytes. An index that lists more than MaxPages pages, or inlines more than
+// MaxLeaves leaves over all its pages, is refused at the page or the leaf after them.
+func ParseIndex(doc []byte, max int64, m *workmem.Meter) (*Index, error) {
+	plain, err := decode(doc, max, m)
 	if err != nil {
 		return nil, err
 	}
-	return parseIndex(doc)
+	return parseIndex(plain, MaxLeaves, m)
 }
 
-func parseIndex(doc []byte) (*Index, error) {
-	var d struct {
-		Items []rawPage `json:"items"`
+func parseIndex(plain []byte, left int, m *workmem.Meter) (*Index, error) {
+	const what = "The upstream's registration index is not a registration document"
+	r, err := newReader(plain, m)
+	if err != nil {
+		return nil, refused(err, what, invalid)
 	}
-	if err := json.Unmarshal(doc, &d); err != nil {
-		return nil, invalid("The upstream's registration index is not a registration document: " + shorten(err.Error()))
-	}
-	if len(d.Items) > MaxPages {
-		return nil, invalid("The upstream's registration index lists " + strconv.Itoa(len(d.Items)) + " pages; Quader reads at most " + strconv.Itoa(MaxPages) + ".")
-	}
-	idx := &Index{Pages: make([]PageRef, 0, len(d.Items))}
-	left := MaxLeaves
-	for _, p := range d.Items {
-		leaves, inline, err := p.leaves(left)
-		if err != nil {
-			return nil, err
+	idx := &Index{}
+	err = r.object(func(key string) error {
+		if !member(key, "items") || r.null() {
+			return nil
 		}
-		if !inline && (p.ID == "" || p.Lower == "" || p.Upper == "") {
-			return nil, invalid("A page of the upstream's registration index names neither its address nor its bounds.")
+		err := r.list(MaxPages-len(idx.Pages), func() error {
+			p, err := r.page(left)
+			if err != nil {
+				return err
+			}
+			if !p.Inline && (p.ID == "" || p.Lower == "" || p.Upper == "") {
+				return invalid("A page of the upstream's registration index names neither its address nor its bounds.")
+			}
+			left -= len(p.Leaves)
+			idx.Pages = append(idx.Pages, p)
+			return nil
+		})
+		if _, over := errs.BoundOf(err); over && untrusted.IsTooLarge(err) {
+			return invalid("The upstream's registration index lists more than "+strconv.Itoa(MaxPages)+" pages; Quader reads at most that many.",
+				errs.WithBound(errs.BoundUpstreamListEntries, MaxPages, MaxPages+1))
 		}
-		left -= len(leaves)
-		idx.Pages = append(idx.Pages, PageRef{ID: p.ID, Lower: p.Lower, Upper: p.Upper, Inline: inline, Leaves: leaves})
+		return err
+	})
+	if err == nil {
+		err = r.end()
+	}
+	if err != nil {
+		return nil, refused(err, what, invalid)
 	}
 	return idx, nil
 }
 
-// ParsePage reads a registration page fetched on its own; a page of more than MaxLeaves leaves is
-// refused.
-func ParsePage(doc []byte, max int64) ([]Leaf, error) {
-	doc, err := Decode(doc, max)
+// ParsePage reads a registration page fetched on its own, like ParseIndex; a page of more than MaxLeaves
+// leaves is refused.
+func ParsePage(doc []byte, max int64, m *workmem.Meter) ([]Leaf, error) {
+	plain, err := decode(doc, max, m)
 	if err != nil {
 		return nil, err
 	}
-	return parsePage(doc)
+	return parsePage(plain, MaxLeaves, m)
 }
 
-func parsePage(doc []byte) ([]Leaf, error) {
-	var p rawPage
-	if err := json.Unmarshal(doc, &p); err != nil {
-		return nil, invalid("The upstream's registration page is not a registration document: " + shorten(err.Error()))
+func parsePage(plain []byte, left int, m *workmem.Meter) ([]Leaf, error) {
+	r, err := newReader(plain, m)
+	var p PageRef
+	if err == nil {
+		p, err = r.page(left)
 	}
-	leaves, inline, err := p.leaves(MaxLeaves)
+	if err == nil {
+		err = r.end()
+	}
 	if err != nil {
-		return nil, err
+		return nil, refused(err, "The upstream's registration page is not a registration document", invalid)
 	}
-	if !inline {
+	if !p.Inline {
 		return nil, invalid("The upstream's registration page holds no leaves.")
 	}
-	return leaves, nil
+	return p.Leaves, nil
 }
 
 // stringOf reads a JSON string, "" for anything else.

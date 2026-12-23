@@ -11,13 +11,16 @@ package remote
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/nuget/odata"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // The resource types R-NUGET-014 picks from the service index, in order of preference. They are
@@ -64,12 +67,9 @@ type Discovery struct {
 	Vulnerability *url.URL
 }
 
-type indexDoc struct {
-	Resources []struct {
-		ID   string          `json:"@id"`
-		Type json.RawMessage `json:"@type"`
-	} `json:"resources"`
-}
+// MaxServiceResources is the most resources a v3 service index may list, and the most types their "@type" members may name together
+// (Q-NUGET-264). nuget.org's index lists some sixty.
+const MaxServiceResources = 1024
 
 // MaxServiceDocumentBytes bounds a v2 service document: the galleries' are under 500 bytes.
 const MaxServiceDocumentBytes = 64 << 10
@@ -92,21 +92,9 @@ func ParseDiscovery(doc []byte) (*Discovery, error) {
 	if t := bytes.TrimLeft(doc, " \t\r\n"); len(t) == 0 || t[0] != '{' {
 		return nil, upstream("The upstream's service index is neither a NuGet v3 service index (a JSON object) nor a NuGet v2 service document (XML).")
 	}
-	var idx indexDoc
-	if err := json.NewDecoder(bytes.NewReader(doc)).Decode(&idx); err != nil {
-		return nil, upstream("The upstream's service index is not a JSON document: " + shorten(err.Error()))
-	}
-	if len(idx.Resources) == 0 {
-		return nil, upstream("The upstream's service index lists no resources, so it is no NuGet v3 feed.")
-	}
-	byType := map[string]string{}
-	for _, r := range idx.Resources {
-		for _, t := range typeNames(r.Type) {
-			k := strings.ToLower(t)
-			if _, dup := byType[k]; !dup { // the first resource of a type wins, as in the client
-				byType[k] = r.ID
-			}
-		}
+	byType, err := resourcesByType(doc)
+	if err != nil {
+		return nil, err
 	}
 	pick := func(types []string) (string, *url.URL, error) {
 		for _, t := range types {
@@ -123,7 +111,6 @@ func ParseDiscovery(doc []byte) (*Discovery, error) {
 		return "", nil, nil
 	}
 	d := &Discovery{}
-	var err error
 	if _, d.Content, err = pick(typesContent()); err != nil {
 		return nil, err
 	}
@@ -197,17 +184,77 @@ func (d *Discovery) ReadmeURL(lowerID, lowerVersion string) (*url.URL, bool) {
 	return u, true
 }
 
-// typeNames reads an @type, a string or a list of strings.
-func typeNames(raw json.RawMessage) []string {
+// resourcesByType reads the resources of a v3 service index, one at a time: the address of each type, by the type in lower case. The
+// first resource of a type wins, as in the client. It charges no memory: the resources it takes are few and the engine bounds the text.
+func resourcesByType(doc []byte) (map[string]string, error) {
+	const what = "The upstream's service index is not a JSON document of the expected shape"
+	r, err := newReader(doc, NewMeter(context.Background()))
+	if err != nil {
+		return nil, refused(err, what, upstream)
+	}
+	byType := map[string]string{}
+	listed, types := false, 0
+	err = r.object(func(key string) error {
+		if !member(key, "resources") || r.null() {
+			return nil
+		}
+		return r.list(MaxServiceResources, func() error {
+			listed = true
+			var res struct {
+				ID   string          `json:"@id"`
+				Type json.RawMessage `json:"@type"`
+			}
+			if err := r.value(&res); err != nil {
+				return err
+			}
+			names, err := typeNames(res.Type, MaxServiceResources-types)
+			if err != nil {
+				return err
+			}
+			types += len(names)
+			for _, t := range names {
+				k := strings.ToLower(t)
+				if _, dup := byType[k]; !dup {
+					byType[k] = res.ID
+				}
+			}
+			return nil
+		})
+	})
+	if _, over := errs.BoundOf(err); over {
+		return nil, upstream("The upstream's service index lists more than "+strconv.Itoa(MaxServiceResources)+" resources or resource types; Quader reads at most that many.",
+			errs.WithBound(errs.BoundUpstreamListEntries, MaxServiceResources, MaxServiceResources+1))
+	}
+	if err != nil {
+		return nil, refused(err, what, upstream)
+	}
+	if !listed {
+		return nil, upstream("The upstream's service index lists no resources, so it is no NuGet v3 feed.")
+	}
+	return byType, nil
+}
+
+// typeNames reads an @type, a string or a list of strings, of which more than max are refused; none for anything else.
+func typeNames(raw json.RawMessage, max int) ([]string, error) {
 	var one string
 	if json.Unmarshal(raw, &one) == nil {
-		return []string{one}
+		return []string{one}, nil
 	}
 	var many []string
-	if json.Unmarshal(raw, &many) == nil {
-		return many
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	err := untrusted.WalkArray(dec, max, func() error {
+		var t string
+		err := dec.Decode(&t)
+		many = append(many, t)
+		return err
+	})
+	if untrusted.IsTooLarge(err) {
+		return nil, err
 	}
-	return nil
+	if err != nil {
+		return nil, nil //nolint:nilerr // a type that is no text names no resource
+	}
+	return many, nil
 }
 
 // base parses the address of a resource: absolute http or https, a host, no user info, and a
@@ -271,8 +318,8 @@ func (d *Discovery) CatalogURL() *url.URL {
 }
 
 // upstream is the error of an upstream document quader cannot use.
-func upstream(detail string) error {
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, detail)
+func upstream(detail string, opts ...errs.Option) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, detail, opts...)
 }
 
 // shorten bounds the text of a parser's message that goes into a detail.

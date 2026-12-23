@@ -170,7 +170,9 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 	if err != nil || !found {
 		return discover.PackageInfo{}, err
 	}
-	list, err := remote.VersionListBounded(doc, maxDiscoveryBytes, remote.MaxLeaves)
+	m := remote.NewMeter(ctx)
+	defer m.Release()
+	list, err := remote.VersionListBounded(doc, maxDiscoveryBytes, remote.MaxLeaves, m)
 	if err != nil {
 		return discover.PackageInfo{}, err
 	}
@@ -226,7 +228,8 @@ func registrationOf(ctx context.Context, u discover.Upstream, lower string) (map
 	if err != nil || !found {
 		return nil, newestLeaf{}, err
 	}
-	budget := remote.NewBudget(maxDiscoveryBytes)
+	budget := remote.NewBudget(ctx, maxDiscoveryBytes)
+	defer budget.Release()
 	idx, err := budget.Index(doc)
 	if err != nil {
 		return nil, newestLeaf{}, err
@@ -263,8 +266,7 @@ func registrationOf(ctx context.Context, u discover.Upstream, lower string) (map
 				Deprecation     json.RawMessage `json:"deprecation"`
 				Vulnerabilities json.RawMessage `json:"vulnerabilities"`
 			}
-			raw, err := json.Marshal(l.Entry)
-			if err != nil || json.Unmarshal(raw, &e) != nil {
+			if json.Unmarshal(l.Entry, &e) != nil {
 				continue
 			}
 			v, err := version.Parse(e.Version)
@@ -281,7 +283,7 @@ func registrationOf(ctx context.Context, u discover.Upstream, lower string) (map
 			f.vulnerable = len(e.Vulnerabilities) > 2 && string(e.Vulnerabilities) != "null"
 			out[v.URLForm()] = f
 			if newest == nil || version.Compare(v, *newest) > 0 {
-				newest, leaf = &v, newestLeaf{version: v.URLForm(), description: e.Description, entry: raw}
+				newest, leaf = &v, newestLeaf{version: v.URLForm(), description: e.Description, entry: l.Entry}
 			}
 		}
 	}

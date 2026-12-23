@@ -44,13 +44,20 @@ Quader sends no request for them while they are only stored.
 |---|---|---|---|
 | Any metadata document | the repository's `limits.maxMetadataBytes` (else `proxy.max_metadata_bytes`) while it is received, then `MaxDocumentBytes` (128 MiB) for what is read into memory | the document is the document its path promises, before anything is stored; the previous entry stays on a failure | `PrepareFill` |
 | A gzip-coded hive | the inflated size is bounded by `MaxDocumentBytes` whatever the stored size is | the stream starts with the gzip magic and inflates within the bound | `remote.Decode` |
-| The version list | | `{"versions": [...]}`; a string that is no version is left out of the rendering | `remote.VersionList` |
+| The service index | 1,024 resources, and 1,024 types over all of them ([Q-NUGET-264](../spec/formats/nuget.md#q-nuget-264--a-service-index-lists-at-most-1024-resources)) | the steps above | `remote.ParseDiscovery` |
+| The version list | 32,768 versions, for a fill, a client's request, a merge and a mirror's plan (Q-NUGET-107) | `{"versions": [...]}`; a string that is no version is left out of the rendering | `remote.VersionListBounded` |
 | A registration index and its pages | at most 512 pages per index, else no index (nothing stored, no page fetched); at the fill at most 32,768 leaves in one page and inlined in one index, else no document (nothing stored, no URL-map row written); per rendering at most 32,768 versions and `MaxDocumentBytes` inflated over the index and all its pages together, the pages read and converted one at a time (Q-NUGET-83) | the pages are lists of leaves; a page the index lists without a bound or an address is no index; a leaf without a parseable version is left out | `remote.ParseIndex`, `ParsePage`, `remote.Budget` |
 | A package | `limits.maxArtifactBytes` (else `proxy.max_artifact_bytes`) while it is received | the archive and the `.nuspec` are read like an upload's; the declared ID and version are the path's (below) | `InspectFill` |
 
+Each of these lists is read entry by entry: the entry after the last one allowed is refused before it is decoded, so a document of millions
+of empty entries costs what the allowed ones cost
+([Q-NUGET-263](../spec/formats/nuget.md#q-nuget-263--a-rendering-still-reads-128-mib-what-was-missing-are-the-counts)). A document holds at most
+2,000,000 values, 64 levels deep. What a read holds is charged to the replica's memory guard while it grows; a replica without room answers
+`503 server_busy` ([Q-NUGET-265](../spec/formats/nuget.md#q-nuget-265--what-is-read-of-an-upstreams-registration-is-charged-while-it-is-read)).
+
 The registration documents a client receives are rendered from the stored ones and are not passed through: the addresses are Quader's, the paging is
-Quader's, the hive filter of R-NUGET-004 is applied, and a member of a catalog entry that Quader does not name is kept only when it holds no string that looks
-like an `http` or `https` address (Q-NUGET-52). The three web links for people (`projectUrl`, `licenseUrl`, `iconUrl`) are passed through as the upstream wrote
+Quader's, the hive filter of R-NUGET-004 is applied, and a member of a catalog entry that Quader does not name, in whatever letter case, is kept only when it
+holds no string that starts like an address: a scheme and `://`, `//`, or a UNC path (Q-NUGET-52). The three web links for people (`projectUrl`, `licenseUrl`, `iconUrl`) are passed through as the upstream wrote
 them; a client shows them to a person, and Quader neither follows nor fetches them. The `deprecation` and `vulnerabilities` members are passed through without
 the upstream's JSON-LD `@id` and `@type` at any depth (they name the upstream's catalog and registration) and without any other member that holds an address;
 the `advisoryUrl` of an advisory is kept as a fourth web link for people when it is an absolute `http` or `https` address without user info, and dropped
@@ -238,6 +245,17 @@ What makes it real: a client resolves its dependency graph from the registration
 that serves a graph in its registration that differs from its packages decides which packages a restore selects. That is the upstream's own authority over its
 feed, which a remote repository accepts by being configured; the gap is that Quader cannot tell the two apart for a version it has not cached, and shows the
 registration of a version that it has cached unchanged. The cached rows of origin `cache` come from the package and are what search shows.
+
+### H-4925 · A mirror's pass decodes a catalog or search document whole
+
+Stage: a mirror's pass over a NuGet remote that takes its names from the catalog or the search (`readIndex` and `readPage` of
+[mirror_feed.go](../../internal/formats/nuget/mirror_feed.go), [mirror_listing.go](../../internal/formats/nuget/mirror_listing.go)).
+
+Subject: the catalog index, a catalog page and a search answer. Each is read within 32 MiB inflated, but its entries are neither counted before
+they are decoded nor charged to the memory guard: 32 MiB of empty entries become some hundreds of MB (derived from the size of an entry).
+
+Live today, for a repository whose administrator set up such a mirror. What makes it real: the upstream serves such a document. No client's request
+reads one. Closing it needs a bound of its own: nuget.org's catalog index lists tens of thousands of pages.
 
 ### H-3575 · An upstream's vulnerability pages are not narrowed by the claims of local repositories
 

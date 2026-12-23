@@ -2,6 +2,7 @@ package remote
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -24,11 +25,11 @@ func pagesIndex(n int) []byte {
 // lists more than MaxPages is refused as the document its path does not promise, so a fill
 // stores nothing and fetches no page; before, any number of pages was read.
 func TestR_NUGET_015_AnIndexOfMorePagesThanQuaderReadsIsNoDocument(t *testing.T) {
-	if _, err := ParseIndex(pagesIndex(MaxPages), 64<<20); err != nil {
+	if _, err := ParseIndex(pagesIndex(MaxPages), 64<<20, free()); err != nil {
 		t.Fatalf("an index of %d pages: %v", MaxPages, err)
 	}
 	for name, doc := range map[string][]byte{"plain": pagesIndex(MaxPages + 1), "gzip": gz(t, pagesIndex(10*MaxPages))} {
-		_, err := ParseIndex(doc, 64<<20)
+		_, err := ParseIndex(doc, 64<<20, free())
 		if e, ok := errs.As(err); !ok || e.Kind != errs.UpstreamFailed || e.Code != errs.CodeNuGetInvalidUpstreamDocument {
 			t.Errorf("%s: %v, want 502 nuget_invalid_upstream_document", name, err)
 		}
@@ -48,7 +49,7 @@ func TestR_NUGET_015_ARenderingReadsOneDocumentsWorthOfAnUpstreamRegistration(t 
 		return []byte(`{"@id":"p","lower":"1.0.0","upper":"9.0.0","items":[` + strings.Join(leaves, ",") + `]}`)
 	}
 	one := page(100)
-	b := NewBudget(int64(len(one))*3 + int64(len(pagesIndex(3))))
+	b := NewBudget(context.Background(), int64(len(one))*3+int64(len(pagesIndex(3))))
 	if _, err := b.Index(pagesIndex(3)); err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +63,7 @@ func TestR_NUGET_015_ARenderingReadsOneDocumentsWorthOfAnUpstreamRegistration(t 
 		t.Errorf("the fourth page: %v, want 502 upstream_item_too_large", err)
 	}
 
-	leaves := NewBudget(1 << 30)
+	leaves := NewBudget(context.Background(), 1<<30)
 	big := page(MaxLeaves/2 + 1)
 	if _, err := leaves.Page(big); err != nil {
 		t.Fatal(err)
@@ -76,9 +77,15 @@ func TestR_NUGET_015_ARenderingReadsOneDocumentsWorthOfAnUpstreamRegistration(t 
 // TestR_NUGET_015_CollectorConvertsPageByPageAndKeepsTheFirstLeaf: the collector the rendering
 // converts the pages with lists a version once, by the leaf added first, ascending.
 func TestR_NUGET_015_CollectorConvertsPageByPageAndKeepsTheFirstLeaf(t *testing.T) {
-	c := NewCollector("a")
-	c.Add([]Leaf{leafOf(t, `{"catalogEntry":{"version":"2.0.0","description":"first"}}`)})
-	c.Add([]Leaf{leafOf(t, `{"catalogEntry":{"version":"2.0.0.0","description":"second"}}`), leafOf(t, `{"catalogEntry":{"version":"1.0.0"}}`)})
+	c := NewCollector("a", free())
+	for _, page := range [][]Leaf{
+		{leafOf(t, `{"catalogEntry":{"version":"2.0.0","description":"first"}}`)},
+		{leafOf(t, `{"catalogEntry":{"version":"2.0.0.0","description":"second"}}`), leafOf(t, `{"catalogEntry":{"version":"1.0.0"}}`)},
+	} {
+		if err := c.Add(page); err != nil {
+			t.Fatal(err)
+		}
+	}
 	vs := c.Versions()
 	if len(vs) != 2 || vs[0].Row.LowerVersion != "1.0.0" || !strings.Contains(string(vs[1].Row.Metadata), "first") {
 		t.Errorf("versions = %+v", vs)
@@ -144,10 +151,10 @@ func TestR_NUGET_015_AFilledPageOrIndexHoldsNoMoreLeavesThanOneRenderingReads(t 
 	page := func(n int) []byte {
 		return []byte(fmt.Sprintf(`{"@id":"https://up.test/reg/a/page/1.0.0/1.0.%d.json","count":%d,"lower":"1.0.0","upper":"1.0.%d","items":[%s]}`, n-1, n, n-1, leavesJSON(n)))
 	}
-	if _, err := ParsePage(page(40_000), max); !isInvalidDocument(err) {
+	if _, err := ParsePage(page(40_000), max, free()); !isInvalidDocument(err) {
 		t.Errorf("a page of 40,000 leaves: %v, want nuget_invalid_upstream_document", err)
 	}
-	if leaves, err := ParsePage(page(MaxLeaves), max); err != nil || len(leaves) != MaxLeaves {
+	if leaves, err := ParsePage(page(MaxLeaves), max, free()); err != nil || len(leaves) != MaxLeaves {
 		t.Errorf("a page of MaxLeaves leaves: %d %v", len(leaves), err)
 	}
 	inline := func(per, pages int) []byte {
@@ -157,10 +164,10 @@ func TestR_NUGET_015_AFilledPageOrIndexHoldsNoMoreLeavesThanOneRenderingReads(t 
 		}
 		return []byte(`{"count":` + fmt.Sprint(pages) + `,"items":[` + strings.Join(items, ",") + `]}`)
 	}
-	if _, err := ParseIndex(inline(20_000, 2), max); !isInvalidDocument(err) {
+	if _, err := ParseIndex(inline(20_000, 2), max, free()); !isInvalidDocument(err) {
 		t.Errorf("an index that inlines 40,000 leaves: %v, want nuget_invalid_upstream_document", err)
 	}
-	if _, err := ParseIndex(inline(MaxLeaves/2, 2), max); err != nil {
+	if _, err := ParseIndex(inline(MaxLeaves/2, 2), max, free()); err != nil {
 		t.Errorf("an index that inlines MaxLeaves leaves: %v", err)
 	}
 }

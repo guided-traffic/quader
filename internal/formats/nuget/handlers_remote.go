@@ -264,7 +264,9 @@ func (f *Format) remoteFlatIndex(ctx context.Context, rq *formats.Request, w htt
 					if err != nil {
 						return nil, false, err
 					}
-					list, err := remote.VersionList(raw, MaxDocumentBytes)
+					m := remote.NewMeter(ctx)
+					defer m.Release()
+					list, err := remote.VersionListBounded(raw, MaxDocumentBytes, remote.MaxLeaves, m)
 					if err != nil {
 						return nil, false, err
 					}
@@ -416,7 +418,9 @@ func (f *Format) remoteRegistration(ctx context.Context, rq *formats.Request, w 
 			return remoteSource{
 				fingerprint: hex.EncodeToString(h.Sum(nil)) + heldFp, status: idx.Status.Header,
 				render: func(ctx context.Context) ([]byte, bool, error) {
-					vs, err := remoteVersions(ctx, lowerID, idx, pages)
+					b := remote.NewBudget(ctx, MaxDocumentBytes)
+					defer b.Release()
+					vs, err := remoteVersions(ctx, lowerID, idx, pages, b)
 					if err != nil {
 						return nil, false, err
 					}
@@ -452,7 +456,9 @@ func (f *Format) pageBounds(ctx context.Context, rq *formats.Request, lowerID st
 	if err != nil {
 		return nil, err
 	}
-	parsed, err := remote.ParseIndex(raw, MaxDocumentBytes)
+	m := remote.NewMeter(ctx)
+	defer m.Release()
+	parsed, err := remote.ParseIndex(raw, MaxDocumentBytes, m)
 	if err != nil {
 		return nil, err
 	}
@@ -544,13 +550,12 @@ func storedPages(ctx context.Context, rq *formats.Request, lowerID string, bound
 }
 
 // remoteVersions reads the leaves of the index and of its pages and returns the versions,
-// ascending, within the budget of one rendering (Q-NUGET-83).
-func remoteVersions(ctx context.Context, lowerID string, idx *formats.RemoteDocument, pages []*formats.RemoteDocument) ([]remote.Version, error) {
+// ascending, within b, the budget of one rendering (Q-NUGET-83).
+func remoteVersions(ctx context.Context, lowerID string, idx *formats.RemoteDocument, pages []*formats.RemoteDocument, b *remote.Budget) ([]remote.Version, error) {
 	raw, err := idx.Bytes(ctx)
 	if err != nil {
 		return nil, err
 	}
-	b := remote.NewBudget(MaxDocumentBytes)
 	parsed, err := b.Index(raw)
 	if err != nil {
 		return nil, err
@@ -564,9 +569,11 @@ func remoteVersions(ctx context.Context, lowerID string, idx *formats.RemoteDocu
 // budget's bytes of upstream documents and its leaves (Q-NUGET-83). A nil page was left out
 // (storedPages).
 func registrationVersions(ctx context.Context, lowerID string, idx *remote.Index, pages []*formats.RemoteDocument, b *remote.Budget) ([]remote.Version, error) {
-	c := remote.NewCollector(lowerID)
+	c := remote.NewCollector(lowerID, b.Meter())
 	for _, p := range idx.Pages {
-		c.Add(p.Leaves)
+		if err := c.Add(p.Leaves); err != nil {
+			return nil, err
+		}
 	}
 	for _, d := range pages {
 		if d == nil {
@@ -580,7 +587,9 @@ func registrationVersions(ctx context.Context, lowerID string, idx *remote.Index
 		if err != nil {
 			return nil, err
 		}
-		c.Add(ls)
+		if err := c.Add(ls); err != nil {
+			return nil, err
+		}
 	}
 	return c.Versions(), nil
 }

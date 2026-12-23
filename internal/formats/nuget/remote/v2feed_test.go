@@ -1,6 +1,7 @@
 package remote
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"net/url"
@@ -50,7 +51,7 @@ func TestR_NUGET_045_AnEntryOfAV2FeedIsReadAsARegistrationLeaf(t *testing.T) {
 		v2Entry("Other.Thing", "", "1.2.0", "package/Other.Thing/1.2.0", "2026-01-02T03:04:05", "", ""),
 		v2Entry("Acme.Widgets", "", "not-a-version", "package/Acme.Widgets/x", "2026-01-02T03:04:05", "", ""),
 	)
-	p, err := ReadV2Page(choco, MaxV2FeedBytes, MaxLeaves, "acme.widgets", origin)
+	p, err := ReadV2Page(choco, MaxV2FeedBytes, MaxLeaves, "acme.widgets", origin, free())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +67,7 @@ func TestR_NUGET_045_AnEntryOfAV2FeedIsReadAsARegistrationLeaf(t *testing.T) {
 	if p.Next == nil || p.Next.String() != "https://up.test/api/v2/FindPackagesById?id='Acme.Widgets'&$skiptoken='1.1.0','Acme.Widgets'" {
 		t.Errorf("next: %v", p.Next)
 	}
-	leaf := p.Leaves[0].Entry
+	leaf := Members(p.Leaves[0].Entry)
 	for key, want := range map[string]string{
 		"id": `"Acme.Widgets"`, "version": `"1.0.0"`, "listed": `true`, "published": `"2026-01-02T03:04:05.6Z"`, "description": `"about 1.0.0"`,
 		"dependencyGroups": `[{"dependencies":[{"id":"acme.core","range":"1.3.3"},{"id":"acme.log"}]}]`,
@@ -75,22 +76,22 @@ func TestR_NUGET_045_AnEntryOfAV2FeedIsReadAsARegistrationLeaf(t *testing.T) {
 			t.Errorf("%s = %s, want %s", key, leaf[key], want)
 		}
 	}
-	if string(p.Leaves[1].Entry["listed"]) != "false" {
-		t.Errorf("an unlisted version: %s", p.Leaves[1].Entry["listed"])
+	if unlisted := Members(p.Leaves[1].Entry)["listed"]; string(unlisted) != "false" {
+		t.Errorf("an unlisted version: %s", unlisted)
 	}
 
 	gallery := v2FeedOf("https://up.test/api/v2", "",
 		v2Entry("Acme.Widgets", "Acme.Widgets", "2.0.0", "https://up.test/api/v2/package/Acme.Widgets/2.0.0", "2026-01-02T03:04:05.753", "acme.core:[1.0.0, ):net8.0", ""))
-	if p, err := ReadV2Page(gallery, MaxV2FeedBytes, MaxLeaves, "acme.widgets", origin); err != nil || len(p.Leaves) != 1 || p.Next != nil {
+	if p, err := ReadV2Page(gallery, MaxV2FeedBytes, MaxLeaves, "acme.widgets", origin, free()); err != nil || len(p.Leaves) != 1 || p.Next != nil {
 		t.Errorf("a gallery page: %+v %v", p, err)
 	}
 
 	// An empty page ends the feed, whatever it names.
-	if p, err := ReadV2Page(v2FeedOf("https://up.test/api/v2/", "FindPackagesById?$skip=100"), MaxV2FeedBytes, MaxLeaves, "acme.widgets", origin); err != nil || p.Next != nil {
+	if p, err := ReadV2Page(v2FeedOf("https://up.test/api/v2/", "FindPackagesById?$skip=100"), MaxV2FeedBytes, MaxLeaves, "acme.widgets", origin, free()); err != nil || p.Next != nil {
 		t.Errorf("an empty page names a next page: %+v %v", p, err)
 	}
 	// Something that is no feed is the upstream's invalid document.
-	if _, err := ReadV2Page([]byte(`<html/>`), MaxV2FeedBytes, MaxLeaves, "acme.widgets", origin); !isCode(err, errs.CodeNuGetInvalidUpstreamDocument) {
+	if _, err := ReadV2Page([]byte(`<html/>`), MaxV2FeedBytes, MaxLeaves, "acme.widgets", origin, free()); !isCode(err, errs.CodeNuGetInvalidUpstreamDocument) {
 		t.Errorf("no feed: %v", err)
 	}
 }
@@ -102,7 +103,7 @@ func TestR_NUGET_045_TheUpstreamsFeedIsReadWithinOneBudget(t *testing.T) {
 	page := v2FeedOf("https://up.test/api/v2/", "",
 		v2Entry("A", "", "1.0.0", "package/A/1.0.0", "2026-01-02T03:04:05", "", ""),
 		v2Entry("A", "", "1.1.0", "package/A/1.1.0", "2026-01-02T03:04:05", "", ""))
-	b := NewBudget(MaxV2FeedBytes)
+	b := NewBudget(context.Background(), MaxV2FeedBytes)
 	b.leaves = 3
 	if _, err := b.V2Page(page, "a", origin); err != nil {
 		t.Fatal(err)

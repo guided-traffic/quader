@@ -142,7 +142,7 @@ func (a virtualAdapter) LocalDocument(ctx context.Context, rq *formats.Request, 
 // read with the pages its index does not inline (Q-NUGET-82), within one budget for the whole
 // merge (Q-NUGET-83). A remote member that cannot be read (its document or a page is no
 // document of NuGet, a page cannot be fetched, or it is larger than what is left of the
-// budget) is left out, and what it spent of the budget is given back, so that the members after
+// budget) is left out, and what it spent of the budget does not count, so that the members after
 // it are read as if it had not been asked (ADR-325); the versions it holds stay listed
 // (Q-REPO-500).
 func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.Path, docs []formats.MemberDocument) (formats.MergeResult, error) {
@@ -150,7 +150,8 @@ func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p format
 	if !ok {
 		return formats.MergeResult{}, errs.E(errs.Internal, errs.CodeInternal, "The path is no merged document of the NuGet format.")
 	}
-	budget := remote.NewBudget(MaxDocumentBytes)
+	budget := remote.NewBudget(ctx, MaxDocumentBytes)
+	defer budget.Release()
 	parts := make([]merge.Part, 0, len(docs))
 	var res formats.MergeResult
 	// refusedBy is the first member whose rules refused a version of its part (R-NUGET-035): a merge they left empty answers its
@@ -181,12 +182,16 @@ func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p format
 		if err != nil {
 			return formats.MergeResult{}, err
 		}
-		before := *budget
-		entries, err := a.f.remoteMemberPart(ctx, rq, d, kind, id, budget)
+		share := budget.Part(ctx)
+		entries, err := a.f.remoteMemberPart(ctx, rq, d, kind, id, share)
+		if err != nil {
+			share.Release()
+		} else {
+			budget.Keep(share)
+		}
 		switch {
 		case formats.LeavesOut(ctx, d, err):
 			// The member is left out, but what it holds stays listed (Q-REPO-500, D11): its part is its held versions alone.
-			*budget = before
 			res.LeftOut = append(res.LeftOut, formats.LeftOutMember{Member: d.Member, Cause: err, Held: len(held) > 0})
 			if len(held) == 0 {
 				continue

@@ -140,12 +140,12 @@ func TestR_ARCH_028_DecodeInflatesGzipWithinTheBoundAndOnlyThen(t *testing.T) {
 }
 
 func TestR_NUGET_015_VersionListReadsTheUpstreamsDocument(t *testing.T) {
-	got, err := VersionList(gz(t, []byte(`{"versions":["1.0.0","2.0.0-Beta"]}`)), 1<<20)
+	got, err := VersionListBounded(gz(t, []byte(`{"versions":["1.0.0","2.0.0-Beta"]}`)), 1<<20, 2, free())
 	if err != nil || strings.Join(got, ",") != "1.0.0,2.0.0-Beta" {
 		t.Fatalf("%v %v", got, err)
 	}
 	for _, bad := range []string{`{}`, `[]`, `{"versions":"1.0.0"}`, `not json`, `{"versions":[1]}`} {
-		_, err := VersionList([]byte(bad), 1<<20)
+		_, err := VersionListBounded([]byte(bad), 1<<20, 2, free())
 		if e, ok := errs.As(err); !ok || e.Code != errs.CodeNuGetInvalidUpstreamDocument || e.Kind != errs.UpstreamFailed {
 			t.Errorf("%q: %v, want 502 nuget_invalid_upstream_document", bad, err)
 		}
@@ -165,11 +165,15 @@ const sampleLeaf = `{"@id":"https://up.test/reg/acme/1.0.0.json","@type":"Packag
 
 func leafOf(t *testing.T, doc string) Leaf {
 	t.Helper()
-	var raw rawLeaf
-	if err := json.Unmarshal([]byte(doc), &raw); err != nil {
+	r, err := newReader([]byte(doc), free())
+	if err != nil {
 		t.Fatal(err)
 	}
-	return Leaf{PackageContent: raw.PackageContent, Entry: raw.CatalogEntry}
+	l, err := r.leaf()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l
 }
 
 func TestR_NUGET_015_ConvertTakesTheMetadataTheDocumentsRender(t *testing.T) {
@@ -289,7 +293,10 @@ func TestR_NUGET_015_ConvertSkipsALeafWithoutAVersionAndKeepsAbsentValuesAbsent(
 
 func TestR_NUGET_015_MergeListsAVersionOnceAndAscending(t *testing.T) {
 	mk := func(v string) Leaf { return leafOf(t, `{"catalogEntry":{"id":"A","version":"`+v+`"}}`) }
-	vs := Merge([]Leaf{mk("2.0.0"), mk("1.0.0-beta.2"), mk("1.0.0"), mk("1.0.0.0"), mk("1.0.0-BETA.10"), mk("junk")}, "a")
+	vs, err := Merge([]Leaf{mk("2.0.0"), mk("1.0.0-beta.2"), mk("1.0.0"), mk("1.0.0.0"), mk("1.0.0-BETA.10"), mk("junk")}, "a", free())
+	if err != nil {
+		t.Fatal(err)
+	}
 	var got []string
 	for _, v := range vs {
 		got = append(got, v.Row.LowerVersion)
@@ -304,7 +311,7 @@ func TestR_NUGET_015_ParseIndexTellsInlinedPagesFromPagesToFetch(t *testing.T) {
 	  {"@id":"https://up.test/reg/a/index.json#page/1.0.0/1.0.0","count":1,"lower":"1.0.0","upper":"1.0.0","items":[` + sampleLeaf + `]},
 	  {"@id":"https://up.test/reg/a/page/2.0.0/3.0.0.json","count":9,"lower":"2.0.0","upper":"3.0.0"}]}`
 	for name, in := range map[string][]byte{"plain": []byte(doc), "gzip": gz(t, []byte(doc))} {
-		idx, err := ParseIndex(in, 1<<20)
+		idx, err := ParseIndex(in, 1<<20, free())
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -323,7 +330,7 @@ func TestR_NUGET_015_ParseIndexTellsInlinedPagesFromPagesToFetch(t *testing.T) {
 		"a page without bounds": `{"items":[{"@id":"https://up.test/p.json"}]}`,
 		"leaves of no kind":     `{"items":[{"@id":"x","lower":"1","upper":"2","items":"nope"}]}`,
 	} {
-		_, err := ParseIndex([]byte(bad), 1<<20)
+		_, err := ParseIndex([]byte(bad), 1<<20, free())
 		if e, ok := errs.As(err); !ok || e.Code != errs.CodeNuGetInvalidUpstreamDocument {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -331,11 +338,11 @@ func TestR_NUGET_015_ParseIndexTellsInlinedPagesFromPagesToFetch(t *testing.T) {
 }
 
 func TestR_NUGET_015_ParsePageNeedsItsLeaves(t *testing.T) {
-	ls, err := ParsePage([]byte(`{"@id":"p","lower":"1.0.0","upper":"1.0.0","items":[`+sampleLeaf+`]}`), 1<<20)
+	ls, err := ParsePage([]byte(`{"@id":"p","lower":"1.0.0","upper":"1.0.0","items":[`+sampleLeaf+`]}`), 1<<20, free())
 	if err != nil || len(ls) != 1 {
 		t.Fatalf("%v %v", ls, err)
 	}
-	if _, err := ParsePage([]byte(`{"@id":"p","lower":"1.0.0","upper":"1.0.0"}`), 1<<20); err == nil {
+	if _, err := ParsePage([]byte(`{"@id":"p","lower":"1.0.0","upper":"1.0.0"}`), 1<<20, free()); err == nil {
 		t.Error("a page without leaves was accepted")
 	}
 }

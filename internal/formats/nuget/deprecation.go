@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // A NuGet version is deprecated with reasons, an optional message and an optional alternate package (R-NUGET-036): the member
@@ -171,30 +172,39 @@ func (f *Format) Deprecate(ctx context.Context, rq *formats.Request, c formats.D
 	return deprecationOfRow(dep), changed, nil
 }
 
-// upstreamDeprecations reads, from the leaves a registration document of an upstream inlines, the deprecation each version carries,
-// nil for one that carries none (R-NUGET-036): the member cleaned of the upstream's addresses (Q-NUGET-85), in the shape the rows hold.
-// A leaf that is no version of the ID is skipped.
-func upstreamDeprecations(lowerID string, leaves []remote.Leaf) map[string]*rows.Deprecation {
+// upstreamDeprecations reads, from the leaves a registration document of an upstream inlines, the deprecation each version carries
+// (versionDeprecation). A leaf that is no version of the ID is skipped.
+func upstreamDeprecations(lowerID string, leaves []remote.Leaf, m *workmem.Meter) (map[string]*rows.Deprecation, error) {
 	out := map[string]*rows.Deprecation{}
+	conv := remote.NewConverter(lowerID, m)
 	for _, l := range leaves {
-		v, ok := remote.Convert(l, lowerID)
-		if !ok {
-			continue
+		v, ok, err := conv.Convert(l)
+		if err != nil {
+			return nil, err
 		}
-		var d *rows.Deprecation
-		if raw := v.Extras.Deprecation; raw != nil {
-			var x rows.Deprecation
-			if json.Unmarshal(raw, &x) == nil && (len(x.Reasons) > 0 || x.Message != "" || x.AlternatePackage != nil) {
-				if len(x.Reasons) == 0 {
-					x.Reasons = []string{"Other"} // a client reads a deprecation without a known reason as Other
-				}
-				if x.AlternatePackage != nil && x.AlternatePackage.Range == "" {
-					x.AlternatePackage.Range = "*"
-				}
-				d = &x
-			}
+		if ok {
+			out[v.Row.LowerVersion] = versionDeprecation(v)
 		}
-		out[v.Row.LowerVersion] = d
 	}
-	return out
+	return out, nil
+}
+
+// versionDeprecation is the deprecation an upstream states of a version, nil for one it states none of (R-NUGET-036): the member cleaned
+// of the upstream's addresses (Q-NUGET-85), in the shape the rows hold.
+func versionDeprecation(v remote.Version) *rows.Deprecation {
+	raw := v.Extras.Deprecation
+	if raw == nil {
+		return nil
+	}
+	var d rows.Deprecation
+	if json.Unmarshal(raw, &d) != nil || (len(d.Reasons) == 0 && d.Message == "" && d.AlternatePackage == nil) {
+		return nil
+	}
+	if len(d.Reasons) == 0 {
+		d.Reasons = []string{"Other"} // a client reads a deprecation without a known reason as Other
+	}
+	if d.AlternatePackage != nil && d.AlternatePackage.Range == "" {
+		d.AlternatePackage.Range = "*"
+	}
+	return &d
 }

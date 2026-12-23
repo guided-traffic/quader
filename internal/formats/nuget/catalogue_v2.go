@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/nuget/odata"
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
+	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
@@ -127,7 +128,9 @@ func v2Hit(e odata.UpstreamEntry) (discover.Hit, bool) {
 // v2Package answers the versions of an ID from its feed, newest first by NuGet's precedence, each with what its entry tells (listed,
 // published, size); the newest entry's description and facts. An ID whose feed holds no entry is not found.
 func v2Package(ctx context.Context, u discover.Upstream, lower string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
-	pages, err := v2CataloguePages(ctx, u, lower)
+	budget := remote.NewBudget(ctx, remote.MaxV2FeedBytes)
+	defer budget.Release()
+	pages, err := v2CataloguePages(ctx, u, lower, budget)
 	if err != nil || len(pages) == 0 {
 		return discover.PackageInfo{}, err
 	}
@@ -146,11 +149,7 @@ func v2Package(ctx context.Context, u discover.Upstream, lower string, rq discov
 				continue
 			}
 			seen[v.URLForm()] = true
-			raw, err := json.Marshal(leaf.Entry)
-			if err != nil {
-				continue
-			}
-			es = append(es, entry{v: v, facts: v2Facts(v, leaf.Entry, p.Sizes[v.URLForm()]), raw: raw, description: v2Line(leaf.Entry)})
+			es = append(es, entry{v: v, facts: v2Facts(v, leaf.Entry, p.Sizes[v.URLForm()]), raw: leaf.Entry, description: v2Line(leaf.Entry)})
 		}
 	}
 	if len(es) == 0 {
@@ -179,28 +178,31 @@ func chocolateyHit(e odata.UpstreamEntry) bool {
 }
 
 // v2Line is the description an entry is shown with: a Chocolatey package's line (Q-NUGET-254), else the description as written.
-func v2Line(e map[string]json.RawMessage) string {
-	var description, summary string
-	_ = json.Unmarshal(e["description"], &description) //nolint:errcheck // an entry without a description tells none
-	if !chocolateyEntry(e) {
-		return description
+func v2Line(entry json.RawMessage) string {
+	var e struct {
+		Description string `json:"description"`
+		Summary     string `json:"summary"`
 	}
-	_ = json.Unmarshal(e["summary"], &summary) //nolint:errcheck // an entry without a summary tells none
-	return chocolateyLine(summary, description)
+	_ = json.Unmarshal(entry, &e) //nolint:errcheck // an entry without the texts tells none
+	if !rows.IsChocolatey(entry) {
+		return e.Description
+	}
+	return chocolateyLine(e.Summary, e.Description)
 }
 
 // v2Facts is what an entry tells of its version: listed is a Published after 1901 (an unlisted version is dated 1900), the size its
 // PackageSize announces.
-func v2Facts(v version.Version, e map[string]json.RawMessage, size int64) discover.VersionFacts {
+func v2Facts(v version.Version, entry json.RawMessage, size int64) discover.VersionFacts {
 	f := discover.VersionFacts{Version: v.URLForm(), Size: size}
-	var published string
-	listed := true
-	_ = json.Unmarshal(e["listed"], &listed)       //nolint:errcheck // an entry that says nothing is listed
-	_ = json.Unmarshal(e["published"], &published) //nolint:errcheck // an entry without a date has none
-	if t, err := time.Parse(time.RFC3339Nano, published); err == nil && listed {
+	e := struct {
+		Listed    bool   `json:"listed"`
+		Published string `json:"published"`
+	}{Listed: true}
+	_ = json.Unmarshal(entry, &e) //nolint:errcheck // an entry that says nothing is listed and has no date
+	if t, err := time.Parse(time.RFC3339Nano, e.Published); err == nil && e.Listed {
 		f.Published = t.UTC()
 	}
-	if !listed {
+	if !e.Listed {
 		f.Flags = append(f.Flags, "unlisted")
 	}
 	return f
@@ -209,10 +211,10 @@ func v2Facts(v version.Version, e map[string]json.RawMessage, size int64) discov
 // v2CataloguePages reads the pages of the feed of lower for a lookup (Q-NUGET-252, Q-NUGET-255): the first the repository's stored copy
 // (Held), else through its documents (read without storing it); each next one the stored copy while the page before was stored, since its
 // fill recorded where the next one lies and a client's read stored it, else at the address the page before names (Get, the upstream's
-// origin or an extra host). One budget of remote.MaxV2FeedBytes bytes and remote.MaxLeaves entries, at most remote.MaxV2Pages pages
+// origin or an extra host). The budget is remote.MaxV2FeedBytes bytes and remote.MaxLeaves entries, at most remote.MaxV2Pages pages
 // (Q-NUGET-237). A feed the upstream does not have answers no page; a next page it does not have is an upstream that contradicts itself.
 // A lookup the search guard withholds reads the stored pages alone, so it answers every version the remote holds.
-func v2CataloguePages(ctx context.Context, u discover.Upstream, lower string) ([]*remote.V2Page, error) {
+func v2CataloguePages(ctx context.Context, u discover.Upstream, lower string, budget *remote.Budget) ([]*remote.V2Page, error) {
 	doc, held, err := discover.Held(ctx, u, V2PagePath(lower, 0), documentVariant)
 	if err != nil {
 		return nil, err
@@ -223,7 +225,6 @@ func v2CataloguePages(ctx context.Context, u discover.Upstream, lower string) ([
 			return nil, err
 		}
 	}
-	budget := remote.NewBudget(remote.MaxV2FeedBytes)
 	var pages []*remote.V2Page
 	for n := 0; ; n++ {
 		page, err := budget.V2Page(doc, lower, u.Base())
@@ -280,22 +281,25 @@ func v2Readme(ctx context.Context, u discover.Upstream, lower string, v version.
 	if err == nil && !found {
 		e, found, err = v2EntryOf(ctx, u, lower, v)
 	}
-	if err != nil || !found || !chocolateyEntry(e) {
+	if err != nil || !found || !rows.IsChocolatey(e) {
 		return r, err
 	}
-	var description string
-	_ = json.Unmarshal(e["description"], &description) //nolint:errcheck // an entry without a description has no README
-	if strings.TrimSpace(description) == "" {
+	var text struct {
+		Description string `json:"description"`
+	}
+	_ = json.Unmarshal(e, &text) //nolint:errcheck // an entry without a description has no README
+	if strings.TrimSpace(text.Description) == "" {
 		return r, nil
 	}
-	r.Found, r.Text = true, description
+	r.Found, r.Text = true, text.Description
 	return discover.CutReadme(r), nil
 }
 
 // v2HeldEntry is the entry of the version on the pages of the feed the repository holds, read in their order while each is held; found
 // is false where they do not name it. It sends no request.
-func v2HeldEntry(ctx context.Context, u discover.Upstream, lower string, v version.Version) (map[string]json.RawMessage, bool, error) {
-	budget := remote.NewBudget(remote.MaxV2FeedBytes)
+func v2HeldEntry(ctx context.Context, u discover.Upstream, lower string, v version.Version) (json.RawMessage, bool, error) {
+	budget := remote.NewBudget(ctx, remote.MaxV2FeedBytes)
+	defer budget.Release()
 	for n := range remote.MaxV2Pages {
 		doc, held, err := discover.Held(ctx, u, V2PagePath(lower, n), documentVariant)
 		if err != nil || !held {
@@ -317,7 +321,7 @@ func v2HeldEntry(ctx context.Context, u discover.Upstream, lower string, v versi
 
 // v2EntryOf asks the upstream for the entry of one version: Packages(Id='…',Version='…') below its root. A version it does not have is
 // not found.
-func v2EntryOf(ctx context.Context, u discover.Upstream, lower string, v version.Version) (map[string]json.RawMessage, bool, error) {
+func v2EntryOf(ctx context.Context, u discover.Upstream, lower string, v version.Version) (json.RawMessage, bool, error) {
 	root, err := v2Root(u.Base())
 	if err != nil {
 		return nil, false, err

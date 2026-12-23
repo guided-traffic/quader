@@ -1,57 +1,51 @@
 package remote
 
 import (
-	"bytes"
-	"encoding/json"
 	"strconv"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
-// VersionListBounded reads the version list of the flat container like [VersionList], but reads at most maxEntries versions and
-// refuses a list that has more before it builds them: the entries are decoded one at a time, so a list of millions of tiny
-// strings costs no more than maxEntries strings (R-ARCH-028, Q-NUGET-107). The coding of the stored bytes is undone within
-// max bytes first (Decode).
-func VersionListBounded(doc []byte, max int64, maxEntries int) ([]string, error) {
-	doc, err := Decode(doc, max)
+// VersionListBounded reads the version list of the flat container, {"versions": [...]}, and returns the version strings as the
+// upstream wrote them; normalizing them is the caller's (R-NUGET-003). It is the one reader of an upstream's list: the coding of the
+// stored bytes is undone within max bytes, and a list of more than maxEntries versions is refused at the entry after them, before it is
+// decoded (R-ARCH-028, Q-NUGET-107).
+func VersionListBounded(doc []byte, max int64, maxEntries int, m *workmem.Meter) ([]string, error) {
+	const what = `The upstream's version list is not the document {"versions": [...]}`
+	plain, err := decode(doc, max, m)
 	if err != nil {
 		return nil, err
 	}
-	dec := json.NewDecoder(bytes.NewReader(doc))
-	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
-		return nil, invalid("The upstream's version list is not the document {\"versions\": [...]}.")
+	r, err := newReader(plain, m)
+	if err != nil {
+		return nil, refused(err, what, invalid)
 	}
 	var list []string
 	found := false
-	for dec.More() {
-		keyTok, err := dec.Token()
-		key, _ := keyTok.(string)
-		if err != nil {
-			return nil, invalid("The upstream's version list is not the document {\"versions\": [...]}: " + shorten(err.Error()))
-		}
-		if key != "versions" {
-			var skip json.RawMessage
-			if err := dec.Decode(&skip); err != nil {
-				return nil, invalid("The upstream's version list is not the document {\"versions\": [...]}: " + shorten(err.Error()))
-			}
-			continue
-		}
-		tok, err := dec.Token()
-		if err != nil || tok != json.Delim('[') {
-			return nil, invalid("The upstream's version list has no \"versions\" list.")
+	err = r.object(func(key string) error {
+		if !member(key, "versions") {
+			return nil
 		}
 		list, found = []string{}, true
-		for dec.More() {
-			if len(list) >= maxEntries {
-				return nil, invalid("The upstream's version list has more than " + strconv.Itoa(maxEntries) + " versions; Quader reads at most that many of one ID.")
-			}
+		err := r.list(maxEntries, func() error {
 			var s string
-			if err := dec.Decode(&s); err != nil {
-				return nil, invalid("The upstream's version list has an entry that is no string: " + shorten(err.Error()))
-			}
+			err := r.value(&s)
 			list = append(list, s)
+			return err
+		})
+		if _, over := errs.BoundOf(err); over && untrusted.IsTooLarge(err) {
+			return invalid("The upstream's version list has more than "+strconv.Itoa(maxEntries)+" versions; Quader reads at most that many of one ID.",
+				errs.WithCause(err))
 		}
-		if _, err := dec.Token(); err != nil {
-			return nil, invalid("The upstream's version list is not complete: " + shorten(err.Error()))
-		}
+		return err
+	})
+	if err == nil {
+		err = r.end()
+	}
+	if err != nil {
+		return nil, refused(err, what, invalid)
 	}
 	if !found {
 		return nil, invalid("The upstream's version list has no \"versions\" member.")

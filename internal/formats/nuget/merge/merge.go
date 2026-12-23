@@ -191,23 +191,27 @@ func decode(kind Kind, p Part) ([]Entry, error) {
 	return Decode(p.Doc)
 }
 
-// DecodeFlat reads the version list of the flat container, which a local member and an
-// upstream hold in one form; a version that is no version is dropped. A document that is no
-// version list is an upstream failure.
+// DecodeFlat reads the version list a local member hands over, in the flat container's form
+// (EncodeFlat); an upstream's is read by remote.VersionListBounded.
 func DecodeFlat(b []byte) ([]Entry, error) {
 	var l struct {
 		Versions []string `json:"versions"`
 	}
 	if err := json.Unmarshal(b, &l); err != nil {
-		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "A version list of a member is no version list.", errs.WithCause(err))
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "A version list of a local member cannot be read.", errs.WithCause(err))
 	}
-	out := make([]Entry, 0, len(l.Versions))
-	for _, s := range l.Versions {
+	return FlatEntries(l.Versions), nil
+}
+
+// FlatEntries are the entries of a version list; a version that is no version is dropped.
+func FlatEntries(versions []string) []Entry {
+	out := make([]Entry, 0, len(versions))
+	for _, s := range versions {
 		if v, err := version.Parse(s); err == nil {
 			out = append(out, Entry{Version: v.URLForm()})
 		}
 	}
-	return out, nil
+	return out
 }
 
 // Decode reads the neutral document of a local member or a merged document.

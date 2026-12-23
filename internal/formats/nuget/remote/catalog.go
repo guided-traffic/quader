@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget/registration"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // Version is a version of a remote registration, ready for the renderer of the registration
@@ -72,7 +73,7 @@ func computed(k string) bool {
 // version quader can parse: it is left out of every document, as the client would skip it.
 // lowerID is the ID of the request, the fallback of an entry that declares none.
 func Convert(l Leaf, lowerID string) (v Version, ok bool) {
-	e := l.Entry
+	e := Members(l.Entry)
 	ver, err := version.Parse(stringOf(e["version"]))
 	if err != nil {
 		return Version{}, false
@@ -239,19 +240,55 @@ func holdsAddress(raw []byte) bool {
 // Merge returns the versions of leaves ascending by precedence. A version that two leaves name
 // is listed once, by the first leaf (an index and a page can both name it while the upstream
 // moves a version between pages).
-func Merge(leaves []Leaf, lowerID string) []Version {
-	c := NewCollector(lowerID)
-	c.Add(leaves)
-	return c.Versions()
+func Merge(leaves []Leaf, lowerID string, m *workmem.Meter) ([]Version, error) {
+	c := NewCollector(lowerID, m)
+	if err := c.Add(leaves); err != nil {
+		return nil, err
+	}
+	return c.Versions(), nil
+}
+
+// Converter converts leaves one at a time and charges what that takes: a catalog entry is taken apart
+// into its members for as long as it is converted, so the largest one is what the work holds.
+type Converter struct {
+	lowerID string
+	m       *workmem.Meter
+	largest int64
+}
+
+// NewConverter returns a converter for the leaves of the ID lowerID, whose work m charges.
+func NewConverter(lowerID string, m *workmem.Meter) *Converter {
+	return &Converter{lowerID: lowerID, m: m}
+}
+
+// Convert is the function Convert with its work charged; its error is the memory guard's refusal or
+// the end of the request.
+func (c *Converter) Convert(l Leaf) (v Version, ok bool, err error) {
+	n := int64(len(l.Entry)) + valueBytes*int64(bytes.Count(l.Entry, []byte{','})+1)
+	if err := c.m.Add(n - c.largest); err != nil {
+		return Version{}, false, err
+	}
+	c.largest = max(c.largest, n)
+	v, ok = Convert(l, c.lowerID)
+	return v, ok, nil
+}
+
+// size is what a converted version holds.
+func (v Version) size() int64 {
+	n := versionBytes + len(v.Row.Metadata) + len(v.Extras.Deprecation) + len(v.Extras.Vulnerabilities)
+	for _, m := range v.Extras.Other {
+		n += entryBytes + len(m.Key) + len(m.Value)
+	}
+	return int64(n)
 }
 
 // Collector converts the leaves of a registration to versions as they are read, page by page, so
 // that the leaves of a page are not held once they are converted (Q-NUGET-83). A version that two
 // leaves name is listed once, by the first leaf added.
 type Collector struct {
-	lowerID string
-	seen    map[string]bool
-	out     []collected
+	conv *Converter
+	seen map[string]bool
+	out  []collected
 }
 
 type collected struct {
@@ -259,15 +296,19 @@ type collected struct {
 	parsed version.Version
 }
 
-// NewCollector returns a collector for the leaves of the ID lowerID.
-func NewCollector(lowerID string) *Collector {
-	return &Collector{lowerID: lowerID, seen: map[string]bool{}}
+// NewCollector returns a collector for the leaves of the ID lowerID, whose versions m charges.
+func NewCollector(lowerID string, m *workmem.Meter) *Collector {
+	return &Collector{conv: NewConverter(lowerID, m), seen: map[string]bool{}}
 }
 
-// Add converts leaves; a leaf without a version quader can parse is left out (Convert).
-func (c *Collector) Add(leaves []Leaf) {
+// Add converts leaves; a leaf without a version quader can parse is left out (Convert). Its error is
+// the Converter's.
+func (c *Collector) Add(leaves []Leaf) error {
 	for _, l := range leaves {
-		v, ok := Convert(l, c.lowerID)
+		v, ok, err := c.conv.Convert(l)
+		if err != nil {
+			return err
+		}
 		if !ok || c.seen[v.Row.LowerVersion] {
 			continue
 		}
@@ -275,9 +316,13 @@ func (c *Collector) Add(leaves []Leaf) {
 		if err != nil { // cannot happen: Convert parsed it
 			continue
 		}
+		if err := c.conv.m.Add(v.size()); err != nil {
+			return err
+		}
 		c.seen[v.Row.LowerVersion] = true
 		c.out = append(c.out, collected{v: v, parsed: parsed})
 	}
+	return nil
 }
 
 // Versions returns the versions added, ascending by precedence.

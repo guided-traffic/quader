@@ -44,7 +44,8 @@ func registrationDeprecations(ctx context.Context, up discover.Upstream, lower s
 	if err != nil || !found {
 		return nil, err
 	}
-	budget := remote.NewBudget(maxDiscoveryBytes) // one budget for the index and its pages, as a mirror's plan has (Q-NUGET-83)
+	budget := remote.NewBudget(ctx, maxDiscoveryBytes) // one budget for the index and its pages, as a mirror's plan has (Q-NUGET-83)
+	defer budget.Release()
 	idx, err := budget.Index(doc)
 	if err != nil {
 		return nil, err
@@ -76,8 +77,12 @@ func registrationDeprecations(ctx context.Context, up discover.Upstream, lower s
 		}
 		leaves = append(leaves, pageLeaves...)
 	}
+	deps, err := upstreamDeprecations(lower, leaves, budget.Meter())
+	if err != nil {
+		return nil, err
+	}
 	out := map[string]*rows.Deprecation{}
-	for v, d := range upstreamDeprecations(lower, leaves) {
+	for v, d := range deps {
 		if _, ok := wanted[v]; ok {
 			out[v] = d
 		}

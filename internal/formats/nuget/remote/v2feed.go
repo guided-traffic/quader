@@ -1,6 +1,7 @@
 package remote
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"net/url"
@@ -12,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget/id"
 	"github.com/guided-traffic/quader/internal/formats/nuget/odata"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The feed of an ID at an upstream that speaks NuGet v2 (R-NUGET-045): FindPackagesById and the pages its next links name, each
@@ -51,12 +53,21 @@ type V2Page struct {
 // against the feed's xml:base, else against origin, the upstream's address; whether a host may be asked is the engine's to judge
 // (the origin and the remote's extra hosts). A page that is no Atom feed, or exceeds a bound, is the 502
 // nuget_invalid_upstream_document.
-func ReadV2Page(doc []byte, max int64, maxEntries int, lowerID string, origin *url.URL) (*V2Page, error) {
-	plain, err := Decode(doc, max)
+func ReadV2Page(doc []byte, max int64, maxEntries int, lowerID string, origin *url.URL, m *workmem.Meter) (*V2Page, error) {
+	plain, err := decode(doc, max, m)
 	if err != nil {
 		return nil, err
 	}
-	feed, err := odata.ReadFeed(plain, max, maxEntries)
+	return readV2Page(plain, maxEntries, lowerID, origin, m)
+}
+
+func readV2Page(plain []byte, maxEntries int, lowerID string, origin *url.URL, m *workmem.Meter) (*V2Page, error) {
+	// An entry's texts are copied twice, into the feed and into its catalog entry, and each property is a member of a map; the reader
+	// bounds the entries and their properties.
+	if err := m.Add(2*int64(len(plain)) + valueBytes*int64(bytes.Count(plain, []byte{'<'}))); err != nil {
+		return nil, err
+	}
+	feed, err := odata.ReadFeed(plain, int64(len(plain)), maxEntries)
 	if err != nil {
 		return nil, invalid("The upstream's NuGet v2 feed of " + lowerID + " cannot be read: " + shorten(err.Error()))
 	}
@@ -212,7 +223,11 @@ func v2Leaf(e odata.UpstreamEntry, lowerID string) (Leaf, string, bool) {
 	if groups := V2Dependencies(e.Value("Dependencies")); len(groups) > 0 {
 		put("dependencyGroups", groups)
 	}
-	return Leaf{Entry: entry}, v.URLForm(), true
+	text, err := json.Marshal(entry)
+	if err != nil { // texts that were written as JSON a moment ago
+		return Leaf{}, "", false
+	}
+	return Leaf{Entry: text}, v.URLForm(), true
 }
 
 // V2DependencyGroup is a dependency group as the registration writes it.
@@ -295,7 +310,7 @@ func resolve(base *url.URL, raw string) (*url.URL, error) {
 // V2Page reads a stored page of a v2 feed within the budget: its bytes and its entries count against what is left of the ID's
 // (MaxV2FeedBytes, MaxLeaves), so the pages of one ID together are read within them.
 func (b *Budget) V2Page(doc []byte, lowerID string, origin *url.URL) (*V2Page, error) {
-	plain, err := Decode(doc, b.bytes)
+	plain, err := decode(doc, b.bytes, b.m)
 	if e, ok := errs.As(err); ok && e.Code == errs.CodeUpstreamItemTooLarge {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
 			"The pages of the upstream's NuGet v2 feed of "+lowerID+" are together larger than the bound of one ID's feed.")
@@ -303,13 +318,10 @@ func (b *Budget) V2Page(doc []byte, lowerID string, origin *url.URL) (*V2Page, e
 	if err != nil {
 		return nil, err
 	}
-	p, err := ReadV2Page(plain, int64(len(plain)), b.leaves, lowerID, origin)
+	p, err := readV2Page(plain, b.leaves, lowerID, origin, b.m)
 	if err != nil {
 		return nil, err
 	}
-	b.bytes -= int64(len(plain))
-	if err := b.take(p.Entries); err != nil {
-		return nil, err
-	}
+	b.bytes, b.leaves = b.bytes-int64(len(plain)), b.leaves-p.Entries
 	return p, nil
 }

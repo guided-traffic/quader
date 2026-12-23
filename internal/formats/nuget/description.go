@@ -1,11 +1,6 @@
 package nuget
 
-import (
-	"encoding/json"
-	"strings"
-
-	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
-)
+import "strings"
 
 // A Chocolatey package's description is Markdown (formats/nuget.md Q-NUGET-254): Chocolatey's own pages render it, and its packages
 // write headings, lists and links in it. Quader shows it as the package's README, rendered by the README renderer under its policy for
@@ -82,11 +77,4 @@ func underline(t string) bool {
 		return false
 	}
 	return strings.Trim(s, string(s[0])) == "" && strings.ContainsRune("-*_=", rune(s[0]))
-}
-
-// chocolateyEntry says whether a feed entry carried as a catalog entry marks a Chocolatey package: one of the five addresses of its
-// .nuspec, by the rule of a stored version (rows.IsChocolatey).
-func chocolateyEntry(e map[string]json.RawMessage) bool {
-	raw, err := json.Marshal(e)
-	return err == nil && rows.IsChocolatey(raw)
 }

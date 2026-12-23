@@ -1,6 +1,7 @@
 package nuget
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -113,14 +114,21 @@ func TestR_NUGET_036_ARemoteKeepsTheDeprecationItsUpstreamStates(t *testing.T) {
 		if dep != "" {
 			entry["deprecation"] = json.RawMessage(dep)
 		}
-		return remote.Leaf{Entry: entry}
+		text, err := json.Marshal(entry)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return remote.Leaf{Entry: text}
 	}
-	got := upstreamDeprecations("acme.old", []remote.Leaf{
+	got, err := upstreamDeprecations("acme.old", []remote.Leaf{
 		leaf("1.0.0", `{"@id":"https://api.nuget.org/x#deprecation","@type":"deprecation","reasons":["Legacy"],"message":"old",`+
 			`"alternatePackage":{"@id":"https://api.nuget.org/y","id":"Acme.New","range":"[2.0.0, )"}}`),
 		leaf("1.1.0", `{"message":"no reason given","alternatePackage":{"id":"Acme.New"}}`),
 		leaf("2.0.0", ""),
-	})
+	}, remote.NewMeter(context.Background()))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if d := got["1.0.0"]; d == nil || !slices.Equal(d.Reasons, []string{"Legacy"}) || d.Message != "old" || d.AlternatePackage.ID != "Acme.New" ||
 		d.AlternatePackage.Range != "[2.0.0, )" {
 		t.Errorf("1.0.0: %+v", d)

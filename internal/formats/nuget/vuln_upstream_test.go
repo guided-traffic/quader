@@ -30,7 +30,7 @@ const basePage = `{"acme.widgets":[{"severity":2,"url":"https://github.com/advis
 // vulnRemoteDocs are the stored documents of a remote whose upstream offers the vulnerability information.
 func vulnRemoteDocs(t *testing.T) map[string][]byte {
 	t.Helper()
-	entries, err := remote.ParseVulnIndex([]byte(upstreamVulnIndex), MaxDocumentBytes)
+	entries, err := remote.ParseVulnIndex([]byte(upstreamVulnIndex), MaxDocumentBytes, remote.NewMeter(context.Background()))
 	if err != nil {
 		t.Fatal(err)
 	}

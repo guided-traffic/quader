@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"strconv"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The vulnerability information an upstream announces as VulnerabilityInfo/6.7.0 (R-NUGET-023): an index, a JSON array of
@@ -55,55 +58,76 @@ func VulnName(s string) bool {
 // ParseVulnIndex reads a vulnerability index, inflated when the upstream stored it gzip-coded and within max bytes. An index
 // that is no array, lists more than MaxVulnEntries pages, or holds an entry without a usable name or address, or a name twice,
 // is no index Quader serves.
-func ParseVulnIndex(doc []byte, max int64) ([]VulnEntry, error) {
-	doc, err := Decode(doc, max)
+func ParseVulnIndex(doc []byte, max int64, m *workmem.Meter) ([]VulnEntry, error) {
+	const what = "The upstream's vulnerability index is no JSON array"
+	plain, err := decode(doc, max, m)
 	if err != nil {
 		return nil, err
 	}
-	if t := bytes.TrimLeft(doc, " \t\r\n"); len(t) == 0 || t[0] != '[' {
-		return nil, invalid("The upstream's vulnerability index is no JSON array.")
+	r, err := newReader(plain, m)
+	if err != nil {
+		return nil, refused(err, what, invalid)
 	}
-	var raw []json.RawMessage
-	if err := json.Unmarshal(doc, &raw); err != nil {
-		return nil, invalid("The upstream's vulnerability index is no JSON array: " + shorten(err.Error()))
-	}
-	if len(raw) > MaxVulnEntries {
-		return nil, invalid("The upstream's vulnerability index lists " + strconv.Itoa(len(raw)) + " pages; Quader serves at most " +
-			strconv.Itoa(MaxVulnEntries) + ".")
-	}
-	out := make([]VulnEntry, 0, len(raw))
+	var out []VulnEntry
 	seen := map[string]bool{}
-	for _, r := range raw {
-		var e struct {
-			Name    string `json:"@name"`
-			ID      string `json:"@id"`
-			Updated string `json:"@updated"`
-			Comment string `json:"comment"`
+	err = r.list(MaxVulnEntries, func() error {
+		e, err := r.vulnEntry()
+		if err != nil {
+			return err
 		}
-		if err := json.Unmarshal(r, &e); err != nil {
-			return nil, invalid("An entry of the upstream's vulnerability index is no object of texts: " + shorten(err.Error()))
-		}
-		if !VulnName(e.Name) || seen[e.Name] {
-			return nil, invalid("An entry of the upstream's vulnerability index has a name Quader cannot serve, or one another entry has: " +
-				strconv.Quote(shorten(e.Name)) + ".")
+		if seen[e.Name] {
+			return unservedVulnName(e.Name)
 		}
 		seen[e.Name] = true
-		u, err := ContentURL(e.ID)
-		if err != nil {
-			return nil, invalid("The page " + e.Name + " of the upstream's vulnerability index names an address that cannot be used: " + err.Error())
-		}
-		if len(e.Updated) > maxVulnUpdated || len(e.Comment) > maxVulnComment {
-			return nil, invalid("The page " + e.Name + " of the upstream's vulnerability index has a date or a comment that is too long.")
-		}
-		out = append(out, VulnEntry{Name: e.Name, ID: u.String(), Updated: e.Updated, Comment: e.Comment})
+		out = append(out, e)
+		return nil
+	})
+	if _, over := errs.BoundOf(err); over {
+		return nil, invalid("The upstream's vulnerability index lists more than "+strconv.Itoa(MaxVulnEntries)+" pages; Quader serves at most that many.",
+			errs.WithCause(err))
+	}
+	if err == nil {
+		err = r.end()
+	}
+	if err != nil {
+		return nil, refused(err, what, invalid)
 	}
 	return out, nil
 }
 
+// vulnEntry reads the entry that comes next.
+func (r *docReader) vulnEntry() (VulnEntry, error) {
+	var e struct {
+		Name    string `json:"@name"`
+		ID      string `json:"@id"`
+		Updated string `json:"@updated"`
+		Comment string `json:"comment"`
+	}
+	if err := r.value(&e); err != nil {
+		return VulnEntry{}, refused(err, "An entry of the upstream's vulnerability index is no object of texts", invalid)
+	}
+	if !VulnName(e.Name) {
+		return VulnEntry{}, unservedVulnName(e.Name)
+	}
+	u, err := ContentURL(e.ID)
+	if err != nil {
+		return VulnEntry{}, invalid("The page " + e.Name + " of the upstream's vulnerability index names an address that cannot be used: " + err.Error())
+	}
+	if len(e.Updated) > maxVulnUpdated || len(e.Comment) > maxVulnComment {
+		return VulnEntry{}, invalid("The page " + e.Name + " of the upstream's vulnerability index has a date or a comment that is too long.")
+	}
+	return VulnEntry{Name: e.Name, ID: u.String(), Updated: e.Updated, Comment: e.Comment}, nil
+}
+
+func unservedVulnName(name string) error {
+	return invalid("An entry of the upstream's vulnerability index has a name Quader cannot serve, or one another entry has: " +
+		strconv.Quote(shorten(name)) + ".")
+}
+
 // VulnPage returns a vulnerability page, inflated when the upstream stored it gzip-coded and within max bytes; a document that is
 // no JSON object is no page.
-func VulnPage(doc []byte, max int64) ([]byte, error) {
-	doc, err := Decode(doc, max)
+func VulnPage(doc []byte, max int64, m *workmem.Meter) ([]byte, error) {
+	doc, err := decode(doc, max, m)
 	if err != nil {
 		return nil, err
 	}

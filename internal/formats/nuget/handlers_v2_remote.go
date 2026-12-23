@@ -98,6 +98,7 @@ func (f *Format) v2RemoteVersions(ctx context.Context, rq *formats.Request, lowe
 // upstreamVersions reads the versions of lowerID the upstream offers through the remote's engine, fresh, refreshed or stale, as the v3
 // routes read them: a v2 upstream's feed of the ID, with the SHA-512 each entry announces by the version's URL form, or a v3
 // upstream's registration index and the pages it does not inline. An ID the upstream does not have has no versions.
+// What the versions hold stays charged until the request ends, which gives it back: its answer is written from them.
 func (f *Format) upstreamVersions(ctx context.Context, rq *formats.Request, lowerID string) ([]remote.Version, map[string][]byte, error) {
 	v2, err := upstreamSpeaksV2(ctx, rq.Host, rq)
 	if err != nil {
@@ -116,7 +117,7 @@ func (f *Format) upstreamVersions(ctx context.Context, rq *formats.Request, lowe
 			return nil, nil, err
 		}
 		hashes := map[string][]byte{}
-		vs, err := feed.versions(ctx, lowerID, origin, hashes)
+		vs, err := feed.versions(ctx, lowerID, origin, remote.NewBudget(ctx, remote.MaxV2FeedBytes), hashes)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -138,6 +139,6 @@ func (f *Format) upstreamVersions(ctx context.Context, rq *formats.Request, lowe
 	if err != nil {
 		return nil, nil, err
 	}
-	vs, err := remoteVersions(ctx, lowerID, idx, pages)
+	vs, err := remoteVersions(ctx, lowerID, idx, pages, remote.NewBudget(ctx, MaxDocumentBytes))
 	return vs, nil, err
 }

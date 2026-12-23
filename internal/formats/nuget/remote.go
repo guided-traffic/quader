@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The remote class (R-NUGET-014, R-NUGET-015). The remote engine owns the request path, the
@@ -393,13 +394,18 @@ type fillData struct {
 // rows of the addresses that are not the ones derived from the service index: the pages a
 // registration index does not inline, and the package content addresses of its leaves
 // (R-REPO-043).
-func (a remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p formats.Path, variant string, body io.ReaderAt, size int64) (formats.Prepared, error) {
+func (a remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, variant string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	t, err := parseTarget(p)
 	if err != nil || !storesVariant(variant) {
 		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "NuGet fills metadata documents of the variants doc, flat and registration only.", errs.WithCause(err))
 	}
 	if size > MaxDocumentBytes {
 		return formats.Prepared{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream document is larger than the limit of documents held in memory.")
+	}
+	m := remote.NewMeter(ctx)
+	defer m.Release()
+	if err := m.Add(size); err != nil {
+		return formats.Prepared{}, err
 	}
 	doc, err := io.ReadAll(io.NewSectionReader(body, 0, size))
 	if err != nil {
@@ -410,35 +416,34 @@ func (a remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, 
 	}
 	data := fillData{kind: t.kind, id: t.id}
 	var maps []formats.URLMapping
-	var leaves []remote.Leaf
 	switch t.kind {
 	case kindDiscovery:
 		_, err = remote.ParseDiscovery(doc)
 	case kindVersions:
 		var vs []string
-		if vs, err = remote.VersionList(doc, MaxDocumentBytes); err == nil {
+		if vs, err = remote.VersionListBounded(doc, MaxDocumentBytes, remote.MaxLeaves, m); err == nil {
 			data.versions = urlForms(vs)
 		}
 	case kindRegIndex:
-		maps, leaves, err = a.indexMappings(rc, t, doc)
-		data.deps = upstreamDeprecations(t.id, leaves)
+		maps, data.deps, err = a.indexMappings(rc, t, doc, m)
 	case kindRegPage:
-		maps, leaves, err = a.pageMappings(rc, t, doc)
-		data.deps = upstreamDeprecations(t.id, leaves)
+		maps, data.deps, err = a.pageMappings(rc, t, doc, m)
 	case kindVulnIndex:
-		maps, err = vulnIndexMappings(doc)
+		maps, err = vulnIndexMappings(doc, m)
 	case kindVulnPage:
-		_, err = remote.VulnPage(doc, MaxDocumentBytes)
+		_, err = remote.VulnPage(doc, MaxDocumentBytes, m)
 	case kindV2Page:
-		maps, data.versions, data.complete, err = v2PageMappings(rc, t, doc)
+		maps, data.versions, data.complete, err = v2PageMappings(rc, t, doc, m)
 	default:
 		err = errs.E(errs.Internal, errs.CodeInternal, "NuGet fills metadata documents only.")
 	}
 	return formats.Prepared{Data: data, Mappings: maps}, err
 }
 
-func (a remoteAdapter) indexMappings(rc formats.RemoteContext, t target, doc []byte) ([]formats.URLMapping, []remote.Leaf, error) {
-	idx, err := remote.ParseIndex(doc, MaxDocumentBytes)
+// indexMappings reads a fetched registration index: the URL-map rows of the pages it does not inline and of the packages its leaves
+// name, and the deprecation of each version it inlines.
+func (a remoteAdapter) indexMappings(rc formats.RemoteContext, t target, doc []byte, m *workmem.Meter) ([]formats.URLMapping, map[string]*rows.Deprecation, error) {
+	idx, err := remote.ParseIndex(doc, MaxDocumentBytes, m)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -450,7 +455,6 @@ func (a remoteAdapter) indexMappings(rc formats.RemoteContext, t target, doc []b
 	var leaves []remote.Leaf
 	for _, pg := range idx.Pages {
 		if pg.Inline {
-			maps = append(maps, packageMappings(d, t.id, pg.Leaves)...)
 			leaves = append(leaves, pg.Leaves...)
 			continue
 		}
@@ -473,11 +477,13 @@ func (a remoteAdapter) indexMappings(rc formats.RemoteContext, t target, doc []b
 			maps = append(maps, formats.URLMapping{Path: formats.Path{Path: RegistrationPagePath(t.id, lo, hi)}, Upstream: got.String()})
 		}
 	}
-	return maps, leaves, nil
+	packages, deps, err := leafFacts(d, t.id, leaves, m)
+	return append(packages, maps...), deps, err
 }
 
-func (a remoteAdapter) pageMappings(rc formats.RemoteContext, t target, doc []byte) ([]formats.URLMapping, []remote.Leaf, error) {
-	leaves, err := remote.ParsePage(doc, MaxDocumentBytes)
+// pageMappings is indexMappings for a page fetched on its own.
+func (a remoteAdapter) pageMappings(rc formats.RemoteContext, t target, doc []byte, m *workmem.Meter) ([]formats.URLMapping, map[string]*rows.Deprecation, error) {
+	leaves, err := remote.ParsePage(doc, MaxDocumentBytes, m)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -485,31 +491,48 @@ func (a remoteAdapter) pageMappings(rc formats.RemoteContext, t target, doc []by
 	if err != nil {
 		return nil, nil, err
 	}
-	return packageMappings(d, t.id, leaves), leaves, nil
+	return leafFacts(d, t.id, leaves, m)
 }
 
-// packageMappings records the package content address a leaf names where it is not the address
+// leafFacts converts the leaves of a fetched document, each once: the URL-map row of its package, where it needs one, and its
+// deprecation (versionDeprecation). A leaf that is no version of the ID is skipped.
+func leafFacts(d *remote.Discovery, lowerID string, leaves []remote.Leaf, m *workmem.Meter) ([]formats.URLMapping, map[string]*rows.Deprecation, error) {
+	var maps []formats.URLMapping
+	deps := map[string]*rows.Deprecation{}
+	conv := remote.NewConverter(lowerID, m)
+	for _, l := range leaves {
+		v, ok, err := conv.Convert(l)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !ok {
+			continue
+		}
+		if row, differs := packageMapping(d, lowerID, l, v); differs {
+			maps = append(maps, row)
+		}
+		deps[v.Row.LowerVersion] = versionDeprecation(v)
+	}
+	return maps, deps, nil
+}
+
+// packageMapping records the package content address a leaf names where it is not the address
 // the package content resource derives (R-NUGET-015: the leaf's packageContent is used when the
 // flat container does not serve the version where it should). A leaf that names no usable
-// address is skipped: the derived address stays.
-func packageMappings(d *remote.Discovery, lowerID string, leaves []remote.Leaf) []formats.URLMapping {
-	var maps []formats.URLMapping
-	for _, l := range leaves {
-		v, ok := remote.Convert(l, lowerID)
-		if !ok || l.PackageContent == "" {
-			continue
-		}
-		got, err := remote.ContentURL(l.PackageContent)
-		if err != nil {
-			continue
-		}
-		want, err := upstreamURL(d, target{kind: kindPackage, id: lowerID, version: v.Row.LowerVersion})
-		if err != nil || got.String() == want.String() {
-			continue
-		}
-		maps = append(maps, formats.URLMapping{Path: formats.Path{Path: NupkgPath(lowerID, v.Row.LowerVersion)}, Upstream: got.String()})
+// address needs none: the derived address stays.
+func packageMapping(d *remote.Discovery, lowerID string, l remote.Leaf, v remote.Version) (formats.URLMapping, bool) {
+	if l.PackageContent == "" {
+		return formats.URLMapping{}, false
 	}
-	return maps
+	got, err := remote.ContentURL(l.PackageContent)
+	if err != nil {
+		return formats.URLMapping{}, false
+	}
+	want, err := upstreamURL(d, target{kind: kindPackage, id: lowerID, version: v.Row.LowerVersion})
+	if err != nil || got.String() == want.String() {
+		return formats.URLMapping{}, false
+	}
+	return formats.URLMapping{Path: formats.Path{Path: NupkgPath(lowerID, v.Row.LowerVersion)}, Upstream: got.String()}, true
 }
 
 // OnFill runs in the transaction that upserts the document's cache entry. NuGet keeps no rows
@@ -549,23 +572,25 @@ func (a remoteAdapter) Rewrite(ctx context.Context, _ formats.RemoteContext, p f
 		return nil, err
 	}
 	feed := registration.Feed(links.Repository() + FeedSegment + "/")
+	m := remote.NewMeter(ctx)
+	defer m.Release()
 	switch t.kind {
 	case kindDiscovery:
 		return ServiceIndex(string(feed), false), nil
 	case kindVulnIndex:
-		entries, err := remote.ParseVulnIndex(doc, MaxDocumentBytes)
+		entries, err := remote.ParseVulnIndex(doc, MaxDocumentBytes, m)
 		if err != nil {
 			return nil, err
 		}
 		return renderVulnIndex(string(feed), entries, nil)
 	case kindVulnPage:
-		return remote.VulnPage(doc, MaxDocumentBytes)
+		return remote.VulnPage(doc, MaxDocumentBytes, m)
 	case kindV2Page:
 		// A page of a v2 upstream's feed names the upstream's addresses and is never served: the version list and the registration
 		// are rendered from it (handlers_remote.go).
 		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The resource does not exist.")
 	case kindVersions:
-		list, err := remote.VersionList(doc, MaxDocumentBytes)
+		list, err := remote.VersionListBounded(doc, MaxDocumentBytes, remote.MaxLeaves, m)
 		if err != nil {
 			return nil, err
 		}
@@ -573,19 +598,23 @@ func (a remoteAdapter) Rewrite(ctx context.Context, _ formats.RemoteContext, p f
 	case kindRegIndex, kindRegPage:
 		var leaves []remote.Leaf
 		if t.kind == kindRegIndex {
-			idx, err := remote.ParseIndex(doc, MaxDocumentBytes)
+			idx, err := remote.ParseIndex(doc, MaxDocumentBytes, m)
 			if err != nil {
 				return nil, err
 			}
 			for _, pg := range idx.Pages {
 				leaves = append(leaves, pg.Leaves...)
 			}
-		} else if leaves, err = remote.ParsePage(doc, MaxDocumentBytes); err != nil {
+		} else if leaves, err = remote.ParsePage(doc, MaxDocumentBytes, m); err != nil {
+			return nil, err
+		}
+		vs, err := remote.Merge(leaves, t.id, m)
+		if err != nil {
 			return nil, err
 		}
 		return found(renderRegistration(ctx, registrationRender{
 			feed: feed, hive: registration.SemVer2, lowerID: t.id, paging: registration.Paging{},
-			versions: remote.Merge(leaves, t.id), kind: regKindOf(t.kind), lower: t.lower, upper: t.upper,
+			versions: vs, kind: regKindOf(t.kind), lower: t.lower, upper: t.upper,
 		}))
 	}
 	return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The resource does not exist.")

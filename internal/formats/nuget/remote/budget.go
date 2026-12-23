@@ -1,23 +1,52 @@
 package remote
 
 import (
-	"strconv"
+	"context"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // Budget bounds what one rendering reads of an upstream's registration (Q-NUGET-83): the
 // inflated bytes of the index and of every page it reads, together, and the leaves. The bound of
 // R-ARCH-028 on one document held in memory applies to the whole rendering, not to each of its
-// documents, so an index of many pages costs no more memory than one document of that size. A
+// documents, so an index of many pages costs no more memory than one document of that size. It
+// charges what it reads to the work memory of the request (Q-NUGET-265) until Release. A
 // Budget is used by one goroutine; the virtual merge shares one over its remote members.
 type Budget struct {
 	bytes  int64
 	leaves int
+	m      *workmem.Meter
+	parts  []*Budget
 }
 
-// NewBudget returns the budget of one rendering: bytes inflated bytes and MaxLeaves leaves.
-func NewBudget(bytes int64) *Budget { return &Budget{bytes: bytes, leaves: MaxLeaves} }
+// NewBudget returns the budget of one rendering for the work of ctx: bytes inflated bytes and
+// MaxLeaves leaves. Its caller releases it once what was read is garbage.
+func NewBudget(ctx context.Context, bytes int64) *Budget {
+	return &Budget{bytes: bytes, leaves: MaxLeaves, m: NewMeter(ctx)}
+}
+
+// Meter is what the budget's documents are charged to.
+func (b *Budget) Meter() *workmem.Meter { return b.m }
+
+// Release gives back the memory the budget and its parts charged.
+func (b *Budget) Release() {
+	b.m.Release()
+	for _, p := range b.parts {
+		p.Release()
+	}
+}
+
+// Part returns a budget over what is left of b, for a member of a merge: the member's reads count
+// in b once they are kept (Keep). A member that is left out is released instead, and b is as it was.
+func (b *Budget) Part(ctx context.Context) *Budget {
+	return &Budget{bytes: b.bytes, leaves: b.leaves, m: NewMeter(ctx)}
+}
+
+// Keep spends what the part p read. The memory p charged stays charged until b's Release.
+func (b *Budget) Keep(p *Budget) {
+	b.bytes, b.leaves, b.parts = p.bytes, p.leaves, append(b.parts, p)
+}
 
 // Index reads a stored registration index within the budget.
 func (b *Budget) Index(doc []byte) (*Index, error) {
@@ -25,14 +54,12 @@ func (b *Budget) Index(doc []byte) (*Index, error) {
 	if err != nil {
 		return nil, err
 	}
-	idx, err := parseIndex(plain)
+	idx, err := parseIndex(plain, b.leaves, b.m)
 	if err != nil {
 		return nil, err
 	}
 	for _, p := range idx.Pages {
-		if err := b.take(len(p.Leaves)); err != nil {
-			return nil, err
-		}
+		b.leaves -= len(p.Leaves)
 	}
 	return idx, nil
 }
@@ -43,19 +70,17 @@ func (b *Budget) Page(doc []byte) ([]Leaf, error) {
 	if err != nil {
 		return nil, err
 	}
-	leaves, err := parsePage(plain)
+	leaves, err := parsePage(plain, b.leaves, b.m)
 	if err != nil {
 		return nil, err
 	}
-	if err := b.take(len(leaves)); err != nil {
-		return nil, err
-	}
+	b.leaves -= len(leaves)
 	return leaves, nil
 }
 
 // decode inflates a document within what is left of the bytes and spends them.
 func (b *Budget) decode(doc []byte) ([]byte, error) {
-	plain, err := Decode(doc, b.bytes)
+	plain, err := decode(doc, b.bytes, b.m)
 	if e, ok := errs.As(err); ok && e.Code == errs.CodeUpstreamItemTooLarge {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
 			"The upstream's registration index and the pages it lists are together larger than the limit of documents held in memory.")
@@ -65,13 +90,4 @@ func (b *Budget) decode(doc []byte) ([]byte, error) {
 	}
 	b.bytes -= int64(len(plain))
 	return plain, nil
-}
-
-// take spends n leaves.
-func (b *Budget) take(n int) error {
-	if n > b.leaves {
-		return invalid("The upstream's registration lists more than " + strconv.Itoa(MaxLeaves) + " versions; Quader reads at most that many of one ID.")
-	}
-	b.leaves -= n
-	return nil
 }

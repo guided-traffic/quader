@@ -1385,6 +1385,8 @@ Remote settings shared by all formats are fields of the `remote` section owned b
   hive in the order `RegistrationsBaseUrl/3.6.0`, `/3.4.0`, unversioned; `SearchQueryService/3.5.0`
   before the unversioned type; the autocomplete resource likewise; `VulnerabilityInfo/6.7.0` (P1).
   The upstream index is a metadata cache entry (R-NUGET-015); rediscovery happens when it expires.
+  An index of more than 1,024 resources, or whose resources name more than 1,024 types together, is
+  refused with 502 `upstream_error` ([Q-NUGET-264](#q-nuget-264--a-service-index-lists-at-most-1024-resources)).
 - Discovered resources may live on other hosts than the service index. They are fetched only when
   their host is the upstream origin or matches `remote.extraHosts`; otherwise 502
   `foreign_host_denied` (R-REPO-043). `extraHosts` is the generic member of R-REPO-024 (Q-REPO-5);
@@ -1458,7 +1460,13 @@ time (R-REPO-043) apply. The NuGet plug-in classifies requests into descriptors 
   index: 502 `nuget_invalid_upstream_document`, nothing stored), at most 32,768 versions (502
   `nuget_invalid_upstream_document`) and at most `MaxDocumentBytes` inflated over the index and all its
   pages together (502 `upstream_item_too_large`); the pages are read and converted one at a time
-  (Q-NUGET-83).
+  (Q-NUGET-83). A version list holds at most 32,768 versions for every reader of it, a client's
+  request, a merge and a mirror's plan alike (Q-NUGET-107), and every one of these documents at most
+  2,000,000 JSON values, 64 levels deep (R-ARCH-028).
+- A list is read entry by entry: the page, the leaf or the version after the last one allowed is
+  refused before it is decoded (Q-NUGET-263). A failed download then names Quader's own bound, not a
+  fault of the upstream, and is not tried again (R-CUR-034). What a reader holds is charged to the
+  replica's memory while it reads (R-ARCH-005, Q-NUGET-265).
 - URL rewriting in rendered documents:
 
 | Property | Rewritten to |
@@ -5455,7 +5463,7 @@ Context: R-NUGET-015 extracts the `.nuspec` from the cached `.nupkg` and falls b
 
 **Rationale:** the protocol's package content resource is the flat container, which a conforming feed serves for every version it lists (the test upstream does); the fallback protects against a feed that does not, at the cost of a contract change (a candidate list in the engine). That a real feed needs it is not verified. The development agent revisits this when a feed turns up where the first request fails, by adding the candidate to the engine.
 
-**Applied in the spec:** R-NUGET-015 (the two table rows). Code: [remote.go](../../../internal/formats/nuget/remote.go) `packageMappings`, `UpstreamRequest`. Tests: the one named above, `TestR_NUGET_015_PrepareFillRecordsOnlyTheAddressesThatAreNotTheDerivedOnes`, `TestR_NUGET_015_APackageFileOfARemoteIsFetchedThroughTheEngineAfterTheReadPermission`.
+**Applied in the spec:** R-NUGET-015 (the two table rows). Code: [remote.go](../../../internal/formats/nuget/remote.go) `packageMapping`, `UpstreamRequest`. Tests: the one named above, `TestR_NUGET_015_PrepareFillRecordsOnlyTheAddressesThatAreNotTheDerivedOnes`, `TestR_NUGET_015_APackageFileOfARemoteIsFetchedThroughTheEngineAfterTheReadPermission`.
 
 ### Q-NUGET-55 · The seam for the forwarded search: the adapter maps the search resource, a remote searches its cache until then
 
@@ -6031,7 +6039,7 @@ Context: nothing bounded how many pages an upstream's registration index may lis
 | (b) A cap on pages alone | 512 pages | Simple | Pages of tiny leaves still turn the byte bound into millions of rows |
 | (c) A setting per remote | `remote.limits.maxRegistrationPages` | An operator can raise it | A setting for a case no known feed has, and a new member of the repository document |
 
-**Choice:** (a). Over the page cap: 502 `nuget_invalid_upstream_document`, the previous stored index kept. Over the leaves: 502 `nuget_invalid_upstream_document`. Over the bytes: 502 `upstream_item_too_large`. The budget of a virtual merge is shared by its remote members. The leaf bound holds at the fill too (found by the security audit of the fix wave): a page of more than 32,768 leaves, and an index that inlines more than 32,768 over its pages, are refused when they are fetched, before a leaf is converted or a URL-map row written, so one fill writes at most that many rows.
+**Choice:** (a). Over the page cap: 502 `nuget_invalid_upstream_document`, the previous stored index kept. Over the leaves: 502 `nuget_invalid_upstream_document`. Over the bytes: 502 `upstream_item_too_large`. The budget of a virtual merge is shared by its remote members. The leaf bound holds at the fill too (found by the security audit of the fix wave): a page of more than 32,768 leaves, and an index that inlines more than 32,768 over its pages, are refused when they are fetched, before a leaf is converted or a URL-map row written, so one fill writes at most that many rows. Page 513 and leaf 32,769 are refused before they are decoded ([Q-NUGET-263](#q-nuget-263--a-rendering-still-reads-128-mib-what-was-missing-are-the-counts)).
 
 **Rationale:** nuget.org pages hold 64 leaves, so 512 pages are 32,768 versions; the caps are far above the IDs the development agent knows of (not checked against nuget.org's largest ID), and they turn "as many as the upstream says" into a constant. The development agent revisits the caps when an upstream ID needs more.
 
@@ -6514,12 +6522,13 @@ Status: **Decided by the development agent** — selected from the options below
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The entries of the version list are decoded one at a time and a list of more than `MaxLeaves` (32,768) fails the plan (chosen) | The leaf limit of Q-NUGET-83 | Allocation is bounded by the limit whatever the document holds; the same number as the registration's, so what a client can render, a mirror can plan | An ID with more versions than that is not mirrored, as it is not served from a registration |
-| (b) Decode the list whole, cut it afterwards | `VersionList` as the client path | One reader | A document of 32 MiB holds millions of entries, and `maxVersionsPerPackage` applies after they are built |
+| (b) Decode the list whole, cut it afterwards | What a client's request did until 2026-12-23 | One reader | A document of 32 MiB holds millions of entries, and `maxVersionsPerPackage` applies after they are built |
 | (c) Truncate to the newest 32,768 | Plan a part | The package is mirrored in part | A silent gap; the order to cut by needs every entry parsed |
 
-**Choice:** (a).
+**Choice:** (a). `VersionListBounded` is the one reader of an upstream's version list: the fill, a client's request and a merge read it within the same
+number (SR-049), so a list of more versions is refused there too, with 502 `nuget_invalid_upstream_document`.
 
-**Rationale:** the plan is the one place that read a document of up to 128 MiB into a slice of strings before any bound applied. The development agent would
+**Rationale:** what a registration cannot render, a list does not name. The development agent would
 revisit the number if a real ID is found with more versions than a registration can list.
 
 **Applied in the spec:** the section "Mirror discovery" (The plan of an ID). Code: `VersionListBounded` in [remote/versionlist.go](../../../internal/formats/nuget/remote/versionlist.go).
@@ -8628,6 +8637,74 @@ package.
   It is refused with `nuget_package_missing`, as Conan refuses a binary without its recipe (`conan_recipe_missing`).
 - **A backup's restore** replays the deletion and the restore of a symbol package, its PDBs included. One pushed after the backup is
   lost with it, whether or not it replaced another (H-4725), and is pushed again.
+
+### Q-NUGET-263 · A rendering still reads 128 MiB; what was missing are the counts
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-NUGET-1) — selected from the options below; it stands until the
+owner objects. **Built:** [reader.go](../../../internal/formats/nuget/remote/reader.go),
+[documents.go](../../../internal/formats/nuget/remote/documents.go). R-NUGET-015, R-ARCH-028. Closes SR-049.
+
+Context: a registration's pages and leaves were decoded whole and counted afterwards (Q-NUGET-83), a client's version list was not counted
+at all. 1 MB of empty entries allocated 48 MB as a page of leaves and 130 MB as an index of pages (measured), and a gzip-coded document of
+a few hundred KB can hold 128 MiB of them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `MaxDocumentBytes`, 128 MiB inflated, stays; each list is read entry by entry and refused at its bound (chosen) | At 4.3 KB a leaf, 32,768 leaves are about 134 MiB: the byte bound fits the count | One read may hold much; it is charged and may wait (Q-NUGET-265) |
+| (b) 32 MiB | Less to hold | About 7,500 versions of such an ID: the count bound falls with no measurement that asks for it |
+
+**Choice:** (a). On nuget.org `AWSSDK.Core` has 1,534 versions in 24 pages, 6.2 MiB together, and `Paket` 2,549 in 2.9 MiB (measured on
+2026-12-23), so neither bound touches a real feed. A leaf keeps its catalog entry as text, which is taken apart where it is converted: the
+members of one entry are held at a time.
+
+Tests: `TestR_NUGET_015_AnEntryPastAListsBoundIsNotDecoded`, `TestR_NUGET_015_AListOfAMillionBytesOfNothingCostsItsBound`,
+`TestR_ARCH_028_ADocumentOfTooManyValuesIsRefusedBeforeItIsRead`.
+
+### Q-NUGET-264 · A service index lists at most 1,024 resources
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-NUGET-1) — selected from the options below; it stands until the
+owner objects. **Built:** `MaxServiceResources` and `resourcesByType` of
+[discovery.go](../../../internal/formats/nuget/remote/discovery.go). R-NUGET-014.
+
+Context: the service index had no count. 1 MB of empty resources allocated 203 MB (measured), and the engine hands over up to 32 MiB.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 1,024 resources, and 1,024 types over all of them (chosen) | A real index lists some tens; a constant nobody has to know | A feed with more is refused |
+| (b) The registration's 32,768 | One number | Bounds nothing a service index is for |
+| (c) Keep the types Quader reads, however many there are | Refuses nothing | A document of a million resources is no service index, and reading it costs the time |
+
+**Choice:** (a): 502 `upstream_error`, as every service index Quader cannot use, with the bound under it for the failed download's
+details. Tests: the two of Q-NUGET-263 that go over every list.
+
+### Q-NUGET-265 · What is read of an upstream's registration is charged while it is read
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-NUGET-1) — selected from the options below; it stands until the
+owner objects. **Built:** `NewMeter` of [reader.go](../../../internal/formats/nuget/remote/reader.go), `Budget.Release` and `Part` of
+[budget.go](../../../internal/formats/nuget/remote/budget.go), `Converter` of
+[catalog.go](../../../internal/formats/nuget/remote/catalog.go). R-ARCH-005, [Q-ARCH-1566](../architecture.md#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory).
+
+Context: a remote's fill, its documents and a merge held what they read outside the replica's memory accounting. How much that is, the
+stored size does not say: a hive may be gzip-coded.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A meter: each inflated byte twice, the text of the parts, each entry, the largest catalog entry's members once, each converted version (chosen) | Follows what is held whatever the document's shape | Constants to keep true |
+| (b) A factor of the stored size before the read, as the formats with plain indexes do | One charge | A gzip-coded hive of a few hundred KB may inflate to 128 MiB; a factor for that would refuse every real one |
+| (c) Leave it to the heap gate | Nothing to build | It sees the memory one GC cycle late |
+
+**Choice:** (a), in steps of 256 KiB. A request without room waits up to 2 s and answers `503 server_busy` with `Retry-After: 1`; a merge
+does so too and does not leave the member out, since the member did not fail. A member that is left out gives its charge back at once.
+Measured once by hand (2026-12-23, plain JSON, the text itself counted in the charge alone):
+
+| Document | Text | Held with its converted versions | Charged |
+|---|---|---|---|
+| 1,500 leaves of 4 KB | 6.1 MB | 9.1 MB | 15.8 MB |
+| 30,000 leaves that name a version alone | 1.2 MB | 21.7 MB | 37.3 MB |
+| 20 leaves of 20,000 unknown members each | 4.3 MB | 55.0 MB | 65.1 MB |
+
+1,536 leaves over 24 pages are read and converted in 107 ms, 114 ms before. A search's answer (at most 8 MiB, Q-NUGET-90) and a mirror's
+catalog and search documents are not charged. Test: `TestR_ARCH_005_WhatIsReadOfARegistrationIsCharged`.
 
 ## What this does not cover
 

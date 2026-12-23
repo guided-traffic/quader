@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/nuget/merge"
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The documents a remote member of a virtual repository hands to the merge (R-NUGET-017,
@@ -27,11 +28,11 @@ import (
 // remoteMemberPart reads the entries of a remote member d for a merge of kind: its version list or its registration, or for a member
 // whose upstream speaks v2 the feed of the ID, whose first page the member hands over for either (v2MergedPage, R-NUGET-047).
 func (f *Format) remoteMemberPart(ctx context.Context, rq *formats.Request, d formats.MemberDocument, kind merge.Kind, lowerID string, b *remote.Budget) ([]merge.Entry, error) {
-	if plain, err := remote.Decode(d.Doc, MaxDocumentBytes); err == nil && remote.IsXML(plain) {
+	if remote.StoredXML(d.Doc) {
 		return f.remoteV2MemberEntries(ctx, rq, d, kind, lowerID, b)
 	}
 	if kind == merge.Flat {
-		return remoteFlatEntries(d.Doc)
+		return remoteFlatEntries(d.Doc, b.Meter())
 	}
 	return f.remoteMemberEntries(ctx, rq, d, lowerID, b)
 }
@@ -52,7 +53,7 @@ func (f *Format) remoteV2MemberEntries(ctx context.Context, rq *formats.Request,
 	if err != nil {
 		return nil, err
 	}
-	c := remote.NewCollector(lowerID)
+	c := remote.NewCollector(lowerID, b.Meter())
 	hashes := map[string][]byte{}
 	h := sha256.New()
 	raw, whole, pages, size := d.Doc, true, 0, int64(0)
@@ -67,7 +68,9 @@ func (f *Format) remoteV2MemberEntries(ctx context.Context, rq *formats.Request,
 		}
 		h.Write(raw)
 		pages++
-		c.Add(page.Leaves)
+		if err := c.Add(page.Leaves); err != nil {
+			return nil, err
+		}
 		for v, sum := range page.Hashes {
 			if _, seen := hashes[v]; !seen {
 				hashes[v] = sum
@@ -111,14 +114,14 @@ func (f *Format) remoteV2MemberEntries(ctx context.Context, rq *formats.Request,
 	return entries, nil
 }
 
-// remoteFlatEntries reads a remote member's version list: the stored bytes, inflated when the
-// upstream coded them with gzip, within the bound of a document held in memory.
-func remoteFlatEntries(doc []byte) ([]merge.Entry, error) {
-	plain, err := remote.Decode(doc, MaxDocumentBytes)
+// remoteFlatEntries reads a remote member's version list as the remote reads it, within its bounds
+// (Q-NUGET-107).
+func remoteFlatEntries(doc []byte, m *workmem.Meter) ([]merge.Entry, error) {
+	list, err := remote.VersionListBounded(doc, MaxDocumentBytes, remote.MaxLeaves, m)
 	if err != nil {
 		return nil, err
 	}
-	return merge.DecodeFlat(plain)
+	return merge.FlatEntries(list), nil
 }
 
 // remoteMemberEntries reads the registration of the ID lowerID that the remote member d holds:

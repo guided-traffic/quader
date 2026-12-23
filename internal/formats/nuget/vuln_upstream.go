@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget/document"
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The pass-through of an upstream's vulnerability information, nuget.vulnerabilityInfo: upstream (R-NUGET-023).
@@ -79,8 +80,8 @@ func vulnUpstreamURL(d *remote.Discovery, t target) (*url.URL, error) {
 
 // vulnIndexMappings checks a fetched vulnerability index and returns the URL-map rows of its pages (R-REPO-043): each page's
 // canonical path to its address.
-func vulnIndexMappings(doc []byte) ([]formats.URLMapping, error) {
-	entries, err := remote.ParseVulnIndex(doc, MaxDocumentBytes)
+func vulnIndexMappings(doc []byte, m *workmem.Meter) ([]formats.URLMapping, error) {
+	entries, err := remote.ParseVulnIndex(doc, MaxDocumentBytes, m)
 	if err != nil {
 		return nil, err
 	}
@@ -273,7 +274,9 @@ func memberVulnIndex(ctx context.Context, rq *formats.Request) ([]remote.VulnEnt
 	if err != nil {
 		return nil, "", err
 	}
-	entries, err := remote.ParseVulnIndex(raw, MaxDocumentBytes)
+	m := remote.NewMeter(ctx)
+	defer m.Release()
+	entries, err := remote.ParseVulnIndex(raw, MaxDocumentBytes, m)
 	return entries, digestHex(doc.Digest), err
 }
 
@@ -303,7 +306,9 @@ func (f *Format) upstreamVulnIndex(ctx context.Context, rq *formats.Request, w h
 		if err != nil {
 			return nil, err
 		}
-		entries, err := remote.ParseVulnIndex(raw, MaxDocumentBytes)
+		m := remote.NewMeter(ctx)
+		defer m.Release()
+		entries, err := remote.ParseVulnIndex(raw, MaxDocumentBytes, m)
 		if err != nil {
 			return nil, err
 		}
@@ -343,12 +348,14 @@ func (f *Format) upstreamVulnPage(ctx context.Context, rq *formats.Request, w ht
 		return err
 	}
 	w.Header().Set("Cache-Status", doc.Status.Header)
+	m := remote.NewMeter(ctx)
+	defer m.Release() // the page is what the reply sends
 	return replyVuln(rq, w, etagOf("nuget-vulnerability-upstream-page", strconv.Itoa(RenderVersion), digestHex(doc.Digest)), func() ([]byte, error) {
 		raw, err := doc.Bytes(ctx)
 		if err != nil {
 			return nil, err
 		}
-		return remote.VulnPage(raw, MaxDocumentBytes)
+		return remote.VulnPage(raw, MaxDocumentBytes, m)
 	})
 }
 

@@ -1,13 +1,13 @@
 package merge_test
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/nuget/merge"
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 )
@@ -46,7 +46,8 @@ func leaf(catalog string) string { return `{"@id":"x","catalogEntry":` + catalog
 // given, as the format hands them to the merge: the remote's own conversion (merge.FromRemote).
 func upstreamEntries(t *testing.T, leaves ...string) []merge.Entry {
 	t.Helper()
-	idx, err := remote.ParseIndex(upstream(leaves...), 1<<20)
+	m := remote.NewMeter(context.Background())
+	idx, err := remote.ParseIndex(upstream(leaves...), 1<<20, m)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,17 +55,21 @@ func upstreamEntries(t *testing.T, leaves ...string) []merge.Entry {
 	for _, p := range idx.Pages {
 		ls = append(ls, p.Leaves...)
 	}
-	return merge.FromRemote(remote.Merge(ls, "acme.widgets"))
+	vs, err := remote.Merge(ls, "acme.widgets", m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return merge.FromRemote(vs)
 }
 
 // flatEntries are the entries of a remote member's version list, as the adapter hands them to the merge.
 func flatEntries(t *testing.T, doc []byte) []merge.Entry {
 	t.Helper()
-	es, err := merge.DecodeFlat(doc)
+	list, err := remote.VersionListBounded(doc, 1<<20, remote.MaxLeaves, remote.NewMeter(context.Background()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return es
+	return merge.FlatEntries(list)
 }
 
 func decoded(t *testing.T, b []byte) []merge.Entry {
@@ -241,17 +246,9 @@ func TestR_NUGET_017_ARemoteEntryIsTheRemotesOwnConversion(t *testing.T) {
 	}
 }
 
-// TestR_NUGET_017_AFlatListOfARemoteMemberIsReadAsTheMergeReceivesIt: the version list of a
-// remote member is read as plain JSON (the adapter inflates a gzip-coded one), and a document
-// that is no version list is an upstream failure, not an empty list.
-func TestR_NUGET_017_AFlatListOfARemoteMemberIsReadAsTheMergeReceivesIt(t *testing.T) {
-	for name, doc := range map[string]string{"not JSON": `<html>`, "no list": `{"versions":"1.0.0"}`} {
-		_, err := merge.DecodeFlat([]byte(doc))
-		if e, ok := errs.As(err); !ok || e.Kind != errs.UpstreamFailed {
-			t.Errorf("%s: %v, want an upstream failure", name, err)
-		}
-	}
-	// A remote member without a version contributes nothing and fails nothing.
+// A remote member without a version contributes nothing and fails nothing; what its upstream's list must be is
+// remote.VersionListBounded's.
+func TestR_NUGET_017_ARemoteMemberWithoutAVersionContributesNothing(t *testing.T) {
 	out, err := merge.Do(merge.Registration, []merge.Part{{Member: "r", Tier: merge.Remote}})
 	if err != nil || len(decoded(t, out)) != 0 {
 		t.Errorf("empty member: %s %v", out, err)

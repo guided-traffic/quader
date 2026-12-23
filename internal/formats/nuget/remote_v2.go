@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget/odata"
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // A remote whose upstream speaks NuGet v2 (R-NUGET-045). The upstream's address answers a service document instead of a service
@@ -124,8 +125,8 @@ func v2SearchRequest(ctx context.Context, rc formats.RemoteContext, d *remote.Di
 // asked; the host of a package likewise, when it is fetched. It returns the versions of the page too, and whether they are every
 // version of the ID: a first page that names no next page, the empty feed of an ID the upstream does not have included
 // (R-REPO-079).
-func v2PageMappings(rc formats.RemoteContext, t target, doc []byte) ([]formats.URLMapping, []string, bool, error) {
-	page, err := remote.ReadV2Page(doc, remote.MaxV2FeedBytes, remote.MaxLeaves, t.id, rc.Upstream)
+func v2PageMappings(rc formats.RemoteContext, t target, doc []byte, m *workmem.Meter) ([]formats.URLMapping, []string, bool, error) {
+	page, err := remote.ReadV2Page(doc, remote.MaxV2FeedBytes, remote.MaxLeaves, t.id, rc.Upstream, m)
 	if err != nil {
 		return nil, nil, false, err
 	}
@@ -252,7 +253,9 @@ func v2NamesNext(ctx context.Context, h formats.Host, rq *formats.Request, lower
 	if err != nil {
 		return false, err
 	}
-	page, err := remote.ReadV2Page(raw, remote.MaxV2FeedBytes, remote.MaxLeaves, lowerID, origin)
+	m := remote.NewMeter(ctx)
+	defer m.Release()
+	page, err := remote.ReadV2Page(raw, remote.MaxV2FeedBytes, remote.MaxLeaves, lowerID, origin, m)
 	if err != nil {
 		return false, err
 	}
@@ -265,10 +268,9 @@ func v2NamesNext(ctx context.Context, h formats.Host, rq *formats.Request, lower
 }
 
 // versions reads the entries of the pages into the versions of the ID, ascending, within one budget of remote.MaxV2FeedBytes bytes
-// and remote.MaxLeaves entries; hashes collects the SHA-512 each entry announces, by the version's URL form, when it is not nil.
-func (f *v2Feed) versions(ctx context.Context, lowerID string, origin *url.URL, hashes map[string][]byte) ([]remote.Version, error) {
-	b := remote.NewBudget(remote.MaxV2FeedBytes)
-	c := remote.NewCollector(lowerID)
+// and remote.MaxLeaves entries, the caller's b; hashes collects the SHA-512 each entry announces, by the version's URL form, when it is not nil.
+func (f *v2Feed) versions(ctx context.Context, lowerID string, origin *url.URL, b *remote.Budget, hashes map[string][]byte) ([]remote.Version, error) {
+	c := remote.NewCollector(lowerID, b.Meter())
 	for _, d := range f.pages {
 		raw, err := d.Bytes(ctx)
 		if err != nil {
@@ -278,7 +280,9 @@ func (f *v2Feed) versions(ctx context.Context, lowerID string, origin *url.URL, 
 		if err != nil {
 			return nil, err
 		}
-		c.Add(page.Leaves)
+		if err := c.Add(page.Leaves); err != nil {
+			return nil, err
+		}
 		for v, sum := range page.Hashes {
 			if _, seen := hashes[v]; hashes != nil && !seen {
 				hashes[v] = sum
@@ -315,7 +319,9 @@ func remoteV2Source(ctx context.Context, rq *formats.Request, lowerID, heldFp st
 	return remoteSource{
 		fingerprint: "v2/" + feed.fingerprint() + heldFp, status: feed.status,
 		render: func(ctx context.Context) ([]byte, bool, error) {
-			vs, err := feed.versions(ctx, lowerID, origin, nil)
+			b := remote.NewBudget(ctx, remote.MaxV2FeedBytes)
+			defer b.Release()
+			vs, err := feed.versions(ctx, lowerID, origin, b, nil)
 			if err != nil {
 				return nil, false, err
 			}
@@ -385,8 +391,10 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 	if err != nil {
 		return formats.Digests{}, err
 	}
+	b := remote.NewBudget(ctx, remote.MaxV2FeedBytes)
+	defer b.Release()
 	hashes := map[string][]byte{}
-	if _, err := feed.versions(ctx, t.id, origin, hashes); err != nil {
+	if _, err := feed.versions(ctx, t.id, origin, b, hashes); err != nil {
 		return formats.Digests{}, err
 	}
 	return formats.Digests{SHA512: hashes[t.version]}, nil
@@ -421,7 +429,7 @@ func (remoteAdapter) ReadShadowProbe(rc formats.RemoteContext, probe formats.Pat
 	if err != nil || t.kind != kindV2Page || cut || status < 200 || status > 299 {
 		return formats.ShadowUndetermined
 	}
-	page, err := remote.ReadV2Page(body, MaxShadowProbeBytes, remote.MaxLeaves, t.id, rc.Upstream)
+	page, err := remote.ReadV2Page(body, MaxShadowProbeBytes, remote.MaxLeaves, t.id, rc.Upstream, remote.NewMeter(context.Background()))
 	switch {
 	case err != nil:
 		return formats.ShadowUndetermined

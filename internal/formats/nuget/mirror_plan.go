@@ -37,7 +37,9 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 	if err != nil || !found {
 		return plan, err
 	}
-	list, err := remote.VersionListBounded(doc, maxDiscoveryBytes, remote.MaxLeaves)
+	m := remote.NewMeter(ctx)
+	defer m.Release()
+	list, err := remote.VersionListBounded(doc, maxDiscoveryBytes, remote.MaxLeaves, m)
 	if err != nil {
 		return discover.Plan{}, err
 	}
@@ -85,7 +87,8 @@ func planItems(lower string, list []string, sizes map[string]int64) []discover.I
 // not have, or a feed without an entry, is an ID the upstream does not have: an empty plan.
 func v2MirrorPlan(ctx context.Context, u discover.Upstream, lower string) (discover.Plan, error) {
 	plan := discover.Plan{Name: lower}
-	budget := remote.NewBudget(remote.MaxV2FeedBytes) // one budget for every page, as the remote's own read has
+	budget := remote.NewBudget(ctx, remote.MaxV2FeedBytes) // one budget for every page, as the remote's own read has
+	defer budget.Release()
 	var list []string
 	sizes := map[string]int64{}
 	for n := 0; ; n++ {
@@ -128,7 +131,8 @@ func announcedSizes(ctx context.Context, u discover.Upstream, lower string) (map
 	if err != nil || !found {
 		return sizes, err
 	}
-	budget := remote.NewBudget(maxDiscoveryBytes) // one budget for the index and its pages, as a rendering has (Q-NUGET-83)
+	budget := remote.NewBudget(ctx, maxDiscoveryBytes) // one budget for the index and its pages, as a rendering has (Q-NUGET-83)
+	defer budget.Release()
 	idx, err := budget.Index(doc)
 	if err != nil {
 		return nil, err
@@ -153,13 +157,15 @@ func announcedSizes(ctx context.Context, u discover.Upstream, lower string) (map
 			}
 		}
 		for _, l := range leaves {
-			var s string
-			var size int64
-			if json.Unmarshal(l.Entry["version"], &s) != nil || json.Unmarshal(l.Entry["packageSize"], &size) != nil || size <= 0 {
+			var e struct {
+				Version     string `json:"version"`
+				PackageSize int64  `json:"packageSize"`
+			}
+			if json.Unmarshal(l.Entry, &e) != nil || e.PackageSize <= 0 {
 				continue
 			}
-			if v, err := version.Parse(s); err == nil {
-				sizes[v.URLForm()] = size
+			if v, err := version.Parse(e.Version); err == nil {
+				sizes[v.URLForm()] = e.PackageSize
 			}
 		}
 	}

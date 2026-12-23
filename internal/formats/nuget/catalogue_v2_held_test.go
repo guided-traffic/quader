@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
+	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
@@ -203,7 +204,7 @@ func TestR_NUGET_035_AChocolateyPackagesDescriptionIsItsReadmeOnTheTabUpstream(t
 
 	// A search hit of a Chocolatey package shows the first paragraph.
 	e, _, _, err := remote.ReadV2EntryDocument(doc, maxV2EntryBytes, "git")
-	if err != nil || !chocolateyEntry(e.Entry) {
+	if err != nil || !rows.IsChocolatey(e.Entry) {
 		t.Fatalf("the entry is not read as a Chocolatey package: %v", err)
 	}
 	search := strings.Replace(string(asFeed(doc)), `<feed xmlns="http://www.w3.org/2005/Atom">`,

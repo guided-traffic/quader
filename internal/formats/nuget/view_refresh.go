@@ -57,8 +57,9 @@ func (remoteAdapter) RefreshPage(ctx context.Context, r formats.PageRefresh) err
 // nothing: the feed was not read whole, and a screen's read fills nothing new.
 func refreshV2Feed(ctx context.Context, r formats.PageRefresh, lower string) error {
 	up := r.StoredUpstream()
-	budget := remote.NewBudget(remote.MaxV2FeedBytes)
-	c := remote.NewCollector(lower)
+	budget := remote.NewBudget(ctx, remote.MaxV2FeedBytes)
+	defer budget.Release()
+	c := remote.NewCollector(lower, budget.Meter())
 	for n := 0; ; n++ {
 		doc, found, err := up.Document(ctx, V2PagePath(lower, n), documentVariant)
 		if err != nil || !found {
@@ -68,7 +69,9 @@ func refreshV2Feed(ctx context.Context, r formats.PageRefresh, lower string) err
 		if err != nil {
 			return err
 		}
-		c.Add(page.Leaves)
+		if err := c.Add(page.Leaves); err != nil {
+			return err
+		}
 		switch {
 		case page.Next == nil && n == 0:
 			return nil // the fill of the one page recorded it (ListedVersions)

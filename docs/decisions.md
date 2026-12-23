@@ -21365,10 +21365,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-199 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+202 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 199 questions</summary>
+<summary>Q-NUGET: 202 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21571,6 +21571,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-260](spec/formats/nuget.md#q-nuget-260--a-number-pushed-deleted-and-restored-after-the-backup-stays-refused) | A number pushed, deleted and restored after the backup stays refused | Decided by the development agent on 2026-12-22 | (a) The number stays refused | — |
 | [Q-NUGET-261](spec/formats/nuget.md#q-nuget-261--nuget-journals-no-stored-file) | NuGet journals no stored file | Decided by the development agent on 2026-12-22 | (a) Not set | — |
 | [Q-NUGET-262](spec/formats/nuget.md#q-nuget-262--a-symbol-package-owns-its-rows-so-one-in-the-trash-can-blocks-no-push) | A symbol package owns its rows, so one in the trash can blocks no push | Decided by the development agent on 2026-12-22 | (a) The rows belong to the `.snupkg` item | — |
+| [Q-NUGET-263](spec/formats/nuget.md#q-nuget-263--a-rendering-still-reads-128-mib-what-was-missing-are-the-counts) | A rendering still reads 128 MiB; what was missing are the counts | Decided by the development agent on 2026-12-23 | (a) `MaxDocumentBytes`, 128 MiB inflated, stays; each list is read entry by entry and refused at its bound | — |
+| [Q-NUGET-264](spec/formats/nuget.md#q-nuget-264--a-service-index-lists-at-most-1024-resources) | A service index lists at most 1,024 resources | Decided by the development agent on 2026-12-23 | (a): 502 `upstream_error`, as every service index Quader cannot use, with the bound under it for the failed download's details. | — |
+| [Q-NUGET-265](spec/formats/nuget.md#q-nuget-265--what-is-read-of-an-upstreams-registration-is-charged-while-it-is-read) | What is read of an upstream's registration is charged while it is read | Decided by the development agent on 2026-12-23 | (a), in steps of 256 KiB. | — |
 
 </details>
 
