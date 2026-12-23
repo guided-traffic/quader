@@ -76,7 +76,7 @@ edge_port() {
 }
 
 helm_args() {
-  local image_id; image_id="$(docker image inspect -f '{{.Id}}' "$IMAGE")"
+  local image_id public_key; image_id="$(docker image inspect -f '{{.Id}}' "$IMAGE")"
   printf '%s\n' -f "$(values_file)"
   case "${QUADER_RESTORE_PROFILE:-}" in
     "") ;;
@@ -86,6 +86,9 @@ helm_args() {
     --set-string "api.podAnnotations.quader-dev/image-id=$image_id" --set-string "packages.podAnnotations.quader-dev/image-id=$image_id" \
     --set-string "worker.podAnnotations.quader-dev/image-id=$image_id" \
     --set-string "backup.podAnnotations.quader-dev/image-id=$image_id" --set-string "restore.podAnnotations.quader-dev/image-id=$image_id"
+  # The restore takes only what the source signed (R-BAK-034): it trusts the source's public key and never holds the private one.
+  public_key="$(backup_public_key "$IMAGE")"
+  printf '%s\n' --set-string "config.backup.signing.trusted_keys[0]=$public_key"
   # The chart runs $IMAGE, the checkout's tag, not the tag of values-restore.yaml (F-160).
   RELEASE_VALUES=(); image_values image "$IMAGE"
   printf '%s\n' "${RELEASE_VALUES[@]}"

@@ -16,6 +16,7 @@ type Backup struct {
 	Copy             BackupCopy       `yaml:"copy"`
 	CompressionLevel int              `yaml:"compression_level" default:"3" validate:"min=1,max=19" doc:"zstd level of table files and the blob list."`
 	Encryption       BackupEncryption `yaml:"encryption"`
+	Signing          BackupSigning    `yaml:"signing"`
 	Exclude          BackupExclude    `yaml:"exclude"`
 	Retention        BackupRetention  `yaml:"retention"`
 	ExpectedInterval time.Duration    `yaml:"expected_interval" default:"24h" validate:"min=1m" doc:"How often a backup is expected. QuaderBackupStale and the overdue mark of the API and the UI fire after 1.5 times this value (R-BAK-014)."`
@@ -134,6 +135,14 @@ type BackupSSE struct {
 // it; the file holds public keys, so the backup pod holds nothing that decrypts a backup (R-BAK-028).
 type BackupEncryption struct {
 	RecipientsFile string `yaml:"recipients_file" default:"" doc:"A file of age X25519 recipients (age1…), one per line, # for comments. With it set, every table file is encrypted to them after compression and the manifest names them; restore and verify then need --identity-file. Empty: the target's server-side encryption only (R-BAK-027)."`
+}
+
+// BackupSigning is the signature of a backup's manifest (R-BAK-033, R-BAK-034). The private key is a file that only the pod of
+// quader backup create mounts; the public keys are configuration of every command that reads a backup, and a list, so that a key can
+// be replaced while backups of the old one are kept and an installation can restore the backups of another.
+type BackupSigning struct {
+	KeyFile     string   `yaml:"key_file" default:"" secret:"file" doc:"The private key quader backup create signs the manifest with, as quader backup keygen writes it, or exactly 64 random bytes. Only the pod of the backup needs it. Empty: the backup is not signed, and a restore takes it only with --accept-unauthenticated (R-BAK-033)."`
+	TrustedKeys []string `yaml:"trusted_keys" default:"[]" doc:"The public keys a backup may be signed with, each the line quader backup keygen prints. With one, list, verify, retention and the next backup refuse every other backup; a restore refuses one in any case. In the environment the whole list is one JSON value (QUADER_BACKUP_SIGNING_TRUSTED_KEYS) (R-BAK-034)."`
 }
 
 // BackupDatabase tunes the table export (R-BAK-005).

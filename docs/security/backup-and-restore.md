@@ -8,9 +8,9 @@ default). The specification is
 
 | Principal | Holds | Never holds |
 |---|---|---|
-| `backup` pod | the target writer credential, a read-only login of its own per connection (the `backupSource` of the connection's entry of `secrets.storageConnections`, or the backup ServiceAccount's workload identity), the `backup` database role (`SELECT` everywhere, writes on `backup_run`, `backup_blob_pin` and `backup_pool_damage`; it cannot write `backup_verification`) | Valkey credentials, the key ring, the age identity (it holds the recipients' public keys only, R-BAK-027), the runtime credential of a connection, any right to write or delete there |
-| verify pod (CronJob `<fullname>-backup-verify`, Q-BAK-85) | the target reader (`secrets.backupTargetReader`, else the writer's keys; or its own ServiceAccount's workload identity), the replicas' runtime database login, which writes `backup_verification` | the key ring, the age identity and recipients, Valkey credentials, every object-store connection credential, a listener |
-| restore Job | the target reader, a blob writer (the runtime credential), the journal reader (`restore.journalCredentials`: a credential that lists object versions), the owner database credential, the key ring, the age identity of `restore.identity` | Valkey credentials |
+| `backup` pod | the target writer credential, a read-only login of its own per connection (the `backupSource` of the connection's entry of `secrets.storageConnections`, or the backup ServiceAccount's workload identity), the `backup` database role (`SELECT` everywhere, writes on `backup_run`, `backup_blob_pin` and `backup_pool_damage`; it cannot write `backup_verification`), the key that signs the backups (R-BAK-033) | Valkey credentials, the key ring, the age identity (it holds the recipients' public keys only, R-BAK-027), the runtime credential of a connection, any right to write or delete there |
+| verify pod (CronJob `<fullname>-backup-verify`, Q-BAK-85) | the target reader (`secrets.backupTargetReader`, else the writer's keys; or its own ServiceAccount's workload identity), the replicas' runtime database login, which writes `backup_verification`, the public keys of the signature (configuration) | the key ring, the signing key, the age identity and recipients, Valkey credentials, every object-store connection credential, a listener |
+| restore Job | the target reader, a blob writer (the runtime credential), the journal reader (`restore.journalCredentials`: a credential that lists object versions), the owner database credential, the key ring, the age identity of `restore.identity`, the public keys of the signature (configuration) | Valkey credentials, the signing key |
 | post-restore Job | the owner database credential, the blob store's keys, the journal reader (`postRestore.journalCredentials`), the key ring, which authenticates the journal's entries (none with `postRestore.skipRevocationJournal`) | Valkey credentials, any target credential |
 | `api`, `packages` and `worker` replicas | `backup.expected_interval`, `backup.verify_expected_interval` and `backup.manual_run`, read access to `backup_run` and `backup_verification` through the API | any target credential |
 
@@ -40,6 +40,7 @@ The chart gives each Job its own pod template and the Secrets of its scope only 
 | the replica rule of `restore.enabled` also holds for `postRestore.enabled` | no replica serves the restored database before the clean-up has replayed the journal | `TestR_HA_025_PostRestoreJob` |
 | Valkey Secrets mount in no Job; the key ring only in the restore Job and, while it replays the journal, in the post-restore Job ([Q-HA-591](../spec/ha-and-helm.md#q-ha-591--the-post-restore-job-mounts-the-key-ring-when-it-replays-the-journal)) | a compromised backup or verify pod holds no Valkey credential and no key ring (R-BAK-012), so it can sign no journal entry | `TestR_HA_030_BackupSecrets`, `TestR_HA_025_PostRestoreJob` |
 | `backup.encryption` (public keys) only in the backup pod, `restore.identity` only in the restore Job | the pod that writes encrypted table files cannot read them back; a compromised backup pod learns no identity (R-BAK-027, R-BAK-028) | `TestR_BAK_027_ChartKeys` |
+| `backup.signing.existingSecret` only in the backup pod; `config.backup.signing.trusted_keys` in the shared configuration | nothing but a backup pod can sign a backup; every pod can check one | `TestR_BAK_033_ChartSigning` |
 | `secrets.databaseBackup` for the backup pod, the migration login for the restore Job | the backup pod can use the `backup` role (`database.backup_role`) and the owner credential reaches only the Job that needs it | `TestR_HA_030_BackupSecrets` |
 | a ServiceAccount per Job, no token mounted | a workload identity maps each Job to a cloud role of its own; neither Job can call the Kubernetes API | `TestR_HA_060_BackupCronJob`, `TestR_HA_060_RestoreJob` |
 | a NetworkPolicy per Job with `ingress: []` | no pod reaches a Job's pod | `TestR_HA_042_JobsAdmitNothing` |
@@ -197,7 +198,9 @@ and `Sweeper.Fence`), and the target marker is compared with the installation ID
 installation configured with the same target exits 4 before it deletes anything. The sweep deletes a pool object only if no remaining
 complete backup lists it, and it builds that set only from blob lists whose SHA-256 and entry count match their manifest
 (`Sweeper.Sweep`, `TestR_BAK_017_CorruptBlobListSkipsTheSweepWithAWarning`); a pool key outside the layout or out of order ends the
-sweep without a further delete. The manifest's own SHA-256 entries are in the same trust domain as the lists (H-46).
+sweep without a further delete. With a trusted key every manifest behind that decision was signed; a target that holds a backup no
+trusted key signed is not swept at all, and retention neither counts nor deletes that backup (R-BAK-034). Without one the manifest's
+SHA-256 entries are in the same trust domain as the lists (H-46).
 
 `quader backup create` warns when a retained backup lists a key ID the new backup no longer uses (`EscrowWarnings`): it compares
 IDs only and says nothing about whether the key is in escrow. The listing prints `encryption` per backup, `none` included.
@@ -425,10 +428,50 @@ the event name and the subject quoted, because both come from the object. Every 
 
 ## What a restore trusts
 
-A restore trusts the manifest and the files of the backup it is told to restore (H-46). It checks formats, sizes, schema steps and the key
-ring before it writes ([format](../../internal/backup/format) refuses a manifest of a higher format, `ExitPrecondition`), but a
-consistent forgery by a writer to the target passes. The target marker ties a target to one installation and incarnation, so a second
-installation cannot write into it (`Marker.Check`, exit 4).
+A restore loads users, tokens, role bindings and the anchors that artifact signatures are checked with, so what it trusts decides who
+rules the installation afterwards. It trusts a signature, not the target:
+
+```mermaid
+flowchart LR
+  subgraph pod["backup pod"]
+    k["signing key"]
+  end
+  subgraph tgt["target: everybody who may write there"]
+    m["manifest.json"] --- s["manifest.sig"]
+    f["table files, blob list"]
+    p["pool objects"]
+  end
+  subgraph rest["restore Job"]
+    t["trusted_keys from its own configuration"]
+  end
+  k -->|"Ed25519 and ML-DSA-65"| s
+  s -->|"both must hold"| t
+  m -->|"SHA-256 of each"| f
+  f -->|"digest and size of each blob"| p
+```
+
+| Whoever writes to the target | With a signing key | Without one ([H-46](../spec/backup-and-restore.md#h-46--backup-integrity-is-not-authenticated)) |
+|---|---|---|
+| Adds a backup of their own | Refused as unsigned or by an unknown key: no restore, no place in retention, a finding of the verification | Taken with `--accept-unauthenticated` |
+| Changes a manifest, a table file or a blob list | Refused, exit `6` for the manifest, exit `1` for a file that differs from it | A consistent change is taken |
+| Moves a signed manifest to another backup's ID | Refused: the signed manifest names its own | Does not apply |
+| Takes the signature away | Refused as unsigned; retention keeps the backup and its blobs | Does not apply |
+| Makes many newer backups, so that retention deletes the genuine ones | They fill no place, and the pool sweep stops | Retention deletes the genuine ones |
+| Names a store of their own as the source's journal in a manifest | Never read: no field is used before the signature held | The restore sends its journal request there |
+| Changes a pool object | Found where the restore streams, not where the store copies ([H-558](../spec/backup-and-restore.md#h-558--a-server-side-copy-into-the-blob-store-is-checked-by-size-not-by-content)) | The same |
+| Deletes a backup, or offers an older one | Not seen by the signature ([H-4765](#h-4765--a-signature-does-not-say-that-a-backup-is-the-newest-one)) | The same |
+
+- **One gate.** `format.OpenManifest` ([signing.go](../../internal/backup/format/signing.go)) is the only way to a decoded manifest; it
+  judges the signature over the stored bytes first. Every command reads through it (R-BAK-034).
+- **Fail closed.** A restore without a trusted key refuses every backup. `--accept-unauthenticated` takes one for one run, prints a warning
+  and stands in `system.restored`; the chart's value names the one backup it holds for (R-BAK-035).
+- **The signing key** never leaves the backup pod's volume: a loaded key renders as `[REDACTED]`, an error names the file and not its
+  content, `keygen` writes it readable by its owner only and never prints it. Quader does not refuse a key file for its mode, here as for
+  its other key files: a Secret volume may be group-readable by design.
+- **The public keys must come from the operator.** They are configuration, never read from the target.
+
+What stays checked without a signature: formats, sizes, schema steps and the key ring before anything is written, and the target marker,
+which ties a target to one installation and incarnation, so a second installation cannot write into it (`Marker.Check`, exit 4).
 
 ## What a restore does to the database
 
@@ -442,7 +485,7 @@ guards:
 
 - The tables, columns and sequences of the load come from the manifest only after they were compared with the schema the embedded
   migrations built; a name that is not in the catalog never reaches a statement, and each identifier is quoted (`pgx.Identifier`).
-  A forged manifest can therefore choose rows, not objects (H-46 covers the rows).
+  A forged manifest an operator accepted can therefore choose rows, not objects.
 - A table file is hashed while it streams and compared with the manifest's size and SHA-256 before the load commits
   ([source.go](../../internal/backup/restore/source.go)); a damaged file aborts the transaction.
 - The target is only read. The blob store gets one probe object under `_probe/` and the objects of the backup; an object that is
@@ -514,7 +557,10 @@ command removes those markers so the restored rows find their objects again.
 
 The gaps of the backup itself:
 
-- [H-46](../spec/backup-and-restore.md#h-46--backup-integrity-is-not-authenticated): backup integrity is not authenticated.
+- [H-46](../spec/backup-and-restore.md#h-46--backup-integrity-is-not-authenticated): backup integrity is not authenticated where no
+  signing key is set (the default) and in backups written before one was; closed for every backup written with one.
+- [H-4765](#h-4765--a-signature-does-not-say-that-a-backup-is-the-newest-one): a signature does not say that a backup is the newest one.
+- [H-4766](#h-4766--the-backup-pod-can-sign-a-backup-of-its-own-making): the backup pod can sign a backup of its own making.
 - [H-47](../spec/backup-and-restore.md#h-47--the-backup-role-can-read-everything-and-delete-backups): the backup role can read everything and delete backups.
 - [H-48](../spec/backup-and-restore.md#h-48--database-files-are-readable-to-every-reader-of-the-target-without-recipients): database files
   are readable to every reader of the target where `backup.encryption.recipients_file` is not set (the default), and in backups written
@@ -532,7 +578,7 @@ The mechanisms of this page add:
 - [H-554](../spec/backup-and-restore.md#h-554--a-compromised-backup-pod-can-hold-garbage-collection): a compromised backup pod can hold garbage collection.
 - [H-557](../spec/backup-and-restore.md#h-557--a-replay-writes-no-audit-event-per-changed-object): a replay writes no audit event per changed object.
 - [H-564](../spec/ha-and-helm.md#h-564--the-platform-check-does-not-show-that-a-base-backup-exists-or-a-restore-works): the platform check does not show that a base backup exists or a restore works.
-- [H-555](../spec/backup-and-restore.md#h-555--the-run-history-is-only-as-trustworthy-as-the-backup-role): the run history is only as trustworthy as the backup role. Narrowed by the scheduled verification (Q-BAK-85), which checks the newest backup in the target and records it where the backup login cannot write; still open: a consistent fake backup written by the backup login passes it (no manifest signature, H-46), an installation without `database.backup_role` lets the backup write the record too, and between two verifications the run table alone speaks.
+- [H-555](../spec/backup-and-restore.md#h-555--the-run-history-is-only-as-trustworthy-as-the-backup-role): the run history is only as trustworthy as the backup role. Narrowed by the scheduled verification (Q-BAK-85), which checks the newest backup in the target and records it where the backup login cannot write; still open: a consistent fake backup passes it when the backup pod itself signed it (H-4766), or anybody who writes to the target where no signing key is set (H-46), an installation without `database.backup_role` lets the backup write the record too, and between two verifications the run table alone speaks.
 - [H-556](../spec/backup-and-restore.md#h-556--adopting-a-target-and-writing-its-marker-are-not-atomic-on-a-store-without-conditional-writes): adopting a target and writing its marker are not atomic on a store without conditional writes.
 - [H-558](../spec/backup-and-restore.md#h-558--a-server-side-copy-into-the-blob-store-is-checked-by-size-not-by-content): a server-side copy into the blob store is checked by size, not by content.
 - [H-569](#h-569--upstream-storage-and-format-settings-of-a-repository-come-back-with-a-restore): upstream, storage and format settings of a repository come back with a restore.
@@ -544,6 +590,29 @@ The mechanisms of this page add:
   original's Quader tokens.
 - [H-4698](#h-4698--a-replayed-entry-that-queues-an-undeclared-kind-outside-a-formats-code-stops-the-replay): a replayed entry that queues
   an undeclared kind outside a format's code stops the replay.
+
+### H-4765 · A signature does not say that a backup is the newest one
+
+Component: the signature of a backup (R-BAK-033) and the target. Subject: how far back a restore goes. Whoever may delete in the target can
+remove the newest backups, their signatures with them; what is left is genuine and older, and restoring it brings back what was revoked
+since where the journal does not say otherwise. **Live** in every installation. A restore names its backup by ID and never takes "the
+newest" by itself, `QuaderBackupTargetBehind` fires when the target's newest backup is older than the runs say (R-BAK-014), and the run
+history names every backup written.
+
+Mitigation: Object Lock on the target (R-BAK-015), and compare the ID and the snapshot time with the run history or the audit log stream
+before a restore.
+
+### H-4766 · The backup pod can sign a backup of its own making
+
+Component: the backup pod, which holds the signing key, the target's writer credential and read access to the whole database. Subject:
+every principal a later restore creates. Whoever took over a backup pod, or reads the Secret of `backup.signing.existingSecret`, can write
+a forged backup that verifies; with read access alone the Secret is worth nothing without a writer of the target. **Dormant until a
+restore takes such a backup.** A signature says which key signed, not when: every backup of a stolen key verifies until the key leaves
+`trusted_keys`, and with the key all genuine backups it signed are refused as well.
+
+Mitigation: restrict `get` on Secrets in the namespace. After an intrusion make a new key (`quader backup keygen`), exchange the Secret and
+the element of `trusted_keys`, take a backup, and restore an older one only with `--accept-unauthenticated` after its ID and time were
+compared with the run history.
 
 ### H-4751 · Whoever holds the key ring can sign an entry that a later restore applies
 

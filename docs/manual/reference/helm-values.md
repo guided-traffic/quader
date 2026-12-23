@@ -421,7 +421,7 @@ docsSearch.enabled renders the chart quader-docs-search of this release as a Dep
 </details>
 
 <details>
-<summary>Quader configuration (rendered to /etc/quader/quader.yaml) · 39 values</summary>
+<summary>Quader configuration (rendered to /etc/quader/quader.yaml) · 40 values</summary>
 
 Chart-managed keys (secret file paths, storage.spool.dir) must not be set here. One file serves every Deployment and Job; the role is the container argument --role. The subtree is free-form until the binary emits its JSON Schema (internal/config/schema.json); the keys below are the ones the chart reads itself or that are required.
 
@@ -456,6 +456,7 @@ Chart-managed keys (secret file paths, storage.spool.dir) must not be set here. 
 | `config.backup.target.region` | `""`; example: eu-central-1 |
 | `config.backup.target.bucket` | `""`; required with backup.enabled or restore.enabled; example: quader-backups |
 | `config.backup.target.credentials.source` | `default`; default \| webIdentity \| static (secrets.backupTarget) |
+| `config.backup.signing.trusted_keys` | `[]`; the public keys a backup may be signed with, each the line quader backup keygen prints (quader-backup-public-key-v1:…); list, verify, retention and the next backup then refuse every other backup, and a restore needs one |
 | `config.backup.expected_interval` | `24h`; drives QuaderBackupStale through its gauge; the chart reads it for the window of the alert on a backup that never ran |
 | `config.backup.verify_expected_interval` | `24h`; how often backup.verify.schedule verifies; drives QuaderBackupVerifyStale, and the chart reads it for the window of the alert on a target never verified |
 | `config.auth.login_page.auto_redirect` | `true`; true: with exactly one OIDC provider the sign-in page goes straight to it; /ui/login?auto\_sign\_in=false still shows the page with the local administrator form. false: the page lists the providers |
@@ -1103,9 +1104,9 @@ The clean-up after a platform (point-in-time) restore: a post-install and post-u
 </details>
 
 <details>
-<summary>Backup CronJob and restore Job · 66 values</summary>
+<summary>Backup CronJob and restore Job · 69 values</summary>
 
-Both are Jobs of the binary's command `quader backup`, not roles. They serve nothing, open no port and mount no volume but /tmp, the extra volumes of their own values and their age key (the recipients in the backup pod, the identity in the restore Job).
+Both are Jobs of the binary's command `quader backup`, not roles. They serve nothing, open no port and mount no volume but /tmp, the extra volumes of their own values and their keys (the age recipients and the signing key in the backup pod, the age identity in the restore Job).
 
 | Value | Default and description |
 |---|---|
@@ -1118,6 +1119,8 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `backup.encryption.recipients` | `[]`; age X25519 public keys, rendered into the ConfigMap \<fullname\>-backup-recipients; example: \[age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p\] |
 | `backup.encryption.existingConfigMap` | `""`; instead of recipients: your ConfigMap whose key recipients.txt lists them, one per line; example: quader-backup-recipients |
 | `backup.encryption.existingSecret` | `""`; instead of recipients: your Secret with the key recipients.txt; example: quader-backup-recipients |
+| `backup.signing` | the manifest signed, so that whoever can write to the target cannot change what a restore loads; without a key the backup is unsigned and says so |
+| `backup.signing.existingSecret` | `""`; your Secret whose key signing.key holds the file quader backup keygen writes, or exactly 64 random bytes; mounted in the backup pod only, its public key goes into config.backup.signing.trusted\_keys; example: quader-backup-signing |
 | `backup.startingDeadlineSeconds` | `3600`; a run missed by more than this is skipped, not started late |
 | `backup.successfulJobsHistoryLimit` | `3` |
 | `backup.failedJobsHistoryLimit` | `3` |
@@ -1159,6 +1162,7 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `restore.skipRevocationJournal` | `false`; only when the source's bucket is gone |
 | `restore.existingBlobs` | `refuse`; refuse (empty blob prefixes only) \| reuse (onto this installation's blob prefixes once the installation that wrote them is stopped; leaves deletions paused) |
 | `restore.deep` | `false`; read and hash every object the restore keeps, and write again one that is not its blob |
+| `restore.acceptUnauthenticated` | `""`; the ID of restore.backupId once more restores that backup although no key of config.backup.signing.trusted\_keys signed it: whoever can write to the target then decides what is loaded; recorded in system.restored |
 | `restore.extraArgs` | `[]`; appended to quader backup restore; example: \[--check\] for a run of the preconditions only |
 | `restore.identity.existingSecret` | `""`; your Secret whose key identity.txt (age-keygen's output) opens a backup encrypted to backup.encryption's recipients; mounted in the restore Job only; example: quader-backup-identity |
 | `restore.journalCredentials.source` | `runtime`; runtime (the blob store's credential, a plain listing) \| default (the identity of the Job's ServiceAccount lists object versions) \| static (the journalReader of each entry of secrets.storageConnections); anything but runtime keeps a deletion with the runtime credential from hiding a journal entry |

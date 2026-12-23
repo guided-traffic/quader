@@ -3539,7 +3539,10 @@ its NetworkPolicy. While it is off, `NOTES.txt` says so and names the two values
   table files and blobs, so the pod mounts no volume but `/tmp`, an `emptyDir` with
   `backup.tmpSizeLimit` (R-HA-061), the operator's `backup.extraVolumes` (Q-HA-149) and, with `backup.encryption` set, the age
   recipients at `/etc/quader/backup-recipients/recipients.txt`, named by `QUADER_BACKUP_ENCRYPTION_RECIPIENTS_FILE` in this pod only
-  ([backup-and-restore.md](backup-and-restore.md) R-BAK-027). It has no listener for clients and no probes.
+  ([backup-and-restore.md](backup-and-restore.md) R-BAK-027), and, with `backup.signing.existingSecret` set, the key that signs the
+  backup at `/var/run/secrets/quader/backup-signing/signing.key`, named by `QUADER_BACKUP_SIGNING_KEY_FILE` in this pod only (R-BAK-033);
+  its public half is `config.backup.signing.trusted_keys`, in the configuration file every Job reads. It has no listener for clients and
+  no probes.
 - **Identity.** The pod runs as ServiceAccount `<fullname>-backup` (`backup.serviceAccount.*`),
   separate from the replicas' account, so workload identity maps the backup to a cloud role of its
   own (R-BAK-015). `automountServiceAccountToken: false`.
@@ -3583,7 +3586,8 @@ and extension values (`nodeSelector`, `tolerations`, `affinity`, `priorityClassN
 precondition) and retries 75 and 1. The pod mounts the scope `backup-verify`: the replicas' database login `secrets.database` (never
 `secrets.databaseBackup`, so the backup's own login cannot write what the verification records, H-555), the database's CA and client
 certificate, the target's reader `secrets.backupTargetReader` or else `secrets.backupTarget`, `secrets.backupTargetCA` and the trusted CA;
-no key ring, no age identity or recipients, no Valkey and no object-store connection Secret. It opens no listener and has no probe.
+no key ring, no age identity or recipients, no signing key, no Valkey and no object-store connection Secret. It opens no listener and has
+no probe.
 `config.backup.verify_expected_interval` (24h) is how often the replicas expect a verification, the threshold of
 `QuaderBackupVerifyStale` (R-HA-045). The restore Job reads the target with `secrets.backupTargetReader` too, when it is given.
 
@@ -3606,7 +3610,8 @@ renders the Job `<fullname>-restore` and changes two other things while the valu
 
 - The Job runs `quader backup restore <restore.backupId>`, plus `--skip-revocation-journal` while
   `restore.skipRevocationJournal` is set (R-BAK-024), `--identity-file` with the Secret `restore.identity.existingSecret` mounted at
-  `/var/run/secrets/quader/backup-identity/` (R-BAK-027; no other pod mounts it), `--existing-blobs reuse` while
+  `/var/run/secrets/quader/backup-identity/` (R-BAK-027; no other pod mounts it), `--accept-unauthenticated` while
+  `restore.acceptUnauthenticated` repeats `restore.backupId` (R-BAK-035), `--existing-blobs reuse` while
   `restore.existingBlobs` is `reuse` and `--deep` while `restore.deep` is set (R-BAK-025; the schema takes `refuse` and `reuse` only),
   and `restore.extraArgs`. It is an ordinary
   resource, not a Helm hook, so Helm does not wait for it; the operator waits with
@@ -3655,7 +3660,7 @@ helm install quader quader/quader -n quader -f values.yaml --version <v> \
   --set web.replicaCount=0 --set web.autoscaling.enabled=false \
   --set worker.replicaCount=0 --set worker.autoscaling.enabled=false \
   --set highAvailability.enforce=false \
-  --set restore.enabled=true --set restore.backupId=20261028T020000Z-7f3a   # example ID
+  --set restore.enabled=true --set restore.backupId=20261028T020000Z-7f3a   # example ID; values.yaml holds config.backup.signing.trusted_keys (R-BAK-034)
 kubectl -n quader wait --for=condition=complete job/quader-restore --timeout=24h
 helm repo update quader
 helm upgrade quader quader/quader -n quader -f values.yaml --version <v>   # normal values
@@ -4535,6 +4540,8 @@ The chart MUST refuse to render, naming the offending value, before anything is 
 | The backup target on the endpoint and bucket of any connection ([storage.md](storage.md) R-STOR-050) without `config.backup.target.allow_same_bucket: true`, or with one prefix containing the other (R-HA-060; `quader backup create` exits `2` on the same rule, R-BAK-002). Checked for any configured target, the backup on or off, because every replica's configuration check refuses it as well | both locations |
 | `config.backup.target.credentials.source: static` without `secrets.backupTarget.existingSecret`, while `backup.enabled` or `restore.enabled` renders a Job that mounts it | both |
 | `restore.enabled` without `restore.backupId` | `restore.backupId` |
+| `restore.enabled` without an element of `config.backup.signing.trusted_keys` and without `restore.acceptUnauthenticated` ([backup-and-restore.md](backup-and-restore.md) R-BAK-035); `restore.acceptUnauthenticated` with another ID than `restore.backupId`; `--accept-unauthenticated` in `restore.extraArgs` | the public key, or `restore.acceptUnauthenticated: <the backup's ID>` |
+| `backup.enabled` with `backup.signing.existingSecret` and no `config.backup.signing.trusted_keys`; an element of it that is no public key, which the message does not show (R-BAK-033) | `config.backup.signing.trusted_keys` and the command that prints the line |
 | `restore.enabled` with a replica count above 0 or autoscaling enabled for any role or pool | `restore.enabled` and the value |
 | Two pools of a role with the same name, two pools with the same path prefix or queue, a pool path outside the families of its role or equal to one of the role's own prefixes of R-HA-037, a worker pool queue that does not exist, or a pool whose name starts with `ep-` (R-HA-062) | the pools |
 | Worker pools that claim every queue; a worker pool without a replica; an `endpoints.default.surface` without a family of a role that no further endpoint is served by (R-HA-062) | the pool or the surface |
@@ -5343,6 +5350,8 @@ config:
       check_existing: auto              # auto | always | never
       bytes_per_second: 0               # 0 = unlimited
     compression_level: 3                # zstd level 1–19
+    signing:
+      trusted_keys: []                  # the public keys a backup may be signed with (backup-and-restore.md R-BAK-034); key_file is the backup pod's alone, from backup.signing.existingSecret
     exclude:
       remote_caches: false              # R-BAK-008
     retention:
@@ -5858,6 +5867,8 @@ backup:
     recipients: []                      # rendered into the ConfigMap <fullname>-backup-recipients; example: [age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p]
     existingConfigMap: ""               # key recipients.txt; example: quader-backup-recipients
     existingSecret: ""                  # key recipients.txt; example: quader-backup-recipients
+  signing:                              # the manifest signed (backup-and-restore.md R-BAK-033)
+    existingSecret: ""                  # key signing.key, mounted in the backup pod only; needs config.backup.signing.trusted_keys; example: quader-backup-signing
   startingDeadlineSeconds: 3600
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3
@@ -5910,6 +5921,7 @@ restore:
   skipRevocationJournal: false          # only when the source bucket is gone (R-BAK-024, H-37)
   existingBlobs: refuse                 # refuse | reuse: onto this installation's blob prefixes once the installation that wrote them is stopped; leaves deletions paused (R-BAK-025)
   deep: false                           # read and hash every object the restore keeps (R-BAK-025)
+  acceptUnauthenticated: ""             # the ID of backupId once more: restore that backup although no trusted key signed it (R-BAK-035)
   extraArgs: []                         # example: [--check] for a dry run of the preconditions (R-BAK-020)
   identity:
     existingSecret: ""                  # key identity.txt, mounted in the restore Job only, adds --identity-file (R-BAK-027); example: quader-backup-identity

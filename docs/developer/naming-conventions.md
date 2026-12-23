@@ -23,9 +23,10 @@ Built names are the ones the code produces. *Planned* marks a name the spec fixe
 | Bastion server | `quader-bastion` in the image `guidedtraffic/quader-bastion` (the Containerfile's target `bastion`, `make image-bastion`, `IMAGE_BASTION`; the dev profile's `guidedtraffic/quader-bastion:<DEV_TAG>`, `QUADER_BASTION_IMAGE`); the client listener on `:8443` with TLS, the ops listener on `:8081` | `cmd/quader-bastion`, `internal/bastion/server` |
 | Further endpoint listener | any free port, one per endpoint, name `^[a-z][a-z0-9-]{0,19}$` (`server.endpoints.<name>.listen`) | `internal/config/endpoints.go` |
 | Endpoint name in metrics, logs and spans | `default` for the default endpoint, the configured name otherwise; a name outside the configured set folds into `_other` | `internal/observability` |
-| Backup commands | `quader backup create`, `list`, `verify`, `delete`, `prune`, `restore`; commands of the binary, not roles: they serve nothing and open no port (Q-BAK-85) | `cmd/quader/backup*.go` |
+| Backup commands | `quader backup create`, `list`, `verify`, `delete`, `prune`, `restore`, `keygen`; commands of the binary, not roles: they serve nothing and open no port (Q-BAK-85) | `cmd/quader/backup*.go` |
 | Recovery commands of the backup lane | `quader admin post-restore`, `quader admin backup check`, `quader admin storage verify`, `quader admin storage restore-versions`, `quader admin maintenance pause-deletions` and `resume-deletions` | `cmd/quader/admin_postrestore.go`, `admin_backupcheck.go`, `admin_storage.go` |
 | Backup ID | `<yyyymmdd>T<hhmmss>Z-<4 lower-case hex>`, the UTC start of the run and 16 random bits, for example `20261028T020000Z-7f3a`; lexical order is chronological | `internal/backup/format/id.go` |
+| Backup signing key | The key file: `quader-backup-signing-key-v1:<base64 of 64 bytes>`; its public key: `quader-backup-public-key-v1:<base64 of 1984 bytes>`, 2676 characters; its identifier: `bk-<16 lower-case hex>` ([R-BAK-033](../spec/backup-and-restore.md#r-bak-033--a-backup-is-signed-with-a-key-the-target-never-holds)) | `internal/backup/format/signing.go` |
 | Backup actor | `system:backup`, the actor of the `system.backup.*` audit events | `internal/audit/events_backup.go` |
 
 ## URL paths
@@ -338,6 +339,7 @@ What `terraform`, `tofu`, a token and the storage see of a Terraform repository 
 | Valkey CA and client pair | `/var/run/secrets/quader/valkey-ca/ca.crt`, `/var/run/secrets/quader/valkey-client/tls.{crt,key}` | yes |
 | Backup target keys | `/var/run/secrets/quader/backup-target/{access-key-id,secret-access-key}`, and `session-token` with `secrets.backupTarget.sessionTokenKey` (`secrets.backupTarget`, with `config.backup.target.credentials.source: static`; renders `backup.target.credentials.*_file`; backup, verify and restore pods only, the verify and restore pods with `secrets.backupTargetReader` in its place where it is given) | yes (`_secrets.tpl`, `_helpers.tpl`) |
 | Backup target CA | `/var/run/secrets/quader/backup-target-ca/ca.crt` (`secrets.backupTargetCA`; renders `backup.target.ca_file`, the target's whole trust store; backup, verify and restore pods only) | yes |
+| Backup signing key mount | `/var/run/secrets/quader/backup-signing/signing.key` (volume `backup-signing`, from `backup.signing.existingSecret`; named by `QUADER_BACKUP_SIGNING_KEY_FILE`); the backup pods only | yes (`_backup.tpl`) |
 | Read login of the backup per connection | `/var/run/secrets/quader/s3-<id>-backup/{access-key-id,secret-access-key}` (the entry's `backupSource`, required with `credentials_source: static` while `backup.enabled`; renders the element of the connection in `backup.source.connections`; backup pods only, in place of the connection's runtime keys) | yes (`_storage.tpl`) |
 | Journal reader | `/var/run/secrets/quader/s3-<id>-journal/{access-key-id,secret-access-key}` (the entry's `journalReader`, with `journalCredentials.source: static`); the credentials file `/etc/quader/restore/credentials.yaml` or `/etc/quader/post-restore/credentials.yaml` (ConfigMap `<fullname>-restore`, `<fullname>-post-restore`) holds an element per connection that has one, and with `default` an element `credentials_source: default` per connection; required in the entry of every connection without drain with `static`; restore and post-restore pods only | yes (`_backup.tpl`, `_storage.tpl`) |
 | Kubernetes Service port of an endpoint | `<fullname>-ep-<name>`, port from `endpoints.<name>.port` | yes (`endpoint-services.yaml`) |
@@ -390,6 +392,7 @@ only if its `manifest.json` exists.
 | Table file | `<prefix>/backups/<backup id>/db/<table>.copy.zst` | one zstd-compressed PostgreSQL `COPY` text file per exported table |
 | Blob list | `<prefix>/backups/<backup id>/blobs.idx.zst` | `<64 hex> <size> <pool>` per line, sorted by digest; `<pool>` is `-` for the plain pool object or the storage key's identifier |
 | Provisional blob list | `<prefix>/backups/<backup id>/blobs.pending.zst` | the list while the run copies, `+` for a digest whose pool object the copy decides; deleted once the blob list is written |
+| Signature | `<prefix>/backups/<backup id>/manifest.sig` | `{"format", "keyId", "ed25519", "mlDsa65"}` over the manifest's bytes, written right before it; absent from an unsigned backup |
 | Manifest | `<prefix>/backups/<backup id>/manifest.json` | written last; its schema is [manifest.schema.json](../../internal/backup/format/manifest.schema.json) |
 
 ## PostgreSQL

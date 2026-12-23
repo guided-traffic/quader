@@ -174,9 +174,9 @@ func TestManifest(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := DecodeManifest(raw)
+		got, err := decodeManifest(raw)
 		if err != nil || got.BackupID != "20261028T020000Z-7f3a" || got.Tables[0].Columns[1][1] != "text" {
-			t.Fatalf("DecodeManifest = %+v, %v", got, err)
+			t.Fatalf("decodeManifest = %+v, %v", got, err)
 		}
 		// R-BAK-032: the storage keys round-trip; a manifest without them gives no key identifiers at all (null in a run's result)
 		if ids := got.PoolKeyIDs(); len(ids) != 1 || ids[0] != "sk-archive-1-3f9a0c2e" || len(got.SealedKeyIDs()) != 2 {
@@ -224,11 +224,11 @@ func TestManifest(t *testing.T) {
 		var m map[string]any
 		_ = json.Unmarshal(raw, &m)
 		m["futureField"] = []int{1}
-		if _, err := DecodeManifest(mustJSON(t, m)); err != nil {
+		if _, err := decodeManifest(mustJSON(t, m)); err != nil {
 			t.Fatalf("unknown field: %v", err)
 		}
 		m["format"] = 2
-		_, err := DecodeManifest(mustJSON(t, m))
+		_, err := decodeManifest(mustJSON(t, m))
 		var uf *UnknownFormatError
 		if !errors.As(err, &uf) || uf.Got != 2 || !strings.Contains(err.Error(), "format 2") {
 			t.Fatalf("err = %v", err)

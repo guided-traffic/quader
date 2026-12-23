@@ -220,6 +220,7 @@ Generated or created in namespace `quader`; nothing in `up.sh` makes a random va
 | `quader-valkey-tls` | `tls.crt`, `tls.key`, `ca.crt` | the Valkey operator, through cert-manager (`unifiedCertificate: true`: one Secret for both tiers) | Valkey and Sentinels; chart: `secrets.valkeyCA` (`ca.crt`) |
 | `quader-s3` | `access-key-id` (`quader-dev`), `secret-access-key` (40 characters) | internal-secrets-operator | SeaweedFS and the bucket Job; chart: the entry `default` of `secrets.storageConnections` (`existingSecret`, and `backupSource` for the backup pods) |
 | `quader-encryption-keys` | `dev.key`: 32 random bytes, **raw** (`iso.gtrfc.com/type: bytes`) | internal-secrets-operator | chart: `secrets.encryption`; the file name without `.key`, `dev`, is the key ID. The key ring accepts a 32-byte file as it is and base64 text of 32 bytes |
+| `quader-backup-signing` | `signing.key`: 64 random bytes, raw (`iso.gtrfc.com/type: bytes`), never rotated | internal-secrets-operator | chart: `backup.signing.existingSecret`, the backup pods only. `backup_public_key` of [lib.sh](../../deploy/dev/lib.sh) pipes it through the image's `quader backup keygen --public -` for `config.backup.signing.trusted_keys` of this installation and of the restored one, which never holds the key |
 | `quader-break-glass` | `password` (32 characters, plaintext: at least 20 are required) | internal-secrets-operator, **rotated every 24 h** (`iso.gtrfc.com/rotate: 24h`) | chart: `secrets.breakGlass` (mounted into `api` pods, renders `auth.break_glass.password_file`); the e2e tests read it for E1.1 and R-AUTH-042 |
 | `quader-dev-ca` | `tls.crt`, `tls.key`, `ca.crt` | cert-manager (self-signed root, ten years) | the Issuer `quader-dev-ca` |
 | `quader-tls-api`, `quader-tls-packages`, `quader-tls-worker`, and `quader-tls-vuln-scanner-grype` and `quader-tls-malware-scanner-clamav` in the profile `vuln` | `tls.crt`, `tls.key`, `ca.crt` | the chart's Certificates (`tls.certManager.issuerRef: quader-dev-ca`), cert-manager | the pair of each kind of pod, in that kind's pods only; each names `quader-<kind>.<ns>.svc` (the name HAProxy Ingress verifies per Service for `api` and `packages`, and the links check), `quader-ops.<ns>.svc` and, as the profile's extra names, `localhost` and `127.0.0.1` for the tests that reach one pod through a port-forward; the worker's and the scanners' allow client authentication. `quader-customers-tls` names `quader-ep-customers` and `quader-api-ep-customers` |
@@ -347,7 +348,9 @@ a bucket of its own on the same endpoint, so the rule that a target must not be 
 `quader-s3-tls`, which is also the `ca` of the connection `default`, and the keys are the blob store's (`secrets.backupTarget` names `quader-s3`), because the
 profile has one S3 login; a real target has credentials of its own that no replica holds. The Jobs mount these in the backup and restore
 pods only. A restore on the profile is the sequence of R-HA-060 with `restore.enabled`, `restore.backupId` and every replica count at zero;
-the `dev-backup` and `dev-restore` targets and their drill belong to the end-to-end suite and are not part of the chart.
+the `dev-backup` and `dev-restore` targets and their drill belong to the end-to-end suite and are not part of the chart. The backups are
+signed with the key of `quader-backup-signing` (R-BAK-033). Backups a cluster wrote before it had that Secret are refused by retention and
+verification: remove them with `quader backup delete`, or start with a new cluster.
 
 ## Valkey and Sentinel
 

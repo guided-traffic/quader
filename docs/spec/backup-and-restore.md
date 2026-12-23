@@ -9,8 +9,8 @@ is laid out in an S3 target, how the PostgreSQL snapshot is taken and exported, 
 snapshot references are copied into a content-addressed pool that all backups of a target share,
 how garbage collection is kept from deleting a blob that a running backup still has to copy, the
 Kubernetes CronJob with its configuration, exit codes, metrics and alerts, retention and the pool
-sweep, restore into an empty installation and what a restore rebuilds, and encryption, credentials
-and key escrow.
+sweep, restore into an empty installation and what a restore rebuilds, and encryption, the signature of a
+backup, credentials and key escrow.
 
 The chart side (the rendered CronJob and restore Job, their values, Secrets and volumes) is
 [ha-and-helm.md](ha-and-helm.md) R-HA-060; this page states what the commands require from it.
@@ -39,6 +39,8 @@ not covered here (see [Deferred](#deferred)).
 | Source | The installation being backed up: its PostgreSQL database and its blob store (the connections of `storage.connections`, R-BAK-030). |
 | Target | The S3 location backups are written to: endpoint, bucket and prefix under `backup.target`. One target holds the backups of one installation. |
 | Backup | One restorable unit with a backup ID: a manifest, one file per exported table and a blob list. Its blobs live in the pool. |
+| Signing key, trusted key | The private key a `create` signs its manifest with, and the public keys a reader accepts a backup from (R-BAK-033). |
+| Refused backup | A backup that no trusted key signed, read by an installation that trusts at least one (R-BAK-034). |
 | Pool | The content-addressed blob store inside the target, shared by every backup of that target. |
 | Run | One execution of `create` or `delete`, recorded as a `backup_run` row in the source database; both write the target. A verification is no run: it records one `backup_verification` row at its end (R-BAK-019). |
 | Snapshot | The `REPEATABLE READ` snapshot of the source database that a `create` run exports. |
@@ -72,12 +74,12 @@ create (backup role, one pod)                                       target
 4 pin the digests to copy; hold 'all' → 'pinned'        ─ PostgreSQL
 5 COPY (SELECT …) of every table in S, zstd  ────────────────────▶  backups/<id>/db/<table>.copy.zst
 6 copy pinned blobs source → pool, unpin  ───────────────────────▶  pool/sha256/<h0h1>/<h2h3>/<hex>
-7 hold 'none'; manifest (the commit point)  ─────────────────────▶  backups/<id>/manifest.json
+7 hold 'none'; signature, then manifest (the commit point)  ─────▶  backups/<id>/manifest.sig, manifest.json
 8 retention and pool sweep  ─────────────────────────────────────▶  deletes
 
 restore (backup role, one pod, into an empty installation; resumes itself after an interruption)
 ──────────────────────────────────────────────────────────────────────────────────────────────
-1 check manifest, files, key ring, journal, empty database and blob prefix
+1 check signature, manifest, files, key ring, journal, empty database and blob prefix
 2 migrate the empty database to the backup's schema step
 3 copy every listed blob pool → blob prefix
 4 load all tables in one transaction
@@ -140,6 +142,7 @@ Objects Quader writes below `backup.target.prefix`:
   backups/<backup-id>/db/<table>.copy.zst      one file per exported table
   backups/<backup-id>/blobs.pending.zst        the provisional blob list while the run copies (R-BAK-032)
   backups/<backup-id>/blobs.idx.zst            blob list
+  backups/<backup-id>/manifest.sig             signature over manifest.json, only of a signed backup (R-BAK-033)
   backups/<backup-id>/manifest.json            written last
 ```
 
@@ -261,8 +264,8 @@ Priority: **MVP** · Covers: OPS-032, OPS-034
 - `source` records where each connection of the source was (no credentials, R-BAK-030) and whether its revocation
   journal was enabled (`backup.revocation_journal.enabled`), so that a restore finds the journal
   it must replay (R-BAK-024).
-- The manifest is the last object of a backup (R-BAK-002). It carries no signature; H-46 covers
-  what that leaves open.
+- The manifest is the last object of a backup (R-BAK-002). Its signature is an object of its own, written right before it (R-BAK-033);
+  no reader uses a field of the manifest before that signature was judged (R-BAK-034).
 
 Acceptance criteria:
 
@@ -757,7 +760,7 @@ Phases of a `create` run:
 | `starting` | Configuration check, run row, target preflight (reachable, writable, marker, encryption: R-BAK-002, R-BAK-026), shared migration lock | `none`, then `all` |
 | `snapshot` | Locks and snapshot, referenced set, diff, blob list, pins | `all`, then `pinned` |
 | `copying` | Table export (snapshot open) and blob copy, in parallel | `pinned`, then `none` |
-| `finalizing` | Fenced lease check, spot check of the pool, manifest | `none` |
+| `finalizing` | Fenced lease check, spot check of the pool, signature (R-BAK-033), manifest | `none` |
 | `pruning` | Retention and pool sweep (R-BAK-016, R-BAK-017), skipped with `--no-prune` | `none` |
 | `completed`, `completed_with_warnings` | Result and audit event written | `none` |
 | `failed` | An error the run could not handle; error written, pins deleted | `none` |
@@ -895,6 +898,9 @@ backup:
   compression_level: 3              # default (proposed); zstd level 1–19
   encryption:
     recipients_file: ""             # default: empty, no client-side encryption; example: /etc/quader/backup-recipients/recipients.txt (R-BAK-027)
+  signing:                          # R-BAK-033, R-BAK-034
+    key_file: ""                    # default: empty, the backup is unsigned and warns; read by create only; example: /var/run/secrets/quader/backup-signing/signing.key
+    trusted_keys: []                # default: none; the public keys a backup may be signed with, each the line quader-backup-public-key-v1:… of quader backup keygen
   exclude:
     remote_caches: false            # default (proposed); R-BAK-008
   retention:
@@ -917,7 +923,8 @@ backup:
 - Validation at the start of every backup command; a violation exits `2` and names the key:
   `keep_last ≥ 1`; `heartbeat_interval × 4 ≤ lease_duration`; `finalize_timeout × 2 <
   lease_duration`; `database.migration_wait < stall_timeout`; `part_size ≥ 5MiB`; target prefix
-  rules of R-STOR-030; R-BAK-002's bucket rule.
+  rules of R-STOR-030; R-BAK-002's bucket rule; every element of `signing.trusted_keys` a public key; the key of `signing.key_file`
+  readable and its public half trusted (R-BAK-033).
 - The web and worker roles read `backup.expected_interval` and `backup.verify_expected_interval` (for metrics, the API and the UI) and
   `backup.manual_run` (for the UI's manual-run command), and never the target credentials
   (`backup.target.credentials`, R-BAK-015). The chart renders the target credentials only into
@@ -956,6 +963,7 @@ it is listed as a cross-page change.
 | Scratch | `TMPDIR` on `/tmp`, R-HA-060's only volume of the chart's own (the operator's `extraVolumes` of the Job's values come on top): an `emptyDir` with `backup.tmpSizeLimit` (default 256Mi), in backup and restore pods alike | Table files and blob copies stream; the commands use at most 64 MiB of it. No ReadWriteMany or persistent volume (INV-13) |
 | Memory | `limits.memory` ≥ 512 MiB | Bounded by `database.parallel × 2 × database.part_size` plus copy buffers, about 100 MiB with defaults |
 | Credentials | Target credentials only in backup and restore pods; no Valkey credentials in either; the key ring only in the restore pod | R-BAK-015; the restore never touches Valkey (R-BAK-022); R-BAK-020 check 3 needs the key ring |
+| Signing key | A volume of the backup pod only, from `backup.signing.existingSecret`; the public keys are configuration, so every Job has them | Whoever holds the key can make a backup a restore takes (R-BAK-033) |
 | Autoscaler | Pod annotation `cluster-autoscaler.kubernetes.io/safe-to-evict: "false"` | Only the cluster autoscaler's scale-down reads it: consolidation does not restart a multi-hour run. `kubectl drain` and the Eviction API ignore it, so a drain never waits (below) |
 
 - **Node drain.** No PodDisruptionBudget selects backup or restore pods, and they are evicted
@@ -990,7 +998,8 @@ it is listed as a cross-page change.
   target reader, blob writer and journal reader rows of R-BAK-015; neither the backup account nor
   the replicas' account fits. It takes `restore.backoffLimit` (default 2) and the backup Job's pod
   failure policy (table above). `restore.skipRevocationJournal` (default `false`) adds
-  `--skip-revocation-journal` (R-BAK-024).
+  `--skip-revocation-journal` (R-BAK-024), `restore.acceptUnauthenticated` with the backup's ID `--accept-unauthenticated`
+  (R-BAK-035).
 
 Acceptance criteria:
 
@@ -1020,7 +1029,7 @@ Priority: **MVP** · Covers: OPS-032
 | `3` | Refused: another target-writing run is alive (R-BAK-010) | `create`, `delete` |
 | `4` | Refused: the target belongs to another installation or incarnation, or an adoption's condition does not hold | `create`, `delete` |
 | `5` | Findings: `verify` found missing, damaged or mismatching objects | `verify` |
-| `6` | Restore or format precondition not met (R-BAK-020; unknown manifest format) | `restore`, `verify` |
+| `6` | Restore or format precondition not met (R-BAK-020; unknown manifest format; a restore of a backup no trusted key signed, `backup_not_authenticated`) | `restore`, `verify` |
 | `75` | Temporary failure: database or target unreachable, lock or migration wait timed out, restore in progress, stalled, interrupted by `SIGTERM`; retrying later is useful | all |
 
 - A failed or interrupted `create` leaves objects under `backups/<id>/` without a manifest and
@@ -1139,8 +1148,8 @@ R-HA-045 takes them over (cross-page):
 outcome `success` for a run that ended `completed` and `warning` for one that ended `completed_with_warnings`
 ([Q-BAK-61](#q-bak-61--the-completed-event-of-a-run-with-warnings-is-a-warning)): the backup exists, and the audit log marks the
 run as one an administrator should look at; `system.backup.failed` has the outcome `failure`. A restore writes
-`system.restored` into the restored database with `source: "backup"`, `backupId` and
-`snapshotAt` (R-BAK-021).
+`system.restored` into the restored database with `source: "backup"`, `backupId`, `snapshotAt` (R-BAK-021), and what the restore knew of
+the backup's maker: `signature`, `signatureKeyId` and, where the operator took it without, `acceptedUnauthenticated` (R-BAK-035).
 
 Acceptance criteria:
 
@@ -1176,7 +1185,8 @@ Priority: **MVP** · Covers: OPS-033
   reader rows above ([ha-and-helm.md](ha-and-helm.md) R-HA-060, Q-HA-18): the backup account may
   not write blobs, and the replicas' account has no access to the target. The verify CronJob's
   ServiceAccount `<fullname>-backup-verify` maps to a target reader of its own (Q-BAK-85). No such
-  pod holds Valkey credentials, and the backup and verify pods hold no key ring (R-BAK-012). The restore pod holds it (R-BAK-020), and so does
+  pod holds Valkey credentials, and the backup and verify pods hold no key ring (R-BAK-012). The key that signs backups is in the
+  backup pod only (R-BAK-033). The restore pod holds the key ring (R-BAK-020), and so does
   the post-restore Job of R-HA-025 when it replays the journal ([Q-HA-591](ha-and-helm.md#q-ha-591--the-post-restore-job-mounts-the-key-ring-when-it-replays-the-journal)).
 - **Database role.** The backup pod's database credential is `secrets.databaseBackup`
   ([ha-and-helm.md](ha-and-helm.md) R-HA-030, R-HA-060). In two-role mode, the database
@@ -1246,24 +1256,27 @@ Priority: **MVP** · Covers: OPS-032
 - **Policy.** A complete backup is deleted when it is not among the `backup.retention.keep_last`
   newest complete backups of the target *and* is older than `backup.retention.keep_within`. The
   newest complete backup is never deleted by retention. Backups of earlier incarnations in the
-  same target are subject to the same policy.
+  same target are subject to the same policy. A refused backup is not complete: it fills no place of `keep_last`, and retention never
+  deletes it (R-BAK-034).
 - **When.** At the end of every successful `create` (state `pruning`, unless `--no-prune`), and by
   `quader backup prune`. `quader backup delete <id> [--yes]` deletes one backup regardless of the
-  policy; deleting the only complete backup needs `--allow-last`. Both are target-writing runs
-  (R-BAK-010).
+  policy, a refused one included; a deletion that leaves the target without a complete backup needs `--allow-last`. Both are
+  target-writing runs (R-BAK-010).
 - **Order.** A backup is deleted manifest first, so it stops being a backup at once; then its other
   objects. Incomplete directories are deleted when they are older than the newest complete backup
   and do not belong to the active run.
 - **Pool.** After any deletion, the pool sweep of R-BAK-017 runs in the same run.
 - **Reporting.** The run's result carries `backupsDeleted` (IDs), `incompleteDeleted`,
   `poolObjectsDeleted` and `poolBytesReclaimed`; each deleted backup writes
-  `system.backup.deleted`. Every create or delete run that lists the target also records in
-  `result`:
+  `system.backup.deleted`; a `create` records `signatureKeyId`, the key it signed with. Every create or delete run that lists the
+  target also records in `result`:
   - `retention: {keepLast, keepWithinSeconds}`, as applied;
   - `retained`, the complete backups left after its deletions, each with `backupId`, `snapshotAt`,
     `quaderVersion`, `schemaStep`, `databaseBytes`, `blobCount`, `blobBytes`, `damaged`, and `poolKeyIds` and `sealedKeyIds`, copied
     from `storageKeys.pool` and `storageKeys.sealed` of that backup's manifest (R-BAK-003); a manifest without `storageKeys` gives
-    `null`, which the destruction of a retired connection's keys counts as unknown ([storage.md](storage.md) R-STOR-100, R-BAK-032).
+    `null`, which the destruction of a retired connection's keys counts as unknown ([storage.md](storage.md) R-STOR-100, R-BAK-032);
+  - `refused`, the refused backups left, each with `backupId`, `signature` and `signatureKeyId`, and one warning that names the first ten
+    (R-BAK-034).
 
   [api-and-ui.md](api-and-ui.md) R-API-050 shows the newest such record as `storedBackups` and
   `retention` (Q-API-11). A `create` with `--no-prune` skips the pruning phase, takes no retention
@@ -1294,6 +1307,10 @@ Deleting old backups MUST NOT break the shared blobs of newer ones.
    key), stops the sweep: nothing
    more is deleted, foreign keys are reported, and the run ends `completed_with_warnings`.
    Directory buckets, which do not list in order, are therefore not supported as targets.
+5. While the target holds a refused backup, nothing is swept: its blob list is not read, so what it needs cannot be kept, and a genuine
+   backup whose signature somebody spoiled must not lose its blobs to Quader itself (R-BAK-034). A blob list is hashed against its
+   manifest and read a second time for the merge; one that was written again in between stops the sweep
+   ([Q-BAK-148](#q-bak-148--a-blob-list-is-held-to-its-manifest-at-every-read)).
 
 - The sweep runs when the run deleted a backup or an incomplete directory, and otherwise at least
   every `backup.retention.sweep_interval`, so pool objects left by failed runs are reclaimed.
@@ -1318,8 +1335,10 @@ Priority: **MVP** · Covers: OPS-032
 `quader backup list [--all] [--json]` reads the target (target-reader credential) and prints one
 line per backup, newest first: ID, state (`complete`, or `incomplete` with `--all`), snapshot time,
 Quader version, schema step, database bytes, referenced blob count and bytes, blobs copied by that
-run, options, key IDs, incarnation, and whether the backup is damaged (`blobs.damaged` not
-empty). It writes nothing. `--json` prints the same as an array of objects.
+run, options, key IDs, incarnation, whether the backup is damaged (`blobs.damaged` not
+empty), and its signature: `verified` or `not_checked` with the key's identifier, or `unsigned` (R-BAK-034). A refused backup is always
+listed, as `refused` with the reason and nothing of its manifest. It writes nothing. `--json` prints the same as an array of objects
+(`signature`, `signatureKeyId`, `refused`).
 
 Acceptance criteria:
 
@@ -1331,9 +1350,12 @@ Priority: **MVP** · Covers: OPS-033
 
 `quader backup verify <id> | --latest | --all [--deep] [--identity-file <path>] [--bytes-per-second N] [--trigger schedule|manual]`
 checks backups without changing them. `--latest` and `--all` select from the target's listing, never from the run table; a target
-without a complete backup is a finding (`missing`, object `<prefix>/backups/`), exit `5`. Nothing of the checks reads plaintext, so a
+without a complete backup is a finding (`missing`, object `<prefix>/backups/`), exit `5`. `--latest` is the newest complete backup and
+every refused one that is newer. Nothing of the checks reads plaintext, so a
 backup encrypted client-side is verified without its key; an `--identity-file` that is given must open it (R-BAK-027). The checks:
 
+- the manifest is signed with a trusted key, where one is trusted (R-BAK-034); otherwise that is the backup's one finding and nothing
+  else of it is looked at;
 - the manifest parses, has a known `format` and names the target's installation;
 - every table file and the blob list exist, and their SHA-256 and sizes match the manifest
   (downloaded and hashed; table files are small next to the blobs);
@@ -1344,7 +1366,7 @@ backup encrypted client-side is verified without its key; an `--identity-file` t
   with `--key-ring <dir>`.
 
 Findings are printed one per line (`missing`, `size_mismatch`, `digest_mismatch`,
-`file_checksum_mismatch`); a backup that retention deleted while it was verified has none, only an entry in `superseded`. At its end
+`file_checksum_mismatch`, `backup_not_authenticated` with the reason); a backup that retention deleted while it was verified has none, only an entry in `superseded`. At its end
 the verification records one row in `backup_verification` (scope, trigger, the newest complete backup of the listing and its snapshot
 time, the number of complete backups, every finding counted, the first 1,000 stored), with the database login the pod holds; every
 pool object with a finding is also marked in `backup_pool_damage`, so that the next backup copies its blob again (R-BAK-032 item 8). The
@@ -1375,14 +1397,14 @@ Acceptance criteria:
 Priority: **MVP** · Covers: OPS-035
 
 `quader backup restore <backup-id> [--check] [--skip-revocation-journal]
-[--journal-credentials-file <path>] [--identity-file <path>] [--existing-blobs refuse|reuse] [--deep]` restores into an empty
+[--journal-credentials-file <path>] [--identity-file <path>] [--existing-blobs refuse|reuse] [--deep] [--accept-unauthenticated]` restores into an empty
 installation (Q-BAK-7), or with `--existing-blobs reuse` onto the blob prefixes of this installation's stopped predecessor (R-BAK-025;
 `refuse` is the default), and it resumes an interrupted restore of the same backup on its own (Q-BAK-10). It first takes the migration lock
 `pg_advisory_lock(3, 0)` on its session connection (R-BAK-021) and then, before writing anything
 but check 7's probe object, MUST check, and exit `6` naming the first failed check:
 
-1. The manifest exists, has a known `format`, and every file it names exists with the recorded
-   size (`HeadObject`).
+1. The manifest exists, is signed with a key of `backup.signing.trusted_keys` or accepted with `--accept-unauthenticated` (R-BAK-035),
+   has a known `format`, and every file it names exists with the recorded size (`HeadObject`).
 2. The binary embeds every migration step of `manifest.schema.steps` with the same SHA-256
    (R-BAK-023). Otherwise the message names `manifest.quader.version` as a release that can
    restore it.
@@ -1441,6 +1463,7 @@ Operator steps (Helm; the restore Job is the ordinary Job of [ha-and-helm.md](ha
 R-HA-060, Q-HA-18):
 
 ```shell
+# values.yaml names the public key the backup was signed with in config.backup.signing.trusted_keys (R-BAK-034)
 # new, empty database (R-HA-014 provisioning) and an empty blob prefix; Secrets in place (R-BAK-028), for a backup
 # encrypted client-side also the age identity: kubectl -n quader create secret generic quader-backup-identity --from-file=identity.txt=key.txt
 helm repo add quader https://guided-traffic.github.io/quader/
@@ -2238,6 +2261,8 @@ Priority: **MVP** · Covers: OPS-033
   them. `quader admin secrets status` names per key the time of the newest entry it signed: the key is needed as long as a restore may
   go to an earlier point ([Q-HA-590](ha-and-helm.md#q-ha-590--a-retired-key-stays-until-no-restore-reaches-behind-the-newest-entry-it-signed)). A backup made while the key was in use lists it anyway; the rule matters for the platform's
   own point-in-time recovery (R-HA-025). A key that is missing stops the restore, which names it.
+- **The public key of the signature** (R-BAK-033) is kept with the ring. It is no secret, but it must come from the operator's own copy:
+  one read from the target proves nothing.
 - The same rule covers the age identity of R-BAK-027 and the database and S3 credentials the
   restore needs; the restore itself needs no secret that the release does not already have.
 - `quader backup create` warns once per run when a retained backup lists a key ID that its own
@@ -2249,6 +2274,154 @@ Acceptance criteria:
 - After a key rotation and one more backup, `quader backup list --json` shows the old key ID for
   the older backup and the new one for the newer; restoring the older backup with a ring that
   holds only the new key exits `6` naming the old key ID.
+
+## Signature
+
+### R-BAK-033 · A backup is signed with a key the target never holds
+Priority: **P1** · Covers: quader-only
+
+**Built** on 2026-12-23 ([signing.go](../../internal/backup/format/signing.go), `sign` of
+[finalize.go](../../internal/backup/create/finalize.go)): the answer to H-46.
+
+Whoever can write to the target could write a backup of their own, and a restore would load it: an administrator, a token, a trusted
+signer. The checksums do not help, because they stand in the manifest. So `create` signs the manifest with a key that only the backup
+pod holds, and whatever reads a backup holds the public half.
+
+```mermaid
+flowchart LR
+  k["signing key<br/>backup pod only"] --> c["quader backup create"]
+  c -->|"manifest.sig, then manifest.json"| t[("target")]
+  w["whoever else writes<br/>to the target"] -.->|"forged or changed backup"| t
+  t --> r["restore, verify, list,<br/>retention, the next create"]
+  p["trusted_keys<br/>configuration"] --> r
+```
+
+| Thing | Form |
+|---|---|
+| Signature | `backups/<id>/manifest.sig`: `{"format": 1, "keyId": "bk-…", "ed25519": "…", "mlDsa65": "…"}`, about 4.6 KiB, at most 64 KiB |
+| Signed bytes | `quader-backup-manifest-v1`, a zero byte, then `manifest.json` exactly as stored. The manifest names the SHA-256 of every table file and of the blob list, and its own backup ID, so the signature covers all of them |
+| Scheme | Ed25519 and ML-DSA-65 (FIPS 204), both over the same bytes, both required; Go's standard library |
+| Signing key, `backup.signing.key_file` | One line `quader-backup-signing-key-v1:<base64>` of the two seeds (32 bytes each, Ed25519 first), or exactly 64 random bytes, as a secret generator writes them |
+| Public key, an element of `backup.signing.trusted_keys` | One line `quader-backup-public-key-v1:<base64>` of both public keys, 2676 characters; it is no secret |
+| Key ID | `bk-` and 16 hex digits of a SHA-256 over both public keys, for example `bk-874863730f33a7c2` *(example)* |
+
+- The signature is written right before the manifest, which stays the commit point (R-BAK-002). A run that dies between the two leaves an
+  incomplete directory.
+- The signing key is in the backup pod only: never in the target, the database, the manifest, a log or an error. A file that holds no key
+  ends the command with exit `2`, which names the file and never what it holds.
+- A signing key whose public half is not in `trusted_keys` ends `create` with exit `2` before anything is written; the message prints the
+  line to add ([Q-BAK-144](#q-bak-144--a-signing-key-the-installation-does-not-trust-is-refused-a-trusted-key-without-a-signing-key-is-allowed)).
+- **Without a signing key** `create` works as before and writes an unsigned backup. Its result, the run history and the log carry a
+  warning; the outcome stays `completed`. What that leaves open is [H-46](#h-46--backup-integrity-is-not-authenticated).
+- **A change of the key:** add the new public key to `trusted_keys`, then exchange the file. The old public key stays until retention has
+  deleted the last backup it signed. The first signed run of an installation that has unsigned backups treats them as refused
+  (R-BAK-034): remove them with `quader backup delete <id>` once a signed one exists.
+
+Acceptance criteria:
+
+- A run with a key writes `manifest.sig` before `manifest.json`, and its result names the key; without one the target holds no
+  `manifest.sig` and the result carries the warning (`TestR_BAK_033_ABackupIsSignedBeforeItIsOne`,
+  `TestR_BAK_033_WithoutASigningKeyTheBackupIsUnsignedAndSaysSo`).
+- Neither formatting, logging nor encoding a loaded key shows it, and no error about a key file repeats its content
+  (`TestR_BAK_033_ASigningKeyRendersNothing`, `TestR_BAK_033_AMalformedKeyIsRefusedWithoutShowingIt`).
+
+### R-BAK-034 · No reader uses a manifest before its signature was judged
+Priority: **P1** · Covers: quader-only
+
+**Built** on 2026-12-23. `format.OpenManifest` is the only way to a decoded manifest; every command reads through `Manifests` of
+[scan.go](../../internal/backup/listing/scan.go), the restore with the strictest requirement.
+
+| What the reader finds | `trusted_keys` empty | `trusted_keys` set |
+|---|---|---|
+| Both signatures of a trusted key hold, and the manifest names the directory it lies in | | `verified` |
+| No `manifest.sig` | `unsigned` | `unsigned`: refused |
+| A signature of another key | `not_checked` | `unknown_key`: refused |
+| A signature that does not hold, is malformed, or signs another backup's manifest | `not_checked`, a malformed one `invalid` | `invalid`: refused |
+
+What a refused backup is to each reader; without a trusted key every reader but the restore takes every backup as it is:
+
+| Reader | A refused backup |
+|---|---|
+| `restore` | Exit `6`, `backup_not_authenticated` at check 1: the message says which of the three it is and names the key and the trusted keys. **A restore without a trusted key refuses every backup** (R-BAK-035) |
+| `verify` | The finding `backup_not_authenticated`, exit `5`; not counted in `completeBackups`, never `newestBackup` |
+| `list` | A line `refused` with the reason, always shown |
+| Retention, `prune` | Fills no place of `keep_last` and is never deleted by the policy; one warning names it, and the pool is not swept while it is there (R-BAK-017) |
+| `create` | Not the previous backup: the run takes from it neither what the pool holds nor a blob list |
+| `delete <id>` | Deletes it: the way to remove one |
+
+- A restore, retention and the sweep read table files and blob lists only as the signed manifest names them: each is hashed as it is read
+  ([Q-BAK-148](#q-bak-148--a-blob-list-is-held-to-its-manifest-at-every-read)).
+- The replicas read no backup and take no part in this.
+
+Acceptance criteria:
+
+- With a trusted key, a backup without a signature, with one of another key, with a changed manifest, with one of the two signatures
+  replaced, or moved to another backup's ID is refused, and the refusal names the reason and the key
+  (`TestR_BAK_034_OpenManifestRefusesWhatNoTrustedKeySigned`).
+- Forged backups newer than the genuine ones (unsigned, signed with another key, changed) do not make retention delete a genuine one,
+  and none of them is deleted (`TestR_BAK_034_AForgedBackupNeitherCountsNorEvictsAGenuineOne`).
+- A backup whose table file and manifest were replaced consistently in the target is refused by the restore with exit `6`, and the
+  database stays empty (`TestR_BAK_034_RestoreRefusesAManifestTheTargetWriterMade`; with PostgreSQL and S3 in
+  `TestR_BAK_021_ABackupOfTheCreatePipelineRestoresIntoAFreshInstallation`, which then restores the signed one).
+
+### R-BAK-035 · Restoring a backup no trusted key signed
+Priority: **P1** · Covers: quader-only
+
+**Built** on 2026-12-23 ([checks.go](../../internal/backup/restore/checks.go), [restore.go](../../internal/backup/restore/restore.go)).
+
+`quader backup restore <id> --accept-unauthenticated` restores a backup that is not `verified`, for this run only; the chart's value
+`restore.acceptUnauthenticated` takes the ID of the one backup it holds for, so a value left over accepts nothing. No configuration key
+does the same.
+
+- The flag is for a backup that was made without a key, or whose public key is lost. It changes nothing for one that verifies.
+- The restore prints a warning before it writes anything: which of the reasons it is, and that whoever can write to the target decided
+  what is loaded.
+- `system.restored` and the report record `signature` (`verified`, `unsigned`, `unknown_key`, `invalid`, `not_checked`), `signatureKeyId`
+  and `acceptedUnauthenticated: true`.
+
+Acceptance criteria:
+
+- Without the flag an unsigned backup is refused; with it the restore finishes, prints the warning, and `system.restored` says
+  `acceptedUnauthenticated` (`TestR_BAK_035_TheRestoreRecordsWhatItTookUnauthenticated`).
+- `restore.acceptUnauthenticated` with another ID than `restore.backupId`, and a restore with neither a trusted key nor the acceptance,
+  fail at rendering (`TestR_BAK_035_ChartRestore`).
+
+### R-BAK-036 · Quader makes the signing key
+Priority: **P1** · Covers: quader-only
+
+**Built** on 2026-12-23 ([backup_keygen.go](../../cmd/quader/backup_keygen.go); chart: [ha-and-helm.md](ha-and-helm.md) R-HA-060).
+
+| Command | Does |
+|---|---|
+| `quader backup keygen <file>` | Writes a new key to `<file>`, readable by its owner only (mode 0600), and prints the public key alone on standard output, what to do with both on standard error. An existing file is left as it is, exit `2` |
+| `quader backup keygen --public <file>` | Prints the public key of an existing key file; `-` reads the key from standard input, for one that lies in a Secret |
+
+Neither needs a configuration, a database or a target. The plain path is one command, one Secret and one value:
+
+```shell
+quader backup keygen signing.key          # prints quader-backup-public-key-v1:…
+kubectl -n quader create secret generic quader-backup-signing --from-file=signing.key
+```
+
+```yaml
+backup:
+  signing:
+    existingSecret: quader-backup-signing # example
+config:
+  backup:
+    signing:
+      trusted_keys:
+        - quader-backup-public-key-v1:…   # the printed line
+```
+
+- **Keep the public key outside the installation**, with the escrowed key ring (R-BAK-028): a restore into a new cluster needs it. The
+  signing key itself needs no escrow: a restore does not use it, and a lost one is replaced.
+
+Acceptance criteria:
+
+- The written file is readable by its owner only, standard output is the public key alone, `--public` prints the same line from the file
+  and from a pipe, and a second run over the file fails and leaves it (`TestBackupCommands`).
+- The signing Secret is mounted in the backup CronJob and in no other pod (`TestR_BAK_033_ChartSigning`).
 
 ## Verification of the design
 
@@ -2298,7 +2471,6 @@ Acceptance criteria:
 | OPS-038 | P2 | Identity-service configuration export; login providers are file configuration (INV-15) |
 | OPS-032 (excluded repositories) | P2 | Excluding individual repositories from a backup; a virtual repository or permission that names an excluded one would restore dangling |
 | quader-only | P1 | A scheduled deep or sampled `verify`; the schedule verifies the newest backup shallow (Q-BAK-85) |
-| quader-only | P1 | Manifest signatures (H-46) |
 | quader-only | P2 | Targets other than S3 (file system, Azure Blob, Google Cloud Storage native APIs) |
 | quader-only | P2 | Restoring one repository or one package from a backup into a running installation |
 | quader-only | P2 | Sharding one run's blob copy over several pods (an Indexed Job by digest range); one pod copies today (R-BAK-006 "Throughput") |
@@ -2318,9 +2490,8 @@ Acceptance criteria:
   PITR restore does (H-37). The restore ends all UI sessions, replays the revocation journal
   (R-BAK-024), writes `system.restored` and prints the warning. Skipping the replay takes an
   explicit flag and is recorded in the audit event.
-- **Integrity, not authenticity.** Checksums in the manifest detect corruption; they do not stop a
-  writer to the target from forging a consistent backup (H-46). Object Lock on the target and
-  restricted writers are the mitigation until manifests are signed.
+- **Integrity and authenticity.** Checksums in the manifest detect corruption, its signature a forgery (R-BAK-033, R-BAK-034): with a
+  signing key, writing to the target is not enough to decide what a restore loads. Without one it is (H-46).
 - **Keys are never in the backup** (R-BAK-028), so a stolen backup does not reveal upstream
   credentials or webhook secrets; it does reveal everything else listed above unless the table files are
   encrypted to age recipients (R-BAK-027, H-48).
@@ -3992,20 +4163,158 @@ read again, for as long as the replica ran.
 **Choice:** (a). Displacement is the replica's and lasts until it stops (Q-BAK-134); a start that is not displaced ships the rows, so
 none is lost. The rows shipped in the run before the refusal stay shipped.
 
+### Q-BAK-140 · The signing key is a file of the backup pod, the public keys are every reader's configuration
+
+Status: **Given to the development agent with the work on finding SR-002** on 2026-12-23, recorded with what was declined; it stands until the
+owner objects.
+
+Context: H-46. Something the writer of the target does not hold must tell a genuine backup from a forged one.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An asymmetric key: the private half a file in the backup pod only, the public halves configuration of whatever reads a backup (chosen) | R-BAK-027's custody turned round, one mount and one value; a reader, a replica and the target can check and cannot sign; a new cluster needs only the public half | One more Secret |
+| (b) A key sealed under the key ring, in the database | No Secret to make | The backup pod holds no key ring (R-BAK-012), every replica does: each of them could forge a backup |
+| (c) A MAC with the key ring | No new key at all | As (b), and whoever checks can forge |
+| (d) Object Lock alone | Nothing to build | Not every store has it; it keeps old backups, not new forgeries out |
+
+**Choice:** (a).
+
+### Q-BAK-141 · Ed25519 and ML-DSA-65 together, over the manifest's bytes as stored
+
+Status: **Given to the development agent with the work on finding SR-002** on 2026-12-23, recorded with what was declined; it stands until the
+owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Both schemes over the same bytes, both required (chosen) | A backup is kept for years: ML-DSA-65 covers a quantum computer, Ed25519 a flaw in the young scheme's implementation; both in Go's standard library | 3.3 KiB more per backup |
+| (b) Ed25519 alone | Small, a key fits on a line | No answer to a quantum computer |
+| (c) ML-DSA-65 alone | One signature | The implementation is new |
+
+**Choice:** (a), over a fixed context string and `manifest.json` byte for byte. The manifest already names the SHA-256 of every table file
+and of the blob list, so one signature covers the backup, and no canonical form of the JSON is needed. The signature names its key by an
+identifier derived from both public keys, so that readers can hold several while a key is replaced.
+
+### Q-BAK-142 · The signature is an object beside the manifest, written right before it
+
+Status: **Decided by the development agent** on 2026-12-23 (finding SR-002) — selected from the options below; it stands until the owner
+objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `manifest.sig`, written before `manifest.json`; readers fetch it first (chosen) | The manifest stays the last object and the commit point (R-BAK-002); its bytes are signed as they are; `jq` and other tools read it as before | A second small request per backup read |
+| (b) A field of the manifest | One object | The signed bytes are the manifest without the field: a canonical form that writer and reader must agree on, the classic source of forgeries |
+| (c) An envelope around the manifest | One object, no canonical form | The manifest is no longer plain JSON |
+| (d) Object metadata | One object | S3 bounds user metadata at 2 KB, an ML-DSA-65 signature has 3.3; a copy to another target may lose it |
+
+**Choice:** (a). A manifest that is there has its signature unless somebody took it away: the signature is written before it and deleted
+after it.
+
+### Q-BAK-143 · A trusted key is the whole public key in the configuration, a key file the two seeds in one line
+
+Status: **Decided by the development agent** on 2026-12-23 (finding SR-002) — selected from the options below; it stands until the owner
+objects.
+
+| Option (what `trusted_keys` holds) | For | Against |
+|---|---|---|
+| (a) The public key itself, one line of 2676 characters (chosen) | One value and nothing to fetch; the configuration file is what every reader has | A long line |
+| (b) Its fingerprint, the public key beside the backup | A short value | The key would come from the target, or from one more file every reader mounts |
+| (c) A file of public keys | Short configuration | A ConfigMap in five pods for something that is no secret |
+
+**Choice:** (a). Prefixes name what a line is, so a private key pasted among the public ones is refused, and never shown. The key file is the
+two seeds in one line, or 64 random bytes without any form, which a secret generator of the cluster can write. Quader checks a key file as
+it checks its other key files: bounded, by its form, an error that names the file and not the content; none of them is refused for its
+mode, because a Secret volume with an `fsGroup` is group-readable by design.
+
+### Q-BAK-144 · A signing key the installation does not trust is refused, a trusted key without a signing key is allowed
+
+Status: **Decided by the development agent** on 2026-12-23 (finding SR-002) — selected from the options below; it stands until the owner
+objects.
+
+| Combination | `create` | Why |
+|---|---|---|
+| Signing key, its public half trusted | Signs | The working state |
+| Signing key, public half not trusted | Exit `2` before anything is written, with the line to add | The installation's own retention and verification would refuse every backup it writes |
+| No signing key, no trusted key | Unsigned, a warning | The state without the feature |
+| No signing key, a trusted key | Unsigned, a warning that says retention and verification refuse the backup, too; `completed_with_warnings` | A restored installation that has no key of its own yet; no backup at all would be worse |
+
+Declined: to refuse the last row as well. A backup that needs `--accept-unauthenticated` is still a backup, and the run says it every time.
+
+### Q-BAK-145 · A refused backup counts for nothing, is deleted by nobody but the operator, and stops the pool sweep
+
+Status: **Decided by the development agent** on 2026-12-23 (finding SR-002) — selected from the options below; it stands until the owner
+objects.
+
+| Option (what retention does with a refused backup) | For | Against |
+|---|---|---|
+| (a) It fills no place, stays, is named in one warning, and the pool is not swept (chosen) | A forgery pushes no genuine backup out; a genuine backup whose signature was spoiled keeps its blobs | The pool grows until somebody looks |
+| (b) Retention deletes it | Nothing to do by hand | Whoever spoils a signature makes Quader delete the genuine backup; the evidence goes, too |
+| (c) It is ignored and the pool swept | No growth | The sweep deletes the blobs of the genuine backup whose signature was spoiled |
+
+**Choice:** (a). `list` always shows it, `verify --latest` reports every refused backup newer than the newest genuine one, and `delete <id>`
+removes it. An installation that starts to sign meets its older backups this way: they stay until it deletes them.
+
+### Q-BAK-146 · A restore without a trusted key refuses; one flag accepts one backup for one run
+
+Status: **Given to the development agent with the work on finding SR-002** on 2026-12-23, recorded with what was declined; it stands until the
+owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `--accept-unauthenticated` per run, printed and in `system.restored` (chosen) | Fails closed; the exception is a decision somebody made and the audit trail shows | A backup made without a key needs the flag |
+| (b) A configuration key | Nothing to type | It stays on |
+| (c) A warning alone | No refusal in an emergency | Nobody reads it in an emergency |
+
+**Choice:** (a). The chart cannot pass a flag for one run only, so its value repeats the backup's ID: left over from an earlier restore it
+fails the rendering. The chart refuses a restore with neither a trusted key nor the acceptance as well, because the template of a Job that
+failed cannot be changed.
+
+### Q-BAK-147 · `keygen` writes the key to a file and prints only the public half
+
+Status: **Decided by the development agent** on 2026-12-23 (finding SR-002) — selected from the options below; it stands until the owner
+objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The key into a file of mode 0600 that must not exist, the public key on standard output (chosen) | The secret reaches no terminal and no shell history; `$(…)` takes the public key; no key that signed backups is written over | Two commands to a Secret |
+| (b) The key on standard output | One pipe into `kubectl` | A secret in a scrollback or a CI log |
+| (c) A Secret written by the command | One command | Quader has no access to the Kubernetes API (R-HA-033) |
+
+**Choice:** (a), with `--public <file>` and `--public -`: the second gives the public half of a key that a generator put into a Secret,
+through a pipe.
+
+### Q-BAK-148 · A blob list is held to its manifest at every read
+
+Status: **Decided by the development agent** on 2026-12-23 (finding SR-002) — selected from the options below; it stands until the owner
+objects.
+
+Context: the sweep checked a blob list's SHA-256 and then read it a second time to merge it, and the restore reads it three times and
+checked one of them. Between two reads the target's writer can exchange the object, and a signature over a manifest helps only as far as
+the files are compared with it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The restore hashes every read; the sweep opens the checked object again only under the entity tag it had (chosen) | No list used that the manifest does not name; no extra request | A store that answers no entity tags compares two empty ones; every S3 store answers them |
+| (b) Keep the list | One read | Millions of lines in memory or on a scratch volume |
+
+**Choice:** (a).
+
 ## What this does not cover
 
 ### H-46 · Backup integrity is not authenticated
 
-Component: the target and `quader backup restore` (R-BAK-003, R-BAK-021). Subject: every principal
-the restored database knows. A principal with write access to the target can replace a manifest,
-table files and blob lists with a consistent forgery; the checksums are inside the manifest and
-prove nothing about who wrote it. A restore of such a backup loads, for example, an extra `admin`
-role binding or a token hash whose token the forger knows. Live in the MVP whenever someone other
-than the backup role can write to the target, or the backup role's credential is compromised; it
-becomes real at restore time. Mitigation until manifests are signed with a key kept outside the
-target (Deferred): restrict writers to the backup role (R-BAK-015), enable Object Lock so existing
-backups cannot be replaced, and restore only backups whose ID and time match the run history of
-the source (`GET /api/v1/system/backups`) or the audit log stream.
+Component: the target and `quader backup restore`. Subject: every principal the restored database knows. Without a signature, whoever can
+write to the target can replace a manifest, table files and blob lists with a consistent forgery, and a restore of it loads, for example, an
+extra `admin` role binding or a token hash whose token the forger knows.
+
+| Installation | State |
+|---|---|
+| `backup.signing.key_file` set and its public key in `trusted_keys` | **Closed** on 2026-12-23 for every backup written since (R-BAK-033, R-BAK-034); what the signature does not say is [H-4765](../security/backup-and-restore.md#h-4765--a-signature-does-not-say-that-a-backup-is-the-newest-one) and [H-4766](../security/backup-and-restore.md#h-4766--the-backup-pod-can-sign-a-backup-of-its-own-making) |
+| No signing key (the default) | **Live**, and real at a restore: it takes the backup only with `--accept-unauthenticated` (R-BAK-035). Every run warns, and so do the chart's notes |
+| Either | A backup written before the key was set stays unsigned until it is deleted |
+
+Mitigation where it is live: make a key (`quader backup keygen`, R-BAK-036). Without one, restrict writers to the backup role (R-BAK-015),
+enable Object Lock so that existing backups cannot be replaced, and restore only a backup whose ID and time match the run history of the
+source (`GET /api/v1/system/backups`) or the audit log stream.
 
 ### H-47 · The backup role can read everything and delete backups
 
@@ -4039,8 +4348,9 @@ identities, and SSE-KMS with a key policy that names only those identities.
 Component: `quader backup restore` step 3 (R-BAK-021, Q-STOR-164). Subject: the content of every restored blob. A pool object that was
 altered in place keeps its key, and when the blob store copies it server-side the restore confirms only that an object of the listed
 size exists at the new key; the SHA-256 of the bytes is compared when the restore streams, not when the store copies. The tampered
-bytes would be served until the blob is checked (R-STOR-027) or `quader backup verify --deep` hashes the pool. Live in the MVP for
-every restore that finds the server-side copy available, whenever someone can write to the pool (H-46); the clients' own digest checks
+bytes would be served until the blob is checked (R-STOR-027) or `quader backup verify --deep` hashes the pool. The signature of the backup
+(R-BAK-033) covers a blob's digest and size, not the bytes in the pool. Live in the MVP for
+every restore that finds the server-side copy available, whenever someone can write to the pool; the clients' own digest checks
 (npm integrity, NuGet package hash) catch most of it. Mitigation: Object Lock on the target, and `quader backup verify --deep` before
 a restore whose source is not trusted.
 
@@ -4074,7 +4384,7 @@ Component: `backup_run` and the hold of R-BAK-007. Subject: storage reclamation.
 
 ### H-555 · The run history is only as trustworthy as the backup role
 
-Component: `backup_run`, the API of R-API-050 and the alerts of R-BAK-014. Subject: the statement "the last backup succeeded". The summary, the overdue mark and `QuaderBackupStale` are computed from rows that the backup role writes, so a compromised role or a process with write access to the table can record a success for a backup that was never written. The scheduled verification (Q-BAK-85) checks that statement against the target: it selects the newest backup from the target's listing, not from the table, and records what it found in `backup_verification`, which the backup role may read and not write; `QuaderBackupTargetBehind` fires when the target's newest backup is older than the run table's bound, and `QuaderBackupVerifyFindings` when it has findings or the target holds none. What stays open, each live today: (1) **a consistent fake backup**: a backup login that also writes a complete, self-consistent backup into the target passes the verification, because manifests carry no signature (H-46, #29, parked); (2) **installations without `database.backup_role`**: the backup pod holds the runtime login, which writes `backup_verification` too; the summary's `verification.backupLoginSeparate` is false there and the Backups tab says so; (3) **between two verifications** (a day by default) the run table alone speaks. Mitigation: set `database.backup_role` (R-BAK-015), Object Lock on the target, and the alerts above.
+Component: `backup_run`, the API of R-API-050 and the alerts of R-BAK-014. Subject: the statement "the last backup succeeded". The summary, the overdue mark and `QuaderBackupStale` are computed from rows that the backup role writes, so a compromised role or a process with write access to the table can record a success for a backup that was never written. The scheduled verification (Q-BAK-85) checks that statement against the target: it selects the newest backup from the target's listing, not from the table, and records what it found in `backup_verification`, which the backup role may read and not write; `QuaderBackupTargetBehind` fires when the target's newest backup is older than the run table's bound, and `QuaderBackupVerifyFindings` when it has findings or the target holds none. What stays open, each live today: (1) **a consistent fake backup**: with a signing key only whoever holds it, which is the backup pod ([H-4766](../security/backup-and-restore.md#h-4766--the-backup-pod-can-sign-a-backup-of-its-own-making)), can write a complete, self-consistent backup that passes the verification; without one everybody who writes to the target can (H-46); (2) **installations without `database.backup_role`**: the backup pod holds the runtime login, which writes `backup_verification` too; the summary's `verification.backupLoginSeparate` is false there and the Backups tab says so; (3) **between two verifications** (a day by default) the run table alone speaks. Mitigation: set `database.backup_role` (R-BAK-015), Object Lock on the target, and the alerts above.
 
 ### H-557 · A replay writes no audit event per changed object
 

@@ -229,6 +229,43 @@ func TestBackupCommands(t *testing.T) {
 			t.Fatalf("code %d stderr %q", code, stderr)
 		}
 	})
+	t.Run("R-BAK-036 keygen writes a key only its owner reads, prints its public key alone and never writes over a key", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "signing.key")
+		code, public, stderr := runCmd(t, nil, "backup", "keygen", path)
+		if code != 0 || strings.Count(public, "\n") != 1 || !strings.Contains(stderr, "backup.signing.trusted_keys") {
+			t.Fatalf("code %d stdout %q stderr %q", code, public, stderr)
+		}
+		key, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st, err := os.Stat(path); err != nil || st.Mode().Perm() != 0o600 {
+			t.Fatalf("mode %v, %v", st.Mode(), err)
+		}
+		if code, again, _ := runCmd(t, nil, "backup", "keygen", "--public", path); code != 0 || again != public {
+			t.Fatalf("--public: code %d, %q instead of %q", code, again, public)
+		}
+		var piped, errs bytes.Buffer
+		if code := run([]string{"backup", "keygen", "--public", "-"}, streams{stdin: bytes.NewReader(key), stdout: &piped, stderr: &errs}); code != 0 || piped.String() != public {
+			t.Fatalf("--public -: code %d, %q, %q", code, piped.String(), errs.String())
+		}
+		code, _, stderr = runCmd(t, nil, "backup", "keygen", path)
+		if now, err := os.ReadFile(path); code != 2 || err != nil || !bytes.Equal(now, key) || !strings.Contains(stderr, path) {
+			t.Fatalf("a second keygen: code %d, unchanged %v, stderr %q", code, bytes.Equal(now, key), stderr)
+		}
+		// R-BAK-033, R-BAK-034: what is no key is exit 2 and names the setting, never the content.
+		code, _, stderr = runCmd(t, append(env, `QUADER_BACKUP_SIGNING_TRUSTED_KEYS=["`+strings.TrimSpace(string(key))+`"]`), "backup", "list")
+		if code != 2 || !strings.Contains(stderr, "backup.signing.trusted_keys: element 0") || strings.Contains(stderr, strings.TrimSpace(string(key))) {
+			t.Fatalf("a private key as a trusted one: code %d stderr %q", code, stderr)
+		}
+		if err := os.WriteFile(path, []byte("nonsense-content"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		code, _, stderr = runCmd(t, append(env, "QUADER_BACKUP_SIGNING_KEY_FILE="+path), "backup", "create")
+		if code != 2 || !strings.Contains(stderr, "backup.signing.key_file ("+path+")") || strings.Contains(stderr, "nonsense-content") {
+			t.Fatalf("a file that is no key: code %d stderr %q", code, stderr)
+		}
+	})
 	t.Run("R-BAK-020 usage errors are exit 2", func(t *testing.T) {
 		for _, args := range [][]string{
 			{"backup"},
@@ -240,6 +277,8 @@ func TestBackupCommands(t *testing.T) {
 			{"backup", "verify", "--latest", "--all"},
 			{"backup", "create", "--trigger", "x"},
 			{"backup", "prune", "extra"},
+			{"backup", "keygen"},
+			{"backup", "keygen", "a", "b"},
 			{"admin", "post-restore"},
 			{"admin", "post-restore", "--restored-to", "yesterday"},
 		} {

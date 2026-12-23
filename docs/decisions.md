@@ -10187,7 +10187,7 @@ public keys; the stored-secret key ring is escrowed separately ([R-BAK-028](spec
 
 **Consequences.** Blobs stay deduplicated and copyable server-side. Without recipients, anyone with read access
 to the target reads the database files ([H-48](spec/backup-and-restore.md#h-48--database-files-are-readable-to-every-reader-of-the-target-without-recipients)); a separate target account is the protection then.
-Backup integrity is not authenticated ([H-46](spec/backup-and-restore.md#h-46--backup-integrity-is-not-authenticated)). The age identity is one more secret to escrow.
+A backup proves who made it only with a signing key ([R-BAK-033](spec/backup-and-restore.md#r-bak-033--a-backup-is-signed-with-a-key-the-target-never-holds), [H-46](spec/backup-and-restore.md#h-46--backup-integrity-is-not-authenticated)). The age identity is one more secret to escrow.
 
 **Alternatives considered.** Server-side encryption only, for good: every reader of the target
 reads the database files. Client-side encryption of everything: no server-side copy, deduplication
@@ -18399,10 +18399,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAK
 
-83 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
+92 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
 
 <details>
-<summary>Q-BAK: 83 questions</summary>
+<summary>Q-BAK: 92 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18489,6 +18489,15 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAK-137](spec/backup-and-restore.md#q-bak-137--a-displaced-replica-writes-nothing-its-uploads-and-its-journal-objects-are-refused) | A displaced replica writes nothing: its uploads and its journal objects are refused | Decided by the development agent on 2026-12-15 (package SW-24) | (a) The guard refuses every write outside `_probe/` as it refuses a delete: a put, a multipart upload's start, part, completion and abort, a copy; the journal shipper, which writes through the guard (R-STOR-059), fails the target as for a connection that is down and keeps the row | — |
 | [Q-BAK-138](spec/backup-and-restore.md#q-bak-138--the-replay-applies-an-entry-cut-into-parts-once-it-holds-every-part) | The replay applies an entry cut into parts once it holds every part | Decided by the development agent on 2026-12-15 (package LO-40) | (a) A handler says which part of which group an entry is (`PartOf`, which verifies the part); the replayer holds the parts until it holds every place and applies the group once, in one transaction, the parts in `Object.Parts`, with a line per part; a group the journal does not hold whole is reported `skipped`, each part, and changes nothing | — |
 | [Q-BAK-139](spec/backup-and-restore.md#q-bak-139--a-displaced-replicas-shipper-stops-for-good-with-one-error-line) | A displaced replica's shipper stops for good with one ERROR line | Decided by the development agent on 2026-12-15 (package LO-41) | (a) The shipper tells `ErrDisplaced` from an outage: the first refusal ends the run without an error and stops the shipper for the process's life, with one `ERROR` line; a later run returns at once, and the trigger neither reads the outbox nor enqueues | — |
+| [Q-BAK-140](spec/backup-and-restore.md#q-bak-140--the-signing-key-is-a-file-of-the-backup-pod-the-public-keys-are-every-readers-configuration) | The signing key is a file of the backup pod, the public keys are every reader's configuration | Given to the development agent with the work on finding SR-002 on 2026-12-23, recorded with what was declined | (a) An asymmetric key: the private half a file in the backup pod only, the public halves configuration of whatever reads a backup | — |
+| [Q-BAK-141](spec/backup-and-restore.md#q-bak-141--ed25519-and-ml-dsa-65-together-over-the-manifests-bytes-as-stored) | Ed25519 and ML-DSA-65 together, over the manifest's bytes as stored | Given to the development agent with the work on finding SR-002 on 2026-12-23, recorded with what was declined | (a), over a fixed context string and `manifest.json` byte for byte. | — |
+| [Q-BAK-142](spec/backup-and-restore.md#q-bak-142--the-signature-is-an-object-beside-the-manifest-written-right-before-it) | The signature is an object beside the manifest, written right before it | Decided by the development agent on 2026-12-23 (finding SR-002) | (a) `manifest.sig`, written before `manifest.json`; readers fetch it first | — |
+| [Q-BAK-143](spec/backup-and-restore.md#q-bak-143--a-trusted-key-is-the-whole-public-key-in-the-configuration-a-key-file-the-two-seeds-in-one-line) | A trusted key is the whole public key in the configuration, a key file the two seeds in one line | Decided by the development agent on 2026-12-23 (finding SR-002) | (a) The public key itself, one line of 2676 characters | — |
+| [Q-BAK-144](spec/backup-and-restore.md#q-bak-144--a-signing-key-the-installation-does-not-trust-is-refused-a-trusted-key-without-a-signing-key-is-allowed) | A signing key the installation does not trust is refused, a trusted key without a signing key is allowed | Decided by the development agent on 2026-12-23 (finding SR-002) | — | — |
+| [Q-BAK-145](spec/backup-and-restore.md#q-bak-145--a-refused-backup-counts-for-nothing-is-deleted-by-nobody-but-the-operator-and-stops-the-pool-sweep) | A refused backup counts for nothing, is deleted by nobody but the operator, and stops the pool sweep | Decided by the development agent on 2026-12-23 (finding SR-002) | (a) It fills no place, stays, is named in one warning, and the pool is not swept | — |
+| [Q-BAK-146](spec/backup-and-restore.md#q-bak-146--a-restore-without-a-trusted-key-refuses-one-flag-accepts-one-backup-for-one-run) | A restore without a trusted key refuses; one flag accepts one backup for one run | Given to the development agent with the work on finding SR-002 on 2026-12-23, recorded with what was declined | (a) `--accept-unauthenticated` per run, printed and in `system.restored` | — |
+| [Q-BAK-147](spec/backup-and-restore.md#q-bak-147--keygen-writes-the-key-to-a-file-and-prints-only-the-public-half) | `keygen` writes the key to a file and prints only the public half | Decided by the development agent on 2026-12-23 (finding SR-002) | (a), with `--public <file>` and `--public -`: the second gives the public half of a key that a generator put into a Secret, through a pipe. | — |
+| [Q-BAK-148](spec/backup-and-restore.md#q-bak-148--a-blob-list-is-held-to-its-manifest-at-every-read) | A blob list is held to its manifest at every read | Decided by the development agent on 2026-12-23 (finding SR-002) | (a) The restore hashes every read; the sweep opens the checked object again only under the entity tag it had | — |
 
 </details>
 

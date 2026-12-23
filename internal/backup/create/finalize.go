@@ -53,6 +53,9 @@ func (r *runState) finalize(ctx context.Context) error {
 	}
 	pctx, cancel := context.WithTimeout(ctx, r.d.Cfg.FinalizeTimeout)
 	defer cancel()
+	if err := r.sign(pctx, body); err != nil {
+		return err
+	}
 	if _, err := r.d.Target.Put(pctx, r.layout.Manifest(r.id), body, target.PutOptions{ContentType: "application/json"}); err != nil {
 		return classify(fmt.Errorf("write the manifest: %w", err))
 	}
@@ -76,6 +79,32 @@ func (r *runState) finalize(ctx context.Context) error {
 	if len(r.res.UnregisteredTables) > 0 {
 		r.d.Log.Warn("tables without an export class were exported as data", "tables", r.res.UnregisteredTables)
 	}
+	return nil
+}
+
+// sign writes the signature over the manifest's bytes (R-BAK-033), before the manifest: the manifest stays the last object and the commit
+// point, and a run that dies in between leaves an incomplete directory like any other. Without a signing key the backup is unsigned,
+// which the result says.
+func (r *runState) sign(ctx context.Context, manifest []byte) error {
+	key := r.d.SigningKey
+	if key == nil {
+		msg := "the backup is not signed, because backup.signing.key_file names no key: whoever can write to the target can change what a " +
+			"restore loads, and a restore takes the backup only with --accept-unauthenticated"
+		if !r.d.Trusted.Empty() {
+			msg += "; backup.signing.trusted_keys holds " + strings.Join(r.d.Trusted.IDs(), ", ") +
+				", so retention and verification refuse the backup, too"
+		}
+		r.warn(msg + " (R-BAK-033, H-46)")
+		return nil
+	}
+	sig, err := key.SignManifest(manifest)
+	if err != nil {
+		return err
+	}
+	if _, err := r.d.Target.Put(ctx, r.layout.ManifestSignature(r.id), sig, target.PutOptions{ContentType: "application/json"}); err != nil {
+		return classify(fmt.Errorf("write the signature of the manifest: %w", err))
+	}
+	r.res.SignatureKeyID = key.Public().ID()
 	return nil
 }
 

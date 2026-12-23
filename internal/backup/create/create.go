@@ -72,6 +72,11 @@ type Deps struct {
 	// Recipients are the age recipients of backup.encryption.recipients_file: every table file is encrypted to them after
 	// compression (R-BAK-027). Nil writes the table files as they are.
 	Recipients *format.Recipients
+	// SigningKey signs the manifest (R-BAK-033); nil writes an unsigned backup and warns. Trusted are the keys the run's own readers
+	// take a backup from (R-BAK-034): the previous backup is the newest one signed with one of them. [New] refuses a signing key that is
+	// not trusted.
+	SigningKey *format.SigningKey
+	Trusted    *format.TrustedKeys
 
 	Store     backup.RunStore
 	Facts     backup.Facts
@@ -133,6 +138,9 @@ func New(d Deps) (*Pipeline, error) {
 			return nil, fmt.Errorf("create: dependency %s is missing", name)
 		}
 	}
+	if err := checkSigning(d.SigningKey, d.Trusted); err != nil {
+		return nil, backup.Fail(backup.ExitUsage, backup.CodeConfig, err)
+	}
 	if d.Log == nil {
 		d.Log = slog.New(slog.DiscardHandler)
 	}
@@ -152,6 +160,16 @@ func New(d Deps) (*Pipeline, error) {
 		d.Instance, _ = os.Hostname()
 	}
 	return &Pipeline{d: d}, nil
+}
+
+// checkSigning refuses a signing key whose public half the installation does not trust (R-BAK-033, Q-BAK-144): its own retention and
+// verification would refuse every backup of the run.
+func checkSigning(key *format.SigningKey, trusted *format.TrustedKeys) error {
+	if key != nil && !trusted.Holds(key.Public()) {
+		return fmt.Errorf("the key of backup.signing.key_file (%s) is not in backup.signing.trusted_keys, so every reader of this installation would refuse the backup; add its public key: %s (R-BAK-033)",
+			key.Public().ID(), key.Public())
+	}
+	return nil
 }
 
 func (p *Pipeline) timing() backup.Timing {
@@ -237,7 +255,7 @@ func (r *runState) finish(ctx, hctx context.Context, err error) (*backup.Result,
 
 	if err == nil {
 		state := backup.StateCompleted
-		if r.res.DamagedBlobs > 0 || r.pruneWarned || r.warned {
+		if r.res.DamagedBlobs > 0 || r.pruneWarned || r.warned || len(r.res.Refused) > 0 {
 			state = backup.StateCompletedWithWarning
 		}
 		r.res.Outcome = string(state)

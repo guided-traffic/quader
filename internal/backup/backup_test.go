@@ -26,6 +26,7 @@ func TestExitCodes(t *testing.T) {
 		{"R-BAK-013 a foreign target is 4", fmt.Errorf("preflight: %w", format.ErrForeignTarget), ExitForeignTarget, CodeForeignTarget},
 		{"R-BAK-013 verify findings are 5", ErrFindings, ExitFindings, CodeFindings},
 		{"R-BAK-013 an unknown manifest format is 6", &format.UnknownFormatError{What: "manifest", Got: 2, Known: 1}, ExitPrecondition, CodeFormatUnknown},
+		{"R-BAK-034 a backup no trusted key signed is 6", fmt.Errorf("restore: %w", &format.AuthenticityError{BackupID: "x"}), ExitPrecondition, CodeNotAuthenticated},
 		{"R-BAK-013 a stall is a temporary failure, 75", ErrStalled, ExitTemporary, CodeStalled},
 		{"R-BAK-009 a restore in progress is 75", ErrRestoreInProgress, ExitTemporary, CodeRestoreInProgress},
 		{"R-BAK-013 an explicit exit error wins", Failf(ExitUsage, CodeConfig, "backup.target.bucket is required"), ExitUsage, CodeConfig},

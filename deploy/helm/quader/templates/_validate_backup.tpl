@@ -170,6 +170,31 @@ the reader's (secrets.backupTargetReader) replaces them in the verify and restor
 {{- fail (printf "quader: %s are set; the age recipients come from one of them (R-BAK-027)" (join " and " $from)) -}}
 {{- end -}}
 
+{{- /* The signature of a backup (R-BAK-033 to R-BAK-035). A public key is one line of 2676 characters; the message never shows the
+element, which may be the private key pasted into the wrong place. */ -}}
+{{- $trusted := dig "backup" "signing" "trusted_keys" (list) $cfg | default (list) -}}
+{{- range $i, $k := $trusted -}}
+{{- if or (not (hasPrefix "quader-backup-public-key-v1:" (trim $k))) (ne (len (trim $k)) 2676) -}}
+{{- fail (printf "quader: config.backup.signing.trusted_keys[%d] is no public key: an element is the whole line quader-backup-public-key-v1:… that quader backup keygen prints, and quader backup keygen --public <key file> prints it again (R-BAK-033)" $i) -}}
+{{- end -}}
+{{- end -}}
+{{- if and $b.enabled $b.signing.existingSecret (not $trusted) -}}
+{{- fail "quader: backup.signing.existingSecret needs the public key of its signing key in config.backup.signing.trusted_keys: whatever reads the backups (the verification, retention, a restore) checks them with it. quader backup keygen --public <key file> prints the line (R-BAK-033)" -}}
+{{- end -}}
+{{- if $r.enabled -}}
+{{- if and $r.acceptUnauthenticated (ne $r.acceptUnauthenticated $r.backupId) -}}
+{{- fail (printf "quader: restore.acceptUnauthenticated is %q and restore.backupId is %q: it names the one backup that is restored although no trusted key signed it, so a value left over from an earlier restore accepts nothing (R-BAK-035). Repeat the backup's ID, or empty it" $r.acceptUnauthenticated $r.backupId) -}}
+{{- end -}}
+{{- if and (not $trusted) (not $r.acceptUnauthenticated) -}}
+{{- fail (printf "quader: restore.enabled needs the public key the backup was signed with in config.backup.signing.trusted_keys (quader backup keygen --public <key file> prints it). For a backup that was never signed set restore.acceptUnauthenticated: %q: whoever can write to the backup target then decides what the restore loads (R-BAK-034, R-BAK-035)" $r.backupId) -}}
+{{- end -}}
+{{- range $a := $r.extraArgs -}}
+{{- if regexMatch "^--?accept-unauthenticated" $a -}}
+{{- fail "quader: restore.extraArgs holds --accept-unauthenticated: set restore.acceptUnauthenticated to the backup's ID instead, which holds for that backup alone (R-BAK-035)" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{- /* The backup reads every connection whose credential is static with a login of its own (M5, Q-HA-160, R-BAK-030, Q-BAK-64). */ -}}
 {{- if $b.enabled -}}
 {{- range $i, $el := include "quader.connectionElements" $ | fromYamlArray -}}

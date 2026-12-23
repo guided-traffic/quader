@@ -47,8 +47,9 @@ func (p *prunerRun) Prune(ctx context.Context) (*backup.Result, error) {
 	})
 }
 
-// Delete implements [backup.Deleter]: one backup regardless of the policy, then the sweep. Deleting the only complete backup
-// needs AllowLast and is otherwise refused with exit 2. The flag Yes is the command's concern: a prompt is not a thing a
+// Delete implements [backup.Deleter]: one backup regardless of the policy, then the sweep. It is also the way to remove a backup
+// refused by its signature (R-BAK-034). A deletion that leaves the target without a complete backup needs AllowLast and is otherwise
+// refused with exit 2. The flag Yes is the command's concern: a prompt is not a thing a
 // Job can answer.
 func (r *Runner) Delete(ctx context.Context, opts backup.DeleteOptions) (*backup.Result, error) {
 	return r.execute(ctx, opts.ID, func(ctx context.Context, h *backup.Handle, res *backup.Result) error {
@@ -56,33 +57,37 @@ func (r *Runner) Delete(ctx context.Context, opts backup.DeleteOptions) (*backup
 		if err := CheckMarker(ctx, s.Store, s.Layout, s.Facts); err != nil {
 			return err
 		}
-		scan, err := listing.ScanTicking(ctx, s.Store, s.Layout, h.Tick)
+		scan, err := s.scan(ctx, h.Tick)
 		if err != nil {
 			return err
 		}
-		var found, complete bool
-		completeCount := 0
-		for _, b := range scan {
-			if b.Complete() {
-				completeCount++
-			}
-			if b.ID == opts.ID {
-				found, complete = true, b.Complete()
+		var victim *listing.Backup
+		others := 0 // the complete backups that stay
+		for i, b := range scan {
+			switch {
+			case b.ID == opts.ID:
+				victim = &scan[i]
+			case b.Complete():
+				others++
 			}
 		}
 		switch {
-		case !found:
+		case victim == nil:
 			return backup.Failf(backup.ExitUsage, backup.CodeDeletionNotAllowed, "backup %s does not exist in the target", opts.ID)
-		case complete && completeCount == 1 && !opts.AllowLast:
+		case victim.Refused != nil && others == 0 && !opts.AllowLast:
+			return backup.Failf(backup.ExitUsage, backup.CodeDeletionNotAllowed,
+				"no backup of the target is signed with a trusted key, and %w; deleting it needs --allow-last", victim.Refused)
+		case victim.Complete() && others == 0 && !opts.AllowLast:
 			return backup.Failf(backup.ExitUsage, backup.CodeDeletionNotAllowed,
 				"backup %s is the only complete backup of the target; deleting it needs --allow-last", opts.ID)
 		}
+		manifest := !victim.Incomplete()
 		res.Retention = &backup.Retention{KeepLast: s.Policy.KeepLast, KeepWithinSeconds: int64(s.Policy.KeepWithin / time.Second)}
 		reason := ReasonManual
-		if err := s.deleteBackup(ctx, h, opts.ID, complete, reason); err != nil {
+		if err := s.deleteBackup(ctx, h, opts.ID, manifest, reason); err != nil {
 			return err
 		}
-		if complete {
+		if manifest {
 			res.BackupsDeleted = append(res.BackupsDeleted, string(opts.ID))
 		} else {
 			res.IncompleteDeleted = append(res.IncompleteDeleted, string(opts.ID))

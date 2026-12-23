@@ -15,7 +15,6 @@ import (
 	"github.com/guided-traffic/quader/internal/app"
 	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/backup/restore"
-	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/blob/s3/s3target"
 	"github.com/guided-traffic/quader/internal/config"
@@ -69,9 +68,7 @@ func (s *source) rewriteManifest() {
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	if _, err := s.target.Put(context.Background(), s.layout.Manifest(s.id), b, target.PutOptions{}); err != nil {
-		s.t.Fatal(err)
-	}
+	putManifest(s.t, s.target, s.layout, s.id, b)
 }
 
 // destination is an installation whose database is empty (schema created, no relation) with its own blob prefix.
@@ -136,6 +133,8 @@ func (s *source) destinationOn(t *testing.T, dst *testenv.Stack, env ...string) 
 		"QUADER_BACKUP_TARGET_CREDENTIALS_SECRET_ACCESS_KEY_FILE="+tg.Credentials.SecretAccessKeyFile,
 		"QUADER_BACKUP_TARGET_SSE_MODE=none", "QUADER_BACKUP_DATABASE_MIGRATION_WAIT=2s", "QUADER_BACKUP_STALL_TIMEOUT=5m",
 		"QUADER_BACKUP_COPY_CONCURRENCY=4", "QUADER_BACKUP_TARGET_ALLOW_SAME_BUCKET=false")
+	key, _ := signing()
+	d.environ = append(d.environ, `QUADER_BACKUP_SIGNING_TRUSTED_KEYS=["`+key.Public().String()+`"]`)
 	d.environ = append(d.environ, env...)
 	loaded, err := config.Load(config.Options{Environ: d.environ, Command: config.CommandBackup})
 	if err != nil {
@@ -207,6 +206,10 @@ func (d *destination) restorer(o restorerOptions) (*restore.Restorer, *bytes.Buf
 	if err != nil {
 		d.t.Fatal(err)
 	}
+	trusted, err := format.ParseTrustedKeys(cfg.Backup.Signing.TrustedKeys)
+	if err != nil {
+		d.t.Fatal(err)
+	}
 	endpoint := tgt.Endpoint()
 	if o.targetEndpoint != "" {
 		endpoint = o.targetEndpoint
@@ -222,7 +225,7 @@ func (d *destination) restorer(o restorerOptions) (*restore.Restorer, *bytes.Buf
 	}
 	return restore.New(restore.Deps{
 		Session: session, Target: tgt, Layout: d.src.layout, TargetEndpoint: endpoint, TargetBucket: tgt.Bucket(),
-		Connections: conns, Keys: ring,
+		Connections: conns, Keys: ring, Trusted: trusted,
 		Items:   app.RestoreItems(cfg, testenv.Quiet()),
 		Journal: journalFn,
 		Adopt:   app.RestoreAdopt(cfg, ring, testenv.Quiet()), WriterSkew: o.writerSkew, ClaimSettle: o.claimSettle,

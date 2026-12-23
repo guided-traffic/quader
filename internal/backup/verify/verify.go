@@ -1,6 +1,6 @@
-// Package verify checks backups of a target without changing them (R-BAK-019): the manifest, every file the manifest lists,
-// and the pool objects the blob list names, each once even when several backups share it. It records what it found in
-// backup_verification (Q-BAK-85), which the backup's own login cannot write (H-555).
+// Package verify checks backups of a target without changing them (R-BAK-019): the manifest and its signature (R-BAK-034),
+// every file the manifest lists, and the pool objects the blob list names, each once even when several backups share it. It
+// records what it found in backup_verification (Q-BAK-85), which the backup's own login cannot write (H-555).
 package verify
 
 import (
@@ -29,6 +29,9 @@ const DefaultConcurrency = 16
 type Verifier struct {
 	Store  target.Store
 	Layout format.Layout
+	// Trusted are the keys of backup.signing.trusted_keys: with one, a backup none of them signed is a finding, nothing else of it is
+	// checked, and it is not the newest and not counted (R-BAK-034). Empty checks every backup as it is.
+	Trusted *format.TrustedKeys
 	// Record writes the verification's row at its end (Q-BAK-85); nil records nothing. What a failure to record means depends on
 	// the trigger: a scheduled verification fails with it, a manual one logs it and ends by its findings.
 	Record backup.VerificationStore
@@ -50,6 +53,10 @@ type Verifier struct {
 }
 
 var _ backup.Verifier = (*Verifier)(nil)
+
+func (v *Verifier) manifests() listing.Manifests {
+	return listing.Manifests{Store: v.Store, Layout: v.Layout, Trusted: v.Trusted}
+}
 
 // Verify implements [backup.Verifier]. A report with findings comes with [backup.ErrFindings] (exit 5), also an empty target; a
 // manifest of a higher format is exit 6; a backup that was asked for by ID and does not exist is exit 2; a verification without
@@ -264,20 +271,21 @@ func (v *Verifier) verify(ctx context.Context, opts backup.VerifyOptions, tick f
 		})
 	}
 
-	var usable []*format.Manifest
+	var usable []listing.CheckedList
 	var newestManifest *format.Manifest
 	for _, id := range ids {
-		m, findings, err := v.checkFiles(ctx, id, marker, haveMarker, opts.Identities, tick)
+		c, findings, err := v.checkFiles(ctx, id, marker, haveMarker, opts.Identities, tick)
 		if err != nil {
 			return rep, err
 		}
 		rep.Findings = append(rep.Findings, findings...)
 		rep.Verified = append(rep.Verified, id)
-		if m != nil {
-			usable = append(usable, m)
+		if c == nil {
+			continue
 		}
-		if m != nil && id == newest {
-			newestManifest = m
+		usable = append(usable, *c)
+		if id == newest {
+			newestManifest = c.Manifest
 		}
 	}
 	v.setNewest(ctx, rep, newest, newestManifest)
@@ -297,10 +305,11 @@ func (v *Verifier) setNewest(ctx context.Context, rep *backup.VerifyReport, newe
 		return
 	}
 	if m == nil {
-		var err error
-		if m, err = listing.ReadManifest(ctx, v.Store, v.Layout, newest); err != nil {
+		b, err := v.manifests().Read(ctx, newest)
+		if err != nil || !b.Complete() {
 			return
 		}
+		m = b.Manifest
 	}
 	rep.NewestBackup = &backup.VerifiedBackup{ID: newest, SnapshotAt: m.SnapshotAt}
 }
@@ -361,21 +370,38 @@ func (k *backupKeys) close() {
 // selectBackups lists the target once: the backups to verify, the newest complete backup and the number of complete ones (Q-BAK-85).
 // The selection of --latest and --all comes from the listing, never from the run table (H-555). A target without a complete backup
 // is a finding, the worst answer a verification can give: it reaches QuaderBackupVerifyFindings.
+//
+// With a trusted key, a backup none of the keys signed is not complete (R-BAK-034). --all verifies it like the rest, which is its
+// finding; --latest verifies the newest complete backup and every refused one that is newer, which would pass for the newest.
 func (v *Verifier) selectBackups(ctx context.Context, opts backup.VerifyOptions, rep *backup.VerifyReport, tick func()) ([]format.ID, format.ID, error) {
 	dirs, err := listing.DirsTicking(ctx, v.Store, v.Layout, tick)
 	if err != nil {
 		return nil, "", err
 	}
-	var ids []format.ID
-	for _, d := range dirs {
-		if d.HasManifest {
-			ids = append(ids, d.ID)
-		}
-	}
-	rep.CompleteBackups = len(ids)
+	var ids, latest []format.ID // newest first
 	var newest format.ID
-	if len(ids) > 0 {
-		newest = ids[0]
+	for _, d := range dirs {
+		if !d.HasManifest {
+			continue
+		}
+		complete, err := v.counts(ctx, d.ID)
+		if errors.Is(err, target.ErrNotFound) {
+			continue // retention deleted it since the listing
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		tick()
+		ids = append(ids, d.ID)
+		if newest == "" {
+			latest = append(latest, d.ID)
+		}
+		if complete {
+			rep.CompleteBackups++
+			if newest == "" {
+				newest = d.ID
+			}
+		}
 	}
 	if opts.ID != "" {
 		_, err := v.Store.Head(ctx, v.Layout.Manifest(opts.ID))
@@ -387,16 +413,28 @@ func (v *Verifier) selectBackups(ctx context.Context, opts backup.VerifyOptions,
 		}
 		return []format.ID{opts.ID}, newest, nil
 	}
-	if len(ids) == 0 {
+	if rep.CompleteBackups == 0 {
 		rep.Findings = append(rep.Findings, backup.Finding{
 			Kind: backup.FindingMissing, Object: v.Layout.BackupsPrefix(), Detail: "the target holds no complete backup",
 		})
-		return nil, "", nil
 	}
 	if opts.Latest {
-		ids = ids[:1]
+		ids = latest
 	}
 	return ids, newest, nil
+}
+
+// counts reports whether a directory with a manifest is a complete backup. Without a trusted key every one is, and nothing is read. A
+// signed manifest that does not decode is a complete backup too, whose finding its own check says.
+func (v *Verifier) counts(ctx context.Context, id format.ID) (bool, error) {
+	if v.Trusted.Empty() {
+		return true, nil
+	}
+	b, err := v.manifests().Read(ctx, id)
+	if err != nil && !b.Authenticity.Verified() {
+		return false, err
+	}
+	return b.Refused == nil, nil
 }
 
 func (v *Verifier) marker(ctx context.Context) (format.Marker, bool, error) {
@@ -416,14 +454,15 @@ func (v *Verifier) marker(ctx context.Context) (format.Marker, bool, error) {
 	return m, err == nil, err
 }
 
-// checkFiles verifies the manifest and the files it lists. It returns the manifest when the blob list is intact, so that the
-// pool check reads it, and a nil manifest when it is not (its entries are not trusted).
-func (v *Verifier) checkFiles(ctx context.Context, id format.ID, marker format.Marker, haveMarker bool, idents *format.Identities, tick func()) (*format.Manifest, []backup.Finding, error) {
+// checkFiles verifies the manifest and the files it lists. It returns the blob list when it is intact, so that the pool check reads it,
+// and nil when it is not (its entries are not trusted). A backup refused by its signature is one finding: what its manifest says is
+// not looked at (R-BAK-034).
+func (v *Verifier) checkFiles(ctx context.Context, id format.ID, marker format.Marker, haveMarker bool, idents *format.Identities, tick func()) (*listing.CheckedList, []backup.Finding, error) {
 	var out []backup.Finding
 	add := func(kind backup.FindingKind, object, detail string) {
 		out = append(out, backup.Finding{Kind: kind, BackupID: string(id), Object: object, Detail: detail})
 	}
-	m, err := listing.ReadManifest(ctx, v.Store, v.Layout, id)
+	b, err := v.manifests().Read(ctx, id)
 	if err != nil {
 		var uf *format.UnknownFormatError
 		if errors.As(err, &uf) || ctx.Err() != nil {
@@ -436,6 +475,11 @@ func (v *Verifier) checkFiles(ctx context.Context, id format.ID, marker format.M
 		add(kind, v.Layout.Manifest(id), err.Error())
 		return nil, out, nil
 	}
+	if refused := b.Refused; refused != nil {
+		add(backup.FindingNotAuthenticated, v.Layout.Manifest(id), refused.Error())
+		return nil, out, nil
+	}
+	m := b.Manifest
 	// Nothing of this check reads plaintext: the manifest's sums are over the stored bytes, so a backup encrypted client-side is
 	// verified without its key. An identity that was given must open it, so a wrong one is still exit 6 (R-BAK-027).
 	if idents != nil {
@@ -464,7 +508,8 @@ func (v *Verifier) checkFiles(ctx context.Context, id format.ID, marker format.M
 		tick()
 	}
 	listKey := v.Layout.BlobList(id)
-	switch err := listing.CheckBlobList(ctx, v.Store, v.Layout, m); {
+	list, err := listing.CheckBlobList(ctx, v.Store, v.Layout, m)
+	switch {
 	case errors.Is(err, target.ErrNotFound):
 		add(backup.FindingMissing, listKey, "")
 		return nil, out, nil
@@ -475,7 +520,7 @@ func (v *Verifier) checkFiles(ctx context.Context, id format.ID, marker format.M
 		return nil, nil, fmt.Errorf("reading %s: %w", listKey, err)
 	}
 	tick()
-	return m, out, nil
+	return &list, out, nil
 }
 
 // source is one backup's blob list in the merge of the pool check.
@@ -499,22 +544,29 @@ type poolItem struct {
 // the object and its size, and with Deep a download that recomputes the SHA-256. A finding is reported for every backup that
 // lists the digest, minus the backups that list it as damaged. Every pool object with a finding is added to marks once (R-BAK-032
 // item 8).
-func (v *Verifier) checkPool(ctx context.Context, manifests []*format.Manifest, opts backup.VerifyOptions, tick func(), keys *backupKeys,
+func (v *Verifier) checkPool(ctx context.Context, lists []listing.CheckedList, opts backup.VerifyOptions, tick func(), keys *backupKeys,
 	marks *[]mark,
 ) ([]backup.Finding, error) {
 	var findings []backup.Finding
 	keys.manifests = map[format.ID]*format.Manifest{}
-	for _, m := range manifests {
-		keys.manifests[m.BackupID] = m
+	for _, c := range lists {
+		keys.manifests[c.Manifest.BackupID] = c.Manifest
 	}
-	srcs := make([]*source, 0, len(manifests))
+	srcs := make([]*source, 0, len(lists))
 	defer func() {
 		for _, s := range srcs {
 			s.list.Close()
 		}
 	}()
-	for _, m := range manifests {
-		bl, err := listing.OpenBlobList(ctx, v.Store, v.Layout, m)
+	for _, c := range lists {
+		m := c.Manifest
+		bl, err := listing.OpenBlobList(ctx, v.Store, v.Layout, c)
+		if errors.Is(err, listing.ErrBlobList) {
+			findings = append(findings, backup.Finding{
+				Kind: backup.FindingFileChecksumMismatch, BackupID: string(m.BackupID), Object: v.Layout.BlobList(m.BackupID), Detail: err.Error(),
+			})
+			continue
+		}
 		if err != nil {
 			return findings, fmt.Errorf("reading %s: %w", v.Layout.BlobList(m.BackupID), err)
 		}

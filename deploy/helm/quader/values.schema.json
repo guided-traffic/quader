@@ -3203,6 +3203,17 @@
                 }
               }
             },
+            "signing": {
+              "type": "object",
+              "properties": {
+                "trusted_keys": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
             "expected_interval": {
               "type": "string"
             }
@@ -5655,6 +5666,15 @@
           },
           "additionalProperties": false
         },
+        "signing": {
+          "type": "object",
+          "properties": {
+            "existingSecret": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
         "startingDeadlineSeconds": {
           "type": "integer",
           "minimum": 0
@@ -5879,6 +5899,9 @@
         },
         "deep": {
           "type": "boolean"
+        },
+        "acceptUnauthenticated": {
+          "type": "string"
         },
         "extraArgs": {
           "type": "array",

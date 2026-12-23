@@ -27,7 +27,7 @@ func backupSets(extra ...string) []string {
 func restoreSets(extra ...string) []string {
 	return append([]string{
 		"config.backup.target.bucket=quader-backups",
-		"restore.enabled=true", "restore.backupId=" + backupID,
+		"restore.enabled=true", "restore.backupId=" + backupID, "config.backup.signing.trusted_keys[0]=" + testPublicKey,
 		"api.replicaCount=0", "packages.replicaCount=0", "worker.replicaCount=0",
 	}, extra...)
 }

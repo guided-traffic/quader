@@ -8,6 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/backup/format"
+	"github.com/guided-traffic/quader/internal/backup/listing"
 	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/journal"
@@ -18,7 +19,8 @@ import (
 type state struct {
 	id       format.ID
 	m        *format.Manifest
-	ids      *format.Identities // of --identity-file, which open a backup encrypted client-side (R-BAK-027)
+	auth     format.Authenticity // the manifest's signature; not verified only with --accept-unauthenticated (R-BAK-035)
+	ids      *format.Identities  // of --identity-file, which open a backup encrypted client-side (R-BAK-027)
 	inspect  postgres.RestoreInspection
 	anchored bool
 	journal  Journal
@@ -37,33 +39,29 @@ func checkFailure(n int, what, code string, err error) error {
 	return backup.Failf(backup.ExitPrecondition, code, "restore check %d (%s) failed: %w", n, what, err)
 }
 
-// loadManifest is the first half of check 1: the manifest exists and has a format this binary reads. A higher format is an
-// *format.UnknownFormatError, which maps to exit 6 on its own and names the format.
-func (r *Restorer) loadManifest(ctx context.Context, id format.ID) (*format.Manifest, error) {
-	rc, _, err := r.d.Target.Get(ctx, r.d.Layout.Manifest(id))
-	if err != nil {
-		if errors.Is(err, target.ErrNotFound) {
-			return nil, checkFailure(1, "manifest", backup.CodePrecondition, fmt.Errorf("backup %s has no manifest.json in the target: it does not exist or is incomplete", id))
-		}
-		return nil, err
+// loadManifest is the first half of check 1: the manifest exists, is signed with a trusted key (R-BAK-034) and has a format this
+// binary reads. Nothing of a manifest is used before its signature holds; only --accept-unauthenticated lets a restore read one
+// without (R-BAK-035). A higher format is an *format.UnknownFormatError, which maps to exit 6 on its own and names the format.
+func (r *Restorer) loadManifest(ctx context.Context, opts backup.RestoreOptions) (*format.Manifest, format.Authenticity, error) {
+	req := format.RequireVerified
+	if opts.AcceptUnauthenticated {
+		req = format.AcceptUnauthenticated
 	}
-	defer func() { _ = rc.Close() }()
-	b, err := readAll(rc)
-	if err != nil {
-		return nil, err
+	m, a, err := listing.Manifests{Store: r.d.Target, Layout: r.d.Layout, Trusted: r.d.Trusted}.Open(ctx, opts.ID, req)
+	var uf *format.UnknownFormatError
+	var au *format.AuthenticityError
+	switch {
+	case err == nil, errors.As(err, &uf):
+		return m, a, err
+	case errors.As(err, &au):
+		return nil, a, checkFailure(1, "signature", backup.CodeNotAuthenticated, fmt.Errorf(
+			"%w: add the public key it is signed with to backup.signing.trusted_keys, or pass --accept-unauthenticated to restore what the target holds, whoever wrote it (R-BAK-035)", err))
+	case errors.Is(err, target.ErrNotFound):
+		return nil, a, checkFailure(1, "manifest", backup.CodePrecondition, fmt.Errorf("backup %s has no manifest.json in the target: it does not exist or is incomplete", opts.ID))
+	case a.State == "": // the target did not answer
+		return nil, a, err
 	}
-	m, err := format.DecodeManifest(b)
-	if err != nil {
-		var uf *format.UnknownFormatError
-		if errors.As(err, &uf) {
-			return nil, err
-		}
-		return nil, checkFailure(1, "manifest", backup.CodePrecondition, err)
-	}
-	if m.BackupID != id {
-		return nil, checkFailure(1, "manifest", backup.CodePrecondition, fmt.Errorf("the manifest under %s names backup %s", id, m.BackupID))
-	}
-	return m, nil
+	return nil, a, checkFailure(1, "manifest", backup.CodePrecondition, err)
 }
 
 // runChecks runs checks 1 to 8 of R-BAK-020 in order and stops at the first that fails. It writes nothing but the probe

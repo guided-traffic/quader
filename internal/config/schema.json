@@ -1391,6 +1391,28 @@
           "x-quader-minimum": "1h",
           "x-quader-type": "duration"
         },
+        "signing": {
+          "additionalProperties": false,
+          "properties": {
+            "key_file": {
+              "default": "",
+              "description": "The private key quader backup create signs the manifest with, as quader backup keygen writes it, or exactly 64 random bytes. Only the pod of the backup needs it. Empty: the backup is not signed, and a restore takes it only with --accept-unauthenticated (R-BAK-033).",
+              "type": "string",
+              "x-quader-env": "QUADER_BACKUP_SIGNING_KEY_FILE",
+              "x-quader-secret": "file-only"
+            },
+            "trusted_keys": {
+              "default": [],
+              "description": "The public keys a backup may be signed with, each the line quader backup keygen prints. With one, list, verify, retention and the next backup refuse every other backup; a restore refuses one in any case. In the environment the whole list is one JSON value (QUADER_BACKUP_SIGNING_TRUSTED_KEYS) (R-BAK-034).",
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "x-quader-env": "QUADER_BACKUP_SIGNING_TRUSTED_KEYS"
+            }
+          },
+          "type": "object"
+        },
         "source": {
           "additionalProperties": false,
           "properties": {

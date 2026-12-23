@@ -10824,8 +10824,9 @@ export interface paths {
          *     scheduled CronJob `<fullname>-backup-verify` verifies the newest complete backup without a key; a manual run records
          *     `trigger: manual`. A verification killed before its end records nothing; `QuaderBackupVerifyStale` reports the gap.
          *     `result` holds the verified backups, the first 1,000 findings, `findingsTruncated`, `notAuthenticated` and `superseded`;
-         *     `findingsCount` counts every finding. Cursor pagination (R-API-010) over `(finishedAt, id)`; `includeTotal=true` adds
-         *     `total`.
+         *     `findingsCount` counts every finding. A backup that no key of `backup.signing.trusted_keys` signed is one finding,
+         *     `backup_not_authenticated`, and nothing else of it is checked (R-BAK-034). Cursor pagination (R-API-010) over
+         *     `(finishedAt, id)`; `includeTotal=true` adds `total`.
          */
         get: operations["listBackupVerifications"];
         put?: never;
@@ -27696,7 +27697,7 @@ export interface components {
             /** Format: date-time */
             snapshotAt: string | null;
             progress: components["schemas"]["BackupProgress"];
-            /** @description The manifest summary, the retention outcome and the warnings (R-BAK-009, R-BAK-016). */
+            /** @description The manifest summary, the retention outcome and the warnings (R-BAK-009, R-BAK-016); `signatureKeyId` is the key the backup was signed with, absent from an unsigned one (R-BAK-033), and `refused` the backups of the target no trusted key signed (`backupId`, `signature`, `signatureKeyId`; R-BAK-034). */
             result: {
                 [key: string]: unknown;
             } | null;
@@ -27835,7 +27836,7 @@ export interface components {
             quaderVersion: string;
             /** @description `completed` (the verification ran to its end, with or without findings), `failed` (it could not end: the target did not answer, an unknown format, a stall; `error` says which) or `interrupted` (a SIGTERM). */
             state: string;
-            /** @description The newest complete backup in the target's listing; `null` when the target held none or the verification did not get as far as the listing. */
+            /** @description The newest complete backup in the target's listing; `null` when the target held none or the verification did not get as far as the listing. While a key is trusted, a backup it did not sign is not one (R-BAK-034). */
             newestBackup: components["schemas"]["BackupVerifiedBackup"] | null;
             /** @description The complete backups the target's listing held. */
             completeBackups: number;

@@ -25,6 +25,9 @@ backup account nor the replicas' account holds the rights of a restore (R-BAK-01
 {{- if $r.deep }}
 {{- $args = append $args "--deep" }}
 {{- end }}
+{{- if $r.acceptUnauthenticated }}
+{{- $args = append $args "--accept-unauthenticated" }}
+{{- end }}
 {{- $args = concat $args $r.extraArgs }}
 {{- if $r.serviceAccount.create }}
 ---

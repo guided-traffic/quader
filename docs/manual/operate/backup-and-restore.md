@@ -18,7 +18,7 @@ flowchart TD
 |---|---|---|
 | Quader's backup | One database snapshot and every blob it references | Everything since the last backup, by default a day |
 | Your platform's recovery | PostgreSQL to a chosen time (archiving); deleted blobs (bucket versioning) | Minutes |
-| What you keep yourself | The stored-secret keys (`secrets.encryption`), the export of the storage keys, the backups' age identity, your Helm values and Secrets | Every sealed secret, encrypted blob or encrypted backup whose key is lost |
+| What you keep yourself | The stored-secret keys (`secrets.encryption`), the export of the storage keys, the backups' public key and age identity, your Helm values and Secrets | Every sealed secret, encrypted blob or encrypted backup whose key is lost |
 
 A restore brings back the whole installation, never one package. A backup holds no Valkey data, keys, Secrets, sessions or uploads in
 progress, nor audit events after its snapshot (they are in the log stream `audit`).
@@ -52,25 +52,7 @@ The chart and the commands refuse a connection's bucket as the target. Prefer an
 
 Every value: [`backup` keys](../reference/configuration.md#backup), [Helm values](../reference/helm-values.md#chart-quader).
 
-### Encrypt the database files
-
-Without age recipients, whoever reads the target reads the database. With them, every later table file is encrypted; the backup pod
-holds only the public keys. The manifest, the blob digests, the blobs and older backups stay readable.
-
-```shell
-# example: the key pair, once, on a machine of yours
-age-keygen -o quader-backup-identity.txt
-# prints: Public key: age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p
-```
-
-```yaml
-backup:
-  encryption:
-    recipients:   # example; or existingConfigMap or existingSecret with the key recipients.txt
-      - age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p
-```
-
-Escrow the identity beside the key ring, never in the cluster or the target: without it these backups are lost.
+Without a signing key, whoever can write to the target decides what a restore loads: [sign and encrypt the backups](protect-backups.md).
 
 ## The Backups tab
 
@@ -113,7 +95,7 @@ itself. It checks first and exits `6` naming the first check that fails:
 
 | Check | Holds when |
 |---|---|
-| Backup | The manifest and every file it names are in the target |
+| Backup | A [trusted key](protect-backups.md) signed the manifest; every file it names is in the target |
 | Version | The image embeds the backup's migrations unchanged: restore with the version `quader backup list` shows |
 | Keys | `secrets.encryption` opens every key and storage key the backup needs; `restore.identity.existingSecret` holds an encrypted backup's identity |
 | Database | The schema exists, is empty and owned by the login; the server and database [fit](installation.md#the-database) |

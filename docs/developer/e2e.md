@@ -4460,7 +4460,8 @@ one and creates the namespace `quader-restore` (Pod Security restricted), a copy
 the backup's canary rows, R-BAK-020 check 3), a CloudNativePG cluster with one instance whose `postInitApplicationSQL` creates the schema `quader` (R-BAK-020 check 4 needs the schema and no relation), a Valkey
 with three Sentinels, and an empty bucket `quader-restore-blobs` in the dev SeaweedFS (a Job in the main namespace). `install <backup id>` is `helm install` of the chart with the sequence of R-BAK-021: every role
 at zero, `restore.enabled`, `restore.backupId`. `serve` is the final `helm upgrade` with `restore.enabled` off, which renders the migration Job and starts one replica of each role. The target to read from is
-the bucket the source writes to; the Jobs of the second namespace use the dev SeaweedFS of the main namespace with the same login, which the suite does not separate (H-566).
+the bucket the source writes to; the Jobs of the second namespace use the dev SeaweedFS of the main namespace with the same login, which the suite does not separate (H-566). The source signs its
+backups with the dev Secret `quader-backup-signing`; the second installation is given its public key alone (`backup_public_key` of [lib.sh](../../deploy/dev/lib.sh), R-BAK-034).
 
 | File | What it does |
 |---|---|

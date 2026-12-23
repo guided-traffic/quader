@@ -198,9 +198,10 @@ func (m *Manifest) Encode() ([]byte, error) {
 	return append(b, '\n'), nil
 }
 
-// DecodeManifest parses a manifest. A higher format than ManifestFormat yields an [*UnknownFormatError] (exit 6); unknown
-// fields are ignored, as R-BAK-003 requires.
-func DecodeManifest(b []byte) (*Manifest, error) {
+// decodeManifest parses a manifest. A higher format than ManifestFormat yields an [*UnknownFormatError] (exit 6); unknown
+// fields are ignored, as R-BAK-003 requires. It is not exported: a reader goes through [OpenManifest], which judges the signature
+// first (R-BAK-034).
+func decodeManifest(b []byte) (*Manifest, error) {
 	var head struct {
 		Format int `json:"format"`
 	}

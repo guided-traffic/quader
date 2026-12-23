@@ -12,13 +12,16 @@ import (
 type Lister struct {
 	Store  target.Store
 	Layout format.Layout
+	// Trusted are the keys of backup.signing.trusted_keys (R-BAK-034).
+	Trusted *format.TrustedKeys
 }
 
 var _ backup.Lister = (*Lister)(nil)
 
-// List returns the complete backups, newest first, and with opts.All the incomplete directories as well.
+// List returns the complete backups and the ones refused by their signature, newest first, and with opts.All the incomplete
+// directories as well. A refused backup is always listed: somebody but Quader wrote it, or the key it was signed with is not trusted.
 func (l *Lister) List(ctx context.Context, opts backup.ListOptions) ([]backup.Listing, error) {
-	all, err := Scan(ctx, l.Store, l.Layout)
+	all, err := Manifests{Store: l.Store, Layout: l.Layout, Trusted: l.Trusted}.Scan(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -26,7 +29,13 @@ func (l *Lister) List(ctx context.Context, opts backup.ListOptions) ([]backup.Li
 	for _, b := range all {
 		switch {
 		case b.Complete():
-			out = append(out, Describe(b.Manifest))
+			d := Describe(b.Manifest)
+			d.Signature, d.SignatureKeyID = b.Authenticity.State, b.Authenticity.KeyID
+			out = append(out, d)
+		case b.Refused != nil:
+			out = append(out, backup.Listing{
+				BackupID: b.ID, Signature: b.Authenticity.State, SignatureKeyID: b.Authenticity.KeyID, Refused: b.Refused.Error(),
+			})
 		case opts.All:
 			out = append(out, backup.Listing{BackupID: b.ID})
 		}

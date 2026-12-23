@@ -4472,14 +4472,17 @@ Summary:
 - `storedBackups` and `retention` come from the newest create or delete run that listed the
   target: the complete backups it found after its own deletions, and the `keep_last` and
   `keep_within` it applied (Q-API-11; the run result's `retained` and `retention`, cross-page to
-  R-BAK-016). `asOf` and `runId` name that run, so the view says how old it is. Backups written or
+  R-BAK-016). A backup no trusted key signed is not among them; the run's `result.refused` and its warning name it, and
+  `result.signatureKeyId` the key a create signed with (backup-and-restore.md R-BAK-033, R-BAK-034). `asOf` and `runId` name that run, so
+  the view says how old it is. Backups written or
   removed outside Quader appear only after the next run; `quader backup list` reads the target
   itself (R-BAK-018). `null` until such a run exists. The run is the one with the newest finish
   among the 25 newest successful create and delete runs of each operation that recorded a
   `retention` (a create with `--no-prune` records none, Q-BAK-41).
 - `verification` is the scheduled verification of the target (backup-and-restore.md R-BAK-019, Q-BAK-85): `last` is the newest
   verification that ended `completed` or `failed` (`null` before the first; an `interrupted` one says nothing about the target),
-  `newestBackup` the newest complete backup it found in the target's listing (`null` for an empty target, which is a finding).
+  `newestBackup` the newest complete backup it found in the target's listing (`null` for an empty target, which is a finding; a backup
+  no trusted key signed is the finding `backup_not_authenticated`, not a backup).
   `overdue` is true when `last` is older than 1.5 × `expectedIntervalSeconds` (`backup.verify_expected_interval`), the condition of
   `QuaderBackupVerifyStale`; `targetBehind` is true when that newest backup was older, at the verification's end, than 1.5 × the
   backup's `expectedIntervalSeconds`, the condition of `QuaderBackupTargetBehind`, `null` while no verification found a backup.

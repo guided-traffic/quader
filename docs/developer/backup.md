@@ -13,6 +13,8 @@ and [ADR-158](../decisions.md#adr-158--a-journal-object-is-an-envelope-around-th
 - **A backup is a manifest plus files in an S3 target.** The manifest is written last and is the commit point; a pool of
   blobs addressed by SHA-256 is shared by all backups of a target; the database is exported table by table from one
   `REPEATABLE READ` snapshot. Nothing about this is spelled outside [internal/backup/format](../../internal/backup/format).
+- **A manifest is judged before it is read.** `manifest.sig` beside it is signed with a key only the backup pod holds;
+  `format.OpenManifest` is the one way to a `Manifest`, and it refuses before it decodes ([The signature](#the-signature-of-a-backup)).
 - **The database decides who may write the target.** One `create` or `delete` run is active ([Q-BAK-4](../spec/backup-and-restore.md#q-bak-4--where-run-state-and-the-one-at-a-time-rule-live));
   the run row carries the lease, the progress and the garbage-collection hold. `RunStore`, `Handle` and `AcquireSlot` are the
   only code that writes it.
@@ -32,9 +34,10 @@ cmd/quader/
   backup_verify.go        verify                      -> newVerifier
   backup_delete.go        delete, prune               -> newDeleter, newPruner
   backup_restore.go       restore                     -> newRestorer
+  backup_keygen.go        keygen (no configuration)
   admin_postrestore.go    admin post-restore          -> newPostRestorer
 internal/backup/
-  listing/                the scan of a target (complete or incomplete), the blob-list reader that checks itself, `backup.Lister`; fixture/ writes test backups
+  listing/                the scan of a target (complete, refused or incomplete), the one reader of manifests, the blob-list reader that checks itself, `backup.Lister`; fixture/ writes test backups
   retention/              policy, the pruning stage, the pool sweep, delete and prune runs, the marker check
   verify/                 `backup.Verifier`, the shared-digest merge, the download throttle
   runstoretest/           in-memory `RunStore` for the tests of the operations that write run rows, and `Verifications`, the in-memory record of verifications
@@ -42,7 +45,7 @@ internal/backup/
   runstore.go handle.go slot.go                              the run record, the lease, the one-active rule
   verification.go         the record of a verification (`backup_verification`), its store and reader on PGStore, VerificationNotRecorded (Q-BAK-85)
   pooldamage.go           the marks of damaged pool objects and the copies found corrupt, on PGFacts (R-BAK-032 item 8)
-  format/                 backup ID, layout, marker, manifest (+ JSON Schema), blob list and its merge, the age recipients and identities
+  format/                 backup ID, layout, marker, manifest (+ JSON Schema) and its signature, blob list and its merge, the age recipients and identities
   clientside.go           RequireIdentity (exit 6 naming the recipients), LoadIdentities of --identity-file (R-BAK-027)
   target/                 the port of the S3 target, a leaf package (standard library only) so that internal/blob/s3 implements it; targettest/ is an in-memory implementation for tests
   fixup/                  the registry of restore fix-ups and remote-cache purgers
@@ -72,7 +75,8 @@ internal/api/v1/system_deletions_api.go  GET /system/maintenance/deletions and P
 | [format/id.go](../../internal/backup/format/id.go) | `ID`, `NewID`, `ParseID`: `<yyyymmdd>T<hhmmss>Z-<4 hex>` (R-BAK-002) |
 | [format/layout.go](../../internal/backup/format/layout.go) | `Digest`, `Layout`: every key below the target prefix, `ParsePool`, `ParseBackupKey` |
 | [format/marker.go](../../internal/backup/format/marker.go) | the target marker, `Check` (exit 4), the adoption compare-and-swap |
-| [format/manifest.go](../../internal/backup/format/manifest.go) | `Manifest` and its types, `Encode`, `DecodeManifest` (refuses a higher format: exit 6), `Validate` |
+| [format/manifest.go](../../internal/backup/format/manifest.go) | `Manifest` and its types, `Encode`, the unexported `decodeManifest` (refuses a higher format: exit 6), `Validate` |
+| [format/signing.go](../../internal/backup/format/signing.go) | `SigningKey` (generate, parse, load, `SignManifest`; renders nothing), `PublicKey`, `TrustedKeys`, `OpenManifest` with the reader's `Requirement`, `Authenticity`, `AuthenticityError` (exit 6, `backup_not_authenticated`); R-BAK-033, R-BAK-034 |
 | [format/manifest.schema.json](../../internal/backup/format/manifest.schema.json) | the JSON Schema a test validates every manifest against |
 | [format/clientside.go](../../internal/backup/format/clientside.go) | `Recipients` (`backup.encryption.recipients_file`, `Encrypt`), `Identities` (`--identity-file`, `Opens`, `Open`): the one place that imports age (R-BAK-027) |
 | [format/bloblist.go](../../internal/backup/format/bloblist.go) | `BlobListWriter`/`Reader` (zstd text), `Diff` (referenced vs known: new list and to-copy set), `Union` (the keep set), `SumWriter` |
@@ -100,7 +104,7 @@ internal/api/v1/system_deletions_api.go  GET /system/maintenance/deletions and P
 
 `create` runs in the `backup` pod: it inserts the run row (`AcquireSlot`), sets the hold, opens the snapshot through a
 `Snapshotter`, writes the blob list and the table files through `target.Store`, copies the pinned blobs from a `BlobSource`, one present
-copy per blob over every connection (R-BAK-030), and finishes with the manifest. `Handle` heartbeats for the whole time and cancels the
+copy per blob over every connection (R-BAK-030), and finishes with the signature and the manifest. `Handle` heartbeats for the whole time and cancels the
 run's context when the run is superseded or stalled. `restore` runs in the restore Job as the owner: it checks every connection, anchors,
 migrates to the backup's step, copies blobs from the pool to the `BlobSink` of the first connection without drain, loads, migrates
 forward, runs the fix-ups of `fixup.Fixups()` in one transaction, the purgers of `fixup.Purgers()`, replays the journal of every source
@@ -193,8 +197,8 @@ test fails otherwise (R-BAK-004).
 | File | Responsibility |
 |---|---|
 | [restore/restore.go](../../internal/backup/restore/restore.go) | `Restorer`: the lock, the checks, the nine steps, the stall watchdog, the exit mapping, the summary |
-| [restore/checks.go](../../internal/backup/restore/checks.go) | checks 1 to 8 of R-BAK-020, each an exit 6 that names its number |
-| [restore/blobs.go](../../internal/backup/restore/blobs.go) | step 3: workers, server-side copy with the fall-back to streaming, the blob list's SHA-256 |
+| [restore/checks.go](../../internal/backup/restore/checks.go) | checks 1 to 8 of R-BAK-020, each an exit 6 that names its number; check 1 opens the manifest with `RequireVerified`, or with `AcceptUnauthenticated` for `--accept-unauthenticated` (R-BAK-035) |
+| [restore/blobs.go](../../internal/backup/restore/blobs.go) | step 3: workers, server-side copy with the fall-back to streaming; `blobList`, which every step opens the list with and whose `Drain` compares the SHA-256 (Q-BAK-148) |
 | [restore/source.go](../../internal/backup/restore/source.go) | a table file as a reader that verifies size and SHA-256 on `Close`; the canary rows of check 3 |
 | [restore/ports.go](../../internal/backup/restore/ports.go) | `Session` (implemented by `postgres.RestoreSession`), `BlobStore` (`s3target.BlobSink`), `Journal`, `AdoptEnv`/`AdoptReport` |
 | [restore/reuse.go](../../internal/backup/restore/reuse.go) | `--existing-blobs reuse` (R-BAK-025): check 5 on evidence, the resumed mode, the adoption walk with the writer check, the pause of the finish |
@@ -326,11 +330,11 @@ wiring in [cmd/quader/backup_targetops.go](../../cmd/quader/backup_targetops.go)
 
 | File | Responsibility |
 |---|---|
-| [listing/scan.go](../../internal/backup/listing/scan.go) | `Dirs` (one listing, no manifest read), `Scan` (newest first, manifests read and validated), `ReadManifest`, `DatabaseBytes` |
-| [listing/bloblist.go](../../internal/backup/listing/bloblist.go) | `CheckBlobList` (SHA-256 against the manifest), `OpenBlobList` (decoder that fails on a wrong entry count), `HashObject` |
+| [listing/scan.go](../../internal/backup/listing/scan.go) | `Dirs` (one listing, no manifest read), `Manifests` (`Scan`: newest first, each complete, refused or incomplete; `Read`, `Open`): the one place that fetches a manifest and its signature; `DatabaseBytes` |
+| [listing/bloblist.go](../../internal/backup/listing/bloblist.go) | `CheckBlobList` (SHA-256 against the manifest) gives the `CheckedList` that `OpenBlobList` takes (another entity tag, or a wrong entry count, fails), `HashObject` |
 | [listing/lister.go](../../internal/backup/listing/lister.go) | `Lister`, `Describe` (manifest to `backup.Listing`) |
 | [retention/policy.go](../../internal/backup/retention/policy.go) | `Policy.Expired`: not among the newest `keep_last` and older than `keep_within`; the newest is never selected |
-| [retention/stage.go](../../internal/backup/retention/stage.go) | `Stage` implements `backup.PruneStage`: marker check, deletions (manifest first, fenced), incomplete directories, sweep when due, `retained`, escrow reminder |
+| [retention/stage.go](../../internal/backup/retention/stage.go) | `Stage` implements `backup.PruneStage`: marker check, deletions (manifest first, fenced), incomplete directories, sweep when due and no backup is refused, `retained`, `refused`, escrow reminder |
 | [retention/sweep.go](../../internal/backup/retention/sweep.go) | `Sweeper`: proves the lists, merges keep set and pool listing in one pass, deletes in batches of 1,000 behind the fence |
 | [retention/runner.go](../../internal/backup/retention/runner.go) | `Runner`: the `delete` run (`Delete`, `Pruner()`): reads the facts, takes the slot, heartbeats, ends the row |
 | [retention/marker.go](../../internal/backup/retention/marker.go) | `CheckMarker` (exit 4 / exit 2), `RunSweepClock` (reads `poolSweptAt` from recorded results) |
@@ -343,7 +347,7 @@ own ID (its directory is never an "incomplete" one, and its key IDs are what the
 further was deleted.
 
 **How to add a check to verify.** Add the finding in `checkFiles` (a file of the backup) or `checkObject` (a pool object), give it a
-`backup.FindingKind` only if the four of R-BAK-019 do not fit, and add a case to `verify_test.go`. A check must stay keyless: it reads
+`backup.FindingKind` only if the five of R-BAK-019 do not fit, and add a case to `verify_test.go`. A check must stay keyless: it reads
 the stored bytes, and only `--deep` with `--key-ring` and an identity opens anything (Q-BAK-85).
 
 **The record of a verification** ([Q-BAK-85](../spec/backup-and-restore.md#q-bak-85--a-scheduled-keyless-verification-of-the-newest-backup-recorded-where-the-backups-login-cannot-write)).
@@ -370,6 +374,26 @@ identity was given, since a verification reads no plaintext (Q-BAK-85); `--deep`
 not authenticated, because its storage keys are encrypted to the recipients. The blob
 list stays plain, because the next run's diff and the sweep read it in the backup pod, which holds no identity. `quader backup list`
 prints `AES256+age`. A test of a new reader encrypts with `fixture.Spec.Recipients` or `format.ParseRecipients`.
+
+## The signature of a backup
+
+R-BAK-033 to R-BAK-036; the choices are [Q-BAK-140](../spec/backup-and-restore.md#q-bak-140--the-signing-key-is-a-file-of-the-backup-pod-the-public-keys-are-every-readers-configuration) and the eight after it.
+
+| Step | Code |
+|---|---|
+| `backup.signing.trusted_keys` becomes `format.TrustedKeys` once per command, exit 2 for an element that is no key | `openBackupEnv` in [backup.go](../../cmd/quader/backup.go) |
+| `backup.signing.key_file` is loaded by `create` alone; a key the installation does not trust is exit 2 | [backup_create.go](../../cmd/quader/backup_create.go), `checkSigning` in [create.go](../../internal/backup/create/create.go) |
+| The signature over the encoded manifest, right before the manifest | `sign` in [finalize.go](../../internal/backup/create/finalize.go) |
+| Every read | `listing.Manifests`, then `format.OpenManifest` |
+
+**A new reader of a manifest** goes through `listing.Manifests` with the `Trusted` of its dependencies and says what a `Refused` backup means
+to it. `decodeManifest` is unexported, so there is no other way. A restore asks for `RequireVerified`, everything else for
+`RequireVerifiedIfTrusting`.
+
+**A test** signs with `fixture.SigningKey(t)`, which returns a key and the trusted keys that hold it (`fixture.Spec.SigningKey` signs the
+backup it writes); the integration tests share `signing()` of
+[restore_fixture_test.go](../../test/integration/backup/restore_fixture_test.go), and every backup of theirs is signed.
+
 
 ## The read side: API, info block and gauges
 
@@ -554,12 +578,12 @@ opens the connections when the run starts, with the run's context (a SIGTERM end
 |---|---|
 | [create.go](../../internal/backup/create/create.go) | `Deps`, `New`, `Create`: facts, grants, the run row, `finish` (completed, warnings, failed, interrupted; audit events, `system.backup.completed` with the outcome `warning` for a run that ended `completed_with_warnings`, which `backup_record_event()` accepts for that event alone since migration 00084; hold and pins released by `Finish`) |
 | [run.go](../../internal/backup/create/run.go) | the phase machine, the snapshot phase with the `all` hold in the `onLocked` callback, cleanup of open uploads and the snapshot |
-| [preflight.go](../../internal/backup/create/preflight.go) | the probe and the encryption check (R-BAK-026), the marker, adoption, the listing that finds the previous backup |
+| [preflight.go](../../internal/backup/create/preflight.go) | the probe and the encryption check (R-BAK-026), the marker, adoption, the listing that finds the previous backup (the newest one that is not refused, R-BAK-034) |
 | [diff.go](../../internal/backup/create/diff.go) | the merge of the referenced set with the previous list: the provisional blob list (`blobs.pending.zst`, `+` for each digest the copy decides), pins in batches, a re-pooled pin with the pool object it inherits (R-BAK-032, Q-BAK-80, Q-BAK-81), the reservoir of the spot check, hold `all` to `pinned` |
 | [export.go](../../internal/backup/create/export.go) | table export with `database.parallel` workers into zstd and a multipart upload, sequences, release of the lock, close of the snapshot |
 | [copy.go](../../internal/backup/create/copy.go) | the blob copy: pages through the pins and reads the present copies of each page once (`BlobSource.Copies`, Q-BAK-70), takes one copy per blob in the order of R-BAK-030 (`order`: on the target's endpoint first, verified first there, a draining connection's last) and the next on a missing object, another size, another digest or a connection that does not answer (`failureReason`), server-side (refused per connection, `serverOff`) or streaming with the digest check, damage versus lost hold, a blob only an unanswering connection could give ends the run with exit 75 (Q-BAK-71), `sourceFailures` per connection; an encrypted copy taken as stored by its record (R-BAK-031); the pool object of each confirmed pin recorded in `backup_blob_pin.pool` in batches (`record`) |
 | [repair.go](../../internal/backup/create/repair.go) | the pool objects marked damaged (R-BAK-032 item 8, Q-BAK-84): `poolDamage` reads `verify`'s marks and the copies found corrupt since the previous snapshot, `damageOf` decides an inherited line, `repairOne` copies the blob again (the write the damaged object came from last) or lists it damaged or keeps it, with the run's warning; `clearMarks` after the manifest |
-| [finalize.go](../../internal/backup/create/finalize.go) | the final blob list from the provisional one and the pins at the end of the phase `copying`, then hold `none` (`finalList`); the fences, the spot check, the manifest with `storageKeys`, the pruning stage |
+| [finalize.go](../../internal/backup/create/finalize.go) | the final blob list from the provisional one and the pins at the end of the phase `copying`, then hold `none` (`finalList`); the fences, the spot check, the signature and the manifest with `storageKeys`, the pruning stage |
 | [util.go](../../internal/backup/create/util.go) | error classification (R-BAK-013), the rate limiter, a small error group |
 
 The database side: [backup_snapshot.go](../../internal/meta/postgres/backup_snapshot.go) (pgx: the backup role's pool, the shared migration

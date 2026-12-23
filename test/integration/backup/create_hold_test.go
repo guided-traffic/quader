@@ -294,7 +294,7 @@ func checkPool(t *testing.T, mem *targettest.Mem, cfg config.Backup, id string) 
 	if !ok {
 		t.Fatalf("no manifest for %s", id)
 	}
-	m, err := format.DecodeManifest(raw)
+	m, _, err := format.OpenManifest(format.ID(id), raw, nil, nil, format.AcceptUnauthenticated)
 	if err != nil {
 		t.Fatal(err)
 	}

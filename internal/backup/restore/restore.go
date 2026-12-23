@@ -33,6 +33,9 @@ type Deps struct {
 	Session Session
 	Target  target.Store
 	Layout  format.Layout
+	// Trusted are the keys of backup.signing.trusted_keys: a restore takes only a backup signed with one of them, unless its options
+	// accept an unauthenticated backup for this run (R-BAK-034, R-BAK-035).
+	Trusted *format.TrustedKeys
 	// TargetEndpoint and TargetBucket name the target for a server-side copy into the blob store.
 	TargetEndpoint, TargetBucket string
 	// Connections are the connections of the restoring installation's configuration, in its order (R-BAK-030): step 3 writes
@@ -248,11 +251,11 @@ func (r *Restorer) run(ctx context.Context, opts backup.RestoreOptions) (*backup
 		return nil, err
 	}
 	r.progress()
-	m, err := r.loadManifest(ctx, opts.ID)
+	m, auth, err := r.loadManifest(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
-	st := &state{id: opts.ID, m: m, ids: opts.Identities}
+	st := &state{id: opts.ID, m: m, auth: auth, ids: opts.Identities}
 	defer func() {
 		st.opened.Close()
 		for _, k := range r.drawn {
@@ -263,14 +266,17 @@ func (r *Restorer) run(ctx context.Context, opts backup.RestoreOptions) (*backup
 		return nil, err
 	} else if done {
 		r.d.Log.Info("the backup is already restored into this database", "backup", opts.ID)
-		return &backup.RestoreReport{BackupID: opts.ID, SnapshotAt: m.SnapshotAt, AlreadyRestored: true}, nil
+		return &backup.RestoreReport{
+			BackupID: opts.ID, SnapshotAt: m.SnapshotAt, AlreadyRestored: true, Signature: auth.State, SignatureKeyID: auth.KeyID,
+		}, nil
 	}
+	r.warnUnauthenticated(st)
 	if err := r.runChecks(ctx, st, opts); err != nil {
 		return nil, err
 	}
 	r.progress()
 	rep := &backup.RestoreReport{
-		BackupID: opts.ID, SnapshotAt: m.SnapshotAt, Journal: "replayed", Phases: map[string]float64{},
+		BackupID: opts.ID, SnapshotAt: m.SnapshotAt, Signature: auth.State, SignatureKeyID: auth.KeyID, Journal: "replayed", Phases: map[string]float64{},
 		ExistingBlobs: opts.ExistingBlobsMode(), Connections: r.reportConnections(st),
 	}
 	if opts.Check {
@@ -582,6 +588,18 @@ different bytes (R-NUGET-033, H-50).
 `, why, st.m.SnapshotAt.UTC().Format(time.RFC3339))
 }
 
+// warnUnauthenticated prints what a restore with --accept-unauthenticated takes on (R-BAK-035).
+func (r *Restorer) warnUnauthenticated(st *state) {
+	if st.auth.Verified() {
+		return
+	}
+	r.d.Log.Warn("restoring a backup that is not authenticated", "backup", st.id, "signature", st.auth.State, "signature_key_id", st.auth.KeyID)
+	_, _ = fmt.Fprintf(r.d.Out, `WARNING: backup %s is not authenticated: %s (--accept-unauthenticated was given).
+Whoever can write to the backup target decides what this restore loads: users, tokens, permissions, signature anchors and
+artifacts. Compare them with what you know of the old installation before clients are switched over (H-46).
+`, st.id, st.auth.Reason())
+}
+
 // stepVerify is the second half of step 8: every live blob row has a copied object, the key ring opens the canaries and the
 // sealed values of the restored database, and no migration step is pending.
 func (r *Restorer) stepVerify(ctx context.Context, st *state) error {
@@ -603,12 +621,7 @@ func (r *Restorer) stepVerify(ctx context.Context, st *state) error {
 
 // verifyBlobs merges the live blob rows (digest order) with the blob list without the damaged digests.
 func (r *Restorer) verifyBlobs(ctx context.Context, st *state) error {
-	rc, _, err := r.d.Target.Get(ctx, r.d.Layout.BlobList(st.id))
-	if err != nil {
-		return err
-	}
-	defer func() { _ = rc.Close() }()
-	list, err := format.NewBlobListReader(rc)
+	list, err := r.openList(ctx, st)
 	if err != nil {
 		return err
 	}
@@ -649,6 +662,9 @@ func (r *Restorer) verifyBlobs(ctx context.Context, st *state) error {
 		return nil
 	})
 	if err != nil {
+		return err
+	}
+	if err := list.Drain(); err != nil {
 		return err
 	}
 	if count > 0 {
@@ -697,19 +713,8 @@ func (r *Restorer) stepFinish(ctx context.Context, st *state, opts backup.Restor
 		return err
 	}
 	rep.Blobs = r.counts
-	d := map[string]any{
-		"source": "backup", "backupId": string(st.id), "snapshotAt": st.m.SnapshotAt.UTC().Format(time.RFC3339Nano), "journal": rep.Journal,
-		"existingBlobs": opts.ExistingBlobsMode(),
-	}
-	if r.counts != nil {
-		d["blobs"] = r.counts
-	}
-	if opts.Reuse() {
-		rep.DeletionsPaused = true
-		d["deletionsPaused"] = true
-		d["connections"] = rep.Connections
-	}
-	details, err := json.Marshal(d)
+	rep.DeletionsPaused = opts.Reuse()
+	details, err := json.Marshal(restoredDetails(st, opts, rep))
 	if err != nil {
 		return err
 	}
@@ -723,6 +728,29 @@ func (r *Restorer) stepFinish(ctx context.Context, st *state, opts backup.Restor
 			Type: audit.EventRestored, Actor: audit.Actor{Kind: "system", Name: "backup"}, Outcome: audit.Success, Details: details,
 		})
 	})
+}
+
+// restoredDetails are the details of system.restored: the backup, whether its signature held or the operator took it without
+// (R-BAK-035), and what the restore did.
+func restoredDetails(st *state, opts backup.RestoreOptions, rep *backup.RestoreReport) map[string]any {
+	d := map[string]any{
+		"source": "backup", "backupId": string(st.id), "snapshotAt": st.m.SnapshotAt.UTC().Format(time.RFC3339Nano), "journal": rep.Journal,
+		"existingBlobs": opts.ExistingBlobsMode(), "signature": string(st.auth.State),
+	}
+	if st.auth.KeyID != "" {
+		d["signatureKeyId"] = st.auth.KeyID
+	}
+	if !st.auth.Verified() {
+		d["acceptedUnauthenticated"] = true
+	}
+	if rep.Blobs != nil {
+		d["blobs"] = rep.Blobs
+	}
+	if opts.Reuse() {
+		d["deletionsPaused"] = true
+		d["connections"] = rep.Connections
+	}
+	return d
 }
 
 // summary prints the next steps of R-BAK-021 step 9, and after a restore onto existing blob stores what it kept and that deletions
@@ -759,9 +787,4 @@ func sortedKeys[V any](m map[string]V) []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-func readAll(r io.Reader) ([]byte, error) {
-	b, err := io.ReadAll(io.LimitReader(r, 64<<20))
-	return b, err
 }

@@ -28,6 +28,7 @@ func TestR_BAK_029_IncrementalAndRetention(t *testing.T) {
 		d.Prune = &retention.Stage{
 			Store: r.tgt, Layout: format.Layout{Prefix: r.cfg.Target.Prefix}, Policy: retention.Policy{KeepLast: 2},
 			SweepInterval: time.Hour, Facts: d.Facts, Audit: &opsAudit{}, Clock: retention.RunSweepClock{Runs: d.Store.(backup.RunReader)},
+			Trusted: d.Trusted,
 		}
 	}
 

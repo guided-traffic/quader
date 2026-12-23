@@ -67,6 +67,8 @@ const (
 	CodeTableLockTimeout   = "table_lock_timeout"
 	CodeCatalogChanged     = "catalog_changed"
 	CodeMissingPoolObject  = "missing_pool_object"
+	// CodeNotAuthenticated is a backup no trusted key signed, which a restore refuses (R-BAK-034).
+	CodeNotAuthenticated = "backup_not_authenticated"
 	// CodeRecordRefused is a verification whose login may not write its record (Q-BAK-85, H-555).
 	CodeRecordRefused = "record_refused"
 	// CodeForeignWriter is a restore onto existing blob stores that found objects written there after its own writing: another
@@ -137,12 +139,13 @@ func ExitCode(err error) int {
 	}
 	var busy *BusyError
 	var uf *format.UnknownFormatError
+	var au *format.AuthenticityError
 	switch {
 	case errors.As(err, &busy):
 		return ExitBusy
 	case errors.Is(err, format.ErrForeignTarget):
 		return ExitForeignTarget
-	case errors.As(err, &uf):
+	case errors.As(err, &uf), errors.As(err, &au):
 		return ExitPrecondition
 	case errors.Is(err, ErrFindings):
 		return ExitFindings
@@ -157,6 +160,7 @@ func ErrorCode(err error) string {
 	var ee *ExitError
 	var busy *BusyError
 	var uf *format.UnknownFormatError
+	var au *format.AuthenticityError
 	switch {
 	case err == nil:
 		return ""
@@ -168,6 +172,8 @@ func ErrorCode(err error) string {
 		return CodeForeignTarget
 	case errors.As(err, &uf):
 		return CodeFormatUnknown
+	case errors.As(err, &au):
+		return CodeNotAuthenticated
 	case errors.Is(err, ErrSuperseded):
 		return CodeSuperseded
 	case errors.Is(err, ErrStalled):

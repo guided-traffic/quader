@@ -1472,9 +1472,17 @@
         <source>The verification&apos;s database login may not write its record. It must be the replicas&apos; login, not the backup&apos;s.</source>
       </segment>
     </unit>
-    <unit id="problem.backup.missing-pool-object">
+    <unit id="problem.backup.not-authenticated">
       <notes>
         <note category="location">src/app/core/http/problem-messages-backup.ts:74</note>
+      </notes>
+      <segment>
+        <source>No trusted key signed the backup, so nothing of it was used.</source>
+      </segment>
+    </unit>
+    <unit id="problem.backup.missing-pool-object">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-backup.ts:76</note>
       </notes>
       <segment>
         <source>A blob that the backup lists is missing in the target.</source>
@@ -74401,6 +74409,14 @@
       </notes>
       <segment>
         <source>Wrong checksum</source>
+      </segment>
+    </unit>
+    <unit id="backups.finding.not-authenticated">
+      <notes>
+        <note category="location">src/app/features/system/backups/backups-model.ts:204</note>
+      </notes>
+      <segment>
+        <source>Not signed with a trusted key</source>
       </segment>
     </unit>
     <unit id="backups.restored">

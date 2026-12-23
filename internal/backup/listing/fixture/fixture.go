@@ -40,6 +40,8 @@ type Spec struct {
 	StorageKeys string
 	// Recipients encrypt every table file client-side, the manifest naming them (R-BAK-027); nil writes them as they are.
 	Recipients *format.Recipients
+	// SigningKey signs the manifest (R-BAK-033); nil leaves the backup unsigned.
+	SigningKey *format.SigningKey
 }
 
 // Sealed is a blob as an encrypted connection stored it: its plaintext, the storage key its record names, its stored bytes and its
@@ -49,6 +51,20 @@ type Sealed struct {
 	KeyID    string
 	Body     []byte
 	Metadata map[string]string
+}
+
+// SigningKey makes a signing key and the set of trusted keys that holds its public half alone.
+func SigningKey(tb testing.TB) (*format.SigningKey, *format.TrustedKeys) {
+	tb.Helper()
+	k, err := format.GenerateSigningKey()
+	if err != nil {
+		tb.Fatal(err)
+	}
+	trusted, err := format.ParseTrustedKeys([]string{k.Public().String()})
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return k, trusted
 }
 
 // Backup is what Put wrote.
@@ -168,6 +184,13 @@ func Put(tb testing.TB, m *targettest.Mem, l format.Layout, s Spec) Backup {
 			tb.Fatalf("fixture manifest %s: %v", s.ID, err)
 		}
 		m.Set(l.Manifest(s.ID), raw)
+		if s.SigningKey != nil {
+			sig, err := s.SigningKey.SignManifest(raw)
+			if err != nil {
+				tb.Fatal(err)
+			}
+			m.Set(l.ManifestSignature(s.ID), sig)
+		}
 	}
 	return Backup{Manifest: man, Entries: entries}
 }

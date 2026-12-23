@@ -15,9 +15,12 @@ const (
 	PoolDir = "pool/sha256"
 	// BackupsDir holds one directory per backup.
 	BackupsDir = "backups"
-	// ManifestName, BlobListName and TablesDir are the objects of one backup directory.
+	// ManifestName, ManifestSignatureName, BlobListName and TablesDir are the objects of one backup directory.
 	ManifestName = "manifest.json"
-	BlobListName = "blobs.idx.zst"
+	// ManifestSignatureName is the signature over the manifest's stored bytes (R-BAK-033), written right before the manifest so that
+	// the manifest stays the last object; an unsigned backup has none.
+	ManifestSignatureName = "manifest.sig"
+	BlobListName          = "blobs.idx.zst"
 	// PendingBlobListName is the provisional blob list of a run while it copies, deleted once the final list is written
 	// (R-BAK-032).
 	PendingBlobListName = "blobs.pending.zst"
@@ -120,9 +123,10 @@ func (l Layout) BackupsPrefix() string { return l.join(BackupsDir) + "/" }
 // Dir is the key prefix of one backup directory, with a trailing slash.
 func (l Layout) Dir(id ID) string { return l.join(BackupsDir, string(id)) + "/" }
 
-// Manifest, BlobList and Table are the keys of the objects of one backup.
-func (l Layout) Manifest(id ID) string { return l.Dir(id) + ManifestName }
-func (l Layout) BlobList(id ID) string { return l.Dir(id) + BlobListName }
+// Manifest, ManifestSignature, BlobList and Table are the keys of the objects of one backup.
+func (l Layout) Manifest(id ID) string          { return l.Dir(id) + ManifestName }
+func (l Layout) ManifestSignature(id ID) string { return l.Dir(id) + ManifestSignatureName }
+func (l Layout) BlobList(id ID) string          { return l.Dir(id) + BlobListName }
 
 // PendingBlobList is the key of a run's provisional blob list (R-BAK-032).
 func (l Layout) PendingBlobList(id ID) string { return l.Dir(id) + PendingBlobListName }

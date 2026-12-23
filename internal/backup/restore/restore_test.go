@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/backup/fixup"
 	"github.com/guided-traffic/quader/internal/backup/format"
+	"github.com/guided-traffic/quader/internal/backup/listing/fixture"
 	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/backup/target/targettest"
 	"github.com/guided-traffic/quader/internal/blob"
@@ -293,7 +294,10 @@ type env struct {
 	sinkConn *Connection
 	jrn      *fakeJournal
 	pool     map[format.Digest][]byte
-	out      bytes.Buffer
+	// key signs what putManifest writes; the restorer trusts the keys of trusted (R-BAK-034).
+	key     *format.SigningKey
+	trusted *format.TrustedKeys
+	out     bytes.Buffer
 }
 
 func zstdBytes(t *testing.T, b []byte) []byte {
@@ -334,6 +338,7 @@ func newEnv(t *testing.T) *env {
 	t.Helper()
 	e := &env{t: t, mem: targettest.New(), layout: format.Layout{Prefix: "quader"}, pool: map[format.Digest][]byte{}}
 	e.id = "20261028T020000Z-7f3a"
+	e.key, e.trusted = fixture.SigningKey(t)
 	e.ring = keyRing(t, "2026-10", 7)
 	sealed, err := e.ring.SealCanary("2026-10")
 	if err != nil {
@@ -394,7 +399,19 @@ func (e *env) connections() []Connection {
 	return append([]Connection{{ID: "default", Bucket: "blobs", Prefix: "quader", Store: e.blobs}}, e.extra...)
 }
 
+// putManifest writes e.m as the installation does, signed with e.key.
 func (e *env) putManifest() {
+	e.replaceManifest()
+	raw, _ := e.mem.Data(e.layout.Manifest(e.id))
+	sig, err := e.key.SignManifest(raw)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.mem.Set(e.layout.ManifestSignature(e.id), sig)
+}
+
+// replaceManifest writes e.m as one who may write to the target and has no signing key: the signature there stays what it is.
+func (e *env) replaceManifest() {
 	b, err := e.m.Encode()
 	if err != nil {
 		e.t.Fatal(err)
@@ -409,9 +426,9 @@ func (e *env) restorer() *Restorer {
 	cfg.Copy.ServerSide = "auto"
 	return New(Deps{
 		Session: e.sess, Target: e.mem, Layout: e.layout, Connections: e.connections(), Keys: e.ring, Config: cfg, Out: &e.out, Pod: "pod",
-		TargetBucket: "backups",
-		Journal:      func(context.Context, JournalEnv) (Journal, error) { return e.jrn, nil },
-		Registry:     nil,
+		TargetBucket: "backups", Trusted: e.trusted,
+		Journal:  func(context.Context, JournalEnv) (Journal, error) { return e.jrn, nil },
+		Registry: nil,
 	})
 }
 
@@ -469,8 +486,8 @@ func TestR_BAK_020_Checks(t *testing.T) {
 	})
 	t.Run("R-BAK-003 a manifest of a higher format exits 6 and names the format", func(t *testing.T) {
 		e := newEnv(t)
-		b, _ := e.mem.Data(e.layout.Manifest(e.id))
-		e.mem.Set(e.layout.Manifest(e.id), bytes.Replace(b, []byte(`"format": 1`), []byte(`"format": 2`), 1))
+		e.m.Format = 2
+		e.putManifest()
 		wantExit(t, e.check(backup.RestoreOptions{}), backup.ExitPrecondition, "format 2")
 	})
 	t.Run("R-BAK-023 check 2: a changed or a missing migration step exits 6 and names the step and a release", func(t *testing.T) {

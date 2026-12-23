@@ -458,12 +458,7 @@ func (c *copier) streamAsIs(ctx context.Context, sink Connection, pool, name str
 // key of its object, which is the pool object's own when step 3 wrote it as it is and the sink's active key otherwise.
 func (r *Restorer) sinkCopies(st *state, sink Connection) func(ctx context.Context, yield func(fixup.SinkCopy) error) error {
 	return func(ctx context.Context, yield func(fixup.SinkCopy) error) error {
-		rc, _, err := r.d.Target.Get(ctx, r.d.Layout.BlobList(st.id))
-		if err != nil {
-			return err
-		}
-		defer func() { _ = rc.Close() }()
-		list, err := format.NewBlobListReader(rc)
+		list, err := r.openList(ctx, st)
 		if err != nil {
 			return err
 		}
@@ -472,7 +467,7 @@ func (r *Restorer) sinkCopies(st *state, sink Connection) func(ctx context.Conte
 		for {
 			e, err := list.Next()
 			if errors.Is(err, io.EOF) {
-				return nil
+				return list.Drain()
 			}
 			if err != nil {
 				return err

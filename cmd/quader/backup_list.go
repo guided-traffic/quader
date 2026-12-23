@@ -22,6 +22,14 @@ func encryptionText(e *format.Encryption) string {
 	return out
 }
 
+// signatureText is the signature column of the listing (R-BAK-034): what the reader knows of who wrote the backup.
+func signatureText(l backup.Listing) string {
+	if l.SignatureKeyID == "" {
+		return string(l.Signature)
+	}
+	return string(l.Signature) + " " + l.SignatureKeyID
+}
+
 func remoteCachesText(o *format.Options) string {
 	if o != nil && o.ExcludeRemoteCaches {
 		return "  excludes-remote-caches"
@@ -59,19 +67,19 @@ func backupListCmd(args []string, s streams) error {
 		return env.printJSON(list)
 	}
 	for _, l := range list {
-		state := "complete"
 		if !l.Complete {
-			state = "incomplete"
-		}
-		if !l.Complete {
+			state := "incomplete"
+			if l.Refused != "" {
+				state = "refused  " + l.Refused
+			}
 			if _, err := fmt.Fprintf(s.stdout, "%s  %s\n", l.BackupID, state); err != nil {
 				return err
 			}
 			continue
 		}
-		if _, err := fmt.Fprintf(s.stdout, "%s  %s  %s  quader %s  step %d  db %d B  blobs %d (%d B)  copied %d  damaged %t  keys %s  incarnation %s  encryption %s%s\n",
-			l.BackupID, state, l.SnapshotAt.UTC().Format("2006-01-02T15:04:05Z"), l.QuaderVersion, l.SchemaStep, l.DatabaseBytes, l.BlobCount, l.BlobBytes,
-			l.BlobsCopied, l.Damaged, strings.Join(l.KeyIDs, ","), l.Incarnation, encryptionText(l.Encryption), remoteCachesText(l.Options)); err != nil {
+		if _, err := fmt.Fprintf(s.stdout, "%s  complete  %s  quader %s  step %d  db %d B  blobs %d (%d B)  copied %d  damaged %t  keys %s  incarnation %s  encryption %s  signature %s%s\n",
+			l.BackupID, l.SnapshotAt.UTC().Format("2006-01-02T15:04:05Z"), l.QuaderVersion, l.SchemaStep, l.DatabaseBytes, l.BlobCount, l.BlobBytes,
+			l.BlobsCopied, l.Damaged, strings.Join(l.KeyIDs, ","), l.Incarnation, encryptionText(l.Encryption), signatureText(l), remoteCachesText(l.Options)); err != nil {
 			return err
 		}
 	}
@@ -86,5 +94,5 @@ func newLister(env *backupEnv) (backup.Lister, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &listing.Lister{Store: t, Layout: layout}, nil
+	return &listing.Lister{Store: t, Layout: layout, Trusted: env.trusted}, nil
 }

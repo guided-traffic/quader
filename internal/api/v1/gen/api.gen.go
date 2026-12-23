@@ -15992,7 +15992,7 @@ type BackupRun struct {
 	Progress      BackupProgress `json:"progress"`
 	QuaderVersion string         `json:"quaderVersion"`
 
-	// Result The manifest summary, the retention outcome and the warnings (R-BAK-009, R-BAK-016).
+	// Result The manifest summary, the retention outcome and the warnings (R-BAK-009, R-BAK-016); `signatureKeyId` is the key the backup was signed with, absent from an unsigned one (R-BAK-033), and `refused` the backups of the target no trusted key signed (`backupId`, `signature`, `signatureKeyId`; R-BAK-034).
 	Result     *map[string]interface{} `json:"result"`
 	SnapshotAt *time.Time              `json:"snapshotAt"`
 	StartedAt  time.Time               `json:"startedAt"`
@@ -16073,7 +16073,7 @@ type BackupVerification struct {
 	// JobName The Kubernetes Job of the pod; `null` outside a Job.
 	JobName *string `json:"jobName"`
 
-	// NewestBackup The newest complete backup in the target's listing; `null` when the target held none or the verification did not get as far as the listing.
+	// NewestBackup The newest complete backup in the target's listing; `null` when the target held none or the verification did not get as far as the listing. While a key is trusted, a backup it did not sign is not one (R-BAK-034).
 	NewestBackup  *BackupVerifiedBackup `json:"newestBackup"`
 	Pod           string                `json:"pod"`
 	QuaderVersion string                `json:"quaderVersion"`

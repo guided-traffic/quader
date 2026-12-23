@@ -200,6 +200,8 @@ export function findingKindText(kind: string): string {
       return $localize`:@@backups.finding.digest-mismatch:Wrong content`;
     case 'file_checksum_mismatch':
       return $localize`:@@backups.finding.file-checksum-mismatch:Wrong checksum`;
+    case 'backup_not_authenticated':
+      return $localize`:@@backups.finding.not-authenticated:Not signed with a trusted key`;
     default:
       return kind;
   }

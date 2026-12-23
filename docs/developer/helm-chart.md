@@ -696,13 +696,13 @@ read from the ServiceMonitor's namespace; with `config.metrics.auth: static` the
 
 Requirements: R-HA-060 and R-BAK-012; the commands are `quader backup create`, `quader backup verify` and `quader backup restore` ([backup.md](backup.md)). They are
 commands of the binary and not roles (Q-ARCH-342): the pods serve nothing, open no port, have no probe, carry no `quader/serve` label (no
-Service and no Valkey policy selects them) and mount no volume but `/tmp`, the extra volumes of their own values (`backup.extraVolumes`, `restore.extraVolumes`, `postRestore.extraVolumes`) and the age keys of R-BAK-027: the recipients of `backup.encryption` in the backup pod, the identity of `restore.identity` in the restore Job.
+Service and no Valkey policy selects them) and mount no volume but `/tmp`, the extra volumes of their own values (`backup.extraVolumes`, `restore.extraVolumes`, `postRestore.extraVolumes`) and their keys: the age recipients of `backup.encryption` (R-BAK-027) and the signing key of `backup.signing.existingSecret` (R-BAK-033) in the backup pod, the age identity of `restore.identity` in the restore Job.
 
 | Object | Rendered | Notes |
 |---|---|---|
 | CronJob `<fullname>-backup` ([backup.yaml](../../deploy/helm/quader/templates/backup.yaml)) | with `backup.enabled` (default `false`, Q-HA-17; turned on, it needs `config.backup.target.bucket`) | `quader backup create --trigger schedule`, plus `--adopt-target` with `backup.adoptTarget`. `concurrencyPolicy: Forbid` is fixed; `suspend` is `backup.suspend` or `restore.enabled` |
 | CronJob `<fullname>-backup-verify` ([backup.yaml](../../deploy/helm/quader/templates/backup.yaml)) | with `backup.enabled` | `quader backup verify --latest --trigger schedule` on `backup.verify.schedule` (default `0 7 * * *`), without a key, recorded in `backup_verification` with the replicas' database login, which the backup's own login cannot write (Q-BAK-85, H-555). `suspend` is `backup.verify.suspend` or a restore; resources, grace period and ServiceAccount are `backup.verify.*`, placement and extension values (`nodeSelector` to `extraVolumeMounts`) the backup's. Its failure policy fails the Job on 2, 5 and 6 |
-| Job `<fullname>-restore` ([restore.yaml](../../deploy/helm/quader/templates/restore.yaml)) | with `restore.enabled` | `quader backup restore <restore.backupId>`, `--skip-revocation-journal` with `restore.skipRevocationJournal`, then `restore.extraArgs`. An ordinary Job, not a hook. After a failure for good the operator deletes it and runs the same `helm upgrade` again, which creates it anew (R-HA-060) |
+| Job `<fullname>-restore` ([restore.yaml](../../deploy/helm/quader/templates/restore.yaml)) | with `restore.enabled` | `quader backup restore <restore.backupId>`, `--skip-revocation-journal` with `restore.skipRevocationJournal`, `--accept-unauthenticated` with `restore.acceptUnauthenticated`, then `restore.extraArgs`. An ordinary Job, not a hook. After a failure for good the operator deletes it and runs the same `helm upgrade` again, which creates it anew (R-HA-060) |
 | ServiceAccounts `<fullname>-backup`, `<fullname>-backup-verify`, `<fullname>-restore` | with their Job; `backup.serviceAccount.*`, `backup.verify.serviceAccount.*`, `restore.serviceAccount.*` | no token; the annotations carry a workload identity, which is how the target's and the blob bucket's rights differ per Job (R-BAK-015) |
 | NetworkPolicies `<fullname>-backup`, `<fullname>-backup-verify`, `<fullname>-restore` | with their Job and `networkPolicy.enabled` | `policyTypes: [Ingress]` and `ingress: []`; the Jobs open no port and need no rule, and the target is reached outbound, which the chart never restricts (ADR-154). The backup pod's plain-HTTP metrics listener, which no policy admitted, is gone (Q-BAK-85) |
 | the pod and the failure policy ([_backup.tpl](../../deploy/helm/quader/templates/_backup.tpl)) | `quader.jobPod`, `quader.jobPodFailurePolicy` | one template for the Jobs, which takes the verify pod's merged values as `values`. The policy ignores `DisruptionTarget` first, so a drain or a preemption never consumes `backoffLimit`, then fails the Job on exit 2, 3, 4 and 6 (R-BAK-013), the verify pod's on 2, 5 and 6; 75 and 1 are retried. `safe-to-evict: "false"` is always set |
@@ -726,6 +726,20 @@ the hook annotations), suspends the CronJob and refuses a replica or an autoscal
 `restore.enabled` and the value. The replica minimums (at least one, at least two under `highAvailability.enforce`) do not apply meanwhile,
 because nothing could satisfy both (Q-HA-148). The operator's sequence is in R-HA-060; the cluster side of it (a drain during the copy, the
 restored installation) is the end-to-end suite's.
+
+**The signature of a backup** (R-BAK-033 to R-BAK-035). `backup.signing.existingSecret` is a volume of the backup pod alone (key `signing.key`,
+mode 0400, `/var/run/secrets/quader/backup-signing/`), named to the command by `QUADER_BACKUP_SIGNING_KEY_FILE`. The public keys are
+`config.backup.signing.trusted_keys` in the shared `<fullname>-config`, so the verify and restore Jobs have them. `quader.validateBackup`
+([_validate_backup.tpl](../../deploy/helm/quader/templates/_validate_backup.tpl)) refuses:
+
+| Values | Because |
+|---|---|
+| An element that is not a whole public key; the message names its index and never shows it | It may be the private key, pasted into the wrong place |
+| The signing Secret without a trusted key, while `backup.enabled` | `create` would exit 2, and nothing could check the backup |
+| `restore.enabled` with neither a trusted key nor `restore.acceptUnauthenticated` | The restore would refuse every backup, and the template of a failed Job cannot be changed |
+| `restore.acceptUnauthenticated` other than `restore.backupId`; `--accept-unauthenticated` in `restore.extraArgs` | The acceptance is for one backup |
+
+NOTES warn about a backup without a signing key. Tests: `TestR_BAK_033_ChartSigning`, `TestR_BAK_035_ChartRestore`.
 
 **Names.** The CronJob controller names a Job `<CronJob>-<10 digits>`, so a CronJob name is limited to 52 characters; `<fullname>-backup` and
 `<fullname>-backup-verify` are rows of `quader.validateNames`, and every `<fullname>` that check accepts leaves both within it.
@@ -1402,7 +1416,7 @@ Secret keys the platform produces for these values: the provisioner of the objec
 The three are Jobs of the binary's commands, not roles ([backup.yaml](../../deploy/helm/quader/templates/backup.yaml),
 [restore.yaml](../../deploy/helm/quader/templates/restore.yaml), [post-restore.yaml](../../deploy/helm/quader/templates/post-restore.yaml),
 [_backup.tpl](../../deploy/helm/quader/templates/_backup.tpl)): they serve nothing, have no probe, mount no volume but `/tmp`, the extra volumes of their own values and their
-Secrets (the age recipients in the backup pod, the age identity in the restore Job), take neither the global `extraEnv` nor `extraVolumes`, and run as a ServiceAccount of their own without a token. Their pod
+Secrets (the age recipients and the signing key in the backup pod, the age identity in the restore Job), take neither the global `extraEnv` nor `extraVolumes`, and run as a ServiceAccount of their own without a token. Their pod
 failure policy ignores a disruption (a drain, a preemption) first, then fails the Job on exit `2`, `3`, `4` and `6`; `1` and `75`
 are retried within `backoffLimit`.
 
@@ -1411,7 +1425,7 @@ What the render refuses ([_validate_backup.tpl](../../deploy/helm/quader/templat
 `backup.schedule` outside the dialect of Quader's cron parser; the target in the bucket of a connection on the same endpoint without
 `allow_same_bucket`, or with prefixes that contain each other (the orphan sweep of that connection would delete the backups);
 `config.backup.target.credentials.source: static` without `secrets.backupTarget`; `backup.enabled` with a connection of
-`credentials_source: static` whose entry of `secrets.storageConnections` has no `backupSource`; `restore.enabled` without `restore.backupId`; `restore.enabled` or `postRestore.enabled` with a replica or an
+`credentials_source: static` whose entry of `secrets.storageConnections` has no `backupSource`; `restore.enabled` without `restore.backupId`; what [the signature of a backup](#the-backup-and-restore-jobs) needs and does not find; `restore.enabled` or `postRestore.enabled` with a replica or an
 autoscaler on any role, pool or endpoint pool; a `postRestore.restoredTo` that is not RFC 3339; `postRestore.enabled`
 together with `restore.enabled`; `journalCredentials.source: static` with a connection without drain whose entry has no `journalReader`; `skipRevocationJournal` with a
 `journalCredentials.source` other than `runtime`.
@@ -1421,7 +1435,9 @@ Security notes ([backup and restore](../security/backup-and-restore.md#who-holds
 - **The backup pod** holds the target's credential, the backup's database login (`secrets.databaseBackup`, else the runtime login) and
   a read-only login of each connection: the entry's `backupSource` with static keys, otherwise the identity of the ServiceAccount
   `<fullname>-backup`. It never holds the key ring, a Valkey credential or, with static keys, the runtime credential of a connection,
-  so a compromised backup pod can read the installation's content but cannot write or delete a blob or a journal entry. Give the target
+  so a compromised backup pod can read the installation's content but cannot write or delete a blob or a journal entry. It holds the key
+  that signs backups (`backup.signing.existingSecret`), so it can write a backup a restore takes
+  ([H-4766](../security/backup-and-restore.md#h-4766--the-backup-pod-can-sign-a-backup-of-its-own-making)). Give the target
   credential no right to delete object versions, and the target bucket Object Lock where the store offers it: the backup then cannot
   destroy what the lock keeps.
 - **The restore Job** holds the key ring (`secrets.encryption`, which check 3 opens against the backup), the owner login

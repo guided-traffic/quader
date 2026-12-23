@@ -1649,9 +1649,18 @@
         <target>Die Datenbankanmeldung der Prüfung darf ihr Ergebnis nicht schreiben. Es muss die Anmeldung der Replikate sein, nicht die des Backups.</target>
       </segment>
     </unit>
-    <unit id="problem.backup.missing-pool-object">
+    <unit id="problem.backup.not-authenticated">
       <notes>
         <note category="location">src/app/core/http/problem-messages-backup.ts:74</note>
+      </notes>
+      <segment>
+        <source>No trusted key signed the backup, so nothing of it was used.</source>
+        <target>Kein vertrauenswürdiger Schlüssel hat das Backup signiert, daher wurde nichts daraus verwendet.</target>
+      </segment>
+    </unit>
+    <unit id="problem.backup.missing-pool-object">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-backup.ts:76</note>
       </notes>
       <segment>
         <source>A blob that the backup lists is missing in the target.</source>
@@ -83566,6 +83575,15 @@
       <segment>
         <source>Wrong checksum</source>
         <target>Falsche Prüfsumme</target>
+      </segment>
+    </unit>
+    <unit id="backups.finding.not-authenticated">
+      <notes>
+        <note category="location">src/app/features/system/backups/backups-model.ts:204</note>
+      </notes>
+      <segment>
+        <source>Not signed with a trusted key</source>
+        <target>Nicht mit einem vertrauenswürdigen Schlüssel signiert</target>
       </segment>
     </unit>
     <unit id="backups.restored">

@@ -5,11 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/backup/format"
+	"github.com/guided-traffic/quader/internal/backup/listing"
 	"github.com/guided-traffic/quader/internal/backup/target"
 )
 
@@ -203,7 +206,8 @@ func (r *runState) requireEmptyPrefix(ctx context.Context) error {
 }
 
 // listTarget finds the previous backup (the newest complete one) and whether a predecessor left an incomplete directory newer
-// than it, which turns on the existence check of the copy (backup.copy.check_existing: auto).
+// than it, which turns on the existence check of the copy (backup.copy.check_existing: auto). With a trusted key a backup none of the
+// keys signed is passed over (R-BAK-034): the run would take from it which blobs the pool holds. Retention names it in the result.
 func (r *runState) listTarget(ctx context.Context) error {
 	complete := map[format.ID]bool{}
 	seen := map[format.ID]bool{}
@@ -223,10 +227,19 @@ func (r *runState) listTarget(ctx context.Context) error {
 		return classify(fmt.Errorf("list the backups of the target: %w", err))
 	}
 	var newest format.ID
-	for id := range complete {
-		if newest == "" || newest.Less(id) {
-			newest = id
+	for _, id := range slices.SortedFunc(maps.Keys(complete), func(a, b format.ID) int { return strings.Compare(string(b), string(a)) }) {
+		b, err := listing.Manifests{Store: r.d.Target, Layout: r.layout, Trusted: r.d.Trusted}.Read(ctx, id)
+		if err != nil {
+			return classify(fmt.Errorf("read the previous backup: %w", err))
 		}
+		r.h.Tick()
+		if b.Refused != nil {
+			delete(complete, id)
+			r.d.Log.Warn("passing over a backup that is not signed with a trusted key", "backup", id, "err", b.Refused)
+			continue
+		}
+		newest, r.prev = id, &previousBackup{id: id, manifest: b.Manifest}
+		break
 	}
 	for id := range seen {
 		if !complete[id] && id != r.id && (newest == "" || newest.Less(id)) {
@@ -239,22 +252,5 @@ func (r *runState) listTarget(ctx context.Context) error {
 	case "never":
 		r.checkExisting = false
 	}
-	if newest == "" {
-		return nil
-	}
-	rc, _, err := r.d.Target.Get(ctx, r.layout.Manifest(newest))
-	if err != nil {
-		return classify(fmt.Errorf("read the manifest of %s: %w", newest, err))
-	}
-	defer rc.Close()
-	b, err := io.ReadAll(rc)
-	if err != nil {
-		return classify(fmt.Errorf("read the manifest of %s: %w", newest, err))
-	}
-	m, err := format.DecodeManifest(b)
-	if err != nil {
-		return err
-	}
-	r.prev = &previousBackup{id: newest, manifest: m}
 	return nil
 }

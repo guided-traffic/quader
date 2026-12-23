@@ -565,6 +565,8 @@ config:
       bucket: ""                        # required with backup.enabled or restore.enabled; example: quader-backups
       credentials:
         source: default                 # default | webIdentity | static (secrets.backupTarget)
+    signing:
+      trusted_keys: []                  # the public keys a backup may be signed with, each the line quader backup keygen prints (quader-backup-public-key-v1:…); list, verify, retention and the next backup then refuse every other backup, and a restore needs one (R-BAK-034)
     expected_interval: 24h              # drives QuaderBackupStale through its gauge; the chart reads it for the window of the alert on a backup that never ran (R-HA-045)
     verify_expected_interval: 24h       # how often backup.verify.schedule verifies; drives QuaderBackupVerifyStale, and the chart reads it for the window of the alert on a target never verified (Q-BAK-85)
   auth:                                 # identity-and-authentication.md
@@ -1191,7 +1193,7 @@ postRestore:
   extraVolumeMounts: []
 
 # ── Backup CronJob and restore Job (R-HA-060, R-BAK-012) ──────────────────────
-# Both are Jobs of the binary's command `quader backup`, not roles. They serve nothing, open no port and mount no volume but /tmp, the extra volumes of their own values and their age key (the recipients in the backup pod, the identity in the restore Job).
+# Both are Jobs of the binary's command `quader backup`, not roles. They serve nothing, open no port and mount no volume but /tmp, the extra volumes of their own values and their keys (the age recipients and the signing key in the backup pod, the age identity in the restore Job).
 backup:
   enabled: false                        # true turns the backup on and then needs config.backup.target.bucket
   schedule: "0 2 * * *"                 # five fields or one of the @-macros, the dialect of quader's cron parser; no seconds, no ?, day of week 0-6, no @every, no TZ=
@@ -1202,6 +1204,8 @@ backup:
     recipients: []                      # age X25519 public keys, rendered into the ConfigMap <fullname>-backup-recipients; example: [age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p]
     existingConfigMap: ""               # instead of recipients: your ConfigMap whose key recipients.txt lists them, one per line; example: quader-backup-recipients
     existingSecret: ""                  # instead of recipients: your Secret with the key recipients.txt; example: quader-backup-recipients
+  signing:                              # the manifest signed, so that whoever can write to the target cannot change what a restore loads (R-BAK-033); without a key the backup is unsigned and says so
+    existingSecret: ""                  # your Secret whose key signing.key holds the file quader backup keygen writes, or exactly 64 random bytes; mounted in the backup pod only, its public key goes into config.backup.signing.trusted_keys; example: quader-backup-signing
   startingDeadlineSeconds: 3600         # a run missed by more than this is skipped, not started late
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3
@@ -1257,6 +1261,7 @@ restore:
   skipRevocationJournal: false          # only when the source's bucket is gone (R-BAK-024)
   existingBlobs: refuse                 # refuse (empty blob prefixes only) | reuse (onto this installation's blob prefixes once the installation that wrote them is stopped; leaves deletions paused, R-BAK-025)
   deep: false                           # read and hash every object the restore keeps, and write again one that is not its blob (R-BAK-025)
+  acceptUnauthenticated: ""             # the ID of restore.backupId once more restores that backup although no key of config.backup.signing.trusted_keys signed it: whoever can write to the target then decides what is loaded; recorded in system.restored (R-BAK-035)
   extraArgs: []                         # appended to quader backup restore; example: [--check] for a run of the preconditions only
   identity:
     existingSecret: ""                  # your Secret whose key identity.txt (age-keygen's output) opens a backup encrypted to backup.encryption's recipients; mounted in the restore Job only (R-BAK-027); example: quader-backup-identity

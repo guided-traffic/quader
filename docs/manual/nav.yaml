@@ -138,6 +138,7 @@ sections:
       - { id: audit-log, kind: task }
       - { id: maintenance, kind: task }
       - { id: backup-and-restore, kind: task }
+      - { id: protect-backups, kind: concept }
       - { id: runbook, kind: runbook }
       - { id: troubleshooting, kind: runbook }
       - { id: limitations, kind: runbook }

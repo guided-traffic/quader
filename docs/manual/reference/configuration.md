@@ -179,7 +179,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `backup`
 
 <details>
-<summary>58 keys</summary>
+<summary>60 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -210,6 +210,8 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `backup.revocation_journal.replay_margin` `QUADER_BACKUP_REVOCATION_JOURNAL_REPLAY_MARGIN` | duration, at least 1s; default `5m` | Longer than any transaction (timeouts). |
 | `backup.revocation_journal.ship_interval` `QUADER_BACKUP_REVOCATION_JOURNAL_SHIP_INTERVAL` | duration, at least 1s; default `5s` |  |
 | `backup.run_history` `QUADER_BACKUP_RUN_HISTORY` | duration, at least 1h; default `2160h` | backup\_run and backup\_verification rows older than this are deleted by the next run or verification. |
+| `backup.signing.key_file` `QUADER_BACKUP_SIGNING_KEY_FILE` | path of a secret file; default `""` | The private key quader backup create signs the manifest with, as quader backup keygen writes it, or exactly 64 random bytes. Only the pod of the backup needs it. Empty: the backup is not signed, and a restore takes it only with --accept-unauthenticated. |
+| `backup.signing.trusted_keys` `QUADER_BACKUP_SIGNING_TRUSTED_KEYS` | list; default `[]` | The public keys a backup may be signed with, each the line quader backup keygen prints. With one, list, verify, retention and the next backup refuse every other backup; a restore refuses one in any case. In the environment the whole list is one JSON value (QUADER\_BACKUP\_SIGNING\_TRUSTED\_KEYS). |
 | `backup.source.connections` `QUADER_BACKUP_SOURCE_CONNECTIONS` | list of objects; default `[]` | The read credential of a connection, one element per connection at most; a connection without one is read with its own credential. In the environment the whole list is one JSON value (QUADER\_BACKUP\_SOURCE\_CONNECTIONS). |
 | `backup.source.connections[].access_key_id_file` | path of a secret file |  |
 | `backup.source.connections[].connection` | string | The id of the connection of storage.connections the credential reads. |

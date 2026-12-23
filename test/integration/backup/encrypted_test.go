@@ -132,7 +132,7 @@ func pruneWith(r *rig, n int, then func(*create.Deps)) func(*create.Deps) {
 		then(d)
 		d.Prune = &retention.Stage{
 			Store: r.tgt, Layout: format.Layout{Prefix: r.cfg.Target.Prefix}, Policy: retention.Policy{KeepLast: n},
-			Facts: d.Facts, Audit: d.Events.(retention.Audit), Log: quiet,
+			Facts: d.Facts, Audit: d.Events.(retention.Audit), Log: quiet, Trusted: d.Trusted,
 		}
 	}
 }
@@ -179,7 +179,9 @@ func (in *sealedInstall) restoreInto(t *testing.T, r *rig, id string, conn strin
 	tgt := r.tgt.(*s3target.Target)
 	cfg := r.cfg
 	cfg.StallTimeout = 5 * time.Minute
+	_, trusted := signing()
 	res := restore.New(restore.Deps{
+		Trusted: trusted,
 		Session: session, Target: tgt, Layout: format.Layout{Prefix: cfg.Target.Prefix}, TargetEndpoint: tgt.Endpoint(), TargetBucket: tgt.Bucket(),
 		Connections: []restore.Connection{{
 			ID: conn, Bucket: el.Bucket, Prefix: pre, Store: s3target.NewBlobSink(client, cc, int64(cfg.Copy.PartSize)), Encrypted: true, KeyedNames: true,

@@ -47,7 +47,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 | A journal of a version's marks: NuGet's unlistings and deprecations, npm's dist-tags and deprecations | They return as at the restore point: repeat what was changed since |
 | A journal of Terraform's key rotations; Debian's covers only keys the backup holds | Repeat the promotions after a restore ([Backup and restore](backup-and-restore.md#after-the-restore)) |
 | Verifying on a schedule, restoring one repository, restoring onto a prefix that holds objects, a target other than S3 | [Backup and restore](backup-and-restore.md#check-that-a-backup-restores) by hand |
-| Proving a backup authentic: whoever writes the target can forge a consistent one | Object Lock and few writers |
+| Proving a backup authentic without a [signing key](protect-backups.md#sign-the-backups); noticing that somebody deleted the newest backups before a restore | Set the key; Object Lock, few writers, and compare with the runs |
 | Noticing an encrypted blob damaged before its first backup | `quader backup verify --deep --key-ring <dir>` |
 
 ## Upgrades and high availability

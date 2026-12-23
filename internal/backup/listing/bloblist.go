@@ -14,25 +14,36 @@ import (
 // number of entries than the manifest says. The sweep refuses to build a keep set from such a list (R-BAK-017).
 var ErrBlobList = errors.New("blob list does not match its manifest")
 
+// CheckedList is a blob list whose bytes matched its manifest: what [OpenBlobList] opens again.
+type CheckedList struct {
+	Manifest *format.Manifest
+	etag     string
+}
+
 // CheckBlobList downloads the blob list of a backup and compares its SHA-256 with the manifest's. A missing object wraps
 // target.ErrNotFound; a different content is [ErrBlobList].
-func CheckBlobList(ctx context.Context, store target.Store, l format.Layout, m *format.Manifest) error {
-	sum, _, err := HashObject(ctx, store, l.BlobList(m.BackupID), nil)
+func CheckBlobList(ctx context.Context, store target.Store, l format.Layout, m *format.Manifest) (CheckedList, error) {
+	sum, _, etag, err := hashObject(ctx, store, l.BlobList(m.BackupID), nil)
 	if err != nil {
-		return err
+		return CheckedList{}, err
 	}
 	if sum != m.Blobs.SHA256 {
-		return fmt.Errorf("backup %s: %w: sha256 is %s, the manifest says %s", m.BackupID, ErrBlobList, sum, m.Blobs.SHA256)
+		return CheckedList{}, fmt.Errorf("backup %s: %w: sha256 is %s, the manifest says %s", m.BackupID, ErrBlobList, sum, m.Blobs.SHA256)
 	}
-	return nil
+	return CheckedList{Manifest: m, etag: etag}, nil
 }
 
 // HashObject streams an object and returns its SHA-256 (lowercase hex) and size. pace, when set, is called with the size
 // of every chunk before it is hashed, which is how verify throttles its downloads.
 func HashObject(ctx context.Context, store target.Store, key string, pace func(context.Context, int) error) (string, int64, error) {
-	rc, _, err := store.Get(ctx, key)
+	sum, size, _, err := hashObject(ctx, store, key, pace)
+	return sum, size, err
+}
+
+func hashObject(ctx context.Context, store target.Store, key string, pace func(context.Context, int) error) (string, int64, string, error) {
+	rc, obj, err := store.Get(ctx, key)
 	if err != nil {
-		return "", 0, err
+		return "", 0, "", err
 	}
 	defer rc.Close()
 	var r io.Reader = rc
@@ -41,9 +52,9 @@ func HashObject(ctx context.Context, store target.Store, key string, pace func(c
 	}
 	sw := format.NewSumWriter(io.Discard)
 	if _, err := io.Copy(sw, r); err != nil {
-		return "", 0, err
+		return "", 0, "", err
 	}
-	return sw.SHA256(), sw.Bytes(), nil
+	return sw.SHA256(), sw.Bytes(), obj.ETag, nil
 }
 
 type pacedReader struct {
@@ -72,11 +83,17 @@ type BlobList struct {
 	id   format.ID
 }
 
-// OpenBlobList opens the blob list of a backup for reading. Call [CheckBlobList] first where the content must be proven.
-func OpenBlobList(ctx context.Context, store target.Store, l format.Layout, m *format.Manifest) (*BlobList, error) {
-	rc, _, err := store.Get(ctx, l.BlobList(m.BackupID))
+// OpenBlobList opens a blob list that [CheckBlobList] checked. The list is too long to keep, so it is read a second time: an object
+// written since the check has another entity tag and is [ErrBlobList], for the sweep deletes by what the list lacks.
+func OpenBlobList(ctx context.Context, store target.Store, l format.Layout, c CheckedList) (*BlobList, error) {
+	m := c.Manifest
+	rc, obj, err := store.Get(ctx, l.BlobList(m.BackupID))
 	if err != nil {
 		return nil, err
+	}
+	if obj.ETag != c.etag {
+		rc.Close()
+		return nil, fmt.Errorf("backup %s: %w: it was written again after it was checked", m.BackupID, ErrBlobList)
 	}
 	r, err := format.NewBlobListReader(rc)
 	if err != nil {

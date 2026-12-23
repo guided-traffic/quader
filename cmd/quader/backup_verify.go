@@ -81,7 +81,11 @@ func backupVerifyCmd(args []string, s streams) error {
 			}
 		} else {
 			for _, f := range report.Findings {
-				if _, perr := fmt.Fprintf(s.stdout, "%s %s\n", f.Kind, f.Object); perr != nil {
+				line := string(f.Kind) + " " + f.Object
+				if f.Kind == backup.FindingNotAuthenticated {
+					line += ": " + f.Detail // which of the reasons, and the key (R-BAK-034)
+				}
+				if _, perr := fmt.Fprintln(s.stdout, line); perr != nil {
 					return perr
 				}
 			}
@@ -110,6 +114,7 @@ func newVerifier(env *backupEnv, trigger backup.Trigger) (backup.Verifier, error
 	v := &verify.Verifier{
 		Store: t, Layout: layout, Stall: b.StallTimeout, RunHistory: b.RunHistory, Target: targetURL(env), Pod: env.instance,
 		JobName: jobName(env.environ), QuaderVersion: buildinfo.Get().Version, NewID: principal.NewID, Log: env.log,
+		Trusted: env.trusted,
 	}
 	db, err := openRunDB(ctx, env)
 	switch {

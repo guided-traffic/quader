@@ -26,7 +26,7 @@ Simple by default, every detail when you need it. Pre-alpha: built and tested, n
 - 🏗️ **Configuration as code:** a Terraform provider for projects, repositories, members and policies.
 - ⚙️ **Highly available:** any replica answers any request, every role scales on its own.
 - 🔐 **Your identity provider:** OpenID Connect sign-in, SCIM provisioning, projects with roles.
-- 💾 **Backup and restore:** the database and every blob, consistent, into a bucket.
+- 💾 **Backup and restore:** the database and every blob, consistent, into a bucket, signed with a key the bucket never holds.
 
 **All features in detail:** the [manual](docs/manual/README.md), [what works with which format](docs/manual/reference/formats.md),
 and the [feature catalogue](docs/features/README.md) with

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"sync"
 	"sync/atomic"
@@ -33,14 +34,7 @@ func (r *Restorer) stepBlobs(ctx context.Context, st *state, marker *postgres.Re
 	if err != nil {
 		return err
 	}
-	rc, _, err := r.d.Target.Get(ctx, r.d.Layout.BlobList(st.id))
-	if err != nil {
-		return err
-	}
-	defer func() { _ = rc.Close() }()
-	sum := sha256.New()
-	tee := io.TeeReader(rc, sum)
-	list, err := format.NewBlobListReader(tee)
+	list, err := r.openList(ctx, st)
 	if err != nil {
 		return err
 	}
@@ -103,9 +97,8 @@ produce:
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	_, _ = io.Copy(io.Discard, tee)
-	if got := hex.EncodeToString(sum.Sum(nil)); got != st.m.Blobs.SHA256 {
-		return backup.Failf(backup.ExitFailed, backup.CodeInternal, "the blob list has SHA-256 %s, the manifest says %s; run quader backup verify", got, st.m.Blobs.SHA256)
+	if err := list.Drain(); err != nil {
+		return err
 	}
 	// The copies are verified when this process streamed and hashed every blob, or read and hashed what it kept (--deep), and none
 	// went server-side (Q-BAK-72, R-BAK-025); an encrypted pool object written as it is was not hashed (R-BAK-031).
@@ -115,6 +108,48 @@ produce:
 	r.d.Log.Info("blobs copied", "connection", sink.ID, "copied", cp.copied.Load(), "kept", r.counts.Kept, "rewritten", cp.rewritten.Load(),
 		"server_side", cp.server.Load(), "streamed", cp.streamed.Load())
 	return nil
+}
+
+// blobList is the backup's blob list as every step of the restore reads it: from the target each time, for it is too long to keep, and
+// each time held to the manifest's SHA-256 at its end.
+type blobList struct {
+	*format.BlobListReader
+	rc   io.ReadCloser
+	tee  io.Reader
+	sum  hash.Hash
+	want string
+}
+
+func (r *Restorer) openList(ctx context.Context, st *state) (*blobList, error) {
+	rc, _, err := r.d.Target.Get(ctx, r.d.Layout.BlobList(st.id))
+	if err != nil {
+		return nil, err
+	}
+	l := &blobList{rc: rc, sum: sha256.New(), want: st.m.Blobs.SHA256}
+	l.tee = io.TeeReader(rc, l.sum)
+	if l.BlobListReader, err = format.NewBlobListReader(l.tee); err != nil {
+		_ = rc.Close()
+		return nil, err
+	}
+	return l, nil
+}
+
+// Drain reads the rest of the object and compares its SHA-256 with the manifest's. A step that used the list calls it before what it
+// did counts.
+func (l *blobList) Drain() error {
+	if _, err := io.Copy(io.Discard, l.tee); err != nil {
+		return err
+	}
+	if got := hex.EncodeToString(l.sum.Sum(nil)); got != l.want {
+		return backup.Failf(backup.ExitFailed, backup.CodeInternal, "the blob list has SHA-256 %s, the manifest says %s; run quader backup verify", got, l.want)
+	}
+	return nil
+}
+
+// Close releases the list.
+func (l *blobList) Close() {
+	l.BlobListReader.Close()
+	_ = l.rc.Close()
 }
 
 // copier copies one digest at a time for the workers of stepBlobs.

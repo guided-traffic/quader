@@ -4,8 +4,9 @@
 //
 // Every command of the backup lane reads or writes these shapes, so they are fixed here once and the packages that move
 // bytes (internal/backup/target, the create pipeline, the sweep, verify, restore) never spell a key or a field
-// themselves. The package imports only the standard library, the zstd codec and age (the client-side encryption of the table
-// files, R-BAK-027); it does no I/O of its own beyond the readers and writers it is handed and the key files it is pointed at.
+// themselves. The package imports only the standard library (its Ed25519 and ML-DSA-65 sign a manifest), the zstd codec
+// and age (the client-side encryption of the table files, R-BAK-027); it does no I/O of its own beyond the readers and
+// writers it is handed and the key files it is pointed at.
 //
 // Layout (R-BAK-002):
 //
@@ -13,7 +14,9 @@
 //	<prefix>/pool/sha256/<h0h1>/<h2h3>/<h0…h63>        shared blob pool
 //	<prefix>/backups/<backup-id>/db/<table>.copy.zst   one file per exported table
 //	<prefix>/backups/<backup-id>/blobs.idx.zst         blob list
+//	<prefix>/backups/<backup-id>/manifest.sig          signature over manifest.json, only of a signed backup (R-BAK-033)
 //	<prefix>/backups/<backup-id>/manifest.json         written last
 //
-// The manifest is the commit point: a backup exists if and only if its manifest exists.
+// The manifest is the commit point: a backup exists if and only if its manifest exists. [OpenManifest] is the only way to
+// read one: it judges the signature before a field is used (R-BAK-034).
 package format

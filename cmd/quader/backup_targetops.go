@@ -69,7 +69,7 @@ func newRetentionRunner(env *backupEnv) (*retention.Runner, error) {
 	stage := &retention.Stage{
 		Store: t, Layout: layout, Policy: retention.Policy{KeepLast: b.Retention.KeepLast, KeepWithin: b.Retention.KeepWithin},
 		SweepInterval: b.Retention.SweepInterval, DeleteTimeout: b.FinalizeTimeout, Facts: backup.NewPGFacts(db, env.cfg.Database.Schema), Audit: backup.NewPGEvents(db, env.instance, env.log),
-		Clock: retention.RunSweepClock{Runs: store}, Log: env.log,
+		Clock: retention.RunSweepClock{Runs: store}, Log: env.log, Trusted: env.trusted,
 	}
 	return &retention.Runner{
 		Stage: stage, Runs: store, Timing: backupTiming(env), RunHistory: b.RunHistory, Target: targetURL(env),

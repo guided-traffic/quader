@@ -428,8 +428,10 @@ Of this section the replicas use `expected_interval`, `verify_expected_interval`
 the target is used by the backup and restore pods alone, and its credential files exist only there.
 
 The chart sets `backup.manual_run`, `backup.source`, `backup.target.ca_file` and `access_key_id_file`, `secret_access_key_file` and
-`session_token_file` of `backup.target.credentials`; setting them under `config` fails the render. Client-side encryption of the table files (`backup.encryption`, R-BAK-027) is not built
-and has no key.
+`session_token_file` of `backup.target.credentials`; setting them under `config` fails the render. `backup.encryption.recipients_file`
+(R-BAK-027) and `backup.signing.key_file` (R-BAK-033) are read by `create` alone: the chart sets them as variables of the backup pod, from
+`backup.encryption` and `backup.signing.existingSecret`. `backup.signing.trusted_keys` is read by every backup command and set under
+`config` ([backup.md](backup.md#the-signature-of-a-backup)).
 
 ### Keys without a default
 

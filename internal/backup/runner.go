@@ -30,11 +30,17 @@ type Creator interface {
 // ListOptions are the flags of `quader backup list` (R-BAK-018).
 type ListOptions struct{ All bool }
 
-// Listing is one line of `quader backup list` (R-BAK-018): a backup of the target, complete or not. The fields from
-// QuaderVersion on come from the manifest and are empty for an incomplete directory.
+// Listing is one line of `quader backup list` (R-BAK-018): a backup of the target, complete, refused or incomplete. The fields from
+// QuaderVersion on come from the manifest and are empty for an incomplete directory and for a refused backup.
 type Listing struct {
-	BackupID      format.ID          `json:"backupId"`
-	Complete      bool               `json:"complete"`
+	BackupID format.ID `json:"backupId"`
+	Complete bool      `json:"complete"`
+	// Signature is what the trusted keys say of the backup's signature and SignatureKeyID the key it names (R-BAK-034); Refused says
+	// why the backup is not taken for one, and is empty for any other.
+	Signature      format.SignatureState `json:"signature,omitempty"`
+	SignatureKeyID string                `json:"signatureKeyId,omitempty"`
+	Refused        string                `json:"refused,omitempty"`
+
 	SnapshotAt    time.Time          `json:"snapshotAt,omitzero"`
 	QuaderVersion string             `json:"quaderVersion,omitempty"`
 	SchemaStep    int                `json:"schemaStep,omitempty"`
@@ -91,6 +97,9 @@ const (
 	FindingSizeMismatch         FindingKind = "size_mismatch"
 	FindingDigestMismatch       FindingKind = "digest_mismatch"
 	FindingFileChecksumMismatch FindingKind = "file_checksum_mismatch"
+	// FindingNotAuthenticated is a backup no trusted key signed (R-BAK-034): its Detail says whether it has no signature, one of a
+	// key that is not trusted, or one that does not hold. Nothing else of the backup was checked.
+	FindingNotAuthenticated FindingKind = "backup_not_authenticated"
 )
 
 // Finding is one line of verify's output.
@@ -115,7 +124,8 @@ type VerifyReport struct {
 	Superseded []format.ID `json:"superseded"`
 	// FindingsTruncated is set on the stored report when it keeps only the first [MaxStoredFindings] findings.
 	FindingsTruncated bool `json:"findingsTruncated"`
-	// NewestBackup is the newest complete backup in the target's listing; nil when it holds none.
+	// NewestBackup is the newest complete backup in the target's listing; nil when it holds none. A backup refused by its signature is
+	// not one (R-BAK-034).
 	NewestBackup *VerifiedBackup `json:"newestBackup,omitempty"`
 	// CompleteBackups counts the complete backups of the listing.
 	CompleteBackups int `json:"completeBackups"`
@@ -173,6 +183,9 @@ type RestoreOptions struct {
 	ExistingBlobs string
 	// Deep is --deep: every object step 3 keeps is read and hashed, and one whose bytes are not the blob is written again (R-BAK-025).
 	Deep bool
+	// AcceptUnauthenticated is --accept-unauthenticated: this run restores a backup whose signature no trusted key verifies, unsigned,
+	// signed with another key or changed (R-BAK-035). It changes nothing for a backup that verifies.
+	AcceptUnauthenticated bool
 }
 
 // The values of --existing-blobs (R-BAK-025).
@@ -228,6 +241,10 @@ type RestoreReport struct {
 	SnapshotAt time.Time `json:"snapshotAt"`
 	// Tables lists the loaded row count per table.
 	Tables map[string]int64 `json:"tables,omitempty"`
+	// Signature is the backup's signature as the restore judged it and SignatureKeyID the key it names; anything but verified was
+	// restored because of --accept-unauthenticated (R-BAK-035).
+	Signature      format.SignatureState `json:"signature"`
+	SignatureKeyID string                `json:"signatureKeyId,omitempty"`
 	// Journal is "replayed" or "skipped".
 	Journal string `json:"journal"`
 	// Replay holds the outcome counts of the journal replay, and the objects it suspended.
@@ -310,6 +327,11 @@ type Result struct {
 	// read or the scrub found the copy it may have been taken from corrupt (R-BAK-032 item 8). Those no copy gave are named in Warnings.
 	Repaired int64 `json:"repaired,omitempty"`
 
+	// SignatureKeyID is the key a create run signed its backup with; empty for an unsigned backup (R-BAK-033).
+	SignatureKeyID string `json:"signatureKeyId,omitempty"`
+	// Refused are the backups of the target no trusted key signed, which the run neither counted nor deleted (R-BAK-034).
+	Refused []RefusedBackup `json:"refused,omitempty"`
+
 	UnregisteredTables []string `json:"unregisteredTables,omitempty"`
 	Warnings           []string `json:"warnings,omitempty"`
 	Encryption         string   `json:"encryption,omitempty"`
@@ -325,6 +347,13 @@ type Result struct {
 	// PoolSweptAt is when a run last swept the pool; the sweep interval of R-BAK-017 counts from the newest value among
 	// the recorded results.
 	PoolSweptAt *time.Time `json:"poolSweptAt,omitempty"`
+}
+
+// RefusedBackup is a backup refused by its signature: what was found and the key the signature names.
+type RefusedBackup struct {
+	BackupID       string                `json:"backupId"`
+	Signature      format.SignatureState `json:"signature"`
+	SignatureKeyID string                `json:"signatureKeyId,omitempty"`
 }
 
 // Retention is the policy a run applied.

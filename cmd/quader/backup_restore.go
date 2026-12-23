@@ -33,6 +33,7 @@ func backupRestoreCmd(args []string, s streams) error {
 	identity := c.fs.String("identity-file", "", "a file of age identities (age-keygen's output), one of which opens a backup encrypted client-side (R-BAK-027)")
 	existing := c.fs.String("existing-blobs", backup.ExistingBlobsRefuse, "refuse: restore into empty blob prefixes only; reuse: restore onto this installation's blob prefixes once the installation that wrote them is stopped (R-BAK-025)")
 	deep := c.fs.Bool("deep", false, "read and hash every object the restore keeps, and write again one that is not its blob (R-BAK-025)")
+	accept := c.fs.Bool("accept-unauthenticated", false, "restore a backup that no key of backup.signing.trusted_keys signed: whoever can write to the target decides what is loaded; recorded in system.restored (R-BAK-035)")
 	var without stringList
 	c.fs.Var(&without, "without-journal-key", withoutJournalKeyHelp)
 	pos, flags, names, err := parseBackup(c, args, 1)
@@ -66,7 +67,7 @@ func backupRestoreCmd(args []string, s streams) error {
 	defer stop()
 	rep, err := restorer.Restore(ctx, backup.RestoreOptions{
 		ID: id, Check: *check, SkipRevocationJournal: *skip, JournalCredentialsFile: *journalCreds, Identities: ids,
-		ExistingBlobs: *existing, Deep: *deep, WithoutJournalKeys: without,
+		ExistingBlobs: *existing, Deep: *deep, WithoutJournalKeys: without, AcceptUnauthenticated: *accept,
 	})
 	if err != nil {
 		return err
@@ -153,7 +154,7 @@ func newRestorer(env *backupEnv) (backup.Restorer, error) {
 	}
 	return restore.New(restore.Deps{
 		Session: session, Target: tgt, Layout: format.Layout{Prefix: cfg.Backup.Target.Prefix},
-		TargetEndpoint: tgt.Endpoint(), TargetBucket: tgt.Bucket(),
+		TargetEndpoint: tgt.Endpoint(), TargetBucket: tgt.Bucket(), Trusted: env.trusted,
 		Connections: conns, Keys: ring,
 		Items: app.RestoreItems(cfg, env.log), Journal: restoreJournal(cfg, out, env.log), Adopt: app.RestoreAdopt(cfg, ring, env.log),
 		Config: cfg.Backup, Log: env.log, Out: env.stdout, Pod: env.instance,

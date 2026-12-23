@@ -115,12 +115,12 @@ func TestR_BAK_018_ManifestOfAHigherFormatIsExit6AndAStrayKeyIsIgnored(t *testin
 }
 
 func TestR_BAK_018_ManifestNamingAnotherBackupIsRefused(t *testing.T) {
-	mem, l, _ := setup(t)
+	mem, l, lister := setup(t)
 	fixture.Put(t, mem, l, fixture.Spec{ID: fixture.ID(1)})
 	fixture.Put(t, mem, l, fixture.Spec{ID: fixture.ID(2)})
 	raw, _ := mem.Data(l.Manifest(fixture.ID(2)))
 	mem.Set(l.Manifest(fixture.ID(1)), raw)
-	if _, err := listing.Scan(context.Background(), mem, l); err == nil || errors.Is(err, backup.ErrFindings) {
+	if _, err := lister.List(context.Background(), backup.ListOptions{}); err == nil || errors.Is(err, backup.ErrFindings) {
 		t.Fatalf("err = %v", err)
 	}
 }

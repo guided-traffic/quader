@@ -157,6 +157,27 @@ docker compose up -d
 ```
 
 For backups while Quader runs, see Quader's own [backup](../../docs/manual/operate/backup-and-restore.md), which needs a bucket of its own.
+Sign them, or whoever can write to that bucket decides what a restore loads. Make a key on the host and print its public half:
+
+```shell
+head -c 64 /dev/urandom > backup-signing.key                      # exactly 64 random bytes are a key
+docker compose run --rm --no-deps -T quader backup keygen --public - < backup-signing.key
+sudo chown 65532 backup-signing.key && sudo chmod 0400 backup-signing.key   # the user of Quader's image
+```
+
+The printed line goes into `quader.yaml`, which every command reads. The key goes into the one container that writes the backup, never
+into the server's:
+
+```yaml
+backup:
+  signing:
+    trusted_keys: ["quader-backup-public-key-v1:…"]
+```
+
+```shell
+docker compose run --rm -v "$PWD/backup-signing.key:/run/backup-signing.key:ro" \
+  -e QUADER_BACKUP_SIGNING_KEY_FILE=/run/backup-signing.key quader backup create
+```
 
 **Certificates:** they are valid for 397 days. Each `docker compose up` renews a certificate when fewer than 30 days remain. Quader
 reads its new certificate within 10 seconds. PostgreSQL, Valkey and Silo read theirs only when they start, so `init` names them when it

@@ -13,7 +13,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/guided-traffic/quader/internal/backup"
-	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -129,12 +128,9 @@ func TestR_BAK_020_Preconditions(t *testing.T) {
 		src.m.Format = 2
 		b, _ := src.m.Encode()
 		src.m.Format = 1
-		_, err := src.target.Put(context.Background(), src.layout.Manifest(src.id), bytes.Replace(b, []byte(`"format": 1`), []byte(`"format": 2`), 1), target.PutOptions{})
-		if err != nil {
-			t.Fatal(err)
-		}
+		putManifest(t, src.target, src.layout, src.id, bytes.Replace(b, []byte(`"format": 1`), []byte(`"format": 2`), 1))
 		defer src.rewriteManifest()
-		_, err = src.destination().restore(backup.RestoreOptions{Check: true})
+		_, err := src.destination().restore(backup.RestoreOptions{Check: true})
 		wantExit(t, err, backup.ExitPrecondition, "format 2")
 	})
 

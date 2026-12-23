@@ -55,7 +55,11 @@ func backupCreateCmd(args []string, s streams) error {
 	if env.json {
 		return env.printJSON(res)
 	}
-	_, err = fmt.Fprintf(s.stdout, "backup %s %s: %d blobs copied (%d bytes), %d damaged\n", res.BackupID, res.Outcome, res.BlobsCopied, res.BytesCopied, res.DamagedBlobs)
+	signed := "not signed"
+	if res.SignatureKeyID != "" {
+		signed = "signed with " + res.SignatureKeyID
+	}
+	_, err = fmt.Fprintf(s.stdout, "backup %s %s: %d blobs copied (%d bytes), %d damaged, %s\n", res.BackupID, res.Outcome, res.BlobsCopied, res.BytesCopied, res.DamagedBlobs, signed)
 	return err
 }
 
@@ -77,6 +81,14 @@ func (c *commandCreator) Create(ctx context.Context, opts backup.CreateOptions) 
 			return nil, backup.Failf(backup.ExitUsage, backup.CodeConfig, "backup.encryption.recipients_file (%s): %w (R-BAK-027)", path, err)
 		}
 		recipients = r
+	}
+	var signingKey *format.SigningKey
+	if path := cfg.Backup.Signing.KeyFile; path != "" {
+		k, err := format.LoadSigningKey(path)
+		if err != nil {
+			return nil, backup.Failf(backup.ExitUsage, backup.CodeConfig, "backup.signing.key_file (%s): %w (R-BAK-033)", path, err)
+		}
+		signingKey = k
 	}
 	db, err := postgres.Open(ctx, cfg.Database, e.instance, meta.RoleBackup, e.log)
 	if err != nil {
@@ -100,7 +112,7 @@ func (c *commandCreator) Create(ctx context.Context, opts backup.CreateOptions) 
 		DeleteTimeout: b.FinalizeTimeout,
 		Store:         tgt, Layout: layout, Policy: retention.Policy{KeepLast: b.Retention.KeepLast, KeepWithin: b.Retention.KeepWithin},
 		SweepInterval: b.Retention.SweepInterval, Facts: facts, Audit: events,
-		Clock: retention.RunSweepClock{Runs: store}, Log: e.log,
+		Clock: retention.RunSweepClock{Runs: store}, Log: e.log, Trusted: e.trusted,
 	}
 	info := buildinfo.Get()
 	var staying []string
@@ -118,7 +130,7 @@ func (c *commandCreator) Create(ctx context.Context, opts backup.CreateOptions) 
 		Snapshot: backup.NewPGSnapshotter(db),
 		Source:   backup.NewStoreSource(facts, sources),
 		Target:   tgt, Events: events,
-		Log: e.log, Recipients: recipients,
+		Log: e.log, Recipients: recipients, SigningKey: signingKey, Trusted: e.trusted,
 	})
 	if err != nil {
 		return nil, err

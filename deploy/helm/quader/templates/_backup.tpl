@@ -2,8 +2,8 @@
 The Jobs of `quader backup` (R-HA-060, R-BAK-012): the CronJob <fullname>-backup, the CronJob <fullname>-backup-verify (Q-BAK-85) and
 the restore Job <fullname>-restore.
 They are not roles (Q-ARCH-342): they serve nothing, open no port, have no probe and mount no volume but /tmp, the operator's own
-extra volumes of their values and the keys of R-BAK-027 (the backup pod the age recipients, public keys only; the restore Job the age
-identity of restore.identity). A Job runs
+extra volumes of their values and the keys of R-BAK-027 and R-BAK-033 (the backup pod the age recipients, public keys only, and the key
+that signs the backup; the restore Job the age identity of restore.identity). A Job runs
 as a ServiceAccount of its own, so a workload identity maps it to a cloud role of its own (R-BAK-015), and mounts the
 Secrets of its scope only (templates/_secrets.tpl): the backup pod the database login of the backup (or the runtime
 login), the blob store's read credential and the target; the verify pod the replicas' runtime login, which the backup's own login
@@ -55,6 +55,11 @@ container arguments>. The post-restore Job also mounts the credentials file that
 {{- $recipients = "configMap" -}}
 {{- else if and (eq $kind "backup") $enc.existingSecret -}}
 {{- $recipients = "secret" -}}
+{{- end -}}
+{{- /* the key that signs the backup, in the backup pod only; whatever reads a backup has the public keys from the configuration file (R-BAK-033) */ -}}
+{{- $signing := "" -}}
+{{- if eq $kind "backup" -}}
+{{- $signing = $.Values.backup.signing.existingSecret -}}
 {{- end -}}
 {{- $identity := "" -}}
 {{- if eq $kind "restore" -}}
@@ -120,6 +125,10 @@ spec:
         - name: QUADER_BACKUP_ENCRYPTION_RECIPIENTS_FILE
           value: /etc/quader/backup-recipients/recipients.txt
         {{- end }}
+        {{- if $signing }}
+        - name: QUADER_BACKUP_SIGNING_KEY_FILE
+          value: /var/run/secrets/quader/backup-signing/signing.key
+        {{- end }}
         {{- with (include "quader.extension" (dict "root" $ "value" $r.extraEnv)) }}
         {{- . | nindent 8 }}
         {{- end }}
@@ -140,6 +149,11 @@ spec:
         {{- if $recipients }}
         - name: backup-recipients
           mountPath: /etc/quader/backup-recipients
+          readOnly: true
+        {{- end }}
+        {{- if $signing }}
+        - name: backup-signing
+          mountPath: /var/run/secrets/quader/backup-signing
           readOnly: true
         {{- end }}
         {{- if $identity }}
@@ -179,6 +193,15 @@ spec:
           - key: recipients.txt
             path: recipients.txt
       {{- end }}
+    {{- end }}
+    {{- if $signing }}
+    - name: backup-signing
+      secret:
+        secretName: {{ $signing }}
+        defaultMode: 0400
+        items:
+          - key: signing.key
+            path: signing.key
     {{- end }}
     {{- if $identity }}
     - name: backup-identity

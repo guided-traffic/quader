@@ -98,5 +98,9 @@ Warning: the memory check of these workers is off, and their limit is below what
 {{- if not .Values.backup.enabled }}
 
 Quader's own backup is off (backup.enabled: false, the default), so no backup CronJob runs. Turn it on with backup.enabled: true and a bucket of its own in config.backup.target.bucket (R-HA-060).
+{{- else if not .Values.backup.signing.existingSecret }}
+
+Warning: the backups of this installation are not signed (backup.signing.existingSecret is empty), so whoever can write to the backup target can change what a restore loads (R-BAK-033, H-46).
+{{- if dig "backup" "signing" "trusted_keys" (list) .Values.config }} The retention and the verification refuse them as well, because config.backup.signing.trusted_keys names a key.{{ end }} Make a key with quader backup keygen signing.key, put the file into a Secret (kubectl create secret generic quader-backup-signing --from-file=signing.key) and the line it prints into config.backup.signing.trusted_keys.
 {{- end }}
 {{- end -}}

@@ -371,9 +371,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 2026-12-20): 2084 + 8. 2097 since a failed download from a remote says why (R-UI-299, R-CUR-034 to R-CUR-036, R-REPO-086,
 		// five P1 requirements, not built; the owner's order of 2026-12-20): 2092 + 5. 2098 since a bare number says what it is
 		// (R-UI-300, one P1 requirement; the owner, 2026-12-21). 2099 since no stored file ends the worker that checks it (R-MAL-047,
-		// one P1 requirement): 2098 + 1.
-		if len(m.Reqs) != 2099 || count[prioMVP] != 754 || count[prioP1] != 850 || count[prioP2] != 494 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2099 (754, 850, 494)",
+		// one P1 requirement): 2098 + 1. 2103 since a backup is signed and its signature verified (R-BAK-033 to R-BAK-036, four P1
+		// requirements): 2099 + 4.
+		if len(m.Reqs) != 2103 || count[prioMVP] != 754 || count[prioP1] != 854 || count[prioP2] != 494 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2103 (754, 854, 494)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

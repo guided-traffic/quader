@@ -245,7 +245,7 @@ task_secrets() {
     --set resources.limits.memory=512Mi --set resources.requests.memory=128Mi \
     --wait --timeout 5m
   kn apply -f "$DEV_DIR/secrets.yaml"
-  wait_secret_fields 120 quader-valkey-auth:password quader-s3:secret-access-key quader-encryption-keys:dev.key quader-break-glass:password
+  wait_secret_fields 120 quader-valkey-auth:password quader-s3:secret-access-key quader-encryption-keys:dev.key quader-backup-signing:signing.key quader-break-glass:password
 }
 
 task_vko() {

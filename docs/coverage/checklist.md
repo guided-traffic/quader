@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,075 specified, 1,133 open. 2,099 spec
-requirements: 1,256 cover catalog features, 843 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,075 specified, 1,133 open. 2,103 spec
+requirements: 1,256 cover catalog features, 847 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2922,7 +2922,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>843 requirements</summary>
+<summary>847 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3170,6 +3170,10 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-BAK-031 | Backup and restore of encrypted connections | P1 | [backup-and-restore.md](../spec/backup-and-restore.md) |
 | R-BAK-032 | The pool's keys, their record and the re-pool | P1 | [backup-and-restore.md](../spec/backup-and-restore.md) |
 | R-BAK-027 | Client-side encryption of the database files | P1 | [backup-and-restore.md](../spec/backup-and-restore.md) |
+| R-BAK-033 | A backup is signed with a key the target never holds | P1 | [backup-and-restore.md](../spec/backup-and-restore.md) |
+| R-BAK-034 | No reader uses a manifest before its signature was judged | P1 | [backup-and-restore.md](../spec/backup-and-restore.md) |
+| R-BAK-035 | Restoring a backup no trusted key signed | P1 | [backup-and-restore.md](../spec/backup-and-restore.md) |
+| R-BAK-036 | Quader makes the signing key | P1 | [backup-and-restore.md](../spec/backup-and-restore.md) |
 | R-BAS-007 | Bastions in the main installation's screen, client setup and manual | MVP | [bastion.md](../spec/bastion.md) |
 | R-BAS-009 | The interface version | MVP | [bastion.md](../spec/bastion.md) |
 | R-BAS-014 | Writes through a Bastion are refused by the main installation | MVP | [bastion.md](../spec/bastion.md) |

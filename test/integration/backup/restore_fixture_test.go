@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -112,6 +113,35 @@ type exportOptions struct {
 	excludeCaches bool
 	// fetch supplies the content of a blob the blobs map does not hold, from the source's blob store.
 	fetch func(format.Digest) []byte
+}
+
+// signing is the key that signs the backups of the package's rigs, and the trusted keys their readers hold (R-BAK-033).
+var signing = sync.OnceValues(func() (*format.SigningKey, *format.TrustedKeys) {
+	k, err := format.GenerateSigningKey()
+	if err != nil {
+		panic(err)
+	}
+	trusted, err := format.ParseTrustedKeys([]string{k.Public().String()})
+	if err != nil {
+		panic(err)
+	}
+	return k, trusted
+})
+
+// putManifest stores a manifest with its signature, as the installation that holds the signing key does.
+func putManifest(t *testing.T, st target.Store, layout format.Layout, id format.ID, body []byte) {
+	t.Helper()
+	key, _ := signing()
+	sig, err := key.SignManifest(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Put(context.Background(), layout.ManifestSignature(id), sig, target.PutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Put(context.Background(), layout.Manifest(id), body, target.PutOptions{}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // exportBackup writes a backup of src's database the way quader backup create does, built by hand from the format package:
@@ -313,9 +343,7 @@ func exportBackup(t *testing.T, src *testenv.Stack, st target.Store, layout form
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.Put(ctx, layout.Manifest(o.id), body, target.PutOptions{}); err != nil {
-		t.Fatal(err)
-	}
+	putManifest(t, st, layout, o.id, body)
 	return m
 }
 

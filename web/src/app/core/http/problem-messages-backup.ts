@@ -70,6 +70,8 @@ export function describeBackupProblem(code: string | null): string | null {
       return $localize`:@@problem.backup.catalog-changed:The schema changed while the run exported it.`;
     case 'record_refused':
       return $localize`:@@problem.backup.record-refused:The verification's database login may not write its record. It must be the replicas' login, not the backup's.`;
+    case 'backup_not_authenticated':
+      return $localize`:@@problem.backup.not-authenticated:No trusted key signed the backup, so nothing of it was used.`;
     case 'missing_pool_object':
       return $localize`:@@problem.backup.missing-pool-object:A blob that the backup lists is missing in the target.`;
     default:

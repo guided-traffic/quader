@@ -5,7 +5,10 @@ package backup
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -16,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/backup/create"
 	"github.com/guided-traffic/quader/internal/backup/format"
+	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/outbound"
@@ -29,9 +33,27 @@ func TestR_BAK_021_ABackupOfTheCreatePipelineRestoresIntoAFreshInstallation(t *t
 	src, sourcePrint := createdBackup(t, 25, nil)
 	m := src.m
 	dst := src.destination()
+	t.Run("R-BAK-034 the backup whose items file and manifest were replaced in the target is refused, and nothing is loaded", func(t *testing.T) {
+		src, dst := src.at(t), dst.at(t)
+		defer src.replaceItems()()
+		_, err := dst.restore(backup.RestoreOptions{SkipRevocationJournal: true})
+		wantExit(t, err, backup.ExitPrecondition, "check 1", "does not hold", "--accept-unauthenticated")
+		if backup.ErrorCode(err) != backup.CodeNotAuthenticated || dst.relations() != 0 {
+			t.Fatalf("code %s, the database holds %d relations", backup.ErrorCode(err), dst.relations())
+		}
+		// Every other check of the forged backup holds: the signature alone tells it from the genuine one (SR-002).
+		rep, err := dst.restore(backup.RestoreOptions{SkipRevocationJournal: true, Check: true, AcceptUnauthenticated: true})
+		if err != nil || rep.Signature != format.SignatureInvalid {
+			t.Fatalf("with --accept-unauthenticated: %+v, %v", rep, err)
+		}
+	})
 	rep, err := dst.restore(backup.RestoreOptions{SkipRevocationJournal: true})
 	if err != nil {
 		t.Fatalf("restore of a backup written by create: %v", err)
+	}
+	key, _ := signing()
+	if got := dst.stack.Text("SELECT concat_ws(' ', details->>'signature', details->>'signatureKeyId', details->>'acceptedUnauthenticated') FROM audit_event WHERE action = 'system.restored'"); got != "verified "+key.Public().ID() {
+		t.Errorf("system.restored names the signature %q, want verified and %s", got, key.Public().ID())
 	}
 	for _, tf := range m.Tables {
 		if rep.Tables[tf.Name] != tf.Rows {
@@ -49,6 +71,48 @@ func TestR_BAK_021_ABackupOfTheCreatePipelineRestoresIntoAFreshInstallation(t *t
 			t.Fatalf("object %s = %q, want %q", d.Hex(), got, content)
 		}
 	}
+}
+
+// replaceItems does what whoever can write to the target can do: it empties the items file and puts the manifest that says so in the
+// place of the genuine one. The function it returns puts both back.
+func (s *source) replaceItems() func() {
+	s.t.Helper()
+	ctx := context.Background()
+	swap := func(key string, body []byte) []byte {
+		rc, _, err := s.target.Get(ctx, key)
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		old, err := io.ReadAll(rc)
+		_ = rc.Close()
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		if _, err := s.target.Put(ctx, key, body, target.PutOptions{}); err != nil {
+			s.t.Fatal(err)
+		}
+		return old
+	}
+	var empty bytes.Buffer
+	zw, err := zstd.NewWriter(&empty)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		s.t.Fatal(err)
+	}
+	m := *s.m
+	m.Tables = slices.Clone(s.m.Tables)
+	for i := range m.Tables {
+		if tf := &m.Tables[i]; tf.Name == "items" {
+			sum := sha256.Sum256(empty.Bytes())
+			tf.Rows, tf.Bytes, tf.CompressedBytes, tf.SHA256 = 0, 0, int64(empty.Len()), hex.EncodeToString(sum[:])
+		}
+	}
+	items := s.layout.Table(s.id, "items")
+	oldItems := swap(items, empty.Bytes())
+	oldManifest := swap(s.layout.Manifest(s.id), mustEncode(s.t, &m))
+	return func() { swap(items, oldItems); swap(s.layout.Manifest(s.id), oldManifest) }
 }
 
 // TestR_BAK_027_AnEncryptedBackupRestoresWithItsIdentityOnly backs a small installation up with its table files encrypted to one

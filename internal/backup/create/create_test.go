@@ -323,6 +323,7 @@ func TestR_BAK_013_ExitCodes(t *testing.T) {
 	})
 	t.Run("6 a previous backup of a higher manifest format", func(t *testing.T) {
 		e := newEnv(t)
+		e.key, e.trusted = nil, nil // a signed one is refused by its signature first (R-BAK-034)
 		e.mem.Set("quader/backups/20260101T000000Z-aaaa/manifest.json", []byte(`{"format": 99}`))
 		m := format.NewMarker("inst-1", "inc-1", time.Now())
 		b, _ := m.Encode()

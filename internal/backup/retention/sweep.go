@@ -59,20 +59,23 @@ func deleteWithin(ctx context.Context, st target.Store, d time.Duration, keys []
 // report says which key; the error is nil. Directory buckets, which do not list in order, are not targets.
 func (s *Sweeper) Sweep(ctx context.Context, complete []listing.Backup) (SweepReport, error) {
 	var rep SweepReport
+	checked := make([]listing.CheckedList, 0, len(complete))
 	for _, b := range complete {
-		if err := listing.CheckBlobList(ctx, s.Store, s.Layout, b.Manifest); err != nil {
+		c, err := listing.CheckBlobList(ctx, s.Store, s.Layout, b.Manifest)
+		if err != nil {
 			return rep, fmt.Errorf("the pool was not swept: %w", err)
 		}
+		checked = append(checked, c)
 		s.tick()
 	}
-	its := make([]format.BlobIterator, 0, len(complete))
-	for _, b := range complete {
-		bl, err := listing.OpenBlobList(ctx, s.Store, s.Layout, b.Manifest)
+	its := make([]format.BlobIterator, 0, len(checked))
+	for _, c := range checked {
+		bl, err := listing.OpenBlobList(ctx, s.Store, s.Layout, c)
 		if err != nil {
-			return rep, fmt.Errorf("the pool was not swept: blob list of backup %s: %w", b.ID, err)
+			return rep, fmt.Errorf("the pool was not swept: blob list of backup %s: %w", c.Manifest.BackupID, err)
 		}
 		defer bl.Close()
-		its = append(its, bl.Without(b.Manifest))
+		its = append(its, bl.Without(c.Manifest))
 	}
 	keep := format.Union(its...)
 

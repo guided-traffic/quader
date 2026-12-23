@@ -1,0 +1,92 @@
+# Protect the backups
+
+Sign the backups, so that nobody else decides what a restore loads, and encrypt their database files, so that nobody else reads them.
+
+```mermaid
+flowchart LR
+  accTitle: What a signature protects
+  accDescr: The backup Job signs each backup with a key that it alone holds and writes it to the target bucket. Whoever else can write to the target can put a forged backup there. The restore, the verification and the retention hold every backup to the public keys of the configuration, take the signed one and refuse the forged one.
+  K["signing key<br/>backup pod only"] --> B["backup Job"]
+  B -->|signed backup| T[("target bucket")]
+  X["anybody else who may<br/>write to the target"] -->|forged backup| T
+  T --> R["restore, verification,<br/>retention"]
+  P["public keys<br/>Helm values"] -->|"refuse what they<br/>did not sign"| R
+```
+
+| Without | Whoever can | Can |
+|---|---|---|
+| A signing key | write to the target | decide which users, tokens and permissions a restore loads |
+| Age recipients | read the target | read the database |
+
+## Sign the backups
+
+```shell
+# example: writes signing.key and prints the public key, one long line
+docker run --rm -u "$(id -u)" -v "$PWD:/key" -w /key \
+  guidedtraffic/quader:<version> backup keygen signing.key
+kubectl -n quader create secret generic quader-backup-signing \
+  --from-file=signing.key
+```
+
+```yaml
+backup:
+  signing:
+    existingSecret: quader-backup-signing   # example: the backup pod alone mounts it
+config:
+  backup:
+    signing:
+      trusted_keys:
+        - quader-backup-public-key-v1:…     # the printed line
+```
+
+- Keep the public key beside the copy of the key ring: a new installation needs it to restore. `backup keygen --public signing.key` prints
+  it again.
+- Delete `signing.key` from your machine. A lost one is replaced by a new one.
+- To change the key, add the new public key to the list and exchange the Secret. Take the old one off once no backup it signed is left.
+
+## A backup no trusted key signed
+
+A restore refuses it, and the retention neither counts nor deletes it. Backups made before you set the key are among them.
+
+| Where | What you see |
+|---|---|
+| The next backup | It ends **with warnings** and names the backup; unused blobs stay in the target until it is gone |
+| The verification | The finding **Not signed with a trusted key** |
+| `quader backup list` | The state `refused` with the reason |
+
+Find out who wrote it, then remove it with `quader backup delete <id>`, your own older ones once a signed backup is there.
+
+### Restore it all the same
+
+A backup made without a key, or one whose public key is lost, is restored only when you say so for that one backup:
+
+```shell
+# example: the ID of restore.backupId once more
+  --set restore.acceptUnauthenticated=20261028T020000Z-7f3a
+```
+
+> [!WARNING]
+> Whoever can write to the target then decides what is loaded. Compare the backup's ID and time with the runs of the old installation or
+> its log stream `audit` first, and look through the administrators and tokens afterwards.
+
+The audit event `system.restored` records it.
+
+## Encrypt the database files
+
+With age recipients, every later table file is encrypted; the backup pod holds only the public keys. The manifest, the blob digests, the
+blobs and older backups stay readable.
+
+```shell
+# example: the key pair, once, on a machine of yours
+age-keygen -o quader-backup-identity.txt
+# prints: Public key: age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p
+```
+
+```yaml
+backup:
+  encryption:
+    recipients:   # example; or existingConfigMap or existingSecret with the key recipients.txt
+      - age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p
+```
+
+Escrow the identity beside the key ring, never in the cluster or the target: without it these backups are lost.

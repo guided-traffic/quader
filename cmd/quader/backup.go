@@ -13,6 +13,7 @@ import (
 	"syscall"
 
 	"github.com/guided-traffic/quader/internal/backup"
+	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/observability"
 )
@@ -26,6 +27,7 @@ import (
 //	backup_verify.go    verify                 -> newVerifier
 //	backup_delete.go    delete, prune          -> newDeleter, newPruner
 //	backup_restore.go   restore                -> newRestorer
+//	backup_keygen.go    keygen                 (needs no configuration)
 //	admin_postrestore.go  admin post-restore   -> newPostRestorer
 //
 // The work package that builds an operation replaces the body of its constructor, which returns [backup.NotBuilt] until then;
@@ -42,14 +44,16 @@ commands:
   delete <id> [--yes] [--allow-last]   delete one backup, then sweep the pool (R-BAK-016)
   prune                          apply the retention policy and sweep the pool (R-BAK-016, R-BAK-017)
   restore <id> [--check] [--skip-revocation-journal] [--journal-credentials-file <path>] [--without-journal-key <key id>]...
-          [--identity-file <path>] [--existing-blobs refuse|reuse] [--deep]
+          [--identity-file <path>] [--existing-blobs refuse|reuse] [--deep] [--accept-unauthenticated]
                                  restore a backup into an empty installation, or onto this installation's
                                  blob stores once the installation that wrote them is stopped (R-BAK-020,
                                  R-BAK-021, R-BAK-025)
+  keygen <file>                  write a new key that signs backups to <file> and print its public key (R-BAK-036)
+  keygen --public <file>|-       print the public key of an existing key file, or of one on standard input
 
 exit codes: 0 ok, 1 failed, 2 usage or configuration, 3 another run is active, 4 foreign target,
 5 verify findings, 6 precondition not met, 75 temporary failure (retry)
-every command takes --config <file> and --log-level <level>`
+every command but keygen takes --config <file> and --log-level <level>`
 
 // backupCmd dispatches quader backup <command>.
 func backupCmd(args []string, s streams) error {
@@ -70,6 +74,8 @@ func backupCmd(args []string, s streams) error {
 		err = backupPruneCmd(args[1:], s)
 	case "restore":
 		err = backupRestoreCmd(args[1:], s)
+	case "keygen":
+		err = backupKeygenCmd(args[1:], s)
 	case "help", "-h", "--help":
 		_, err = fmt.Fprintln(s.stdout, backupUsage)
 	default:
@@ -102,6 +108,8 @@ type backupEnv struct {
 	stderr   io.Writer
 	environ  []string
 	json     bool
+	// trusted are the keys of backup.signing.trusted_keys, for whatever reads a manifest (R-BAK-034).
+	trusted *format.TrustedKeys
 }
 
 // openBackupEnv loads the configuration for a backup command. A configuration error is exit 2 and names the key
@@ -111,9 +119,15 @@ func openBackupEnv(c *commonFlags, s streams, flags, names map[string]string) (*
 	if err != nil {
 		return nil, backup.Fail(backup.ExitUsage, backup.CodeConfig, err)
 	}
+	trusted, err := format.ParseTrustedKeys(loaded.Config.Backup.Signing.TrustedKeys)
+	if err != nil {
+		return nil, backup.Failf(backup.ExitUsage, backup.CodeConfig, "backup.signing.trusted_keys: %w (R-BAK-033)", err)
+	}
 	instance := instanceName(s.environ)
 	log := observability.NewLogger(loaded.Config.Log, s.stderr, observability.WithIdentity(instance, "backup")).With("component", "backup")
-	return &backupEnv{loaded: loaded, cfg: loaded.Config, log: log, instance: instance, stdout: s.stdout, stderr: s.stderr, environ: s.environ}, nil
+	return &backupEnv{
+		loaded: loaded, cfg: loaded.Config, log: log, instance: instance, stdout: s.stdout, stderr: s.stderr, environ: s.environ, trusted: trusted,
+	}, nil
 }
 
 // context returns the context of a run: a SIGTERM (a drain, an eviction, a deleted pod) or SIGINT cancels it, and the run

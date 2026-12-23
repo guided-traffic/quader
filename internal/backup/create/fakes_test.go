@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/backup/format"
+	"github.com/guided-traffic/quader/internal/backup/listing/fixture"
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/backup/target/targettest"
@@ -390,6 +391,9 @@ type env struct {
 	noSecondary bool
 	// recipients encrypt the table files client-side (R-BAK-027); nil leaves them as they are.
 	recipients *format.Recipients
+	// key signs the backups and trusted reads them again (R-BAK-033); nil for both leaves the backups unsigned.
+	key     *format.SigningKey
+	trusted *format.TrustedKeys
 	// damage is the port of the marks of damaged pool objects (R-BAK-032 item 8); nil leaves Deps.Damage unset.
 	damage *fakeDamage
 }
@@ -422,6 +426,7 @@ func newEnv(t *testing.T) *env {
 	e := &env{t: t, runs: newFakeRuns(), mem: targettest.New(), events: &recEvents{}, cfg: testConfig(), prune: &fakePrune{}, now: time.Now().UTC().Truncate(time.Second)}
 	e.facts = &fakeFacts{facts: backup.SystemFacts{InstallationID: "inst-1", Incarnation: "inc-1"}, states: map[format.Digest]string{}}
 	e.src = newFakeSource()
+	e.key, e.trusted = fixture.SigningKey(t)
 	e.snap = &fakeSnap{runs: e.runs, rows: map[string]string{}}
 	e.mem.Source = func(r target.ObjectRef) ([]byte, bool) {
 		d, err := format.ParseDigest(r.Key)
@@ -456,6 +461,7 @@ func (e *env) build() *Pipeline {
 		Cfg: e.cfg, SourceConnections: e.sources(), Staying: e.staying(), Instance: "pod-1", Version: "0.1.0", Revision: "abc",
 		BackupRole: "quader_backup", Store: e.runs, Facts: e.facts, Grants: e.facts, Pins: e.runs, Snapshot: e.snap, Source: e.src,
 		BlobState: e.facts, Target: e.mem, Prune: e.prune, Events: e.events, Registry: tables.New(), Recipients: e.recipients,
+		SigningKey: e.key, Trusted: e.trusted,
 		Now:   func() time.Time { return e.now },
 		Sleep: func(context.Context, time.Duration) error { return nil },
 	}
@@ -499,7 +505,7 @@ func (e *env) manifest(id string) *format.Manifest {
 	if !ok {
 		e.t.Fatalf("no manifest for %s; keys: %v", id, e.mem.Keys())
 	}
-	m, err := format.DecodeManifest(b)
+	m, _, err := format.OpenManifest(format.ID(id), b, nil, nil, format.AcceptUnauthenticated)
 	if err != nil {
 		e.t.Fatal(err)
 	}

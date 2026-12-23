@@ -45,7 +45,10 @@ type Fencer interface {
 type Stage struct {
 	Store  target.Store
 	Layout format.Layout
-	Policy Policy
+	// Trusted are the keys of backup.signing.trusted_keys: with one, a backup none of them signed is never counted and never deleted by
+	// the policy, and while the target holds one the pool is not swept (R-BAK-034). Empty takes every backup as it is.
+	Trusted *format.TrustedKeys
+	Policy  Policy
 	// SweepInterval is backup.retention.sweep_interval.
 	SweepInterval time.Duration
 	// Facts supplies the installation ID and incarnation the marker is checked against.
@@ -66,6 +69,10 @@ func (s *Stage) del(ctx context.Context, keys []string) error {
 }
 
 var _ backup.PruneStage = (*Stage)(nil)
+
+func (s *Stage) scan(ctx context.Context, tick func()) ([]listing.Backup, error) {
+	return listing.Manifests{Store: s.Store, Layout: s.Layout, Trusted: s.Trusted}.ScanTicking(ctx, tick)
+}
 
 func (s *Stage) now() time.Time {
 	if s.Now != nil {
@@ -97,7 +104,7 @@ func (s *Stage) prune(ctx context.Context, f Fencer, into *backup.Result, create
 	if err := CheckMarker(ctx, s.Store, s.Layout, s.Facts); err != nil {
 		return err
 	}
-	scan, err := listing.ScanTicking(ctx, s.Store, s.Layout, f.Tick)
+	scan, err := s.scan(ctx, f.Tick)
 	if err != nil {
 		return err
 	}
@@ -115,7 +122,7 @@ func (s *Stage) prune(ctx context.Context, f Fencer, into *backup.Result, create
 	if len(complete) > 0 {
 		newest := complete[0].ID
 		for _, b := range scan {
-			if b.Complete() || !b.ID.Less(newest) || string(b.ID) == into.BackupID {
+			if !b.Incomplete() || !b.ID.Less(newest) || string(b.ID) == into.BackupID {
 				continue
 			}
 			if err := s.deleteBackup(ctx, f, b.ID, false, ""); err != nil {
@@ -131,17 +138,30 @@ func (s *Stage) prune(ctx context.Context, f Fencer, into *backup.Result, create
 // finish is the common end of a stage: the pool sweep when it is due, the retained list and the warnings.
 // scan is the listing taken before the run's deletions; when changed is set it is read again, so that a deleted backup
 // protects nothing (R-BAK-017 step 1).
+//
+// A backup refused by its signature stops the sweep: its blob list is not read, so what it names cannot be kept, and a genuine backup
+// whose signature somebody spoiled must not lose its pool objects to Quader's own hand (R-BAK-034).
 func (s *Stage) finish(ctx context.Context, f Fencer, into *backup.Result, scan []listing.Backup, changed, create bool) error {
 	var err error
 	due := changed
 	if changed {
-		if scan, err = listing.ScanTicking(ctx, s.Store, s.Layout, f.Tick); err != nil {
+		if scan, err = s.scan(ctx, f.Tick); err != nil {
 			return err
 		}
 	} else if due, err = s.sweepDue(ctx); err != nil {
 		return err
 	}
 	complete := listing.Complete(scan)
+	if refused := listing.Refused(scan); len(refused) > 0 {
+		due = false
+		into.Refused = into.Refused[:0]
+		for _, b := range refused {
+			into.Refused = append(into.Refused, backup.RefusedBackup{
+				BackupID: string(b.ID), Signature: b.Authenticity.State, SignatureKeyID: b.Authenticity.KeyID,
+			})
+		}
+		into.Warnings = append(into.Warnings, refusedWarning(refused))
+	}
 	if due {
 		sw := &Sweeper{
 			Store: s.Store, Layout: s.Layout, Tick: f.Tick, DeleteTimeout: s.DeleteTimeout,
@@ -197,9 +217,27 @@ func (s *Stage) sweepDue(ctx context.Context) (bool, error) {
 	return !ok || s.now().Sub(at) >= s.SweepInterval, nil
 }
 
+// maxNamedRefused is how many refused backups the warning names; the result lists all.
+const maxNamedRefused = 10
+
+// refusedWarning names the refused backups and what to do about them.
+func refusedWarning(refused []listing.Backup) string {
+	named := make([]string, 0, min(len(refused), maxNamedRefused))
+	for _, b := range refused[:min(len(refused), maxNamedRefused)] {
+		named = append(named, string(b.ID)+": "+b.Refused.Reason())
+	}
+	more := ""
+	if n := len(refused) - len(named); n > 0 {
+		more = fmt.Sprintf("; and %d more", n)
+	}
+	return fmt.Sprintf("%d backups of the target are not signed with a trusted key: they count for nothing, retention does not delete them, and the pool is not swept while they are there. "+
+		"Find out who wrote them, then remove each with quader backup delete <id>: %s%s (R-BAK-034)", len(refused), strings.Join(named, "; "), more)
+}
+
 // deleteBackup deletes one backup directory: the manifest first, so the backup stops being a backup at once, then every
-// other object of the directory (R-BAK-016). Each request is preceded by the lease fence.
-func (s *Stage) deleteBackup(ctx context.Context, f Fencer, id format.ID, complete bool, reason string) error {
+// other object of the directory (R-BAK-016). Each request is preceded by the lease fence. manifest says that the directory has one: a
+// complete backup, or one refused by its signature.
+func (s *Stage) deleteBackup(ctx context.Context, f Fencer, id format.ID, manifest bool, reason string) error {
 	var keys []string
 	n := 0
 	err := s.Store.List(ctx, s.Layout.Dir(id), func(o target.Object) error {
@@ -214,7 +252,7 @@ func (s *Stage) deleteBackup(ctx context.Context, f Fencer, id format.ID, comple
 	if err != nil {
 		return fmt.Errorf("listing backup %s: %w", id, err)
 	}
-	if complete {
+	if manifest {
 		if err := f.Fence(ctx, backup.StatePruning); err != nil {
 			return err
 		}
@@ -232,12 +270,12 @@ func (s *Stage) deleteBackup(ctx context.Context, f Fencer, id format.ID, comple
 		}
 		f.Tick()
 	}
-	if complete && s.Audit != nil {
+	if manifest && s.Audit != nil {
 		if err := s.Audit.BackupDeleted(ctx, id, reason); err != nil {
 			return fmt.Errorf("recording the deletion of backup %s: %w", id, err)
 		}
 	}
-	s.log().Info("backup deleted", "backup", id, "complete", complete, "reason", reason)
+	s.log().Info("backup deleted", "backup", id, "complete", manifest, "reason", reason)
 	return nil
 }
 

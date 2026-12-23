@@ -356,6 +356,7 @@ func (in *install) pipeline(r *rig) (*create.Pipeline, *postgres.DB) {
 		Target: r.tgt, Events: backup.NewPGEvents(db, instance, quiet),
 		Log: quiet,
 	}
+	d.SigningKey, d.Trusted = signing()
 	if r.copies != nil {
 		d.Copies = r.copies
 	}
@@ -377,7 +378,7 @@ func manifestOf(t testing.TB, tgt target.Store, cfg config.Backup, id string) *f
 	}
 	defer rc.Close()
 	b, _ := io.ReadAll(rc)
-	m, err := format.DecodeManifest(b)
+	m, _, err := format.OpenManifest(format.ID(id), b, nil, nil, format.AcceptUnauthenticated)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -343,12 +343,20 @@ check_tools() {
   [ "$failed" = 0 ] || exit 1
 }
 
+# backup_public_key <image> prints the public half of the key the dev installation signs its backups with (secrets.yaml), as the
+# image's own quader backup keygen derives it. The key goes through the pipe alone.
+backup_public_key() {
+  kn get secret quader-backup-signing -o 'go-template={{index .data "signing.key" | base64decode}}' \
+    | docker run --rm -i "$1" backup keygen --public - \
+    || die "the Secret quader-backup-signing gives no public key: run deploy/dev/up.sh, which makes it"
+}
+
 # release_values <values dir> <profile> <annotate> fills the array RELEASE_VALUES with the helm arguments of the dev
 # release: the values files of the directory (deploy/dev, or the copy of an older release's files that the upgrade tests
 # install), the node ranges, the edge port and, with annotate=1, the image ID of $IMAGE. EDGE_PORT, POOLER and IMAGE come
 # from the caller.
 release_values() {
-  local dir="$1" profile="$2" annotate="$3" cp_cidr node_cidrs probe_cidrs sep c image_id
+  local dir="$1" profile="$2" annotate="$3" cp_cidr node_cidrs probe_cidrs sep c image_id public_key
   # trusted_proxies of values-dev.yaml is the pod range of the control-plane node, where HAProxy Ingress runs.
   cp_cidr="$(k get node "${CLUSTER}-control-plane" -o jsonpath='{.spec.podCIDR}')"
   grep -q "\"$cp_cidr\"" "$dir/values-dev.yaml" \
@@ -382,6 +390,11 @@ release_values() {
     RELEASE_VALUES+=(--set-string "vulnScannerGrype.podAnnotations.quader-dev/image-id=$image_id")
     # So does the malware scanner (R-HA-068), rendered in the `vuln` profile; the key is ignored where it is not.
     RELEASE_VALUES+=(--set-string "malwareScannerClamav.podAnnotations.quader-dev/image-id=$image_id")
+  fi
+  if [ "$annotate" = 1 ]; then
+    # The backups are signed (R-BAK-033); older charts know neither value.
+    public_key="$(backup_public_key "$IMAGE")"
+    RELEASE_VALUES+=(--set "backup.signing.existingSecret=quader-backup-signing" --set-string "config.backup.signing.trusted_keys[0]=$public_key")
   fi
   [ "$POOLER" = "1" ] && RELEASE_VALUES+=(-f "$dir/values-pooler.yaml")
   [ "$profile" = "scatter" ] && RELEASE_VALUES+=(-f "$dir/values-scatter.yaml")

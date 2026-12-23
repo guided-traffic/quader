@@ -672,13 +672,17 @@ export interface DocPages {
     | 'access-removed-after-the-restore-point'
     | 'after-the-restore'
     | 'check-that-a-backup-restores'
-    | 'encrypt-the-database-files'
     | 'only-the-database-was-lost'
     | 'read-an-encrypted-bucket-without-quader'
     | 'restore-a-backup'
     | 'restore-to-a-point-in-time'
     | 'set-up-the-backup'
     | 'the-backups-tab';
+  'operate/protect-backups':
+    | 'a-backup-no-trusted-key-signed'
+    | 'encrypt-the-database-files'
+    | 'restore-it-all-the-same'
+    | 'sign-the-backups';
   'operate/runbook':
     | 'a-signing-key-believed-taken'
     | 'alerts'
