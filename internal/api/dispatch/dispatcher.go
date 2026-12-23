@@ -380,15 +380,6 @@ func (d *Dispatcher) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Format: f.Descriptor().ID, Name: key, CacheView: cacheView, BaseURL: strings.TrimSuffix(httpserver.InfoFrom(r.Context()).BaseURL, "/"),
 	})
 	fail := func(err error) { f.WriteError(w, r, err) }
-	ctx := r.Context()
-	// A path below the prefix that belongs to a family of its own (npm's or ovsx's exchange)
-	// is served only where the endpoint serves it (an endpoint whose configured surface
-	// holds ci_exchange, Q-HA-72 (b)); elsewhere it answers in no format's shape, as
-	// every path without a route does (R-ARCH-005).
-	if ep := httpserver.EndpointFrom(ctx); ep != nil && !ep.ServesRequest(r.URL.Path) {
-		httpserver.Problem(w, r, errs.E(errs.NotFound, errs.CodeNotFound, "No route matches the request path."))
-		return
-	}
 	// The path is cleaned before authorization (R-ARCH-005): an escaped dot is as
 	// dead as a dot, and an invalid path never reaches the decision point.
 	if strings.HasPrefix(rest, "/") { // "/api/npm/key//x": an empty first segment

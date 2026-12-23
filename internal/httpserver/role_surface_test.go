@@ -3,6 +3,7 @@ package httpserver
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"testing"
 
@@ -197,5 +198,94 @@ func TestR_VSX_027_TheExchangeOfOvsxIsAnExchangeBelowARegistryURL(t *testing.T) 
 				t.Errorf("%v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// TestR_EP_005_AnExchangeIsRecognisedAtItsRealPlacesOnly: a path is npm's exchange at the host root and right below an npm
+// repository, nowhere else; a path that only holds its text keeps the family of its route, so an endpoint without ci_exchange
+// serves it and the stages limit and sign it in as any other. The paths are escaped, as received; the stages read them unescaped.
+func TestR_EP_005_AnExchangeIsRecognisedAtItsRealPlacesOnly(t *testing.T) {
+	const op = "/-/npm/v1/oidc/token/exchange/package/x"
+	noExchange := roleEndpoint(t, []string{"ui", "api", "packages", "files"}, "web")
+	for escaped, want := range map[string]string{
+		op:                             config.SurfaceCIExchange,
+		"/api/npm/it/npm-local" + op:   config.SurfaceCIExchange,
+		"/api/npm/it/npm-r~cache" + op: config.SurfaceCIExchange,
+
+		"/files/it/generic-local" + op:                                  config.SurfaceFiles,
+		"/files/it/generic-local/a/b" + op:                              config.SurfaceFiles,
+		"/api/v1/projects/it/repositories/generic-local/content/a" + op: config.SurfaceAPI,
+		"/api/v1" + op:                   config.SurfaceAPI,
+		"/v2/it/oci-local" + op:          config.SurfacePackages,
+		"/api/nuget/it/nuget-local" + op: config.SurfacePackages,
+		"/api/npm/it/npm-local/a" + op:   config.SurfacePackages,
+		"/api/npm/it" + op:               config.SurfacePackages,
+		"/api/npm" + op:                  config.SurfacePackages,
+		"/api/npm//npm-local" + op:       config.SurfacePackages,
+		"/api/npm/it/" + op:              config.SurfacePackages,
+		"/x" + op:                        FamilyOther,
+		"/files/it/generic-local/a%2F-%2Fnpm%2Fv1%2Foidc%2Fx":                config.SurfaceFiles,
+		"/api/v1/projects/it%2F-%2Fnpm%2Fv1%2Foidc%2Fx/repositories/generic": config.SurfaceAPI,
+		// Unescaped, this repository segment reads as the exchange. The mux takes it for one segment, but no repository has such
+		// a key: without ci_exchange the router answers it, with it the dispatcher finds no address.
+		"/api/npm/it/npm-local%2F-%2Fnpm%2Fv1%2Foidc%2Fx": config.SurfaceCIExchange,
+	} {
+		u, err := url.Parse(escaped)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := familyOfPath(u.Path); got != want {
+			t.Errorf("%s: family %s, want %s", escaped, got, want)
+		}
+		if got := noExchange.ServesRequest(u.Path); got != (want != config.SurfaceCIExchange) {
+			t.Errorf("%s: an endpoint without ci_exchange serves it: %v", escaped, got)
+		}
+	}
+}
+
+// TestR_EP_005_TheRouterRunsNoHandlerForAFamilyItsEndpointLacks: a registered pattern can match a path of another family (npm's
+// exchange lies below the pattern of npm's packages). The router answers it like an unknown path before any handler, a mux
+// route's and an uncleaned prefix's, and labels it so.
+func TestR_EP_005_TheRouterRunsNoHandlerForAFamilyItsEndpointLacks(t *testing.T) {
+	for _, tc := range []struct {
+		surface []string
+		served  bool
+	}{
+		{[]string{"packages", "files"}, false},
+		{[]string{"packages", "files", "ci_exchange"}, true},
+	} {
+		router := NewEndpointRouter(roleEndpoint(t, tc.surface, "packages"))
+		calls := 0
+		h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { calls++; w.WriteHeader(http.StatusTeapot) })
+		router.Handle("/api/npm/{projectKey}/{repoKey}/{rest...}", h)
+		router.HandleUncleaned("/api/npm/", h)
+		serve := func(path string) (*httptest.ResponseRecorder, string) {
+			req := httptest.NewRequest(http.MethodPost, "http://quader.test/", nil)
+			req.URL.Path = path
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			return rec, router.Pattern(req)
+		}
+		unknown, _ := serve("/does-not-exist")
+		for path, pattern := range map[string]string{
+			"/api/npm/it/npm-local/-/npm/v1/oidc/token/exchange/package/x":  "/api/npm/{projectKey}/{repoKey}/{rest...}",
+			"/api/npm/it/npm-local/-/npm/v1/oidc/token/exchange/package//x": "/api/npm/",
+		} {
+			calls = 0
+			rec, label := serve(path)
+			if tc.served {
+				if calls != 1 || label != pattern {
+					t.Errorf("%v %s: %d calls, label %q, want the handler of %q", tc.surface, path, calls, label, pattern)
+				}
+				continue
+			}
+			if calls != 0 || rec.Code != http.StatusNotFound || label != CatchAllPattern {
+				t.Errorf("%v %s: %d calls, status %d, label %q, want none, 404, %q", tc.surface, path, calls, rec.Code, label, CatchAllPattern)
+			}
+			got, want := problemOf(t, rec), problemOf(t, unknown)
+			if got.Code != want.Code || got.Title != want.Title || got.Detail != want.Detail {
+				t.Errorf("%s: %+v differs from the unknown path's %+v", path, got, want)
+			}
+		}
 	}
 }

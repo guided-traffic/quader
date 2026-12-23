@@ -40,10 +40,10 @@ type Router struct {
 	// allow, when set, decides which patterns the router registers: a pattern of
 	// a route family the endpoint does not serve is dropped (R-EP-005).
 	allow func(pattern string) bool
-	// servesPath, when set, tells the fallback whether a request path belongs to a
-	// family the endpoint serves: for one that does not, the answer is the plain
-	// 404, never a 405 that would show a route of another family exists (R-EP-005).
-	servesPath func(path string) bool
+	// serves, when set, is the endpoint's ServesRequest: a request path of a family
+	// the endpoint does not serve gets the plain 404 before any handler runs, never
+	// a 405 that would show a route of another family exists (R-EP-005, Q-ARCH-1570).
+	serves func(path string) bool
 
 	mu       sync.Mutex
 	patterns []string
@@ -167,11 +167,13 @@ func NewClientRouter() *Router {
 // only the routes of the endpoint's surface (R-EP-005), the fixed GET /{$} row
 // only when the surface holds ui. A pattern of another family is dropped, so a
 // path of it falls through to the catch-all 404 and is indistinguishable from an
-// unknown path; Dropped lists what was left out.
+// unknown path; Dropped lists what was left out. A registered pattern can still
+// match a path of another family (npm's exchange lies below npm's packages): the
+// router asks for every request and runs no handler for it (Q-ARCH-1570).
 func NewEndpointRouter(e *Endpoint) *Router {
 	r := newRouter()
 	r.allow = func(pattern string) bool { return e.servesPattern(pattern) }
-	r.servesPath = e.servesPath
+	r.serves = e.ServesRequest
 	if e.Serves(config.SurfaceUI) {
 		r.Handle(RootPattern, http.RedirectHandler("/ui/", http.StatusFound))
 	}
@@ -334,8 +336,24 @@ func muxWouldRedirect(p string) bool {
 	return np != p
 }
 
+// foreign reports whether the request's path belongs to a family the router's
+// endpoint does not serve. The Bastion's and the ops router have no endpoint and
+// serve every family.
+func (r *Router) foreign(req *http.Request) bool {
+	return r.serves != nil && !r.serves(req.URL.Path)
+}
+
+// notFound answers a request no route claims.
+func notFound(w http.ResponseWriter, req *http.Request) {
+	Problem(w, req, errs.E(errs.NotFound, errs.CodeNotFound, "No route matches the request path."))
+}
+
 // ServeHTTP routes a request.
 func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	if r.foreign(req) {
+		notFound(w, req)
+		return
+	}
 	if _, h := r.uncleanedHandler(req); h != nil {
 		h.ServeHTTP(w, req)
 		return
@@ -347,7 +365,11 @@ func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 // chain labels a request for the log and the metrics before the mux ran, since
 // middleware that copies the request would hide the mux's own r.Pattern from
 // the outer stages (R-ARCH-005 step 3: the label is the pattern, never the path).
+// A path of a family the endpoint does not serve has the label of an unknown one.
 func (r *Router) Pattern(req *http.Request) string {
+	if r.foreign(req) {
+		return CatchAllPattern
+	}
 	if prefix, h := r.uncleanedHandler(req); h != nil {
 		return prefix
 	}
@@ -375,10 +397,6 @@ func (r *Router) fallback(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	var allow []string
-	if r.servesPath != nil && !r.servesPath(req.URL.Path) {
-		Problem(w, req, errs.E(errs.NotFound, errs.CodeNotFound, "No route matches the request path."))
-		return
-	}
 	for _, m := range probeMethods() {
 		probe := &http.Request{Method: m, URL: &url.URL{Path: req.URL.Path, RawPath: req.URL.RawPath}, Host: req.Host, Header: req.Header}
 		if _, p := r.mux.Handler(probe); p != "" && p != CatchAllPattern {
@@ -392,5 +410,5 @@ func (r *Router) fallback(w http.ResponseWriter, req *http.Request) {
 		Problem(w, req, errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed, "The resource does not support this method.", errs.WithAllow(allow...)))
 		return
 	}
-	Problem(w, req, errs.E(errs.NotFound, errs.CodeNotFound, "No route matches the request path."))
+	notFound(w, req)
 }

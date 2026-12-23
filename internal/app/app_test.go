@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/httpserver"
 )
 
@@ -291,6 +293,26 @@ func TestListeners(t *testing.T) {
 		}
 		if gaps := auth.SessionMethodGaps(patterns, h.app.router.UncleanedPrefixes()); len(gaps) != 0 {
 			t.Fatalf("%s", strings.Join(gaps, "\n"))
+		}
+	})
+	t.Run("R-EP-005 no value of a placeholder moves a route of the real table to the exchange's family", func(t *testing.T) {
+		patterns := h.app.router.Patterns()
+		for _, e := range catalog.Default().List() {
+			patterns = append(patterns, "/api/"+string(e.ID)+"/{projectKey}/{repoKey}/{rest...}")
+		}
+		placeholder := regexp.MustCompile(`\{[A-Za-z]+(\.\.\.)?\}`)
+		for _, p := range patterns {
+			if path := httpserver.PatternPath(p); strings.HasPrefix(path, "/api/npm/") || strings.HasPrefix(path, "/api/vsx/") {
+				continue // the exchanges lie below these two
+			}
+			for _, at := range placeholder.FindAllStringIndex(p, -1) {
+				for _, v := range []string{"-/npm/v1/oidc/x", "a/-/npm/v1/oidc/x", "api/-/trusted-publishing/token", "a/api/-/trusted-publishing/token"} {
+					filled := p[:at[0]] + v + p[at[1]:]
+					if got, want := httpserver.FamilyOf(filled), httpserver.FamilyOf(p); got != want {
+						t.Errorf("%s is %s, %s is %s", p, want, filled, got)
+					}
+				}
+			}
 		}
 	})
 	t.Run("R-HA-041 a plug-in that registers GET /v2/x stops start-up", func(t *testing.T) {

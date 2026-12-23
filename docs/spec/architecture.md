@@ -12202,6 +12202,9 @@ process has. The development agent would revisit this if a rule had to hold for 
 which nothing in the family table suggests. The two rules outside stages 6 and 7 that a path selects, the Bastion recognition and
 the error shape of a format prefix, ask the same question since 2026-11-28 (R-ARCH-005, [bastion.md](bastion.md) R-BAS-008).
 
+**Extended by Q-ARCH-1570.** The router asks the same question before it runs a handler. Until then "meets the router's `404`, which
+runs no handler" held only where no registered pattern matched the path.
+
 **Applied in the spec:** R-ARCH-001 (the bullet and an acceptance criterion); Q-ARCH-302 (extended);
 [internal/auth/stage.go](../../internal/auth/stage.go) (`rulePath`), [internal/api/v1/ratelimit.go](../../internal/api/v1/ratelimit.go)
 (`familyServed`), [internal/api/v1/cors.go](../../internal/api/v1/cors.go). R-API-016, R-API-017, R-API-018 and R-AUTH-001,
@@ -20283,6 +20286,29 @@ A 1 GiB replica with the default cache budgets full stays closed after the Helm 
 are above the gate's low-water mark, which is why the chart refuses these values (Q-HA-508).
 
 **Applied in the spec:** R-ARCH-005 step 4, Q-ARCH-1080, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-052.
+
+### Q-ARCH-1570 · npm's exchange is recognised at its two places, and the router runs no handler for an unserved family
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-EDGE-1) — selected from the options below; it stands until the
+owner objects. Built: `npmExchange` of [surface.go](../../internal/httpserver/surface.go), `Router.ServeHTTP` of
+[router.go](../../internal/httpserver/router.go).
+
+Context: every path that held `/-/npm/v1/oidc/` anywhere was of the family `ci_exchange`. On an endpoint without that family the stages
+treated `/files/<project>/<key>/a/-/npm/v1/oidc/x` as an unknown path (Q-ARCH-306) and the router still gave it to its handler, which
+did not ask: a download without a limit on `packages`, and on `api` a content route of the UI that ignored the session and answered `404`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Recognise the exchange at the host root and right below `/api/npm/<projectKey>/<repoKey>/` only | Smallest change | The next misclassification again meets handlers that do not ask |
+| **(b) (a), and the endpoint's router answers the plain `404` before any handler when the endpoint does not serve the path's family (chosen)** | Stages and handlers cannot disagree about a path | One more classification per request, a few comparisons of strings |
+| (c) (a), and a check in each handler | Explicit | Every new handler has to remember it, which is how this arose |
+| (d) Every stage takes the family from the matched route | Exact | A route match before the stages, the chain rebuilt |
+
+**Choice:** (b) Two places, and a check in the router. The clients post to these places alone: npm and older pnpm to the host root, Yarn 4 and current pnpm below the
+registry URL. The check stands behind the stages, so an unknown path keeps its `401` (Q-ARCH-306 (b) would have changed it). The router
+asks `Endpoint.ServesRequest`, the stages' own question, and labels such a request in the log and the metrics as an unknown path. The
+dispatcher's check of the same question went; a path of an unserved family that ServeMux would redirect to its cleaned form answers the
+`404` too. **Applied in the spec:** [endpoints.md](endpoints.md) R-EP-005; Q-ARCH-306 (extended).
 
 ## What this does not cover
 

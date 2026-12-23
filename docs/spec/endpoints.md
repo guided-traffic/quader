@@ -406,7 +406,7 @@ An endpoint serves only the route families of its `surface`:
 |---|---|---|---|
 | `ui` | `/ui/…`, `/docs/…` (the documentation site, R-API-054), `GET /{$}`, `/auth/…` (browser sign-in, session, logout, and the connect of an account at a CI provider, `/auth/connect/{provider}/start` and `/callback`, [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-047) | on | not allowed (Q-EP-13) |
 | `api` | `/api/v1/…` except the CI exchange | on | off by default |
-| `ci_exchange` | `POST /api/v1/auth/oidc/token`; the npm trusted-publishing exchange at the host root and below every registry URL ([formats/npm.md](formats/npm.md) R-NPM-022); ovsx's below every VS Code extension repository ([formats/vsx.md](formats/vsx.md) R-VSX-027) | on | off by default |
+| `ci_exchange` | `POST /api/v1/auth/oidc/token`; npm's trusted-publishing exchange at its two places, `/-/npm/v1/oidc/…` at the host root and `/api/npm/<projectKey>/<repoKey>/-/npm/v1/oidc/…` ([formats/npm.md](formats/npm.md) R-NPM-022); ovsx's below every VS Code extension repository ([formats/vsx.md](formats/vsx.md) R-VSX-027) | on | off by default |
 | `packages` | `/api/<format>/<projectKey>/<repoKey>/…` other than the exchange routes, the format host-root routes other than the exchange (`/v2/`, the registry root of the OCI format), and host-root bindings (R-EP-006) | on | on by default |
 | `files` | `/files/…` | on | off by default |
 
@@ -414,6 +414,10 @@ An endpoint serves only the route families of its `surface`:
   endpoint does not serve falls through to the `404` problem of R-ARCH-005, byte-identical to an
   unknown path apart from `X-Request-Id`. It never answers `403` or `405`, so one endpoint does not
   reveal what another serves.
+- A path has one family, that of its route. One that only holds an exchange's text, `/files/web/generic-local/a/-/npm/v1/oidc/x`
+  say, is no exchange: it is limited, signed in and served as any other path of its family. The router asks the question the
+  stages ask before it runs any handler ([Q-ARCH-1570](architecture.md#q-arch-1570--npms-exchange-is-recognised-at-its-two-places-and-the-router-runs-no-handler-for-an-unserved-family)).
+  Built: `npmExchange` of [surface.go](../../internal/httpserver/surface.go), [router.go](../../internal/httpserver/router.go).
 - **`ui` belongs to the default endpoint.** The OIDC redirect URIs, the post-logout URI and the
   `__Host-` cookies are bound to `server.base_url` (R-AUTH-003, Q-AUTH-2), so a sign-in started on
   another host could not complete there. A further endpoint that lists `ui` stops startup with
@@ -449,6 +453,9 @@ Acceptance criteria:
   `GET /api/v1/repositories`, `POST /api/v1/auth/oidc/token` and `GET /files/web/generic-local/x`
   answer the same `404` problem body as `GET /does-not-exist`; `GET /api/npm/web/npm-customers/`
   answers `200`.
+- On a `packages` process in mode `enforce`, `PUT /files/web/generic-local/a/-/npm/v1/oidc/x` beyond the burst of
+  `api_package_write` answers `429`, and a `GET` of it is charged to the download limits
+  (`TestR_EP_005_APathThatHoldsTheExchangesTextIsLimitedAsWhatItIs`).
 - `surface: [ui, packages]` on `customers` stops startup and names
   `server.endpoints.customers.surface`.
 - The route-table test lists, per endpoint, exactly the registered patterns of its families, and

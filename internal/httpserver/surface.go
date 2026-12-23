@@ -47,7 +47,7 @@ func familyOfPath(path string) string {
 		path == "/docs" || strings.HasPrefix(path, "/docs/"),
 		path == "/auth" || strings.HasPrefix(path, "/auth/"):
 		return config.SurfaceUI
-	case path == "/api/v1/auth/oidc/token", strings.Contains(path, "/-/npm/v1/oidc/"), vsxExchange(path):
+	case path == "/api/v1/auth/oidc/token", npmExchange(path), vsxExchange(path):
 		return config.SurfaceCIExchange
 	case path == "/api/v1" || strings.HasPrefix(path, "/api/v1/"):
 		return config.SurfaceAPI
@@ -79,10 +79,24 @@ func (e *Endpoint) servesPattern(pattern string) bool {
 }
 
 // exchangeBelowRegistry reports whether a path is a trusted-publishing exchange below a registry URL: npm's,
-// /api/<format>/<projectKey>/<repoKey>/-/npm/v1/oidc/… (R-NPM-022), or ovsx's,
+// /api/npm/<projectKey>/<repoKey>/-/npm/v1/oidc/… (R-NPM-022), or ovsx's,
 // /api/vsx/<projectKey>/<repoKey>/api/-/trusted-publishing/token (R-VSX-027).
 func exchangeBelowRegistry(path string) bool {
-	return strings.HasPrefix(path, "/api/") && strings.Contains(path, "/-/npm/v1/oidc/") || vsxExchange(path)
+	return strings.HasPrefix(path, "/api/") && npmExchange(path) || vsxExchange(path)
+}
+
+// npmExchange reports whether a path, or a pattern's path, is npm's trusted-publishing exchange at one of its two places: the host
+// root and right below a repository of /api/npm/. A path that only holds the text, a file's say, is none: it belongs to its own
+// route's family (Q-ARCH-1570). It counts segments and does not ask qname.ParseAddress, which refuses a pattern's placeholders.
+func npmExchange(path string) bool {
+	const marker = "-/npm/v1/oidc/"
+	rest, ok := strings.CutPrefix(path, "/api/npm/")
+	if !ok {
+		return strings.HasPrefix(path, "/"+marker)
+	}
+	project, rest, _ := strings.Cut(rest, "/")
+	repo, rest, _ := strings.Cut(rest, "/")
+	return project != "" && repo != "" && strings.HasPrefix(rest, marker)
 }
 
 // vsxExchange reports whether a path, or a pattern's path, is ovsx's trusted-publishing exchange: the path
@@ -121,8 +135,8 @@ func (e *Endpoint) servesPath(path string) bool {
 // ServesRequest reports whether the endpoint, as the process's role narrowed it, serves the route family of a request path
 // (R-EP-005, Q-ARCH-298). A path that belongs to no family is served in this sense: the router decides it. Besides the
 // families of [FamilyOf], the bare host root belongs to ui (GET /{$}) and npm's web login start at the host root
-// (/-/v1/login) to packages. The authentication stage asks it so that a route the process does not serve is not treated as
-// one that is always reachable without a credential (Q-ARCH-302).
+// (/-/v1/login) to packages. Every stage with a path rule asks it (Q-ARCH-302, Q-ARCH-306), and so does the endpoint's router
+// before it runs a handler, so a stage and a handler never disagree about a path (Q-ARCH-1570).
 func (e *Endpoint) ServesRequest(path string) bool {
 	switch path {
 	case "/":

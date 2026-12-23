@@ -28,6 +28,11 @@ An attacker who can write to Valkey can reset or fill counters, which lets reque
 It cannot read a credential from them and it cannot change what a caller may do: the effect is availability and abuse budget
 only. The local administrator lockout stays in PostgreSQL for that reason (R-AUTH-038).
 
+A stage applies its rules to the route family a path belongs to, and only where the endpoint serves that family. The router asks the
+same question before it runs a handler ([router.go](../../internal/httpserver/router.go),
+[Q-ARCH-1570](../spec/architecture.md#q-arch-1570--npms-exchange-is-recognised-at-its-two-places-and-the-router-runs-no-handler-for-an-unserved-family)),
+so no handler serves a request that the limits passed over as an unknown path.
+
 ## Replica load protection
 
 The rate limits share a budget between callers; stage 4 of the chain protects the replica itself, before authentication

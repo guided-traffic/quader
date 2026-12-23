@@ -198,7 +198,7 @@ func matchesRegistry(pattern string) (probe string) {
 func familyProbes() []string {
 	return []string{
 		"/api/v1/", "/api/v1/system/ping", "/api/v1/a/b/c", "/api/v1/auth/oidc/token",
-		"/-/npm/v1/oidc/token/exchange/package/x", "/x/-/npm/v1/oidc/token/exchange/package/y",
+		"/-/npm/v1/oidc/token/exchange/package/x",
 	}
 }
 

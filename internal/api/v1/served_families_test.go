@@ -15,6 +15,9 @@ import (
 	"github.com/guided-traffic/quader/internal/limits"
 )
 
+// chargedHeader tells a test that the request reached its handler with a charge of the download limits.
+const chargedHeader = "X-Test-Charged"
+
 // roleChain is the chain of the default endpoint of a role with the stages of this package at their places: the preflight
 // before the authentication, the edge stage (headers, CORS, the general rate limits) at stage 7. The handlers answer 200,
 // so a route of a served family is told apart from the router's 404.
@@ -26,7 +29,12 @@ func roleChain(t *testing.T, role string, token bool) http.Handler {
 		t.Fatal(err)
 	}
 	router := httpserver.NewEndpointRouter(ep)
-	ok := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }
+	ok := func(w http.ResponseWriter, r *http.Request) {
+		if limits.FromContext(r.Context()) != nil {
+			w.Header().Set(chargedHeader, "yes")
+		}
+		w.WriteHeader(http.StatusOK)
+	}
 	for _, p := range []string{"/api/v1/system/ping", "/files/{key}/{path...}", "/api/npm/{key}/{rest...}", "/ui/"} {
 		router.HandleFunc(p, ok)
 	}
@@ -138,5 +146,32 @@ func TestR_ARCH_001_TheEdgeStagesAnswerAnUnservedFamilyLikeAnUnknownPath(t *test
 				t.Errorf("%s: %s %s from an allowed origin has no CORS header", other[role], p.method, p.path)
 			}
 		}
+	}
+}
+
+// TestR_EP_005_APathThatHoldsTheExchangesTextIsLimitedAsWhatItIs: on a role that does not serve the host-root exchange, a file or
+// an operation whose path holds the exchange's text passes stage 7 like every other: a download is charged, a deploy and a call
+// of the management API have their class, and the API's headers are set.
+func TestR_EP_005_APathThatHoldsTheExchangesTextIsLimitedAsWhatItIs(t *testing.T) {
+	const op = "/-/npm/v1/oidc/token/exchange/package/x"
+	do := func(h http.Handler, method, path string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(method, "http://quader.test"+path, nil))
+		return rec
+	}
+	packages := roleChain(t, "packages", true)
+	if got := do(packages, http.MethodGet, "/files/r/a"+op); got.Code != http.StatusOK || got.Header().Get(chargedHeader) == "" {
+		t.Errorf("a download is not charged: %d %v", got.Code, got.Header())
+	}
+	var last int
+	for range tightLimits().PackageWrite.Burst + 1 {
+		last = do(packages, http.MethodPut, "/files/r/a"+op).Code
+	}
+	if last != http.StatusTooManyRequests {
+		t.Errorf("a deploy beyond the burst answers %d, want 429", last)
+	}
+	api := do(roleChain(t, "api", true), http.MethodGet, "/api/v1/projects/it/repositories/r/content/a"+op)
+	if api.Header().Get("RateLimit-Policy") == "" || api.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("a path of the management API has no class or header: %d %v", api.Code, api.Header())
 	}
 }
