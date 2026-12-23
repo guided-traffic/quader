@@ -38,15 +38,16 @@ async function reloadWith<K extends keyof Schemas = never>(page: Page, url: stri
   await page.waitForLoadState('networkidle');
 }
 
-/** Opens every **Technical details** inside `scope` and waits for the fold's animation. */
+/** Opens every **Technical details** inside `scope`, each once the one before it stands still. */
 async function openDetails(page: Page, scope: Locator): Promise<void> {
   const toggles = scope.locator('quader-technical-details button.inline-toggle');
   await expect(toggles.first()).toBeVisible();
   for (const toggle of await toggles.all()) {
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    // A fold that opens moves the next one down: its click waits for the end of it.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   }
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
 }
 
 /**
@@ -450,9 +451,10 @@ export async function* signatureNote(page: Page): AsyncGenerator<string> {
   for (const fold of await page.locator('main quader-signature-report quader-disclosure button.inline-toggle').all()) {
     await fold.click();
     await expect(fold).toHaveAttribute('aria-expanded', 'true');
+    // A fold that opens moves the next one down: its click waits for the end of it.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   }
   await expect(page.locator('main [data-testid="signature-note"]').first()).toBeVisible();
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'note';
   await page.unroute(report);
 }

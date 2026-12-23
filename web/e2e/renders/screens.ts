@@ -2917,6 +2917,8 @@ async function* malwareSettings(page: Page): AsyncGenerator<string> {
   for (const fold of await folds.all()) {
     await fold.click();
     await expect(fold).toHaveAttribute('aria-expanded', 'true');
+    // A fold that opens moves the next one down: its click waits for the end of it.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   }
   yield 'scanners';
   // The question before the switch goes on (R-MAL-019): with a counted backlog, and before the controller counted it (Q-UI-1519). The
@@ -5250,13 +5252,14 @@ async function* limitsSectionOpen(page: Page): AsyncGenerator<string> {
 
 // ---- The signatures (R-SIG-035 to R-SIG-038) ----
 
-/** Opens every fold of the details of the signatures (Technical details) and waits for their animations. */
+/** Opens every fold of the details of the signatures (Technical details), each once the one before it stands still. */
 async function openTechnical(page: Page): Promise<void> {
   for (const fold of await page.locator('main quader-signature-report quader-disclosure button.inline-toggle').all()) {
     await fold.click();
     await expect(fold).toHaveAttribute('aria-expanded', 'true');
+    // A fold that opens moves the next one down: its click waits for the end of it.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   }
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
 }
 
 /**
