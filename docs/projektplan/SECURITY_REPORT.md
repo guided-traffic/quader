@@ -128,6 +128,11 @@ rules is read-only, so the mount is refused at its own decision) and SR-241 (Com
 repository's document; its other two keys were not followed). The findings below stand as their reviewers wrote them; the plan holds
 what differs. The four High findings are traced by their builders before they change anything.
 
+The 154 Low findings no package of the Medium plan took were read again on 2026-12-23 by two agents, one after the other
+([plans/security-fixes-plan.md](plans/security-fixes-plan.md#the-low-findings)): 120 hold as reported, 32 hold differently, 2 do
+not hold. 134 are fixed in 88 packages, the others are documented, ride with a package, wait for the owner's answer or fall; the
+plan's group files name each.
+
 ## Summary
 
 | ID | Severity | Status | Title | Module | File |

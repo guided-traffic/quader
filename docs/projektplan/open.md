@@ -26,7 +26,7 @@ work. Their options are decided before a builder starts, by his word of the same
 Software selbstständig zu finden, wenn es nicht offensichtlich ist, komm mit den Fragen auf mich zu"): by an agent on the model he
 named for deciding, built by one on the model he named for building ([the decisions](plans/security-fixes-plan.md#the-decisions)); no
 question of the Medium findings waits for him. **The 154 Low findings no package took** were assessed by one agent and decided by a
-second on 2026-12-23, by his word of that day: 134 are fixed, in 88 packages that join the plan with the next landing and are
+second on 2026-12-23, by his word of that day: 134 are fixed, in 88 packages of [the plan](plans/security-fixes-plan.md#the-low-findings),
 built as slots come free; 11 are documented, 5 ride with a queued package, 1 falls (SR-241), and 3 are questions for him (section 4).
 Then, in order:
 
