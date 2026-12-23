@@ -32,6 +32,7 @@ export function sampleProject(over: Partial<Project> = {}): Project {
     key: 'web',
     displayName: 'Web platform',
     description: "The web team's repositories and partners",
+    avatarUrl: null,
     visibility: 'private',
     owners: ['group:web-leads'],
     members: 1,

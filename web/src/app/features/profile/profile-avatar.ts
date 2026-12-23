@@ -16,7 +16,7 @@ import { Busy } from '../../shared/ui/busy';
  * "Public avatar" of the profile (R-UI-051): the current avatar, a "Choose file…" button, what is accepted, and
  * "Remove avatar" while one is set. A chosen file is checked in the browser (type, size, pixel size), then sent as it
  * is; the server decodes it, centre-crops it to a square and stores a new PNG, so there is no cropper here. The new
- * `avatarUrl` of the answer goes to the `AvatarStore`, which the top bar shows without a reload; the old URL is 404 after
+ * `url` of the answer goes to the `AvatarStore`, which the top bar shows without a reload; the old URL is 404 after
  * a replacement and is never used again.
  */
 @Component({
@@ -59,8 +59,8 @@ export class ProfileAvatar {
     }
     this.busy.set(true);
     try {
-      const user = await this.api.setAvatar(file);
-      this.store.set(user.avatarUrl);
+      const picture = await this.api.setAvatar(file);
+      this.store.set(picture.url);
       this.notifier.status($localize`:@@avatar.saved:Avatar saved.`);
     } catch (e) {
       this.fail(asApiError(e));

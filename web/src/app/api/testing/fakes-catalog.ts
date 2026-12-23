@@ -978,6 +978,7 @@ export class FakeRepositoriesApi extends RepositoriesApi {
         class: r.class,
         format: r.format,
         description: r.description ?? '',
+        avatarUrl: r.avatarUrl ?? null,
         visibility: r.visibility ?? { artifacts: 'private', wiki: 'private' },
         bastions: r.bastions ?? [],
         addresses: [`https://quader.example.net/files/${refOf(r)}/`],

@@ -3595,6 +3595,7 @@ function eightCandidates(): Schema<'RepositoryList'> {
       class: i === 3 ? 'remote' : 'local',
       format: 'npm',
       description: '',
+      avatarUrl: null,
       visibility: { artifacts: 'private', wiki: 'private' },
       bastions: [],
       addresses: [],

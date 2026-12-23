@@ -155,17 +155,20 @@ The stored content itself - the blobs whose copies are damaged, and a check of o
 Users, their groups, disabling, deletion and the local administrator unlock.
 
 <details>
-<summary>14 operations</summary>
+<summary>17 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
 | List users | `GET` `/api/v1/users` | `identities:read` |
 | Create a user | `POST` `/api/v1/users` | `identities:write` |
 | Read the caller's own user record | `GET` `/api/v1/users/me` | Signed in |
-| Set the caller's avatar | `PUT` `/api/v1/users/me/avatar` | Signed in |
-| Remove the caller's avatar | `DELETE` `/api/v1/users/me/avatar` | Signed in |
+| Read the caller's picture and its cut | `GET` `/api/v1/users/me/avatar` | Signed in |
+| Set the caller's picture | `PUT` `/api/v1/users/me/avatar` | Signed in |
+| Change the cut of the caller's picture | `PATCH` `/api/v1/users/me/avatar` | Signed in |
+| Remove the caller's picture | `DELETE` `/api/v1/users/me/avatar` | Signed in |
+| Read the whole stored picture | `GET` `/api/v1/users/me/avatar/source` | Signed in |
 | Remove a user's avatar | `DELETE` `/api/v1/users/{username}/avatar` | `identities:write` |
-| Read an avatar image | `GET` `/api/v1/avatars/{digest}` | Signed in |
+| Read the image of a user | `GET` `/api/v1/avatars/{digest}` | Signed in |
 | Read a user | `GET` `/api/v1/users/{username}` | `identities:read` |
 | Correct a user's profile data | `PATCH` `/api/v1/users/{username}` | `identities:write`; a recent sign-in |
 | Delete a user | `DELETE` `/api/v1/users/{username}` | `identities:write` |
@@ -516,7 +519,7 @@ Permission policies, system roles and role bindings, and the permission checks o
 Projects, the container of repositories and the unit of delegated administration, their members with a role and the objects a project holds.
 
 <details>
-<summary>13 operations</summary>
+<summary>19 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -525,6 +528,12 @@ Projects, the container of repositories and the unit of delegated administration
 | Read a project | `GET` `/api/v1/projects/{projectKey}` | Anyone |
 | Replace a project's display name and description | `PUT` `/api/v1/projects/{projectKey}` | `projects:write`, or Owner of the project; a recent sign-in |
 | Delete an empty project | `DELETE` `/api/v1/projects/{projectKey}` | `projects:write`; a recent sign-in |
+| Read a project's picture and its cut | `GET` `/api/v1/projects/{projectKey}/avatar` | `projects:write`, or Owner of the project |
+| Set a project's picture | `PUT` `/api/v1/projects/{projectKey}/avatar` | `projects:write`, or Owner of the project |
+| Change the cut of a project's picture | `PATCH` `/api/v1/projects/{projectKey}/avatar` | `projects:write`, or Owner of the project |
+| Remove a project's picture | `DELETE` `/api/v1/projects/{projectKey}/avatar` | `projects:write`, or Owner of the project |
+| Read the whole stored picture | `GET` `/api/v1/projects/{projectKey}/avatar/source` | `projects:write`, or Owner of the project |
+| Read the image of a project | `GET` `/api/v1/projects/{projectKey}/avatar/{digest}` | Anyone |
 | List the members of a project | `GET` `/api/v1/projects/{projectKey}/members` | `projects:read`, or Reader of the project |
 | Add a member to a project, or change its role | `PUT` `/api/v1/projects/{projectKey}/members/{principalRef}` | `projects:write`, or Owner of the project; a recent sign-in |
 | Remove a member from a project | `DELETE` `/api/v1/projects/{projectKey}/members/{principalRef}` | `projects:write`, or Owner of the project; a recent sign-in |
@@ -603,7 +612,7 @@ GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity m
 Repository configuration (create, read, update, list, delete) and the format catalog.
 
 <details>
-<summary>40 operations</summary>
+<summary>46 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -621,6 +630,12 @@ Repository configuration (create, read, update, list, delete) and the format cat
 | Replace a repository configuration | `PUT` `/api/v1/projects/{projectKey}/repositories/{repoKey}` | `repositories:write-config`, or Owner of the project |
 | Update a repository configuration | `PATCH` `/api/v1/projects/{projectKey}/repositories/{repoKey}` | `repositories:write-config`, or Owner of the project |
 | Delete a repository | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}` | `repositories:write-config`, or Owner of the project; a recent sign-in |
+| Read a repository's picture and its cut | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/avatar` | `repositories:write-config`, or Owner of the project |
+| Set a repository's picture | `PUT` `/api/v1/projects/{projectKey}/repositories/{repoKey}/avatar` | `repositories:write-config`, or Owner of the project |
+| Change the cut of a repository's picture | `PATCH` `/api/v1/projects/{projectKey}/repositories/{repoKey}/avatar` | `repositories:write-config`, or Owner of the project |
+| Remove a repository's picture | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/avatar` | `repositories:write-config`, or Owner of the project |
+| Read the whole stored picture | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/avatar/source` | `repositories:write-config`, or Owner of the project |
+| Read the image of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/avatar/{digest}` | Anyone |
 | Move a repository to another project | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/move` | `repositories:write-config`, or Owner of the project; a recent sign-in |
 | Issue the short-lived token of an upload from the screen | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/upload-tokens` | `deploy` on the repository |
 | Client setup snippets of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/client-setup` | `read` on the repository |

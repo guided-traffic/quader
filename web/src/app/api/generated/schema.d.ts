@@ -1498,25 +1498,64 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
         /**
-         * Set the caller's avatar
-         * @description The body is the image itself, not JSON: PNG, JPEG or WebP, at most 1 MiB, between 32 x 32 and 4,194,304 pixels, one
-         *     frame. `Content-Type` names the format and the content must be that format; the server decides by the bytes. The
-         *     server decodes the image, takes the centre square, scales it to 256 x 256 pixels and stores a new PNG made from the
-         *     pixels alone, so metadata and anything appended are gone (R-API-055). The answer is the user record, whose
-         *     `avatarUrl` names the new image. A request with a session cookie needs the CSRF header (R-API-006). Service accounts
-         *     and CI tokens have no avatar and answer `403`, and so does a token whose scope does not inherit its owner's rights
-         *     (`x-quader-owner-rights`, R-API-021).
+         * Read the caller's picture and its cut
+         * @description The record `Avatar`: the address of the image, the cut it was made with and the size of the stored source (R-API-055). Its
+         *     `ETag` follows the source and the cut; send it as `If-Match` on `PATCH`. `404` without a picture.
+         *     Service accounts and CI tokens have no avatar and answer `403`, and so does a token whose scope does not inherit its owner's
+         *     rights (`x-quader-owner-rights`, R-API-021).
+         */
+        get: operations["getOwnAvatar"];
+        /**
+         * Set the caller's picture
+         * @description The body is the image itself, not JSON: PNG, JPEG or WebP, at most 1 MiB, at least 32 x 32 and at most 1,048,576 pixels in all,
+         *     one frame. `Content-Type` names the format and the content must be that format; the server decides by the bytes. It decodes the
+         *     image, turns it as its EXIF orientation says and stores two new PNGs made of the pixels alone: the whole picture (the source) and
+         *     the square of `zoom`, `x` and `y` scaled to 256 x 256 pixels (the icon). Without the three the cut is the centre square. A
+         *     number outside its range answers `422 out_of_range`; inside it the square is moved into the picture, and the answer holds the cut
+         *     that was made (R-API-055). A request with a session cookie needs the CSRF header (R-API-006).
+         *     Service accounts and CI tokens have no avatar and answer `403`, and so does a token whose scope does not inherit its owner's
+         *     rights (`x-quader-owner-rights`, R-API-021).
          */
         put: operations["setAvatar"];
         post?: never;
         /**
-         * Remove the caller's avatar
+         * Remove the caller's picture
          * @description The user shows the generated fallback image again. A user without an avatar answers `204` as well (R-API-055).
          *     A token whose scope does not inherit its owner's rights answers `403` (`x-quader-owner-rights`, R-API-021).
          */
         delete: operations["removeAvatar"];
+        options?: never;
+        head?: never;
+        /**
+         * Change the cut of the caller's picture
+         * @description Cuts the icon anew from the stored source; no image is sent (R-API-055). A JSON merge patch (RFC 7396): a member of `cut` that
+         *     is left out stays, `null` is its default (zoom 1, the centre), the read-only members are ignored. `If-Match` is required: `428`
+         *     without it, `412` when the picture or its cut was changed meanwhile, `*` for a deliberate blind write. `404` without a picture.
+         *     Service accounts and CI tokens have no avatar and answer `403`, and so does a token whose scope does not inherit its owner's
+         *     rights (`x-quader-owner-rights`, R-API-021).
+         */
+        patch: operations["updateAvatar"];
+        trace?: never;
+    };
+    "/api/v1/users/me/avatar/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the whole stored picture
+         * @description The source the icon is cut from, turned upright, a PNG of at most 1,048,576 pixels, for the crop dialog (R-API-055). It is
+         *     answered with `Cache-Control: no-store` to whoever may change the picture; the part outside the cut is read nowhere else.
+         *     Service accounts and CI tokens have no avatar and answer `403`, and so does a token whose scope does not inherit its owner's
+         *     rights (`x-quader-owner-rights`, R-API-021).
+         */
+        get: operations["getOwnAvatarSource"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1551,13 +1590,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read an avatar image
+         * Read the image of a user
          * @description The image is named by the SHA-256 of its bytes, so the URL never changes its content: `avatarUrl` of a user record is
          *     this path, and a replaced avatar has a new URL (R-API-055). The answer is `image/png` with `nosniff`, a CSP of
          *     `default-src 'none'; sandbox`, `Content-Disposition: inline` and a private immutable cache, not the `no-store` of the
-         *     JSON answers. Any authenticated caller reads it; a digest that is no user's avatar answers `404`.
+         *     JSON answers. Any authenticated caller reads it; a digest that is no user's icon answers `404`, that of a project's or a
+         *     repository's icon and of every stored source included.
          */
-        get: operations["getAvatar"];
+        get: operations["getUserAvatarImage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4035,6 +4075,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a project's picture and its cut
+         * @description The record `Avatar`: the address of the image, the cut it was made with and the size of the stored source (R-API-055). Its
+         *     `ETag` follows the source and the cut; send it as `If-Match` on `PATCH`. `404` without a picture.
+         *     For an Owner of the project and a holder of `projects:write`.
+         */
+        get: operations["getProjectAvatar"];
+        /**
+         * Set a project's picture
+         * @description The body is the image itself, not JSON: PNG, JPEG or WebP, at most 1 MiB, at least 32 x 32 and at most 1,048,576 pixels in all,
+         *     one frame. `Content-Type` names the format and the content must be that format; the server decides by the bytes. It decodes the
+         *     image, turns it as its EXIF orientation says and stores two new PNGs made of the pixels alone: the whole picture (the source) and
+         *     the square of `zoom`, `x` and `y` scaled to 256 x 256 pixels (the icon). Without the three the cut is the centre square. A
+         *     number outside its range answers `422 out_of_range`; inside it the square is moved into the picture, and the answer holds the cut
+         *     that was made (R-API-055). A request with a session cookie needs the CSRF header (R-API-006).
+         *     For an Owner of the project and a holder of `projects:write`. The built-in project `upstream` answers
+         *     `409 managed_by_product`.
+         */
+        put: operations["setProjectAvatar"];
+        post?: never;
+        /**
+         * Remove a project's picture
+         * @description The project shows its letter again. A project without a picture answers `204` as well (R-API-055).
+         *     For an Owner of the project and a holder of `projects:write`. The built-in project `upstream` answers
+         *     `409 managed_by_product`.
+         */
+        delete: operations["removeProjectAvatar"];
+        options?: never;
+        head?: never;
+        /**
+         * Change the cut of a project's picture
+         * @description Cuts the icon anew from the stored source; no image is sent (R-API-055). A JSON merge patch (RFC 7396): a member of `cut` that
+         *     is left out stays, `null` is its default (zoom 1, the centre), the read-only members are ignored. `If-Match` is required: `428`
+         *     without it, `412` when the picture or its cut was changed meanwhile, `*` for a deliberate blind write. `404` without a picture.
+         *     For an Owner of the project and a holder of `projects:write`. The built-in project `upstream` answers
+         *     `409 managed_by_product`.
+         */
+        patch: operations["updateProjectAvatar"];
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/avatar/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the whole stored picture
+         * @description The source the icon is cut from, turned upright, a PNG of at most 1,048,576 pixels, for the crop dialog (R-API-055). It is
+         *     answered with `Cache-Control: no-store` to whoever may change the picture; the part outside the cut is read nowhere else.
+         *     For an Owner of the project and a holder of `projects:write`.
+         */
+        get: operations["getProjectAvatarSource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/avatar/{digest}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the image of a project
+         * @description The icon, named by the SHA-256 of its bytes: `avatarUrl` of the project's record is this path (R-API-055). Whoever may read
+         *     the project (`GET /api/v1/projects/{projectKey}`) reads it, an anonymous caller included where
+         *     that record is open to one; every other caller is answered as for a project that does not exist, whatever the digest. A digest
+         *     that is not this project's current icon answers `404`. The headers are those of `GET /api/v1/avatars/{digest}`.
+         */
+        get: operations["getProjectAvatarImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectKey}/members": {
         parameters: {
             query?: never;
@@ -4529,6 +4670,113 @@ export interface paths {
          *     `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`.
          */
         patch: operations["updateRepository"];
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a repository's picture and its cut
+         * @description The record `Avatar`: the address of the image, the cut it was made with and the size of the stored source (R-API-055). Its
+         *     `ETag` follows the source and the cut; send it as `If-Match` on `PATCH`. `404` without a picture.
+         *     For an Owner of the project and a holder of `repositories:write-config`.
+         */
+        get: operations["getRepositoryAvatar"];
+        /**
+         * Set a repository's picture
+         * @description The body is the image itself, not JSON: PNG, JPEG or WebP, at most 1 MiB, at least 32 x 32 and at most 1,048,576 pixels in all,
+         *     one frame. `Content-Type` names the format and the content must be that format; the server decides by the bytes. It decodes the
+         *     image, turns it as its EXIF orientation says and stores two new PNGs made of the pixels alone: the whole picture (the source) and
+         *     the square of `zoom`, `x` and `y` scaled to 256 x 256 pixels (the icon). Without the three the cut is the centre square. A
+         *     number outside its range answers `422 out_of_range`; inside it the square is moved into the picture, and the answer holds the cut
+         *     that was made (R-API-055). A request with a session cookie needs the CSRF header (R-API-006).
+         *     For an Owner of the project and a holder of `repositories:write-config`. A repository of the built-in
+         *     project `upstream` answers `409 managed_by_product`, one that is being deleted `404`.
+         */
+        put: operations["setRepositoryAvatar"];
+        post?: never;
+        /**
+         * Remove a repository's picture
+         * @description The repository shows the icon of its format again. A repository without a picture answers `204` as well (R-API-055).
+         *     For an Owner of the project and a holder of `repositories:write-config`. A repository of the built-in
+         *     project `upstream` answers `409 managed_by_product`, one that is being deleted `404`.
+         */
+        delete: operations["removeRepositoryAvatar"];
+        options?: never;
+        head?: never;
+        /**
+         * Change the cut of a repository's picture
+         * @description Cuts the icon anew from the stored source; no image is sent (R-API-055). A JSON merge patch (RFC 7396): a member of `cut` that
+         *     is left out stays, `null` is its default (zoom 1, the centre), the read-only members are ignored. `If-Match` is required: `428`
+         *     without it, `412` when the picture or its cut was changed meanwhile, `*` for a deliberate blind write. `404` without a picture.
+         *     For an Owner of the project and a holder of `repositories:write-config`. A repository of the built-in
+         *     project `upstream` answers `409 managed_by_product`, one that is being deleted `404`.
+         */
+        patch: operations["updateRepositoryAvatar"];
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/avatar/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the whole stored picture
+         * @description The source the icon is cut from, turned upright, a PNG of at most 1,048,576 pixels, for the crop dialog (R-API-055). It is
+         *     answered with `Cache-Control: no-store` to whoever may change the picture; the part outside the cut is read nowhere else.
+         *     For an Owner of the project and a holder of `repositories:write-config`.
+         */
+        get: operations["getRepositoryAvatarSource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/avatar/{digest}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the image of a repository
+         * @description The icon, named by the SHA-256 of its bytes: `avatarUrl` of the repository's record is this path (R-API-055). Whoever may read
+         *     the repository's record (`GET /api/v1/projects/{projectKey}/repositories/{repoKey}`) reads it, an anonymous caller included where
+         *     that record is open to one; every other caller is answered as for a repository that does not exist, whatever the digest. A digest
+         *     that is not this repository's current icon answers `404`. The headers are those of `GET /api/v1/avatars/{digest}`.
+         */
+        get: operations["getRepositoryAvatarImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/projects/{projectKey}/repositories/{repoKey}/move": {
@@ -16136,6 +16384,73 @@ export interface components {
             /** @description `false` for a pending link that the user's first login at the provider completes. */
             linked: boolean;
         };
+        /**
+         * @description The square of the picture the icon shows (R-API-055). `x` and `y` are the point of the turned picture under the centre of the
+         *     square. The numbers are those of the cut that was made, so cutting with them gives the same square again.
+         * @example {
+         *       "zoom": 1.5,
+         *       "x": 0.4,
+         *       "y": 0.5
+         *     }
+         */
+        AvatarCut: {
+            /**
+             * Format: double
+             * @description The shorter side of the picture divided by the side of the square; the square covers at least 32 pixels a side.
+             */
+            zoom: number;
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            y: number;
+        };
+        /**
+         * @description The picture of a user, a project or a repository (R-API-055), for whoever may change it. Its `ETag` follows the stored source
+         *     and the cut.
+         * @example {
+         *       "url": "/api/v1/projects/web/avatar/5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+         *       "cut": {
+         *         "zoom": 1.5,
+         *         "x": 0.4,
+         *         "y": 0.5
+         *       },
+         *       "width": 1182,
+         *       "height": 886
+         *     }
+         */
+        Avatar: {
+            /** @description The path of the image, the `avatarUrl` of its owner's record. */
+            url: string;
+            cut: components["schemas"]["AvatarCut"];
+            /** @description The width of the stored source in pixels. */
+            width: number;
+            /** @description The height of the stored source in pixels. */
+            height: number;
+        };
+        /**
+         * @description A merge patch of `Avatar`; `cut` alone can change.
+         * @example {
+         *       "cut": {
+         *         "zoom": 2,
+         *         "x": 0.3,
+         *         "y": 0.5
+         *       }
+         *     }
+         */
+        AvatarPatch: {
+            /** @description `null` is the centre square. */
+            cut?: {
+                /** Format: double */
+                zoom?: number | null;
+                /** Format: double */
+                x?: number | null;
+                /** Format: double */
+                y?: number | null;
+            } | null;
+            readonly url?: string;
+            readonly width?: number;
+            readonly height?: number;
+        };
         UserGroupMembership: {
             name: string;
             /**
@@ -16441,6 +16756,11 @@ export interface components {
             key: string;
             displayName: string;
             description: string;
+            /**
+             * @description The path of the project's picture (`/api/v1/projects/<projectKey>/avatar/<sha256>`, R-API-055), `null` without one. It
+             *     names the image by its content, so it changes when the picture does.
+             */
+            readonly avatarUrl: string | null;
             visibility: components["schemas"]["VisibilityLevel"];
             /**
              * @description References of the members with the role Owner, `user:<name>` and `group:<name>`, ordered by kind and name: whom to ask
@@ -20189,8 +20509,8 @@ export interface components {
          * @description The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
          *     read and the base of a patch. A member that does not apply to the class or the format is absent.
          *     Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
-         *     `lastActivityAt`, `warnings` and `credentialCheck` are read-only: a body obtained by `GET` can be sent back, and
-         *     they are ignored.
+         *     `lastActivityAt`, `warnings`, `credentialCheck` and `avatarUrl` are read-only: a body obtained by `GET` can be sent
+         *     back, and they are ignored.
          */
         Repository: {
             /** @description Fixed at creation; unique within the project (Q-REPO-212). */
@@ -20203,6 +20523,11 @@ export interface components {
             /** @description Fixed at creation; the names of `GET /api/v1/formats`. */
             format: string;
             readonly layout?: string;
+            /**
+             * @description The path of the repository's picture (`/api/v1/projects/<projectKey>/repositories/<repoKey>/avatar/<sha256>`, R-API-055), `null` without one. It
+             *     names the image by its content, so it changes when the picture does.
+             */
+            readonly avatarUrl?: string | null;
             /**
              * @description The key of the project the repository belongs to (Q-AUTHZ-206). Read on every answer; the path names the
              *     project on a write, and a value that differs from it answers `422`. `POST …/move` moves the repository. The
@@ -20455,6 +20780,11 @@ export interface components {
             class: "local" | "remote" | "virtual";
             format: string;
             description: string;
+            /**
+             * @description The path of the repository's picture (`/api/v1/projects/<projectKey>/repositories/<repoKey>/avatar/<sha256>`, R-API-055), `null` without one. It
+             *     names the image by its content, so it changes when the picture does.
+             */
+            readonly avatarUrl: string | null;
             layout: string;
             visibility: components["schemas"]["RepositoryVisibility"];
             bastions: components["schemas"]["RepositoryBastions"];
@@ -20590,6 +20920,11 @@ export interface components {
             class: "local" | "remote" | "virtual";
             format: string;
             description: string;
+            /**
+             * @description The path of the repository's picture (`/api/v1/projects/<projectKey>/repositories/<repoKey>/avatar/<sha256>`, R-API-055), `null` without one. It
+             *     names the image by its content, so it changes when the picture does.
+             */
+            readonly avatarUrl: string | null;
             visibility: components["schemas"]["RepositoryVisibility"];
             bastions: components["schemas"]["RepositoryBastions"];
             /** @description The client addresses: absolute URLs, the public base URL followed by the repository's path. */
@@ -31415,6 +31750,14 @@ export interface components {
         CiTier: string;
         /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
         IfMatchOptional: string;
+        /** @description The lower-case hexadecimal SHA-256 of the image, 64 characters. */
+        AvatarDigest: string;
+        /** @description How far the cut is zoomed in, 1 to 8: the side of the square is the shorter side of the picture divided by it, at least 32 pixels. */
+        AvatarZoom: number;
+        /** @description The point of the turned picture under the centre of the square, as a fraction of its width. */
+        AvatarX: number;
+        /** @description The point of the turned picture under the centre of the square, as a fraction of its height. */
+        AvatarY: number;
         /** @description An ETag the client holds; a match answers `304` (R-API-012). */
         IfNoneMatch: string;
         /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
@@ -34321,9 +34664,47 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
-    setAvatar: {
+    getOwnAvatar: {
         parameters: {
             query?: never;
+            header?: {
+                /** @description An ETag the client holds; a match answers `304` (R-API-012). */
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Avatar"];
+                };
+            };
+            304: components["responses"]["NotModified"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    setAvatar: {
+        parameters: {
+            query?: {
+                /** @description How far the cut is zoomed in, 1 to 8: the side of the square is the shorter side of the picture divided by it, at least 32 pixels. */
+                zoom?: components["parameters"]["AvatarZoom"];
+                /** @description The point of the turned picture under the centre of the square, as a fraction of its width. */
+                x?: components["parameters"]["AvatarX"];
+                /** @description The point of the turned picture under the centre of the square, as a fraction of its height. */
+                y?: components["parameters"]["AvatarY"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -34336,13 +34717,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The user record with the new `avatarUrl`. */
+            /** @description The new picture. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["User"];
+                    "application/json": components["schemas"]["Avatar"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -34365,7 +34747,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The caller has no avatar. */
+            /** @description There is no picture. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -34374,6 +34756,73 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    updateAvatar: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["AvatarPatch"];
+            };
+        };
+        responses: {
+            /** @description The picture with its new cut. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Avatar"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getOwnAvatarSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -34406,7 +34855,7 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
-    getAvatar: {
+    getUserAvatarImage: {
         parameters: {
             query?: never;
             header?: {
@@ -34415,7 +34864,7 @@ export interface operations {
             };
             path: {
                 /** @description The lower-case hexadecimal SHA-256 of the image, 64 characters. */
-                digest: string;
+                digest: components["parameters"]["AvatarDigest"];
             };
             cookie?: never;
         };
@@ -39804,6 +40253,7 @@ export interface operations {
                      *           "key": "web",
                      *           "displayName": "Web platform",
                      *           "description": "The web team's repositories and partners",
+                     *           "avatarUrl": null,
                      *           "owners": [
                      *             "group:web-leads"
                      *           ],
@@ -39991,6 +40441,232 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getProjectAvatar: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description An ETag the client holds; a match answers `304` (R-API-012). */
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Avatar"];
+                };
+            };
+            304: components["responses"]["NotModified"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    setProjectAvatar: {
+        parameters: {
+            query?: {
+                /** @description How far the cut is zoomed in, 1 to 8: the side of the square is the shorter side of the picture divided by it, at least 32 pixels. */
+                zoom?: components["parameters"]["AvatarZoom"];
+                /** @description The point of the turned picture under the centre of the square, as a fraction of its width. */
+                x?: components["parameters"]["AvatarX"];
+                /** @description The point of the turned picture under the centre of the square, as a fraction of its height. */
+                y?: components["parameters"]["AvatarY"];
+            };
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/png": string;
+                "image/jpeg": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description The new picture. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Avatar"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    removeProjectAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description There is no picture. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    updateProjectAvatar: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["AvatarPatch"];
+            };
+        };
+        responses: {
+            /** @description The picture with its new cut. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Avatar"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getProjectAvatarSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getProjectAvatarImage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description An ETag the client holds; a match answers `304` (R-API-012). */
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The lower-case hexadecimal SHA-256 of the image, 64 characters. */
+                digest: components["parameters"]["AvatarDigest"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The icon, a PNG of 256 x 256 pixels. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            /** @description The `If-None-Match` tag is the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -40918,6 +41594,7 @@ export interface operations {
                      *       "layout": "generic",
                      *       "description": "Installers and build outputs",
                      *       "adminNotes": "",
+                     *       "avatarUrl": null,
                      *       "includePatterns": [
                      *         "releases/**"
                      *       ],
@@ -41141,6 +41818,244 @@ export interface operations {
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getRepositoryAvatar: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description An ETag the client holds; a match answers `304` (R-API-012). */
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Avatar"];
+                };
+            };
+            304: components["responses"]["NotModified"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    setRepositoryAvatar: {
+        parameters: {
+            query?: {
+                /** @description How far the cut is zoomed in, 1 to 8: the side of the square is the shorter side of the picture divided by it, at least 32 pixels. */
+                zoom?: components["parameters"]["AvatarZoom"];
+                /** @description The point of the turned picture under the centre of the square, as a fraction of its width. */
+                x?: components["parameters"]["AvatarX"];
+                /** @description The point of the turned picture under the centre of the square, as a fraction of its height. */
+                y?: components["parameters"]["AvatarY"];
+            };
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/png": string;
+                "image/jpeg": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description The new picture. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Avatar"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    removeRepositoryAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description There is no picture. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    updateRepositoryAvatar: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["AvatarPatch"];
+            };
+        };
+        responses: {
+            /** @description The picture with its new cut. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Avatar"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getRepositoryAvatarSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getRepositoryAvatarImage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description An ETag the client holds; a match answers `304` (R-API-012). */
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+                /** @description The lower-case hexadecimal SHA-256 of the image, 64 characters. */
+                digest: components["parameters"]["AvatarDigest"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The icon, a PNG of 256 x 256 pixels. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            /** @description The `If-None-Match` tag is the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

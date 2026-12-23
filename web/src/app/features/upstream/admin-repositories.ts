@@ -40,6 +40,7 @@ function offSummary(r: UpstreamRepository): RepositorySummary {
     class: 'remote',
     format: r.format,
     description: r.displayName,
+    avatarUrl: null,
     visibility: { artifacts: r.visibility, wiki: r.visibility },
     bastions: r.bastions,
     addresses: [],

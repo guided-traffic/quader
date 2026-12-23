@@ -50,7 +50,7 @@ func TestR_API_055_AConditionalReadAnswers304WithTheImagesCachePolicyAndWithoutR
 			r.Header.Set(hdr[i], hdr[i+1])
 		}
 		w := httptest.NewRecorder()
-		s.GetAvatar(w, r, digest, gen.GetAvatarParams{})
+		s.GetUserAvatarImage(w, r, digest, gen.GetUserAvatarImageParams{})
 		return w
 	}
 
@@ -81,7 +81,7 @@ func TestR_API_055_AConditionalReadAnswers304WithTheImagesCachePolicyAndWithoutR
 		r := httptest.NewRequest(http.MethodGet, "/api/v1/avatars/"+other, nil)
 		r.Header.Set("If-None-Match", `"`+other+`"`)
 		w := httptest.NewRecorder()
-		s.GetAvatar(w, r, other, gen.GetAvatarParams{})
+		s.GetUserAvatarImage(w, r, other, gen.GetUserAvatarImageParams{})
 		if w.Code != http.StatusNotFound {
 			t.Fatalf("status %d", w.Code)
 		}

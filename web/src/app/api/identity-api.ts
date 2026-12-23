@@ -15,6 +15,8 @@ import { Schema, SortOf } from './types';
  */
 
 export type User = Schema<'User'>;
+/** The picture of a user, a project or a repository with its cut (R-API-055). */
+export type Avatar = Schema<'Avatar'>;
 export type NewUser = Schema<'NewUser'>;
 export type UserPatch = Schema<'UserPatch'>;
 export type Group = Schema<'Group'>;
@@ -101,8 +103,8 @@ export abstract class IdentityApi {
     change: MembershipChange,
   ): Promise<readonly UserGroupMembership[]>;
   abstract unlockUser(username: string): Promise<void>;
-  /** Sets the caller's avatar to the image (R-API-055); answers the user record with its new `avatarUrl`. */
-  abstract setAvatar(image: Blob): Promise<User>;
+  /** Sets the caller's avatar to the image (R-API-055); answers the picture, whose `url` is the new `avatarUrl` of the user. */
+  abstract setAvatar(image: Blob): Promise<Avatar>;
   /** Removes the caller's avatar; also when there is none. */
   abstract removeAvatar(): Promise<void>;
   /** Removes another user's avatar (moderation, `identities:write`). */
@@ -200,8 +202,8 @@ export class HttpIdentityApi extends IdentityApi {
     await this.client.post(`/api/v1/users/${seg(username)}/unlock`);
   }
 
-  override async setAvatar(image: Blob): Promise<User> {
-    return (await this.client.putBlob<User>('/api/v1/users/me/avatar', image)).body;
+  override async setAvatar(image: Blob): Promise<Avatar> {
+    return (await this.client.putBlob<Avatar>('/api/v1/users/me/avatar', image)).body;
   }
 
   override async removeAvatar(): Promise<void> {

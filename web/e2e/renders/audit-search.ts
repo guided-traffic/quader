@@ -217,6 +217,7 @@ function listed(project: string, key: string, format: string): Schema<'Repositor
     class: 'local',
     format,
     description: '',
+    avatarUrl: null,
     visibility: { artifacts: 'private', wiki: 'private' },
     bastions: [],
     addresses: [],

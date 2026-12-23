@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
-	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/avatar"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -117,50 +116,13 @@ func avatarErr(err error) error {
 }
 
 // SetAvatar implements PUT /api/v1/users/me/avatar (R-API-055).
-func (s *Server) SetAvatar(w http.ResponseWriter, r *http.Request) {
-	if !s.identityReady(w, r) {
-		return
-	}
-	svc, err := s.avatars()
-	var owner avatar.User
-	if err == nil {
-		owner, err = avatarOwner(r)
-	}
-	var declared string
-	var body []byte
-	if err == nil {
-		declared, body, err = readImage(w, r)
-	}
-	if err == nil {
-		c := s.caller(r)
-		_, err = svc.Put(r.Context(), owner, avatar.Who{Actor: c.Actor, Source: c.Source, Self: true}, declared, body)
-		err = avatarOrNil(err)
-	}
-	var u principal.User
-	if err == nil {
-		u, err = s.o.Auth.Manager.GetUserByID(r.Context(), owner.ID)
-	}
-	if err != nil {
-		failAvatar(w, r, err)
-		return
-	}
-	writeJSON(w, r, http.StatusOK, toUser(u))
-}
+func (s *Server) SetAvatar(w http.ResponseWriter, r *http.Request, _ gen.SetAvatarParams) { notWritten(w, r) }
 
 func avatarOrNil(err error) error {
 	if err == nil {
 		return nil
 	}
 	return avatarErr(err)
-}
-
-// failAvatar answers a problem that is already mapped, or an identity error of the user lookup.
-func failAvatar(w http.ResponseWriter, r *http.Request, err error) {
-	if _, ok := errs.As(err); ok {
-		httpserver.Problem(w, r, err)
-		return
-	}
-	failIdentity(w, r, err)
 }
 
 // RemoveAvatar implements DELETE /api/v1/users/me/avatar (R-API-055).
@@ -209,8 +171,8 @@ func (s *Server) RemoveUserAvatar(w http.ResponseWriter, r *http.Request, userna
 // for signed-in callers.
 const avatarCache = "private, max-age=31536000, immutable"
 
-// GetAvatar implements GET /api/v1/avatars/{digest} (R-API-055).
-func (s *Server) GetAvatar(w http.ResponseWriter, r *http.Request, digest string, _ gen.GetAvatarParams) {
+// GetUserAvatarImage implements GET /api/v1/avatars/{digest} (R-API-055).
+func (s *Server) GetUserAvatarImage(w http.ResponseWriter, r *http.Request, digest gen.AvatarDigest, _ gen.GetUserAvatarImageParams) {
 	svc, err := s.avatars()
 	if err == nil {
 		err = svc.Has(r.Context(), digest)
@@ -257,3 +219,53 @@ func (s *Server) GetAvatar(w http.ResponseWriter, r *http.Request, digest string
 		_, _ = w.Write(img) //nolint:gosec // G705: image/png with nosniff and a sandboxing CSP; the bytes are the PNG this server encoded
 	}
 }
+
+// notWritten answers an operation of R-API-055 whose handler is not written yet.
+func notWritten(w http.ResponseWriter, r *http.Request) {
+	httpserver.Problem(w, r, errs.E(errs.NotImplemented, errs.CodeNotImplemented, "The operation is not built yet."))
+}
+
+// GetOwnAvatar is an operation of R-API-055.
+func (s *Server) GetOwnAvatar(w http.ResponseWriter, r *http.Request, _ gen.GetOwnAvatarParams) { notWritten(w, r) }
+
+// UpdateAvatar is an operation of R-API-055.
+func (s *Server) UpdateAvatar(w http.ResponseWriter, r *http.Request, _ gen.UpdateAvatarParams) { notWritten(w, r) }
+
+// GetOwnAvatarSource is an operation of R-API-055.
+func (s *Server) GetOwnAvatarSource(w http.ResponseWriter, r *http.Request) { notWritten(w, r) }
+
+// GetProjectAvatar is an operation of R-API-055.
+func (s *Server) GetProjectAvatar(w http.ResponseWriter, r *http.Request, _ string, _ gen.GetProjectAvatarParams) { notWritten(w, r) }
+
+// SetProjectAvatar is an operation of R-API-055.
+func (s *Server) SetProjectAvatar(w http.ResponseWriter, r *http.Request, _ string, _ gen.SetProjectAvatarParams) { notWritten(w, r) }
+
+// UpdateProjectAvatar is an operation of R-API-055.
+func (s *Server) UpdateProjectAvatar(w http.ResponseWriter, r *http.Request, _ string, _ gen.UpdateProjectAvatarParams) { notWritten(w, r) }
+
+// RemoveProjectAvatar is an operation of R-API-055.
+func (s *Server) RemoveProjectAvatar(w http.ResponseWriter, r *http.Request, _ string) { notWritten(w, r) }
+
+// GetProjectAvatarSource is an operation of R-API-055.
+func (s *Server) GetProjectAvatarSource(w http.ResponseWriter, r *http.Request, _ string) { notWritten(w, r) }
+
+// GetProjectAvatarImage is an operation of R-API-055.
+func (s *Server) GetProjectAvatarImage(w http.ResponseWriter, r *http.Request, _, _ string, _ gen.GetProjectAvatarImageParams) { notWritten(w, r) }
+
+// GetRepositoryAvatar is an operation of R-API-055.
+func (s *Server) GetRepositoryAvatar(w http.ResponseWriter, r *http.Request, _, _ string, _ gen.GetRepositoryAvatarParams) { notWritten(w, r) }
+
+// SetRepositoryAvatar is an operation of R-API-055.
+func (s *Server) SetRepositoryAvatar(w http.ResponseWriter, r *http.Request, _, _ string, _ gen.SetRepositoryAvatarParams) { notWritten(w, r) }
+
+// UpdateRepositoryAvatar is an operation of R-API-055.
+func (s *Server) UpdateRepositoryAvatar(w http.ResponseWriter, r *http.Request, _, _ string, _ gen.UpdateRepositoryAvatarParams) { notWritten(w, r) }
+
+// RemoveRepositoryAvatar is an operation of R-API-055.
+func (s *Server) RemoveRepositoryAvatar(w http.ResponseWriter, r *http.Request, _, _ string) { notWritten(w, r) }
+
+// GetRepositoryAvatarSource is an operation of R-API-055.
+func (s *Server) GetRepositoryAvatarSource(w http.ResponseWriter, r *http.Request, _, _ string) { notWritten(w, r) }
+
+// GetRepositoryAvatarImage is an operation of R-API-055.
+func (s *Server) GetRepositoryAvatarImage(w http.ResponseWriter, r *http.Request, _, _, _ string, _ gen.GetRepositoryAvatarImageParams) { notWritten(w, r) }

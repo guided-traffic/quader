@@ -14,6 +14,7 @@ import {
   RolesApi,
 } from '../authz-api';
 import {
+  Avatar,
   DisableOptions,
   Group,
   GroupFilters,
@@ -421,7 +422,7 @@ export class FakeIdentityApi extends IdentityApi {
   /** The digest the next upload gets; each upload takes a new one, as a new image has a new digest. */
   avatarCounter = 0;
 
-  override async setAvatar(image: Blob): Promise<User> {
+  override async setAvatar(image: Blob): Promise<Avatar> {
     this.calls.push(`setAvatar ${image.type} ${image.size}`);
     if (this.failure) {
       const e = this.failure;
@@ -432,7 +433,7 @@ export class FakeIdentityApi extends IdentityApi {
     const avatarUrl = `/api/v1/avatars/${String(this.avatarCounter).padStart(64, 'a')}`;
     const me = this.meResult instanceof ApiError ? sampleUser() : this.meResult;
     this.meResult = { ...me, avatarUrl };
-    return this.meResult;
+    return { url: avatarUrl, cut: { zoom: 1, x: 0.5, y: 0.5 }, width: 256, height: 256 };
   }
 
   override async removeAvatar(): Promise<void> {

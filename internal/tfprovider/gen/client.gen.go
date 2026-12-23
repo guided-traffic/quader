@@ -3184,6 +3184,9 @@ type Problem struct {
 
 // Project A project (R-AUTHZ-026). `version` is the ETag source; it moves with `displayName` and `description` only.
 type Project struct {
+	// AvatarUrl The path of the project's picture (`/api/v1/projects/<projectKey>/avatar/<sha256>`, R-API-055), `null` without one. It
+	// names the image by its content, so it changes when the picture does.
+	AvatarUrl *string   `json:"avatarUrl,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 
 	// CreatedBy A principal reference; empty when the creator no longer exists, `null` where the caller is not told, by the rule of
@@ -3566,8 +3569,8 @@ type RemoteSettingsOutboundProxyMode string
 // Repository The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
 // read and the base of a patch. A member that does not apply to the class or the format is absent.
 // Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
-// `lastActivityAt`, `warnings` and `credentialCheck` are read-only: a body obtained by `GET` can be sent back, and
-// they are ignored.
+// `lastActivityAt`, `warnings`, `credentialCheck` and `avatarUrl` are read-only: a body obtained by `GET` can be sent
+// back, and they are ignored.
 type Repository struct {
 	// AdminNotes Only for holders of `repositories:read-config`.
 	AdminNotes *string `json:"adminNotes,omitempty"`
@@ -3585,6 +3588,10 @@ type Repository struct {
 	// remote repository's; a setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. The
 	// repository document reads back the read-only `upstreamKeyList` beside the keys.
 	Apk *ApkSettings `json:"apk,omitempty"`
+
+	// AvatarUrl The path of the repository's picture (`/api/v1/projects/<projectKey>/repositories/<repoKey>/avatar/<sha256>`, R-API-055), `null` without one. It
+	// names the image by its content, so it changes when the picture does.
+	AvatarUrl *string `json:"avatarUrl,omitempty"`
 
 	// Bastions The Bastions that distribute the repository beyond the main installation's network (bastion.md R-BAS-134, Q-REPO-491), by
 	// name; empty for none. `visibility` is the main installation's level: a repository leaves the network through a Bastion only
@@ -3822,6 +3829,10 @@ type RepositoryBastions = []RepositoryBastion
 type RepositoryConsumerView struct {
 	// Addresses The client addresses: absolute URLs, the public base URL followed by the repository's path.
 	Addresses []string `json:"addresses"`
+
+	// AvatarUrl The path of the repository's picture (`/api/v1/projects/<projectKey>/repositories/<repoKey>/avatar/<sha256>`, R-API-055), `null` without one. It
+	// names the image by its content, so it changes when the picture does.
+	AvatarUrl *string `json:"avatarUrl,omitempty"`
 
 	// Bastions The Bastions that distribute the repository beyond the main installation's network (bastion.md R-BAS-134, Q-REPO-491), by
 	// name; empty for none. `visibility` is the main installation's level: a repository leaves the network through a Bastion only

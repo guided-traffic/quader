@@ -1,0 +1,94 @@
+{
+  "cases": [
+    {
+      "name": "the default of a square picture",
+      "width": 256, "height": 256, "zoom": 1, "x": 0.5, "y": 0.5,
+      "square": { "left": 0, "top": 0, "side": 256 },
+      "cut": { "zoom": 1, "x": 0.5, "y": 0.5 }
+    },
+    {
+      "name": "the default of a wide picture",
+      "width": 1182, "height": 886, "zoom": 1, "x": 0.5, "y": 0.5,
+      "square": { "left": 148, "top": 0, "side": 886 },
+      "cut": { "zoom": 1, "x": 0.5, "y": 0.5 }
+    },
+    {
+      "name": "the default of a tall picture with an odd remainder",
+      "width": 333, "height": 1000, "zoom": 1, "x": 0.5, "y": 0.5,
+      "square": { "left": 0, "top": 334, "side": 333 },
+      "cut": { "zoom": 1, "x": 0.5, "y": 0.5005 }
+    },
+    {
+      "name": "a zoom off the centre",
+      "width": 1000, "height": 800, "zoom": 2.5, "x": 0.3, "y": 0.62,
+      "square": { "left": 140, "top": 336, "side": 320 },
+      "cut": { "zoom": 2.5, "x": 0.3, "y": 0.62 }
+    },
+    {
+      "name": "the largest zoom of a large picture",
+      "width": 1024, "height": 1024, "zoom": 8, "x": 0.25, "y": 0.75,
+      "square": { "left": 192, "top": 704, "side": 128 },
+      "cut": { "zoom": 8, "x": 0.25, "y": 0.75 }
+    },
+    {
+      "name": "the left upper corner",
+      "width": 640, "height": 480, "zoom": 3, "x": 0, "y": 0,
+      "square": { "left": 0, "top": 0, "side": 160 },
+      "cut": { "zoom": 3, "x": 0.125, "y": 0.16666666666666666 }
+    },
+    {
+      "name": "the right lower corner",
+      "width": 640, "height": 480, "zoom": 3, "x": 1, "y": 1,
+      "square": { "left": 480, "top": 320, "side": 160 },
+      "cut": { "zoom": 3, "x": 0.875, "y": 0.8333333333333334 }
+    },
+    {
+      "name": "a square that would leave the picture on the right moves in",
+      "width": 900, "height": 300, "zoom": 1.5, "x": 0.95, "y": 0.5,
+      "square": { "left": 700, "top": 50, "side": 200 },
+      "cut": { "zoom": 1.5, "x": 0.8888888888888888, "y": 0.5 }
+    },
+    {
+      "name": "a zoom beyond the picture is lowered",
+      "width": 100, "height": 80, "zoom": 8, "x": 0.5, "y": 0.5,
+      "square": { "left": 34, "top": 24, "side": 32 },
+      "cut": { "zoom": 2.5, "x": 0.5, "y": 0.5 }
+    },
+    {
+      "name": "a picture of the smallest side does not zoom",
+      "width": 32, "height": 32, "zoom": 8, "x": 0.9, "y": 0.1,
+      "square": { "left": 0, "top": 0, "side": 32 },
+      "cut": { "zoom": 1, "x": 0.5, "y": 0.5 }
+    },
+    {
+      "name": "a strip of the smallest height",
+      "width": 31775, "height": 33, "zoom": 8, "x": 0.123456789, "y": 0.5,
+      "square": { "left": 3907, "top": 1, "side": 32 },
+      "cut": { "zoom": 1.03125, "x": 0.1234618410700236, "y": 0.5151515151515151 }
+    },
+    {
+      "name": "a side that is no whole number rounds half up",
+      "width": 37, "height": 65, "zoom": 2, "x": 0.5, "y": 0.5,
+      "square": { "left": 3, "top": 17, "side": 32 },
+      "cut": { "zoom": 1.15625, "x": 0.5135135135135135, "y": 0.5076923076923077 }
+    },
+    {
+      "name": "an odd side, whose centre lies between two pixels",
+      "width": 101, "height": 101, "zoom": 1.5, "x": 0.37, "y": 0.71,
+      "square": { "left": 4, "top": 34, "side": 67 },
+      "cut": { "zoom": 1.5, "x": 0.3712871287128713, "y": 0.6683168316831684 }
+    },
+    {
+      "name": "a product that is rounded before the subtraction, not after it",
+      "width": 1000, "height": 275, "zoom": 5, "x": 0.036, "y": 0.5,
+      "square": { "left": 9, "top": 110, "side": 55 },
+      "cut": { "zoom": 5, "x": 0.0365, "y": 0.5 }
+    },
+    {
+      "name": "thirds, where a fraction has no exact number",
+      "width": 1024, "height": 768, "zoom": 1.3, "x": 0.3333333333333333, "y": 0.6666666666666666,
+      "square": { "left": 46, "top": 177, "side": 591 },
+      "cut": { "zoom": 1.3, "x": 0.33349609375, "y": 0.615234375 }
+    }
+  ]
+}

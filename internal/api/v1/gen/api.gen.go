@@ -15914,6 +15914,46 @@ type AuthzMe struct {
 	Scope    *ScopeSummary `json:"scope"`
 }
 
+// Avatar The picture of a user, a project or a repository (R-API-055), for whoever may change it. Its `ETag` follows the stored source
+// and the cut.
+type Avatar struct {
+	// Cut The square of the picture the icon shows (R-API-055). `x` and `y` are the point of the turned picture under the centre of the
+	// square. The numbers are those of the cut that was made, so cutting with them gives the same square again.
+	Cut AvatarCut `json:"cut"`
+
+	// Height The height of the stored source in pixels.
+	Height int `json:"height"`
+
+	// Url The path of the image, the `avatarUrl` of its owner's record.
+	Url string `json:"url"`
+
+	// Width The width of the stored source in pixels.
+	Width int `json:"width"`
+}
+
+// AvatarCut The square of the picture the icon shows (R-API-055). `x` and `y` are the point of the turned picture under the centre of the
+// square. The numbers are those of the cut that was made, so cutting with them gives the same square again.
+type AvatarCut struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+
+	// Zoom The shorter side of the picture divided by the side of the square; the square covers at least 32 pixels a side.
+	Zoom float64 `json:"zoom"`
+}
+
+// AvatarPatch A merge patch of `Avatar`; `cut` alone can change.
+type AvatarPatch struct {
+	// Cut `null` is the centre square.
+	Cut *struct {
+		X    *float64 `json:"x,omitempty"`
+		Y    *float64 `json:"y,omitempty"`
+		Zoom *float64 `json:"zoom,omitempty"`
+	} `json:"cut,omitempty"`
+	Height *int    `json:"height,omitempty"`
+	Url    *string `json:"url,omitempty"`
+	Width  *int    `json:"width,omitempty"`
+}
+
 // BackgroundMigration A background data migration (R-HA-022): a data change too large for the migration Job, run as the job kind
 // `data_migration_<name>` on a worker. Its state comes from its completion record and from the newest job of its kind.
 type BackgroundMigration struct {
@@ -25772,6 +25812,9 @@ type ProblemType struct {
 
 // Project A project (R-AUTHZ-026). `version` is the ETag source; it moves with `displayName` and `description` only.
 type Project struct {
+	// AvatarUrl The path of the project's picture (`/api/v1/projects/<projectKey>/avatar/<sha256>`, R-API-055), `null` without one. It
+	// names the image by its content, so it changes when the picture does.
+	AvatarUrl *string   `json:"avatarUrl,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 
 	// CreatedBy A principal reference; empty when the creator no longer exists, `null` where the caller is not told, by the rule of
@@ -27185,8 +27228,8 @@ type ReplicaSummary struct {
 // Repository The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
 // read and the base of a patch. A member that does not apply to the class or the format is absent.
 // Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
-// `lastActivityAt`, `warnings` and `credentialCheck` are read-only: a body obtained by `GET` can be sent back, and
-// they are ignored.
+// `lastActivityAt`, `warnings`, `credentialCheck` and `avatarUrl` are read-only: a body obtained by `GET` can be sent
+// back, and they are ignored.
 type Repository struct {
 	// AdminNotes Only for holders of `repositories:read-config`.
 	AdminNotes *string `json:"adminNotes,omitempty"`
@@ -27204,6 +27247,10 @@ type Repository struct {
 	// remote repository's; a setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. The
 	// repository document reads back the read-only `upstreamKeyList` beside the keys.
 	Apk *ApkSettings `json:"apk,omitempty"`
+
+	// AvatarUrl The path of the repository's picture (`/api/v1/projects/<projectKey>/repositories/<repoKey>/avatar/<sha256>`, R-API-055), `null` without one. It
+	// names the image by its content, so it changes when the picture does.
+	AvatarUrl *string `json:"avatarUrl,omitempty"`
 
 	// Bastions The Bastions that distribute the repository beyond the main installation's network (bastion.md R-BAS-134, Q-REPO-491), by
 	// name; empty for none. `visibility` is the main installation's level: a repository leaves the network through a Bastion only
@@ -27577,6 +27624,10 @@ type RepositoryConsumerView struct {
 	// Addresses The client addresses: absolute URLs, the public base URL followed by the repository's path.
 	Addresses []string `json:"addresses"`
 
+	// AvatarUrl The path of the repository's picture (`/api/v1/projects/<projectKey>/repositories/<repoKey>/avatar/<sha256>`, R-API-055), `null` without one. It
+	// names the image by its content, so it changes when the picture does.
+	AvatarUrl *string `json:"avatarUrl,omitempty"`
+
 	// Bastions The Bastions that distribute the repository beyond the main installation's network (bastion.md R-BAS-134, Q-REPO-491), by
 	// name; empty for none. `visibility` is the main installation's level: a repository leaves the network through a Bastion only
 	// while it is named here, whatever its level. Its project's Owner, or a holder of `repositories:write-config`, chooses among
@@ -27809,22 +27860,22 @@ type RepositorySet struct {
 	// Local The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
 	// read and the base of a patch. A member that does not apply to the class or the format is absent.
 	// Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
-	// `lastActivityAt`, `warnings` and `credentialCheck` are read-only: a body obtained by `GET` can be sent back, and
-	// they are ignored.
+	// `lastActivityAt`, `warnings`, `credentialCheck` and `avatarUrl` are read-only: a body obtained by `GET` can be sent
+	// back, and they are ignored.
 	Local Repository `json:"local"`
 
 	// Remote The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
 	// read and the base of a patch. A member that does not apply to the class or the format is absent.
 	// Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
-	// `lastActivityAt`, `warnings` and `credentialCheck` are read-only: a body obtained by `GET` can be sent back, and
-	// they are ignored.
+	// `lastActivityAt`, `warnings`, `credentialCheck` and `avatarUrl` are read-only: a body obtained by `GET` can be sent
+	// back, and they are ignored.
 	Remote Repository `json:"remote"`
 
 	// Virtual The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
 	// read and the base of a patch. A member that does not apply to the class or the format is absent.
 	// Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
-	// `lastActivityAt`, `warnings` and `credentialCheck` are read-only: a body obtained by `GET` can be sent back, and
-	// they are ignored.
+	// `lastActivityAt`, `warnings`, `credentialCheck` and `avatarUrl` are read-only: a body obtained by `GET` can be sent
+	// back, and they are ignored.
 	Virtual Repository `json:"virtual"`
 }
 
@@ -27917,6 +27968,10 @@ type RepositorySuggestions struct {
 type RepositorySummary struct {
 	// Addresses The client addresses: absolute URLs, the public base URL followed by the repository's path.
 	Addresses []string `json:"addresses"`
+
+	// AvatarUrl The path of the repository's picture (`/api/v1/projects/<projectKey>/repositories/<repoKey>/avatar/<sha256>`, R-API-055), `null` without one. It
+	// names the image by its content, so it changes when the picture does.
+	AvatarUrl *string `json:"avatarUrl,omitempty"`
 
 	// Bastions The Bastions that distribute the repository beyond the main installation's network (bastion.md R-BAS-134, Q-REPO-491), by
 	// name; empty for none. `visibility` is the main installation's level: a repository leaves the network through a Bastion only
@@ -34270,6 +34325,18 @@ type WorkerSlots struct {
 	} `json:"slots"`
 }
 
+// AvatarDigest defines model for AvatarDigest.
+type AvatarDigest = string
+
+// AvatarX defines model for AvatarX.
+type AvatarX = float64
+
+// AvatarY defines model for AvatarY.
+type AvatarY = float64
+
+// AvatarZoom defines model for AvatarZoom.
+type AvatarZoom = float64
+
 // BackupRunId defines model for BackupRunId.
 type BackupRunId = openapi_types.UUID
 
@@ -34646,8 +34713,8 @@ type GetAuthzEffectiveParams struct {
 	Namespace *string `form:"namespace,omitempty" json:"namespace,omitempty"`
 }
 
-// GetAvatarParams defines parameters for GetAvatar.
-type GetAvatarParams struct {
+// GetUserAvatarImageParams defines parameters for GetUserAvatarImage.
+type GetUserAvatarImageParams struct {
 	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
@@ -35749,6 +35816,36 @@ type ReplaceProjectParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// GetProjectAvatarParams defines parameters for GetProjectAvatar.
+type GetProjectAvatarParams struct {
+	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
+// UpdateProjectAvatarParams defines parameters for UpdateProjectAvatar.
+type UpdateProjectAvatarParams struct {
+	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// SetProjectAvatarParams defines parameters for SetProjectAvatar.
+type SetProjectAvatarParams struct {
+	// Zoom How far the cut is zoomed in, 1 to 8: the side of the square is the shorter side of the picture divided by it, at least 32 pixels.
+	Zoom *AvatarZoom `form:"zoom,omitempty" json:"zoom,omitempty"`
+
+	// X The point of the turned picture under the centre of the square, as a fraction of its width.
+	X *AvatarX `form:"x,omitempty" json:"x,omitempty"`
+
+	// Y The point of the turned picture under the centre of the square, as a fraction of its height.
+	Y *AvatarY `form:"y,omitempty" json:"y,omitempty"`
+}
+
+// GetProjectAvatarImageParams defines parameters for GetProjectAvatarImage.
+type GetProjectAvatarImageParams struct {
+	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
 // ListProjectCiIssuancesParams defines parameters for ListProjectCiIssuances.
 type ListProjectCiIssuancesParams struct {
 	// Issuer The CI issuer name.
@@ -36107,6 +36204,36 @@ type ListAnsibleTombstonesParams struct {
 type GetAttestationParams struct {
 	// Path The canonical path of a stored file, without a leading or trailing slash.
 	Path string `form:"path" json:"path"`
+}
+
+// GetRepositoryAvatarParams defines parameters for GetRepositoryAvatar.
+type GetRepositoryAvatarParams struct {
+	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
+// UpdateRepositoryAvatarParams defines parameters for UpdateRepositoryAvatar.
+type UpdateRepositoryAvatarParams struct {
+	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// SetRepositoryAvatarParams defines parameters for SetRepositoryAvatar.
+type SetRepositoryAvatarParams struct {
+	// Zoom How far the cut is zoomed in, 1 to 8: the side of the square is the shorter side of the picture divided by it, at least 32 pixels.
+	Zoom *AvatarZoom `form:"zoom,omitempty" json:"zoom,omitempty"`
+
+	// X The point of the turned picture under the centre of the square, as a fraction of its width.
+	X *AvatarX `form:"x,omitempty" json:"x,omitempty"`
+
+	// Y The point of the turned picture under the centre of the square, as a fraction of its height.
+	Y *AvatarY `form:"y,omitempty" json:"y,omitempty"`
+}
+
+// GetRepositoryAvatarImageParams defines parameters for GetRepositoryAvatarImage.
+type GetRepositoryAvatarImageParams struct {
+	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
 // GetStatusBadgeParams defines parameters for GetStatusBadge.
@@ -37909,6 +38036,30 @@ type CreateUserParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// GetOwnAvatarParams defines parameters for GetOwnAvatar.
+type GetOwnAvatarParams struct {
+	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
+// UpdateAvatarParams defines parameters for UpdateAvatar.
+type UpdateAvatarParams struct {
+	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// SetAvatarParams defines parameters for SetAvatar.
+type SetAvatarParams struct {
+	// Zoom How far the cut is zoomed in, 1 to 8: the side of the square is the shorter side of the picture divided by it, at least 32 pixels.
+	Zoom *AvatarZoom `form:"zoom,omitempty" json:"zoom,omitempty"`
+
+	// X The point of the turned picture under the centre of the square, as a fraction of its width.
+	X *AvatarX `form:"x,omitempty" json:"x,omitempty"`
+
+	// Y The point of the turned picture under the centre of the square, as a fraction of its height.
+	Y *AvatarY `form:"y,omitempty" json:"y,omitempty"`
+}
+
 // BrowseCiBranchesParams defines parameters for BrowseCiBranches.
 type BrowseCiBranchesParams struct {
 	// Repository The `key` of a repository of `browseCiRepositories`: GitHub's, Bitbucket's and Forgejo's hold a slash, so it is a query parameter.
@@ -38376,6 +38527,9 @@ type CreateProjectJSONRequestBody = ProjectInput
 // ReplaceProjectJSONRequestBody defines body for ReplaceProject for application/json ContentType.
 type ReplaceProjectJSONRequestBody = ProjectInput
 
+// UpdateProjectAvatarApplicationMergePatchPlusJSONRequestBody defines body for UpdateProjectAvatar for application/merge-patch+json ContentType.
+type UpdateProjectAvatarApplicationMergePatchPlusJSONRequestBody = AvatarPatch
+
 // ProjectCiConditionFromPickJSONRequestBody defines body for ProjectCiConditionFromPick for application/json ContentType.
 type ProjectCiConditionFromPickJSONRequestBody = CiPick
 
@@ -38438,6 +38592,9 @@ type ReplaceRepositoryJSONRequestBody = Repository
 
 // AddAnsibleVersionSignatureJSONRequestBody defines body for AddAnsibleVersionSignature for application/json ContentType.
 type AddAnsibleVersionSignatureJSONRequestBody = AnsibleSignatureInput
+
+// UpdateRepositoryAvatarApplicationMergePatchPlusJSONRequestBody defines body for UpdateRepositoryAvatar for application/merge-patch+json ContentType.
+type UpdateRepositoryAvatarApplicationMergePatchPlusJSONRequestBody = AvatarPatch
 
 // InvalidateRepositoryCacheJSONRequestBody defines body for InvalidateRepositoryCache for application/json ContentType.
 type InvalidateRepositoryCacheJSONRequestBody = CacheInvalidateRequest
@@ -38777,6 +38934,9 @@ type SetUpstreamRepositoryVisibilityJSONRequestBody = UpstreamRepositoryVisibili
 
 // CreateUserJSONRequestBody defines body for CreateUser for application/json ContentType.
 type CreateUserJSONRequestBody = NewUser
+
+// UpdateAvatarApplicationMergePatchPlusJSONRequestBody defines body for UpdateAvatar for application/merge-patch+json ContentType.
+type UpdateAvatarApplicationMergePatchPlusJSONRequestBody = AvatarPatch
 
 // ConnectOwnCiAccountJSONRequestBody defines body for ConnectOwnCiAccount for application/json ContentType.
 type ConnectOwnCiAccountJSONRequestBody = ConnectedAccountPaste
@@ -40028,9 +40188,9 @@ type ServerInterface interface {
 	// ValidateTokenScope Check a token scope without creating a token
 	// (POST /api/v1/authz/validate-token-scope)
 	ValidateTokenScope(w http.ResponseWriter, r *http.Request)
-	// GetAvatar Read an avatar image
+	// GetUserAvatarImage Read the image of a user
 	// (GET /api/v1/avatars/{digest})
-	GetAvatar(w http.ResponseWriter, r *http.Request, digest string, params GetAvatarParams)
+	GetUserAvatarImage(w http.ResponseWriter, r *http.Request, digest AvatarDigest, params GetUserAvatarImageParams)
 	// BastionCatalogue The change list of a Bastion's public catalogue
 	// (GET /api/v1/bastion/catalogue)
 	BastionCatalogue(w http.ResponseWriter, r *http.Request, params BastionCatalogueParams)
@@ -40544,6 +40704,24 @@ type ServerInterface interface {
 	// ReplaceProject Replace a project's display name and description
 	// (PUT /api/v1/projects/{projectKey})
 	ReplaceProject(w http.ResponseWriter, r *http.Request, projectKey string, params ReplaceProjectParams)
+	// RemoveProjectAvatar Remove a project's picture
+	// (DELETE /api/v1/projects/{projectKey}/avatar)
+	RemoveProjectAvatar(w http.ResponseWriter, r *http.Request, projectKey ProjectKey)
+	// GetProjectAvatar Read a project's picture and its cut
+	// (GET /api/v1/projects/{projectKey}/avatar)
+	GetProjectAvatar(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, params GetProjectAvatarParams)
+	// UpdateProjectAvatar Change the cut of a project's picture
+	// (PATCH /api/v1/projects/{projectKey}/avatar)
+	UpdateProjectAvatar(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, params UpdateProjectAvatarParams)
+	// SetProjectAvatar Set a project's picture
+	// (PUT /api/v1/projects/{projectKey}/avatar)
+	SetProjectAvatar(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, params SetProjectAvatarParams)
+	// GetProjectAvatarSource Read the whole stored picture
+	// (GET /api/v1/projects/{projectKey}/avatar/source)
+	GetProjectAvatarSource(w http.ResponseWriter, r *http.Request, projectKey ProjectKey)
+	// GetProjectAvatarImage Read the image of a project
+	// (GET /api/v1/projects/{projectKey}/avatar/{digest})
+	GetProjectAvatarImage(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, digest AvatarDigest, params GetProjectAvatarImageParams)
 	// ListProjectBastions List the Bastions that allow a project
 	// (GET /api/v1/projects/{projectKey}/bastions)
 	ListProjectBastions(w http.ResponseWriter, r *http.Request, projectKey ProjectKey)
@@ -40697,6 +40875,24 @@ type ServerInterface interface {
 	// GetAttestation Quader's receipt attestation of one stored file
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/attestation)
 	GetAttestation(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, params GetAttestationParams)
+	// RemoveRepositoryAvatar Remove a repository's picture
+	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/avatar)
+	RemoveRepositoryAvatar(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
+	// GetRepositoryAvatar Read a repository's picture and its cut
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/avatar)
+	GetRepositoryAvatar(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, params GetRepositoryAvatarParams)
+	// UpdateRepositoryAvatar Change the cut of a repository's picture
+	// (PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}/avatar)
+	UpdateRepositoryAvatar(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, params UpdateRepositoryAvatarParams)
+	// SetRepositoryAvatar Set a repository's picture
+	// (PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/avatar)
+	SetRepositoryAvatar(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, params SetRepositoryAvatarParams)
+	// GetRepositoryAvatarSource Read the whole stored picture
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/avatar/source)
+	GetRepositoryAvatarSource(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
+	// GetRepositoryAvatarImage Read the image of a repository
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/avatar/{digest})
+	GetRepositoryAvatarImage(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, digest AvatarDigest, params GetRepositoryAvatarImageParams)
 	// GetStatusBadge A public package's status badge
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/badges/{badge})
 	GetStatusBadge(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, badge string, params GetStatusBadgeParams)
@@ -41687,12 +41883,21 @@ type ServerInterface interface {
 	// GetCurrentUser Read the caller's own user record
 	// (GET /api/v1/users/me)
 	GetCurrentUser(w http.ResponseWriter, r *http.Request)
-	// RemoveAvatar Remove the caller's avatar
+	// RemoveAvatar Remove the caller's picture
 	// (DELETE /api/v1/users/me/avatar)
 	RemoveAvatar(w http.ResponseWriter, r *http.Request)
-	// SetAvatar Set the caller's avatar
+	// GetOwnAvatar Read the caller's picture and its cut
+	// (GET /api/v1/users/me/avatar)
+	GetOwnAvatar(w http.ResponseWriter, r *http.Request, params GetOwnAvatarParams)
+	// UpdateAvatar Change the cut of the caller's picture
+	// (PATCH /api/v1/users/me/avatar)
+	UpdateAvatar(w http.ResponseWriter, r *http.Request, params UpdateAvatarParams)
+	// SetAvatar Set the caller's picture
 	// (PUT /api/v1/users/me/avatar)
-	SetAvatar(w http.ResponseWriter, r *http.Request)
+	SetAvatar(w http.ResponseWriter, r *http.Request, params SetAvatarParams)
+	// GetOwnAvatarSource Read the whole stored picture
+	// (GET /api/v1/users/me/avatar/source)
+	GetOwnAvatarSource(w http.ResponseWriter, r *http.Request)
 	// ListOwnCiAccounts List the caller's connected accounts
 	// (GET /api/v1/users/me/ci-accounts)
 	ListOwnCiAccounts(w http.ResponseWriter, r *http.Request)
@@ -43267,14 +43472,14 @@ func (siw *ServerInterfaceWrapper) ValidateTokenScope(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
-// GetAvatar operation middleware
-func (siw *ServerInterfaceWrapper) GetAvatar(w http.ResponseWriter, r *http.Request) {
+// GetUserAvatarImage operation middleware
+func (siw *ServerInterfaceWrapper) GetUserAvatarImage(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
 	// ------------- Path parameter "digest" -------------
-	var digest string
+	var digest AvatarDigest
 
 	err = runtime.BindStyledParameterWithOptions("simple", "digest", r.PathValue("digest"), &digest, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
 	if err != nil {
@@ -43283,7 +43488,7 @@ func (siw *ServerInterfaceWrapper) GetAvatar(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params GetAvatarParams
+	var params GetUserAvatarImageParams
 
 	headers := r.Header
 
@@ -43307,7 +43512,7 @@ func (siw *ServerInterfaceWrapper) GetAvatar(w http.ResponseWriter, r *http.Requ
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetAvatar(w, r, digest, params)
+		siw.Handler.GetUserAvatarImage(w, r, digest, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -51352,6 +51557,289 @@ func (siw *ServerInterfaceWrapper) ReplaceProject(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// RemoveProjectAvatar operation middleware
+func (siw *ServerInterfaceWrapper) RemoveProjectAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveProjectAvatar(w, r, projectKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProjectAvatar operation middleware
+func (siw *ServerInterfaceWrapper) GetProjectAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetProjectAvatarParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProjectAvatar(w, r, projectKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateProjectAvatar operation middleware
+func (siw *ServerInterfaceWrapper) UpdateProjectAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateProjectAvatarParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateProjectAvatar(w, r, projectKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetProjectAvatar operation middleware
+func (siw *ServerInterfaceWrapper) SetProjectAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SetProjectAvatarParams
+
+	// ------------- Optional query parameter "zoom" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "zoom", r.URL.Query(), &params.Zoom, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "zoom"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "zoom", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "x" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "x", r.URL.Query(), &params.X, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "x"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "x", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "y" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "y", r.URL.Query(), &params.Y, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "y"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "y", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetProjectAvatar(w, r, projectKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProjectAvatarSource operation middleware
+func (siw *ServerInterfaceWrapper) GetProjectAvatarSource(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProjectAvatarSource(w, r, projectKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProjectAvatarImage operation middleware
+func (siw *ServerInterfaceWrapper) GetProjectAvatarImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "digest" -------------
+	var digest AvatarDigest
+
+	err = runtime.BindStyledParameterWithOptions("simple", "digest", r.PathValue("digest"), &digest, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "digest", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetProjectAvatarImageParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProjectAvatarImage(w, r, projectKey, digest, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProjectBastions operation middleware
 func (siw *ServerInterfaceWrapper) ListProjectBastions(w http.ResponseWriter, r *http.Request) {
 
@@ -54246,6 +54734,343 @@ func (siw *ServerInterfaceWrapper) GetAttestation(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAttestation(w, r, projectKey, repoKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveRepositoryAvatar operation middleware
+func (siw *ServerInterfaceWrapper) RemoveRepositoryAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveRepositoryAvatar(w, r, projectKey, repoKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRepositoryAvatar operation middleware
+func (siw *ServerInterfaceWrapper) GetRepositoryAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetRepositoryAvatarParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRepositoryAvatar(w, r, projectKey, repoKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateRepositoryAvatar operation middleware
+func (siw *ServerInterfaceWrapper) UpdateRepositoryAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateRepositoryAvatarParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateRepositoryAvatar(w, r, projectKey, repoKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetRepositoryAvatar operation middleware
+func (siw *ServerInterfaceWrapper) SetRepositoryAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SetRepositoryAvatarParams
+
+	// ------------- Optional query parameter "zoom" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "zoom", r.URL.Query(), &params.Zoom, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "zoom"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "zoom", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "x" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "x", r.URL.Query(), &params.X, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "x"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "x", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "y" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "y", r.URL.Query(), &params.Y, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "y"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "y", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetRepositoryAvatar(w, r, projectKey, repoKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRepositoryAvatarSource operation middleware
+func (siw *ServerInterfaceWrapper) GetRepositoryAvatarSource(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRepositoryAvatarSource(w, r, projectKey, repoKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRepositoryAvatarImage operation middleware
+func (siw *ServerInterfaceWrapper) GetRepositoryAvatarImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "digest" -------------
+	var digest AvatarDigest
+
+	err = runtime.BindStyledParameterWithOptions("simple", "digest", r.PathValue("digest"), &digest, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "digest", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetRepositoryAvatarImageParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRepositoryAvatarImage(w, r, projectKey, repoKey, digest, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -69750,11 +70575,156 @@ func (siw *ServerInterfaceWrapper) RemoveAvatar(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetOwnAvatar operation middleware
+func (siw *ServerInterfaceWrapper) GetOwnAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetOwnAvatarParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOwnAvatar(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAvatar operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateAvatarParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAvatar(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetAvatar operation middleware
 func (siw *ServerInterfaceWrapper) SetAvatar(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SetAvatarParams
+
+	// ------------- Optional query parameter "zoom" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "zoom", r.URL.Query(), &params.Zoom, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "zoom"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "zoom", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "x" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "x", r.URL.Query(), &params.X, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "x"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "x", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "y" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "y", r.URL.Query(), &params.Y, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "y"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "y", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SetAvatar(w, r)
+		siw.Handler.SetAvatar(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOwnAvatarSource operation middleware
+func (siw *ServerInterfaceWrapper) GetOwnAvatarSource(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOwnAvatarSource(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -71931,9 +72901,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/users", wrapper.CreateUser)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/me", wrapper.GetCurrentUser)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/users/me/avatar", wrapper.RemoveAvatar)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/me/avatar", wrapper.GetOwnAvatar)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/users/me/avatar", wrapper.UpdateAvatar)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/users/me/avatar", wrapper.SetAvatar)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/me/avatar/source", wrapper.GetOwnAvatarSource)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/users/{username}/avatar", wrapper.RemoveUserAvatar)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/avatars/{digest}", wrapper.GetAvatar)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/avatars/{digest}", wrapper.GetUserAvatarImage)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/users/{username}", wrapper.DeleteUser)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/{username}", wrapper.GetUser)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/users/{username}", wrapper.UpdateUser)
@@ -72072,6 +73045,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}", wrapper.DeleteProject)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}", wrapper.GetProject)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}", wrapper.ReplaceProject)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/avatar", wrapper.RemoveProjectAvatar)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/avatar", wrapper.GetProjectAvatar)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/projects/{projectKey}/avatar", wrapper.UpdateProjectAvatar)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/avatar", wrapper.SetProjectAvatar)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/avatar/source", wrapper.GetProjectAvatarSource)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/avatar/{digest}", wrapper.GetProjectAvatarImage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/members", wrapper.ListProjectMembers)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/members/{principalRef}", wrapper.RemoveProjectMember)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/members/{principalRef}", wrapper.SetProjectMember)
@@ -72091,6 +73070,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}", wrapper.GetRepository)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}", wrapper.UpdateRepository)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}", wrapper.ReplaceRepository)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/avatar", wrapper.RemoveRepositoryAvatar)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/avatar", wrapper.GetRepositoryAvatar)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/avatar", wrapper.UpdateRepositoryAvatar)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/avatar", wrapper.SetRepositoryAvatar)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/avatar/source", wrapper.GetRepositoryAvatarSource)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/avatar/{digest}", wrapper.GetRepositoryAvatarImage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/move", wrapper.MoveRepository)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/providers", wrapper.ListCiProviders)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuers", wrapper.ListCiIssuers)
