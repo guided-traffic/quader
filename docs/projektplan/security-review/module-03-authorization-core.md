@@ -45,6 +45,11 @@ credential readable through the API; mass assignment in PATCH; check and act apa
 - **Severity / CWE:** Medium / CWE-770
 - **Status:** Confirmed (static trace from the handler to the map insert; no run, no measurement of the growth;
   the rate limit class of the operation was not read)
+- **Fixed:** 2026-12-23, by the change "checking or creating a token scope no longer names repositories you may not read, and
+  can no longer fill a replica's memory" (package SRF-SCOPE-1; R-ARCH-032, Q-AUTHZ-466 to Q-AUTHZ-468). Reproduced on the old
+  code: the cache grew from 0 to 5,001 entries. The decision point's selector cache keeps only texts that parse, a check before
+  a save does not use it, and a scope from a request passes the token service's own rules first (16 KiB, 50 grants, the
+  grammar).
 - **Module:** Authorization core
 - **Location:** `internal/authz/decide.go:1078-1102` (`patternCache`, `full`, `reset`),
   `internal/authz/decide.go:1131-1152` (`patternCache.selector`), `internal/authz/index_warning.go:43-50`
@@ -97,6 +102,11 @@ credential readable through the API; mass assignment in PATCH; check and act apa
 - **Severity / CWE:** Medium / CWE-203
 - **Status:** Confirmed (static trace from the four handlers to the three engine helpers and the sentence of the
   422; no run. Not read: the rate limit class of the token operations)
+- **Fixed:** 2026-12-23, by the change "checking or creating a token scope no longer names repositories you may not read, and
+  can no longer fill a replica's memory" (package SRF-SCOPE-1; R-AUTHZ-005, R-AUTHZ-016). The refusal of a path pattern counts
+  only the repositories its writer or the token's owner may read, and who may write is decided before the pattern is judged. A
+  pattern that is wrong only for a hidden repository is stored and then folded to lower case or fails closed, because a refusal
+  would name the hidden repository.
 - **Module:** Authorization core
 - **Location:** `internal/api/v1/tokens_api.go:272-293` (`refusePathPatterns`), `:443` (`CreateToken`),
   `internal/api/v1/technical_tokens_api.go:349`, `internal/api/v1/cli_login_api.go:327`,
@@ -574,6 +584,9 @@ from the other module; take over the `quotaProject` -> `svc.Get` trace of the qu
 - **Severity / CWE:** Info / CWE-863
 - **Status:** Confirmed as a code inconsistency; dormant: `api/openapi.yaml` declares only `role: admin` (23
   operations), for which the two rules agree
+- **Fixed:** 2026-12-23, with SR-008, by the change "checking or creating a token scope no longer names repositories you may not
+  read, and can no longer fill a replica's memory" (package SRF-SCOPE-1; R-AUTHZ-013): a token exercises a declared role only
+  with `admin: true` and an owner who holds `admin`.
 - **Module:** Authorization core
 - **Location:** `internal/authz/decide.go:947-956` (`requireOn`, role form), `internal/authz/decide.go:275-300`
   (`capabilities`)

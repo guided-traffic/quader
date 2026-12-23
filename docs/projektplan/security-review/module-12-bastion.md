@@ -95,6 +95,10 @@ secrets on the bastion's disk.
 
 - **Severity / CWE:** Medium / CWE-349 (acceptance of extraneous untrusted data with trusted data)
 - **Status:** Confirmed
+- **Fixed:** 2026-12-23, by the change "a request header of one caller no longer decides which version of a document a Bastion
+  serves to everyone else" (package SRF-BASTION-1; Q-BAS-592, Q-BAS-593). The builder traced the finding first: it held as
+  written. A Bastion forwards only the request headers of one allow list (`mainclient.ForwardedHeader`) and keeps every answer
+  under the values it forwarded.
 - **Module:** Bastion
 - **Location:** `internal/bastion/engine/forward.go:206-221` (`stripRequest`),
   `internal/bastion/mainclient/client.go:636-645` (`stripped`),
@@ -214,6 +218,8 @@ secrets on the bastion's disk.
   bytes without a permission was found: `fromEntry` still asks for the entry's repository and a full shape, a
   package answer or a URL answer. Not verified in a test run: which answer a full reader gets for the plain
   path once the copy exists.
+- **Fixed:** 2026-12-23, with SR-032, by the change "a request header of one caller no longer decides which version of a
+  document a Bastion serves to everyone else" (package SRF-BASTION-1); it held as written.
 - **Module:** Bastion
 - **Location:** `internal/bastion/engine/entries.go:100-105` (`saveEntry`),
   `internal/bastion/engine/credential.go:194` (`grantMark`), `:201` (`grantTarget`),
@@ -257,6 +263,8 @@ secrets on the bastion's disk.
 
 - **Severity / CWE:** Low / CWE-436 (interpretation conflict)
 - **Status:** Confirmed
+- **Fixed:** 2026-12-23, with SR-032, by the change "a request header of one caller no longer decides which version of a
+  document a Bastion serves to everyone else" (package SRF-BASTION-1); it held as written.
 - **Module:** Bastion
 - **Location:** `internal/api/rawfiles/index.go:53` (`index`), `internal/api/rawfiles/handler.go:268-285`
   (`routeOf`: a folder's GET is `files.list`, kind Metadata), `internal/bastion/engine/entries.go`
@@ -320,6 +328,8 @@ secrets on the bastion's disk.
   Not verified: no test was run; that the anonymous caller's shape on a public remote is partial is taken from
   Q-BAS-531 and the comment in `onPrivate`, not from the shape code; of the formats only npm's handlers were
   read, pypi and pub by grep.
+- **Fixed:** 2026-12-23, with SR-032, by the change "a request header of one caller no longer decides which version of a
+  document a Bastion serves to everyone else" (package SRF-BASTION-1); it held as written.
 - **Module:** Bastion
 - **Location:** `internal/bastion/engine/forward.go:519` (`onPrivate`, `privPut` at 526 and 566),
   `internal/bastion/engine/forward.go:270` (`process`: `learnVary` only for artifact, shared, handover),
@@ -376,6 +386,8 @@ secrets on the bastion's disk.
   replaced entry; that a publish yields no feed entry. Not verified: a repository in which the anonymous and
   the full rendition of one document are equal at first and differ later without a feed entry, which is the
   precondition; no test was run.)
+- **Fixed:** 2026-12-23, with SR-032, by the change "a request header of one caller no longer decides which version of a
+  document a Bastion serves to everyone else" (package SRF-BASTION-1); it held as written.
 - **Module:** Bastion
 - **Location:** `internal/bastion/engine/forward.go:530` (`onPrivate`, `putURL(q, sent, true, nil)` at 541),
   `internal/bastion/engine/readflow.go:86` (`fromEntry`, line 89),
@@ -461,6 +473,8 @@ secrets on the bastion's disk.
 
 - **Severity / CWE:** Low / CWE-349 (acceptance of extraneous untrusted data with trusted data)
 - **Status:** Confirmed
+- **Fixed:** 2026-12-23, with SR-032, by the change "a request header of one caller no longer decides which version of a
+  document a Bastion serves to everyone else" (package SRF-BASTION-1); it held as written.
 - **Module:** Bastion
 - **Location:** `internal/bastion/engine/forward.go:206-221` (`stripRequest`),
   `internal/bastion/mainclient/client.go:636-645` (`stripped`),

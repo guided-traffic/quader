@@ -124,6 +124,9 @@ dispatcher's 6 Identity/AnswersAnonymous routes), of which about 170 were read a
 
 - **Severity / CWE:** Low / CWE-203
 - **Status:** Confirmed (static trace; no test run)
+- **Fixed:** 2026-12-23, with SR-008, by the change "checking or creating a token scope no longer names repositories you may not
+  read, and can no longer fill a replica's memory" (package SRF-SCOPE-1; R-AUTH-028, Q-AUTH-699): a missing account answers like
+  a foreign one, with the caller's own tokens.
 - **Module:** Sweep: A filter, an id or a reference is resolved before the access decision, so the answer tells a
   hidden thing from a missing one
 - **Location:** `internal/api/v1/tokens_api.go:553-577` (`listOwner`, `GET /api/v1/tokens?owner=sa:<ref>`,

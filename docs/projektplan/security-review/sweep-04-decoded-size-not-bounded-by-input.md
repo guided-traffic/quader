@@ -264,6 +264,10 @@ The duplicate check's note: Both rest on the one missing count bound of `version
   `PrepareFill` and `verifyRelease`; `manifest.Parse` of Conan, `readManifest`, `storedManifest`; `parseSums`
   of CRAN's package reader with `MaxSumsBytes`). Not read: where in the Conan upload handler the deploy
   decision stands relative to `readManifest`, and the compression ratio the CRAN archive reader allows
+- **Fixed:** 2026-12-23, by the change "a checksum list or manifest with millions of lines is refused before it is taken apart"
+  (package SRF-DECODE-1; R-ARCH-028, R-TF-016, R-CONAN-012, R-CRAN-004, Q-ARCH-1555, Q-ARCH-1556). Terraform, Conan and CRAN
+  count the lines before they split them, through the shared readers of `internal/formats/untrusted/walk.go`; an architecture
+  test refuses a split of a whole text at line breaks in a format's code.
 - **Module:** Sweep: What a foreign document decodes to is not bounded by, or charged for, more than its byte size
 - **Location:** `internal/formats/terraform/mirror_docs.go:177` (`parseSums`: the split at line 183,
   `maxSumsLines` compared at line 184), `internal/formats/terraform/remote.go:184`,

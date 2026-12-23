@@ -6,23 +6,22 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 1 · Next, in this order
 
-**Resume here.** Chains 75 to 82 are released (items 1, 2 and 4) and the owner's installation runs v0.396.0, checked. **The security
-review's four High findings** ([SECURITY_REPORT.md](SECURITY_REPORT.md); the owner, 2026-12-23: "Ja, direkt mit den 4 high beginnen."):
-SR-001, SR-003 and SR-004 landed on 2026-12-23. **In work:**
+**Resume here.** Chains 75 to 82 are released (items 1, 2 and 4). **The security review's four High findings**
+([SECURITY_REPORT.md](SECURITY_REPORT.md); the owner, 2026-12-23: "Ja, direkt mit den 4 high beginnen.") landed on 2026-12-23,
+SR-002 as signed backups (Ed25519 and ML-DSA-65, both required; the key in the backup pod only), which ends the parked hardening
+#29. His installation keeps the backup lane off, so it needs no signing key yet; when he switches it on, the key is a Secret he
+fills (`backup.signing.existingSecret`, made with `quader backup keygen`), and a backup no trusted key signed is refused from
+then on.
 
-- **SR-002:** a backup is signed (Ed25519 and ML-DSA-65, both required; the key in the backup pod only) and a restore loads only a backup
-  it can authenticate. This is the parked hardening #29 ([H-46](../spec/backup-and-restore.md#h-46--backup-integrity-is-not-authenticated)),
-  pulled by his word above. It leaves the manifest's `secrets.keyIds` to KEY-LIST.
+**To check on the owner's installation, on his word:** whether `user_identity` holds a row of the local administrator (SR-001's
+builder: a hit would mean the flaw was used or tried; the new trigger refuses new rows only). It needs a query in his database,
+so it is named to him first.
 
-**To check with the next release, on the owner's installation:** whether `user_identity` holds a row of the local administrator (SR-001's
-builder: a hit would mean the flaw was used or tried; the new trigger refuses new rows only). It needs a query in his database, so it is
-named to him first.
-
-It lands through the lander's gate; the landing marks its finding in the report. **Planned on 2026-12-23** (the owner: "Lass uns gleich
+**Planned on 2026-12-23** (the owner: "Lass uns gleich
 die nächsten Finding-fixes planen"): [plans/security-fixes-plan.md](plans/security-fixes-plan.md) cuts the 58 Medium findings into 49
 packages (about 52 builder-days) with 50 Low and Info findings as riders, in one queue; every Medium finding was traced again and holds.
 Its queue runs on his word of the same day ("Option A, immer … high agenten": the free slot takes the next package, its builder at
-effort high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work), first SRF-BASTION-1.
+effort high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); SRF-BASTION-1, SRF-SCOPE-1, SRF-DECODE-1, SRF-STREAM-1 and SRF-RPMHDR-1 have landed.
 One question of it waits for him (section 4). Then, in order:
 
 - **KEY-LIST** (the owner, 2026-12-23: "KEY-LIST soll in der nächsten Session umgesetzt werden"): a backup asks only for the keys it needs.
@@ -2701,8 +2700,8 @@ dürfen sie nicht vergessen und kommen darauf zurück." They come back after the
 
 ## Parked, pulled only when he names one
 
-- **Eight hardenings**, kept with a line in the docs (his choice of 2026-12-06; #29, signed backup manifests, is in work since
-  2026-12-23 as SR-002, section 1):
+- **Seven hardenings**, kept with a line in the docs (his choice of 2026-12-06; #29, signed backup manifests, landed on
+  2026-12-23 as SR-002):
   #31 two-person rule ([H-22](../spec/authorization.md#h-22--no-two-person-rule-for-permission-changes)),
   #33 spool encryption ([H-2](../spec/architecture.md#h-2--the-upload-spool-is-not-encrypted-by-quader)),
   #34 parser sandbox ([H-1](../spec/architecture.md#h-1--format-code-runs-in-process-without-isolation)),

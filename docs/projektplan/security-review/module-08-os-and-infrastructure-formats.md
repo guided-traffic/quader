@@ -53,6 +53,12 @@ authorization on upload and delete.
 
 - **Severity / CWE:** Medium / CWE-789
 - **Status:** Confirmed (read: the reader's bounds, `readFiles`, the upload path up to the read; not run)
+- **Partly fixed:** 2026-12-23, by the change "reading an RPM package's header takes no more memory and time than the header's
+  own size allows" (package SRF-RPMHDR-1; R-RPM-003, Q-RPM-206, Q-RPM-207). The reader sums the joined paths before the first
+  one is made and refuses more than 64 MiB with 422 `rpm_malformed`, and it charges the replica's memory guard before it
+  allocates. Open: the metadata renderer still builds a package's `primary` and `filelists` entries whole (H-4795; the builder
+  measured 2 GiB allocated for 62 MiB of paths that need escaping, on the renderer alone); the plan's package SRF-RPMREPO-1
+  takes it.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/rpm/rpmfile/rpmfile.go:451` (`readFiles`, line 487), bounds at
   `internal/formats/rpm/rpmfile/rpmfile.go:19`; callers `internal/formats/rpm/upload.go:238` (`read`),
@@ -93,6 +99,9 @@ authorization on upload and delete.
 - **Severity / CWE:** Medium / CWE-407
 - **Status:** Confirmed (read: `readHeader`, `check`, `checkStrings`, `checkOverlap` and the callers; the
   run time is computed, not measured)
+- **Fixed:** 2026-12-23, by the change "reading an RPM package's header takes no more memory and time than the header's own size
+  allows" (package SRF-RPMHDR-1; R-RPM-003). The walk adds up the bytes each entry covers and refuses the header once the sum
+  passes its data store, so it ends within twice the store.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/rpm/rpmfile/header.go:44` (`readHeader`, loop at line 69, overlap check
   at line 83), `internal/formats/rpm/rpmfile/header.go:132` (`checkStrings`);
@@ -174,6 +183,11 @@ authorization on upload and delete.
   module's `lzmafilter.go` and `lzma/decoderdict.go` of v0.5.17 allocate the declared dictionary, which
   `docs/spec/formats/debian.md` Q-DEB-141 states too; not verified: how much of it becomes resident
   memory at run time, which decides between a slowed and a killed replica)
+- **Fixed:** 2026-12-23, by the change "a small compressed file can no longer make Quader reserve gigabytes of memory to unpack
+  it" (package SRF-STREAM-1; R-ARCH-028, Q-ARCH-1560, Q-ARCH-1561). The builder showed the suspicion: an xz stream of 120 bytes,
+  four blocks declaring 4 GiB each, took 8.6 GB resident in the module's reader. Every xz and Zstandard reader of
+  `internal/formats/untrusted` refuses a declared window past 64 MiB before it allocates, the dictionaries of one xz stream are
+  bounded together, and an architecture test (`CheckDecoders`) names any other file that opens a decoder.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/deb/debfile/debfile.go:162` (`decompress`, line 173, the control archive
   of an uploaded .deb), `internal/formats/rpm/repodata/stream.go:63` (`Decompress`, an upstream's
@@ -927,6 +941,9 @@ RSA 4096 of repokeys/rsa.go), and the kept one alone holds the RPM SHA-1 half; t
 - **Status:** Suspicion (verified: `NewZstdReaderMax` sets the decoded bound only, and the decoder of
   v1.20.2 then admits a window of 512 MiB and allocates it with 1 MiB more, `framedec.go` lines 235 to
   270; not verified: how much of it becomes resident for a small stream)
+- **Fixed:** 2026-12-23, with SR-018, by the change "a small compressed file can no longer make Quader reserve gigabytes of
+  memory to unpack it" (package SRF-STREAM-1): the builder showed the suspicion (a frame with a 512 MiB window was accepted); a
+  declared window past 64 MiB is refused.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/untrusted/zstd.go:22` (`NewZstdReaderMax`), callers
   `internal/formats/rpm/repodata/stream.go:61` (an upstream's metadata file, bound 4 GiB),

@@ -45,6 +45,12 @@ Terraform provider (sensitive attributes, token in state, TLS switches).
 - **Severity / CWE:** High / CWE-345
 - **Status:** Confirmed (no signature or keyed check exists on any read path of a manifest; nothing was run).
   Documented as H-46; rounds 1 and 2 listed it in the gap table only, the brief asks a finding for a High gap.
+- **Fixed:** 2026-12-23, by the change "backups are signed, and a restore takes only one that a trusted key signed" (R-BAK-033
+  to R-BAK-036, Q-BAK-140 to Q-BAK-148). The backup pod signs each backup with an Ed25519 and an ML-DSA-65 key, both required,
+  over its manifest; the signature is written before the manifest. A restore, a verify, the list and the retention open a
+  manifest only through that check, and a backup no trusted key signed is refused (exit 6, `backup_not_authenticated`) unless
+  the run names it with `--accept-unauthenticated`. What a signature does not show stands as H-4765 (that a backup is the newest
+  one) and H-4766 (a compromised backup pod signs a backup of its own making).
 - **Module:** Backup, import, configuration, logging, CLI
 - **Location:** `internal/backup/format/manifest.go:225-283` (`Validate`, shape only),
   `internal/backup/restore/checks.go:42-67` (`loadManifest`), `internal/backup/restore/checks.go:160-182`
@@ -230,6 +236,9 @@ Terraform provider (sensitive attributes, token in state, TLS switches).
 
 - **Severity / CWE:** Low / CWE-345
 - **Status:** Confirmed (path read from the listing to the delete requests and the pool sweep; nothing was run)
+- **Fixed:** 2026-12-23, with SR-002, by the change "backups are signed, and a restore takes only one that a trusted key
+  signed": the retention neither counts nor deletes a backup it cannot authenticate and stops the pool sweep while one is there.
+  It holds where a signing key is trusted.
 - **Module:** Backup, import, configuration, logging, CLI
 - **Location:** `internal/backup/retention/policy.go:23-35` (`Policy.Expired`),
   `internal/backup/retention/stage.go:96-129` (`prune`), `internal/backup/retention/stage.go:202-242`
@@ -315,6 +324,8 @@ Terraform provider (sensitive attributes, token in state, TLS switches).
 - **Severity / CWE:** Low / CWE-345
 - **Status:** Confirmed for the create path (listing, merge, final list, manifest and spot check read; nothing was
   run). Not verified by a run: that the restore of such a line fails closed (round 2 read `sealed.go` so).
+- **Fixed:** 2026-12-23, with SR-002, by the change "backups are signed, and a restore takes only one that a trusted key
+  signed": a create run opens the newest manifest only through the signature check. It holds where a signing key is trusted.
 - **Module:** Backup, import, configuration, logging, CLI
 - **Location:** `internal/backup/create/preflight.go:207-260` (`listTarget`),
   `internal/backup/create/diff.go:135-153,187-218,271-286` (`diff`, `inherit`),
@@ -400,6 +411,9 @@ Terraform provider (sensitive attributes, token in state, TLS switches).
 
 - **Severity / CWE:** Low / CWE-770
 - **Status:** Confirmed (both reads and the target's `Get` read; nothing was run)
+- **Partly fixed:** 2026-12-23, with SR-002, by the change "backups are signed, and a restore takes only one that a trusted key
+  signed": the previous manifest is read through the bounded, checked opening. The target marker (`readMarker`) is still read
+  without a bound; the plan's package SRF-BAK-2 takes it.
 - **Module:** Backup, import, configuration, logging, CLI
 - **Location:** `internal/backup/create/preflight.go:166-186` (`readMarker`, `io.ReadAll(rc)`),
   `internal/backup/create/preflight.go:245-258` (`listTarget`, `io.ReadAll(rc)`),
