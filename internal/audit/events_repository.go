@@ -1,5 +1,7 @@
 package audit
 
+import "fmt"
+
 // The repository events (R-OPS-016, R-REPO-009 to R-REPO-013). They are
 // transactional: the producer records them in the transaction of the change. An
 // authorization setting that narrows access is journaled by the authorization
@@ -114,7 +116,18 @@ const EventRepositoryDisabled = "repository.disabled"
 // carries the parts that narrowed; the details name them in parts.
 const EventRepositoryNarrowed = "repository.narrowed"
 
+// EventRepositoryAvatarSet and EventRepositoryAvatarRemoved are a change of a repository's icon (R-API-055). It is no new configuration
+// version and changes no access, so it is no repository.updated and is not journaled.
+const (
+	EventRepositoryAvatarSet     = "repository.avatar_set"
+	EventRepositoryAvatarRemoved = "repository.avatar_removed"
+)
+
 func init() {
+	icon := `{"type":"object","properties":{"project":{"type":"string"},"sha256":{"type":"string"},"size":{"type":"integer"}%s},` +
+		`"required":["project","sha256","size"%s],"additionalProperties":false}`
+	Register(EventType{Name: EventRepositoryAvatarSet, Category: CategoryRepository, Mode: Transactional, Schema: fmt.Sprintf(icon, ","+avatarChange, `,"change"`)})
+	Register(EventType{Name: EventRepositoryAvatarRemoved, Category: CategoryRepository, Mode: Transactional, Schema: fmt.Sprintf(icon, "", "")})
 	for name, journal := range map[string]Journal{
 		"repository.created": NoJournal, "repository.updated": NoJournal, "repository.deleted": JournalRevocation,
 	} {

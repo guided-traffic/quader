@@ -105,7 +105,7 @@ SELECT p.id::text AS id, p.kind, p.name, p.status,
        coalesce(pr.key, '')::text AS project_key
   FROM principal p
   LEFT JOIN app_user u ON u.principal_id = p.id
-  LEFT JOIN user_avatars a ON a.user_id = p.id
+  LEFT JOIN avatars a ON a.user_id = p.id AND a.part = 'icon'
   LEFT JOIN service_account s ON s.principal_id = p.id
   LEFT JOIN project pr ON pr.id = s.project_id
  WHERE p.id = ANY($1::text[]::uuid[])

@@ -697,8 +697,8 @@ Priority: **MVP** · Covers: quader-only
   `If-Match` when sent), membership edits that send a delta or bind one pair
   (`{"add": [...], "remove": [...]}`, role bindings, the members of a project with their role), the move of a
   repository to another project (it names its target), write-only secret slots, item properties, file content
-  on `/files`, and the avatar image of a user (R-API-055), which replaces the whole image by its content and is addressed
-  by its digest.
+  on `/files`, and the picture of a user, a project or a repository (R-API-055), whose `PUT` replaces it as a whole; its `PATCH`
+  requires `If-Match`.
 - The UI sends the ETag it loaded on every write and never sends `If-Match: *` on its own
   (R-UI-042).
 - GET supports `If-None-Match` and answers 304.
@@ -931,9 +931,10 @@ protocol path is refused or slowed by a request limit ([Q-LIM-4](usage-and-limit
 
 | Class | Applies to | Bucket key | Limiter name | In force |
 |---|---|---|---|---|
-| `read` | Safe methods on `/api/v1/` | Principal (token ID, or session user) | `api_read` | always |
+| `read` | Safe methods on `/api/v1/` but the image reads | Principal (token ID, or session user) | `api_read` | always |
 | `write` | Unsafe methods on `/api/v1/` | Principal | `api_write` | always |
-| `anonymous` | Requests without credentials on `/api/v1/` | Client address (R-ARCH-006, R-OPS-005) as the prefix of an anonymous subject ([usage-and-limits.md](usage-and-limits.md) R-LIM-002): an IPv4 address, an IPv6 client's `/64`, which it holds whole | `api_anonymous` | always |
+| `anonymous` | Requests without credentials on `/api/v1/` but the image reads | Client address (R-ARCH-006, R-OPS-005) as the prefix of an anonymous subject ([usage-and-limits.md](usage-and-limits.md) R-LIM-002): an IPv4 address, an IPv6 client's `/64`, which it holds whole | `api_anonymous` | always |
+| `image` | The three image reads of R-API-055, so that a list of pictures does not use up the reads ([Q-API-621](#q-api-621--the-reads-of-pictures-have-a-rate-class-of-their-own)) | Principal, or the prefix of the client address without credentials | `api_image` | always |
 | `package_write` | Unsafe methods on a protocol path | The subject of [usage-and-limits.md](usage-and-limits.md) R-LIM-001 | `api_package_write` | in mode `enforce`, until the upload figures replace it (Later on [usage-and-limits.md](usage-and-limits.md), Q-LIM-27) |
 
 - Reads on a protocol path, with or without a credential, are limited by the request figures of the profiles
@@ -969,7 +970,7 @@ rule for the request figures).
 - **Limiter.** Each class is a limiter of R-ARCH-034 ([architecture.md](architecture.md)) with
   scope `cluster`: a sliding-window counter in Valkey with the window `W = burst ÷ rate`, which
   admits at most `burst` requests per window. With the defaults below, `W` is 4 s for `read`, 5 s
-  for `write` and 4 s for `anonymous`. Bucket keys reach Valkey only as hashes (R-ARCH-030). One
+  for `write`, 4 s for `anonymous` and 8 s for `image`. Bucket keys reach Valkey only as hashes (R-ARCH-030). One
   check is one pipelined round trip, bounded by `valkey.command_timeout`.
 - **A refused request counts nothing.** The limiter decides and counts in one step and counts a
   request only when it admits it (R-ARCH-034, [usage-and-limits.md](usage-and-limits.md) Q-LIM-61:
@@ -1012,6 +1013,7 @@ api:
     read:      {requests_per_second: 50, burst: 200}     # default (proposed)
     write:     {requests_per_second: 10, burst: 50}      # default (proposed)
     anonymous: {requests_per_second: 5,  burst: 20}      # default (proposed)
+    image:     {requests_per_second: 50, burst: 400}     # default (proposed)
     package_write: {requests_per_second: 10, burst: 1600} # default (proposed); in force while the mode is enforce; the burst holds an image push on four platforms (Q-LIM-56, Q-LIM-292)
 ```
 
@@ -1029,6 +1031,8 @@ Acceptance criteria:
   and `quader_ratelimit_fallback{limiter="api_read"}` is 1 on every replica.
 - With the defaults, a `200` answer of `GET /api/v1/repositories` carries
   `RateLimit-Policy: "read";q=200;w=4`.
+- An anonymous caller reads 60 pictures of a public project within 2 s without a 429, and its next call of the class `anonymous` is
+  admitted.
 - In mode `audit`, a loop of 1,100 `GET /api/npm/<projectKey>/<repoKey>/<name>` with one personal token, 200 `GET /v2/` from one
   address without a credential within 2 s and a loop of 60 `PUT` of one token are all admitted, none carries a member of a
   package class, and the subjects are recorded as would-have-been-limited. In mode `enforce` the reads are decided by the
@@ -2527,99 +2531,116 @@ Acceptance criteria:
   [internal/docserver](../../internal/docserver/docserver_test.go); a replica puts its search index into the store once its site is
   rendered (`TestR_HA_020_SharedUIAssets` of [test/integration/uiassets](../../test/integration/uiassets/uiassets_test.go)).
 
-### R-API-055 · User avatars
+### R-API-055 · Avatars of users, projects and repositories
 Priority: **MVP** · Covers: quader-only
 
-The owner's requirement of 2026-11-07, in two parts. A user who has not uploaded an avatar gets a generated robot avatar in
-the UI (R-UI-051); the UI bundles the generator and loads nothing from outside Quader's origin. A user can upload an avatar,
-and the owner fixed its shape: only PNG, JPEG and WebP and never SVG; the server decodes the image and stores a new one; at
-most 1 MiB is accepted; the image is stored as a blob; the `api` role serves it from Quader's origin. Everything below that
-the owner did not say is the development agent's decision, recorded as Q-API-207 to Q-API-210, Q-AUTH-195 to Q-AUTH-197 and
-Q-STOR-166, Q-STOR-167.
+A user, a project and a repository each have at most one picture. The owner's decision of 2026-11-07 fixes its shape: only PNG, JPEG
+and WebP and never SVG; the server decodes the image and stores a new one; at most 1 MiB is accepted; it is a blob; the `api` role
+serves it from Quader's origin. On 2026-12-23 he asked for projects and repositories and for a cut that can still be changed after the
+upload. Where there is no picture, the UI shows the generated robot of a user (R-UI-051), the letter of a project or the format's icon.
+The rest is decided by [Q-API-616](#q-api-616--one-mechanism-holds-the-pictures-of-users-projects-and-repositories) to
+[Q-API-627](operations-and-observability.md#q-api-627--a-picture-has-events-of-its-own-for-each-kind-of-owner) and, where these do not
+change it, Q-API-207 to Q-API-212, Q-AUTH-195 to Q-AUTH-197, Q-STOR-166 and Q-STOR-167.
 
-| Method | Path | Purpose | Permission |
-|---|---|---|---|
-| PUT | `/api/v1/users/me/avatar` | Set the caller's avatar; the body is the image, `Content-Type` is `image/png`, `image/jpeg` or `image/webp`; answers the user record | authenticated; a user or the local administrator |
-| DELETE | `/api/v1/users/me/avatar` | Remove the caller's avatar; `204` also when there is none | as above |
-| DELETE | `/api/v1/users/{username}/avatar` | Remove another user's avatar (moderation); `204` also when there is none | `identities:write` (`admin`) |
-| GET | `/api/v1/avatars/{digest}` | The image, named by the lower-case hexadecimal SHA-256 of its bytes | authenticated |
+The paths below stand for `/api/v1/users/me/avatar`, `/api/v1/projects/{projectKey}/avatar` and
+`/api/v1/projects/{projectKey}/repositories/{repoKey}/avatar`.
 
-- **The user record names the image.** `User.avatarUrl` (R-AUTH-016) is `/api/v1/avatars/<sha256>` or `null` for a user
-  without an avatar; the UI shows the generated avatar for `null`. It is on `GET /api/v1/users/me`, `GET /api/v1/users/{username}`
-  and every item of `GET /api/v1/users`. Nothing else is needed to find another user's avatar: the digest is in the record.
-- **The input is untrusted and is never stored or served.** The server decides the format from the bytes, not from the
-  declared type (Q-API-208). In this order: the declared media type must be one of the three, else `415`; the body is read
-  through a reader that stops at 1 MiB (1,048,576 bytes), a longer body is `413 payload_too_large` and is not held; the first
-  512 bytes must sniff as PNG, JPEG or WebP, else `415`, and as the declared one, else `415` (an SVG, an HTML page, a GIF or
-  a polyglot never gets this far); an animated PNG or WebP is 422 with the reason `animated_image`; the size in the header is read before any pixel is
-  allocated and must be at least 32 x 32 and at most 4,194,304 pixels in all, else 422 with the reason `image_dimensions` (a header that declares 100,000 x
-  100,000 pixels in a few bytes costs nothing); a JPEG with more than 64 scans, or whose scans add up to more than 3,145,728 block visits (Q-UI-174), is 422 with the reason `image_complex`, and one whose estimated
-  decode memory (Q-API-211) is above 48 MiB is 422 with the reason `image_dimensions`; the image is decoded with the Go decoders
-  (`image/png`, `image/jpeg`, `golang.org/x/image/webp`, decoder only) under a deadline of 5 s, which on expiry is 422 with the reason
-  `image_complex`, and one that does not decode, a truncated one included, is 422 with the reason `image_damaged`.
-- **The result is a new image.** The centre square of the decoded pixels is scaled to 256 x 256 (Catmull-Rom) and encoded as a
-  PNG from the pixels alone: no metadata (EXIF, GPS position, ICC profile, text chunks), nothing appended, one frame. The
-  EXIF orientation of a JPEG is applied first, because the result has no EXIF to apply it later. Transparency is kept. The
-  same image always gives the same bytes, so it gives the same digest.
-- **Bounded cost.** A replica decodes two images at a time (`avatar.MaxConcurrent`); a request that finds no free slot within
-  2 s is `503 server_busy` with `Retry-After: 1`. The memory of one decode is estimated from the header and bounded to 48 MiB,
-  so the decoding of a replica holds at most 96 MiB; the estimate is charged to the memory guard before the decode, and a charge
-  that finds no room within 2 s is `503 server_busy` with `Retry-After: 1` ([architecture.md](architecture.md) Q-ARCH-1080). The decode stops at its
-  next read after 5 s or when the client leaves; the reads of its input are 16 bytes at most, so a file of few bytes and many scans is
-  stopped too (Q-UI-174). The slowest image the checks accept costs about 0.5 s of CPU for the whole of `Process` (Q-UI-173). The management API's rate limits (R-API-016) apply as to any write.
-- **The image answer.** `Content-Type: image/png`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src
-  'none'; sandbox`, `Content-Disposition: inline; filename="avatar.png"`, `Cross-Origin-Resource-Policy: same-origin`,
-  `ETag: "<sha256>"` and `Cache-Control: private, max-age=31536000, immutable`: the answer is for a signed-in caller and the
-  URL never changes its content (Q-API-209). These replace the headers R-API-017 gives a JSON answer. A digest that is no
-  user's avatar, a replaced or removed one included, is `404`; the route reads no other blob of the store. The page's CSP
-  (`img-src 'self' data:`, R-UI-001) admits the URL, which is on Quader's origin.
-- **Storage.** The PNG is a blob of the object store, committed by the protocol of R-STOR-005 and deduplicated; the table
-  `user_avatars` names it for the user, with `ON DELETE CASCADE` from the user (Q-STOR-166, Q-STOR-167). A replaced or removed
-  avatar's blob is queued for collection by the reference triggers (R-STOR-024); deleting a user does the same. The
-  table is exported by a backup (R-BAK-004, `data`).
-- **Audit.** `user.avatar.set` (`details.source` `self`, `sha256`, `size`) and `user.avatar.removed` (`source` `self` or
-  `admin`, `sha256`), transactional with the change (Q-AUTH-197). An upload of the image the user already has records nothing.
-- **Who.** A user changes only their own avatar. A service account and a CI token have no avatar and answer `403` on the two
-  `me` routes, and so does a token whose scope is narrower than its owner's rights (`x-quader-owner-rights`, R-API-021, Q-API-213, Q-API-214); a session
-  and a token that inherits the owner's rights may. An administrator removes, never sets, another user's avatar (Q-AUTH-196). Any authenticated caller reads an
-  image (Q-AUTH-195).
-- **Writes from the browser** are session writes: `X-CSRF-Token` is required (R-API-006), `If-Match` is not (the image is
-  replaced as a whole and addressed by its digest, R-API-012).
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `…/avatar` | The record `Avatar`; 404 without a picture |
+| PUT | `…/avatar?zoom=&x=&y=` | Set the picture; the body is the image, `Content-Type` is `image/png`, `image/jpeg` or `image/webp`; answers the record |
+| PATCH | `…/avatar` | Change the cut (`{"cut": {"zoom", "x", "y"}}`, a merge patch); `If-Match` is required; answers the record |
+| DELETE | `…/avatar` | Remove the picture; 204 also when there is none |
+| GET | `…/avatar/source` | The whole stored picture, for the crop dialog |
+| DELETE | `/api/v1/users/{username}/avatar` | Remove another user's avatar (moderation); `identities:write` |
+| GET | `/api/v1/avatars/{digest}` | A user's image |
+| GET | `/api/v1/projects/{projectKey}/avatar/{digest}` | A project's image |
+| GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/avatar/{digest}` | A repository's image |
+
+- **The record.** `Avatar` is `{url, cut: {zoom, x, y}, width, height}`: the address of the image, the cut, and the size of the stored
+  source in pixels. Its `ETag` follows the two images' digests and the cut.
+- **The owner's record names the image.** `avatarUrl` of the user, the project, the repository and the repository's summary is the
+  address of the image or `null`. It is read-only.
+- **The cut.** `zoom` is 1 to 8, `x` and `y` are 0 to 1: the point of the turned picture under the square's centre. Without them the
+  cut is the centre square, and `null` in the merge patch sets that value again. A number outside its range, `NaN` among them, is 422
+  `out_of_range` and names the parameter; a text that is no number is the 400 of every parameter (Q-ARCH-1518). Inside the range the
+  server moves the square into the picture and lowers the zoom until it covers at least 32 pixels a side. The cut that was made is what
+  is stored and answered, so a dialog opens at what the icon shows.
+- **The input is untrusted and is never stored or served.** The format is decided from the bytes, not from the declared type. The checks,
+  in this order:
+
+  | Check | Refusal |
+  |---|---|
+  | The declared type is one of the three | `415` |
+  | The body is read by a reader that stops at 1,048,576 bytes | `413` |
+  | The first 512 bytes sniff as the declared type | `415` |
+  | The picture is still, no animated PNG or WebP | 422 `animated_image` |
+  | The size in the header is at least 32 x 32 and at most 1,048,576 pixels in all, before a pixel is allocated | 422 `image_dimensions` |
+  | A JPEG has one frame header | 422 `image_damaged` |
+  | A JPEG has at most 64 scans and 786,432 block visits (Q-UI-174) | 422 `image_complex` |
+  | The estimated memory is at most 40 MiB, a JPEG's frame taken as the decoder pads it | 422 `image_dimensions` |
+  | The decode ends within 5 s | 422 `image_complex` |
+  | The image decodes | 422 `image_damaged` |
+
+- **What is stored are two new images.** The decoded pixels are turned as the EXIF orientation of a JPEG says and encoded as a PNG: the
+  **source**. The square of the cut is scaled to 256 x 256 (Catmull-Rom) and encoded as a PNG: the **icon**. Both are made of the
+  pixels alone: no metadata, nothing appended, one frame. Transparency is kept. The same image and cut always give the same bytes.
+- **Changing the cut** reads the stored source, cuts it and replaces the icon. When the picture or its cut was changed meanwhile, the
+  answer is `412` and nothing changes; both rows are locked for that check.
+- **Bounded cost.** A replica decodes two images at a time, a changed cut included; a request that finds no slot within 2 s is `503
+  server_busy` with `Retry-After: 1`. The estimate covers the decode, the turned copy, the scaler and both PNGs. It is charged to the
+  memory guard before the decode (Q-ARCH-1080), so a replica holds at most 80 MiB for it. Both PNGs are encoded at Go's default level of
+  compression. The slowest accepted picture costs less than 1 s of CPU, everything after the decode included. A source that is read is
+  charged with its size.
+- **The image answer** carries `Content-Type: image/png`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src
+  'none'; sandbox`, `Content-Disposition: inline; filename="avatar.png"`, `Cross-Origin-Resource-Policy: same-origin`, the digest as
+  `ETag` and `Cache-Control: private, max-age=31536000, immutable`, on a `304` too. The source has the same headers with
+  `Cache-Control: no-store`.
+- **Who reads.** Any signed-in caller reads a user's image (Q-AUTH-195). A project's image is read by whoever may read the project, a
+  repository's by whoever may read the repository's record, an anonymous caller included where that record is open to one. The order is
+  the owner's own read's: an anonymous caller gets 401 while nothing is public, before anything is looked up; then the access to the
+  owner; then the digest. A refusal is, byte for byte, what the owner's own read answers this caller for an owner that does not exist
+  (R-AUTHZ-016). A digest that is not this owner's current icon is `404`.
+- **A digest opens one thing.** `GET /api/v1/avatars/{digest}` answers for the icon of a user and for nothing else: a project's or a
+  repository's icon and every source are `404` there. The record and the source are read by whoever may change the picture.
+- **Who writes.** A user their own (`x-quader-owner-rights`, Q-API-213, Q-API-214); a project's picture its Owner or a holder of
+  `projects:write`; a repository's its project's Owner or a holder of `repositories:write-config`. Service accounts and CI tokens have no
+  avatar and answer `403` on the `me` routes. The pictures of the project `upstream` and its repositories cannot be set: 409
+  `managed_by_product`.
+- **Storage.** The table `avatars` names both blobs: one row per part (`icon`, `source`), with exactly one of user, project and
+  repository, `ON DELETE CASCADE` from each. Both rows are written in one transaction with both blobs (R-STOR-005). A replaced or
+  removed blob is queued for collection (R-STOR-024). The table is exported by a backup (R-BAK-004, `data`).
+- **Audit.** The events of R-OPS-016, in the transaction of the change. A write that changes nothing records nothing.
+- **Writes from the browser** need `X-CSRF-Token` (R-API-006). `If-Match` is required on `PATCH` alone: a `PUT` replaces the picture.
 
 | Status | `code` | When |
 |---|---|---|
-| 400 | `malformed_request` | The body is empty |
-| 403 | `forbidden` | The caller is a service account or a CI token, or a token limited to part of its owner's rights; or lacks `identities:write` for another user's avatar |
-| 403 | `csrf_failed` | A session write without the CSRF header |
-| 404 | `not_found` | `GET`: no avatar has this digest; `DELETE` of another user: no such user |
-| 413 | `payload_too_large` | The body is longer than 1 MiB |
-| 415 | `unsupported_media_type` | The declared type is not PNG, JPEG or WebP; the content is not; the content is another of the three than declared |
-| 422 | `validation_failed` | `errors[0]` is `invalid_value` with the reason `animated_image`, `image_dimensions` (under 32 x 32, over 4,194,304 pixels, or above the decode memory bound), `image_complex` (more than 64 JPEG scans, or a decode over 5 s) or `image_damaged` (damaged or truncated) |
-| 503 | `server_busy` | No decoding slot became free within 2 s; `Retry-After: 1` |
-| 503 | `unavailable`, `object_store_unavailable` | The store or the object store cannot take the request |
+| 400 | `malformed_request` | The body is empty; a number of the cut is no number |
+| 401 | `unauthenticated` | An anonymous caller where the owner's own read answers 401; any anonymous caller at a user's image and at the record, the source and every write |
+| 403 | `forbidden`, `csrf_failed` | As above; a caller who may read the owner but not change it |
+| 404 | `not_found` | No such owner for this caller; no picture; not this owner's digest; a change at a repository that is being deleted |
+| 409 | `managed_by_product` | The project `upstream` or one of its repositories |
+| 412, 428 | `precondition_failed`, `precondition_required` | `PATCH`: the picture or its cut was changed; no `If-Match` |
+| 413, 415 | `payload_too_large`, `unsupported_media_type` | As above |
+| 422 | `validation_failed` | `animated_image`, `image_dimensions`, `image_complex`, `image_damaged`, `out_of_range` |
+| 503 | `server_busy`, `unavailable`, `object_store_unavailable` | No slot or no memory within 2 s; the store cannot take the request |
 
 Acceptance criteria:
 
-- A PNG, a JPEG and a WebP (lossy, lossless and with alpha) each come out as a PNG of 256 x 256 pixels, the corner of the
-  source in the corner of the result; a 96 x 64 image is cropped to its centre square; the same input gives the same bytes
-  (`TestR_API_055_ReEncodesToTheFixedSquare`).
-- A JPEG with an EXIF block holding a position and a comment, and a PNG with a text chunk and an HTML page after `IEND`, come
-  out with no such byte, with the chunks `IHDR`, `IDAT` and `IEND` only and nothing after `IEND`
-  (`TestR_API_055_ResultCarriesNoMetadataAndNoAppendedData`); the orientation of a photo is applied
-  (`TestR_API_055_AppliesTheExifOrientationOfAPhoto`, `FuzzR_API_055_ExifOrientation`).
-- An SVG, an HTML page, a GIF and a GIF-and-script polyglot are refused whatever type they declare, and an image of another
-  accepted format than declared is refused (`TestR_API_055_RefusesWhatIsNotAPNGJPEGOrWebP`).
-- A body of 1 MiB + 1 byte is refused and one of 1 MiB is not (`TestR_API_055_RefusesABodyAboveTheLimit`); an image whose
-  header declares 100,000 x 100,000 pixels, or a canvas of 16,000 x 16,000, is refused by its size and not by a failed decode
-  (`TestR_API_055_RefusesTheDimensionsBeforeDecoding`); a truncated image (`TestR_API_055_RefusesAnImageThatDoesNotDecode`) and
-  an animated PNG or WebP (`TestR_API_055_RefusesAnimatedImages`) are refused; a replica with no free slot answers busy
-  (`TestR_API_055_BoundsTheImagesDecodedAtOnce`).
-- On a running `api` replica: an upload, the read with the headers above by the owner, another user and an administrator, the
-  `304` for the ETag, the replacement (the old URL is `404` and its blob queued), the removal by the owner and by an
-  administrator, the refusal for another user and for a service account, the cascade when the user is deleted, the refusals
-  of every error row, and the CSRF header for a session
-  (`TestR_API_055_AvatarLifecycle`, `TestR_API_055_AvatarRefusals`,
-  `TestR_API_055_AvatarWritesNeedTheCSRFHeaderOfASession`).
+| What | Test |
+|---|---|
+| A PNG, a JPEG and a WebP (lossy, lossless, with alpha) come out as a PNG of 256 x 256; the same input gives the same bytes | `TestR_API_055_ReEncodesToTheFixedSquare`, `…KeepsTheColoursOfEveryKindOfPicture` |
+| Every case of `cut-cases.json` gives the stated square and the stated stored cut; cutting with the stored cut gives the same square; a cut changed later is the cut of an upload | `…TheCutIsTheOneTheBrowserShows`, `…ACutChangedLaterIsTheCutOfAnUpload` |
+| A JPEG with an EXIF orientation and a cut away from the centre gives the square a person sees in the upright picture | `…TurnsTheWholePicture`, `…AppliesTheExifOrientationOfAPhoto`, `FuzzR_API_055_ExifOrientation` |
+| Neither image holds a byte of the upload's metadata or of what follows the image | `…ResultCarriesNoMetadataAndNoAppendedData` |
+| An SVG, an HTML page, a GIF and a polyglot, a body of 1 MiB + 1 byte, 100,000 x 100,000 declared pixels, a truncated and an animated image are refused | `…RefusesWhatIsNotAPNGJPEGOrWebP`, `…RefusesABodyAboveTheLimit`, `…RefusesTheDimensionsBeforeDecoding`, `…RefusesAnImageThatDoesNotDecode`, `…RefusesAnimatedImages` |
+| A second frame header is refused before a slot is taken; the estimate covers what a padded strip allocates; every picture a browser writes is inside it | `…RefusesAJPEGWithASecondFrameHeader`, `…TheEstimateCoversWhatAPictureAllocates`, `…BoundsTheMemoryOfADecodeFromTheHeader` |
+| The slowest accepted pictures, a noise of 1,024 x 1,024 pixels cut at zoom 4 among them, cost less than 1 s of CPU in all | `…TheSlowestAcceptedImagesDecodeInsideTheDeadline` (nightly) |
+| For a caller who may not see a project or a repository its picture answers like a missing owner, also with the right digest; 401 before any lookup while nothing is public | `…APictureTellsNobodyThatItsOwnerExists` |
+| Who may do what, for each kind of owner | `…WhoSetsAPicture`, `…AvatarRefusals` |
+| Of two `PATCH` requests with the same `If-Match`, one is `200` and one `412`; without it `428` | `…AChangeOfTheCut`, `…ThePicturesOfAProjectAndARepository` |
+| The digest of a project's icon and that of a user's source are `404` at `/api/v1/avatars/{digest}`; a move takes the picture along; a delete queues both images | `…ThePicturesOfAProjectAndARepository` |
+| A user's avatar from the upload to the deletion of the user, with the headers above, and the CSRF header of a session | `…AvatarLifecycle`, `…AvatarWritesNeedTheCSRFHeaderOfASession` |
 
 ### R-API-056 · The installation's visibility settings
 Priority: **MVP** · Covers: quader-only
@@ -8289,8 +8310,8 @@ screens. The robot that a user without an image gets is R-UI-002. The developmen
 - **Where a user manages their own avatar.** The profile (R-UI-029) opens with a card **Public avatar**, the place the
   reference puts it: the current avatar at 96 px (the uploaded image, or the robot), a **Choose file…** button, **Remove
   avatar** while an image is set, and the help text: PNG, JPEG or WebP, at most 1 MiB, at least 32 by 32 pixels, not animated,
-  and that the server cuts the picture to a centred square and stores it again as a 256 by 256 pixel PNG, so there is no
-  cropper. Choosing a file sends it at once (`PUT /api/v1/users/me/avatar`; the body is the file, `Content-Type` its type, the
+  and that the server cuts the picture to a centred square of 256 by 256 pixels. The card has no cropper yet; the server keeps the
+  whole picture too (R-API-055). Choosing a file sends it at once (`PUT /api/v1/users/me/avatar`; the body is the file, `Content-Type` its type, the
   CSRF header as for every session write); there is no second save step (Q-UI-170). **Remove avatar** asks first, then
   sends `DELETE /api/v1/users/me/avatar`. Both give a status message.
 - **Checks before sending.** The browser refuses, with the text of the matching server refusal and without a request, an empty
@@ -8301,7 +8322,7 @@ screens. The robot that a user without an image gets is R-UI-002. The developmen
   the reason `animated_image`, `image_dimensions`, `image_complex` or `image_damaged`, and `503 server_busy` (which the UI does not
   retry: the user chooses again) each have a sentence in English and German next to the form (R-UI-042, R-UI-045); any other
   answer, `403` included, is the general error notice with the request ID. A refused upload changes nothing on screen.
-- **The new URL.** The answer of the upload is the user record; its `avatarUrl` replaces the image everywhere in the page. The
+- **The new URL.** The answer of the upload is the record `Avatar`; its `url` replaces the image everywhere in the page. The
   shell keeps the signed-in user's `avatarUrl` (it reads `GET /api/v1/users/me` once per signed-in principal, because
   `whoami` does not carry it), so the top bar changes without a reload, and a removal puts the robot back. A principal
   that is not a user or the local administrator (a service account, a CI token) has no avatar and the shell does not ask. The
@@ -14746,7 +14767,8 @@ the catalogue of the project view ([bastion.md](bastion.md) R-BAS-130, its data 
   (R-UI-272's words for the built-in project) and, while the repositories are shown, **Repositories**, the count of the project's public
   repositories; the project Upstream first (Q-UI-837). No visibility, role or members. A project's link is its own address; with one
   project the start is that project (Q-UI-1438); with none it says "Nothing is shown here yet." ("Hier wird noch nichts gezeigt."), what a
-  Bastion shows until its projects are allowed (W-41).
+  Bastion shows until its projects are allowed (W-41). A Bastion shows the letter and the format's icon; the picture of a project or a
+  repository is not part of its public set ([Q-API-624](bastion.md#q-api-624--a-bastion-shows-no-pictures-of-projects-and-repositories)).
 - **A project** ([Q-UI-1646](#q-ui-1646--a-bastions-project-opens-on-its-repositories-its-packages-the-second-tab)). `/projects/<project>`
   leads to its repositories; under the project's head (display name, description) the tabs **Repositories** | **Packages**, two links with
   `aria-current`, the pattern of a repository's tabs (the Bastion has no side bar). The view Packages is the flat list of R-UI-229, its
@@ -20443,7 +20465,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-207 · An avatar is read at a path named by its digest
 
-Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-API-619](#q-api-619--a-picture-has-the-same-five-calls-below-each-owners-path)** (the calls and their answers).
 
 Context: the owner decided that a user can upload an avatar and that the `api` role serves it from Quader's origin (R-API-055). The UI shows another user's avatar in lists, in members and in audit rows, so a read path must work for any user, and the user record has to tell the UI whether a user has an avatar or the generated one applies.
 
@@ -20454,15 +20476,15 @@ Context: the owner decided that a user can upload an avatar and that the `api` r
 | (c) The image inline in the user record as a data URL | No second request | No new route | Every user list carries up to 100 images of tens of KiB, uncacheable; the JSON answers are `no-store` (R-API-017) |
 | (d) A configured URL per user from the identity provider (`picture` claim) | Quader shows an external image | No upload, no storage | The owner decided on upload; a foreign origin in `img-src` and a third party that sees every page view (R-UI-001 loads nothing from outside) |
 
-**Choice:** (a). `PUT /api/v1/users/me/avatar` and `DELETE /api/v1/users/me/avatar` write, `DELETE /api/v1/users/{username}/avatar` is the moderation, `GET /api/v1/avatars/{digest}` reads. The route answers only for a digest that a user's avatar currently names (`AvatarByDigest`), so it is no way to read another blob of the store.
+**Choice:** (a). `PUT /api/v1/users/me/avatar` and `DELETE /api/v1/users/me/avatar` write, `DELETE /api/v1/users/{username}/avatar` is the moderation, `GET /api/v1/avatars/{digest}` reads. The route answers only for a digest that a user's avatar currently names (`AvatarByDigest`), so it is no way to read another blob of the store. The image of a project and of a repository has its owner in the path ([Q-API-620](#q-api-620--the-picture-of-a-project-or-a-repository-is-read-under-its-owners-own-rule)).
 
 **Rationale:** the content address turns the two hard parts of serving an image, caching and consistency, into properties of the URL. The cost is a dangling URL in a page that was rendered before a replacement; the UI re-reads the user record after its own upload, and another user's replacement reaches it with the next read of that record. Revisit when the avatar gets sizes (a 32 px and a 96 px rendition): then the digest stays and a `size` query parameter or a second digest is added.
 
-**Applied:** R-API-055; `api/openapi.yaml` (`setAvatar`, `removeAvatar`, `removeUserAvatar`, `getAvatar`, `User.avatarUrl`); `internal/api/v1/avatar_api.go`; `internal/meta/postgres/queries/avatars.sql`.
+**Applied:** R-API-055; `api/openapi.yaml` (`setAvatar`, `removeAvatar`, `removeUserAvatar`, `getUserAvatarImage`, `User.avatarUrl`); `internal/api/v1/avatar_api.go`; `internal/meta/postgres/queries/avatars.sql`.
 
 ### Q-API-208 · An upload is decoded, bounded and re-encoded as a 256 pixel PNG
 
-Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-API-617](#q-api-617--the-browser-reduces-the-picture-the-server-keeps-it-whole-and-cuts-the-icon) and [Q-API-618](#q-api-618--the-bounds-of-a-decode-are-smaller-and-count-what-a-jpegs-decoder-pads)**: the cut is chosen, the whole picture is kept and turned before it is cut, and the bounds are 1,048,576 pixels and 40 MiB.
 
 Context: the owner fixed PNG, JPEG and WebP only, never SVG, re-encoded on the server, at most 1 MiB. The body is untrusted: a decoder reads attacker-chosen bytes, a header can declare a size that costs gigabytes, and an image carries metadata (a camera's GPS position) and can carry a payload after its end. Open were the bound on the size in pixels, the output, the animated case, the metadata and the cost bound.
 
@@ -20497,7 +20519,7 @@ Context: R-API-017 gives every `/api/v1/` answer `Cache-Control: no-store` and a
 
 **Rationale:** the stored bytes are Quader's own PNG, but the response is still defended as if it were not: nosniff and the sandboxing CSP keep a browser that is pointed at the URL from reading it as anything else, and `Content-Disposition: inline` with a fixed name keeps the name out of the answer. A removed avatar is `404` for any new request, and a browser that already has it keeps it until its cache entry ends (H-561). The development agent revisits `immutable` if avatars are ever removed for legal reasons that a browser's copy must not outlive.
 
-**Applied:** R-API-055 (the image answer); `internal/api/v1/avatar_api.go` (`GetAvatar`).
+**Applied:** R-API-055 (the image answer); `internal/api/v1/avatar_api.go` (`writeImage`).
 
 ### Q-API-210 · The user record carries avatarUrl and its ETag follows the avatar
 
@@ -20515,7 +20537,7 @@ Context: the UI reads the avatar of a user from the user record. The record has 
 
 **Rationale:** the avatar is part of the representation, so the tag has to follow it, and (b) costs a second tagging scheme; a user changes the avatar a few times in a lifetime and an administrator edits profile data rarely, so the race of (a) is real and cheap to repair. A user who alternates two pictures on purpose can keep an administrator's conditional edit failing, which is recorded as H-562 and not closed: the remedy is a read and a retry, or `If-Match: *`. Revisit when administrators meet the `412` in practice.
 
-**Applied:** R-API-055, R-AUTH-016 (the record); migration `user_avatars` (the triggers `user_avatars_revision_change` and `user_avatars_revision_replace`); `internal/auth/principal/manager.go` (`fillAvatars`), `internal/api/v1/users_api.go` (`toUser`). Test: `TestR_API_055_AvatarLifecycle`.
+**Applied:** R-API-055, R-AUTH-016 (the record); migration `00352` (the triggers of `avatars` on a user's icon); `internal/auth/principal/manager.go` (`fillAvatars`), `internal/api/v1/users_api.go` (`toUser`). Test: `TestR_API_055_AvatarLifecycle`.
 
 ### Q-UI-169 · The shell reads the avatar of the signed-in user from the user record, in a store of its own
 
@@ -20611,7 +20633,9 @@ Status: **Decided by the development agent** — selected from the options below
 
 Status: Decided by the development agent — selected from the options below; it stands until the owner objects. **Superseded in part by
 [architecture.md Q-ARCH-1080](architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)**:
-the estimate is charged to the memory guard before the decode, so option (c) is built and H-563 is closed.
+the estimate is charged to the memory guard before the decode, so option (c) is built and H-563 is closed. **Also by [Q-API-618](#q-api-618--the-bounds-of-a-decode-are-smaller-and-count-what-a-jpegs-decoder-pads)**: 40 MiB, two
+slots 80 MiB, 1,048,576 pixels; option (d) was refused because it refuses ordinary photos, a reason that ended with the browser that reduces
+the photo first.
 
 Context: a security audit of Q-API-208 found that it bounded the pixels but not what a decoder does with them. The standard JPEG decoder walks every block once per scan, so a progressive 2048 x 2048 file with about 65,000 one-block scans, which fits in 1 MiB, takes minutes of CPU, holds one of the two decode slots, ignores that the client left and passes the 30 s of R-API-017. A progressive or four-component JPEG also holds more per pixel than the 8 bytes the decision counted (four bytes of coefficients for every component of every pixel: about 96 MiB for a CMYK image of 2048 x 2048), and the scaler adds a buffer of 256 x side x 32 bytes (16 MiB), so a slot could hold about 110 MiB, a replica 220 MiB, which the memory guard does not see.
 
@@ -20645,7 +20669,7 @@ Context: `GET /api/v1/avatars/{digest}` opened the blob (a database lookup and a
 
 **Rationale:** the 304 is the common answer for an immutable resource; it should not cost an object-store read and must not weaken what the browser stored. The second lookup of a 200 is one primary-key read. Revisit when the lookup becomes a measurable cost of list pages.
 
-**Applied:** R-API-055; `internal/api/v1/avatar_api.go` (`GetAvatar`), `internal/api/v1/etag.go` (`IfNoneMatchHits`), `internal/avatar/store.go` (`Has`). Tests: `TestR_API_055_AConditionalReadAnswers304WithTheImagesCachePolicyAndWithoutReadingTheBlob`, `TestR_API_055_AvatarLifecycle`.
+**Applied:** R-API-055; `internal/api/v1/avatar_api.go` (`writeImage`), `internal/api/v1/etag.go` (`IfNoneMatchHits`), `internal/avatar/store.go` (`HasIcon`). Tests: `TestR_API_055_AConditionalReadAnswers304WithTheImagesCachePolicyAndWithoutReadingTheBlob`, `TestR_API_055_AvatarLifecycle`.
 
 ### Q-API-213 · A token limited to part of its owner's rights does not change the owner's avatar
 
@@ -20663,7 +20687,7 @@ Context: the two `me` routes declared `authenticated: true` and the handler chec
 
 **Rationale:** the scope is the owner's promise that a token does only what it was made for; an `authenticated` route that changes the owner's data has to keep it. The same pattern existed on the routes of the UI preferences and of the own sessions; Q-API-214 lifts this check into a route attribute that covers all of them.
 
-**Applied:** R-API-055 (Who), [user-avatars.md](../security/user-avatars.md); `internal/api/v1/avatar_api.go` (`avatarOwner`; the scope check moved to the shared step by Q-API-214). Tests: `TestR_API_055_AvatarRefusals`.
+**Applied:** R-API-055 (Who), [user-avatars.md](../security/user-avatars.md); `internal/api/v1/avatar_api.go` (`ownAvatar`; the scope check moved to the shared step by Q-API-214). Tests: `TestR_API_055_AvatarRefusals`.
 
 ### Q-API-214 · The operations on the caller's own account declare that a token must inherit its owner's rights
 
@@ -20678,7 +20702,7 @@ Context: Q-API-213 closed the gap for the avatar in the handler. The routes of t
 | (c) The refusal as the default for every unsafe `authenticated` operation, with an `admitted` opt-out in the document | As the CI gate (Q-CI-18) | Closed by construction | About a dozen operations that decide through the decision point or the token rules (package owners, mirror run, job cancel, token creation, rotation, `authz/check`) would each need a declaration that says nothing; the runtime step cannot tell them from an own-account write |
 | (d) Sessions only | Tokens refused on the own-account operations | The strictest | A script with a full personal token loses what Q-API-213 kept for the avatar; the API would have browser-only writes |
 
-**Choice:** (b). The attribute is on `setAvatar`, `removeAvatar`, `updatePreferences`, `listOwnSessions`, `endOwnSession`, `endOwnSessions` and `revokeOwnTokens`. `TestR_API_021_EveryAuthenticatedWriteDeclaresItsTokenRule` walks the document: every operation with an unsafe method and `authenticated: true` either declares `x-quader-owner-rights` or is in `ownerRightsExempt` with the reason (it decides through the decision point, which applies the scope; or its own rule applies: derivation R-AUTH-027, the line of revocation and rotation R-AUTH-029 and R-AUTH-030 (Q-AUTH-199), the presenting token itself, the scope's `manage` for an owner change (Q-AUTHZ-240), a session or an inheriting token for the starter of a job (Q-API-215)), and the set that declares it is compared with the list above. Reads of the own profile (`getCurrentUser`, `getPreferences`, `getWhoami`, `getAuthzMe`) stay open to every token: they return what the credential may know about itself and the UI needs them. The session list is in the set because it shows the addresses and user agents of the owner's other logins, which no scope names. The reads are classified the same way: `TestR_API_021_EveryAuthenticatedReadIsClassified` walks every authenticated `GET`, which either declares the attribute or is in `ownerRightsReads` with the reason it may answer a narrowed token (the credential's own data, a filter with the token's scope, or nothing of the account). The one read that shows the owner's activity beyond the credential, the job list and a job, stays open by Q-API-215 so a pipeline polls the run it started. A token with `admin: true` and `inherit: false` is a narrowed token here: the flag is about the owner's personal rights, not about administration. The attribute takes away no capability the scope names: an administrator's token with `admin: true`, or a scope naming `identities:read`, `identities:write` or `tokens:revoke` with an owner whose roles grant it, still lists and ends the owner's sessions, removes the owner's avatar and revokes the owner's tokens through `/api/v1/users/{username}/…` with the owner's own name, as it does for every user; that is the capability, not an escalation past the rule.
+**Choice:** (b). The attribute is on `getOwnAvatar`, `setAvatar`, `updateAvatar`, `removeAvatar`, `getOwnAvatarSource`, `updatePreferences`, `listOwnSessions`, `endOwnSession`, `endOwnSessions` and `revokeOwnTokens`. `TestR_API_021_EveryAuthenticatedWriteDeclaresItsTokenRule` walks the document: every operation with an unsafe method and `authenticated: true` either declares `x-quader-owner-rights` or is in `ownerRightsExempt` with the reason (it decides through the decision point, which applies the scope; or its own rule applies: derivation R-AUTH-027, the line of revocation and rotation R-AUTH-029 and R-AUTH-030 (Q-AUTH-199), the presenting token itself, the scope's `manage` for an owner change (Q-AUTHZ-240), a session or an inheriting token for the starter of a job (Q-API-215)), and the set that declares it is compared with the list above. Reads of the own profile (`getCurrentUser`, `getPreferences`, `getWhoami`, `getAuthzMe`) stay open to every token: they return what the credential may know about itself and the UI needs them. The session list is in the set because it shows the addresses and user agents of the owner's other logins, which no scope names. The reads are classified the same way: `TestR_API_021_EveryAuthenticatedReadIsClassified` walks every authenticated `GET`, which either declares the attribute or is in `ownerRightsReads` with the reason it may answer a narrowed token (the credential's own data, a filter with the token's scope, or nothing of the account). The one read that shows the owner's activity beyond the credential, the job list and a job, stays open by Q-API-215 so a pipeline polls the run it started. A token with `admin: true` and `inherit: false` is a narrowed token here: the flag is about the owner's personal rights, not about administration. The attribute takes away no capability the scope names: an administrator's token with `admin: true`, or a scope naming `identities:read`, `identities:write` or `tokens:revoke` with an owner whose roles grant it, still lists and ends the owner's sessions, removes the owner's avatar and revokes the owner's tokens through `/api/v1/users/{username}/…` with the owner's own name, as it does for every user; that is the capability, not an escalation past the rule.
 
 **Rationale:** the avatar decision (Q-API-213) chose "inherit or session" and the same reasoning holds for every operation on the owner's own account, so the mechanism, not the list, is the decision. The attribute follows the shape of `x-quader-recent-auth` (Q-API-40), which solved the same problem of a rule the document states but a handler may forget. The development agent would revisit (c) if the exempt list grows beyond what a reviewer can hold. Three more operations admitted a narrowed token by its owner's identity, and their rules need the record of the target, so they cannot be a route attribute; each is decided on the page of its rule and named in the exempt list: the token operations (`listTokens`, `getToken`, `revokeToken`, `rotateToken`) reach only the token's line, itself and the tokens derived from it ([Q-AUTH-199](identity-and-authentication.md#q-auth-199--a-token-whose-scope-does-not-inherit-sees-revokes-and-rotates-only-itself-and-the-tokens-derived-from-it)); an owner of a package name changes its owners through such a token only where the scope lists `manage` on the name ([Q-AUTHZ-240](authorization.md#q-authz-240--an-owner-changes-the-owners-of-a-name-through-a-narrowed-token-only-where-its-scope-lists-manage-on-the-name)); the one who started a job cancels it through such a token only with `settings:write` (Q-API-215).
 
@@ -20743,7 +20767,7 @@ members. Code: `web/src/app/features/system/job-table.ts`; the manual page [moni
 
 ### Q-UI-173 · The slowest accepted avatar is measured against the decode deadline and pinned in the performance run
 
-Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-API-618](#q-api-618--the-bounds-of-a-decode-are-smaller-and-count-what-a-jpegs-decoder-pads)**: the area is 1,048,576 pixels, so the table below is the reading before the change and [test-cost.md](../developer/test-cost.md#174-what-the-pictures-of-projects-and-repositories-add-icon-1-2026-12-23) has the one after it. Option (b) was refused because it refuses ordinary photos; that reason ended with the browser that reduces the photo first.
 
 Context: finding F-81. The area limit accepts 2048 x 2048 pixels (4,194,304) and a decode is cut off after 5 s (`avatar.DecodeTimeout`), but the only test of the largest accepted area raised the deadline to one minute, because Test and Release run 42409044656 measured 9.7 s for a 2048 x 2048 PNG under the race detector on a throttled runner. Nothing showed that an image the checks accept decodes inside 5 s without the race detector in a CPU-limited pod. The chart gives the pods that serve `/api/v1/` (the `api` and `all` roles) a CPU request of 500m and no CPU limit (`deploy/helm/quader/values.yaml`, `api.resources`); an operator may set one, and a replica decodes two images at a time (`MaxConcurrent`), so under load each decode gets half of what the pod gets.
 
@@ -20785,7 +20809,7 @@ The race detector took 9.7 s for a 2048 x 2048 PNG on a throttled runner (Test a
 
 ### Q-UI-174 · The scans of a JPEG are bounded by block visits, and the decoder's input is read in short pieces
 
-Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-API-618](#q-api-618--the-bounds-of-a-decode-are-smaller-and-count-what-a-jpegs-decoder-pads)**: the allowance is 786,432 block visits, still 48 scans of a full component, now of 1,024 x 1,024 pixels.
 
 Context: the review of Q-UI-173 found two things that the number of scans (`MaxScans`, 64, Q-API-211) does not bound. (1) The standard decoder walks every block of every component of a scan, for each scan, and checks only that a refinement scan follows one with one bit less, so a scan can repeat. A progressive JPEG whose scans are interleaved DC scans over three or four components, or AC refinement scans of one band in end-of-band runs, costs the same per scan whether the scan is a megabyte or seven bytes. Measured by the reviewer in `golang:1.27.3` at `--cpus=1`: four components at 1,392 x 1,392 with 64 interleaved DC scans (970,025 bytes) 1,011 ms of CPU, three components at 1,576 x 1,576 with 64 DC scans 958 to 990 ms, gray 2048 x 2048 with one DC and 63 AC refinement scans (9,480 bytes) 745 ms, against 550 ms for the densest 64-scan file of the first version. (2) The deadline is looked at only when the decoder reads: the decoders fill a buffer of 4 KiB, so the 9,480-byte file is read in about three reads, all its scans run after the last one, and a deadline of 50 ms ended with the image decoded in 878 ms and no error (reproduced here: 5 ms, 159 ms, no error). The first finding breaks the premise of Q-UI-173 for JPEG, and the second makes the deadline no bound for that class.
 
@@ -20819,7 +20843,7 @@ and the progressive mode from the memory estimate (SR-063).
 | (b) A stray byte is a damaged image | A photo with such bytes is refused | Stricter, also one line | Refuses files that encoders and cameras write, for no extra safety |
 
 **Choice:** (a). One line closes the bound on the CPU and the memory estimate at once; libjpeg and Go accept such files on purpose.
-**Applied:** Q-UI-174; [user-avatars.md](../security/user-avatars.md) (step 6, H-4895).
+**Applied:** Q-UI-174; [user-avatars.md](../security/user-avatars.md) (step 6). A second frame header is [Q-API-626](#q-api-626--a-jpeg-with-a-second-frame-header-is-refused-before-a-slot-is-taken).
 
 ### Q-UI-177 · The facts of an OCI tag and the platforms of an index sit in the Metadata tab of the package page
 
@@ -44634,6 +44658,242 @@ reserved_name`.
 
 **Choice:** (a). **Applied in the spec:** R-UI-086; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-002;
 [formats/conda.md](formats/conda.md) R-CONDA-022.
+
+### Q-API-616 · One mechanism holds the pictures of users, projects and repositories
+
+Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built:
+[internal/avatar](../../internal/avatar), the table `avatars` (migration `00352`). Tests: R-API-055.
+
+Context: only a user could have a picture. The owner asked on 2026-12-23 for the same for projects and repositories: "Das soll in Zukunft
+aber auch für Projekte und Repositories möglich sein."
+
+| Option | For | Against |
+|---|---|---|
+| (a) `internal/avatar` serves three kinds; one table `avatars` with one nullable key per kind and a `part` (chosen) | One processor, one set of decode slots, one set of triggers: one place for every bound; a fourth kind is a column | `user_avatars` goes; each query must say which kind and part it means |
+| (b) A table per kind | Plain foreign keys | Three copies of the triggers and queries; Q-STOR-167: "then the pattern is a helper, not a third copy" |
+| (c) Columns on `project` and `repositories` | No join | The blob triggers know only the column `blob_sha256`, so a second blob needs a second row; every write of a project would touch it |
+
+**Choice:** (a). The untrusted decode is the costly and dangerous part, and it must have one bound per replica, not three. The rows of
+`user_avatars` are dropped (pre-alpha). Code, API, table and events say `avatar`, because `iconUrl` would collide with a package's icon;
+the UI says **Avatar** for a user and **Icon** for a project or a repository.
+
+What becomes of the owner's decision of 2026-11-07:
+
+| His words | Now |
+|---|---|
+| "nur PNG/JPEG/WebP" | Stays, for all three. SVG stays out |
+| "serverseitig neu kodiert" | Stays, for the icon and for the kept picture |
+| "max. 1 MiB" | Stays for what is sent to the server. It no longer bounds the file a person picks: that may be 20 MiB, because the browser reduces it first |
+| "als Blob gespeichert" | Stays; there are two blobs a picture now |
+| "vom api-Pod ausgeliefert" | Stays |
+
+**Applied in the spec:** R-API-055.
+
+### Q-API-617 · The browser reduces the picture, the server keeps it whole and cuts the icon
+
+Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built:
+[cut.go](../../internal/avatar/cut.go), [process.go](../../internal/avatar/process.go), [orient.go](../../internal/avatar/orient.go). The
+browser's part comes with the crop dialog.
+
+Context: the owner wants to choose the section after the upload: "Diese Freiheit das noch nach dem Upload im Browser zu tun finde ich super
+hilfreich." Until now the server kept the centre square and nothing else.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The browser sends only the finished square | Least work, least storage | The cut cannot be changed later: a new upload each time |
+| (b) The browser sends the file and the numbers, the server cuts, the file is dropped | One place cuts | A phone's photo is refused at 1 MiB; no change later either |
+| (c) The browser reduces the picture and sends it with the numbers; the server encodes it anew, keeps it as the **source** and cuts the icon from it (chosen) | Large photos work; the dialog opens where it was left; one formula cuts; metadata leaves the file before it leaves the computer | A second blob per picture, about 1 to 2 MiB for a photo and at most 4.1 MiB; the part cut away stays on the server ([H-4898](../security/user-avatars.md#h-4898--the-part-of-a-picture-that-was-cut-away-stays-on-the-server)) |
+
+**Choice:** (c). A later change sends three numbers. The formula, with `round(v) = floor(v + 0.5)`:
+
+```text
+m    = min(w, h)
+zoom in [1, min(8, m / 32)]              so a cut never covers fewer than 32 source pixels
+side = clamp(round(m / zoom), 32, m)
+left = clamp(round(x * w - side / 2), 0, w - side)
+top  = clamp(round(y * h - side / 2), 0, h - side)
+
+stored and answered: the clamped zoom, x = (left + side / 2) / w, y = (top + side / 2) / h
+```
+
+- Cutting with the stored numbers gives the same square again. The cases of
+  [cut-cases.json](../../internal/avatar/testdata/cut-cases.json) hold the server and the browser to the same formula.
+- The picture is turned before it is cut: the numbers mean the picture a person sees.
+- The source is always a PNG. A JPEG would be smaller, but an icon cut later would differ from one cut at the upload, and the server would
+  need a second encoder and a second media type.
+
+**Applied in the spec:** R-API-055.
+
+### Q-API-618 · The bounds of a decode are smaller, and count what a JPEG's decoder pads
+
+Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built: `decodeCost`,
+`walkJPEG` and the constants of [process.go](../../internal/avatar/process.go). Tests:
+`TestR_API_055_BoundsTheMemoryOfADecodeFromTheHeader`, `TestR_API_055_TheEstimateCoversWhatAPictureAllocates`,
+`TestR_API_055_CountsTheBlocksTheDecoderVisits`.
+
+Context: the server now also turns and encodes the whole picture, and the browser reduces it before it is sent (Q-API-617).
+
+| Bound | Before | Now | Why |
+|---|---|---|---|
+| Body | 1 MiB | the same | the owner's decision |
+| Pixels | 4,194,304 | 1,048,576 | the browser reduces; a cut at zoom 4 of a square picture still has 256 pixels |
+| Memory of one picture | 48 MiB | 40 MiB | everything `Process` allocates, see the table below |
+| Both slots | 96 MiB | 80 MiB | |
+| Block visits | 3,145,728 | 786,432 | 48 scans of a full component, as before |
+| Scans, deadline, slots, wait | 64, 5 s, 2, 2 s | the same | |
+
+| Option | For | Against |
+|---|---|---|
+| (a) The smaller bounds (chosen) | Less memory although more is done | A script that sends a larger picture is refused and must reduce it |
+| (b) Keep 4 megapixels and reduce on the server | Scripts may send more | A second scaling pass over untrusted pixels, and more memory, for a caller nobody has asked for |
+
+**Choice:** (a). One megapixel was refused twice, in Q-UI-173 (b) and Q-API-211 (d), because it refuses ordinary photos. Both reasons end
+with the browser that reduces the photo first.
+
+The estimate takes a JPEG's frame as the decoder pads it: to whole coded units, 8 pixels times the largest sampling factor a side. Before,
+a progressive strip of 33 x 31,775 pixels took twice its estimate. The largest estimates (derived from the header over every width):
+
+| Shape | Square of 1,024 | Worst strip | Refused |
+|---|---|---|---|
+| PNG, 8 bits; WebP | 23.3; 27.3 MiB | the same | never |
+| PNG, 16 bits and interlaced | 35.3 MiB | the same | never |
+| JPEG baseline: 1, 3, 4 components | 20.3, 26.3, 27.3 MiB | 20.3, 26.4, 27.4 MiB | never |
+| JPEG progressive, 1 component | 24.3 MiB | 24.4 MiB | never |
+| JPEG progressive, 3 components | 38.3 MiB | 45.7 MiB (33 x 31,775, sampled 4 x 1) | strips up to 40 pixels wide with fourfold sampling |
+| JPEG progressive, 4 components | 43.3 MiB | 45.7 MiB | above about 968 x 968 |
+
+What a browser writes, a PNG or a baseline JPEG, is inside the bound at every width; a test walks them all.
+
+**Both PNGs are encoded at the default level of compression.** The icon had the best one, taken to be cheap for 256 x 256 pixels. It is not
+for a noise of few colours, where the encoder searches every row for repetitions: measured with go1.27.5 (darwin/arm64, CPU time) 0.6 s
+for eight colours and 2.1 s for twelve, against 7 ms at the default level. A photo's icon is 2 to 6 % larger for it.
+
+**Applied in the spec:** R-API-055; [architecture.md](architecture.md) R-ARCH-005, Q-ARCH-1080.
+
+### Q-API-619 · A picture has the same five calls below each owner's path
+
+Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built:
+[openapi.yaml](../../api/openapi.yaml), [avatar_api.go](../../internal/api/v1/avatar_api.go). Test: `TestR_API_055_AChangeOfTheCut`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `…/avatar` and `…/avatar/source` below each owner; the cut as `zoom`, `x`, `y` of the `PUT` and as a merge patch (chosen) | The body stays the image itself, and the bounded reader stays | Fifteen new operations |
+| (b) JSON with the image in base64 | One call | A third more bytes, held whole before they are checked |
+| (c) The cut as a member of the user, project and repository records | No new record | Three write paths for one thing; the cut is no property a reader needs |
+
+**Choice:** (a). A successful write answers the record `Avatar`, no longer the user. The record's tag is made of both digests and the
+stored cut: the icon follows from the source and the cut, but another version of the scaler or the encoder makes another one of them. A
+`PATCH` checks the tag twice, before it takes a slot and again in its transaction, where it locks both rows and builds the tag from them.
+Two changes with the same tag therefore cannot overwrite each other unseen (R-API-012).
+
+**Applied in the spec:** R-API-055, R-API-012.
+
+### Q-API-620 · The picture of a project or a repository is read under its owner's own rule
+
+Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built: `projectInSight` of
+[projects_api.go](../../internal/api/v1/projects_api.go), `repositoryInSight` of
+[repositories_api.go](../../internal/api/v1/repositories_api.go). Test: `TestR_API_055_APictureTellsNobodyThatItsOwnerExists`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The image has its owner in the path and is decided by the code that decides the owner's own read (chosen) | Who may not see the project gets the answer of a missing one; a public project's picture reaches an anonymous reader | Two image routes more |
+| (b) One route by digest for all three | One route | It would tell anyone that some hidden project uses a known logo |
+
+**Choice:** (a). The order is the anonymous gate, the access to the owner, the digest. The record and the picture call one function per kind
+of owner, so the two cannot answer differently. A user's image keeps its route and its rule (Q-AUTH-195), and that route answers for a
+user's icon alone. The source is read only by whoever may change the picture, with `Cache-Control: no-store`.
+
+**Applied in the spec:** R-API-055.
+
+### Q-API-621 · The reads of pictures have a rate class of their own
+
+Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built: `classify` of
+[ratelimit.go](../../internal/api/v1/ratelimit.go), `api.rate_limits.image`. Tests: `TestR_API_016_EveryCredentialKindLandsInItsClass`,
+`TestR_API_055_ThePicturesOfAProjectAndARepository`.
+
+Context: a page of 50 repositories asks for up to 50 pictures. The class `anonymous` admits 20 requests in 4 s, so an anonymous reader of a
+public list would see broken pictures.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A class `image` for the three image reads: 50 a second, burst 400, per principal or client address (chosen) | A list of pictures never uses up the reads; pictures stay bounded | One class more |
+| (b) Raise `anonymous` | One number | Every anonymous call gets the room |
+| (c) Pictures inside the list's answer | No request | Lists of megabytes that no browser keeps (Q-API-207, option (c)) |
+
+**Choice:** (a). Its two configuration keys follow the pattern of the other classes. Both numbers are defaults (proposed).
+
+**Applied in the spec:** R-API-016.
+
+### Q-API-622 · Who changes an owner's name and description changes its picture
+
+Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built: the declarations of
+[openapi.yaml](../../api/openapi.yaml), `RefusePictureOfUpstream` of [upstream.go](../../internal/project/upstream.go), the guard `AI010` of
+the table `avatars`. Test: `TestR_API_055_WhoSetsAPicture`.
+
+| Owner | Sets, changes, removes | Not |
+|---|---|---|
+| User | The user, by a session or a token with all their rights. Who holds `identities:write` removes | An administrator never sets one; service accounts and CI tokens have none |
+| Project | Its Owner, or `projects:write` | |
+| Repository | Its project's Owner, or `repositories:write-config` | A repository that is being deleted: 404 |
+| Project `upstream` and its repositories | Nobody: 409 `managed_by_product`, and the database refuses the row | |
+
+| Option | For | Against |
+|---|---|---|
+| (a) Those who change the name and the description (chosen) | One rule a person can guess | — |
+| (b) A capability of its own | Finer | A picture opens nothing; one more row in every role |
+
+**Choice:** (a). No recent sign-in is asked for. The Owner's role acts through a session or a token with `admin: true`, as for those
+settings. A CI provisioning token and the Terraform provider cannot set a picture: it is a person's choice, not configuration.
+
+**Applied in the spec:** R-API-055; [authorization.md](authorization.md) R-AUTHZ-026, R-AUTHZ-041;
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-069.
+
+### Q-API-623 · A repository's tag follows its picture, its revision does not
+
+Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built: `repositoryETag` of
+[repositories_api.go](../../internal/api/v1/repositories_api.go). Test: `TestR_API_012_TheTagOfARepositoryReadFollowsItsActivityTime`.
+
+| Record | `avatarUrl` | What follows the picture |
+|---|---|---|
+| User | as before | the revision, with the icon (Q-API-210); the source changes nothing |
+| Project, also in the list | new | nothing: the version covers the `PUT` fields (Q-AUTHZ-185), and the read is never a 304 (Q-AUTHZ-202) |
+| Repository, both views, and its summary | new | a decimal part of the `ETag`, as for the bound host; `config_version` does not change |
+
+| Option | For | Against |
+|---|---|---|
+| (a) The tag follows the picture, the revision does not (chosen) | No false conflict for someone who edits the settings; no stale record | One more part in the tag |
+| (b) A picture raises the revision | One counter | A conflict in the settings for a picture someone else changed |
+
+**Choice:** (a). A page reads its pictures in one statement.
+
+**Applied in the spec:** R-API-055, R-API-012.
+
+### Q-API-626 · A JPEG with a second frame header is refused before a slot is taken
+
+Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built: `walkJPEG` of
+[process.go](../../internal/avatar/process.go). Test: `TestR_API_055_RefusesAJPEGWithASecondFrameHeader`.
+
+Context: the walk over a JPEG's markers took the frame from the last header it met, the decoder allocates by the first and refuses the file
+only at the second. A file of 55 bytes was estimated at 20 MiB and allocated 80.
+
+| Option | For | Against |
+|---|---|---|
+| (a) End the walk at a second header, keep the first frame | The smallest change | Scans behind it are not counted, so the bound on the CPU rests on the decoder really stopping there; a file known to be refused takes a slot |
+| **(b) A second frame header is a damaged image; the frame is the first header's (chosen)** | Nothing after the first header can lower the estimate, whatever the decoder does; no slot, no charge | Right only while the decoder refuses every second header: to be looked at again when Go's `image/jpeg` changes |
+| (c) The largest frame over all headers | Never under-estimates | More code for a file that is refused anyway, with the wrong reason |
+| (d) The frame from `DecodeConfig` | One source for the size and the components | It tells neither the progressive mode nor the sampling factors |
+| (e) Decode in a separate process with a hard limit | Closes the whole class | Declined in Q-API-208 (e) (H-560); too much for a gap four lines close |
+
+**Choice:** (b). Nothing a later marker says may lower what was read earlier; scans and visits only add.
+
+- **Run:** 3,000,000 mutated inputs against a copy of the decoder that records its frame: of the 219,334 the walk refuses none decodes, and
+  all 511,861 that decode are accepted. 58 files of real encoders and the 6,517 JPEGs of one machine: none refused.
+- **Read only:** that Go's decoder refuses every second frame header (`image/jpeg/reader.go`, `processSOF`) and allocates at the scan header
+  by the first (`scan.go`, `processSOS`).
+
+A thumbnail inside an Exif segment and a second picture after the end of the first are no frame headers to the walk; such photos pass.
+
+**Applied in the spec:** R-API-055.
 
 ### Q-UI-2371 · The form says why a format refuses a key in the reader's language
 

@@ -1,10 +1,10 @@
-// Package avatar is the user avatar of R-API-055: the processing of an image a user uploads, and the store that keeps the
-// result.
+// Package avatar is the picture of a user, a project or a repository (R-API-055): the processing of an uploaded image, the cut of the
+// icon, and the store that keeps the result.
 //
 // The image is untrusted input. Process never stores or serves a byte of it: it decides the format by the content, bounds the
-// dimensions before it decodes, decodes with the Go decoders, takes the centre square, scales it to a fixed size and encodes
-// a PNG from the pixels alone. What leaves Process has no metadata, no appended data and no second frame, whatever the upload
-// carried.
+// dimensions before it decodes, decodes with the Go decoders, turns the picture upright and encodes two PNGs from the pixels alone:
+// the whole picture (the source) and the square of the cut, scaled to a fixed size (the icon). What leaves Process has no metadata,
+// no appended data and no second frame, whatever the upload carried.
 package avatar
 
 import (
@@ -38,30 +38,33 @@ const (
 	OutputSide = 256
 	// MinSide is the shortest side an upload may have, in pixels.
 	MinSide = 32
-	// MaxPixels is the largest area an upload may declare, in pixels (2048 x 2048).
-	MaxPixels = 4 << 20
-	// MaxDecodeBytes is the most memory one decode may need, estimated from the header (decodeCost): the decoded image
-	// and the buffer of the scaler. A PNG of 2048 x 2048 pixels with 16 bits per channel just fits; a progressive JPEG,
-	// which keeps the coefficients of every block, or a four-component one, is bounded to fewer pixels.
-	MaxDecodeBytes = 48 << 20
+	// MaxPixels is the largest area an upload may declare, in pixels (1024 x 1024); the browser reduces a larger picture first.
+	MaxPixels = 1 << 20
+	// MaxDecodeBytes is the most memory one picture may need, estimated from the header (decodeCost): the decode, the upright copy, the
+	// scaler and the two PNGs. Every picture of MaxPixels passes but a progressive JPEG of four components, and a progressive strip a few
+	// pixels wide whose blocks the decoder pads fourfold.
+	MaxDecodeBytes = 40 << 20
 	// MaxConcurrent is the number of images one replica decodes at a time: it bounds the CPU the decoding takes. The memory of
 	// each decode is charged to the replica's memory guard (architecture.md Q-ARCH-1080).
 	MaxConcurrent = 2
 	// MaxScans is the most scans (SOS segments) a JPEG may have. The decoder walks every block of the image once per
 	// scan, so the number of scans multiplies the time; encoders write about ten for a progressive image.
 	MaxScans = 64
-	// MaxBlockVisits is the most work the scans of a JPEG may add up to, in visits of an 8 x 8 block: a scan visits every block
-	// of every component it carries once, and an AC refinement scan counts twice (Q-UI-174). The number of scans alone does
-	// not bound the time: with the same 64 scans, an image of 1392 x 1392 pixels with four components, whose scans carry all
-	// four, costs nearly twice what a grey image of 2048 x 2048 pixels does, and a scan of end-of-block runs is a few bytes.
-	// A progressive photo of 2048 x 2048 pixels with ten scans is about a fifth of it.
-	MaxBlockVisits = 3 << 20
+	// MaxBlockVisits is the most work the scans of a JPEG may add up to, in visits of an 8 x 8 block: a scan visits every block of every
+	// component it carries once, and an AC refinement scan counts twice (Q-UI-174). The number of scans alone does not bound the time:
+	// with the same 64 scans, an image whose scans carry four components costs four times what a grey one does, and a scan of
+	// end-of-block runs is a few bytes. It is 48 scans of a full component of MaxPixels.
+	MaxBlockVisits = 3 << 18
 	// DecodeTimeout is how long one decode may take; the decoders read their input as they go, through reads of at most
 	// readChunk bytes, so a decode that exceeds it stops at its next read. What the decoder does after its last read (the
 	// reconstruction of a JPEG) is not stopped (H-640).
 	DecodeTimeout = 5 * time.Second
 	// BusyWait is how long a request waits for a decoding slot before it is told to try again.
 	BusyWait = 2 * time.Second
+
+	// MaxSource is the largest a stored source may be, in bytes: the bound of the table. The largest PNG of MaxPixels, whose deflate
+	// gave up on every row, is 4 bytes a pixel and one a row (sourceCap).
+	MaxSource = 5 << 20
 
 	// ContentType is the media type of what Process returns, and of what the store serves.
 	ContentType = "image/png"
@@ -97,7 +100,18 @@ var (
 	ErrBusy = errors.New("avatar: the replica is decoding other images")
 )
 
-// Processor turns uploads into avatars. It bounds the decoding the replica does at one time.
+// Picture is what Process makes of an upload.
+type Picture struct {
+	// Source is the whole picture, upright, as a PNG of Width x Height pixels.
+	Source        []byte
+	Width, Height int
+	// Icon is the square of Cut as a PNG of OutputSide x OutputSide pixels.
+	Icon []byte
+	// Cut is the cut that was made, which cuts the same square out of Source again (Cut.Place).
+	Cut Cut
+}
+
+// Processor turns uploads into pictures. It bounds the decoding the replica does at one time.
 type Processor struct {
 	slots chan struct{}
 	wait  time.Duration
@@ -140,60 +154,109 @@ func sniff(data []byte) (format, bool) {
 	return formatOf(http.DetectContentType(data[:min(len(data), sniffLen)]))
 }
 
-// Process returns the avatar made of an upload: a PNG of OutputSide x OutputSide pixels. declared is the media type the
-// client sent. The result is a function of the decoded pixels only (and, for a JPEG, of its orientation), so the same image
-// always yields the same bytes.
-func (p *Processor) Process(ctx context.Context, declared string, data []byte) ([]byte, error) {
+// Process returns the picture made of an upload. declared is the media type the client sent. The result is a function of the decoded
+// pixels, of a JPEG's orientation and of the cut, so the same image and cut always yield the same bytes. A cut outside its range is
+// ErrCut.
+func (p *Processor) Process(ctx context.Context, declared string, data []byte, cut Cut) (Picture, error) {
+	if len(cut.Refused()) > 0 {
+		return Picture{}, ErrCut
+	}
 	f, err := check(declared, data)
 	if err != nil {
-		return nil, err
+		return Picture{}, err
 	}
-	cfg, err := config(f, data)
+	img, release, err := p.load(ctx, f, data)
 	if err != nil {
-		return nil, err
-	}
-	if err := bounds(cfg); err != nil {
-		return nil, err
-	}
-	var shape jpegShape
-	if f == formatJPEG {
-		if shape, err = walkJPEG(data); err != nil {
-			return nil, err
-		}
-	}
-	cost := decodeCost(f, cfg, shape)
-	if cost > MaxDecodeBytes {
-		return nil, ErrDimensions
-	}
-	release, err := p.acquire(ctx)
-	if err != nil {
-		return nil, err
+		return Picture{}, err
 	}
 	defer release()
-	// The decode's estimate is charged to the replica's memory guard before the first pixel is allocated, and given back when the
-	// PNG is written (architecture.md Q-ARCH-1080); a charge that finds no room is the request's 503.
+	pic := Picture{Width: img.Rect.Dx(), Height: img.Rect.Dy()}
+	if pic.Source, err = encode(img, sourceCap(pic.Width, pic.Height)); err != nil {
+		return Picture{}, err
+	}
+	pic.Icon, pic.Cut, err = icon(img, cut)
+	return pic, err
+}
+
+// Recut cuts the icon anew out of a stored source: the same steps on the PNG Process made, so the same cut yields the bytes an upload
+// with that cut yields.
+func (p *Processor) Recut(ctx context.Context, source []byte, cut Cut) ([]byte, Cut, error) {
+	if len(cut.Refused()) > 0 {
+		return nil, Cut{}, ErrCut
+	}
+	img, release, err := p.load(ctx, formatPNG, source)
+	if err != nil {
+		return nil, Cut{}, err
+	}
+	defer release()
+	return icon(img, cut)
+}
+
+// load reads the header, holds it against the bounds, takes a decoding slot, charges the estimate and returns the picture upright. The
+// caller gives slot and charge back with release, after its last use of the memory the estimate names.
+func (p *Processor) load(ctx context.Context, f format, data []byte) (*image.NRGBA, func(), error) {
+	cfg, err := config(f, data)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := bounds(cfg); err != nil {
+		return nil, nil, err
+	}
+	shape := jpegShape{orientation: 1}
+	if f == formatJPEG {
+		if shape, err = walkJPEG(data); err != nil {
+			return nil, nil, err
+		}
+	}
+	cost := decodeCost(f, cfg, shape, f == formatPNG && pngInterlaced(data))
+	if cost > MaxDecodeBytes {
+		return nil, nil, ErrDimensions
+	}
+	free, err := p.acquire(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	// The estimate is charged to the replica's memory guard before the first pixel is allocated, and given back when the last PNG is
+	// written (architecture.md Q-ARCH-1080); a charge that finds no room is the request's 503.
 	uncharge, err := workmem.Charge(ctx, cost)
 	if err != nil {
-		return nil, err
+		free()
+		return nil, nil, err
 	}
-	defer uncharge()
+	release := func() { uncharge(); free() }
 	src, err := decode(ctx, f, data, p.decodeTimeout)
+	if err == nil {
+		err = ctx.Err()
+	}
 	if err != nil {
-		return nil, err
+		release()
+		return nil, nil, err
 	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	square := scale(src)
-	if f == formatJPEG {
-		square = orient(square, exifOrientation(data))
-	}
-	enc := png.Encoder{CompressionLevel: png.BestCompression}
-	var out bytes.Buffer
-	if err := enc.Encode(&out, square); err != nil {
+	return upright(src, shape.orientation), release, nil
+}
+
+// sourceCap is the size the buffer of the source's PNG is allocated with, once, so that it does not double while it grows: 4 bytes a
+// pixel, a filter byte a row, and the headers of the chunks and of the deflate stream.
+func sourceCap(w, h int) int { return 4*w*h + h + 64<<10 }
+
+// encode writes the PNG of an image into a buffer of the given capacity. The level is the default one for the source and for the icon:
+// at the best level the search for repetitions in a noise of a few colours costs seconds of CPU even for the icon's fixed square, and a
+// photo's icon gets 2 to 6 percent smaller by it (Q-API-618).
+func encode(img image.Image, capacity int) ([]byte, error) {
+	out := bytes.NewBuffer(make([]byte, 0, capacity))
+	if err := png.Encode(out, img); err != nil {
 		return nil, fmt.Errorf("avatar: encode: %w", err)
 	}
 	return out.Bytes(), nil
+}
+
+// icon cuts the square out of the upright picture, scales it to OutputSide and encodes it.
+func icon(img *image.NRGBA, cut Cut) ([]byte, Cut, error) {
+	square, made := cut.Place(img.Rect.Dx(), img.Rect.Dy())
+	dst := image.NewNRGBA(image.Rect(0, 0, OutputSide, OutputSide))
+	draw.CatmullRom.Scale(dst, dst.Bounds(), img, square, draw.Src, nil)
+	out, err := encode(dst, 0)
+	return out, made, err
 }
 
 // check decides the format and refuses what is not an accepted still image, from the bytes alone.
@@ -312,18 +375,6 @@ func (c *ctxReader) Read(p []byte) (int, error) {
 	return c.r.Read(p[:min(len(p), readChunk)])
 }
 
-// scale takes the largest centred square of src and scales it to OutputSide.
-func scale(src image.Image) *image.NRGBA {
-	b := src.Bounds()
-	side := min(b.Dx(), b.Dy())
-	x0 := b.Min.X + (b.Dx()-side)/2
-	y0 := b.Min.Y + (b.Dy()-side)/2
-	crop := image.Rect(x0, y0, x0+side, y0+side)
-	dst := image.NewNRGBA(image.Rect(0, 0, OutputSide, OutputSide))
-	draw.CatmullRom.Scale(dst, dst.Bounds(), src, crop, draw.Src, nil)
-	return dst
-}
-
 // animated reports whether the content holds more than one frame: an APNG (an acTL chunk before the image data) or a WebP
 // with the animation flag. A JPEG has one image to the decoder.
 func animated(f format, data []byte) bool {
@@ -361,26 +412,101 @@ func webpAnimation(data []byte) bool {
 	return len(data) > flags && string(data[12:16]) == "VP8X" && data[flags]&(1<<1) != 0
 }
 
-// jpegShape is what the marker walk learns of a JPEG without decoding it.
+// jpegShape is what the marker walk learns of a JPEG without decoding it: the frame the decoder allocates by, the work of the scans and
+// the orientation.
 type jpegShape struct {
 	progressive bool
 	components  int
-	scans       int
+	// sampling is the sampling factors of each component, by its identifier's place in the frame header; 1 x 1 for a single component,
+	// whatever its header says, as the decoder takes it.
+	sampling [4]jpegComponent
+	// width and height are the frame's sides, mcusX and mcusY the number of its coded units along each, whose sides are 8 pixels times the
+	// largest sampling factors maxH and maxV.
+	width, height, mcusX, mcusY, maxH, maxV int64
+	scans                                   int
 	// visits is the work of the scans, in block visits (MaxBlockVisits).
 	visits int64
+	// orientation is the EXIF orientation, 1 to 8.
+	orientation int
 }
 
-// walkJPEG reads the markers of a JPEG, stepping over the entropy-coded data of every scan, and returns whether the frame is
-// progressive, its number of components, its number of scans and the block visits they add up to. More than MaxScans scans, or
-// more than MaxBlockVisits visits, is ErrComplex. It follows image/jpeg (decode in reader.go) from marker to marker: a byte that is
-// not 0xFF where a marker is expected is skipped as the decoder skips it, so no scan behind it goes uncounted (Q-UI-2613). It ends
-// where the decoder ends: at the EOI and at a segment that is cut short, which is left to the decoder to refuse. A second frame
-// header, which the decoder refuses, replaces what the first one said (H-4895).
+type jpegComponent struct {
+	id   byte
+	h, v int64
+}
+
+// padded is the area of the frame rounded up to whole coded units: what the decoder allocates for each component.
+func (sh *jpegShape) padded() int64 { return sh.mcusX * 8 * sh.maxH * sh.mcusY * 8 * sh.maxV }
+
+// frame reads a frame header. A header the decoder refuses (too short, more than four components, a sampling factor of 0) leaves what is
+// missing at its smallest value.
+func (sh *jpegShape) frame(marker byte, seg []byte) {
+	sh.progressive = marker == 0xC2 || marker == 0xCA
+	sh.maxH, sh.maxV = 1, 1
+	if len(seg) < 6 {
+		return
+	}
+	sh.components = int(seg[5])
+	sh.height, sh.width = int64(seg[1])<<8|int64(seg[2]), int64(seg[3])<<8|int64(seg[4])
+	for i := range min(sh.components, len(sh.sampling)) {
+		c := jpegComponent{h: 1, v: 1}
+		if at := 6 + 3*i; at+1 < len(seg) {
+			c.id = seg[at]
+			if sh.components > 1 {
+				c.h, c.v = max(int64(seg[at+1]>>4), 1), max(int64(seg[at+1]&0x0f), 1)
+			}
+		}
+		sh.sampling[i] = c
+		sh.maxH, sh.maxV = max(sh.maxH, c.h), max(sh.maxV, c.v)
+	}
+	sh.mcusX, sh.mcusY = ceilDiv(sh.width, 8*sh.maxH), ceilDiv(sh.height, 8*sh.maxV)
+}
+
+func ceilDiv(a, b int64) int64 { return (a + b - 1) / b }
+
+// scan counts one scan from its header. A scan of several components visits, in every coded unit, the blocks each of them has there; a
+// scan of one component at most the blocks of the frame that is not padded. The refinement of AC coefficients walks the coded
+// coefficients of the band in every block and counts twice.
+func (sh *jpegShape) scan(seg []byte) error {
+	if sh.scans++; sh.scans > MaxScans {
+		return ErrComplex
+	}
+	n := 1
+	if len(seg) > 0 && seg[0] > 0 {
+		n = int(seg[0])
+	}
+	visits := ceilDiv(sh.width, 8) * ceilDiv(sh.height, 8)
+	if n > 1 {
+		visits = 0
+		for i := range n {
+			perUnit := sh.maxH * sh.maxV // a component the header does not name, which the decoder refuses
+			for _, c := range sh.sampling[:min(sh.components, len(sh.sampling))] {
+				if 1+2*i < len(seg) && c.id == seg[1+2*i] {
+					perUnit = c.h * c.v
+				}
+			}
+			visits += perUnit * sh.mcusX * sh.mcusY
+		}
+	}
+	if i := 1 + 2*n; i+2 < len(seg) && seg[i] > 0 && seg[i+2]>>4 != 0 {
+		visits *= 2
+	}
+	if sh.visits += visits; sh.visits > MaxBlockVisits {
+		return ErrComplex
+	}
+	return nil
+}
+
+// walkJPEG reads the markers of a JPEG, stepping over the entropy-coded data of every scan, and returns its shape. More than MaxScans
+// scans, or more than MaxBlockVisits visits, is ErrComplex. It follows image/jpeg (decode in reader.go) from marker to marker: a byte
+// that is not 0xFF where a marker is expected is skipped as the decoder skips it, so no scan behind it goes uncounted (Q-UI-2613). It
+// ends where the decoder ends: at the EOI and at a segment that is cut short, which is left to the decoder to refuse. The frame is the
+// first frame header's, by which the decoder allocates; the decoder refuses a second one, and here it is ErrCorrupt before a slot is
+// taken, so nothing in the file lowers what an earlier marker said (Q-API-626). The orientation is that of the first Exif segment before
+// the first scan.
 func walkJPEG(data []byte) (jpegShape, error) {
-	var (
-		sh     jpegShape
-		blocks int64 // of one component, at the full resolution of the frame
-	)
+	sh := jpegShape{orientation: 1}
+	framed, exif := false, false
 	for off := 2; off+2 <= len(data); {
 		if data[off] != 0xFF {
 			off++
@@ -407,20 +533,18 @@ func walkJPEG(data []byte) (jpegShape, error) {
 		seg := data[off+4 : off+2+n]
 		off += 2 + n
 		switch {
-		case m >= 0xC0 && m <= 0xCF && m != 0xC4 && m != 0xC8 && m != 0xCC:
-			sh.progressive = m == 0xC2 || m == 0xCA
-			if len(seg) >= 6 {
-				sh.components = int(seg[5])
-				h, w := int64(seg[1])<<8|int64(seg[2]), int64(seg[3])<<8|int64(seg[4])
-				blocks = (h + 7) / 8 * ((w + 7) / 8)
+		case isFrameHeader(m):
+			if framed {
+				return sh, fmt.Errorf("%w: a second frame header", ErrCorrupt)
 			}
+			framed = true
+			sh.frame(m, seg)
+		case m == 0xE1 && !exif && sh.scans == 0 && bytes.HasPrefix(seg, []byte(exifHeader)):
+			exif = true
+			sh.orientation = tiffOrientation(seg[len(exifHeader):])
 		case m == 0xDA:
-			sh.scans++
-			if sh.scans > MaxScans {
-				return sh, ErrComplex
-			}
-			if sh.visits += scanVisits(seg, blocks); sh.visits > MaxBlockVisits {
-				return sh, ErrComplex
+			if err := sh.scan(seg); err != nil {
+				return sh, err
 			}
 			off = skipEntropy(data, off)
 		}
@@ -428,19 +552,8 @@ func walkJPEG(data []byte) (jpegShape, error) {
 	return sh, nil
 }
 
-// scanVisits is the work of one scan, from its header: the components it carries times the blocks of a component, taken at the
-// full resolution of the frame (an upper bound for a subsampled one), twice for the refinement of AC coefficients, which walks
-// the coded coefficients of the band in every block. A header too short to say is one component.
-func scanVisits(seg []byte, blocks int64) int64 {
-	n := int64(1)
-	if len(seg) > 0 && seg[0] > 0 {
-		n = int64(seg[0])
-	}
-	if i := 1 + 2*int(n); i+2 < len(seg) && seg[i] > 0 && seg[i+2]>>4 != 0 {
-		n *= 2
-	}
-	return n * blocks
-}
+// isFrameHeader reports a marker SOF0 to SOF15: 0xC0 to 0xCF without the Huffman tables, the reserved JPG and the arithmetic conditioning.
+func isFrameHeader(m byte) bool { return m >= 0xC0 && m <= 0xCF && m != 0xC4 && m != 0xC8 && m != 0xCC }
 
 // skipEntropy returns the offset of the first marker after the entropy-coded data that starts at off: a 0xFF followed by
 // neither 0x00 (a stuffed byte) nor a restart marker.
@@ -460,23 +573,48 @@ func skipEntropy(data []byte, off int) int {
 	return off
 }
 
-// decodeCost estimates, from the header, the memory one decode needs: the decoded image, the buffers the format keeps
-// beside it, and the scaler's buffer for the crop (OutputSide x side x 32 bytes). A progressive JPEG keeps four bytes of
-// coefficients and about one of samples for every component of every pixel; a baseline one the samples (a CMYK or YCCK image
-// has four components); a PNG four bytes a pixel, eight with 16 bits per channel; a WebP is taken at eight.
-func decodeCost(f format, cfg image.Config, sh jpegShape) int64 {
+// workBytes is the part of the estimate that does not grow with the picture: the weights of the scaler (at most 412 KiB), the icon and its
+// encoder (1.7 MiB) and the encoder of the source (1.1 MiB), as measured with go1.27.5.
+const workBytes = 13 << 18
+
+// decodeCost estimates, from the header, the memory one picture needs: what the decoder allocates (decoderCost), the upright copy of 4
+// bytes a pixel, the PNG of the source (sourceCap) with the rows its encoder filters, the scaler's buffer for the largest square
+// (OutputSide x side x 32 bytes) and workBytes. It is a bound of everything Process allocates, not only of what is live at one time.
+func decodeCost(f format, cfg image.Config, sh jpegShape, interlaced bool) int64 {
+	w, h := int64(cfg.Width), int64(cfg.Height)
+	return decoderCost(f, cfg, sh, interlaced) + 4*w*h + int64(sourceCap(cfg.Width, cfg.Height)) + 32*max(w, h) + OutputSide*min(w, h)*32 + workBytes
+}
+
+// decoderCost is what the decoder of the format allocates. A JPEG's decoder keeps the samples of every component for the frame padded to
+// whole coded units, four bytes of coefficients beside each of them for a progressive one, and makes a second image of 4 bytes a pixel
+// where the colours are converted, which is charged to every frame of three or four components. A PNG is four bytes a pixel, eight with 16
+// bits per channel, and twice that when it is interlaced, because every pass is an image of its own. A WebP is taken at eight.
+func decoderCost(f format, cfg image.Config, sh jpegShape, interlaced bool) int64 {
 	px := int64(cfg.Width) * int64(cfg.Height)
-	perPixel := int64(8)
 	switch f {
 	case formatPNG:
-		if cfg.ColorModel != color.NRGBA64Model && cfg.ColorModel != color.RGBA64Model && cfg.ColorModel != color.Gray16Model {
-			perPixel = 4
+		if cfg.ColorModel == color.NRGBA64Model || cfg.ColorModel == color.RGBA64Model || cfg.ColorModel == color.Gray16Model {
+			px *= 2
 		}
+		if interlaced {
+			px *= 2
+		}
+		return 4 * px
 	case formatJPEG:
-		perPixel = int64(max(sh.components, 1))
+		cost := int64(max(sh.components, 1)) * sh.padded()
 		if sh.progressive {
-			perPixel *= 5
+			cost *= 5
 		}
+		if sh.components >= 3 {
+			cost += 4 * px
+		}
+		return cost
 	}
-	return px*perPixel + int64(OutputSide)*int64(min(cfg.Width, cfg.Height))*32
+	return 8 * px
+}
+
+// pngInterlaced reports the interlace method of the header chunk, which config has read.
+func pngInterlaced(data []byte) bool {
+	const method = 8 + 8 + 12
+	return len(data) > method && data[method] != 0
 }

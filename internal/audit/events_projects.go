@@ -1,5 +1,7 @@
 package audit
 
+import "fmt"
+
 // The event types of projects (R-AUTHZ-026, R-AUTHZ-029, R-AUTHZ-031, Q-AUTHZ-185).
 // Every write to a project, its members or the project of a repository is
 // Transactional, carries the authorization epoch it produced and names the project
@@ -23,6 +25,10 @@ const (
 	// repositories the change lowered. It takes access away when the level is lowered, so it carries the journal entry; the
 	// comparator replays only a level that is not higher than the current one.
 	EventProjectVisibilityChanged = "authz.project.visibility_changed"
+	// EventProjectAvatarSet and EventProjectAvatarRemoved are a change of a project's icon (R-API-055). It changes neither the project's
+	// version nor who may do what, so they carry no version, no epoch and no journal entry.
+	EventProjectAvatarSet     = "authz.project.avatar_set"
+	EventProjectAvatarRemoved = "authz.project.avatar_removed"
 	// EventRepositoryMoved is the move of a repository to another project (R-REPO-060): the
 	// repository's ID, the source and the target project. It is recorded in the source project
 	// under the repository's former name and carries the journal entry.
@@ -32,6 +38,9 @@ const (
 	// details of repository.moved and no journal entry: the restore reads the move once.
 	EventRepositoryMovedIn = "repository.moved_in"
 )
+
+// avatarChange is the member change of the events of a set picture: another picture, or the cut of the present one.
+const avatarChange = `"change":{"type":"string","enum":["picture","cut"]}`
 
 func init() {
 	// before and after of an update hold displayName and description, which are not
@@ -59,6 +68,10 @@ func init() {
 		`"repositoryId":{"type":"string"},"before":{"type":"object"},"after":{"type":"object"}}}}},` +
 		`"required":["epoch","project","projectId","before","after"]}`
 	Register(EventType{Name: EventProjectVisibilityChanged, Category: CategoryAuthz, Mode: Transactional, Journal: JournalRevocation, Schema: visibility})
+	icon := `{"type":"object","properties":{"project":{"type":"string"},"projectId":{"type":"string"},"sha256":{"type":"string"},` +
+		`"size":{"type":"integer"}%s},"required":["project","projectId","sha256","size"%s],"additionalProperties":false}`
+	Register(EventType{Name: EventProjectAvatarSet, Category: CategoryAuthz, Mode: Transactional, Schema: fmt.Sprintf(icon, ","+avatarChange, `,"change"`)})
+	Register(EventType{Name: EventProjectAvatarRemoved, Category: CategoryAuthz, Mode: Transactional, Schema: fmt.Sprintf(icon, "", "")})
 	// from and to are the project keys, fromId and toId their IDs; repository is the key, which
 	// the move keeps.
 	moved := `{"type":"object","properties":{"epoch":{"type":"integer"},"repository":{"type":"string"},"repositoryId":{"type":"string"},` +

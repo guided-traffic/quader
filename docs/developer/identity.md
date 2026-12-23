@@ -29,7 +29,7 @@ the decisions of this area are Q-AUTH-18 to Q-AUTH-22 and Q-AUTH-41 to Q-AUTH-48
 | [internal/auth/downloadgrant](../../internal/auth/downloadgrant/grant.go) | The download grant (R-EP-021, a route's own life R-EP-023): `Signer` with `Mint` and `Verify` (HMAC-SHA-256 over host, path, expiry and token ID; keys by HKDF from the key ring, info `quader download-grant v1`), `Present` |
 | [internal/auth/registrytoken](../../internal/auth/registrytoken) | The registry token of the OCI token service (R-OCI-005): form, HKDF keys from the key ring, scope grammar, grant, challenge text, metrics; see [oci.md](oci.md#registry-tokens-and-the-token-service) |
 | [internal/auth/ollamakey](../../internal/auth/ollamakey/ollamakey.go) | The Ollama key (R-AUTH-049, R-AUTH-050): `ParsePublicKey` (an `ssh-ed25519` line only), `Key.Hash` and `Fingerprint`, `VerifyRequest` (the value, `ts` within 300 s, the signature over `SignedData`), without state or a database; the stage's `byOllamaKey` looks the key up as a token of the type `olk` |
-| [internal/avatar](../../internal/avatar) | The user avatar (R-API-055): `Processor.Process` turns an upload into a 256 x 256 PNG, `Store` keeps it in the blob store and `user_avatars` |
+| [internal/avatar](../../internal/avatar) | The pictures of users, projects and repositories (R-API-055): `Processor.Process` turns an upload into two PNGs, the source and the icon, `Store` keeps them in the blob store and `avatars` |
 | [internal/audit/events_identity.go](../../internal/audit/events_identity.go) | The identity event types with their data schemas and journal flags |
 | [internal/audit/events_bastion.go](../../internal/audit/events_bastion.go) | `bastion.created`, `bastion.updated`, `bastion.disabled`, `bastion.enabled`, `bastion.deleted`; the disable (with its way) and the deletion carry the journal entry (Q-BAS-145, R-BAS-133), `bastion.updated` an optional one for removed networks (R-BAS-017); `bastion.handover.enabled` and `bastion.handover.disabled`, the switch-off journaled (R-BAS-071) |
 | [internal/bastionmain](../../internal/bastionmain) | The Bastion registrations (`registrations.go`: `Registrations`, the service behind `/api/v1/bastions` and `quader admin bastion`) and the `TokenAuthenticator` over the token service (`authenticator.go`); see [bastion.md](bastion.md) |
@@ -432,38 +432,40 @@ Extension checklist, **a new identity operation**: add the path and schemas betw
 with `s.identityReady`, call the domain function, answer with `failIdentity`, add it to `identityOperations` in
 [api_test.go](../../test/integration/identity/api_test.go) so that `Uncovered` fails until a test reaches it.
 
-## User avatars (R-API-055)
+## Avatars of users, projects and repositories (R-API-055)
 
-A user uploads a picture for their own record; the server keeps a new image made from its pixels. The security view is
-[user-avatars](../security/user-avatars.md); this is where the code is.
+A user, a project and a repository each have at most one picture. The server keeps two new images of an upload's pixels: the source (the
+whole picture) and the icon (the square of the cut, 256 x 256). The security view is [user-avatars](../security/user-avatars.md); this is
+where the code is, for all three kinds.
 
 | File | Responsibility |
 |---|---|
-| [internal/avatar/process.go](../../internal/avatar/process.go) | The constants (`MaxUpload`, `OutputSide`, `MinSide`, `MaxPixels`, `MaxDecodeBytes`, `MaxScans`, `MaxBlockVisits`, `DecodeTimeout`, `MaxConcurrent`, `BusyWait`), the refusals (`ErrTooLarge`, `ErrUnsupportedType`, `ErrTypeMismatch`, `ErrAnimated`, `ErrDimensions`, `ErrCorrupt`, `ErrBusy`) and `Processor.Process`: sniff, header size, JPEG marker walk (`walkJPEG`, the scans and `scanVisits`) and memory estimate (`decodeCost`), slot, the estimate charged to the memory guard (`workmem.Charge`, Q-ARCH-1080), decode under a deadline (`ctxReader`), crop, scale, encode |
-| [internal/avatar/worstcase_test.go](../../internal/avatar/worstcase_test.go), [worstcase_bench_unix_test.go](../../internal/avatar/worstcase_bench_unix_test.go) | The slowest images the checks accept, built in code (Paeth-filtered Adam7 16-bit PNG, progressive JPEGs with dense scans and with scans of end-of-band runs that spend `MaxBlockVisits`, a baseline JPEG of noise, a lossless WebP), each inside `MaxUpload`; the test that they are accepted and the timing test (both skipped under `-race`; `QUADER_PERF_GATE=1` decodes each input seven times and holds the least CPU time to one second; the wall time is only logged) and `BenchmarkProcessWorstCase` (wall and CPU time per op); [cpu_unix_test.go](../../internal/avatar/cpu_unix_test.go) reads the process's CPU time. [budget_test.go](../../internal/avatar/budget_test.go) holds the refusals by visit count and the deadline test of a file of few bytes |
-| [internal/avatar/orient.go](../../internal/avatar/orient.go) | The EXIF orientation reader and `orient`, applied to the scaled square |
-| [internal/avatar/store.go](../../internal/avatar/store.go) | `Store`: `Put` (process, spool, `Commit` with a link that upserts `user_avatars` and records the event), `Remove`, `Open` (lookup by digest, verified read) |
-| [internal/api/v1/avatar_api.go](../../internal/api/v1/avatar_api.go) | The four handlers, `readImage`, `avatarErr` (the mapping of refusals to problems), the image headers; `AvatarService` is the seam the handlers take |
-| [internal/app/wire_avatar.go](../../internal/app/wire_avatar.go) | `avatarService`: one `Store` per replica over the infra database, blob store and recorder, so the decoding slots are the replica's |
-| [internal/meta/postgres/queries/avatars.sql](../../internal/meta/postgres/queries/avatars.sql) | `AvatarUpsert`, `AvatarDelete`, `AvatarByDigest`, `AvatarDigests` |
-| [internal/meta/postgres/tables_avatar.go](../../internal/meta/postgres/tables_avatar.go) | The export class of `user_avatars` (`data`) |
+| [internal/avatar/process.go](../../internal/avatar/process.go) | The constants of the bounds, the refusals (`Err…`) and `Processor`: `Process` (an upload) and `Recut` (a stored source), both through `load`: sniff, header size, JPEG marker walk (`walkJPEG`), memory estimate (`decodeCost`), slot, charge to the memory guard (`workmem.Charge`, Q-ARCH-1080), decode under a deadline (`ctxReader`), turn; then `encode` |
+| [internal/avatar/cut.go](../../internal/avatar/cut.go) | `Cut` (zoom, x, y): `Refused` names what is out of range, `Place` gives the square and the cut that is stored. The browser computes the same formula; [cut-cases.json](../../internal/avatar/testdata/cut-cases.json) holds both to it |
+| [internal/avatar/orient.go](../../internal/avatar/orient.go) | The EXIF orientation reader and `upright`, which turns the whole picture |
+| [internal/avatar/store.go](../../internal/avatar/store.go) | `Store`, for an `Owner` of a `Kind`: `Record`, `Put`, `Recut` (412 when the picture changed meanwhile), `Remove`, `HasIcon`, `OpenIcon`, `OpenSource`, `RepositoryIcons`; the event of each change |
+| [internal/api/v1/avatar_api.go](../../internal/api/v1/avatar_api.go) | The 19 handlers over five shared ones (`readPicture`, `setPicture`, `updatePicture`, `removePicture`, `readSource`) and `readIcon`; an `ownerFunc` finds and admits the owner (`ownAvatar`, `projectPicture`, `repositoryPicture`); `avatarErr` maps refusals to problems; `AvatarService` is the seam |
+| [internal/app/wire_avatar.go](../../internal/app/wire_avatar.go) | `avatarService`: one `Store` per replica, so the decoding slots are the replica's |
+| [avatars.sql](../../internal/meta/postgres/queries/avatars.sql), [tables_avatar.go](../../internal/meta/postgres/tables_avatar.go) | The statements, each naming the owner and the part; the export class of `avatars` (`data`); the table is in [database.md](database.md#pictures-of-users-projects-and-repositories-00352) |
+| [internal/avatar/worstcase_test.go](../../internal/avatar/worstcase_test.go), [worstcase_bench_unix_test.go](../../internal/avatar/worstcase_bench_unix_test.go) | The slowest pictures the checks accept, built in code; the test that they are accepted, the timing test (both skipped under `-race`; `QUADER_PERF_GATE=1` holds the least CPU time of seven runs to one second) and `BenchmarkProcessWorstCase` |
 
-- **The user record.** `principal.User.AvatarSHA256` is filled for a batch of users by `fillAvatars` in one statement (`GetUser` and
-  `ListUsers`); `toUser` turns it into `avatarUrl` (`/api/v1/avatars/<sha256>` or `null`). The triggers of `user_avatars` bump
-  `principal.revision`, so the ETag of the record follows the avatar (Q-API-210).
-- **The blob.** The table has the `blob_sha256` column, its foreign key and index, and the three reference triggers of R-STOR-003, so
-  the collector keeps the PNG while a row names it and collects it after a replacement, a removal or the deletion of the user. `Put` commits
-  the blob and the row in one link transaction (R-STOR-005).
-- **Adding a format** means a decoder in `config` and `decode` and a sniff rule in `check`, a fixture, a test per refusal of
+- **The records.** `principal.User.AvatarSHA256` is filled for a batch of users by `fillAvatars` in one statement; a project's digest comes
+  with its row, a page of repositories asks `RepositoryIcons` once. A change of a user's icon bumps `principal.revision` (Q-API-210), of a
+  repository's its ETag alone (Q-API-623).
+- **The blobs.** `Put` commits both blobs and both rows in one link transaction (R-STOR-005). Every path writes and locks the source's row
+  before the icon's, so two writers never wait for each other in opposite orders.
+- **A new kind of owner** is a nullable column with its index in `avatars`, a `Kind` with its events, an `ownerFunc` that calls the owner's
+  own access check, and its routes.
+- **Adding a format** means a decoder in `config` and `decode`, a line in `decoderCost`, a fixture, a test per refusal of
   [process_test.go](../../internal/avatar/process_test.go), and a change of R-API-055; do not add a format whose decoder reads
   a stream the header does not bound.
-- **A new format or a changed bound** needs a slowest-case input in `worstCases` and a reading of the benchmark in the cgroup of a
-  pod, as Q-UI-173 did: `docker run --rm --cpus=1 -v "$PWD":/src -v "$HOME/go/pkg/mod":/go/pkg/mod -w /src -e GOTOOLCHAIN=local golang:1.27.5 go test -run xxx -bench ProcessWorstCase -benchtime 3x -count 5 ./internal/avatar/`
-  (not on a loaded host: take the least CPU time, which is the image's cost, not the median). The inputs are not part of the plain run of `make test`: building them takes 14 s, so `make test-performance` runs them.
+- **A new format, a changed bound or another encoder** needs a slowest-case input in `worstCases` and a reading of the benchmark in the
+  cgroup of a pod: `docker run --rm --cpus=1 -v "$PWD":/src -v "$HOME/go/pkg/mod":/go/pkg/mod -w /src -e GOTOOLCHAIN=local golang:1.27.5 go test -run xxx -bench ProcessWorstCase -benchtime 3x -count 5 ./internal/avatar/`
+  (take the least CPU time, which is the image's cost, not the median). Building the inputs takes 9 s, so `make test-performance` runs them.
 - **Tests.** Unit: `go test ./internal/avatar/` (fixtures in `testdata/`, made with a WebP encoder outside the repository; the
-  animated ones are two-frame files). Integration, against the stack with the role `api`:
-  [test/integration/api/avatar_test.go](../../test/integration/api/avatar_test.go). The refusal of a token limited to part of its
-  owner's rights is the shared step's (`x-quader-owner-rights`, Q-API-214), not `avatarOwner`'s; its unit tests are in
+  animated ones are two-frame files). Integration: [avatar_test.go](../../test/integration/api/avatar_test.go) for a user,
+  [picture_test.go](../../test/integration/api/picture_test.go) for a project and a repository. The refusal of a token limited to part of
+  its owner's rights is the shared step's (`x-quader-owner-rights`, Q-API-214); its tests are in
   [owner_rights_test.go](../../internal/api/v1/owner_rights_test.go).
 
 ## Bastion registrations and tokens (R-BAS-004, R-BAS-005)

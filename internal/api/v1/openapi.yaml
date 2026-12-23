@@ -39833,7 +39833,6 @@ components:
           maxLength: 1024
         avatarUrl:
           type: [string, "null"]
-          readOnly: true
           description: |
             The path of the project's picture (`/api/v1/projects/<projectKey>/avatar/<sha256>`, R-API-055), `null` without one. It
             names the image by its content, so it changes when the picture does.

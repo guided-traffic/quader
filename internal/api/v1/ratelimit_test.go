@@ -43,6 +43,7 @@ func tightLimits() config.APIRateLimits {
 		Read:      config.APIRateLimitRead{RequestsPerSecond: 1, Burst: 3},
 		Write:     config.APIRateLimitWrite{RequestsPerSecond: 1, Burst: 2},
 		Anonymous: config.APIRateLimitAnonymous{RequestsPerSecond: 1, Burst: 2},
+		Image:     config.APIRateLimitImage{RequestsPerSecond: 1, Burst: 4},
 
 		PackageWrite: config.APIRateLimitPackageWrite{RequestsPerSecond: 1, Burst: 2},
 	}
@@ -199,6 +200,7 @@ func TestRateLimitStage(t *testing.T) {
 			Read:      config.APIRateLimitRead{RequestsPerSecond: 50, Burst: 200},
 			Write:     config.APIRateLimitWrite{RequestsPerSecond: 10, Burst: 50},
 			Anonymous: config.APIRateLimitAnonymous{RequestsPerSecond: 5, Burst: 20},
+			Image:     config.APIRateLimitImage{RequestsPerSecond: 50, Burst: 400},
 
 			PackageWrite: config.APIRateLimitPackageWrite{RequestsPerSecond: 10, Burst: 50},
 		}

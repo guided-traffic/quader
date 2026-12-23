@@ -128,10 +128,13 @@ operation in this one table.
 | `GET /api/v1/users` | `listUsers` | `identities:read` |
 | `POST /api/v1/users` | `createUser` | `identities:write` |
 | `GET /api/v1/users/me` | `getCurrentUser` | authenticated |
-| `PUT /api/v1/users/me/avatar` | `setAvatar` | authenticated; the body is a PNG, JPEG or WebP of at most 1 MiB, stored as a new 256 x 256 PNG ([security](../security/user-avatars.md)) · a session or an inheriting token (`x-quader-owner-rights`) |
+| `GET /api/v1/users/me/avatar` | `getOwnAvatar` | authenticated; the cut and the size of the picture, `ETag` · a session or an inheriting token (`x-quader-owner-rights`) |
+| `PUT /api/v1/users/me/avatar` | `setAvatar` | authenticated; the body is a PNG, JPEG or WebP of at most 1 MiB, `zoom`, `x` and `y` are the cut; a new PNG of the whole picture and one of 256 x 256 are stored ([security](../security/user-avatars.md)) · a session or an inheriting token (`x-quader-owner-rights`) |
+| `PATCH /api/v1/users/me/avatar` | `updateAvatar` | authenticated; another cut of the stored picture, `If-Match` required · a session or an inheriting token (`x-quader-owner-rights`) |
 | `DELETE /api/v1/users/me/avatar` | `removeAvatar` | authenticated · a session or an inheriting token (`x-quader-owner-rights`) |
 | `DELETE /api/v1/users/{username}/avatar` | `removeUserAvatar` | `identities:write` |
-| `GET /api/v1/avatars/{digest}` | `getAvatar` | authenticated; `image/png`, immutable private cache |
+| `GET /api/v1/users/me/avatar/source` | `getOwnAvatarSource` | authenticated; the whole stored picture, `Cache-Control: no-store` · a session or an inheriting token (`x-quader-owner-rights`) |
+| `GET /api/v1/avatars/{digest}` | `getUserAvatarImage` | authenticated; `image/png`, immutable private cache |
 | `GET /api/v1/users/{username}` | `getUser` | `identities:read` |
 | `DELETE /api/v1/users/{username}` | `deleteUser` | `identities:write` |
 | `PATCH /api/v1/users/{username}` | `updateUser` | `identities:write` · recent sign-in |
@@ -396,6 +399,12 @@ operation in this one table.
 | `DELETE /api/v1/projects/{projectKey}/storage-quota` | `deleteProjectStorageQuota` | `limits:write`; remove a project's storage quota |
 | `PUT /api/v1/projects/{projectKey}` | `replaceProject` | `projects:write` or Owner of the project · recent sign-in |
 | `DELETE /api/v1/projects/{projectKey}` | `deleteProject` | `projects:write` · recent sign-in |
+| `GET /api/v1/projects/{projectKey}/avatar` | `getProjectAvatar` | `projects:write` or Owner of the project; the cut and the size of the picture, `ETag` |
+| `PUT /api/v1/projects/{projectKey}/avatar` | `setProjectAvatar` | `projects:write` or Owner of the project; as `setAvatar`; not in `upstream` (`409 managed_by_product`) |
+| `PATCH /api/v1/projects/{projectKey}/avatar` | `updateProjectAvatar` | `projects:write` or Owner of the project; another cut, `If-Match` required; not in `upstream` |
+| `DELETE /api/v1/projects/{projectKey}/avatar` | `removeProjectAvatar` | `projects:write` or Owner of the project; not in `upstream` |
+| `GET /api/v1/projects/{projectKey}/avatar/source` | `getProjectAvatarSource` | `projects:write` or Owner of the project; the whole stored picture, `Cache-Control: no-store` |
+| `GET /api/v1/projects/{projectKey}/avatar/{digest}` | `getProjectAvatarImage` | public; whoever reads the project, others get the answer of a missing one; `image/png`, immutable private cache |
 | `GET /api/v1/projects/{projectKey}/members` | `listProjectMembers` | `projects:read` or a member of the project |
 | `PUT /api/v1/projects/{projectKey}/members/{principalRef}` | `setProjectMember` | `projects:write` or Owner of the project; the body `{"role": "<role>"}` with `reader`, `developer`, `maintainer` or `owner`; `201` added, `200` changed; the last Owner too (Q-AUTHZ-360) · recent sign-in |
 | `DELETE /api/v1/projects/{projectKey}/members/{principalRef}` | `removeProjectMember` | `projects:write` or Owner of the project; the last Owner too (Q-AUTHZ-360) · recent sign-in |
@@ -477,6 +486,12 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/storage-quota` | `getRepositoryStorageQuota` | public; whoever reads the repository: its storage quota, gross size and scheduled bytes, the project's figures for a member or `projects:read` (R-STOR-029) |
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}` | `replaceRepository` | `repositories:write-config` or Owner of the project |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}` | `deleteRepository` | `repositories:write-config` or Owner of the project · recent sign-in |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/avatar` | `getRepositoryAvatar` | `repositories:write-config` or Owner of the project; the cut and the size of the picture, `ETag` |
+| `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/avatar` | `setRepositoryAvatar` | `repositories:write-config` or Owner of the project; as `setAvatar`; not in `upstream` (`409 managed_by_product`) |
+| `PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}/avatar` | `updateRepositoryAvatar` | `repositories:write-config` or Owner of the project; another cut, `If-Match` required; not in `upstream` |
+| `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/avatar` | `removeRepositoryAvatar` | `repositories:write-config` or Owner of the project; not in `upstream` |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/avatar/source` | `getRepositoryAvatarSource` | `repositories:write-config` or Owner of the project; the whole stored picture, `Cache-Control: no-store` |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/avatar/{digest}` | `getRepositoryAvatarImage` | public; whoever reads the repository, others get the answer of a missing one; `image/png`, immutable private cache |
 | `PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}` | `updateRepository` | `repositories:write-config` or Owner of the project |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/move` | `moveRepository` | `repositories:write-config` or Owner of the project; the body `{"project": "<target>"}`; an Owner must be Owner of the target too (`404` for a target it is no member of, `403` below Owner); `409 repository_in_use` with `references`, `409 already_exists` · recent sign-in |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/upload-tokens` | `createUploadToken` | action `deploy` on `path.projectKey`/`path.repoKey`; issue the short-lived token of an upload from the screen |

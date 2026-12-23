@@ -16,8 +16,9 @@ import (
 // (R-API-021, Q-API-214).
 var ownerRightsOperations = []string{
 	"browseCiBranches", "browseCiEnvironments", "browseCiRepositories", "browseCiTenants",
-	"connectOwnCiAccount", "disconnectOwnCiAccount", "endOwnSession", "endOwnSessions", "listOwnCiAccounts", "listOwnCiProviders",
-	"listOwnSessions", "removeAvatar", "revokeOwnTokens", "setAvatar", "updatePreferences",
+	"connectOwnCiAccount", "disconnectOwnCiAccount", "endOwnSession", "endOwnSessions", "getOwnAvatar", "getOwnAvatarSource",
+	"listOwnCiAccounts", "listOwnCiProviders", "listOwnSessions", "removeAvatar", "revokeOwnTokens", "setAvatar", "updateAvatar",
+	"updatePreferences",
 }
 
 // ownerRightsExempt are the operations with an unsafe method that admit every authenticated caller and do not declare
@@ -181,7 +182,7 @@ var ownerRightsReads = map[string]string{
 	"listOwnedPackages":            "policies:read through the decision point, or the caller's own identity, then filtered to the repositories the subject reads with its scope (OwnedBy, ReadableOn)",
 	"listRoles":                    "the fixed catalogue of the system roles; nothing of an account",
 	"getVersion":                   "the build facts of the replica; nothing of an account",
-	"getAvatar":                    "an image by its digest, readable by every authenticated caller (Q-AUTH-195); nothing of the caller's account",
+	"getUserAvatarImage":           "an image by its digest, readable by every authenticated caller (Q-AUTH-195); nothing of the caller's account",
 	"getRepositoryMirror":          "decided through the decision point with the scope (requireMirrorReader)",
 	"listRepositoryMirrorFailures": "as getRepositoryMirror (requireMirrorReader, R-REPO-086)",
 	"getBastion": "endpoints:read or limits:read through the decision point with the scope (GetBastion, R-BAS-093); nothing of the " +

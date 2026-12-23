@@ -195,8 +195,8 @@ the declarations are in `api/openapi.yaml` (Q-AUTH-43).
   classified as widening or not by `TestR_API_007_EveryWriteThatWidensAPrincipalsRightsAsksForARecentSignIn`, so a new one cannot
   skip the question.
 - **A narrowed token does not act on its owner's account.** A scope is a ceiling on the owner's rights (R-AUTH-024) and names no right
-  over the owner's profile. The operations on the caller's own account declare `x-quader-owner-rights: required` (`setAvatar`,
-  `removeAvatar`, `updatePreferences`, `listOwnSessions`, `endOwnSession`, `endOwnSessions`, `revokeOwnTokens`); the shared authorization
+  over the owner's profile. The operations on the caller's own account declare `x-quader-owner-rights: required` (`getOwnAvatar`,
+  `setAvatar`, `updateAvatar`, `removeAvatar`, `getOwnAvatarSource`, `updatePreferences`, `listOwnSessions`, `endOwnSession`, `endOwnSessions`, `revokeOwnTokens`); the shared authorization
   step answers `403 forbidden` for a token whose scope has `inherit: false` (also with `admin: true`) before the handler runs, and a session
   and a token with `inherit: true` pass (Q-API-214, [authorize.go](../../internal/api/v1/authorize.go)). A test walks the document, so an
   unsafe `authenticated: true` operation that declares neither this nor a reason in the exempt list fails it

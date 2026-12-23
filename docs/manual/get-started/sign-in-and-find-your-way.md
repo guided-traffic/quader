@@ -92,5 +92,5 @@ User menu › **Settings** opens your user settings, a page per entry of their s
 ## Your avatar
 
 Until you upload a picture, Quader shows a robot generated for you. **Settings › Profile › Public avatar › Choose file…**
-takes a PNG, JPEG or WebP image of at most 1 MiB and at least 32 by 32 pixels, not animated. Quader keeps a centred square of 256 by
-256 pixels and nothing else of the file. **Remove avatar** brings the robot back; an administrator can remove a picture too.
+takes a PNG, JPEG or WebP image of at most 1 MiB and at least 32 by 32 pixels, not animated. Quader shows a centred square of it
+and also keeps the whole picture, without the file's metadata (place, camera). **Remove avatar** brings the robot back; an administrator can remove a picture too.

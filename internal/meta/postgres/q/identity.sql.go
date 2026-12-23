@@ -1038,7 +1038,7 @@ SELECT mp.kind AS member_kind, mp.name AS member_name, array_agg(m.source ORDER 
        coalesce(encode(a.blob_sha256, 'hex'), '')::text AS avatar_sha256, coalesce(u.list_key, mp.name)::text AS list_key
   FROM group_membership m JOIN principal mp ON mp.id = m.member_id
   LEFT JOIN app_user u ON u.principal_id = mp.id
-  LEFT JOIN user_avatars a ON a.user_id = mp.id
+  LEFT JOIN avatars a ON a.user_id = mp.id AND a.part = 'icon'
  WHERE m.group_id = $1::text::uuid
  GROUP BY mp.kind, mp.name, mp.id, u.display_name, u.list_key, a.blob_sha256
 HAVING (mp.kind, coalesce(u.list_key, mp.name)) > ($2::text, $3::text)

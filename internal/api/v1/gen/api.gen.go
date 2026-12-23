@@ -25814,7 +25814,7 @@ type ProblemType struct {
 type Project struct {
 	// AvatarUrl The path of the project's picture (`/api/v1/projects/<projectKey>/avatar/<sha256>`, R-API-055), `null` without one. It
 	// names the image by its content, so it changes when the picture does.
-	AvatarUrl *string   `json:"avatarUrl,omitempty"`
+	AvatarUrl *string   `json:"avatarUrl"`
 	CreatedAt time.Time `json:"createdAt"`
 
 	// CreatedBy A principal reference; empty when the creator no longer exists, `null` where the caller is not told, by the rule of

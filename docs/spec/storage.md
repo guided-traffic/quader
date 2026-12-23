@@ -9661,7 +9661,7 @@ Context: the owner chose "als Blob gespeichert" for the uploaded avatar (R-API-0
 
 **Rationale:** the question is not where 100 KiB fits but how many rules for stored content the installation should have. (a) reuses all of them and adds one table; the cost, an object-store read per avatar, is paid once per browser per avatar. The development agent revisits this if avatars become the dominant object-store reads of an installation (a metric `quader_http_requests_total` for the route would show it) and a per-replica cache of the 256 px images is wanted.
 
-**Applied:** R-API-055 (Storage); `internal/meta/postgres/migrations` (`user_avatars`), `internal/avatar/store.go`. Test: `TestR_API_055_AvatarLifecycle` (the object is read back from the bucket).
+**Applied:** R-API-055 (Storage); `internal/meta/postgres/migrations` (`avatars`, one row for the icon and one for the source since [Q-API-616](api-and-ui.md#q-api-616--one-mechanism-holds-the-pictures-of-users-projects-and-repositories)), `internal/avatar/store.go`. Test: `TestR_API_055_AvatarLifecycle` (the object is read back from the bucket).
 
 ### Q-STOR-167 · A row names the avatar, the blob reference rules keep and collect it
 
@@ -9677,9 +9677,9 @@ Context: a blob that a row references must not be collected (R-STOR-003), and on
 
 **Choice:** (a). The upload commits the blob and the row in the link transaction of the commit protocol (R-STOR-005): the guard trigger proves the blob live under the commit's lock, so a collector that races the upload cannot delete what the row now references. The write of the same image again changes nothing (`WHERE blob_sha256 <> EXCLUDED.blob_sha256`). The table is registered `data` in `internal/backup/tables` (`tables_avatar.go`); its blobs travel with it as the blobs of every `data` table's references do (R-BAK-004; the backup job itself is not built yet). A replaced blob is queued and deleted by the collector after `storage.gc.delete_settle` and its reference check; until then the bytes are in the bucket but no route serves them (H-561).
 
-**Rationale:** the avatar is the third user of the reference rules after items and the UI asset store, and costs a migration and a registration. The development agent revisits this if a second table needs the same "one blob per owner" shape: then the pattern is a helper, not a third copy.
+**Rationale:** the avatar is the third user of the reference rules after items and the UI asset store, and costs a migration and a registration. The development agent revisits this if a second table needs the same "one blob per owner" shape: then the pattern is a helper, not a third copy. It came with the pictures of projects and repositories, and one table serves all three kinds ([Q-API-616](api-and-ui.md#q-api-616--one-mechanism-holds-the-pictures-of-users-projects-and-repositories)).
 
-**Applied:** R-API-055 (Storage); migration `user_avatars`; `internal/meta/postgres/tables_avatar.go`; `internal/meta/postgres/queries/avatars.sql`; [backup-and-restore.md](backup-and-restore.md) R-BAK-004 (the table is `data` by default). Tests: `TestR_API_055_AvatarLifecycle` (the replaced blob and the blob of a deleted user are queued), the migration test that every table is registered.
+**Applied:** R-API-055 (Storage); migration `00352` (`avatars`); `internal/meta/postgres/tables_avatar.go`; `internal/meta/postgres/queries/avatars.sql`; [backup-and-restore.md](backup-and-restore.md) R-BAK-004 (the table is `data` by default). Tests: `TestR_API_055_AvatarLifecycle` (the replaced blob and the blob of a deleted user are queued), the migration test that every table is registered.
 
 ### Q-STOR-165 · R-STOR-030 to R-STOR-033 hold for the backup target's client as they do for the blob store's
 
@@ -15801,6 +15801,26 @@ hides.
 **Choice:** (a). Readable is `read` on the file and in a listing, as a deploy by checksum asks (Q-STOR-783). A move asks `read` beside
 `delete`. A path that holds nothing, or only what the source keeps from the caller, is a `404`; before, it was an empty result.
 **Applied in the spec:** R-STOR-019.
+
+### Q-API-625 · A picture lives with its owner, and is neither scanned nor counted against a quota
+
+Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Test:
+`TestR_API_055_ThePicturesOfAProjectAndARepository`.
+
+| Event | The picture |
+|---|---|
+| Its owner is deleted | The rows go with it; both blobs are queued for collection (R-STOR-024) |
+| The repository moves to another project | It stays, because the row names the repository's ID; its address follows the new project |
+| A backup and a restore | Rows and blobs travel and come back (class `data`) |
+
+| Option for the malware scan and the quota | For | Against |
+|---|---|---|
+| (a) Neither (chosen) | As for a user's avatar until now; an owner has one picture, at most about 4.4 MiB | — |
+| (b) Both | A picture is treated as a file | A full quota would refuse a logo; a picture would wait for a scanner that finds nothing in pixels Quader encoded itself |
+
+**Choice:** (a). The rate class `write` and the two decode slots of a replica bound the uploads.
+
+**Applied in the spec:** [api-and-ui.md](api-and-ui.md) R-API-055.
 
 ## What this does not cover
 

@@ -128,12 +128,14 @@ type repositoryRep struct {
 	repository.Document
 	// Project is the key of the project the repository belongs to (Q-AUTHZ-206). It is read-only: the path
 	// names the project, and a body that names another answers 422.
-	Project        *string               `json:"project"`
-	Lifecycle      string                `json:"lifecycle"`
-	CreatedAt      time.Time             `json:"createdAt"`
-	UpdatedAt      time.Time             `json:"updatedAt"`
-	LastActivityAt *time.Time            `json:"lastActivityAt"`
-	Warnings       *[]repository.Warning `json:"warnings,omitempty"`
+	Project        *string    `json:"project"`
+	Lifecycle      string     `json:"lifecycle"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	UpdatedAt      time.Time  `json:"updatedAt"`
+	LastActivityAt *time.Time `json:"lastActivityAt"`
+	// AvatarURL is the path of the repository's icon, null without one (R-API-055).
+	AvatarURL *string               `json:"avatarUrl"`
+	Warnings  *[]repository.Warning `json:"warnings,omitempty"`
 	// CredentialCheck is the answering replica's state of a credential read from a file (R-REPO-033, Q-REPO-497); only the read
 	// of one repository carries it.
 	CredentialCheck *credentialCheckRep `json:"credentialCheck,omitempty"`
@@ -162,11 +164,12 @@ func (r repositoryRep) MarshalJSON() ([]byte, error) {
 		CreatedAt       time.Time             `json:"createdAt"`
 		UpdatedAt       time.Time             `json:"updatedAt"`
 		LastActivityAt  *time.Time            `json:"lastActivityAt"`
+		AvatarURL       *string               `json:"avatarUrl"`
 		Warnings        *[]repository.Warning `json:"warnings,omitempty"`
 		CredentialCheck *credentialCheckRep   `json:"credentialCheck,omitempty"`
 		ManagedBy       *gen.ManagedBy        `json:"managedBy,omitempty"`
 		BoundHost       string                `json:"boundHost,omitempty"`
-	}{r.Project, r.Lifecycle, r.CreatedAt, r.UpdatedAt, r.LastActivityAt, r.Warnings, r.CredentialCheck, r.ManagedBy, r.BoundHost})
+	}{r.Project, r.Lifecycle, r.CreatedAt, r.UpdatedAt, r.LastActivityAt, r.AvatarURL, r.Warnings, r.CredentialCheck, r.ManagedBy, r.BoundHost})
 	if err != nil {
 		return nil, err
 	}
@@ -182,12 +185,12 @@ func (r repositoryRep) MarshalJSON() ([]byte, error) {
 
 // readOnlyMembers are the members of the representation that the server adds.
 func readOnlyMembers() []string {
-	return []string{"lifecycle", "createdAt", "updatedAt", "lastActivityAt", "warnings", "credentialCheck", "managedBy", "boundHost"}
+	return []string{"lifecycle", "createdAt", "updatedAt", "lastActivityAt", "avatarUrl", "warnings", "credentialCheck", "managedBy", "boundHost"}
 }
 
 // toRep renders a stored repository. A caller without repositories:read-config
-// does not see the notes (R-REPO-004). withWarnings adds the findings of a write.
-func toRep(st repository.Stored, notes, withWarnings bool) repositoryRep {
+// does not see the notes (R-REPO-004). icon is the digest of the repository's icon, "" without one; withWarnings adds the findings of a write.
+func toRep(st repository.Stored, icon string, notes, withWarnings bool) repositoryRep {
 	d := st.Document
 	if !notes {
 		d = d.WithoutAdminNotes()
@@ -195,6 +198,7 @@ func toRep(st repository.Stored, notes, withWarnings bool) repositoryRep {
 	rep := repositoryRep{
 		Document: d, Project: optString(st.Repository.Name.Project), Lifecycle: string(st.Repository.Lifecycle),
 		CreatedAt: st.Repository.CreatedAt.UTC(), UpdatedAt: st.Repository.UpdatedAt.UTC(),
+		AvatarURL: repositoryAvatarURL(st.Repository.Name, icon),
 	}
 	if t := st.Repository.LastActivityAt; !t.IsZero() {
 		u := t.UTC()
@@ -239,6 +243,8 @@ type summaryRep struct {
 	Lifecycle      string     `json:"lifecycle,omitempty"`
 	LastActivityAt *time.Time `json:"lastActivityAt"`
 	Project        *string    `json:"project"`
+	// AvatarURL is the path of the repository's icon, null without one (R-API-055).
+	AvatarURL *string `json:"avatarUrl"`
 	// Visibility is how open the repository is (R-API-057), shown in every view so that every reader sees it.
 	Visibility repository.Visibility `json:"visibility"`
 	// Bastions are the Bastions that distribute the repository (bastion.md R-BAS-134), shown beside its level in every view.
@@ -253,11 +259,12 @@ type summaryRep struct {
 	DeployTarget *string `json:"deployTarget,omitempty"`
 }
 
-func toSummary(base string, st repository.Stored, showLifecycle bool) summaryRep {
+func toSummary(base string, st repository.Stored, icon string, showLifecycle bool) summaryRep {
 	r := summaryRep{
 		Key: st.Document.Key, Class: string(st.Document.Class), Format: st.Document.Format,
 		Description: st.Document.Description, Addresses: addresses(base, st.Repository.Name, st.Document), Disabled: st.Repository.Disabled,
 		Project: optString(st.Repository.Name.Project), Visibility: st.Document.Visibility, Bastions: st.Document.Bastions,
+		AvatarURL: repositoryAvatarURL(st.Repository.Name, icon),
 	}
 	if r.Bastions == nil {
 		r.Bastions = []repository.BastionRef{}
@@ -284,11 +291,12 @@ func consumerRep(base string, st repository.Stored) repository.ConsumerView {
 	return v
 }
 
-// consumerViewRep is the read of one repository by a caller who may not read its configuration: the view and the host the endpoint
-// of the request binds to it (repositoryRep.BoundHost).
+// consumerViewRep is the read of one repository by a caller who may not read its configuration: the view, the path of its icon and the
+// host the endpoint of the request binds to it (repositoryRep.BoundHost).
 type consumerViewRep struct {
 	repository.ConsumerView
-	BoundHost string `json:"boundHost,omitempty"`
+	AvatarURL *string `json:"avatarUrl"`
+	BoundHost string  `json:"boundHost,omitempty"`
 }
 
 // stripReadOnly removes the members the server adds from a body that was obtained
@@ -400,17 +408,18 @@ func repositoryPrecondition(p Precondition) repository.Precondition {
 }
 
 // repositoryETag is the tag of a read of one repository. The representation
-// carries lastActivityAt and credentialCheck, which change without a new revision, and a strong
+// carries lastActivityAt, credentialCheck and avatarUrl, which change without a new revision, and a strong
 // validator must change with every observable change of the representation
 // (RFC 9110 section 8.8.1): the tag is the revision, then the activity time as
 // ".<microseconds>" when there is one; with a credential check, the activity time (0 without one) and the check's
-// ".<mark>" (credentialCheckRep.mark); with a host the endpoint binds to the repository, a hash of the host. A write answers the
+// ".<mark>" (credentialCheckRep.mark); with a host the endpoint binds to the repository, a hash of the host; with an
+// icon, a hash of its digest. A write answers the
 // plain revision tag, and a write accepts every form; the suffix is not part of the concurrency check, because a download or a
-// replica's check is no conflict with an edit (R-API-012).
-func repositoryETag(st repository.Stored, view string, check *credentialCheckRep, bound string) string {
+// replica's check or another picture is no conflict with an edit (R-API-012, Q-API-623).
+func repositoryETag(st repository.Stored, view string, check *credentialCheckRep, bound, icon string) string {
 	tag := ETag(st.Repository.Version, view)
 	t := st.Repository.LastActivityAt
-	if t.IsZero() && check == nil && bound == "" {
+	if t.IsZero() && check == nil && bound == "" && icon == "" {
 		return tag
 	}
 	var activity int64
@@ -424,14 +433,22 @@ func repositoryETag(st repository.Stored, view string, check *credentialCheckRep
 	if bound != "" {
 		// The bound host changes with the endpoint's configuration, not with the repository: a read revalidated after a change of
 		// hostRoots gets the new host (repositoryRep.BoundHost).
-		h := fnv.New32a()
-		_, _ = h.Write([]byte(bound))
-		suffix += "." + strconv.FormatUint(uint64(h.Sum32()), 10)
+		suffix += hashPart(bound)
+	}
+	if icon != "" {
+		suffix += hashPart("avatar:" + icon)
 	}
 	return tag[:len(tag)-1] + suffix + `"`
 }
 
-// withoutActivity removes the suffix of repositoryETag (the activity time and the credential check's mark) from an If-Match
+// hashPart is a part of the suffix of repositoryETag that follows a text: withoutActivity takes decimal numbers alone.
+func hashPart(text string) string {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(text))
+	return "." + strconv.FormatUint(uint64(h.Sum32()), 10)
+}
+
+// withoutActivity removes the suffix of repositoryETag (the activity time and the hashes beside it) from an If-Match
 // tag, so that the tag of a read is the revision of the write.
 func withoutActivity(p Precondition) Precondition {
 	if !p.Present || p.Any {
@@ -780,8 +797,15 @@ func (s *Server) listRepositories(w http.ResponseWriter, r *http.Request, projec
 	}
 	base := httpserver.InfoFrom(ctx).BaseURL
 	page := NewPage(lq, rows, func(st repository.Stored) []string { return []string{st.Repository.Name.String()} })
+	icons, err := s.repositoryIcons(ctx, page.Items...)
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
 	if view == "full" {
-		WritePage(w, r, MapPage(page, func(st repository.Stored) any { return toRep(s.listedBastions(st), true, false) }))
+		WritePage(w, r, MapPage(page, func(st repository.Stored) any {
+			return toRep(s.listedBastions(st), icons[st.Repository.ID], true, false)
+		}))
 		return
 	}
 	// The gross size of the page's repositories, one read by primary key (R-REPO-012, R-STOR-049): never a sum over items.
@@ -800,7 +824,7 @@ func (s *Server) listRepositories(w http.ResponseWriter, r *http.Request, projec
 		return
 	}
 	WritePage(w, r, MapPage(page, func(st repository.Stored) any {
-		out := toSummary(base, s.listedBastions(st), own.sees(st.Repository.Name.Project))
+		out := toSummary(base, s.listedBastions(st), icons[st.Repository.ID], own.sees(st.Repository.Name.Project))
 		out.LogicalBytes = sizes[st.Repository.ID]
 		if t, ok := targets[st.Repository.Name]; ok {
 			out.DeployTarget = &t
@@ -1063,7 +1087,7 @@ func (s *Server) CreateProjectRepository(w http.ResponseWriter, r *http.Request,
 			if err != nil {
 				return Outcome{}, err
 			}
-			rep := toRep(s.listedBastions(st), cfg, true)
+			rep := toRep(s.listedBastions(st), "", cfg, true) // a new repository has no picture
 			// The create has not committed: its marker is read in its transaction (R-TFP-013).
 			if rep.ManagedBy, err = markerInTx(ctx, tx, managed.Repository(st.Repository.ID)); err != nil {
 				return Outcome{}, err
@@ -1094,43 +1118,37 @@ func (s *Server) readsConfig(ctx context.Context, project string) (bool, error) 
 	return pa.Owns(ctx, project)
 }
 
-// GetRepository implements GET /api/v1/projects/{projectKey}/repositories/{repoKey} (R-REPO-010): the full
-// document for a holder of repositories:read-config, the consumer view for a
-// caller who may read the repository, and one 404 for everyone else, whether the
-// repository exists or not (R-AUTHZ-016).
-func (s *Server) GetRepository(w http.ResponseWriter, r *http.Request, projectKey, repoKey string, _ gen.GetRepositoryParams) {
-	key := qname.Repo{Project: projectKey, Key: repoKey}
-	ctx := r.Context()
+// repositoryInSight reads a repository for a caller who may read its record, and says whether the caller reads the configuration. The
+// order is that of every read that names a repository and is public in the declaration: the anonymous gate, then the authorization, then
+// the repository. So a caller without a credential is answered 401 while nothing is public, before anything is looked up, and one answer
+// stands for a repository the caller may not read and for one that does not exist (R-AUTHZ-016). ctx holds the request's access for what
+// follows.
+func (s *Server) repositoryInSight(r *http.Request, key qname.Repo) (ctx context.Context, st repository.Stored, cfg bool, err error) {
+	ctx = r.Context()
 	svc, err := s.repositoryService()
-	if err != nil {
-		httpserver.Problem(w, r, err)
-		return
+	if err == nil {
+		err = s.anonymousGate(ctx)
 	}
-	if err := s.anonymousGate(ctx); err != nil {
-		httpserver.Problem(w, r, err)
-		return
+	if err != nil {
+		return ctx, st, false, err
 	}
 	ctx, acc, err := requestHolder(ctx, s.o.Repositories.Authz, key)
-	var cfg bool
 	if err == nil {
-		cfg, err = s.readsConfig(ctx, projectKey)
+		cfg, err = s.readsConfig(ctx, key.Project)
 	}
 	if err != nil {
-		httpserver.Problem(w, r, err)
-		return
+		return ctx, st, false, err
 	}
 	if !cfg {
 		// Authorization first, then the lookup: the decision point looks an unknown key
 		// up itself (authz.Decider.Begin) and answers before the result is used, so a
 		// repository the caller may not read is answered like a missing one.
 		if acc == nil {
-			httpserver.Problem(w, r, errNoDecisionPoint())
-			return
+			return ctx, st, false, errNoDecisionPoint()
 		}
 		c := authz.Coordinate{Repository: key, Kind: authz.KindMetadata, Actions: []authz.Action{authz.Read}}
 		if d := acc.Decide(ctx, c); !d.Allowed() {
-			httpserver.Problem(w, r, d.Err())
-			return
+			return ctx, st, false, d.Err()
 		}
 	} else {
 		// The ceiling binds a configuration reader too, before the lookup, so a
@@ -1138,26 +1156,41 @@ func (s *Server) GetRepository(w http.ResponseWriter, r *http.Request, projectKe
 		// (R-EP-013, R-EP-014).
 		exposed, err := s.visibleKeys(ctx, acc, []qname.Repo{key}, true)
 		if err != nil {
-			httpserver.Problem(w, r, err)
-			return
+			return ctx, st, false, err
 		}
 		if len(exposed) == 0 {
-			httpserver.Problem(w, r, authz.NotFound())
-			return
+			return ctx, st, false, authz.NotFound()
 		}
 	}
-	st, err := svc.Get(ctx, key)
+	st, err = svc.Get(ctx, key)
 	if err != nil {
 		if e, ok := errs.As(err); ok && e.Code == errs.CodeRepositoryNotFound && !cfg {
 			err = authz.NotFound() // the same bytes as a repository the caller may not read
 		}
+		return ctx, st, false, err
+	}
+	if !cfg && st.Repository.Lifecycle != repository.Active {
+		return ctx, st, false, authz.NotFound()
+	}
+	return ctx, st, cfg, nil
+}
+
+// GetRepository implements GET /api/v1/projects/{projectKey}/repositories/{repoKey} (R-REPO-010): the full
+// document for a holder of repositories:read-config, the consumer view for a
+// caller who may read the repository, and one 404 for everyone else, whether the
+// repository exists or not (R-AUTHZ-016).
+func (s *Server) GetRepository(w http.ResponseWriter, r *http.Request, projectKey, repoKey string, _ gen.GetRepositoryParams) {
+	key := qname.Repo{Project: projectKey, Key: repoKey}
+	ctx, st, cfg, err := s.repositoryInSight(r, key)
+	var icons map[string]string
+	if err == nil {
+		icons, err = s.repositoryIcons(ctx, st)
+	}
+	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	if !cfg && st.Repository.Lifecycle != repository.Active {
-		httpserver.Problem(w, r, authz.NotFound())
-		return
-	}
+	icon := icons[st.Repository.ID]
 	view := ""
 	if !cfg {
 		view = consumerView
@@ -1168,16 +1201,19 @@ func (s *Server) GetRepository(w http.ResponseWriter, r *http.Request, projectKe
 	}
 	// The host is the endpoint's, not the repository's: the same repository may be bound on one endpoint and not on another.
 	bound := httpserver.BoundHost(ctx, key)
-	tag := repositoryETag(st, view, check, bound)
+	tag := repositoryETag(st, view, check, bound, icon)
 	if NotModified(w, r, tag) {
 		return
 	}
 	w.Header().Set("ETag", tag)
 	if !cfg {
-		writeJSON(w, r, http.StatusOK, consumerViewRep{ConsumerView: consumerRep(httpserver.InfoFrom(ctx).BaseURL, s.listedBastions(st)), BoundHost: bound})
+		writeJSON(w, r, http.StatusOK, consumerViewRep{
+			ConsumerView: consumerRep(httpserver.InfoFrom(ctx).BaseURL, s.listedBastions(st)),
+			AvatarURL:    repositoryAvatarURL(key, icon), BoundHost: bound,
+		})
 		return
 	}
-	rep := toRep(s.listedBastions(st), true, false)
+	rep := toRep(s.listedBastions(st), icon, true, false)
 	rep.CredentialCheck = check
 	if rep.ManagedBy, err = s.markerOf(ctx, managed.Repository(st.Repository.ID)); err != nil {
 		httpserver.Problem(w, r, err)
@@ -1262,7 +1298,7 @@ func (s *Server) writeRepository(w http.ResponseWriter, r *http.Request, name qn
 		httpserver.Problem(w, r, err)
 		return
 	}
-	rep := toRep(s.listedBastions(st), cfg, true)
+	rep := toRep(s.listedBastions(st), s.iconsAfterWrite(r.Context(), st)[st.Repository.ID], cfg, true)
 	rep.ManagedBy = s.markerAfterWrite(r, managed.Repository(st.Repository.ID))
 	SetETag(w, st.Repository.Version, "")
 	writeJSON(w, r, http.StatusOK, rep)
@@ -1356,8 +1392,9 @@ func (s *Server) MoveRepository(w http.ResponseWriter, r *http.Request, projectK
 	}
 	setEpoch(w, epoch)
 	w.Header().Set("Location", repositoryURL(r, to))
-	w.Header().Set("ETag", repositoryETag(st, "", nil, ""))
-	writeJSON(w, r, http.StatusOK, toRep(s.listedBastions(st), true, false))
+	icon := s.iconsAfterWrite(r.Context(), st)[st.Repository.ID]
+	w.Header().Set("ETag", repositoryETag(st, "", nil, "", icon))
+	writeJSON(w, r, http.StatusOK, toRep(s.listedBastions(st), icon, true, false))
 }
 
 // checkMoveTarget is the second half of the move's permission: the holder of repositories:write-config moves to

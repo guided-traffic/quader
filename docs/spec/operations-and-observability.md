@@ -2629,7 +2629,9 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 | `settings.visibility.changed` | T | — | The installation's default visibility level changed ([api-and-ui.md](api-and-ui.md) R-API-056); no journal entry | `before`, `after` |
 | `settings.registry_presets.changed` | T | — | The installation's registry presets changed ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-076); no journal entry: they decide only the buttons of a form | `before`, `after` (each the list of presets: format, displayName, url, extraHosts) |
 | `authz.project.visibility_changed` | T | — | A project's visibility level changed ([authorization.md](authorization.md) R-AUTHZ-033, R-AUTHZ-036); journal flag; each repository it lowered records `authz.settings.changed` with the cause `project` | `before`, `after`, `lowered` |
-| `user.avatar.set`, `user.avatar.removed` | T | — | A user set or removed their avatar, or an administrator removed it ([api-and-ui.md](api-and-ui.md) R-API-055, Q-AUTH-197); no journal entry | `source` (`self`, `admin`), `sha256`, `size` |
+| `user.avatar.set`, `user.avatar.removed` | T | — | A user set or removed their avatar or changed its cut, or an administrator removed it ([api-and-ui.md](api-and-ui.md) R-API-055, Q-AUTH-197); no journal entry | `source` (`self`, `admin`), `sha256`; for a set also `size` and `change` (`picture`, `cut`) |
+| `authz.project.avatar_set`, `authz.project.avatar_removed` | T | — | A project's picture was set, its cut changed, or it was removed (R-API-055, [Q-API-627](#q-api-627--a-picture-has-events-of-its-own-for-each-kind-of-owner)); no journal entry | `project`, `projectId`, `sha256`, `size`; for a set also `change` (`picture`, `cut`) |
+| `repository.avatar_set`, `repository.avatar_removed` | T | — | The same for a repository's picture | `project`, `sha256`, `size`; for a set also `change` |
 | `group.created`, `group.updated`, `group.deleted` | T | — | Group record change ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-018). Claim-to-group rules are part of the login provider in the configuration file and change with a rollout, not through an event (Q-OPS-6). `group.updated` carries the journal flag with the auto-join flag before and after and the name before a rename (R-AUTH-019, Q-AUTH-198, Q-AUTH-206) | `changes` |
 | `serviceaccount.created`, `serviceaccount.updated`, `serviceaccount.disabled`, `serviceaccount.deleted` | T | — | Service-account change; names as [identity-and-authentication.md](identity-and-authentication.md) registers them | `changes` |
 | `technicaltoken.created`, `technicaltoken.updated`, `technicaltoken.deleted` | T | — | A technical token of a service account ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-045); its secrets are `token.*` | `changes` |
@@ -8839,6 +8841,21 @@ owner objects.
 | (b) A counter of its own for a replica's bytes | One series instead of one per repository | The same bytes counted in two metrics |
 
 **Choice:** (a). The replica is the scrape's label (`pod`), as for every metric. **Applied in the spec:** R-OPS-008.
+
+### Q-API-627 · A picture has events of its own for each kind of owner
+
+Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built:
+[internal/audit](../../internal/audit), `recordSet` and `Remove` of [store.go](../../internal/avatar/store.go).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `authz.project.avatar_set` and `avatar_removed`, `repository.avatar_set` and `avatar_removed`, beside `user.avatar.set` and `user.avatar.removed` (chosen) | "Who put this logo there" is one filter | Four names more |
+| (b) `repository.updated` with `changes: ["avatar"]` | No new name | It means a new configuration version, which this is not (Q-API-623) |
+
+**Choice:** (a). They are written in the transaction of the change and hold no image bytes. `change` of a `set` event says whether the
+`picture` or only the `cut` changed. The same picture with the same cut records nothing. None is copied to the journal.
+
+**Applied in the spec:** R-OPS-016.
 
 ## What this does not cover
 

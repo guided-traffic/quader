@@ -2966,7 +2966,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-API-053 | Guides of the formats | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-070 | A guide carries its snippets beside its sections | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-054 | The documentation is served under /docs | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
-| R-API-055 | User avatars | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
+| R-API-055 | Avatars of users, projects and repositories | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-056 | The installation's visibility settings | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-057 | The visibility of projects and repositories in the API | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-075 | The restricted levels in the visibility settings | MVP | [api-and-ui.md](../spec/api-and-ui.md) |

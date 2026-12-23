@@ -16760,7 +16760,7 @@ export interface components {
              * @description The path of the project's picture (`/api/v1/projects/<projectKey>/avatar/<sha256>`, R-API-055), `null` without one. It
              *     names the image by its content, so it changes when the picture does.
              */
-            readonly avatarUrl: string | null;
+            avatarUrl: string | null;
             visibility: components["schemas"]["VisibilityLevel"];
             /**
              * @description References of the members with the role Owner, `user:<name>` and `group:<name>`, ordered by kind and name: whom to ask

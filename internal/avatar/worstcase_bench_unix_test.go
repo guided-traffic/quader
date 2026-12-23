@@ -19,7 +19,7 @@ func BenchmarkProcessWorstCase(b *testing.B) {
 			start := cpuTime()
 			b.ResetTimer()
 			for b.Loop() {
-				if _, err := proc().Process(context.Background(), c.mediaType, c.data); err != nil {
+				if _, err := proc().Process(context.Background(), c.mediaType, c.data, c.cut); err != nil {
 					b.Fatal(err)
 				}
 			}

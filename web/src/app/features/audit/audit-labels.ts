@@ -75,6 +75,10 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.authz.policy.deleted:Permission policy deleted`;
     case 'authz.policy.updated':
       return $localize`:@@audit.action.authz.policy.updated:Permission policy changed`;
+    case 'authz.project.avatar_removed':
+      return $localize`:@@audit.action.authz.project.avatar_removed:Project icon removed`;
+    case 'authz.project.avatar_set':
+      return $localize`:@@audit.action.authz.project.avatar_set:Project icon set`;
     case 'authz.project.created':
       return $localize`:@@audit.action.authz.project.created:Project created`;
     case 'authz.project.deleted':
@@ -391,6 +395,10 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.property_set.repositories_changed:Repositories of a property set changed`;
     case 'property_set.updated':
       return $localize`:@@audit.action.property_set.updated:Property set changed`;
+    case 'repository.avatar_removed':
+      return $localize`:@@audit.action.repository.avatar_removed:Repository icon removed`;
+    case 'repository.avatar_set':
+      return $localize`:@@audit.action.repository.avatar_set:Repository icon set`;
     case 'repository.bastion.added':
       return $localize`:@@audit.action.repository.bastion.added:Repository distributed through a Bastion`;
     case 'repository.bastion.removed':
@@ -584,7 +592,7 @@ export function auditActionLabel(action: string): string {
     case 'user.avatar.removed':
       return $localize`:@@audit.action.user.avatar.removed:Avatar removed`;
     case 'user.avatar.set':
-      return $localize`:@@audit.action.user.avatar.set:Avatar uploaded`;
+      return $localize`:@@audit.action.user.avatar.set:Avatar set`;
     case 'user.created':
       return $localize`:@@audit.action.user.created:User created`;
     case 'user.deleted':

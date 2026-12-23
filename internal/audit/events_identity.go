@@ -104,9 +104,9 @@ func init() {
 		`"before":{"type":"boolean"},"after":{"type":"boolean"}},"required":["before","after"]}`)
 	ident(EventUserDeleted, JournalRevocation, `{"type":"object","properties":{`+userSource+`,`+
 		`"tokensDeleted":{"type":"integer"},"sessionsEnded":{"type":"integer"},"membershipsDeleted":{"type":"integer"},"identitiesDeleted":{"type":"integer"}}}`)
-	// The avatar of a user (R-API-055): the image is the stored PNG, named by its digest; no event holds image bytes.
+	// The avatar of a user (R-API-055): the image is the stored icon, named by its digest; no event holds image bytes.
 	avatarSource := `"source":{"type":"string","enum":["self","admin"]}`
-	ident(EventUserAvatarSet, NoJournal, `{"type":"object","properties":{`+avatarSource+`,"sha256":{"type":"string"},"size":{"type":"integer"}}}`)
+	ident(EventUserAvatarSet, NoJournal, `{"type":"object","properties":{`+avatarSource+`,"sha256":{"type":"string"},"size":{"type":"integer"},`+avatarChange+`}}`)
 	ident(EventUserAvatarRemoved, NoJournal, `{"type":"object","properties":{`+avatarSource+`,"sha256":{"type":"string"}}}`)
 	ident(EventUserDormancyWarning, NoJournal, `{"type":"object","properties":{"deadline":{"type":"string"}}}`)
 	ident(EventUserGroupsSynced, JournalRevocation, `{"type":"object","properties":{`+

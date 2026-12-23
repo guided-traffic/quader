@@ -199,7 +199,7 @@ net/http server ── track (stall deadlines, active-request registry for the s
                  └─ 5 client address    Resolver: peer, trusted proxies, base URL; Annotate hook; per endpoint: effective host, host check (421), binding
                     └─ preflight  CORS preflight of an allowed origin, answered before authentication (Q-API-138)
                        └─ 6 authentication (caller.Stage) principal or anonymous (bearer token or session cookie); invalid credential -> 401; X-Quader-Replica for authenticated callers
-                       └─ 7 rate limits: api_read, api_write, api_anonymous classes (cluster-wide in Valkey, per-replica share as fallback; ADR-102)
+                       └─ 7 rate limits: api_read, api_write, api_anonymous, api_image classes (cluster-wide in Valkey, per-replica share as fallback; ADR-102)
                           └─ 8 Router (ServeMux): API operations, /ui/, ... ; unmatched -> 404 problem, wrong method -> 405 + Allow
                                                   (404 where the route hides its methods from the caller, Router.HideMethods)
 ```

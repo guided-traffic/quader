@@ -2,6 +2,7 @@ package v1
 
 import (
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -25,9 +26,10 @@ import (
 // paths, the download limits of usage-and-limits.md. Each class is a cluster-scoped limiter of R-ARCH-034, so a bucket admits
 // the same budget whichever replica a request reaches.
 //
-//	read       safe methods on /api/v1/            bucket: the principal (token ID, or session user)
+//	read       safe methods on /api/v1/, no image  bucket: the principal (token ID, or session user)
 //	write      unsafe methods on /api/v1/          bucket: the principal
-//	anonymous  requests without credentials        bucket: the client address prefix of R-LIM-002
+//	anonymous  the same without credentials        bucket: the client address prefix of R-LIM-002
+//	image      the three reads of a picture        bucket: the principal, or the client address prefix without credentials
 //
 // The protocol paths (/api/<format>/…, /files/… and everything below /v2/, R-LIM-005) are counted by the figures of the
 // download limits, per subject and place (limits.Engine.Check, one round trip). In audit nothing on them is refused or slowed,
@@ -44,6 +46,7 @@ const (
 	LimiterRead      = "api_read"
 	LimiterWrite     = "api_write"
 	LimiterAnonymous = "api_anonymous"
+	LimiterImage     = "api_image"
 
 	LimiterPackageWrite = "api_package_write"
 )
@@ -189,6 +192,7 @@ func NewRateLimit(o RateLimitOptions) (func(http.Handler) http.Handler, error) {
 		LimiterRead:      mk(LimiterRead, o.Config.Read.RequestsPerSecond, o.Config.Read.Burst),
 		LimiterWrite:     mk(LimiterWrite, o.Config.Write.RequestsPerSecond, o.Config.Write.Burst),
 		LimiterAnonymous: mk(LimiterAnonymous, o.Config.Anonymous.RequestsPerSecond, o.Config.Anonymous.Burst),
+		LimiterImage:     mk(LimiterImage, o.Config.Image.RequestsPerSecond, o.Config.Image.Burst),
 
 		LimiterPackageWrite: mk(LimiterPackageWrite, o.Config.PackageWrite.RequestsPerSecond, o.Config.PackageWrite.Burst),
 	}
@@ -357,13 +361,20 @@ func classify(r *http.Request) (limiter, bucket string) {
 	if p.Anonymous {
 		// The address of an anonymous subject of R-LIM-002: an IPv6 client holds its whole /64, so a bucket per address would be one
 		// per request for it, and an IPv4-mapped address is its IPv4 address.
-		return LimiterAnonymous, limits.AddressPrefix(httpserver.InfoFrom(r.Context()).Client)
+		limiter = LimiterAnonymous
+		if imageRead(r) {
+			limiter = LimiterImage
+		}
+		return limiter, limits.AddressPrefix(httpserver.InfoFrom(r.Context()).Client)
 	}
 	limiter = LimiterWrite
 	// The interface of a Bastion has read semantics whatever the method: its check and its report of downloads
 	// are POSTs that change no package content, and the write class is sized for a person's changes (R-BAS-008).
 	if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions || p.Kind == httpcaller.KindBastion {
 		limiter = LimiterRead
+	}
+	if imageRead(r) {
+		limiter = LimiterImage
 	}
 	switch {
 	case p.Credential.TokenID != "":
@@ -374,6 +385,15 @@ func classify(r *http.Request) (limiter, bucket string) {
 		bucket = "name:" + p.Name
 	}
 	return limiter, bucket
+}
+
+// imagePath is the path of one of the three image reads of R-API-055.
+var imagePath = regexp.MustCompile(`^/api/v1/(?:avatars|projects/[^/]+/(?:repositories/[^/]+/)?avatar)/[0-9a-f]{64}$`)
+
+// imageRead reports whether a request reads the image of a user, a project or a repository. A page of a list asks for one per row, all
+// at once, so they have a class of their own and leave the class of the reads to the lists themselves (R-API-016, Q-API-621).
+func imageRead(r *http.Request) bool {
+	return (r.Method == http.MethodGet || r.Method == http.MethodHead) && imagePath.MatchString(r.URL.Path)
 }
 
 // setRateLimitFields sets RateLimit-Policy and RateLimit of

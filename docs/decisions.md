@@ -17249,10 +17249,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-247 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+259 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 247 questions</summary>
+<summary>Q-API: 259 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17503,6 +17503,18 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-609](spec/api-and-ui.md#q-api-609--the-client-setup-takes-the-folder-a-client-reads) | The client setup takes the folder a client reads | Decided by the development agent on 2026-12-17 | (a) A query `root`, checked by the format; the answer's `root` and `roots` for a format that declares the capability ([architecture.md](spec/architecture.md) Q-ARCH-1346), absent for every other; `root` for another format answers `400 malformed_request` | [ADR-707](#adr-707--the-format-contract-gains-what-a-formats-setup-reads-of-a-repository) |
 | [Q-API-610](spec/api-and-ui.md#q-api-610--a-signing-key-of-the-kind-rsa-names-its-key-id) | A signing key of the kind rsa names its key id | Decided by the development agent on 2026-12-17 | (a) `keyId`, 32 lower-case hexadecimal digits for `rsa`, null for `openpgp` | — |
 | [Q-API-612](spec/api-and-ui.md#q-api-612--the-format-catalog-names-the-keys-a-format-refuses-and-why) | The format catalog names the keys a format refuses and why | Decided by the development agent on 2026-12-18 | (a) The descriptor's `refusedKeys`, an empty list for a format that refuses none, and `refusedKeysReason`, the create's detail or null | — |
+| [Q-API-616](spec/api-and-ui.md#q-api-616--one-mechanism-holds-the-pictures-of-users-projects-and-repositories) | One mechanism holds the pictures of users, projects and repositories | Decided by the development agent on 2026-12-23 | (a) `internal/avatar` serves three kinds; one table `avatars` with one nullable key per kind and a `part` | — |
+| [Q-API-617](spec/api-and-ui.md#q-api-617--the-browser-reduces-the-picture-the-server-keeps-it-whole-and-cuts-the-icon) | The browser reduces the picture, the server keeps it whole and cuts the icon | Decided by the development agent on 2026-12-23 | (c) The browser reduces the picture and sends it with the numbers; the server encodes it anew, keeps it as the **source** and cuts the icon from it | — |
+| [Q-API-618](spec/api-and-ui.md#q-api-618--the-bounds-of-a-decode-are-smaller-and-count-what-a-jpegs-decoder-pads) | The bounds of a decode are smaller, and count what a JPEG's decoder pads | Decided by the development agent on 2026-12-23 | (a) The smaller bounds | — |
+| [Q-API-619](spec/api-and-ui.md#q-api-619--a-picture-has-the-same-five-calls-below-each-owners-path) | A picture has the same five calls below each owner's path | Decided by the development agent on 2026-12-23 | (a) `…/avatar` and `…/avatar/source` below each owner; the cut as `zoom`, `x`, `y` of the `PUT` and as a merge patch | — |
+| [Q-API-620](spec/api-and-ui.md#q-api-620--the-picture-of-a-project-or-a-repository-is-read-under-its-owners-own-rule) | The picture of a project or a repository is read under its owner's own rule | Decided by the development agent on 2026-12-23 | (a) The image has its owner in the path and is decided by the code that decides the owner's own read | — |
+| [Q-API-621](spec/api-and-ui.md#q-api-621--the-reads-of-pictures-have-a-rate-class-of-their-own) | The reads of pictures have a rate class of their own | Decided by the development agent on 2026-12-23 | (a) A class `image` for the three image reads: 50 a second, burst 400, per principal or client address | — |
+| [Q-API-622](spec/api-and-ui.md#q-api-622--who-changes-an-owners-name-and-description-changes-its-picture) | Who changes an owner's name and description changes its picture | Decided by the development agent on 2026-12-23 | (a) Those who change the name and the description | — |
+| [Q-API-623](spec/api-and-ui.md#q-api-623--a-repositorys-tag-follows-its-picture-its-revision-does-not) | A repository's tag follows its picture, its revision does not | Decided by the development agent on 2026-12-23 | (a) The tag follows the picture, the revision does not | — |
+| [Q-API-624](spec/bastion.md#q-api-624--a-bastion-shows-no-pictures-of-projects-and-repositories) | A Bastion shows no pictures of projects and repositories | Decided by the development agent on 2026-12-23 | (a) Letters and format icons there, as today | — |
+| [Q-API-625](spec/storage.md#q-api-625--a-picture-lives-with-its-owner-and-is-neither-scanned-nor-counted-against-a-quota) | A picture lives with its owner, and is neither scanned nor counted against a quota | Decided by the development agent on 2026-12-23 | (a) Neither | — |
+| [Q-API-626](spec/api-and-ui.md#q-api-626--a-jpeg-with-a-second-frame-header-is-refused-before-a-slot-is-taken) | A JPEG with a second frame header is refused before a slot is taken | Decided by the development agent on 2026-12-23 | (b). | — |
+| [Q-API-627](spec/operations-and-observability.md#q-api-627--a-picture-has-events-of-its-own-for-each-kind-of-owner) | A picture has events of its own for each kind of owner | Decided by the development agent on 2026-12-23 | (a) `authz.project.avatar_set` and `avatar_removed`, `repository.avatar_set` and `avatar_removed`, beside `user.avatar.set` and `user.avatar.removed` | — |
 
 </details>
 

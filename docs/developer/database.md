@@ -1916,7 +1916,7 @@ Guards that the database enforces whatever the API checked. Together with the ea
 | `AI004` | `authz_policy_entry_global_only` on `authz_policy_entry` | a row for a project policy |
 | `AI005` | `project_account_principal_guard` on `authz_role_binding`, `authz_policy_entry` and `authz_project_policy_entry` | a project service account as the principal of a role binding or of an entry of a global policy, and of an entry of a policy of another project (Q-AUTHZ-175); a global service account and the project's own accounts pass |
 | `AI006` | `virtual_same_project_guard` on `virtual_members`, `virtual_deploy_targets`, `virtual_pin_members` | a member, pin member or deployment target of another project than the virtual repository's (Q-AUTHZ-206); a move that would leave one is refused by the service (409 `repository_in_use`); the function locks both repositories `FOR SHARE` before it reads their projects (00045, Q-REPO-234); since 00086 a member or pin member of the built-in project `upstream` passes (R-REPO-071), a deployment target of it does not ([virtual_members_test.go](../../test/integration/upstream/virtual_members_test.go)) |
-| `AI010` | the guards of [00086_upstream.sql](../../internal/meta/postgres/migrations/00086_upstream.sql) | a delete of the built-in project `upstream` or a change of its display name, description or level; a member, policy, service account or CI mapping of it; a repository of it without its row in `upstream_repository` (at commit), a change of such a repository's project, key, class or format, a move into it ([wellknown.md](wellknown.md)); tested in the integration area [upstream](../../test/integration/upstream/) |
+| `AI010` | the guards of [00086_upstream.sql](../../internal/meta/postgres/migrations/00086_upstream.sql), and `avatars_upstream` of [00352_avatars.sql](../../internal/meta/postgres/migrations/00352_avatars.sql) (a picture of the project or of a repository of it) | a delete of the built-in project `upstream` or a change of its display name, description or level; a member, policy, service account or CI mapping of it; a repository of it without its row in `upstream_repository` (at commit), a change of such a repository's project, key, class or format, a move into it ([wellknown.md](wellknown.md)); tested in the integration area [upstream](../../test/integration/upstream/) |
 | `AI011` | `repository_bastion_allowed_guard` of [00159_bastion_distribution.sql](../../internal/meta/postgres/migrations/00159_bastion_distribution.sql) | a Bastion chosen for a repository whose project the Bastion does not allow ([bastion.md](../spec/bastion.md) R-BAS-134); tested in the integration area [bastionreg](../../test/integration/bastionreg/) |
 | `AI012` | `group_member_not_scim_connector` on `group_membership`, `role_binding_not_scim_connector` on `authz_role_binding`, of the migration `00215_scim_connector.sql` | the SCIM connector (`service_account.scim_connector`) as a group member or the principal of a role binding ([identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-039, Q-AUTH-660); tested in the integration area [identity](../../test/integration/identity/scim_test.go) |
 | `AI013` | `user_identity_not_break_glass` on `user_identity`, of the migration [00351](../../internal/meta/postgres/migrations/00351_local_administrator_no_login_identity.sql) | a login identity, linked or pending, of the local administrator ([identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-014, Q-AUTH-695); tested in [m1_test.go](../../test/integration/postgres/m1_test.go) |
@@ -2134,3 +2134,19 @@ A test fixture that inserts a user by SQL writes both `display_name` and `displa
 [00350_secret_key_journal_signed](../../internal/meta/postgres/migrations/00350_secret_key_journal_signed.sql) adds `journal_signed_until` to
 `secret_key_canary`. The journal's shipper writes the time of the newest entry each key signed, before a row leaves the outbox
 ([Q-HA-590](../spec/ha-and-helm.md#q-ha-590--a-retired-key-stays-until-no-restore-reaches-behind-the-newest-entry-it-signed)); the key-ring status reads it.
+
+## Pictures of users, projects and repositories (00352)
+
+[00352_avatars.sql](../../internal/meta/postgres/migrations/00352_avatars.sql) replaces `user_avatars` by `avatars`, export class `data`
+([identity.md](identity.md#avatars-of-users-projects-and-repositories-r-api-055)). The stored avatars are dropped.
+
+| Column | Meaning | Held by |
+|---|---|---|
+| `user_id`, `project_id`, `repository_id` | The one owner | a check that exactly one is set; `ON DELETE CASCADE`; a unique partial index per kind with `part` |
+| `part` | `icon` or `source` | a check |
+| `blob_sha256`, `size` | The PNG | the foreign key, the three blob triggers; 1 MiB for an icon, 5 MiB for a source |
+| `zoom`, `x`, `y` | The cut, on the row of the icon | checks of the ranges |
+| `width`, `height` | The size in pixels, on the row of the source | checks: 32 and more, 1,048,576 in all |
+
+A query names the owner **and** the part: a join on the user alone finds two rows. Three triggers bump `principal.revision` when a user's
+icon changes; a project's version and a repository's `config_version` stay (Q-API-623).

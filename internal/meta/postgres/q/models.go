@@ -446,6 +446,22 @@ type AuthzRoleBinding struct {
 	DeclaredName pgtype.Text
 }
 
+type Avatar struct {
+	ID           int64
+	UserID       pgtype.UUID
+	ProjectID    pgtype.UUID
+	RepositoryID pgtype.Int8
+	Part         string
+	BlobSha256   []byte
+	Size         int64
+	Zoom         pgtype.Float8
+	X            pgtype.Float8
+	Y            pgtype.Float8
+	Width        pgtype.Int4
+	Height       pgtype.Int4
+	UpdatedAt    pgtype.Timestamptz
+}
+
 type BackupBlobPin struct {
 	RunID  pgtype.UUID
 	Sha256 []byte
@@ -3473,14 +3489,6 @@ type UsageLimitEvent struct {
 	Figure       string
 	Mode         string
 	Count        int64
-}
-
-type UserAvatar struct {
-	ID         pgtype.Int8
-	UserID     pgtype.UUID
-	BlobSha256 []byte
-	Size       int64
-	UpdatedAt  pgtype.Timestamptz
 }
 
 type UserCiAccount struct {

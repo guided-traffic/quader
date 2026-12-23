@@ -7770,7 +7770,9 @@ Priority: **P1** · Covers: quader-only
 
 The application reads everything below `/ui/data/v1/`, the path the catalogue's builder rewrote the main installation's `/api/v1/` links
 to (R-BAS-107), in the main installation's JSON shapes, so that the shared views read them as they read the management API
-([Q-BAS-393](#q-bas-393--the-data-are-the-catalogues-grammar-below-uidatav1-and-five-addresses-of-their-own)):
+([Q-BAS-393](#q-bas-393--the-data-are-the-catalogues-grammar-below-uidatav1-and-five-addresses-of-their-own)). The picture of a project or a
+repository is not part of the public set: its pages show the letter and the format's icon
+([Q-API-624](#q-api-624--a-bastion-shows-no-pictures-of-projects-and-repositories)):
 
 | Address | Answers |
 |---|---|
@@ -19193,6 +19195,19 @@ per entry (Go 1.27, arm64, 30,000 to 100,000 entries), with what the store count
 
 At the defaults the answers hold at most about 400 MiB and the negative entries 200 MiB, beside the 256 MiB of
 `private_documents_max_bytes`, within the chart's memory limit of 2 GiB. **Applied in the spec:** R-BAS-020, R-BAS-024.
+
+### Q-API-624 · A Bastion shows no pictures of projects and repositories
+
+Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Letters and format icons there, as today (chosen) | Nothing to build: the catalogue takes named fields only (`publicSet`). Not one byte more leaves through a Bastion | A public reader there sees no logo |
+| (b) Pictures in the Bastion's catalogue | The same look | Fields, a byte path and a store at the Bastion, and pictures of the inside on the open internet by default |
+
+**Choice:** (a). The owner asked for pictures in the UI and did not name the Bastion. It is a limit of the product, not a weakness.
+
+**Applied in the spec:** R-BAS-118; [api-and-ui.md](api-and-ui.md) R-UI-273.
 
 ## What this does not cover
 

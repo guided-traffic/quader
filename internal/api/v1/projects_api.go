@@ -52,7 +52,7 @@ func toProject(p project.Project, role authz.ProjectRole, rd projectReads) gen.P
 	out := gen.Project{
 		Key: p.Key, DisplayName: p.DisplayName, Description: p.Description, Visibility: gen.VisibilityLevel(p.Visibility),
 		Repositories: p.Repositories, LogicalBytes: p.LogicalBytes, Version: p.Version,
-		CreatedAt: utc(p.CreatedAt), UpdatedAt: utc(p.UpdatedAt),
+		CreatedAt: utc(p.CreatedAt), UpdatedAt: utc(p.UpdatedAt), AvatarUrl: projectAvatarURL(p.Key, p.AvatarSHA256),
 	}
 	if rd.people(p.Key) {
 		owners := ownersOf(p)

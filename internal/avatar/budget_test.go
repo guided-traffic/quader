@@ -35,13 +35,13 @@ func dcPlan(components, n int) []eobScan {
 }
 
 func TestR_API_055_RefusesAJPEGWhoseScansAddUpToTooMuchWork(t *testing.T) {
-	rgb, cmyk := largestProgressiveSide(3), largestProgressiveSide(4)
+	rgb, cmyk := largestProgressiveSide(t, 3), largestProgressiveSide(t, 4)
 	cases := []struct {
 		name string
 		data []byte
 	}{
-		{"gray 2048, 1 DC scan and 63 AC refinement scans of a few bytes each", eobJPEG(t, 2048, 1, refinementPlan(1, 63))},
-		{"gray 2048, 64 DC scans", eobJPEG(t, 2048, 1, dcPlan(1, 64))},
+		{"gray 1024, 1 DC scan and 63 AC refinement scans of a few bytes each", eobJPEG(t, 1024, 1, refinementPlan(1, 63))},
+		{"gray 1024, 64 DC scans", eobJPEG(t, 1024, 1, dcPlan(1, 64))},
 		{"3 components of the largest accepted size, 64 interleaved DC scans", eobJPEG(t, rgb, 3, dcPlan(3, 64))},
 		{"4 components of the largest accepted size, 64 interleaved DC scans", eobJPEG(t, cmyk, 4, dcPlan(4, 64))},
 	}
@@ -55,7 +55,7 @@ func TestR_API_055_RefusesAJPEGWhoseScansAddUpToTooMuchWork(t *testing.T) {
 			p := newProcessor(1, time.Minute)
 			p.slots <- struct{}{}
 			start := time.Now()
-			if _, err := p.Process(context.Background(), "image/jpeg", c.data); !errors.Is(err, ErrComplex) {
+			if _, err := p.Process(context.Background(), "image/jpeg", c.data, CentreCut()); !errors.Is(err, ErrComplex) {
 				t.Fatalf("err = %v, want ErrComplex", err)
 			}
 			if took := time.Since(start); took > time.Second {
@@ -68,9 +68,9 @@ func TestR_API_055_RefusesAJPEGWhoseScansAddUpToTooMuchWork(t *testing.T) {
 			components int
 			refine     bool
 		}{{1, true}, {1, false}, {3, false}, {3, true}, {4, false}} {
-			side := 2048
+			side := 1024
 			if c.components > 1 {
-				side = largestProgressiveSide(c.components)
+				side = largestProgressiveSide(t, c.components)
 			}
 			plan := eobPlan(side, c.components, c.refine)
 			sh, err := walkJPEG(eobJPEG(t, side, c.components, plan))
@@ -87,7 +87,7 @@ func TestR_API_055_RefusesAJPEGWhoseScansAddUpToTooMuchWork(t *testing.T) {
 		}
 	})
 	t.Run("R-API-055 a progressive photo of ten scans costs a quarter of the allowance or less", func(t *testing.T) {
-		sh, err := walkJPEG(jpegFrame(0xC2, 2048, 2048, 3, 10))
+		sh, err := walkJPEG(jpegFrame(0xC2, 1024, 1024, 3, 10))
 		if err != nil || sh.visits*4 > MaxBlockVisits {
 			t.Fatalf("%d visits, err %v", sh.visits, err)
 		}
@@ -98,7 +98,7 @@ func TestR_API_055_RefusesAJPEGWhoseScansAddUpToTooMuchWork(t *testing.T) {
 // of a decoder that fills 4 KiB at a time, and the deadline would never be looked at while the scans run. The reads of the
 // decoder's input are short, so it is.
 func TestR_API_055_StopsAScanHeavyDecodeAtItsDeadline(t *testing.T) {
-	data := eobJPEG(t, 2048, 1, eobPlan(2048, 1, true))
+	data := eobJPEG(t, 1024, 1, eobPlan(1024, 1, true))
 	if len(data) > 16<<10 {
 		t.Fatalf("%d bytes: the input is meant to be small", len(data))
 	}
@@ -106,7 +106,7 @@ func TestR_API_055_StopsAScanHeavyDecodeAtItsDeadline(t *testing.T) {
 		p := proc()
 		p.decodeTimeout = deadline
 		start := time.Now()
-		_, err := p.Process(context.Background(), "image/jpeg", data)
+		_, err := p.Process(context.Background(), "image/jpeg", data, CentreCut())
 		if !errors.Is(err, ErrComplex) {
 			t.Fatalf("deadline %s: err = %v after %s, want ErrComplex", deadline, err, time.Since(start))
 		}

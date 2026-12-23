@@ -88,9 +88,14 @@ func (e *env) putAvatar(r *testenv.Replica, token, mediaType string, body []byte
 	return e.stack.Do(r, "PUT", "/api/v1/users/me/avatar", token, body, hdr...)
 }
 
+// avatarURLOf is the address of the image in the record of a user, or in the record of the picture a write answers.
 func avatarURLOf(t *testing.T, a testenv.Answer) string {
 	t.Helper()
-	url, _ := a.JSON(t)["avatarUrl"].(string)
+	doc := a.JSON(t)
+	url, ok := doc["avatarUrl"].(string)
+	if !ok {
+		url, _ = doc["url"].(string)
+	}
 	return url
 }
 
@@ -172,6 +177,9 @@ func TestR_API_055_AvatarLifecycle(t *testing.T) {
 		list := e.stack.Do(r, "GET", "/api/v1/users?q=bob", e.admin.token, nil)
 		if list.Status != http.StatusOK || !strings.Contains(string(list.Body), `"avatarUrl":null`) {
 			t.Errorf("the list shows bob without an avatar: %d %s", list.Status, list.Body)
+		}
+		if list := e.stack.Do(r, "GET", "/api/v1/users?q=alice", e.admin.token, nil); strings.Count(string(list.Body), `"avatarUrl":"`+first+`"`) != 1 {
+			t.Errorf("the list shows alice not once: %s", list.Body)
 		}
 		tagBefore := one.Header.Get("ETag")
 		if tagBefore == "" {
@@ -281,13 +289,13 @@ func TestR_API_055_AvatarLifecycle(t *testing.T) {
 			t.Fatalf("%d %s", put.Status, put.Body)
 		}
 		digest := strings.TrimPrefix(avatarURLOf(t, put), "/api/v1/avatars/")
-		if n := count("SELECT count(*) FROM quader.user_avatars WHERE user_id = $1::uuid", dave.ID); n != 1 {
-			t.Fatalf("%d avatar rows, want 1", n)
+		if n := count("SELECT count(*) FROM quader.avatars WHERE user_id = $1::uuid", dave.ID); n != 2 {
+			t.Fatalf("%d avatar rows, want 2", n)
 		}
 		if del := e.stack.Do(r, "DELETE", "/api/v1/users/dave", e.admin.token, nil); del.Status != http.StatusNoContent {
 			t.Fatalf("delete user: %d %s", del.Status, del.Body)
 		}
-		if n := count("SELECT count(*) FROM quader.user_avatars WHERE user_id = $1::uuid", dave.ID); n != 0 {
+		if n := count("SELECT count(*) FROM quader.avatars WHERE user_id = $1::uuid", dave.ID); n != 0 {
 			t.Errorf("%d avatar rows after the user was deleted, want 0", n)
 		}
 		if n := count("SELECT count(*) FROM quader.blob_gc_queue WHERE sha256 = decode($1, 'hex')", digest); n != 1 {
@@ -371,7 +379,7 @@ func TestR_API_055_AvatarRefusals(t *testing.T) {
 	})
 	t.Run("R-API-055 nothing was stored by the refused uploads", func(t *testing.T) {
 		e := e.at(t)
-		if n := e.stack.Number("SELECT count(*) FROM quader.user_avatars"); n != 0 {
+		if n := e.stack.Number("SELECT count(*) FROM quader.avatars"); n != 0 {
 			t.Fatalf("%d avatar rows", n)
 		}
 	})

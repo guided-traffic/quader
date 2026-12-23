@@ -228,7 +228,7 @@ public registries that the product declares in the project `upstream`.
 - **The line is crossed in one direction and one place.** A virtual repository lists its own project's repositories and `upstream/<key>`,
   never another team's; the database's same-project guard (AI006) admits only the built-in project's ID for member rows, and never
   for a deployment target, so no write reaches into `upstream` through a virtual repository.
-- **The project has no Owner.** No member, policy, service account or CI mapping of `upstream` can be written (AI010), so no team can
+- **The project has no Owner.** No member, policy, service account, CI mapping or picture of `upstream` can be written (AI010), so no team can
   grant itself more on a central repository than its level gives; global policies, written by administrators, are the only grants.
 - **A reference protects nothing.** A team's member list never keeps a well-known repository on: switching it off records one
   `repository.disabled` naming the virtual repositories that list it, and they skip it from the next request.

@@ -25,7 +25,8 @@ SELECT p.id::text AS id, p.key, p.display_name, p.description, p.version, p.visi
           FROM repositories r LEFT JOIN repository_usage u ON u.repo_id = r.id
          WHERE r.project_id = p.id)::bigint AS logical_bytes,
        (SELECT count(*) FROM project_member m WHERE m.project_id = p.id)::bigint AS members,
-       COALESCE((SELECT sq.quota_bytes FROM project_storage_quota sq WHERE sq.project_id = p.id), 0)::bigint AS quota_bytes
+       COALESCE((SELECT sq.quota_bytes FROM project_storage_quota sq WHERE sq.project_id = p.id), 0)::bigint AS quota_bytes,
+       COALESCE((SELECT encode(a.blob_sha256, 'hex') FROM avatars a WHERE a.project_id = p.id AND a.part = 'icon'), '')::text AS avatar_sha256
   FROM project p
   LEFT JOIN principal cb ON cb.id = p.created_by
   LEFT JOIN principal ub ON ub.id = p.updated_by
@@ -46,7 +47,8 @@ SELECT p.id::text AS id, p.key, p.display_name, p.description, p.version, p.visi
           FROM repositories r LEFT JOIN repository_usage u ON u.repo_id = r.id
          WHERE r.project_id = p.id)::bigint AS logical_bytes,
        (SELECT count(*) FROM project_member m WHERE m.project_id = p.id)::bigint AS members,
-       COALESCE((SELECT sq.quota_bytes FROM project_storage_quota sq WHERE sq.project_id = p.id), 0)::bigint AS quota_bytes
+       COALESCE((SELECT sq.quota_bytes FROM project_storage_quota sq WHERE sq.project_id = p.id), 0)::bigint AS quota_bytes,
+       COALESCE((SELECT encode(a.blob_sha256, 'hex') FROM avatars a WHERE a.project_id = p.id AND a.part = 'icon'), '')::text AS avatar_sha256
   FROM project p
   LEFT JOIN principal cb ON cb.id = p.created_by
   LEFT JOIN principal ub ON ub.id = p.updated_by
@@ -107,7 +109,7 @@ SELECT p.id::text AS principal_id, p.kind AS principal_kind, p.name AS principal
   JOIN project pr ON pr.id = m.project_id
   JOIN principal p ON p.id = m.principal_id
   LEFT JOIN app_user u ON u.principal_id = p.id
-  LEFT JOIN user_avatars a ON a.user_id = p.id
+  LEFT JOIN avatars a ON a.user_id = p.id AND a.part = 'icon'
  WHERE pr.key = sqlc.arg(key)::text
  ORDER BY p.kind, p.name;
 
@@ -162,7 +164,7 @@ SELECT p.id::text AS id, p.name, coalesce(u.display_name, '')::text AS display_n
              ELSE 2 END)::int AS rank
   FROM principal p
   JOIN app_user u ON u.principal_id = p.id
-  LEFT JOIN user_avatars a ON a.user_id = p.id
+  LEFT JOIN avatars a ON a.user_id = p.id AND a.part = 'icon'
  WHERE p.kind = 'user' AND p.status = 'active' AND NOT u.is_break_glass
    AND (starts_with(p.name, sqlc.arg(text)::text)
         OR coalesce(u.display_name, '') ~ ('(^|[\u0020\u0009\u000a\u000d])' || sqlc.arg(text_pattern)::text)

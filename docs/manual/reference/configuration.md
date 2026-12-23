@@ -32,7 +32,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `api`
 
 <details>
-<summary>17 keys</summary>
+<summary>19 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -47,6 +47,8 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `api.rate_limits.anonymous.requests_per_second` `QUADER_API_RATE_LIMITS_ANONYMOUS_REQUESTS_PER_SECOND` | number, at least 0.001; default `5` |  |
 | `api.rate_limits.enabled` `QUADER_API_RATE_LIMITS_ENABLED` | boolean; default `true` |  |
 | `api.rate_limits.exempt_admins` `QUADER_API_RATE_LIMITS_EXEMPT_ADMINS` | boolean; default `false` | Callers who hold the admin capability bypass the limits. |
+| `api.rate_limits.image.burst` `QUADER_API_RATE_LIMITS_IMAGE_BURST` | integer, at least 1; default `400` | Most pictures one window admits: a page of a list asks for one per row, and a browser keeps each. |
+| `api.rate_limits.image.requests_per_second` `QUADER_API_RATE_LIMITS_IMAGE_REQUESTS_PER_SECOND` | number, at least 0.001; default `50` |  |
 | `api.rate_limits.package_write.burst` `QUADER_API_RATE_LIMITS_PACKAGE_WRITE_BURST` | integer, at least 1; default `1600` | Most writes one window admits: a registry push sends three per blob, an image has at most 127 layers per platform, and the default holds four platforms. |
 | `api.rate_limits.package_write.requests_per_second` `QUADER_API_RATE_LIMITS_PACKAGE_WRITE_REQUESTS_PER_SECOND` | number, at least 0.001; default `10` |  |
 | `api.rate_limits.read.burst` `QUADER_API_RATE_LIMITS_READ_BURST` | integer, at least 1; default `200` | Most requests one window admits. |

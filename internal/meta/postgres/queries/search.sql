@@ -97,7 +97,7 @@ SELECT p.id::text AS id, p.name AS username, u.display_name, (p.status = 'disabl
        coalesce(encode(a.blob_sha256, 'hex'), '')::text AS avatar_sha256, u.origin
   FROM principal p
   JOIN app_user u ON u.principal_id = p.id
-  LEFT JOIN user_avatars a ON a.user_id = p.id
+  LEFT JOIN avatars a ON a.user_id = p.id AND a.part = 'icon'
  WHERE p.kind = 'user'
    AND NOT EXISTS (SELECT 1 FROM generate_series(1, cardinality(sqlc.arg(terms)::text[])) AS i
                     WHERE strpos(p.name, (sqlc.arg(terms)::text[])[i]) = 0

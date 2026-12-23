@@ -107,6 +107,7 @@ type APIRateLimits struct {
 	Read         APIRateLimitRead      `yaml:"read"`
 	Write        APIRateLimitWrite     `yaml:"write"`
 	Anonymous    APIRateLimitAnonymous `yaml:"anonymous"`
+	Image        APIRateLimitImage     `yaml:"image"`
 	// The class of the unsafe methods on the protocol paths (R-API-016), with buckets of its own; it
 	// refuses in enforce only (Q-LIM-4, Q-LIM-27).
 	PackageWrite APIRateLimitPackageWrite `yaml:"package_write"`
@@ -129,6 +130,13 @@ type APIRateLimitWrite struct {
 type APIRateLimitAnonymous struct {
 	RequestsPerSecond float64 `yaml:"requests_per_second" default:"5" validate:"min=0.001"`
 	Burst             int     `yaml:"burst" default:"20" validate:"min=1"`
+}
+
+// APIRateLimitImage is the class of the reads of a picture (R-API-016, R-API-055, limiter
+// api_image), keyed by principal, or by client address without credentials.
+type APIRateLimitImage struct {
+	RequestsPerSecond float64 `yaml:"requests_per_second" default:"50" validate:"min=0.001"`
+	Burst             int     `yaml:"burst" default:"400" validate:"min=1" doc:"Most pictures one window admits: a page of a list asks for one per row, and a browser keeps each."`
 }
 
 // APIRateLimitPackageWrite is the class of unsafe methods on the package protocols

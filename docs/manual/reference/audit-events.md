@@ -103,7 +103,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `technicaltoken.deleted` | with the change | `account`, `fields`, `level`, `name`, `project`, `repository`, `secretsRevoked`, `technicalToken` |
 | `technicaltoken.updated` | with the change | `account`, `fields`, `level`, `name`, `project`, `repository`, `secretsRevoked`, `technicalToken` |
 | `user.avatar.removed` | with the change | `sha256`, `source` |
-| `user.avatar.set` | with the change | `sha256`, `size`, `source` |
+| `user.avatar.set` | with the change | `change`, `sha256`, `size`, `source` |
 | `user.created` | with the change | `provider`, `source` |
 | `user.deleted` | with the change | `identitiesDeleted`, `membershipsDeleted`, `sessionsEnded`, `source`, `tokensDeleted` |
 | `user.disabled` | with the change | `note`, `reason`, `sessionsEnded`, `source`, `tokensRevoked` |
@@ -123,7 +123,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `authz`
 
 <details>
-<summary>25 events</summary>
+<summary>27 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -135,6 +135,8 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `authz.policy.created` | with the change | `after`, `before`, `epoch` |
 | `authz.policy.deleted` | with the change | `after`, `before`, `epoch` |
 | `authz.policy.updated` | with the change | `after`, `before`, `epoch` |
+| `authz.project.avatar_removed` | with the change | `project`, `projectId`, `sha256`, `size` |
+| `authz.project.avatar_set` | with the change | `change`, `project`, `projectId`, `sha256`, `size` |
 | `authz.project.created` | with the change | `after`, `before`, `epoch`, `policiesDeleted`, `project`, `projectId`, `version` |
 | `authz.project.deleted` | with the change | `after`, `before`, `epoch`, `policiesDeleted`, `project`, `projectId`, `version` |
 | `authz.project.member_added` | with the change | `after`, `before`, `epoch`, `principal`, `principalId`, `project`, `projectId`, `role` |
@@ -158,7 +160,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `repository`
 
 <details>
-<summary>52 events</summary>
+<summary>54 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -191,6 +193,8 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `remote.sync.paused` | with the change | `bounds`, `level`, `subject`, `sync` |
 | `remote.sync.resumed` | with the change | `bounds`, `level`, `subject`, `sync` |
 | `remote.sync.updated` | with the change | `after`, `before`, `level`, `subject`, `sync` |
+| `repository.avatar_removed` | with the change | `project`, `sha256`, `size` |
+| `repository.avatar_set` | with the change | `change`, `project`, `sha256`, `size` |
 | `repository.bastion.added` | with the change | `bastion`, `bastionId`, `cause` |
 | `repository.bastion.removed` | with the change | `bastion`, `bastionId`, `cause` |
 | `repository.cache_deleted` | with the change | `bytes`, `files`, `job` |

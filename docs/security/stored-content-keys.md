@@ -135,7 +135,7 @@ Component: the custody of the key ring ([architecture.md](../spec/architecture.m
 ([storage.md](../spec/storage.md) R-STOR-083). Subject: every blob of every encrypted connection. The pods `api`, `packages` and `worker`
 (`web` and `all` in development) and the restore Job hold the key ring, read `storage_keys` and keep every storage key of their configured
 connections in memory; whoever runs code in one of them, or reads its memory, opens every blob. The cut of the roles narrows nothing here,
-because `api` serves the UI's shared assets and avatars from the same connections. Live with `encrypted: true`; it is the same boundary the
+because `api` serves the UI's shared assets and the pictures of users, projects and repositories from the same connections. Live with `encrypted: true`; it is the same boundary the
 sealed credentials have today, now with the content behind it.
 
 ### H-1305 · Losing the key ring loses every encrypted blob

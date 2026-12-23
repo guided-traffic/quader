@@ -29,10 +29,12 @@ var ifMatchExempt = map[string]string{
 	"putStorageSettings":   "sets the two levels of the capacity guard; the last write wins and a repeat changes nothing (R-STOR-029)",
 	// R-AUTHZ-026: adding an administrator binds one pair and an assignment binds a repository to a
 	// project; the version of a project covers its fields only (Q-AUTHZ-185).
-	"setProjectMember": "binds one pair (R-API-012)",
-	"deployFile":       "file content on /files (R-API-012)",
-	"deployContent":    "file content on the content route (R-API-012, Q-UI-106)",
-	"setAvatar":        "an image replaced as a whole and addressed by its digest (R-API-012, R-API-055)",
+	"setProjectMember":    "binds one pair (R-API-012)",
+	"deployFile":          "file content on /files (R-API-012)",
+	"deployContent":       "file content on the content route (R-API-012, Q-UI-106)",
+	"setAvatar":           "an image replaced as a whole and addressed by its digest (R-API-012, R-API-055)",
+	"setProjectAvatar":    "an image replaced as a whole and addressed by its digest (R-API-012, R-API-055)",
+	"setRepositoryAvatar": "an image replaced as a whole and addressed by its digest (R-API-012, R-API-055)",
 	// R-REPO-073: the state and the level of a well-known repository set one value each, as a project's level does (Q-AUTHZ-280).
 	"setUpstreamRepositoryState":      "sets one value; the last write wins and a repeat changes nothing (R-REPO-073)",
 	"setUpstreamRepositoryVisibility": "sets one value; the last write wins and a repeat changes nothing (R-REPO-073, Q-AUTHZ-280)",

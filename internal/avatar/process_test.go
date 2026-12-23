@@ -13,9 +13,12 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/image/draw"
 
 	"github.com/guided-traffic/quader/internal/workmem"
 )
@@ -44,7 +47,7 @@ func quadrant(w, h int) *image.NRGBA {
 	return img
 }
 
-func encodePNG(t *testing.T, img image.Image) []byte {
+func encodePNG(t testing.TB, img image.Image) []byte {
 	t.Helper()
 	var b bytes.Buffer
 	if err := png.Encode(&b, img); err != nil {
@@ -129,14 +132,22 @@ func TestR_API_055_ReEncodesToTheFixedSquare(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run("R-API-055 "+c.name, func(t *testing.T) {
-			out, err := proc().Process(context.Background(), c.mediaType, c.data)
+			out, err := proc().Process(context.Background(), c.mediaType, c.data, CentreCut())
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := http.DetectContentType(out); got != ContentType {
-				t.Fatalf("the result sniffs as %s", got)
+			for _, b := range [][]byte{out.Icon, out.Source} {
+				if got := http.DetectContentType(b); got != ContentType {
+					t.Fatalf("the result sniffs as %s", got)
+				}
 			}
-			img := decodeOut(t, out)
+			if src, err := png.DecodeConfig(bytes.NewReader(out.Source)); err != nil || out.Width != 96 || out.Height != 64 || src.Width != 96 || src.Height != 64 {
+				t.Fatalf("the source is %d x %d (%v), stated as %d x %d, want 96 x 64", src.Width, src.Height, err, out.Width, out.Height)
+			}
+			if out.Cut != CentreCut() {
+				t.Errorf("cut %+v", out.Cut)
+			}
+			img := decodeOut(t, out.Icon)
 			if p := img.NRGBAAt(10, 10); !near(p, 255, 0, 0, 255) {
 				t.Errorf("(10,10) = %v, want red", p)
 			}
@@ -149,11 +160,11 @@ func TestR_API_055_ReEncodesToTheFixedSquare(t *testing.T) {
 		})
 	}
 	t.Run("R-API-055 WebP with alpha keeps its transparency", func(t *testing.T) {
-		out, err := proc().Process(context.Background(), "image/webp", fixture(t, "alpha.webp"))
+		out, err := proc().Process(context.Background(), "image/webp", fixture(t, "alpha.webp"), CentreCut())
 		if err != nil {
 			t.Fatal(err)
 		}
-		img := decodeOut(t, out)
+		img := decodeOut(t, out.Icon)
 		if p := img.NRGBAAt(128, 10); p.A != 255 {
 			t.Errorf("(128,10) alpha = %d, want opaque", p.A)
 		}
@@ -163,14 +174,14 @@ func TestR_API_055_ReEncodesToTheFixedSquare(t *testing.T) {
 	})
 	t.Run("R-API-055 the same image gives the same bytes", func(t *testing.T) {
 		in := encodeJPEG(t, quadrant(96, 64))
-		a, err1 := proc().Process(context.Background(), "image/jpeg", in)
-		b, err2 := proc().Process(context.Background(), "image/jpeg", in)
-		if err1 != nil || err2 != nil || !bytes.Equal(a, b) {
+		a, err1 := proc().Process(context.Background(), "image/jpeg", in, CentreCut())
+		b, err2 := proc().Process(context.Background(), "image/jpeg", in, CentreCut())
+		if err1 != nil || err2 != nil || !bytes.Equal(a.Icon, b.Icon) || !bytes.Equal(a.Source, b.Source) {
 			t.Fatalf("two results differ: %v %v", err1, err2)
 		}
 	})
 	t.Run("R-API-055 a media type parameter does not matter", func(t *testing.T) {
-		if _, err := proc().Process(context.Background(), "IMAGE/PNG; charset=binary", encodePNG(t, quadrant(64, 64))); err != nil {
+		if _, err := proc().Process(context.Background(), "IMAGE/PNG; charset=binary", encodePNG(t, quadrant(64, 64)), CentreCut()); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -210,23 +221,25 @@ func TestR_API_055_ResultCarriesNoMetadataAndNoAppendedData(t *testing.T) {
 		data      []byte
 	}{"JPEG with Exif and a comment": {"image/jpeg", jpg}, "PNG with a text chunk and a page after IEND": {"image/png", tainted}} {
 		t.Run("R-API-055 "+name, func(t *testing.T) {
-			out, err := proc().Process(context.Background(), c.mediaType, c.data)
+			out, err := proc().Process(context.Background(), c.mediaType, c.data, CentreCut())
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, s := range []string{"GPS-SECRET-LOCATION", "camera-serial", "script", "Exif", "tEXt"} {
-				if bytes.Contains(out, []byte(s)) {
-					t.Errorf("the result still holds %q", s)
+			for part, b := range map[string][]byte{"icon": out.Icon, "source": out.Source} {
+				for _, s := range []string{"GPS-SECRET-LOCATION", "camera-serial", "script", "Exif", "tEXt"} {
+					if bytes.Contains(b, []byte(s)) {
+						t.Errorf("the %s still holds %q", part, s)
+					}
 				}
-			}
-			types, trailing := chunks(t, out)
-			for _, typ := range types {
-				if typ != "IHDR" && typ != "IDAT" && typ != "IEND" {
-					t.Errorf("the result has a %s chunk", typ)
+				types, trailing := chunks(t, b)
+				for _, typ := range types {
+					if typ != "IHDR" && typ != "IDAT" && typ != "IEND" {
+						t.Errorf("the %s has a %s chunk", part, typ)
+					}
 				}
-			}
-			if trailing != 0 {
-				t.Errorf("%d bytes follow IEND", trailing)
+				if trailing != 0 {
+					t.Errorf("%d bytes follow IEND of the %s", trailing, part)
+				}
 			}
 		})
 	}
@@ -261,7 +274,7 @@ func TestR_API_055_RefusesWhatIsNotAPNGJPEGOrWebP(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run("R-API-055 "+c.name, func(t *testing.T) {
-			if _, err := proc().Process(context.Background(), c.mediaType, c.data); !errors.Is(err, ErrUnsupportedType) {
+			if _, err := proc().Process(context.Background(), c.mediaType, c.data, CentreCut()); !errors.Is(err, ErrUnsupportedType) {
 				t.Fatalf("err = %v, want ErrUnsupportedType", err)
 			}
 		})
@@ -271,13 +284,13 @@ func TestR_API_055_RefusesWhatIsNotAPNGJPEGOrWebP(t *testing.T) {
 			{"image/png", "jpeg"}, {"image/jpeg", "png"}, {"image/webp", "png"}, {"image/png", "webp"},
 		} {
 			in := map[string][]byte{"jpeg": encodeJPEG(t, quadrant(64, 64)), "png": encodePNG(t, quadrant(64, 64)), "webp": fixture(t, "lossy.webp")}[c.data]
-			if _, err := proc().Process(context.Background(), c.declared, in); !errors.Is(err, ErrTypeMismatch) {
+			if _, err := proc().Process(context.Background(), c.declared, in, CentreCut()); !errors.Is(err, ErrTypeMismatch) {
 				t.Errorf("%s declared for %s content: err = %v, want ErrTypeMismatch", c.declared, c.data, err)
 			}
 		}
 	})
 	t.Run("R-API-055 an empty body", func(t *testing.T) {
-		if _, err := proc().Process(context.Background(), "image/png", nil); !errors.Is(err, ErrEmpty) {
+		if _, err := proc().Process(context.Background(), "image/png", nil, CentreCut()); !errors.Is(err, ErrEmpty) {
 			t.Fatalf("err = %v", err)
 		}
 	})
@@ -287,11 +300,11 @@ func TestR_API_055_RefusesABodyAboveTheLimit(t *testing.T) {
 	valid := encodePNG(t, quadrant(64, 64))
 	at := append(append([]byte{}, valid...), make([]byte, MaxUpload-len(valid))...)
 	over := append(append([]byte{}, valid...), make([]byte, MaxUpload+1-len(valid))...)
-	if _, err := proc().Process(context.Background(), "image/png", over); !errors.Is(err, ErrTooLarge) {
+	if _, err := proc().Process(context.Background(), "image/png", over, CentreCut()); !errors.Is(err, ErrTooLarge) {
 		t.Fatalf("1 MiB + 1: err = %v, want ErrTooLarge", err)
 	}
 	// A body of exactly the limit is not too large; the zeros after IEND are dropped like any appended data.
-	if _, err := proc().Process(context.Background(), "image/png", at); err != nil {
+	if _, err := proc().Process(context.Background(), "image/png", at, CentreCut()); err != nil {
 		t.Fatalf("1 MiB: err = %v", err)
 	}
 }
@@ -331,7 +344,7 @@ func TestR_API_055_RefusesTheDimensionsBeforeDecoding(t *testing.T) {
 		{"PNG of 100,000 x 100,000 pixels in a header", "image/png", pngHeader(100000, 100000)},
 		{"JPEG of 65,535 x 65,535 pixels", "image/jpeg", jpegHeader(65535, 65535)},
 		{"WebP canvas of 16,000 x 16,000 pixels", "image/webp", webpHeader(16000, 16000)},
-		{"PNG one pixel above the area limit", "image/png", pngHeader(2049, 2048)},
+		{"PNG one pixel above the area limit", "image/png", pngHeader(1025, 1024)},
 		{"PNG below the smallest side", "image/png", encodePNG(t, quadrant(MinSide-1, 200))},
 		{"PNG of one pixel", "image/png", encodePNG(t, quadrant(1, 1))},
 	}
@@ -339,18 +352,18 @@ func TestR_API_055_RefusesTheDimensionsBeforeDecoding(t *testing.T) {
 		t.Run("R-API-055 "+c.name, func(t *testing.T) {
 			// The headers hold no image data, so only a refusal by the declared size gives ErrDimensions: a decode would give
 			// ErrCorrupt.
-			if _, err := proc().Process(context.Background(), c.mediaType, c.data); !errors.Is(err, ErrDimensions) {
+			if _, err := proc().Process(context.Background(), c.mediaType, c.data, CentreCut()); !errors.Is(err, ErrDimensions) {
 				t.Fatalf("err = %v, want ErrDimensions", err)
 			}
 		})
 	}
 	t.Run("R-API-055 the largest accepted area is accepted", func(t *testing.T) {
-		// what is tested is the dimension check, not the decoder's speed: under the race detector a decode of 2048 x 2048
+		// what is tested is the dimension check, not the decoder's speed: under the race detector a decode of 1024 x 1024
 		// can exceed DecodeTimeout on a throttled runner. The speed of the slowest accepted images is judged without the
 		// race detector in worstcase_test.go.
 		p := proc()
 		p.decodeTimeout = time.Minute
-		if _, err := p.Process(context.Background(), "image/png", encodePNG(t, quadrant(2048, 2048))); err != nil {
+		if _, err := p.Process(context.Background(), "image/png", encodePNG(t, quadrant(1024, 1024)), CentreCut()); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -373,7 +386,7 @@ func TestR_API_055_RefusesAnImageThatDoesNotDecode(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run("R-API-055 "+c.name, func(t *testing.T) {
-			if _, err := proc().Process(context.Background(), c.mediaType, c.data); !errors.Is(err, ErrCorrupt) {
+			if _, err := proc().Process(context.Background(), c.mediaType, c.data, CentreCut()); !errors.Is(err, ErrCorrupt) {
 				t.Fatalf("err = %v, want ErrCorrupt", err)
 			}
 		})
@@ -385,7 +398,7 @@ func TestR_API_055_RefusesAnimatedImages(t *testing.T) {
 		"animated PNG": {"image/png", "animated.png"}, "animated WebP": {"image/webp", "animated.webp"},
 	} {
 		t.Run("R-API-055 "+name, func(t *testing.T) {
-			if _, err := proc().Process(context.Background(), c.mediaType, fixture(t, c.file)); !errors.Is(err, ErrAnimated) {
+			if _, err := proc().Process(context.Background(), c.mediaType, fixture(t, c.file), CentreCut()); !errors.Is(err, ErrAnimated) {
 				t.Fatalf("err = %v, want ErrAnimated", err)
 			}
 		})
@@ -398,11 +411,11 @@ func TestR_API_055_AppliesTheExifOrientationOfAPhoto(t *testing.T) {
 	src := encodeJPEG(t, quadrant(96, 96))
 	for orientation, want := range map[uint16][2]int{1: {10, 10}, 6: {245, 10}, 3: {245, 245}, 8: {10, 245}} {
 		t.Run("R-API-055 orientation "+string(rune('0'+orientation)), func(t *testing.T) {
-			out, err := proc().Process(context.Background(), "image/jpeg", withExif(src, orientation))
+			out, err := proc().Process(context.Background(), "image/jpeg", withExif(src, orientation), CentreCut())
 			if err != nil {
 				t.Fatal(err)
 			}
-			img := decodeOut(t, out)
+			img := decodeOut(t, out.Icon)
 			// The red rectangle is a third of the width and half of the height, so probe well inside it in the turned image.
 			x, y := want[0], want[1]
 			if p := img.NRGBAAt(x, y); !near(p, 255, 0, 0, 255) {
@@ -417,12 +430,173 @@ func TestR_API_055_AppliesTheExifOrientationOfAPhoto(t *testing.T) {
 		jpg := encodeJPEG(t, quadrant(96, 96))
 		bad := append(append([]byte{}, jpg[:2]...), segment(0xE1, []byte("Exif\x00\x00MM\x00\x2a\xff\xff\xff\xff"))...)
 		bad = append(bad, jpg[2:]...)
-		out, err := proc().Process(context.Background(), "image/jpeg", bad)
+		out, err := proc().Process(context.Background(), "image/jpeg", bad, CentreCut())
 		if err != nil {
 			t.Fatal(err)
 		}
-		if p := decodeOut(t, out).NRGBAAt(10, 10); !near(p, 255, 0, 0, 255) {
+		if p := decodeOut(t, out.Icon).NRGBAAt(10, 10); !near(p, 255, 0, 0, 255) {
 			t.Errorf("(10,10) = %v, want red", p)
+		}
+	})
+}
+
+// orientationMark is a w x h picture whose pixels all differ from their neighbours' mirror images: red grows to the right, green downwards.
+func orientationMark(w, h int) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			img.SetNRGBA(x, y, color.NRGBA{R: uint8(x), G: uint8(y), B: 7, A: 255})
+		}
+	}
+	return img
+}
+
+func TestR_API_055_TurnsTheWholePicture(t *testing.T) {
+	const w, h = 5, 3
+	src := orientationMark(w, h)
+	// Where the pixel x, y of the turned picture comes from, as the EXIF standard defines the eight orientations.
+	from := map[int]func(x, y int) (int, int){
+		1: func(x, y int) (int, int) { return x, y },
+		2: func(x, y int) (int, int) { return w - 1 - x, y },
+		3: func(x, y int) (int, int) { return w - 1 - x, h - 1 - y },
+		4: func(x, y int) (int, int) { return x, h - 1 - y },
+		5: func(x, y int) (int, int) { return y, x },
+		6: func(x, y int) (int, int) { return y, h - 1 - x },
+		7: func(x, y int) (int, int) { return w - 1 - y, h - 1 - x },
+		8: func(x, y int) (int, int) { return w - 1 - y, x },
+	}
+	for o, at := range from {
+		t.Run("R-API-055 orientation "+string(rune('0'+o)), func(t *testing.T) {
+			got := upright(src, o)
+			if want := image.Pt(w, h); o < 5 && got.Rect.Max != want || o >= 5 && got.Rect.Max != image.Pt(h, w) {
+				t.Fatalf("size %v", got.Rect.Max)
+			}
+			for y := range got.Rect.Dy() {
+				for x := range got.Rect.Dx() {
+					sx, sy := at(x, y)
+					if g, want := got.NRGBAAt(x, y), src.NRGBAAt(sx, sy); g != want {
+						t.Fatalf("(%d,%d) = %v, want %v", x, y, g, want)
+					}
+				}
+			}
+		})
+	}
+	t.Run("R-API-055 a cut off the centre means the turned picture", func(t *testing.T) {
+		// 96 x 64 stored, 64 x 96 as a person sees it: the red corner of 32 x 32 stands top right. Zoom 2 at the top right corner is
+		// exactly that corner.
+		out, err := proc().Process(context.Background(), "image/jpeg", withExif(encodeJPEG(t, quadrant(96, 64)), 6), Cut{Zoom: 2, X: 1, Y: 0})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.Width != 64 || out.Height != 96 || out.Cut != (Cut{Zoom: 2, X: 0.75, Y: 16.0 / 96}) {
+			t.Fatalf("source %d x %d, cut %+v", out.Width, out.Height, out.Cut)
+		}
+		img := decodeOut(t, out.Icon)
+		for _, p := range []image.Point{{10, 10}, {245, 10}, {10, 245}, {245, 245}} {
+			if c := img.NRGBAAt(p.X, p.Y); !near(c, 255, 0, 0, 255) {
+				t.Errorf("%v = %v, want red", p, c)
+			}
+		}
+	})
+	t.Run("R-API-055 the orientation is read where the decoder reads its segments", func(t *testing.T) {
+		clean := withExif(encodeJPEG(t, quadrant(64, 64)), 6)
+		want, err := proc().Process(context.Background(), "image/jpeg", clean, CentreCut())
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The sniffer wants a marker right after the SOI, so a comment stands before the bytes the decoder skips.
+		for name, skipped := range map[string][]byte{"a stray byte": {0}, "a stuffed 0xFF": {0xFF, 0x00}, "a restart marker": {0xFF, 0xD0}} {
+			in := slices.Insert(slices.Clone(clean), 2, append(segment(0xFE, []byte("x")), skipped...)...)
+			got, err := proc().Process(context.Background(), "image/jpeg", in, CentreCut())
+			if err != nil || !bytes.Equal(got.Source, want.Source) || !bytes.Equal(got.Icon, want.Icon) {
+				t.Errorf("%s before the Exif segment: another picture, err %v", name, err)
+			}
+		}
+	})
+}
+
+func TestR_API_055_KeepsTheColoursOfEveryKindOfPicture(t *testing.T) {
+	r := image.Rect(0, 0, 40, 33)
+	pics := map[string]draw.Image{
+		"NRGBA": image.NewNRGBA(r), "NRGBA64": image.NewNRGBA64(r), "RGBA": image.NewRGBA(r), "RGBA64": image.NewRGBA64(r),
+		"Gray": image.NewGray(r), "Gray16": image.NewGray16(r), "CMYK": image.NewCMYK(r),
+		"Paletted": image.NewPaletted(r, color.Palette{color.NRGBA{R: 200, G: 9, B: 1, A: 3}, color.NRGBA{B: 250, A: 255}}),
+	}
+	for name, src := range pics {
+		opaque := name != "NRGBA" && name != "NRGBA64" && name != "Paletted"
+		for i := range r.Dx() * r.Dy() {
+			c := color.NRGBA{R: uint8(i * 7), G: uint8(i * 3), B: uint8(i), A: uint8(i * 5)}
+			if opaque {
+				c.A = 255
+			}
+			src.Set(i%r.Dx(), i/r.Dx(), c)
+		}
+	}
+	ycc := image.NewYCbCr(r, image.YCbCrSubsampleRatio420)
+	for i := range ycc.Y {
+		ycc.Y[i] = uint8(i * 11)
+	}
+	for i := range ycc.Cb {
+		ycc.Cb[i], ycc.Cr[i] = uint8(i*5), uint8(i*13)
+	}
+	all := map[string]image.Image{"YCbCr": ycc}
+	for name, src := range pics {
+		all[name] = src
+	}
+	for name, src := range all {
+		t.Run("R-API-055 "+name, func(t *testing.T) {
+			got := upright(src, 1)
+			for y := range r.Dy() {
+				for x := range r.Dx() {
+					want, _ := color.NRGBAModel.Convert(src.At(x, y)).(color.NRGBA)
+					if s, ok := src.(*image.NRGBA64); ok {
+						// Its own bytes: the way through the multiplied form loses colour where the alpha is small.
+						c := s.NRGBA64At(x, y)
+						want = color.NRGBA{R: uint8(c.R >> 8), G: uint8(c.G >> 8), B: uint8(c.B >> 8), A: uint8(c.A >> 8)}
+					}
+					if g := got.NRGBAAt(x, y); g != want {
+						t.Fatalf("(%d,%d) = %v, want %v", x, y, g, want)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestR_API_055_ACutChangedLaterIsTheCutOfAnUpload(t *testing.T) {
+	for name, c := range map[string]struct {
+		mediaType string
+		data      []byte
+	}{"a turned photo": {"image/jpeg", withExif(encodeJPEG(t, quadrant(200, 120)), 8)}, "a transparent WebP": {"image/webp", fixture(t, "alpha.webp")}} {
+		t.Run("R-API-055 "+name, func(t *testing.T) {
+			first, err := proc().Process(context.Background(), c.mediaType, c.data, CentreCut())
+			if err != nil {
+				t.Fatal(err)
+			}
+			cut := Cut{Zoom: 1.5, X: 0.2, Y: 0.9}
+			want, err := proc().Process(context.Background(), c.mediaType, c.data, cut)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, made, err := proc().Recut(context.Background(), first.Source, cut)
+			if err != nil || !bytes.Equal(got, want.Icon) || made != want.Cut {
+				t.Fatalf("err %v, the same icon: %v, cut %+v, want %+v", err, bytes.Equal(got, want.Icon), made, want.Cut)
+			}
+			if bytes.Equal(got, first.Icon) {
+				t.Error("the cut changed nothing")
+			}
+			if again, _, err := proc().Recut(context.Background(), first.Source, made); err != nil || !bytes.Equal(again, got) {
+				t.Errorf("the stored cut gives another icon, err %v", err)
+			}
+		})
+	}
+	t.Run("R-API-055 a cut outside its range is refused before anything is read", func(t *testing.T) {
+		bad := Cut{Zoom: 9, X: 0.5, Y: 0.5}
+		if _, err := proc().Process(context.Background(), "image/png", nil, bad); !errors.Is(err, ErrCut) {
+			t.Errorf("Process: %v", err)
+		}
+		if _, _, err := proc().Recut(context.Background(), nil, bad); !errors.Is(err, ErrCut) {
+			t.Errorf("Recut: %v", err)
 		}
 	})
 }
@@ -433,8 +607,8 @@ func FuzzR_API_055_ExifOrientation(f *testing.F) {
 	f.Add([]byte{0xFF, 0xD8, 0xFF, 0xE1, 0x00, 0x04, 'E', 'x'})
 	f.Add([]byte("MM\x00\x2a\x00\x00\x00\x08"))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		if o := exifOrientation(data); o < 1 || o > 8 {
-			t.Fatalf("orientation %d", o)
+		if sh, _ := walkJPEG(data); sh.orientation < 1 || sh.orientation > 8 {
+			t.Fatalf("orientation %d", sh.orientation)
 		}
 	})
 }
@@ -445,14 +619,14 @@ func TestR_API_055_BoundsTheImagesDecodedAtOnce(t *testing.T) {
 		p := newProcessor(1, 30*time.Millisecond)
 		p.slots <- struct{}{}
 		start := time.Now()
-		if _, err := p.Process(context.Background(), "image/png", in); !errors.Is(err, ErrBusy) {
+		if _, err := p.Process(context.Background(), "image/png", in, CentreCut()); !errors.Is(err, ErrBusy) {
 			t.Fatalf("err = %v, want ErrBusy", err)
 		}
 		if time.Since(start) < 30*time.Millisecond {
 			t.Error("the request did not wait")
 		}
 		<-p.slots
-		if _, err := p.Process(context.Background(), "image/png", in); err != nil {
+		if _, err := p.Process(context.Background(), "image/png", in, CentreCut()); err != nil {
 			t.Fatalf("after the slot was freed: %v", err)
 		}
 		if len(p.slots) != 0 {
@@ -464,14 +638,14 @@ func TestR_API_055_BoundsTheImagesDecodedAtOnce(t *testing.T) {
 		p.slots <- struct{}{}
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		if _, err := p.Process(ctx, "image/png", in); !errors.Is(err, context.Canceled) {
+		if _, err := p.Process(ctx, "image/png", in, CentreCut()); !errors.Is(err, context.Canceled) {
 			t.Fatalf("err = %v, want context.Canceled", err)
 		}
 	})
 	t.Run("R-API-055 a refused image takes no slot", func(t *testing.T) {
 		p := newProcessor(1, time.Minute)
 		p.slots <- struct{}{}
-		if _, err := p.Process(context.Background(), "image/png", pngHeader(100000, 100000)); !errors.Is(err, ErrDimensions) {
+		if _, err := p.Process(context.Background(), "image/png", pngHeader(100000, 100000), CentreCut()); !errors.Is(err, ErrDimensions) {
 			t.Fatalf("err = %v, want ErrDimensions without waiting for a slot", err)
 		}
 	})
@@ -494,11 +668,11 @@ func (c *charger) ChargeWork(_ context.Context, n int64) (func(), error) {
 
 func TestR_API_055_ChargesTheDecodeToTheMemoryGuard(t *testing.T) {
 	in := encodePNG(t, quadrant(64, 64))
-	// 64 x 64 pixels at 4 bytes and the scaler's buffer of 256 x 64 x 32 bytes.
-	const cost = 64*64*4 + 256*64*32
+	// 64 x 64 pixels at 4 bytes for the decoder and for the upright copy, the source's PNG and its rows, the scaler's buffer, the rest.
+	const cost = 2*64*64*4 + (64*64*4 + 64 + 64<<10) + 32*64 + 256*64*32 + workBytes
 	t.Run("R-API-055 the estimate of the header is charged before the decode and given back after it", func(t *testing.T) {
 		c := &charger{}
-		if _, err := proc().Process(workmem.With(t.Context(), c), "image/png", in); err != nil {
+		if _, err := proc().Process(workmem.With(t.Context(), c), "image/png", in, CentreCut()); err != nil {
 			t.Fatal(err)
 		}
 		if len(c.asked) != 1 || c.asked[0] != cost || c.released != 1 {
@@ -508,7 +682,7 @@ func TestR_API_055_ChargesTheDecodeToTheMemoryGuard(t *testing.T) {
 	t.Run("R-API-055 a refused charge is the request's refusal, and the decoding slot is given back", func(t *testing.T) {
 		busy := errors.New("the replica is at the limit of what its memory holds")
 		p := newProcessor(1, time.Minute)
-		if _, err := p.Process(workmem.With(t.Context(), &charger{refuse: busy}), "image/png", in); !errors.Is(err, busy) {
+		if _, err := p.Process(workmem.With(t.Context(), &charger{refuse: busy}), "image/png", in, CentreCut()); !errors.Is(err, busy) {
 			t.Fatalf("err = %v, want the charge's refusal", err)
 		}
 		if len(p.slots) != 0 {
@@ -517,7 +691,7 @@ func TestR_API_055_ChargesTheDecodeToTheMemoryGuard(t *testing.T) {
 	})
 	t.Run("R-API-055 an image refused by its header is charged nothing", func(t *testing.T) {
 		c := &charger{}
-		if _, err := proc().Process(workmem.With(t.Context(), c), "image/png", pngHeader(100000, 100000)); !errors.Is(err, ErrDimensions) {
+		if _, err := proc().Process(workmem.With(t.Context(), c), "image/png", pngHeader(100000, 100000), CentreCut()); !errors.Is(err, ErrDimensions) {
 			t.Fatalf("err = %v, want ErrDimensions", err)
 		}
 		if len(c.asked) != 0 {

@@ -100,7 +100,8 @@ SELECT p.id::text AS id, p.key, p.display_name, p.description, p.version, p.visi
           FROM repositories r LEFT JOIN repository_usage u ON u.repo_id = r.id
          WHERE r.project_id = p.id)::bigint AS logical_bytes,
        (SELECT count(*) FROM project_member m WHERE m.project_id = p.id)::bigint AS members,
-       COALESCE((SELECT sq.quota_bytes FROM project_storage_quota sq WHERE sq.project_id = p.id), 0)::bigint AS quota_bytes
+       COALESCE((SELECT sq.quota_bytes FROM project_storage_quota sq WHERE sq.project_id = p.id), 0)::bigint AS quota_bytes,
+       COALESCE((SELECT encode(a.blob_sha256, 'hex') FROM avatars a WHERE a.project_id = p.id AND a.part = 'icon'), '')::text AS avatar_sha256
   FROM project p
   LEFT JOIN principal cb ON cb.id = p.created_by
   LEFT JOIN principal ub ON ub.id = p.updated_by
@@ -127,6 +128,7 @@ type ProjectGetRow struct {
 	LogicalBytes    int64
 	Members         int64
 	QuotaBytes      int64
+	AvatarSha256    string
 }
 
 func (q *Queries) ProjectGet(ctx context.Context, key string) ([]ProjectGetRow, error) {
@@ -158,6 +160,7 @@ func (q *Queries) ProjectGet(ctx context.Context, key string) ([]ProjectGetRow, 
 			&i.LogicalBytes,
 			&i.Members,
 			&i.QuotaBytes,
+			&i.AvatarSha256,
 		); err != nil {
 			return nil, err
 		}
@@ -263,7 +266,8 @@ SELECT p.id::text AS id, p.key, p.display_name, p.description, p.version, p.visi
           FROM repositories r LEFT JOIN repository_usage u ON u.repo_id = r.id
          WHERE r.project_id = p.id)::bigint AS logical_bytes,
        (SELECT count(*) FROM project_member m WHERE m.project_id = p.id)::bigint AS members,
-       COALESCE((SELECT sq.quota_bytes FROM project_storage_quota sq WHERE sq.project_id = p.id), 0)::bigint AS quota_bytes
+       COALESCE((SELECT sq.quota_bytes FROM project_storage_quota sq WHERE sq.project_id = p.id), 0)::bigint AS quota_bytes,
+       COALESCE((SELECT encode(a.blob_sha256, 'hex') FROM avatars a WHERE a.project_id = p.id AND a.part = 'icon'), '')::text AS avatar_sha256
   FROM project p
   LEFT JOIN principal cb ON cb.id = p.created_by
   LEFT JOIN principal ub ON ub.id = p.updated_by
@@ -290,6 +294,7 @@ type ProjectListRow struct {
 	LogicalBytes    int64
 	Members         int64
 	QuotaBytes      int64
+	AvatarSha256    string
 }
 
 // Queries of projects (R-AUTHZ-026). Identifiers are read as text and written
@@ -332,6 +337,7 @@ func (q *Queries) ProjectList(ctx context.Context) ([]ProjectListRow, error) {
 			&i.LogicalBytes,
 			&i.Members,
 			&i.QuotaBytes,
+			&i.AvatarSha256,
 		); err != nil {
 			return nil, err
 		}
@@ -486,7 +492,7 @@ SELECT p.id::text AS id, p.name, coalesce(u.display_name, '')::text AS display_n
              ELSE 2 END)::int AS rank
   FROM principal p
   JOIN app_user u ON u.principal_id = p.id
-  LEFT JOIN user_avatars a ON a.user_id = p.id
+  LEFT JOIN avatars a ON a.user_id = p.id AND a.part = 'icon'
  WHERE p.kind = 'user' AND p.status = 'active' AND NOT u.is_break_glass
    AND (starts_with(p.name, $1::text)
         OR coalesce(u.display_name, '') ~ ('(^|[\u0020\u0009\u000a\u000d])' || $2::text)
@@ -648,7 +654,7 @@ SELECT p.id::text AS principal_id, p.kind AS principal_kind, p.name AS principal
   JOIN project pr ON pr.id = m.project_id
   JOIN principal p ON p.id = m.principal_id
   LEFT JOIN app_user u ON u.principal_id = p.id
-  LEFT JOIN user_avatars a ON a.user_id = p.id
+  LEFT JOIN avatars a ON a.user_id = p.id AND a.part = 'icon'
  WHERE pr.key = $1::text
  ORDER BY p.kind, p.name
 `

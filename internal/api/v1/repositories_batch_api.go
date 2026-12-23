@@ -3,8 +3,10 @@ package v1
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -245,9 +247,11 @@ func (s *Server) batchWrite(w http.ResponseWriter, r *http.Request, svc *reposit
 			if err != nil {
 				return Outcome{}, err
 			}
+			// Pictures are written by requests of their own, so what stands outside this transaction is the present one.
+			icons := s.iconsAfterWrite(ctx, stored...)
 			out := batchStored{Repositories: make([]repositoryRep, len(stored))}
 			for i, st := range stored {
-				rep := toRep(s.listedBastions(st), cfg, true)
+				rep := toRep(s.listedBastions(st), icons[st.Repository.ID], cfg, true)
 				// The writes have not committed: the markers are read in their transaction (R-TFP-013).
 				if rep.ManagedBy, err = markerInTx(ctx, tx, managed.Repository(st.Repository.ID)); err != nil {
 					return Outcome{}, err
@@ -301,6 +305,10 @@ func (s *Server) BatchGetRepositories(w http.ResponseWriter, r *http.Request, pr
 	if err == nil {
 		found, err = svc.BatchGet(ctx, projectKey, bareKeys(visible))
 	}
+	var icons map[string]string
+	if err == nil {
+		icons, err = s.repositoryIcons(ctx, slices.Collect(maps.Values(found))...)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -319,9 +327,11 @@ func (s *Server) BatchGetRepositories(w http.ResponseWriter, r *http.Request, pr
 			}
 			continue
 		case cfg:
-			out.Repositories[k] = toRep(s.listedBastions(st), true, false)
+			out.Repositories[k] = toRep(s.listedBastions(st), icons[st.Repository.ID], true, false)
 		default:
-			out.Repositories[k] = consumerViewRep{ConsumerView: consumerRep(base, s.listedBastions(st))}
+			out.Repositories[k] = consumerViewRep{
+				ConsumerView: consumerRep(base, s.listedBastions(st)), AvatarURL: repositoryAvatarURL(st.Repository.Name, icons[st.Repository.ID]),
+			}
 		}
 		out.ConfigVersions[k] = st.Repository.Version
 	}

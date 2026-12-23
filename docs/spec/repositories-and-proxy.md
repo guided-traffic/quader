@@ -2388,6 +2388,7 @@ on and off, sets its level, may set its address and an account (owner), and may 
 | Member of the repository document | Who sets it | How |
 |---|---|---|
 | `key`, `class`, `format`, `project`, `layout`, `description` | the product | fixed |
+| the picture (`avatarUrl`) | nobody | a well-known repository has none of its own: 409 `managed_by_product` ([api-and-ui.md](api-and-ui.md) R-API-055) |
 | `disabled` | an administrator | the state operation (R-REPO-068) |
 | `visibility` (both parts, one level) | an administrator | `setUpstreamRepositoryVisibility`, `setAllUpstreamRepositoriesVisibility` (R-REPO-073) |
 | `remote.url`, `remote.extraHosts`, and for an APT archive `deb.upstreamKeys` | the product; an administrator may override them | `setUpstreamRepositoryAddress`, `resetUpstreamRepositoryAddress` |

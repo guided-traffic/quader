@@ -419,7 +419,7 @@ flowchart LR
 | packages | `internal/packages` | The generic package rows: the package store and the package writer that raises `packages.rev_seq` | R-ARCH-009, Q-ARCH-212 |
 | uploads | `internal/uploads` | The multi-request upload sessions: claims, parts, tails, the finalize states and the staged commit over `internal/blob`; it decides nothing about who may do what | [storage.md](storage.md) R-STOR-011 |
 | webui | `internal/webui`, `internal/webui/shared` | Embedded Angular build; the shared asset store of the UI's hashed files on the blob store, which the handler takes as an interface (Q-ARCH-332) | [api-and-ui.md](api-and-ui.md) (R-UI-001), R-ARCH-004, [ha-and-helm.md](ha-and-helm.md) (R-HA-020, Q-HA-120) |
-| avatar | `internal/avatar` | The user avatar: the processing of an uploaded image (format by content, bounds before decoding, centre square, fixed size, a new PNG) and the store over the blob store and `user_avatars` | [api-and-ui.md](api-and-ui.md) R-API-055, [storage.md](storage.md) Q-STOR-166 |
+| avatar | `internal/avatar` | The pictures of users, projects and repositories: the processing of an uploaded image (format by content, bounds before decoding, the cut, two new PNGs) and the store over the blob store and `avatars` | [api-and-ui.md](api-and-ui.md) R-API-055, [storage.md](storage.md) Q-STOR-166 |
 | support | `internal/support` | The support bundles: the store of `support_bundle` and its parts, the redaction by what a value is, the writers of a replica's part and of the cluster part, the replica's collector, the collection job, the expiry and the tar download | [operations-and-observability.md](operations-and-observability.md) R-OPS-027 |
 | formats | `internal/formats`, `internal/formats/<id>` | Package protocols behind the plug-in contract | R-ARCH-008 to R-ARCH-010; [formats/npm.md](formats/npm.md), [formats/nuget.md](formats/nuget.md) |
 | repository | `internal/repository` | Repository model and snapshot, request classification, caller-independent routing of virtual repositories (members, claims, pin rules) | [repositories-and-proxy.md](repositories-and-proxy.md) |
@@ -1221,7 +1221,7 @@ a replica admits is bounded by its memory as well as by `max_in_flight`:
     What a request's own work holds beside its download is charged to its ticket before the work
     starts and given back when it ends: the parse of an OCI manifest 25 times its body, at most
     32 MiB ([formats/oci.md](formats/oci.md) R-OCI-020), the decode of an avatar its estimate from
-    the header, at most 48 MiB ([api-and-ui.md](api-and-ui.md) R-API-055). A charge that does not
+    the header, at most 40 MiB ([api-and-ui.md](api-and-ui.md) R-API-055). A charge that does not
     fit, or meets a closed heap gate, waits up to 2 s for room, then the request is refused as at
     the door and counted with its reason. A request alone always gets its charge.
   - **A remote's fetch has a ticket of its own** ([Q-ARCH-1566](#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory)).
@@ -15775,7 +15775,7 @@ closed): a question whose answer follows from the product's purpose or a rule th
 
 Context: R-ARCH-005 step 4. The guard charged a request what a download holds (640 KiB with the defaults) and lowered it with
 `Ticket.Settle`, capped at that charge for one reader. Two kinds of work held far more and were invisible to it until a GC cycle
-showed them in the heap: the parse of an OCI manifest (R-OCI-020) and the decode of an avatar (R-API-055, 48 MiB at most, two at a
+showed them in the heap: the parse of an OCI manifest (R-OCI-020) and the decode of an avatar (R-API-055, 40 MiB at most, two at a
 time). The guard exists so that no load passes the replica's limit unseen (Q-ARCH-328); an estimate it cannot see breaks that.
 
 | Option | What it means | For | Against |
@@ -15799,7 +15799,7 @@ method of `Host` would change the frozen contract (R-ARCH-025) for a value the c
 |---|---|---|
 | OCI push, and a manifest a virtual repository links from a member (`chargeParse` of [handlers_manifest.go](../../internal/formats/oci/handlers_manifest.go)) | 25 times the body, at most 32 MiB | while the parse runs |
 | Ollama push, and each model a pushed list names (`chargeParse` of [references.go](../../internal/formats/ollama/references.go), Q-OLL-82) | the same per manifest; a list's models twice their bytes besides | while the parse runs; the models until the push ends |
-| Avatar upload (`Process` of [process.go](../../internal/avatar/process.go)) | `decodeCost`, the header's estimate, at most 48 MiB, after the decoding slot | from before the decode until the PNG is written |
+| Avatar upload (`Process` of [process.go](../../internal/avatar/process.go)) | `decodeCost`, the header's estimate, at most 40 MiB, after the decoding slot; a changed cut the same for the stored source | from before the decode until both PNGs are written |
 
 **Measured once** (2026-12-03, macOS arm64, Go 1.27.4; `runtime.MemStats.TotalAlloc` around `manifest.Parse` with the GC off, three
 runs each, identical): the parse builds a node for every JSON value, so its cost follows the values more than the bytes, and the

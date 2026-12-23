@@ -5,7 +5,7 @@ import (
 	"github.com/guided-traffic/quader/internal/avatar"
 )
 
-// avatarService is the avatar store of the management API (R-API-055): the PNG in the blob store, its name in user_avatars.
+// avatarService is the avatar store of the management API (R-API-055): two PNGs a picture in the blob store, their names in avatars.
 // One store serves every endpoint of the replica, so the bound on the images decoded at one time (avatar.MaxConcurrent) is
 // the replica's, not the endpoint's. A replica without infrastructure (the shell profile) has none, and the operations
 // answer 503.

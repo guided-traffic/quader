@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/bastionmain"
@@ -63,6 +64,27 @@ func TestR_API_016_EveryCredentialKindLandsInItsClass(t *testing.T) {
 	} {
 		t.Run("R-API-016 /api/v1/ "+tc.name, func(t *testing.T) {
 			if l, b := classify(at(tc.method, "/api/v1/repositories", tc.p, tc.client)); l != tc.limiter || b != tc.bucket {
+				t.Fatalf("classify = %s %s, want %s %s", l, b, tc.limiter, tc.bucket)
+			}
+		})
+	}
+	picture := strings.Repeat("ab", 32)
+	for _, tc := range []struct {
+		name, method, path string
+		p                  httpcaller.Principal
+		limiter, bucket    string
+	}{
+		{"a user's image", "GET", "/api/v1/avatars/" + picture, session, LimiterImage, "principal:u-alice"},
+		{"a project's image without a credential", "GET", "/api/v1/projects/web/avatar/" + picture, anon, LimiterImage, "198.51.100.7"},
+		{"a repository's image, HEAD", "HEAD", "/api/v1/projects/web/repositories/npm/avatar/" + picture, pat, LimiterImage, "token:pat1"},
+		{"the source is a read", "GET", "/api/v1/projects/web/avatar/source", session, LimiterRead, "principal:u-alice"},
+		{"the record is a read", "GET", "/api/v1/projects/web/avatar", session, LimiterRead, "principal:u-alice"},
+		{"an upload is a write", "PUT", "/api/v1/projects/web/avatar", session, LimiterWrite, "principal:u-alice"},
+		{"another method on an image is a write", "DELETE", "/api/v1/avatars/" + picture, session, LimiterWrite, "principal:u-alice"},
+		{"no digest: the class of the other reads", "GET", "/api/v1/avatars/abc", anon, LimiterAnonymous, "198.51.100.7"},
+	} {
+		t.Run("R-API-016 pictures: "+tc.name, func(t *testing.T) {
+			if l, b := classify(at(tc.method, tc.path, tc.p, v4)); l != tc.limiter || b != tc.bucket {
 				t.Fatalf("classify = %s %s, want %s %s", l, b, tc.limiter, tc.bucket)
 			}
 		})

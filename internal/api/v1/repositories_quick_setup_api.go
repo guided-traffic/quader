@@ -73,7 +73,7 @@ func (s *Server) QuickSetupRepositories(w http.ResponseWriter, r *http.Request, 
 				dst *repositoryRep
 				st  repository.Stored
 			}{{&out.Local, st.Local}, {&out.Remote, st.Remote}, {&out.Virtual, st.Virtual}} {
-				*p.dst = toRep(s.listedBastions(p.st), cfg, true)
+				*p.dst = toRep(s.listedBastions(p.st), "", cfg, true) // a new repository has no picture
 				// The creates have not committed: the markers are read in their transaction (R-TFP-013).
 				if p.dst.ManagedBy, err = markerInTx(ctx, tx, managed.Repository(p.st.Repository.ID)); err != nil {
 					return Outcome{}, err

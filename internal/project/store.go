@@ -176,6 +176,7 @@ func toProject(h head, members []Member) Project {
 		Repositories: int(h.Repositories), ServiceAccounts: int(h.ServiceAccounts), Policies: int(h.Policies), CIMappings: int(h.CiMappings),
 		LogicalBytes: h.LogicalBytes,
 		QuotaBytes:   h.QuotaBytes,
+		AvatarSHA256: h.AvatarSha256,
 		Version:      h.Version,
 		CreatedAt:    time.UnixMicro(h.CreatedUs).UTC(), CreatedBy: refOfRow(h.CreatedByKind, h.CreatedByName),
 		UpdatedAt: time.UnixMicro(h.UpdatedUs).UTC(), UpdatedBy: refOfRow(h.UpdatedByKind, h.UpdatedByName),

@@ -128,6 +128,7 @@ A refusal of one field is `422 validation_failed` with an `invalid_value` (or `n
 | Event | Journal (R-AUTHZ-031) | Details |
 |---|---|---|
 | `authz.project.created`, `authz.project.updated` | no | project, projectId, version, before, after |
+| `authz.project.avatar_set`, `authz.project.avatar_removed` ([store.go](../../internal/avatar/store.go), no epoch) | no | project, projectId, sha256, size; for a set `change` (`picture`, `cut`) |
 | `authz.project.deleted` | project ID and key | as above, `policiesDeleted` (stored names) |
 | `authz.project.member_added` | no | project, projectId, principal, principalId, role |
 | `authz.project.member_changed` | project, principal, before, after | as above with before and after |
@@ -154,6 +155,11 @@ folded `repository_usage` rows of the project's repositories and their unfolded 
 storage quota (`QuotaBytes`, [quota.md](quota.md)); the computation is described in
 [blob-store.md](blob-store.md#the-figure-of-a-project-r-stor-049-q-stor-158). It is part of the representation, so it follows the read
 rules of the project (a member of the project, `projects:read`), and no write moves the project's `version`.
+
+The `Project` also carries `AvatarSHA256`, the digest of its icon, read by the same statements; the API makes `avatarUrl` of it. The picture is
+another package's ([identity.md](identity.md#avatars-of-users-projects-and-repositories-r-api-055)) and moves no `version`; its image is read
+through `projectInSight`, the access part of `GetProject`. `RefusePictureOfUpstream` ([upstream.go](../../internal/project/upstream.go))
+refuses one for `upstream`.
 
 ### How a change reaches every replica
 

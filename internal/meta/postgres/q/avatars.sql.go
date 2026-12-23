@@ -7,61 +7,29 @@ package q
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const avatarByDigest = `-- name: AvatarByDigest :many
-SELECT size FROM user_avatars WHERE blob_sha256 = $1::bytea LIMIT 1
+const avatarDelete = `-- name: AvatarDelete :exec
+DELETE FROM avatars
+ WHERE (user_id = $1::text::uuid OR project_id = $2::text::uuid OR repository_id = $3::bigint)
 `
 
-// A digest is served only while some user's avatar is that blob: the lookup is what keeps the route from reading any other
-// blob of the store.
-func (q *Queries) AvatarByDigest(ctx context.Context, blobSha256 []byte) ([]int64, error) {
-	rows, err := q.db.Query(ctx, avatarByDigest, blobSha256)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []int64{}
-	for rows.Next() {
-		var size int64
-		if err := rows.Scan(&size); err != nil {
-			return nil, err
-		}
-		items = append(items, size)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+type AvatarDeleteParams struct {
+	UserID       pgtype.Text
+	ProjectID    pgtype.Text
+	RepositoryID pgtype.Int8
 }
 
-const avatarDelete = `-- name: AvatarDelete :many
-DELETE FROM user_avatars WHERE user_id = $1::text::uuid RETURNING blob_sha256
-`
-
-// The digest of the removed avatar, no row when the user had none.
-func (q *Queries) AvatarDelete(ctx context.Context, userID string) ([][]byte, error) {
-	rows, err := q.db.Query(ctx, avatarDelete, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := [][]byte{}
-	for rows.Next() {
-		var blob_sha256 []byte
-		if err := rows.Scan(&blob_sha256); err != nil {
-			return nil, err
-		}
-		items = append(items, blob_sha256)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+// Both rows, which the caller holds locked.
+func (q *Queries) AvatarDelete(ctx context.Context, arg AvatarDeleteParams) error {
+	_, err := q.db.Exec(ctx, avatarDelete, arg.UserID, arg.ProjectID, arg.RepositoryID)
+	return err
 }
 
 const avatarDigests = `-- name: AvatarDigests :many
-SELECT user_id::text AS user_id, blob_sha256 FROM user_avatars WHERE user_id = ANY($1::text[]::uuid[])
+SELECT user_id::text AS user_id, blob_sha256 FROM avatars WHERE part = 'icon' AND user_id = ANY($1::text[]::uuid[])
 `
 
 type AvatarDigestsRow struct {
@@ -69,7 +37,7 @@ type AvatarDigestsRow struct {
 	BlobSha256 []byte
 }
 
-// The avatars of a batch of users, by user ID.
+// The icons of a batch of users, by user ID.
 func (q *Queries) AvatarDigests(ctx context.Context, ids []string) ([]AvatarDigestsRow, error) {
 	rows, err := q.db.Query(ctx, avatarDigests, ids)
 	if err != nil {
@@ -90,28 +58,345 @@ func (q *Queries) AvatarDigests(ctx context.Context, ids []string) ([]AvatarDige
 	return items, nil
 }
 
-const avatarUpsert = `-- name: AvatarUpsert :execrows
-
-INSERT INTO user_avatars (user_id, blob_sha256, size)
-VALUES ($1::text::uuid, $2::bytea, $3::bigint)
-ON CONFLICT (user_id) DO UPDATE SET blob_sha256 = EXCLUDED.blob_sha256, size = EXCLUDED.size, updated_at = now()
- WHERE user_avatars.blob_sha256 <> EXCLUDED.blob_sha256
+const avatarDigestsOfRepositories = `-- name: AvatarDigestsOfRepositories :many
+SELECT repository_id::bigint AS repository_id, blob_sha256 FROM avatars WHERE part = 'icon' AND repository_id = ANY($1::bigint[])
 `
 
-type AvatarUpsertParams struct {
-	UserID     string
-	BlobSha256 []byte
-	Size       int64
+type AvatarDigestsOfRepositoriesRow struct {
+	RepositoryID int64
+	BlobSha256   []byte
 }
 
-// The statements of the user avatar (R-API-055, internal/avatar). A user has at most one row; its blob is the PNG the server
-// made of the upload. The blob reference triggers of the table queue a replaced or removed blob for collection (R-STOR-024).
-// Runs in the link transaction of the blob's commit, whose guard trigger checks that the blob is live (R-STOR-005). An upload of
-// the image the user has already changes nothing and returns 0.
-func (q *Queries) AvatarUpsert(ctx context.Context, arg AvatarUpsertParams) (int64, error) {
-	result, err := q.db.Exec(ctx, avatarUpsert, arg.UserID, arg.BlobSha256, arg.Size)
+// The icons of a page of repositories, by repository ID.
+func (q *Queries) AvatarDigestsOfRepositories(ctx context.Context, ids []int64) ([]AvatarDigestsOfRepositoriesRow, error) {
+	rows, err := q.db.Query(ctx, avatarDigestsOfRepositories, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AvatarDigestsOfRepositoriesRow{}
+	for rows.Next() {
+		var i AvatarDigestsOfRepositoriesRow
+		if err := rows.Scan(&i.RepositoryID, &i.BlobSha256); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const avatarIconInsert = `-- name: AvatarIconInsert :exec
+INSERT INTO avatars (user_id, project_id, repository_id, part, blob_sha256, size, zoom, x, y)
+VALUES ($1::text::uuid, $2::text::uuid, $3::bigint, 'icon',
+        $4::bytea, $5::bigint, $6::float8, $7::float8, $8::float8)
+`
+
+type AvatarIconInsertParams struct {
+	UserID       pgtype.Text
+	ProjectID    pgtype.Text
+	RepositoryID pgtype.Int8
+	BlobSha256   []byte
+	Size         int64
+	Zoom         float64
+	X            float64
+	Y            float64
+}
+
+func (q *Queries) AvatarIconInsert(ctx context.Context, arg AvatarIconInsertParams) error {
+	_, err := q.db.Exec(ctx, avatarIconInsert,
+		arg.UserID,
+		arg.ProjectID,
+		arg.RepositoryID,
+		arg.BlobSha256,
+		arg.Size,
+		arg.Zoom,
+		arg.X,
+		arg.Y,
+	)
+	return err
+}
+
+const avatarIconOfAnyUser = `-- name: AvatarIconOfAnyUser :many
+SELECT size FROM avatars WHERE user_id IS NOT NULL AND part = 'icon' AND blob_sha256 = $1::bytea LIMIT 1
+`
+
+// The size of the icon of whichever user has it. The route of a user's image names no user, so this lookup is what keeps it from serving a
+// project's or a repository's icon, a source, or any other blob of the store.
+func (q *Queries) AvatarIconOfAnyUser(ctx context.Context, blobSha256 []byte) ([]int64, error) {
+	rows, err := q.db.Query(ctx, avatarIconOfAnyUser, blobSha256)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var size int64
+		if err := rows.Scan(&size); err != nil {
+			return nil, err
+		}
+		items = append(items, size)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const avatarIconOfOwner = `-- name: AvatarIconOfOwner :many
+SELECT size FROM avatars
+ WHERE part = 'icon' AND blob_sha256 = $1::bytea
+   AND (user_id = $2::text::uuid OR project_id = $3::text::uuid OR repository_id = $4::bigint)
+`
+
+type AvatarIconOfOwnerParams struct {
+	BlobSha256   []byte
+	UserID       pgtype.Text
+	ProjectID    pgtype.Text
+	RepositoryID pgtype.Int8
+}
+
+// The size of the icon of a project or a repository when the digest is its present icon: a digest opens only what the caller was admitted
+// to, and never a source (R-API-055).
+func (q *Queries) AvatarIconOfOwner(ctx context.Context, arg AvatarIconOfOwnerParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, avatarIconOfOwner,
+		arg.BlobSha256,
+		arg.UserID,
+		arg.ProjectID,
+		arg.RepositoryID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var size int64
+		if err := rows.Scan(&size); err != nil {
+			return nil, err
+		}
+		items = append(items, size)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const avatarIconUpdate = `-- name: AvatarIconUpdate :exec
+UPDATE avatars
+   SET blob_sha256 = $1::bytea, size = $2::bigint,
+       zoom = $3::float8, x = $4::float8, y = $5::float8, updated_at = now()
+ WHERE part = 'icon'
+   AND (user_id = $6::text::uuid OR project_id = $7::text::uuid OR repository_id = $8::bigint)
+`
+
+type AvatarIconUpdateParams struct {
+	BlobSha256   []byte
+	Size         int64
+	Zoom         float64
+	X            float64
+	Y            float64
+	UserID       pgtype.Text
+	ProjectID    pgtype.Text
+	RepositoryID pgtype.Int8
+}
+
+func (q *Queries) AvatarIconUpdate(ctx context.Context, arg AvatarIconUpdateParams) error {
+	_, err := q.db.Exec(ctx, avatarIconUpdate,
+		arg.BlobSha256,
+		arg.Size,
+		arg.Zoom,
+		arg.X,
+		arg.Y,
+		arg.UserID,
+		arg.ProjectID,
+		arg.RepositoryID,
+	)
+	return err
+}
+
+const avatarRows = `-- name: AvatarRows :many
+
+SELECT part, blob_sha256, size, coalesce(zoom, 0)::float8 AS zoom, coalesce(x, 0)::float8 AS x, coalesce(y, 0)::float8 AS y,
+       coalesce(width, 0)::int AS width, coalesce(height, 0)::int AS height
+  FROM avatars
+ WHERE (user_id = $1::text::uuid OR project_id = $2::text::uuid OR repository_id = $3::bigint)
+ ORDER BY part DESC
+`
+
+type AvatarRowsParams struct {
+	UserID       pgtype.Text
+	ProjectID    pgtype.Text
+	RepositoryID pgtype.Int8
+}
+
+type AvatarRowsRow struct {
+	Part       string
+	BlobSha256 []byte
+	Size       int64
+	Zoom       float64
+	X          float64
+	Y          float64
+	Width      int32
+	Height     int32
+}
+
+// The statements of the pictures of users, projects and repositories (R-API-055, internal/avatar). A picture is two rows, the source and
+// the icon, so every statement says which owner and which part it means. The owner is one of three parameters; the other two are NULL
+// and match nothing. The source's row is written and locked before the icon's on every path, so two writers never wait for each other in
+// opposite orders. The blob reference triggers of the table queue a replaced or removed blob for collection (R-STOR-024).
+// Both rows of an owner's picture, the source first; no row without a picture.
+func (q *Queries) AvatarRows(ctx context.Context, arg AvatarRowsParams) ([]AvatarRowsRow, error) {
+	rows, err := q.db.Query(ctx, avatarRows, arg.UserID, arg.ProjectID, arg.RepositoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AvatarRowsRow{}
+	for rows.Next() {
+		var i AvatarRowsRow
+		if err := rows.Scan(
+			&i.Part,
+			&i.BlobSha256,
+			&i.Size,
+			&i.Zoom,
+			&i.X,
+			&i.Y,
+			&i.Width,
+			&i.Height,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const avatarRowsLocked = `-- name: AvatarRowsLocked :many
+SELECT part, blob_sha256, size, coalesce(zoom, 0)::float8 AS zoom, coalesce(x, 0)::float8 AS x, coalesce(y, 0)::float8 AS y,
+       coalesce(width, 0)::int AS width, coalesce(height, 0)::int AS height
+  FROM avatars
+ WHERE (user_id = $1::text::uuid OR project_id = $2::text::uuid OR repository_id = $3::bigint)
+ ORDER BY part DESC
+   FOR UPDATE
+`
+
+type AvatarRowsLockedParams struct {
+	UserID       pgtype.Text
+	ProjectID    pgtype.Text
+	RepositoryID pgtype.Int8
+}
+
+type AvatarRowsLockedRow struct {
+	Part       string
+	BlobSha256 []byte
+	Size       int64
+	Zoom       float64
+	X          float64
+	Y          float64
+	Width      int32
+	Height     int32
+}
+
+// AvatarRows with both rows locked for the change that follows, the source's first.
+func (q *Queries) AvatarRowsLocked(ctx context.Context, arg AvatarRowsLockedParams) ([]AvatarRowsLockedRow, error) {
+	rows, err := q.db.Query(ctx, avatarRowsLocked, arg.UserID, arg.ProjectID, arg.RepositoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AvatarRowsLockedRow{}
+	for rows.Next() {
+		var i AvatarRowsLockedRow
+		if err := rows.Scan(
+			&i.Part,
+			&i.BlobSha256,
+			&i.Size,
+			&i.Zoom,
+			&i.X,
+			&i.Y,
+			&i.Width,
+			&i.Height,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const avatarSourceInsert = `-- name: AvatarSourceInsert :execrows
+INSERT INTO avatars (user_id, project_id, repository_id, part, blob_sha256, size, width, height)
+VALUES ($1::text::uuid, $2::text::uuid, $3::bigint, 'source',
+        $4::bytea, $5::bigint, $6::int, $7::int)
+ON CONFLICT DO NOTHING
+`
+
+type AvatarSourceInsertParams struct {
+	UserID       pgtype.Text
+	ProjectID    pgtype.Text
+	RepositoryID pgtype.Int8
+	BlobSha256   []byte
+	Size         int64
+	Width        int32
+	Height       int32
+}
+
+// 0 rows: another request gave the owner its first picture since AvatarRowsLocked found none. The insert waited for that request to
+// commit, so the next AvatarRowsLocked sees its rows. It runs, as every write of a blob's name here, in the link transaction of the
+// commit, whose guard trigger checks that the blob is live (R-STOR-005).
+func (q *Queries) AvatarSourceInsert(ctx context.Context, arg AvatarSourceInsertParams) (int64, error) {
+	result, err := q.db.Exec(ctx, avatarSourceInsert,
+		arg.UserID,
+		arg.ProjectID,
+		arg.RepositoryID,
+		arg.BlobSha256,
+		arg.Size,
+		arg.Width,
+		arg.Height,
+	)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const avatarSourceUpdate = `-- name: AvatarSourceUpdate :exec
+UPDATE avatars
+   SET blob_sha256 = $1::bytea, size = $2::bigint,
+       width = $3::int, height = $4::int, updated_at = now()
+ WHERE part = 'source'
+   AND (user_id = $5::text::uuid OR project_id = $6::text::uuid OR repository_id = $7::bigint)
+`
+
+type AvatarSourceUpdateParams struct {
+	BlobSha256   []byte
+	Size         int64
+	Width        int32
+	Height       int32
+	UserID       pgtype.Text
+	ProjectID    pgtype.Text
+	RepositoryID pgtype.Int8
+}
+
+func (q *Queries) AvatarSourceUpdate(ctx context.Context, arg AvatarSourceUpdateParams) error {
+	_, err := q.db.Exec(ctx, avatarSourceUpdate,
+		arg.BlobSha256,
+		arg.Size,
+		arg.Width,
+		arg.Height,
+		arg.UserID,
+		arg.ProjectID,
+		arg.RepositoryID,
+	)
+	return err
 }

@@ -208,6 +208,7 @@ func TestR_EP_015_ARequestStage7RefusesIsGivenBackToTheEndpointsClass(t *testing
 			Read:      config.APIRateLimitRead{RequestsPerSecond: 1, Burst: 1},
 			Write:     config.APIRateLimitWrite{RequestsPerSecond: 1, Burst: 1},
 			Anonymous: config.APIRateLimitAnonymous{RequestsPerSecond: 1, Burst: 1},
+			Image:     config.APIRateLimitImage{RequestsPerSecond: 1, Burst: 1},
 
 			PackageWrite: config.APIRateLimitPackageWrite{RequestsPerSecond: 1, Burst: 1},
 		}})

@@ -4426,7 +4426,7 @@ or authorization codes.
 | `token.rejected` | R-AUTH-023 for a revoked or expired token whose row exists | yes, at most one per token and hour in the whole cluster (R-AUTH-023 step 4); signals a leak or a stale client |
 | `token.created`, `token.rotated`, `token.revoked`, `token.expiring` | R-AUTH-027 to R-AUTH-032 | yes |
 | `user.created`, `user.updated`, `user.renamed`, `user.rename_conflict`, `user.disabled`, `user.enabled`, `user.deleted`, `user.dormancy_warning` | R-AUTH-007, R-AUTH-016, R-AUTH-021, R-AUTH-039 | yes; `details.source` is `jit`, `admin`, `scim`, `dormancy` or `admin-cli` |
-| `user.avatar.set`, `user.avatar.removed` | R-API-055 (Q-AUTH-197); `details.source` is `self` or `admin`, with the `sha256` of the image and, for a set, its `size`; never image bytes | yes |
+| `user.avatar.set`, `user.avatar.removed` | R-API-055 (Q-AUTH-197); `details.source` is `self` or `admin`, with the `sha256` of the image and, for a set, its `size` and the `change` (`picture`, `cut`); never image bytes | yes |
 | `user.groups.synced` | R-AUTH-008, with added and removed lists | yes, only when something changed |
 | `user.groups.claim_missing` | R-AUTH-008, with provider, reason (`absent`, `wrong_type`, `overage`), the previous reason when the reason changed, and `onMissingClaim`; outcome `warning` | yes, once per change of the identity's state to missing or to another reason (Q-AUTH-400), not at every login; the metric counts every login |
 | `user.groups.claim_returned` | R-AUTH-008, with provider, the reason the claim was missing for, `missingSince` and `onMissingClaim`; outcome `success` | yes, once when a login of an identity whose claim was missing delivers it again (Q-AUTH-401) |
@@ -6616,11 +6616,11 @@ Context: the UI shows the avatar of other users: in the member lists of groups a
 | (b) The user and holders of `identities:read` | The picture follows the user record's permission | Narrower | A member list a project Owner can read would show broken images; the capability is for the administration of identities, not for display |
 | (c) Anonymous too when anonymous access is on | `publicSwitch` | Works on a public instance | An anonymous reader learns pictures of users it cannot otherwise see; the digest is unguessable but the picture is personal |
 
-**Choice:** (a). An anonymous caller gets `401`, also with anonymous access on. The route answers only for a digest that some avatar names (Q-API-207). The image is in the user record of anyone allowed to read that record, and the pictures themselves are rendered wherever the UI shows a name.
+**Choice:** (a). An anonymous caller gets `401`, also with anonymous access on. The route answers only for a digest that some avatar names (Q-API-207). The rule is a user's image's alone: the picture of a project or a repository follows its owner's own read ([Q-API-620](api-and-ui.md#q-api-620--the-picture-of-a-project-or-a-repository-is-read-under-its-owners-own-rule)). The image is in the user record of anyone allowed to read that record, and the pictures themselves are rendered wherever the UI shows a name.
 
 **Rationale:** whoever can sign in to an installation sees the people in it. The development agent revisits this if the owner wants a per-user setting to hide the avatar (today a user cannot hide it from other users: H-559).
 
-**Applied:** R-API-055 (Who); `api/openapi.yaml` (`getAvatar`: `x-quader-permission: {authenticated: true}`). Test: `TestR_API_055_AvatarLifecycle`.
+**Applied:** R-API-055 (Who); `api/openapi.yaml` (`getUserAvatarImage`: `x-quader-permission: {authenticated: true}`). Test: `TestR_API_055_AvatarLifecycle`.
 
 ### Q-AUTH-196 · A user sets and removes only their own avatar, an administrator removes any
 
@@ -6638,7 +6638,7 @@ Context: an avatar is the user's own choice, and an image can be unwelcome (R-AP
 
 **Rationale:** the avatar is a member of the profile; the rule for the profile (an administrator corrects, the user is not asked) is kept for removal, and extended by no more than the harm requires. The development agent revisits this when SCIM provisioning (R-AUTH-039) is built and an avatar URL arrives from a directory.
 
-**Applied:** R-API-055 (the endpoint table, Who); `api/openapi.yaml`; `internal/api/v1/avatar_api.go` (`avatarOwner`, `RemoveUserAvatar`). Tests: `TestR_API_055_AvatarLifecycle`, `TestR_API_055_AvatarRefusals`.
+**Applied:** R-API-055 (the endpoint table, Who); `api/openapi.yaml`; `internal/api/v1/avatar_api.go` (`ownAvatar`, `RemoveUserAvatar`). Tests: `TestR_API_055_AvatarLifecycle`, `TestR_API_055_AvatarRefusals`.
 
 ### Q-AUTH-197 · Setting and removing an avatar are two identity events without image bytes
 
@@ -6652,11 +6652,11 @@ Context: R-OPS-016 requires every change of a user to be an audit event written 
 | (b) `user.updated` with `fields: ["avatar"]` | One type | No new type | The event schema of `user.updated` has `source` `jit`, `admin`, `scim`, `dormancy`, `admin-cli`: a user's own change has no value; a moderation cannot be told from a profile correction without a reading of `fields` |
 | (c) No event | A picture is cosmetic | Nothing to write | An administrator's removal of a user's picture would leave no trace |
 
-**Choice:** (a). The event is written in the transaction that changes `user_avatars` (`RecordTx`), so a change has its record or fails (R-OPS-015). The upload of the image the user already has records nothing, because nothing changed. No event holds image bytes; the digest names the object. Neither type carries the journal flag: removing a picture takes no access away.
+**Choice:** (a). The event is written in the transaction that changes `avatars` (`RecordTx`), so a change has its record or fails (R-OPS-015). The upload of the image the user already has records nothing, because nothing changed. No event holds image bytes; the digest names the object. Neither type carries the journal flag: removing a picture takes no access away.
 
 **Rationale:** a distinct pair keeps `user.updated` meaning what its schema says, and the catalog is the place an auditor looks. The development agent revisits this when the log of avatar changes is read by a moderation workflow that wants the declared content type or the rejected uploads (a refused upload records nothing today).
 
-**Applied:** [operations-and-observability.md](operations-and-observability.md) R-OPS-016; the event table of R-AUTH-041; `internal/audit/events_identity.go`; `internal/avatar/store.go` (`record`); README (Audit event types). Test: `TestR_API_055_AvatarLifecycle`.
+**Applied:** [operations-and-observability.md](operations-and-observability.md) R-OPS-016; the event table of R-AUTH-041; `internal/audit/events_identity.go`; `internal/avatar/store.go` (`recordSet`, `record`); README (Audit event types). Test: `TestR_API_055_AvatarLifecycle`.
 
 ### Q-AUTH-198 · A disable or deletion journals every token it revokes, and clearing auto-join is journaled
 

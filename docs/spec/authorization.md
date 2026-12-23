@@ -2835,8 +2835,8 @@ of its partners without a system administrator. Delegation per policy (`manage`,
 - A project has a key matching `^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` with 2 to 32 characters, a path component of every image reference
   ([Q-OCI-3](formats/oci.md#q-oci-3--repository-and-project-keys-follow-the-oci-component-grammar-for-every-format)) (unique and immutable), a display name (1 to 128 characters, not blank, no bidirectional
   control of [architecture.md](architecture.md) R-ARCH-005) and a description (at most 1024). It has no switches: what its Owner may do is fixed by the role (Q-AUTHZ-208).
-- An administrator of Quader (`projects:write`) creates and deletes projects; the Owner changes the display name and the
-  description.
+- An administrator of Quader (`projects:write`) creates and deletes projects; the Owner changes the display name, the
+  description and the icon ([api-and-ui.md](api-and-ui.md) R-API-055).
 - Every repository belongs to exactly one project. The project is named in the address of the create request and of
   every later operation (`/api/v1/projects/<projectKey>/repositories/<repoKey>`, `/api/<format>/<projectKey>/<repoKey>/…`,
   [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-002, R-REPO-009), and a repository changes project only
@@ -3844,7 +3844,8 @@ administered by the installation's administrators, not by a team.
   adding a member, creating a project policy, a project service account, a service account of one of its repositories
   (R-AUTHZ-039) or a CI mapping of the tier `project:upstream` answers 409 `managed_by_product`; the database refuses the rows
   (SQLSTATE `AI010`, R-REPO-066). Changing its display name, description or level (`PUT /api/v1/projects/upstream`,
-  `PUT /api/v1/projects/upstream/visibility`) and deleting it answer 409 `managed_by_product`. Nobody holds a role in it, so
+  `PUT /api/v1/projects/upstream/visibility`) and deleting it answer 409 `managed_by_product`, and so
+  does setting a picture of it or of one of its repositories ([api-and-ui.md](api-and-ui.md) R-API-055): `upstream` holds none. Nobody holds a role in it, so
   `projectRole` declarations admit nobody there and the project's screens are read-only for everyone.
 - **Who reads its repositories**: whom their levels admit (R-AUTHZ-035), the principals a global policy names (an instance context,
   R-AUTHZ-004: `upstream/npmjs`, `upstream/*`, a class such as `@any-remote:npm`, which covers the remote repositories of every

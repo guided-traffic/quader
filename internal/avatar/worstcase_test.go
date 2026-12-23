@@ -18,8 +18,8 @@ import (
 // The inputs of this file are the slowest images the checks of Process accept that the authors could build, in code and
 // deterministic: what fits in MaxUpload, has the area MaxPixels allows, whose estimated memory is inside MaxDecodeBytes and whose
 // scans add up to the block visits MaxBlockVisits allows, with the content that costs a decoder the most per pixel (filters on
-// every row, interlacing, 16 bits per channel, noise, many scans, scans that carry nothing). R-API-055 bounds the time of a
-// decode by DecodeTimeout; the tests here keep the slowest of them inside a fraction of it.
+// every row, interlacing, 16 bits per channel, noise, many scans, scans that carry nothing) or the encoders (a noise of few colours).
+// R-API-055 bounds the time of a decode by DecodeTimeout; the tests here keep the whole of Process inside a fraction of it.
 
 // xorshift is a deterministic source of noise; the inputs are the same on every run.
 type xorshift uint64
@@ -287,18 +287,37 @@ func worstWebP(side int) []byte {
 	return b
 }
 
+// noisePNG is a PNG of side x side pixels, each of a random one of the given number of colours. A colour's channels are 0 or 255 by the
+// bits of its number, so two colours are black and white. The decoder has little to do; the two encoders search a noise of few symbols
+// for repetitions, which costs them the most, and a cut at zoom 4 of 1024 pixels brings the noise into the icon unscaled.
+func noisePNG(t testing.TB, side int, colours uint64) []byte {
+	t.Helper()
+	img := image.NewNRGBA(image.Rect(0, 0, side, side))
+	rng := xorshift(0xA0761D6478BD642F)
+	for i := 0; i < len(img.Pix); i += 4 {
+		n := rng.next() >> 9 % colours
+		c := [4]byte{byte(n&1) * 255, byte(n>>1&1) * 255, byte(n>>2&1) * 255, 255 - byte(n>>3&1)*255}
+		if colours == 2 {
+			c[1], c[2] = c[0], c[0]
+		}
+		copy(img.Pix[i:], c[:])
+	}
+	return encodePNG(t, img)
+}
+
 type worstCase struct {
 	name, mediaType string
 	data            []byte
+	cut             Cut
 }
 
 // largestProgressiveSide is the largest side of a square progressive JPEG with the given components that the memory
 // estimate of Process accepts, a multiple of 8.
-func largestProgressiveSide(components int) int {
-	side := 2048
+func largestProgressiveSide(t testing.TB, components int) int {
+	side := 1024
 	for ; side > MinSide; side -= 8 {
-		cfg := image.Config{Width: side, Height: side}
-		if decodeCost(formatJPEG, cfg, jpegShape{progressive: true, components: components}) <= MaxDecodeBytes {
+		sh := shapeOf(t, 0xC2, side, side, cmyk444[:components]...)
+		if decodeCost(formatJPEG, image.Config{Width: side, Height: side}, sh, false) <= MaxDecodeBytes {
 			break
 		}
 	}
@@ -411,43 +430,46 @@ var (
 	worstAll  []worstCase
 )
 
-const worstCaseCount = 14
+const worstCaseCount = 16
 
 func buildWorstCases(t testing.TB) []worstCase {
-	rgb, cmyk := largestProgressiveSide(3), largestProgressiveSide(4)
+	rgb, cmyk := largestProgressiveSide(t, 3), largestProgressiveSide(t, 4)
+	centre, zoomed := CentreCut(), Cut{Zoom: 4, X: 0.5, Y: 0.5}
 	return []worstCase{
-		{"PNG 16-bit RGBA 2048x2048 interlaced Paeth", "image/png", worstPNG(t, 2048, 16, true, worstDensity16)},
-		{"PNG 16-bit RGBA 2048x2048 Paeth", "image/png", worstPNG(t, 2048, 16, false, worstDensity16)},
-		{"PNG 8-bit RGBA 2048x2048 interlaced Paeth", "image/png", worstPNG(t, 2048, 8, true, worstDensity8)},
-		{"WebP lossless 2048x2048 one bit a pixel", "image/webp", worstWebP(2048)},
-		{"JPEG baseline 2048x2048 noise", "image/jpeg", worstBaselineJPEG(t, 2048)},
-		{"JPEG progressive gray 2048x2048 10 scans", "image/jpeg", worstJPEG(t, 2048, 1, 10, worstNonzeroGray10)},
-		{"JPEG progressive gray 2048x2048 dense at the visit limit", "image/jpeg", worstJPEG(t, 2048, 1, worstGrayScans, worstNonzeroGray64)},
-		{"JPEG progressive 3 components largest 10 scans", "image/jpeg", worstJPEG(t, rgb, 3, 10, worstNonzeroRGB10)},
-		{"JPEG progressive 3 components largest 64 scans", "image/jpeg", worstJPEG(t, rgb, 3, 64, worstNonzeroRGB64)},
-		{"JPEG progressive gray 2048x2048 AC refinement runs at the visit limit", "image/jpeg", eobJPEG(t, 2048, 1, eobPlan(2048, 1, true))},
-		{"JPEG progressive gray 2048x2048 DC scans at the visit limit", "image/jpeg", eobJPEG(t, 2048, 1, eobPlan(2048, 1, false))},
-		{"JPEG progressive 3 components largest DC scans at the visit limit", "image/jpeg", eobJPEG(t, rgb, 3, eobPlan(rgb, 3, false))},
-		{"JPEG progressive 3 components largest AC refinement runs at the visit limit", "image/jpeg", eobJPEG(t, rgb, 3, eobPlan(rgb, 3, true))},
-		{"JPEG progressive 4 components largest DC scans at the visit limit", "image/jpeg", eobJPEG(t, cmyk, 4, eobPlan(cmyk, 4, false))},
+		{"PNG 16-bit RGBA 1024x1024 interlaced Paeth", "image/png", worstPNG(t, 1024, 16, true, worstDensity16), centre},
+		{"PNG 16-bit RGBA 1024x1024 Paeth", "image/png", worstPNG(t, 1024, 16, false, worstDensity16), centre},
+		{"PNG 8-bit RGBA 1024x1024 interlaced Paeth", "image/png", worstPNG(t, 1024, 8, true, worstDensity8), centre},
+		{"PNG 1024x1024 noise of 2 colours, cut at zoom 4", "image/png", noisePNG(t, 1024, 2), zoomed},
+		{"PNG 1024x1024 noise of 16 colours, cut at zoom 4", "image/png", noisePNG(t, 1024, 16), zoomed},
+		{"WebP lossless 1024x1024 one bit a pixel", "image/webp", worstWebP(1024), centre},
+		{"JPEG baseline 1024x1024 noise", "image/jpeg", worstBaselineJPEG(t, 1024), centre},
+		{"JPEG progressive gray 1024x1024 10 scans", "image/jpeg", worstJPEG(t, 1024, 1, 10, worstNonzeroGray10), centre},
+		{"JPEG progressive gray 1024x1024 dense at the visit limit", "image/jpeg", worstJPEG(t, 1024, 1, worstGrayScans, worstNonzeroGray48), centre},
+		{"JPEG progressive 3 components largest 10 scans", "image/jpeg", worstJPEG(t, rgb, 3, 10, worstNonzeroRGB10), centre},
+		{"JPEG progressive 3 components largest 46 scans", "image/jpeg", worstJPEG(t, rgb, 3, 46, worstNonzeroRGB46), centre},
+		{"JPEG progressive gray 1024x1024 AC refinement runs at the visit limit", "image/jpeg", eobJPEG(t, 1024, 1, eobPlan(1024, 1, true)), centre},
+		{"JPEG progressive gray 1024x1024 DC scans at the visit limit", "image/jpeg", eobJPEG(t, 1024, 1, eobPlan(1024, 1, false)), centre},
+		{"JPEG progressive 3 components largest DC scans at the visit limit", "image/jpeg", eobJPEG(t, rgb, 3, eobPlan(rgb, 3, false)), centre},
+		{"JPEG progressive 3 components largest AC refinement runs at the visit limit", "image/jpeg", eobJPEG(t, rgb, 3, eobPlan(rgb, 3, true)), centre},
+		{"JPEG progressive 4 components largest DC scans at the visit limit", "image/jpeg", eobJPEG(t, cmyk, 4, eobPlan(cmyk, 4, false)), centre},
 	}
 }
 
 // What keeps each input inside MaxUpload, and the scans of the dense gray file that spends the visits (one DC scan and 47 AC
-// scans of 65,536 blocks are 48 x 65,536 = MaxBlockVisits).
+// scans of 16,384 blocks are 48 x 16,384 = MaxBlockVisits). The dense file of three components has 45 AC scans, the most that fit.
 const (
-	worstDensity16     = 10
-	worstDensity8      = 23
-	worstNonzeroGray10 = 11
-	worstNonzeroGray64 = 3
-	worstNonzeroRGB10  = 5
-	worstNonzeroRGB64  = 2
+	worstDensity16     = 54
+	worstDensity8      = 133
+	worstNonzeroGray10 = 49
+	worstNonzeroGray48 = 49
+	worstNonzeroRGB10  = 16
+	worstNonzeroRGB46  = 14
 	worstGrayScans     = 48
 )
 
 func TestR_API_055_TheWorstCaseInputsAreAccepted(t *testing.T) {
 	if raceDetector {
-		// building them (32 MiB of noise, deflated at the best level, a 2048 x 2048 JPEG searched for its quality) takes
+		// building them (20 MiB of noise, deflated at the best level, a 1024 x 1024 JPEG searched for its quality) takes
 		// minutes under the race detector; `make test-performance` runs this test without it
 		t.Skip("the inputs are built without the race detector")
 	}
@@ -460,11 +482,11 @@ func TestR_API_055_TheWorstCaseInputsAreAccepted(t *testing.T) {
 			// the functional part: every check accepts the image and it decodes; its time is judged below
 			p := proc()
 			p.decodeTimeout = time.Minute
-			out, err := p.Process(context.Background(), c.mediaType, c.data)
+			out, err := p.Process(context.Background(), c.mediaType, c.data, c.cut)
 			if err != nil {
 				t.Fatal(err)
 			}
-			decodeOut(t, out)
+			decodeOut(t, out.Icon)
 		})
 	}
 }
@@ -478,11 +500,11 @@ const gateSamples = 7
 
 // TestR_API_055_TheSlowestAcceptedImagesDecodeInsideTheDeadline is the property behind DecodeTimeout: no image the checks
 // accept needs more than a fraction of it. The race detector slows a decoder beyond the bound of production (Test and Release
-// run 42409044656: 9.7 s for 2048 x 2048), so the per-change tier, which runs with it, judges nothing here. Without it each
+// run 42409044656: 9.7 s for 1024 x 1024), so the per-change tier, which runs with it, judges nothing here. Without it each
 // input is decoded with a deadline of a minute, so that a slow decode (a busy host) is a reading and not a refusal, and wall
 // and CPU time are logged. With QUADER_PERF_GATE=1 (the nightly performance run) each input is decoded gateSamples times and
 // the least CPU time must be inside cpuBudget. Only the CPU time is judged: the wall time of a decode on a shared runner is
-// the runner's load (each fresh decode also pays a collection of the 40 MB it allocates), which is the lesson of Q-ARCH-220;
+// the runner's load (each fresh decode also pays a collection of the memory it allocates), which is the lesson of Q-ARCH-220;
 // the least of several CPU readings is the cost of the image, and the one that H-641 turns into the CPU a pod needs.
 func TestR_API_055_TheSlowestAcceptedImagesDecodeInsideTheDeadline(t *testing.T) {
 	if raceDetector {
@@ -501,7 +523,7 @@ func TestR_API_055_TheSlowestAcceptedImagesDecodeInsideTheDeadline(t *testing.T)
 				p := proc()
 				p.decodeTimeout = time.Minute
 				cpu, start := cpuTime(), time.Now()
-				if _, err := p.Process(context.Background(), c.mediaType, c.data); err != nil {
+				if _, err := p.Process(context.Background(), c.mediaType, c.data, c.cut); err != nil {
 					t.Fatal(err)
 				}
 				wall = append(wall, time.Since(start))

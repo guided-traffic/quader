@@ -100,7 +100,10 @@ var (
 		// The spellings of a local CRAN repository's names and the revisions of its contrib directories, which no remote has: a remote's
 		// index is its upstream's (formats/cran.md R-CRAN-003, R-CRAN-008, migration 00327).
 		"cran_directories", "cran_names",
-		"authz_policy_selector", "cleanup_rules",
+		"authz_policy_selector",
+		// The pictures: the database refuses one of a repository of upstream (AI010, migration 00352).
+		"avatars",
+		"cleanup_rules",
 		"endpoint_exposure_rule", "limit_assignment", "limit_ceiling",
 		// The withheld indexes of a restore, of local and virtual repositories only (Q-ARCH-1534, migration 00343).
 		"index_holds",

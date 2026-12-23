@@ -241,7 +241,13 @@ a repository is addressed inside its project.
 
 The `project` member of the document is read-only: a create takes the project of the address, and a body that names another project is
 422 `invalid_value` with the reason `fixed_value` at `/project`; a document that was read can be sent back. The ETag of the full view is `"<config_version>"`, of the
-consumer view `"<config_version>-consumer"`.
+consumer view `"<config_version>-consumer"`; what else the answer shows and no write of the document changes (the time of the last activity,
+the picture, the bound host) is a decimal part of its own (`repositoryETag`).
+
+`avatarUrl` of the document and the summary names the repository's icon. It is not the repository model's: `repositoryIcons` of
+[avatar_api.go](../../internal/api/v1/avatar_api.go) reads the icons of a page in one statement
+([identity.md](identity.md#avatars-of-users-projects-and-repositories-r-api-055)). The image is read through `repositoryInSight`, the access
+part of `GetRepository`.
 
 ## Formats
 

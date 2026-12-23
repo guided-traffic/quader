@@ -78,8 +78,10 @@ type Project struct {
 	LogicalBytes int64
 	// QuotaBytes is the project's storage quota (storage.md R-STOR-029), 0 when it has none.
 	QuotaBytes int64
+	// AvatarSHA256 is the hex digest of the project's icon, empty when it has none (R-API-055).
+	AvatarSHA256 string
 	// Version is the ETag source. It moves with the fields of the PUT (display name,
-	// description) and with nothing else: members and repositories leave it (Q-AUTHZ-185).
+	// description) and with nothing else: members, repositories and the icon leave it (Q-AUTHZ-185, Q-API-623).
 	Version   int64
 	CreatedAt time.Time
 	CreatedBy string

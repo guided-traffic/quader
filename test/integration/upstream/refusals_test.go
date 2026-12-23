@@ -78,6 +78,8 @@ func TestR_REPO_069_TheProductKeepsTheProjectUpstream(t *testing.T) {
 	})
 	t.Run("R-REPO-066 the database refuses what the API refuses (AI010)", func(t *testing.T) {
 		f := f.at(t)
+		f.e.Exec(`INSERT INTO blobs (sha256, sha1, md5, sha512, size)
+		          VALUES (sha256('picture'), decode(repeat('00', 20), 'hex'), decode(repeat('00', 16), 'hex'), decode(repeat('00', 64), 'hex'), 1)`)
 		for _, stmt := range []string{
 			"DELETE FROM project WHERE key = 'upstream'",
 			"UPDATE project SET display_name = 'Mine' WHERE key = 'upstream'",
@@ -86,6 +88,8 @@ func TestR_REPO_069_TheProductKeepsTheProjectUpstream(t *testing.T) {
 			"INSERT INTO repositories (key, class, format, config, project_id) VALUES ('stray', 'remote', 'npm', '{}', '00000000-0000-0000-0000-000000000100')",
 			`WITH p AS (INSERT INTO principal (id, kind, name) VALUES (gen_random_uuid(), 'service_account', 'upstream/bot') RETURNING id)
 			 INSERT INTO service_account (principal_id, project_id) SELECT id, '00000000-0000-0000-0000-000000000100' FROM p`,
+			"INSERT INTO avatars (project_id, part, blob_sha256, size, width, height) VALUES ('00000000-0000-0000-0000-000000000100', 'source', sha256('picture'), 1, 32, 32)",
+			fmt.Sprintf("INSERT INTO avatars (repository_id, part, blob_sha256, size, width, height) VALUES (%d, 'source', sha256('picture'), 1, 32, 32)", f.id("npmjs")),
 		} {
 			if err := f.e.TryExec(stmt); err == nil || !strings.Contains(err.Error(), "AI010") {
 				t.Errorf("%s: %v", stmt, err)

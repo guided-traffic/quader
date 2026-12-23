@@ -4811,6 +4811,47 @@ Measured on the development machine (`darwin/arm64`) [V].
 The installs with code-server and the read of 30 extensions of open-vsx.org were measurements, run once; nothing of them is kept. With 25
 formats a format adds one row to its own refusal table: the guard is tested once.
 
+## 174. What the pictures of projects and repositories add (ICON-1, 2026-12-23)
+
+Users, projects and repositories share one mechanism for their picture and its cut (api-and-ui.md R-API-055, Q-API-616 to Q-API-626). Measured
+on the development machine (`darwin/arm64`, go1.27.5, load 28 to 40 beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/avatar` | the cases of the cut, a second frame header, the turned picture, the estimate against what a decode allocates, the bounds at 1,048,576 pixels | the package 14.3 s, most of it the tests that were there | pictures of 64 to 200 pixels made in the test, headers alone for the estimates | below 1 s [I] |
+| Unit, `internal/api/v1` | who sets a picture, a hidden owner against a missing one, the tag of a changed cut, the rate class, a repository's tag | below 0.1 s each | fakes | none measurable |
+| Integration, `api` | `TestR_API_055_ThePicturesOfAProjectAndARepository`: set, two changes with one tag, anonymous reads, `upstream`, a move, a delete that queues both images | 2.7 s | three PNGs of a few hundred bytes | its shard: about 3 s [I] |
+| Integration, `upstream`, `conventions` | two rows more in the guards of `upstream`, a table more in the list | none measurable | one blob row | none measurable |
+| Nightly, `make test-performance` | the slowest accepted pictures, now 16 inputs | 24 s in all, 9 s of it building the inputs | made in memory | the nightly alone |
+
+No e2e leg and no client image. With 25 formats nothing grows: a picture does not know the format.
+
+**The slowest accepted pictures.** The least CPU time of seven runs of the whole of `Process`, both PNGs included, at 1,024 x 1,024 pixels
+(the last row 968 x 968). The budget is 1 s, the margin of the slowest 4.2.
+
+| Input (bytes) | CPU |
+|---|---|
+| PNG, 8-bit RGBA, Adam7, Paeth (1,047,140) | 236 ms |
+| PNG, 16-bit RGBA, Adam7, Paeth (1,040,630) | 230 ms |
+| PNG, 16-bit RGBA, Paeth (1,038,872) | 143 ms |
+| PNG, noise of 16 colours, zoom 4 (921,807) | 128 ms |
+| JPEG baseline, noise (1,018,187) | 125 ms |
+| JPEG progressive, 3 components, 46 scans, dense (992,878) | 107 ms |
+| JPEG progressive, gray, 48 scans, at the visit limit (1,044,844) | 96 ms |
+| JPEG progressive, 3 components, 10 scans (1,042,793) | 95 ms |
+| WebP lossless, one bit a pixel (131,106) | 90 ms |
+| JPEG progressive, gray, 10 scans (1,032,653) | 85 ms |
+| PNG, noise of 2 colours, zoom 4 (337,147) | 71 ms |
+| JPEG progressive, 3 components, AC refinement, at the limit (6,594) | 68 ms |
+| JPEG progressive, gray, AC refinement, at the limit (2,501) | 59 ms |
+| JPEG progressive, 4 components, DC scans, at the limit (95,550) | 58 ms |
+| JPEG progressive, 3 components, DC scans, at the limit (98,678) | 56 ms |
+| JPEG progressive, gray, DC scans, at the limit (98,928) | 46 ms |
+
+**The level of the encoder**, a measurement not kept as a test: an icon of 256 x 256 pixels of noise costs at `png.BestCompression` 0.12 s for
+two colours, 0.60 s for eight, 2.15 s for twelve and 0.73 s for sixteen, and 5 to 12 ms at the default level. The icons of real photos and
+drawings are 2 to 6 % larger at the default level, one flat banner 22 % (3,244 to 3,955 bytes).
+
 ## 176. What the source's gates of a copy add (SRF-COPY-1, 2026-12-23)
 
 A copy or move takes only what the caller could download from the source (storage.md Q-STOR-865, Q-STOR-866). Measured on the

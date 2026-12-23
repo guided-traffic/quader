@@ -166,6 +166,25 @@
               "type": "boolean",
               "x-quader-env": "QUADER_API_RATE_LIMITS_EXEMPT_ADMINS"
             },
+            "image": {
+              "additionalProperties": false,
+              "properties": {
+                "burst": {
+                  "default": 400,
+                  "description": "Most pictures one window admits: a page of a list asks for one per row, and a browser keeps each.",
+                  "minimum": 1,
+                  "type": "integer",
+                  "x-quader-env": "QUADER_API_RATE_LIMITS_IMAGE_BURST"
+                },
+                "requests_per_second": {
+                  "default": 50,
+                  "minimum": 0.001,
+                  "type": "number",
+                  "x-quader-env": "QUADER_API_RATE_LIMITS_IMAGE_REQUESTS_PER_SECOND"
+                }
+              },
+              "type": "object"
+            },
             "package_write": {
               "additionalProperties": false,
               "properties": {

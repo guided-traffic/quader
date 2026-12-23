@@ -107,6 +107,7 @@ The guards of migration 00086 answer SQLSTATE `AI010` whatever the API checked:
 |---|---|
 | `project_upstream_fixed` | the project row is never deleted; its display name, description and level never change |
 | `project_member_upstream`, `authz_policy_upstream`, `service_account_upstream`, `ci_mappings_upstream` | no member, policy, service account (of the project or of a repository in it) or CI mapping of the project |
+| `avatars_upstream` (migration 00352) | no picture of the project or of a repository in it |
 | `repositories_upstream_declared` (deferred) | a repository of the project commits only with its row in `upstream_repository` |
 | `upstream_repository_project` | a row of `upstream_repository` names a repository of the project |
 | `repositories_upstream_fixed` | a repository of the project keeps its project, key, class and format; none moves into it |

@@ -3,43 +3,16 @@ package avatar
 import (
 	"encoding/binary"
 	"image"
+	"image/color"
+
+	"golang.org/x/image/draw"
 )
 
-// A camera stores a photo as the sensor saw it and says in the EXIF orientation how to turn it. The re-encoded avatar has no
-// EXIF, so the turn is applied first. It is applied to the scaled square, not to the source: the centre square of a turned
-// image is the turned centre square of the stored one, and the square is OutputSide pixels, not millions.
+// A camera stores a photo as the sensor saw it and says in the EXIF orientation how to turn it. The stored pictures have no EXIF, and
+// the numbers of a cut mean the picture a person sees, so the whole picture is turned before anything else is done with it.
 
-// exifOrientation reads the orientation (1 to 8) from the first Exif segment of a JPEG, 1 when there is none or it is not
-// well formed. It reads only inside data and gives up after the segments the header of a JPEG holds before the image.
-func exifOrientation(data []byte) int {
-	if len(data) < 4 || data[0] != 0xFF || data[1] != 0xD8 {
-		return 1
-	}
-	off := 2
-	for off+4 <= len(data) {
-		if data[off] != 0xFF {
-			return 1
-		}
-		marker := data[off+1]
-		if marker == 0xFF { // fill byte
-			off++
-			continue
-		}
-		if marker == 0xDA || marker == 0xD9 { // image data or end of image: no Exif after this
-			return 1
-		}
-		n := int(binary.BigEndian.Uint16(data[off+2:]))
-		if n < 2 || off+2+n > len(data) {
-			return 1
-		}
-		seg := data[off+4 : off+2+n]
-		if marker == 0xE1 && len(seg) >= 6 && string(seg[:6]) == "Exif\x00\x00" {
-			return tiffOrientation(seg[6:])
-		}
-		off += 2 + n
-	}
-	return 1
-}
+// exifHeader begins the segment that holds the EXIF of a JPEG.
+const exifHeader = "Exif\x00\x00"
 
 // tiffOrientation reads tag 0x0112 from the first directory of a TIFF structure.
 func tiffOrientation(t []byte) int {
@@ -83,36 +56,80 @@ func tiffOrientation(t []byte) int {
 	return 1
 }
 
-// orient applies an EXIF orientation to a square image.
-func orient(src *image.NRGBA, o int) *image.NRGBA {
-	if o <= 1 || o > 8 {
-		return src
+// upright returns the picture as a person sees it: turned as the EXIF orientation o says, 8 bits a channel, its colours not multiplied by
+// their transparency. A picture that is all of this already is returned as it is.
+func upright(src image.Image, o int) *image.NRGBA {
+	b := src.Bounds()
+	w, h := b.Dx(), b.Dy()
+	if s, ok := src.(*image.NRGBA); ok && o <= 1 && b.Min == (image.Point{}) {
+		return s
 	}
-	n := src.Bounds().Dx()
-	dst := image.NewNRGBA(src.Bounds())
-	for y := range n {
-		for x := range n {
-			var sx, sy int
-			switch o {
-			case 2:
-				sx, sy = n-1-x, y
-			case 3:
-				sx, sy = n-1-x, n-1-y
-			case 4:
-				sx, sy = x, n-1-y
-			case 5:
-				sx, sy = y, x
-			case 6:
-				sx, sy = y, n-1-x
-			case 7:
-				sx, sy = n-1-y, n-1-x
-			default: // 8
-				sx, sy = n-1-y, x
-			}
-			si := src.PixOffset(sx, sy)
-			di := dst.PixOffset(x, y)
-			copy(dst.Pix[di:di+4], src.Pix[si:si+4])
+	size := image.Pt(w, h)
+	if o >= 5 {
+		size = image.Pt(h, w)
+	}
+	dst := image.NewNRGBA(image.Rectangle{Max: size})
+	at, right, down := turn(dst, o, w, h)
+	row := make([]byte, 4*w)
+	for y := range h {
+		readRow(row, src, b.Min.X, b.Min.Y+y)
+		d := at + y*down
+		for x := 0; x < len(row); x += 4 {
+			copy(dst.Pix[d:d+4], row[x:x+4])
+			d += right
 		}
 	}
 	return dst
+}
+
+// turn returns where the first pixel of a stored picture of w by h pixels lies in the turned one, and the steps in dst.Pix to its right
+// neighbour and to the one below it.
+func turn(dst *image.NRGBA, o, w, h int) (at, right, down int) {
+	const px = 4
+	line := dst.Stride
+	lastX, lastY := (w-1)*px, (h-1)*line
+	if o >= 5 {
+		lastX, lastY = (h-1)*px, (w-1)*line
+	}
+	switch o {
+	case 2:
+		return lastX, -px, line
+	case 3:
+		return lastX + lastY, -px, -line
+	case 4:
+		return lastY, px, -line
+	case 5:
+		return 0, line, px
+	case 6:
+		return lastX, line, -px
+	case 7:
+		return lastX + lastY, -line, -px
+	case 8:
+		return lastY, -line, px
+	}
+	return 0, px, line
+}
+
+// readRow writes the row of src that starts at x, y into dst as 4 bytes a pixel, red, green, blue and alpha, not multiplied.
+func readRow(dst []byte, src image.Image, x, y int) {
+	w := len(dst) / 4
+	switch s := src.(type) {
+	case *image.NRGBA:
+		copy(dst, s.Pix[s.PixOffset(x, y):])
+	case *image.NRGBA64:
+		// The high byte of each channel, without the way through the multiplied form, which loses colour where the alpha is small.
+		pix := s.Pix[s.PixOffset(x, y):]
+		for i := range dst {
+			dst[i] = pix[2*i]
+		}
+	case *image.YCbCr, *image.Gray, *image.Gray16, *image.RGBA64, *image.RGBA, *image.CMYK:
+		// The decoders return these for opaque pictures alone, where the multiplied form is the plain one; draw has fast loops for them.
+		line := image.RGBA{Pix: dst, Stride: len(dst), Rect: image.Rect(0, 0, w, 1)}
+		draw.Draw(&line, line.Rect, src, image.Pt(x, y), draw.Src)
+	default:
+		for i := range w {
+			c, _ := color.NRGBAModel.Convert(src.At(x+i, y)).(color.NRGBA)
+			dst[4*i], dst[4*i+1], dst[4*i+2], dst[4*i+3] = c.R, c.G, c.B, c.A
+		}
+	}
 }
