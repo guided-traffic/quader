@@ -100,6 +100,7 @@ func TestRateLimitOf(t *testing.T) {
 		{"a plain 503 is a failure, not a rate limit", 503, hdr(), []byte("<html>busy</html>"), false, "", 0, false},
 		{"403 with X-RateLimit-Remaining 0 and a reset", 403, hdr("X-RateLimit-Remaining", "0", "X-RateLimit-Reset", "1793786404"), nil, true, ReasonQuotaHeader, 4 * time.Second, true},
 		{"429 with RateLimit-Remaining 0 and RateLimit-Reset", 429, hdr("RateLimit-Remaining", "0", "RateLimit-Reset", "12"), nil, true, ReasonQuotaHeader, 12 * time.Second, true},
+		{"a RateLimit-Reset that would overflow a duration is capped", 429, hdr("RateLimit-Remaining", "0", "RateLimit-Reset", "9223372037"), nil, true, ReasonQuotaHeader, MaxRateLimitWait, true},
 		{"403 with remaining requests is no rate limit", 403, hdr("X-RateLimit-Remaining", "10"), nil, false, "", 0, false},
 		{"a plain 403 is no rate limit", 403, hdr(), nil, false, "", 0, false},
 		{"a wait above six hours is capped", 429, hdr("Retry-After", "999999"), nil, true, ReasonTooManyRequests, MaxRateLimitWait, true},

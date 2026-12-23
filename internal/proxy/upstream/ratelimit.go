@@ -165,7 +165,7 @@ func ParseRetryAfter(v string, now time.Time) (d time.Duration, ok bool) {
 		if n < 0 {
 			return 0, false
 		}
-		return time.Duration(min(n, maxRetryAfterSeconds)) * time.Second, true
+		return secondsOf(n), true
 	}
 	if t, err := http.ParseTime(v); err == nil {
 		return t.Sub(now), true
@@ -173,8 +173,11 @@ func ParseRetryAfter(v string, now time.Time) (d time.Duration, ok bool) {
 	return 0, false
 }
 
-// maxRetryAfterSeconds keeps a delta from overflowing a Duration.
-const maxRetryAfterSeconds = 1 << 31
+// maxHeaderSeconds keeps a count of seconds from overflowing a Duration.
+const maxHeaderSeconds = 1 << 31
+
+// secondsOf is the duration of n seconds a header named, cut at 2^31 before the product: a greater n would turn into a negative wait.
+func secondsOf(n int64) time.Duration { return time.Duration(min(n, maxHeaderSeconds)) * time.Second }
 
 // retryAfter reads the hint of a rate-limit answer: a delta, or a date that lies ahead; a date in the past counts as absent.
 func retryAfter(v string, now time.Time) (time.Duration, bool) {
@@ -228,7 +231,7 @@ func RateLimitWait(v string) (time.Duration, bool) {
 	if all < 0 {
 		return 0, false
 	}
-	return min(time.Duration(min(all, maxRetryAfterSeconds))*time.Second, MaxRateLimitWait), true
+	return min(secondsOf(all), MaxRateLimitWait), true
 }
 
 // splitOutsideQuotes splits a structured field value at sep where sep stands outside a string (RFC 9651 section 3.3.3: a string is
@@ -256,7 +259,7 @@ func splitOutsideQuotes(v string, sep byte) []string {
 func resetOf(h http.Header, now time.Time) (time.Duration, bool) {
 	if v := strings.TrimSpace(h.Get("RateLimit-Reset")); v != "" {
 		if n, err := strconv.ParseInt(v, 10, 64); err == nil && n >= 0 {
-			return min(time.Duration(n)*time.Second, MaxRateLimitWait), true
+			return min(secondsOf(n), MaxRateLimitWait), true
 		}
 	}
 	if v := strings.TrimSpace(h.Get("X-RateLimit-Reset")); v != "" {
