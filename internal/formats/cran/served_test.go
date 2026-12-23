@@ -80,11 +80,11 @@ func TestR_CRAN_016_ServedIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plain, err := ix.form(FilePackages)
+	plain, err := ix.form(t.Context(), FilePackages)
 	if err != nil {
 		t.Fatal(err)
 	}
-	gz, err := ix.form(FilePackagesGz)
+	gz, err := ix.form(t.Context(), FilePackagesGz)
 	if err != nil {
 		t.Fatal(err)
 	}

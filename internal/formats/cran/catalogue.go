@@ -188,15 +188,8 @@ func catalogueRead(ctx context.Context, u discover.Upstream, path string, c *par
 	}
 	if held {
 		key := catalogueKey(u, path, b)
-		if l, ok := c.get(key); ok {
-			return l, true, nil
-		}
-		l, err := parse(b)
-		if err != nil {
-			return nil, false, err
-		}
-		c.put(key, l)
-		return l, true, nil
+		l, err := c.load(ctx, key, func() (*catalogueList, error) { return parse(b) })
+		return l, err == nil, err
 	}
 	kept, found, err := discover.Kept(ctx, u, path, "", func(b []byte) (any, int64, error) {
 		l, err := parse(b)
@@ -220,11 +213,11 @@ func catalogueRead(ctx context.Context, u discover.Upstream, path string, c *par
 // names) keeps as 3.2 MB by its count, its source index of 26,163 entries as 2.0 MB [M], under the quarter of the catalogue's 32 MiB a kept form may
 // take (Q-CUR-296); parsed whole either would take tens of MB and never be kept, so every lookup fetched archive.rds again.
 type catalogueList struct {
-	names map[string]string
+	names map[string][]byte
 	size  int64
 }
 
-func newCatalogueList() *catalogueList { return &catalogueList{names: map[string]string{}} }
+func newCatalogueList() *catalogueList { return &catalogueList{names: map[string][]byte{}} }
 
 func (l *catalogueList) add(name, ver, file string) {
 	line := ver + "\n"
@@ -234,7 +227,7 @@ func (l *catalogueList) add(name, ver, file string) {
 	if _, seen := l.names[name]; !seen {
 		l.size += int64(len(name)) + 64
 	}
-	l.names[name] += line
+	l.names[name] = append(l.names[name], line...) // grown, not joined: an upstream may name a million files of one package
 	l.size += int64(len(line))
 }
 
@@ -244,7 +237,7 @@ func (l *catalogueList) files(name string) []catalogueFile {
 		return nil
 	}
 	var out []catalogueFile
-	for line := range strings.Lines(l.names[name]) {
+	for line := range strings.Lines(string(l.names[name])) {
 		v, file, named := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
 		if !named {
 			file = sourceFile(name, v)

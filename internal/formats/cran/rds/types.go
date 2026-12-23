@@ -7,7 +7,8 @@
 // vectors, lists, attribute pair lists and symbols; compact sequences and wrapped vectors are expanded. Every other type (a
 // closure, an environment, a promise, byte code, an external pointer) refuses the stream with a [*TypeError], before
 // anything of it is built. It reads within [Limits]: inflated bytes, nodes and depth, each checked against a declared count
-// before anything is allocated.
+// before anything is allocated. [ReadArchive] reads an upstream's archive.rds one data frame at a time and tells its caller what it is
+// about to hold.
 //
 // The package imports errs, internal/formats/untrusted (errors and the bounded xz reader) and the standard library only.
 // Its encoding follows R 4.6.2's src/main/serialize.c and src/main/altclasses.c.
@@ -137,9 +138,10 @@ func Strs(ss ...string) *Value {
 // A Matrix is a character matrix with named rows and columns: an index's PACKAGES.rds holds one, the packages' names as
 // row names and the fields as column names (R-CRAN-005).
 type Matrix struct {
-	Rows  []string
-	Cols  []string
-	Cells [][]String // Cells[r][c], one row per name in Rows, one cell per name in Cols
+	Rows []string
+	Cols []string
+	// Cells are the cells in column order, as R holds them: row r's cell of column c is Cells[c*len(Rows)+r].
+	Cells []String
 }
 
 // An Archive is the content of a contrib directory's Meta/archive.rds: per package, the files of its archived versions,

@@ -14,7 +14,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The connection test of a remote (R-CRAN-019, Q-CRAN-24, Q-CRAN-76): the test asks the source index, src/contrib/PACKAGES.gz, and
@@ -128,12 +127,10 @@ func (remoteAdapter) ProbeStage(ctx context.Context, name string, r formats.Prob
 // carried to the stage file.
 func probeIndex(ctx context.Context, a formats.ProbeAnswer) formats.ProbeVerdict {
 	gz := strings.HasSuffix(a.Address, ".gz")
-	release, err := workmem.Charge(ctx, readIndexCost(int64(len(a.Body)), gz))
-	if err != nil {
+	x, err := readUpstreamIndex(ctx, bytes.NewReader(a.Body), gz, contribDir{kind: dirSource})
+	if e, ok := errs.As(err); ok && e.Kind == errs.Unavailable { // the memory guard's refusal: nothing is known of the index
 		return formats.ProbeVerdict{Code: ReasonIndexUnreadable, Message: "The index of " + a.Address + " is not read now: " + err.Error()}
 	}
-	defer release()
-	x, err := readUpstreamIndex(ctx, bytes.NewReader(a.Body), gz, contribDir{kind: dirSource})
 	if err != nil {
 		detail := "it is not an index R reads"
 		if e, ok := errs.As(err); ok && e.Detail != "" {

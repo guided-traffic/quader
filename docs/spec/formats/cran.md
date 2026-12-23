@@ -70,6 +70,7 @@ Quader's code over the bytes named (CRAN's `Meta/archive.rds`, fetched once); [I
 |---|---|---|
 | `contrib.url` maps a type to a directory below the root: `source` → `src/contrib`, `win.binary` → `bin/windows/contrib/<x.y>`, `mac.binary.<build>` → `bin/macosx/<build>/contrib/<x.y>`, R 4.6's new custom type `<system>.binary.<build>` → `bin/<system>/<build>/contrib/<x.y>`; `R_PLATFORM_PKGTYPE` sets the custom type, and `type = "both"` then installs a binary where one is newer or equal | [V-doc] `packages.R`, `NEWS.Rd`; [V-run] `bin/linux/trixie-arm64/contrib/4.6` | R-CRAN-002, Q-CRAN-30 |
 | `available.packages` asks `PACKAGES.rds`, then `PACKAGES.gz`, then `PACKAGES` of each directory, each with `cacheOK = FALSE`, and takes the first that reads; a directory where none reads gives the warning "unable to access index for repository <url>", and its packages are "not available" | [V-doc] `packages.R`; [V-run] with each form missing in turn | R-CRAN-005, Q-CRAN-6, Q-CRAN-10 |
+| A `PACKAGES.rds` that answers `502` or `503` is passed over as one that answers `404`: R asks `PACKAGES.gz` next and lists the packages; renv 1.3.1 tries its three forms the same way | [V-run 2026-12-23] R 4.6.2 against a stand-in; [V-doc] renv's `available-packages.R` | Q-CRAN-123 |
 | The index a session read is kept in the session's temporary directory as `repos_<url>.rds` for `R_AVAILABLE_PACKAGES_CACHE_CONTROL_MAX_AGE` seconds, 3,600 by default | [V-doc] `packages.R` | Q-CRAN-8 |
 | The filters `R_version`, `OS_type`, `subarch` and `duplicates` run in that order; `duplicates` keeps the highest version of a name over every directory read | [V-doc] `packages.R` | Q-CRAN-8, Q-CRAN-27 |
 | A package's URL is the directory, the entry's `Path` if any, and its `File` if any or `<pkg>_<ver>` with the type's extension; `MD5sum` is never checked at a download | [V-doc] `packages.R`, `packages2.R` | R-CRAN-005, Q-CRAN-19 |
@@ -593,6 +594,9 @@ checked") and `here` 1.0.0 from `Archive/` through a remote of `https://cloud.r-
   else its `PACKAGES` when that answers `404` (Q-CRAN-18); the upstream's `PACKAGES.rds` is never read. It is parsed within bounds
   (`PrepareFill`: 64 MiB inflated, 200,000 entries, 256 distinct field names, 8,000,000 cells, R-CRAN-004's field bounds, Q-CRAN-68) before it is stored; a document that does not parse keeps
   the previous one and answers `502` (R-REPO-029).
+- **What a read holds counts against the replica's memory** (R-ARCH-005 step 4, [Q-CRAN-122](#q-cran-122--the-readers-of-an-upstreams-lists-charge-themselves-and-a-replica-parses-a-document-once-at-a-time)):
+  the reader of an index and the one of `archive.rds` charge the memory guard while they build, whoever asks (a fill, a client, the
+  catalogue, the mirror, the shadowing check). Requests that need one document at once wait for one parse of it. A replica without room answers `503 server_busy`.
 - **Periods** (Q-CRAN-22): an index is fresh for 600 s and asked again with `If-None-Match` or `If-Modified-Since` where the upstream gave
   an `ETag` or a `Last-Modified` [V-live: CRAN does]; an absence (`404`) is kept 600 s. A directory the upstream does not serve is a
   `404` of the remote.
@@ -608,6 +612,8 @@ Acceptance criteria:
 - Integration (`cranremote`, the counting stub): one request per period for the index, a `304` renewing it, `PACKAGES` read where
   `PACKAGES.gz` is `404`, a `404` remembered, a document that does not parse kept out, a file fetched once. Unit (`backup/fixup`): the
   purger `cran-remote` registered.
+- Unit (`cran`): `TestR_CRAN_015_EveryReadOfAnUpstreamsListIsCharged`, each way to a read charged, all of it given back, and refused as the
+  guard refuses; `TestR_CRAN_015_ADocumentIsParsedOnceAtATime`.
 
 ### R-CRAN-016 · Remote: the index it serves
 Priority: **P2** · Covers: PKG-CRAN-012
@@ -662,10 +668,10 @@ Acceptance criteria:
 ### R-CRAN-018 · Remote: archived versions
 Priority: **P2** · Covers: PKG-CRAN-009, PKG-CRAN-012
 
-Status: **Built in part** (CRAN-2: the strict reader and the archive taken from its value, `Read` and `DecodeArchive` of
-[read.go](../../../internal/formats/cran/rds/read.go), unit `TestR_CRAN_018_StrictReader`, fuzz `FuzzR_CRAN_018_StrictReader`). Since
-package CRAN-7 the remote's document with its periods and absences and the join with the stored versions, `handleRemoteArchive` and
-`joinedArchive` of [served.go](../../../internal/formats/cran/served.go); integration area `cranremote`.
+Status: **Built** (2026-12-23): the strict reader (CRAN-2), [read.go](../../../internal/formats/cran/rds/read.go), and `ReadArchive` over it
+(SRF-CRAN-1), [archive.go](../../../internal/formats/cran/rds/archive.go), unit `TestR_CRAN_018_StrictReader` and
+`TestR_CRAN_018_AnArchiveIsReadFrameByFrame`, fuzz `FuzzR_CRAN_018_StrictReader`; since package CRAN-7 the remote's
+document with its periods and absences and the join with the stored versions, `handleRemoteArchive` and `joinedArchive` of [served.go](../../../internal/formats/cran/served.go); integration area `cranremote`.
 
 - `src/contrib/Archive/<pkg>/<file>` is fetched as a file (R-CRAN-015).
 - **`Meta/archive.rds`** is a document of the remote with the index's periods, read by the strict reader of the leaf `cran/rds`
@@ -676,7 +682,8 @@ package CRAN-7 the remote's document with its periods and absences and the join 
   sequence counted in), an xz dictionary of 64 MiB
   ([Q-ARCH-1560](../architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)), 3,000,000 nodes, each object the reader builds (Q-CRAN-42), a depth of 16, each checked against the count a
   vector declares before it is allocated (CRAN's file is 38 MB inflated [V-live] and holds about 1.9 million nodes at a depth of 4
-  [M], H-4425, H-4500). What the served file carries is rendered
+  [M], H-4425). It is read one data frame at a time and only each file's path, size, mode and times are kept, at most 1,000,000 files
+  and 64 MiB of paths and package names ([Q-CRAN-121](#q-cran-121--an-upstreams-archiverds-is-read-one-data-frame-at-a-time-and-what-is-kept-of-it-is-bounded)). What the served file carries is rendered
   anew by R-CRAN-009's writer: the upstream's row names and times, joined with the remote's stored source versions that are not the
   newest of their name.
 - An upstream without the file (Bioconductor and R-universe [V-live]) serves the stored versions alone, an empty list where there are
@@ -687,6 +694,8 @@ Acceptance criteria:
 - Unit (`cran/rds`, `TestR_CRAN_018_StrictReader`): the fixture of R-CRAN-009 read back, in versions 2 and 3, gzip, bzip2, xz and none;
   compact sequences and a wrapper expanded; a closure, an environment and a promise refused (fixtures written by R 4.6.2; the promise is
   the element of R's dots of a call, cut out of R's stream); the bounds by declared counts, with no allocation for them.
+- Unit (`cran/rds`, `TestR_CRAN_018_AnArchiveIsReadFrameByFrame`): 100 frames charged as one and what is kept; a compact sequence charged
+  before it is built; the bounds of files and paths; a wrapped list.
 - Integration (`cranremote`): the stub's `archive.rds` served with a stored version joined; an upstream `404` served as an empty list.
 
 ### R-CRAN-019 · Remote: the presets, the connection test, the probe, the catalogue, the shadowing check, the mirror
@@ -816,10 +825,14 @@ After claims (R-REPO-023), in the members' resolution order (tier, position, R-R
   A member that cannot answer is left out and the answer marked partial (R-REPO-020); a caller who may not fill a remote member sees
   its stored files only (R-AUTHZ-008); a name the caller may not read in a member is left out (R-AUTHZ-009).
 - **A well-formed directory no member serves** answers an empty index (Q-CRAN-10).
+- **Members that together have more than 256 field names or 8,000,000 cells** answer `PACKAGES.rds` with `502 upstream_item_too_large`,
+  whose sentence names the members and the bound; R then reads `PACKAGES.gz`, which has every entry and field, as `PACKAGES` has
+  ([Q-CRAN-123](#q-cran-123--a-virtuals-index-past-the-matrixs-bound-is-refused-as-packagesrds-alone)).
 
 Acceptance criteria:
 
-- Unit: the merge over fakes (a name in two members, a claimed name, a member that fails, a restricted member, `Path` entries kept).
+- Unit: the merge over fakes (a name in two members, a claimed name, a member that fails, a restricted member, `Path` entries kept);
+  `TestR_CRAN_020_AUnionPastTheMatrixsBoundIsRefusedInItsRDSAlone`.
 - Integration (`cranvirtual`, a local and a remote on the stub): a name of the local from the local; a name of the stub from the stub; a
   claimed name never asked of the stub; an upload to the local in the virtual's next index; `archive.rds` by the same choice.
 
@@ -1784,7 +1797,7 @@ reader holds a vector in about 150 bytes and a string in 24 bytes and its text, 
 
 | Option | For | Against |
 |---|---|---|
-| (a) Every object the reader builds counts (a vector, a list, a NULL, each element of a character vector or a list, each attribute, each symbol; a reference to a symbol read before builds nothing), 3,000,000 (chosen) | CRAN's file fits with 57 % to spare; one read stays under about 700 MB at the bounds [I] | Half as much memory again at the bounds as 2,000,000 |
+| (a) Every object the reader builds counts (a vector, a list, a NULL, each element of a character vector or a list, each attribute, each symbol; a reference to a symbol read before builds nothing), 3,000,000 (chosen) | CRAN's file fits with 57 % to spare; a value read whole stays under about 700 MB at the bounds [I], and an archive is not read whole (Q-CRAN-121) | Half as much memory again at the bounds as 2,000,000 |
 | (b) The same count, 2,000,000 | Less memory at the bounds | CRAN's file is refused once it grows by 4 %, and every CRAN remote loses its archived versions |
 | (c) Vectors, lists and attributes only, 2,000,000; strings bounded by bytes | CRAN's file at about 721,000 | 256 MiB of empty strings is 33 million strings, about 800 MB, outside the count |
 
@@ -2135,7 +2148,7 @@ parsed `archive.rds` was, so every lookup fetched its 5.9 MB again [V-run 2026-1
 | Option | For | Against |
 |---|---|---|
 | (a) The catalogue in CRAN-7, keeping two lists: each name's versions of the source index (2.0 MB for CRAN's 26,163 entries) and of `archive.rds` (3.2 MB for its 185,580 files), counted by their bytes [M] (chosen) | Both stay kept; on CRAN the first lookup took 1.0 s with one fetch of `archive.rds` (342 ms), the next ones 16 to 52 ms with no request upstream [M] | A list of its own beside the served index's parsed form |
-| (b) A larger keeper bound | No new form | Every format's catalogue may hold more; the parsed archive is 166 MB allocated while read (H-4500) |
+| (b) A larger keeper bound | No new form | Every format's catalogue may hold more; the parsed archive took 166 MB while it was read [M] |
 | (c) The catalogue in CRAN-8 and the kit's checks skipped | The plan's cut | The format registers no remote |
 
 **Choice:** (a). Search orders the name the term spells first, as Conan's and RubyGems' do. **Applied in the spec:** R-CRAN-019's catalogue.
@@ -2154,7 +2167,7 @@ cells.
 | (a) 256 distinct field names and 8,000,000 cells besides the bytes and the entries; past one the document is refused (`502`) and the previous one kept (chosen) | The matrix stays bounded whatever the entries name; CRAN uses 17 names and 444,771 cells, far within | Two bounds more |
 | (b) The bytes and the entries alone | Fewer bounds | A crafted index renders a matrix that does not fit in memory |
 
-**Choice:** (a). **Applied in the spec:** R-CRAN-015's bounds.
+**Choice:** (a). **Applied in the spec:** R-CRAN-015's bounds. An index joined of several members: Q-CRAN-123.
 
 ### Q-CRAN-71 · A version's facts are its source package's DESCRIPTION, and its files are all of its copy's
 
@@ -2469,6 +2482,58 @@ index that cannot be read marks nothing. The mark follows the stored index as it
 online one, whose upstream may have moved on or been changed (R-REPO-011), reads it again at the next request for it. A virtual's mark reads members in their order, the local ones first (R-REPO-023), and no routing
 rule (H-4661). **Applied in the spec:** R-CRAN-024.
 
+### Q-CRAN-121 · An upstream's `archive.rds` is read one data frame at a time, and what is kept of it is bounded
+
+Status: **Decided by the development agent** on 2026-12-23 in building package SRF-CRAN-1 — selected from the options below; it stands until
+the owner objects. Built: `ReadArchive` of [archive.go](../../../internal/formats/cran/rds/archive.go).
+
+Context: the reader built the whole value and took the archive from it: 160 MB held for CRAN's file, of which 21 MB were kept [M]. The bounds
+of Q-CRAN-42 hold the value, not what stays. A list's names come after its elements in the stream.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each data frame is turned into its files as soon as it is read and dropped, the names matched by position at the end; at most 1,000,000 files and 64 MiB of paths and package names kept (chosen) | A read of CRAN's file holds 25.5 MB at its peak [M]; CRAN has 185,695 files with 5.6 MB of paths and names, a fifth and a twelfth of the bounds | A refused data frame is named by its place and its first file, as its package is not read yet |
+| (b) The whole value, charged at the reader's bounds | No new reader | Every read of CRAN's file reserves some 700 MB [I]; a small replica refuses it |
+| (c) Smaller bounds on the whole value | One number | CRAN's file needs 1.9 million nodes today |
+
+**Choice:** (a). The strict reader's rules stay as they are. **Applied in the spec:** R-CRAN-018.
+
+### Q-CRAN-122 · The readers of an upstream's lists charge themselves, and a replica parses a document once at a time
+
+Status: **Decided by the development agent** on 2026-12-23 in building package SRF-CRAN-1 — selected from the options below; it stands until
+the owner objects. Built: `readIndexWithin`, `readArchiveWithin` and `parsedCache.load` of [upstream.go](../../../internal/formats/cran/upstream.go).
+
+Context: a fill and the catalogue read an index and `archive.rds` without charging the replica's memory, and a client's request charged a
+multiple of the stored bytes. That multiple says nothing of a crafted stream: 141 bytes of gzip with one compact sequence made the reader
+hold 168 MB against 3,384 bytes charged [M]. Requests that came at once each parsed the document for themselves.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The readers charge what they build, in steps, a sequence before it is expanded; who asks for a document another request parses waits for that parse and takes its answer (chosen) | No caller can forget the charge; the charge follows the content: 30.3 MB for the 25.5 MB CRAN's archive holds, 43.0 MB for the 26.7 MB of its index [M]; ten installs at once hold one parse | A request can meet a full replica in the middle of a read |
+| (b) Each caller charges the reader's bounds before the read | A refusal comes before any work | A read of 2 MB reserves hundreds of MB [I] |
+| (c) Each caller charges a multiple of the stored bytes | Nothing to change in the readers | The multiple a crafted stream needs has no bound |
+
+**Choice:** (a). When the request that parses ends, one of those who wait parses in its place. A replica without room answers `503
+server_busy`, which is not a failure of the upstream: a virtual repository does not leave the member out for it. **Applied in the spec:**
+R-CRAN-015, R-CRAN-018.
+
+### Q-CRAN-123 · A virtual's index past the matrix's bound is refused as `PACKAGES.rds` alone
+
+Status: **Decided by the development agent** on 2026-12-23 in building package SRF-CRAN-1 — selected from the options below; it stands until
+the owner objects. Built: `index.columns` and `index.rds` of [render.go](../../../internal/formats/cran/render.go).
+
+Context: Q-CRAN-68 bounds the matrix of one upstream's index. A virtual repository joins several, each within the bound, and their fields
+add up. The matrix was built for every form, though only `PACKAGES.rds` needs it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `PACKAGES.rds` answers `502 upstream_item_too_large` with the bound (256 field names, 8,000,000 cells); `PACKAGES` and `PACKAGES.gz` are served with every entry and field (chosen) | Clients get everything: R goes on with `PACKAGES.gz` after a `502` as after a `404` [V-run], pak asks for nothing else; the refusal says why | One failed request before the index |
+| (b) The fields past the bound left out of `PACKAGES.rds` | No failed request | Two forms of one index differ without a word |
+| (c) Every form refused | One rule | One member with many field names ends the repository for every client |
+
+**Choice:** (a). The text forms never need the matrix. A local's own index has Quader's columns alone and no such bound. No real members come
+near: CRAN has 17 field names and 444,771 cells. **Applied in the spec:** R-CRAN-020.
+
 ## What this does not cover
 
 ### H-4563 · The search by Title reads the DESCRIPTIONs without an index
@@ -2602,18 +2667,12 @@ Component: the remote's archive (R-CRAN-018). Subject: an upstream without `Meta
 ### H-4425 · Re-rendering CRAN's `archive.rds` costs CPU on a cache miss
 
 Component: the remote's archive (R-CRAN-018, Q-CRAN-21). Subject: a remote of CRAN. **Live**: a miss reads 38 MB inflated [V-live] with
-the strict reader and writes it anew. The leaf alone, on the file of 2026-12-21 (5,886,088 bytes): the reader 0.3 to 0.6 s with 166 MB
-allocated, the writer 0.24 s for 5,189,577 bytes of gzip [M]. Measured once by CRAN-7 on the files of 2026-12-21 [M]: the read of
+the strict reader and writes it anew. The read of the file of 2026-12-23 (5,414,253 bytes, 185,695 files of 28,876 names) took 283 ms and
+held 25.5 MB at its peak, 20.9 MB of it kept, with 30.3 MB charged; read whole, as before Q-CRAN-121, it held 160 MB [M]. The writer took 0.24 s for 5,189,577 bytes of gzip [M]. Measured once by CRAN-7 on the files of 2026-12-21 [M]: the read of
 `archive.rds` (5,862,648 bytes, 185,580 files of 28,861 names) 309 ms; the join with the stored versions and the write 304 ms for
 5,155,978 bytes; the index (26,163 entries) read in 153 ms and rendered as `PACKAGES` (7,479,335 bytes) in 33 ms, `PACKAGES.gz`
 (2,061,281) in 93 ms and `PACKAGES.rds` (1,974,860) in 83 ms. Through a remote on a workstation: R's first `PACKAGES.rds` 361 ms, the
 next 119 ms from the rendition cache.
-
-### H-4500 · A read of an upstream's `archive.rds` holds the whole value in memory
-
-Component: the strict reader (R-CRAN-018, Q-CRAN-42). Subject: a remote's read of `Meta/archive.rds`. **Live** for every CRAN remote: the
-reader builds the whole value before the archive is taken from it, 166 MB allocated for CRAN's file [M]; an upstream that fills the
-bounds makes one read hold some 700 MB [I]. A reader that keeps only the row names and times while it reads would need a fraction.
 
 ### H-4559 · A remote's file without an entry is stored unchecked
 

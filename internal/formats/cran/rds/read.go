@@ -3,6 +3,7 @@ package rds
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"compress/bzip2"
 	"compress/gzip"
 	"encoding/binary"
@@ -26,11 +27,18 @@ type Limits struct {
 	Nodes int
 	// Depth bounds the nesting: a list's element, an attribute's value and an expanded sequence's parts lie one level below.
 	Depth int
+	// Files and TextBytes bound what ReadArchive keeps: the archived files, and the bytes of their paths and their packages' names
+	// (Q-CRAN-121).
+	Files     int
+	TextBytes int64
 }
 
-// DefaultLimits are R-CRAN-018's bounds: 256 MiB inflated, 3,000,000 nodes, a depth of 16 (Q-CRAN-42). CRAN's archive.rds
-// is 38 MB inflated and makes about 1.9 million nodes at a depth of 4 (H-4425).
-func DefaultLimits() Limits { return Limits{Bytes: 256 << 20, Nodes: 3_000_000, Depth: 16} }
+// DefaultLimits are R-CRAN-018's bounds: 256 MiB inflated, 3,000,000 nodes, a depth of 16 (Q-CRAN-42), and of an archive 1,000,000 files
+// and 64 MiB of paths and names (Q-CRAN-121). CRAN's archive.rds is 38 MB inflated and makes about 1.9 million nodes at a depth of 4; it
+// lists 185,695 files with 5.6 MB of paths and names (H-4425).
+func DefaultLimits() Limits {
+	return Limits{Bytes: 256 << 20, Nodes: 3_000_000, Depth: 16, Files: 1_000_000, TextBytes: 64 << 20}
+}
 
 func (l Limits) effective() Limits {
 	d := DefaultLimits()
@@ -43,6 +51,12 @@ func (l Limits) effective() Limits {
 	if l.Depth > 0 {
 		d.Depth = l.Depth
 	}
+	if l.Files > 0 {
+		d.Files = l.Files
+	}
+	if l.TextBytes > 0 {
+		d.TextBytes = l.TextBytes
+	}
 	return d
 }
 
@@ -51,6 +65,8 @@ var (
 	ErrBytes = errors.New("rds: the stream is past its byte bound")
 	ErrNodes = errors.New("rds: the stream is past its node bound")
 	ErrDepth = errors.New("rds: the stream is past its depth bound")
+	ErrFiles = errors.New("rds: the archive is past its bound of files")
+	ErrText  = errors.New("rds: the archive is past its bound of paths and names")
 )
 
 // A TypeError is the cause under the refusal of a stream that holds a type the reader does not take: SEXPTYPE's number,
@@ -85,17 +101,30 @@ func sexpName(t int) string {
 // Read reads one value from r, an RDS stream of version 2 or 3 in XDR, gzip, bzip2, xz or not compressed, within lim
 // (R-CRAN-018). A type the reader does not take is refused as errs.Unprocessable with a [*TypeError] as its cause; a bound
 // crossed is errs.TooLarge with [ErrBytes], [ErrNodes] or [ErrDepth] as its cause, marked with the bound, its limit and the count
-// (errs.WithBound); any other malformed stream is errs.Unprocessable. Bytes after the value are refused.
+// (errs.WithBound); any other malformed stream is errs.Unprocessable. Bytes after the value are refused. Read builds the whole value and
+// charges nobody for it: what an upstream sends is read by [ReadArchive].
 func Read(r io.Reader, lim Limits) (*Value, error) {
+	return document(r, lim, nil, func(d *decoder) (*Value, error) { return d.item(1, false) })
+}
+
+// document reads the one value of the stream r with value.
+func document[T any](r io.Reader, lim Limits, charge func(n int64) error, value func(d *decoder) (T, error)) (T, error) {
+	var none T
 	lim = lim.effective()
 	src, err := decompress(r, lim.Bytes)
 	if err != nil {
-		return nil, err
+		return none, err
 	}
-	d := &decoder{r: bufio.NewReader(untrusted.Limit(src, lim.Bytes)), lim: lim}
-	v, err := d.read()
+	d := &decoder{r: bufio.NewReader(untrusted.Limit(src, lim.Bytes)), lim: lim, charge: charge}
+	if err := d.header(); err != nil {
+		return none, d.wrap(err)
+	}
+	v, err := value(d)
+	if err == nil {
+		err = d.end()
+	}
 	if err != nil {
-		return nil, d.wrap(err)
+		return none, d.wrap(err)
 	}
 	return v, nil
 }
@@ -126,6 +155,44 @@ type decoder struct {
 	nodes  int
 	refs   []*Value // the reference table: in a stream of accepted types, symbols alone
 	native string   // the native encoding the header names
+	small  [256]byte
+
+	// What the reader holds, charged as it grows: kept until the read ends, and building, the value it reads now, which drop gives up.
+	// paid is the most the two were together, and what charge was told.
+	charge               func(n int64) error
+	kept, building, paid int64
+	files                int   // files kept
+	text                 int64 // bytes of paths and names kept
+}
+
+// What the reader's values take beside their text and numbers, by their Go types' sizes: a Value, an element of a character vector, of a
+// list, an attribute with its name in a set and the slack of a growing slice, a text's rounding up, an archived file, a package with its list of files.
+const (
+	valueBytes   = 144
+	stringBytes  = 24
+	elemBytes    = 8
+	attrBytes    = 96
+	textSlack    = 16
+	fileBytes    = 56
+	packageBytes = 96
+)
+
+// build says that the reader is about to hold n bytes more of the value it reads now, keep that it is about to hold n bytes more until
+// the read ends. Either returns the refusal of the caller's charge.
+func (d *decoder) build(n int64) error { d.building += n; return d.pay() }
+
+func (d *decoder) keep(n int64) error { d.kept += n; return d.pay() }
+
+// drop gives up the value read: the next one takes its room.
+func (d *decoder) drop() { d.building = 0 }
+
+func (d *decoder) pay() error {
+	more := d.kept + d.building - d.paid
+	if d.charge == nil || more <= 0 {
+		return nil
+	}
+	d.paid += more
+	return d.charge(more)
 }
 
 func (d *decoder) wrap(err error) error {
@@ -154,20 +221,14 @@ func refusedType(t int, class string) error {
 		errs.WithCause(te))
 }
 
-func (d *decoder) read() (*Value, error) {
-	if err := d.header(); err != nil {
-		return nil, err
-	}
-	v, err := d.item(1, false)
-	if err != nil {
-		return nil, err
-	}
+// end refuses bytes after the value.
+func (d *decoder) end() error {
 	if _, err := d.r.ReadByte(); err == nil {
-		return nil, refused("bytes follow the value")
+		return refused("bytes follow the value")
 	} else if !errors.Is(err, io.EOF) {
-		return nil, err
+		return err
 	}
-	return v, nil
+	return nil
 }
 
 func (d *decoder) header() error {
@@ -219,8 +280,8 @@ func (d *decoder) int() (int32, error) {
 	return int32(binary.BigEndian.Uint32(b[:])), nil //nolint:gosec // G115: XDR's int is two's complement
 }
 
-// charge checks that n elements of size bytes each fit the byte bound before anything is allocated for them.
-func (d *decoder) charge(n, size int64) error {
+// fits checks that n elements of size bytes each fit the byte bound before anything is allocated for them.
+func (d *decoder) fits(n, size int64) error {
 	if n < 0 || size > 0 && n > (d.lim.Bytes-d.used)/size {
 		want := int64(math.MaxInt64) // a negative count or one whose bytes overflow: past every bound
 		if n >= 0 && (size <= 0 || n <= (math.MaxInt64-d.used)/size) {
@@ -232,11 +293,18 @@ func (d *decoder) charge(n, size int64) error {
 	return nil
 }
 
+// bytes reads n bytes, which hold until the next call.
 func (d *decoder) bytes(n int64) ([]byte, error) {
-	if err := d.charge(n, 1); err != nil {
+	if err := d.fits(n, 1); err != nil {
 		return nil, err
 	}
-	b := make([]byte, n)
+	b := d.small[:min(n, int64(len(d.small)))]
+	if n > int64(len(b)) {
+		if err := d.build(n); err != nil {
+			return nil, err
+		}
+		b = make([]byte, n)
+	}
 	if _, err := io.ReadFull(d.r, b); err != nil {
 		return nil, err
 	}
@@ -258,6 +326,15 @@ func (d *decoder) node(n int64) error {
 	return nil
 }
 
+// nests checks a depth against its bound.
+func (d *decoder) nests(depth int) error {
+	if depth <= d.lim.Depth {
+		return nil
+	}
+	return tooLarge(fmt.Sprintf("the RDS stream nests deeper than %d", d.lim.Depth), ErrDepth,
+		errs.WithBound(errs.BoundRDSLevels, int64(d.lim.Depth), int64(depth)))
+}
+
 // item reads one item at depth. An element of a vector was counted with its vector (counted).
 func (d *decoder) item(depth int, counted bool) (*Value, error) {
 	flags, err := d.int()
@@ -268,9 +345,8 @@ func (d *decoder) item(depth int, counted bool) (*Value, error) {
 }
 
 func (d *decoder) itemFlags(flags int32, depth int, counted bool) (*Value, error) {
-	if depth > d.lim.Depth {
-		return nil, tooLarge(fmt.Sprintf("the RDS stream nests deeper than %d", d.lim.Depth), ErrDepth,
-			errs.WithBound(errs.BoundRDSLevels, int64(d.lim.Depth), int64(depth)))
+	if err := d.nests(depth); err != nil {
+		return nil, err
 	}
 	t := int(flags & 0xff)
 	if t == sxpRef { // a reference is the symbol read before: nothing new is built
@@ -283,7 +359,7 @@ func (d *decoder) itemFlags(flags int32, depth int, counted bool) (*Value, error
 	}
 	switch t {
 	case sxpNil:
-		return &Value{Type: Null}, nil
+		return &Value{Type: Null}, d.build(valueBytes)
 	case int(Symbol):
 		return d.symbol()
 	case int(Logical), int(Integer), int(Double), int(Character), int(List):
@@ -342,6 +418,9 @@ func (d *decoder) symbol() (*Value, error) {
 	if name.NA {
 		return nil, refused("a symbol's name is NA")
 	}
+	if err := d.keep(valueBytes + elemBytes + int64(len(name.Text)) + textSlack); err != nil { // the reference table holds it to the end
+		return nil, err
+	}
 	v := &Value{Type: Symbol, Name: name.Text}
 	d.refs = append(d.refs, v)
 	return v, nil
@@ -387,7 +466,10 @@ func (d *decoder) vector(t Type, depth int) (*Value, error) {
 }
 
 func (d *decoder) ints(t Type, n int64) (*Value, error) {
-	if err := d.charge(n, 4); err != nil {
+	if err := d.fits(n, 4); err != nil {
+		return nil, err
+	}
+	if err := d.build(valueBytes + 4*n); err != nil {
 		return nil, err
 	}
 	v := &Value{Type: t, Ints: make([]int32, n)}
@@ -402,7 +484,10 @@ func (d *decoder) ints(t Type, n int64) (*Value, error) {
 }
 
 func (d *decoder) doubles(n int64) (*Value, error) {
-	if err := d.charge(n, 8); err != nil {
+	if err := d.fits(n, 8); err != nil {
+		return nil, err
+	}
+	if err := d.build(valueBytes + 8*n); err != nil {
 		return nil, err
 	}
 	v := &Value{Type: Double, Doubles: make([]float64, n)}
@@ -418,10 +503,13 @@ func (d *decoder) doubles(n int64) (*Value, error) {
 }
 
 func (d *decoder) strings(n int64) (*Value, error) {
-	if err := d.charge(n, 8); err != nil { // each element is at least its flags and its length
+	if err := d.fits(n, 8); err != nil { // each element is at least its flags and its length
 		return nil, err
 	}
 	if err := d.node(n); err != nil {
+		return nil, err
+	}
+	if err := d.build(valueBytes + stringBytes*n); err != nil {
 		return nil, err
 	}
 	v := &Value{Type: Character, Strings: make([]String, n)}
@@ -441,10 +529,13 @@ func (d *decoder) strings(n int64) (*Value, error) {
 }
 
 func (d *decoder) list(n int64, depth int) (*Value, error) {
-	if err := d.charge(n, 4); err != nil { // each element is at least its flags
+	if err := d.fits(n, 4); err != nil { // each element is at least its flags
 		return nil, err
 	}
 	if err := d.node(n); err != nil {
+		return nil, err
+	}
+	if err := d.build(valueBytes + elemBytes*n); err != nil {
 		return nil, err
 	}
 	v := &Value{Type: List, Elems: make([]*Value, n)}
@@ -475,6 +566,9 @@ func (d *decoder) char(flags int32) (String, error) {
 		return String{}, err
 	}
 	levels := flags >> levelShift
+	if err := d.build(textBytes(b, levels) + textSlack); err != nil {
+		return String{}, err
+	}
 	switch {
 	case levels&maskUTF8 != 0, levels&maskASCII != 0:
 		return utf8Text(b)
@@ -503,32 +597,41 @@ func isLatin1(enc string) bool {
 	return false
 }
 
-func latin1(b []byte) string {
-	r := make([]rune, len(b))
-	for i, c := range b {
-		r[i] = rune(c)
+// textBytes is the most a text of the bytes b takes once it is read: a byte outside ASCII is two in UTF-8 when b is latin1.
+func textBytes(b []byte, levels int32) int64 {
+	if levels&(maskUTF8|maskASCII) != 0 {
+		return int64(len(b))
 	}
-	return string(r)
+	return int64(utf8Len(b))
+}
+
+func utf8Len(b []byte) int {
+	n := len(b)
+	for _, c := range b {
+		if c >= utf8.RuneSelf {
+			n++
+		}
+	}
+	return n
+}
+
+func latin1(b []byte) string {
+	var s strings.Builder
+	s.Grow(utf8Len(b))
+	for _, c := range b {
+		s.WriteRune(rune(c))
+	}
+	return s.String()
 }
 
 // attrs reads an attribute pair list: cells with a symbol as tag, ended by NULL. A name given twice is refused.
 func (d *decoder) attrs(depth int) ([]Attr, error) {
-	flags, err := d.int()
-	if err != nil {
-		return nil, err
-	}
-	return d.attrsFrom(flags, depth)
-}
-
-// attrsFrom is [decoder.attrs] after the first cell's flags.
-func (d *decoder) attrsFrom(flags int32, depth int) ([]Attr, error) {
 	var out []Attr
-	for first := true; ; first = false {
-		if !first {
-			var err error
-			if flags, err = d.int(); err != nil {
-				return nil, err
-			}
+	seen := map[string]bool{}
+	for {
+		flags, err := d.int()
+		if err != nil {
+			return nil, err
 		}
 		switch {
 		case flags&0xff == sxpNil:
@@ -538,7 +641,7 @@ func (d *decoder) attrsFrom(flags int32, depth int) ([]Attr, error) {
 		case flags&flagTag == 0, flags&flagAttr != 0:
 			return nil, refused("an attribute has no name or attributes of its own")
 		}
-		if err := d.node(1); err != nil {
+		if err := cmp.Or(d.node(1), d.build(attrBytes)); err != nil {
 			return nil, err
 		}
 		tag, err := d.item(depth, false)
@@ -548,11 +651,10 @@ func (d *decoder) attrsFrom(flags int32, depth int) ([]Attr, error) {
 		if tag.Type != Symbol {
 			return nil, refused("an attribute's name is not a symbol")
 		}
-		for _, a := range out {
-			if a.Name == tag.Name {
-				return nil, refused("the attribute %q is given twice", tag.Name)
-			}
+		if seen[tag.Name] { // a set, not a look over out: a crafted value names a million attributes
+			return nil, refused("the attribute %q is given twice", tag.Name)
 		}
+		seen[tag.Name] = true
 		val, err := d.item(depth, false)
 		if err != nil {
 			return nil, err
@@ -582,35 +684,45 @@ func altrepClass(name string) (Type, bool) {
 // altrep reads an ALTREP object: its class (a pair list of the class's symbol, the package's symbol and the type), its
 // state and its attributes. Only base's compact sequences and wrappers are read, expanded into the vector they stand for.
 func (d *decoder) altrep(depth int) (*Value, error) {
-	class, pkg, typ, err := d.altrepInfo(depth + 1)
+	class, t, err := d.altrepOf(depth + 1)
 	if err != nil {
 		return nil, err
+	}
+	return d.altrepValue(class, t, depth+1)
+}
+
+// altrepOf reads the class of an ALTREP object and the type it stands for; a class the reader does not expand is refused.
+func (d *decoder) altrepOf(depth int) (string, Type, error) {
+	class, pkg, typ, err := d.altrepInfo(depth)
+	if err != nil {
+		return "", 0, err
 	}
 	t, ok := altrepClass(class)
 	if !ok || pkg != "base" || typ != int32(t) {
-		return nil, refusedType(sxpAltrep, pkg+"::"+class)
+		return "", 0, refusedType(sxpAltrep, pkg+"::"+class)
 	}
-	var v *Value
+	return class, t, nil
+}
+
+// altrepValue reads the state and the attributes of an ALTREP object of the class.
+func (d *decoder) altrepValue(class string, t Type, depth int) (v *Value, err error) {
 	if strings.HasPrefix(class, "compact_") {
-		v, err = d.compact(t, depth+1)
+		v, err = d.compact(t, depth)
 	} else {
-		v, err = d.wrapped(t, depth+1)
+		v, err = d.wrapped(t, depth)
 	}
 	if err != nil {
 		return nil, err
 	}
-	flags, err := d.int()
+	v.Attrs, err = d.attrs(depth)
 	if err != nil {
-		return nil, err
-	}
-	if v.Attrs, err = d.attrsFrom(flags, depth+1); err != nil {
 		return nil, err
 	}
 	return v, nil
 }
 
 // compact expands a compact sequence: its state is the double vector of its length, its first value and its step, 1 or -1.
-// The expansion is charged against the byte bound before it is allocated.
+// The expansion is held to the byte bound and charged before it is allocated.
 func (d *decoder) compact(t Type, depth int) (*Value, error) {
 	st, err := d.item(depth, false)
 	if err != nil {
@@ -624,7 +736,10 @@ func (d *decoder) compact(t Type, depth int) (*Value, error) {
 		return nil, refused("a compact sequence's state is out of range")
 	}
 	if t == Double {
-		if err := d.charge(int64(n), 8); err != nil {
+		if err := d.fits(int64(n), 8); err != nil {
+			return nil, err
+		}
+		if err := d.build(valueBytes + 8*int64(n)); err != nil {
 			return nil, err
 		}
 		v := &Value{Type: Double, Doubles: make([]float64, int64(n))}
@@ -638,7 +753,10 @@ func (d *decoder) compact(t Type, depth int) (*Value, error) {
 	if n > 0 && (first != math.Trunc(first) || !int32Value(first) || !int32Value(last)) {
 		return nil, refused("a compact integer sequence leaves the integers")
 	}
-	if err := d.charge(int64(n), 4); err != nil {
+	if err := d.fits(int64(n), 4); err != nil {
+		return nil, err
+	}
+	if err := d.build(valueBytes + 4*int64(n)); err != nil {
 		return nil, err
 	}
 	v := &Value{Type: Integer, Ints: make([]int32, int64(n))}
@@ -652,16 +770,23 @@ func (d *decoder) compact(t Type, depth int) (*Value, error) {
 // int32Value reports whether x is an R integer that is not NA.
 func int32Value(x float64) bool { return x > math.MinInt32 && x <= math.MaxInt32 }
 
-// wrapped reads a wrapper's state, a pair cell of the wrapped vector and its metadata, and gives the wrapped vector.
-func (d *decoder) wrapped(t Type, depth int) (*Value, error) {
+// wrapper reads the pair cell a wrapper's state is.
+func (d *decoder) wrapper() error {
 	flags, err := d.int()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if flags&0xff != sxpPair || flags&(flagTag|flagAttr) != 0 {
-		return nil, refused("a wrapper's state is not a pair cell")
+		return refused("a wrapper's state is not a pair cell")
 	}
-	if err := d.node(1); err != nil {
+	return d.node(1)
+}
+
+func notWrapped() error { return refused("a wrapper's state does not hold a vector of its type") }
+
+// wrapped reads a wrapper's state, a pair cell of the wrapped vector and its metadata, and gives the wrapped vector.
+func (d *decoder) wrapped(t Type, depth int) (*Value, error) {
+	if err := d.wrapper(); err != nil {
 		return nil, err
 	}
 	v, err := d.item(depth, false)
@@ -673,7 +798,7 @@ func (d *decoder) wrapped(t Type, depth int) (*Value, error) {
 		return nil, err
 	}
 	if v.Type != t || meta.Type != Integer {
-		return nil, refused("a wrapper's state does not hold a vector of its type")
+		return nil, notWrapped()
 	}
 	return &Value{Type: v.Type, Ints: v.Ints, Doubles: v.Doubles, Strings: v.Strings, Elems: v.Elems}, nil
 }
@@ -707,127 +832,8 @@ func (d *decoder) altrepInfo(depth int) (class, pkg string, typ int32, err error
 	return cars[0].Name, cars[1].Name, cars[2].Ints[0], nil
 }
 
-// tooLarge is the error of a bound crossed, as internal/formats/untrusted gives it, with the bound as its cause.
 // tooLarge is the refusal of one of the reader's bounds, marked with it (errs.WithBound): a bound of Quader's own, which a download
 // names as Quader's refusal and does not retry (remote-curation.md R-CUR-034).
 func tooLarge(detail string, cause error, bound errs.Option) error {
 	return errs.E(errs.TooLarge, errs.CodeTooLarge, detail, errs.WithCause(cause), bound)
-}
-
-// DecodeArchive gives the archive a value read from an upstream's Meta/archive.rds holds (R-CRAN-018): a list named by package
-// whose elements are data frames with the files' paths as row names and at least the column mtime. The columns size, mode,
-// ctime and atime are taken where present (ctime and atime default to mtime, mode to 0o644); every other column (CRAN's uid,
-// gid, uname and grname) is left. A value of another shape is refused. The paths are given as written: whether a path is
-// <pkg>/<pkg>_<ver>.tar.gz is the caller's to check.
-func DecodeArchive(v *Value) (Archive, error) {
-	if v.Type != List {
-		return nil, refused("the archive is not a list")
-	}
-	names, err := nameVector(v.Attr("names"), len(v.Elems))
-	if err != nil {
-		return nil, err
-	}
-	out := make(Archive, len(v.Elems))
-	for i, el := range v.Elems {
-		files, err := decodeFrame(el)
-		if err != nil {
-			return nil, untrusted.Refused(fmt.Sprintf("The RDS archive's entry of %q is not a data frame of archived files.", names[i]), errs.WithCause(err))
-		}
-		out[i] = ArchivedPackage{Name: names[i], Files: files}
-	}
-	return out, nil
-}
-
-// nameVector is a character vector of n names, none NA; an empty list may have none.
-func nameVector(v *Value, n int) ([]string, error) {
-	if v == nil && n == 0 {
-		return nil, nil
-	}
-	if v == nil || v.Type != Character || len(v.Strings) != n {
-		return nil, refused("the names are not a character vector of %d", n)
-	}
-	out := make([]string, n)
-	for i, s := range v.Strings {
-		if s.NA {
-			return nil, refused("a name is NA")
-		}
-		out[i] = s.Text
-	}
-	return out, nil
-}
-
-func decodeFrame(v *Value) ([]ArchivedFile, error) {
-	if v.Type != List || !v.Inherits("data.frame") {
-		return nil, refused("it is not a data frame")
-	}
-	rows := v.Attr("row.names")
-	if rows == nil || rows.Type != Character {
-		return nil, refused("its row names are not the files' paths")
-	}
-	paths, err := nameVector(rows, len(rows.Strings))
-	if err != nil {
-		return nil, err
-	}
-	cols, err := nameVector(v.Attr("names"), len(v.Elems))
-	if err != nil {
-		return nil, err
-	}
-	files := make([]ArchivedFile, len(paths))
-	for i, p := range paths {
-		files[i] = ArchivedFile{Path: p, Mode: 0o644}
-	}
-	seen := map[string]bool{}
-	for i, c := range cols {
-		if err := setColumn(files, c, v.Elems[i]); err != nil {
-			return nil, err
-		}
-		seen[c] = true
-	}
-	if !seen["mtime"] {
-		return nil, refused("it has no column mtime")
-	}
-	for i := range files {
-		if !seen["ctime"] {
-			files[i].CTime = files[i].MTime
-		}
-		if !seen["atime"] {
-			files[i].ATime = files[i].MTime
-		}
-	}
-	return files, nil
-}
-
-// setColumn takes one column of an archive's data frame into files; a column Quader does not write is left.
-func setColumn(files []ArchivedFile, name string, col *Value) error {
-	var set func(f *ArchivedFile, x float64)
-	switch name {
-	case "size":
-		set = func(f *ArchivedFile, x float64) { f.Size = x }
-	case "mtime":
-		set = func(f *ArchivedFile, x float64) { f.MTime = x }
-	case "ctime":
-		set = func(f *ArchivedFile, x float64) { f.CTime = x }
-	case "atime":
-		set = func(f *ArchivedFile, x float64) { f.ATime = x }
-	case "mode":
-		if col.Type != Integer || len(col.Ints) != len(files) {
-			return refused("its column mode is not an integer per file")
-		}
-		for i, m := range col.Ints {
-			files[i].Mode = m
-		}
-		return nil
-	default:
-		return nil
-	}
-	if col.Type != Double || len(col.Doubles) != len(files) {
-		return refused("its column %s is not a double per file", name)
-	}
-	for i, x := range col.Doubles {
-		if math.IsNaN(x) || math.IsInf(x, 0) {
-			return refused("its column %s holds a value that is not finite", name)
-		}
-		set(&files[i], x)
-	}
-	return nil
 }

@@ -58,13 +58,9 @@ func listed(t *testing.T, a []byte) []string {
 // archived reads an answer as Meta/archive.rds: the row names of every archived file.
 func archived(t *testing.T, body []byte) []string {
 	t.Helper()
-	v, err := rds.Read(bytes.NewReader(body), rds.DefaultLimits())
+	a, err := rds.ReadArchive(bytes.NewReader(body), rds.DefaultLimits(), nil)
 	if err != nil {
 		t.Fatalf("archive.rds does not read: %v", err)
-	}
-	a, err := rds.DecodeArchive(v)
-	if err != nil {
-		t.Fatalf("archive.rds is no archive: %v", err)
 	}
 	var out []string
 	for _, p := range a {

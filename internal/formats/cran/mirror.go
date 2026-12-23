@@ -12,7 +12,6 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/cran/version"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
-	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The mirror's discovery (formats/cran.md R-CRAN-019, Q-CRAN-26; repositories-and-proxy.md R-REPO-050 to R-REPO-052). The remote adapter
@@ -135,21 +134,9 @@ func (f *Format) mirrorIndex(ctx context.Context, u discover.Upstream) (*upstrea
 		if r, ok := u.(discover.RepositoryIDer); ok {
 			key.repo = r.RepositoryID()
 		}
-		if x, ok := f.caches.indexes.get(key); ok {
-			return x, nil
-		}
-		gz := file == FilePackagesGz
-		release, err := workmem.Charge(ctx, readIndexCost(int64(len(doc)), gz))
-		if err != nil {
-			return nil, err
-		}
-		x, err := readUpstreamIndex(ctx, bytes.NewReader(doc), gz, contribDir{kind: dirSource})
-		release()
-		if err != nil {
-			return nil, err
-		}
-		f.caches.indexes.put(key, x)
-		return x, nil
+		return f.caches.indexes.load(ctx, key, func() (*upstreamIndex, error) {
+			return readUpstreamIndex(ctx, bytes.NewReader(doc), file == FilePackagesGz, contribDir{kind: dirSource})
+		})
 	}
 	return nil, nil
 }

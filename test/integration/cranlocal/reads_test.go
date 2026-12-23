@@ -56,7 +56,7 @@ func (e *env) expected(binary bool, files ...stored) (plain string, matrix []byt
 	if binary {
 		cols = colsBinary
 	}
-	m := rds.Matrix{Cols: cols}
+	m := rds.Matrix{Cols: cols, Cells: make([]rds.String, len(cols)*len(files))}
 	var b strings.Builder
 	for i, s := range files {
 		body := crantest.Build(s.spec)
@@ -79,18 +79,16 @@ func (e *env) expected(binary bool, files ...stored) (plain string, matrix []byt
 		if i > 0 {
 			b.WriteString("\n")
 		}
-		row := make([]rds.String, len(cols))
 		for c, col := range cols {
 			v, ok := fields[col]
 			if !ok {
-				row[c] = rds.NA
+				m.Cells[c*len(files)+i] = rds.NA
 				continue
 			}
-			row[c] = rds.Str(v)
+			m.Cells[c*len(files)+i] = rds.Str(v)
 			b.WriteString(col + ": " + v + "\n")
 		}
 		m.Rows = append(m.Rows, s.spec.Name)
-		m.Cells = append(m.Cells, row)
 	}
 	v, err := m.Value()
 	if err != nil {

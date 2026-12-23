@@ -59173,6 +59173,8 @@ components:
           - rds_inflated_bytes
           - rds_items
           - rds_levels
+          - rds_archive_files
+          - rds_archive_text_bytes
           - tested_file_bytes
           - hex_tarball_bytes
           - hex_tarball_declared_bytes

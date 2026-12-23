@@ -330,6 +330,8 @@ const boundWordsTable = (): Readonly<Record<RemoteDownloadBoundKey, string>> => 
   rds_inflated_bytes: $localize`:@@downloads.bound.rds-inflated-bytes:bytes of an inflated RDS stream`,
   rds_items: $localize`:@@downloads.bound.rds-items:items of an RDS stream`,
   rds_levels: $localize`:@@downloads.bound.rds-levels:levels of an RDS stream`,
+  rds_archive_files: $localize`:@@downloads.bound.rds-archive-files:files of an archive.rds`,
+  rds_archive_text_bytes: $localize`:@@downloads.bound.rds-archive-text-bytes:bytes of the paths and names of an archive.rds`,
   tested_file_bytes: $localize`:@@downloads.bound.tested-file-bytes:bytes of the tested file`,
   hex_tarball_bytes: $localize`:@@downloads.bound.hex-tarball-bytes:bytes of a Hex tarball`,
   hex_tarball_declared_bytes: $localize`:@@downloads.bound.hex-tarball-declared-bytes:bytes the members of a Hex tarball declare`,

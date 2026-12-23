@@ -7268,6 +7268,8 @@ const (
 	PathNameBytes            RemoteDownloadBoundKey = "path_name_bytes"
 	PathRedirects            RemoteDownloadBoundKey = "path_redirects"
 	ProvenanceBytes          RemoteDownloadBoundKey = "provenance_bytes"
+	RdsArchiveFiles          RemoteDownloadBoundKey = "rds_archive_files"
+	RdsArchiveTextBytes      RemoteDownloadBoundKey = "rds_archive_text_bytes"
 	RdsInflatedBytes         RemoteDownloadBoundKey = "rds_inflated_bytes"
 	RdsItems                 RemoteDownloadBoundKey = "rds_items"
 	RdsLevels                RemoteDownloadBoundKey = "rds_levels"
@@ -7373,6 +7375,10 @@ func (e RemoteDownloadBoundKey) Valid() bool {
 	case PathRedirects:
 		return true
 	case ProvenanceBytes:
+		return true
+	case RdsArchiveFiles:
+		return true
+	case RdsArchiveTextBytes:
 		return true
 	case RdsInflatedBytes:
 		return true

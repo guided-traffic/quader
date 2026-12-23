@@ -26,7 +26,10 @@ import (
 //
 //	PACKAGES[.gz] ─▶ gunzip ≤ 64 MiB ─▶ dcf records ≤ 200,000 ─▶ upstreamIndex: every entry re-rendered, an entry that leaves the root
 //	                                                              dropped, a Path with a query removed (Q-CRAN-19)
-//	archive.rds   ─▶ the strict reader of cran/rds (256 MiB, 3,000,000 nodes, depth 16) ─▶ upstreamArchive (Q-CRAN-21)
+//	archive.rds   ─▶ the strict reader of cran/rds, one data frame at a time (256 MiB, 3,000,000 nodes, depth 16; 1,000,000 files and
+//	                 64 MiB of paths kept) ─▶ upstreamArchive (Q-CRAN-21, Q-CRAN-121)
+//
+// Both readers charge the replica's memory guard for what they build while they build it (Q-CRAN-122).
 
 // MaxDocumentBytes bounds a remote's stored documents as the upstream sends them: CRAN's PACKAGES.gz of src/contrib is 2 MB and its
 // archive.rds 6 MB of gzip [V-live].
@@ -127,16 +130,40 @@ func indexTooLarge(dir, what string, key errs.BoundKey, limit, count int64) erro
 		strconv.FormatInt(limit, 10)+" "+what+", the most a CRAN remote reads.", errs.WithBound(key, limit, count))
 }
 
-// readIndexCost is the work memory of reading an index of size bytes as stored: what it inflates to at CRAN's 1:4 and the parsed
-// entries, three times that.
-func readIndexCost(size int64, gz bool) int64 {
-	if gz {
-		size *= 4
-	}
-	return min(size*3, 3*maxIndexBytes)
+// What a reader charges the replica's memory for what it builds (architecture.md R-ARCH-005), estimates from the types' sizes: an entry
+// of an index with its place in the maps, a field of it, a package of archive.rds in the map.
+const (
+	entryBytes   = 512
+	fieldBytes   = 64
+	packageBytes = 64
+	// chargeStep is how much is charged at a time.
+	chargeStep = 256 << 10
+)
+
+// chargedReader charges for a text as it is read: its values are kept, and the lines they are cut out of wait for the collector.
+type chargedReader struct {
+	r io.Reader
+	m *workmem.Meter
 }
 
-// readUpstreamIndex reads an index of the directory as the upstream sent it, gzip-compressed or plain, within its bounds.
+func (c chargedReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	if refused := c.m.Add(2 * int64(n)); refused != nil {
+		return 0, refused
+	}
+	return n, err
+}
+
+// notRead is the error of a read that says nothing of the document: the memory guard's refusal of m's charge, or the end of ctx.
+func notRead(ctx context.Context, m *workmem.Meter) error {
+	if err := m.Add(0); err != nil {
+		return err
+	}
+	return ctx.Err()
+}
+
+// readUpstreamIndex reads an index of the directory as the upstream sent it, gzip-compressed or plain, within its bounds, and charges what
+// it builds while it reads (Q-CRAN-122): every caller is charged alike, whatever it reads the index for.
 func readUpstreamIndex(ctx context.Context, body io.Reader, gz bool, dir contribDir) (*upstreamIndex, error) {
 	return readIndexWithin(ctx, body, gz, dir, indexLimits)
 }
@@ -152,35 +179,48 @@ func readIndexWithin(ctx context.Context, body io.Reader, gz bool, dir contribDi
 		defer zr.Close()
 		r = zr
 	}
+	m := workmem.NewMeter(ctx, chargeStep)
+	defer m.Release()
 	x := &upstreamIndex{dir: dir, files: map[string]int{}, newest: map[string]version.Version{}}
-	dr := dcf.NewReader(untrusted.WithContext(ctx, untrusted.Limit(r, b.bytes)), dcf.Options{})
-	columns := map[string]bool{}
-	for n := 0; ; n++ {
+	dr := dcf.NewReader(chargedReader{r: untrusted.WithContext(ctx, untrusted.Limit(r, b.bytes)), m: m}, dcf.Options{})
+	standard := int64(len(entryFields(dir.binary())))
+	columns := map[string]string{} // each name once: a record's own would hold the whole line it was cut out of
+	for n := int64(0); ; n++ {
 		rec, err := dr.Next()
 		if errors.Is(err, io.EOF) {
-			break
+			return x, nil
 		}
 		if err != nil {
+			if stop := notRead(ctx, m); stop != nil {
+				return nil, stop
+			}
 			if e, ok := errs.As(err); ok && e.Kind == errs.TooLarge {
 				return nil, indexTooLarge(dir.String(), "bytes inflated", errs.BoundCRANIndexInflatedBytes, b.bytes, b.bytes+1)
 			}
 			return nil, indexRefused(dir.String(), err)
 		}
-		if int64(n) >= b.entries {
-			return nil, indexTooLarge(dir.String(), "entries", errs.BoundCRANIndexEntries, b.entries, int64(n)+1)
+		if n >= b.entries {
+			return nil, indexTooLarge(dir.String(), "entries", errs.BoundCRANIndexEntries, b.entries, n+1)
 		}
-		for _, fd := range rec.Fields {
-			columns[fd.Name] = true
+		if err := m.Add(entryBytes + fieldBytes*int64(len(rec.Fields))); err != nil {
+			return nil, err
 		}
-		if int64(len(columns)) > b.fields {
-			return nil, indexTooLarge(dir.String(), "distinct field names", errs.BoundCRANIndexFieldNames, b.fields, int64(len(columns)))
+		for i, fd := range rec.Fields {
+			name, seen := columns[fd.Name]
+			if !seen {
+				name = strings.Clone(fd.Name)
+				columns[name] = name
+			}
+			rec.Fields[i].Name = name
+		}
+		if named := int64(len(columns)); named > b.fields {
+			return nil, indexTooLarge(dir.String(), "distinct field names", errs.BoundCRANIndexFieldNames, b.fields, named)
 		}
 		x.take(rec)
+		if cells := int64(len(x.entries)) * (int64(len(columns)) + standard); cells > b.cells {
+			return nil, indexTooLarge(dir.String(), "cells of entries times fields", errs.BoundCRANIndexCells, b.cells, cells)
+		}
 	}
-	if cells := int64(len(x.entries)) * int64(len(columns)+len(entryFields(dir.binary()))); cells > b.cells {
-		return nil, indexTooLarge(dir.String(), "cells of entries times fields", errs.BoundCRANIndexCells, b.cells, cells)
-	}
-	return x, nil
 }
 
 // take adds an entry (Q-CRAN-19): one without a name and a version R reads, or whose value R would read otherwise, is counted unread;
@@ -322,25 +362,35 @@ func archiveRefused(err error) error {
 	return errs.E(errs.UpstreamFailed, code, detail+".", errs.WithCause(err))
 }
 
-// readArchiveCost is the work memory of reading an archive.rds of size bytes: CRAN's inflates 1:6.5 and makes 1.9 million nodes.
-func readArchiveCost(size int64) int64 { return min(size*24, 1<<30) }
-
-// readUpstreamArchive reads an upstream's archive.rds by the strict reader (Q-CRAN-21).
+// readUpstreamArchive reads an upstream's archive.rds by the strict reader, one data frame at a time (Q-CRAN-21, Q-CRAN-121), and charges
+// what it builds while it reads, as readUpstreamIndex.
 func readUpstreamArchive(ctx context.Context, body io.Reader) (*upstreamArchive, error) {
-	v, err := rds.Read(untrusted.WithContext(ctx, body), rds.DefaultLimits())
+	return readArchiveWithin(ctx, body, rds.DefaultLimits())
+}
+
+// readArchiveWithin is readUpstreamArchive held to the bounds lim.
+func readArchiveWithin(ctx context.Context, body io.Reader, lim rds.Limits) (*upstreamArchive, error) {
+	m := workmem.NewMeter(ctx, chargeStep)
+	defer m.Release()
+	a, err := rds.ReadArchive(untrusted.WithContext(ctx, body), lim, m.Add)
 	if err != nil {
+		if stop := notRead(ctx, m); stop != nil {
+			return nil, stop
+		}
 		return nil, archiveRefused(err)
 	}
-	a, err := rds.DecodeArchive(v)
-	if err != nil {
-		return nil, archiveRefused(err)
+	if err := m.Add(packageBytes * int64(len(a))); err != nil {
+		return nil, err
 	}
 	out := &upstreamArchive{pkgs: make(map[string][]rds.ArchivedFile, len(a))}
 	for _, p := range a {
 		if !version.ValidName(p.Name) {
 			continue
 		}
-		out.pkgs[p.Name] = append(out.pkgs[p.Name], p.Files...)
+		if held, twice := out.pkgs[p.Name]; twice {
+			p.Files = append(held, p.Files...)
+		}
+		out.pkgs[p.Name] = p.Files
 		out.files += len(p.Files)
 	}
 	return out, nil
@@ -355,13 +405,15 @@ type docKey struct {
 
 // parsedCache keeps what a replica parsed of the stored documents it read last, by repository, path and the stored copy's digest: a
 // client's install reads an index and then many files, each of whose fetches needs it. A changed document is a new key, so nothing is
-// ever stale. It holds at most max of weight, at least the last value put.
+// ever stale. It holds at most max of weight, at least the last value put. A document is parsed by one of those who ask for it at a time
+// (load), so that many at once hold it in memory once.
 type parsedCache[V any] struct {
 	mu      sync.Mutex
 	entries []parsedEntry[V] // the most recently used last
 	weight  int
 	max     int
 	of      func(V) int
+	running map[docKey]*parsing[V]
 }
 
 type parsedEntry[V any] struct {
@@ -369,17 +421,73 @@ type parsedEntry[V any] struct {
 	v   V
 }
 
-func (c *parsedCache[V]) get(k docKey) (V, bool) {
+// parsing is one parse others may wait for: done is closed when it ended, whole says that v and err are its document's answer and not the
+// end of the request that ran it.
+type parsing[V any] struct {
+	done  chan struct{}
+	v     V
+	err   error
+	whole bool
+}
+
+// load is the value of k: the one kept, else what parse makes of the document, kept. Who asks while another parses k waits for that parse
+// and takes its answer, also its error; when the request that parses ends first, one of those who wait parses in its place. ctx ends the
+// wait and the caller's own parse.
+func (c *parsedCache[V]) load(ctx context.Context, k docKey, parse func() (V, error)) (V, error) {
+	for {
+		v, p, first := c.join(k)
+		if p == nil {
+			return v, nil
+		}
+		if first {
+			return c.run(ctx, k, p, parse)
+		}
+		select {
+		case <-ctx.Done():
+			return v, ctx.Err()
+		case <-p.done:
+			if p.whole {
+				return p.v, p.err
+			}
+		}
+	}
+}
+
+// join is the value kept of k, else the parse of it that runs, or one the caller is to run (first).
+func (c *parsedCache[V]) join(k docKey) (v V, p *parsing[V], first bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for i, e := range c.entries {
 		if e.key == k {
 			c.entries = append(append(c.entries[:i:i], c.entries[i+1:]...), e)
-			return e.v, true
+			return e.v, nil, false
 		}
 	}
-	var zero V
-	return zero, false
+	if p, ok := c.running[k]; ok {
+		return v, p, false
+	}
+	p = &parsing[V]{done: make(chan struct{})}
+	if c.running == nil {
+		c.running = map[docKey]*parsing[V]{}
+	}
+	c.running[k] = p
+	return v, p, true
+}
+
+// run parses for the caller and for those who wait; a parse that panics leaves them to parse themselves.
+func (c *parsedCache[V]) run(ctx context.Context, k docKey, p *parsing[V], parse func() (V, error)) (V, error) {
+	defer func() {
+		c.mu.Lock()
+		delete(c.running, k)
+		c.mu.Unlock()
+		close(p.done)
+	}()
+	p.v, p.err = parse()
+	p.whole = p.err == nil || ctx.Err() == nil
+	if p.err == nil {
+		c.put(k, p.v)
+	}
+	return p.v, p.err
 }
 
 func (c *parsedCache[V]) put(k docKey, v V) {
@@ -454,24 +562,28 @@ func (f *Format) upstreamIndexOf(ctx context.Context, rq *formats.Request, dir c
 		name = FilePackagesGz
 	}
 	key := docKey{repo: rq.RepoRef().ID, path: dir.String() + "/" + name, digest: doc.Digest}
-	if x, ok := f.caches.indexes.get(key); ok {
-		return x, doc, nil
-	}
-	release, err := workmem.Charge(ctx, readIndexCost(doc.Size, gz))
+	x, err := f.caches.indexes.load(ctx, key, func() (*upstreamIndex, error) {
+		return readStored(ctx, doc, func(r io.Reader) (*upstreamIndex, error) { return readUpstreamIndex(ctx, r, gz, dir) })
+	})
 	if err != nil {
 		return nil, nil, err
+	}
+	return x, doc, nil
+}
+
+// readStored reads a stored document whole, charged beside what read makes of it.
+func readStored[V any](ctx context.Context, doc *formats.RemoteDocument, read func(io.Reader) (V, error)) (V, error) {
+	var none V
+	release, err := workmem.Charge(ctx, doc.Size)
+	if err != nil {
+		return none, err
 	}
 	defer release()
 	b, err := doc.Bytes(ctx)
 	if err != nil {
-		return nil, nil, err
+		return none, err
 	}
-	x, err := readUpstreamIndex(ctx, bytes.NewReader(b), gz, dir)
-	if err != nil {
-		return nil, nil, err
-	}
-	f.caches.indexes.put(key, x)
-	return x, doc, nil
+	return read(bytes.NewReader(b))
 }
 
 // archivePath is the path of the archived versions.
@@ -487,22 +599,11 @@ func (f *Format) upstreamArchiveOf(ctx context.Context, rq *formats.Request) (*u
 		return nil, doc, err
 	}
 	key := docKey{repo: rq.RepoRef().ID, path: archivePath, digest: doc.Digest}
-	if a, ok := f.caches.archives.get(key); ok {
-		return a, doc, nil
-	}
-	release, err := workmem.Charge(ctx, readArchiveCost(doc.Size))
+	a, err := f.caches.archives.load(ctx, key, func() (*upstreamArchive, error) {
+		return readStored(ctx, doc, func(r io.Reader) (*upstreamArchive, error) { return readUpstreamArchive(ctx, r) })
+	})
 	if err != nil {
 		return nil, nil, err
 	}
-	defer release()
-	b, err := doc.Bytes(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	a, err := readUpstreamArchive(ctx, bytes.NewReader(b))
-	if err != nil {
-		return nil, nil, err
-	}
-	f.caches.archives.put(key, a)
 	return a, doc, nil
 }

@@ -32,7 +32,7 @@ func localPart(nameVersions ...string) *vpart {
 // entriesOf reads the plain form of an index as "<name> <version> [<Path>]" lines.
 func entriesOf(t *testing.T, x *index) []string {
 	t.Helper()
-	b, err := x.plain()
+	b, err := x.form(t.Context(), FilePackages)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestR_CRAN_020_TheMergeTakesEachNameFromOneMember(t *testing.T) {
 		return ok && m == i
 	}
 	picks := choose(parts, away)
-	got := entriesOf(t, mergedIndex(parts, picks, nil, false))
+	got := entriesOf(t, mergedIndex(parts, picks, nil, contribDir{kind: dirSource}))
 	want := []string{"acmeboot 1.3-32", "acmeboot 1.3-32 4.7.0/Recommended", "acmehello 1.0.0", "acmetool 1.0.0"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("the merged index lists %q, want %q", got, want)
@@ -109,13 +109,13 @@ func TestR_CRAN_020_TheMergeTakesEachNameFromOneMember(t *testing.T) {
 
 	// A caller who may not read acmehello in the local does not get the remote's.
 	hide := func(i int, name string) bool { return i != 0 || name != "acmehello" }
-	got = entriesOf(t, mergedIndex(parts, picks, hide, false))
+	got = entriesOf(t, mergedIndex(parts, picks, hide, contribDir{kind: dirSource}))
 	if slices.ContainsFunc(got, func(s string) bool { return strings.HasPrefix(s, "acmehello ") }) {
 		t.Fatalf("a name hidden in the member it is taken from came from another: %q", got)
 	}
 
 	// Every member left out: the empty index, which R reads as a directory without packages (Q-CRAN-10).
-	if got := entriesOf(t, mergedIndex([]*vpart{nil, nil}, choose([]*vpart{nil, nil}, away), nil, false)); len(got) != 0 {
+	if got := entriesOf(t, mergedIndex([]*vpart{nil, nil}, choose([]*vpart{nil, nil}, away), nil, contribDir{kind: dirSource})); len(got) != 0 {
 		t.Fatalf("no part gives %q", got)
 	}
 

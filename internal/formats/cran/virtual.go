@@ -83,6 +83,22 @@ func partOf(x *index, binary bool) *vpart {
 	return p
 }
 
+// bytes is what the part takes, its records' text and fields included where records is set; 0 for a member left out (nil).
+func (p *vpart) bytes(records bool) int64 {
+	if p == nil {
+		return 0
+	}
+	n := partEntryBytes * int64(len(p.entries))
+	if records {
+		for _, e := range p.entries {
+			for _, f := range e.rec.Fields {
+				n += fieldBytes + int64(len(f.Value))
+			}
+		}
+	}
+	return n
+}
+
 // lists reports whether the part lists the name; a member left out (nil) lists none.
 func (p *vpart) lists(name string) bool {
 	if p == nil {
@@ -119,7 +135,7 @@ func choose(parts []*vpart, away func(member int, name string) bool) map[string]
 
 // mergedIndex is the index of the chosen names (R-CRAN-020): each name's entries of its member, in that member's order, the names by
 // name byte by byte; show decides a member's names for a caller whose read depends on the name (nil: every name).
-func mergedIndex(parts []*vpart, picks map[string]int, show func(member int, name string) bool, binary bool) *index {
+func mergedIndex(parts []*vpart, picks map[string]int, show func(member int, name string) bool, dir contribDir) *index {
 	names := make([]string, 0, len(picks))
 	recs := make([]dcf.Record, 0, len(picks))
 	for _, n := range sortedKeys(picks) {
@@ -131,7 +147,7 @@ func mergedIndex(parts []*vpart, picks map[string]int, show func(member int, nam
 			names, recs = append(names, n), append(recs, parts[i].entries[j].rec)
 		}
 	}
-	return recordsIndex(binary, names, recs)
+	return recordsIndex(dir, "The members of this virtual repository together", names, recs)
 }
 
 // varchive is a member's archive.rds by name; nil for a member left out.
@@ -219,7 +235,7 @@ func storedIndex(x *upstreamIndex, stored []*rows.File, view formats.ExposureVie
 			names, recs = append(names, n), append(recs, one.records[0])
 		}
 	}
-	return recordsIndex(x.dir.binary(), names, recs), nil
+	return recordsIndex(x.dir, remoteUnion, names, recs), nil
 }
 
 // memberRequest is the request made for the member of the virtual repository that key names; ok is false for a key that names none of

@@ -358,8 +358,9 @@ func (vm *vmerge) indexPart(ctx context.Context, m *vmember, dir contribDir) (*v
 }
 
 // archivePart reads a member's archive.rds (nil for a member left out): a local's from its rows (R-CRAN-009); a remote's joined with what
-// it stores (R-CRAN-018), or what it stores alone for a caller who may not fill it.
-func (vm *vmerge) archivePart(ctx context.Context, m *vmember) (varchive, error) {
+// it stores (R-CRAN-018), or what it stores alone for a caller who may not fill it. held is charged for a remote's part with its place in
+// the list written of it.
+func (vm *vmerge) archivePart(ctx context.Context, held *workmem.Meter, m *vmember) (varchive, error) {
 	if m.absent() {
 		return nil, nil
 	}
@@ -367,8 +368,9 @@ func (vm *vmerge) archivePart(ctx context.Context, m *vmember) (varchive, error)
 		a, _, err := renderArchive(m.directory(ctx, vm.st, dirSources), nil)
 		return archiveOf(a), err
 	}
-	stored := map[string][]rows.File{}
+	stored, files := map[string][]rows.File{}, 0
 	err := m.directory(ctx, vm.st, dirSources)(func(rows.Revision) error { return nil }, func(r *rows.File) error {
+		files++
 		c := *r
 		c.Description = nil
 		stored[r.Name] = append(stored[r.Name], c)
@@ -380,24 +382,28 @@ func (vm *vmerge) archivePart(ctx context.Context, m *vmember) (varchive, error)
 	if m.restricted() {
 		return archiveOf(joinedArchive(nil, nil, stored, nil, m.view)), nil
 	}
-	files := len(stored)
 	if m.arch != nil {
 		files += m.arch.files
 	}
-	release, err := workmem.Charge(ctx, int64(files)*256)
-	if err != nil {
+	if err := held.Add(int64(files) * 256); err != nil {
 		return nil, err
 	}
-	defer release()
 	return archiveOf(joinedArchive(m.arch, m.x, stored, nil, m.view)), nil
 }
 
-// indexParts reads every member's part of the directory.
-func (vm *vmerge) indexParts(ctx context.Context, dir contribDir) ([]*vpart, error) {
+// partEntryBytes is what an entry of a member's part takes in the part, the choice and the merged index beside its record.
+const partEntryBytes = 256
+
+// indexParts reads every member's part of the directory and charges each to held: its entries, and of a local member also their records,
+// which a remote shares with its parsed index.
+func (vm *vmerge) indexParts(ctx context.Context, held *workmem.Meter, dir contribDir) ([]*vpart, error) {
 	parts := make([]*vpart, len(vm.ms))
 	for i, m := range vm.ms {
 		p, err := vm.indexPart(ctx, m, dir)
 		if err != nil {
+			return nil, err
+		}
+		if err := held.Add(p.bytes(m.local())); err != nil {
 			return nil, err
 		}
 		parts[i] = p
@@ -407,7 +413,9 @@ func (vm *vmerge) indexParts(ctx context.Context, dir contribDir) ([]*vpart, err
 
 // renderIndexForm merges the members' parts of the directory and renders one form of the index.
 func (vm *vmerge) renderIndexForm(ctx context.Context, dir contribDir, file string, show func(int, string) bool) ([]byte, error) {
-	parts, err := vm.indexParts(ctx, dir)
+	held := workmem.NewMeter(ctx, chargeStep)
+	defer held.Release()
+	parts, err := vm.indexParts(ctx, held, dir)
 	if err != nil {
 		return nil, err
 	}
@@ -415,13 +423,15 @@ func (vm *vmerge) renderIndexForm(ctx context.Context, dir contribDir, file stri
 	if vm.askErr != nil {
 		return nil, vm.askErr
 	}
-	return mergedIndex(parts, picks, show, dir.binary()).form(file)
+	return mergedIndex(parts, picks, show, dir).form(ctx, file)
 }
 
 // renderArchiveRDS merges the members' archive.rds by the choice of the source index and writes it (R-CRAN-009's writer).
 func (vm *vmerge) renderArchiveRDS(ctx context.Context, show func(int, string) bool) ([]byte, error) {
 	src := contribDir{kind: dirSource}
-	parts, err := vm.indexParts(ctx, src)
+	held := workmem.NewMeter(ctx, chargeStep)
+	defer held.Release()
+	parts, err := vm.indexParts(ctx, held, src)
 	if err != nil {
 		return nil, err
 	}
@@ -429,7 +439,7 @@ func (vm *vmerge) renderArchiveRDS(ctx context.Context, show func(int, string) b
 	picks := choose(parts, away)
 	archives := make([]varchive, len(vm.ms))
 	for i, m := range vm.ms {
-		if archives[i], err = vm.archivePart(ctx, m); err != nil {
+		if archives[i], err = vm.archivePart(ctx, held, m); err != nil {
 			return nil, err
 		}
 	}

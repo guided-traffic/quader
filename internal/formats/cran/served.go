@@ -152,7 +152,7 @@ func (f *Format) handleRemoteIndex(ctx context.Context, rq *formats.Request, w h
 			if err != nil {
 				return nil, err
 			}
-			return ix.form(loc.file)
+			return ix.form(ctx, loc.file)
 		},
 	})
 }
@@ -189,6 +189,9 @@ func heldFiles(ctx context.Context, st Store, repoID int64, x *upstreamIndex, fi
 	return out, nil
 }
 
+// remoteUnion says whose entries a remote's index joins.
+const remoteUnion = "The upstream's entries and the packages this remote still holds"
+
 // servedIndex is the index a remote serves of a directory (Q-CRAN-19): every entry of its upstream's index that the caller's filter and
 // the view let pass, as parsed, then the held files' entries rendered from their stored DESCRIPTIONs.
 func servedIndex(x *upstreamIndex, filter nameFilter, view formats.ExposureView, held []*rows.File) (*index, error) {
@@ -209,43 +212,22 @@ func servedIndex(x *upstreamIndex, filter nameFilter, view formats.ExposureView,
 			names, recs = append(names, r.Name), append(recs, one.records[0])
 		}
 	}
-	return recordsIndex(x.dir.binary(), names, recs), nil
+	return recordsIndex(x.dir, remoteUnion, names, recs), nil
 }
 
 // servedForm is a form of the index served for a caller who reads every name, under no rule, of a remote that holds no file.
-func servedForm(x *upstreamIndex, held []*rows.File, file string) ([]byte, error) {
+func servedForm(ctx context.Context, x *upstreamIndex, held []*rows.File, file string) ([]byte, error) {
 	ix, err := servedIndex(x, nil, nil, held)
 	if err != nil {
 		return nil, err
 	}
-	return ix.form(file)
+	return ix.form(ctx, file)
 }
 
-// recordsIndex is the index of records as they stand (Q-CRAN-6): R's standard fields of the directory first, then every other field in
-// the order the records first name it, each a column of PACKAGES.rds.
-func recordsIndex(binary bool, names []string, recs []dcf.Record) *index {
-	x := newIndex(binary)
-	for _, r := range recs {
-		for _, fd := range r.Fields {
-			if _, ok := x.at[fd.Name]; !ok {
-				x.at[fd.Name] = len(x.cols)
-				x.cols = append(x.cols, fd.Name)
-			}
-		}
-	}
-	x.names, x.records = names, recs
-	x.cells = make([][]rds.String, len(recs))
-	for i, r := range recs {
-		row := make([]rds.String, len(x.cols))
-		for j := range row {
-			row[j] = rds.NA
-		}
-		for _, fd := range r.Fields {
-			row[x.at[fd.Name]] = rds.Str(fd.Value)
-		}
-		x.cells[i] = row
-	}
-	return x
+// recordsIndex is the index of records as they stand (Q-CRAN-6), joined of what union names. It holds no cell: only PACKAGES.rds needs
+// the matrix (index.rds).
+func recordsIndex(dir contribDir, union string, names []string, recs []dcf.Record) *index {
+	return &index{binary: dir.binary(), names: names, records: recs, union: union, dir: dir.String(), max: indexLimits}
 }
 
 // handleRemoteArchive is GET and HEAD of src/contrib/Meta/archive.rds of a remote (R-CRAN-018): the upstream's archived versions read by
@@ -276,8 +258,9 @@ func (f *Format) handleRemoteArchive(ctx context.Context, rq *formats.Request, w
 		}
 	}
 	l.render = func(ctx context.Context, st Store, filter nameFilter) ([]byte, error) {
-		stored := map[string][]rows.File{}
+		stored, files := map[string][]rows.File{}, 0
 		err := st.Directory(ctx, rq.RepoRef().ID, dirSources, func(rows.Revision) error { return nil }, func(r *rows.File) error {
+			files++
 			c := *r
 			c.Description = nil
 			stored[r.Name] = append(stored[r.Name], c)
@@ -286,11 +269,10 @@ func (f *Format) handleRemoteArchive(ctx context.Context, rq *formats.Request, w
 		if err != nil {
 			return nil, err
 		}
-		var files int
 		if arch != nil {
-			files = arch.files
+			files += arch.files
 		}
-		release, err := workmem.Charge(ctx, int64(files+len(stored))*256)
+		release, err := workmem.Charge(ctx, int64(files)*256)
 		if err != nil {
 			return nil, err
 		}

@@ -72,6 +72,8 @@ var (
 	BoundRDSInflatedBytes       = BoundKey{"rds_inflated_bytes", "bytes of an inflated RDS stream"}
 	BoundRDSItems               = BoundKey{"rds_items", "items of an RDS stream"}
 	BoundRDSLevels              = BoundKey{"rds_levels", "levels of an RDS stream"}
+	BoundRDSArchiveFiles        = BoundKey{"rds_archive_files", "files of an archive.rds"}
+	BoundRDSArchiveText         = BoundKey{"rds_archive_text_bytes", "bytes of the paths and names of an archive.rds"}
 	BoundTestedFileBytes        = BoundKey{"tested_file_bytes", "bytes of the tested file"}
 	// Hex (R-HEX-005): the package tarball and its contents.tar.gz.
 	BoundHexTarballBytes         = BoundKey{"hex_tarball_bytes", "bytes of a Hex tarball"}
@@ -116,7 +118,7 @@ func BoundKeys() []BoundKey {
 		BoundJSONDocumentBytes, BoundChecksumOrKeyBytes, BoundVsixBytes, BoundVsixEngineBytes, BoundVsixReferences,
 		BoundVsixMemberBytes, BoundSigzipMemberBytes, BoundExtensionPageItems,
 		BoundCRANDocumentBytes, BoundCRANIndexInflatedBytes, BoundCRANIndexEntries, BoundCRANIndexFieldNames, BoundCRANIndexCells,
-		BoundRDSInflatedBytes, BoundRDSItems, BoundRDSLevels, BoundTestedFileBytes,
+		BoundRDSInflatedBytes, BoundRDSItems, BoundRDSLevels, BoundRDSArchiveFiles, BoundRDSArchiveText, BoundTestedFileBytes,
 		BoundHexTarballBytes, BoundHexTarballDeclaredBytes, BoundHexTarballMemberBytes, BoundHexMetadataLevels,
 		BoundHexContentsBytes, BoundHexContentsEntries, BoundHexContentsNameBytes, BoundHexContentsRatio,
 		BoundHexDocsBytes, BoundHexDocsUnpackedBytes, BoundHexDocsEntries, BoundHexDocsNameBytes, BoundHexDocsRatio, BoundHexTermBytes,

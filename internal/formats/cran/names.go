@@ -58,11 +58,12 @@ func (a remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats
 // storedSourceIndex is a remote's stored source index, parsed once per content and kept with the indexes the remote's routes parsed.
 func (f *Format) storedSourceIndex(ctx context.Context, st Store, repoID int64, d rows.StoredDocument) (*upstreamIndex, error) {
 	key := docKey{repo: repoID, path: d.Path, digest: d.SHA256}
-	if x, ok := f.caches.indexes.get(key); ok {
-		return x, nil
-	}
-	gz := strings.HasSuffix(d.Path, ".gz")
-	release, err := workmem.Charge(ctx, readIndexCost(d.Size, gz))
+	return f.caches.indexes.load(ctx, key, func() (*upstreamIndex, error) { return openSourceIndex(ctx, st, d) })
+}
+
+// openSourceIndex reads a stored source index whole, charged beside what readUpstreamIndex makes of it.
+func openSourceIndex(ctx context.Context, st Store, d rows.StoredDocument) (*upstreamIndex, error) {
+	release, err := workmem.Charge(ctx, d.Size)
 	if err != nil {
 		return nil, err
 	}
@@ -76,12 +77,7 @@ func (f *Format) storedSourceIndex(ctx context.Context, st Store, repoID int64, 
 	if err != nil {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The source index the remote stores could not be read.", errs.WithCause(err))
 	}
-	x, err := readUpstreamIndex(ctx, bytes.NewReader(b), gz, contribDir{kind: dirSource})
-	if err != nil {
-		return nil, err
-	}
-	f.caches.indexes.put(key, x)
-	return x, nil
+	return readUpstreamIndex(ctx, bytes.NewReader(b), strings.HasSuffix(d.Path, ".gz"), contribDir{kind: dirSource})
 }
 
 // FillIndex is the work of the job cran-remote-index (R-CRAN-019): the source index through the remote's background upstream, fetched or

@@ -186,8 +186,9 @@ func (remoteAdapter) ExpectsType(_ formats.Path, mediaType string) bool {
 	return t != "text/html" && t != "application/xhtml+xml"
 }
 
-// PrepareFill reads a fetched document before anything is stored (R-CRAN-015, R-CRAN-018): an index R would not read and an archive.rds
-// the strict reader does not take are 502, and the stored copy stays. What the source index lists travels to ListedVersions.
+// PrepareFill reads a fetched document before anything is stored (R-CRAN-015, R-CRAN-018), charged as every read of it: an index R would
+// not read and an archive.rds the strict reader does not take are 502, and the stored copy stays. What the source index lists travels to
+// ListedVersions.
 func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	l, ok := parsePath(p.Path)
 	switch {
@@ -222,7 +223,7 @@ func (a remoteAdapter) Rewrite(ctx context.Context, _ formats.RemoteContext, p f
 	if err != nil {
 		return nil, err
 	}
-	return servedForm(x, nil, l.file)
+	return servedForm(ctx, x, nil, l.file)
 }
 
 // BeforeArtifact is the road every package file of a remote takes (R-CRAN-017, Q-CRAN-65): a stored one is served as it is, with the

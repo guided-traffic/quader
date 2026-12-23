@@ -38,20 +38,27 @@ var packagesFields = []string{
 // packagesMatrix is the matrix tools::write_PACKAGES built in make.R: a continuation line, NA, a UTF-8 Title.
 func packagesMatrix() Matrix {
 	s := Str
-	return Matrix{
-		Rows: []string{"acmehello", "tinystub"},
-		Cols: packagesFields,
-		Cells: [][]String{
-			{
-				s("acmehello"), s("1.0.0"), NA, s("R (>= 4.1.0),\nutils"), NA, NA, NA, NA, s("MIT + file LICENSE"), NA, NA, NA, NA,
-				s("84c76c5571fab3217f6e449b353a3b49"), s("no"), s("Grüße from Acme"),
-			},
-			{
-				s("tinystub"), s("0.2.0"), NA, NA, s("acmehello (>= 1.0.0)"), NA, NA, NA, s("GPL-2"), NA, NA, NA, NA,
-				s("e86b15d08e2a73dd1919457cda4f5bb4"), s("yes"), s("A Stub"),
-			},
+	return matrixOf([]string{"acmehello", "tinystub"}, packagesFields, [][]String{
+		{
+			s("acmehello"), s("1.0.0"), NA, s("R (>= 4.1.0),\nutils"), NA, NA, NA, NA, s("MIT + file LICENSE"), NA, NA, NA, NA,
+			s("84c76c5571fab3217f6e449b353a3b49"), s("no"), s("Grüße from Acme"),
 		},
+		{
+			s("tinystub"), s("0.2.0"), NA, NA, s("acmehello (>= 1.0.0)"), NA, NA, NA, s("GPL-2"), NA, NA, NA, NA,
+			s("e86b15d08e2a73dd1919457cda4f5bb4"), s("yes"), s("A Stub"),
+		},
+	})
+}
+
+// matrixOf is the matrix of the cells written row by row.
+func matrixOf(rows, cols []string, cells [][]String) Matrix {
+	m := Matrix{Rows: rows, Cols: cols}
+	for c := range cols {
+		for _, row := range cells {
+			m.Cells = append(m.Cells, row[c])
+		}
 	}
+	return m
 }
 
 const ctime = 1797809221.369576 // the time make.R ran; file.info's ctime cannot be set
@@ -121,7 +128,7 @@ func TestR_CRAN_005_MatrixRDS(t *testing.T) {
 		}
 	})
 	t.Run("R-CRAN-005 an index of no packages equals R's matrix of no rows", func(t *testing.T) {
-		v, err := Matrix{Cols: []string{"Package", "Version"}, Cells: [][]String{}}.Value()
+		v, err := Matrix{Cols: []string{"Package", "Version"}, Cells: []String{}}.Value()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -129,11 +136,11 @@ func TestR_CRAN_005_MatrixRDS(t *testing.T) {
 			t.Fatalf("encoded\n%x\nwant\n%x", got, want)
 		}
 	})
-	t.Run("R-CRAN-005 a row of the wrong width and a text that is not UTF-8 are refused", func(t *testing.T) {
-		if _, err := (Matrix{Rows: []string{"a"}, Cols: []string{"Package", "Version"}, Cells: [][]String{{Str("a")}}}).Value(); err == nil {
+	t.Run("R-CRAN-005 a matrix of the wrong number of cells and a text that is not UTF-8 are refused", func(t *testing.T) {
+		if _, err := (Matrix{Rows: []string{"a"}, Cols: []string{"Package", "Version"}, Cells: []String{Str("a")}}).Value(); err == nil {
 			t.Error("a short row was written")
 		}
-		if _, err := (Matrix{Rows: []string{"a"}, Cells: nil}).Value(); err == nil {
+		if _, err := (Matrix{Rows: []string{"a"}, Cols: []string{"Package"}}).Value(); err == nil {
 			t.Error("a row name without cells was written")
 		}
 		if err := Encode(io.Discard, Strs("bad\xff")); err == nil {
@@ -234,6 +241,10 @@ func wantRefused(t *testing.T, err error) {
 	}
 }
 
+func readArchive(b []byte, lim Limits) (Archive, error) {
+	return ReadArchive(bytes.NewReader(b), lim, nil)
+}
+
 func readBytes(b []byte, lim Limits) error {
 	_, err := Read(bytes.NewReader(b), lim)
 	return err
@@ -244,7 +255,7 @@ func readBytes(b []byte, lim Limits) error {
 func TestR_CRAN_018_StrictReader(t *testing.T) {
 	t.Run("R-CRAN-018 R's archive.rds in versions 2 and 3, none, gzip, bzip2 and xz decodes to the archive written", func(t *testing.T) {
 		for _, name := range []string{"archive.rds", "archive-v2-gzip.rds", "archive-bzip2.rds", "archive-xz.rds"} {
-			a, err := DecodeArchive(read(t, fixture(t, name)))
+			a, err := readArchive(fixture(t, name), Limits{})
 			if err != nil {
 				t.Fatalf("%s: %v", name, err)
 			}
@@ -252,7 +263,7 @@ func TestR_CRAN_018_StrictReader(t *testing.T) {
 				t.Errorf("%s: %+v", name, a)
 			}
 		}
-		if a, err := DecodeArchive(read(t, fixture(t, "archive-empty.rds"))); err != nil || len(a) != 0 {
+		if a, err := readArchive(fixture(t, "archive-empty.rds"), Limits{}); err != nil || len(a) != 0 {
 			t.Errorf("the empty archive: %v %v", a, err)
 		}
 	})
@@ -344,13 +355,14 @@ func TestR_CRAN_018_StrictReader(t *testing.T) {
 		}
 	})
 	t.Run("R-CRAN-018 a value that is not an archive of data frames with mtime is refused", func(t *testing.T) {
-		wantRefused(t, func() error { _, err := DecodeArchive(Strs("x")); return err }())
+		notArchive := func(v *Value) error { _, err := readArchive(encode(t, v), Limits{}); return err }
+		wantRefused(t, notArchive(Strs("x")))
 		frame := read(t, fixture(t, "archive.rds"))
 		frame.Elems[1].Attrs[0].Value = Strs("size", "isdir", "mode", "mtimes", "ctime", "atime")
-		_, err := DecodeArchive(frame)
+		err := notArchive(frame)
 		wantRefused(t, err)
-		if !strings.Contains(err.Error(), "tinystub") {
-			t.Errorf("the refusal does not name the package: %v", err)
+		if !strings.Contains(err.Error(), "entry 2") || !strings.Contains(err.Error(), "tinystub/tinystub_0.1.0.tar.gz") {
+			t.Errorf("the refusal does not name the entry: %v", err)
 		}
 	})
 }
@@ -364,13 +376,20 @@ func FuzzR_CRAN_018_StrictReader(f *testing.F) {
 		f.Add(fixture(f, name))
 	}
 	f.Fuzz(func(t *testing.T, b []byte) {
-		v, err := Read(bytes.NewReader(b), Limits{Bytes: 1 << 20, Nodes: 10_000})
+		lim := Limits{Bytes: 1 << 20, Nodes: 10_000}
+		a, archErr := readArchive(b, lim)
+		v, err := Read(bytes.NewReader(b), lim)
 		if err != nil {
+			if archErr == nil {
+				t.Fatalf("an archive was read of a stream Read refuses: %v", err)
+			}
 			return
 		}
 		if err := Encode(io.Discard, v); err != nil {
 			t.Fatalf("a value read is not written: %v", err)
 		}
-		_, _ = DecodeArchive(v)
+		if archErr == nil && len(a) != len(v.Elems) {
+			t.Fatalf("an archive of %d packages read of a list of %d", len(a), len(v.Elems))
+		}
 	})
 }

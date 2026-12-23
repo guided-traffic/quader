@@ -19567,10 +19567,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CRAN
 
-78 questions on [spec/formats/cran.md](spec/formats/cran.md).
+81 questions on [spec/formats/cran.md](spec/formats/cran.md).
 
 <details>
-<summary>Q-CRAN: 78 questions</summary>
+<summary>Q-CRAN: 81 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19652,6 +19652,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CRAN-95](spec/formats/cran.md#q-cran-95--the-setup-names-the-repository-without-a-trailing-slash-paks-metadata-address-with-one) | The setup names the repository without a trailing slash, pak's metadata address with one | Decided by the development agent on 2026-12-21 in building package CRAN-12 | (a) `repos` without the trailing slash, `pkg.cran_metadata_url` with it | — |
 | [Q-CRAN-96](spec/formats/cran.md#q-cran-96--the-client-pod-refuses-renvs-and-paks-outside-hosts-at-once) | The client pod refuses renv's and pak's outside hosts at once | Decided by the development agent on 2026-12-21 in building package CRAN-12 | (a) `hostAliases` names the two hosts `127.0.0.1`, where nothing listens on 443: the connection is refused at once | — |
 | [Q-CRAN-120](spec/formats/cran.md#q-cran-120--a-version-is-current-by-its-copies-a-remotes-by-the-index-the-remote-stores) | A version is Current by its copies, a remote's by the index the remote stores | Decided by the development agent on 2026-12-21 (LIST-JUMP) | (a). | — |
+| [Q-CRAN-121](spec/formats/cran.md#q-cran-121--an-upstreams-archiverds-is-read-one-data-frame-at-a-time-and-what-is-kept-of-it-is-bounded) | An upstream's `archive.rds` is read one data frame at a time, and what is kept of it is bounded | Decided by the development agent on 2026-12-23 in building package SRF-CRAN-1 | (a) Each data frame is turned into its files as soon as it is read and dropped, the names matched by position at the end; at most 1,000,000 files and 64 MiB of paths and package names kept | — |
+| [Q-CRAN-122](spec/formats/cran.md#q-cran-122--the-readers-of-an-upstreams-lists-charge-themselves-and-a-replica-parses-a-document-once-at-a-time) | The readers of an upstream's lists charge themselves, and a replica parses a document once at a time | Decided by the development agent on 2026-12-23 in building package SRF-CRAN-1 | (a) The readers charge what they build, in steps, a sequence before it is expanded; who asks for a document another request parses waits for that parse and takes its answer | — |
+| [Q-CRAN-123](spec/formats/cran.md#q-cran-123--a-virtuals-index-past-the-matrixs-bound-is-refused-as-packagesrds-alone) | A virtual's index past the matrix's bound is refused as `PACKAGES.rds` alone | Decided by the development agent on 2026-12-23 in building package SRF-CRAN-1 | (a) `PACKAGES.rds` answers `502 upstream_item_too_large` with the bound (256 field names, 8,000,000 cells); `PACKAGES` and `PACKAGES.gz` are served with every entry and field | — |
 
 </details>
 

@@ -67,7 +67,7 @@ func (f *Format) handleIndex(ctx context.Context, rq *formats.Request, w http.Re
 		if x.skipped > 0 {
 			logOf(ctx, rq).Warn("cran index left out entries whose values would not read back", "dir", dir.String(), "entries", x.skipped)
 		}
-		body, err := x.form(loc.file)
+		body, err := x.form(ctx, loc.file)
 		return rendering{body: body, rev: rev}, err
 	})
 }

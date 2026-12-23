@@ -130,7 +130,7 @@ flowchart TB
   gate --> eng["the engine fetches, compares the digests (502)"]
   eng --> insp["fill.go InspectFill<br/>DESCRIPTION's name and version against the path"]
   insp --> cm["commitFill → cran_files at &lt;dir&gt;/&lt;file&gt; (Q-CRAN-65)"]
-  arch["GET Meta/archive.rds"] --> ad["the document, rds.Read strict"]
+  arch["GET Meta/archive.rds"] --> ad["the document, rds.ReadArchive strict,<br/>frame by frame"]
   ad --> join["joinedArchive: the upstream's rows<br/>and the stored older versions"]
 ```
 
@@ -139,10 +139,12 @@ flowchart TB
 - **A file** is decided by the gate: `fetchFor` finds the entry in the parsed index (`Path` honoured), else `Archive/<pkg>/` for a
   version only `archive.rds` names, and hands the upstream's address to `UpstreamRequest` through `pendingFetches`. One item per file,
   stored at its directory whichever address asked (`src/contrib/`, `Archive/`, a `Path`).
-- **The parsed forms** (`remoteCaches` of [upstream.go](../../internal/formats/cran/upstream.go)) are kept per document digest; the
+- **The parsed forms** (`remoteCaches` of [upstream.go](../../internal/formats/cran/upstream.go)) are kept per document digest;
+  `parsedCache.load` lets one request parse and the others wait for it (Q-CRAN-122). The readers charge the memory guard themselves
+  (`workmem.Meter`): a new caller charges only the document's bytes it holds. The
   catalogue's lists (`catalogueList`) are kept by `discover.Kept` when nothing is stored (Q-CRAN-67).
 - **Bounds are Quader's refusals** (R-CUR-034): `indexTooLarge` (an index's bytes, entries, field names and cells), `AcceptResponse`
-  (a document's 64 MiB), the rds reader (bytes, items, depth, kept as the cause by `archiveRefused`) and the connection test's
+  (a document's 64 MiB), the rds reader (bytes, items, depth, files and paths, kept as the cause by `archiveRefused`) and the connection test's
   `countingHash` (the tested file's 64 MiB, `probePackageFile`) mark each with `errs.WithBound`.
 
 ### The connection test, the shadowing check and the mirror
@@ -197,6 +199,8 @@ flowchart TB
   upstream request (`storedIndex`, Q-CRAN-81). Its file is read from the cache with the member's own request.
 - **A kept merge** carries its claim decisions (`pack`); a hit asks each again and renders anew when one changed (Q-CRAN-84). A partial
   merge or one a caller's read narrows is not kept.
+- **`PACKAGES.rds` alone needs a matrix.** `index.rds` holds the members' union to 256 names and 8,000,000 cells and charges it before a
+  cell is built; past a bound that form is a `502`, the text forms are written from the records (Q-CRAN-123).
 - **An upload below the virtual** is shadow-checked by the remote member's `ServesName` over its stored source index
   ([above](#the-connection-test-the-shadowing-check-and-the-mirror)).
 
@@ -244,7 +248,7 @@ flowchart LR
 | [dcf/render.go](../../internal/formats/cran/dcf/render.go) | `Record.Check`, `Append`, `Bytes` and `Writer`: continuation lines of one space, " ." for an empty line, a blank line between records |
 | [version/version.go](../../internal/formats/cran/version/version.go) | `ValidName`, `Parse`, `Compare`, `Canonical` (as R prints a version), `SortKey` for `versionkey` |
 | [version/deps.go](../../internal/formats/cran/version/deps.go) | `ParseDependencies`, `Condition.Holds` for the six operators, `Holds` over a name's conditions (Q-CRAN-39) |
-| [rds](../../internal/formats/cran/rds) | R's serialization: Encode/Write of a Matrix (PACKAGES.rds) and an Archive (Meta/archive.rds) as R 4.6.2 writes them, gzip when served; Read, the strict reader (versions 2 and 3; gzip, bzip2, xz or none; Limits of 256 MiB, 3,000,000 nodes, depth 16); DecodeArchive, an upstream's archive from the value read |
+| [rds](../../internal/formats/cran/rds) | R's serialization: Encode/Write of a Matrix (PACKAGES.rds) and an Archive (Meta/archive.rds) as R 4.6.2 writes them, gzip when served; Read, the strict reader (versions 2 and 3; gzip, bzip2, xz or none; Limits of 256 MiB, 3,000,000 nodes, depth 16); [ReadArchive](../../internal/formats/cran/rds/archive.go), an upstream's archive frame by frame, at most 1,000,000 files and 64 MiB of paths and names, charged as it is built (Q-CRAN-121) |
 | [pkgfile/pkgfile.go](../../internal/formats/cran/pkgfile/pkgfile.go) | `Read`, `ReadTar` (a stream), `ReadZip` (a spool): the one top directory, the members digested, `Package` (with `Src`); `ArchiveOf` by the extension, `Sniff` by the first bytes; `*Error` with its `Rule` and `Member` |
 | [pkgfile/built.go](../../internal/formats/cran/pkgfile/built.go) | `ParseBuilt`: R's version, platform, date and OS type; `Minor` is the binary tree's `<x.y>` |
 | [pkgfile/encoding.go](../../internal/formats/cran/pkgfile/encoding.go) | the DESCRIPTION's values to UTF-8 from UTF-8, latin1 (as Windows-1252) and latin2 (Q-CRAN-47) |
@@ -273,7 +277,7 @@ flowchart LR
 | [cran-api.ts](../../web/src/app/api/cran-api.ts), [cran-upload-dialog.ts](../../web/src/app/features/repositories/content/cran-upload-dialog.ts) | the screen's upload: `readCranFacts` reads `DESCRIPTION`, `cranPath` proposes the path, the dialog **Upload R package** (render `repository-cran-upload`) |
 | [formatdata/cran/store.go](../../internal/formatdata/cran/store.go) | the port on PostgreSQL: the queries of `queries/cran.sql`, the name folded in Go, the published event |
 | [remote.go](../../internal/formats/cran/remote.go) | the remote's facts (probe path, digests, `ChecksumAlwaysVerified`, probes, download unit, presets) and the `RemoteAdapter`: the request, the document bound, `Rewrite`, `BeforeArtifact` and `fetchFor`, the versions listed |
-| [upstream.go](../../internal/formats/cran/upstream.go) | `readUpstreamIndex` within its bounds (Q-CRAN-68), the entry's checks (`Path`, `File`, query), `archive.rds` through `rds.Read`, the parsed caches |
+| [upstream.go](../../internal/formats/cran/upstream.go) | `readUpstreamIndex` within its bounds (Q-CRAN-68), the entry's checks (`Path`, `File`, query), `archive.rds` through `rds.ReadArchive`, the parsed caches |
 | [served.go](../../internal/formats/cran/served.go) | a remote's index (`servedIndex`, `heldFiles`), its `archive.rds` (`joinedArchive`) and its files |
 | [fill.go](../../internal/formats/cran/fill.go) | `InspectFill` (the DESCRIPTION against the path, 502) and `commitFill` (the row at its directory, the version joined) |
 | [catalogue.go](../../internal/formats/cran/catalogue.go) | the catalogue: `CatalogueCaps`, `Search` (`rankNames`), `Package`, `VersionProbe` over the kept lists |
@@ -323,7 +327,7 @@ Migration `00327_cran.sql` (formats/cran.md R-CRAN-008):
 |---|---|---|
 | Unit, `cran/dcf` | `TestR_CRAN_004_*`: the 29 cases of `testdata/cases/` against R's `read.dcf` in both modes, Parse's one record, the bounds by declared sizes, each refusal with its line. `TestR_CRAN_005_*`: the renderer's bytes R read back (`cases/rendered.dcf`), every case's records read back, each refusal, the writer | cases of a few hundred bytes; the bounds as strings of 1 MiB built in the test |
 | Unit, `cran/version` | `TestR_CRAN_003_*`: R's answers for 25 versions, 22 pairs with all six operators, 14 names and 10 dependency fields; the keys' order; each refusal with its entry and byte | `testdata/*.txt`, under 3 KB |
-| Unit and fuzz, `cran/rds` | `TestR_CRAN_005_MatrixRDS`, `TestR_CRAN_009_ArchiveRDS`, `TestR_CRAN_018_StrictReader`, `FuzzR_CRAN_018_StrictReader`; about 0.3 s | `testdata/*.rds`, 64 to 1,133 bytes |
+| Unit and fuzz, `cran/rds` | `TestR_CRAN_005_MatrixRDS`, `TestR_CRAN_009_ArchiveRDS`, `TestR_CRAN_018_StrictReader`, `TestR_CRAN_018_AnArchiveIsReadFrameByFrame`, `FuzzR_CRAN_018_StrictReader`; about 0.3 s | `testdata/*.rds`, 64 to 1,133 bytes; a stream of 100 frames, 20 KB |
 | Kit and unit, `cran` | `TestR_CRAN_001_Conformance` (the kit, a source and a Windows package as hostile inputs), `FuzzR_ARCH_028_Match`, `TestR_CRAN_002_Paths`, `TestR_CRAN_002_FileNames`, `TestR_CRAN_007_Sentences`, `TestR_CRAN_006_Challenge` | package files under 1 KB built in the test |
 | Unit, `cran` | `TestR_CRAN_005_ThreeForms`: the three forms of a source, a macOS and an empty directory, the `.rds` byte for byte against R's `write_PACKAGES`, a latin1 DESCRIPTION, the filter; `TestR_CRAN_009_ArchiveFromRows`; about 0.35 s | `testdata/*.tar.gz`, `*.tgz`, `index-*.rds`, 206 to 1,168 bytes |
 | Integration, `cranlocal` | `TestR_CRAN_002_R_CRAN_006_To_R_CRAN_012_ALocalRepository`: the credentials, each kind of upload, each refusal with nothing stored, the once-rule, the paths that are no route | about forty requests, packages under 1 KB |
@@ -338,6 +342,7 @@ Migration `00327_cran.sql` (formats/cran.md R-CRAN-008):
 | Unit, `cran`, `cran/version`, `formatdata/cran` | `TestR_CRAN_025_*`: ranges and uses, a version's facts and content key, the dependencies of the five fields, the 14 advisories of OSV's `CRAN/all.zip`; the kit's ranges, lines and exposure in `TestR_CRAN_001_Conformance`; about 0.1 s | `testdata/osv/all.zip`, 11,944 bytes |
 | Integration, `cranlocal` | `TestR_CRAN_025_R_CRAN_026_AdvisoriesFactsDependenciesAndAnEndpoint`: `RSEC-2023-0` from the test source, the version page, the search, dependents, an endpoint's rule `< 2.0` on a second replica; about 5 s | four packages under 1 KB |
 | Unit, `cran` | `TestR_CRAN_020_TheMergeTakesEachNameFromOneMember`: a local, a remote with a `Path` entry, a failed and a restricted member, a claim, a hidden name, `archive.rds` by the same choice; about 0.01 s; the kit's check 35 holds a virtual's index over a local member to an endpoint's rule (`exposedVirtual`) | entries built in the test; two source packages of a few hundred bytes |
+| Unit, `cran` | `TestR_CRAN_015_EveryReadOfAnUpstreamsListIsCharged`, `TestR_CRAN_015_ADocumentIsParsedOnceAtATime`, `TestR_CRAN_020_AUnionPastTheMatrixsBoundIsRefusedInItsRDSAlone`; about 0.02 s | lists under 1 KB |
 | Integration, `cranvirtual` | `TestR_CRAN_020_AVirtualRepositoryMergesItsMembers`: uploads through the virtual to its deploy target, the index per name from one member with `304`, files from the listing member, a held and a claimed name never asked of the stub, `archive.rds` and `Archive/` by the same choice, a claim set after the merge was kept, a reader without fill, no deploy target; about 4 s with the stack's start | the stub's five names, one archived version; files under 1 KB |
 | Unit, `cran` | `TestR_CRAN_019_TheHintsNameAMistypedAddress`, `…_TheIndexStageCountsTheEntries`, `…_TheFileStageHoldsTheFileToItsSum`, `…_TheRegistrationCarriesThePresetsAndTheTest`, `…_TheShadowingCheckReadsTheSourceIndex`, `…_TheMirrorFetchesTheNamedSourcePackages`; about 0.04 s together | indexes of a few entries and files of a few hundred bytes built in the test; 64 MiB of zeros hashed in chunks of 1 MiB for the file bound |
 | Integration, `cranremote` | `catalogueCases` of `catalogue_test.go` in the same installation: a mirror pass, the shadowing check with the job's fill, the connection test over a second host and a tampered file, a file a redirect serves from the second host; 0.32 s | four roots of the stub, one or two packages each, under 1 KB |

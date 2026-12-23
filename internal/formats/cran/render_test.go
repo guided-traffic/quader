@@ -92,13 +92,13 @@ func inflate(t *testing.T, b []byte) []byte {
 func forms(t *testing.T, x *index) (plain, gz, rdsBytes []byte) {
 	t.Helper()
 	var err error
-	if plain, err = x.form(FilePackages); err != nil {
+	if plain, err = x.form(t.Context(), FilePackages); err != nil {
 		t.Fatal(err)
 	}
-	if gz, err = x.form(FilePackagesGz); err != nil {
+	if gz, err = x.form(t.Context(), FilePackagesGz); err != nil {
 		t.Fatal(err)
 	}
-	if rdsBytes, err = x.form(FilePackagesRDS); err != nil {
+	if rdsBytes, err = x.form(t.Context(), FilePackagesRDS); err != nil {
 		t.Fatal(err)
 	}
 	return plain, gz, rdsBytes
@@ -106,8 +106,17 @@ func forms(t *testing.T, x *index) (plain, gz, rdsBytes []byte) {
 
 // readBack reads PACKAGES as R reads an index, every field folded, and holds every record to the matrix's row: the same fields in the
 // same order, NA left out.
-func readBack(t *testing.T, plain []byte, x *index) {
+func readBack(t *testing.T, plain, rdsBytes []byte, x *index) {
 	t.Helper()
+	v, err := rds.Read(bytes.NewReader(rdsBytes), rds.DefaultLimits())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cells := v.Strings
+	var cols []string
+	for _, c := range v.Attr("dimnames").Elems[1].Strings {
+		cols = append(cols, c.Text)
+	}
 	r := dcf.NewReader(bytes.NewReader(plain), dcf.Options{})
 	for i := 0; ; i++ {
 		rec, err := r.Next()
@@ -121,9 +130,9 @@ func readBack(t *testing.T, plain []byte, x *index) {
 			t.Fatal(err)
 		}
 		var want []dcf.Field
-		for c, col := range x.cols {
-			if !x.cells[i][c].NA {
-				want = append(want, dcf.Field{Name: col, Value: x.cells[i][c].Text})
+		for c, col := range cols {
+			if cell := cells[c*len(x.names)+i]; !cell.NA {
+				want = append(want, dcf.Field{Name: col, Value: cell.Text})
 			}
 		}
 		if !slices.Equal(rec.Fields, want) {
@@ -169,7 +178,7 @@ func TestR_CRAN_005_ThreeForms(t *testing.T) {
 			if !bytes.Equal(inflate(t, gz), plain) {
 				t.Fatal("PACKAGES.gz does not inflate to PACKAGES")
 			}
-			readBack(t, plain, x)
+			readBack(t, plain, rdsBytes, x)
 		})
 	}
 

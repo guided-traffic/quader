@@ -60,12 +60,8 @@ func Encode(w io.Writer, v *Value) error {
 // Write writes v to w as [Encode] does, gzip-compressed: what Quader serves as PACKAGES.rds and Meta/archive.rds, and what
 // R's readRDS reads from a file and from a url() connection (R-CRAN-005, R-CRAN-009).
 func Write(w io.Writer, v *Value) error {
-	var plain bytes.Buffer
-	if err := Encode(&plain, v); err != nil {
-		return err
-	}
-	zw := gzip.NewWriter(w)
-	if _, err := zw.Write(plain.Bytes()); err != nil {
+	zw := gzip.NewWriter(w) // writes nothing before Encode does, which writes a whole stream or none
+	if err := Encode(zw, v); err != nil {
 		return err
 	}
 	return zw.Close()
@@ -217,26 +213,17 @@ func ascii(s string) bool {
 }
 
 // Value is the matrix as R holds it: a character vector in column order with the attributes dim and dimnames, a name vector
-// of no names written as NULL, as rownames<- leaves it (R-CRAN-005). A row whose number of cells differs from the columns'
-// is refused.
+// of no names written as NULL, as rownames<- leaves it (R-CRAN-005). The value holds the matrix's cells, not a copy. A number of cells
+// other than rows times columns is refused.
 func (m Matrix) Value() (*Value, error) {
-	if len(m.Cells) != len(m.Rows) {
-		return nil, fmt.Errorf("rds: %d rows of cells for %d row names", len(m.Cells), len(m.Rows))
-	}
 	nr, nc := len(m.Rows), len(m.Cols)
 	if nr > math.MaxInt32 || nc > math.MaxInt32 || nc > 0 && nr > math.MaxInt32/nc {
 		return nil, errors.New("rds: the matrix is larger than the writer writes")
 	}
-	cells := make([]String, nr*nc)
-	for r, row := range m.Cells {
-		if len(row) != nc {
-			return nil, fmt.Errorf("rds: row %q has %d cells for %d columns", m.Rows[r], len(row), nc)
-		}
-		for c, s := range row {
-			cells[c*nr+r] = s
-		}
+	if len(m.Cells) != nr*nc {
+		return nil, fmt.Errorf("rds: %d cells for %d rows and %d columns", len(m.Cells), nr, nc)
 	}
-	return &Value{Type: Character, Strings: cells, Attrs: []Attr{
+	return &Value{Type: Character, Strings: m.Cells, Attrs: []Attr{
 		{Name: "dim", Value: &Value{Type: Integer, Ints: []int32{int32(nr), int32(nc)}}}, //nolint:gosec // G115: checked above
 		{Name: "dimnames", Value: &Value{Type: List, Elems: []*Value{names(m.Rows), names(m.Cols)}}},
 	}}, nil

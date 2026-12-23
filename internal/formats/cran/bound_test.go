@@ -51,8 +51,8 @@ func TestR_CRAN_015_AnIndexPastItsBoundIsQuadersRefusal(t *testing.T) {
 	wantBound(t, "field names", read("Package: alpha\nVersion: 1.0\nLicense: MIT\n", b), 2, 3)
 	b = wide
 	b.cells = 3
-	cells := int64(2 * (2 + len(entryFields(false))))
-	wantBound(t, "cells", read(two, b), 3, cells)
+	cells := int64(1 * (2 + len(entryFields(false))))
+	wantBound(t, "cells", read(two, b), 3, cells) // where the reader stopped: at the first entry
 
 	for _, p := range []string{dirSources + "/" + FilePackagesGz, dirSources + "/" + segMeta + "/" + FileArchiveRDS} {
 		resp := &http.Response{StatusCode: http.StatusOK, ContentLength: MaxDocumentBytes + 1}
@@ -67,6 +67,13 @@ func TestR_CRAN_018_AnArchivePastItsBoundIsQuadersRefusal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = rds.Read(bytes.NewReader(archive), rds.Limits{Nodes: 20})
-	wantBound(t, "nodes", archiveRefused(err), 20, 21)
+	for what, c := range map[string]struct {
+		lim          rds.Limits
+		limit, value int64
+	}{
+		"nodes": {rds.Limits{Nodes: 20}, 20, 21}, "files": {rds.Limits{Files: 2}, 2, 3}, "paths and names": {rds.Limits{TextBytes: 80}, 80, 94},
+	} {
+		_, err = readArchiveWithin(t.Context(), bytes.NewReader(archive), c.lim)
+		wantBound(t, what, err, c.limit, c.value)
+	}
 }
