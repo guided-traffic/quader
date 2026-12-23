@@ -18,7 +18,10 @@ changes anything:
 - **SR-003 and SR-004:** no stored file ends the worker that checks model files (the pickle walk's bound, the zip and tar offsets, a
   panic contained per row).
 
-Each lands through the lander's gate; the landing marks its finding in the report. Then, in order:
+Each lands through the lander's gate; the landing marks its finding in the report. **Planned beside them since 2026-12-23** (the
+owner: "Lass uns gleich die nächsten Finding-fixes planen"): ten planners at effort xhigh trace the 58 Medium findings in ten groups
+and cut them into packages, each with the Low and Info findings the same change closes; their plan becomes
+`plans/security-fixes-plan.md`. Nothing of it is built before he has seen the plan. Then, in order:
 
 - **KEY-LIST** (the owner, 2026-12-23: "KEY-LIST soll in der nächsten Session umgesetzt werden"): a backup asks only for the keys it needs.
   Read in the code on 2026-12-23:
