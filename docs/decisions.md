@@ -21524,10 +21524,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-192 questions on [spec/formats/oci.md](spec/formats/oci.md).
+193 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 192 questions</summary>
+<summary>Q-OCI: 193 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21723,6 +21723,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-362](spec/formats/oci.md#q-oci-362--the-sweep-writes-the-row-a-stored-manifest-lost) | The sweep writes the row a stored manifest lost | Decided by the development agent on 2026-12-22 | (a) The run hands each manifest without its row to the format, which reads it with the push's parser and writes the row | — |
 | [Q-OCI-364](spec/formats/oci.md#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs) | A manifest that calls itself a model is an image while it holds what a runtime runs | Decided by the development agent on 2026-12-23 | (b) (a), and no layer of a type containerd unpacks as a root filesystem | [ADR-391](#adr-391--a-model-is-a-kind-of-oci-artifact-never-an-image) |
 | [Q-OCI-366](spec/formats/oci.md#q-oci-366--a-manifest-that-names-one-digest-with-two-sizes-is-refused) | A manifest that names one digest with two sizes is refused | Decided by the development agent on 2026-12-23 | (a) The parser refuses it, for a push and for what a remote fetches | — |
+| [Q-OCI-367](spec/formats/oci.md#q-oci-367--every-layer-type-a-runtime-unpacks-makes-an-image-erofs-and-encrypted-layers-included) | Every layer type a runtime unpacks makes an image, EROFS and encrypted layers included | Decided by the development agent on 2026-12-23 | (a) The family `application/vnd.erofs.layer.` beside the two known ones, in both functions | — |
 
 </details>
 

@@ -2127,7 +2127,7 @@ Docker Hub's `ai/smollm2:latest` is a Docker model (a GGUF layer of 270,590,624 
 ### R-OCI-047 · What a model is, and that it is no image
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (OM-1; an image that calls itself a model, SRF-OCI-1): `PackagingOf` of [manifest/model.go](../../../internal/formats/oci/manifest/model.go),
+Status: **Built** (OM-1; an image that calls itself a model, SRF-OCI-1; EROFS layers, SRF-EROFS-1): `PackagingOf` of [manifest/model.go](../../../internal/formats/oci/manifest/model.go),
 `IsImage` of [signatures_gate.go](../../../internal/formats/oci/signatures_gate.go), `setKind` of
 [view_facts.go](../../../internal/formats/oci/view_facts.go); unit `TestR_OCI_047_R_VULN_059_AModelIsNoImage`, integration
 `TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage`.
@@ -2143,7 +2143,8 @@ Status: **Built** (OM-1; an image that calls itself a model, SRF-OCI-1): `Packag
 - **What a runtime would run is an image, whatever the manifest calls itself**
   ([Q-OCI-364](#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs)). Only a model's **config** takes a
   manifest out of the image scan, and only while no layer is a root filesystem's (`application/vnd.oci.image.layer.*`,
-  `application/vnd.docker.image.rootfs.*`); an `artifactType` never does. So an image under a model's `artifactType`, and a model's config
+  `application/vnd.docker.image.rootfs.*`, `application/vnd.erofs.layer.*`, encrypted or not: [Q-OCI-367](#q-oci-367--every-layer-type-a-runtime-unpacks-makes-an-image-erofs-and-encrypted-layers-included)); an
+  `artifactType` never does. So an image under a model's `artifactType`, and a model's config
   over image layers, are images: scanned, held by `onMissingData: block` until their scan, of the kind `image` and without
   `metadata.modelPackaging`. A model pushed by hand with ORAS under a model's config keeps ORAS's default layer type
   `application/vnd.oci.image.layer.v1.tar` and is therefore an image whose scan fails; with the packaging's own layer types it is a model.
@@ -2168,7 +2169,8 @@ Acceptance criteria:
   and without `--use-model-pack` and `oras push` of a file and a folder write (assembled by the test from the tools' sources; each a few
   hundred bytes, a GGUF of 112 bytes, no weights) are `model` with their packaging, or `other`, and none is an image; a modelcar built
   `FROM busybox` and an image with a `application/vnd.docker.ai.gguf.v3` layer under an image config stay images. Each `artifactType` that
-  names a model over an image's config, and each model config over an OCI or a Docker image layer, is an image of the kind `image`.
+  names a model over an image's config, and each model config over an OCI, a Docker, an encrypted or an EROFS layer, is an image of the
+  kind `image`.
 - Integration (area `oci`, `TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage`, about 3 s, a GGUF of 112 bytes): a Docker model, a
   ModelPack and an ORAS file pushed in process are `model` or `other`, `oci_manifests.image` is false and no `vuln_image_scan` row is made;
   an image pushed under a ModelPack's `artifactType` is of the kind `image` in the version and the package list and has its scan row.
@@ -6836,6 +6838,39 @@ that named a layer again with another size was stored, and the image scanner sum
 with one size stays valid: images repeat an empty layer. The `subject` is left out, since the manifest does not hold it. The scanner sums
 without wrapping in any case ([R-VULN-036](../vulnerability-scanning.md#r-vuln-036--scanning-untrusted-layers)): a remote's single false size
 passes the parser. Not surveyed: whether any image builder writes such a manifest. **Applied in the spec:** R-OCI-013 step 3, Q-OCI-60.
+
+### Q-OCI-367 · Every layer type a runtime unpacks makes an image, EROFS and encrypted layers included
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-EROFS-1) — selected from the options below; it stands until the
+owner objects. Extends [Q-OCI-364](#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs). Built:
+`runtimeLayerType` and `rootfsLayerType` of [signatures_gate.go](../../../internal/formats/oci/signatures_gate.go).
+
+Context: a manifest under a config Quader does not know, or a model's, is an image by its layers. The rule knew OCI's and Docker's layer
+types. containerd also unpacks EROFS layers, so such an image was not scanned and passed `onMissingData: block`.
+
+What the runtimes unpack, read in their sources, not run:
+
+| Runtime, versions read | Layer types | Under which config |
+|---|---|---|
+| containerd v2.4.4, v2.4.3, v2.3.9 (`IsLayerType` of `core/images/mediatypes.go`) | `application/vnd.oci.image.layer.*`, Docker's five `application/vnd.docker.image.rootfs.*`, `application/vnd.erofs.layer.v1`, each with any `+` suffix | a pull unpacks under an image config; its client's `Unpack` never asks the config's type |
+| containerd v2.2.10, v2.0.15 | the same without EROFS | the same |
+| Docker Engine v29.10.2, containerd image store | containerd's (v2.4.2 is built in) | the same |
+| Docker Engine v29.10.2 and v28.5.2, classic store (`checkSupportedMediaType`) | `application/vnd.oci.image` and `application/vnd.docker`, alone or with a `.` and more, except `application/vnd.docker.ai.*`; `application/octet-stream`, `application/json`, `text/html`, none | an image's or a legacy type only, which makes an image by itself |
+
+An operator of containerd can name further types (`layer_types` of its transfer service); no default names one. Podman and CRI-O were not read.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The family `application/vnd.erofs.layer.` beside the two known ones, in both functions (chosen) | What a runtime can start is scanned; a later version or a suffix is covered | A future family needs its line |
+| (b) Every layer of an unknown type makes an image | Nothing to follow | Each Helm chart, Flux artifact and unknown artifact would be scanned and fail |
+
+**Choice:** (a). **Rationale:** the rule's purpose is that what a runtime can start is scanned; an attacker needed no model's name for this
+road, only the layer type. Encrypted layers (`…+encrypted`) already lay in the two families; they are no archive to the scanner, and their
+scan ends with a terminal `layer_format`. An EROFS layer cannot be analysed either, but its scan does not always say so:
+[H-4851](../../security/image-scanning.md#h-4851--a-layer-that-is-no-archive-can-pass-the-scan-as-an-empty-one). A manifest stored before
+keeps the flag of its row until it is deleted and stored again.
+
+**Applied in the spec:** R-OCI-047; [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-033, R-VULN-059.
 
 ## What this does not cover
 

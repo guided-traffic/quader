@@ -180,9 +180,10 @@ func TestR_SIG_063_ARunnableImageNeverPassesAsAnAttachment(t *testing.T) {
 	}
 }
 
-// TestR_VULN_033_TheScanningSelectsWhatARuntimeRuns: an image is scanned by what it holds, whatever subject or artifact type it carries;
-// an artifact whose config and layers no runtime reads as an image's (a Helm chart, a Flux artifact) and an index are not. Unit,
-// milliseconds, manifests built by the test.
+// TestR_VULN_033_TheScanningSelectsWhatARuntimeRuns: an image is scanned by what it holds, whatever subject or artifact type it carries,
+// and under a config nobody knows by one layer of any type a runtime unpacks: EROFS and encrypted ones too (Q-OCI-367). An artifact whose
+// config and layers no runtime reads as an image's (a Helm chart, a Flux artifact) and an index are not. Unit, milliseconds, manifests
+// built by the test.
 func TestR_VULN_033_TheScanningSelectsWhatARuntimeRuns(t *testing.T) {
 	imageConfig := descOf(manifest.MediaTypeImageConfig, seedConfig)
 	layer := descOf("application/vnd.oci.image.layer.v1.tar+gzip", seedLayer)
@@ -194,6 +195,14 @@ func TestR_VULN_033_TheScanningSelectsWhatARuntimeRuns(t *testing.T) {
 		"an image under a foreign config":   signatureManifest("", descOf("application/vnd.example.config+json", seedConfig), nil, nil, layer),
 		"an image of Docker's legacy types": signatureManifest("", descOf("application/octet-stream", seedConfig), nil, nil, descOf("application/octet-stream", seedLayer)),
 	}
+	for _, layerType := range []string{
+		"application/vnd.erofs.layer.v1", "application/vnd.erofs.layer.v1+zstd", "Application/Vnd.EROFS.Layer.v1",
+		"application/vnd.oci.image.layer.v1.tar+encrypted", "application/vnd.oci.image.layer.v1.tar+gzip+encrypted",
+		"application/vnd.docker.image.rootfs.diff.tar.gzip+encrypted",
+	} {
+		images["a "+layerType+" layer under a foreign config"] = signatureManifest("", descOf("application/vnd.example.config+json", seedConfig),
+			nil, nil, descOf(layerType, seedLayer))
+	}
 	for name, body := range images {
 		if !IsImage(parsed(t, body, ctImage)) {
 			t.Errorf("%s is not an image to scan", name)
@@ -204,6 +213,7 @@ func TestR_VULN_033_TheScanningSelectsWhatARuntimeRuns(t *testing.T) {
 			descOf(manifest.MediaTypeHelmContent, seedLayer)),
 		"a Flux artifact": signatureManifest("", descOf("application/vnd.cncf.flux.config.v1+json", seedConfig), nil, nil,
 			descOf("application/vnd.cncf.flux.content.v1.tar+gzip", seedLayer)),
+		"an EROFS layer under the empty config": signatureManifest("", emptyConfig, nil, nil, descOf("application/vnd.erofs.layer.v1", seedLayer)),
 	}
 	for name, body := range others {
 		if IsImage(parsed(t, body, ctImage)) {

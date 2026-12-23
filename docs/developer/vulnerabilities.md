@@ -919,6 +919,7 @@ a manifest pushed while a run goes is discovered by the next run, which the push
 ([signatures_gate.go](../../internal/formats/oci/signatures_gate.go) `IsImage`): an image manifest that is no attachment (`IsAttachment`:
 every layer a signature, attestation or SBOM type), no build cache (`manifest.BuildCache`, R-OCI-053) and whose config or a layer a runtime
 reads as an image's; the empty config, and a model's config without a root filesystem's layer, are none (R-VULN-059, Q-OCI-364).
+The layer types a runtime unpacks stand in `runtimeLayerType` and `rootfsLayerType`, read from containerd's and Docker Engine's sources (Q-OCI-367).
 `VulnImageDropAttachments`,
 in the discovery's transaction, drops a row a manifest that is no image got before.
 A tag's state is that of its **platform images** (`VulnImageManifests` for the version view, `VulnImageGradeScans` for the grades and the

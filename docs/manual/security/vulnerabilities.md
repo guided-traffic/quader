@@ -111,10 +111,11 @@ A repository can refuse what it cannot check yet; client and page give the same 
 
 | Reason | What happens next |
 |---|---|
-| Advisory data not yet available | Served once the ecosystem is imported (where the repository blocks missing data) |
+| Advisory data not yet available | Served once the ecosystem is imported |
 | The image has not been scanned yet | Pullable when the scan ends, usually within a minute |
 | The scan did not finish | Tried again |
-| The image exceeds the scan's limits, or its content could not be read | An administrator raises the limits |
+| The image exceeds the scan's limits | An administrator raises them |
+| Its content cannot be read (an encrypted layer) | Refused until a release reads it |
 | No vulnerability database for images | An administrator imports one |
 
 ## Without signing in

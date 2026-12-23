@@ -45,7 +45,7 @@ and tests:
 | unpacks past the limit, by its bytes, by the holes of a sparse entry or by what follows the tar's end | `decompressed_size` |
 | holds more entries than the limit | `too_many_entries` |
 | names a path outside the image's root | `path_traversal` |
-| declares a zstd window above 64 MiB, is cut or is damaged | `layer_format` |
+| declares a zstd window above 64 MiB, is cut, is damaged or is encrypted | `layer_format` |
 
 None of them is tried again on the same terms, so a crafted layer takes a scanner's slot once. The analyser then runs as
 a process of its own with an empty environment, in a working directory of its own, its process group killed with the call; its output is
@@ -207,8 +207,8 @@ the commit (`oci_manifests.image`, [R-VULN-033](../spec/vulnerability-scanning.m
 
 | Manifest | Scanned |
 |---|---|
-| config of an image type, or a layer a runtime unpacks (`application/vnd.oci.image.*`, `application/vnd.docker.*`, Docker Engine's legacy types) | yes, whatever `subject` or `artifactType` it carries, a model's included |
-| a model's config, no layer of a root filesystem's type (`application/vnd.oci.image.layer.*`, `application/vnd.docker.image.rootfs.*`) | no: a model ([R-VULN-059](../spec/vulnerability-scanning.md#r-vuln-059--a-model-and-an-artifact-of-the-empty-config-are-no-image)); with such a layer yes |
+| config of an image type, or a layer a runtime unpacks (`application/vnd.oci.image.*`, `application/vnd.docker.*`, `application/vnd.erofs.layer.*`, Docker Engine's legacy types; [Q-OCI-367](../spec/formats/oci.md#q-oci-367--every-layer-type-a-runtime-unpacks-makes-an-image-erofs-and-encrypted-layers-included)) | yes, whatever `subject` or `artifactType` it carries, a model's included |
+| a model's config, no layer of a root filesystem's type (`application/vnd.oci.image.layer.*`, `application/vnd.docker.image.rootfs.*`, `application/vnd.erofs.layer.*`) | no: a model ([R-VULN-059](../spec/vulnerability-scanning.md#r-vuln-059--a-model-and-an-artifact-of-the-empty-config-are-no-image)); with such a layer yes |
 | the empty config (an ORAS artifact), or BuildKit's cache config | no: neither config is an image's |
 | every layer a signature, attestation or SBOM type ([R-SIG-063](../spec/signatures.md#r-sig-063--what-the-gate-judges-the-format-names-it)) | no: no runtime unpacks such a layer |
 | config and layers of other types (a Helm chart, a Flux artifact) | no: no runtime runs it |
@@ -217,7 +217,8 @@ the commit (`oci_manifests.image`, [R-VULN-033](../spec/vulnerability-scanning.m
 A `subject`, a signature's `artifactType` or a `.sig` tag that names a runnable image no longer takes it out of the scanning: before
 2026-11-30 they did, and a pusher could pass such an image unscanned through `onMissingData: block` (the security read before the beta).
 A model's `artifactType` did the same until 2026-12-23
-([Q-OCI-364](../spec/formats/oci.md#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs)).
+([Q-OCI-364](../spec/formats/oci.md#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs)), and so
+did an EROFS layer under a config Quader does not know. A manifest stored before keeps its recorded flag until it is deleted and stored again.
 
 ## What this does not cover
 
@@ -492,3 +493,19 @@ database's reader), or changes Quader's own settings of the analysis ([analyse.g
 before keeps its package list, and a rescan compares that list again without reading the image. What makes it real: a fix in such a library
 that finds packages the old one missed; the images stored before show no finding for them until the next Grype or Syft, about every two
 weeks by their releases of 2026, or a change of the tool and back.
+
+### H-4851 · A layer that is no archive can pass the scan as an empty one
+
+Component: the walk of a layer in the scanner (`walkLayer` of [layout.go](../../internal/vuln/imagescan/layout.go)), which reads every
+layer as a tar and never looks at its media type. Subject: every image with an EROFS layer, whatever its config
+([Q-OCI-367](../spec/formats/oci.md#q-oci-367--every-layer-type-a-runtime-unpacks-makes-an-image-erofs-and-encrypted-layers-included)). An EROFS
+file system starts with 1,024 bytes that are normally zero, which is the end mark of a tar: the walk sees an archive without files.
+
+| Tool | What it makes of an EROFS layer of 8 KiB (both pinned tools run on 2026-12-23) | `onMissingData: block`, by the code |
+|---|---|---|
+| Grype (default) | the analyser refuses the media type: `analyser_failed`, tried again up to `max_attempts` | the image stays held |
+| Trivy | an analysis without a package: scanned, no finding | **the image passes** |
+
+Live with Trivy. What makes it real: a pusher, or a remote's upstream, that serves an image with EROFS layers to nodes whose containerd has
+the EROFS snapshotter, or one that decrypts layers: an encrypted layer can be made to begin like a short archive (derived, not run). The
+scanner refusing a layer of a type it does not read, as a terminal `layer_format`, would close it for both tools.

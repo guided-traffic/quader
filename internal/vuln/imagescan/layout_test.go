@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -162,19 +164,27 @@ func TestR_VULN_036_TheHolesOfASparseEntryCountAgainstTheDecompressedSize(t *tes
 }
 
 // R-VULN-036, architecture.md R-ARCH-028: a layer the scanner cannot read ends the scan once, as layer_format: a window past 64 MiB
-// (SR-216), a layer cut or damaged anywhere. The end of the call and a fault of the scanner's own disk are not the layer's. Unit;
+// (SR-216), a layer cut or damaged anywhere, an encrypted layer (Q-OCI-367). The end of the call and a fault of the scanner's own disk are not the layer's. Unit;
 // milliseconds; layers of at most 5 KiB.
 func TestR_VULN_036_ALayerThatCannotBeReadEndsTheScanOnce(t *testing.T) {
 	plain := tarOf(t, map[string]string{"a": strings.Repeat("0123456789abcdef", 128)}, false)
 	zipped := gzipped(t, plain)
 	damaged := bytes.Clone(zipped)
 	damaged[len(damaged)-6] ^= 0xff // the checksum after the last block
+	// A layer of a type +encrypted is the AES-256-CTR stream of the archive (ocicrypt v1.3.2); the key is no secret of anybody's.
+	key, err := aes.NewCipher(bytes.Repeat([]byte{7}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	encrypted := make([]byte, len(zipped))
+	cipher.NewCTR(key, make([]byte, aes.BlockSize)).XORKeyStream(encrypted, zipped)
 	for name, layer := range map[string][]byte{
 		"a zstd window of 128 MiB":       zstdFrame(0x88, plain),
 		"a tar cut inside an entry":      plain[:1024],
 		"a gzip cut inside an entry":     zipped[:len(zipped)/2],
 		"a gzip whose checksum is wrong": damaged,
 		"a gzip cut inside its header":   zipped[:4],
+		"an encrypted gzip":              encrypted,
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := BuildLayout(context.Background(), imageWith(layer), ImageRef{}, t.TempDir(), lims(), nil)

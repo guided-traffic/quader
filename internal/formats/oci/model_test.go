@@ -165,7 +165,10 @@ func disguisedImages(t *testing.T) []modelFixture {
 		})
 	}
 	for _, configType := range modelConfigs {
-		for _, layerType := range []string{"application/vnd.oci.image.layer.v1.tar+gzip", "application/vnd.docker.image.rootfs.diff.tar.gzip"} {
+		for _, layerType := range []string{
+			"application/vnd.oci.image.layer.v1.tar+gzip", "application/vnd.docker.image.rootfs.diff.tar.gzip",
+			"application/vnd.oci.image.layer.v1.tar+gzip+encrypted", "application/vnd.erofs.layer.v1",
+		} {
 			out = append(out, modelFixture{
 				name: "a " + layerType + " layer under the config " + configType, contentType: ctImage, kind: "image", image: true,
 				body: modelManifest(t, "", descOf(configType, config), descOf(layerType, layer)),

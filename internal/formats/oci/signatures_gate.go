@@ -122,8 +122,8 @@ func attachmentIndex(m *manifest.Manifest) bool {
 // Q-VULN-269): an image manifest that is no attachment, whose config a runtime reads as an image's or one of whose layers a runtime
 // unpacks. Both are read as the runtimes read them, by family and not by a closed list: Docker Engine pulls a config of the image config
 // types and of application/octet-stream, application/json and text/html, and a layer of any type under application/vnd.oci.image. or
-// application/vnd.docker. or of those three (its distribution/registry.go); containerd unpacks application/vnd.oci.image.layer.* and
-// Docker's rootfs types. What is left out holds neither (a Helm chart, a Flux artifact, a signature): nothing a runtime runs.
+// application/vnd.docker. or of those three (its distribution/registry.go); containerd unpacks the root filesystem's types
+// (rootfsLayerType). What is left out holds neither (a Helm chart, a Flux artifact, a signature): nothing a runtime runs.
 //
 // Two configs leave a manifest out whatever begins like a runtime's in its layers (vulnerability-scanning.md R-VULN-059, Q-VULN-366): the
 // empty descriptor (an ORAS artifact, whose file layer is application/vnd.oci.image.layer.v1.tar) and a model's (formats/oci.md
@@ -162,13 +162,15 @@ func runtimeConfigType(t string) bool {
 func runtimeLayerType(t string) bool {
 	base := baseType(t)
 	return strings.HasPrefix(base, "application/vnd.oci.image.") || strings.HasPrefix(base, "application/vnd.docker.") ||
-		slices.Contains(runtimeLegacyTypes(), base)
+		slices.Contains(runtimeLegacyTypes(), base) || rootfsLayerType(t)
 }
 
-// rootfsLayerType reports whether a layer is of a type containerd unpacks as a root filesystem, in any compression.
+// rootfsLayerType reports whether a layer is of a type containerd unpacks as a root filesystem (IsLayerType of its
+// core/images/mediatypes.go), in any compression and encrypted or not: OCI's, Docker's and EROFS's, a file system image (Q-OCI-367).
 func rootfsLayerType(t string) bool {
 	base := baseType(t)
-	return strings.HasPrefix(base, "application/vnd.oci.image.layer.") || strings.HasPrefix(base, "application/vnd.docker.image.rootfs.")
+	return strings.HasPrefix(base, "application/vnd.oci.image.layer.") || strings.HasPrefix(base, "application/vnd.docker.image.rootfs.") ||
+		strings.HasPrefix(base, "application/vnd.erofs.layer.")
 }
 
 // Gate implements formats.SignatureAdapter (R-SIG-063). The facts of the manifests come from the format's data port in one read; a
