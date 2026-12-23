@@ -5,6 +5,17 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-23 · The security review: collected first, then the four High
+
+The owner's words of the day, in their order. "Jetzt also erstmal alles Sammeln ohne direkt zu fixen.": the review collects and
+fixes nothing. "Du kannst nun kompllet parallel arbeiten.": the rule of 2026-12-18 of one reviewer at a time ends. "NEIN STOP!!!!
+Kannst von Vorne anfangen.": the review starts again from module 1 on the model and effort he named, so every module is read at
+one state of the code ([SECURITY_REPORT.md](SECURITY_REPORT.md)). Asked after the report when the findings are fixed, with the
+options the four High now, everything in one run, or later: "Ja, direkt mit den 4 high beginnen.", with builders at effort xhigh
+on the model he named, "Gerne auch als seperate agents wenn passend". One of the four, SR-002, is the hardening #29 he parked on
+2026-12-06 ([H-46](../spec/backup-and-restore.md#h-46--backup-integrity-is-not-authenticated)); the development agent reads his word
+as pulling it, and told him so. For the Medium, Low and Info findings he has said nothing.
+
 ## 2026-12-22 · A streamed download refused at its end gives its first client no reason
 
 Asked with options at noon of 2026-12-22: a fill that streams (Go's zip, Debian's package file, a `.vsix`, Maven's main JAR) and is

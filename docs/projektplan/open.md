@@ -6,8 +6,19 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 1 · Next, in this order
 
-**Resume here.** The session of 2026-12-22 and 23 is closed: chains 75 to 82 are released (items 1, 2 and 4), the owner's installation runs
-v0.396.0, checked, and no builder is at work. The next session works these in order:
+**Resume here.** Chains 75 to 82 are released (items 1, 2 and 4) and the owner's installation runs v0.396.0, checked. **In work since
+2026-12-23, three builders** on the four High findings of the security review ([SECURITY_REPORT.md](SECURITY_REPORT.md); the owner,
+2026-12-23: "Ja, direkt mit den 4 high beginnen."), each at effort xhigh on his word, each tracing its finding in the code before it
+changes anything:
+
+- **SR-001:** a login provider never signs in the local administrator, and no user operation gives it a login identity.
+- **SR-002:** a backup is signed (Ed25519 and ML-DSA-65, both required; the key in the backup pod only) and a restore loads only a backup
+  it can authenticate. This is the parked hardening #29 ([H-46](../spec/backup-and-restore.md#h-46--backup-integrity-is-not-authenticated)),
+  pulled by his word above. It leaves the manifest's `secrets.keyIds` to KEY-LIST.
+- **SR-003 and SR-004:** no stored file ends the worker that checks model files (the pickle walk's bound, the zip and tar offsets, a
+  panic contained per row).
+
+Each lands through the lander's gate; the landing marks its finding in the report. Then, in order:
 
 - **KEY-LIST** (the owner, 2026-12-23: "KEY-LIST soll in der nächsten Session umgesetzt werden"): a backup asks only for the keys it needs.
   Read in the code on 2026-12-23:
@@ -81,8 +92,8 @@ v0.396.0, checked, and no builder is at work. The next session works these in or
 4. **Chains 74 and after.** The security review ([SECURITY_REPORT.md](SECURITY_REPORT.md) with
    [security-review/](security-review/)) ended 2026-12-23: 329 findings at the code of `4cbed434e1` (4 High, 58 Medium, 196 Low,
    71 Info), collected and not fixed on his word ("Jetzt also erstmal alles Sammeln ohne direkt zu fixen."). No finding was checked a
-   second time and five modules have parts unread (6, 8, 14, 16, 18). Fixing them is a run of its own that he starts, not work of
-   the builders of this plan. **Chain 75:** MAVEN-STREAM (a Maven remote's first client receives a main JAR while it arrives), CAT-PRE
+   second time and five modules have parts unread (6, 8, 14, 16, 18). The four High are in work (the head of this section); the rest
+   waits for his word. **Chain 75:** MAVEN-STREAM (a Maven remote's first client receives a main JAR while it arrives), CAT-PRE
    (the upstream catalogue and a download decide a pre-release by the mirror's rule), CONAN-13 (a Conan remote marks each revision its
    upstream no longer lists; H-4696), POLISH-2 (dialogs wide enough for a German request ID, a column's help in the card layout, the
    render seed's key times), VSX-CRED (the stage Credential of a VS Code extension remote's test reads the search; H-4674), TIDY-1 (six
@@ -2613,9 +2624,8 @@ Open since 2026-12-19, told to him the same day:
 
 Open since 2026-12-23:
 
-- **When the security review's findings are fixed** ([SECURITY_REPORT.md](SECURITY_REPORT.md)): he asked for collecting only. Four
-  findings are High: SR-001 (a holder of `identities:write` signs in as the local administrator), SR-002 (backup files carry no
-  signature, documented as H-46), SR-003 and SR-004 (a small model file exhausts or stops the malware worker).
+- **When the security review's other findings are fixed** ([SECURITY_REPORT.md](SECURITY_REPORT.md): 58 Medium, 196 Low, 71 Info): the
+  four High are in work on his word (section 1); for the rest he has said nothing yet.
 
 Acts only he can do:
 
@@ -2684,8 +2694,8 @@ dürfen sie nicht vergessen und kommen darauf zurück." They come back after the
 
 ## Parked, pulled only when he names one
 
-- **Nine hardenings**, kept with a line in the docs (his choice of 2026-12-06):
-  #29 signed backup manifests ([H-46](../spec/backup-and-restore.md#h-46--backup-integrity-is-not-authenticated)),
+- **Eight hardenings**, kept with a line in the docs (his choice of 2026-12-06; #29, signed backup manifests, is in work since
+  2026-12-23 as SR-002, section 1):
   #31 two-person rule ([H-22](../spec/authorization.md#h-22--no-two-person-rule-for-permission-changes)),
   #33 spool encryption ([H-2](../spec/architecture.md#h-2--the-upload-spool-is-not-encrypted-by-quader)),
   #34 parser sandbox ([H-1](../spec/architecture.md#h-1--format-code-runs-in-process-without-isolation)),
