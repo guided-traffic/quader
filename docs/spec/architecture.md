@@ -15784,6 +15784,7 @@ method of `Host` would change the frozen contract (R-ARCH-025) for a value the c
 | Caller | Charge | Held |
 |---|---|---|
 | OCI push, and a manifest a virtual repository links from a member (`chargeParse` of [handlers_manifest.go](../../internal/formats/oci/handlers_manifest.go)) | 25 times the body, at most 32 MiB | while the parse runs |
+| Ollama push, and each model a pushed list names (`chargeParse` of [references.go](../../internal/formats/ollama/references.go), Q-OLL-82) | the same per manifest; a list's models twice their bytes besides | while the parse runs; the models until the push ends |
 | Avatar upload (`Process` of [process.go](../../internal/avatar/process.go)) | `decodeCost`, the header's estimate, at most 48 MiB, after the decoding slot | from before the decode until the PNG is written |
 
 **Measured once** (2026-12-03, macOS arm64, Go 1.27.4; `runtime.MemStats.TotalAlloc` around `manifest.Parse` with the GC off, three
@@ -15798,7 +15799,8 @@ format's limit of 100,000 values bounds it.
 | 100 descriptors with 7 KB annotations | 3.5 MB | 4.2 MiB | 1.2 | 14 ms |
 | a typical image manifest | 1.1 KB | 12 KiB | 11.4 | 0.05 ms |
 
-So 25 times the body covers a dense manifest, and 32 MiB covers the largest body at the value limit with its 4 MiB read beside it;
+So 25 times the body covers a dense manifest of keys, not one of bare values
+([H-4883](../security/ollama-content.md#h-4883--a-manifest-of-bare-values-costs-more-memory-than-its-parse-is-charged)), and 32 MiB covers the largest body at the value limit with its 4 MiB read beside it;
 what the parse returns holds about 2 MiB at the limit. With the defaults a container of 1 GiB (0.8 × 870 MiB with empty caches)
 parses about 21 manifests at that limit at once and admits the rest of its slots for everything else.
 

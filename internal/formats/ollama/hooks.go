@@ -201,7 +201,7 @@ func (f *Format) commitManifestItem(ctx context.Context, tx formats.Tx, c format
 // putManifest writes the rows of a manifest and of its children, whose package row is locked.
 func putManifest(ctx context.Context, tx formats.Tx, st Store, pw formats.PackageWriter, pkg formats.PackageRef, repoID int64, p *pushed) error {
 	// The references again, on rows held against a removal: a blob or a child cannot go between the check and the row.
-	if err := checkReferences(ctx, st, tx, repoID, p.name, p.m, p.children); err != nil {
+	if err := checkReferences(ctx, st, tx, repoID, p.name, p.refs); err != nil {
 		return err
 	}
 	// A child's row first: the list's references name it, and its own references hold its blobs (Q-OLL-8).
@@ -239,20 +239,21 @@ func (f *Format) RecordStored(ctx context.Context, repo formats.RepoRef, path st
 	if kind == dirBlobs {
 		mediaType = TypeModel
 	}
-	m, err := Parse(body, mediaType)
+	m, err := parseCharged(ctx, body, mediaType)
 	if err != nil {
 		return err
 	}
 	if m.Digest != digest {
 		return errDigestInvalid("The stored manifest is " + m.Digest + ", not " + digest + ".")
 	}
-	children, err := readChildren(ctx, name, m, func(ctx context.Context, path string) ([]byte, bool, error) {
+	c, err := readContents(ctx, name, m, pushBounds, func(ctx context.Context, path string) ([]byte, bool, error) {
 		child, _, found, err := read(ctx, path, MaxManifestBytes)
 		return child, found, err
 	})
 	if err != nil {
 		return err
 	}
+	defer c.release()
 	return write(ctx, func(tx formats.Tx, pw formats.PackageWriter) error {
 		pkg, _, err := pw.EnsureLocked(ctx, repo, name, name)
 		if err != nil {
@@ -262,7 +263,7 @@ func (f *Format) RecordStored(ctx context.Context, repo formats.RepoRef, path st
 		if err != nil || len(live) == 0 {
 			return err // removed meanwhile: nothing lacks its row
 		}
-		return putManifest(ctx, tx, st, pw, pkg, repo.ID, &pushed{name: name, m: m, children: children})
+		return putManifest(ctx, tx, st, pw, pkg, repo.ID, &pushed{name: name, m: m, contents: c})
 	})
 }
 

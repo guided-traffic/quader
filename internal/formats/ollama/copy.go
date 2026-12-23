@@ -21,7 +21,8 @@ var (
 )
 
 // maxClosureManifests bounds the manifests one copied tag takes along, a list with its children (Q-OLL-61): a list names one model per
-// runner and format, far below it, and a graph above it is refused before anything is read further.
+// runner and format, far below it, and a graph above it is refused before anything is read further. The reader refuses a list of more models
+// (maxListModels), so what can be stored can be copied.
 const maxClosureManifests = 4096
 
 // VersionClosure implements formats.VersionCopier (Q-OLL-61): the closure of the tag v.Version of v.Package is the tag, the manifest it

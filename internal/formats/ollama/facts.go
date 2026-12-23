@@ -346,16 +346,20 @@ func (l *tagLookup) version(tag string) discover.VersionFacts {
 	return v
 }
 
-// list are the builds of a list's children and the sum of their sizes, which is what a download into the cache stores; the sum is 0
-// while one of them is not known.
+// list are the builds of a list's children and the sum of their sizes, which is what a download into the cache stores, so a child named
+// twice counts once; the sum is 0 while one of them is not known.
 func (l *tagLookup) list(children []Child) (int64, []discover.Build) {
 	var sum int64
 	whole := true
 	builds := make([]discover.Build, 0, len(children))
+	counted := make(map[[32]byte]bool, len(children))
 	for _, c := range children {
 		k := l.child(cutOf(c.Digest))
 		builds = append(builds, discover.Build{Format: k.format, Size: k.size})
-		sum += k.size
+		if !counted[c.Sum] {
+			counted[c.Sum] = true
+			sum = addSize(sum, k.size)
+		}
 		whole = whole && k.size > 0
 	}
 	if !whole {

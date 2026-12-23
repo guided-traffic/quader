@@ -124,7 +124,7 @@ LIMIT 1;
 -- The size of each version as the package screens show it (formats/ollama.md R-OLL-018): the manifest its tag holds with the config and
 -- the layers it names, and for a model list each child's the same. A version is a row of package_versions, whose lead item holds the
 -- manifest, or, with a negative id, a remote's tag entry (00245), whose document is the manifest. A version whose tag names no manifest
--- row is absent.
+-- row is absent. The sizes are what the manifests claim, so the sum stops at the largest bigint, as each row's content_size does.
 WITH v AS (
   SELECT pv.id, p.repo_id, p.name::text AS name, i.blob_sha256 AS digest
     FROM package_versions pv
@@ -138,12 +138,12 @@ WITH v AS (
      AND e.tag_name IS NOT NULL AND e.kind = 'metadata' AND e.variant = ''
 )
 SELECT v.id::bigint AS version_id,
-       (m.size + m.content_size + COALESCE((
-         SELECT sum(c.size + c.content_size)
+       LEAST(m.size::numeric + m.content_size + COALESCE((
+         SELECT sum(c.size::numeric + c.content_size)
          FROM ollama_references r
          JOIN ollama_manifests c ON c.repo_id = r.repo_id AND c.name = r.name AND c.digest = r.target
          WHERE r.repo_id = m.repo_id AND r.name = m.name AND r.manifest = m.digest AND r.kind = 'child'
-       ), 0))::bigint AS bytes
+       ), 0), 9223372036854775807)::bigint AS bytes
 FROM v
 JOIN ollama_manifests m ON m.repo_id = v.repo_id AND m.name = v.name AND m.digest = v.digest;
 

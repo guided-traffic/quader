@@ -1,6 +1,6 @@
-# Ollama models: removal, the sweep and restore
+# Ollama models: what a push costs, removal, the sweep and restore
 
-What a restore does about a model of a local Ollama repository that was deleted after the backup, possibly because it was
+What a push of a manifest may cost a replica ([below](#what-a-push-may-cost)), and what a restore does about a model of a local Ollama repository that was deleted after the backup, possibly because it was
 malicious ([formats/ollama.md](../spec/formats/ollama.md) R-OLL-020). The rules of a removal itself are R-OLL-005's; the journal as
 untrusted input is [backup-and-restore.md](backup-and-restore.md)'s.
 
@@ -20,6 +20,26 @@ flowchart LR
 | Replay of a removal | moves the files to the trash can through the format's hook, deletes nothing | [hooks_replay.go](../../internal/formats/ollama/hooks_replay.go) |
 | Replay of a push | points the tag at a manifest the repository holds under the name, and brings back what it names | [journal_links.go](../../internal/items/journal_links.go), [linker.go](../../internal/formats/ollama/linker.go) |
 | Way back | an administrator restores the model from the trash can | [restore.go](../../internal/formats/ollama/restore.go) |
+
+## What a push may cost
+
+Who may deploy sends a manifest of at most 4 MiB, and a model list makes Quader read others. The work follows the different files a push
+names, however often it names them (R-OLL-009, [references.go](../../internal/formats/ollama/references.go)).
+
+```mermaid
+flowchart LR
+  L["list, at most 4 MiB<br/>10,000 entries"] --> D["different models<br/>at most 4,095"]
+  D --> R["each read and parsed once<br/>64 MiB together"]
+  R --> B["different configs and layers<br/>at most 100,000"]
+  B --> C["one check, one commit"]
+```
+
+| What | Held by |
+|---|---|
+| The memory of a parse | 25 times the manifest, at most 32 MiB, charged to the replica's memory guard before it starts; no room within 2 s answers 503 ([Q-ARCH-1080](../spec/architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)) |
+| The memory of a list's models | twice their bytes, charged until the push ends |
+| What a list names together | the bounds of [Q-OLL-82](../spec/formats/ollama.md#q-oll-82--what-a-model-list-names-together-is-bounded); nothing is stored past one |
+| A false size | a stored file must have the declared size; one digest with two sizes is refused; a sum stops at the largest number ([Q-OLL-84](../spec/formats/ollama.md#q-oll-84--one-digest-has-one-size-and-a-sum-of-sizes-stops-at-the-largest-number)) |
 
 ## After a restore
 
@@ -57,6 +77,27 @@ The job `ollama-sweep` runs hourly on a `worker` replica ([sweep.go](../../inter
   trash can off, the deletion of a whole name can cost an earlier deletion its restore.
 - [H-4735](oci-content.md#h-4735--a-manifest-without-its-row-waits-for-a-person): a model whose row is lost and cannot be read
   again keeps its name from the sweep until somebody pushes it again.
+
+### H-4882 · The rows of a list's models are bounded only by their manifests' bytes
+
+A push writes one row for each file each model of a list names, so models that share their layers write a row per model and layer. The
+100,000 different files do not bound that; the 64 MiB do, at about 600,000 rows [derived: 112 bytes a layer at the least], in one
+transaction. The memory of the check's paths is not charged either. **Live today**, for who may deploy and has pushed those models one by
+one before. What makes it real: thousands of small manifests made for it. Not measured.
+
+### H-4883 · A manifest of bare values costs more memory than its parse is charged
+
+The reader builds a node for each JSON value, at most 100,000, also in a field it ignores. The charge follows the bytes, so a short document
+of many values is charged too little. Measured once on 2026-12-23, allocated in total, of which less is held at a time:
+
+| Manifest with 49,000 to 99,000 values in an unknown field | Body | Charged | Ollama's reader | OCI's reader |
+|---|---|---|---|---|
+| zeros | 198 KB | 5.0 MB | 34 MB | 36 MB |
+| empty objects | 147 KB | 3.7 MB | 18 MB | 19 MB |
+| objects of one key | 392 KB | 9.8 MB | 53 MB | 56 MB |
+
+**Live today**, in the push of an Ollama or an OCI manifest. A remote's fetch charges no parse at all. The heap gate closes one collection
+later. What makes it real: many such pushes at once, by who may deploy, on a small replica.
 
 ### H-4731 · A layer reused after the grace can be swept before its manifest arrives
 

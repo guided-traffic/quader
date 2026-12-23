@@ -9,7 +9,6 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -132,8 +131,8 @@ type pushed struct {
 	// tag is the tag of a push by tag, "" for a push by digest.
 	tag string
 	m   *Manifest
-	// children are the models a list's children are, read before the commit (Q-OLL-8); nil for a model.
-	children []*Manifest
+	// contents are what the manifest brings with it, read before the commit.
+	*contents
 	// linked says the tag item is committed as a link to the stored manifest, which the hook checks again in the transaction.
 	linked bool
 	// replay says a backup's replay links the tag again (CommitEvent.Replay): nothing is claimed or published.
@@ -224,23 +223,19 @@ func (f *Format) handleManifestPut(ctx context.Context, addr *formats.Request, w
 	if err != nil {
 		return err
 	}
-	m, err := Parse(data, mt)
+	m, err := parseCharged(ctx, data, mt)
 	if err != nil {
 		return err
 	}
 	if byDigest && ref != m.Digest {
 		return errDigestInvalid("The digest of the manifest is " + m.Digest + ", not the one in the request.")
 	}
-	if addr.Repo.Class == formats.Virtual {
-		if err := linkFromMembers(ctx, addr, rq, st, name, m); err != nil {
-			return err
-		}
-	}
-	children, err := readChildren(ctx, name, m, manifestReader(rq))
+	c, err := readPushed(ctx, addr, rq, st, name, m)
 	if err != nil {
 		return err
 	}
-	if err := checkReferences(ctx, st, nil, repo.ID, name, m, children); err != nil {
+	defer c.release()
+	if err := checkReferences(ctx, st, nil, repo.ID, name, c.refs); err != nil {
 		return err
 	}
 	probed := tag
@@ -251,7 +246,7 @@ func (f *Format) handleManifestPut(ctx context.Context, addr *formats.Request, w
 	if err != nil {
 		return err
 	}
-	p := &pushed{name: name, tag: tag, m: m, children: children, shadowSkipped: skipped, shadow: shadow}
+	p := &pushed{name: name, tag: tag, m: m, contents: c, shadowSkipped: skipped, shadow: shadow}
 	if byDigest {
 		var done formats.Committed
 		done, err = rq.Host.Ingest().Commit(ctx, rq, sp, formats.Commit{Path: formats.Path{Path: path}, MediaType: m.MediaType, Payload: &manifestCommit{p}})
@@ -373,7 +368,7 @@ func (f *Format) recordStored(ctx context.Context, rq *formats.Request, st Store
 }
 
 // manifestReader reads a small file of the request's repository; found is false for one that is not there or larger than a manifest.
-func manifestReader(rq *formats.Request) func(ctx context.Context, path string) ([]byte, bool, error) {
+func manifestReader(rq *formats.Request) fileReader {
 	return func(ctx context.Context, path string) ([]byte, bool, error) {
 		it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: path})
 		if err != nil || !found || it.Folder || it.Size > MaxManifestBytes {
@@ -384,30 +379,30 @@ func manifestReader(rq *formats.Request) func(ctx context.Context, path string) 
 	}
 }
 
-// readChildren reads, with read, each child of a list from the blob of the name it is stored as (Q-OLL-8): it must be a model, whose own blobs
-// checkReferences then requires. A child that is not stored, or that is no model, is MANIFEST_BLOB_UNKNOWN naming it.
-func readChildren(ctx context.Context, name string, m *Manifest, read func(ctx context.Context, path string) ([]byte, bool, error)) ([]*Manifest, error) {
-	if !m.IsList() {
-		return nil, nil
-	}
-	out := make([]*Manifest, 0, len(m.Children))
-	for _, c := range m.Children {
-		missing := errs.E(errs.Invalid, errs.CodeOllamaManifestBlobUnknown,
-			"The model list names the child "+c.Digest+", which is no model stored under "+name+".")
-		data, found, err := read(ctx, BlobPath(name, c.Digest))
+// readPushed reads what the manifest of a push brings with it, each model of a list once. Through a virtual repository the deploy target first
+// takes from the members what it lacks of what the manifest names, then of what the models of a list name.
+func readPushed(ctx context.Context, addr, rq *formats.Request, st Store, name string, m *Manifest) (*contents, error) {
+	virtual := addr.Repo.Class == formats.Virtual
+	if virtual {
+		named, err := namedBy(m)
+		if err == nil {
+			err = linkFromMembers(ctx, addr, rq, st, name, named.list)
+		}
 		if err != nil {
 			return nil, err
 		}
-		if !found {
-			return nil, missing
-		}
-		child, err := Parse(data, TypeModel)
-		if err != nil || child.Sum != c.Sum {
-			return nil, missing
-		}
-		out = append(out, child)
 	}
-	return out, nil
+	c, err := readContents(ctx, name, m, pushBounds, manifestReader(rq))
+	if err != nil {
+		return nil, err
+	}
+	if virtual && m.IsList() {
+		if err := linkFromMembers(ctx, addr, rq, st, name, c.refs); err != nil {
+			c.release()
+			return nil, err
+		}
+	}
+	return c, nil
 }
 
 func readItem(ctx context.Context, rq *formats.Request, it formats.Item) ([]byte, error) {
@@ -417,60 +412,6 @@ func readItem(ctx context.Context, rq *formats.Request, it formats.Item) ([]byte
 	}
 	defer func() { _ = r.Close() }()
 	return untrusted.ReadAll(r, MaxManifestBytes)
-}
-
-// checkReferences is R-OCI-013 step 4 with the types of R-OLL-004: every config and layer of a model, and of each child of a list,
-// must be stored under the name at the size its descriptor declares, and each child as a blob of the name. With a transaction the rows
-// are held against a removal until it ends.
-func checkReferences(ctx context.Context, st Store, tx formats.Tx, repoID int64, name string, m *Manifest, children []*Manifest) error {
-	type want struct {
-		digest string
-		size   int64 // -1: a child, whose size the list does not name
-	}
-	var wants []want
-	add := func(model *Manifest) {
-		for _, d := range model.Blobs() {
-			wants = append(wants, want{d.Digest, d.Size})
-		}
-	}
-	if m.IsList() {
-		for _, c := range m.Children {
-			wants = append(wants, want{c.Digest, -1})
-		}
-		for _, c := range children {
-			add(c)
-		}
-	} else {
-		add(m)
-	}
-	paths := make([]string, len(wants))
-	for i, x := range wants {
-		paths[i] = BlobPath(name, x.digest)
-	}
-	stored, err := st.ExistingItems(ctx, tx, repoID, paths)
-	if err != nil {
-		return err
-	}
-	missing, first := 0, ""
-	for i, p := range paths {
-		if _, ok := stored[p]; !ok {
-			if missing == 0 {
-				first = wants[i].digest
-			}
-			missing++
-		}
-	}
-	if missing > 0 {
-		return errs.E(errs.Invalid, errs.CodeOllamaManifestBlobUnknown,
-			"The manifest names "+strconv.Itoa(missing)+" blob that "+name+" does not hold; the first is "+first+".")
-	}
-	for i, x := range wants {
-		if size := stored[paths[i]]; x.size >= 0 && size != x.size {
-			return errManifestInvalid("The manifest declares " + strconv.FormatInt(x.size, 10) + " bytes for " + x.digest +
-				", which is stored with " + strconv.FormatInt(size, 10) + " bytes.")
-		}
-	}
-	return nil
 }
 
 // shadowCheck is the shadowing check of the first version of a name (R-REPO-048), with no transaction open. No registry lists a name's
@@ -515,7 +456,7 @@ func readSpool(sp formats.Spooled) ([]byte, error) {
 	data, err := untrusted.ReadAll(r, MaxManifestBytes+1)
 	if err != nil {
 		if untrusted.IsTooLarge(err) {
-			return nil, tooLarge()
+			return nil, tooLarge(errs.WithCause(err))
 		}
 		return nil, err
 	}

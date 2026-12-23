@@ -21744,10 +21744,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OLL
 
-48 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
+51 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
 
 <details>
-<summary>Q-OLL: 48 questions</summary>
+<summary>Q-OLL: 51 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21799,6 +21799,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-79](spec/formats/ollama.md#q-oll-79--a-restore-that-would-serve-a-model-without-a-file-it-names-is-refused) | A restore that would serve a model without a file it names is refused | Decided by the development agent on 2026-12-22 | (a) for a person; the replay does (c), because the journal says that the source served the model. | — |
 | [Q-OLL-80](spec/formats/ollama.md#q-oll-80--a-sweep-takes-the-layer-that-only-deleted-models-shared) | A sweep takes the layer that only deleted models shared | Decided by the development agent on 2026-12-22 | (b) A sweep by OCI's rule, on one frame with OCI's | — |
 | [Q-OLL-81](spec/formats/ollama.md#q-oll-81--a-model-in-the-trash-can-refuses-no-deletion-into-it-and-keeps-its-rows-to-the-last-purge) | A model in the trash can refuses no deletion into it, and keeps its rows to the last purge | Decided by the development agent on 2026-12-22 | (a) OCI's rule for a deletion into the trash can (Q-OCI-340): only a live manifest refuses. A permanent removal is refused by one in the trash can too. The rows go with the last file, live or in the trash can, that holds the manifest | — |
+| [Q-OLL-82](spec/formats/ollama.md#q-oll-82--what-a-model-list-names-together-is-bounded) | What a model list names together is bounded | Decided by the development agent on 2026-12-23 (package SRF-OLLAMA-1) | (a) As many as a copy takes, 4,096 manifests with the list (Q-OLL-61) | — |
+| [Q-OLL-83](spec/formats/ollama.md#q-oll-83--a-model-a-list-names-twice-is-read-and-recorded-once) | A model a list names twice is read and recorded once | Decided by the development agent on 2026-12-23 (package SRF-OLLAMA-1) | (a) The list is stored byte for byte; its different children are read, checked and recorded once | — |
+| [Q-OLL-84](spec/formats/ollama.md#q-oll-84--one-digest-has-one-size-and-a-sum-of-sizes-stops-at-the-largest-number) | One digest has one size, and a sum of sizes stops at the largest number | Decided by the development agent on 2026-12-23 (package SRF-OLLAMA-1) | (a) Sums stop at the largest number, and one digest with two sizes is refused as in OCI ([Q-OCI-366](spec/formats/oci.md#q-oci-366--a-manifest-that-names-one-digest-with-two-sizes-is-refused)) | — |
 
 </details>
 

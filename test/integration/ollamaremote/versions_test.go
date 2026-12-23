@@ -5,6 +5,7 @@ package ollamaremote
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"net/http"
 	"net/url"
 	"strings"
@@ -74,6 +75,20 @@ func TestR_OLL_018_ARemotesFetchedTagsAreVersionsWithTheModelPage(t *testing.T) 
 	if md["kind"] != "model" || manifest["digest"] != m.Digest || !strings.Contains(string(facts), `"134.52M"`) || !strings.Contains(string(texts), "named SmolLM") {
 		t.Fatalf("the model's page: kind %v, manifest %v, modelFacts %s, texts %s", md["kind"], manifest, facts, texts)
 	}
+	// A claimed size and the manifest's own can add up past the largest number: the list then answers that number, not an error (formats/ollama.md Q-OLL-84).
+	t.Run("R-OLL-018 the size of a model whose manifest claims the largest number is answered", func(t *testing.T) {
+		e := e.at(t)
+		was := e.st.Number(`SELECT content_size FROM ollama_manifests WHERE repo_id = $1 AND name = $2`, e.repoID(t, project, "reg"), ollamastub.ModelSmol)
+		set := func(n int64) {
+			e.st.Exec(`UPDATE ollama_manifests SET content_size = $3 WHERE repo_id = $1 AND name = $2`, e.repoID(t, project, "reg"), ollamastub.ModelSmol, n)
+		}
+		set(math.MaxInt64)
+		defer set(was)
+		a := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+id+"/versions?repository="+repo, e.admin, nil)
+		if a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"sizeBytes":9223372036854775807`) {
+			t.Fatalf("the versions: %d %s", a.Status, a.Body)
+		}
+	})
 	// formats/ollama.md Q-OLL-76: the tags a lookup read of ollama.com's page are kept per model in ollama_listed_tags, replaced by the
 	// next lookup, forgotten at a 404, and a repository keeps the lists of at most 1,000 models, the most recently read. The rows are a
 	// few bytes each; the bound is filled by one INSERT.

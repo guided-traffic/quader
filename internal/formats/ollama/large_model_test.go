@@ -118,12 +118,18 @@ func TestR_CUR_034_AModelAboveTheLayerBoundIsQuadersBound(t *testing.T) {
 	for i := range children {
 		children[i] = body[:1]
 	}
+	distinct := make([][]byte, maxClosureManifests)
+	for i := range distinct {
+		distinct[i] = fmt.Append(nil, i)
+	}
 	for _, c := range []struct {
 		what string
 		doc  []byte
 		want errs.Bound
 	}{
 		{"a model list", listOf(children...), errs.Bound{Key: errs.BoundModelListChildren, Limit: MaxDescriptors, Value: MaxDescriptors + 1}},
+		{"a model list of 4,096 models", listOf(distinct...), errs.Bound{Key: errs.BoundModelListChildren, Limit: 4095, Value: 4096}},
+		{"a manifest of 100,001 values", []byte("[" + strings.Repeat("0,", maxValues) + "0]"), errs.Bound{Key: errs.BoundUpstreamDocumentValues, Limit: maxValues, Value: maxValues + 1}},
 		{"a manifest of 4 MiB and a byte", bytes.Repeat([]byte(" "), MaxManifestBytes+1), errs.Bound{Key: errs.BoundModelManifestBytes, Limit: MaxManifestBytes, Value: MaxManifestBytes + 1}},
 	} {
 		_, err := readFetched(name, c.doc, "")

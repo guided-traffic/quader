@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"mime"
 	"strconv"
 	"strings"
@@ -35,8 +36,8 @@ const (
 const (
 	// MaxManifestBytes bounds a manifest or a list.
 	MaxManifestBytes = 4 << 20
-	// MaxDescriptors bounds the layers of a model and the children of a list: what an OCI image may name (Q-OLL-71). A model in
-	// safetensors has a layer per tensor, 2,220 in the largest measured.
+	// MaxDescriptors bounds the layers of a model and the entries of a list: what an OCI image may name (Q-OLL-71). A model in
+	// safetensors has a layer per tensor, 2,220 in the largest measured. The different models of a list are bounded by maxListModels.
 	MaxDescriptors = 10_000
 	// maxChildText bounds a child's runner and format, as the table does.
 	maxChildText = 64
@@ -82,16 +83,25 @@ type Manifest struct {
 // IsList reports whether the manifest is a model list.
 func (m *Manifest) IsList() bool { return m.MediaType == TypeList }
 
-// ContentSize is the sum of a model's config and layers; 0 for a list, whose children name no size.
+// ContentSize is the sum of a model's config and layers, at most the largest int64: the sizes are what the document claims, and their sum
+// must not wrap. It is 0 for a list, whose children name no size.
 func (m *Manifest) ContentSize() int64 {
 	if m.Config == nil {
 		return 0
 	}
 	n := m.Config.Size
 	for _, l := range m.Layers {
-		n += l.Size
+		n = addSize(n, l.Size)
 	}
 	return n
+}
+
+// addSize adds two sizes and stops at the largest int64.
+func addSize(a, b int64) int64 {
+	if a > math.MaxInt64-b {
+		return math.MaxInt64
+	}
+	return a + b
 }
 
 // Blobs are the config and the layers of a model, the config first, each digest once.
@@ -127,12 +137,11 @@ func tooLarge(opts ...errs.Option) error {
 	return errs.E(errs.TooLarge, errs.CodeOllamaSizeInvalid, "The manifest is larger than 4 MiB or holds more than 100,000 JSON values.", opts...)
 }
 
-// overBound is the refusal of a manifest that names more than MaxDescriptors descriptors, n of what: a client still reads
-// MANIFEST_INVALID, and the error carries the bound, so a download from a remote names the refusal as Quader's and does not retry it
-// (remote-curation.md R-CUR-034).
-func overBound(subject, what string, key errs.BoundKey, n int) error {
-	return errs.E(errs.Invalid, errs.CodeOllamaManifestInvalid, fmt.Sprintf("The manifest is not valid: %s names more than %d %s.", subject, MaxDescriptors, what),
-		errs.WithBound(key, MaxDescriptors, int64(n)))
+// overBound is the refusal of a manifest that names n of what, more than limit: a client still reads MANIFEST_INVALID, and the error
+// carries the bound, so a download from a remote names the refusal as Quader's and does not retry it (remote-curation.md R-CUR-034).
+func overBound(subject, what string, key errs.BoundKey, limit, n int) error {
+	return errs.E(errs.Invalid, errs.CodeOllamaManifestInvalid, fmt.Sprintf("The manifest is not valid: %s names more than %d %s.", subject, limit, what),
+		errs.WithBound(key, int64(limit), int64(n)))
 }
 
 // Parse reads data as a manifest of the type mediaType names (R-OLL-004).
@@ -144,7 +153,7 @@ func Parse(data []byte, mediaType string) (*Manifest, error) {
 		return nil, errManifestInvalid("The manifest is neither a model (" + TypeModel + ") nor a model list (" + TypeList + ").")
 	}
 	if err := untrusted.CheckJSON(data, untrusted.Limits{JSONDepth: maxDepth, JSONMembers: maxValues}); err != nil {
-		return nil, tooLarge()
+		return nil, tooLarge(errs.WithCause(err))
 	}
 	root, err := readTree(data)
 	if err != nil {
@@ -193,11 +202,18 @@ func (m *Manifest) readModel(obj fields) error {
 		return err
 	}
 	if len(layers) > MaxDescriptors {
-		return overBound("a model", "layers", errs.BoundModelLayers, len(layers))
+		return overBound("a model", "layers", errs.BoundModelLayers, MaxDescriptors, len(layers))
+	}
+	var named references
+	if err := named.add(c.Digest, c.Sum, c.Size); err != nil {
+		return err
 	}
 	for i, l := range layers {
 		d, err := descriptorOf(l, fmt.Sprintf("layer %d", i))
 		if err != nil {
+			return err
+		}
+		if err := named.add(d.Digest, d.Sum, d.Size); err != nil {
 			return err
 		}
 		m.Layers = append(m.Layers, d)
@@ -211,8 +227,9 @@ func (m *Manifest) readList(obj fields) error {
 		return err
 	}
 	if len(children) > MaxDescriptors {
-		return overBound("a model list", "children", errs.BoundModelListChildren, len(children))
+		return overBound("a model list", "children", errs.BoundModelListChildren, MaxDescriptors, len(children))
 	}
+	var named references
 	for i, n := range children {
 		what := fmt.Sprintf("child %d", i)
 		o, err := n.object(what)
@@ -223,7 +240,14 @@ func (m *Manifest) readList(obj fields) error {
 		if c.MediaType, c.Digest, c.Sum, err = typeAndDigest(o, what); err != nil {
 			return err
 		}
-		if _, _, err := o.optionalInteger("size"); err != nil {
+		size, ok, err := o.optionalInteger("size")
+		if err != nil {
+			return err
+		}
+		if !ok {
+			size = noSize
+		}
+		if err := named.add(c.Digest, c.Sum, size); err != nil {
 			return err
 		}
 		for _, f := range []struct {
@@ -240,6 +264,9 @@ func (m *Manifest) readList(obj fields) error {
 			*f.dst = v
 		}
 		m.Children = append(m.Children, c)
+	}
+	if n := len(named.list); n > maxListModels {
+		return overBound("a model list", "different models", errs.BoundModelListChildren, maxListModels, n)
 	}
 	return nil
 }

@@ -36,6 +36,9 @@ type twin struct {
 	deleted []rows.ManifestDeleted
 	// fileVersions are the version IDs StoredFile was asked by.
 	fileVersions []int64
+	// puts counts the calls of PutManifest by digest; mostAsked is the most paths one call of ExistingItems named.
+	puts      map[string]int
+	mostAsked int
 }
 
 type mkey struct {
@@ -46,7 +49,7 @@ type mkey struct {
 var _ Store = (*twin)(nil)
 
 func newTwin() *twin {
-	return &twin{manifests: map[mkey]rows.Manifest{}, refs: map[mkey][]rows.Reference{}}
+	return &twin{manifests: map[mkey]rows.Manifest{}, refs: map[mkey][]rows.Reference{}, puts: map[string]int{}}
 }
 
 func (t *twin) RecordManifestDeleted(_ context.Context, _ formats.Tx, in rows.ManifestDeleted) error {
@@ -57,6 +60,9 @@ func (t *twin) RecordManifestDeleted(_ context.Context, _ formats.Tx, in rows.Ma
 }
 
 func (t *twin) ExistingItems(ctx context.Context, _ formats.Tx, _ int64, paths []string) (map[string]int64, error) {
+	t.mu.Lock()
+	t.mostAsked = max(t.mostAsked, len(paths))
+	t.mu.Unlock()
 	out := map[string]int64{}
 	if t.host == nil {
 		return out, nil
@@ -86,6 +92,7 @@ func (t *twin) TrashedOnly(_ context.Context, _ formats.Tx, _ int64, paths []str
 func (t *twin) PutManifest(_ context.Context, _ formats.Tx, in rows.ManifestInput) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.puts[DigestText(in.Digest)]++
 	k := mkey{in.Name, in.Digest}
 	if _, ok := t.manifests[k]; ok {
 		return nil
@@ -272,10 +279,10 @@ func (t *twin) modelSize(name string, d [32]byte) (int64, bool) {
 	if !found {
 		return 0, false
 	}
-	n := m.Size + m.ContentSize
+	n := addSize(m.Size, m.ContentSize)
 	for _, r := range t.refs[mkey{name, m.Digest}] {
 		if c, ok := t.manifests[mkey{name, r.Target}]; ok && r.Kind == "child" {
-			n += c.Size + c.ContentSize
+			n = addSize(n, addSize(c.Size, c.ContentSize))
 		}
 	}
 	return n, true

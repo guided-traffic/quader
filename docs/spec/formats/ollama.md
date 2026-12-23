@@ -184,7 +184,8 @@ Status: **Built** (OL-1): [manifest.go](../../../internal/formats/ollama/manifes
 [inspect.go](../../../internal/formats/ollama/inspect.go) (kit check 6); unit `TestR_OLL_004_TheReaderReadsTheRegistriesManifests`,
 `TestR_OLL_004_AListNamesItsChildrenWithoutSizes`, `TestR_OLL_004_TheReaderRefusesWhatIsNotAManifest`, fuzz `FuzzR_OLL_004_Parse`.
 A model of a layer per tensor (2026-12-20, package OLL-FACTS): unit `TestR_OLL_004_AModelOfALayerPerTensorIsTakenWhole` (a tenth of a
-second; 1,531 layers of about 10 bytes, generated).
+second; 1,531 layers of about 10 bytes, generated). The sizes (2026-12-23, package SRF-OLLAMA-1): `references` of
+[references.go](../../../internal/formats/ollama/references.go), unit `TestR_OLL_004_TheSizesOfAModelNeverWrap`.
 
 - **Types.** Accepted are `application/vnd.docker.distribution.manifest.v2+json` (a model) and
   `application/vnd.ollama.manifest.list.v2+json` (a list). Any other type answers 400 `MANIFEST_INVALID`. The document's `mediaType`,
@@ -193,7 +194,11 @@ second; 1,531 layers of about 10 bytes, generated).
   and as strict as R-OCI-013 step 3: one key twice, a key that differs only in case from one read, a document that is not UTF-8 or has data
   after its value, and a size that is no plain integer are `MANIFEST_INVALID`; unknown fields, `from`, `name`, `runner` and `format`
   are kept as they came. A body above 4 MiB answers 413 `SIZE_INVALID`; at most 10,000 layers or children
-  ([Q-OLL-71](#q-oll-71--a-model-names-up-to-10000-layers-and-a-download-stores-them-all)).
+  ([Q-OLL-71](#q-oll-71--a-model-names-up-to-10000-layers-and-a-download-stores-them-all)), the children of at most 4,095 different
+  models ([Q-OLL-82](#q-oll-82--what-a-model-list-names-together-is-bounded)).
+- **Sizes.** One digest named with two sizes is `MANIFEST_INVALID`. A sum of declared sizes stops at the largest number and never turns
+  negative, in a push, a lookup and the version list
+  ([Q-OLL-84](#q-oll-84--one-digest-has-one-size-and-a-sum-of-sizes-stops-at-the-largest-number)).
 - **A model** has `schemaVersion` 2, a `config` and `layers`, each descriptor a valid digest, a non-negative integer `size` and a media
   type in RFC 6838's form. Layer types are not restricted beyond that form: Ollama adds types (`draft`, `json`), and a stored model must
   pull with the client that pushed it.
@@ -406,7 +411,10 @@ Priority: **P2** · Covers: quader-only
 
 Status: **Built** (OL-1): [handlers_manifest.go](../../../internal/formats/ollama/handlers_manifest.go),
 [hooks.go](../../../internal/formats/ollama/hooks.go); unit `TestR_OLL_009_AModelWhoseLayerIsMissingIsRefused`,
-`TestR_OLL_009_AListNeedsEachChildAndItsLayers`, `TestR_OLL_009_APushedTagRecordsItsPublishAndAMovedTagNeedsOverwrite`.
+`TestR_OLL_009_AListNeedsEachChildAndItsLayers`, `TestR_OLL_009_APushedTagRecordsItsPublishAndAMovedTagNeedsOverwrite`. What a push
+costs (2026-12-23, package SRF-OLLAMA-1): [references.go](../../../internal/formats/ollama/references.go); unit
+`TestR_OLL_009_AListReadsAndRecordsEachModelItNamesOnce`, `TestR_OLL_009_WhatAListNamesTogetherIsBounded`,
+`TestR_OLL_009_APushChargesWhatItReadsToTheMemoryGuard`, `TestR_OLL_009_WhatCanBePushedCanBeCopied`.
 
 `PUT <name>/manifests/<ref>` with `Content-Type` the manifest's type follows R-OCI-013 items 1 and 3 to 8 with the types of R-OLL-004:
 the coarse `deploy` check before the body, every config and layer stored under the name (`MANIFEST_BLOB_UNKNOWN` otherwise) with the
@@ -416,6 +424,10 @@ one transaction for the manifest item, the tag item, the rows and the version.
 - **A list.** Each child must be stored under the name as a blob, and must read as a model whose config and layers are stored under the
   name (`MANIFEST_BLOB_UNKNOWN` naming the child otherwise); the list's commit records each child as `child` and the child's own references
   (Q-OLL-8). A child is never a version: the list's tag is.
+- **What a push costs** follows the different files it names, not how often it names them: a child named many times is read, checked and
+  recorded once ([Q-OLL-83](#q-oll-83--a-model-a-list-names-twice-is-read-and-recorded-once)), and what a list names together is bounded
+  ([Q-OLL-82](#q-oll-82--what-a-model-list-names-together-is-bounded)). Each parse, and the children while the push holds them, are charged to
+  the replica's memory guard first ([Q-ARCH-1080](../architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)).
 - A new tag writes `package.published` with the tag as the version, the name's first with the auto claim's outcome and the
   shadowing check, as R-OCI-034 has it for an image; a moved tag is a write with `overwrite` (R-AUTHZ-029). A manifest pushed by its
   digest gives the name no version (R-OLL-002) and writes no `package.published`.
@@ -423,7 +435,8 @@ one transaction for the manifest item, the tag item, the rows and the version.
 Acceptance criteria:
 
 - Unit: a model whose layer is missing is refused; a list whose child is missing, or whose child names a missing layer, is refused; a
-  list with two children is stored with both children's references.
+  list with two children is stored with both children's references; a list of 1,000 entries that name one model reads it once, in a local
+  repository and through a virtual one, and is stored byte for byte; each bound of Q-OLL-82 refuses with its key.
 
 ### R-OLL-010 · Large models: what bounds a push and a fill
 Priority: **P2** · Covers: quader-only
@@ -1651,6 +1664,7 @@ What multiplies by the bound, and what holds it:
 |---|---|---|
 | Rows of a push or a fill | one of `ollama_references` per layer | one statement for all |
 | The check of a push | the items of the config and the layers | one statement for all |
+| The children of a pushed list | one read and one parse per different child | 4,095 children, 64 MiB of manifests, 100,000 blobs (Q-OLL-82) |
 | The fill of a small blob asks whether it is a list's child | one read of an index; before, every reference of every manifest that names the blob | `OllamaIsChild` |
 | A removal asks which manifests name each blob | one statement for all targets; before, one per blob | `OllamaReferencedByAny` |
 | A removal takes the items of a model, each with its event | 3.8 ms a layer, all in one transaction under the model's lock | none; measured below |
@@ -1957,6 +1971,63 @@ them ([H-4732](#h-4732--with-the-trash-can-off-deleting-a-whole-name-can-cost-an
 `TestR_OLL_005_APermanentRemovalLeavesWhatADeletionInTheTrashNeeds`,
 `TestR_OCI_007_AManifestKeepsItsRowWhileAnotherDeletionHoldsIt` (unit); OCI's history with the sweep behind it is a case of
 `TestR_OCI_019_TheSweepRemovesOnlyUnreferencedBlobsAfterTheGrace` (`ocilocal`).
+
+### Q-OLL-82 · What a model list names together is bounded
+
+Status: **Decided by the development agent** on 2026-12-23 (package SRF-OLLAMA-1) — selected from the options below; it stands until the
+owner objects. **Built:** `readList` of [manifest.go](../../../internal/formats/ollama/manifest.go), `readContents` of
+[references.go](../../../internal/formats/ollama/references.go).
+
+Context: each document was bounded, what a list's documents name together was not. 10,000 children of 4 MiB and 10,000 layers each are 40 GB
+to read and 100 million layers to check in one push.
+
+| What a list names together | Bound | Answer past it | Bound's key | Holds for |
+|---|---|---|---|---|
+| Different models | 4,095, with the list 4,096 manifests | 400 `MANIFEST_INVALID` | `model_list_children` | a push and a remote's fetch |
+| Different configs and layers of all its models | 100,000 | 400 `MANIFEST_INVALID` | `model_layers` | a push |
+| Bytes of its models' manifests | 64 MiB | 413 `SIZE_INVALID` | `model_manifest_bytes` | a push |
+
+| Option for the number of models | For | Against |
+|---|---|---|
+| (a) As many as a copy takes, 4,096 manifests with the list (Q-OLL-61) (chosen) | Whatever is stored can be copied and promoted | A list of more models than any known is refused |
+| (b) 10,000, the entries of one document | One number | A list is stored that no copy takes |
+| (c) A few hundred | A smaller worst case | A guess: nothing in the product needs it |
+
+**Choice:** (a). A real list names a handful of models. A remote fetches each child when a client asks for it, one blob at a time, so only the
+first bound meets a fetch; its failure in the download queue is Quader's bound and is not retried (R-CUR-034).
+
+### Q-OLL-83 · A model a list names twice is read and recorded once
+
+Status: **Decided by the development agent** on 2026-12-23 (package SRF-OLLAMA-1) — selected from the options below; it stands until the
+owner objects. **Built:** `namedBy` and `readContents` of [references.go](../../../internal/formats/ollama/references.go).
+
+Context: each entry of a list was read, parsed, checked and written by itself, through a virtual repository twice. 1,000 entries of one model
+were 1,000 reads (2,000 through a virtual repository), 1,000 writes of one row and a check of 4,000 files.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The list is stored byte for byte; its different children are read, checked and recorded once (chosen) | The digest is the client's; a list may name one file for two runners | The row of a child named twice keeps the first entry's runner and format |
+| (b) Refuse a digest named twice | Nothing to count | A document the reader accepts and Ollama reads is refused |
+| (c) Store the list without the second entry | One entry per row | Other bytes than were pushed: another digest |
+
+**Choice:** (a). No Ollama client was run with such a list.
+
+### Q-OLL-84 · One digest has one size, and a sum of sizes stops at the largest number
+
+Status: **Decided by the development agent** on 2026-12-23 (package SRF-OLLAMA-1) — selected from the options below; it stands until the
+owner objects. **Built:** `add` of [references.go](../../../internal/formats/ollama/references.go), `ContentSize` and `addSize` of
+[manifest.go](../../../internal/formats/ollama/manifest.go), `tagLookup.list` of [facts.go](../../../internal/formats/ollama/facts.go), the
+statement `OllamaVersionSizes`.
+
+Context: a remote's manifest declares its sizes before any layer is there. Two layers of 2^62 bytes made a negative size, and one of nearly
+2^63 made the version list of its model answer 500, as the statement added to it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Sums stop at the largest number, and one digest with two sizes is refused as in OCI ([Q-OCI-366](oci.md#q-oci-366--a-manifest-that-names-one-digest-with-two-sizes-is-refused)) (chosen) | No screen and no list breaks; no size limit is invented | An absurd manifest shows an absurd size |
+| (b) Refuse a manifest whose sum passes the largest number | Such a model is never shown | A lookup of the upstream has to show the tag anyway, so the sum needs the stop there too |
+
+**Choice:** (a).
 
 ## What this does not cover
 

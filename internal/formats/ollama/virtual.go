@@ -338,45 +338,15 @@ func writeRequest(ctx context.Context, rq *formats.Request) (*formats.Request, e
 }
 
 // linkFromMembers is the link step of a manifest pushed through a virtual repository: Ollama asks HEAD of each blob before it uploads it
-// and skips a blob the virtual repository answers, which a member other than the deploy target may have answered. Every blob the manifest
-// names that the target lacks (a model's config and layers; a list's children, then the children's config and layers) is linked into the
-// target from the member that holds it, a local member or a remote member's cache, never an upstream, when the caller may read it there:
-// the source is the virtual repository by name, so a link reaches only what a pull could (R-OLL-015, as R-OCI-028 has it). What cannot be
-// linked is left to the reference check, which answers MANIFEST_BLOB_UNKNOWN.
-func linkFromMembers(ctx context.Context, addr, rq *formats.Request, st Store, name string, m *Manifest) error {
-	digests := make([]string, 0, len(m.Children))
-	for _, c := range m.Children {
-		digests = append(digests, c.Digest)
-	}
-	for _, d := range m.Blobs() {
-		digests = append(digests, d.Digest)
-	}
-	if err := linkMissing(ctx, addr, rq, st, name, digests); err != nil || !m.IsList() {
-		return err
-	}
-	children, err := readChildren(ctx, name, m, manifestReader(rq))
-	if err != nil {
-		return nil //nolint:nilerr // a child that is not stored, or no model, is the reference check's answer
-	}
-	digests = digests[:0]
-	for _, c := range children {
-		for _, d := range c.Blobs() {
-			digests = append(digests, d.Digest)
-		}
-	}
-	return linkMissing(ctx, addr, rq, st, name, digests)
-}
-
-// linkMissing links each blob of the name that the deploy target does not hold from the virtual repository. The caller needs deploy on
-// the target's path; a blob no member holds for the caller is not linked and is no error here.
-func linkMissing(ctx context.Context, addr, rq *formats.Request, st Store, name string, digests []string) error {
-	paths := make([]string, 0, len(digests))
-	seen := map[string]bool{}
-	for _, d := range digests {
-		if p := BlobPath(name, d); !seen[p] {
-			seen[p] = true
-			paths = append(paths, p)
-		}
+// and skips a blob the virtual repository answers, which a member other than the deploy target may have answered. Every file of refs that
+// the target lacks is linked into it from the member that holds it, a local member or a remote member's cache, never an upstream, when the
+// caller may read it there: the source is the virtual repository by name, so a link reaches only what a pull could (R-OLL-015, as R-OCI-028
+// has it). The caller needs deploy on the target's path. What no member holds for the caller is left to the reference check, which answers
+// MANIFEST_BLOB_UNKNOWN.
+func linkFromMembers(ctx context.Context, addr, rq *formats.Request, st Store, name string, refs []reference) error {
+	paths := make([]string, len(refs))
+	for i, x := range refs {
+		paths[i] = BlobPath(name, x.digest)
 	}
 	stored, err := st.ExistingItems(ctx, nil, rq.RepoRef().ID, paths)
 	if err != nil {

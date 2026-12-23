@@ -83,6 +83,8 @@ func TestR_OLL_004_TheReaderRefusesWhatIsNotAManifest(t *testing.T) {
 		"a duplicate key":               {strings.Replace(ok, `"schemaVersion":2`, `"schemaVersion":2,"schemaVersion":2`, 1), TypeModel, errs.CodeOllamaManifestInvalid},
 		"a known key in another case":   {strings.Replace(ok, `"layers"`, `"Layers"`, 1), TypeModel, errs.CodeOllamaManifestInvalid},
 		"a media type with a parameter": {strings.Replace(ok, `image.model"`, `image.model; x=1"`, 1), TypeModel, errs.CodeOllamaManifestInvalid},
+		"a digest with two sizes":       {strings.Replace(ok, `"size":1}]`, `"size":2}]`, 1), TypeModel, errs.CodeOllamaManifestInvalid},
+		"a child with two sizes":        {`{"schemaVersion":2,"manifests":[` + layer + `,` + strings.Replace(layer, `"size":1`, `"size":2`, 1) + `]}`, TypeList, errs.CodeOllamaManifestInvalid},
 		"trailing data":                 {ok + `{}`, TypeModel, errs.CodeOllamaManifestInvalid},
 		"an unpaired surrogate":         {strings.Replace(ok, `"layers"`, `"layers","x":"\ud800"`, 1), TypeModel, errs.CodeOllamaManifestInvalid},
 		"too deep":                      {strings.Repeat("[", 40) + strings.Repeat("]", 40), TypeModel, errs.CodeOllamaSizeInvalid},
