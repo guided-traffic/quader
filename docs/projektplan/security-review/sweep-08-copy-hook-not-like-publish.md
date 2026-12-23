@@ -46,6 +46,9 @@ the fills of rpm, apk, conda and huggingface were not read.
 
 - **Severity / CWE:** Medium / CWE-862 (Missing Authorization)
 - **Status:** Confirmed (by reading; no test was run)
+- **Fixed:** 2026-12-23, with SR-046, by the change "copying or uploading a file into a package version that others own is
+  refused, as publishing it is" (package SRF-OWN-1): the commits of PyPI and RubyGems (`joinVersion`), Hex (`commitDocs`), Helm
+  (`commitProv`) and Conan (`commitMetadata`) claim under the package lock, in the transaction that stores the file.
 - **Module:** Sweep: A second write path (copy, move, promote, import, remote fill) does not apply the rules the format's
   publish applies
 - **Location:** 

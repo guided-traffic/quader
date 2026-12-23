@@ -21,8 +21,14 @@ so it is named to him first.
 die nächsten Finding-fixes planen"): [plans/security-fixes-plan.md](plans/security-fixes-plan.md) cuts the 58 Medium findings into 49
 packages (about 52 builder-days) with 50 Low and Info findings as riders, in one queue; every Medium finding was traced again and holds.
 Its queue runs on his word of the same day ("Option A, immer … high agenten": the free slot takes the next package, its builder at
-effort high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); SRF-BASTION-1, SRF-SCOPE-1, SRF-DECODE-1, SRF-STREAM-1 and SRF-RPMHDR-1 have landed.
-One question of it waits for him (section 4). Then, in order:
+effort high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); fourteen packages have landed, three are in
+work. Their options are decided before a builder starts, by his word of the same day ("Versuche die richtige Option für unsere
+Software selbstständig zu finden, wenn es nicht offensichtlich ist, komm mit den Fragen auf mich zu"): by an agent on the model he
+named for deciding, built by one on the model he named for building ([the decisions](plans/security-fixes-plan.md#the-decisions)); no
+question of the Medium findings waits for him. **The 154 Low findings no package took** were assessed by one agent and decided by a
+second on 2026-12-23, by his word of that day: 134 are fixed, in 88 packages that join the plan with the next landing and are
+built as slots come free; 11 are documented, 5 ride with a queued package, 1 falls (SR-241), and 3 are questions for him (section 4).
+Then, in order:
 
 - **KEY-LIST** (the owner, 2026-12-23: "KEY-LIST soll in der nächsten Session umgesetzt werden"): a backup asks only for the keys it needs.
   Read in the code on 2026-12-23:
@@ -2628,10 +2634,12 @@ Open since 2026-12-19, told to him the same day:
 
 Open since 2026-12-23:
 
-- **The Low and Info findings no package of [the plan](plans/security-fixes-plan.md) takes:** he has said nothing yet.
-- **How far a name claim reaches for stored packages** (SR-038, package SRF-CLAIM-1,
-  [the plan's question](plans/security-fixes-plan.md#for-the-owner)): to put to him after his word on the plan, one at a time; the
-  recommendation is (a), a claim hides a name only where it is in effect. It holds back only that package.
+- **Three questions of the Low findings, one at a time.** (1) SR-226, put to him on 2026-12-23, no answer yet: who is shown the
+  name of a file's uploader; (a) as today, (b) only the people of the company (recommended), (c) hidden on pages and in the API
+  only. (2) SR-145: whether Quader's own signing identity may still be an RSA key; (a) ECDSA only (recommended), which reverses
+  a part of his decision of 2026-12-09. (3) SR-186: how long an update waits before Renovate merges it by itself; (a) 7 days
+  (recommended). Each holds back only its own package.
+- **The Info findings no package of [the plan](plans/security-fixes-plan.md) takes:** he has said nothing yet.
 
 Acts only he can do:
 

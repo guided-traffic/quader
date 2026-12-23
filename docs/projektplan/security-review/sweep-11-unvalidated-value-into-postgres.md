@@ -55,6 +55,13 @@ casts behind plain-string path parameters, about a dozen formats' facts) are nam
 - **Severity / CWE:** Medium / CWE-20 (improper input validation), CWE-755 (improper handling of an
   exceptional condition)
 - **Status:** Confirmed (path read; the refusal by PostgreSQL not run)
+- **Fixed:** 2026-12-23, by the change "one signature with unusual text no longer stops the checking of all others" (package
+  SRF-TEXT-1; R-SIG-005, R-SIG-011, R-SIG-013, R-ARCH-028, Q-SIG-540, Q-SIG-541, Q-ARCH-1564). Seen failing on the real stack
+  before the fix (SQLSTATE 23514). A result its row cannot hold becomes `malformed` with a reason (`held`,
+  `internal/signatures/scheme/all`), a write the database refuses for its data costs that one row an attempt, and the search for
+  signatures passes a file it cannot record. What stays is H-4805: a writer outside the signature check (a commit hook, a fill)
+  that records a signature with refused text still fails its own transaction; the plan's package SRF-TEXT-2 takes the known
+  ones.
 - **Module:** Sweep: A foreign text or number reaches a PostgreSQL parameter or cast in a form the database
   refuses, so a transaction, a batch or a sweep fails instead of the input being refused
 - **Location:** `internal/signatures/scheme/sigstore/bundle.go:61-71`, `:129-153`;

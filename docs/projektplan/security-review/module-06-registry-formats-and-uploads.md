@@ -305,6 +305,8 @@ unbounded reads.
 - **Status:** Confirmed at the code (the route's handler, the writer's `DeleteItems`, `items.Store.RemoveIn` and
   the sibling handlers were read). Not verified: the answer of `Ownership.EnforceTx` for a delete in every
   setting; it is taken to refuse a non-owner as it does for the OCI and Helm deletes
+- **Fixed:** 2026-12-23, with SR-046, by the change "copying or uploading a file into a package version that others own is
+  refused, as publishing it is" (package SRF-OWN-1).
 - **Module:** Registry formats and uploads
 - **Location:** `internal/formats/huggingface/repos.go:161` (`repoDelete`); compare
   `internal/formats/huggingface/refs_write.go:94`, `internal/formats/helm/handlers_local.go:420`,

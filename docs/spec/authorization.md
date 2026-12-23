@@ -9132,8 +9132,8 @@ administrator is administrator by its kind (R-AUTHZ-010) and has none, so every 
 
 ### Q-AUTHZ-466 · A path pattern that is wrong only for a hidden repository is taken and names nothing
 
-Status: **Decided by the development agent** on 2026-12-23 (SR-008) — selected from the options below; it stands until the owner
-objects. Built: `Engine.PathPatternProblems` of [path_patterns.go](../../internal/authz/path_patterns.go).
+Status: Decided by the development agent on 2026-12-23 (SR-008); **confirmed by the owner on 2026-12-23** ("Fix so
+lassen"). Built: `Engine.PathPatternProblems` of [path_patterns.go](../../internal/authz/path_patterns.go).
 
 Context: a token scope and a CI inline grant are refused where a path pattern cannot work on a repository their selectors cover
 (Q-AUTHZ-253, Q-AUTHZ-255, Q-AUTHZ-343), and the sentence names that repository. The three checks walked every repository, so any

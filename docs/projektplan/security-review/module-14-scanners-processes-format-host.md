@@ -129,6 +129,12 @@ is in `go.mod`: where is it used) and what a format implementation can do to the
 - **Status:** Suspicion (the arithmetic and the admission are confirmed in the code; that a manifest with
   such sizes can be stored was verified as impossible for a local push and not verified for a remote
   repository, a mirror or an import, where the layers are not present when the manifest is stored)
+- **Fixed:** 2026-12-23, by the change "a crafted image can no longer fill the image scanner's disk or keep it busy for minutes"
+  (package SRF-IMG-1; R-VULN-036, R-OCI-013, R-ARCH-028, Q-VULN-399, Q-OCI-366). The builder showed the suspicion: for the
+  test's manifests the old code asked for room for 5 bytes and for a negative number of bytes. `checkManifest`
+  (`internal/vuln/imagescan/layout.go`) no longer wraps: a sum too large ends `image_too_large` and a negative config size
+  `manifest_invalid`, before room is held or a blob is pulled. `manifest.Parse` refuses one digest named with two sizes (400
+  `MANIFEST_INVALID` on a push; a remote does not store one).
 - **Module:** Scanners, external processes, the format host
 - **Location:** `internal/vuln/imagescan/layout.go:189-210` (`checkManifest`, `total += l.Size`),
   `layout.go:135-139` (the admission of `total`), `internal/vuln/scanner/scanner.go:324-342`
@@ -212,6 +218,13 @@ is in `go.mod`: where is it used) and what a format implementation can do to the
 - **Status:** Confirmed for the classification, the discovery and the gate (code and SQL read). Suspicion
   for the runtimes: that containerd and Docker Engine ignore `artifactType` on an image manifest with a
   normal image config is known behaviour, not run here
+- **Fixed:** 2026-12-23, by the change "an image is scanned for vulnerabilities also when its manifest calls itself a model"
+  (package SRF-OCI-1; R-OCI-047, R-VULN-059, Q-OCI-364). It held as reported: every disguised shape was no image on the old
+  code. An `artifactType` never exempts a manifest from the scan, and a model's config exempts only while no layer has an image
+  layer's type (`IsImage`, `internal/formats/oci/signatures_gate.go`); the kind shown follows the recorded column. A manifest
+  stored before the fix keeps its flag until it is deleted and stored again. Found beside it and not this finding's: a manifest
+  whose layers are `application/vnd.erofs.layer.*`, which containerd 2.4 unpacks (read in its source, not run), is no image to
+  the rule whatever its config says; the plan's package SRF-EROFS-1 takes it.
 - **Module:** Scanners, external processes, the format host
 - **Location:** `internal/formats/oci/signatures_gate.go:133-136` (`IsImage`),
   `internal/formats/oci/manifest/model.go:63-71` (`PackagingOf`: the artifactType alone names a model),
@@ -331,6 +344,9 @@ is in `go.mod`: where is it used) and what a format implementation can do to the
 - **Severity / CWE:** Low / CWE-409
 - **Status:** Confirmed for the check (code read); what Trivy and Syft do with such an entry afterwards was
   not verified
+- **Fixed:** 2026-12-23, with SR-035, by the change "a crafted image can no longer fill the image scanner's disk or keep it busy
+  for minutes" (package SRF-IMG-1). Shown on the old code: a layer with one sparse entry of 1 PiB ran until the test's deadline.
+  An entry costs the larger of its logical size and its bytes in the stream, and one that is too large is refused by its header.
 - **Module:** Scanners, external processes, the format host
 - **Location:** `internal/vuln/imagescan/layout.go:274-321` (`checkLayer`: the `countingReader` of line
   286 sits below `tar.NewReader`, line 311 discards the entry through the tar reader)

@@ -88,6 +88,12 @@ logs); facts served about the build; tools a release runs on untrusted input.
   literal, the stored `config`, the three statements that cast it, the sweeps that end on the statement's error. Two
   facts are PostgreSQL's documented behaviour and were not run: jsonb keeps the fraction of `7.0`, and the cast of the
   text `7.0` to `int` raises `invalid input syntax for type integer`)
+- **Fixed:** 2026-12-23, by the change "a retention written as 7.0 no longer stops the clean-up of every repository" (package
+  SRF-NUM-1; R-REPO-008, R-ARCH-008, R-OCI-018, R-MVN-009, Q-REPO-735, Q-ARCH-1563). The builder reproduced it on the real stack
+  (both sweeps failed with SQLSTATE 22P02) and found two more casts of the kind, of `rpm.depth` in `rpm_index.sql`. A whole
+  number is stored as a plain integer however it was sent, the five casts run only where the text is one to four digits, and an
+  architecture test (`internal/archtest/settingscast.go`) refuses a number cast of a format's setting without that test. A row
+  stored before the fix counts as not set until its repository is next saved.
 - **Module:** Shared format machinery and packages no module names
 - **Location:** `internal/meta/postgres/queries/oci_untagged.sql:11` (`OCIUntaggedRepositories`),
   `internal/meta/postgres/queries/maven_sweep.sql:9` (`MavenSweepRepositories`),

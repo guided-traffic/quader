@@ -37,6 +37,11 @@ upload and processing; headers and content types of raw file serving; the login 
 - **Severity / CWE:** Medium / CWE-863 (CWE-436, CWE-770)
 - **Status:** Confirmed (the classification, the three stages that skip, the router and the `/files/` handler were
   read end to end; not measured on a running system; `/v2/` and the content route only reasoned, see below)
+- **Fixed:** 2026-12-23, by the change "a path that merely contains npm's token-exchange path is limited and signed in like
+  every other request" (package SRF-EDGE-1; R-EP-005, Q-ARCH-1570). It held: on the role `packages` a download whose path held
+  the marker reached its handler with no charge, and a deploy beyond the burst answered 200. The exchange is recognised only at
+  `/-/npm/v1/oidc/…` and right below `/api/npm/<project>/<repository>/` (`npmExchange`, `internal/httpserver/surface.go`), and
+  an endpoint's router answers 404 for a family it does not serve before any handler runs.
 - **Module:** HTTP edge
 - **Location:** `internal/httpserver/surface.go:50` (`familyOfPath`), `internal/httpserver/surface.go:109`
   (`servesPath`), `internal/httpserver/surface.go:126` (`ServesRequest`), `internal/api/v1/ratelimit.go:163`,

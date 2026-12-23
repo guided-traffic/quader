@@ -120,6 +120,8 @@ publish detail, the copy and removal hooks, virtual member read roads and listin
 - **Severity / CWE:** Info / CWE-367
 - **Status:** Confirmed at the code (`publishProv`, `commitProv` and the archive's commit hook read). Not run; the
   window is the time between the pre-check and the commit of one request.
+- **Fixed:** 2026-12-23, with SR-046, by the change "copying or uploading a file into a package version that others own is
+  refused, as publishing it is" (package SRF-OWN-1).
 - **Module:** Sweep: The fine-grained authorization or ownership decision is skipped, taken late or taken on another
   coordinate on one branch of a format handler
 - **Location:** `internal/formats/helm/upload_prov.go:108` (`publishProv`: `CheckOwnership` at 113, before the

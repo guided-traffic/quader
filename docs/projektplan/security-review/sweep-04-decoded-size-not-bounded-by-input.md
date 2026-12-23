@@ -350,6 +350,9 @@ The duplicate check's note: Both rest on the one missing count bound of `version
   `WithDecoderMaxWindow`; the decoder of v1.20.2 then admits a window up to its default of 512 MiB,
   `framedec.go` lines 58 and 235; not verified: the resident size for a small layer, and what the analyser
   that reads the same layer afterwards allows)
+- **Fixed:** 2026-12-23, with SR-035, by the change "a crafted image can no longer fill the image scanner's disk or keep it busy
+  for minutes" (package SRF-IMG-1): a zstd layer opens with the shared window of 64 MiB (`untrusted.NewZstdReaderMax`), and the
+  reader's entry in the architecture test's list of exceptions is gone.
 - **Module:** Sweep: What a foreign document decodes to is not bounded by, or charged for, more than its byte size
 - **Location:** `internal/vuln/imagescan/layout.go:343` (`decompressor`, line 356), `:274` (`checkLayer`)
 - **Description:** the layer walk bounds the decompressed bytes and the entries of an image, and it is where

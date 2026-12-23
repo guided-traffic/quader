@@ -572,6 +572,13 @@ for system writes, and its two regression cases in internal/formathost.
 - **Severity / CWE:** Medium / CWE-789
 - **Status:** Confirmed (read: `shapeDoc`, `textList`, `mergeFragments`, `fragmentOf`, `readFragment`,
   `mergeFragment`, `entry`, `parseYAMLWithin`, the limits; the sizes are computed, not measured)
+- **Fixed:** 2026-12-23, by the change "the documentation and the changelog of an Ansible collection are read in time in
+  proportion to their size" (package SRF-ANSDOC-1; R-ANS-051, Q-ANS-173). It held: 200 namings of a fragment with 50 notes gave
+  10,000 notes. A fragment is merged once per entry, and a merge is refused before it is made once the fragments pass the bound
+  of an entry or of a version; that fragment and those after it stay listed with one warning `docs_fragment_not_read`. Beyond
+  the finding: the merge of many different fragments was quadratic too (4,000 tiny ones took 1.6 s) and is linear now. What
+  stays is H-4836: the memory of shaped fragments is bounded and not charged to the memory guard (417 MiB from 15 MB of source,
+  measured); the plan's package SRF-ANSMEM-1 takes it.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/ansible/docgen/fragments.go:106` (`mergeFragments`), `fragments.go:128`
   (`mergeFragment`, lines 137 and 140), `internal/formats/ansible/docgen/docgen.go:409` (`entry`:
@@ -616,6 +623,12 @@ for system writes, and its two regression cases in internal/formathost.
 - **Status:** Confirmed (read: `ChangelogReader.one`, `renderChangelog`, `release`, `list`, `mdInline`,
   `bareURL`, `parseYAMLWithin`, both callers; the run time and the size of the node tree are computed
   from the bounds, not measured)
+- **Fixed:** 2026-12-23, by the change "the documentation and the changelog of an Ansible collection are read in time in
+  proportion to their size" (package SRF-ANSDOC-1; R-ANS-053, R-ANS-034, Q-ANS-174, Q-ANS-175). It held, with both neighbours
+  the plan names: `bareURL` counts parentheses once, `validPrefix` runs in one pass, and `parseTree` refuses text above twice
+  its node bound before it builds the tree. With it, by the change "a YAML file with unusual line breaks no longer escapes the
+  bound on the memory its reading takes": the shared scan `yamlscan.Indicators` counted no node behind the line breaks NEL, LS
+  and PS or in UTF-16, for Ansible, RubyGems and pub alike.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/ansible/docgen/changelog.go:534` (`bareURL`, the loop at line 542),
   `changelog.go:451` (`mdInline`, line 463), `changelog.go:292` (`renderChangelog`: the body bound is

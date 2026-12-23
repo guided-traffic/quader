@@ -45,6 +45,13 @@ asymmetric use).
 - **Severity / CWE:** Medium / CWE-770
 - **Status:** Confirmed (the charge, the reader's bounds and both call paths were read; the bytes one read holds at the
   bounds are the spec's own figure of H-4500 plus my estimate from the decoder, not measured)
+- **Partly fixed:** 2026-12-23, by the change "what a remote reads while it fills its cache counts against the replica's memory"
+  (package SRF-MEM-1; R-ARCH-005, R-REPO-052, Q-ARCH-1566). A fill's flight holds a ticket of the replica's memory guard
+  (`MemoryGuard.Flight`), so a charge in `PrepareFill` counts: it waits up to 30 s for room, one flight at a time may take more
+  than is free, and without room the client gets the stored copy or 503 `server_busy` with `Retry-After`, which is not recorded
+  as the upstream's failure. Open: the `PrepareFill` of CRAN and of RPM charges nothing yet (the plan's packages SRF-CRAN-1 and
+  SRF-RPMMETA-1), and a process without client endpoints has no guard, so the charges of mirror and discovery code count nothing
+  (H-4815; the plan's package SRF-MEM-2).
 - **Module:** Formats added after the first commit
 - **Location:** `internal/formats/cran/upstream.go:326` (`readArchiveCost`), `internal/formats/cran/upstream.go:493`
   (`upstreamArchiveOf`), `internal/formats/cran/remote.go:196` and `:199` (`remoteAdapter.PrepareFill`),
@@ -190,6 +197,12 @@ asymmetric use).
 - **Severity / CWE:** Medium / CWE-1284
 - **Status:** Confirmed by reading (writer, both readers, the order of `readState` in `run`, the failure path of
   `RunIndex` and the request path were traced; not executed; the job runner's retry rules were not read)
+- **Fixed:** 2026-12-23, by the change "the index of a virtual RubyGems repository keeps being built however many versions an
+  upstream lists for a gem" (package SRF-GEMSIDX-1; Q-GEMS-56 to Q-GEMS-59). It held: with 10,000 long versions of one gem the
+  second run ended with `bufio.Scanner: token too long`. A gem's entries are cut at 256 KiB into several lines, in the state and
+  in `versions`; one reader of the state (`walkState`) serves the job and the filtered handler without a bound per line; damaged
+  state costs one whole run and a warning. Every index is rebuilt whole once after the update, since an old build may hold a gem
+  without its versions.
 - **Module:** Formats added after the first commit
 - **Location:** `internal/formats/rubygems/build.go:813` (`stateOf`), `:638` (`readServed`, the scanner's bound at
   `:646`), `:619` (`readState`), `:274` (`builder.run`, `readState` first at `:276`), `:186` (`RunIndex`), `:226`
@@ -242,6 +255,12 @@ asymmetric use).
 - **Status:** Confirmed by reading (the fold, its callers, the bounds of the stored document and of a line were
   traced; not executed, the times and bytes are derived from the loop bounds; how the job runner treats a handler
   that does not return was not read)
+- **Fixed:** 2026-12-23, by the change "the index of a virtual RubyGems repository keeps being built however many versions an
+  upstream lists for a gem" (package SRF-GEMSIDX-1). It held: folding 16,000 entries took 0.41 s and 64,000 took 7.6 s, and a
+  cancelled context still built. `Fold`, `appendLine` and `serve` are linear, the bounds of 64 MiB and 5,000,000 entries hold
+  for whole reads and for tails, and the context is read per line and per name. What stays is H-4841: at the bound the job holds
+  2.1 to 2.5 GiB (measured for 4.9 million versions of one gem), more than the chart's default worker of 1 GiB, so a hostile
+  upstream can still get the worker killed while the last build stays served; the plan's package SRF-GEMSMEM-1 takes it.
 - **Module:** Formats added after the first commit
 - **Location:** `internal/formats/rubygems/index/index.go:161` (`Fold`), `:102` (`ParseVersionsLine`);
   `internal/formats/rubygems/build.go:571` (`readAll`), `:553` (`readTail`), `:606` (`versionsLines`), `:447`
@@ -286,6 +305,13 @@ asymmetric use).
 
 - **Severity / CWE:** Medium / CWE-862 (Missing Authorization)
 - **Status:** Confirmed (whole path read; not executed)
+- **Fixed:** 2026-12-23, by the change "copying or uploading a file into a package version that others own is refused, as
+  publishing it is" (package SRF-OWN-1; R-AUTHZ-018, R-STOR-019, Q-STOR-861, Q-STOR-862, Q-ARCH-1565). The host asks the
+  ownership after a format's copy hook whenever a file arrived (`copied`, `internal/formathost/copy.go`), for every format; a
+  copy into a package that has versions and no owner needs `manage`; a copy with overwrite that would exchange a published
+  file's provenance, metadata or attestations is refused with 409. The kit's check 27 fails a change that asks no claim. What
+  stays is H-4810 (read, not run): a copy that adds only such a companion to a PyPI file or a gem the target holds stores it
+  without naming it in that file's row; the plan's package SRF-COMPANION-1 takes it.
 - **Module:** Formats added after the first commit
 - **Location:** 
   - `internal/formats/rubygems/copy.go:164-173` (`joinCopied`: the branch of a version the target holds links the
@@ -666,6 +692,9 @@ asymmetric use).
 - **Status:** Confirmed by reading for the pass-through (`viewLine` returns the line as it came when the parser
   refuses it); not verified: which of the refused forms Bundler still reads as versions (from memory it splits at
   "," and "-" and does not refuse an empty version)
+- **Fixed:** 2026-12-23, with SR-044, by the change "the index of a virtual RubyGems repository keeps being built however many
+  versions an upstream lists for a gem" (package SRF-GEMSIDX-1): a line that does not parse is no longer sent to a caller with
+  hidden versions.
 - **Module:** Formats added after the first commit
 - **Location:** `internal/formats/rubygems/handlers_remote.go:275` (`viewLine`, the return at `:278`), `:194`
   (`serveFiltered`); `internal/formats/rubygems/index/index.go:102` (`ParseVersionsLine`, the refusals at `:108` and
