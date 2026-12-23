@@ -297,7 +297,7 @@ Priority: **MVP** · Covers: PKG-NPM-060
 | 403 | `vulnerability_blocked`, `vulnerability_data_missing` (generic, from M4b) | A download refused by [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-015, with `Cache-Control: no-store` and the text of R-VULN-016 |
 | 405 | `npm_class_not_writable` | write to a remote repository |
 | 409 | `npm_version_exists`, `npm_version_unpublished`, `npm_stale_rev` | R-NPM-008, R-NPM-009 |
-| 413 | `npm_too_large` | R-NPM-007 limits |
+| 413 | `npm_too_large` | The limits of R-NPM-007, R-NPM-017 and R-NPM-038 |
 | 501 | `npm_audit_unavailable`, `npm_not_implemented` | R-NPM-038, unimplemented `POST` endpoints |
 | 502 | `npm_invalid_upstream_document` | R-NPM-024 |
 | 503 | `vulnerability_data_unavailable` (generic, from M4b) | An audit in mode `local` before Quader's npm advisory data is complete ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-017) |
@@ -1115,10 +1115,12 @@ maps to three operations. Each needs `delete` and ownership (R-AUTHZ-007) and th
 
 | Method | Path | Body | Effect | Response |
 |---|---|---|---|---|
-| PUT | `{name}/-rev/{rev}` | full document without the versions to remove | Each live version absent from `versions` is deleted through [storage.md](../storage.md) R-STOR-018 (to the trash can from P1, permanently in the MVP) and tombstoned | 200 `{"ok": true, "rev": "<new rev>"}`; 400 if `versions` is missing or names a version Quader does not hold, or `npm_virtual_rev` for a merged document's `{rev}` (R-NPM-009); 403 when the caller may not delete the tarball or the provenance bundle path of a removed version (Q-NPM-83); 409 stale rev, unless the request changes nothing (R-NPM-009) |
+| PUT | `{name}/-rev/{rev}` | full document without the versions to remove | Each live version absent from `versions` is deleted through [storage.md](../storage.md) R-STOR-018 (to the trash can from P1, permanently in the MVP) and tombstoned | 200 `{"ok": true, "rev": "<new rev>"}`; 400 if `versions` is missing, names a version twice or names one Quader does not hold, or `npm_virtual_rev` for a merged document's `{rev}` (R-NPM-009); 403 when the caller may not delete the tarball or the provenance bundle path of a removed version (Q-NPM-83); 409 stale rev, unless the request changes nothing (R-NPM-009); 413 above 128 MiB or 100,000 versions |
 | DELETE | `{name}/-/{file}.tgz/-rev/{rev}` | — | No-op for a version already removed by the `PUT` (npm sends it next); the revision is not compared (Q-NPM-30) | 200; 400 `npm_bad_publish` if the version is still live |
 | DELETE | `{name}/-rev/{rev}` | — | Every live version deleted and tombstoned; the dist-tags follow R-NPM-016, so none is left when no version stays | 200; 403 as for the `PUT`; 409 stale rev, unless every version is already removed (R-NPM-009) |
 
+- `delete` on the name, the merged document's `{rev}` and the package's existence are decided before a byte of the body is read
+  ([Q-NPM-137](#q-npm-137--an-unpublish-is-decided-before-its-body-is-read-and-names-a-version-once)).
 - On the `PUT` path Quader applies removals only: dist-tags are recomputed by R-NPM-016, not taken
   from the body, and every other difference is ignored. A body without `versions` (npm's partial
   maintainer update, PKG-NPM-022) answers 400 `npm_bad_publish` with "maintainer lists are not
@@ -1466,7 +1468,8 @@ exceptions. This requirement fixes what an npm remote fetches and how it is chec
   `npm_invalid_upstream_document` and the previous entry stays: valid JSON within
   `maxMetadataBytes` (R-REPO-040); `name` equals the requested name; every `versions[v].version`
   equals `v` and every `versions[v].name` equals the name; every `dist.tarball` is an absolute
-  `http` or `https` URL; every `dist.integrity` parses as SRI.
+  `http` or `https` URL; every `dist.integrity` parses as SRI; one `versions` member with at most 50,000 versions, a bound of Quader's
+  own that a failed download names as `upstream_list_entries` ([remote-curation.md](../remote-curation.md) R-CUR-034, [Q-NPM-139](#q-npm-139--what-npm-reads-of-a-foreign-document-is-counted)).
 - A received document whose `time.modified` is older than that of the stored document is a stale
   copy (a lagging CDN edge or mirror). It does not replace the stored document, marks no version
   removed (R-NPM-026), renews the stored entry's freshness as a 304 would, and increments
@@ -1631,7 +1634,8 @@ version is stopped by the malware gate, the vulnerability block and the delivery
 - When a refreshed document no longer lists a version, the version is marked `listed = false`, and the audit event
   `npm.remote.version_removed` is written in the transaction of the fill that replaces the stored document (R-NPM-024), so
   duplicate fills on several replicas write it once; a version the upstream lists again is marked `listed = true`. A stale
-  upstream copy (R-NPM-024, older `time.modified`) never marks a version removed.
+  upstream copy (R-NPM-024, older `time.modified`) never marks a version removed. A refresh that finds more than 100 versions of the
+  package gone writes one event for all of them ([Q-NPM-138](#q-npm-138--more-than-100-versions-gone-at-once-are-one-audit-event)).
 - **With `true`, the served document keeps what the repository holds.** The document of a remote, and a remote member's part of a virtual
   repository's merge, is the stored upstream document plus every version it no longer lists that the repository holds: a live
   version row of a cached tarball with its row of `npm_versions` (R-NPM-050). Its entry is that row's manifest, the entry the
@@ -2277,9 +2281,9 @@ with a gzip body, pnpm 11 and later uncompressed, `yarn npm audit`); the body is
 names, each with a list of versions:
 
 - Mode `forward` (remote repositories, the default, Q-NPM-3): Quader decompresses the body
-  (`npm.audit.maxBodySize` as sent, ten times that decompressed, at most 100,000 names, 413
+  (`npm.audit.maxBodySize` as sent, ten times that decompressed, at most 100,000 names and 500,000 versions in all, 413
   `npm_too_large` beyond; a content coding other than gzip is 415, a body that is no such object
-  400, Q-NPM-64; a replica answers at most four audits at a time, an audit that finds no slot within 2 s is 503 `server_busy`
+  400, Q-NPM-64, [Q-NPM-139](#q-npm-139--what-npm-reads-of-a-foreign-document-is-counted); a replica answers at most four audits at a time, an audit that finds no slot within 2 s is 503 `server_busy`
   with `Retry-After`) and forwards to the provider (default: the remote's upstream URL), with the
   remote's upstream credentials and `npm.audit.timeout`, through the egress rules of R-REPO-038,
   **only the names that the forwarding remote already holds a stored upstream document for** (an
@@ -2698,7 +2702,7 @@ source address:
 | `npm.deprecate` | R-NPM-018, per version and message change |
 | `npm.publish.manifest_mismatch` | R-NPM-007, in both modes |
 | `npm.trusted_publishing.exchange` | R-NPM-022, with the matched identity mapping |
-| `npm.remote.version_removed` | R-NPM-026 |
+| `npm.remote.version_removed` | R-NPM-026, in one of two shapes, told apart by `version` and `count` ([Q-NPM-138](#q-npm-138--more-than-100-versions-gone-at-once-are-one-audit-event)): `package`, `version` and, where the upstream announced one, `integrity`, one event per version, for up to 100 versions one refresh finds gone; `package`, `count` and `versions` (the first 100 in version order), one event, for more |
 
 Login, logout and token events are R-AUTH-041's; integrity and egress events of remote fetches, and
 the egress and TLS events of an audit forward (R-NPM-038), are repositories-and-proxy.md's. An audit
@@ -3169,9 +3173,9 @@ item store, which unpublishes it as a person's delete does (R-NPM-017: the tombs
 - **ID tokens stay on Quader's host.** Quader owns the host root of its base URL (R-OPS-005 refuses a
   base URL with a path), so the host-root exchange URL npm derives from the registry URL always
   reaches Quader and never another service on a shared host (R-NPM-022).
-- **Bounded parsing.** Publish bodies, tarball scans and audit bodies (as sent, decompressed, and
-  by their number of names) are bounded before they are parsed (R-NPM-007, R-NPM-038, Q-NPM-64), and upstream documents by R-REPO-040, so one request cannot
-  exhaust a replica's memory or spool.
+- **Bounded parsing.** Publish bodies, tarball scans, audit bodies, the document of an unpublish and upstream documents are bounded in bytes
+  and in what is counted of them, while they are read (R-NPM-007, R-NPM-017, R-NPM-024, R-NPM-038, R-REPO-040, Q-NPM-139), so one request
+  cannot exhaust a replica's memory or spool.
 - **Encoded names.** Names are decoded once and validated before any lookup (R-NPM-002); storage is
   content-addressed, so a name never becomes a file-system path.
 - **Valkey stays outside npm's trust path.** No document, tarball URL, integrity value or
@@ -4210,8 +4214,8 @@ Context: R-NPM-009 and R-NPM-017 define the stale-revision rule and the three re
 | (b) Decide on the stored versions | The baseline is every version row | One read | A client's `PUT` would remove a withheld version it never saw; an administrator's confirmation (R-NPM-047) would be an accident |
 | (c) Compare the revision first | Stale means 409 | Simple | The retry of a request whose answer was lost fails (R-NPM-009) |
 
-**Choice:** (a). In detail: the body is read as a stream and only the keys of `versions` are kept (a document of 1,000 versions is megabytes; 128 MiB bounds it, 413 beyond); a body without a
-`versions` object, a duplicate `versions` member or a version the document does not hold is 400 `npm_bad_publish`; the answer is `{"ok": true, "rev": "<current rev>"}`, the new one after a
+**Choice:** (a). In detail: the body is read as a stream and only the keys of `versions` are kept (a document of 1,000 versions is megabytes; 128 MiB and 100,000 versions bound it, 413 beyond, [Q-NPM-139](#q-npm-139--what-npm-reads-of-a-foreign-document-is-counted)); a body without a
+`versions` object, a duplicate `versions` member, a version named twice ([Q-NPM-137](#q-npm-137--an-unpublish-is-decided-before-its-body-is-read-and-names-a-version-once)) or one the document does not hold is 400 `npm_bad_publish`; the answer is `{"ok": true, "rev": "<current rev>"}`, the new one after a
 removal. `DELETE {name}/-/{file}.tgz/-rev/{rev}` compares no revision, because it changes nothing: 200 when the version is not in the document, 400 `npm_bad_publish` when it is. A package that
 has no row is 404 and none is created. The package row stays after the last version, so `rev_seq` never decreases.
 
@@ -4988,7 +4992,7 @@ A lockfile of 10,000 packages sends about 500 KiB uncompressed (pnpm) and about 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The proposed 10 MiB | 10 MiB as sent, 100 MiB decompressed | Room for any lockfile | Up to 100 MiB decompressed per request on a `web` replica, for every caller with `read`, anonymous ones included where anonymous read is on |
-| (b) Default 1 MiB, settable from 1 KiB to 10 MiB, ten times that decompressed, at most 100,000 names; gzip or no coding (415 otherwise); an object of version lists (400 otherwise) | About twenty times the largest lockfile in plain JSON; at most 10 MiB decompressed by default; the names bound the query's parameter | A monorepo beyond about 20,000 packages that audits with pnpm needs a larger setting |
+| (b) Default 1 MiB, settable from 1 KiB to 10 MiB, ten times that decompressed, at most 100,000 names and, since Q-NPM-139, 500,000 versions in all; gzip or no coding (415 otherwise); an object of version lists (400 otherwise) | About twenty times the largest lockfile in plain JSON; at most 10 MiB decompressed by default; the names bound the query's parameter | A monorepo beyond about 20,000 packages that audits with pnpm needs a larger setting |
 | (c) Spool the body to disk and decide in two passes | Memory bounded by the names | A second pass and a spool file for a request that is small in practice |
 
 **Choice:** (b). The settings are strings of the forms the schema allows (`30s`, `1MiB`), within the schema constructs the
@@ -6338,6 +6342,72 @@ version live again: the package page listed a version that no client can install
 
 **Choice:** (a). The hook asks for the versions the document holds, under the lock of the package's row: a tarball that left took a tombstone,
 so its version is not among them. **Applied in the spec:** R-NPM-008.
+
+### Q-NPM-137 · An unpublish is decided before its body is read, and names a version once
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-NPM-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: the `PUT` of an unpublish read up to 128 MiB before the handler asked for `delete` on the name (SR-014), and a version the
+document named twice was kept twice. Permission, the merged revision (Q-NPM-68) and the package's existence need nothing of the body, so
+they come first, as for a publish (Q-NPM-56). What stays open is the repeated version.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 400 `npm_bad_publish` (chosen) | The line the format has: a second `versions` member is refused (Q-NPM-30), and so is an upstream document that lists a version twice (R-NPM-024). npm, pnpm and Yarn serialize a JavaScript object, which holds a key once (from knowledge of the clients, not run) | None known |
+| (b) Counted once | Lenient, and removes nothing more: the keys are the versions kept | A broken request that deletes versions passes unnoticed |
+
+**Choice:** (a). **Applied in the spec:** R-NPM-017, Q-NPM-30. Code: `mayUnpublish` and `keptVersions` in
+`internal/formats/npm/handlers_unpublish.go`.
+
+### Q-NPM-138 · More than 100 versions gone at once are one audit event
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-NPM-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: a fill wrote one `npm.remote.version_removed` per version the upstream no longer lists. The upstream decides how many those are:
+one that alternates a long and a short document would write up to 50,000 rows into the audit trail at every refresh (SR-109).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Up to 100 one event each; more are one event with their number and the first 100 names (chosen) | The trail says what happened in one line, as the denials of a minute ([ci-federation.md](../ci-federation.md)) and the rejections of Q-VULN-119 do; the ordinary case keeps its event with version and integrity | Whoever needs every name reads the versions' rows, which stay marked `listed = false` until the upstream lists them again |
+| (b) One event each, whatever their number | Every name is in the trail | A foreign party decides how many rows a transaction writes, and can drown the trail |
+
+**Choice:** (a), under the same event name, so that a filter on it finds both. The two shapes exclude each other in the event's schema:
+
+| Versions gone in one refresh | Events | Details |
+|---|---|---|
+| 1 to 100 | one per version | `package`, `version`, `integrity` where announced |
+| more | one | `package`, `count`, `versions`: the first 100 in version order, each cut at 256 bytes |
+
+`quader_npm_removed_upstream_versions_total` counts every version in both cases. **Applied in the spec:** R-NPM-026, R-NPM-044. Code:
+`removalDetails` in `internal/formatdata/npm/remote.go`.
+
+### Q-NPM-139 · What npm reads of a foreign document is counted
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-NPM-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: three documents were bounded in bytes alone, or counted after they were decoded (SR-014, SR-217, SR-109). An audit body of 17 KB
+of gzip took 259 MiB of heap at the default `maxBodySize` (measured, three million empty versions).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A bound on each count, compared while the document is read (chosen) | The cost of a request follows what is kept of it (R-ARCH-028) | A number that a real document could reach one day is refused, by a constant |
+| (b) Smaller byte bounds | Nothing to count | `renovate`'s document is 78.5 MB, and a member of 2 bytes costs many times its text |
+
+**Choice:** (a), with constants far above the largest documents found.
+
+| Document | Bound | Beyond | Largest found |
+|---|---|---|---|
+| Unpublish: versions the document names | 100,000 | 413 `npm_too_large` | as below |
+| Audit body: names; versions over all names; one string | 100,000; 500,000; 64 KiB | 413 `npm_too_large` | an install tree names each package in one to three versions (not measured); a name has at most 214 characters, a version 256 |
+| Upstream's package document: versions | 50,000 | 502 `npm_invalid_upstream_document`, bound `upstream_list_entries`, not tried again | on registry.npmjs.org on 2026-12-23: `renovate` 6,226, `wrangler` 4,997, `next` 4,103, `typescript` 3,918, `@firebase/app` 3,785 |
+
+The bound on one string is what keeps a body from being held as a single token. A `versions` member given twice is refused, because each
+would have a bound of its own. **Applied in the spec:** R-NPM-017, R-NPM-024, R-NPM-038, Q-NPM-30, Q-NPM-64. Code: `keptVersions`,
+`readAuditBody` and `remote.Check` in `internal/formats/npm`; what an audit still holds is
+[H-301](../../security/data-and-secret-flow.md#h-301--a-replica-holds-up-to-four-audit-bodies-in-memory).
 
 ## What this does not cover
 

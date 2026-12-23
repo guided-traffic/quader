@@ -553,10 +553,12 @@ Stage: the reading of an audit body ([handlers_audit.go](../../internal/formats/
 
 | Bound | Value |
 |---|---|
-| One audit, as sent and decompressed | eleven times `npm.audit.maxBodySize`: 11 MiB at the default 1 MiB, 110 MiB at the 10 MiB ceiling, plus the decoded names, at most 100,000 ([Q-NPM-64](../spec/formats/npm.md#q-npm-64--the-bounds-of-an-audit-body)) |
+| Text of one audit's names and versions | ten times `npm.audit.maxBodySize`: 10 MiB at the default 1 MiB, 100 MiB at the 10 MiB ceiling ([Q-NPM-64](../spec/formats/npm.md#q-npm-64--the-bounds-of-an-audit-body)) |
+| Their number | 100,000 names and 500,000 versions, counted while the body is read ([Q-NPM-139](../spec/formats/npm.md#q-npm-139--what-npm-reads-of-a-foreign-document-is-counted)) |
+| What a slot holds | the decoded names and versions, never the body: up to 26 MiB at the default and 118 MiB at the ceiling (measured on the worst bodies tried); in mode `forward` also the text of the forwarded ones, once more |
 | Audits at once per replica | four; the next waits 2 s for a slot, then 503 `server_busy` with `Retry-After` |
 
-Live: up to 440 MiB of a `packages` replica at the ceiling, outside the memory guard, which counts an audit as one download slot. A caller
+Live: four such slots, some 150 MiB of a `packages` replica at the default and 900 MiB at the ceiling, outside the memory guard, which counts an audit as one download slot. A caller
 with `read` on a forwarding repository (an anonymous one where anonymous read is on) can keep the slots busy, so other audits get 503 and a
 CI audit gate fails until its retry. What makes it real: a raised `maxBodySize` together with a burst of large audits. Mitigation: keep the
 default, and keep anonymous read off on repositories that forward audits.

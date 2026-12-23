@@ -114,49 +114,12 @@ func (p *Parsed) Modified() time.Time { return ParseTime(p.Times()["modified"]) 
 
 // Ordered returns the version numbers by SemVer precedence, a text that is no
 // version after the versions, by its characters: the order of the local documents.
-func (p *Parsed) Ordered() []string { return OrderVersions(keys(p.Versions)) }
+func (p *Parsed) Ordered() []string { return semver.OrderTexts(keys(p.Versions)) }
 
 func keys[V any](m map[string]V) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {
 		out = append(out, k)
-	}
-	return out
-}
-
-// OrderVersions sorts version texts by SemVer precedence (build metadata as a last
-// tie-break), a text that is no version after the versions.
-func OrderVersions(vs []string) []string {
-	type item struct {
-		text string
-		v    semver.Version
-		ok   bool
-	}
-	items := make([]item, len(vs))
-	for i, s := range vs {
-		items[i].text = s
-		if v, err := semver.Parse(s); err == nil {
-			items[i].v, items[i].ok = v, true
-		}
-	}
-	sort.SliceStable(items, func(i, j int) bool {
-		a, b := items[i], items[j]
-		switch {
-		case !a.ok && !b.ok:
-			return a.text < b.text
-		case !a.ok:
-			return false
-		case !b.ok:
-			return true
-		}
-		if c := semver.CompareBuild(a.v, b.v); c != 0 {
-			return c < 0
-		}
-		return a.text < b.text
-	})
-	out := make([]string, len(items))
-	for i, it := range items {
-		out[i] = it.text
 	}
 	return out
 }

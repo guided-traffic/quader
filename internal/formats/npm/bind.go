@@ -26,8 +26,8 @@ type replica struct {
 	// shutdown is server.shutdown_timeout, which bounds an audit forward (R-NPM-038).
 	shutdown time.Duration
 	met      *metrics
-	// audits are the replica's slots of audit requests (auditSlots): an audit holds its body and its decompressed form in memory,
-	// up to eleven times npm.audit.maxBodySize, so a replica answers at most auditSlots of them at a time.
+	// audits are the replica's slots of audit requests: an audit holds the names and versions of its body in memory, so a replica
+	// answers at most auditSlots of them at a time.
 	audits chan struct{}
 }
 

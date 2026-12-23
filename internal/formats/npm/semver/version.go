@@ -20,6 +20,7 @@
 package semver
 
 import (
+	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -259,6 +260,43 @@ func Sort(vs []Version) { sortVersions(vs, false) }
 
 // Rsort orders versions descending by CompareBuild, stably.
 func Rsort(vs []Version) { sortVersions(vs, true) }
+
+// OrderTexts sorts version texts by SemVer precedence (build metadata as a last
+// tie-break), a text that is no version after the versions. The argument stays as it is.
+func OrderTexts(vs []string) []string {
+	type item struct {
+		text string
+		v    Version
+		ok   bool
+	}
+	items := make([]item, len(vs))
+	for i, s := range vs {
+		items[i].text = s
+		if v, err := Parse(s); err == nil {
+			items[i].v, items[i].ok = v, true
+		}
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		a, b := items[i], items[j]
+		switch {
+		case !a.ok && !b.ok:
+			return a.text < b.text
+		case !a.ok:
+			return false
+		case !b.ok:
+			return true
+		}
+		if c := CompareBuild(a.v, b.v); c != 0 {
+			return c < 0
+		}
+		return a.text < b.text
+	})
+	out := make([]string, len(items))
+	for i, it := range items {
+		out[i] = it.text
+	}
+	return out
+}
 
 func invalidVersion(s string) *errs.Error {
 	return errs.E(errs.Invalid, CodeInvalidVersion, "invalid version "+quote(s))

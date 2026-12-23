@@ -169,7 +169,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `mirror.pass_failed` | after the request | `code`, `failures`, `job`, `nextPassAt` |
 | `mirror.pass_requested` | with the change | `full`, `job` |
 | `mirror.rate_limited` | after the request | `hinted`, `host`, `reason`, `status`, `waitSeconds` |
-| `npm.remote.version_removed` | with the change | `integrity`, `package`, `version` |
+| `npm.remote.version_removed` | with the change | `count`, `integrity`, `package`, `version`, `versions` |
 | `proxy.egress_denied` | after the request | `address`, `host`, `rule` |
 | `proxy.integrity_mismatch` | after the request | `announced`, `computedSha256`, `path` |
 | `proxy.tls_untrusted` | after the request | `host` |

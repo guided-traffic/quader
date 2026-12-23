@@ -6,6 +6,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
+	"github.com/guided-traffic/quader/internal/formats/npm/semver"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -28,9 +29,9 @@ import (
 // (RemoteApplied.Newer), because a lagging edge answers an older document after the
 // newer one was fetched. Only documents of the same or an unknown time.modified are
 // ordered by fetch time: a stored entry that was fetched later stays (R-REPO-026,
-// RemoteApplied.Superseded). Stale and superseded fills change no row. A version that
-// went from listed to unlisted writes npm.remote.version_removed in this transaction, so a
-// duplicate fill finds nothing to report (R-NPM-026).
+// RemoteApplied.Superseded). Stale and superseded fills change no row. The versions that
+// went from listed to unlisted write npm.remote.version_removed in this transaction
+// ([removalDetails]), so a duplicate fill finds nothing to report (R-NPM-026).
 func (s *Store) ApplyFill(ctx context.Context, tx meta.Tx, f rows.RemoteFill) (rows.RemoteApplied, error) {
 	qs, err := queries(tx)
 	if err != nil {
@@ -110,16 +111,43 @@ func (s *Store) ApplyFill(ctx context.Context, tx meta.Tx, f rows.RemoteFill) (r
 			return rows.RemoteApplied{}, err
 		}
 	}
-	for _, v := range out.Removed {
-		details := map[string]any{"package": f.Name, "version": v.Version}
-		if v.Integrity != "" {
-			details["integrity"] = v.Integrity
-		}
+	for _, details := range removalDetails(f.Name, out.Removed) {
 		if err := s.record(ctx, tx, audit.EventNPMVersionRemoved, f.Audit, f.Name, details, "", nil); err != nil {
 			return rows.RemoteApplied{}, err
 		}
 	}
 	return out, nil
+}
+
+// maxRemovalEvents is the most npm.remote.version_removed events one fill writes, and the most versions its summary names.
+const maxRemovalEvents = 100
+
+// maxRemovedName bounds a name of the summary: no version is longer, but nothing holds an upstream to that.
+const maxRemovedName = 256
+
+// removalDetails are the details of the events of the versions a fill found removed (R-NPM-026, Q-NPM-138): one event per version, and
+// for more than maxRemovalEvents a single one with their number and the first of them in version order, because the upstream decides how
+// many there are. Every removed version stays in npm_remote_versions, marked.
+func removalDetails(pkg string, removed []rows.RemoteVersion) []map[string]any {
+	if len(removed) > maxRemovalEvents {
+		names := make([]string, len(removed))
+		for i, v := range removed {
+			names[i] = v.Version
+		}
+		names = semver.OrderTexts(names)[:maxRemovalEvents]
+		for i, v := range names {
+			names[i] = clean(v, maxRemovedName)
+		}
+		return []map[string]any{{"package": pkg, "count": len(removed), "versions": names}}
+	}
+	out := make([]map[string]any, len(removed))
+	for i, v := range removed {
+		out[i] = map[string]any{"package": pkg, "version": v.Version}
+		if v.Integrity != "" {
+			out[i]["integrity"] = v.Integrity
+		}
+	}
+	return out
 }
 
 // RemoteRepositories implements the read of the repository a remote's stored package documents name for versions (signatures.md

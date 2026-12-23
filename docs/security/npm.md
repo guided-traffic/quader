@@ -132,11 +132,11 @@ npm removes a version in two requests and a package in one ([R-NPM-017](../spec/
 | `DELETE {name}/-/{file}/-rev/{rev}` | nothing: 200 for a version that is gone, 400 for one still live | `delete` on the name and the version |
 | `DELETE {name}/-rev/{rev}` | every live version is removed, with all dist-tags | `delete` on the name, the ownership, the current revision |
 
-The permission is decided before the transaction; a name without a package row is 404 before any lock is taken, so an unpublish never
-creates a package. The ownership rule and the revision are decided inside the transaction under the package row lock. A stale revision
+The permission is decided before a byte of the body is read; a name without a package row is 404 before any lock is taken, so an unpublish
+never creates a package ([Q-NPM-137](../spec/formats/npm.md#q-npm-137--an-unpublish-is-decided-before-its-body-is-read-and-names-a-version-once)). The ownership rule and the revision are decided inside the transaction under the package row lock. A stale revision
 is 409 `npm_stale_rev`, except for a request that removes nothing, which succeeds whatever its revision, so a retry of a request that
 already committed cannot overwrite a concurrent change. The body of the `PUT` is read as a stream within 128 MiB and only the keys of
-`versions` are kept.
+`versions` are kept, each once and at most 100,000 ([Q-NPM-139](../spec/formats/npm.md#q-npm-139--what-npm-reads-of-a-foreign-document-is-counted)); under the lock they are looked up in a set.
 
 The route removes the version's tarball and provenance bundle through the package writer, and the hook `OnItemsRemoved` writes the
 tombstone, moves the tags off the version, deletes the version rows (permanently: the trash can is P1) and raises the revision. A raw
@@ -251,7 +251,7 @@ from that address is kept as a URL-map row (R-REPO-043) and passes the engine's 
 [remote/check.go](../../internal/formats/npm/remote/check.go) `Check`). Only the full document is fetched and stored; the abbreviated form
 is derived from it. The document is bounded by the remote's `limits.maxMetadataBytes` (else `proxy.max_metadata_bytes`) while it is
 received, and read once as a stream before anything is stored: one JSON object, `name` equal to the requested name, each version listed
-once, each entry's `version` and `name` equal to its key and the name, a `dist` with an absolute `http` or `https` `tarball`, and a
+once and at most 50,000 of them, each entry's `version` and `name` equal to its key and the name, a `dist` with an absolute `http` or `https` `tarball`, and a
 `dist.integrity` that parses as a subresource integrity string where one is given. A document that fails is 502
 `npm_invalid_upstream_document` and the previous entry stays. A `dist.shasum` that is no SHA-1 in hex is dropped, not refused. A stored
 document is rendered within 128 MiB held in memory (`MaxDocumentBytes`), else 502 `upstream_item_too_large`.
@@ -284,7 +284,8 @@ default policy a version whose document announces neither digest is stored as th
 fetched, because it asks for a SHA-256 or stronger digest ([internal/proxy/integrity.go](../../internal/proxy/integrity.go) `admitsDigests`).
 
 **Versions removed upstream** ([R-NPM-026](../spec/formats/npm.md#r-npm-026--versions-removed-upstream)). A refreshed document that no
-longer lists a version marks it unlisted and writes `npm.remote.version_removed` in the storing transaction; an upstream 404 or 410 for a
+longer lists a version marks it unlisted and writes `npm.remote.version_removed` in the storing transaction, one event for all when more than
+100 versions went, so an upstream cannot flood the trail; an upstream 404 or 410 for a
 stored document is the engine's `upstream_gone_at`. With `npm.serveRemovedVersions: true`, the default since the owner's
 [Q-REPO-494](../spec/repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted), neither refuses
 anything: a cached tarball is served on every route without asking the upstream, and the served document keeps the versions the repository
@@ -313,7 +314,8 @@ reached the stored marks decide (H-33). The cache view never contacts the upstre
 - **`disabled`** answers 501 `npm_audit_unavailable`, and so do npm 6's endpoints `-/npm/v1/security/audits[/quick]` in every mode.
 
 The body is bounded before it is parsed (Q-NPM-64): `npm.audit.maxBodySize` as sent (default 1 MiB, 1 KiB to 10 MiB), ten times that
-decompressed, gzip or no content coding, and at most 100,000 names. One statement decides which names leave and which are withheld as
+decompressed, gzip or no content coding, at most 100,000 names and 500,000 versions in all, counted while the stream is read
+(Q-NPM-139). One statement decides which names leave and which are withheld as
 local, claimed, pinned or not proxied (Q-NPM-63; the table is on [data-and-secret-flow.md](data-and-secret-flow.md#the-audit-forward)),
 and a name the caller may not read on the forwarding remote is withheld as not proxied too, so the answer and its notice do not tell
 whether the remote fetched a name the caller's grants hide (Q-NPM-81; until 2026-11-08 they did).
@@ -406,7 +408,7 @@ The state changes are written in the transaction of the change ([R-NPM-044](../s
 | `npm.unpublish` | the removal of a version by any road | yes: `{"repositoryId", "package", "version", "integrity", "source", "actorId"}`, identifiers and a digest, no secret |
 | `npm.version.restored` | a restore from the trash can | yes: the same without `source` |
 | `npm.dist_tag.set`, `npm.dist_tag.delete` (with the previous version) | a tag write | no |
-| `npm.remote.version_removed` | a fill that unlists a version | no |
+| `npm.remote.version_removed` | a fill that unlists versions: one event each, or one with `count` and the first 100 names (`versions`) for more than 100 ([Q-NPM-138](../spec/formats/npm.md#q-npm-138--more-than-100-versions-gone-at-once-are-one-audit-event)) | no |
 
 A restore's replay applies only signed entries
 ([backup-and-restore.md](backup-and-restore.md#the-revocation-journal)) and checks both against the restored database ([journal_replay.go](../../internal/formatdata/npm/journal_replay.go),

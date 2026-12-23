@@ -107,11 +107,14 @@ func init() {
 			`"package":{"type":"string"},"mapping":{"type":"string"},"issuer":{"type":"string"}},` +
 			`"required":["package"],"additionalProperties":false}`,
 	})
-	// A remote repository's document stopped listing a version (R-NPM-026).
+	// A remote repository's document stopped listing versions (R-NPM-026). An event names one version, or, when one refresh found more
+	// than 100 of a package gone, their number (count) and the first 100 in version order (versions); version and count tell the two
+	// apart (Q-NPM-138).
 	Register(EventType{
 		Name: EventNPMVersionRemoved, Category: CategoryRepository, Mode: Transactional,
 		Schema: `{"type":"object","properties":{` +
-			`"package":{"type":"string"},"version":{"type":"string"},"integrity":{"type":"string"}},` +
-			`"required":["package","version"],"additionalProperties":false}`,
+			`"package":{"type":"string"},"version":{"type":"string"},"integrity":{"type":"string"},` +
+			`"count":{"type":"integer","minimum":101},"versions":{"type":"array","minItems":100,"maxItems":100,"items":{"type":"string","maxLength":256}}},` +
+			`"required":["package"],"oneOf":[{"required":["version"]},{"required":["count","versions"]}],"additionalProperties":false}`,
 	})
 }

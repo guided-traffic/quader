@@ -1,7 +1,6 @@
 package npm
 
 import (
-	"bytes"
 	"compress/gzip"
 	"context"
 	"encoding/json"
@@ -19,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/npm/name"
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -40,6 +40,10 @@ const (
 	auditInflation = 10
 	// auditMaxNames bounds the names of one body, and so the parameter of the query.
 	auditMaxNames = 100_000
+	// auditMaxListed bounds the versions of one body over all its names: an install tree names each package in one to three versions.
+	auditMaxListed = 500_000
+	// auditMaxString bounds one string of a body, which the decoder holds whole: a name is at most 214 characters and a version 256.
+	auditMaxString = 64 << 10
 )
 
 // The reasons a name is withheld, in the order they are decided: a name is counted once,
@@ -133,11 +137,11 @@ func (f *Format) handleAudit(ctx context.Context, rq *formats.Request, w http.Re
 	return err
 }
 
-// The audit slots of a replica (R-NPM-038): an audit reads its body and its decompressed form into memory, up to eleven times
-// npm.audit.maxBodySize (11 MiB with the default 1 MiB, 110 MiB at the 10 MiB ceiling), and the memory guard counts it as one
-// download slot, so the slots are what bounds the memory of audits on a replica.
+// The audit slots of a replica (R-NPM-038): an audit holds the names and versions of its body, whose text is at most ten times
+// npm.audit.maxBodySize and whose number is bounded (Q-NPM-139), and the memory guard counts it as one download slot, so the slots are
+// what bounds the memory of audits on a replica (H-301 has the figures).
 const (
-	// auditSlots is the number of audits a replica answers at a time: at the ceiling of maxBodySize they hold at most 440 MiB.
+	// auditSlots is the number of audits a replica answers at a time.
 	auditSlots = 4
 	// auditBusyWait is how long an audit waits for a slot before it is answered 503 server_busy with Retry-After.
 	auditBusyWait = 2 * time.Second
@@ -354,62 +358,105 @@ func admitted(rq *formats.Request, fw *auditForwarder, n string) bool {
 	return true
 }
 
-// readAuditBody reads an audit body within its bounds (Q-NPM-64): maxBody bytes as sent,
-// ten times that decompressed, at most auditMaxNames names, each a list of versions.
+// readAuditBody reads an audit body within its bounds (Q-NPM-64, Q-NPM-139): maxBody bytes as sent, ten times that decompressed, at
+// most auditMaxNames names, each a list of versions, and auditMaxListed versions in all. The names and versions are decoded straight from
+// the stream: neither the body nor its decompressed form is held.
 // key is the repository whose settings bound it, which for an audit through a virtual repository is the forwarding member: a caller
 // of a Bastion reads "this repository" instead (bastion.md R-BAS-114, Q-BAS-387).
 func readAuditBody(r *http.Request, key string, maxBody int64) (map[string][]string, error) {
-	const text = "The audit body exceeds what %s accepts: %d bytes as sent, ten times that decompressed, %d package names."
-	tooLarge := errs.E(errs.TooLarge, errs.CodeNPMTooLarge, fmt.Sprintf(text, key, maxBody, auditMaxNames),
-		errs.WithForwardDetail(fmt.Sprintf(text, "this repository", maxBody, auditMaxNames)))
+	const text = "The audit body exceeds what %s accepts: %d bytes as sent, ten times that decompressed, %d package names, %d versions in all."
+	tooLarge := errs.E(errs.TooLarge, errs.CodeNPMTooLarge, fmt.Sprintf(text, key, maxBody, auditMaxNames, auditMaxListed),
+		errs.WithForwardDetail(fmt.Sprintf(text, "this repository", maxBody, auditMaxNames, auditMaxListed)))
 	if r.ContentLength > maxBody {
 		return nil, tooLarge
 	}
-	raw, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
-	if err != nil {
-		return nil, errs.E(errs.Invalid, errs.CodeInvalid, "The audit body could not be read.", errs.WithCause(err))
-	}
-	if int64(len(raw)) > maxBody {
-		return nil, tooLarge
-	}
-	var rd io.Reader = bytes.NewReader(raw)
+	rd, unreadable := untrusted.Limit(r.Body, maxBody), "The audit body could not be read."
 	switch strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Encoding"))) {
 	case "", "identity":
 	case "gzip", "x-gzip":
+		unreadable = "The audit body is no gzip stream."
 		zr, err := gzip.NewReader(rd)
-		if err != nil {
-			return nil, errs.E(errs.Invalid, errs.CodeInvalid, "The audit body is no gzip stream.")
+		switch {
+		case untrusted.IsTooLarge(err):
+			return nil, tooLarge
+		case err != nil:
+			return nil, errs.E(errs.Invalid, errs.CodeInvalid, unreadable, errs.WithCause(err))
 		}
 		rd = zr
 	default:
 		return nil, errs.E(errs.Unsupported, errs.CodeUnsupported, "An audit body is sent as gzip or without a content coding.")
 	}
-	limit := maxBody * auditInflation
-	plain, err := io.ReadAll(io.LimitReader(rd, limit+1))
-	if err != nil {
-		return nil, errs.E(errs.Invalid, errs.CodeInvalid, "The audit body is no gzip stream.")
-	}
-	if int64(len(plain)) > limit {
+	rd = &shortStrings{r: untrusted.Limit(rd, maxBody*auditInflation), max: auditMaxString}
+	body, err := decodeAudit(rd, auditMaxNames, auditMaxListed)
+	switch {
+	case untrusted.IsTooLarge(err):
 		return nil, tooLarge
-	}
-	invalid := errs.E(errs.Invalid, errs.CodeInvalid, "The audit body is not a JSON object of package names and lists of versions.")
-	var body map[string][]string
-	dec := json.NewDecoder(bytes.NewReader(plain))
-	if err := dec.Decode(&body); err != nil || body == nil {
-		return nil, invalid
-	}
-	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		return nil, invalid
-	}
-	if len(body) > auditMaxNames {
-		return nil, tooLarge
-	}
-	for n, vs := range body {
-		if vs == nil {
-			body[n] = []string{}
-		}
+	case untrusted.IsRefused(err):
+		return nil, errs.E(errs.Invalid, errs.CodeInvalid, "The audit body is not a JSON object of package names and lists of versions.", errs.WithCause(err))
+	case err != nil:
+		return nil, errs.E(errs.Invalid, errs.CodeInvalid, unreadable, errs.WithCause(err))
 	}
 	return body, nil
+}
+
+// decodeAudit decodes the object of names and version lists that is the whole of r: at most maxNames names and maxVersions versions over
+// all of them. Of a name listed twice the last list counts, and the versions of both.
+func decodeAudit(r io.Reader, maxNames, maxVersions int) (map[string][]string, error) {
+	dec := json.NewDecoder(r)
+	body := map[string][]string{}
+	left := maxVersions
+	err := untrusted.WalkObject(dec, maxNames, func(name string) error {
+		versions := []string{}
+		err := untrusted.WalkArray(dec, left, func() error {
+			tok, err := dec.Token()
+			if err != nil {
+				return err
+			}
+			v, ok := tok.(string)
+			if !ok {
+				return untrusted.Refused("a version is not a string")
+			}
+			versions = append(versions, v)
+			return nil
+		})
+		left -= len(versions)
+		body[name] = versions
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	switch _, err := dec.Token(); {
+	case err == nil:
+		return nil, untrusted.Refused("the document holds data after its first value")
+	case !errors.Is(err, io.EOF):
+		return nil, err
+	}
+	return body, nil
+}
+
+// shortStrings fails with TooLarge once max bytes of JSON pass without the quote that begins or ends a string: a decoder over it never
+// holds a longer string, or a longer run of spaces, than max. A quote behind a backslash is counted as part of the string, so no string
+// evades it.
+type shortStrings struct {
+	r    io.Reader
+	max  int
+	run  int
+	last byte
+}
+
+func (s *shortStrings) Read(p []byte) (int, error) {
+	n, err := s.r.Read(p)
+	for _, c := range p[:n] {
+		s.run++
+		if c == '"' && s.last != '\\' {
+			s.run = 0
+		}
+		if s.last = c; s.run > s.max {
+			return 0, untrusted.TooLarge(fmt.Sprintf("a string of the document is longer than %d bytes", s.max))
+		}
+	}
+	return n, err
 }
 
 // providerFailed is the 502 of a forward that got no answer (R-NPM-038): the code of the

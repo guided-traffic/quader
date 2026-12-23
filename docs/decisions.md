@@ -21200,10 +21200,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-120 questions on [spec/formats/npm.md](spec/formats/npm.md).
+123 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 120 questions</summary>
+<summary>Q-NPM: 123 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21268,7 +21268,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-61](spec/formats/npm.md#q-npm-61--the-security-audit-is-part-of-the-beta) | The security audit is part of the beta | Decided by the owner on 2026-10-31 | (b) Raise R-NPM-038 to MVP and build it in phase 3 (M2) | — |
 | [Q-NPM-62](spec/formats/npm.md#q-npm-62--which-repository-forwards-an-audit-and-how-it-reaches-the-provider) | Which repository forwards an audit, and how it reaches the provider | Decided by the development agent | (a) The first enabled forwarding member, whoever asks; `read` on it or the refusal of R-AUTHZ-016. 501 also for the cache view, an offline remote and an endpoint without cache fills or with exposure rules. One contract call, `RemoteFetcher.Exchange`, through the remote's upstream client, outside the cache, without fetch slot or circuit. The routes are `Volatile` reads | — |
 | [Q-NPM-63](spec/formats/npm.md#q-npm-63--how-the-forwarded-set-is-decided-and-how-withheld-names-are-counted) | How the forwarded set is decided, and how withheld names are counted | Decided by the development agent | (a) One statement decides every fact: the record of the forwarding remote, a package row or tombstone in any npm local repository, a claim of any scope of an npm local repository, a pin rule of the requesting virtual repository. The patterns of the forwarding remote and of the virtual repository refuse as `not_proxied`. One reason per name, in the order `local`, `claimed`, `pinned`, `not_proxied`; the metric is labelled with the forwarding remote | — |
-| [Q-NPM-64](spec/formats/npm.md#q-npm-64--the-bounds-of-an-audit-body) | The bounds of an audit body | Decided by the development agent | (b) Default 1 MiB, settable from 1 KiB to 10 MiB, ten times that decompressed, at most 100,000 names; gzip or no coding (415 otherwise); an object of version lists (400 otherwise) | — |
+| [Q-NPM-64](spec/formats/npm.md#q-npm-64--the-bounds-of-an-audit-body) | The bounds of an audit body | Decided by the development agent | (b) Default 1 MiB, settable from 1 KiB to 10 MiB, ten times that decompressed, at most 100,000 names and, since Q-NPM-139, 500,000 versions in all; gzip or no coding (415 otherwise); an object of version lists (400 otherwise) | — |
 | [Q-NPM-65](spec/formats/npm.md#q-npm-65--npm-6s-audit-endpoints-and-pnpm-10) | npm 6's audit endpoints and pnpm 10 | Decided by the owner on 2026-10-31 | (d) The endpoints as in (a); pnpm 10 and Yarn 1 stay gate rows, their audit scenario not applicable with its reason | — |
 | [Q-NPM-66](spec/formats/npm.md#q-npm-66--what-npms-guide-says-and-how-it-stays-true) | What npm's guide says, and how it stays true | Decided by the development agent | (a) One template per topic, written for every class and client with branches where they differ; only built behaviour is described; what a user would try and is not built is named as not available; the facts are pinned by tests | — |
 | [Q-NPM-67](spec/formats/npm.md#q-npm-67--npms-client-display-names-are-the-setup-pages-labels) | npm's client display names are the setup page's labels | Decided by the development agent | (a) The descriptor carries the setup page's labels | — |
@@ -21327,6 +21327,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-134](spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags) | npm's files follow the platform's journal, and its own events mirror the numbers and the tags | Decided by the development agent on 2026-12-22 | (a) The platform's journal moves the files; npm's two events set and remove the tombstone and apply the tags, also for a number the backup never held | [ADR-067](#adr-067--npm-and-nuget-versions-are-immutable-guarded-by-tombstones), [ADR-118](#adr-118--a-restore-withholds-npm-versions-unpublished-after-the-snapshot), [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself) |
 | [Q-NPM-135](spec/formats/npm.md#q-npm-135--npm-journals-no-stored-tarball) | npm journals no stored tarball | Decided by the development agent on 2026-12-22 | (a) Not set | — |
 | [Q-NPM-136](spec/formats/npm.md#q-npm-136--a-provenance-bundle-alone-brings-no-version-back) | A provenance bundle alone brings no version back | Decided by the development agent on 2026-12-22 | (a) The bundle comes back as a file, its version goes back into the trash can | — |
+| [Q-NPM-137](spec/formats/npm.md#q-npm-137--an-unpublish-is-decided-before-its-body-is-read-and-names-a-version-once) | An unpublish is decided before its body is read, and names a version once | Decided by the development agent on 2026-12-23 | (a) 400 `npm_bad_publish` | — |
+| [Q-NPM-138](spec/formats/npm.md#q-npm-138--more-than-100-versions-gone-at-once-are-one-audit-event) | More than 100 versions gone at once are one audit event | Decided by the development agent on 2026-12-23 | (a), under the same event name, so that a filter on it finds both. | — |
+| [Q-NPM-139](spec/formats/npm.md#q-npm-139--what-npm-reads-of-a-foreign-document-is-counted) | What npm reads of a foreign document is counted | Decided by the development agent on 2026-12-23 | (a), with constants far above the largest documents found. | — |
 
 </details>
 

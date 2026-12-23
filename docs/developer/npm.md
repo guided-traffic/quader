@@ -216,8 +216,9 @@ sequenceDiagram
     participant I as items.RemoveIn
     participant K as OnItemsRemoved
     C->>H: GET name?write=true, then PUT name/-rev/rev with the document
-    H->>H: versionsOfBody: only the keys of versions, streamed
-    H->>W: authorize delete, then EnsureLocked
+    H->>H: mayUnpublish: delete, the merged rev, the package exists
+    H->>H: keptVersions: only the keys of versions, streamed, each once, at most 100,000
+    H->>W: EnsureLocked
     W->>W: claim(opUnpublish), LiveVersions, remove = live minus body
     W->>W: nothing to remove: 200 with the current rev; rev stale: 409
     W->>I: DeleteItems(tarball and bundle path of each version)
@@ -305,8 +306,8 @@ identical tarball (`describeDetail`, api-and-ui.md Q-UI-2413).
 
 | Question | Answer |
 |---|---|
-| What is stored? | The upstream's full document, variant `full`, for both request variants (R-NPM-024). `PrepareFill` reads it once as a stream (`remote.Check`, outside any transaction) and returns the per-version facts and the URL-map rows of tarball URLs that are not the default |
-| What does `OnFill` do? | Calls `Store.ApplyFill` in the fill transaction: lock `npm_remote_packages`, read the entry as it is now, return `Stale` (older `time.modified`) or `Superseded` (same or unknown `time.modified`, stored entry fetched later) (keep the stored document, change nothing, count the stale copy), else write the records, mark unlisted versions (`npm.remote.version_removed`), and signal `metadata_changed` (Q-NPM-32); a later `time.modified` than the stored one answers `FillReplaceStored`, so the entry upsert takes the document although the stored entry was fetched later (Q-NPM-57, Q-REPO-120) |
+| What is stored? | The upstream's full document, variant `full`, for both request variants (R-NPM-024). `PrepareFill` reads it once as a stream (`remote.Check`, outside any transaction, at most `remote.MaxVersions` versions) and returns the per-version facts and the URL-map rows of tarball URLs that are not the default |
+| What does `OnFill` do? | Calls `Store.ApplyFill` in the fill transaction: lock `npm_remote_packages`, read the entry as it is now, return `Stale` (older `time.modified`) or `Superseded` (same or unknown `time.modified`, stored entry fetched later) (keep the stored document, change nothing, count the stale copy), else write the records, mark unlisted versions (`npm.remote.version_removed`, one event for more than 100: `removalDetails`), and signal `metadata_changed` (Q-NPM-32); a later `time.modified` than the stored one answers `FillReplaceStored`, so the entry upsert takes the document although the stored entry was fetched later (Q-NPM-57, Q-REPO-120) |
 | How is a document served? | `serveFull`: ETag from (repository, form, base URL, endpoint, exposure fingerprint, settings, the document's digest or the merge fingerprint), 304 without reading, rendition cache, else `remote.Parse` and `Full` / `Abbreviated` / `Version`, `dist.tarball` rewritten onto `Links.Registry(servingKey)`. The cache view names `<key>~cache` |
 | What does the gate do? | `BeforeArtifact` (tarballs): a version without a record or a document that is not current is revalidated with `EnsureCurrent`; then the marks apply (`refuseRemoved`); the announced digest goes to the engine (`announcedDigests` in [remote.go](../../internal/formats/npm/remote.go): the `sha512` entry of `dist.integrity`, else its `sha256`, else its `sha1`, else `dist.shasum`; an integrity whose strongest entry is `sha384` is refused with `upstream_digest_missing`, because the blob pass computes no `sha384`, Q-NPM-79) (Q-NPM-33) |
 | Which checksum policies does an npm remote take? | Only `verify-if-available` and `require`: the descriptor sets `VerifyAnnouncedDigests` (the engine compares whatever the policy says) and the catalog fact `ChecksumAlwaysVerified`, which makes the validation answer 422 with the reason `not_for_kind` for `ignore` and `pass-through` ([validate_remote.go](../../internal/repository/validate_remote.go), Q-NPM-79, ADR-160); `formats.Validate` holds the two flags equal. The tests of the engine rule seed the repository row, because the API refuses those values |
@@ -372,7 +373,7 @@ flowchart TD
     A[forwarder: the remote, or the first enabled forwarding member of a virtual repository] -->|none, offline view, endpoint without fills or with rules| X1[501 npm_audit_unavailable]
     A --> R{read on the member}
     R -->|refused| X2[R-AUTHZ-016 refusal]
-    R --> B[read the body: maxBodySize as sent, 10x decompressed, 100,000 names]
+    R --> B[read the body: maxBodySize as sent, 10x decompressed, 100,000 names, 500,000 versions]
     B -->|beyond| X3[413 npm_too_large / 415 / 400]
     B --> Q[Store.AuditNames: one statement for every name]
     Q --> S[split: local, claimed, pinned, not_proxied or patterns refuse, else forward]
@@ -387,7 +388,7 @@ flowchart TD
 |---|---|
 | Which repository forwards? | `forwarder`: a remote whose resolved audit mode is `forward` (`npm.audit.mode` resolved to `forward`); for a virtual repository the first member in resolution order (priority members first) that is remote, enabled and forwards, whoever asks; the caller needs `read` on it (`Host.Authorize` on a copy of the request addressed to the member), a refusal is answered as it is (Q-NPM-62) |
 | Where does it never forward? | Local repositories, mode `disabled`, a virtual repository without such a member, the cache view, an endpoint that does not fill caches or has exposure rules, and an offline remote (`Exchange` answers `formats.ErrOffline`): 501 with the text of R-NPM-038 |
-| How is the body bounded? | `readAuditBody`: `Content-Length` and the bytes as sent against `npm.audit.maxBodySize` (default 1 MiB), gzip (`Content-Encoding: gzip`) or no coding (415 otherwise), ten times the limit decompressed, at most `auditMaxNames` (100,000) names, an object of version lists (400 otherwise) (Q-NPM-64) |
+| How is the body bounded? | `readAuditBody`: `Content-Length` and the bytes as sent against `npm.audit.maxBodySize` (default 1 MiB), gzip (`Content-Encoding: gzip`) or no coding (415 otherwise), ten times the limit decompressed, an object of version lists (400 otherwise). `decodeAudit` reads it from the stream and refuses above `auditMaxNames` (100,000) names and `auditMaxListed` (500,000) versions in all; `shortStrings` keeps the decoder from holding a string above 64 KiB (Q-NPM-64, Q-NPM-139) |
 | What decides the forwarded set? | One statement, `NPMAuditNames` in [npm_remote.sql](../../internal/meta/postgres/queries/npm_remote.sql), through `Store.AuditNames`: the record of the forwarding remote (`npm_remote_packages`, a gone document included), a package row or tombstone of any npm local repository, a claim of any scope of an npm local repository, a pin rule of the requesting virtual repository. The patterns of the remote and of the virtual repository (`Repository.Admits`) and the name rule (`name.Parse`) are applied in the format. One reason per name: `withheldReason` (Q-NPM-63) |
 | How does the request reach the provider? | `Host.Remote().Exchange`: `internal/proxy/exchange.go` sends it through the remote's upstream client (egress rules, trust store, redirect rules, credential policy), with no fetch slot and no circuit; the body is the forwarded names as plain JSON, `Accept-Encoding: identity`. `npm.audit.providerURL` is the base, the remote's upstream URL without it |
 | What is answered? | The provider's 200 body unchanged (`Content-Type`, `Content-Encoding`, `Content-Length`), at most `MaxDocumentBytes`; `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` (a `Volatile` route has no content wrapper), and `npm-notice` when names were withheld. Any other status and every transport failure is 502 with the code of the failure (`providerFailed`, `providerStatus`) |
@@ -554,7 +555,7 @@ cleaned for the columns (valid UTF-8, no NUL, 64 KiB) in `Publish`.
 
 | Tier | Where | Proves |
 |---|---|---|
-| Unit, handlers | [handlers_test.go](../../internal/formats/npm/handlers_test.go), [conditional_test.go](../../internal/formats/npm/conditional_test.go), [mutations_test.go](../../internal/formats/npm/mutations_test.go), [identity_test.go](../../internal/formats/npm/identity_test.go) | the handlers over the kit's in-memory Host and the twin: the document (`TestR_NPM_010_*`, `TestR_NPM_011_*`), the write-read (`TestR_NPM_009_*`), validators and cache headers (`TestR_NPM_013_*`), the rendition cache (`TestR_ARCH_012_RenditionCache`), tarballs (`TestR_NPM_015_*`), `ServeCheck` (`TestR_NPM_047_*`), tags (`TestR_NPM_016_*`), unpublish (`TestR_NPM_017_*`), restore (`TestR_NPM_008_*`), whoami and ping (`TestR_NPM_019_*`) |
+| Unit, handlers | [handlers_test.go](../../internal/formats/npm/handlers_test.go), [conditional_test.go](../../internal/formats/npm/conditional_test.go), [mutations_test.go](../../internal/formats/npm/mutations_test.go), [handlers_unpublish_test.go](../../internal/formats/npm/handlers_unpublish_test.go), [identity_test.go](../../internal/formats/npm/identity_test.go) | the handlers over the kit's in-memory Host and the twin: the document (`TestR_NPM_010_*`, `TestR_NPM_011_*`), the write-read (`TestR_NPM_009_*`), validators and cache headers (`TestR_NPM_013_*`), the rendition cache (`TestR_ARCH_012_RenditionCache`), tarballs (`TestR_NPM_015_*`), `ServeCheck` (`TestR_NPM_047_*`), tags (`TestR_NPM_016_*`), unpublish (`TestR_NPM_017_*`), restore (`TestR_NPM_008_*`), whoami and ping (`TestR_NPM_019_*`) |
 | Unit, rendering | [document](../../internal/formats/npm/document/) | the three renderings, the order, the ETag inputs, negotiation, the benchmark for 1,000 versions |
 | Unit, exposure | [exposure_test.go](../../internal/formats/npm/exposure_test.go) | the ranges of rules (`TestR_NPM_048_RangesOfRules`: strict syntax, `includePrerelease`, the catalog facts, the bounded memo); the rows of the R-EP-012 fixture (`TestR_NPM_048_TheFilterOfALocalDocument`, with the bytes filter of the rendered document compared to the rendering of the filtered rows); upstream-shaped documents with duplicate members, unpublished times, e-mails and a moved `latest` (`TestR_NPM_048_TheFilterOfAMergedOrRewrittenDocument`); the handlers on the kit's Host with endpoint facts (`TestR_NPM_048_HandlersOnAnEndpointWithRules`) |
 | Unit | [internal/formats/npm](../../internal/formats/npm/) `*_test.go` | the route table and every status (`TestR_NPM_001_RouteTable`, `TestR_NPM_043_UnimplementedEndpointsAnswerPredictably`), classification (`TestR_NPM_003_Classification`), the error shape over all routes and all statuses (R-NPM-005), no `otp` (R-NPM-004), the access-log fields and the metrics, the hook's order and refusals with a fake writer, the dist-tag rules, the snippet lint (R-NPM-041) |
@@ -622,7 +623,7 @@ Code: [internal/formats/npm/semver](../../internal/formats/npm/semver/).
 
 | File | Responsibility |
 |---|---|
-| [version.go](../../internal/formats/npm/semver/version.go) | `Version`, `Parse`, `ParseNode`, `Clean`, `Compare`, `CompareBuild`, `Sort`, `Rsort`, error codes |
+| [version.go](../../internal/formats/npm/semver/version.go) | `Version`, `Parse`, `ParseNode`, `Clean`, `Compare`, `CompareBuild`, `Sort`, `Rsort`, `OrderTexts`, error codes |
 | [range.go](../../internal/formats/npm/semver/range.go) | `Options`, `ParseRange`, `Range.Satisfies`, `Validate`, `ParseForExposure`, `MaxSatisfying`, `MaxSatisfyingStrings`; the port of node-semver's `Range.parseRange` |
 | [tokens.go](../../internal/formats/npm/semver/tokens.go) | node-semver's token grammar as Go regular expressions (compiled on first use), the ECMAScript whitespace set |
 | [tag.go](../../internal/formats/npm/semver/tag.go) | `ValidateTag`: the dist-tag name rule |

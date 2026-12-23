@@ -5,22 +5,23 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
-	"slices"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/npm/manifest"
 	"github.com/guided-traffic/quader/internal/formats/npm/name"
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // Unpublish (R-NPM-017, flow F6). npm removes a version in three requests: the
 // document without the version (PUT {name}/-rev/{rev}), then the version's tarball
 // (DELETE .../-rev/{rev}), which this answers as the no-op it is; the removal of a
-// whole package is a DELETE of the document. Each needs delete and the ownership of
-// the name, and the current revision (R-NPM-009), all checked in the transaction under
-// the package row lock.
+// whole package is a DELETE of the document. Each needs delete, which is decided before a
+// byte of a body is read (Q-NPM-137), and the ownership of the name and the current
+// revision (R-NPM-009), which are checked in the transaction under the package row lock.
 //
 // The files of the removed versions go through the package writer (R-STOR-018,
 // permanently while the trash can does not exist), and OnItemsRemoved does the rest,
@@ -31,43 +32,60 @@ import (
 // nothing of the files a caller cannot see; the first that the caller may not delete
 // refuses the whole request (Q-AUTHZ-256, Q-NPM-83).
 
+// The bounds of the document an unpublish sends back, beside its bytes (MaxDocumentBytes, Q-NPM-139). They count what is kept of it.
+const (
+	// maxKeptVersions bounds the version numbers of the document: the public registry's largest packages hold a few thousand.
+	maxKeptVersions = 100_000
+	// maxVersionBytes is the longest version there is (npm's own bound).
+	maxVersionBytes = 256
+)
+
 // handleUnpublishPut is PUT {name}/-rev/{rev} with the document as the client wants it
 // to be: every live version absent from `versions` is removed. Nothing else of the body
 // is applied (dist-tags are recomputed, R-NPM-016), and a version the body names that
-// the package does not hold is a 400.
+// the package does not hold is a 400. The body is read once the caller may delete.
 func (f *Format) handleUnpublishPut(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	n, err := name.Parse(rq.Params.Get("name"))
+	u, err := f.mayUnpublish(ctx, rq)
 	if err != nil {
 		return err
 	}
-	keep, err := versionsOfBody(w, rq)
+	keep, err := keptVersions(http.MaxBytesReader(w, rq.Body, MaxDocumentBytes), maxKeptVersions)
 	if err != nil {
 		return err
 	}
-	return f.unpublish(ctx, rq, w, n, rq.Params.Get("rev"), func(live []rows.LiveVersion) ([]string, error) {
-		var remove []string
-		for _, v := range live {
-			if !slices.Contains(keep, v.Version) {
-				remove = append(remove, v.Version)
-			}
+	return f.unpublish(ctx, rq, w, u, func(live []rows.LiveVersion) ([]string, error) { return absent(live, keep) })
+}
+
+// absent returns the live versions that keep leaves out. A version of keep that is not live is a 400.
+func absent(live []rows.LiveVersion, keep map[string]struct{}) ([]string, error) {
+	var remove []string
+	held := make(map[string]struct{}, len(live))
+	for _, v := range live {
+		held[v.Version] = struct{}{}
+		if _, ok := keep[v.Version]; !ok {
+			remove = append(remove, v.Version)
 		}
-		for _, k := range keep {
-			if !slices.ContainsFunc(live, func(v rows.LiveVersion) bool { return v.Version == k }) {
-				return nil, manifest.BadPublish("the document names the version " + k + ", which the package does not hold")
-			}
-		}
+	}
+	if len(live)-len(remove) == len(keep) {
 		return remove, nil
-	})
+	}
+	unknown := "" // the first in the order of their text, so that a repeated request reads the same answer
+	for k := range keep {
+		if _, ok := held[k]; !ok && (unknown == "" || k < unknown) {
+			unknown = k
+		}
+	}
+	return nil, manifest.BadPublish("the document names the version " + unknown + ", which the package does not hold")
 }
 
 // handleUnpublishPackage is DELETE {name}/-rev/{rev}: every live version is removed
 // and with them all dist-tags. The packages row stays, and rev_seq never decreases.
 func (f *Format) handleUnpublishPackage(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	n, err := name.Parse(rq.Params.Get("name"))
+	u, err := f.mayUnpublish(ctx, rq)
 	if err != nil {
 		return err
 	}
-	return f.unpublish(ctx, rq, w, n, rq.Params.Get("rev"), func(live []rows.LiveVersion) ([]string, error) {
+	return f.unpublish(ctx, rq, w, u, func(live []rows.LiveVersion) ([]string, error) {
 		out := make([]string, len(live))
 		for i, v := range live {
 			out[i] = v.Version
@@ -110,31 +128,50 @@ func (f *Format) handleUnpublishTarball(ctx context.Context, rq *formats.Request
 	return writeJSON(w, http.StatusOK, map[string]any{"ok": true, "rev": Rev(repo.ID, row.Ref.ID, row.Ref.RevSeq)})
 }
 
+// unpublishing is a write of the document that its caller may make: the package, the revision the client read and where it is stored.
+type unpublishing struct {
+	name name.Name
+	rev  string
+	st   Store
+	repo formats.RepoRef
+}
+
+// mayUnpublish decides what a write of the document needs before anything of its body is read (Q-NPM-137): delete on the name, a
+// revision that is not one of a virtual repository's merged document (Q-NPM-68 (d)), and a package that exists.
+func (f *Format) mayUnpublish(ctx context.Context, rq *formats.Request) (unpublishing, error) {
+	n, err := name.Parse(rq.Params.Get("name"))
+	if err != nil {
+		return unpublishing{}, err
+	}
+	if err := rq.Host.Authorize(ctx, rq, documentTarget(n, "", formats.ActionDelete)); err != nil {
+		return unpublishing{}, err
+	}
+	rev := rq.Params.Get("rev")
+	if err := refuseMergedRev(rq, rev); err != nil {
+		return unpublishing{}, err
+	}
+	st, repo, err := f.writeTarget(ctx, rq, n)
+	if err != nil {
+		return unpublishing{}, err
+	}
+	return unpublishing{name: n, rev: rev, st: st, repo: repo}, nil
+}
+
 // unpublish is the transaction of both writes of the document. pick chooses the
 // versions to remove among those the document holds. A request whose rev is not the
 // current one still succeeds when it removes nothing (R-NPM-009): npm retries a
 // request whose answer was lost, and the retry carries the revision of the attempt
-// that already committed. The revision of a virtual repository's merged document is
-// refused before (Q-NPM-68 (d)).
-func (f *Format) unpublish(ctx context.Context, rq *formats.Request, w http.ResponseWriter, n name.Name, rev string,
+// that already committed.
+func (f *Format) unpublish(ctx context.Context, rq *formats.Request, w http.ResponseWriter, u unpublishing,
 	pick func(live []rows.LiveVersion) ([]string, error),
 ) error {
-	if err := rq.Host.Authorize(ctx, rq, documentTarget(n, "", formats.ActionDelete)); err != nil {
-		return err
-	}
-	if err := refuseMergedRev(rq, rev); err != nil {
-		return err
-	}
-	st, repo, err := f.writeTarget(ctx, rq, n)
-	if err != nil {
-		return err
-	}
+	n, st, repo := u.name, u.st, u.repo
 	var newRev string
 	rm := removal{source: "unpublish", purge: true, by: rq.Subject.ID, audit: auditOf(rq)}
 	if rm.by == "" {
 		rm.by = noActor
 	}
-	err = rq.Host.Write(ctx, rq, func(tx formats.Tx, pw formats.PackageWriter) error {
+	err := rq.Host.Write(ctx, rq, func(tx formats.Tx, pw formats.PackageWriter) error {
 		pkg, _, err := pw.EnsureLocked(ctx, repo, n.String(), n.String())
 		if err != nil {
 			return err
@@ -155,7 +192,7 @@ func (f *Format) unpublish(ctx context.Context, rq *formats.Request, w http.Resp
 			newRev = current // nothing to remove: the request changes nothing, whatever its rev
 			return nil
 		}
-		if rev != current {
+		if u.rev != current {
 			return errs.E(errs.Conflict, errs.CodeNPMStaleRev, "The package changed after the document was read; read it again with ?write=true.")
 		}
 		paths := make([]string, 0, 2*len(remove))
@@ -176,9 +213,13 @@ func (f *Format) unpublish(ctx context.Context, rq *formats.Request, w http.Resp
 		if err != nil {
 			return err
 		}
+		gone := make(map[string]struct{}, len(remove))
+		for _, v := range remove {
+			gone[v] = struct{}{}
+		}
 		var rest []string
 		for _, v := range left {
-			if slices.Contains(remove, v.Version) {
+			if _, ok := gone[v.Version]; ok {
 				rest = append(rest, v.Version)
 			}
 		}
@@ -220,73 +261,46 @@ func mayDelete(ctx context.Context, rq *formats.Request, n name.Name, paths []st
 	return nil
 }
 
-// versionsOfBody reads the version numbers of the `versions` member of the document
-// an unpublish sends back. The document may be megabytes (npm sends the whole of it),
-// so it is read as a stream and only the keys are kept.
-func versionsOfBody(w http.ResponseWriter, rq *formats.Request) ([]string, error) {
-	dec := json.NewDecoder(http.MaxBytesReader(w, rq.Body, MaxDocumentBytes))
-	bad := func(err error) error {
-		var big *http.MaxBytesError
-		if errors.As(err, &big) {
-			return manifest.TooLarge("the document is larger than the limit of documents held in memory")
+// keptVersions reads the version numbers of the `versions` member of the document an
+// unpublish sends back. The document may be megabytes (npm sends the whole of it), so it
+// is read as a stream and only the keys are kept, each once and at most max of them.
+func keptVersions(body io.Reader, max int) (map[string]struct{}, error) {
+	dec := json.NewDecoder(body)
+	var keep map[string]struct{}
+	// The members beside versions are passed and nothing of them is kept, so their number needs no bound of its own.
+	err := untrusted.WalkObject(dec, math.MaxInt, func(member string) error {
+		if member != "versions" {
+			return nil
 		}
-		return manifest.BadPublish("the document is not valid JSON or holds no versions object" + causeText(err))
-	}
-	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
-		return nil, bad(err)
-	}
-	var keys []string
-	seen := false
-	for dec.More() {
-		t, err := dec.Token()
-		if err != nil {
-			return nil, bad(err)
+		if keep != nil {
+			return manifest.BadPublish("the document holds two versions members")
 		}
-		if t != "versions" {
-			if err := skipValue(dec); err != nil {
-				return nil, bad(err)
+		keep = map[string]struct{}{}
+		return untrusted.WalkObject(dec, max, func(version string) error {
+			if len(version) > maxVersionBytes {
+				return manifest.BadPublish("the document names a version that is longer than a version can be")
 			}
-			continue
-		}
-		if seen {
-			return nil, manifest.BadPublish("the document holds two versions members")
-		}
-		seen = true
-		t, err = dec.Token()
-		if err != nil || t != json.Delim('{') {
-			return nil, bad(err)
-		}
-		for dec.More() {
-			k, err := dec.Token()
-			if err != nil {
-				return nil, bad(err)
+			if _, twice := keep[version]; twice {
+				return manifest.BadPublish("the document names the version " + version + " twice")
 			}
-			keys = append(keys, k.(string)) //nolint:forcetypeassert // an object key is a string
-			if err := skipValue(dec); err != nil {
-				return nil, bad(err)
-			}
+			keep[version] = struct{}{}
+			return nil
+		})
+	})
+	switch _, bound := errs.BoundOf(err); {
+	case bound:
+		return nil, manifest.TooLarge("the document names more versions than an unpublish reads")
+	case errors.As(err, new(*http.MaxBytesError)):
+		return nil, manifest.TooLarge("the document is larger than the limit of documents held in memory")
+	case untrusted.IsRefused(err):
+		return nil, manifest.BadPublish("the document is not a JSON object with an object of versions", errs.WithCause(err))
+	case err != nil:
+		if _, ok := errs.As(err); ok {
+			return nil, err
 		}
-		if _, err := dec.Token(); err != nil {
-			return nil, bad(err)
-		}
-	}
-	if !seen {
+		return nil, manifest.BadPublish("the document could not be read", errs.WithCause(err))
+	case keep == nil:
 		return nil, manifest.BadPublish("the document holds no versions object")
 	}
-	if _, err := dec.Token(); err != nil && !errors.Is(err, io.EOF) {
-		return nil, bad(err)
-	}
-	return keys, nil
-}
-
-func skipValue(dec *json.Decoder) error {
-	var skip json.RawMessage
-	return dec.Decode(&skip)
-}
-
-func causeText(err error) string {
-	if err == nil {
-		return ""
-	}
-	return ": " + err.Error()
+	return keep, nil
 }

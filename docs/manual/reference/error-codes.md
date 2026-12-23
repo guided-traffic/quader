@@ -423,7 +423,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | Code | Title and meaning |
 |---|---|
 | `attestations_too_large` | **Attestations too large.** The upload's field attestations is longer than 256 KiB. An upload carries at most 8 attestations of together 256 KiB. Nothing was stored. |
-| `npm_too_large` | **npm request too large.** A limit of the publish is exceeded (the body, the tarball, the unpacked size, the entry count, the package.json or the compression ratio), or one of an audit body (npm.audit.maxBodySize as sent, ten times that decompressed, the number of names). |
+| `npm_too_large` | **npm request too large.** A limit of the publish is exceeded (the body, the tarball, the unpacked size, the entry count, the package.json or the compression ratio), one of an unpublish (the document, the number of its versions), or one of an audit body (npm.audit.maxBodySize as sent, ten times that decompressed, the number of names and versions). |
 | `oci_size_invalid` | **OCI content too large.** The manifest exceeds a size limit of the registry. |
 | `ollama_size_invalid` | **Ollama content too large.** The manifest is larger than 4 MiB, the manifests of the models a list names are together larger than 64 MiB, or the blob or the repository's quota exceeds a size limit. |
 | `payload_too_large` | **Payload too large.** The request body exceeds the permitted size. |

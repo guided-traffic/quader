@@ -3,6 +3,7 @@
 package npm
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -166,6 +167,40 @@ func TestR_NPM_026_AVersionTheUpstreamDroppedStaysInTheDocumentAndItsTarballIsSe
 	}
 	if got := r.tarball(r.replica("web-fresh"), rRemote, p.Name, held.Version, r.tokA); got.Status != 200 {
 		t.Errorf("a replica without any cache: %d", got.Status)
+	}
+}
+
+// TestR_NPM_026_ManyVersionsGoneAtOnceAreOneEvent (Q-NPM-138): a refresh that finds 101 versions of a package gone marks each of them and
+// writes one event with their number and the first 100 names. Integration, about 0.2 s after the stack, 102 tarballs of a few hundred
+// bytes that only the upstream holds and a document of some 60 KB.
+func TestR_NPM_026_ManyVersionsGoneAtOnceAreOneEvent(t *testing.T) {
+	r := newRemoteEnv(t, remoteOptions{MetadataTTL: everyRequest})
+	rep := r.start(1)[0]
+	const name, gone = "quader-test-shrinking", 101
+	for i := range gone + 1 {
+		if err := r.stub.Publish(name, fmt.Sprintf("1.0.%d", i), nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if a := r.view(rep, rRemote, name, r.tokA); a.Status != 200 || len(versionsOf(t, a)) != gone+1 {
+		t.Fatalf("the document: %d", a.Status)
+	}
+	for i := range gone {
+		if err := r.stub.Drop(name, fmt.Sprintf("1.0.%d", i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if a := r.view(rep, rRemote, name, r.tokA); a.Status != 200 || len(versionsOf(t, a)) != 1 {
+		t.Fatalf("the document after the upstream dropped %d versions: %d", gone, a.Status)
+	}
+	if listed, unlisted := r.listedVersions(rRemote, name); listed != 1 || unlisted != gone {
+		t.Errorf("npm_remote_versions: %d listed, %d unlisted", listed, unlisted)
+	}
+	got := r.st.Text(`SELECT string_agg(concat_ws(' ', details ->> 'package', details ->> 'count', jsonb_array_length(details -> 'versions'),
+			details -> 'versions' ->> 0, details -> 'versions' ->> 99, details ->> 'version'), ', ')
+		FROM audit_event WHERE action = 'npm.remote.version_removed' AND path = $1`, name)
+	if want := name + " 101 100 1.0.0 1.0.99"; got != want {
+		t.Errorf("the events read %q, want %q", got, want)
 	}
 }
 

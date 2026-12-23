@@ -160,7 +160,7 @@ func Do(parts []Part, o Options) (*Result, error) {
 	for v := range winner {
 		versions = append(versions, v)
 	}
-	versions = remote.OrderVersions(versions)
+	versions = semver.OrderTexts(versions)
 	for _, v := range versions {
 		res.Sources[v] = winner[v].Member
 	}

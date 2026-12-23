@@ -24,7 +24,12 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/npm/manifest"
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
+
+// MaxVersions bounds the versions of an upstream's package document (Q-NPM-139): a fill writes a row, and up to one URL mapping, for
+// each. renovate, the package of the public registry with the most versions found, listed 6,226 of them on 2026-12-23.
+const MaxVersions = 50_000
 
 // invalid is the 502 npm_invalid_upstream_document of R-NPM-024.
 func invalid(format string, a ...any) error {
@@ -71,14 +76,16 @@ type distEntry struct {
 // The checks: valid JSON, a top-level object whose name equals the requested name,
 // every versions[v].version equal to v and every versions[v].name equal to the name,
 // every dist.tarball an absolute http or https URL, every dist.integrity a
-// subresource integrity string.
-func Check(r io.Reader, name string) (*Doc, error) {
+// subresource integrity string, and at most [MaxVersions] versions.
+func Check(r io.Reader, name string) (*Doc, error) { return check(r, name, MaxVersions) }
+
+func check(r io.Reader, name string, maxVersions int) (*Doc, error) {
 	dec := json.NewDecoder(r)
 	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
 		return nil, invalid("it is not a JSON object")
 	}
 	doc := &Doc{Tarballs: map[string]string{}}
-	var gotName bool
+	var gotName, gotVersions bool
 	var timeRaw, tagsRaw, descriptionRaw, keywordsRaw, maintainersRaw json.RawMessage
 	var versions []rows.RemoteVersion
 	publishers := map[string]string{}
@@ -105,7 +112,11 @@ func Check(r io.Reader, name string) (*Doc, error) {
 				return nil, invalid("it is not valid JSON")
 			}
 		case "versions":
-			if versions, err = readVersions(dec, name, doc.Tarballs, publishers); err != nil {
+			if gotVersions { // the bound counts the versions of the document, not of one of two members
+				return nil, invalid("it holds two versions members")
+			}
+			gotVersions = true
+			if versions, err = readVersions(dec, name, maxVersions, doc.Tarballs, publishers); err != nil {
 				return nil, err
 			}
 		case "dist-tags", "description", "keywords", "maintainers":
@@ -113,8 +124,7 @@ func Check(r io.Reader, name string) (*Doc, error) {
 				return nil, invalid("it is not valid JSON")
 			}
 		default:
-			var skip json.RawMessage
-			if err := dec.Decode(&skip); err != nil {
+			if err := untrusted.SkipValue(dec); err != nil {
 				return nil, invalid("it is not valid JSON")
 			}
 		}
@@ -178,8 +188,10 @@ func searchSource(tags, description, keywords, maintainers json.RawMessage, time
 }
 
 // readVersions walks the versions object, decoding each entry on its own so that a
-// document of tens of megabytes is never held as a tree.
-func readVersions(dec *json.Decoder, name string, tarballs, publishers map[string]string) ([]rows.RemoteVersion, error) {
+// document of tens of megabytes is never held as a tree. An entry above max refuses the
+// document before it is decoded: a bound of quader's own, which a failed download names
+// as such and does not retry (remote-curation.md R-CUR-034).
+func readVersions(dec *json.Decoder, name string, max int, tarballs, publishers map[string]string) ([]rows.RemoteVersion, error) {
 	tok, err := dec.Token()
 	if err != nil {
 		return nil, invalid("it is not valid JSON")
@@ -198,6 +210,11 @@ func readVersions(dec *json.Decoder, name string, tarballs, publishers map[strin
 			return nil, invalid("it is not valid JSON")
 		}
 		v, _ := keyTok.(string)
+		if len(out) == max {
+			return nil, errs.E(errs.UpstreamFailed, errs.CodeNPMInvalidUpstreamDocument,
+				fmt.Sprintf("The upstream package document lists more than %d versions, the most an npm remote reads.", max),
+				errs.WithBound(errs.BoundUpstreamListEntries, int64(max), int64(max)+1))
+		}
 		var e versionEntry
 		if err := dec.Decode(&e); err != nil {
 			return nil, invalid("the entry of version %s is not an object", quote(v))

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
 	"github.com/guided-traffic/quader/internal/formats/npm/npmtest"
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -293,6 +295,8 @@ func TestR_NPM_038_TheBodyIsBounded(t *testing.T) {
 		{"versions that are no list", `{"lodash":"4.17.21"}`, nil, 400, errs.CodeInvalid},
 		{"null", `null`, nil, 400, errs.CodeInvalid},
 		{"data after the object", `{"lodash":[]} {}`, nil, 400, errs.CodeInvalid},
+		{"a version that is no string", `{"lodash":[4]}`, nil, 400, errs.CodeInvalid},
+		{"gzip that ends early", gzipped(t, `{"lodash":["4.17.21"]}`)[:30], []string{"Content-Encoding", "gzip"}, 400, errs.CodeInvalid},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			rq, err := h.NewRequest(context.Background(), http.MethodPost, auditBulkPath, strings.NewReader(c.body))
@@ -550,4 +554,51 @@ func TestR_NPM_038_AReplicaAnswersAtMostItsAuditSlotsAtATime(t *testing.T) {
 		t.Fatalf("a freed slot: %v", err)
 	}
 	release()
+}
+
+// TestR_NPM_038_AnAuditBodyIsReadWithinItsCounts (Q-NPM-139, SR-217): names and versions are counted while they are read, the versions
+// over all names, and the one above a bound is refused before it is decoded. Unit, a few bytes, microseconds.
+func TestR_NPM_038_AnAuditBodyIsReadWithinItsCounts(t *testing.T) {
+	body, err := decodeAudit(strings.NewReader(`{"a":["1.0.0","1.1.0"],"b":[],"c":["2.0.0"]} `), 3, 3)
+	if got, _ := json.Marshal(body); err != nil || string(got) != `{"a":["1.0.0","1.1.0"],"b":[],"c":["2.0.0"]}` {
+		t.Fatalf("at both bounds: %s, %v", got, err)
+	}
+	for _, c := range []struct{ name, doc string }{
+		{"a name above the bound", `{"a":[],"b":[],"c":[],"d":broken`},
+		{"a version of one name above the bound", `{"a":["1","2","3",broken`},
+		{"a version over all names above the bound", `{"a":["1","2"],"b":["3",broken`},
+		{"a version above the bound of a name listed twice", `{"a":["1","2"],"a":["3",broken`},
+	} {
+		if _, err := decodeAudit(strings.NewReader(c.doc), 3, 3); errs.KindOf(err) != errs.TooLarge {
+			t.Errorf("%s: %v, want too large", c.name, err)
+		}
+	}
+}
+
+// TestR_NPM_038_AnAuditBodyIsNotHeld (Q-NPM-139, SR-217): a body whose decompressed form is one string of 1 MB is refused while a
+// fraction of it is held, sent as gzip or as it is. Unit, a text of 1 MB made here, about 10 ms.
+func TestR_NPM_038_AnAuditBodyIsNotHeld(t *testing.T) {
+	for name, text := range map[string]string{
+		"a string":                `{"a":["` + strings.Repeat("1", 1<<20) + `"]}`,
+		"a string full of quotes": `{"a":["` + strings.Repeat(`\"`, 1<<19) + `"]}`,
+		"spaces":                  `{"a":[` + strings.Repeat(" ", 1<<20) + `]}`,
+	} {
+		packed := gzipped(t, text)
+		for _, coding := range []string{"", "gzip"} {
+			sent := text
+			if coding != "" {
+				sent = packed
+			}
+			r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(sent))
+			r.Header.Set("Content-Encoding", coding)
+			var err error
+			used := crafted.Allocated(func() { _, err = readAuditBody(r, "it/main", 2<<20) })
+			if errs.KindOf(err) != errs.TooLarge {
+				t.Errorf("%s, coding %q: %v, want too large", name, coding, err)
+			}
+			if used > 1<<19 {
+				t.Errorf("%s, coding %q: %d bytes were allocated for a text of %d", name, coding, used, len(text))
+			}
+		}
+	}
 }
