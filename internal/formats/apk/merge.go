@@ -20,27 +20,51 @@ import (
 //	               ─▶ per file: the winners' entries of that file; Packages.adb only those of the first holder's pkgname-spec
 //	               ─▶ one holder whose every entry won: its file signed again byte for byte; else written anew, the virtual's description
 
-// indexFile is an index file read: a v2 APKINDEX.tar.gz or an ADB index, with the bytes it was read from.
-type indexFile struct {
-	v2  *apkindex.Index
-	v3  *adb.Index
-	doc []byte
+// indexFrame is an index file opened, a v2 APKINDEX.tar.gz or an ADB index: its signatures and what they cover are read, none of its
+// entries is. An upstream's is verified (verify) before it is decoded (Q-APK-81).
+type indexFrame struct {
+	v2 *apkindex.Frame
+	v3 *adb.Frame
 }
 
-// readIndexFile reads an index file within lim; v3 says that it is an ADB index. An index that does not parse is 502 upstream_error
-// with the reader's reason (Q-APK-42): it is an upstream's or a member's index the virtual repository cannot read.
-func readIndexFile(doc []byte, v3 bool, lim untrusted.Limits) (*indexFile, error) {
-	f := &indexFile{doc: doc}
+// indexFile is an index file whose entries are decoded.
+type indexFile struct {
+	v2 *apkindex.Index
+	v3 *adb.Index
+}
+
+// openIndex opens an index file within lim; v3 says that it is an ADB index. The memory it holds beside doc is charged with charge, nil for
+// nobody. A file whose frame does not read is 502 upstream_error with the reader's reason (Q-APK-42): it is an upstream's or a member's
+// index Quader cannot read.
+func openIndex(doc []byte, v3 bool, lim untrusted.Limits, charge func(int64) error) (*indexFrame, error) {
+	f := &indexFrame{}
 	var err error
 	if v3 {
-		f.v3, err = adb.ReadIndex(bytes.NewReader(doc), lim)
+		f.v3, err = adb.OpenIndex(bytes.NewReader(doc), lim, charge)
 	} else {
-		f.v2, err = apkindex.Read(bytes.NewReader(doc), lim)
+		f.v2, err = apkindex.Open(doc, lim)
 	}
 	if err != nil {
 		return nil, unreadableIndex(err)
 	}
 	return f, nil
+}
+
+// decode decodes the entries, which build at most apkfile.MaxDecodedBytes, charged with charge as openIndex charges. An entry that does
+// not read is 502 upstream_error.
+func (f *indexFrame) decode(charge func(int64) error) (*indexFile, error) {
+	out := &indexFile{}
+	b := apkfile.NewBudget(apkfile.MaxDecodedBytes, charge)
+	var err error
+	if f.v3 != nil {
+		out.v3, err = f.v3.Decode(b)
+	} else {
+		out.v2, err = f.v2.Decode(b)
+	}
+	if err != nil {
+		return nil, unreadableIndex(err)
+	}
+	return out, nil
 }
 
 // entries are the packages the file lists, in its order.
@@ -154,7 +178,7 @@ func mergeFile(description, dir string, v3 bool, j int, parts []mergePart, kept 
 	case len(holders) == 1 && whole && v3:
 		err = one.v3.Resign(&buf, v3Signers(signers))
 	case len(holders) == 1 && whole:
-		err = one.v2.Resign(&buf, one.doc, v2Signers(signers))
+		err = one.v2.Resign(&buf, v2Signers(signers))
 	case v3:
 		err = adb.WriteIndex(&buf, adb.IndexDoc{Description: description, PkgnameSpec: spec, Packages: list}, v3Signers(signers))
 	default:

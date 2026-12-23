@@ -7,11 +7,11 @@ package apkindex
 
 import (
 	"archive/tar"
+	"bufio"
 	"bytes"
 	"compress/gzip"
 	"crypto"
 	"crypto/rsa"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -28,15 +28,20 @@ import (
 // MaxDescriptionBytes is where the writer cuts a description (R-APK-007).
 const MaxDescriptionBytes = 160
 
-// Index is what the reading of a v2 index yields.
-type Index struct {
-	Description string
-	Packages    []apkfile.Info
-	Signatures  []apkfile.Signature
+// Frame is a v2 index whose members were read and of whose entries nothing was: what a signature is verified over, and what is signed
+// again (Resign).
+type Frame struct {
+	Signatures []apkfile.Signature
 	// Signed holds the digests of the index member, the bytes every signature covers.
 	Signed apkfile.Digests
-	// memberAt is where the index member begins in the bytes Read read: the member a virtual repository signs again (Resign).
-	memberAt int64
+	member []byte // the index member, compressed
+}
+
+// Index is a v2 index whose entries are decoded, with the frame it came in.
+type Index struct {
+	*Frame
+	Description string
+	Packages    []apkfile.Info
 }
 
 // ErrNoTrustedSignature is the error of an index that no RSA signature member verifies with a key of the set.
@@ -45,10 +50,10 @@ var ErrNoTrustedSignature = errors.New("no signature member verifies with a key 
 // Verify checks the index's signature members in their order with every key of the set: the name a member gives its key is a hint,
 // and a pasted key has none (R-APK-016). It returns the index in keys of the first key that verifies the first member any key
 // verifies. DSA members are skipped (H-4027).
-func (ix *Index) Verify(keys []*rsa.PublicKey) (int, error) {
-	for _, s := range ix.Signatures {
+func (x *Frame) Verify(keys []*rsa.PublicKey) (int, error) {
+	for _, s := range x.Signatures {
 		for i, k := range keys {
-			if s.Verify(k, ix.Signed) == nil {
+			if s.Verify(k, x.Signed) == nil {
 				return i, nil
 			}
 		}
@@ -56,15 +61,16 @@ func (ix *Index) Verify(keys []*rsa.PublicKey) (int, error) {
 	return -1, ErrNoTrustedSignature
 }
 
-// Read reads a v2 index from r within lim: the index member decompresses to at most UncompressedBytes and by at most Ratio:1, its
-// tar holds DESCRIPTION and APKINDEX once each and nothing else. Every package must have a valid name, version and architecture and
-// an identity (C:). A refusal is 422 content_refused (apkfile.InvalidIndex), a crossed bound 413, a failure of r is returned as it is.
-func Read(r io.Reader, lim untrusted.Limits) (*Index, error) {
+// Open reads the frame of the v2 index doc within lim: its signature members and the digests of its index member, which decompresses to
+// at most UncompressedBytes and by at most Ratio:1 and whose tar holds DESCRIPTION and APKINDEX, APKINDEX always, neither twice and
+// nothing else. It keeps none of what the index member holds. A refusal is 422 content_refused (apkfile.InvalidIndex), a crossed bound
+// 413. The frame refers to doc.
+func Open(doc []byte, lim untrusted.Limits) (*Frame, error) {
 	lim = untrusted.DefaultLimits().Tighten(lim)
-	m := apkfile.NewMembers(r)
-	ix := &Index{}
-	var text []byte
-	for text == nil {
+	m := apkfile.NewMembers(bytes.NewReader(doc))
+	x := &Frame{}
+	for x.member == nil {
+		at := m.Consumed()
 		body, err := m.Next()
 		switch {
 		case errors.Is(err, io.EOF):
@@ -80,29 +86,25 @@ func Read(r io.Reader, lim untrusted.Limits) (*Index, error) {
 		if err != nil {
 			return nil, refusal(err, "a member holds no tar entry")
 		}
-		if typ, key, ok := apkfile.ParseSignatureName(h.Name); ok {
-			if len(ix.Signatures) == apkfile.MaxSignatures {
+		typ, key, signature := apkfile.ParseSignatureName(h.Name)
+		if signature {
+			if len(x.Signatures) == apkfile.MaxSignatures {
 				return nil, apkfile.InvalidIndex(fmt.Sprintf("the index has more than %d signatures", apkfile.MaxSignatures))
 			}
 			sig, err := readSignature(tr, h, typ, key)
 			if err != nil {
 				return nil, err
 			}
-			ix.Signatures = append(ix.Signatures, sig)
-			if err := drain(bounded); err != nil {
-				return nil, err
-			}
-			m.Digests()
-			continue
-		}
-		if ix.Description, text, err = readIndexMember(tr, h); err != nil {
+			x.Signatures = append(x.Signatures, sig)
+		} else if err := walkMember(tr, h, nil); err != nil {
 			return nil, err
 		}
 		if err := drain(bounded); err != nil {
 			return nil, err
 		}
-		ix.Signed = m.Digests()
-		ix.memberAt = m.Consumed() - m.InMember()
+		if d := m.Digests(); !signature {
+			x.Signed, x.member = d, doc[at:m.Consumed()]
+		}
 	}
 	if end, err := m.AtEnd(); err != nil || !end {
 		if err != nil {
@@ -110,11 +112,38 @@ func Read(r io.Reader, lim untrusted.Limits) (*Index, error) {
 		}
 		return nil, apkfile.InvalidIndex("bytes follow the index member")
 	}
-	pkgs, err := parse(text)
+	return x, nil
+}
+
+// Decode inflates the index member again and decodes its entries one at a time, spending what it builds from b: a caller that got the
+// index from an upstream verifies it first (formats/alpine.md Q-APK-81). Every package must have a valid name, version and architecture
+// and an identity (C:). A refusal is 422 content_refused, a spent budget 413.
+func (x *Frame) Decode(b *apkfile.Budget) (*Index, error) {
+	zr, err := gzip.NewReader(bytes.NewReader(x.member))
 	if err != nil {
-		return nil, apkfile.InvalidIndex(err.Error())
+		return nil, refusal(err, "the index member cannot be read")
 	}
-	ix.Packages = pkgs
+	tr := tar.NewReader(zr)
+	h, err := tr.Next()
+	if err != nil {
+		return nil, refusal(err, "the index member cannot be read")
+	}
+	ix := &Index{Frame: x}
+	err = walkMember(tr, h, func(name string, size int64) (err error) {
+		if name == "APKINDEX" {
+			ix.Packages, err = decodeEntries(tr, b)
+			return err
+		}
+		if err := b.Spend(3 * size); err != nil { // the buffer, which grows to at most twice it, and the string
+			return err
+		}
+		text, err := io.ReadAll(tr)
+		ix.Description = string(text)
+		return err
+	})
+	if err != nil {
+		return nil, b.Refusal(err, apkfile.InvalidIndex)
+	}
 	return ix, nil
 }
 
@@ -138,65 +167,126 @@ func readSignature(tr *tar.Reader, h *tar.Header, typ, key string) (apkfile.Sign
 	return apkfile.Signature{Type: typ, KeyName: key, Value: val}, nil
 }
 
-// readIndexMember reads DESCRIPTION and APKINDEX, the first entry being h.
-func readIndexMember(tr *tar.Reader, h *tar.Header) (string, []byte, error) {
-	var desc, text []byte
+// walkMember goes over the entries of an index member, the first being h, and holds them to what an index member is: DESCRIPTION and
+// APKINDEX, regular files, APKINDEX always and neither twice. read, where it is not nil, is called for each with its name and its size,
+// the content before it.
+func walkMember(tr *tar.Reader, h *tar.Header, read func(name string, size int64) error) error {
+	seen := map[string]bool{}
 	for {
-		if h.Typeflag != tar.TypeReg {
-			return "", nil, apkfile.InvalidIndex(fmt.Sprintf("%q is not a regular file", h.Name))
+		switch {
+		case h.Name != "DESCRIPTION" && h.Name != "APKINDEX":
+			return apkfile.InvalidIndex(fmt.Sprintf("the index member holds %q", short(h.Name)))
+		case h.Typeflag != tar.TypeReg || sparse(h):
+			return apkfile.InvalidIndex(h.Name + " is not a regular file")
+		case seen[h.Name]:
+			return apkfile.InvalidIndex("the index member holds " + h.Name + " twice")
 		}
-		var to *[]byte
-		switch h.Name {
-		case "DESCRIPTION":
-			to = &desc
-		case "APKINDEX":
-			to = &text
-		default:
-			return "", nil, apkfile.InvalidIndex(fmt.Sprintf("the index member holds %q", h.Name))
+		seen[h.Name] = true
+		if read != nil {
+			if err := read(h.Name, h.Size); err != nil {
+				return err
+			}
 		}
-		if *to != nil {
-			return "", nil, apkfile.InvalidIndex(fmt.Sprintf("the index member holds %s twice", h.Name))
-		}
-		b, err := io.ReadAll(tr)
-		if err != nil {
-			return "", nil, refusal(err, "the index member cannot be read")
-		}
-		*to = b
-		var next error
-		if h, next = tr.Next(); errors.Is(next, io.EOF) {
+		var err error
+		if h, err = tr.Next(); errors.Is(err, io.EOF) {
 			break
-		} else if next != nil {
-			return "", nil, refusal(next, "the index member cannot be read")
+		} else if err != nil {
+			return refusal(err, "the index member cannot be read")
 		}
 	}
-	if text == nil {
-		return "", nil, apkfile.InvalidIndex("the index member holds no APKINDEX")
+	if !seen["APKINDEX"] {
+		return apkfile.InvalidIndex("the index member holds no APKINDEX")
 	}
-	return string(desc), text, nil
+	return nil
 }
 
-// parse reads the entries of APKINDEX.
-func parse(text []byte) ([]apkfile.Info, error) {
-	var out []apkfile.Info
-	for n, para := range bytes.Split(text, []byte("\n\n")) {
-		para = bytes.Trim(para, "\n")
-		if len(para) == 0 {
-			continue
+// sparse reports whether h is a sparse file, whose holes the tar reader fills with zeros that no bound on the archive's bytes counts.
+func sparse(h *tar.Header) bool {
+	for k := range h.PAXRecords {
+		if strings.HasPrefix(k, "GNU.sparse.") {
+			return true
 		}
-		info, err := entry(string(para))
+	}
+	return false
+}
+
+// decodeEntries decodes the entries of APKINDEX one at a time. The list grows with them; the text of one entry is held at a time.
+func decodeEntries(r io.Reader, b *apkfile.Budget) ([]apkfile.Info, error) {
+	er := &entryReader{br: bufio.NewReaderSize(r, 32<<10), budget: b}
+	var out []apkfile.Info
+	for {
+		text, err := er.next()
+		if errors.Is(err, io.EOF) {
+			return out, nil
+		}
 		if err != nil {
-			return nil, fmt.Errorf("entry %d: %w", n+1, err)
+			return nil, err
+		}
+		info, err := entry(text, b)
+		if err != nil {
+			return nil, fmt.Errorf("entry %d: %w", len(out)+1, err)
 		}
 		out = append(out, info)
 	}
-	return out, nil
 }
 
-// entry reads one entry. Letters Quader does not read are ignored, as apk ignores them; a letter twice is refused.
-func entry(para string) (apkfile.Info, error) {
+// entryReader reads the entries of APKINDEX, each the lines up to an empty one, into one buffer, whose growth it spends.
+type entryReader struct {
+	br     *bufio.Reader
+	budget *apkfile.Budget
+	text   []byte
+}
+
+// next returns the text of the next entry without its last line feed, valid until the next call; io.EOF after the last.
+func (e *entryReader) next() ([]byte, error) {
+	e.text = e.text[:0]
+	for {
+		at := len(e.text)
+		err := e.line()
+		if err != nil && !errors.Is(err, io.EOF) {
+			return nil, err
+		}
+		if line := e.text[at:]; err == nil && len(line) > 1 { // more than its line feed
+			continue
+		} else if err == nil {
+			e.text = e.text[:at]
+		}
+		if len(e.text) > 0 {
+			return bytes.TrimSuffix(e.text, []byte{'\n'}), nil
+		}
+		if err != nil {
+			return nil, io.EOF
+		}
+	}
+}
+
+// line appends the next line with its line feed; io.EOF with what stands after the last one.
+func (e *entryReader) line() error {
+	for {
+		part, err := e.br.ReadSlice('\n')
+		if need := len(e.text) + len(part); need > cap(e.text) {
+			room := max(2*cap(e.text), need)
+			if err := e.budget.Spend(int64(room)); err != nil {
+				return err
+			}
+			e.text = append(make([]byte, 0, room), e.text...)
+		}
+		e.text = append(e.text, part...)
+		if !errors.Is(err, bufio.ErrBufferFull) {
+			return err
+		}
+	}
+}
+
+// entry reads one entry, spending what it builds. Letters Quader does not read are ignored, as apk ignores them; a letter twice is
+// refused.
+func entry(text []byte, b *apkfile.Budget) (apkfile.Info, error) {
 	var i apkfile.Info
-	seen := map[byte]bool{}
-	for line := range strings.SplitSeq(para, "\n") {
+	if err := b.Spend(int64(len(text)) + apkfile.InfoBytes); err != nil {
+		return i, err
+	}
+	var seen [256]bool
+	for line := range strings.SplitSeq(string(text), "\n") {
 		if len(line) < 2 || line[1] != ':' {
 			return i, fmt.Errorf("the line %q is not <letter>:<value>", short(line))
 		}
@@ -205,7 +295,7 @@ func entry(para string) (apkfile.Info, error) {
 			return i, fmt.Errorf("the field %c: stands twice", k)
 		}
 		seen[k] = true
-		if err := set(&i, k, v); err != nil {
+		if err := set(&i, k, v, b); err != nil {
 			return i, fmt.Errorf("the field %c: %w", k, err)
 		}
 	}
@@ -215,7 +305,7 @@ func entry(para string) (apkfile.Info, error) {
 	return i, i.Check()
 }
 
-func set(i *apkfile.Info, k byte, v string) error {
+func set(i *apkfile.Info, k byte, v string, b *apkfile.Budget) error {
 	var err error
 	switch k {
 	case 'C':
@@ -247,11 +337,11 @@ func set(i *apkfile.Info, k byte, v string) error {
 	case 'k':
 		i.ProviderPriority, err = count(v)
 	case 'D':
-		i.Depends, err = deps(v)
+		i.Depends, err = deps(v, b)
 	case 'p':
-		i.Provides, err = deps(v)
+		i.Provides, err = deps(v, b)
 	case 'i':
-		i.InstallIf, err = deps(v)
+		i.InstallIf, err = deps(v, b)
 	}
 	return err
 }
@@ -264,9 +354,12 @@ func count(s string) (int64, error) {
 	return n, nil
 }
 
-func deps(v string) ([]version.Dependency, error) {
+func deps(v string, b *apkfile.Budget) ([]version.Dependency, error) {
 	var out []version.Dependency
-	for _, f := range strings.Fields(v) {
+	for f := range strings.FieldsSeq(v) {
+		if err := b.Spend(apkfile.DependencyBytes); err != nil {
+			return nil, err
+		}
 		d, err := version.ParseDependency(f)
 		if err != nil {
 			return nil, fmt.Errorf("%q is not a dependency", short(f))
@@ -321,19 +414,11 @@ func Write(w io.Writer, description, arch string, pkgs []apkfile.Info, signers [
 	return err
 }
 
-// Resign writes the index doc, the bytes Read read into ix, signed by signers instead of its own signature members: the index member
-// byte for byte, so that its description and every entry stay as they are, ahead of it one RSA256 signature member per signer in their
-// order (formats/alpine.md R-APK-018). A doc whose index member is not the one Read read is refused.
-func (ix *Index) Resign(w io.Writer, doc []byte, signers []Signer) error {
-	if ix.memberAt < 0 || ix.memberAt > int64(len(doc)) {
-		return errors.New("apkindex: the bytes are not the index that was read")
-	}
-	member := doc[ix.memberAt:]
-	if sum := sha256.Sum256(member); !bytes.Equal(sum[:], ix.Signed.SHA256) {
-		return errors.New("apkindex: the bytes are not the index that was read")
-	}
+// Resign writes the index signed by signers instead of its own signature members: the index member byte for byte, so that its description
+// and every entry stay as they are, ahead of it one RSA256 signature member per signer in their order (formats/alpine.md R-APK-018).
+func (x *Frame) Resign(w io.Writer, signers []Signer) error {
 	for _, s := range signers {
-		sig, err := apkfile.Sign(s.Key, s.KeyName, ix.Signed)
+		sig, err := apkfile.Sign(s.Key, s.KeyName, x.Signed)
 		if err != nil {
 			return err
 		}
@@ -341,7 +426,7 @@ func (ix *Index) Resign(w io.Writer, doc []byte, signers []Signer) error {
 			return err
 		}
 	}
-	_, err := w.Write(member)
+	_, err := w.Write(x.member)
 	return err
 }
 

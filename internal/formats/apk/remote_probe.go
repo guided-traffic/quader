@@ -11,8 +11,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
-// The connection test's stage Signature of an apk remote (formats/alpine.md R-APK-017, Q-ARCH-1335): the probe's index parses and a
-// key of the form's apk.upstreamKeys verifies it, or the stage fails naming the key the index names.
+// The connection test's stage Signature of an apk remote (formats/alpine.md R-APK-017, Q-ARCH-1335): a key of the form's
+// apk.upstreamKeys verifies the probe's index and its entries read, or the stage fails naming the key the index names.
 
 // probeIndexBytes bounds the index the test reads: Alpine's v3.25/community/x86_64/APKINDEX.tar.gz is 2,513,441 bytes (2026-12-17).
 const probeIndexBytes = 16 << 20
@@ -42,19 +42,19 @@ func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage
 		return verdictOf(a, err)
 	}
 	v3 := strings.HasSuffix(a.Address, ".adb")
-	pkgs, key, err := verifyIndex(a.Body, v3, keys, probeIndexLimits)
+	f, key, err := verifiedIndex(a.Body, v3, keys, probeIndexLimits, nil)
 	if err != nil {
 		return verdictOf(a, err)
 	}
 	return formats.ProbeVerdict{Facts: []formats.ProbeFact{
 		{Name: factSignedBy, Value: key.Algorithm + " " + strconv.Itoa(key.Bits)},
 		{Name: factKeyID, Value: hex.EncodeToString(key.ID[:])},
-		{Name: factPackages, Value: strconv.Itoa(len(pkgs))},
+		{Name: factPackages, Value: strconv.Itoa(len(f.entries()))},
 	}}
 }
 
 // verdictOf is the failed stage of an error of the verification: apk_upstream_signature_invalid with its sentence, or
-// apk_index_unreadable for an answer that does not parse as an index.
+// apk_index_unreadable for an answer that is no index, or whose entries do not read though a key verifies it.
 func verdictOf(a formats.ProbeAnswer, err error) formats.ProbeVerdict {
 	e, ok := errs.As(err)
 	if !ok {

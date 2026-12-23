@@ -87,6 +87,7 @@ type vfile struct {
 	sum   [32]byte
 	// id is a local file's item and modification, which the sum alone does not tell when a generation is published again.
 	id   string
+	size int64
 	read func(ctx context.Context) ([]byte, error)
 }
 
@@ -378,7 +379,7 @@ func (vm *vmerge) file(ctx context.Context, m *vmember, path string) (vfile, err
 			}
 			vm.withheld = err
 		}
-		vf.found = true
+		vf.found, vf.size = true, it.Size
 		vf.read = func(ctx context.Context) ([]byte, error) {
 			rc, err := h.Items().Open(ctx, it)
 			if err != nil {
@@ -406,7 +407,7 @@ func (vm *vmerge) file(ctx context.Context, m *vmember, path string) (vfile, err
 	case err != nil:
 		return vf, err
 	}
-	vf.found, vf.sum, vf.read = true, doc.Digest, doc.Bytes
+	vf.found, vf.sum, vf.size, vf.read = true, doc.Digest, doc.Size, doc.Bytes
 	return vf, nil
 }
 
@@ -470,13 +471,15 @@ func (vm *vmerge) render(ctx context.Context) (*vresult, error) {
 		return nil, errs.E(errs.Unavailable, errs.CodeUnavailable,
 			"The virtual repository has no primary signing key to sign its indexes with (R-APK-010).")
 	}
+	work := workmem.NewMeter(ctx, workStep)
+	defer work.Release() // the merge below reads every member's entries
 	var parts []mergePart
 	var owners []int // the place in vm.ms of each part
 	for i, m := range vm.ms {
 		if m.failure != nil {
 			continue
 		}
-		files, err := vm.read(ctx, m)
+		files, err := vm.read(ctx, m, work.Add)
 		if err != nil {
 			if !leftOut(ctx, m, err) {
 				return nil, err
@@ -583,12 +586,16 @@ func (vm *vmerge) allFailed() error {
 	return first
 }
 
-// read reads and parses a member's files; a remote member's are held to the keys now in force (Q-APK-37).
-func (vm *vmerge) read(ctx context.Context, m *vmember) ([]*indexFile, error) {
+// read reads a member's files; a remote member's are held to the keys now in force before their entries are decoded (Q-APK-37, Q-APK-81).
+// What it reads and builds is charged with charge, which the caller gives back when it is done with the entries.
+func (vm *vmerge) read(ctx context.Context, m *vmember, charge func(int64) error) ([]*indexFile, error) {
 	out := make([]*indexFile, len(m.files))
 	for j, vf := range m.files {
 		if !vf.found {
 			continue
+		}
+		if err := charge(min(vf.size, MaxDocumentBytes)); err != nil {
+			return nil, err
 		}
 		doc, err := vf.read(ctx)
 		if err != nil {
@@ -597,12 +604,7 @@ func (vm *vmerge) read(ctx context.Context, m *vmember) ([]*indexFile, error) {
 		if len(doc) > MaxDocumentBytes {
 			return nil, indexTooLarge()
 		}
-		release, err := workmem.Charge(ctx, indexReadCost(int64(len(doc))))
-		if err != nil {
-			return nil, err
-		}
-		f, err := readIndexFile(doc, vm.family[j] != IndexV2, indexLimits)
-		release()
+		f, err := openIndex(doc, vm.family[j] != IndexV2, indexLimits, charge)
 		if err != nil {
 			return nil, err
 		}
@@ -615,7 +617,9 @@ func (vm *vmerge) read(ctx context.Context, m *vmember) ([]*indexFile, error) {
 				return nil, err
 			}
 		}
-		out[j] = f
+		if out[j], err = f.decode(charge); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }

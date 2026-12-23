@@ -39,6 +39,15 @@ func fixture(t testing.TB, name string) []byte {
 	return b
 }
 
+// readIndex opens and decodes a v3 index as the remote does, without a charge.
+func readIndex(doc []byte) (*Index, error) {
+	x, err := OpenIndex(bytes.NewReader(doc), limits, nil)
+	if err != nil {
+		return nil, err
+	}
+	return x.Decode(apkfile.NewBudget(apkfile.MaxDecodedBytes, nil))
+}
+
 func publicKey(t testing.TB, name string) crypto.PublicKey {
 	t.Helper()
 	blk, _ := pem.Decode(fixture(t, "testdata/"+name))
@@ -126,7 +135,7 @@ func TestR_APK_008_ApkMkndxIndexesRead(t *testing.T) {
 		{"Packages-rsa.adb", "test-rsa.pub", "test-ecdsa.pub"},
 		{"Packages-ecdsa.adb", "test-ecdsa.pub", "test-rsa.pub"},
 	} {
-		ix, err := ReadIndex(bytes.NewReader(fixture(t, "testdata/"+c.file)), limits)
+		ix, err := readIndex(fixture(t, "testdata/"+c.file))
 		if err != nil {
 			t.Fatalf("%s: %v", c.file, err)
 		}
@@ -180,7 +189,7 @@ func TestR_APK_008_AWrittenIndexReadsBack(t *testing.T) {
 	if err := WriteIndex(&buf, doc, []crypto.Signer{rsaKey, ecKey}); err != nil {
 		t.Fatal(err)
 	}
-	ix, err := ReadIndex(bytes.NewReader(buf.Bytes()), limits)
+	ix, err := readIndex(buf.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,12 +207,11 @@ func TestR_APK_008_AWrittenIndexReadsBack(t *testing.T) {
 	}
 }
 
-// FuzzR_APK_004_ReadPackage: the package reader never panics.
 // TestR_APK_018_AnIndexIsSignedAgainByteForByte: a virtual repository signs a member's v3 index again (R-APK-018): the ADB block stays
 // byte for byte, so the description, the pkgname-spec and the packages read back unchanged, and only the new key verifies it.
 func TestR_APK_018_AnIndexIsSignedAgainByteForByte(t *testing.T) {
 	rsaKey, ecKey := signers(t)
-	ix, err := ReadIndex(bytes.NewReader(fixture(t, "testdata/Packages-rsa.adb")), limits)
+	ix, err := readIndex(fixture(t, "testdata/Packages-rsa.adb"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +219,7 @@ func TestR_APK_018_AnIndexIsSignedAgainByteForByte(t *testing.T) {
 	if err := ix.Resign(&out, []crypto.Signer{rsaKey}); err != nil {
 		t.Fatal(err)
 	}
-	re, err := ReadIndex(bytes.NewReader(out.Bytes()), limits)
+	re, err := readIndex(out.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,11 +232,9 @@ func TestR_APK_018_AnIndexIsSignedAgainByteForByte(t *testing.T) {
 	if _, err := re.Verify([]crypto.PublicKey{publicKey(t, "test-rsa.pub")}); !errors.Is(err, ErrNoTrustedSignature) {
 		t.Errorf("the member's key still verifies: %v", err)
 	}
-	if err := (&Index{}).Resign(&out, nil); err == nil {
-		t.Error("an index that was not read is signed")
-	}
 }
 
+// FuzzR_APK_004_ReadPackage: the package reader never panics.
 func FuzzR_APK_004_ReadPackage(f *testing.F) {
 	f.Add(fixture(f, "testdata/464xlat-13.apk"))
 	f.Add(inflate(f, fixture(f, "testdata/464xlat-13.apk")))
@@ -240,18 +246,19 @@ func FuzzR_APK_004_ReadPackage(f *testing.F) {
 	})
 }
 
-// FuzzR_APK_008_ReadIndex: the index reader and its verification never panic.
+// FuzzR_APK_008_ReadIndex: opening an index, verifying it and decoding it, verified or not, never panic.
 func FuzzR_APK_008_ReadIndex(f *testing.F) {
 	f.Add(fixture(f, "testdata/Packages-rsa.adb"))
 	f.Add(fixture(f, "testdata/Packages-ecdsa.adb"))
 	f.Add(inflate(f, fixture(f, "testdata/Packages-rsa.adb")))
 	keys := []crypto.PublicKey{publicKey(f, "test-rsa.pub"), publicKey(f, "test-ecdsa.pub")}
 	f.Fuzz(func(t *testing.T, b []byte) {
-		ix, err := ReadIndex(bytes.NewReader(b), limits)
+		x, err := OpenIndex(bytes.NewReader(b), limits, nil)
 		if err != nil {
 			return
 		}
-		_, _ = ix.Verify(keys)
+		_, _ = x.Verify(keys)
+		_, _ = x.Decode(apkfile.NewBudget(1<<20, nil))
 	})
 }
 

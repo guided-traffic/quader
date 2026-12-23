@@ -26,24 +26,28 @@ type Package struct {
 }
 
 // ReadPackage reads a v3 package from r in one pass: the ADB block whole within lim (UncompressedBytes and Ratio; a compressed file
-// inflates to at most StreamBytes in all), the DATA blocks streamed and dropped. Every refusal is 422 apk_package_invalid; a crossed
-// bound is 413; a failure of r is returned as it is.
+// inflates to at most StreamBytes in all), the DATA blocks streamed and dropped; what it builds is at most apkfile.MaxDecodedBytes. Every
+// refusal is 422 apk_package_invalid; a crossed bound is 413; a failure of r is returned as it is.
 func ReadPackage(r io.Reader, lim untrusted.Limits) (*Package, error) {
-	f, err := readFile(r, SchemaPackage, readData, lim)
+	f, err := readFile(r, SchemaPackage, readData, lim, nil)
 	if err != nil {
 		return nil, refuse(err, apkfile.Invalid)
 	}
-	d := newDoc(f.adb)
+	budget := apkfile.NewBudget(apkfile.MaxDecodedBytes, nil)
+	d, err := newDoc(f.adb, budget)
+	if err != nil {
+		return nil, err
+	}
 	root, err := d.root()
 	if err != nil {
-		return nil, apkfile.Invalid(err.Error())
+		return nil, budget.Refusal(err, apkfile.Invalid)
 	}
 	p := &Package{Signatures: f.signatures, DataBlocks: f.dataBlocks}
 	if field(root, pkgInfo) == 0 {
 		return nil, apkfile.Invalid("the package has no package info")
 	}
 	if err := p.decode(d, root); err != nil {
-		return nil, apkfile.Invalid(err.Error())
+		return nil, budget.Refusal(err, apkfile.Invalid)
 	}
 	p.Hash, p.FileSize = f.sha256, f.size
 	if err := p.Check(); err != nil {
@@ -55,7 +59,7 @@ func ReadPackage(r io.Reader, lim untrusted.Limits) (*Package, error) {
 // ReadPackageSignatures reads a v3 package's signature blocks and stops at its first DATA block, within the default bounds: what a
 // detector names without reading the data (formats/alpine.md R-APK-024). Every refusal is 422 apk_package_invalid; a crossed bound is 413.
 func ReadPackageSignatures(r io.Reader) ([]Signature, error) {
-	f, err := readFile(r, SchemaPackage, headOnly, untrusted.Limits{})
+	f, err := readFile(r, SchemaPackage, headOnly, untrusted.Limits{}, nil)
 	if err != nil {
 		return nil, refuse(err, apkfile.Invalid)
 	}
@@ -83,58 +87,83 @@ func (p *Package) decode(d *doc, root []uint32) error {
 	return err
 }
 
-// Index is what the reading of a v3 index yields.
+// Frame is a v3 index (Packages.adb) whose blocks and signatures were read and of whose values nothing was: what a signature is verified
+// over, and what is signed again (Resign).
+type Frame struct {
+	Signatures []Signature
+	f          *file
+}
+
+// Index is a v3 index whose values are decoded, with the frame it came in.
 type Index struct {
+	*Frame
 	Description string
 	PkgnameSpec string
 	Packages    []apkfile.Info
-	Signatures  []Signature
-	f           *file
 }
 
-// ReadIndex reads a v3 index (Packages.adb) from r within lim, as ReadPackage reads a package; an index holds no DATA block. Every
-// package must have a valid name, version and architecture (R-APK-005). A refusal is 422 content_refused (apkfile.InvalidIndex), a
-// crossed bound 413. Verification is Verify's.
-func ReadIndex(r io.Reader, lim untrusted.Limits) (*Index, error) {
-	f, err := readFile(r, SchemaIndex, noData, lim)
+// OpenIndex reads the frame of a v3 index from r within lim, as ReadPackage reads a package's; an index holds no DATA block. It charges
+// the ADB block it keeps with charge, where that is not nil. A refusal is 422 content_refused (apkfile.InvalidIndex), a crossed bound 413,
+// an error of charge or of r is returned as it is.
+func OpenIndex(r io.Reader, lim untrusted.Limits, charge func(n int64) error) (*Frame, error) {
+	f, err := readFile(r, SchemaIndex, noData, lim, charge)
 	if err != nil {
 		return nil, refuse(err, apkfile.InvalidIndex)
 	}
-	d := newDoc(f.adb)
-	root, err := d.root()
-	if err != nil {
-		return nil, apkfile.InvalidIndex(err.Error())
-	}
-	ix := &Index{Signatures: f.signatures, f: f}
-	if ix.Description, err = d.blob(field(root, ndxDescription)); err != nil {
-		return nil, apkfile.InvalidIndex(err.Error())
-	}
-	if ix.PkgnameSpec, err = d.blob(field(root, ndxPkgnameSpec)); err != nil {
-		return nil, apkfile.InvalidIndex(err.Error())
-	}
-	if v := field(root, ndxPackages); v != 0 {
-		pkgs, err := d.slots(v, "array")
-		if err != nil {
-			return nil, apkfile.InvalidIndex(err.Error())
-		}
-		ix.Packages = make([]apkfile.Info, 0, len(pkgs))
-		for _, pv := range pkgs {
-			info, err := d.info(pv)
-			if err != nil {
-				return nil, apkfile.InvalidIndex(err.Error())
-			}
-			if err := info.Check(); err != nil {
-				return nil, apkfile.InvalidIndex(err.Error())
-			}
-			ix.Packages = append(ix.Packages, info)
-		}
-	}
-	return ix, nil
+	return &Frame{Signatures: f.signatures, f: f}, nil
 }
 
 // Verify checks the index's signature with a set of public keys, RSA or ECDSA P-256: the first signature block whose key id names a
 // key of the set decides (R-APK-012, R-APK-016). It returns the index in keys of the key that verified, or ErrNoTrustedSignature.
-func (ix *Index) Verify(keys []crypto.PublicKey) (int, error) { return ix.f.verify(keys) }
+func (x *Frame) Verify(keys []crypto.PublicKey) (int, error) { return x.f.verify(keys) }
+
+// Decode decodes the index's values, spending what it builds from b: a caller that got the index from an upstream verifies it first
+// (Q-APK-81). Every package must have a valid name, version and architecture (R-APK-005). A refusal is 422 content_refused, a spent
+// budget 413.
+func (x *Frame) Decode(b *apkfile.Budget) (*Index, error) {
+	d, err := newDoc(x.f.adb, b)
+	if err != nil {
+		return nil, err
+	}
+	ix := &Index{Frame: x}
+	if err := ix.decode(d); err != nil {
+		return nil, b.Refusal(err, apkfile.InvalidIndex)
+	}
+	return ix, nil
+}
+
+func (ix *Index) decode(d *doc) error {
+	root, err := d.root()
+	if err != nil {
+		return err
+	}
+	if ix.Description, err = d.blob(field(root, ndxDescription)); err != nil {
+		return err
+	}
+	if ix.PkgnameSpec, err = d.blob(field(root, ndxPkgnameSpec)); err != nil {
+		return err
+	}
+	v := field(root, ndxPackages)
+	if v == 0 {
+		return nil
+	}
+	pkgs, err := d.slots(v, "array")
+	if err != nil {
+		return err
+	}
+	// The list grows with the packages decoded: the file declares its length for nothing.
+	for _, pv := range pkgs {
+		info, err := d.info(pv)
+		if err != nil {
+			return err
+		}
+		if err := info.Check(); err != nil {
+			return err
+		}
+		ix.Packages = append(ix.Packages, info)
+	}
+	return nil
+}
 
 // root returns the slots of the root object.
 func (d *doc) root() ([]uint32, error) {
@@ -146,6 +175,9 @@ func (d *doc) info(v uint32) (apkfile.Info, error) {
 	var i apkfile.Info
 	obj, err := d.slots(v, "object")
 	if err != nil {
+		return i, err
+	}
+	if err := d.budget.Spend(apkfile.InfoBytes); err != nil {
 		return i, err
 	}
 	blobs := []struct {
@@ -166,14 +198,14 @@ func (d *doc) info(v uint32) (apkfile.Info, error) {
 			return i, err
 		}
 	}
-	hashes, err := d.blob(field(obj, piHashes))
+	hashes, err := d.digest(field(obj, piHashes), "an identity")
 	if err != nil {
 		return i, err
 	}
 	if hashes != "" {
 		i.Hash = []byte(hashes)
 	}
-	commit, err := d.blob(field(obj, piRepoCommit))
+	commit, err := d.digest(field(obj, piRepoCommit), "a commit")
 	if err != nil {
 		return i, err
 	}
@@ -221,7 +253,7 @@ func (d *doc) dependencies(v uint32) ([]version.Dependency, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := make([]version.Dependency, 0, len(items))
+	var out []version.Dependency
 	for _, item := range items {
 		obj, err := d.slots(item, "object")
 		if err != nil {
@@ -241,11 +273,14 @@ func (d *doc) dependencies(v uint32) ([]version.Dependency, error) {
 			return nil, err
 		}
 		if match < 0 || match > 0xff {
-			return nil, fmt.Errorf("a dependency %q is not one apk writes", name)
+			return nil, fmt.Errorf("a dependency %.64q is not one apk writes", name)
 		}
 		dep, err := version.FromMatch(name, ver, uint32(match), mv != 0)
 		if err != nil {
-			return nil, fmt.Errorf("a dependency %q is not one apk writes", name)
+			return nil, fmt.Errorf("a dependency %.64q is not one apk writes", name)
+		}
+		if err := d.budget.Spend(apkfile.DependencyBytes); err != nil {
+			return nil, err
 		}
 		out = append(out, dep)
 	}
@@ -261,10 +296,13 @@ func (d *doc) strings(v uint32) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := make([]string, 0, len(items))
+	var out []string
 	for _, item := range items {
 		s, err := d.blob(item)
 		if err != nil {
+			return nil, err
+		}
+		if err := d.budget.Spend(apkfile.TextBytes); err != nil {
 			return nil, err
 		}
 		out = append(out, s)

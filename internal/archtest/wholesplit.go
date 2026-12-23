@@ -23,7 +23,6 @@ var WholeSplitAllowed = map[string]string{
 	"internal/formatdata/deb/remote_descriptions.go longDescription": "goes over the lines twice, of one field of at most 1 MiB (R-DEB-034)",
 	"internal/formats/formattest/checks_twice.go lineDiff":           "the conformance kit's failure text, over answers of at most 1 MiB",
 	"internal/formats/terraform/providerdocs/callouts.go Callouts":   "changes lines in place, of one page of at most MaxPageBytes",
-	"internal/formats/apk/apkindex/apkindex.go parse":                "SR-054: the paragraphs of an index of up to 64 MiB",
 	"internal/formats/rubygems/index/index.go ParseInfo":             "called by tests alone, over documents the tests write",
 	"internal/formats/rubygems/index/index.go ParseNames":            "called by tests alone, over documents the tests write",
 	"internal/formats/rubygems/index/index.go ParseVersions":         "called by tests alone, over documents the tests write",

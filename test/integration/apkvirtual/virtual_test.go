@@ -18,7 +18,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/apktest"
-	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/test/apkstub"
 )
 
@@ -29,11 +28,11 @@ func (e *env) indexes(repo, dir string) (*apkindex.Index, *adb.Index) {
 	if a2.Status != http.StatusOK || a3.Status != http.StatusOK {
 		e.t.Fatalf("the indexes of %s/%s = %d %s, %d %s", repo, dir, a2.Status, a2.Body, a3.Status, a3.Body)
 	}
-	v2, err := apkindex.Read(bytes.NewReader(a2.Body), untrusted.Limits{})
+	v2, err := apktest.ReadIndexV2(a2.Body)
 	if err != nil {
 		e.t.Fatalf("APKINDEX.tar.gz: %v", err)
 	}
-	v3, err := adb.ReadIndex(bytes.NewReader(a3.Body), untrusted.Limits{})
+	v3, err := apktest.ReadIndexV3(a3.Body)
 	if err != nil {
 		e.t.Fatalf("Packages.adb: %v", err)
 	}
@@ -160,7 +159,7 @@ func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t 
 		e := e.at(t)
 		community := apkstub.CommunityDir
 		v2, v3 := e.indexes(virtual, community)
-		upstream, err := apkindex.Read(bytes.NewReader(e.stub.File(community+"/APKINDEX.tar.gz")), untrusted.Limits{})
+		upstream, err := apktest.ReadIndexV2(e.stub.File(community + "/APKINDEX.tar.gz"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -201,11 +200,11 @@ func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t 
 			if a2.Status != http.StatusOK || a3.Status != http.StatusOK {
 				t.Fatalf("the indexes of %s on customers = %d %s, %d %s", dir, a2.Status, a2.Body, a3.Status, a3.Body)
 			}
-			v2, err := apkindex.Read(bytes.NewReader(a2.Body), untrusted.Limits{})
+			v2, err := apktest.ReadIndexV2(a2.Body)
 			if err != nil {
 				t.Fatal(err)
 			}
-			v3, err := adb.ReadIndex(bytes.NewReader(a3.Body), untrusted.Limits{})
+			v3, err := apktest.ReadIndexV3(a3.Body)
 			if err != nil {
 				t.Fatal(err)
 			}

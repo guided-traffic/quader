@@ -27,7 +27,7 @@ import (
 // file is what apk adds to it. Every path below remote.url is the same path upstream: Alpine's and OpenWrt's trees are passed through.
 //
 //	GET <dir>/APKINDEX.tar.gz, <dir>/*.adb ─▶ the stored upstream index (fresh 600 s), byte for byte (handlers_remote.go)
-//	                  PrepareFill: at most 64 MiB, parsed (256 MiB uncompressed, 100:1), a signature verified with apk.upstreamKeys
+//	                  PrepareFill: at most 64 MiB and 64 MiB uncompressed (100:1), a signature verified with apk.upstreamKeys, then decoded
 //	                  OnFill: the index's record (its sum, the keys' sum) and the rows of its packages
 //	                  the handler: a key change since the record verifies the stored bytes again with the keys now in force (Q-APK-37)
 //	                  remote-cache-cleanup: DropDocumentRows takes the record and the rows with the index (R-STOR-045)
@@ -46,8 +46,12 @@ const (
 // which every Alpine mirror serves.
 const ProbePath = "latest-stable/main/x86_64/" + IndexV2
 
-// indexLimits bound the reading of an upstream index (R-APK-015): 256 MiB uncompressed at most, by at most 100:1.
-var indexLimits = untrusted.Limits{UncompressedBytes: 256 << 20, Ratio: 100}
+// indexLimits bound the reading of an upstream index (R-APK-015): 64 MiB uncompressed at most, by at most 100:1. What its entries decode
+// to has a bound of its own, apkfile.MaxDecodedBytes.
+var indexLimits = untrusted.Limits{UncompressedBytes: 64 << 20, Ratio: 100}
+
+// workStep is the step in which the reading of an index is charged to the replica's memory guard (workmem.Meter).
+const workStep = 256 << 10
 
 // remoteFacts are the descriptor's rows of the class remote (R-APK-001, R-APK-015, R-APK-017).
 func remoteFacts(d *formats.Descriptor) {
@@ -159,9 +163,10 @@ type indexFill struct {
 	entries []rows.RemoteEntry
 }
 
-// PrepareFill reads a fetched upstream index before anything is stored (R-APK-015, R-APK-016): above MaxDocumentBytes, an index that
-// does not parse (502 upstream_error, Q-APK-42) or that no key of apk.upstreamKeys verifies (502 apk_upstream_signature_invalid) is not
-// stored, and the stored copy is served until it expires. The parse's work memory is charged to the replica's memory guard first. A
+// PrepareFill reads a fetched upstream index before anything is stored (R-APK-015, R-APK-016): an index above MaxDocumentBytes, one that
+// no key of apk.upstreamKeys verifies (502 apk_upstream_signature_invalid) and one that does not read (502 upstream_error, Q-APK-42) are
+// not stored, and the stored copy is served until it expires. What it reads and builds is charged to the fetch while it does; the rows it
+// returns hold the index's text, so the charge is given back when the fetch ends, at once only where the index is refused (Q-APK-83). A
 // detached `.adb.asc` is stored as it came.
 func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	ap, v3, ok := remoteIndex(p)
@@ -175,45 +180,53 @@ func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, 
 	if err != nil {
 		return formats.Prepared{}, err
 	}
-	release, err := workmem.Charge(ctx, indexReadCost(size))
+	work := workmem.NewMeter(ctx, workStep)
+	fill, err := readFill(p.Path, ap.dir, v3, keys, body, size, work.Add)
 	if err != nil {
+		work.Release()
 		return formats.Prepared{}, err
 	}
-	defer release()
-	doc := make([]byte, size)
-	if _, err := body.ReadAt(doc, 0); err != nil && !errors.Is(err, io.EOF) {
-		return formats.Prepared{}, err
-	}
-	pkgs, _, err := verifyIndex(doc, v3, keys, indexLimits)
-	if err != nil {
-		return formats.Prepared{}, err
-	}
-	fill := &indexFill{record: rows.RemoteIndex{Path: p.Path, Dir: ap.dir, DocSHA256: sha256Of(doc), KeysSHA256: keys.sum}}
-	fill.entries = entriesOf(p.Path, ap.dir, pkgs)
 	return formats.Prepared{Data: fill}, nil
 }
 
-// indexReadCost is the work memory of reading an index of size bytes: its bytes, what they decompress to at a usual 1:5, and the
-// parsed packages.
-func indexReadCost(size int64) int64 { return min(size*12, 512<<20) }
-
-// verifyIndex parses an upstream index and verifies it with the keys (R-APK-015, R-APK-016), the reader held to lim. It returns the
-// packages the index lists and the key that verified it.
-func verifyIndex(doc []byte, v3 bool, keys upstreamKeys, lim untrusted.Limits) ([]apkfile.Info, adb.PublicKey, error) {
-	f, err := readIndexFile(doc, v3, lim)
-	if err != nil {
-		return nil, adb.PublicKey{}, err
+// readFill reads, verifies and decodes a fetched index of size bytes into the record and the rows of its fill.
+func readFill(path, dir string, v3 bool, keys upstreamKeys, body io.ReaderAt, size int64, charge func(int64) error) (*indexFill, error) {
+	if err := charge(size); err != nil {
+		return nil, err
 	}
-	k, err := f.verify(keys)
-	if err != nil {
-		return nil, adb.PublicKey{}, err
+	doc := make([]byte, size)
+	if _, err := body.ReadAt(doc, 0); err != nil && !errors.Is(err, io.EOF) {
+		return nil, err
 	}
-	return f.entries(), k, nil
+	f, _, err := verifiedIndex(doc, v3, keys, indexLimits, charge)
+	if err != nil {
+		return nil, err
+	}
+	return &indexFill{
+		record:  rows.RemoteIndex{Path: path, Dir: dir, DocSHA256: sha256Of(doc), KeysSHA256: keys.sum},
+		entries: entriesOf(path, dir, f.entries()),
+	}, nil
 }
 
-// verify verifies a parsed upstream index with the keys: a v2 index's signature members by every RSA key of the set, a v3 index's
+// verifiedIndex reads an upstream index held to lim: it verifies the signature with the keys and only then decodes the entries (R-APK-016,
+// Q-APK-81), so that nothing an entry holds is reached by an upstream whose keys the remote does not know. It returns the index and the
+// key that verified it.
+func verifiedIndex(doc []byte, v3 bool, keys upstreamKeys, lim untrusted.Limits, charge func(int64) error) (*indexFile, adb.PublicKey, error) {
+	frame, err := openIndex(doc, v3, lim, charge)
+	if err != nil {
+		return nil, adb.PublicKey{}, err
+	}
+	k, err := frame.verify(keys)
+	if err != nil {
+		return nil, adb.PublicKey{}, err
+	}
+	f, err := frame.decode(charge)
+	return f, k, err
+}
+
+// verify verifies an opened upstream index with the keys: a v2 index's signature members by every RSA key of the set, a v3 index's
 // signature block by its key id. It returns the key that verified it.
-func (f *indexFile) verify(keys upstreamKeys) (adb.PublicKey, error) {
+func (f *indexFrame) verify(keys upstreamKeys) (adb.PublicKey, error) {
 	if f.v3 != nil {
 		i, err := f.v3.Verify(keys.all())
 		if err != nil {
@@ -260,9 +273,13 @@ func namedKeys(names []string) string {
 	return " (it names the key " + strings.Join(names, ", ") + ")"
 }
 
-// unreadableIndex is the 502 of an index that does not parse (Q-APK-42, H-4029): the reader's refusal, named.
+// unreadableIndex is the 502 of an index that does not read (Q-APK-42, H-4029): the reader's refusal, named. The memory guard's refusal
+// and the end of the request say nothing about the index and stay as they are.
 func unreadableIndex(err error) error {
 	if e, ok := errs.As(err); ok && (e.Kind == errs.Internal || e.Kind == errs.Unavailable) {
+		return err
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
 	detail := err.Error()

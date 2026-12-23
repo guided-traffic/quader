@@ -10,7 +10,9 @@ import (
 	"io"
 	"os"
 	"reflect"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -30,6 +32,15 @@ func fixture(t testing.TB, name string) []byte {
 		t.Fatal(err)
 	}
 	return b
+}
+
+// read opens and decodes a v2 index as the remote does, without a charge.
+func read(doc []byte) (*Index, error) {
+	x, err := Open(doc, limits)
+	if err != nil {
+		return nil, err
+	}
+	return x.Decode(apkfile.NewBudget(apkfile.MaxDecodedBytes, nil))
 }
 
 // packages reads libjpeg-9f-r0.apk (noarch) and kea-3.2.1-r1.apk (x86_64) with Quader's package reader.
@@ -70,7 +81,7 @@ func entries(t *testing.T, member []byte) map[string]string {
 
 // TestR_APK_007_TheIndexEqualsApkIndex: for libjpeg-9f-r0.apk and kea-3.2.1-r1.apk, Quader writes the DESCRIPTION and the APKINDEX
 // that apk index --rewrite-arch x86_64 of apk-tools 2.14.13 wrote (testdata/make-fixtures.sh), byte for byte: the entries sorted,
-// the fields in their order, the noarch libjpeg with A:x86_64. Read gives the same packages back from apk's file.
+// the fields in their order, the noarch libjpeg with A:x86_64. Decode gives the same packages back from apk's file.
 func TestR_APK_007_TheIndexEqualsApkIndex(t *testing.T) {
 	golden := fixture(t, "testdata/APKINDEX.tar.gz")
 	want := entries(t, golden)
@@ -83,7 +94,7 @@ func TestR_APK_007_TheIndexEqualsApkIndex(t *testing.T) {
 	if got["APKINDEX"] != want["APKINDEX"] || got["DESCRIPTION"] != want["DESCRIPTION"] || len(got) != 2 {
 		t.Errorf("APKINDEX\n got %q\nwant %q", got["APKINDEX"], want["APKINDEX"])
 	}
-	ix, err := Read(bytes.NewReader(golden), limits)
+	ix, err := read(golden)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +116,7 @@ func TestR_APK_007_ASignedIndexVerifies(t *testing.T) {
 	if err := Write(&buf, strings.Repeat("d", 200), "x86_64", packages(t), signers); err != nil {
 		t.Fatal(err)
 	}
-	ix, err := Read(bytes.NewReader(buf.Bytes()), limits)
+	ix, err := read(buf.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,8 +135,7 @@ func TestR_APK_007_ASignedIndexVerifies(t *testing.T) {
 }
 
 // TestR_APK_018_AnIndexIsSignedAgainByteForByte: a virtual repository signs a member's index again (R-APK-018): its index member stays
-// byte for byte, the member's signature is replaced by one per signer in their order, and the result verifies with the new keys alone; a
-// doc that is not the one read is refused.
+// byte for byte, the member's signature is replaced by one per signer in their order, and the result verifies with the new keys alone.
 func TestR_APK_018_AnIndexIsSignedAgainByteForByte(t *testing.T) {
 	a, b, c := keys(t)
 	var buf bytes.Buffer
@@ -133,19 +143,19 @@ func TestR_APK_018_AnIndexIsSignedAgainByteForByte(t *testing.T) {
 		t.Fatal(err)
 	}
 	doc := buf.Bytes()
-	ix, err := Read(bytes.NewReader(doc), limits)
+	ix, err := read(doc)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if err := ix.Resign(&out, doc, []Signer{{"virtual-1.rsa.pub", b}, {"virtual-2.rsa.pub", c}}); err != nil {
+	if err := ix.Resign(&out, []Signer{{"virtual-1.rsa.pub", b}, {"virtual-2.rsa.pub", c}}); err != nil {
 		t.Fatal(err)
 	}
-	re, err := Read(bytes.NewReader(out.Bytes()), limits)
+	re, err := read(out.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.HasSuffix(out.Bytes(), doc[ix.memberAt:]) || !bytes.Equal(re.Signed.SHA256, ix.Signed.SHA256) || len(re.Signatures) != 2 ||
+	if !bytes.HasSuffix(out.Bytes(), ix.member) || !bytes.Equal(re.Signed.SHA256, ix.Signed.SHA256) || len(re.Signatures) != 2 ||
 		re.Signatures[0].KeyName != "virtual-1.rsa.pub" || re.Description != "upstream" || len(re.Packages) != 2 {
 		t.Fatalf("%+v", re)
 	}
@@ -155,12 +165,9 @@ func TestR_APK_018_AnIndexIsSignedAgainByteForByte(t *testing.T) {
 	if n, err := re.Verify([]*rsa.PublicKey{&c.PublicKey}); err != nil || n != 0 {
 		t.Errorf("the second signer: %d %v", n, err)
 	}
-	if err := ix.Resign(&out, doc[:len(doc)-1], nil); err == nil {
-		t.Error("a doc that is not the one read is signed again")
-	}
 }
 
-// TestR_APK_007_RefusedIndexes: what Read refuses, each 422 content_refused or 413.
+// TestR_APK_007_RefusedIndexes: what Open and Decode refuse, each 422 content_refused or 413.
 func TestR_APK_007_RefusedIndexes(t *testing.T) {
 	a, _, _ := keys(t)
 	pkgs := packages(t)
@@ -204,11 +211,71 @@ func TestR_APK_007_RefusedIndexes(t *testing.T) {
 		{"not gzip", []byte("APKINDEX"), 422},
 		{"an index member of more than the bound", tarGz("APKINDEX", text+strings.Repeat("\n", 2<<20)), 413},
 	} {
-		_, err := Read(bytes.NewReader(c.file), limits)
+		_, err := read(c.file)
 		var e *errs.Error
 		if !errors.As(err, &e) || e.Status() != c.status || (c.status == 422 && e.Code != errs.CodeContentRefused) {
 			t.Errorf("%s: %v", c.name, err)
 		}
+	}
+}
+
+// memberOf is an index member of an APKINDEX of text, stored uncompressed. sparse are the records of a sparse file, "map" and so on, which
+// Go's writer drops under their own name: they are written as XNU.sparse and renamed.
+func memberOf(text string, sparse map[string]string) []byte {
+	rec := map[string]string{}
+	for k, v := range sparse {
+		rec["XNU.sparse."+k] = v
+	}
+	var plain, buf bytes.Buffer
+	tw := tar.NewWriter(&plain)
+	_ = tw.WriteHeader(&tar.Header{Name: "APKINDEX", Mode: 0o644, Size: int64(len(text)), Typeflag: tar.TypeReg, PAXRecords: rec})
+	_, _ = tw.Write([]byte(text))
+	_ = tw.Close()
+	zw, _ := gzip.NewWriterLevel(&buf, gzip.NoCompression)
+	_, _ = zw.Write(bytes.ReplaceAll(plain.Bytes(), []byte("XNU.sparse."), []byte("GNU.sparse.")))
+	_ = zw.Close()
+	return buf.Bytes()
+}
+
+// TestR_APK_015_AnIndexIsReadWithoutItsTextInMemory: an APKINDEX of 200,000 line feeds, which holds no package, is opened and decoded with
+// less memory than it has bytes; what an entry builds is spent from the budget, one long line included, and more than the budget is 413
+// with the bound's key; a sparse APKINDEX, whose holes no bound counts, is refused (SR-054). Unit tier, 200 KB of line feeds.
+func TestR_APK_015_AnIndexIsReadWithoutItsTextInMemory(t *testing.T) {
+	const feeds = 200_000
+	doc := memberOf(strings.Repeat("\n", feeds), nil)
+	var a, b runtime.MemStats
+	runtime.ReadMemStats(&a)
+	ix, err := read(doc)
+	runtime.ReadMemStats(&b)
+	if err != nil || len(ix.Packages) != 0 {
+		t.Fatalf("an index of line feeds: %v", err)
+	}
+	if n := b.TotalAlloc - a.TotalAlloc; n >= feeds {
+		t.Errorf("an APKINDEX of %d line feeds allocates %d bytes", feeds, n)
+	}
+
+	const entry = "C:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=\nP:a\nV:1.0-r0\nA:x86_64\n"
+	for name, text := range map[string]string{
+		"100 entries":            strings.Repeat(entry+"\n", 100),
+		"an entry of one line":   entry + "T:" + strings.Repeat("d", 64<<10) + "\n\n",
+		"a list of 1,000 names":  entry + "D:" + strings.Repeat("b ", 1000) + "\n\n",
+		"a line without its end": strings.Repeat("d", 64<<10),
+	} {
+		x, err := Open(memberOf(text, nil), limits)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = x.Decode(apkfile.NewBudget(64<<10, nil))
+		if e, _ := errs.As(err); e == nil || e.Status() != 413 || e.Bound == nil || e.Bound.Key != errs.BoundAPKDecodedBytes {
+			t.Errorf("%s beyond a budget of 64 KiB: %v, want 413 with the bound", name, err)
+		}
+	}
+
+	hole := memberOf(entry+"\n", map[string]string{
+		"numblocks": "1", "map": "0," + strconv.Itoa(len(entry)+1), "size": "1000000000",
+	})
+	if _, err := Open(hole, limits); err == nil || !strings.Contains(err.Error(), "APKINDEX is not a regular file") {
+		t.Errorf("an APKINDEX of 1 GB of holes: %v", err)
 	}
 }
 
@@ -222,7 +289,7 @@ func FuzzR_APK_007_Read(f *testing.F) {
 	}
 	f.Add(buf.Bytes())
 	f.Fuzz(func(t *testing.T, b []byte) {
-		ix, err := Read(bytes.NewReader(b), limits)
+		ix, err := read(b)
 		if err != nil {
 			return
 		}

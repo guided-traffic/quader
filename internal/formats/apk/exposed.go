@@ -124,24 +124,27 @@ func exposedKey(rq *formats.Request, dir string, src []*formats.Item, keys []row
 }
 
 // cutLocal reads the published files of the family, cuts them by the endpoint's view and signs them with the repository's keys, and
-// packs the cut with the time it is dated.
+// packs the cut with the time it is dated. The files are the repository's own, which the job signed; their signatures are not read.
 func (f *Format) cutLocal(ctx context.Context, rq *formats.Request, st Store, dir string, family []string, src []*formats.Item) ([]byte, error) {
 	files := make([]*indexFile, len(family))
+	work := workmem.NewMeter(ctx, workStep)
+	defer work.Release() // the merge below reads the entries
 	for j, it := range src {
 		if it == nil {
 			continue
+		}
+		if err := work.Add(min(it.Size, MaxDocumentBytes)); err != nil {
+			return nil, err
 		}
 		doc, err := readItem(ctx, rq.Host, *it)
 		if err != nil {
 			return nil, err
 		}
-		release, err := workmem.Charge(ctx, indexReadCost(int64(len(doc))))
+		frame, err := openIndex(doc, family[j] != IndexV2, indexLimits, work.Add)
 		if err != nil {
 			return nil, err
 		}
-		files[j], err = readIndexFile(doc, family[j] != IndexV2, indexLimits)
-		release()
-		if err != nil {
+		if files[j], err = frame.decode(work.Add); err != nil {
 			return nil, err
 		}
 	}

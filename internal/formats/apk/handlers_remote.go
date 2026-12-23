@@ -11,13 +11,14 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // serveRemoteIndex answers GET and HEAD of an index of a remote (R-APK-015): the upstream's bytes as the engine stored them (fresh,
 // revalidated or fetched and verified by PrepareFill), with the ETag of their SHA-256, the fetch time as Last-Modified and a 304 for a
-// client that holds them. An index whose record names other keys than the ones now in force is verified again with them first (Q-APK-37):
-// the record then names them, or the answer is 502 apk_upstream_signature_invalid until a fetch the keys verify. A detached `.adb.asc`
-// is passed through as it came.
+// client that holds them. An index whose record names other keys than the ones now in force is verified again with them first, not decoded
+// (Q-APK-37, Q-APK-81): the record then names them, or the answer is 502 apk_upstream_signature_invalid until a fetch the keys verify. A
+// detached `.adb.asc` is passed through as it came.
 func (f *Format) serveRemoteIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter, ap apkPath) error {
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, rq.Path, "")
 	if err == nil && doc.Status.Negative {
@@ -32,7 +33,12 @@ func (f *Format) serveRemoteIndex(ctx context.Context, rq *formats.Request, w ht
 	}
 	if _, v3, ok := remoteIndex(rq.Path); ok {
 		verify := func(keys upstreamKeys) error {
-			_, _, err := verifyIndex(body, v3, keys, indexLimits)
+			work := workmem.NewMeter(ctx, workStep)
+			defer work.Release()
+			frame, err := openIndex(body, v3, indexLimits, work.Add)
+			if err == nil {
+				_, err = frame.verify(keys)
+			}
 			return err
 		}
 		if err := currentKeys(ctx, rq, rq.Path.Path, doc.Digest, verify); err != nil {

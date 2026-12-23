@@ -9,8 +9,8 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/apk/adb"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkindex"
+	"github.com/guided-traffic/quader/internal/formats/apk/apktest"
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
-	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 func key(t *testing.T) *rsa.PrivateKey {
@@ -35,11 +35,11 @@ func row(name, v, format, arch string, identity byte) rows.Package {
 
 func read(t *testing.T, ix Indexes) (*apkindex.Index, *adb.Index) {
 	t.Helper()
-	v2, err := apkindex.Read(bytes.NewReader(ix.V2), untrusted.Limits{})
+	v2, err := apktest.ReadIndexV2(ix.V2)
 	if err != nil {
 		t.Fatalf("read the v2 index: %v", err)
 	}
-	v3, err := adb.ReadIndex(bytes.NewReader(ix.V3), untrusted.Limits{})
+	v3, err := apktest.ReadIndexV3(ix.V3)
 	if err != nil {
 		t.Fatalf("read the v3 index: %v", err)
 	}

@@ -63,14 +63,11 @@ func WriteIndex(w io.Writer, ix IndexDoc, signers []crypto.Signer) error {
 	return writeIndexFile(w, payload, sum[:], signers)
 }
 
-// Resign writes the index ix as ReadIndex read it, signed by signers instead of its own signature blocks: its ADB block byte for byte,
+// Resign writes the index as OpenIndex read it, signed by signers instead of its own signature blocks: its ADB block byte for byte,
 // so that its description, its pkgname-spec and every package stay as they are, then one signature block per signer in their order,
 // compressed (formats/alpine.md R-APK-018).
-func (ix *Index) Resign(w io.Writer, signers []crypto.Signer) error {
-	if ix.f == nil || ix.f.schema != SchemaIndex {
-		return errors.New("adb: the index was not read")
-	}
-	return writeIndexFile(w, ix.f.adb, ix.f.sha512, signers)
+func (x *Frame) Resign(w io.Writer, signers []crypto.Signer) error {
+	return writeIndexFile(w, x.f.adb, x.f.sha512, signers)
 }
 
 // writeIndexFile writes an index file of the ADB block payload, whose SHA-512 is sum, with a signature block per signer, compressed.

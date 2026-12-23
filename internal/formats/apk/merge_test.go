@@ -22,6 +22,23 @@ func virtualSigner() []dirindex.Signer {
 	return []dirindex.Signer{{KeyName: "apk-virtual-00000000.rsa.pub", Key: otherKey()}}
 }
 
+// readIndex opens and decodes an index file, whoever signed it.
+func readIndex(doc []byte, v3 bool) (*indexFile, error) {
+	f, err := openIndex(doc, v3, indexLimits, nil)
+	if err != nil {
+		return nil, err
+	}
+	return f.decode(nil)
+}
+
+// frameOf is the frame a decoded index came in.
+func frameOf(f *indexFile) *indexFrame {
+	if f.v3 != nil {
+		return &indexFrame{v3: f.v3.Frame}
+	}
+	return &indexFrame{v2: f.v2.Frame}
+}
+
 // memberFiles reads a member's two files of the family; nil bytes leave a file out.
 func memberFiles(t *testing.T, v2, v3 []byte) []*indexFile {
 	t.Helper()
@@ -30,7 +47,7 @@ func memberFiles(t *testing.T, v2, v3 []byte) []*indexFile {
 		if doc == nil {
 			continue
 		}
-		f, err := readIndexFile(doc, j == 1, indexLimits)
+		f, err := readIndex(doc, j == 1)
 		if err != nil {
 			t.Fatalf("member file %d: %v", j, err)
 		}
@@ -43,7 +60,7 @@ func memberFiles(t *testing.T, v2, v3 []byte) []*indexFile {
 // sorted, as a written index sorts them.
 func mergedEntries(t *testing.T, doc []byte, v3 bool) (*indexFile, []string) {
 	t.Helper()
-	f, err := readIndexFile(doc, v3, indexLimits)
+	f, err := readIndex(doc, v3)
 	if err != nil {
 		t.Fatalf("the merged file does not read: %v", err)
 	}
@@ -55,10 +72,10 @@ func mergedEntries(t *testing.T, doc []byte, v3 bool) (*indexFile, []string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.verify(virtualKeys); err != nil {
+	if _, err := frameOf(f).verify(virtualKeys); err != nil {
 		t.Errorf("the virtual repository's key does not verify the merged file: %v", err)
 	}
-	if _, err := f.verify(memberKeys); err == nil {
+	if _, err := frameOf(f).verify(memberKeys); err == nil {
 		t.Error("a member's key verifies the merged file")
 	}
 	var names []string
@@ -207,7 +224,7 @@ func TestR_APK_018_AnOpenWrtFeedIsMergedAlone(t *testing.T) {
 		t.Fatalf("the family of packages.adb is %v", family)
 	}
 	feed := func(p ...remotePkg) []*indexFile {
-		f, err := readIndexFile(openwrtIndex(t, p), true, indexLimits)
+		f, err := readIndex(openwrtIndex(t, p), true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -233,7 +250,7 @@ func TestR_APK_018_AnOpenWrtFeedIsMergedAlone(t *testing.T) {
 		if len(names) != c.names || f.v3.Description != c.description {
 			t.Errorf("%s: packages.adb lists %q described %q, want %d described %q", name, names, f.v3.Description, c.names, c.description)
 		}
-		if _, err := f.verify(upstream); err == nil {
+		if _, err := frameOf(f).verify(upstream); err == nil {
 			t.Errorf("%s: the upstream's ECDSA key verifies the merged feed", name)
 		}
 	}

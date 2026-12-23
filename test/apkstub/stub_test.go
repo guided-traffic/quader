@@ -11,9 +11,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/guided-traffic/quader/internal/formats/apk/adb"
-	"github.com/guided-traffic/quader/internal/formats/apk/apkindex"
-	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/formats/apk/apktest"
 )
 
 func rsaOf(t *testing.T, text string) *rsa.PublicKey {
@@ -40,7 +38,7 @@ func TestTheStubSignsItsIndexesAndCountsItsRequests(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = resp.Body.Close()
-	ix, err := apkindex.Read(bytes.NewReader(s.File(MainDir+"/APKINDEX.tar.gz")), untrusted.DefaultLimits())
+	ix, err := apktest.ReadIndexV2(s.File(MainDir + "/APKINDEX.tar.gz"))
 	if err != nil || len(ix.Packages) != 2 {
 		t.Fatalf("the main index: %v", err)
 	}
@@ -69,7 +67,7 @@ func TestTheStubsOpenWrtFeedIsSignedWithItsECDSAKey(t *testing.T) {
 	if err := s.OpenWrt(v3); err != nil {
 		t.Fatal(err)
 	}
-	ix, err := adb.ReadIndex(bytes.NewReader(s.File(OpenWrtIndex)), untrusted.DefaultLimits())
+	ix, err := apktest.ReadIndexV3(s.File(OpenWrtIndex))
 	if err != nil || len(ix.Packages) != 2 || s.File(OpenWrtSignature) == nil || !bytes.Equal(s.File(OpenWrtDir+"/464xlat-13.apk"), v3) {
 		t.Fatalf("the feed: %v", err)
 	}
@@ -96,7 +94,7 @@ func TestTheStubServesAlpinesTreeForAnotherArchitecture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ix, err := apkindex.Read(bytes.NewReader(s.File("v3.25/main/aarch64/APKINDEX.tar.gz")), untrusted.DefaultLimits())
+	ix, err := apktest.ReadIndexV2(s.File("v3.25/main/aarch64/APKINDEX.tar.gz"))
 	if err != nil || len(ix.Packages) != 2 || ix.Packages[0].Arch != "aarch64" {
 		t.Fatalf("the main index for aarch64: %v %+v", err, ix)
 	}

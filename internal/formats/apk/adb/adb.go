@@ -11,6 +11,8 @@ package adb
 import (
 	"encoding/binary"
 	"fmt"
+
+	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
 )
 
 // The schemas of the files this package reads.
@@ -97,21 +99,21 @@ const (
 // scriptNames are the fields of a package's scripts object, in order.
 var scriptNames = [...]string{"trigger", "pre-install", "post-install", "pre-deinstall", "post-deinstall", "pre-upgrade", "post-upgrade"}
 
-// doc decodes the values of one ADB block's payload. Every slot read counts against budget, so that values shared by reference
-// cannot make a decode grow beyond a small multiple of the payload; strings are slices of one copy of the payload.
+// doc decodes the values of one ADB block's payload. Two bounds hold it, since values are shared by reference: every slot read counts
+// against slots, a small multiple of the payload, which ends a file whose values refer to each other without end; and what the decode
+// builds is spent from the budget before it is built, however little of the file names it. Strings are slices of one copy of the payload.
 type doc struct {
 	p      []byte
 	s      string
-	budget int
+	slot   int
+	budget *apkfile.Budget
 }
 
-func newDoc(p []byte) *doc { return &doc{p: p, s: string(p), budget: len(p) + 4096} }
-
-func (d *doc) spend(n int) error {
-	if d.budget -= n; d.budget < 0 {
-		return fmt.Errorf("the ADB block's values refer to each other too often")
+func newDoc(p []byte, b *apkfile.Budget) (*doc, error) {
+	if err := b.Spend(int64(len(p))); err != nil {
+		return nil, err
 	}
-	return nil
+	return &doc{p: p, s: string(p), slot: len(p) + 4096, budget: b}, nil
 }
 
 func (d *doc) u32(off uint32) (uint32, error) {
@@ -136,7 +138,10 @@ func (d *doc) slots(v uint32, kind string) ([]uint32, error) {
 	if n == 0 || uint64(off)+4*uint64(n) > uint64(len(d.p)) {
 		return nil, fmt.Errorf("an %s at %d overruns the ADB block", kind, off)
 	}
-	if err := d.spend(int(n)); err != nil {
+	if d.slot -= int(n); d.slot < 0 {
+		return nil, fmt.Errorf("the ADB block's values refer to each other too often")
+	}
+	if err := d.budget.Spend(4 * int64(n)); err != nil {
 		return nil, err
 	}
 	out := make([]uint32, n-1)
@@ -185,6 +190,16 @@ func (d *doc) blob(v uint32) (string, error) {
 		return "", fmt.Errorf("a blob at %d overruns the ADB block", off)
 	}
 	return d.s[start : start+n], nil
+}
+
+// digest returns a blob that is a digest or a commit, at most apkfile.MaxDigestBytes of it: what a decoder copies for every value that
+// names the blob.
+func (d *doc) digest(v uint32, what string) (string, error) {
+	s, err := d.blob(v)
+	if err == nil && len(s) > apkfile.MaxDigestBytes {
+		return "", fmt.Errorf("%s is longer than %d bytes", what, apkfile.MaxDigestBytes)
+	}
+	return s, err
 }
 
 // integer returns an integer value; null is 0.

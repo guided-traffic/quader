@@ -24,7 +24,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/apktest"
-	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -146,10 +145,10 @@ func (e *env) indexes(dir string, pubs []*rsa.PublicKey) (v2 *apkindex.Index, v3
 		e.t.Fatalf("the indexes of %s = %d, %d", dir, a2.Status, a3.Status)
 	}
 	var err error
-	if v2, err = apkindex.Read(bytes.NewReader(a2.Body), untrusted.Limits{}); err != nil {
+	if v2, err = apktest.ReadIndexV2(a2.Body); err != nil {
 		e.t.Fatalf("APKINDEX.tar.gz: %v", err)
 	}
-	if v3, err = adb.ReadIndex(bytes.NewReader(a3.Body), untrusted.Limits{}); err != nil {
+	if v3, err = apktest.ReadIndexV3(a3.Body); err != nil {
 		e.t.Fatalf("Packages.adb: %v", err)
 	}
 	for i, k := range pubs {
@@ -324,11 +323,11 @@ func TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKe
 		if a2.Status != http.StatusOK || a3.Status != http.StatusOK {
 			t.Fatalf("the indexes on customers = %d %s, %d %s", a2.Status, a2.Body, a3.Status, a3.Body)
 		}
-		v2, err := apkindex.Read(bytes.NewReader(a2.Body), untrusted.Limits{})
+		v2, err := apktest.ReadIndexV2(a2.Body)
 		if err != nil {
 			t.Fatal(err)
 		}
-		v3, err := adb.ReadIndex(bytes.NewReader(a3.Body), untrusted.Limits{})
+		v3, err := apktest.ReadIndexV3(a3.Body)
 		if err != nil {
 			t.Fatal(err)
 		}

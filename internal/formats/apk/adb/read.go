@@ -42,6 +42,7 @@ type file struct {
 	signatures []Signature
 	dataBlocks int
 	size       int64 // the bytes of the file
+	charge     func(int64) error
 }
 
 // counter counts the raw bytes of a file under the decompressor.
@@ -78,8 +79,8 @@ const (
 
 // readFile reads the blocks of an ADB file of the given schema. data tells whether DATA blocks may follow and whether they are read
 // (their content dropped) or end the read. lim bounds the ADB block (UncompressedBytes), its compression ratio and the bytes a compressed file inflates to in all
-// (StreamBytes).
-func readFile(r io.Reader, schema string, data dataBlocks, lim untrusted.Limits) (*file, error) {
+// (StreamBytes). charge, where it is not nil, is asked for the ADB block's memory before the block is read.
+func readFile(r io.Reader, schema string, data dataBlocks, lim untrusted.Limits, charge func(int64) error) (*file, error) {
 	lim = untrusted.DefaultLimits().Tighten(lim)
 	raw := &counter{br: bufio.NewReaderSize(r, 32<<10)}
 	var magic [4]byte
@@ -108,7 +109,7 @@ func readFile(r io.Reader, schema string, data dataBlocks, lim untrusted.Limits)
 	if string(s[:]) != schema {
 		return nil, malformed(fmt.Sprintf("the schema is %q, not %q", s[:], schema))
 	}
-	f := &file{schema: schema}
+	f := &file{schema: schema, charge: charge}
 	err := f.blocks(src, data, lim, inflated)
 	switch {
 	case errors.Is(err, errHead):
@@ -206,6 +207,11 @@ func (f *file) check(n int, typ uint32, payload int64, data bool, lim untrusted.
 }
 
 func (f *file) readADB(src io.Reader, payload int64, lim untrusted.Limits, inflated *inflation) error {
+	if f.charge != nil {
+		if err := f.charge(2 * payload); err != nil { // the buffer grows as the bytes come, to at most twice what it holds
+			return err
+		}
+	}
 	var buf bytes.Buffer
 	if _, err := io.CopyN(&buf, src, payload); err != nil {
 		return shortRead(err, "the ADB block overruns the file")
@@ -267,7 +273,7 @@ func (i *inflation) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// malformed is a structure the block reader refuses; ReadPackage and ReadIndex turn it into their refusal.
+// malformed is a structure the block reader refuses; ReadPackage and OpenIndex turn it into their refusal.
 type malformed string
 
 func (m malformed) Error() string { return string(m) }

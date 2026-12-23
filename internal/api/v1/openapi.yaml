@@ -58300,6 +58300,7 @@ components:
           - token_bytes
           - mirror_index_manifests
           - release_document_bytes
+          - apk_decoded_bytes
           - gomod_bytes
           - module_zip_bytes
           - provenance_bytes

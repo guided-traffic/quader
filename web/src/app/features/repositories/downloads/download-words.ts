@@ -300,6 +300,7 @@ const boundWordsTable = (): Readonly<Record<RemoteDownloadBoundKey, string>> => 
   token_bytes: $localize`:@@downloads.bound.token-bytes:bytes of a token of the upstream's token service`,
   mirror_index_manifests: $localize`:@@downloads.bound.mirror-index-manifests:manifests of an index a mirror takes`,
   release_document_bytes: $localize`:@@downloads.bound.release-document-bytes:bytes of a release document`,
+  apk_decoded_bytes: $localize`:@@downloads.bound.apk-decoded-bytes:bytes that an apk index or a package's info decodes to`,
   gomod_bytes: $localize`:@@downloads.bound.gomod-bytes:bytes of a module's go.mod`,
   module_zip_bytes: $localize`:@@downloads.bound.module-zip-bytes:bytes of a module zip`,
   provenance_bytes: $localize`:@@downloads.bound.provenance-bytes:bytes of a file's provenance`,

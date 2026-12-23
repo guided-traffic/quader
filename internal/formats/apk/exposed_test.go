@@ -49,7 +49,7 @@ func indexed(dir string) func(h *formattest.Host) error {
 // reachEntries is what apk reads of an index check 35 serves (R-APK-007, R-APK-008): its entries, one "<name> <version>" a line, from the
 // compressed and signed file.
 func reachEntries(p string, doc []byte, _ func(string) (*formattest.Response, error)) (string, error) {
-	f, err := readIndexFile(doc, !strings.HasSuffix(p, "/"+IndexV2), indexLimits)
+	f, err := readIndex(doc, !strings.HasSuffix(p, "/"+IndexV2))
 	if err != nil {
 		return "", err
 	}

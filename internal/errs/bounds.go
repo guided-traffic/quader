@@ -31,6 +31,8 @@ var (
 	BoundMirrorIndexManifests     = BoundKey{"mirror_index_manifests", "manifests of an index a mirror takes"}
 	// Debian.
 	BoundReleaseDocumentBytes = BoundKey{"release_document_bytes", "bytes of a release document"}
+	// Alpine (R-APK-015).
+	BoundAPKDecodedBytes = BoundKey{"apk_decoded_bytes", "bytes that an apk index or a package's info decodes to"}
 	// Go.
 	BoundGoModBytes     = BoundKey{"gomod_bytes", "bytes of a module's go.mod"}
 	BoundModuleZipBytes = BoundKey{"module_zip_bytes", "bytes of a module zip"}
@@ -103,6 +105,7 @@ func BoundKeys() []BoundKey {
 		BoundImageManifestBytes, BoundImageManifestDescriptors, BoundUpstreamDocumentBytes, BoundTagListEntries, BoundTokenBytes,
 		BoundMirrorIndexManifests,
 		BoundReleaseDocumentBytes,
+		BoundAPKDecodedBytes,
 		BoundGoModBytes, BoundModuleZipBytes,
 		BoundProvenanceBytes,
 		BoundUpstreamDocumentLines, BoundUpstreamDocumentValues, BoundUpstreamListEntries,

@@ -234,7 +234,8 @@ A v3 `.apk` (OpenWrt's, and what `apk mkpkg` writes) is an ADB file of the schem
   the `DATA` blocks to the store.
 - **Read of the ADB block**: the package info (name, version, hashes, description, arch, license, origin, maintainer, url, repo-commit,
   build-time, installed-size, file-size, provider-priority, depends, provides, replaces, install-if, recommends, layer, tags), never the
-  file list beyond its bounds.
+  file list beyond its bounds. A `hashes` or a `repo-commit` of more than 64 bytes is refused, and so is a package whose info decodes to more
+  than 256 MiB (Q-APK-82).
 - **The identity** is the SHA-256 of the ADB block. A signature block of a package is recorded (its key id), not checked: OpenWrt's are
   unsigned and apk checks the index's identity (R-APK-024).
 - Kept and the properties as R-APK-003, the format `v3`.
@@ -304,8 +305,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-APK-003
 
 Built (2026-12-17, package APK-1): [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go) writes the index member, the entries and the
-signature members, and reads and verifies an index for the remote (R-APK-015, R-APK-016); one entry outside R-APK-005 refuses the whole
-index (Q-APK-20). Built (2026-12-17, package APK-3): the generation from the rows ([dirindex.go](../../../internal/formats/apk/dirindex/dirindex.go)) and the
+signature members, and reads an index for the remote in three steps: `Open`, `Verify`, `Decode` (R-APK-015, R-APK-016); one entry outside
+R-APK-005 refuses the whole index (Q-APK-20). Built (2026-12-17, package APK-3): the generation from the rows ([dirindex.go](../../../internal/formats/apk/dirindex/dirindex.go)) and the
 route; the description is always `<project>/<repository> <path>`, never the repository's own description (Q-APK-31).
 
 - **The index member** is a gzip of a tar of `DESCRIPTION` (`<project>/<repository> <path>`, cut to 160 bytes, Q-APK-31) and
@@ -331,7 +332,7 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-APK-003
 
 Built (2026-12-17, package APK-1 writes it, APK-3 builds it): [adb/write.go](../../../internal/formats/apk/adb/write.go) (`WriteIndex`),
-[adb/decode.go](../../../internal/formats/apk/adb/decode.go) (`ReadIndex` and `Verify` for the remote), [adb/sign.go](../../../internal/formats/apk/adb/sign.go) (the key id, the
+[adb/decode.go](../../../internal/formats/apk/adb/decode.go) (`OpenIndex`, `Verify` and `Decode` for the remote), [adb/sign.go](../../../internal/formats/apk/adb/sign.go) (the key id, the
 signature block v0 over SHA-512, RSA PKCS#1 v1.5 and ECDSA P-256, Q-APK-23). `installed-size` and `file-size` are written always, as
 `S:` and `I:` are (Q-APK-21).
 
@@ -538,9 +539,11 @@ commit), [handlers_remote.go](../../../internal/formats/apk/handlers_remote.go) 
 flowchart LR
   c[apk] -->|GET index| r[remote]
   r -->|fetch, period 600 s| up[(upstream)]
-  up --> v{"parses, and a key of<br/>apk.upstreamKeys verifies it"}
+  up --> v{"a key of apk.upstreamKeys<br/>verifies it"}
   v -->|no| e502[502, nothing stored]
-  v -->|yes| ix[stored bytes + rows<br/>apk_remote_indexes, apk_remote_entries]
+  v -->|yes| d{"its entries decode<br/>within 256 MiB"}
+  d -->|no| e502
+  d -->|yes| ix[stored bytes + rows<br/>apk_remote_indexes, apk_remote_entries]
   c -->|GET package| r
   r -->|no row names it| ix
   r -->|fetch| up
@@ -553,10 +556,16 @@ flowchart LR
   requested at the same path upstream.
 - **Indexes** (`APKINDEX.tar.gz`, `Packages.adb`, OpenWrt's `packages.adb`) are metadata documents with the remote's period, **passed
   through byte for byte**: Quader never re-signs a remote's file, and its client trusts the upstream's keys. Before one is stored
-  (`PrepareFill`): at most `MaxDocumentBytes`; it parses (R-APK-007's and R-APK-008's readers, 256 MiB uncompressed at most, 100:1); and a
-  signature verifies with `apk.upstreamKeys` (R-APK-016). A refused index answers `502` `apk_upstream_signature_invalid` and the stored copy,
-  if any, keeps being served until it expires. An index that does not parse answers `502 upstream_error` with the reader's reason
-  (Q-APK-42).
+  (`PrepareFill`), it is read in three steps, each only after the one before (Q-APK-81):
+
+  | Step | What is read | Bounds | Refusal |
+  |---|---|---|---|
+  | Open | the file's frame: the signatures and the digest they cover; of a v2 index the names in its tar | `MaxDocumentBytes` (64 MiB), 64 MiB uncompressed, 100:1 | `502 upstream_error` with the reader's reason (Q-APK-42) |
+  | Verify | a signature with `apk.upstreamKeys` (R-APK-016) | R-APK-016's keys | `502 apk_upstream_signature_invalid` |
+  | Decode | the entries (R-APK-007, R-APK-008) | 256 MiB of what they decode to, 64 bytes for an identity and a commit of a v3 index (Q-APK-82) | `502 upstream_error` with the reader's reason; past the 256 MiB it names Quader's bound `apk_decoded_bytes` (R-CUR-034) |
+
+  After a refusal the stored copy, if any, keeps being served until it expires. What the reading holds is charged to the replica's memory
+  guard while it is held (Q-APK-83).
 - **OpenWrt's detached `packages.adb.asc`** is passed through as a document beside its index; Quader does not check it (apk does not read
   it [V-docker]).
 - **Packages** are content: stored only when the identity of the bytes equals the one the stored index of the directory names for that
@@ -585,7 +594,8 @@ Acceptance criteria:
   ([openwrt_test.go](../../../test/integration/apkremote/openwrt_test.go): a feed signed with an ECDSA P-256 key, OpenWrt's v3 package and
   a version with `~` asked before their index, the `.asc` byte for byte, about 1 s); the adapter's refusals in
   `TestR_APK_015_AFetchedPackageIsTheOneItsIndexLists` and `TestR_APK_016_AnIndexIsStoredOnlyIfAnUpstreamKeyVerifiesIt`, the policy's facts in
-  `TestR_APK_015_NoChecksumPolicyButTheDefaultApplies`, OpenWrt's feed
+  `TestR_APK_015_NoChecksumPolicyButTheDefaultApplies`, the bounds and the charge in `TestR_APK_015_ADecodeIsBoundedInWhatItBuilds`,
+  `TestR_APK_015_AnIndexIsReadWithoutItsTextInMemory` and `TestR_APK_015_AnIndexIsChargedWhileItsEntriesAreUsed` (unit), OpenWrt's feed
   in `TestR_APK_015_AnOpenWrtFeedPassesThroughARemote` (unit), the delivery rules, the pass-through and the rows in the kit's checks 4,
   23, 24, 28, 32 and 34.
 
@@ -594,7 +604,7 @@ Priority: **P2** · Covers: PKG-APK-011
 
 Built (2026-12-17, package APK-4): [settings.schema.json](../../../internal/formats/apk/settings.schema.json),
 [keys.go](../../../internal/formats/apk/adb/keys.go) (`ParsePublicKeys`), [validate_apk.go](../../../internal/repository/validate_apk.go)
-(the checks on save and `apk.upstreamKeyList`), `verifyIndex` of [remote.go](../../../internal/formats/apk/remote.go) and `currentKeys`
+(the checks on save and `apk.upstreamKeyList`), `verifiedIndex` of [remote.go](../../../internal/formats/apk/remote.go) and `currentKeys`
 of [handlers_remote.go](../../../internal/formats/apk/handlers_remote.go).
 
 - **`apk.upstreamKeys`** holds the upstream's public keys, PEM (`SubjectPublicKeyInfo` or PKCS#1 `RSA PUBLIC KEY`), 1 to 32 keys and at most
@@ -602,12 +612,12 @@ of [handlers_remote.go](../../../internal/formats/apk/handlers_remote.go).
   that does not parse, holds a private key, holds a key twice or text around the blocks answers 422 `invalid_value` at
   `/apk/upstreamKeys` with the reason. The presets carry them (R-APK-017), so a remote created from a preset's URL asks
   for nothing.
-- **An index is stored only when a signature verifies** with a key of the set: a v2 index's `.SIGN.RSA*.<name>` member by trying each RSA
+- **An index is stored only when a signature verifies** with a key of the set, and no entry of it is read before (Q-APK-81): a v2 index's `.SIGN.RSA*.<name>` member by trying each RSA
   key of the set (the name is a hint, a pasted key has none); a v3 index's signature block by its key id. `RSA` (SHA-1) signatures are
   accepted, as Alpine signs with them [V-live]; `DSA` is not (H-4027).
 - **A change of the keys** verifies every stored index again when it is next served (Q-APK-37): the record of a stored index names the
-  SHA-256 of its bytes and of the keys that verified it; an index served under other keys is parsed and verified with the keys now in
-  force, and its record takes them, or the answer is `502 apk_upstream_signature_invalid` until a fetch brings an index they verify
+  SHA-256 of its bytes and of the keys that verified it; an index served under other keys is verified with the keys now in
+  force, its entries not read again, and its record takes them, or the answer is `502 apk_upstream_signature_invalid` until a fetch brings an index they verify
   (H-4032).
 - The repository document lists the keys read-only, each with its key id, its algorithm and its size; the key id is a detail
   (R-UI-283).
@@ -618,7 +628,7 @@ Acceptance criteria:
 - Integration (`apkremote`, in R-APK-015's case): a key change verifies the stored indexes again.
 
 Built: `TestR_APK_016_TheUpstreamKeysAreCheckedOnSave` (`adb`), `TestR_APK_016_ARemotesKeysAreRequiredCheckedAndListed` (`repository`),
-`TestR_APK_016_AKeyChangeReverifiesTheStoredIndex` (unit) and the subtest of the change in `apkremote`.
+`TestR_APK_016_AnIndexIsVerifiedBeforeAnEntryOfItIsRead` and `TestR_APK_016_AKeyChangeReverifiesTheStoredIndex` (unit) and the subtest of the change in `apkremote`.
 
 ### R-APK-017 · Remote: presets, the connection test, the probe, the mirror
 Priority: **P2** · Covers: PKG-APK-011
@@ -638,9 +648,9 @@ leaves [alpinekeys](../../../internal/formats/apk/alpinekeys/alpinekeys.go) and 
   id. Where each key came from and where it was checked is in [apk.md](../../developer/apk.md#the-preset-keys).
 - **The connection test** (R-UI-288) names its stages: the connection, TLS, the answer of the probe path, then **the index's signature**
   (the stage `signature`, [Q-ARCH-1335](../architecture.md#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own)):
-  the probe index parses and a key of the form's `apk.upstreamKeys` verifies it ("Signed by a key of the upstream keys", with the key's
+  a key of the form's `apk.upstreamKeys` verifies the probe index and its entries read ("Signed by a key of the upstream keys", with the key's
   algorithm and size, its key id and the packages the index lists), or the stage fails with `apk_upstream_signature_invalid` naming the key
-  the index names, or with `apk_index_unreadable`. The test of an unsaved section takes the form's member as `settings`
+  the index names, or with `apk_index_unreadable` for an answer that is no index and for a verified one whose entries do not read. The test of an unsaved section takes the form's member as `settings`
   ([Q-API-601](../api-and-ui.md#q-api-601--the-test-of-an-unsaved-upstream-takes-the-formats-settings-member)); a section without keys
   reaches the stage, which says that none verifies the index.
 - **The probe** of a remote (R-REPO-065) is a `HEAD` of a package file.
@@ -703,7 +713,7 @@ same path** (Q-APK-9):
   not planned (R-AUTHZ-009). A local member contributes its generated files of the directory, a remote member its stored files: through its
   engine (fresh within its period, fetched when it is over) for a caller who may fill it, otherwise from its cache view, which never
 asks the upstream (R-REPO-032), each held to the keys of
-  `apk.upstreamKeys` now in force before it is read (Q-APK-37). A member without a file at the path contributes nothing. A remote member
+  `apk.upstreamKeys` now in force before an entry of it is read (Q-APK-37, Q-APK-81). A member without a file at the path contributes nothing. A remote member
   whose upstream fails, whose file does not parse or whose keys no longer verify it is left out: the answer carries
   `Cache-Status: quader; detail=partial` and is not kept (R-REPO-020); when every member is left out, the first failure answers.
 - **The merge** decides each name and version once for the directory's two files together: the first member that lists it in either file,
@@ -1108,7 +1118,8 @@ R-APK-018.
 - **Credentials stay out of world-readable files** on Alpine (`.netrc`, mode 0600, R-APK-021). On OpenWrt the token stands in a file
   only root reads (H-4020).
 - **Untrusted input.** Packages and upstream indexes are read with bounds on members, entries, sizes and ratios (R-APK-003, R-APK-004,
-  R-APK-015); install scripts are kept, never run.
+  R-APK-015) and on what they decode to (Q-APK-82); an upstream's index is verified before an entry of it is read (Q-APK-81); install scripts
+  are kept, never run.
 
 ## Decisions
 
@@ -1628,7 +1639,7 @@ and a key added beside the old ones should not cost a fetch.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The index's record names the SHA-256 of its bytes and of the keys that verified them; an index served under other keys is verified again with the keys in force, and its record takes them (chosen) | No shared code changes; an added key costs a parse and no fetch; a removed key takes effect at the next request | Until the index expires, a stored index the new keys do not verify answers `502` (H-4032) |
+| (a) The index's record names the SHA-256 of its bytes and of the keys that verified them; an index served under other keys is verified again with the keys in force, and its record takes them (chosen) | No shared code changes; an added key costs a check of the signature (Q-APK-81) and no fetch; a removed key takes effect at the next request | Until the index expires, a stored index the new keys do not verify answers `502` (H-4032) |
 | (b) The update expires the remote's indexes in the cache | A fresh fetch at once | A hook of the repository service into the remote cache for one format |
 
 **Choice:** (a). **Applied in the spec:** R-APK-016.
@@ -1693,7 +1704,8 @@ Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — s
 | (a) `502 upstream_error` with the reader's reason, the stored copy served until it expires (chosen) | The upstream sent something broken; the code every format uses for that | No apk code to filter on |
 | (b) A code of apk's own | Filterable | One more code for the same failure class |
 
-**Choice:** (a). **Applied in the spec:** R-APK-015.
+**Choice:** (a). **Applied in the spec:** R-APK-015. *Narrowed on 2026-12-23 by Q-APK-81:* it is the answer for a file that is no index and
+for a verified index whose entries do not read. An index no key verifies answers `apk_upstream_signature_invalid`, whatever its entries hold.
 
 ### Q-APK-43 · The upstream catalogue reads the stored indexes
 
@@ -1715,12 +1727,12 @@ The hint `apkIndex` is an addition to the format contract: [ADR-697](../../decis
 
 Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
 
-Context: the test charges no work memory (R-REPO-024); a fill reads up to `MaxDocumentBytes` (64 MiB) and 256 MiB uncompressed.
+Context: the test charges no work memory (R-REPO-024); a fill reads up to `MaxDocumentBytes` (64 MiB) and 64 MiB uncompressed (R-APK-015).
 
 | Option | For | Against |
 |---|---|---|
 | (a) At most 16 MiB of the answer and 64 MiB uncompressed (chosen) | Alpine's `v3.25/community/x86_64/APKINDEX.tar.gz` is 2,513,441 bytes [V-live]; an administrator's test of a hostile address stays small | An upstream with a larger index fails the stage with `response_too_large` though its fills would pass |
-| (b) The fill's bounds | One bound | 64 MiB held and 256 MiB decompressed per test, outside the memory guard |
+| (b) The fill's bounds | One bound | 64 MiB held and 64 MiB decompressed per test, outside the memory guard |
 
 **Choice:** (a). **Applied in the spec:** R-APK-017.
 
@@ -2141,6 +2153,68 @@ Context: a virtual repository stores no index and merges its members' files on t
 
 **Choice:** (a). A package file is still served through the virtual repository.
 
+### Q-APK-81 · An upstream's index is verified before an entry of it is read
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-APKIDX-1) — selected from the options below; it stands until the
+owner objects. **Built:** `openIndex` and `decode` of [merge.go](../../../internal/formats/apk/merge.go), `verifiedIndex` of
+[remote.go](../../../internal/formats/apk/remote.go). R-APK-015, R-APK-016, R-APK-018.
+
+Context: the readers decoded every entry and only then checked the signature. Whoever answers for the upstream, a mirror or a party on the
+path, so reached the whole decoder without holding a key the remote trusts. A signature of either generation covers bytes, not entries: the
+compressed index member of a v2 index, the ADB block of a v3 one.
+
+```mermaid
+flowchart LR
+  o["Open<br/>frame, digests"] --> v["Verify<br/>apk.upstreamKeys"] --> d["Decode<br/>entries, within a budget"]
+  v -. "key change: ends here" .-> s[served]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) Verify first, and bound the decode as well (chosen) | The decoder reads only what a trusted key signed; the bound holds for a key an upstream lost and for an upstream that errs | An index with a broken entry that no key signs is refused for its signature, not for the entry |
+| (b) Verify first alone | Less code | An upstream whose keys the remote trusts still decides how much memory a fill takes |
+| (c) Bound the decode alone | The refusals stay as they are | Every entry stays in reach of an upstream nobody trusts |
+
+**Choice:** (a). A v2 index is inflated twice for it, once to nothing. Measured once on 2026-12-23 over Alpine's v3.25 `community/x86_64`
+(2.5 MB, 22,543 packages) on a developer's machine: open and verify 51 ms, decode 130 ms; as `Packages.adb` 50 to 80 ms and 50 ms. A change
+of the keys now costs the first step alone. A local repository's own indexes, which Quader signed, are decoded without the check.
+
+### Q-APK-82 · What an index decodes to has a budget of 256 MiB, and an identity or a commit at most 64 bytes
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-APKIDX-1) — selected from the options below; it stands until the
+owner objects. **Built:** [budget.go](../../../internal/formats/apk/apkfile/budget.go). R-APK-004, R-APK-015.
+
+Context: the size of a file says little about what it decodes to. A v3 index can name one value many times and declare a list longer than
+it holds; a v2 index of line feeds was one string per line. Before: 500 references to one package with a commit of 1 KiB, a file of 3 KB,
+took 2.5 MB; a list of 10,000 nulls, 40 KB, took 3.8 MB before its refusal.
+
+| Option | For | Against |
+|---|---|---|
+| (a) What the decode builds is spent from a budget before it is built; lists grow with what was read, not with what was declared; the v2 text is read entry by entry (chosen) | One number for both generations and every shape of a file | The sizes spent have to follow the types (`TestR_APK_015_WhatADecodeBuildsIsSpentInFull`) |
+| (b) A bound on the number of packages | Simple | Says nothing about large entries; one more number to raise as Alpine grows |
+| (c) A bound on the lines of the v2 text, read whole | The shared reader of upstream documents | The text of 64 MiB stays in memory beside what is decoded; nothing for v3 |
+
+**Choice:** (a). The largest index known, Alpine's `community`, spends 40 MiB and keeps 26 MiB (measured on 2026-12-23): the budget is six
+times that. 64 bytes are the longest digest apk knows, a SHA-512 (`APK_DIGEST_LENGTH_MAX` of apk-tools 3.0.8's source); every identity and
+commit of Alpine's and OpenWrt's indexes has 20 or 32. A decode past the budget is a bound of Quader's own with the key `apk_decoded_bytes`
+(R-CUR-034).
+
+### Q-APK-83 · What an index decodes to stays charged while its entries are used
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-APKIDX-1) — selected from the options below; it stands until the
+owner objects. **Built:** `PrepareFill` of [remote.go](../../../internal/formats/apk/remote.go), `render` of
+[virtual.go](../../../internal/formats/apk/virtual.go), `cutLocal` of [exposed.go](../../../internal/formats/apk/exposed.go). R-APK-015.
+
+Context: the readers charged twelve times the file's size to the replica's memory guard and gave it back when the parse ended, while the
+merge of a virtual repository and the cut of an endpoint went on to use the entries of every member.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The budget's spending is charged as it is spent, and given back when the entries are no longer used (chosen) | The guard counts what is held, for as long as it is | A fill's charge lasts until its fetch ends, since its rows hold the index's text |
+| (b) A multiple of the file's size, for the length of the parse | One line | Wrong for a hostile file, and gone while the memory is held |
+
+**Choice:** (a). When the replica has no room, the request gets the guard's own answer, not a `502` of the index.
+
 ## What this does not cover
 
 ### H-4192 · A client cannot tell an endpoint's cut from the whole directory by its signature
@@ -2281,8 +2355,10 @@ backup taken before the removal trusts the key again. What makes it real: a rest
 ### H-4035 · The connection test reads an upstream's index outside the memory guard
 
 Component: the stage `signature` (R-APK-017, Q-APK-44). Subject: the replica that runs an administrator's test. Live with APK-4. The test
-holds up to 16 MiB of the answer and decompresses up to 64 MiB without a charge to the replica's memory guard. What makes it real: several
-tests at once against an address that answers the largest index the bounds allow.
+holds up to 16 MiB of the answer without a charge to the replica's memory guard. It decompresses up to 64 MiB to check the signature, of
+which it keeps nothing for a v2 index and the ADB block for a v3 one, and decodes the entries, up to 256 MiB (Q-APK-82), only when a key
+of the form verifies the index (Q-APK-81). What makes it real: several tests at once against an address that answers the largest v3 index
+the bounds allow.
 
 ### H-4036 · The shadowing check does not ask an upstream directory a remote never fetched
 

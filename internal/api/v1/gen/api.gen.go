@@ -7197,6 +7197,7 @@ func (e RemoteDownloadState) Valid() bool {
 
 // Defines values for RemoteDownloadBoundKey.
 const (
+	ApkDecodedBytes          RemoteDownloadBoundKey = "apk_decoded_bytes"
 	ChecksumOrKeyBytes       RemoteDownloadBoundKey = "checksum_or_key_bytes"
 	CranDocumentBytes        RemoteDownloadBoundKey = "cran_document_bytes"
 	CranIndexCells           RemoteDownloadBoundKey = "cran_index_cells"
@@ -7261,6 +7262,8 @@ const (
 // Valid indicates whether the value is a known member of the RemoteDownloadBoundKey enum.
 func (e RemoteDownloadBoundKey) Valid() bool {
 	switch e {
+	case ApkDecodedBytes:
+		return true
 	case ChecksumOrKeyBytes:
 		return true
 	case CranDocumentBytes:
