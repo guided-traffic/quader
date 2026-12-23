@@ -6,6 +6,7 @@ record of what was built is in the git history of the former `promt.md` and in t
 
 | File | What is open |
 |---|---|
+| [security-fixes-plan.md](security-fixes-plan.md), [security-fixes/](security-fixes/) | The fixes of the security review's 58 Medium findings: planned on 2026-12-23 by ten planners that traced each finding in the code, 49 packages, about 52 builder-days, with 50 Low and Info findings as riders; nothing built; one question for the owner (SR-038, a name claim's reach) |
 | [w42-plan.md](w42-plan.md) | Microsoft updates for isolated Windows Servers, parked until the owner's go |
 | [decisions-queue.md](decisions-queue.md) | The decision queue of the class B gaps; its decided positions are built |
 | [decisions-13-plus.md](decisions-13-plus.md) | The screen of positions #13 to #53: ten parked features |

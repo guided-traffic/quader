@@ -109,6 +109,15 @@ number is never less severe than a higher one.
   judged High, or where the code goes beyond what the gap's text says, a finding names it.
 - **The code moves.** The lines named are those of commit `4cbed434e1`.
 
+## Second readings
+
+The planners of the fixes traced the 58 Medium findings again in the code on 2026-12-23
+([plans/security-fixes-plan.md](plans/security-fixes-plan.md#the-second-reading)): 51 hold as reported, 7 hold differently (SR-028, SR-035,
+SR-040, SR-041, SR-044, SR-054, SR-058), none falls. Two Low findings read as riders do not hold: SR-099 (an endpoint with exposure
+rules is read-only, so the mount is refused at its own decision) and SR-241 (Composer does not apply the key the finding names from a
+repository's document; its other two keys were not followed). The findings below stand as their reviewers wrote them; the plan holds
+what differs. The four High findings are traced by their builders before they change anything.
+
 ## Summary
 
 | ID | Severity | Status | Title | Module | File |

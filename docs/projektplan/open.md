@@ -18,10 +18,10 @@ changes anything:
 - **SR-003 and SR-004:** no stored file ends the worker that checks model files (the pickle walk's bound, the zip and tar offsets, a
   panic contained per row).
 
-Each lands through the lander's gate; the landing marks its finding in the report. **Planned beside them since 2026-12-23** (the
-owner: "Lass uns gleich die nächsten Finding-fixes planen"): ten planners at effort xhigh trace the 58 Medium findings in ten groups
-and cut them into packages, each with the Low and Info findings the same change closes; their plan becomes
-`plans/security-fixes-plan.md`. Nothing of it is built before he has seen the plan. Then, in order:
+Each lands through the lander's gate; the landing marks its finding in the report. **Planned on 2026-12-23** (the owner: "Lass uns gleich
+die nächsten Finding-fixes planen"): [plans/security-fixes-plan.md](plans/security-fixes-plan.md) cuts the 58 Medium findings into 49
+packages (about 52 builder-days) with 50 Low and Info findings as riders, in one queue; every Medium finding was traced again and holds.
+Nothing of it is built before he has seen the plan; one question of it waits for him (section 4). Then, in order:
 
 - **KEY-LIST** (the owner, 2026-12-23: "KEY-LIST soll in der nächsten Session umgesetzt werden"): a backup asks only for the keys it needs.
   Read in the code on 2026-12-23:
@@ -2627,8 +2627,11 @@ Open since 2026-12-19, told to him the same day:
 
 Open since 2026-12-23:
 
-- **When the security review's other findings are fixed** ([SECURITY_REPORT.md](SECURITY_REPORT.md): 58 Medium, 196 Low, 71 Info): the
-  four High are in work on his word (section 1); for the rest he has said nothing yet.
+- **The plan of the Medium findings' fixes** ([plans/security-fixes-plan.md](plans/security-fixes-plan.md)): shown to him on 2026-12-23;
+  its queue starts on his word. For the Low and Info findings no package takes he has said nothing yet.
+- **How far a name claim reaches for stored packages** (SR-038, package SRF-CLAIM-1,
+  [the plan's question](plans/security-fixes-plan.md#for-the-owner)): to put to him after his word on the plan, one at a time; the
+  recommendation is (a), a claim hides a name only where it is in effect. It holds back only that package.
 
 Acts only he can do:
 

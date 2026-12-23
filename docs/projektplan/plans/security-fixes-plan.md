@@ -1,0 +1,148 @@
+# The fixes of the security review's findings
+
+**State (2026-12-23):** planned, nothing of it is built. The four High findings are in work outside this plan (SR-001, SR-002,
+SR-003 and SR-004, [open.md](../open.md)). This plan cuts the 58 Medium findings of [SECURITY_REPORT.md](../SECURITY_REPORT.md) into
+49 packages (10 S, 31 M, 8 L, about 52 builder-days) that also close 39 Low and 11 Info findings lying in the same code. One
+question waits for the owner ([below](#for-the-owner)). The Low and Info findings no package takes are not planned yet.
+
+By the owner's word of 2026-12-23 ("Lass uns gleich die nächsten Finding-fixes planen") ten planners read the findings in ten
+groups at `089f8c4ae3`, traced each in the code and cut the packages; no code was changed, built or run. A package's frame, its
+decisions with their options, its tests with tier, data and run time, its gate and its documentation stand in its group's file.
+
+## The second reading
+
+Every Medium finding was traced again by its planner: 51 hold as reported, 7 hold differently, none falls. Two Low findings a
+planner looked at as riders do not hold. The report keeps each finding as its reviewer wrote it and names these readings.
+
+| Finding | Reading | What differs |
+|---|---|---|
+| SR-058 | holds differently | Worse for a .vsix: by VS Code's source three of four other spellings of extension/package.json (a missing slash, a backslash, an Info-ZIP Unicode Path field) reach the same file on every operating system, not only on a disk that ignores case (read, not run). For the other formats the report's fix, folding every name, would refuse real archives; only the members a format reads by name need the rule. ([two-readers-disagree](security-fixes/two-readers-disagree.md)) |
+| SR-054 | holds differently | apkindex.go:181: the text is at most 64 MiB, so the split takes about 770 MiB, not 3 GiB. The same factor stands in entry (:199) and deps (:269). The signature can be verified before the parse. ([memory-os-formats](security-fixes/memory-os-formats.md)) |
+| SR-041 | holds differently | The under-charge, the uncharged catalogue and the parallel parses hold. But a charge in PrepareFill would count nothing today: a client's fill runs in a flight without the request's ticket (wire_proxy_engine.go:61, flight.go:353, memory.go:395). The charges eight other formats make there are dead for the same reason. ([memory-os-formats](security-fixes/memory-os-formats.md)) |
+| SR-040 | holds differently | Wider than reported. internal/formats/untrusted/zip.go:132-146, :410-496, and also NuGet's own reader (internal/formats/nuget/nupkg/scan.go, nupkg.go:91-111), which the report calls the correct sibling: it does not check that the directory ends where the end record begins and compares after every header was parsed. ([memory-language-and-registry-formats](security-fixes/memory-language-and-registry-formats.md)) |
+| SR-044 | holds differently | It breaks earlier than reported: from 1 MiB of one field parseEntries silently returns nothing, so a gem reads back without versions; from 2 MiB of the state line every run fails as reported, and only a reindex gets past the read. ([superlinear-work](security-fixes/superlinear-work.md)) |
+| SR-028 | holds differently | internal/proxy/fetch.go:811-829. 22 of 24 formats bound every document themselves (at most 256 MiB); only Terraform and generic do not, and they refuse in PrepareFill, so a high value there reaches the spool, not memory. What holds: an operator's lowered proxy.max_metadata_bytes is overruled by an Owner, and a fill reads a document whole for a cache that discards it. maxArtifactBytes above the system value is decided product behaviour (OCI, Hugging Face, Ollama store 150 GiB); the report's cap for artifacts would break those formats. ([bounds-and-validation](security-fixes/bounds-and-validation.md)) |
+| SR-035 | holds differently | The arithmetic at internal/vuln/imagescan/layout.go:196-206 is as described. The status should be Confirmed, not Suspicion: a remote's fill compares no sizes, and a local push reaches it too, because References() (internal/formats/oci/manifest/manifest.go:204-235) keeps only the first size of a digest. The report's 'a local push cannot store one' is wrong. A negative config size passes as well. ([scanners](security-fixes/scanners.md)) |
+| SR-099 | does not hold | Looked at, no package. An endpoint with exposure rules is read-only (internal/authz/exposure.go:475-483), so the mount is refused at its own deploy decision. The report should say it is not reachable. ([gates-on-sibling-paths](security-fixes/gates-on-sibling-paths.md)) |
+| SR-241 | does not hold | Looked at, not taken. Composer applies transport-options only when its loader is built with loadOptions, and a repository builds it without (source read, not run). The report's other two keys, installation-source and default-branch, were not followed. ([two-readers-disagree](security-fixes/two-readers-disagree.md)) |
+
+## The groups
+
+| Group | Medium findings | Packages | File |
+|---|---|---|---|
+| Authentication, authorization and the HTTP edge | SR-005, SR-006, SR-007, SR-008, SR-039 | SRF-SCOPE-1, SRF-EDGE-1, SRF-CI-1, SRF-AUTH-1 | [auth-and-edge.md](security-fixes/auth-and-edge.md) |
+| A read or download gate missing on a second road to the same content | SR-009, SR-013, SR-030, SR-036, SR-037, SR-038 | SRF-FILES-1, SRF-COPY-1, SRF-QUEUE-1, SRF-MALWARE-1, SRF-OCI-1, SRF-CLAIM-1 | [gates-on-sibling-paths.md](security-fixes/gates-on-sibling-paths.md) |
+| The ownership or fine-grained decision missing on a second write path, and unchecked names on a write | SR-019, SR-046, SR-056, SR-047 | SRF-OWN-1, SRF-HOST-1, SRF-HF-1 | [ownership-on-second-write-paths.md](security-fixes/ownership-on-second-write-paths.md) |
+| Quader and a client read the same document differently | SR-022, SR-023, SR-057, SR-058, SR-059, SR-060 | SRF-VSX-1, SRF-APKSPEC-1, SRF-CONDA-1, SRF-CONDA-2, SRF-RPMBASE-1, SRF-ARCHIVE-1, SRF-RPMZCK-1 | [two-readers-disagree.md](security-fixes/two-readers-disagree.md) |
+| Decoded size and memory of foreign documents: RPM, Debian, apk, CRAN and the shared decompressors | SR-015, SR-016, SR-017, SR-018, SR-020, SR-021, SR-054, SR-041 | SRF-STREAM-1, SRF-RPMHDR-1, SRF-RPMMETA-1, SRF-MEM-1, SRF-APKIDX-1, SRF-CRAN-1 | [memory-os-formats.md](security-fixes/memory-os-formats.md) |
+| Decoded size and memory of foreign documents: npm, NuGet, RubyGems, pub, Cargo, Terraform, Composer, Ollama, Hugging Face and the shared zip reader | SR-011, SR-012, SR-014, SR-040, SR-043, SR-049, SR-050, SR-051, SR-052, SR-053 | SRF-DECODE-1, SRF-DECODE-2, SRF-NUGET-1, SRF-NPM-1, SRF-HFDOC-1, SRF-OLLAMA-1, SRF-COMPOSER-1, SRF-ZIP-1 | [memory-language-and-registry-formats.md](security-fixes/memory-language-and-registry-formats.md) |
+| Work that grows faster than its input, and a RubyGems index build that stops itself | SR-024, SR-025, SR-026, SR-042, SR-045, SR-055, SR-044 | SRF-ANSDOC-1, SRF-GEMSIDX-1, SRF-CONANLINK-1, SRF-LISTS-1 | [superlinear-work.md](security-fixes/superlinear-work.md) |
+| Remote settings, kept credentials, stored upstream headers, and values the database refuses | SR-027, SR-028, SR-029, SR-010, SR-048, SR-061 | SRF-KEEP-1, SRF-PROXY-1, SRF-LFS-1, SRF-NUM-1, SRF-TEXT-1, SRF-TEXT-2 | [bounds-and-validation.md](security-fixes/bounds-and-validation.md) |
+| The Bastion: unbounded keys, a pinned stale document, the catalogue batch read | SR-031, SR-032, SR-033 | SRF-BASTION-1, SRF-BASTION-2, SRF-BASTION-3 | [bastion.md](security-fixes/bastion.md) |
+| The malware and image scanners: the zip walk and the image layout | SR-034, SR-035, SR-062 | SRF-SCAN-1, SRF-IMG-1 | [scanners.md](security-fixes/scanners.md) |
+
+## The queue
+
+A free slot takes the first package of this order whose column "After" is met (four builders at most, rules.md rule 10). The order
+puts first what an anonymous or any signed-in caller reaches, what takes down a replica or stops a job of the whole installation,
+and what other packages build on; inside that it follows the planners' orders.
+
+| # | Package | What is fixed | Findings | Riders | Size | After |
+|---|---|---|---|---|---|---|
+| 1 | [SRF-BASTION-1](security-fixes/bastion.md) | A request header of one caller no longer decides which version of a document a Bastion serves to everyone else | SR-032 | SR-156, SR-151, SR-153, SR-154, SR-150 | M |  |
+| 2 | [SRF-SCOPE-1](security-fixes/auth-and-edge.md) | Checking or creating a token scope no longer names repositories you may not read, and can no longer fill a replica's memory | SR-007, SR-008 | SR-213, SR-265 | M |  |
+| 3 | [SRF-DECODE-1](security-fixes/memory-language-and-registry-formats.md) | A checksum list or manifest with millions of lines is refused before it is taken apart, in Terraform, Conan and CRAN repositories | SR-053 |  | M |  |
+| 4 | [SRF-STREAM-1](security-fixes/memory-os-formats.md) | A small compressed file can no longer make Quader reserve gigabytes to unpack it | SR-018 | SR-122 | M |  |
+| 5 | [SRF-RPMHDR-1](security-fixes/memory-os-formats.md) | Reading an RPM package's header takes no more memory and time than the header's own size allows | SR-015, SR-016 |  | S |  |
+| 6 | [SRF-NUM-1](security-fixes/bounds-and-validation.md) | A number written as 7.0 in a repository's settings no longer stops the clean-up of every repository | SR-048 |  | S |  |
+| 7 | [SRF-TEXT-1](security-fixes/bounds-and-validation.md) | One signature with unusual text no longer stops the checking of all others | SR-061 |  | M |  |
+| 8 | [SRF-OWN-1](security-fixes/ownership-on-second-write-paths.md) | Copying or uploading a file into a package version that others own is refused, in every format, as publishing it is | SR-046, SR-056 | SR-311, SR-098 | L |  |
+| 9 | [SRF-MEM-1](security-fixes/memory-os-formats.md) | What Quader reads from an upstream while it fills a repository counts against the replica's memory | SR-041 (the PrepareFill part) |  | M |  |
+| 10 | [SRF-EDGE-1](security-fixes/auth-and-edge.md) | A request whose path merely contains npm's token-exchange path is rate limited and signed in like every other request | SR-005 |  | S |  |
+| 11 | [SRF-OCI-1](security-fixes/gates-on-sibling-paths.md) | An image is scanned for vulnerabilities also when its manifest calls itself a model | SR-037 |  | S |  |
+| 12 | [SRF-IMG-1](security-fixes/scanners.md) | The image scanner counts what an image really holds, and a manifest that gives one blob two sizes is refused | SR-035 | SR-168, SR-216 | M |  |
+| 13 | [SRF-ANSDOC-1](security-fixes/superlinear-work.md) | The documentation and the changelog of an Ansible collection take time in proportion to their size, whatever the archive writes | SR-025, SR-026 |  | S |  |
+| 14 | [SRF-GEMSIDX-1](security-fixes/superlinear-work.md) | The index of a RubyGems repository keeps being built, whatever number of versions a remote lists for one gem | SR-044, SR-045 | SR-304 | M |  |
+| 15 | [SRF-ZIP-1](security-fixes/memory-language-and-registry-formats.md) | A zip archive whose table of contents can be read in two ways is refused before it is opened, for every format | SR-040 |  | M |  |
+| 16 | [SRF-FILES-1](security-fixes/gates-on-sibling-paths.md) | The raw files view and the items operations hide what an endpoint's rules, a request's examination and a global name claim hide everywhere else | SR-013 | SR-206, SR-281 | L |  |
+| 17 | [SRF-QUEUE-1](security-fixes/gates-on-sibling-paths.md) | The download queue and the upstream catalogue of a remote show you only the packages you may read | SR-009 | SR-271 | L |  |
+| 18 | [SRF-AUTH-1](security-fixes/auth-and-edge.md) | The local administrator stays signed in with a security key while a replica reads sessions from the database | SR-006 |  | S | SR-001 landed |
+| 19 | [SRF-SCAN-1](security-fixes/scanners.md) | The malware scanner's second read of a zip stays within its memory and within the blob, and a crafted zip always ends with a verdict | SR-034, SR-062 | SR-167, SR-170 (only if the SR-003-004 change left it open) | M | SR-003-004 landed |
+| 20 | [SRF-MALWARE-1](security-fixes/gates-on-sibling-paths.md) | A model file passes without the antivirus engine only when size alone kept the engine from reading it | SR-036 |  | M | SR-003-004 landed |
+| 21 | [SRF-CI-1](security-fixes/auth-and-edge.md) | After a restore, a provisioning pipeline administers no more than it was last narrowed to | SR-039 |  | S | SR-002 landed |
+| 22 | [SRF-BASTION-2](security-fixes/bastion.md) | The memory of a Bastion no longer grows with the length of the addresses it is asked for | SR-031 | SR-152 | M | SRF-BASTION-1 |
+| 23 | [SRF-BASTION-3](security-fixes/bastion.md) | Reading a Bastion's catalogue costs the main installation no more memory than the answer it sends | SR-033 |  | M |  |
+| 24 | [SRF-OLLAMA-1](security-fixes/memory-language-and-registry-formats.md) | Pushing an Ollama model list reads every model it names once, however often the list names it | SR-011 | SR-250 | M |  |
+| 25 | [SRF-VSX-1](security-fixes/two-readers-disagree.md) | A VS Code extension whose archive could unpack to another package.json than the one Quader checked is refused | SR-058 | SR-238 | M | SRF-ZIP-1 |
+| 26 | [SRF-COPY-1](security-fixes/gates-on-sibling-paths.md) | A copy or move carries a file into another repository only when you could download it from where it lies | SR-030 | SR-136, SR-211, SR-212, SR-237 | L | SRF-FILES-1 |
+| 27 | [SRF-HOST-1](security-fixes/ownership-on-second-write-paths.md) | A package is stored only after the permission on its own name was decided, whatever its file name looks like | SR-019 | SR-171 | M | SRF-OWN-1 |
+| 28 | [SRF-HF-1](security-fixes/ownership-on-second-write-paths.md) | Tags, branches and file names of a Hugging Face model follow the same rules as every other path, and a model holds at most 10,000 branches and tags | SR-047 | SR-204, SR-321 | M | SRF-OWN-1 |
+| 29 | [SRF-NPM-1](security-fixes/memory-language-and-registry-formats.md) | Unpublishing an npm version checks the caller's permission before it reads the request | SR-014 | SR-217, SR-109 (npm half) | M | SRF-DECODE-1 |
+| 30 | [SRF-LISTS-1](security-fixes/superlinear-work.md) | A long version list of an upstream no longer slows down Terraform, PyPI, Go, Conan and CRAN remotes | SR-024, SR-055 | SR-219, SR-220, SR-221, SR-218, SR-246, SR-109 (PyPI half only) | M | SRF-DECODE-1 |
+| 31 | [SRF-DECODE-2](security-fixes/memory-language-and-registry-formats.md) | RubyGems, pub and Cargo remotes read a package's version list entry by entry and refuse one that no real package has | SR-050, SR-051, SR-052 | SR-312 | M | SRF-DECODE-1, SRF-MEM-1, SRF-GEMSIDX-1 |
+| 32 | [SRF-NUGET-1](security-fixes/memory-language-and-registry-formats.md) | A NuGet remote stops reading an oversized version list at its bound instead of after it | SR-049 |  | M | SRF-DECODE-1, SRF-MEM-1 |
+| 33 | [SRF-COMPOSER-1](security-fixes/memory-language-and-registry-formats.md) | A small Composer document can no longer unfold into gigabytes in a remote or virtual repository | SR-043 |  | M | SRF-DECODE-1, SRF-MEM-1 |
+| 34 | [SRF-HFDOC-1](security-fixes/memory-language-and-registry-formats.md) | Reading a Hugging Face model's page no longer costs a remote many times the size of the upstream's answer | SR-012 |  | M | SRF-DECODE-1, SRF-MEM-1 |
+| 35 | [SRF-APKIDX-1](security-fixes/memory-os-formats.md) | An Alpine or OpenWrt package index is checked against its signature before Quader reads a single entry of it | SR-017, SR-054 |  | L | SRF-DECODE-1, SRF-MEM-1 |
+| 36 | [SRF-CRAN-1](security-fixes/memory-os-formats.md) | A CRAN repository reads its upstream's archive list piece by piece, and what it reads counts against the memory | SR-041 | SR-203 | L | SRF-MEM-1, SRF-LISTS-1 |
+| 37 | [SRF-RPMMETA-1](security-fixes/memory-os-formats.md) | One upstream's or one uploaded RPM metadata file can no longer fill a replica's memory | SR-020, SR-021 | SR-119 | M |  |
+| 38 | [SRF-RPMBASE-1](security-fixes/two-readers-disagree.md) | An RPM repository whose metadata sends dnf or zypper to another server is refused instead of passed on | SR-059 |  | M | SRF-RPMMETA-1 |
+| 39 | [SRF-RPMZCK-1](security-fixes/two-readers-disagree.md) | The zchunk package list Fedora serves is examined like every other. Built only if a run in SRF-RPM-1 shows that dnf5 reads that file | SR-059 |  | L | SRF-RPMBASE-1, and only if its run shows that dnf5 reads the file |
+| 40 | [SRF-APKSPEC-1](security-fixes/two-readers-disagree.md) | An Alpine package index that sends apk to another server is refused | SR-060 | SR-115 | S | SRF-APKIDX-1 |
+| 41 | [SRF-CONDA-1](security-fixes/two-readers-disagree.md) | One uploaded conda package can no longer break a channel's index, and a virtual channel takes each package only from the member it belongs to | SR-022, SR-023 | SR-194 | M |  |
+| 42 | [SRF-CONDA-2](security-fixes/two-readers-disagree.md) | A conda channel that sends clients past Quader for its files is recognised wherever its index says so | SR-057 |  | M | SRF-CONDA-1 |
+| 43 | [SRF-CONANLINK-1](security-fixes/superlinear-work.md) | Checking the links of a Conan package takes bounded time and stops at its deadline | SR-042 |  | S |  |
+| 44 | [SRF-ARCHIVE-1](security-fixes/two-readers-disagree.md) | A package whose metadata file has a twin that differs only in letter case is refused in every format | SR-058 | SR-120 | M | SRF-CONDA-1, SRF-CONANLINK-1, SRF-VSX-1 |
+| 45 | [SRF-KEEP-1](security-fixes/bounds-and-validation.md) | A stored SSH, S3 or Google key of a remote is asked for again when the remote's address or the hosts it can reach change | SR-027 | SR-257, SR-329, SR-328 | M |  |
+| 46 | [SRF-PROXY-1](security-fixes/bounds-and-validation.md) | What an upstream sends beside a file is bounded, and a remote can no longer raise the installation's document limit | SR-029, SR-028 | SR-277, SR-326 | M |  |
+| 47 | [SRF-LFS-1](security-fixes/bounds-and-validation.md) | The list of upload addresses for a large model is written piece by piece and has a bound | SR-010 |  | S |  |
+| 48 | [SRF-CLAIM-1](security-fixes/gates-on-sibling-paths.md) | A team's name claim no longer hides public security findings in repositories it has nothing to do with | SR-038 |  | L | the owner's answer |
+| 49 | [SRF-TEXT-2](security-fixes/bounds-and-validation.md) | A package whose description holds a character the database refuses can be stored, and no such character keeps an event out of the audit trail |  | SR-182, SR-245, SR-247, SR-248 | M | SRF-TEXT-1, SRF-LISTS-1 |
+
+## What the orchestrator settled between the groups
+
+- **Six names.** Two groups named a package `SRF-RPM-1`, `SRF-RPM-2` and `SRF-APK-1`. The memory group's are `SRF-RPMHDR-1`,
+  `SRF-RPMMETA-1` and `SRF-APKIDX-1`; the two-readers group's are `SRF-RPMBASE-1`, `SRF-RPMZCK-1` and `SRF-APKSPEC-1`.
+- **The shared readers and the meter.** `SRF-DECODE-1` builds the walks over foreign text and JSON with a bound on the count, the
+  bound keys and the check that keeps a whole-document split out; `SRF-MEM-1` builds the meter that charges while a reader builds
+  and the ticket of a fill's flight, and does not build the text walk its plan also lists. Every later package of the two memory
+  groups and `SRF-LISTS-1` build on them.
+- **SR-119** (a package of an RPM primary names each element once) is closed by `SRF-RPMMETA-1`, which lands first; `SRF-RPMBASE-1`
+  builds on it and changes the same files (`internal/formatdata/rpm/remote_parse.go`, `virtual_build.go`,
+  `internal/formats/rpm/repodata/upstream.go`).
+- **SR-246** (a yank reason of a PyPI page) is closed by `SRF-LISTS-1`, where the page is parsed; `SRF-TEXT-2` does not take it.
+- **SR-058** has two packages by its planner's cut: `SRF-VSX-1` (the spellings of a `.vsix`'s `package.json`) and `SRF-ARCHIVE-1` (a
+  twin that differs in letter case, every format). **SR-059** has `SRF-RPMBASE-1` and, only if that package's run with the real
+  client asks for it, `SRF-RPMZCK-1`. **SR-041** has `SRF-MEM-1` (the fill's charge) and `SRF-CRAN-1` (the reader). **SR-109** is
+  closed in halves by `SRF-NPM-1` and `SRF-LISTS-1`.
+- **Files two packages change**, so they do not run side by side: `internal/formats/untrusted/zip.go` (`SRF-ZIP-1` before
+  `SRF-VSX-1`), `untrusted/tar.go` (`SRF-CONANLINK-1` before `SRF-ARCHIVE-1`), `internal/bastion/engine/answerstore.go`
+  (`SRF-BASTION-1` before `SRF-BASTION-2`), `internal/files/deploy_checksum.go` (`SRF-FILES-1` before `SRF-COPY-1`),
+  `internal/formats/huggingface/repos.go` (`SRF-OWN-1` before `SRF-HF-1`), `internal/formats/apk/merge.go` (`SRF-APKIDX-1` before
+  `SRF-APKSPEC-1`), `internal/formats/cran/mirror.go` and `terraform/mirror_docs.go` (`SRF-DECODE-1` and `SRF-LISTS-1` before
+  `SRF-CRAN-1`), `internal/formats/pypi/index/parse.go` (`SRF-LISTS-1` before `SRF-TEXT-2`), the conda index (`SRF-CONDA-1` before
+  `SRF-CONDA-2` and `SRF-ARCHIVE-1`). `api/openapi.yaml`, `internal/errs/bounds.go` and the download words of the UI are touched by
+  several packages in separate places: the later landing rebases.
+- **The builders at work.** `SRF-AUTH-1` (SR-006) waits for SR-001, which changes the same `internal/auth/session/store.go`;
+  `SRF-SCAN-1` and `SRF-MALWARE-1` wait for SR-003-004; `SRF-CI-1` lands after SR-002, with which it shares the integration area
+  `backup` and a security page. No package touches the manifest's `secrets.keyIds` (KEY-LIST).
+- **Statements about clients are read, not run.** The two-readers group read the clients' sources (apk-tools, libsolv, dnf5,
+  librepo, conda, VS Code, Composer); each of its packages names the run with the real tool its builder makes first and the fixture
+  it keeps.
+
+## For the owner
+
+One question, of `SRF-CLAIM-1` (SR-038, [gates-on-sibling-paths.md](security-fixes/gates-on-sibling-paths.md)); the package is not
+built before his answer. Today any namespace claim of the installation makes a name internal in every local repository, so one
+team's claim hides public security findings of that name in repositories it has nothing to do with. Q-VULN-301 (his choice 'a' of
+2026-12-02) covered client audits, and its text keeps the installation-wide rule for stored packages. Should the same rule now hold
+there? (a) A claim hides a name only where it is in effect: the repository itself, one sharing a virtual repository with it, or a
+global claim (recommended: one team can no longer switch off another's findings, and automatic claims mean most repositories see no
+difference; an unclaimed internal name in an unrelated repository may show findings again, and a global claim restores today's
+effect). (b) Every claim of the same project counts. (c) Keep it and document it under H-313.
+
+## Not planned
+
+What the planners looked at and left, with their reasons, stands under "Not planned" of each group's file: mostly Low and Info
+findings of the same class in other files, each named with the package after which it becomes small. They are planned with the
+rest of the Low and Info findings when the owner asks for it.
