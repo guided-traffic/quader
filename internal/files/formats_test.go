@@ -64,6 +64,10 @@ func (s *packageSeam) RawDeploy(repo repository.Repository) error {
 	return nil
 }
 
+func (s *packageSeam) Unexposed(context.Context, repository.Repository, Exposure, []string) ([]bool, error) {
+	return nil, nil
+}
+
 func (s *packageSeam) CheckRemoval(_ context.Context, _ meta.Tx, rm Removal) error {
 	s.removals = append(s.removals, rm)
 	return s.refuse

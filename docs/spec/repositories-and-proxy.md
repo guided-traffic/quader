@@ -377,7 +377,7 @@ Priority: **MVP** · Covers: REPO-011, RMT-034
   management item API shows items outside the patterns (stored before a pattern change, for example)
   so they can be removed; its delete removes them, and deletes in a disabled repository, for a holder
   of `content:bypass` only, and applies the patterns and the disabled flag as `/files/` does for every
-  other caller (Q-AUTHZ-162).
+  other caller (Q-AUTHZ-162). A name a global claim keeps from a remote is answered more narrowly there: R-REPO-023 "Remote refusal".
 - Changing patterns MUST NOT delete stored items.
 - Limits: at most 100 patterns per list, each at most 1024 characters; violations answer 422
   `invalid_pattern`.
@@ -1722,7 +1722,12 @@ patterns.
   serve cached copies of it, unless the request comes through a virtual repository whose pin rule
   names that remote repository for n. A name the format's name rule cannot fold is refused by every
   remote repository whatever the switch says: no claim can be looked up for what is no name, and
-  looking it up as written would miss the claim on its folded form (Q-REPO-123).
+  looking it up as written would miss the claim on its folded form (Q-REPO-123). The same holds for the files the remote stored of the
+  name ([Q-REPO-739](#q-repo-739--the-stored-files-of-a-globally-claimed-name-are-served-to-nobody-and-shown-to-who-manages-the-remote)):
+  `/files/`, its folder index, the checksum files and a deploy by checksum answer every caller, an administrator included, as if they
+  were not stored; the management item API shows them on the remote itself to a holder of `manage`, so that `delete` can remove them. A generic
+  virtual repository asks such a remote for nothing
+  ([Q-REPO-738](#q-repo-738--the-routing-of-a-virtual-repository-of-any-format-drops-a-remote-that-refuses-a-claimed-name)).
 - Overlapping claims of different repositories are allowed and reported as the warning
   `claim_overlaps` for a manual claim whose pattern covers a name that a claim of another repository of the
   format covers too, when either claim is `global` or the two repositories are members of one virtual
@@ -15493,6 +15498,54 @@ as the default of 7 days.
 statements read them as "not set". The casts are held by
 [Q-ARCH-1563](architecture.md#q-arch-1563--a-number-of-a-formats-settings-is-cast-only-behind-a-test-of-its-text). **Applied in the spec:**
 R-REPO-008, [formats/oci.md](formats/oci.md) R-OCI-018, [formats/maven.md](formats/maven.md) R-MVN-009.
+
+### Q-REPO-738 · The routing of a virtual repository of any format drops a remote that refuses a claimed name
+
+Status: **Decided by the development agent** on 2026-12-23 (package SRF-FILES-1, SR-206) — selected from the options below; it stands until
+the owner objects. Built: `routeAnyFormat` and `DropRefusedClaimed` of [routing.go](../../internal/repository/routing.go). Test:
+`TestR_REPO_023_AVirtualRepositoryOfAnyFormatDropsARefusedRemote` (unit, microseconds).
+
+Context: a generic virtual repository takes members of every format and no claim acts in it
+([formats/generic.md](formats/generic.md) Q-GENERIC-33). It therefore served a remote member's stored files of a globally claimed name,
+which the remote itself refuses. The resolution explanation already said `refused-claimed`; the read did not follow it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The routing drops the member, reason `refused-claimed` (chosen) | One place for a read, a listing and the explanation, before a cache is asked | The routing of any format reads the claims |
+| (b) The engine asks the member before it reads its cache | The routing stays as it is | Every road through the engine has to remember it, which is how this arose |
+
+**Choice:** (a). The package name is the one the member's own format gives the path; a path of no package is not refused.
+**Applied in the spec:** R-REPO-023.
+
+### Q-REPO-739 · The stored files of a globally claimed name are served to nobody and shown to who manages the remote
+
+Status: **Decided by the development agent** on 2026-12-23 (package SRF-FILES-1, SR-206, SR-281) — selected from the options below; it stands
+until the owner objects. Built: `keptFrom` of [kept.go](../../internal/files/kept.go), `RefusesSome` of
+[routing.go](../../internal/repository/routing.go). Tests: `TestR_EP_014_EveryRoadHidesWhatIsKept`,
+`TestR_REPO_023_APinRuleServesAClaimedNameThroughItsVirtualRepository`,
+`TestR_CUR_015_AFolderOfWithheldFilesIsHiddenHoweverManyItHolds` (unit, milliseconds).
+
+Context: a remote may have stored packages of a name before a global claim covered it. The package protocol refused them; `/files/`, the
+items operations and the search served and listed them. A claim removes no stored file.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Hidden from everyone, everywhere | One answer | Files that take storage appear in no view, and nobody can find them to delete them |
+| (b) Served to nobody; the management item API shows them on the remote itself to a holder of `manage` (chosen) | The refusal holds on every road that hands out content; who manages the remote can clear them, as with items outside a pattern (R-REPO-005) and with what an examination stored ([remote-curation.md](remote-curation.md) Q-CUR-283) | Two answers for one file |
+| (c) Shown to every reader in the item API, as items outside a pattern are | One rule with R-REPO-005 | Every reader learns what the remote stores of a claimed name |
+
+**Choice:** (b).
+
+| Road | Every caller | Holder of `manage` |
+|---|---|---|
+| `/files/`, its folder index and checksum files, a deploy by checksum, the files a version's page reads | as not stored | as not stored |
+| the item API on the remote: description, properties, listing, search | as not stored | shown; `delete` removes it |
+| anything through a virtual repository | as not stored, unless its pin rule names the remote for the name | the same |
+
+A folder of no package above such files, or above files an examination stored (R-CUR-015), is read for one that is shown, at most 200 files:
+where none of them is, the folder is hidden. A folder with a shown file only after the first 200 is hidden too, while the file still
+answers at its own path; showing a folder nothing was found in would say that something is kept there. **Applied in the spec:** R-REPO-023,
+R-REPO-005.
 
 ## What this does not cover
 

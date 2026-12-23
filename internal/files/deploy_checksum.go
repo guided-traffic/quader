@@ -160,7 +160,7 @@ func (s *Service) linkable(ctx context.Context, c Caller, refs []items.Referrer)
 }
 
 // servable reports whether a download of the file at the path would be served to the caller now, by the checks of Stat after its
-// decision: the repository's patterns, the format's serve check and the gates, asked without a wait and without a record (Hold).
+// decision: the repository's patterns, what is kept from the caller (kept), the format's serve check and the gates, asked without a wait and without a record (Hold).
 func (s *Service) servable(ctx context.Context, c Caller, repo repository.Repository, path string) (bool, error) {
 	class := s.classify(repo, path, false)
 	if !admits(repo, path, false, class) {
@@ -171,7 +171,7 @@ func (s *Service) servable(ctx context.Context, c Caller, repo repository.Reposi
 	if s.formats != nil {
 		ref.Facts = s.formats.ServeFactsKey(repo, path)
 	}
-	it, found, err := s.items.Live(ctx, ref, path)
+	it, found, err := s.keptFrom(c, repo, nil, serves).live(ctx, ref, path)
 	if err != nil || !found || it.Kind != items.KindFile {
 		return false, err
 	}

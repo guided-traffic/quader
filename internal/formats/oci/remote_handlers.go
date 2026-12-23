@@ -159,7 +159,7 @@ func (f *Format) remoteManifestGet(ctx context.Context, rq *formats.Request, w h
 		if err := gateRemote(ctx, rq, formats.Target{Package: name, Path: path, Actions: read}, delivered); err != nil {
 			return err
 		}
-		if hidden, err := hiddenDigest(ctx, rq, name, ref); err != nil || hidden {
+		if hidden, err := viewOf(rq).hiddenDigest(ctx, name, ref); err != nil || hidden {
 			return cmp.Or(err, errManifestUnknown())
 		}
 		if sum, ok := manifest.ParseDigest(ref); ok {
@@ -191,7 +191,7 @@ func (f *Format) remoteManifestGet(ctx context.Context, rq *formats.Request, w h
 	if err := gateRemote(ctx, rq, formats.Target{Package: name, Version: tagVersion(ref), Path: path, Actions: read}, delivered); err != nil {
 		return unexposedTag(ctx, rq, name, tagVersion(ref), err)
 	}
-	if hidden, err := hiddenTag(ctx, rq, name, ref); err != nil || hidden {
+	if hidden, err := viewOf(rq).hiddenTag(ctx, name, ref); err != nil || hidden {
 		return cmp.Or(err, errManifestUnknown())
 	}
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: path}, "")
@@ -327,7 +327,7 @@ func (f *Format) remoteBlobGet(ctx context.Context, rq *formats.Request, w http.
 	if err := gateRemote(ctx, rq, target, delivered); err != nil {
 		return err
 	}
-	if hidden, err := hiddenDigest(ctx, rq, name, digest); err != nil || hidden {
+	if hidden, err := viewOf(rq).hiddenDigest(ctx, name, digest); err != nil || hidden {
 		return cmp.Or(err, errBlobUnknown())
 	}
 	vw := validatorWriter{ResponseWriter: w, digest: digest, contentType: blobContentType}
@@ -589,7 +589,7 @@ func readableMask(ctx context.Context, rq *formats.Request, name string, tags []
 		return nil, err
 	}
 	deliveredMask(rq, remoteName(rq, name), tags, out)
-	return out, exposedMask(ctx, rq, remoteName(rq, name), tags, out)
+	return out, viewOf(rq).exposedMask(ctx, remoteName(rq, name), tags, out)
 }
 
 // readable decides the read of one entry per element with one listing-form check, on the paths of the image's canonical spelling
@@ -644,7 +644,7 @@ func (f *Format) remoteReferrers(ctx context.Context, rq *formats.Request, w htt
 func (f *Format) remoteReferrerList(ctx context.Context, rq *formats.Request, client, dgst, artifactType string) ([]json.RawMessage, error) {
 	name := remoteName(rq, client)
 	// A subject the endpoint does not expose has no referrer there (R-OCI-057): the upstream is not asked.
-	if hidden, err := hiddenDigest(ctx, rq, name, dgst); err != nil || hidden {
+	if hidden, err := viewOf(rq).hiddenDigest(ctx, name, dgst); err != nil || hidden {
 		return []json.RawMessage{}, err
 	}
 	params := url.Values{}

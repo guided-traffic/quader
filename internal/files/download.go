@@ -73,20 +73,15 @@ func (s *Service) Stat(ctx context.Context, c Caller, repoKey qname.Repo, p repo
 	// The lookup reads the block of the version itself (R-VULN-015) and the rows the format's serve check decides on (R-ARCH-027). A
 	// file of a virtual repository is the file it serves: a generated item of its own, else its serving member's, decided as a read
 	// through it, of what the member stores (R-STOR-012, Q-STOR-795).
+	//
+	// What is kept from the caller (kept) reads as a path that holds nothing: the 404 of a missing path, before the gates, whose refusals
+	// (not allowed, malware found) would say that it is stored.
 	sv := served{repo: repo, class: t.class}
 	var found bool
 	if repo.Class == repository.Virtual && !p.Folder {
 		sv, found, err = s.servingItem(ctx, c, repo, p.Path, true)
 	} else {
-		sv.item, found, err = s.items.Live(ctx, s.liveRef(repo, p.Path, true), p.Path)
-		if err == nil && found {
-			// What a request's examination stored reads as nothing to who may not decide (Q-CUR-283): the 404 of a missing path,
-			// before the gates, whose refusals (not allowed, malware found) would say that it is stored.
-			var hidden bool
-			if hidden, err = s.hidesFor(ctx, c, repo, p.Path, sv.item.Kind == items.KindFolder); hidden {
-				return Resolved{}, s.noFile(ctx, c, repoKey, p, t.class)
-			}
-		}
+		sv.item, found, err = s.keptFrom(c, repo, nil, serves).live(ctx, s.liveRef(repo, p.Path, true), p.Path)
 	}
 	if err != nil {
 		return Resolved{}, err
@@ -168,12 +163,8 @@ func (s *Service) Folder(ctx context.Context, c Caller, repoKey qname.Repo, path
 		members, err := s.listedMembers(ctx, c, repo, path)
 		return len(members) > 0, err
 	}
-	it, found, err := s.items.Live(ctx, items.RepoOf(repo), path)
-	if err != nil || !found || it.Kind != items.KindFolder {
-		return false, err
-	}
-	hidden, err := s.hidesFor(ctx, c, repo, path, true)
-	return !hidden, err
+	it, found, err := s.keptFrom(c, repo, nil, serves).live(ctx, items.RepoOf(repo), path)
+	return err == nil && found && it.Kind == items.KindFolder, err
 }
 
 // noFile is the answer of a read that found no file at the path: the 404 of a missing path. A file's read that the caller may not list
@@ -253,7 +244,8 @@ func (s *Service) ReadsThrough(ctx context.Context, c Caller, v, m repository.Re
 // Hold is what a download of the stored file at the path of the repository would answer the caller now (sgate.Serve.Hold, formats/oci.md
 // R-OCI-040): the code of the check that would refuse it or that it would wait for, "" when it would be served, decided by the checks of
 // Stat and with nothing recorded and nothing waited for. A path the repository does not hold, or that the format's own serve check hides,
-// answers "": there is nothing to hold. The caller's read of the path is the asker's own question; a screen decided it already.
+// answers "": there is nothing to hold. A file that is kept from the caller (kept) is the error of a missing path: "" would say that it is
+// served. The caller's read of the path is the asker's own question; a screen decided it already.
 func (s *Service) Hold(ctx context.Context, c Caller, repoKey qname.Repo, path string) (string, error) {
 	t := s.locate(ctx, repoKey, path, false)
 	repo, err := t.resolved(true)
@@ -265,7 +257,10 @@ func (s *Service) Hold(ctx context.Context, c Caller, repoKey qname.Repo, path s
 	if s.formats != nil {
 		ref.Facts = s.formats.ServeFactsKey(repo, path)
 	}
-	it, found, err := s.items.Live(ctx, ref, path)
+	it, found, hidden, err := s.keptFrom(c, repo, nil, serves).look(ctx, ref, path)
+	if hidden {
+		return "", notFound() // a download of it is the 404 of a missing path, so what was read from it is held
+	}
 	if err != nil || !found || it.Kind != items.KindFile {
 		return "", err
 	}

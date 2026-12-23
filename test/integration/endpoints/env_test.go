@@ -39,9 +39,9 @@ const (
 )
 
 // endpointsJSON is server.endpoints of every replica: two further endpoints with
-// a host each, serving the package and the files surface.
+// a host each, serving the package and the files surface, and partners the management API as well.
 var endpointsJSON = fmt.Sprintf(`{"customers":{"listen":"127.0.0.1:0","base_url":"https://%s","surface":["packages","files"]},`+
-	`"partners":{"listen":"127.0.0.1:0","base_url":"https://%s","surface":["packages","files"]}}`, customersHost, partnersHost)
+	`"partners":{"listen":"127.0.0.1:0","base_url":"https://%s","surface":["packages","files","api"]}}`, customersHost, partnersHost)
 
 // env is one installation: its database, the principals and tokens the tests
 // use, and the replicas.

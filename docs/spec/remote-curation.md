@@ -5403,7 +5403,7 @@ R-CUR-015; [api-and-ui.md](api-and-ui.md) R-API-081, Q-UI-2152. Code: `Withheld`
 `requestView` of [delivery_requests_api.go](../../internal/api/v1/delivery_requests_api.go), `hiddenOrigin` of
 [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go), `storedOf` of
 [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go), `withhold` of
-[service.go](../../internal/packages/view/service.go), [examined.go](../../internal/files/examined.go). The findings lists followed on
+[service.go](../../internal/packages/view/service.go), `keptFrom` of [kept.go](../../internal/files/kept.go). The findings lists followed on
 2026-12-15 ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-019, Q-VULN-374): `withhold` of
 [report.go](../../internal/vuln/report/report.go).
 

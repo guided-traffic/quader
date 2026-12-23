@@ -2584,11 +2584,15 @@ Status: **Built** (OC-6, 2026-12-13): [exposure.go](../../../internal/formats/oc
 - **A digest** (a manifest by digest, a blob, a referrer) is exposed when an exposed tag reaches it in the repository that serves it: the
   tag's manifest, an index's children, their configs and layers, the referrers of a reached manifest, the attachment tags of a reached digest.
   The set is computed from the name's manifest, reference and tag rows once per name, package revision and exposure fingerprint, and kept as
-  a rendition (`reachIn`); each of the three reads stops at 100,000 rows (H-3341). A target a stored manifest names counts whether it is
+  a rendition (`endpointView.reach`); each of the three reads stops at 100,000 rows (H-3341). A target a stored manifest names counts whether it is
   stored or not, so a remote fetches a reached layer; a remote's referrer counts once it is stored (H-3371).
 - **Filtered**: the tags list, the referrers list (a subject that is not exposed lists none), the catalog (names a rule admits,
   [Q-OCI-332](#q-oci-332--the-catalog-names-the-names-a-rule-admits)) and the package screens (their read scope decides each tag as a
   version). A virtual repository filters each member's part with its own rules.
+- **The stored files** (`/files/` and the items operations of [endpoints.md](../endpoints.md) R-EP-014) follow the same set: a manifest, a
+  layer or an attachment tag no exposed tag reaches answers the `404` of a missing file, and no listing or search names it; a remote's
+  stored tags list is not exposed as a file (`Unexposed`,
+  [Q-EP-119](../endpoints.md#q-ep-119--a-file-stored-under-a-digest-is-exposed-as-the-format-exposes-the-digest)).
 - **Answers.** What is not exposed answers 404 as what does not exist: `MANIFEST_UNKNOWN`, `BLOB_UNKNOWN` (R-EP-013). A tag the rules
   refuse in a name they expose answers `MANIFEST_UNKNOWN` to a caller who reads the name's manifests (`unexposedTag`); every other refusal
   stays the decision point's, so a repository the caller cannot read answers as on every endpoint. A write answers 403 `DENIED`
@@ -2607,7 +2611,8 @@ Acceptance criteria: unit (`internal/formats/oci`, milliseconds): the range gram
 exposed set of a fixture graph (an index of two platforms, a referrer, a `.sig` tag) and its rendition
 (`TestR_OCI_057_RangeGrammar`, `TestR_OCI_057_InRangeAndPrerelease`, `TestR_OCI_057_ReachOfAFixtureGraph`); per class, a tags list on an
 endpoint with rules leaves out the `.sig` tag of a version the view refuses, in a local repository, a remote's stored list and a virtual
-repository over a remote member (`TestR_OCI_057_ALocalTagsListNamesOnlyWhatTheEndpointExposes`, `…ARemote…`, `…AVirtual…`). The kit's exposure check
+repository over a remote member (`TestR_OCI_057_ALocalTagsListNamesOnlyWhatTheEndpointExposes`, `…ARemote…`, `…AVirtual…`); a stored path is
+exposed as the protocol answers it (`TestR_OCI_057_AStoredPathIsExposedAsTheProtocolAnswersIt`). The kit's exposure check
 ([architecture.md](../architecture.md) R-ARCH-010 check 29) over OCI's fixture. Integration (area `oci`, under a second): an endpoint whose
 rule on `oci-local` sets `versions.range` `>=1.0 <2`, with `expo/app:1.0`, `2.0`, a referrer of `1.0` and a `.sig` tag of `2.0`: the tags
 list names `1.0` alone; `2.0` by tag and by digest, its `.sig` tag and its layer answer 404 `MANIFEST_UNKNOWN` and `BLOB_UNKNOWN`; `1.0`,

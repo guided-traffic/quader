@@ -163,7 +163,7 @@ func visibleTags(ctx context.Context, rq *formats.Request, st Store, repoID int6
 		if err != nil {
 			return nil, "", err
 		}
-		if err := exposedMask(ctx, rq, name, page.Tags, allowed); err != nil {
+		if err := viewOf(rq).exposedMask(ctx, name, page.Tags, allowed); err != nil {
 			return nil, "", err
 		}
 		for i, t := range page.Tags {

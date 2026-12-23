@@ -41,9 +41,12 @@ func exposedGraph() rows.Graph {
 type graphTwin struct {
 	*twin
 	graph rows.Graph
+	// read counts the reads of the graph.
+	read int
 }
 
 func (g *graphTwin) ExposureGraph(context.Context, int64, string, bool, int) (rows.Graph, error) {
+	g.read++
 	return g.graph, nil
 }
 
@@ -135,4 +138,70 @@ func TestR_OCI_057_AVirtualTagsListNamesOnlyWhatTheEndpointExposes(t *testing.T)
 	})
 	*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{member}, nil, 60)
 	wantExposedTags(t, h)
+}
+
+// TestR_OCI_057_AStoredPathIsExposedAsTheProtocolAnswersIt: what the raw view of the files asks of a stored path (formats.PathExposer) is
+// the protocol's answer for the digest or the tag it names, a layer of a hidden tag included, from the set the protocol kept: the graph is
+// read once for both. The tags list a remote stores, which names every tag, is not exposed as a file, and neither is a digest or any path
+// of an image name no rule names. Unit, a graph of four manifests and two layers; milliseconds.
+func TestR_OCI_057_AStoredPathIsExposedAsTheProtocolAnswersIt(t *testing.T) {
+	ctx := context.Background()
+	layerA, layerB := digestN(0xc1), digestN(0xc2)
+	graph := exposedGraph()
+	graph.Edges = []rows.GraphEdge{{From: exposedA, To: layerA, Kind: "layer"}, {From: exposedB, To: layerB, Kind: "layer"}}
+	tw := newTwin()
+	data := &graphTwin{twin: tw, graph: graph}
+	h := formattest.NewHost(New(), formattest.HostOptions{Class: formats.Local, Data: data, Resolver: proceedResolver{}, Allow: exposedAllow})
+	tw.host = h
+	h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp"}, appAt1)
+	rq, err := h.NewRequest(ctx, http.MethodGet, "app/tags/list", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := viewOf(rq)
+	manifest := func(d [32]byte) string { return ManifestPath("app", digestText(d)) }
+	blob := func(d [32]byte) string { return BlobPath("app", digestText(d)) }
+	cases := []struct {
+		path, ref string // ref is what the protocol names; "" where it has no such road
+		hidden    bool
+	}{
+		{manifest(exposedA), digestText(exposedA), false},
+		{manifest(sigA), digestText(sigA), false},
+		{blob(layerA), digestText(layerA), false},
+		{TagPath("app", "1.0"), "1.0", false},
+		{TagPath("app", sigTagA), sigTagA, false},
+		{manifest(exposedB), digestText(exposedB), true},
+		{manifest(sigB), digestText(sigB), true},
+		{blob(layerB), digestText(layerB), true},
+		{TagPath("app", sigTagB), sigTagB, true},
+		{TaglistPath("app"), "", true},
+		{BlobPath("other", digestText(layerA)), "", true},
+		{BlobPath("app", "sha256:short"), "", true},
+	}
+	paths := make([]string, len(cases))
+	for i, c := range cases {
+		paths[i] = c.path
+		if c.ref == "" {
+			continue
+		}
+		if hidden, err := v.hiddenReference(ctx, "app", c.ref); err != nil || hidden != c.hidden {
+			t.Errorf("the protocol hides %s: %v (%v), want %v", c.ref, hidden, err, c.hidden)
+		}
+	}
+	exposer := formats.CapabilitiesOf(New()).PathExposer
+	if exposer == nil {
+		t.Fatal("the format implements no formats.PathExposer")
+	}
+	got, err := exposer.Unexposed(ctx, h, v.q, paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, c := range cases {
+		if got[i] != c.hidden {
+			t.Errorf("the file %s is hidden: %v, want %v", c.path, got[i], c.hidden)
+		}
+	}
+	if data.read != 1 {
+		t.Errorf("the graph was read %d times, want once for both roads", data.read)
+	}
 }

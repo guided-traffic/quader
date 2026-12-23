@@ -10,7 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
-// The decisions of the resolution explanation (R-REPO-019). The first four are the reasons of
+// The decisions of the resolution explanation (R-REPO-019). The first five are the reasons of
 // the route (repository.Drop*), the others come from the caller's rights and the state of the
 // member.
 const (
@@ -18,7 +18,7 @@ const (
 	DecisionNotAdmitted      = repository.DropNotAdmitted
 	DecisionPinnedOut        = repository.DropPinnedOut
 	DecisionClaimedElsewhere = repository.DropClaimedElsewhere
-	DecisionRefusedClaimed   = "refused-claimed"
+	DecisionRefusedClaimed   = repository.DropRefusedClaimed
 	DecisionNoRead           = "no-read"
 	DecisionNoCacheFill      = "no-cache-fill"
 	DecisionHit              = "hit"

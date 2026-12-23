@@ -1,8 +1,11 @@
 package formats
 
 import (
+	"context"
+
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // ExposureDimensions say what exposure rules may narrow for the format
@@ -36,6 +39,27 @@ type ExposureDimensions struct {
 type ExposureView interface {
 	Package(name string) bool
 	Version(name, version string) bool
+}
+
+// ExposureQuery is the question what an endpoint exposes of a repository, asked outside a request of the format's protocol
+// ([PathExposer]) and inside one alike, so that both roads share an answer a format keeps.
+type ExposureQuery struct {
+	// Repo stores the content; Addressed is the repository whose rules decide: the same, or the virtual one the client named.
+	Repo      RepoRef
+	Addressed qname.Repo
+	// Endpoint and Fingerprint name the endpoint and the state of its rules for Addressed; View answers for them and is never nil.
+	Endpoint, Fingerprint string
+	View                  ExposureView
+}
+
+// PathExposer is an optional interface of a [Format] whose layout holds content under a name the exposure rules cannot decide: a digest
+// (an image's manifest or layer), which is exposed when an exposed version reaches it. The raw view of the files and the management API
+// ask it after the decision point admitted the paths of files, never for a folder; a format without one names every version in its paths
+// (Q-EP-119).
+type PathExposer interface {
+	// Unexposed says for each path whether the endpoint does not expose it: it then answers as a path that holds nothing. It answers for
+	// every path or fails.
+	Unexposed(ctx context.Context, h Host, q ExposureQuery, paths []string) ([]bool, error)
 }
 
 // ExposureAdapter is a format's part of endpoint exposure (R-EP-018): the range

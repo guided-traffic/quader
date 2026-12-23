@@ -18,10 +18,14 @@ import (
 // with recursive, on every item below it. A read through a virtual repository answers the properties of the item it serves
 // (servingItem), without asking an upstream; a write through it is 405. The root of a repository has no row and no properties.
 
-// Router is the routing of a virtual repository (members, pin rules, claims; R-REPO-019 steps 2 and 3): *repository.Routing
-// implements it. Without one a virtual repository's read consults its members in their order.
+// Router is the routing of a virtual repository (members, pin rules, claims; R-REPO-019 steps 2 and 3) and the refusal of a remote whose
+// name a global claim covers (R-REPO-023): *repository.Routing implements it. Without one a virtual repository's read consults its
+// members in their order and no claim refuses anything.
 type Router interface {
 	Route(ctx context.Context, virtual repository.Repository, req repository.RouteRequest) (repository.Route, error)
+	RemoteRefused(ctx context.Context, remote repository.Repository, name string, via *repository.Repository) (bool, error)
+	// RefusesSome reports whether RemoteRefused can refuse any name of the remote now.
+	RefusesSome(ctx context.Context, remote repository.Repository) (bool, error)
 }
 
 // PropertiesView is the answer of a read of properties.
@@ -91,7 +95,7 @@ func (sv served) from(v repository.Repository) string {
 // job-built index makes one, Q-STOR-180), else the serving member's (servingMember). found is false when neither holds one the
 // caller may read.
 func (s *Service) servingItem(ctx context.Context, c Caller, v repository.Repository, path string, download bool) (served, bool, error) {
-	it, found, err := s.items.Live(ctx, s.liveRef(v, path, download), path)
+	it, found, err := s.keptFrom(c, v, nil, serves).live(ctx, s.liveRef(v, path, download), path)
 	if err != nil || found {
 		return served{repo: v, item: it, class: s.classify(v, path, false)}, found, err
 	}
@@ -104,13 +108,7 @@ func (s *Service) resolveItem(ctx context.Context, c Caller, repo repository.Rep
 	if repo.Class == repository.Virtual {
 		return s.servingItem(ctx, c, repo, path, false)
 	}
-	it, found, err := s.items.Live(ctx, items.RepoOf(repo), path)
-	if err == nil && found {
-		var hidden bool
-		if hidden, err = s.hidesFor(ctx, c, repo, path, it.Kind == items.KindFolder); hidden {
-			found = false // a request's examination's file reads as none to who may not decide (Q-CUR-283)
-		}
-	}
+	it, found, err := s.keptFrom(c, repo, nil, shows).live(ctx, items.RepoOf(repo), path)
 	return served{repo: repo, item: it}, found, err
 }
 
@@ -153,19 +151,12 @@ func (s *Service) servingMember(ctx context.Context, c Caller, v repository.Repo
 			}
 			continue
 		}
-		it, found, err := s.items.Live(ctx, s.liveRef(m, path, download), path)
+		// What is kept from the caller in a member (kept) is a member that holds nothing at the path: the next one answers.
+		it, found, err := s.keptFrom(c, m, &v, serves).live(ctx, s.liveRef(m, path, download), path)
 		if err != nil {
 			return served{}, false, err
 		}
 		if found && (!download || it.Kind == items.KindFile) {
-			// What a request's examination stored in a remote member is not served to who may not decide (Q-CUR-283): the next
-			// member answers, as for a member that holds nothing at the path.
-			if hidden, err := s.hidesFor(ctx, c, m, path, it.Kind == items.KindFolder); err != nil || hidden {
-				if err != nil {
-					return served{}, false, err
-				}
-				continue
-			}
 			return served{repo: m, item: it, class: pc}, true, nil
 		}
 	}

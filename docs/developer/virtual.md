@@ -145,12 +145,13 @@ type RouteRequest struct {
 type Route struct {
 	Admitted bool                // V's own patterns admit the request (step 1: else 404)
 	Members  []Repository        // taking part, in resolution order
-	Dropped  map[string]string   // member key -> DropDisabled | DropNotAdmitted | DropPinnedOut | DropClaimedElsewhere
+	Dropped  map[string]string   // member key -> DropDisabled | DropNotAdmitted | DropPinnedOut | DropClaimedElsewhere | DropRefusedClaimed
 	Decision RouteDecision       // {Kind: DecidedByPin|DecidedByClaim|"", Pattern, ClaimedBy []string}
 	Placeholders []Repository    // members of upstream that are not active and would have been kept (R-REPO-072)
 }
 func (rt *Routing) Route(ctx context.Context, virtual Repository, req RouteRequest) (Route, error)
 func (rt *Routing) RemoteRefused(ctx context.Context, remote Repository, name string, via *Repository) (bool, error)
+func (rt *Routing) RefusesSome(ctx context.Context, remote Repository) (bool, error) // can RemoteRefused refuse any name of it now
 func (rt *Routing) CoveredByOwnClaim(ctx context.Context, local Repository, name string) (bool, error)
 func (rt *Routing) ClaimsFor(ctx context.Context, format, name string) ([]ClaimMatch, error) // most specific first
 func MostSpecificClaims(matches []ClaimMatch) []ClaimMatch
@@ -161,6 +162,9 @@ func (r Repository) Virtual() (VirtualSettings, bool)   // members (keys), deplo
 func (r Repository) Members() []Repository              // the member repositories in list order
 func (r Repository) DeployTarget() (Repository, bool)   // R-REPO-021
 ```
+
+`DropRefusedClaimed` is a remote member of a virtual repository of any format whose own package name a global claim covers
+(`routeAnyFormat`, Q-REPO-738).
 
 `Route` implements R-REPO-019 steps 2, 3 and 5. A member is dropped as `disabled` when it is disabled or being deleted,
 as `not_admitted` when its include and exclude lists do not admit the request (name patterns match the normalized name, path

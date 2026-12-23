@@ -88,8 +88,8 @@ func (c *filesComponent) Sync(ctx context.Context) error {
 // The files service names its decision point through the entry points that
 // serve it, so the area takes the authz area: a role that serves /files/ without
 // a decision point is refused at start-up instead of answering 503 on the route.
-func (a *App) wireFiles(ctx context.Context, in infra, repo repositoryArea, id identityArea, az authzArea, fm formatsArea, vz vulnArea, mw malwareArea, sg signaturesArea) (filesArea, error) {
-	if err := requireInputs(AreaFiles, given("repository reader", repo.reader), given("principal store", id.principals), given("token service", id.tokens),
+func (a *App) wireFiles(ctx context.Context, in infra, ex exposureArea, repo repositoryArea, vr virtualArea, id identityArea, az authzArea, fm formatsArea, vz vulnArea, mw malwareArea, sg signaturesArea) (filesArea, error) {
+	if err := requireInputs(AreaFiles, given("exposure ceiling", ex.ceiling), given("repository reader", repo.reader), given("claim routing", vr.routing), given("principal store", id.principals), given("token service", id.tokens),
 		given("authorizer", az.engine), given("format hooks", fm.hooks), given("format seam", fm.seam)); err != nil {
 		return filesArea{}, err
 	}
@@ -118,9 +118,9 @@ func (a *App) wireFiles(ctx context.Context, in infra, repo repositoryArea, id i
 		DeployByChecksum: a.cfg.Storage.DeployByChecksum, WakeTrust: job.WakeTrust,
 		// What a request's examination stored is the deciders' until an allow (remote-curation.md Q-CUR-283).
 		Examined: a.examinedReader(),
-	}
-	if va := part[virtualArea](a.parts); va.routing != nil {
-		fo.Router = va.routing // a read of properties through a virtual repository is routed as its read (R-STOR-020)
+		Exposure: exposureReader(ex.ceiling),
+		// The members of a read through a virtual repository and the names a global claim keeps a remote from (R-REPO-019, R-REPO-023).
+		Router: vr.routing,
 	}
 	svc, err := files.New(fo)
 	if err != nil {
@@ -151,6 +151,18 @@ func (a *App) wireFiles(ctx context.Context, in infra, repo repositoryArea, id i
 	}
 	a.itemStore.set(store)
 	return filesArea{items: store, service: svc, decider: az.engine, standing: standing}, nil
+}
+
+// exposureReader reads what the endpoint of a request exposes of a repository, as the dispatcher hands it to a format (edge.ExposureOf).
+func exposureReader(ceiling edge.Ceiling) files.ExposureReader {
+	return func(ctx context.Context, x *authz.Index, endpoint string, addressed qname.Repo) files.Exposure {
+		out := files.Exposure{Endpoint: endpoint, Addressed: addressed}
+		view, fingerprint := edge.ExposureOf(ctx, ceiling, x, endpoint, addressed)
+		if out.Fingerprint = fingerprint; view != nil {
+			out.View = view // a nil view stays a nil interface
+		}
+		return out
+	}
 }
 
 // registerFiles mounts /files/ and the content routes on a router. A replica that serves a client

@@ -195,6 +195,9 @@ decision point decides every request again (R-AUTHZ-015).
   are readable, one name at a time; a hidden repository and a hidden name appear nowhere, not in the order, not in the `Link`. One
   request reads at most 10,000 names, listed or not: past that it ends the page at its last listed name, or answers
   `400 UNSUPPORTED` when it listed none ([H-645](../spec/formats/oci.md#h-645--a-list-with-more-than-10000-consecutive-tags-or-names-the-caller-may-not-read-is-refused)).
+- **The same content by `/files/`.** A registry's manifests and layers are also stored files, read at `/files/<project>/<key>/` and through
+  the items operations with a Quader token. An endpoint's rules hide the same digests on both roads
+  ([endpoints-and-exposure.md](endpoints-and-exposure.md#what-a-refusal-reveals), R-OCI-057).
 - **The token service's caller** is recorded for the request log (`recordPrincipal` in [wire_registry.go](../../internal/app/wire_registry.go)),
   and the minimum epoch header is read after the stage accepted the credential (`withMinEpoch`).
 

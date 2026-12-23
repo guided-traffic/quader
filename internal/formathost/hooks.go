@@ -562,6 +562,26 @@ func (s *FilesSeam) ServeCheck(ctx context.Context, repo repository.Repository, 
 	return f.ServeCheck(ctx, h, ref, formats.ItemRef{ID: it.ID, Repo: ref, Path: it.Path, Facts: it.Facts}, formats.ServeStored)
 }
 
+// Unexposed implements [files.Formats]: what the format's layout holds under a digest and no exposed version reaches (formats.PathExposer,
+// Q-EP-119); nil for a format whose paths name what the rules decide.
+func (s *FilesSeam) Unexposed(ctx context.Context, repo repository.Repository, x files.Exposure, paths []string) ([]bool, error) {
+	f, ok := s.d.lookup(repo.Format)
+	if !ok || x.View == nil {
+		return nil, nil
+	}
+	p := formats.CapabilitiesOf(f).PathExposer
+	if p == nil {
+		return nil, nil
+	}
+	h, err := s.host()
+	if err != nil {
+		return nil, err
+	}
+	return p.Unexposed(ctx, h, formats.ExposureQuery{
+		Repo: repoRef(repo), Addressed: x.Addressed, Endpoint: x.Endpoint, Fingerprint: x.Fingerprint, View: x.View,
+	}, paths)
+}
+
 // DeliveryVersion implements [files.Formats]: the version the delivery rules decide a stored file by, read from the facts of its
 // lookup where the file's name does not carry it (servefacts.FileVersion, R-DEB-036).
 func (s *FilesSeam) DeliveryVersion(repo repository.Repository, path string, facts servefacts.Facts) (version string, known, read bool) {

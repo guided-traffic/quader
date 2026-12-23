@@ -166,7 +166,7 @@ func (f *Format) handleManifestGet(ctx context.Context, rq *formats.Request, w h
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return unexposedTag(ctx, rq, name, version, err)
 	}
-	if hidden, err := hiddenReference(ctx, rq, name, ref); err != nil || hidden {
+	if hidden, err := viewOf(rq).hiddenReference(ctx, name, ref); err != nil || hidden {
 		return cmp.Or(err, errManifestUnknown())
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: path})

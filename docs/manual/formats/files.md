@@ -1,6 +1,6 @@
 # Generic files
 
-Browse, upload, download and delete files of any kind in a generic repository, in the browser or with curl, wget and PowerShell.
+Browse, upload, download and delete files in a generic repository, in the browser or with curl, wget and PowerShell.
 
 A remote caches the files of an HTTP server and a virtual repository serves repositories of every format: see
 [Generic remote and virtual repositories](files-remote-and-virtual.md).
@@ -9,11 +9,11 @@ A remote caches the files of an HTTP server and a virtual repository serves repo
 
 ## Browse
 
-A generic repository holds files in folders. Its page lists the files of its root with **Name**, **Size** and **Last change**; select a folder to open it, and the path above the list to go back up. Every folder and file has its own address in the browser. A folder loads 200 entries at a time with **Load more**; **Filter files** searches the entries loaded. Files you may not read are not listed.
+A generic repository's page lists its root with **Name**, **Size** and **Last change**; select a folder to open it, the path above to go back up. Every folder and file has its own address. A folder loads 200 entries at a time with **Load more**; **Filter files** searches the entries loaded.
 
-A repository of a package format lists its packages instead; its raw files, as Quader stores them, are behind **More actions** › **Files**.
+A repository of a package format lists its packages instead; its raw files are behind **More actions** › **Files**.
 
-A file's page shows its path, **Download**, **Delete** if you may, **Size**, **Media type**, who created and changed it when, and its [malware scan](../security/malware-scanning.md) state. **Details** adds every checksum (SHA-256 and the others, each with its copy), the downloads and the file's request through the API.
+A file's page shows its path, **Download**, **Delete** if you may, **Size**, **Media type**, who created and changed it when, and its [malware scan](../security/malware-scanning.md) state. **Details** adds every checksum, the downloads and the file's API request.
 
 | Action | Where | Permission |
 |---|---|---|
@@ -24,7 +24,15 @@ A file's page shows its path, **Download**, **Delete** if you may, **Size**, **M
 | Delete a file, a folder | **Delete** on the file's page; **More actions for this folder** › **Delete folder** | delete on every file in it |
 | Copy or move a file, a folder | **More actions** beside **Delete** on the file's page; **More actions for this folder** › **Copy to…** or **Move to…** | read (copy) or delete (move) on it, deploy where it lands |
 
-**Download** goes through the web application with your sign-in and needs no token. A file the malware scan or the signature gate refuses offers no download; its address answers the refusal with the reason.
+**Download** uses your sign-in and needs no token. A file the malware scan or the signature gate refuses offers none; its address answers with the reason.
+
+A stored file is not listed and answers `404` when:
+
+| Why | Who still sees it |
+|---|---|
+| You may not read it, or an [endpoint's rules](../operate/endpoints.md#exposure-rules) hide it | – |
+| A [claim](../administer/repositories.md#protection-against-dependency-confusion) keeps its name from the remote | Holders of **manage**; **delete** removes it; nobody downloads it |
+| A remote fetched it for an undecided request | Holders of **manage** |
 
 ## Upload, create and delete in the browser
 
@@ -141,4 +149,4 @@ The link's random part is the secret, so it also works for a private repository,
 
 A generic local repository has **Unlisted** and the advanced **Module layout**: with **Maven 2 layout**, a
 [cleanup rule](../administer/cleanup-rules.md) keeps each module's newest versions, and `…/generic/latest-version?module=org.acme:app`
-answers its latest. A remote has **Reach private addresses** ([Generic remote and virtual repositories](files-remote-and-virtual.md#a-remote-of-an-http-server)); every repository's settings are on [Managing repositories](../administer/repositories.md). Behind exposure rules, a file outside the exposed paths answers `404`, and uploads and deletes answer `403 endpoint_read_only`: upload through the installation's main address.
+answers its latest. A remote has **Reach private addresses** ([Generic remote and virtual repositories](files-remote-and-virtual.md#a-remote-of-an-http-server)); every repository's settings are on [Managing repositories](../administer/repositories.md). Behind exposure rules, uploads and deletes answer `403 endpoint_read_only`: upload through the installation's main address.

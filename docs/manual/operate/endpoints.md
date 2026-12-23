@@ -109,7 +109,7 @@ customer token is then useless on the default endpoint.
 In mode `rules` the rules cap what anyone may read there; they never grant a read.
 
 - **Everyone is bound**, administrators and the local administrator included.
-- **Hidden is missing:** unexposed content answers `404` before the repository is looked up, audited as `deny.exposure`.
+- **Hidden is missing:** unexposed content answers `404` to clients, at `/files/` and in the API, audited as `deny.exposure`.
 - **Read-only:** every write answers `403 endpoint_read_only`.
 - **Rules add up:** a rule names one repository and exposes what it admits; an exclude beats an include, a rule without patterns
   exposes everything. At most 1,000 per endpoint.
@@ -124,7 +124,7 @@ In mode `rules` the rules cap what anyone may read there; they never grant a rea
 | ClamAV definitions | nothing: one rule for `upstream/clamav` serves all |
 
 A change reaches every replica within about 2 seconds, also without Valkey; a replica unsure its rules are current answers
-`503 authz_stale`. Rules belong to the endpoint's name: a new endpoint under a removed one's name inherits them.
+`503 authz_stale`. Rules belong to the endpoint's name: a new endpoint of that name inherits them.
 
 ## The Endpoints screen
 

@@ -42,15 +42,6 @@ import (
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
-// Ceiling is the part of the endpoint exposure the dispatcher reads: the
-// fingerprint of the exposure rules of an endpoint for a repository and the view a
-// format filters its documents with (R-EP-018). *authz.ExposureCeiling implements
-// it.
-type Ceiling interface {
-	ExposureFingerprint(x *authz.Index, endpoint string, repoKey qname.Repo) string
-	View(x *authz.Index, endpoint string, repoKey qname.Repo) *authz.ExposureView
-}
-
 // Options configure [New].
 type Options struct {
 	Host    formats.Host
@@ -59,7 +50,7 @@ type Options struct {
 	// Formats lists the formats; nil is formats.List.
 	Formats func() []formats.Format
 	// Ceiling gives the exposure fingerprint; nil yields none (mode all).
-	Ceiling Ceiling
+	Ceiling edge.Ceiling
 	// Label names the handler of the request for the request log and the metrics:
 	// the dispatcher calls it with the route name (R-ARCH-005 step 3). Nil does not
 	// label.
@@ -658,22 +649,10 @@ func (d *Dispatcher) endpointFacts(r *http.Request, acc *edge.Access, key, bound
 		facts.CacheFill = ep.CacheFill()
 		facts.HostRoot = ep.HostRoot
 	}
-	// The view and the fingerprint come from one index: a filtered document and its
-	// validator name the same rules. A nil view stays a nil interface. The listener's
-	// endpoint decides whether there is either: one in mode all hands no view and the
-	// fingerprint "", one rendition for every endpoint that does not restrict, also
-	// the scan listener's built-in endpoint, which the ceiling does not know and
-	// would answer with a view that exposes nothing (R-EP-002).
-	if d.o.Ceiling != nil && facts.Name != "" && (ep == nil || facts.Rules) {
-		facts.ExposureFingerprint = d.o.Ceiling.ExposureFingerprint(acc.Index(), facts.Name, key)
-		if v := d.o.Ceiling.View(acc.Index(), facts.Name, key); v != nil {
-			facts.Exposure = v
-		}
-	}
-	if facts.Rules && facts.Exposure == nil {
-		// An endpoint with rules whose rules this dispatcher cannot read exposes
-		// nothing (fail closed, R-EP-012).
-		facts.Exposure = &authz.ExposureView{}
+	// A nil view stays a nil interface.
+	view, fingerprint := edge.ExposureOf(r.Context(), d.o.Ceiling, acc.Index(), facts.Name, key)
+	if facts.ExposureFingerprint = fingerprint; view != nil {
+		facts.Exposure = view
 	}
 	return facts
 }

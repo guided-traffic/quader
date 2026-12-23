@@ -2,12 +2,11 @@ package files
 
 import (
 	"context"
-	"slices"
 
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/qname"
-	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -26,55 +25,66 @@ type SearchRepo struct {
 // files of such a repository to a reader of its level. The repository's include and exclude patterns are not applied, as the Files
 // pages of the management API do not apply them.
 func (s *Service) Search(ctx context.Context, c Caller, repos []SearchRepo, sq items.SearchQuery) (items.SearchPage, error) {
-	byID := make(map[int64]SearchRepo, len(repos))
+	byID := make(map[int64]searched, len(repos))
 	sq.Repos, sq.Whole = make([]int64, 0, len(repos)), make(map[int64]bool, len(repos))
-	withheld := map[int64]rc.Withheld{}
-	repos = slices.Clone(repos)
-	for i, r := range repos {
-		// A repository in which a request's examination withholds something from the caller is decided hit by hit (Q-CUR-283).
-		w, err := s.withheldIn(ctx, c, r.Repo)
+	for _, r := range repos {
+		e, ok, err := s.searchedRepo(ctx, c, r)
 		if err != nil {
 			return items.SearchPage{}, err
 		}
-		if !w.Empty() {
-			withheld[r.Repo.NumericID()] = w
-			repos[i].Whole = false
-		}
-	}
-	for _, r := range repos {
-		if _, seen := byID[r.Repo.NumericID()]; seen {
-			if r.Whole {
-				sq.Whole[r.Repo.NumericID()] = true
-				byID[r.Repo.NumericID()] = r
-			}
+		if !ok {
 			continue
 		}
-		byID[r.Repo.NumericID()] = r
-		sq.Repos = append(sq.Repos, r.Repo.NumericID())
-		if r.Whole {
-			sq.Whole[r.Repo.NumericID()] = true
+		id := r.Repo.NumericID()
+		if _, seen := byID[id]; !seen {
+			sq.Repos = append(sq.Repos, id)
+		} else if !e.Whole {
+			continue
+		}
+		byID[id] = e
+		if e.Whole {
+			sq.Whole[id] = true
 		}
 	}
 	if len(sq.Repos) == 0 {
 		return items.SearchPage{Hits: []items.Hit{}}, nil
 	}
 	return s.items.Search(ctx, sq, func(ctx context.Context, hits []items.Hit) ([]bool, error) {
-		out, err := s.visibleHits(ctx, c, byID, hits)
-		for i, h := range hits {
-			w, ok := withheld[h.RepoID]
-			if err != nil || !ok || !out[i] {
-				continue
-			}
-			var hidden bool
-			hidden, err = s.hides(ctx, byID[h.RepoID].Repo, w, h.Path, false)
-			out[i] = !hidden
-		}
-		return out, err
+		return s.visibleHits(ctx, c, byID, hits)
 	})
 }
 
-// visibleHits decides the hits of the repositories read in part, one decision of many paths per repository.
-func (s *Service) visibleHits(ctx context.Context, c Caller, repos map[int64]SearchRepo, hits []items.Hit) ([]bool, error) {
+// searched is a repository a search reads with what is kept from the caller in it.
+type searched struct {
+	SearchRepo
+	kept *kept
+}
+
+// searchedRepo reads what is kept from the caller in a repository of a search: asked directly as the management API shows it, through a
+// virtual repository as a read through that one is served. A repository something may be kept in is decided hit by hit. ok is false
+// when the virtual repository is gone since the scope was read.
+func (s *Service) searchedRepo(ctx context.Context, c Caller, r SearchRepo) (searched, bool, error) {
+	k := s.keptFrom(c, r.Repo, nil, shows)
+	if !r.Addressed.IsZero() {
+		via, err := s.repos.ByName(ctx, r.Addressed)
+		if err != nil {
+			if errs.KindOf(err) == errs.NotFound {
+				return searched{}, false, nil
+			}
+			return searched{}, false, err
+		}
+		k = s.keptFrom(c, r.Repo, &via, serves)
+	}
+	some, err := k.some(ctx)
+	if some {
+		r.Whole = false
+	}
+	return searched{SearchRepo: r, kept: k}, true, err
+}
+
+// visibleHits decides the hits of the repositories read in part, one decision of many paths per repository, and leaves out what is kept
+// from the caller (kept).
+func (s *Service) visibleHits(ctx context.Context, c Caller, repos map[int64]searched, hits []items.Hit) ([]bool, error) {
 	out := make([]bool, len(hits))
 	byRepo := map[int64][]int{}
 	for i, h := range hits {
@@ -94,8 +104,15 @@ func (s *Service) visibleHits(ctx context.Context, c Caller, repos map[int64]Sea
 		if err != nil {
 			return nil, err
 		}
+		rows, shown := make([]items.Child, len(at)), make([]bool, len(at))
+		for j, p := range paths {
+			rows[j], shown[j] = items.Child{Abs: p, Kind: items.KindFile}, j < len(allowed) && allowed[j]
+		}
+		if err := r.kept.clear(ctx, rows, shown); err != nil {
+			return nil, err
+		}
 		for j, i := range at {
-			out[i] = j < len(allowed) && allowed[j]
+			out[i] = shown[j]
 		}
 	}
 	return out, nil

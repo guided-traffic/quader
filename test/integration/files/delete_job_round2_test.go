@@ -213,6 +213,10 @@ func (s *ownershipSeam) RawDeploy(repository.Repository) error { return nil }
 
 func (s *ownershipSeam) ChecksumSidecars(repository.Repository) bool { return true }
 
+func (s *ownershipSeam) Unexposed(context.Context, repository.Repository, files.Exposure, []string) ([]bool, error) {
+	return nil, nil
+}
+
 func (s *ownershipSeam) CheckRemoval(context.Context, meta.Tx, files.Removal) error {
 	if s.refuseFrom > 0 && s.calls.Add(1) >= s.refuseFrom {
 		return errs.E(errs.Forbidden, "package_owned_by_other_owner", "The package is owned by another owner.")

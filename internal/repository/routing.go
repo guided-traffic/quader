@@ -31,6 +31,9 @@ const (
 	DropNotAdmitted      = "not_admitted"
 	DropPinnedOut        = "pinned-out"
 	DropClaimedElsewhere = "claimed-elsewhere"
+	// DropRefusedClaimed is a remote member of a virtual repository of any format whose own package name a global claim covers
+	// (R-REPO-023 "Remote refusal", Q-REPO-738).
+	DropRefusedClaimed = "refused-claimed"
 )
 
 // The kinds of RouteDecision.
@@ -195,18 +198,19 @@ func (rt *Routing) Route(ctx context.Context, virtual Repository, req RouteReque
 	if err != nil {
 		return Route{}, err
 	}
-	return routeOf(rt.cat, idx, snap.nameOf, virtual, req), nil
+	return routeOf(rt.cat, idx, rt.refusal(), snap.nameOf, virtual, req), nil
 }
 
-// routeOf is Route on explicit inputs.
-func routeOf(cat *catalog.Registry, idx *claimIndex, nameOf func(int64) qname.Repo, virtual Repository, req RouteRequest) Route {
+// routeOf is Route on explicit inputs. refusal is proxy.claims.remote_refusal, which acts on the members of a virtual repository of any
+// format (routeAnyFormat); one of a format with a protocol of its own drops a remote by its claims and pin rules, whatever the switch says.
+func routeOf(cat *catalog.Registry, idx *claimIndex, refusal bool, nameOf func(int64) qname.Repo, virtual Repository, req RouteRequest) Route {
 	out := Route{Dropped: map[qname.Repo]string{}}
 	info, known := cat.Lookup(virtual.Format)
 	if !known || virtual.virt == nil {
 		return out
 	}
 	if AnyFormatMembers(info.Facts) {
-		return routeAnyFormat(cat, info, virtual, req)
+		return routeAnyFormat(cat, idx, refusal, info, virtual, req)
 	}
 	name := req.Name
 	// A name the format cannot fold is no name of the format. Looking up the spelling as
@@ -324,16 +328,20 @@ func (out *Route) place(m Repository, why string) {
 
 // routeAnyFormat is routeOf for a virtual repository that takes members of every format (Q-REPO-543): its own patterns decide the
 // request as its format describes it, and each member's patterns decide it as the member's format does (req.Members). No pin rule
-// and no claim acts in it (formats/generic.md Q-GENERIC-33); a member's global claims hold at the member itself (RemoteRefused).
-func routeAnyFormat(cat *catalog.Registry, info catalog.Entry, virtual Repository, req RouteRequest) Route {
+// and no claim narrows its members (formats/generic.md Q-GENERIC-33); a global claim holds at a remote member itself, for the package name
+// the member's own format gives the request: with the refusal on, such a member is asked for nothing (R-REPO-023, Q-REPO-738).
+func routeAnyFormat(cat *catalog.Registry, idx *claimIndex, refusal bool, info catalog.Entry, virtual Repository, req RouteRequest) Route {
 	out := Route{Dropped: map[qname.Repo]string{}, Admitted: admits(virtual, info, req)}
 	for _, m := range virtual.virt.members {
 		// A nested virtual repository is of the requested one's format (R-REPO-018), so its patterns decide the request as the
 		// requested one's do.
 		chain := virtual.virt.chainOf(m.Name)
 		why := ""
-		if !memberAdmits(cat, m, req) || !chainAdmits(chain, info, req) {
+		switch name := req.Members[m.Format].Name; {
+		case !memberAdmits(cat, m, req) || !chainAdmits(chain, info, req):
 			why = DropNotAdmitted
+		case refusal && m.Class == Remote && name != "" && remoteRefused(cat, idx, m, name, &virtual):
+			why = DropRefusedClaimed
 		}
 		out.place(m, why)
 	}
@@ -416,6 +424,19 @@ func (rt *Routing) RemoteRefused(ctx context.Context, remote Repository, name st
 		return false, err
 	}
 	return remoteRefused(rt.cat, idx, remote, name, via), nil
+}
+
+// RefusesSome reports whether RemoteRefused can refuse any name of the remote repository now: the refusal is on and a global claim of its
+// format exists. A listing asks it before it looks into a folder that names no package (Q-REPO-739).
+func (rt *Routing) RefusesSome(ctx context.Context, remote Repository) (bool, error) {
+	if remote.Class != Remote || !rt.refusal() {
+		return false, nil
+	}
+	idx, err := rt.index(ctx)
+	if err != nil {
+		return false, err
+	}
+	return idx.anyGlobal(remote.Format), nil
 }
 
 // remoteRefused is RemoteRefused on an explicit index, with the switch on.
@@ -801,7 +822,7 @@ func (rt *Routing) ExposureSet(ctx context.Context, local Repository, name strin
 		if v.Disabled || v.Lifecycle != Active || v.Format != local.Format {
 			continue
 		}
-		route := routeOf(rt.cat, idx, snap.nameOf, v, RouteRequest{Name: name})
+		route := routeOf(rt.cat, idx, rt.refusal(), snap.nameOf, v, RouteRequest{Name: name})
 		if _, remote := basis.versions[v.rid]; remote {
 			for _, h := range route.claims {
 				basis.claims = append(basis.claims, basisClaim{repo: h.repoID, pattern: h.pattern.String(), scope: h.scope})

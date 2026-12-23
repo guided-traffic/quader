@@ -80,6 +80,9 @@ func (gateFormat) DeliveryVersion(repository.Repository, string, servefacts.Fact
 func (gateFormat) RawDeploy(repository.Repository) error                      { return nil }
 func (gateFormat) ChecksumSidecars(repository.Repository) bool                { return true }
 func (gateFormat) CheckRemoval(context.Context, meta.Tx, files.Removal) error { return nil }
+func (gateFormat) Unexposed(context.Context, repository.Repository, files.Exposure, []string) ([]bool, error) {
+	return nil, nil
+}
 
 // noted counts the downloads the route reports for its links, and the links it marks as having opened their file.
 type noted struct{ ids, opened []string }

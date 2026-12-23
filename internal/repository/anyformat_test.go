@@ -90,7 +90,7 @@ func TestR_REPO_019_EachMemberIsRoutedByItsOwnFormat(t *testing.T) {
 	f.claim("npm-open", "left-pad", ScopeMembers)
 	v := f.virtual("all", "pathfmt", []string{"npm-local", "npm-pad", "npm-open", "npm-remote", "tools", "files"}, nil)
 	route := func(req RouteRequest) Route {
-		return routeOf(f.cat, buildClaimIndex(f.rows, slog.New(slog.DiscardHandler)), nil, v, req)
+		return routeOf(f.cat, buildClaimIndex(f.rows, slog.New(slog.DiscardHandler)), true, nil, v, req)
 	}
 	const tarball = "left-pad/-/left-pad-1.0.0.tgz"
 
@@ -110,6 +110,45 @@ func TestR_REPO_019_EachMemberIsRoutedByItsOwnFormat(t *testing.T) {
 			t.Fatalf("route = %+v", r)
 		}
 	})
+}
+
+// TestR_REPO_023_AVirtualRepositoryOfAnyFormatDropsARefusedRemote: a global claim takes the package name a remote member's own format gives
+// the request from that member, with a reason of its own, and leaves the claiming member and every other name; with
+// proxy.claims.remote_refusal off it takes nothing, and neither does a claim of scope members (R-REPO-023 "Remote refusal", Q-REPO-738).
+func TestR_REPO_023_AVirtualRepositoryOfAnyFormatDropsARefusedRemote(t *testing.T) {
+	f := newRouteFixture(t)
+	f.repo("npm-local", Local, "npmlike")
+	f.repo("npm-remote", Remote, "npmlike")
+	f.repo("npm-hidden", Remote, "npmlike", exclude("@acme/*"))
+	f.claim("npm-local", "@acme/*", ScopeGlobal)
+	f.claim("npm-local", "left-pad", ScopeMembers)
+	v := f.virtual("all", "pathfmt", []string{"npm-local", "npm-remote", "npm-hidden"}, nil)
+	idx := buildClaimIndex(f.rows, slog.New(slog.DiscardHandler))
+	route := func(refusal bool, name string) Route {
+		p := name + "/-/x-1.0.0.tgz"
+		return routeOf(f.cat, idx, refusal, nil, v, RouteRequest{Path: p, Members: map[string]RouteRequest{"npmlike": {Name: name, Path: p}}})
+	}
+	for _, c := range []struct {
+		name    string
+		refusal bool
+		pkg     string
+		members []string
+		reason  string
+	}{
+		{"a claimed name", true, "@acme/ui", []string{"npm-local"}, DropRefusedClaimed},
+		{"a claimed name with the refusal off", false, "@acme/ui", []string{"npm-local", "npm-remote"}, ""},
+		{"a name no global claim covers", true, "left-pad", []string{"npm-local", "npm-remote", "npm-hidden"}, ""},
+	} {
+		t.Run("R-REPO-023 "+c.name, func(t *testing.T) {
+			r := route(c.refusal, c.pkg)
+			if !r.Admitted || !slices.Equal(memberKeys(r), c.members) || r.Dropped[rn("npm-remote")] != c.reason {
+				t.Fatalf("members %v, dropped %v; want %v and npm-remote dropped for %q", memberKeys(r), r.Dropped, c.members, c.reason)
+			}
+		})
+	}
+	if r := route(true, "@acme/ui"); r.Dropped[rn("npm-hidden")] != DropNotAdmitted {
+		t.Fatalf("a member whose patterns do not admit the name keeps that reason: %v", r.Dropped)
+	}
 }
 
 func TestR_REPO_017_OnlyADebianVirtualRepositoryHoldsAMemberToItsUpstreamKeys(t *testing.T) {

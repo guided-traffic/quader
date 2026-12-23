@@ -1274,7 +1274,9 @@ Priority: **MVP** · Covers: quader-only
   exposed entries, and a folder without an exposed entry answers `404`. A path of a format with
   package names that the format places in no package (an npm scope folder such as `@acme/`) is
   not exposed: no rule can say which versions of what it would show
-  ([Q-EP-59](#q-ep-59--raw-paths-of-a-format-with-package-names-on-an-endpoint-with-rules)). The
+  ([Q-EP-59](#q-ep-59--raw-paths-of-a-format-with-package-names-on-an-endpoint-with-rules)). A file whose
+  path names a digest and no version (an image's manifest or layer) is exposed as the format's protocol exposes the
+  digest ([Q-EP-119](#q-ep-119--a-file-stored-under-a-digest-is-exposed-as-the-format-exposes-the-digest)). The
   items operations of the management API decide their paths the same way.
 - **Generic repositories** are exposed through `paths`; a rule with a non-empty `packages`,
   `versions` or `distTags` for one answers `422` with the reason `not_for_kind`.
@@ -1302,6 +1304,9 @@ Acceptance criteria:
   (apart from the request's instance and ID), `…/sdk-2.1.0.tgz` answers `200`, and the listing of
   `/files/web/npm-customers/@acme/sdk/-/` holds `sdk-2.0.0.tgz` and `sdk-2.1.0.tgz` only
   (`TestR_EP_014_FilesOnAnEndpointWithRules`).
+- With `files` and `api` on an endpoint whose rule on an OCI repository exposes `app:1.0` and not `app:2.0`, the manifest and the layer
+  only `2.0` reaches answer the `404` of a missing file at `/files/`, as an item and with their properties, and no listing or search names
+  them; those of `1.0` answer `200` (`TestR_EP_018_FormatsOnAnEndpointWithRules`; `TestR_EP_014_EveryRoadHidesWhatIsKept`).
 
 ### R-EP-015 · Rate-limit class per endpoint
 Priority: **MVP** · Covers: BEYOND-030
@@ -3407,6 +3412,36 @@ public log records, not of the repository's. A lookup names its module and stays
 query, and a private path never reaches the database (R-GO-014). The grants decide the three on the repository too, so a caller who may
 read any module of it reads them ([authorization.md](authorization.md) Q-AUTHZ-460). **Applied in the spec:** R-EP-012,
 R-EP-013, R-EP-018; [formats/go.md](formats/go.md) R-GO-014.
+
+### Q-EP-119 · A file stored under a digest is exposed as the format exposes the digest
+
+Status: **Decided by the development agent** on 2026-12-23 (package SRF-FILES-1, SR-013) — selected from the options below; it stands until
+the owner objects. Built: `keptFrom` of [kept.go](../../internal/files/kept.go), `ExposureOf` of
+[edge/exposure.go](../../internal/api/edge/exposure.go), `Unexposed` of [oci/exposure.go](../../internal/formats/oci/exposure.go)
+([Q-ARCH-1577](architecture.md#q-arch-1577--the-format-contract-gains-the-question-which-stored-paths-an-endpoint-does-not-expose)).
+
+Context: the decision point decides a raw path by the package and the version it names. `app/_manifests/sha256:<hex>` and
+`app/_blobs/sha256:<hex>` name an image and no version, so a rule that exposes `app:1.0` alone admitted the manifests and layers of every
+other tag at `/files/`, in the items operations, in a listing and in a search, while `/v2/` answered them `404` (R-OCI-057).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The files layer asks the format, with the endpoint's view, which of the admitted paths it does not expose (chosen) | One rule for both roads: what `/v2/` serves is what `/files/` serves; a page is asked at once | A new question of the format contract |
+| (b) No `_manifests/` and `_blobs/` on an endpoint with rules | No question | Hides the exposed images' files too, against R-EP-014 |
+| (c) `ServeCheck` learns the endpoint | No new interface | It decides a download, not a listing, and runs after the item is found |
+
+**Choice:** (a).
+
+| Path of an image | On an endpoint with rules |
+|---|---|
+| a tag that is a version | the decision point, as before |
+| a manifest or a layer by digest, an attachment tag | exposed when an exposed tag reaches it |
+| the tags list a remote stored (`_taglist`) | not exposed: it names every tag of the upstream, and the registry cuts it before it answers |
+| a folder of no package (`app/`, `app/_blobs/`) | not exposed ([Q-EP-59](#q-ep-59--raw-paths-of-a-format-with-package-names-on-an-endpoint-with-rules)) |
+
+A virtual repository's rules decide what its members store, as in the protocol. A virtual repository of another format than the member's has
+rules over paths, which decide every file; its members' formats are not asked. **Applied in the spec:** R-EP-014;
+[formats/oci.md](formats/oci.md) R-OCI-057.
 
 ## What this does not cover
 

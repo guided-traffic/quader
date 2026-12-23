@@ -604,6 +604,9 @@ type Capabilities struct {
 	// SetupFacter reads what a repository's setup snippets depend on beyond its address ([SetupData.Facts], formats/rpm.md R-RPM-025,
 	// ADR-707); nil for a format whose snippets depend on the address alone.
 	SetupFacter SetupFacter
+	// PathExposer says which stored paths an endpoint with rules does not expose (R-EP-014, Q-EP-119); nil for a format whose paths name
+	// the version the rules decide.
+	PathExposer PathExposer
 }
 
 // CapabilitiesOf reads the capabilities off a format. It is the one function of the
@@ -710,6 +713,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.PackagePrefixer = pp
 	}
 	c.SetupFacter, _ = f.(SetupFacter)
+	c.PathExposer, _ = f.(PathExposer)
 	if ra := f.Remote(); ra != nil {
 		c.Remote.Discovery, _ = ra.(Discoverer)
 		c.Remote.Fill, _ = ra.(FillInspector)

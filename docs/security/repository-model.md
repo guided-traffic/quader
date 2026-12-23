@@ -97,7 +97,9 @@ therefore which source a client's `npm install` trusts. It has four properties t
   public package of the same name. Per-member permissions are applied after the routing, by the engine. That the claim exists
   is observable by comparison (H-7).
 - **A global claim is a separate privilege.** A `global` claim is in effect in every virtual repository of the format and, with
-  `proxy.claims.remote_refusal`, at every remote repository. Writing one needs `repositories:write-config`; `manage` on the
+  `proxy.claims.remote_refusal`, at every remote repository: also for the files a remote stored before the claim, which `/files/`, a
+  deploy by checksum and a generic virtual repository serve to nobody, an administrator included; the item API shows them on the remote
+  to a holder of `manage`, so that `delete` can remove them (Q-REPO-738, Q-REPO-739). Writing one needs `repositories:write-config`; `manage` on the
   repository is enough for `members` claims. The claim set is one resource replaced under `If-Match` on `claims_version`
   (428 and 412), and a request that narrows or drops a global claim needs the permission as well, so a manager cannot reopen a
   name by omission (Q-REPO-105). The check runs inside the write transaction, after the revision compare, and a refusal changes

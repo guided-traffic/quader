@@ -125,8 +125,8 @@ type Options struct {
 	// Catalog is the registry of the formats whose property namespaces no client writes (storage.md R-STOR-020); nil is
 	// catalog.Default().
 	Catalog *catalog.Registry
-	// Router routes a read of properties through a virtual repository as a read of the repository is routed (R-REPO-019); nil
-	// consults its members in their order.
+	// Router routes a read through a virtual repository as a read of the repository is routed (R-REPO-019) and says which names a global
+	// claim keeps a remote from (R-REPO-023); nil consults the members in their order and refuses nothing.
 	Router Router
 	// DeployByChecksum is storage.deploy_by_checksum (storage.md R-STOR-008): whether a deploy may name stored content by its SHA-256,
 	// and how many files that hold it are checked for one the caller may read (0 is 100). The zero value turns both forms off.
@@ -140,6 +140,9 @@ type Options struct {
 	// Examined reads what the requests' examinations keep from a caller who may not decide a remote's requests (remote-curation.md
 	// Q-CUR-283); nil withholds nothing.
 	Examined rc.WithheldReader
+	// Exposure reads what the endpoint of a request exposes of a repository (endpoints.md R-EP-014, Q-EP-119); nil is an installation
+	// whose endpoints restrict nothing.
+	Exposure ExposureReader
 	Log      *slog.Logger
 }
 
@@ -166,6 +169,7 @@ type Service struct {
 	byChecksum config.StorageDeployByChecksum
 	wakeTrust  func(ctx context.Context, tx meta.Tx) error
 	examined   rc.WithheldReader
+	exposure   ExposureReader
 	log        *slog.Logger
 }
 
@@ -197,7 +201,7 @@ func New(o Options) (*Service, error) {
 	return &Service{
 		items: o.Items, repos: o.Repos, formats: o.Formats, enforce: o.Enforce, writes: o.Writes, malware: o.Malware, sigs: o.Signatures,
 		refusals: o.Refusals, quota: o.Quota, catalog: catalog.Or(o.Catalog), router: o.Router, sidecarTTL: o.SidecarTTL,
-		byChecksum: o.DeployByChecksum, wakeTrust: o.WakeTrust, examined: o.Examined, log: o.Log,
+		byChecksum: o.DeployByChecksum, wakeTrust: o.WakeTrust, examined: o.Examined, exposure: o.Exposure, log: o.Log,
 	}, nil
 }
 

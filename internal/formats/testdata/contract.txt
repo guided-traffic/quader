@@ -68,6 +68,7 @@ formats.Capabilities: field MoveKeeper MoveKeeper
 formats.Capabilities: field NameSpeller NameSpeller
 formats.Capabilities: field NameSpellingRewriter NameSpellingRewriter
 formats.Capabilities: field PackagePrefixer PackagePrefixer
+formats.Capabilities: field PathExposer PathExposer
 formats.Capabilities: field RawDeployer RawDeployer
 formats.Capabilities: field Remote RemoteCaps
 formats.Capabilities: field RemovalLocker RemovalLocker
@@ -281,6 +282,11 @@ formats.ExposureDimensions: field RepositoryPaths func(string) bool
 formats.ExposureDimensions: field Tags bool
 formats.ExposureDimensions: field Versions bool
 formats.ExposureDimensions: field Whole map[Class]string
+formats.ExposureQuery: field Addressed qname.Repo
+formats.ExposureQuery: field Endpoint string
+formats.ExposureQuery: field Fingerprint string
+formats.ExposureQuery: field Repo RepoRef
+formats.ExposureQuery: field View ExposureView
 formats.ExposureView: method Package(string) bool
 formats.ExposureView: method Version(string, string) bool
 formats.FactsGate: method BeforeArtifactWith(context.Context, Host, *Request, Path, ServeFacts) (Digests, ServeFacts, error)
@@ -535,6 +541,7 @@ formats.PageRefresh: method StoredUpstream() discover.Upstream
 formats.Params: method Get(string) string
 formats.Params: type map[string]string
 formats.Path: alias repository.Cleaned
+formats.PathExposer: method Unexposed(context.Context, Host, ExposureQuery, []string) ([]bool, error)
 formats.PathInfo: field Kind PathKind
 formats.PathInfo: field NameFiltered bool
 formats.PathInfo: field Package string

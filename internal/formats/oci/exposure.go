@@ -257,78 +257,92 @@ func reachOf(g rows.Graph, exposed func(tag string) bool) *reach {
 // because a member of a virtual repository is decided with the virtual repository's rules.
 const reachVariant = "oci-exposure-reach/"
 
-// reachIn returns what the endpoint of the request exposes of an image name in the repository the request is made for (the addressed
-// one, or a member of a virtual repository the walk asks): nil when the endpoint does not restrict. The set is kept in the rendition
-// cache under the name's revision and the endpoint's exposure fingerprint, so a push, a removal or a rule change computes it again.
-func reachIn(ctx context.Context, rq *formats.Request, name string) (*reach, error) {
-	view := rq.Endpoint.Exposure
-	if view == nil {
+// endpointView is what is asked for the exposure of a repository's digests: the host the graph is read through and the question, which
+// a request of the protocol (viewOf) and the raw view of the files (Unexposed) build alike, so both share a name's kept set.
+type endpointView struct {
+	h formats.Host
+	q formats.ExposureQuery
+}
+
+// viewOf is the question of a request, for the repository it is made for: the addressed one, or a member of a virtual repository the
+// walk asks.
+func viewOf(rq *formats.Request) endpointView {
+	return endpointView{h: rq.Host, q: formats.ExposureQuery{
+		Repo: rq.RepoRef(), Addressed: rq.Addressed(), Endpoint: rq.Endpoint.Name, Fingerprint: rq.Endpoint.ExposureFingerprint,
+		View: rq.Endpoint.Exposure,
+	}}
+}
+
+// reach returns what the endpoint exposes of an image name in the repository: nil when the endpoint does not restrict. The set is kept in
+// the rendition cache under the name's revision and the endpoint's exposure fingerprint, so a push, a removal or a rule change computes it
+// again.
+func (v endpointView) reach(ctx context.Context, name string) (*reach, error) {
+	if v.q.View == nil {
 		return nil, nil
 	}
-	if !view.Package(name) {
+	if !v.q.View.Package(name) {
 		return &reach{}, nil
 	}
-	repo := rq.RepoRef()
-	revs, err := rq.Host.Packages().RevSeqs(ctx, []formats.RepoRef{repo}, name)
+	revs, err := v.h.Packages().RevSeqs(ctx, []formats.RepoRef{v.q.Repo}, name)
 	if err != nil {
 		return nil, err
 	}
 	key := formats.RenditionKey{
-		Repo: repo, Package: name, RevSeq: revs[repo.ID], Variant: reachVariant + rq.Addressed().String(),
-		Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint,
+		Repo: v.q.Repo, Package: name, RevSeq: revs[v.q.Repo.ID], Variant: reachVariant + v.q.Addressed.String(),
+		Endpoint: v.q.Endpoint, Exposure: v.q.Fingerprint,
 	}
-	if b, ok := rq.Host.Renditions().Get(key); ok {
+	if b, ok := v.h.Renditions().Get(key); ok {
 		if r, ok := decodeReach(b); ok {
 			return r, nil
 		}
 	}
-	st, err := storeOf(rq.Host)
+	st, err := storeOf(v.h)
 	if err != nil {
 		return nil, err
 	}
-	g, err := st.ExposureGraph(ctx, repo.ID, name, rq.Repo.Class == formats.Remote, MaxExposureRows)
+	g, err := st.ExposureGraph(ctx, v.q.Repo.ID, name, v.q.Repo.Class == formats.Remote, MaxExposureRows)
 	if err != nil {
 		return nil, err
 	}
-	r := reachOf(g, func(tag string) bool { return view.Version(name, tag) })
-	rq.Host.Renditions().Put(key, r.encode())
+	r := reachOf(g, func(tag string) bool { return v.q.View.Version(name, tag) })
+	v.h.Renditions().Put(key, r.encode())
 	return r, nil
 }
 
-// hiddenDigest reports whether the endpoint of the request does not expose a manifest or a blob of the name by its digest: the 404 of
-// what does not exist answers it. A request on an endpoint without rules hides nothing.
-func hiddenDigest(ctx context.Context, rq *formats.Request, name, digest string) (bool, error) {
-	if rq.Endpoint.Exposure == nil {
+// hiddenDigest reports whether the endpoint does not expose a manifest or a blob of the name by its digest: the 404 of what does not
+// exist answers it. An endpoint without rules hides nothing.
+func (v endpointView) hiddenDigest(ctx context.Context, name, digest string) (bool, error) {
+	if v.q.View == nil {
 		return false, nil
 	}
 	d, ok := digestFromText(digest)
 	if !ok {
 		return true, nil
 	}
-	r, err := reachIn(ctx, rq, name)
+	r, err := v.reach(ctx, name)
 	if err != nil || r == nil {
 		return false, err
 	}
 	return !r.has(d), nil
 }
 
-// hiddenTag reports whether the endpoint of the request does not expose a tag the decision point admitted: an attachment tag whose
-// subject no exposed tag reaches. A tag that is a version was decided by the rules already.
-func hiddenTag(ctx context.Context, rq *formats.Request, name, tag string) (bool, error) {
-	if rq.Endpoint.Exposure == nil || !IsAttachmentTag(tag) {
+// hiddenTag reports whether the endpoint does not expose a tag the decision point admitted: an attachment tag whose subject no exposed
+// tag reaches. A tag that is a version was decided by the rules already.
+func (v endpointView) hiddenTag(ctx context.Context, name, tag string) (bool, error) {
+	if v.q.View == nil || !IsAttachmentTag(tag) {
 		return false, nil
 	}
-	r, err := reachIn(ctx, rq, name)
+	r, err := v.reach(ctx, name)
 	if err != nil || r == nil {
 		return false, err
 	}
 	return !r.tag(tag), nil
 }
 
-// exposedMask clears in mask, the decision point's answer for the tags of a name, the attachment tags the endpoint of the request does
-// not expose (hiddenTag). It reads nothing on an endpoint without rules or while no attachment tag is admitted.
-func exposedMask(ctx context.Context, rq *formats.Request, name string, tags []string, mask []bool) error {
-	if rq.Endpoint.Exposure == nil {
+// exposedMask clears in mask, the decision point's answer for the tags of a name, the attachment tags the endpoint does not expose
+// (hiddenTag). It reads nothing on an endpoint without rules or while no attachment tag is admitted.
+func (v endpointView) exposedMask(ctx context.Context, name string, tags []string, mask []bool) error {
+	if v.q.View == nil {
 		return nil
 	}
 	var r *reach
@@ -338,7 +352,7 @@ func exposedMask(ctx context.Context, rq *formats.Request, name string, tags []s
 		}
 		if r == nil {
 			var err error
-			if r, err = reachIn(ctx, rq, name); err != nil || r == nil {
+			if r, err = v.reach(ctx, name); err != nil || r == nil {
 				return err
 			}
 		}
@@ -347,21 +361,59 @@ func exposedMask(ctx context.Context, rq *formats.Request, name string, tags []s
 	return nil
 }
 
+// hiddenReference reports whether the endpoint does not expose the manifest a reference names: a digest no exposed tag reaches, an
+// attachment tag whose subject none reaches. A tag that is a version was decided by the rules already.
+func (v endpointView) hiddenReference(ctx context.Context, name, ref string) (bool, error) {
+	if strings.Contains(ref, ":") {
+		return v.hiddenDigest(ctx, name, ref)
+	}
+	return v.hiddenTag(ctx, name, ref)
+}
+
+// Unexposed implements formats.PathExposer (Q-EP-119): a manifest and a blob by digest and an attachment tag as the protocol answers them
+// (reach), a tag that is a version as the decision point decided it. The tags list a remote stores names every tag of its upstream, which
+// the protocol cuts before it serves it: as a file it is not exposed. Nor is a path outside the layout. Each image name's set is read once.
+func (f *Format) Unexposed(ctx context.Context, h formats.Host, q formats.ExposureQuery, paths []string) ([]bool, error) {
+	v := endpointView{h: h, q: q}
+	sets := map[string]*reach{}
+	out := make([]bool, len(paths))
+	for i, p := range paths {
+		name, kind, tail, ok := splitLayout(p)
+		if ok && kind == dirTags && !IsAttachmentTag(tail) {
+			continue
+		}
+		d, isDigest := digestFromText(tail)
+		if !ok || kind == fileTaglist || kind != dirTags && !isDigest {
+			out[i] = true
+			continue
+		}
+		r, seen := sets[name]
+		if !seen {
+			var err error
+			if r, err = v.reach(ctx, name); err != nil {
+				return nil, err
+			}
+			sets[name] = r
+		}
+		switch {
+		case r == nil: // the endpoint does not restrict
+		case kind == dirTags:
+			out[i] = !r.tag(tail)
+		default:
+			out[i] = !r.has(d)
+		}
+	}
+	return out, nil
+}
+
+var _ formats.PathExposer = (*Format)(nil)
+
 // tagVersion is the version a pull by the tag is decided as: the tag, and none for an attachment tag, which follows its subject.
 func tagVersion(tag string) string {
 	if IsAttachmentTag(tag) {
 		return ""
 	}
 	return tag
-}
-
-// hiddenReference reports whether the endpoint of the request does not expose the manifest a reference names: a digest no exposed tag
-// reaches, an attachment tag whose subject none reaches. A tag that is a version was decided by the rules already.
-func hiddenReference(ctx context.Context, rq *formats.Request, name, ref string) (bool, error) {
-	if strings.Contains(ref, ":") {
-		return hiddenDigest(ctx, rq, name, ref)
-	}
-	return hiddenTag(ctx, rq, name, ref)
 }
 
 // probeManifest is a manifest path of no image: unexposedTag asks with it whether the caller reads the manifests of a name, a question

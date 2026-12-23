@@ -81,7 +81,7 @@ func (f *routeFixture) virtual(key, format string, memberKeys []string, rules []
 func (f *routeFixture) route(v Repository, name string) Route {
 	f.t.Helper()
 	idx := buildClaimIndex(f.rows, slog.New(slog.DiscardHandler))
-	return routeOf(f.cat, idx, func(id int64) qname.Repo { return rn(f.keys[id]) }, v, RouteRequest{Name: name})
+	return routeOf(f.cat, idx, true, func(id int64) qname.Repo { return rn(f.keys[id]) }, v, RouteRequest{Name: name})
 }
 
 func memberKeys(r Route) []string {
@@ -162,7 +162,7 @@ func TestRoutePathSubject(t *testing.T) {
 	v := f.virtual("all", "pathfmt", []string{"releases", "any"}, nil)
 	idx := buildClaimIndex(nil, slog.New(slog.DiscardHandler))
 	route := func(path string) Route {
-		return routeOf(f.cat, idx, func(int64) qname.Repo { return qname.Repo{} }, v, RouteRequest{Path: path})
+		return routeOf(f.cat, idx, true, func(int64) qname.Repo { return qname.Repo{} }, v, RouteRequest{Path: path})
 	}
 	if got := memberKeys(route("releases/1.0/app.zip")); !slices.Equal(got, []string{"releases", "any"}) {
 		t.Fatalf("members = %v", got)

@@ -35,7 +35,7 @@ func (f *Format) handleBlobGet(ctx context.Context, rq *formats.Request, w http.
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
 	}
-	if hidden, err := hiddenDigest(ctx, rq, name, digest); err != nil || hidden {
+	if hidden, err := viewOf(rq).hiddenDigest(ctx, name, digest); err != nil || hidden {
 		return cmp.Or(err, errBlobUnknown())
 	}
 	return serveStored(ctx, rq, w, path, blobContentType, errBlobUnknown)

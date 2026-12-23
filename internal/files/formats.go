@@ -39,6 +39,23 @@ type Removal struct {
 	Subject authz.Subject
 }
 
+// Exposure is what an endpoint with rules exposes of the repository a request addresses: the view of its rules, with the endpoint's name
+// and the fingerprint of the rules it was read from. The zero value is an endpoint that does not restrict.
+type Exposure struct {
+	Endpoint, Fingerprint string
+	Addressed             qname.Repo
+	View                  ExposureView
+}
+
+// ExposureView answers what the rules expose of a package (formats.ExposureView).
+type ExposureView interface {
+	Package(name string) bool
+	Version(name, version string) bool
+}
+
+// ExposureReader reads the exposure of the addressed repository on the endpoint of a request, on the index the request decides on.
+type ExposureReader func(ctx context.Context, x *authz.Index, endpoint string, addressed qname.Repo) Exposure
+
 // Formats is the seam to the formats from the generic layer: /files/ is the raw
 // view of every repository, npm's included, so a format keeps a say about its own
 // items there. The composition root injects an implementation over the format
@@ -69,6 +86,10 @@ type Formats interface {
 	// ChecksumSidecars says whether the repository's format answers checksum files beside its files through /files/ (the catalogue
 	// fact catalog.Facts.ChecksumSidecars, storage.md R-STOR-010).
 	ChecksumSidecars(repo repository.Repository) bool
+	// Unexposed says for each path of a file of the repository whether the endpoint of the exposure does not expose it: content a format
+	// names by a digest, which the rules cannot decide (an image's layer, Q-EP-119). The decision point admitted the paths before. nil says
+	// that every path is exposed: a format whose paths name what the rules decide.
+	Unexposed(ctx context.Context, repo repository.Repository, x Exposure, paths []string) ([]bool, error)
 	// CheckRemoval runs in the transaction that removes files of a repository, or
 	// that queues the job removing them, before anything is removed: the format's
 	// rules for removing its content, the ownership of R-AUTHZ-018 for the packages

@@ -2595,6 +2595,22 @@ type ExposureView interface {
 	Version(name, version string) bool
 }
 
+// ExposureQuery is the question what an endpoint exposes of a repository: Repo stores the content, Addressed is the repository whose
+// rules decide (the same, or the virtual one the client named), View answers for Endpoint and Fingerprint and is never nil.
+type ExposureQuery struct {
+	Repo                  RepoRef
+	Addressed             qname.Repo
+	Endpoint, Fingerprint string
+	View                  ExposureView
+}
+
+// PathExposer is a format whose layout holds content under a name the exposure rules cannot decide: a digest, exposed when an exposed
+// version reaches it. The raw view of the files and the items operations ask it after the decision point admitted the paths of files
+// (endpoints.md Q-EP-119, Q-ARCH-1577).
+type PathExposer interface {
+	Unexposed(ctx context.Context, h Host, q ExposureQuery, paths []string) ([]bool, error)
+}
+
 // ItemsRestorer is the optional restore hook: it runs in the transaction that restored items. It is not part of Format
 // (the restore does not exist yet); CapabilitiesOf finds it (Q-ARCH-256).
 type ItemsRestorer interface {
@@ -2747,6 +2763,7 @@ type Capabilities struct {
 	DependencyRanges DependencyRanges  // nil for a format whose versions name no dependencies on its own packages (api-and-ui.md R-API-086, Q-API-490, ADR-333)
 	PackagePrefixer  PackagePrefixer   // nil for a format whose setup names no prefixes of the local members' packages (api-and-ui.md R-API-030, ADR-473)
 	SetupFacter      SetupFacter       // nil for a format whose setup reads nothing of a repository but its address (formats/rpm.md R-RPM-025, ADR-707)
+	PathExposer      PathExposer       // nil for a format whose stored paths all name the version they belong to (endpoints.md R-EP-014, Q-ARCH-1577)
 }
 
 // SetupFacter is a format whose snippets depend on more of a repository than its address: the folder below it a client reads it at,
@@ -3841,7 +3858,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 76: 39 on the format and 37 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 77: 40 on the format and 37 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from eleven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3887,6 +3904,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `DependencyRanges` | `DependencyRanges` | a dependency's range read as the client does, a `RangeVerdict` (`RangeHolds`, `RangeOutside`, `RangeUnknown`), for "Used by" | R-API-086, [ADR-333](../decisions.md#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range) |
 | `PackagePrefixer` | `PackagePrefixer` | a package name cut to the prefix a client's setup takes, for `SetupData.LocalPrefixes` (Go's `GONOSUMDB`) | R-API-030, [ADR-473](../decisions.md#adr-473--a-formats-setup-can-name-the-prefixes-of-the-packages-a-repositorys-local-members-hold) |
 | `SetupFacter` | `SetupFacter` | the folders a client may read a repository at and the facts of the one a setup request names, for `SetupData.Facts` (an RPM repository's roots and keys) | R-RPM-025, [ADR-707](../decisions.md#adr-707--the-format-contract-gains-what-a-formats-setup-reads-of-a-repository) |
+| `PathExposer` | `PathExposer` | the stored files an endpoint with exposure rules does not expose where their path names a digest, for the raw files and the items operations (OCI) | R-EP-014, [Q-ARCH-1577](#q-arch-1577--the-format-contract-gains-the-question-which-stored-paths-an-endpoint-does-not-expose) |
 
 | On the remote adapter | Field of `RemoteCaps` | For | Source |
 |---|---|---|---|
@@ -20370,6 +20388,25 @@ Python 3.12.13 on an archive of 2.4 GB). Under Q-ARCH-1573 such a package would 
 **Choice:** (a). The locator names one disk, and the record ends where the locator begins by the size it states itself: it may carry an
 extensible data sector. An entry that needs the zip64 extra field and carries it twice is refused, since `archive/zip` reads both.
 **Applied in the spec:** R-ARCH-028, [formats/nuget.md](formats/nuget.md) R-NUGET-005.
+
+### Q-ARCH-1577 · The format contract gains the question which stored paths an endpoint does not expose
+
+Status: **Decided by the development agent** on 2026-12-23 (package SRF-FILES-1) — selected from the options below; it stands until the
+owner objects. Built: `ExposureQuery` and `PathExposer` of [exposure.go](../../internal/formats/exposure.go), `Capabilities.PathExposer`,
+`Unexposed` of [oci/exposure.go](../../internal/formats/oci/exposure.go), `FilesSeam.Unexposed` of
+[hooks.go](../../internal/formathost/hooks.go).
+
+Context: which digest an endpoint exposes was known to OCI's handlers alone, so the raw files and the items operations served what the
+registry hides ([endpoints.md](endpoints.md) [Q-EP-119](endpoints.md#q-ep-119--a-file-stored-under-a-digest-is-exposed-as-the-format-exposes-the-digest)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) An optional interface on the format, `Unexposed(host, question, paths)`, that takes the endpoint's view and fingerprint and answers a page of paths at once (chosen) | The format's one rule on every road, with the set it already keeps per name; no other format changes | One row more in the tables |
+| (b) A field of `ExposureAdapter` | No new interface | The adapter is pure and has no host; every format would carry it |
+| (c) The files layer reads the reach itself | No contract change | The core would know OCI's tables |
+
+**Choice:** (a). It is an addition, so `ContractVersion` stays 35 (R-ARCH-025); `internal/formats/testdata/contract.txt` names it.
+**Applied in the spec:** R-ARCH-008; [endpoints.md](endpoints.md) R-EP-014.
 
 ## What this does not cover
 

@@ -1009,10 +1009,12 @@ decided by reach:
 | Attachment tag (`sha256-<hex>`, `.sig`, `.att`, `.sbom`) | `Classify` gives no version; `hiddenTag`: its subject reached? |
 | Tags list, referrers list | `exposedMask` after `PathsAllowed`; a hidden subject lists no referrer |
 | Catalog | the core's catalog, names a rule admits (Q-OCI-332) |
+| Stored files (`/files/`, items operations) | `Unexposed`: the layout's digest or attachment tag in the reach; `_taglist` never (Q-EP-119) |
 
 ```mermaid
 flowchart LR
-  RQ["request on an endpoint with rules"] --> RI["reachIn"]
+  RQ["request on an endpoint with rules"] --> RI["endpointView.reach"]
+  FI["page of stored paths (Unexposed)"] --> RI
   RI -->|"key: repo, name, rev_seq, addressed repo, endpoint, fingerprint"| RC{"rendition cache"}
   RC -->|miss| EG["Store.ExposureGraph<br/>3 reads, 100,000 rows each"] --> RO["reachOf: BFS from the exposed tags"] --> RC
   RC -->|hit| HAS["reach.has(digest)"]

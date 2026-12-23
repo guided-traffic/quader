@@ -222,7 +222,9 @@ request ─► edge.SubjectFrom (Subject.Endpoint) ─► DecideOn / ReadableOn 
 - **Raw paths** (R-EP-014). `/files/` and the items API hand the ceiling the package and the version the format gives a path
   (`files.Service.locate`, a listing through the `authz.Classifier` of `PathsAllowedOn`, the items operations' shared step
   through `files.Service.Classified`), so an npm tarball is decided by the rule's packages, versions, range and pre-release
-  setting (`TestR_EP_014_FilesOnAnEndpointWithRules`).
+  setting (`TestR_EP_014_FilesOnAnEndpointWithRules`). A path that names a digest is then asked of the format: `edge.ExposureOf`
+  ([exposure.go](../../internal/api/edge/exposure.go)) gives the dispatcher and the files layer one view and fingerprint, and
+  `formats.PathExposer` answers for a page of paths (Q-EP-119; [files.md](files.md#what-is-kept-from-a-caller)).
 - **Formats.** What a rule may narrow is the format's `catalog.Exposure` ([catalog.go](../../internal/formats/catalog/catalog.go)),
   which `formats.Register` derives from the format's `Exposure()` adapter and `ExposureCeiling` reads from the catalog: generic
   repositories are exposable through `paths` alone; npm narrows packages, versions (node-semver ranges, R-NPM-048) and
@@ -448,5 +450,7 @@ addressed repository into `Coordinate.Addressed` when deciding a member of a vir
    its members): kit check 35 serves them, and the `Delivery` fixture's remote documents, on an endpoint with a rule; a remote document
    that names `Delivery.Refused` where it names no version (a page's bounds) goes into `Exposure.Remote`. Every document
    that lists versions goes into one of these fixtures; one that does not is H-295.
+6. A layout that stores content under a digest implements `formats.PathExposer`, or `/files/` and the items operations serve what the
+   protocol hides (Q-EP-119).
    Test it on the R-EP-012 fixture in its integration area ([npm's](../../test/integration/npm/exposure_test.go) is the model).
    Still open for every format: listing a package's stored versions in the dry run (R-EP-016).

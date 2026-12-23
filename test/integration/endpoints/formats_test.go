@@ -114,9 +114,10 @@ func TestR_EP_018_FormatsOnAnEndpointWithRules(t *testing.T) {
 	e.stack.Repository("opaque-local", "local", "opaque", "{}")
 	e.stack.Repository("npm-customers", "local", "npm", "{}")
 	e.stack.Repository("npm-virtual", "virtual", "npm", "{}")
+	e.stack.Repository("oci-images", "local", "oci", "{}")
 	e.stack.Repository("rpm-remote", "remote", "rpm", rpmRemoteDoc)
 	acme := testenv.Person{ID: e.acmeID, Kind: "service_account"}
-	e.stack.Policy("formats-read", []string{"read"}, []string{"opaque-local", "npm-customers", "npm-virtual"}, acme)
+	e.stack.Policy("formats-read", []string{"read"}, []string{"opaque-local", "npm-customers", "npm-virtual", "oci-images"}, acme)
 	// plat is a repository-admin (endpoints:read, no content bypass) who may read npm-customers only for @platform/*.
 	plat := e.stack.User("plat")
 	e.stack.Bind("repository-admin", plat)
@@ -187,6 +188,10 @@ func TestR_EP_018_FormatsOnAnEndpointWithRules(t *testing.T) {
 		if a := e.api("POST", "/api/v1/endpoints/customers/exposure-rules", []byte(`{"name":"rpm-whole","repository":"it/rpm-remote"}`)); a.Status != http.StatusCreated {
 			t.Fatalf("a rule that exposes the remote whole: %d %s", a.Status, a.Body)
 		}
+	})
+	t.Run("R-EP-014 R-OCI-057 an image's content by digest is exposed by /files/ and the items API as by the protocol", func(t *testing.T) {
+		e := e.at(t)
+		ociFiles(e, r)
 	})
 	t.Run("R-EP-016 R-NPM-048 the dry run judges npm versions with npm's syntax", func(t *testing.T) {
 		e := e.at(t)

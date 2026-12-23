@@ -377,13 +377,13 @@ func changeOf(cd ShadowCandidate, changed []int64, via qname.Repo) qname.Repo {
 // then, and adds the remote members that serve it beside l now and did not then (a claim that kept them out was removed or
 // narrowed). A name l did not serve before adds the repositories whose claim decided it then and no longer does.
 func (s *Service) candidate(idx, bidx *claimIndex, before, after *snapshot, v Repository, prev *Repository, l Repository, n string) (ShadowCandidate, bool) {
-	now := routeOf(s.cat, idx, after.nameOf, v, RouteRequest{Name: n})
+	now := routeOf(s.cat, idx, false, after.nameOf, v, RouteRequest{Name: n})
 	if !serves(now, l.rid) {
 		return ShadowCandidate{}, false
 	}
 	remotes, claimants := s.displaced(idx, after, v, l, n, now)
 	if prev != nil {
-		was := routeOf(s.cat, bidx, before.nameOf, *prev, RouteRequest{Name: n})
+		was := routeOf(s.cat, bidx, false, before.nameOf, *prev, RouteRequest{Name: n})
 		if serves(was, l.rid) {
 			wasRemotes, wasClaimants := s.displaced(bidx, before, *prev, l, n, was)
 			remotes = slices.DeleteFunc(remotes, func(r Repository) bool { return hasRepo(wasRemotes, r.rid) })
@@ -439,7 +439,7 @@ func serves(r Route, id int64) bool {
 // claim decided it there and not in now. A claim of l that is in effect without it (scope global) keeps the remote members out
 // either way, so they are not displaced.
 func (s *Service) displaced(idx *claimIndex, snap *snapshot, v, l Repository, n string, now Route) ([]Repository, []qname.Repo) {
-	alone := routeOf(s.cat, idx, snap.nameOf, withoutMember(v, l.rid), RouteRequest{Name: n})
+	alone := routeOf(s.cat, idx, false, snap.nameOf, withoutMember(v, l.rid), RouteRequest{Name: n})
 	var remotes []Repository
 	for _, m := range alone.Members {
 		if m.Class == Remote {

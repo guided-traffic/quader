@@ -2,12 +2,12 @@ package files
 
 import (
 	"context"
+	"slices"
 
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/items"
-	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // ItemInfo implements R-STOR-016: the description of a file or folder, decided on
@@ -90,65 +90,52 @@ func (s *Service) Children(ctx context.Context, c Caller, repoKey qname.Repo, cq
 	if s.mergesMembers(repo) {
 		return s.mergedChildren(ctx, c, repo, cq)
 	}
-	ref := items.RepoOf(repo)
+	// The /files/ index is a serve road; the management API's listing shows what a read through it would not serve to who manages it.
+	how := shows
+	if cq.Strict {
+		how = serves
+	}
+	k, ref := s.keptFrom(c, repo, nil, how), items.RepoOf(repo)
 	if cq.Path != "" {
 		if cq.Strict && !admits(repo, cq.Path, true, t.class) {
 			return items.ChildrenPage{}, notFound()
 		}
-		it, found, err := s.items.Live(ctx, ref, cq.Path)
+		it, found, err := k.live(ctx, ref, cq.Path)
 		if err != nil {
 			return items.ChildrenPage{}, err
 		}
 		if !found || it.Kind != items.KindFolder {
 			return items.ChildrenPage{}, notFound()
 		}
-		if hidden, err := s.hidesFor(ctx, c, repo, cq.Path, true); err != nil || hidden {
-			if err != nil {
-				return items.ChildrenPage{}, err
-			}
-			return items.ChildrenPage{}, notFound()
-		}
 	}
 	return s.items.Children(ctx, ref, items.ChildrenQuery{
 		Path: cq.Path, Recursive: cq.Recursive, MaxDepth: cq.MaxDepth, Folders: cq.Folders, FoldersOnly: cq.FoldersOnly, After: cq.After, Limit: cq.Limit,
 	}, func(ctx context.Context, rows []items.Child) ([]bool, error) {
-		return s.visibleRows(ctx, c, repo, repoKey, cq.Strict, rows)
+		return s.visibleRows(ctx, k, cq.Strict, rows)
 	})
 }
 
-// visibleRows says which entries the caller may read, each on the coordinate its
-// format gives it, and for /files which the repository's patterns admit; an entry a
-// request's examination withholds from the caller is not listed (Q-CUR-283).
-func (s *Service) visibleRows(ctx context.Context, c Caller, repo repository.Repository, repoKey qname.Repo, strict bool, rows []items.Child) ([]bool, error) {
-	w, err := s.withheldIn(ctx, c, repo)
-	if err != nil {
-		return nil, err
-	}
+// visibleRows says which entries of k's repository its caller may read, each on the coordinate its format gives it, and for /files
+// which the repository's patterns admit; an entry that is kept from the caller is not listed (kept).
+func (s *Service) visibleRows(ctx context.Context, k *kept, strict bool, rows []items.Child) ([]bool, error) {
 	paths := make([]string, len(rows))
 	classes := make(map[string]PathClass, len(rows))
 	for i, r := range rows {
 		paths[i] = r.Abs
-		classes[r.Abs] = s.classify(repo, r.Abs, r.Kind == items.KindFolder)
+		classes[r.Abs] = s.classify(k.repo, r.Abs, r.Kind == items.KindFolder)
 	}
-	allowed, err := c.allowedPaths(ctx, repoKey, authz.Read, paths, func(p string) (string, string) {
+	out, err := k.c.allowedPaths(ctx, k.repo.Name, authz.Read, paths, func(p string) (string, string) {
 		pc := classes[p]
 		return pc.Package, pc.Version
 	})
 	if err != nil {
 		return nil, err
 	}
-	out := make([]bool, len(rows))
+	out = slices.Clone(out)
 	for i, r := range rows {
-		out[i] = allowed[i] && (!strict || admits(repo, r.Abs, r.Kind == items.KindFolder, classes[r.Abs]))
-		if out[i] && !w.Empty() {
-			hidden, err := s.hides(ctx, repo, w, r.Abs, r.Kind == items.KindFolder)
-			if err != nil {
-				return nil, err
-			}
-			out[i] = !hidden
-		}
+		out[i] = out[i] && (!strict || admits(k.repo, r.Abs, r.Kind == items.KindFolder, classes[r.Abs]))
 	}
-	return out, nil
+	return out, k.clear(ctx, rows, out)
 }
 
 // allowedPaths decides one action for many paths of a repository on the

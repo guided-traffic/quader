@@ -305,7 +305,7 @@ func (f *Format) serveCached(ctx context.Context, mrq *formats.Request, w http.R
 	if !allowed[0] {
 		return l.unknown()
 	}
-	if hidden, err := hiddenDigest(ctx, mrq, remoteName(mrq, client), digest); err != nil || hidden {
+	if hidden, err := viewOf(mrq).hiddenDigest(ctx, remoteName(mrq, client), digest); err != nil || hidden {
 		return cmp.Or(err, l.unknown())
 	}
 	it, ok, err := mrq.Host.Remote().Cached(ctx, mrq, formats.Path{Path: l.pathOf(remoteName(mrq, client), digest)})
@@ -359,7 +359,7 @@ func (f *Format) localMemberTags(ctx context.Context, st Store, mrq *formats.Req
 		if err != nil {
 			return out, err
 		}
-		if err := exposedMask(ctx, mrq, name, page.Tags, allowed); err != nil {
+		if err := viewOf(mrq).exposedMask(ctx, name, page.Tags, allowed); err != nil {
 			return out, err
 		}
 		for i, t := range page.Tags {
@@ -580,7 +580,7 @@ type unionDesc struct {
 func localReferrers(ctx context.Context, st Store, locals []vmember, name string, subject [32]byte, artifactType string, after *[32]byte) (union []unionDesc, more, cut bool, err error) {
 	for _, m := range locals {
 		// A subject the endpoint does not expose in the member has no referrer there (R-OCI-057).
-		if hidden, err := hiddenDigest(ctx, m.rq, name, digestText(subject)); err != nil || hidden {
+		if hidden, err := viewOf(m.rq).hiddenDigest(ctx, name, digestText(subject)); err != nil || hidden {
 			if err != nil {
 				return nil, false, false, err
 			}

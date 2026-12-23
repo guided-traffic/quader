@@ -148,7 +148,7 @@ func keepsAway(rt *Routing, idx *claimIndex, via *Repository, member Repository,
 // keptFromMember is the part of KeepsAway that depends on the virtual repository's pin rules and
 // the claims in effect in it.
 func keptFromMember(rt *Routing, idx *claimIndex, via *Repository, member Repository, name string, stems []string) bool {
-	r := routeOf(rt.cat, idx, func(int64) qname.Repo { return qname.Repo{} }, *via, RouteRequest{Name: name})
+	r := routeOf(rt.cat, idx, rt.refusal(), func(int64) qname.Repo { return qname.Repo{} }, *via, RouteRequest{Name: name})
 	switch r.Dropped[member.Name] {
 	case DropPinnedOut, DropClaimedElsewhere:
 		return true

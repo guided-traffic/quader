@@ -50,6 +50,17 @@ choose another endpoint's ceiling and a decision on a detached context keeps it 
   version the format gives it, so a rule's versions, range and pre-release setting hold for a tarball as for the npm route, and a
   listing of `<package>/-/` shows the exposed versions only. A path the format places in no package (a scope folder) is not
   exposed (R-EP-014, Q-EP-59; `TestR_EP_014_FilesOnAnEndpointWithRules`).
+- A stored path that names a digest and no version (an image's manifest or layer) is asked of the format after the decision point
+  ([kept.go](../../internal/files/kept.go), [Q-EP-119](../spec/endpoints.md#q-ep-119--a-file-stored-under-a-digest-is-exposed-as-the-format-exposes-the-digest)),
+  so the raw files, their listing and search, the checksum files and the items operations hide what the registry hides:
+
+  | Path of an image, rule exposes `1.x` | `/v2/` | `/files/`, items operations |
+  |---|---|---|
+  | tag `1.0`, its manifest and layers | served | served |
+  | tag `2.0`, a manifest or a layer only `2.0` reaches | `404` | the `404` of a missing file, in no listing |
+  | the tags list a remote stored | cut to the exposed tags | the `404` of a missing file |
+
+  An endpoint whose rules cannot be read exposes nothing, and a process without the ceiling does not start.
 - A rule of a format without the versions dimension (the ClamAV definitions) admits every version of what its packages and paths
   name: the format cannot narrow versions, so its `prereleases` default narrows nothing either ([Q-EP-117](../spec/endpoints.md#q-ep-117--a-rule-of-a-format-without-the-versions-dimension-refuses-no-version)).
 - Go's relayed `supported`, `latest` and tiles of the checksum database name no module and are decided on the repository

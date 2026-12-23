@@ -42,13 +42,14 @@ quotas are P1 (all built).
 | File | Responsibility |
 |---|---|
 | [files/files.go](../../internal/files/files.go) | `Service`, `Options`, `Caller` (`Access`, `Subject`, `Actor`, `Source`, `Recheck`), the `Access` and `Items` interfaces, `decide` and `coordinate` (with the format's package and version), `recorder` (the `Extra` that records the allowed write), `locate` and `target.resolved` |
-| [files/formats.go](../../internal/files/formats.go) | the seam to the formats: `PathClass`, `Removal`, `Formats` (`Classify`, `ServeCheck`, `RawDeploy`, `ChecksumSidecars`, `CheckRemoval`); `classify`, `classifier` (the `authz.Classifier` of a listing), `admits` (the patterns on the package for a format whose patterns match names), `Classified` (the coordinate of the items operations' shared step) |
+| [files/formats.go](../../internal/files/formats.go) | the seam to the formats: `PathClass`, `Removal`, `Formats` (`Classify`, `ServeCheck`, `RawDeploy`, `ChecksumSidecars`, `CheckRemoval`, `Unexposed`), `Exposure` and its reader `ExposureReader`; `classify`, `classifier` (the `authz.Classifier` of a listing), `admits` (the patterns on the package for a format whose patterns match names), `Classified` (the coordinate of the items operations' shared step) |
 | [files/deploy.go](../../internal/files/deploy.go) | `Deploy`: the coarse check, a virtual repository's deploy target (`locateWrite`, `writtenTo`), admission, spool, the fine check (`overwrite`), the commit through `items.Store.Commit`, folder creation |
 | [files/deploy_checksum.go](../../internal/files/deploy_checksum.go), [items/referrers.go](../../internal/items/referrers.go) | the deploy by checksum (R-STOR-008): `ChecksumMode` (`checksumMode` of [rawfiles/handler.go](../../internal/api/rawfiles/handler.go) reads it), `checkExplicit`, `deployLinked` (the plain deploy's limit, quota and fine check, then `items.Store.CommitLinked`), `linkable` and `servable` (a referrer the caller may list and download now, Q-STOR-783); the store's `Referrers` (query `ChecksumReferrers`) |
 | [files/download.go](../../internal/files/download.go) | `Stat` (PostgreSQL only; a virtual repository's file through `servingItem`, Q-STOR-795), `serveOf` (the gates of the holder and of the addressed repository), `Open`, `Served`; `Folder`, whether a path the format's route did not serve is a folder of a virtual repository the caller may list (the raw handler's `301`, R-GENERIC-029) |
 | [files/sidecars.go](../../internal/files/sidecars.go), [sidecar](../../internal/sidecar/sidecar.go), [items/sidecars.go](../../internal/items/sidecars.go), [rawfiles/sidecar.go](../../internal/api/rawfiles/sidecar.go) | the checksum files beside a file (R-STOR-010): `sidecarRead` (a read `Stat` resolves where no item lives), `deploySidecar` and `applySidecars` (the pending declarations checked in a file's commit); the leaf `sidecar` (`Split`, `Body`, `Parse`, `Mismatch`, `MaxPending`); the store's `DeclareSidecar`, `ApplyPendingSidecars`, `SweepPendingSidecars` (the task `sidecar-sweep`, [wire_sidecars.go](../../internal/app/wire_sidecars.go)); the answers `serveSidecar` and `writeSidecar` |
 | [files/children.go](../../internal/files/children.go) | `ItemInfo` (through a virtual repository the item it serves, `servingItem` of [properties.go](../../internal/files/properties.go), R-STOR-016), `Stats`, `Children` (the per-entry decision is the store's `Visibility` callback) |
 | [files/children_merged.go](../../internal/files/children_merged.go) | the merged folder of a virtual repository whose format's protocol is `/files/` (`mergedChildren`, `listedMembers`, `mergePages`, `openMergedCursor`; Q-STOR-719) |
+| [files/kept.go](../../internal/files/kept.go) | what a repository keeps from a caller who may read it: `keptFrom`, `look`, `clear`; see [What is kept from a caller](#what-is-kept-from-a-caller) |
 | [files/delete.go](../../internal/files/delete.go) | `Delete`: the decisions, then `items.Store.Delete` with the subtree check as its callback and, in its `Extra`, the recorded write and the format's `CheckRemoval` |
 | [files/copy.go](../../internal/files/copy.go), [items/copy.go](../../internal/items/copy.go), [formathost/copy.go](../../internal/formathost/copy.go), [api/v1/copy_api.go](../../internal/api/v1/copy_api.go), [queries/copy.sql](../../internal/meta/postgres/queries/copy.sql) | the copy and the move (R-STOR-019, R-STOR-119); see [Copy and move](#copy-and-move) |
 | [files/trash.go](../../internal/files/trash.go), [items/restore.go](../../internal/items/restore.go), [api/v1/trash_api.go](../../internal/api/v1/trash_api.go), [queries/trash_restore.sql](../../internal/meta/postgres/queries/trash_restore.sql) | the trash can's listing, restore and permanent removal (R-STOR-023); see [The trash can](#the-trash-can) |
@@ -66,10 +67,37 @@ quotas are P1 (all built).
 | [httpserver/content.go](../../internal/httpserver/content.go) | `ContentWriter`, `ContentWriterFor`: the content headers of R-ARCH-007, `same-origin` for a request the session cookie authenticated (Q-ARCH-86) |
 | [httpserver/router.go](../../internal/httpserver/router.go) | `Router.HandleUncleaned`: paths `ServeMux` would redirect reach the handler; `Router.HideMethods`: the fallback's 404 instead of a 405 for a caller a route hides itself from |
 | [api/v1/items_api.go](../../internal/api/v1/items_api.go) | `GetItem`, `DeleteItem` (strict for every caller without `content:bypass`, Q-AUTHZ-162), `ListChildren`, `GetItemStats`; `filesCaller`, `filesAccess` |
-| [formathost/hooks.go](../../internal/formathost/hooks.go) | `FilesSeam`, the `Formats` of the composition root: `Classify` over the registry, `ServeCheck`, `RawDeploy` (`/files/` deploys only into a format whose protocol is `/files/`, Q-ARCH-223), `CheckRemoval` (the ownership of the packages a delete removes, Q-AUTHZ-161) |
+| [formathost/hooks.go](../../internal/formathost/hooks.go) | `FilesSeam`, the `Formats` of the composition root: `Classify` over the registry, `ServeCheck`, `RawDeploy` (`/files/` deploys only into a format whose protocol is `/files/`, Q-ARCH-223), `CheckRemoval` (the ownership of the packages a delete removes, Q-AUTHZ-161), `Unexposed` (a format's `PathExposer`, Q-EP-119) |
 | [app/wire_files.go](../../internal/app/wire_files.go) | `wireFiles` (the store, then the service, then the delete job's guard over `auth.JobStanding`), `filesComponent` (flush loops, `Flusher`), `registerFiles`, `registerFilesJobs`, `filesDecider`, `repositoryAPI` |
 | [audit/events_copy.go](../../internal/audit/events_copy.go) | `artifact.copied`, `artifact.moved` (transactional) |
 | [audit/events_files.go](../../internal/audit/events_files.go) | `artifact.deployed`, `artifact.deleted`, `artifact.restored`, `artifact.purged` (transactional), `artifact.downloaded` and `artifact.delete_stopped` (asynchronous; a delete job its guard stopped, Q-STOR-193) |
+
+## What is kept from a caller
+
+A caller who may read a repository is still not given everything it stores. `keptFrom` of [kept.go](../../internal/files/kept.go) is the one
+question; every read of the package takes its item through it (`look`, `live`) and every page of rows passes it (`clear`):
+
+| Kept | Asked | From whom |
+|---|---|---|
+| what a request's examination stored in a remote (R-CUR-015) | `remotecuration.Withheld` | who does not decide the requests (`manage`); a system subject reads it |
+| the files of a name a global claim keeps from a remote (R-REPO-023, Q-REPO-739) | `Router.RemoteRefused` | everyone; a holder of `manage` is shown them by the item API on the remote itself |
+| content whose digest the endpoint's rules do not expose (R-EP-014, Q-EP-119) | `Formats.Unexposed`, then the format's `PathExposer` | everyone on that endpoint |
+
+```mermaid
+flowchart LR
+  R["read, page of rows,<br/>checksum, search hit"] --> K["keptFrom(caller, repository, via, road)"]
+  K --> W{"withheld by an<br/>examination?"} -- no --> C{"name refused by<br/>a global claim?"} -- no --> E{"digest not exposed<br/>on this endpoint?"} -- no --> S[served or shown]
+  W & C & E -- yes --> N["as a path that holds nothing"]
+```
+
+- **The road.** `serves` hands out content or answers a client, so the claim refuses everyone; `shows` is a read of the management API on
+  the repository addressed directly. `Hold` answers the error of a missing path for a kept file, because an empty code reads as "served".
+- **Folders.** A folder of no package above kept files is probed (`emptied`): at most `folderProbe` (200) files, stopping at the first
+  shown one, and only while a claim of the format or a withheld file above it can hide something.
+- **Cost.** Nothing is read where nothing can be kept: the three parts load once per request and repository; the exposure asks one
+  statement per image name of a page.
+- `Delete` does not ask, so what a manager is shown can be deleted. `TestR_EP_014_EveryReadAsksWhatIsKept` holds the callers of
+  `items.Live` to the list it names: a new read goes through `look`.
 
 ## The content routes
 

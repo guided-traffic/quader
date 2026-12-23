@@ -17568,10 +17568,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-466 questions on [spec/architecture.md](spec/architecture.md).
+467 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 466 questions</summary>
+<summary>Q-ARCH: 467 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18041,6 +18041,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1570](spec/architecture.md#q-arch-1570--npms-exchange-is-recognised-at-its-two-places-and-the-router-runs-no-handler-for-an-unserved-family) | npm's exchange is recognised at its two places, and the router runs no handler for an unserved family | Decided by the development agent on 2026-12-23 | (b) Two places, and a check in the router. | — |
 | [Q-ARCH-1573](spec/architecture.md#q-arch-1573--a-zips-central-directory-ends-where-its-end-record-begins) | A zip's central directory ends where its end record begins | Decided by the development agent on 2026-12-23 | (a) The directory has to touch the record that ends it | — |
 | [Q-ARCH-1574](spec/architecture.md#q-arch-1574--a-zip64-record-counts-whenever-its-locator-is-there) | A zip64 record counts whenever its locator is there | Decided by the development agent on 2026-12-23 | (a) Follow a locator that is there; a field of the end record that is not all ones says what the zip64 record says | — |
+| [Q-ARCH-1577](spec/architecture.md#q-arch-1577--the-format-contract-gains-the-question-which-stored-paths-an-endpoint-does-not-expose) | The format contract gains the question which stored paths an endpoint does not expose | Decided by the development agent on 2026-12-23 (package SRF-FILES-1) | (a) An optional interface on the format, `Unexposed(host, question, paths)`, that takes the endpoint's view and fingerprint and answers a page of paths at once | — |
 
 </details>
 
@@ -19965,10 +19966,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-EP
 
-71 questions on [spec/endpoints.md](spec/endpoints.md).
+72 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 71 questions</summary>
+<summary>Q-EP: 72 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20043,6 +20044,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-115](spec/endpoints.md#q-ep-115--a-format-declares-the-classes-an-endpoint-exposes-whole-and-the-documents-it-cuts) | A format declares the classes an endpoint exposes whole and the documents it cuts | Decided by the development agent on 2026-12-18 (package RPM-EP) | (a) Two fields of `ExposureDimensions`, carried into `catalog.Exposure`: `Whole`, the classes a rule may not narrow, each with its reason, refused at the save and at the journal's replay; `Documents`, which makes the ceiling decide a path without a package as the repository's | [ADR-722](#adr-722--the-format-contract-gains-the-classes-an-endpoint-exposes-whole-and-the-documents-a-format-cuts) |
 | [Q-EP-117](spec/endpoints.md#q-ep-117--a-rule-of-a-format-without-the-versions-dimension-refuses-no-version) | A rule of a format without the versions dimension refuses no version | Decided by the development agent on 2026-12-18 (package EP-FIX) | (a) `prereleases` counts only on a format with the versions dimension; elsewhere a rule narrows by package and path | — |
 | [Q-EP-118](spec/endpoints.md#q-ep-118--a-path-that-names-nothing-the-repository-holds-is-decided-on-the-repository) | A path that names nothing the repository holds is decided on the repository | Decided by the development agent on 2026-12-18 (package EP-FIX) | (a) A predicate of the exposure adapter, `ExposureDimensions.RepositoryPaths`, carried into `catalog.Exposure`: the ceiling decides a path without a package it names as the repository's | [ADR-726](#adr-726--the-format-contract-gains-the-paths-an-endpoint-decides-on-the-repository) |
+| [Q-EP-119](spec/endpoints.md#q-ep-119--a-file-stored-under-a-digest-is-exposed-as-the-format-exposes-the-digest) | A file stored under a digest is exposed as the format exposes the digest | Decided by the development agent on 2026-12-23 (package SRF-FILES-1, SR-013) | (a) The files layer asks the format, with the endpoint's view, which of the admitted paths it does not expose | — |
 
 </details>
 
@@ -22084,10 +22086,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-370 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+372 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 370 questions</summary>
+<summary>Q-REPO: 372 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22461,6 +22463,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-733](spec/repositories-and-proxy.md#q-repo-733--a-client-that-gets-no-byte-early-waits-as-long-as-the-background-fetch-moves) | A client that gets no byte early waits as long as the background fetch moves | Decided by the development agent on 2026-12-22 (package HELD-WAIT) | (a), which is twice the window the pace is read over. | — |
 | [Q-REPO-734](spec/repositories-and-proxy.md#q-repo-734--the-signal-says-that-its-client-is-held-and-the-lock-that-its-holder-knows) | The signal says that its client is held, and the lock that its holder knows | Decided by the development agent on 2026-12-22 (package HELD-WAIT) | (a) The payload is the flight's key, with `.held` behind it for a held client; (d) The holder marks its lock's token when it shortens the lock; the waiter reads it when its bound is over, asks again and waits on | — |
 | [Q-REPO-735](spec/repositories-and-proxy.md#q-repo-735--a-whole-number-of-a-formats-settings-is-stored-as-a-plain-integer) | A whole number of a format's settings is stored as a plain integer | Decided by the development agent on 2026-12-23 in building package SRF-NUM-1 (SR-048) | (a) The plain form is stored, and a statement reads a value that is no short run of digits as "not set" | — |
+| [Q-REPO-738](spec/repositories-and-proxy.md#q-repo-738--the-routing-of-a-virtual-repository-of-any-format-drops-a-remote-that-refuses-a-claimed-name) | The routing of a virtual repository of any format drops a remote that refuses a claimed name | Decided by the development agent on 2026-12-23 (package SRF-FILES-1, SR-206) | (a) The routing drops the member, reason `refused-claimed` | — |
+| [Q-REPO-739](spec/repositories-and-proxy.md#q-repo-739--the-stored-files-of-a-globally-claimed-name-are-served-to-nobody-and-shown-to-who-manages-the-remote) | The stored files of a globally claimed name are served to nobody and shown to who manages the remote | Decided by the development agent on 2026-12-23 (package SRF-FILES-1, SR-206, SR-281) | (b) Served to nobody; the management item API shows them on the remote itself to a holder of `manage` | — |
 
 </details>
 

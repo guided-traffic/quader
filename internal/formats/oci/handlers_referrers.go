@@ -88,7 +88,7 @@ func (f *Format) handleReferrers(ctx context.Context, rq *formats.Request, w htt
 	}
 	// A subject the endpoint does not expose has no referrer there, as one the repository does not hold (R-OCI-057); the referrers of
 	// one it exposes are exposed with it.
-	hidden, err := hiddenDigest(ctx, rq, name, digestText(subject))
+	hidden, err := viewOf(rq).hiddenDigest(ctx, name, digestText(subject))
 	if err != nil {
 		return err
 	}
