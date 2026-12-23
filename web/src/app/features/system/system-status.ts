@@ -171,6 +171,11 @@ export class SystemStatus {
     const e = valueOf(this.encryption);
     return e ? rotationStep(e) : null;
   });
+  /** The IDs of the keys whose files can go: beside a retired key a restore still needs, "an old key" would name both. */
+  protected readonly removable = computed(() => {
+    const next = this.step();
+    return next?.kind === 'remove' ? next.keyIds.join(', ') : '';
+  });
   // <<< M1 ui-a
   protected readonly reencrypting = signal(false);
   private disagreeSince: number | null = null;

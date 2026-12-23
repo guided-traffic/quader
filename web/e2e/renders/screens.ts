@@ -1885,7 +1885,7 @@ async function* databaseCommandsOpen(page: Page): AsyncGenerator<string> {
  * The System page's scanner replicas (R-OPS-048, Q-UI-897): as seeded (both kinds, image scanners that hold no database yet, a malware
  * scanner that waits for its first database with the longest pod name); the image scanners in each state of the database they hold, and
  * every one on the database in use (Q-UI-915); no replica of either kind reported though both report, which the header warns of; and the
- * profile's own answer without rows: its role all runs no scanner pod and says so.
+ * profile's own answer without rows: its role all runs no scanner pod and says so. Then two replicas lost, and a key ring with retired keys.
  */
 async function* systemScanners(page: Page): AsyncGenerator<string> {
   // The image scanners, the malware scanners and the malware scanning's updater (Q-UI-913).
@@ -1945,6 +1945,20 @@ async function* systemScanners(page: Page): AsyncGenerator<string> {
   await page.waitForLoadState('networkidle');
   yield 'replicas-lost';
   await page.unroute(replicas);
+  // A retired key without a sealed value that signed journal entries (R-UI-038): until when a restore needs it, and one that signed none.
+  // The profile's ring holds one key.
+  const ring = '**/api/v1/system/encryption';
+  await answerWith<'EncryptionStatus'>(page, ring, (b) => ({
+    ...b,
+    keys: [
+      ...b.keys,
+      { id: '2026-04', active: false, sealedValues: 0, canary: 'ok', journalEntriesUntil: '2026-10-28T09:14:00Z' },
+      { id: '2025-10', active: false, sealedValues: 0, canary: 'ok' },
+    ],
+  }));
+  await expect(page.locator('main section[aria-labelledby="card-keys"] td time[datetime="2026-10-28T09:14:00Z"]')).toBeVisible();
+  yield 'keys-retired';
+  await page.unroute(ring);
 }
 
 /** The deletion pause's read (backup-and-restore.md Q-BAK-130). */

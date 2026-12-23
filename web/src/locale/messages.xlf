@@ -76302,7 +76302,7 @@
     <unit id="jobs.cancelling">
       <notes>
         <note category="location">src/app/features/system/jobs-page.ts:218</note>
-        <note category="location">src/app/features/system/system-status.ts:278</note>
+        <note category="location">src/app/features/system/system-status.ts:283</note>
       </notes>
       <segment>
         <source>Job <ph id="0" equiv="kind" disp="job.kind"/> is being cancelled.</source>
@@ -77058,10 +77058,10 @@
     </unit>
     <unit id="system.keys.step.remove">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:584,587</note>
+        <note category="location">src/app/features/system/system-status.html:584,585</note>
       </notes>
       <segment>
-        <source>Next step: no values are left under an old key ID, so its key file can be removed from every replica.</source>
+        <source>Next step: the key file of <ph id="0" equiv="INTERPOLATION" disp="{{ removable() }}"/> can be removed from every replica, since no values are left under it.</source>
       </segment>
     </unit>
     <unit id="system.keys.step.keep">
@@ -77268,7 +77268,7 @@
     </unit>
     <unit id="system.reencrypt.started">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:255</note>
+        <note category="location">src/app/features/system/system-status.ts:260</note>
       </notes>
       <segment>
         <source>Re-encryption started.</source>
@@ -77276,7 +77276,7 @@
     </unit>
     <unit id="system.reencrypt.failed">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:258</note>
+        <note category="location">src/app/features/system/system-status.ts:263</note>
       </notes>
       <segment>
         <source>Re-encryption could not be started.</source>
@@ -77284,7 +77284,7 @@
     </unit>
     <unit id="jobs.cancel.failed">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:280</note>
+        <note category="location">src/app/features/system/system-status.ts:285</note>
       </notes>
       <segment>
         <source>The job could not be cancelled.</source>
@@ -77292,7 +77292,7 @@
     </unit>
     <unit id="system.jobs.caption">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:286</note>
+        <note category="location">src/app/features/system/system-status.ts:291</note>
       </notes>
       <segment>
         <source>Recent jobs</source>
@@ -77300,7 +77300,7 @@
     </unit>
     <unit id="system.reencrypt.progress">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:287</note>
+        <note category="location">src/app/features/system/system-status.ts:292</note>
       </notes>
       <segment>
         <source>Re-encryption</source>
@@ -77308,7 +77308,7 @@
     </unit>
     <unit id="system.check.objectStore">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:293</note>
+        <note category="location">src/app/features/system/system-status.ts:298</note>
       </notes>
       <segment>
         <source>Object store: blob requests on this replica fail with a retryable 503; everything else keeps working.</source>
@@ -77316,7 +77316,7 @@
     </unit>
     <unit id="system.check.valkey">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:295</note>
+        <note category="location">src/app/features/system/system-status.ts:300</note>
       </notes>
       <segment>
         <source>Valkey: no request fails, but remote fetches are collapsed per replica only, the negative cache is per replica, rate limits fall back to per-replica shares, and changes arrive through the change-log poll.</source>
@@ -77324,7 +77324,7 @@
     </unit>
     <unit id="system.check.vulnScannerTrivy">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:297</note>
+        <note category="location">src/app/features/system/system-status.ts:302</note>
       </notes>
       <segment>
         <source>Image scanning: the Trivy scanner of this replica cannot analyse images (its analyser is missing or does not run, its certificate did not load, or its working directory is not writable), so new images get no vulnerability results until it works again.</source>
@@ -77332,7 +77332,7 @@
     </unit>
     <unit id="system.check.vulnScannerGrype">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:299</note>
+        <note category="location">src/app/features/system/system-status.ts:304</note>
       </notes>
       <segment>
         <source>Image scanning: the Grype scanner of this replica cannot analyse images (its analyser is missing or does not run, its certificate did not load, or its working directory is not writable), so new images get no vulnerability results until it works again.</source>
@@ -77340,7 +77340,7 @@
     </unit>
     <unit id="system.check.malwareScannerClamav">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:301</note>
+        <note category="location">src/app/features/system/system-status.ts:306</note>
       </notes>
       <segment>
         <source>Malware scan: this worker has no ClamAV scanner to call (malware.scanner.url is empty), so new artifacts stay unchecked.</source>
@@ -77348,7 +77348,7 @@
     </unit>
     <unit id="system.check.malwareUpdaterFreshclam">
       <notes>
-        <note category="location">src/app/features/system/system-status.ts:303</note>
+        <note category="location">src/app/features/system/system-status.ts:308</note>
       </notes>
       <segment>
         <source>Malware signatures: this worker has no updater to fetch them from (malware.updater.url is empty), so no signature database is imported.</source>

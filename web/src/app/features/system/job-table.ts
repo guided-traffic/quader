@@ -147,7 +147,7 @@ export class JobTable {
     { id: 'kind', label: $localize`:@@jobs.col.kind:Kind` },
     { id: 'state', label: $localize`:@@jobs.col.state:State` },
     { id: 'enqueued', label: $localize`:@@jobs.col.enqueued:Enqueued` },
-    { id: 'progress', label: $localize`:@@jobs.col.progress:Progress` },
+    { id: 'progress', label: $localize`:@@jobs.col.progress:Progress`, wrap: true },
     { id: 'replica', label: $localize`:@@jobs.col.replica:Replica` },
     { id: 'result', label: $localize`:@@jobs.col.result:Result`, width: '10rem', prefer: true },
     { id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true },

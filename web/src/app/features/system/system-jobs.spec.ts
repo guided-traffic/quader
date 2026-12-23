@@ -108,6 +108,24 @@ describe('Stored-secret keys card (E1.9)', () => {
     await expectAccessible(root);
   });
 
+  it('R-UI-038 beside a retired key a restore still needs, the next step names the key file that can be removed', async () => {
+    const { root } = await renderScreen(SystemStatus, {
+      setup: (get) =>
+        ((get(EncryptionApi) as FakeEncryptionApi).statusResult = {
+          ...RING,
+          ringsCompatible: true,
+          keys: [
+            RING.keys[0]!,
+            { id: '2026-04', active: false, sealedValues: 0, canary: 'ok', journalEntriesUntil: UNTIL },
+            { id: '2025-10', active: false, sealedValues: 0, canary: 'ok' },
+          ],
+        }),
+    });
+    const step = text(root.querySelector('section[aria-labelledby="card-keys"]')!).match(/Next step: [^.]*\./)?.[0];
+    expect(step).toContain('the key file of 2025-10 can be removed from every replica');
+    expect(step).not.toContain('2026-04');
+  });
+
   it('R-UI-038 after "Re-encrypt now" the card follows the job', async () => {
     const { root, fixture, get } = await renderScreen(SystemStatus, {
       setup: (get) => {
