@@ -336,6 +336,12 @@ The duplicate check's note: Both rest on the one missing count bound of `version
 - **Severity / CWE:** Medium / CWE-770
 - **Status:** Confirmed (read: `apkindex.Read`, `readIndexMember`, `parse`, `entry`, `readIndexFile`,
   `verifyIndex`, `PrepareFill`, `indexReadCost`, `indexLimits`, `serveRemoteIndex`; the sizes are computed)
+- **Fixed:** 2026-12-23, with SR-017, by the change "an Alpine or OpenWrt package index is checked against its signature before
+  Quader reads an entry of it" (package SRF-APKIDX-1; R-APK-007, R-APK-015, Q-APK-81, Q-APK-82): the text is read entry by entry
+  and never split, and the signature comes first. Measured by the builder on Alpine's `community` index: 51 ms to open and
+  verify, 130 to 145 ms to decode. Found beside it, and fixed by the change "Alpine's community repository can be fetched
+  through a remote again": Alpine writes a long list on several lines, and Quader refused the whole index for it. What stays is
+  H-4937, older than the package: Quader writes such a list on one line, and apk reads no line above 128 KiB (SRF-APKLINE-1).
 - **Module:** Sweep: What a foreign document decodes to is not bounded by, or charged for, more than its byte size
 - **Location:** `internal/formats/apk/apkindex/apkindex.go:179` (`parse`, `bytes.Split(text, []byte("\n\n"))`
   at line 181), `:142` (`readIndexMember`, `io.ReadAll` at line 160, of the member up to `UncompressedBytes`);

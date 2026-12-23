@@ -890,7 +890,7 @@ CRAN and RubyGems serve the kept filtered rendering with its ETag.
 Large reads of apk, RPM and CRAN are charged to the memory guard.
 
 - **Closes:** [H-4035](../../spec/formats/alpine.md#h-4035--the-connection-test-reads-an-upstreams-index-outside-the-memory-guard), [H-4017](../../spec/formats/rpm.md#h-4017--a-build-holds-one-roots-metadata-in-memory), [H-4137](../../spec/formats/rpm.md#h-4137--a-virtuals-build-holds-a-members-file-and-the-merged-files-in-memory), [H-4500](../../spec/formats/cran.md#h-4500--a-read-of-an-upstreams-archiverds-holds-the-whole-value-in-memory).
-- **Change:** The connection test's index read (apk) and the RPM build's and virtual build's frames are charged to `internal/workmem`. CRAN's `archive.rds` is read by a streaming reader that keeps names and times, charged too.
+- **Change:** The connection test's index read (apk) and the RPM build's and virtual build's frames are charged to `internal/workmem`, and so are the decode of an uploaded v3 package and the copies a virtual's merge makes of its entries (apk, reported by SRF-APKIDX-1's builder on 2026-12-23). CRAN's `archive.rds` is read by a streaming reader that keeps names and times, charged too.
 - **Files:** `internal/formats/apk/remote_probe.go`, `internal/formats/rpm/build`, `internal/formats/cran/rds`, `archive.go`; spec `formats/alpine.md`, `formats/rpm.md`, `formats/cran.md`.
 - **Tests:** unit: each charge with a tiny guard refuses (0.3 s); the CRAN reader over a fixture of CRAN's shape (a few KB, 0.2 s); the 38 MB file is a measurement once, not a test.
 - **What CI gains:** `make test` +0.5 s.

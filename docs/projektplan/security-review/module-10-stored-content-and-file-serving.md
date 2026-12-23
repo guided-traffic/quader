@@ -48,6 +48,12 @@ hashes trusted for integrity. Every MD5, SHA-1 and asymmetric use with file and 
 - **Severity / CWE:** Medium / CWE-863
 - **Status:** Confirmed (the missing checks were traced from the route to the link of the blob; not
   verified per format: which withheld or undelivered versions exist in a remote at a given time)
+- **Fixed:** 2026-12-23, by the change "a copy or move takes only what you could download from the source" (package SRF-COPY-1;
+  R-STOR-019, R-STOR-119, Q-STOR-865). A copy, a move and a deploy by checksum ask the same check: what a download by the caller
+  would be refused is refused with the download's code, and what an examination withholds is not there. Held content is released
+  at the source before it can be copied. Measured by the builder: the gates take 2.1 to 3.0 ms a file with the malware
+  protection on; a dry run of 2,001 files took 16 to 18 s, before the change 19 to 39 s. The end-to-end tier was not run. What
+  stays: a copy does not ask for the priority scan (SRF-COPYSCAN-1) nor whether the source's blob is usable (SRF-COPYBLOB-1).
 - **Module:** Stored content and file serving
 - **Location:** `internal/files/copy.go:515-567` (`decideUnits`), `:579-625` (`refuseUnit`),
   `:159-217` (`prepareCopy`); `internal/items/copy.go:206` (`PlanCopy`), `:252` (`planFiles`),
@@ -208,6 +214,10 @@ hashes trusted for integrity. Every MD5, SHA-1 and asymmetric use with file and 
 
 - **Severity / CWE:** Low / CWE-200
 - **Status:** Confirmed
+- **Fixed:** 2026-12-23, with SR-030, by the change "a copy or move takes only what you could download from the source" (package
+  SRF-COPY-1; R-STOR-019, Q-STOR-866): files the caller may not read are counted in the result (`unreadable`) and named nowhere,
+  and a source path that holds nothing for the caller is a 404. What stays, from reading and not tested: for a version kept in
+  part `source_gone` can name a kept path to a caller with `read` (SRF-COPYNAME-1).
 - **Module:** Stored content and file serving
 - **Location:** `internal/files/copy.go:579-597` (`refuseUnit`), `:151-153` (plan messages);
   `internal/items/copy.go:252-277` (`planFiles`), `:280-317` (`planVersions`)

@@ -37,7 +37,7 @@ the final name is:
 - **Wave:** 1
 - **Landed:** 2026-12-23, as decided (Q-UI-2613). Two points differ from the text below. Point 1 was not true for a second frame
   header: it replaced the first one's shape in the estimate (H-4895), and the decided rule, a second frame header is refused in
-  the walk, is built by ICON-1 ([icon-plan.md](../icon-plan.md#added-after-the-plan)). Test 1 does not show the finding, because
+  the walk, landed with ICON-1 ([icon-plan.md](../icon-plan.md#added-after-the-plan)). Test 1 does not show the finding, because
   a zero byte before a second scan still belongs to the first scan's data; the tests put the byte before the first scan and
   after a segment between two scans.
 - **What is built:**

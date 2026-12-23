@@ -1,14 +1,14 @@
 # ICON · Pictures for users, projects and repositories, with a crop tool
 
-> **State (2026-12-23):** ICON-1 (the server) is built and has not landed: it is pushed together with ICON-2 (the crop dialog
-> and the user's avatar), on the owner's word on ICON-2's preview, and never alone. ICON-2 is in work. SRL-AVATAR-1 and
-> SRL-PROJECTREAD-1 of the [security fixes](security-fixes-plan.md), which ICON-1 builds on, are on `main`. ICON-3 (projects and
-> repositories in the UI) waits for one answer of the owner ([below](#for-the-owner)); the plan is written for the
-> recommendation. Five things were [told to him](#to-tell-him-not-to-ask) on 2026-12-23. Where ICON-1 differs from this plan
-> stands under [Added after the plan](#where-icon-1-differs-from-the-plan) and holds. Identifiers: ICON-1 used `Q-API-616` to
-> `Q-API-627` and `H-4898`, and `H-4899` to `H-4903` are free again; reserved are for ICON-2 `R-UI-301`, `Q-UI-2614` to
-> `Q-UI-2619`, `H-4904` to `H-4906`, for ICON-3 `Q-UI-2620` to `Q-UI-2623`, `H-4907`, `H-4908`. A package that lands is deleted
-> here in the same commit.
+> **State (2026-12-23):** ICON-1 (the server) and ICON-2 (the crop dialog and the user's avatar) landed together; the owner
+> released them on 2026-12-23 with "Bild groß mit Format-Abzeichen, ICON-1 und ICON-2 freigeben". The same words answer the
+> plan's one question with [option (a)](#for-the-owner). ICON-3 (projects and repositories in the UI) is in work since
+> 2026-12-23 on that answer; its screens go to him as a preview before they land. Five things were [told to
+> him](#to-tell-him-not-to-ask) on 2026-12-23. Where the two landed packages differ from this plan stands under [Added after the
+> plan](#added-after-the-plan) and holds. Identifiers used: ICON-1 `Q-API-616` to `Q-API-627` and `H-4898`; ICON-2 `R-UI-301`,
+> `Q-UI-2614`, `Q-UI-2615` and `H-4904`. Reserved for ICON-3: `Q-UI-2620` to `Q-UI-2623`, `H-4907`, `H-4908`. Free again:
+> `Q-UI-2616` to `Q-UI-2619`, `H-4899` to `H-4903`, `H-4905`, `H-4906`. The section of a package that landed is deleted here in
+> the same commit.
 
 Written by the development agent on 2026-12-23 against `main` at `ed07a25684`, checked by a second reader the same day and
 corrected. Marks: **[V]** read in this repository's code or spec; **[V-run]** measured the same day with a small program outside
@@ -31,6 +31,8 @@ His earlier decision, 2026-11-07 (R-UI-051); [decision 1](#1-one-mechanism-for-t
 > Spec, Security-Seite und Tests dazu."
 
 ## What exists
+
+Before ICON-1, at `ed07a25684`:
 
 | Part | Today | Where |
 |---|---|---|
@@ -524,124 +526,17 @@ The other refusals keep the sentences they have in `avatar-messages.ts`, with th
 
 | Package | What | Depends on | Size |
 |---|---|---|---|
-| ICON-1 | The server: three kinds of owner, source and cut, the API, the rate class, audit | SRL-AVATAR-1, SRL-PROJECTREAD-1 | L |
-| ICON-2 | The crop dialog, the card, the user's avatar | ICON-1's contract commit; pushed with ICON-1 | L |
-| ICON-3 | Icons of projects and repositories in the UI | ICON-2, the owner's answer | M |
-
-**The contract commit.** The first commit on ICON-1's branch holds `cut.go`, `cut-cases.json`, `api/openapi.yaml` with everything
-generated from it, and the small change of `profile-avatar.ts` and `identity-api.ts` to the new answer. Handlers not written yet answer
-501. It never lands alone. ICON-2 starts from this commit and not earlier. `docs/spec/api-and-ui.md`, `docs/security/user-avatars.md`
-and `docs/developer/test-cost.md` are ICON-1's until it reports; ICON-2 writes its parts after that. ICON-1 is not pushed alone: its
-smaller pixel bound would refuse photos the old card sends.
+| ICON-3 | Icons of projects and repositories in the UI | nothing open: ICON-1 and ICON-2 landed, the owner answered | M |
 
 **Beside other packages:**
 
 | Package | Shares | Order |
 |---|---|---|
-| SRL-AVATAR-1 ([low-edge-auth.md](security-fixes/low-edge-auth.md)) | `walkJPEG`, `bounds_test.go` | before ICON-1 |
-| SRL-PROJECTREAD-1 ([low-authz.md](security-fixes/low-authz.md)) | `GetProject`, `toProject`, the schema `Project`, `project_data.go`, `projects-home.ts`, `project-settings.ts`, `repository-list.ts`; it moves the anonymous gate before the lookup, the order the picture's route needs | before ICON-1, never beside ICON-1 or ICON-3 |
 | SRL-RECENTREPO-1 ([low-sweeps-recent-auth.md](security-fixes/low-sweeps-recent-auth.md)) | `repository-detail.ts` | not beside ICON-3 |
-| GAP-37 ([gaps-plan.md](gaps-plan.md#gap-37--small-bounds)) | `process.go`, `user-avatars.md` (H-641) | after ICON-1. Its part is not pulled in here: the owner wants to discuss every GAP package first |
+| GAP-37 ([gaps-plan.md](gaps-plan.md#gap-37--small-bounds)) | `process.go`, `user-avatars.md` (H-641) | free since ICON-1 landed. Its part is not pulled in here: the owner wants to discuss every GAP package first |
 
-SRL-LISTTEXT-1 (`repositories_api.go`), SRL-SUGGEST-1 (`queries/search.sql`) and SRL-GROUPGUARD-1 (`queries/identity.sql`) change other
-lines of files ICON-1 changes; the later landing rebases.
-
-### ICON-1 · The server
-
-**Frame.** After it, all operations of R-API-055 work for the three kinds; the UI does not change yet.
-
-**Where.**
-
-- `internal/avatar`: `process.go` (the new bounds; `decodeCost` and the block visits over the padded frame; decode, turn into one
-  `image.NRGBA`, encode the source at `png.DefaultCompression`, cut), new `cut.go`, `orient.go` (turns the whole picture), `store.go`
-  (an `Owner` with a kind; `Put`, `Recut`, `Remove`, `Record`, `OpenIcon`, `OpenSource`). `Put` commits both blobs with
-  `blob.Store.CommitAll` and writes the source row before the icon row on every path. `Recut` locks both rows in that order, builds the
-  tag from them and answers 412 when it is not the one of `If-Match`.
-- `internal/meta/postgres`: a migration (its number at landing). It deletes the rows of `user_avatars` first, so that its triggers queue
-  the blobs, then drops it and creates `avatars`: `id` identity; `user_id`, `project_id` (`uuid`), `repository_id` (`bigint`), each
-  nullable with `ON DELETE CASCADE`, a check that exactly one is set; `part` (`icon`, `source`); `blob_sha256`; `size`, at most 1 MiB for
-  an icon and 5 MiB for a source; `zoom`, `x`, `y` (`double precision`) on the icon row and `width`, `height` on the source row, held by
-  checks; `updated_at`; a unique partial index per owner kind and part; an index on the blob; the three blob triggers; the revision bump
-  for a user's icon row, as three triggers (insert, delete, update of the blob); a guard with `AI010` for `upstream` and its
-  repositories.
-- **Every query says which row it means.** `queries/avatars.sql`: the user route's lookup asks for `user_id IS NOT NULL AND part =
-  'icon'` and the digest; the lookups of a project and a repository ask for the owner's ID, `part = 'icon'` and the digest;
-  `AvatarDigests` gets `part = 'icon'`. The five joins on `user_avatars` (`authz_effective.sql`, `identity.sql`, `project.sql` twice,
-  `search.sql`) get `AND a.part = 'icon'`, or a user would come twice. Then `tables_avatar.go` and the list `kept` of
-  `test/integration/conventions/conventions_test.go`.
-- `internal/api/v1`: `avatar_api.go`; `projects_api.go` and `repositories_api.go` (the access part of `GetProject` and `GetRepository` as
-  one function each, the records, `repositoryETag`); `ratelimit.go` (`classify`); `owner_rights_test.go`, `ci_provisioning_test.go`.
-  `internal/config/m1.go` with `schema.json`; `internal/audit`; `internal/auth/principal/manager.go`; `internal/project/upstream.go`
-  (`refuseUpstream`); `internal/app/wire_avatar.go`.
-- `api/openapi.yaml` and everything generated from it: Go, TypeScript, the provider's client, the assistant's list of screens and calls.
-  The three new reads of the user's own picture declare `x-quader-owner-rights: required`.
-
-**Tests.** The tests pinned to 2048 by 2048 pixels (`bounds_test.go`, `budget_test.go`, `process_test.go`, `worstcase_test.go` and the
-case SRL-AVATAR-1 adds) move to the smaller bound.
-
-| Tier | Tests | Data | Run time [I] |
-|---|---|---|---|
-| Unit, `internal/avatar` | the cases of the cut, the stored cut among them; NaN and out of range; an orientation with a cut off the centre; the new bounds; the estimate of a padded strip; the largest estimate below its bound; the source holds no metadata; the same input gives the same bytes | pictures of 64 to 200 pixels made in the test, under 5 KB; headers alone for the estimates | under 0.5 s |
-| Unit, `internal/api/v1` | who may do what, for each kind; the answer for a hidden project and repository equals that for a missing one, also with the right digest, signed in and anonymous; 401 before any lookup while nothing is public; 412 for the same source with another cut, 428; the rate class; the tag of a repository | the same | under 0.3 s |
-| Integration, `api` | one project and one repository through set, change of the cut, two changes with one tag, anonymous read of a public one, 409 on `upstream`, a move, a delete that queues both blobs; the digests of a project's icon and of a user's source are 404 on the user route; the user's lifecycle that exists, adapted, with the user once in the lists | three PNGs of a few hundred bytes | 2 s |
-| Integration, `conventions`, `backup` | the lists of tables; no new test | | 0 |
-| Nightly | the slowest accepted inputs, made for 1,048,576 pixels, and one more: black and white noise cut at zoom 4 (`TestR_API_055_TheSlowestAcceptedImagesDecodeInsideTheDeadline`), the whole of `Process` against the budget of 1 s of CPU a picture | made in memory | measured by the builder |
-
-**Gate areas:** `api`, `projects`, `repository`, `upstream`, `conventions`, `postgres`, `identity`, `idapi`, `search`, `authz`, `audit`,
-`backup`, `querybudget`, `tfprovider`.
-
-**Docs.**
-
-- Spec: R-API-055, R-API-016, R-API-012, R-AUTHZ-026, R-AUTHZ-041, R-REPO-069 (`repositories-and-proxy.md`), R-OPS-016, R-BAS-118 and
-  the decisions 1 to 8 and 12 to 14; the "Applied" lines and changed facts of Q-API-207, Q-API-208, Q-API-211, Q-UI-173, Q-UI-174,
-  Q-STOR-166, Q-STOR-167, Q-AUTH-195, Q-AUTH-197; `architecture.md`: the table of packages, R-ARCH-005's sentence on 48 MiB, the row of
-  Q-ARCH-1080.
-- Security: `user-avatars.md`: the order of checks, "What is stored" (two pictures now), who reads and changes, the costs, H-559 to
-  H-562, H-641. H-640: the work after the deadline now includes the source's encode, with the measured figures. One new gap (identifier
-  from the brief): the part cut away stays on the server, and who reads the bucket or a backup reads it. `README.md` (its two rows),
-  `delegated-administration.md`, `permissions.md`, `tokens-and-credentials.md` (the list of owner-rights operations).
-- Developer: `identity.md`, `projects.md`, `repositories.md`, `http-api.md`, `api-operations.md`, `naming-conventions.md`,
-  `m1-contracts.md` (the list of paths), `configuration.md`, `database.md`, `built-features.md`, `test-cost.md`.
-- Manual: `reference/api.md`, `reference/audit-events.md`, `reference/configuration.md`.
-
-**Renders:** none. **Migration:** yes.
-
-### ICON-2 · The crop dialog and the user's avatar
-
-**Frame.** After it, **Settings › Profile › Public avatar** uses the dialog. The card and the dialog already take the three kinds.
-
-**Where.** New folder `web/src/app/shared/picture/`: `crop.ts` (the formula and the gestures as pure functions), `picture-file.ts`
-(checks, decode, reduce, encode, behind an injection token), `picture-messages.ts` (from the profile's `avatar-messages.ts`; also the path
-in `internal/errs/docs_codes_test.go`), `crop-editor.ts`, `picture-dialog.ts` (loaded when it is opened, at the shared width of 40 rem,
-Q-UI-2559), `picture-card.ts`. The profile's `profile-avatar.*` and `avatar-file.ts` go; `web/scripts/busy-rule.mjs` names the card
-instead. The slider's style in the shared controls, the token `--quader-avatar-ground` in `_tokens.scss` for both themes.
-`QuaderAvatar` falls back to the robot when a picture cannot be loaded; the user suggestions of the search show the uploaded avatar.
-`web/src/locale`. `web/e2e/tests/15-avatar.spec.ts`.
-
-**The dialog at 390 by 700 px** [I, from the styles]: title 59, editor 210, sentence 42, **Zoom** with **Fit** 40, **Choose image…** 36,
-previews with their names 121, four gaps 48, the body's padding 16, the actions 72: 644 of the 668 px a dialog may take. A repository's
-previews are 56 px lower, which leaves room for a title of three lines.
-
-**Tests.**
-
-| Tier | Tests | Data | Run time [I] |
-|---|---|---|---|
-| Vitest | `cut-cases.json`; drag, wheel, pinch and keys as functions; each refusal and its two sentences; the choice between PNG and JPEG and the steps down; the card's states; a click on the backdrop keeps the dialog, Escape closes it, neither while it sends | none, or a few bytes | under 1 s |
-| `make ui-states` | one file for the dialog: wide, tall, transparent, EXIF turned, each way to move and zoom, a drag that ends outside the editor, the previews' pixels, the focus, 390 by 700 px in both languages with the longest repository name | drawn on a canvas in the test; one JPEG of about 2 KB | 5 s a language |
-| e2e, `access-long` | `15-avatar` opens the dialog, zooms, saves, changes the cut, removes | the 64 by 64 PNG that is there | 1 s more |
-
-**Gate:** `docssearch`; `go test ./internal/errs/`; `make web-i18n`, `make web-i18n-check`; `make ui-states`.
-
-**Renders** (both schemes, 1,440 and 390 px): the profile without and with an avatar; the dialog with a wide photo, a tall one and a
-transparent logo; the dialog loading, sending and refusing; once in German at 390 by 700 px. They go to the owner as a preview, with a
-page he can try the dialog on; ICON-2 lands on his word. The three options of [his question](#for-the-owner) are rendered in the same
-step, from a patch that is not committed.
-
-**Docs.** R-UI-051 and the new requirement, the decisions 9 and 10, Q-UI-170 and Q-UI-171 marked as superseded, Q-UI-169; the two places
-of `architecture.md` that link `avatar-messages.ts`. `docs/security/user-avatars.md`: "What the browser does with it", and the gap that a
-browser which alters what is read back from a canvas (a protection against fingerprinting) sends an altered picture. `docs/developer`:
-`web-ui.md`, `ui-style-guide.md`, `design-language.md`, `test-cost.md`. `docs/manual/get-started/sign-in-and-find-your-way.md`, "Your
-avatar": the dialog, that the whole picture is kept, and one new docs shot. Its sentence "nothing else of the file" goes.
+SRL-LISTTEXT-1 (`repositories_api.go`), SRL-SUGGEST-1 (`queries/search.sql`) and SRL-GROUPGUARD-1 (`queries/identity.sql`)
+change other lines of files ICON-1 changed.
 
 ### ICON-3 · Icons of projects and repositories
 
@@ -674,8 +569,8 @@ are made again, because their check compares names and not pixels.
 ## Added after the plan
 
 SRL-AVATAR-1's builder found H-4895 on 2026-12-23: a second frame header of a JPEG replaces, in Quader's walk, the shape the
-estimate is made of. The deciding agent measured it, a second reader checked the decision. These points bind ICON-1; each goes
-into the decision blocks of [decision 3](#3-the-bounds-of-the-decode).
+estimate is made of. The deciding agent measured it, a second reader checked the decision. ICON-1 built these points; they stand
+in Q-API-618 and Q-API-626.
 
 1. **A second frame header is refused in the walk** (`ErrCorrupt`, 422 `image_damaged`), before a decoding slot and the memory
    are taken, and the first header's shape is never replaced. Go's decoder refuses every such file too, but only after it
@@ -688,8 +583,8 @@ into the decision blocks of [decision 3](#3-the-bounds-of-the-decode).
    component's horizontal times vertical factor; a scan of one component visits its own blocks, its width and height divided by
    8 and rounded up.
 4. **One walk over the markers, for the bounds and for the EXIF orientation.** The walk hands the first EXIF segment before the
-   first scan to the code that reads the orientation. Today a stray byte, `0xFF 0x00` or a restart marker before that segment
-   leaves the photo unturned (run).
+   first scan to the code that reads the orientation. Before, a stray byte, `0xFF 0x00` or a restart marker ahead of that
+   segment left the photo unturned (run).
 5. **A test pins the decoder's own refusal** of each of the 13 frame header markers after a first one, so that a new Go version
    that takes one is found.
 
@@ -700,7 +595,7 @@ Measured on a copy of `internal/avatar` with go1.27.5:
 | 33 KB: a progressive header of four components, 2,048 by 2,048 pixels, one scan, then a second header of one component; the decoder refuses it | 20.00 MiB | 80.03 MiB |
 | An accepted progressive RGB picture of 50 by 65,535 pixels, 491,700 bytes | 47.26 MiB | 74.35 MiB |
 
-The block visits are undercounted by a factor of up to 1.6 today. The rule of point 1 refused 219,334 of 3,000,000 mutated
+The block visits were undercounted by a factor of up to 1.6. The rule of point 1 refused 219,334 of 3,000,000 mutated
 inputs, and none of those decodes; every input that decodes was taken. The second reader repeated it with 4,000,000 inputs of
 his own and with 58 files of real encoders and 6,517 JPEGs found on the machine: none of them was refused.
 
@@ -719,16 +614,27 @@ his own and with 58 files of real encoders and 6,517 JPEGs found on the machine:
   on the server; ICON-2's dialog says so. Of H-641 only the figures changed.
 - **Where the decision blocks stand:** `Q-API-624` in `bastion.md`, `Q-API-625` in `storage.md`, `Q-API-627` in
   `operations-and-observability.md`, the others in `api-and-ui.md`.
-- **The migration drops `user_avatars`** and gets its number at the landing. The number also stands in `database.md`,
-  `wellknown.md`, Q-API-210, Q-API-616, Q-STOR-167 and the file of the migrations' checksums.
-- **Until ICON-2 lands** the card of the profile keeps its old bound of 4,194,304 pixels, one more reason not to push ICON-1
-  alone.
+- **The migration `00352_avatars.sql` drops `user_avatars`.** Its number also stands in `database.md`, `wellknown.md`,
+  Q-API-210, Q-API-616, Q-STOR-167 and the file of the migrations' checksums.
 - **Not checked by its builder:** the end-to-end tier, renders, Linux, a pod with a CPU limit, lossy WebP (no encoder at hand),
-  and the two nightly worst cases after the last edits. The area `idapi` has no test files, so the gate leaves it out.
+  and the two nightly worst cases after the last edits; the lander ran those two on the merged code (both pass, 23.9 s, the
+  slowest input 235 ms of CPU). The area `idapi` has no test files, so the gate leaves it out.
 
-If ICON-1 does not land, a small package of its own carries point 1, and the estimate of point 2, to `internal/avatar`. ICON-3
-may take SRF-OWNERHINT-1 of the [security fixes](security-fixes-plan.md#follow-ups-the-builders-reported) with it: it changes
-the same screen.
+### Where ICON-2 differs from the plan
+
+- **Only the user's avatar uses the dialog.** The card and the dialog take all three kinds; the cards of a project and a
+  repository are ICON-3's.
+- **On a narrow screen the editor takes 28 % of the window's height,** not 30 %.
+- **An animated file** chosen in the browser is sent as its first frame.
+- **Three texts are new:** "Loading the picture.", a hint for the keyboard, and the questions before an icon is removed.
+- **What ICON-1 left is done:** the card's old bound of 4,194,304 pixels is gone, and the dialog says "Quader keeps the whole
+  picture, so you can change the section later." (H-4898).
+- **H-4904 is new and stays:** a browser that alters what is read back from a canvas sends an altered picture.
+- **Not checked by its builder:** the end-to-end journey `15-avatar`, which it changed, the picture of a 503 `server_busy` from
+  a real answer, and any browser but Chromium.
+
+ICON-3 may take SRF-OWNERHINT-1 of the [security fixes](security-fixes-plan.md#follow-ups-the-builders-reported) with it: it
+changes the same screen.
 
 ## The tests and what they cost in CI
 
@@ -746,19 +652,17 @@ the same screen.
 
 ## For the owner
 
-One question, before ICON-3; ICON-1 and ICON-2 do not wait for it. It goes to him with renders of the three options.
+The one question, asked with renders of the three options, is answered. The owner, 2026-12-23: "Bild groß mit Format-Abzeichen,
+ICON-1 und ICON-2 freigeben". That is **(a)**.
 
 His rule of 2026-12-02 (R-UI-020): "Ich will in dieser Tabelle vorne das Format-Icon haben … Das Format-Icon soll so groß sein, wie das
 Icon der Projekte, so dass es die Zeile füllt." The column **Format** went with it, so that icon is the only sign of the format in a row.
 **Where does a repository's own picture stand in the lists?**
 
-- **(a), recommended:** the picture at 32 px, the format's icon as a small badge on its corner, with the same tooltip. Repositories without
+- **(a), chosen:** the picture at 32 px, the format's icon as a small badge on its corner, with the same tooltip. Repositories without
   a picture look as today. Reason: the picture is seen where people look for a repository, and the format stays readable in every row.
 - **(b):** the lists keep the format's icon; the picture stands only on the repository's page and in its settings.
 - **(c):** both beside each other at 32 px.
-
-With (b), ICON-3 loses the badge and the changed lists of repositories; with (c), the name cell of R-UI-102 gets a second icon column.
-Nothing else changes.
 
 ### To tell him, not to ask
 

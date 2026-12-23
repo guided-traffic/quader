@@ -1,9 +1,11 @@
 # Plan W-42: Microsoft updates for isolated Windows Servers, through Quader
 
-> **State (2026-12-08):** open, parked. Not specified in `docs/spec`, not in FULL.md, nothing built: the owner chose design 2
-> (Quader alone speaks MS-WUSP to the isolated servers, no WSUS) and parked the work until his explicit go. Moved here from the
-> development machine's untracked `.dev/` so it travels with the repository. Paths under `.dev/` below name working files that
-> are not in the repository.
+> **State (2026-12-23):** open, the build parked. Not specified in `docs/spec`, not in FULL.md, nothing built: the owner chose
+> design 2 (Quader alone speaks MS-WUSP to the isolated servers, no WSUS) and parked the work until his explicit go. On
+> 2026-12-23 he released its proof P0 (section D) for the night, on his own hardware. It runs as a measurement outside the
+> repository, and its result enters this page when it is there. Moved here on 2026-12-08 from the development machine's
+> untracked `.dev/` so it travels with the repository. Paths under `.dev/` below name working files that are not in the
+> repository.
 
 As of 2026-12-02, about 15:45, on `main` at `31f3d4a09`. Marks: **[code]** read in the source; **[spec]** read in the specification;
 **[V]** verified in a cited Microsoft source or by a probe on 2026-12-02; **[3P]** third-party source only; **[I]** inference.

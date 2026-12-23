@@ -207,6 +207,8 @@ the fills of rpm, apk, conda and huggingface were not read.
 - **Severity / CWE:** Low / CWE-424 (Improper Protection of Alternate Path)
 - **Status:** Confirmed (by reading; whether the owner means the limit for copies is not stated in
   R-STOR-019)
+- **Fixed:** 2026-12-23, with SR-030, by the change "a copy or move takes only what you could download from the source" (package
+  SRF-COPY-1; R-STOR-019): a file above the target's `storage.maxUploadSize` is refused with the code an upload answers.
 - **Module:** Sweep: A second write path (copy, move, promote, import, remote fill) does not apply the rules the format's
   publish applies
 - **Location:** `internal/files/copy.go:579-625` (`refuseUnit`: `deploy`, include and exclude patterns,

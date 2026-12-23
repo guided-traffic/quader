@@ -270,6 +270,10 @@ casts behind plain-string path parameters, about a dozen formats' facts) are nam
 
 - **Severity / CWE:** Info / CWE-20
 - **Status:** Confirmed (path read; the refusal by PostgreSQL not run)
+- **Fixed:** 2026-12-23, with SR-047, by the change "tags, branches and file names of a Hugging Face model follow the same rules
+  as every other path, and a model holds at most 10,000 branches and tags" (package SRF-HF-1; R-HF-025, R-HF-038, Q-HF-186): a
+  control character other than tab, line feed and carriage return in one of the three texts is refused with 400 where the length
+  is checked.
 - **Module:** Sweep: A foreign text or number reaches a PostgreSQL parameter or cast in a form the database
   refuses, so a transaction, a batch or a sweep fails instead of the input being refused
 - **Location:** `internal/formats/huggingface/commit.go:158-175`, `:462`; `internal/formats/huggingface/local.go:151`;

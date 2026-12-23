@@ -210,7 +210,7 @@ the final name is:
   H-133 (docs/security/repository-model.md:347) admits the controls in descriptions and documentation because right-to-left
   prose uses them. Its reason does not cover code, so the gap is code and preformatted text. (2) web/src has no unicode-bidi,
   bdi or dir=auto (grep). Names are refused where they enter (the same table); the known holes are SR-204 and SR-047, which
-  SRF-HF-1 (queued, not landed) takes. (3) setupValues refuses only r < 0x20 and 0x7f. Pre-assessment right on the reading. I do
+  SRF-HF-1 (landed on 2026-12-23) took. (3) setupValues refuses only r < 0x20 and 0x7f. Pre-assessment right on the reading. I do
   not take its stylesheet line: an override in the prose before inline code reverses the whole run, so the shown text is the
   mirror of the bytes and cannot read as a plausible other command; controls inside the code are what make a command read
   differently, and those are removed. Without the stylesheet line the change is server-side only.
@@ -344,7 +344,7 @@ the final name is:
 - **Tests:** Unit, internal/packages/readme, bytes, milliseconds: a fenced block and inline code holding U+202E and U+2066 come out without them; the same written as &#x202E; through SanitizeHTML; a paragraph with U+200F keeps it; RenderText of a text with U+202E drops it; a kbd element is stripped. CI: milliseconds in the unit-test job.
 - **Gate:** Integration areas packages, bastion, pypilocal, ansibleremote (README answers, the catalogue's stored HTML, the plain-text description, sanitized upstream HTML). Server-side only; the gate renders a README screen only if its selection asks for it.
 - **Docs:** docs/security/untrusted-markup.md (what the renderer does with direction marks: kept in prose, removed in code and preformatted text); docs/security/repository-model.md, the table under H-133 (the documentation row gets the exception for code); docs/spec/api-and-ui.md R-UI-008; docs/manual/use/packages.md if it describes how a README is shown
-- **Depends on / collides with, by its decider:** None in the plan. SRF-HF-1 (queued) closes the name half of the finding at the entrance and changes other files.
+- **Depends on / collides with, by its decider:** None in the plan. SRF-HF-1 (landed) closed the name half of the finding at the entrance and changes other files.
 - **What a user or administrator notices:** A code block, inline code or a plain-text description loses invisible direction marks; everything else of a README, right-to-left prose included, is unchanged. Open pages fetch the README once more after the upgrade because its version changed.
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
@@ -372,7 +372,7 @@ the final name is:
   H-133 (docs/security/repository-model.md:347) admits the controls in descriptions and documentation because right-to-left
   prose uses them. Its reason does not cover code, so the gap is code and preformatted text. (2) web/src has no unicode-bidi,
   bdi or dir=auto (grep). Names are refused where they enter (the same table); the known holes are SR-204 and SR-047, which
-  SRF-HF-1 (queued, not landed) takes. (3) setupValues refuses only r < 0x20 and 0x7f. Pre-assessment right on the reading. I do
+  SRF-HF-1 (landed on 2026-12-23) took. (3) setupValues refuses only r < 0x20 and 0x7f. Pre-assessment right on the reading. I do
   not take its stylesheet line: an override in the prose before inline code reverses the whole run, so the shown text is the
   mirror of the bytes and cannot read as a plausible other command; controls inside the code are what make a command read
   differently, and those are removed. Without the stylesheet line the change is server-side only.

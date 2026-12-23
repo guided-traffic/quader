@@ -138,6 +138,14 @@ authorization on upload and delete.
 - **Severity / CWE:** Medium / CWE-789
 - **Status:** Confirmed (read: `readFile`, `ReadIndex`, `info`, `slots`, the budget, `PrepareFill` and
   `verifyIndex`; the sizes are computed, not measured)
+- **Fixed:** 2026-12-23, by the change "an Alpine or OpenWrt package index is checked against its signature before Quader reads
+  an entry of it" (package SRF-APKIDX-1; R-APK-015, R-APK-016, R-APK-018, Q-APK-81, Q-APK-82, Q-APK-83). The signature is
+  checked before an entry is read. What the entries decode to is spent from a budget of 256 MiB before it is built, and it stays
+  charged to the replica's memory while the entries are used; an identity or a commit has at most 64 bytes. Measured by the
+  builder before the fix: 500 references to one package in a file of 3 KB took 2.5 MB, a list of 10,000 empty entries 3.8 MB
+  before its refusal. The largest index known, Alpine's `community` with 22,543 packages, spends 40 MiB. The 64 bytes are read
+  in apk-tools' source, not run. What stays: H-4035, the connection test reads an index uncharged; the decode of an uploaded v3
+  package and the copies a virtual's merge makes are uncharged too ([GAP-55](../plans/gaps-plan.md#gap-55--memory-guard-reads)).
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/apk/adb/decode.go:98` (`ReadIndex`, `make` at line 120),
   `internal/formats/apk/adb/decode.go:145` (`info`, line 180), `internal/formats/apk/adb/adb.go:108`

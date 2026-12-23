@@ -38,6 +38,13 @@ logs); facts served about the build; tools a release runs on untrusted input.
 - **Status:** Confirmed (traced: route, the name check, the insert, the two readers that fail above 10,000 names, the
   path cleaning that makes such a name unaddressable. Not traced: what `internal/cleanup/run.go` does with the error
   of `CleanupProtected` beyond returning it, and how the web UI renders the name)
+- **Fixed:** 2026-12-23, by the change "tags, branches and file names of a Hugging Face model follow the same rules as every
+  other path, and a model holds at most 10,000 branches and tags" (package SRF-HF-1; R-HF-002, R-HF-026, R-HF-036, R-HF-038,
+  Q-HF-184, Q-HF-185, Q-HF-186). A tag's name keeps the rules of a name in a URL (400), a name past 10,000 is refused with 422
+  `huggingface_too_many_refs`, as is a restore that would pass the bound, and a tag's message has at most 4 KiB. Found beside
+  it: the names a deleted model left in the trash counted towards the bound of a cleanup run; they count no more. No real client
+  was run. What stays: the trash can has no sentence of its own for that code (SRF-TRASHTEXT-1), and a refused name is repeated
+  whole in the error message (the plan's SRL-HFBOUNDS-1).
 - **Module:** Shared format machinery and packages no module names
 - **Location:** `internal/formats/huggingface/refs_write.go:27` (`validRefName`), `:200` (`tagCreate`, the name is
   `body.Tag`), `:131` (`createName`, no count); `internal/formats/huggingface/names.go:129` (`ValidRevision`);
@@ -154,6 +161,11 @@ logs); facts served about the build; tools a release runs on untrusted input.
 - **Status:** Confirmed for the local commit (traced: NDJSON line, `checkCommitPath`, `FilePath`, the commit through
   the host into `items.Store.Commit`, which checks nothing of the path). Suspicion for a remote's listing: verified
   only that `checkEntry` uses the same validator; the path from the upstream's answer to the UI was not traced
+- **Fixed:** 2026-12-23, with SR-047, by the change "tags, branches and file names of a Hugging Face model follow the same rules
+  as every other path, and a model holds at most 10,000 branches and tags" (package SRF-HF-1; R-HF-002, R-HF-025, Q-HF-184), for
+  everything a client commits. A remote's listing keeps the looser rule on purpose: one odd file name of an upstream takes no
+  whole model away, and the file itself is neither served nor stored. What stays: the table of a commit's files shows the
+  direction marks of such a name (SRF-HFBIDI-1).
 - **Module:** Shared format machinery and packages no module names
 - **Location:** `internal/formats/huggingface/commit.go:278` (`checkCommitPath`), `:217`, `:233`, `:256` (the
   operations), `:481` to `:484` (`formats.Path{Path: FilePath(...)}`); `internal/formats/huggingface/names.go:143`

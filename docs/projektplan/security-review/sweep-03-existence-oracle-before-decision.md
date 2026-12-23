@@ -47,6 +47,9 @@ dispatcher's 6 Identity/AnswersAnonymous routes), of which about 170 were read a
 
 - **Severity / CWE:** Low / CWE-203
 - **Status:** Confirmed (static trace of the whole path; no test run)
+- **Fixed:** 2026-12-23, with SR-030, by the change "a copy or move takes only what you could download from the source" (package
+  SRF-COPY-1; R-AUTHZ-016): a target the caller may not know answers as one that does not exist, before its class, its format or
+  its existence is told.
 - **Module:** Sweep: A filter, an id or a reference is resolved before the access decision, so the answer tells a
   hidden thing from a missing one
 - **Location:** `internal/files/copy.go:176-208` (`prepareCopy`), `internal/files/copy.go:243-265` (`copyMode`),
@@ -89,6 +92,8 @@ dispatcher's 6 Identity/AnswersAnonymous routes), of which about 170 were read a
 
 - **Severity / CWE:** Low / CWE-203
 - **Status:** Confirmed (static trace of the whole path; no test run)
+- **Fixed:** 2026-12-23, with SR-211, by the change "a copy or move takes only what you could download from the source" (package
+  SRF-COPY-1; R-AUTHZ-016): the trash can asks the same question for a repository named in a request.
 - **Module:** Sweep: A filter, an id or a reference is resolved before the access decision, so the answer tells a
   hidden thing from a missing one
 - **Location:** `internal/files/trash.go:61-73` (`TrashRepo`), called by `internal/api/v1/trash_api.go:109-131`
