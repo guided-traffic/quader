@@ -64,6 +64,15 @@ computed from type sizes, not measured.
 - **Severity / CWE:** Medium / CWE-770
 - **Status:** Confirmed (read: `Decode`, `VersionList`, `parseIndex`, `rawPage.leaves`, `parsePage`, `Budget`,
   `VersionListBounded`, the callers in `remote.go` and `handlers_remote.go`; the sizes are computed, not measured)
+- **Fixed:** 2026-12-23, by the change "a NuGet remote stops reading an oversized version list at its bound instead of after it"
+  (package SRF-NUGET-1; R-NUGET-014, R-NUGET-015, Q-NUGET-263, Q-NUGET-264, Q-NUGET-265). Each list is read entry by entry, and
+  the entry past its bound is refused before it is decoded; what a read holds is charged while it grows. Measured by the builder
+  on about 1 MB of empty entries: a version list 31.6 MB before and 3.1 MB after, a page of leaves 48.3 and 14 MB, a service
+  index 203.2 and about 1 MB. Found beside it: the version lists of a virtual's remote members had a second reader without a
+  bound, and the service index had no count. Also refused now: more than 2,000,000 values or 64 levels in one document, a
+  service index of more than 1,024 resources or types, a `null` list, and a version list with data after its end. A replica
+  without room answers `503 server_busy`, also for a virtual repository, which then leaves no member out. Not run: a real client
+  and a live upstream. What stays is H-4925, a mirror's own readers (SRF-NUGETMIRROR-1).
 - **Module:** Sweep: What a foreign document decodes to is not bounded by, or charged for, more than its byte size
 - **Location:** `internal/formats/nuget/remote/documents.go:43` (`VersionList`, `json.Unmarshal` at line 51),
   `:155` (`parseIndex`, the decode at line 159, `MaxPages` compared at line 162), `:104` (`rawPage.leaves`, the
@@ -108,6 +117,12 @@ computed from type sizes, not measured.
 - **Severity / CWE:** Medium / CWE-770
 - **Status:** Confirmed (read: `PrepareFill`, `infoLines`, `handleRemoteInfo`, `upstreamEntries`, `entryOf`,
   `BeforeArtifact`, `index.ParseInfo`; the sizes are computed, not measured)
+- **Fixed:** 2026-12-23, by the change "a package's version list with millions of entries no longer takes a RubyGems, pub or
+  Cargo remote's memory" (package SRF-DECODE-2; R-GEMS-015, R-GEMS-016, Q-ARCH-1588, Q-ARCH-1589). An info file has at most
+  100,000 lines, counted before the first is read; the lines are read one at a time, and what is kept of them is charged to the
+  replica's memory. Measured by the builder on a crafted file of 1 MiB: 18.9 MB allocated before, 1.06 MB after. The longest
+  list found, `sorbet-static`'s, has 13,704 lines. What a fill hands on after it read the document is still uncharged; the
+  plan's follow-up SRF-FILLCHARGE-1 takes it for every format.
 - **Module:** Sweep: What a foreign document decodes to is not bounded by, or charged for, more than its byte size
 - **Location:** `internal/formats/rubygems/remote.go:267` (the charge `2*size` in `PrepareFill`), `:293`
   (`infoLines`, `strings.Split(string(rest), "\n")` at line 301), `:379` (`BeforeArtifact`, no charge);
@@ -146,6 +161,10 @@ computed from type sizes, not measured.
 - **Severity / CWE:** Medium / CWE-789
 - **Status:** Confirmed (read: `readUpstreamListing`, `readUpstreamEntry`, `upstreamEntry`, `PrepareFill`,
   `Rewrite`, `listedEntry`, the handler in `held.go`; the sizes are computed, not measured)
+- **Fixed:** 2026-12-23, by the change "a package's version list with millions of entries no longer takes a RubyGems, pub or
+  Cargo remote's memory" (package SRF-DECODE-2; R-PUB-014, R-PUB-015, Q-ARCH-1588, Q-ARCH-1589). A listing has at most 50,000
+  versions, read one at a time and charged. Measured by the builder on a crafted listing of 1 MiB: 324.8 MB allocated before,
+  16.7 MB after. The longest listing found has 402 versions.
 - **Module:** Sweep: What a foreign document decodes to is not bounded by, or charged for, more than its byte size
 - **Location:** `internal/formats/pub/rewrite.go:86` (`readUpstreamListing`: `Versions []json.RawMessage` at
   line 91, `make([]upstreamEntry, 0, len(in.Versions))` at line 102, `make(map[string]bool, len(in.Versions))`
@@ -229,6 +248,11 @@ The duplicate check's note: Both rest on the one missing count bound of `version
 - **Severity / CWE:** Medium / CWE-770
 - **Status:** Confirmed (read: `readIndex`, `readLine`, `lineOf`, `PrepareFill`, `BeforeArtifact`,
   `handleRemoteIndex`; the sizes are computed, not measured)
+- **Fixed:** 2026-12-23, by the change "a package's version list with millions of entries no longer takes a RubyGems, pub or
+  Cargo remote's memory" (package SRF-DECODE-2; R-CARGO-001, R-CARGO-016, Q-ARCH-1588, Q-ARCH-1590). An index file has at most
+  100,000 lines, read one at a time and charged; before, nothing of it was charged. Measured by the builder on a crafted file of
+  1 MiB: 26.3 MB allocated before, 1.06 MB after. An index file may now have 64 MiB, not 16: `swc_core`'s on crates.io has 17.0
+  MB and was refused.
 - **Module:** Sweep: What a foreign document decodes to is not bounded by, or charged for, more than its byte size
 - **Location:** `internal/formats/cargo/remote_index.go:47` (`readIndex`, `bytes.Split(doc, []byte("\n"))` at
   line 50), `:119` (`handleRemoteIndex`); `internal/formats/cargo/remote.go:183` (`PrepareFill`, no charge),
@@ -412,6 +436,11 @@ The duplicate check's note: Both rest on the one missing count bound of `version
   `parseUpstreamDownload` of Terraform; `parseRoleVersions`, `renderRoleLookup`, `parseUpstreamCollection` of
   Ansible). Not read: the other plain decodes of the two formats (18 in `internal/formats/terraform`, 73 in
   `internal/formats/ansible`), `galaxydoc`, and VS Code extensions' (30)
+- **Fixed:** 2026-12-23, with SR-024, by the change "a very long version list of an upstream no longer slows down Terraform,
+  PyPI, Go, Conan and CRAN remotes" (package SRF-LISTS-1; R-TF-016, R-TF-017, R-ANS-020, Q-ARCH-1583). Terraform's lists are
+  read entry by entry, and a role lookup, a role's version list and a collection document of Ansible hold at most 500,000 JSON
+  values; Galaxy's largest page has 40,391. What stays: four other readers of Ansible's role documents do not count yet; the
+  plan's follow-up SRF-ANSROLES-1 takes them.
 - **Module:** Sweep: What a foreign document decodes to is not bounded by, or charged for, more than its byte size
 - **Location:** `internal/formats/terraform/mirror_docs.go:40` (`parseUpstreamVersions`, line 42),
   `internal/formats/terraform/remote_modules.go:213` (`parseModuleVersions`, line 215),

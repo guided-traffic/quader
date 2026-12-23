@@ -538,6 +538,12 @@ for system writes, and its two regression cases in internal/formathost.
 - **Status:** Confirmed (read: `parseModuleVersions`, `prepareModule`, `upstreamModuleVersions`,
   `remoteModuleVersions`, `remoteList`, `parseUpstreamVersions`, `mirrorIndex`, `virtualMirrorIndex`, the
   bound `maxUpstreamDocument`; the run time is computed, not measured)
+- **Fixed:** 2026-12-23, by the change "a very long version list of an upstream no longer slows down Terraform, PyPI, Go, Conan
+  and CRAN remotes" (package SRF-LISTS-1; R-ARCH-028, R-TF-016, R-TF-017, Q-ARCH-1582, Q-ARCH-1583). A version seen before is
+  found in a map, and a list of more than 20,000 versions or 16 MiB is refused while it is read (502 in Quader's name). Measured
+  by the builder: a list of 60,000 versions took 3.31 s before and 39 ms after; 15 MB of empty entries took 1.8 GiB before and
+  are refused after 5.8 ms. The largest real list found has 518 versions. A list is still parsed at each request, by decision
+  (Q-ARCH-1584): the work is linear and bounded.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/terraform/remote_modules.go:213` (`parseModuleVersions`,
   `slices.Contains` at line 224), `internal/formats/terraform/remote_module_handlers.go:55` (`remoteList`,

@@ -109,6 +109,14 @@ client behaviour each finding assumes was not run.
   zip reader and npm's tarball reader refuse the case. Not verified: what each client does with such an archive
   (VS Code's extraction writing both entries to one file on Windows and macOS is the reviewer's knowledge of
   `vs/base/node/zip.ts`, not checked here).
+- **Partly fixed:** 2026-12-23, for a `.vsix`, by the change "a VS Code extension whose archive could unpack to another
+  package.json than the one Quader checked is refused" (package SRF-VSX-1; R-ARCH-028, R-VSX-014, R-VSX-028, Q-ARCH-1586,
+  Q-VSX-118). A publish and a remote's download refuse an archive in which another entry could take the place of
+  `extension/package.json` or `extension.vsixmanifest`: another letter case, a backslash, a missing slash, an Info-ZIP Unicode
+  Path field. The builder ran it with code-server 4.151.0 and eight files: the later entry replaced the one Quader had checked.
+  Of 30 popular extensions of open-vsx.org the new rules refuse none. Two different names an entry gets from such fields are
+  refused in every zip. Left: the other formats, which the plan's package SRF-ARCHIVE-1 takes. Found beside it, and older:
+  H-4917, an extension whose `package.json` is above 1 MiB is refused, GitLens among them (SRF-VSXMEMBER-1).
 - **Module:** Sweep: Quader decides on one reading of a document and a client (or a second parser in Quader) takes
   another
 - **Location:** `internal/formats/untrusted/zip.go:541-549` (the key of `c.names`),
@@ -218,6 +226,10 @@ client behaviour each finding assumes was not run.
   `deployTarget`, the two fills). Not run: the editor's side. Current VS Code compares the archive's
   `package.json` with the gallery's identity before it installs from a gallery and refuses a difference (the
   reviewer's knowledge); an older editor, another Open VSX client or an install from the downloaded file does not.
+- **Fixed:** 2026-12-23, with SR-058, by the change "a VS Code extension whose archive could unpack to another package.json than
+  the one Quader checked is refused" (package SRF-VSX-1; R-VSX-014, R-VSX-028, Q-ARCH-1587, Q-VSX-118): `package.json` is read
+  by exact names, as the editor reads it, and a file that names its publisher, name, version or engines twice is refused, as is
+  a manifest with two `Metadata` or two `Identity` elements.
 - **Module:** Sweep: Quader decides on one reading of a document and a client (or a second parser in Quader) takes
   another
 - **Location:** `internal/formats/vsx/vsix/vsix.go:140-174` (`rawPackage`, `readPackage`), `:210-235`

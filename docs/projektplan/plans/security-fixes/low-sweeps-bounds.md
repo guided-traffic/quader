@@ -296,7 +296,7 @@ the final name is:
 - **Docs:** `docs/spec/formats/cargo.md` R-CARGO-016 with Q-CARGO-49 (a line that names a member twice is an unreadable line); `docs/spec/formats/npm.md` R-NPM-024 (exact names, a repeated member refused); `docs/developer/cargo.md` and `docs/developer/npm.md` where they describe the two readers.
 - **Depends on / collides with, by its decider:** After SRF-CONDA-1 (`internal/formats/untrusted/json.go`, which brings `JSONObject`), SRF-NPM-1 (`internal/formats/npm/remote/check.go`, the new form of `readVersions`) and SRF-DECODE-2 (`internal/formats/cargo/remote_index.go`, `readIndex`).
 - **What a user or administrator notices:** None for real registries. A Cargo index line or an npm document made to be read in two ways is left out or refused.
-- **Lands after:** SRF-CONDA-1, SRF-DECODE-2, SRL-NPMVER-1
+- **Lands after:** SRF-CONDA-1, SRL-NPMVER-1
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
   **SR-239** (holds as reported): A Cargo remote serves an upstream's index lines as they came and decides each by a case-insensitive reading

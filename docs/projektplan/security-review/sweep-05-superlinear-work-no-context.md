@@ -54,6 +54,11 @@ waits) is listed under Not covered in the file.
 - **Status:** Confirmed (read: `index.Parse`, `parseJSON`, `parseHTML`, `upstreamPage`, `withHeld`,
   `deliveredFiles`, `remotePage`, `Rewrite`, `BeforeArtifact`, `memberFiles`, `heldFiles`, `projectPage`, the
   bound `MaxDocumentBytes`; the run time is computed from the bounds, not measured)
+- **Fixed:** 2026-12-23, by the change "a very long version list of an upstream no longer slows down Terraform, PyPI, Go, Conan
+  and CRAN remotes" (package SRF-LISTS-1; R-ARCH-028, R-PYPI-013, Q-ARCH-1582, Q-ARCH-1583). Versions and held files are found
+  in maps, and a page of more than 100,000 files is refused while it is read. Measured by the builder: a page of 50,000 versions
+  took 2.3 s before and 0.1 s after. The largest real page found, `ddtrace`'s, has 47,691 files in 31 MB and takes 0.3 s; it is
+  parsed at each request, by decision (Q-ARCH-1584).
 - **Module:** Sweep: Work that grows faster than the input (or runs per request over stored data) in a loop that
   never looks at the context
 - **Location:** `internal/formats/pypi/remote.go:314` (`upstreamPage`, `slices.Contains(pg.Versions, v)` at
@@ -114,6 +119,9 @@ waits) is listed under Not covered in the file.
 - **Severity / CWE:** Low / CWE-407
 - **Status:** Confirmed (read: `listed`, `remoteListed`, `memberVersions`, `Merge` of the Go virtual adapter,
   the bound `MaxDocumentBytes`; the run time is computed, not measured)
+- **Fixed:** 2026-12-23, with SR-024, by the change "a very long version list of an upstream no longer slows down Terraform,
+  PyPI, Go, Conan and CRAN remotes" (package SRF-LISTS-1; R-GO-011, Q-ARCH-1582). Measured by the builder: a list of 90,000
+  versions took 7.94 s before and 42 ms after. The document's bound of 1 MiB stays the only one.
 - **Module:** Sweep: Work that grows faster than the input (or runs per request over stored data) in a loop that
   never looks at the context
 - **Location:** `internal/formats/go/handlers_remote.go:225` (`listed`, `slices.Contains(out, f[0])` at
@@ -146,6 +154,9 @@ waits) is listed under Not covered in the file.
 - **Severity / CWE:** Low / CWE-407
 - **Status:** Confirmed (read: both `MirrorPlan` functions, `searchReferences`, `readResults`, the bounds
   `maxAnswerEntries` and `maxIndexEntries`, the Conan catalogue's `Package`; the run time is computed)
+- **Fixed:** 2026-12-23, with SR-024, by the change "a very long version list of an upstream no longer slows down Terraform,
+  PyPI, Go, Conan and CRAN remotes" (package SRF-LISTS-1; Q-ARCH-1582): both plans find an entry seen before in a map. The loops
+  still do not look at their context, by decision (Q-ARCH-1584): their work is linear now.
 - **Module:** Sweep: Work that grows faster than the input (or runs per request over stored data) in a loop that
   never looks at the context
 - **Location:** `internal/formats/conan/mirror.go:86` (`MirrorPlan`, `slices.Contains(versions,
@@ -178,6 +189,9 @@ waits) is listed under Not covered in the file.
 - **Status:** Confirmed for the order of the checks and the path from the body (read: `PutDebCoordinates`,
   `DecodeJSON`, `StrictUnmarshal`, `debCoordinates.Replace`, `CoordinateList`; the OpenAPI `maxItems: 32` is
   enforced by no production code, only by `apitest`); the run time is computed, not measured
+- **Fixed:** 2026-12-23, with SR-024, by the change "a very long version list of an upstream no longer slows down Terraform,
+  PyPI, Go, Conan and CRAN remotes" (package SRF-LISTS-1; R-DEB-009, Q-ARCH-1585): a list of more than 32 pairs is refused
+  before its first pair is read (422 `validation_failed`), and a repeated pair counts.
 - **Module:** Sweep: Work that grows faster than the input (or runs per request over stored data) in a loop that
   never looks at the context
 - **Location:** `internal/formats/deb/coordinates.go:19` (`CoordinateList`: `slices.Contains(out, c)` at
@@ -255,6 +269,9 @@ waits) is listed under Not covered in the file.
 - **Severity / CWE:** Info / CWE-407
 - **Status:** Suspicion (read: `remoteListingOf`, `hasEntry`, `upstreamListing.entry`, `readUpstreamListing`;
   not verified: how many versions of one package a remote realistically holds, which is the second factor)
+- **Fixed:** 2026-12-23, with SR-051, by the change "a package's version list with millions of entries no longer takes a
+  RubyGems, pub or Cargo remote's memory" (package SRF-DECODE-2; R-PUB-015): a version of a listing is found by an index over
+  it, not by a scan for each version the remote holds.
 - **Module:** Sweep: Work that grows faster than the input (or runs per request over stored data) in a loop that
   never looks at the context
 - **Location:** `internal/formats/pub/held.go:65` (the loop over `stored` with `hasEntry`), `:87` (`hasEntry`),

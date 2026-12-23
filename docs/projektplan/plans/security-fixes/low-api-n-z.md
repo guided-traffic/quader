@@ -26,7 +26,7 @@ the final name is:
 | SR-093 | A project Owner tells users of the instance from missing ones through the project's usage subject detail | holds as reported | fix | SRL-LIMITVIEW-1 |
 | SR-094 | Trust anchors, signer blocks, outbound proxies, repository signing keys and support bundles need no recent sign-in | holds as reported | fix | SRL-RECENTTRUST-1 |
 | SR-095 | The cursors of the signature refusal and release lists carry the digest of an entry the caller is not shown | holds as reported | fix | SRL-CURSOR-1 |
-| SR-096 | A download start stores the package name and the version without a check of length or characters | holds as reported | ride | rides with a queued package |
+| SR-096 | A download start stores the package name and the version without a check of length or characters | holds as reported | ride | SRF-QUEUE-1, landed |
 
 ## Packages
 
@@ -342,6 +342,8 @@ Parts of this group that are built in a package of another group's file:
 ## Not fixed by a change of its own
 
 ### SR-096: ride
+
+**Landed:** 2026-12-23, with SRF-QUEUE-1; the report's row names the change.
 
 A download start stores the package name and the version without a check of length or characters (holds as reported).
 

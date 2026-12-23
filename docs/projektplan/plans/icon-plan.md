@@ -1,13 +1,14 @@
 # ICON · Pictures for users, projects and repositories, with a crop tool
 
-> **State (2026-12-23):** ICON-1 is in work since 2026-12-23, on SRL-AVATAR-1 and SRL-PROJECTREAD-1 of the [security
-> fixes](security-fixes-plan.md), which landed the same day. Three packages: ICON-1 (the server), ICON-2 (the crop dialog and the
-> user's avatar), ICON-3 (projects and repositories in the UI). One question for the owner, needed before ICON-3 only
-> ([below](#for-the-owner)); the plan is written for the recommendation. Five things were [told to him](#to-tell-him-not-to-ask)
-> on 2026-12-23. What a finding added to ICON-1 since stands under [Added after the plan](#added-after-the-plan) and binds it.
-> Identifiers reserved: ICON-1 `Q-API-616` to `Q-API-627`, `H-4898` to `H-4903`; ICON-2 `R-UI-301`, `Q-UI-2614` to `Q-UI-2619`,
-> `H-4904` to `H-4906`; ICON-3 `Q-UI-2620` to `Q-UI-2623`, `H-4907`, `H-4908`. A package that lands is deleted here in the same
-> commit.
+> **State (2026-12-23):** ICON-1 (the server) is built and has not landed: it is pushed together with ICON-2 (the crop dialog
+> and the user's avatar), on the owner's word on ICON-2's preview, and never alone. ICON-2 is in work. SRL-AVATAR-1 and
+> SRL-PROJECTREAD-1 of the [security fixes](security-fixes-plan.md), which ICON-1 builds on, are on `main`. ICON-3 (projects and
+> repositories in the UI) waits for one answer of the owner ([below](#for-the-owner)); the plan is written for the
+> recommendation. Five things were [told to him](#to-tell-him-not-to-ask) on 2026-12-23. Where ICON-1 differs from this plan
+> stands under [Added after the plan](#where-icon-1-differs-from-the-plan) and holds. Identifiers: ICON-1 used `Q-API-616` to
+> `Q-API-627` and `H-4898`, and `H-4899` to `H-4903` are free again; reserved are for ICON-2 `R-UI-301`, `Q-UI-2614` to
+> `Q-UI-2619`, `H-4904` to `H-4906`, for ICON-3 `Q-UI-2620` to `Q-UI-2623`, `H-4907`, `H-4908`. A package that lands is deleted
+> here in the same commit.
 
 Written by the development agent on 2026-12-23 against `main` at `ed07a25684`, checked by a second reader the same day and
 corrected. Marks: **[V]** read in this repository's code or spec; **[V-run]** measured the same day with a small program outside
@@ -703,8 +704,31 @@ The block visits are undercounted by a factor of up to 1.6 today. The rule of po
 inputs, and none of those decodes; every input that decodes was taken. The second reader repeated it with 4,000,000 inputs of
 his own and with 58 files of real encoders and 6,517 JPEGs found on the machine: none of them was refused.
 
-If ICON-1 does not land, a small package of its own carries point 1 to `internal/avatar`. ICON-3 may take SRF-OWNERHINT-1 of the
-[security fixes](security-fixes-plan.md#follow-ups-the-builders-reported) with it: it changes the same screen.
+### Where ICON-1 differs from the plan
+
+- **Both PNGs are written at the default level.** The plan's best level for the icon was wrong: it took 2.15 s for noise of
+  twelve colours at 256 by 256 pixels (measured). Icons grow by 2 to 6 %, one flat banner by 22 %. The slowest accepted input,
+  an interlaced PNG of 8 bits, takes 236 ms of CPU of the budget of 1 s.
+- **19 operations,** not fifteen. The bounds are 1,048,576 pixels, 40 MiB for a decode and 786,432 block visits.
+- **The record's tag** is a hash over both digests and the cut.
+- **Status codes.** A cut that is no number is the general 400. A new cut that finds no time answers 503 `server_busy`, a
+  damaged stored picture 503 `object_store_unavailable`. A write by a caller who cannot see the project is 404, by one whose
+  role is too low 403. For a repository that is being deleted the record, the source and every write are 404.
+- **The contract changed once** after its first commit: `Project.avatarUrl` is no longer `readOnly`.
+- **H-4895 is closed** by the rule of point 1 above. H-4898 is new and stays open: the part of a picture that was cut away stays
+  on the server; ICON-2's dialog says so. Of H-641 only the figures changed.
+- **Where the decision blocks stand:** `Q-API-624` in `bastion.md`, `Q-API-625` in `storage.md`, `Q-API-627` in
+  `operations-and-observability.md`, the others in `api-and-ui.md`.
+- **The migration drops `user_avatars`** and gets its number at the landing. The number also stands in `database.md`,
+  `wellknown.md`, Q-API-210, Q-API-616, Q-STOR-167 and the file of the migrations' checksums.
+- **Until ICON-2 lands** the card of the profile keeps its old bound of 4,194,304 pixels, one more reason not to push ICON-1
+  alone.
+- **Not checked by its builder:** the end-to-end tier, renders, Linux, a pod with a CPU limit, lossy WebP (no encoder at hand),
+  and the two nightly worst cases after the last edits. The area `idapi` has no test files, so the gate leaves it out.
+
+If ICON-1 does not land, a small package of its own carries point 1, and the estimate of point 2, to `internal/avatar`. ICON-3
+may take SRF-OWNERHINT-1 of the [security fixes](security-fixes-plan.md#follow-ups-the-builders-reported) with it: it changes
+the same screen.
 
 ## The tests and what they cost in CI
 

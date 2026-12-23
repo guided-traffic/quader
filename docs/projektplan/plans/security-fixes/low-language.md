@@ -26,7 +26,7 @@ the final name is:
 | SR-107 | The PyPI upload form has no bound on the whole body: repeated fields, empty parts and part headers cost nothing | holds differently | fix | SRL-PYPIFORM-1 |
 | SR-108 | npm remote: a version key of an upstream document is not held to SemVer and goes unescaped into served URLs | holds as reported | fix | SRL-NPMVER-1 |
 | SR-110 | A Cargo search is passed to the upstream with the caller's words also when they name a claimed crate | holds as reported | fix | SRL-SEARCHGUARD-1 |
-| SR-111 | NuGet remote: the address rule for an upstream's unknown catalog-entry members sees only http(s) and exact-case keys | holds as reported | ride | rides with a queued package |
+| SR-111 | NuGet remote: the address rule for an upstream's unknown catalog-entry members sees only http(s) and exact-case keys | holds as reported | ride | SRF-NUGET-1, landed |
 | SR-112 | A copy into a local Maven repository ignores the target's maven.versionPolicy | holds as reported | fix | SRL-MAVENPOLICY-1 |
 | SR-113 | A NuGet symbol key is answered from any package of the repository, so another package's PDB can replace or hide it | holds differently | fix | SRL-NUGETSYM-1 |
 | SR-114 | A version copied out of a remote becomes a local version without the content rules of a publish | holds as reported | fix | SRL-COPYMARK-1 |
@@ -223,7 +223,7 @@ the final name is:
 - **Depends on / collides with, by its decider:** After SRF-OWN-1 (queue 8), which changes `formatCopied` and `copyWriter` of internal/formathost/copy.go and npm/copy.go, pypi/copy.go. After SRL-MAVEN-1 (`CopyCode`, copy-model.ts). SRF-MEM-1 and SRF-LISTS-1 touch PyPI's and Maven's remote readers in other functions. The packages that take SR-102, SR-235 and SR-236 use the same mark and code.
 - **What a user or administrator notices:** Copying, moving or promoting a version out of an npm, PyPI or Maven remote is refused with the upload's own reason when its file is one an upload would refuse. Everything else copies as before; downloads through the remote do not change.
 - **Lands after:** SRL-MAVENPOLICY-1
-- **Shares files with** (not built side by side): SRF-COPY-1, SRF-LISTS-1
+- **Shares files with** (not built side by side): SRF-COPY-1
 - **Settled across the groups (this holds where it differs from the points above):** No merge (with SRL-COPYREAD-1 it would be two days); it lands first and builds what SRL-COPYREAD-1 and SRL-HELMFILL-1 use. Settled between three groups, who chose three marks and three answers for one rule: (1) The mark is `<PropertyPrefix>unread`, one suffix constant of the format contract, with the code of the reader's refusal as its value, as pub.unread holds today (internal/formats/pub/fill.go); `unpublishable` with a sentence is not introduced. Debian (deb.unread) and RubyGems (gem.unread) follow the same key. (2) The refusal is this package's: once, in the host's copy hook (formatCopied) for a remote source, before the format's OnItemsCopied, with one new copy code (422) in CopyCode and in the dialog, sentence 'An upload of <file> would be refused: <reason>', the reason being the catalogue sentence of the mark's code. Not copy_not_supported, whose dialog sentence says the format copies nothing between the two repositories; Conan's `whole` (internal/formats/conan/copy.go), which writes the same sentence under copy_not_supported today, moves to the new code in this package (one line and its test). (3) The upload's own code stays where the target's setting refuses (SRL-MAVENPOLICY-1).
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
@@ -322,6 +322,8 @@ Parts of this group that are built in a package of another group's file:
 ## Not fixed by a change of its own
 
 ### SR-111: ride
+
+**Landed:** 2026-12-23, with SRF-NUGET-1; the report's row names the change.
 
 NuGet remote: the address rule for an upstream's unknown catalog-entry members sees only http(s) and exact-case keys (holds as
 reported).

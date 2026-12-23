@@ -22,7 +22,7 @@ the final name is:
 | SR-196 | Conan recipe reader panics on a class-body line that holds no token | holds as reported | fix | SRL-CONANPARSE-1 |
 | SR-197 | Conan search bounds the pattern's token count but not the size of a character set | holds as reported | fix | SRL-CONANPARSE-1 |
 | SR-198 | A RubyGems full name with two readings is decided on a gem the file may not belong to | holds differently | fix | SRL-GEMNAMES-1 |
-| SR-199 | VS Code extension REST search and query panic on an offset near the largest integer | holds as reported | ride | rides with a queued package |
+| SR-199 | VS Code extension REST search and query panic on an offset near the largest integer | holds as reported | ride | SRF-VSX-1, landed |
 | SR-200 | Hex remote charges the memory guard by the compressed size of a registry file | holds as reported | fix | SRL-HEXMEM-1 |
 | SR-201 | RubyGems takes original_platform from the specification unchecked and writes it into the specs files | holds differently | fix | SRL-GEMNAMES-1 |
 | SR-202 | RubyGems remote stores a .gem its reader refused and no checksum held, with no row and no mark | holds as reported | fix | SRL-GEMNAMES-1 |
@@ -133,7 +133,7 @@ the final name is:
 - **Docs:** docs/spec/formats/rubygems.md: R-GEMS-002 (one reading of a path), R-GEMS-003 (a platform starts with a letter; a gem's full name reads back), R-GEMS-004 (what is kept of original_platform), R-GEMS-006 (a tuple names the served platform, and where that differs from Gem::Indexer), R-GEMS-017 and Q-GEMS-42 (the unread gem's marks), H-4239 (names the unread case), a new decision block for the one reading with the options and the count of rubygems.org, and one new gap under the page's gaps: a gem whose name ends in a version and a platform can be neither stored nor proxied. docs/decisions.md (the index); docs/developer/rubygems.md (the table of rubygems_files without the column, names, the fill); docs/manual/formats/rubygems.md (one sentence each: the two properties of a remote's gem, and the refused names).
 - **Depends on / collides with, by its decider:** Not side by side with any package that changes the format. After SRF-OWN-1 (rubygems/copy.go, hooks.go; built, landing) and SRF-GEMSIDX-1 (rubygems/build.go, handlers_remote.go, index/index.go). SRF-DECODE-2 (rubygems/remote.go, held.go, catalogue.go, hooks_remote.go) and SRF-TEXT-2 (rubygems/push.go, hooks_remote.go, queries/rubygems.sql) change other functions of the same files: this package should land before them, since SR-198 lets a delivery rule be passed, and whichever lands second rebases. SRF-FILES-1 shares the gate area files, no file. The migration number is taken at landing.
 - **What a user or administrator notices:** Delivery rules, allow-lists and per-gem permissions act on the right gem for platform files with an OS version, from the first fetch of a remote and in the raw files view. The specs files list each file under the platform it is served by, so gem fetch finds gems with an old platform spelling. A gem a remote could not read carries gem.unread, and gem.unchecked where nothing held it. A gem whose name ends in a version and a platform, or whose platform starts with a digit, is refused with a sentence.
-- **Shares files with** (not built side by side): SRF-DECODE-2, SRF-TEXT-2
+- **Shares files with** (not built side by side): SRF-TEXT-2
 - **Settled across the groups (this holds where it differs from the points above):** No merge. Its mark gem.unread with the reader's code is the mark settled for every format (SRL-COPYMARK-1). Its decider wants it before SRF-DECODE-2 and SRF-TEXT-2, which change other functions of the same files: SR-198 lets a reader fetch what a delivery rule blocks.
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
@@ -286,6 +286,8 @@ the final name is:
 ## Not fixed by a change of its own
 
 ### SR-199: ride
+
+**Landed:** 2026-12-23, with SRF-VSX-1; the report's row names the change.
 
 VS Code extension REST search and query panic on an offset near the largest integer (holds as reported).
 

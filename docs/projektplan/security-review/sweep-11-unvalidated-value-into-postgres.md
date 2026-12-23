@@ -134,6 +134,9 @@ casts behind plain-string path parameters, about a dozen formats' facts) are nam
 
 - **Severity / CWE:** Low / CWE-20
 - **Status:** Confirmed (path read; the refusal by PostgreSQL not run)
+- **Fixed:** 2026-12-23, by the change "a very long version list of an upstream no longer slows down Terraform, PyPI, Go, Conan
+  and CRAN remotes" (package SRF-LISTS-1; R-PYPI-012, Q-ARCH-1585): the reason is kept as valid UTF-8 without control characters
+  and cut at 512 characters where the page is parsed.
 - **Module:** Sweep: A foreign text or number reaches a PostgreSQL parameter or cast in a form the database
   refuses, so a transaction, a batch or a sweep fails instead of the input being refused
 - **Location:** `internal/formats/pypi/index/parse.go:94`, `:108-118`, `:186-187`;

@@ -21,14 +21,15 @@ so it is named to him first.
 [plans/security-fixes-plan.md](plans/security-fixes-plan.md) cuts the 58 Medium findings into 49 packages (about 52
 builder-days) with 50 Low and Info findings as riders, in one queue; every Medium finding was traced again and holds. Its queue
 runs on his word of the same day ("Option A, immer … high agenten": the free slot takes the next package, its builder at effort
-high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); thirty packages have
-landed, two are in work. Their options are decided before a builder starts, by his word of the same day ("Versuche die richtige
-Option für unsere Software selbstständig zu finden, wenn es nicht offensichtlich ist, komm mit den Fragen auf mich zu"): by an
-agent on the model he named for deciding, built by one on the model he named for building ([the
-decisions](plans/security-fixes-plan.md#the-decisions)); no question of the Medium findings waits for him. **The 154 Low
-findings no package took** were assessed by one agent and decided by a second on 2026-12-23, by his word of that day: 137 are
-fixed, in 92 packages of [the plan](plans/security-fixes-plan.md#the-low-findings), built as slots come free, three of them
-landed; 11 are documented, 5 ride with a queued package and 1 falls (SR-241). No question of them is open; his answers of
+high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); thirty-five packages
+have landed, two are in work (SRF-COPY-1, SRF-APKIDX-1), and one is built and waits for his word (SRF-EROFS-2, section 4). Their
+options are decided before a builder starts, by his word of the same day ("Versuche die richtige Option für unsere Software
+selbstständig zu finden, wenn es nicht offensichtlich ist, komm mit den Fragen auf mich zu"): by an agent on the model he named
+for deciding, built by one on the model he named for building ([the decisions](plans/security-fixes-plan.md#the-decisions)); no
+question of the Medium findings waits for him. **The 154 Low findings no package took** were assessed by one agent and decided
+by a second on 2026-12-23, by his word of that day: 137 are fixed, in 92 packages of [the
+plan](plans/security-fixes-plan.md#the-low-findings), built as slots come free, three of them landed; 11 are documented, 5 ride
+with a package of the first queue (three of them landed) and 1 falls (SR-241). No question of them is open; his answers of
 2026-12-23: SR-226 "Option b" (SRL-ORIGIN-1, SRL-ORIGIN-2), SR-145 "Option A passt für mich" (SRL-SIGNKEY-1), SR-186 "7 Tage für
 Go-Module und GitHub Actions", "Ja, 7 Tage auch für Go-Version und versions.env Pins" and "Option A" for the pins without a
 release date (SRL-RENOVATE-1, landed); he released SRL-PROJECTREAD-1's screens with "Vorschau Projektnamen freigeben". npm's
@@ -57,14 +58,15 @@ Then, in order:
   backup ends that for every later restore. The owner knows.
 - Then the other follow-ups of item 7.
 - **Item 9** starts only on the owner's word.
-- **Free identifiers:** Q-ARCH from 1554, H from 4753, Q-HA from 592, Q-BAK from 140, Q-NUGET from 263, Q-OLL from 82, Q-UI from 2613, Q-STOR from 861, Q-REPO from 735,
-  Q-BAS from 592, Q-NPM from 137, Q-ANS from 173, Q-DEB from 305, Q-OCI from 364, Q-RPM from 205, Q-APK from 81, ADR from 918, migrations
-  from 00351; unused below those:
-  Q-ARCH-1520, 1521, 1525 and 1527, H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707, H-4712,
-  H-4713, H-4717 to H-4721, H-4724, H-4727 to H-4730, H-4733, H-4734, H-4743, H-4745, H-4746, H-4748, H-4741, H-4752, Q-OCI-363, Q-ARCH-1552, Q-ARCH-1553, Q-ARCH-1547, Q-ARCH-1538, Q-ARCH-1540, Q-DEB-304, Q-UI-2549, Q-UI-2556, Q-UI-2561, Q-UI-2599 and Q-UI-2603.
-  What the security fixes and the pictures' plan took or left free since stands in
-  [security-fixes-plan.md](plans/security-fixes-plan.md#in-work) and [icon-plan.md](plans/icon-plan.md); the next free `H-` is
-  H-4917.
+- **Free identifiers:** the next are Q-ARCH from 1592, H from 4941, Q-HA from 592, Q-BAK from 155, Q-NUGET from 266, Q-OLL from
+  85, Q-UI from 2624, Q-STOR from 867, Q-REPO from 740, Q-BAS from 599, Q-NPM from 140, Q-ANS from 176, Q-DEB from 308, Q-OCI
+  from 371, Q-RPM from 210, Q-APK from 84, Q-API from 628, Q-AUTHZ from 475, ADR from 920, migrations from 00352 (the next to
+  land takes it). What the security fixes left unused below those stands in
+  [security-fixes-plan.md](plans/security-fixes-plan.md#in-work), what the pictures' plan holds in
+  [icon-plan.md](plans/icon-plan.md). Unused from before: Q-ARCH-1520, 1521, 1525, 1527, 1538, 1540, 1547, 1552 and 1553,
+  H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707, H-4712, H-4713, H-4717 to H-4721,
+  H-4724, H-4727 to H-4730, H-4733, H-4734, H-4741, H-4745, H-4746, H-4748, H-4752, Q-OCI-363, Q-DEB-304, Q-UI-2549, Q-UI-2556,
+  Q-UI-2561, Q-UI-2599 and Q-UI-2603.
 
 1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
    chain 57 (v0.374.0) to chain 61 (v0.378.0): Conan whole, CRAN-1 to CRAN-4, OLL-FACTS, DEB-QUAD, HEX-2, RED-59, README-1; SW-14 in
@@ -110,8 +112,9 @@ Then, in order:
 4. **Chains 74 and after.** The security review ([SECURITY_REPORT.md](SECURITY_REPORT.md) with
    [security-review/](security-review/)) ended 2026-12-23: 329 findings at the code of `4cbed434e1` (4 High, 58 Medium, 196 Low,
    71 Info), collected and not fixed on his word ("Jetzt also erstmal alles Sammeln ohne direkt zu fixen."). No finding was checked a
-   second time and five modules have parts unread (6, 8, 14, 16, 18). The four High are in work (the head of this section); the rest
-   waits for his word. **Chain 75:** MAVEN-STREAM (a Maven remote's first client receives a main JAR while it arrives), CAT-PRE
+   second time and five modules have parts unread (6, 8, 14, 16, 18). The four High landed the same day, the rest is in
+   the queue (the head of this section). **Chain 75:** MAVEN-STREAM (a Maven remote's first client receives a main JAR while it
+   arrives), CAT-PRE
    (the upstream catalogue and a download decide a pre-release by the mirror's rule), CONAN-13 (a Conan remote marks each revision its
    upstream no longer lists; H-4696), POLISH-2 (dialogs wide enough for a German request ID, a column's help in the card layout, the
    render seed's key times), VSX-CRED (the stage Credential of a VS Code extension remote's test reads the search; H-4674), TIDY-1 (six
@@ -241,9 +244,9 @@ Then, in order:
    on 2026-12-23: "Mir fällt gerade auf, das wir aktuell nur für User einen Foto-Upload haben. Das soll in Zukunft aber auch für
    Projekte und Repositories möglich sein … Diese Freiheit das noch nach dem Upload im Browser zu tun finde ich super
    hilfreich."): one dialog to choose, move and zoom a picture for a user, a project and a repository, and the cut can be
-   changed later. Three packages; ICON-1 (the server) is in work since 2026-12-23. ICON-2 (the dialog and the user's avatar)
-   starts from ICON-1's first commit and is pushed with it; ICON-3 (projects and repositories in the UI) waits for his answer
-   (section 4).
+   changed later. Three packages. ICON-1 (the server) is built and not landed; it is pushed together with ICON-2 (the dialog and
+   the user's avatar), which is in work, on his word on the preview; ICON-3 (projects and repositories in the UI) waits for his
+   answer (section 4).
 
 **The session before.** The session that started on 2026-12-17 at 23:20 ended on 2026-12-20 at about 17:30, on the owner's word ("Wir
 wollen diese Session jetzt gleich schließen"), with chain 54 landed (the themes Cold and Warm; v0.371.0). In this order:
@@ -1657,6 +1660,9 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 
 ## 2 · Open work
 
+- **`ddtrace`'s page on pypi.org is at 47 % of the bound of a PyPI page** (31.3 MB of 64 MiB, 47,691 of 100,000 files, measured
+  on 2026-12-23 by SRF-LISTS-1's builder), and it grows with every release. The two bounds are raised together before it reaches
+  them ([Q-ARCH-1583](../spec/architecture.md)).
 - **What item 10's builders left** (2026-12-18; each point goes into the brief of the package named):
   - GEMS-1: a bare token on a RubyGems read path through a Bastion is refused by main and cached as invalid under `Bare <token>` for
     the answer's period, so the same token sent bare is refused on Cargo's paths at that Bastion too. Only the token's holder can cause
@@ -2653,8 +2659,8 @@ Open since 2026-12-23:
 - **Before SRL-SIGNKEY-1 lands** (his answer to SR-145 on 2026-12-23, "Option A passt für mich": Quader's own signing identity
   is ECDSA P-256 or P-384 only): whether his installation holds an RSA signing identity. A stored RSA identity is not migrated
   and signs nothing afterwards; his values name none, and one made in the UI stands in the database, which only he reads.
-- **The preview of one label** (SRF-EROFS-2): a scan that fails because a layer's bytes differ from what the image names says "A
-  layer's bytes are not the ones the image names"; it lands on his word.
+- **The preview of one label** (SRF-EROFS-2, built on 2026-12-23): a scan that fails because a layer's bytes differ from what
+  the image names says "A layer's bytes are not the ones the image names"; it lands on his word.
 - **The preview of the crop dialog** (ICON-2), which lands on his word, and with it one question: where a repository's own
   picture stands in the lists, with renders of the three options ([plans/icon-plan.md](plans/icon-plan.md#for-the-owner));
   recommended: the picture at 32 px with the format's icon as a badge on its corner.

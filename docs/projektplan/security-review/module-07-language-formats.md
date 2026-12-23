@@ -221,10 +221,13 @@ upstream metadata in HTML (PyPI simple index); Go's sumdb proxying; NuGet URLs b
   entry, one row per npm version, one audit event per version a later document no longer lists. Not verified:
   the figures (estimated from the smallest entry, not measured), whether a statement timeout, the memory guard
   of R-ARCH-005 or a quota ends such a fill first, and how many fills of different packages run at once
-- **Partly fixed:** 2026-12-23, its npm half, by the change "unpublishing an npm version checks the caller's permission before
-  it reads the request" (package SRF-NPM-1; R-NPM-024): a remote refuses a package document of more than 50,000 versions, and
-  versions a later document no longer lists are recorded as one audit event when there are more than a hundred. Left: the PyPI
-  half, which the plan's package SRF-LISTS-1 takes.
+- **Fixed:** 2026-12-23, by two changes. npm: "unpublishing an npm version checks the caller's permission before it reads the
+  request" (package SRF-NPM-1; R-NPM-024): a remote refuses a package document of more than 50,000 versions, and versions a
+  later document no longer lists are recorded as one audit event when there are more than a hundred. PyPI: "a very long version
+  list of an upstream no longer slows down Terraform, PyPI, Go, Conan and CRAN remotes" (package SRF-LISTS-1; R-PYPI-013,
+  Q-ARCH-1583): a page of more than 100,000 files is refused while it is read. What stays: one page within that bound can still
+  write up to about 300,000 rows of the URL map, one statement each (derived, not run); the plan's follow-up SRF-PYPIURLMAP-1
+  takes it.
 - **Module:** Language formats
 - **Location:** `internal/formats/npm/remote/check.go:182` (`readVersions`: no bound on the entries),
   `internal/formats/npm/remote.go:122` (`PrepareFill`: one mapping per version),
@@ -310,6 +313,9 @@ upstream metadata in HTML (PyPI simple index); Go's sumdb proxying; NuGet URLs b
 - **Status:** Confirmed (the path from the upstream's leaf to the rendered entry was traced in code; which
   NuGet clients read a catalog entry's members without regard to case, and what they do with an address
   that is not http or https, was not verified)
+- **Fixed:** 2026-12-23, with SR-049, by the change "a NuGet remote passes no address of its upstream on, whatever its scheme or
+  the letter case of its name" (package SRF-NUGET-1; R-NUGET-015, Q-NUGET-52, Q-NUGET-85): a member Quader writes itself is
+  recognised in any letter case, and an address is a text that starts with a scheme and `://`, with `//` or as a UNC path.
 - **Module:** Language formats
 - **Location:** `internal/formats/nuget/remote/catalog.go:60` (`computed`), `:204` (`unknown`), `:225`
   (`holdsAddress`); `internal/formats/nuget/remote/passthrough.go:99` (`looksLikeAddress`), `:58` (`scrub`);

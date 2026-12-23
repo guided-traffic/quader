@@ -145,6 +145,14 @@ asymmetric use).
 - **Status:** Confirmed by reading (the expander, the list reader, the append in `readDocument`, the charge and the
   four callers were traced; the gigabytes and seconds below are derived from the bounds and the size of a `Member`,
   not measured)
+- **Fixed:** 2026-12-23, by the change "a small Composer document can no longer unfold into gigabytes in a remote or virtual
+  repository" (package SRF-COMPOSER-1; R-COMPOSER-005, R-COMPOSER-015, R-COMPOSER-019, Q-COMPOSER-56, Q-COMPOSER-57). The
+  versions of a document together expand to at most 1,000,000 members and 64 MiB of text, counted before each entry is built and
+  charged to the replica's memory wherever the document is read; the largest document read on Packagist has 50,803 members and
+  7.48 MB. A document of 29 KB that stood for a million members is refused with 502. Beside the finding, a copy that grew with
+  the square of the held versions is gone. No real client was run. What stays: H-4929, the commit of an archive reads its
+  document uncharged, by decision (about 5 MB for the largest of Packagist, derived), and H-4930, a local member's part of a
+  virtual repository's merge is charged but has no bound (SRF-COMPOSERLOCAL-1).
 - **Module:** Formats added after the first commit
 - **Location:** `internal/formats/composer/minify/minify.go:123` (`ordered.entry`), `:182` (`Expander.Next`), `:224`
   (`ReadList`), `:46` (`Entry.Size`); `internal/formats/composer/rewrite.go:150` (`readDocument`, the append at
@@ -492,6 +500,9 @@ asymmetric use).
 - **Severity / CWE:** Low / CWE-190
 - **Status:** Confirmed by reading (parameter check, the addition and the slice expression traced for both routes, the
   panic containment read; not executed)
+- **Fixed:** 2026-12-23, by the change "a VS Code extension search or query with a huge offset answers 400 instead of an
+  internal error" (package SRF-VSX-1; R-VSX-010, Q-VSX-119): an offset above 2,147,483,647 answers 400 in the words the size
+  has, for the search and for the query. One within the bound and past the end is an empty page with the total.
 - **Module:** Formats added after the first commit
 - **Location:** `internal/formats/vsx/localsearch.go:153` (`localSearch.page`), reached from
   `internal/formats/vsx/localsearch.go:194` (`answerLocalSearch`) and `internal/formats/vsx/virtualsearch.go:83`
