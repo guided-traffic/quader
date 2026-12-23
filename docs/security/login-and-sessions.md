@@ -113,6 +113,33 @@ lock or a rotation reaches every replica.
 - **Re-authentication**: the ID token's (`iss`, `sub`) must be linked to the session's user before anything is provisioned, and
   the provisioner's principal must be that user again (R-AUTH-011).
 
+## The local administrator and the login providers
+
+The local administrator is administrator by its kind, so a login identity on its row would turn a provider's subject into the
+administrator, past its password, its lockout and its alert. It signs in with its own method only (R-AUTH-014), and each place on
+the way refuses alone:
+
+```mermaid
+flowchart LR
+  W["PATCH user, enable,<br/>groups, members"] -- "409 break_glass_immutable" --x R[("user_identity")]
+  D["any other write"] -- "trigger, AI013" --x R
+  R -- "a row that is there anyway<br/>(restore, tampering)" --> S["sign-in"]
+  S -- "local_administrator,<br/>nothing written" --x E["session"]
+  E -- "method is not break_glass:<br/>not written, not read" --x A["acts as the<br/>local administrator"]
+```
+
+| Place | Code |
+|---|---|
+| Write | `UpdateUser`, `enableUserTx`, `PatchUserGroups`, `memberRef` in [manager.go](../../internal/auth/principal/manager.go), for every caller; `IdentityHoldsRole` counts the account behind it (Q-AUTHZ-465) |
+| Database | `user_identity_not_break_glass` of [00351](../../internal/meta/postgres/migrations/00351_local_administrator_no_login_identity.sql); a restore loads with the triggers off |
+| Sign-in | `signInOnce` in [provisioner.go](../../internal/auth/principal/provisioner.go); `auth.login.failed` with the reason `local_administrator` is worth a look: only a restored or tampered table leads there |
+| Session | `Create` and `entryFrom` in [store.go](../../internal/auth/session/store.go) |
+| CI exchange | `triggeringUser` in [exchange_derived.go](../../internal/ci/exchange_derived.go): the account bounds no job (Q-AUTH-698) |
+
+SCIM never reaches the account: its statements leave it out ([Q-AUTHZ-380](../spec/authorization.md#q-authz-380--the-identity-provider-reaches-every-user-but-the-local-administrator-through-scim)).
+Tested by `TestR_AUTH_014_NoLoginProviderReachesTheLocalAdministrator`, which plants the row past the trigger, and
+`TestR_AUTH_014_ASessionOfAnotherMethodIsNotTheLocalAdministrator`.
+
 ## Sessions and their end
 
 - **Creation** ([store.go](../../internal/auth/session/store.go), `Create`): one transaction that locks the principal row, ends

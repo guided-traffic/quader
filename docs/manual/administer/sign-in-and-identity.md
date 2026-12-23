@@ -6,8 +6,7 @@ Connect an OpenID Connect provider, turn its claims into users and groups, keep 
 
 ## Where the settings live
 
-People sign in through an OpenID Connect provider such as Keycloak, Dex or GitLab; machines use service-account tokens; one local
-administrator covers recovery.
+People sign in through a provider (Keycloak, Dex, GitLab); machines use service-account tokens.
 
 | What | Where | Applies |
 |---|---|---|
@@ -17,7 +16,7 @@ administrator covers recovery.
 | Token lifetimes | **Admin area › Settings › Authentication** | Within seconds, on every replica |
 | Users, groups, service accounts | **Admin area › Identity** | Within seconds, on every replica |
 
-Every key with its default is in the reference ([`auth`](../reference/configuration.md#auth)).
+Every key and default: [`auth`](../reference/configuration.md#auth).
 
 ## Connect an OpenID Connect provider
 
@@ -155,7 +154,8 @@ you** keeps what you entered. An ended session holds on all replicas within `aut
 
 ## The local administrator
 
-The local administrator (`admin` by default) signs in without OIDC, for setup and provider outages.
+The local administrator (`admin` by default) signs in without OIDC, for setup and provider outages, and holds no
+provider identity or group.
 
 1. Put a password of 20 characters or more, or an Argon2id hash, in a Kubernetes Secret and name it in `secrets.breakGlass.existingSecret`;
    without it the account is disabled.
@@ -220,7 +220,7 @@ restore marks **detached** is no longer filled by the provider until **Attach to
 
 For recovery, `quader admin` works on the database: `break-glass unlock`, `sessions end`, `service-account create`, `user disable`.
 
-Every sign-in is recorded as `auth.login.succeeded` or `auth.login.failed`, whose reason the page **Sign-in failed** shows:
+Sign-ins are recorded (`auth.login.succeeded`, `auth.login.failed`); **Sign-in failed** shows the reason:
 
 | Reason | Cause |
 |---|---|
@@ -228,5 +228,6 @@ Every sign-in is recorded as `auth.login.succeeded` or `auth.login.failed`, whos
 | `id_token_invalid`, `id_token_expired`, `nonce_mismatch`, `userinfo_mismatch` | Compare `allowed_signing_algs`, `clock_skew` and the clocks |
 | `username_invalid`, `username_taken`, `not_provisioned` | A missing or reserved username, another user's name, or `jit` off without a pre-provisioned user |
 | `pending_link_unverified` | See [Users from claims](#users-from-claims) |
+| `local_administrator` | The identity is linked to the local administrator: check the database |
 | `email_unverified`, `not_in_allowed_group`, `groups_claim_missing` | `require_verified_email`, `login_requires_groups`, `on_missing_claim: deny` |
 | `idp_error`, `token_exchange_failed`, `userinfo_failed`, `provider_unavailable` | The provider answered an error or nothing |

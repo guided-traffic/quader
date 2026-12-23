@@ -18,9 +18,9 @@ import (
 //
 //   - triggering_user: the login provider's issuer is read again from the configuration (a provider gone, or one whose
 //     issuer is no longer the CI issuer's, fails the tier whatever if_unknown says), then the user of the login identity
-//     (that issuer, the profile's actor-ID claim). No user under deny, or a user who is not active, fails the tier: the
-//     system tier fails the exchange with no_matching_mapping, any other tier is dropped like a render failure, with no
-//     fall-through (Q-CI-47). No user under mapping_only leaves the contribution unbound;
+//     (that issuer, the profile's actor-ID claim). No user under deny, a user who is not active, or the local
+//     administrator fails the tier: the system tier fails the exchange with no_matching_mapping, any other tier is dropped
+//     like a render failure, with no fall-through (Q-CI-47). No user under mapping_only leaves the contribution unbound;
 //   - service_accounts: the mapping's account IDs, frozen as stored; what they give is decided at use time;
 //   - groups_from_claim: each rendered name that an allowed glob matches literally, that is a group name of R-AUTH-018 and
 //     that names an existing group counts, at most claims.MaxFrozenClaimGroups per contribution; every other name is
@@ -39,6 +39,9 @@ const (
 	DetailTriggeringUserUnknown = "triggering_user_unknown"
 	// DetailTriggeringUserInactive: the user exists and is not active; refused whatever if_unknown says.
 	DetailTriggeringUserInactive = "triggering_user_inactive"
+	// DetailTriggeringUserLocalAdministrator: the login identity is the local administrator's, which holds none and whose rights bound
+	// no job; refused whatever if_unknown says (Q-AUTH-698).
+	DetailTriggeringUserLocalAdministrator = "triggering_user_local_administrator"
 )
 
 // IgnoredClaimGroup is a name groups_from_claim rendered that gave the token no group (R-CI-024, Q-CI-107).
@@ -136,6 +139,9 @@ func (s *ExchangeService) triggeringUser(ctx context.Context, qs exchangeQueries
 		}
 	}
 	switch {
+	case len(found) > 0 && found[0].IsBreakGlass:
+		return nil, tierRefused(DetailTriggeringUserLocalAdministrator, "the login identity of the user who triggered the job is linked to the local administrator, and the mapping "+
+			m.Name+" is bound to an ordinary user's rights"), nil
 	case len(found) > 0 && found[0].Status != string(principal.StatusActive):
 		return nil, tierRefused(DetailTriggeringUserInactive, "the user who triggered the job is not active, and the mapping "+m.Name+" is bound to that user's rights"), nil
 	case len(found) > 0:

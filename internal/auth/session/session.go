@@ -67,6 +67,11 @@ var ErrPrincipalNotActive = errors.New("session: the principal is not active")
 // (Q-AUTH-610): no session is created.
 var ErrPasswordReplaced = errors.New("session: the local administrator's password was replaced")
 
+// ErrOtherMethod is returned by Create when the session's method is not the
+// principal's (R-AUTH-014, Q-AUTH-697): the local administrator signs in with its
+// own method only, and nobody else with that one. No session is created.
+var ErrOtherMethod = errors.New("session: the principal does not sign in with this method")
+
 // ErrCSRF is returned when the CSRF rules of R-AUTH-012 refuse a request.
 var ErrCSRF = errors.New("session: csrf check failed")
 

@@ -1568,7 +1568,7 @@ var registry = []CodeInfo{
 	{CodeCSRFFailed, Forbidden, "CSRF check failed", "A cookie-authenticated request that changes state needs the X-CSRF-Token header of the session and a same-origin Origin or Sec-Fetch-Site."},
 	{CodeProviderUnavailable, Unavailable, "Login provider unavailable", "The identity provider's discovery document could not be loaded yet; retry after the Retry-After period."},
 	{CodeBreakGlassRestricted, Forbidden, "Not allowed for the local administrator", "The local administrator can neither own nor create tokens nor approve command-line logins."},
-	{CodeBreakGlassImmutable, Conflict, "The local administrator is immutable", "The local administrator cannot be deleted or renamed through the API; it is set in the Helm configuration."},
+	{CodeBreakGlassImmutable, Conflict, "The local administrator is immutable", "The local administrator cannot be changed, disabled or deleted through the API, holds no login identity and joins no group; it is set in the Helm configuration."},
 	{CodeBreakGlassRotating, Unavailable, "The local administrator's password is being rotated", "The local administrator's password was rotated and the server that answered does not hold the new one yet; local login resumes once it does, so retry after the Retry-After period."},
 	{CodeLocalLoginDisabled, Forbidden, "Local login disabled", "The local administrator is disabled or has no password configured."},
 	{CodeBreakGlassLocked, RateLimited, "Local administrator locked", "Too many failed local logins; the account is locked until the Retry-After period has passed or an administrator unlocks it."},

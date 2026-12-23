@@ -159,6 +159,16 @@ func TestM1Migrations(t *testing.T) {
 		wantState(t, admin, "AI001", "INSERT INTO quader.authz_role_binding (role, principal_id) VALUES ('auditor', '00000000-0000-0000-0000-000000000002')")
 	})
 
+	t.Run("R-AUTH-014 the local administrator holds no login identity, linked or pending", func(t *testing.T) {
+		const bg, dora = "44444444-4444-4444-4444-444444444444", "55555555-5555-5555-5555-555555555555"
+		mustExec(t, admin, "INSERT INTO quader.principal (id, kind, name) VALUES ($1, 'user', 'rescue'), ($2, 'user', 'dora')", bg, dora)
+		mustExec(t, admin, "INSERT INTO quader.app_user (principal_id, origin, is_break_glass) VALUES ($1, 'system', true), ($2, 'jit', false)", bg, dora)
+		wantState(t, admin, "AI013", "INSERT INTO quader.user_identity (user_id, provider_id, issuer, subject, linked_at) VALUES ($1, 'corp', 'https://idp.example.com', 's1', now())", bg)
+		wantState(t, admin, "AI013", "INSERT INTO quader.user_identity (user_id, provider_id, issuer) VALUES ($1, 'corp', 'https://idp.example.com')", bg)
+		mustExec(t, admin, "INSERT INTO quader.user_identity (user_id, provider_id, issuer, subject, linked_at) VALUES ($1, 'corp', 'https://idp.example.com', 's1', now())", dora)
+		wantState(t, admin, "AI013", "UPDATE quader.user_identity SET user_id = $1 WHERE user_id = $2", bg, dora)
+	})
+
 	t.Run("R-AUTH-023 a token row stores a 32-byte hash and every non-service-account token expires", func(t *testing.T) {
 		ins := `INSERT INTO quader.api_token (id, type, secret_sha256, hint, principal_id, description, scope, created_via, expires_at)
 			VALUES (gen_random_uuid(), $1, decode($2, 'hex'), 'h', '22222222-2222-2222-2222-222222222222', 'x', '{}', 'api', $3)`

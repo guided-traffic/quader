@@ -457,11 +457,14 @@ RETURNING member_id::text AS member_id;
 -- name: IdentityHoldsRole :one
 -- Whether a principal holds a system role, through a binding of its own or of a
 -- group it is a member of (R-AUTHZ-011, Q-AUTHZ-69). An empty role means any role.
-SELECT EXISTS (
+-- The local administrator holds the role admin by its kind, without a binding.
+SELECT (EXISTS (
     SELECT 1 FROM authz_role_binding b
      WHERE (sqlc.arg(role)::text = '' OR b.role = sqlc.arg(role)::text)
        AND (b.principal_id = sqlc.arg(id)::text::uuid
-            OR b.principal_id IN (SELECT m.group_id FROM group_membership m WHERE m.member_id = sqlc.arg(id)::text::uuid)));
+            OR b.principal_id IN (SELECT m.group_id FROM group_membership m WHERE m.member_id = sqlc.arg(id)::text::uuid)))
+    OR (sqlc.arg(role)::text IN ('', 'admin')
+        AND EXISTS (SELECT 1 FROM app_user u WHERE u.principal_id = sqlc.arg(id)::text::uuid AND u.is_break_glass)))::bool AS held;
 
 -- name: IdentityAdminHolders :one
 -- The active users and service accounts that hold the role admin, directly or

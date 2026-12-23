@@ -686,6 +686,7 @@ A login at a public issuer that may not claim the link changes nothing of the us
 | Gate | Fails with |
 |---|---|
 | User disabled | `user_disabled`. Exception: a user disabled only for dormancy is re-enabled by a successful login (R-AUTH-021). |
+| The identity resolves to the local administrator | `local_administrator` (R-AUTH-014) |
 | `require_verified_email` is set and `email_verified` is not `true` | `email_unverified` |
 | `login_requires_groups` is non-empty and none of its values is in the raw group claim | `not_in_allowed_group` |
 
@@ -1010,7 +1011,8 @@ Set-Cookie: __Host-qdr_session=<secret>; Secure; HttpOnly; SameSite=Lax; Path=/
 **Validation.** Lookup follows the token path of R-AUTH-023: the replica's in-process session
 cache, invalidated through the change area `auth`, with the same revocation bound and the same
 freshness gate. No session is read from or written to Valkey (Q-AUTH-9). The principal must still
-be active.
+be active, and the session's method must be its principal's: `break_glass` for the local administrator, a login provider for
+everybody else ([Q-AUTH-697](#q-auth-697--a-sessions-method-and-its-principal-agree-or-the-session-is-none)).
 
 **Deadlines are decided from the row (Q-AUTH-13).** Every replica ends a session at the same
 moment, whichever replica the request reaches:
@@ -1379,7 +1381,17 @@ The local administrator:
 - cannot own tokens;
 - cannot create tokens for anyone, including service accounts;
 - cannot approve command-line logins;
-- cannot be deleted or renamed through the API (409 `break_glass_immutable`).
+- cannot be changed, enabled, disabled or deleted, and joins or leaves no group, through the API, whoever asks (409
+  `break_glass_immutable`);
+- holds no login identity, linked or pending, and no login provider signs it in. Each place the way crosses refuses alone:
+
+| Place | What it refuses |
+|---|---|
+| The user and group operations ([Q-AUTH-695](#q-auth-695--no-caller-changes-the-local-administrator-through-the-user-operations)) | every change of the account, 409; the role-holder guard counts it as an administrator too ([authorization.md](authorization.md) R-AUTHZ-011) |
+| The database (Q-AUTH-695) | a row of `user_identity` that names it, SQLSTATE `AI013` |
+| The sign-in ([Q-AUTH-696](#q-auth-696--a-login-that-resolves-to-the-local-administrator-fails-with-a-reason-of-its-own)) | an identity that resolves to it all the same, with the reason `local_administrator` and before any write |
+| The session (Q-AUTH-697) | a session of the account with another method than its own, when it is written and at every read |
+| The CI exchange ([Q-AUTH-698](#q-auth-698--the-local-administrator-bounds-no-ci-job)) | the account as a job's triggering user |
 
 Bootstrapping automation uses `quader admin` instead (R-AUTH-015).
 
@@ -1432,6 +1444,10 @@ Acceptance criteria:
 - A `worker` pod rendered by the chart has no local administrator Secret mounted and starts with
   `auth.break_glass.enabled: true`.
 - With a security key declared, the password alone gets 401 `security_key_required` (R-AUTH-048).
+- `PATCH /api/v1/users/admin` with an identity, by a token of `identities:write` alone or by an administrator, gets 409
+  `break_glass_immutable`. With the row planted in `user_identity` past the database's guard, a login of that subject fails with
+  `local_administrator`, writes nothing and opens no session
+  (`TestR_AUTH_014_NoLoginProviderReachesTheLocalAdministrator`).
 
 ### R-AUTH-015 · Bootstrap and recovery commands
 Priority: **MVP** · Covers: TOK-041, IAM-010
@@ -1714,11 +1730,11 @@ API (administrator unless stated; read operations also accept the system scope
 | `GET /api/v1/users/{username}` | — | User record (below) | 200, 404 |
 | `GET /api/v1/users/me` | — | Own record; any authenticated user | 200, 401 |
 | `POST /api/v1/users` | `{"username", "email", "displayName", "external", "identities": [{"provider": "corp", "subject": null}]}`; `external` is `false` when absent (R-AUTH-044) | User with origin `admin`; a `subject` links the identity at once, `null` or none is a pending link (R-AUTH-007) | 201, 400, 409 `already_exists`, 409 `identity_already_linked` (the subject is another user's), 422 `reserved_name` (reserved username, R-AUTH-007), 422 `subject_or_email_required` (a pending link at a public issuer for a user without `email`, Q-AUTH-667) |
-| `PATCH /api/v1/users/{username}` | Any of `displayName`, `email` (the IdP overwrites both at the next login), `identities` (replace the pending links; an entry with a `subject` links that identity at once and so completes the pending link, Q-AUTH-671), `external` (R-AUTH-044); recent authentication (R-API-007) | User | 200, 400, 404, 409 (`external` of the local administrator), 409 `identity_already_linked` (the subject is another user's, or the user's identity at the provider is linked to another subject), 412, 422 `subject_or_email_required` (the patch leaves a pending link at a public issuer on a user without `email`), 428 |
+| `PATCH /api/v1/users/{username}` | Any of `displayName`, `email` (the IdP overwrites both at the next login), `identities` (replace the pending links; an entry with a `subject` links that identity at once and so completes the pending link, Q-AUTH-671), `external` (R-AUTH-044); recent authentication (R-API-007) | User | 200, 400, 404, 409 (local administrator), 409 `identity_already_linked` (the subject is another user's, or the user's identity at the provider is linked to another subject), 412, 422 `subject_or_email_required` (the patch leaves a pending link at a public issuer on a user without `email`), 428 |
 | `POST /api/v1/users/{username}/disable` | `{"reason": "…", "revokeTokens": true}` | — | 204, 404, 409 (local administrator) |
-| `POST /api/v1/users/{username}/enable` | — (recent authentication, R-API-007) | — | 204, 401, 404 |
+| `POST /api/v1/users/{username}/enable` | — (recent authentication, R-API-007) | — | 204, 401, 404, 409 (local administrator) |
 | `DELETE /api/v1/users/{username}` | — | — | 204, 404, 409 (local administrator) |
-| `PATCH /api/v1/users/{username}/groups` | `{"add": ["team-web"], "remove": ["old"]}`, which affects `manual` memberships only; recent authentication (R-API-007) | `{"groups": [{"name", "source"}]}` | 200, 404 (unknown user or group; nothing applied) |
+| `PATCH /api/v1/users/{username}/groups` | `{"add": ["team-web"], "remove": ["old"]}`, which affects `manual` memberships only; recent authentication (R-API-007) | `{"groups": [{"name", "source"}]}` | 200, 404 (unknown user or group; nothing applied), 409 (local administrator) |
 
 ```json
 {
@@ -5480,9 +5496,9 @@ decide what it writes (R-AUTH-007, R-AUTH-008).
   R-AUTH-018), `GroupSync` (bool: `group_sync.enabled`), `ClaimState` (`""` usable, or `absent`, `wrong_type`,
   `overage`), `KeepOnMissing` (`on_missing_claim: keep`), `CreateGroups`, `JIT`, `SyncUsername` and `Source`
   (`audit.Source`). The deny policy and the gates are the login's: it never calls the provisioner for them.
-- The refusals are the errors `ErrUsernameTaken`, `ErrPendingLinkUnverified`, `ErrNotProvisioned`, `ErrUserDisabled` and
-  `ErrUsernameInvalid` (`errors.Is`); the login maps them to the failure reasons `username_taken`, `pending_link_unverified`,
-  `not_provisioned`, `user_disabled` and `username_invalid` of `auth.login.failed` and of its error page (`refusalReason` in `internal/auth/oidc/flow.go`). Any
+- The refusals are the errors `ErrUsernameTaken`, `ErrPendingLinkUnverified`, `ErrNotProvisioned`, `ErrUserDisabled`,
+  `ErrUsernameInvalid` and `ErrBreakGlass` (`errors.Is`); the login maps them to the failure reasons `username_taken`,
+  `pending_link_unverified`, `not_provisioned`, `user_disabled`, `username_invalid` and `local_administrator` of `auth.login.failed` and of its error page (`refusalReason` in `internal/auth/oidc/flow.go`). Any
   other error is a failure of the system (`provisioning_failed`, or 503 when PostgreSQL does not answer).
 - The provisioner records `user.*` and `user.groups.*` events and the metric
   `quader_auth_group_claim_missing_total{name,reason}` (Q-AUTH-39: `name` is the provider ID); the login records `auth.login.*` and does not count the claim.
@@ -8211,6 +8227,79 @@ flowchart LR
 **Applied in the spec:** R-AUTH-001, R-AUTH-033. Tests: `TestR_CARGO_009_ABareTokenIsAQuaderTokenOnlyOnARouteThatDeclaresIt`,
 `TestR_CARGO_009_TheRouteIsAskedOnlyForAHeaderWithoutAScheme`, `TestR_GEMS_008_ABareTokenIsReadOnRubyGemsPushAndNotOnItsReads`
 ([bare_token_test.go](../../internal/auth/bare_token_test.go)).
+
+### Q-AUTH-695 · No caller changes the local administrator through the user operations
+
+Status: **Decided by the development agent** on 2026-12-23 (SR-001) — selected from the options below; it stands until the owner
+objects. Built: `UpdateUser`, `enableUserTx`, `memberRef` and `PatchUserGroups` of
+[manager.go](../../internal/auth/principal/manager.go), the trigger `user_identity_not_break_glass` (SQLSTATE `AI013`).
+
+Context: the local administrator is administrator by its kind and holds no role binding, so the guard of
+[authorization.md](authorization.md) Q-AUTHZ-69 did not see it. A holder of `identities:write` could link a subject of a login provider
+to it and sign in as it wherever the account was on and no security key was declared.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Refused to every caller: profile, identities, external flag, enable, groups from either side; a trigger refuses the identity row (chosen) | One rule with disable and delete, which were refused already; what the account is comes from the configuration and is written again at every start | An administrator cannot correct a display name nobody reads |
+| (b) Refused without `roles:write` only | As for any other administrator | A link an administrator adds by mistake still turns a provider's subject into the emergency account, past its password, lockout and alert |
+
+**Choice:** (a), 409 `break_glass_immutable`, before the guard asks for `roles:write`. Ending its sessions stays with
+`identities:write`: it takes access away. Migration 00351 deletes nothing: a link an earlier release accepted signs in nobody
+(Q-AUTH-696). **Applied in the spec:** R-AUTH-014, R-AUTH-016.
+
+### Q-AUTH-696 · A login that resolves to the local administrator fails with a reason of its own
+
+Status: **Decided by the development agent** on 2026-12-23 (SR-001) — selected from the options below; it stands until the owner
+objects. Built: `signInOnce` of [provisioner.go](../../internal/auth/principal/provisioner.go), `refusalReason` of
+[flow.go](../../internal/auth/oidc/flow.go).
+
+Context: a link can reach the table past the trigger, as a restore loads its rows with the triggers off. The sign-in then refuses by
+itself. With which reason?
+
+| Option | For | Against |
+|---|---|---|
+| (a) `local_administrator` (chosen) | `auth.login.failed` tells an administrator that a provider's subject is linked to the emergency account, which only a tampered or restored table holds | One more reason |
+| (b) `user_disabled` | No new reason | The account is not disabled, and the audit log hides the one case worth looking at |
+
+**Choice:** (a). The check comes right after the principal is read, before the profile, the name and the groups are written; the
+rollback gives back a pending link the login had claimed. **Applied in the spec:** R-AUTH-007, R-AUTH-014.
+
+### Q-AUTH-697 · A session's method and its principal agree, or the session is none
+
+Status: **Decided by the development agent** on 2026-12-23 (SR-001) — selected from the options below; it stands until the owner
+objects. Built: `entryFrom` and `Create` of [store.go](../../internal/auth/session/store.go).
+
+Context: a session read the kind of its principal from the user's row alone, so an `oidc` session of the local administrator acted as
+it, with the provider's timeouts, and the check of the password's generation (Q-AUTH-610), which looks at the method, passed it by.
+
+| Session's method | Local administrator | Any other user |
+|---|---|---|
+| `break_glass` | valid | none |
+| `oidc` | none | valid |
+
+| Option | For | Against |
+|---|---|---|
+| (a) The two must agree at every read of the row and when the session is written (chosen) | One comparison closes both directions; every reader of a session goes through it | — |
+| (b) Read such a session as an ordinary user | The browser stays signed in | A user that is the local administrator's row, with whatever else reads that row |
+
+**Choice:** (a). A read answers as for an ended session (401 `session_expired`); `Create` answers `ErrOtherMethod` under the
+principal's lock. **Applied in the spec:** R-AUTH-010, R-AUTH-014.
+
+### Q-AUTH-698 · The local administrator bounds no CI job
+
+Status: **Decided by the development agent** on 2026-12-23 (SR-001) — selected from the options below; it stands until the owner
+objects. Built: `triggeringUser` of [exchange_derived.go](../../internal/ci/exchange_derived.go).
+
+Context: the exchange resolves the user who triggered a job by the same (issuer, subject)
+([ci-federation.md](ci-federation.md) R-CI-024). A bound to the local administrator already gave nothing at use, where only a user
+counts; the exchange froze it all the same.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The tier is refused whatever `if_unknown` says, with the detail `triggering_user_local_administrator` (chosen) | The job fails at its sign-in with the reason in the audit log | One more detail |
+| (b) As no user: `if_unknown` decides | No new detail | `mapping_only` would drop the bound, so the job got more than with it |
+
+**Choice:** (a). **Applied in the spec:** R-AUTH-014, [ci-federation.md](ci-federation.md) R-CI-024.
 
 ## What this does not cover
 

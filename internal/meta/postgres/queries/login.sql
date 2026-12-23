@@ -15,8 +15,12 @@
 -- user and the session limit run one after the other on every replica. The status
 -- comes back with the lock: a disable that committed while the caller waited has
 -- ended the sessions it knew, and a session created after it would become valid
--- again on the re-enable.
-SELECT id::text AS id, status FROM principal WHERE id = sqlc.arg(id)::text::uuid FOR UPDATE;
+-- again on the re-enable. is_break_glass decides which sign-in method the session
+-- may have (Q-AUTH-697).
+SELECT p.id::text AS id, p.status, coalesce(u.is_break_glass, false)::bool AS is_break_glass
+  FROM principal p LEFT JOIN app_user u ON u.principal_id = p.id
+ WHERE p.id = sqlc.arg(id)::text::uuid
+   FOR UPDATE OF p;
 
 -- name: SessionBySecret :many
 -- The validation read of R-AUTH-010 with the principal's status. Ages are in

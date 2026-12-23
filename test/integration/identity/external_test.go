@@ -5,6 +5,7 @@ package identity
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"testing"
 
@@ -106,13 +107,15 @@ func TestR_AUTH_044_TheExternalFlagReachesTheStageOfEveryReplica(t *testing.T) {
 	}
 }
 
-// TestR_AUTH_044_TheBreakGlassAccountIsNeverExternal: the flag of the break-glass account is 409 break_glass_immutable.
+// TestR_AUTH_044_TheBreakGlassAccountIsNeverExternal: the flag of the break-glass account is refused.
 func TestR_AUTH_044_TheBreakGlassAccountIsNeverExternal(t *testing.T) {
 	e := newEnv(t)
 	a := e.newReplica("a", replicaOpts{valkey: vkDead})
 	e.insertBreakGlass("breakglass")
 	_, err := a.manager.UpdateUser(context.Background(), admin, "breakglass", principal.UserPatch{Expected: errs.AnyRevision, External: ptr(true)})
-	wantCode(t, err, 409, errs.CodeBreakGlassImmutable)
+	if !errors.Is(err, principal.ErrBreakGlass) {
+		t.Fatalf("err = %v", err)
+	}
 	if n := len(a.rec.named(audit.EventUserExternalChanged)); n != 0 {
 		t.Errorf("%d events for a refused change", n)
 	}

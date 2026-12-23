@@ -33,12 +33,14 @@ const (
 	ReasonPendingLinkUnverified = "pending_link_unverified"
 	ReasonNotProvisioned        = "not_provisioned"
 	ReasonUserDisabled          = "user_disabled"
-	ReasonEmailUnverified       = "email_unverified"
-	ReasonNotInAllowedGroup     = "not_in_allowed_group"
-	ReasonGroupsClaimMissing    = "groups_claim_missing"
-	ReasonReauthUserMismatch    = "reauth_user_mismatch"
-	ReasonProviderUnavailable   = "provider_unavailable"
-	ReasonProvisioningFailed    = "provisioning_failed"
+	// ReasonLocalAdministrator is a login identity that resolves to the local administrator, which no provider signs in (Q-AUTH-696).
+	ReasonLocalAdministrator  = "local_administrator"
+	ReasonEmailUnverified     = "email_unverified"
+	ReasonNotInAllowedGroup   = "not_in_allowed_group"
+	ReasonGroupsClaimMissing  = "groups_claim_missing"
+	ReasonReauthUserMismatch  = "reauth_user_mismatch"
+	ReasonProviderUnavailable = "provider_unavailable"
+	ReasonProvisioningFailed  = "provisioning_failed"
 	// ReasonUnavailable is a database that did not answer (503).
 	ReasonUnavailable = "unavailable"
 )

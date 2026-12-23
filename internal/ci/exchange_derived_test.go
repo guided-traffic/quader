@@ -18,7 +18,7 @@ import (
 // with claims of a few bytes. The integration test of test/integration/ci holds the SQL and the migration.
 
 // derivedExchange is testExchange with the login providers "gitlab" (the CI issuer's issuer) and "corp" (another), the users
-// of the login identities 42 (active) and 43 (disabled), the groups gitlab-a and gitlab-b, and the active service account sa-1
+// of the login identities 42 (active), 43 (disabled) and 44 (the local administrator), the groups gitlab-a and gitlab-b, and the active service account sa-1
 // in the group g-devs.
 func derivedExchange(t *testing.T) *testExchange {
 	t.Helper()
@@ -35,6 +35,7 @@ func derivedExchange(t *testing.T) *testExchange {
 	x.queries.users = map[string]q.CiExchangeTriggeringUserRow{
 		testIss + " 42": {UserID: "u-42", Status: "active"},
 		testIss + " 43": {UserID: "u-43", Status: "disabled"},
+		testIss + " 44": {UserID: "u-44", Status: "active", IsBreakGlass: true},
 	}
 	x.queries.groups = map[string]string{"gitlab-a": "g-a", "gitlab-b": "g-b"}
 	x.queries.accounts = map[string][]string{"sa-1": {"g-devs"}}
@@ -91,6 +92,7 @@ func TestR_CI_024_TheExchangeBindsTheJobToItsTriggeringUser(t *testing.T) {
 		{"no user under deny fails the system tier", "gitlab", claims.IfUnknownDeny, map[string]any{"user_id": "99"}, DetailTriggeringUserUnknown},
 		{"no actor-ID claim under deny fails the system tier", "gitlab", claims.IfUnknownDeny, nil, DetailTriggeringUserUnknown},
 		{"an inactive user fails the tier also under mapping_only", "gitlab", claims.IfUnknownMappingOnly, map[string]any{"user_id": "43"}, DetailTriggeringUserInactive},
+		{"the local administrator fails the tier also under mapping_only", "gitlab", claims.IfUnknownMappingOnly, map[string]any{"user_id": "44"}, DetailTriggeringUserLocalAdministrator},
 		{"a provider gone fails the tier also under mapping_only", "keycloak", claims.IfUnknownMappingOnly, map[string]any{"user_id": "42"}, DetailLoginProviderGone},
 		{"a provider whose issuer changed fails the tier also under mapping_only", "corp", claims.IfUnknownMappingOnly, map[string]any{"user_id": "42"}, DetailLoginProviderGone},
 	} {

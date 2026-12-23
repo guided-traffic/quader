@@ -23,7 +23,8 @@ var (
 	// ErrUsernameInvalid: the mapped username violates the name rule or is reserved.
 	ErrUsernameInvalid = errors.New("principal: username invalid")
 	// ErrBreakGlass: the operation does not apply to the break-glass account; the
-	// API answers 409 with the code of the login area.
+	// API answers 409 with the code of the login area. As a refusal of a login:
+	// the identity resolves to that account, which no provider signs in.
 	ErrBreakGlass = errors.New("principal: break-glass account")
 )
 

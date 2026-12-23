@@ -1223,11 +1223,13 @@ func (q *Queries) IdentityGroupsOfMember(ctx context.Context, memberID string) (
 }
 
 const identityHoldsRole = `-- name: IdentityHoldsRole :one
-SELECT EXISTS (
+SELECT (EXISTS (
     SELECT 1 FROM authz_role_binding b
      WHERE ($1::text = '' OR b.role = $1::text)
        AND (b.principal_id = $2::text::uuid
             OR b.principal_id IN (SELECT m.group_id FROM group_membership m WHERE m.member_id = $2::text::uuid)))
+    OR ($1::text IN ('', 'admin')
+        AND EXISTS (SELECT 1 FROM app_user u WHERE u.principal_id = $2::text::uuid AND u.is_break_glass)))::bool AS held
 `
 
 type IdentityHoldsRoleParams struct {
@@ -1237,11 +1239,12 @@ type IdentityHoldsRoleParams struct {
 
 // Whether a principal holds a system role, through a binding of its own or of a
 // group it is a member of (R-AUTHZ-011, Q-AUTHZ-69). An empty role means any role.
+// The local administrator holds the role admin by its kind, without a binding.
 func (q *Queries) IdentityHoldsRole(ctx context.Context, arg IdentityHoldsRoleParams) (bool, error) {
 	row := q.db.QueryRow(ctx, identityHoldsRole, arg.Role, arg.ID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
+	var held bool
+	err := row.Scan(&held)
+	return held, err
 }
 
 const identityInsertGroup = `-- name: IdentityInsertGroup :exec

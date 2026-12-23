@@ -78,9 +78,10 @@ VALUES (sqlc.arg(token_id)::text::uuid, sqlc.arg(issuer_id)::text::uuid, sqlc.ar
 -- name: CiExchangeTriggeringUser :many
 -- The user who triggered the job (R-CI-024, Q-CI-105): the user whose login identity is (the login provider's issuer, the job's
 -- actor ID), with the status of its principal; no row when no user has that identity. (issuer, subject) is unique, so the
--- provider's ID is not compared; a pending link has no subject and matches nothing.
-SELECT i.user_id::text AS user_id, p.status
-  FROM user_identity i JOIN principal p ON p.id = i.user_id
+-- provider's ID is not compared; a pending link has no subject and matches nothing. is_break_glass marks the local administrator,
+-- which holds no login identity and bounds no job (Q-AUTH-698).
+SELECT i.user_id::text AS user_id, p.status, u.is_break_glass
+  FROM user_identity i JOIN principal p ON p.id = i.user_id JOIN app_user u ON u.principal_id = i.user_id
  WHERE i.issuer = sqlc.arg(issuer)::text AND i.subject = sqlc.arg(subject)::text;
 
 -- name: CiExchangeServiceAccounts :many

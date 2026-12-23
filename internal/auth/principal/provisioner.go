@@ -76,7 +76,7 @@ func (p *PGProvisioner) SignIn(ctx context.Context, c LoginClaims) (Principal, e
 func mapSignInErr(err error) error {
 	switch {
 	case err == nil, errors.Is(err, ErrUserDisabled), errors.Is(err, ErrUsernameTaken), errors.Is(err, ErrPendingLinkUnverified),
-		errors.Is(err, ErrNotProvisioned), errors.Is(err, ErrUsernameInvalid):
+		errors.Is(err, ErrNotProvisioned), errors.Is(err, ErrUsernameInvalid), errors.Is(err, ErrBreakGlass):
 		return err
 	}
 	return DBErr("principal.SignIn", err)
@@ -98,6 +98,11 @@ func (p *PGProvisioner) signInOnce(ctx context.Context, c LoginClaims) (Principa
 			return errRetry
 		}
 		pr := rows[0]
+		if pr.IsBreakGlass {
+			// The break-glass account holds no identity (AI013), and a link that got into the table past the trigger signs in nobody.
+			// Before every write, and the rollback gives back a pending link resolveUser claimed (Q-AUTH-696).
+			return ErrBreakGlass
+		}
 		name := pr.Name
 		actor := func() audit.Actor { return audit.Actor{Kind: "user", ID: userID, Name: name} }
 		subject := func() audit.Subject { return audit.Subject{Kind: "user", ID: userID, Name: name} }
@@ -149,7 +154,7 @@ func (p *PGProvisioner) signInOnce(ctx context.Context, c LoginClaims) (Principa
 		if err := qs.IdentitySetLastClaims(ctx, q.IdentitySetLastClaimsParams{Issuer: c.Issuer, Subject: c.Subject, Claims: string(details(claims))}); err != nil {
 			return err
 		}
-		out = Principal{ID: userID, Kind: KindFromRow(pr.Kind, pr.IsBreakGlass), Name: name, Status: StatusActive}
+		out = Principal{ID: userID, Kind: KindUser, Name: name, Status: StatusActive}
 		return nil
 	})
 	return out, err

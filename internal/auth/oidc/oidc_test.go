@@ -353,6 +353,7 @@ func TestR_AUTH_007_RefusalReasons(t *testing.T) {
 		{principal.ErrNotProvisioned, ReasonNotProvisioned},
 		{principal.ErrUserDisabled, ReasonUserDisabled},
 		{principal.ErrUsernameInvalid, ReasonUsernameInvalid},
+		{principal.ErrBreakGlass, ReasonLocalAdministrator},
 		{fmt.Errorf("wrapped: %w", principal.ErrUserDisabled), ReasonUserDisabled},
 	} {
 		t.Run("R-AUTH-007 the provisioner's refusal "+tc.reason+" is the login's failure reason", func(t *testing.T) {

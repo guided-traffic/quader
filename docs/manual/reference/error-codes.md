@@ -270,7 +270,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `bastion_base_url_unknown` | **Bastion base URL unknown.** No base URL the Bastion's deployments reported within the last 24 hours is an entry of server.additional\_base\_urls, or the address asked for is not one of them; add the Bastion's base URL there, and the snippets are rendered on it. |
 | `block_ended` | **Block ended.** The block of the caller has ended already. |
 | `block_exists` | **Signer already blocked.** A block of this signer exists. Lift it first to block it with another reason. |
-| `break_glass_immutable` | **The local administrator is immutable.** The local administrator cannot be deleted or renamed through the API; it is set in the Helm configuration. |
+| `break_glass_immutable` | **The local administrator is immutable.** The local administrator cannot be changed, disabled or deleted through the API, holds no login identity and joins no group; it is set in the Helm configuration. |
 | `cache_delete_running` | **Cache deletion running.** A deletion of the repository's cache is queued or running; the extension job names it. Wait for it to end, or read its job. |
 | `cargo_name_taken` | **Crate name taken.** The repository holds a crate whose name differs from the publish's only by case or by - and \_: one crate per canonical name. Publish under the spelling the detail names. Nothing was stored. |
 | `cargo_version_exists` | **Crate version exists.** The crate version is published with another .crate, is in the trash, or was published with another .crate and deleted; build metadata is ignored. A published version is never replaced, since every Cargo.lock that uses it pins its checksum: publish a new version. |

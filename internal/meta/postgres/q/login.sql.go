@@ -1526,12 +1526,16 @@ func (q *Queries) LockOnLockoutFailure(ctx context.Context, arg LockOnLockoutFai
 
 const lockPrincipal = `-- name: LockPrincipal :many
 
-SELECT id::text AS id, status FROM principal WHERE id = $1::text::uuid FOR UPDATE
+SELECT p.id::text AS id, p.status, coalesce(u.is_break_glass, false)::bool AS is_break_glass
+  FROM principal p LEFT JOIN app_user u ON u.principal_id = p.id
+ WHERE p.id = $1::text::uuid
+   FOR UPDATE OF p
 `
 
 type LockPrincipalRow struct {
-	ID     string
-	Status string
+	ID           string
+	Status       string
+	IsBreakGlass bool
 }
 
 // Queries of the login area (WP1.1): UI sessions (R-AUTH-010 to R-AUTH-013),
@@ -1549,7 +1553,8 @@ type LockPrincipalRow struct {
 // user and the session limit run one after the other on every replica. The status
 // comes back with the lock: a disable that committed while the caller waited has
 // ended the sessions it knew, and a session created after it would become valid
-// again on the re-enable.
+// again on the re-enable. is_break_glass decides which sign-in method the session
+// may have (Q-AUTH-697).
 func (q *Queries) LockPrincipal(ctx context.Context, id string) ([]LockPrincipalRow, error) {
 	rows, err := q.db.Query(ctx, lockPrincipal, id)
 	if err != nil {
@@ -1559,7 +1564,7 @@ func (q *Queries) LockPrincipal(ctx context.Context, id string) ([]LockPrincipal
 	items := []LockPrincipalRow{}
 	for rows.Next() {
 		var i LockPrincipalRow
-		if err := rows.Scan(&i.ID, &i.Status); err != nil {
+		if err := rows.Scan(&i.ID, &i.Status, &i.IsBreakGlass); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

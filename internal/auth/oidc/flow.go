@@ -275,6 +275,8 @@ func refusalReason(err error) (string, bool) {
 		return ReasonNotProvisioned, true
 	case errors.Is(err, principal.ErrUserDisabled), errors.Is(err, session.ErrPrincipalNotActive):
 		return ReasonUserDisabled, true
+	case errors.Is(err, principal.ErrBreakGlass), errors.Is(err, session.ErrOtherMethod):
+		return ReasonLocalAdministrator, true
 	case errors.Is(err, principal.ErrUsernameInvalid):
 		return ReasonUsernameInvalid, true
 	}

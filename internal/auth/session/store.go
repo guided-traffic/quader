@@ -235,8 +235,13 @@ var errGone = errors.New("session: not live")
 // A break-glass session opened with a password that is not the newest one any
 // replica has recorded does not authenticate either (Q-AUTH-610): the record of
 // the newer password ended it, and a row that escaped that end is refused here.
+// Neither does a session whose method is not its principal's (Q-AUTH-697): one a
+// login provider opened never reads as the local administrator.
 func entryFrom(r q.SessionBySecretRow, at time.Time) (*entry, error) {
 	if r.Ended || r.PrincipalStatus != string(principal.StatusActive) || r.PrincipalKind != string(principal.KindUser) || !r.PasswordCurrent {
+		return nil, errGone
+	}
+	if r.IsBreakGlass != (r.AuthMethod == MethodBreakGlass) {
 		return nil, errGone
 	}
 	return &entry{
@@ -610,6 +615,9 @@ func (s *Store) Create(ctx context.Context, n NewSession) (Created, error) {
 		// re-enable (R-AUTH-016).
 		if locked[0].Status != "active" {
 			return ErrPrincipalNotActive
+		}
+		if locked[0].IsBreakGlass != n.BreakGlass {
+			return ErrOtherMethod
 		}
 		// A record of a newer break-glass password takes the same lock: checked
 		// under it, the session either exists before that record ends it or is

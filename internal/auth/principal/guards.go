@@ -15,12 +15,12 @@ import (
 
 // guardRoleHolder refuses a change of principal id when it holds a system role
 // (a user or service account through a binding of its own or of a group, a
-// group through its own binding) and the caller may not change role bindings
-// (Q-AUTHZ-69). Without it identities:write would reach every capability: a
-// membership in an administrator group, an identity link on an administrator
-// that the next login claims, a rename that lets the identity provider's group
-// sync fill an administrator group. A caller without the check (the admin
-// command) passes.
+// group through its own binding, the break-glass account by its kind) and the
+// caller may not change role bindings (Q-AUTHZ-69). Without it
+// identities:write would reach every capability: a membership in an
+// administrator group, an identity link on an administrator that the next login
+// claims, a rename that lets the identity provider's group sync fill an
+// administrator group. A caller without the check (the admin command) passes.
 func guardRoleHolder(ctx context.Context, qs *q.Queries, c Caller, id string) error {
 	if c.RoleHolders == nil {
 		return nil

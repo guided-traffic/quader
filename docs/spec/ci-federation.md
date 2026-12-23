@@ -2298,7 +2298,7 @@ ownership conflict through the buffer (Q-CI-22):
 | Event | When | Content beyond actor, time and source |
 |---|---|---|
 | `ci.exchange.succeeded` | Token issued | `token_id`, CI issuer, mappings, claim snapshot, granted scope, TTL; for R-CI-024 `triggeringUserBound`, the service-account and claim-group IDs and the count of ignored claim groups |
-| `ci.exchange.denied` | Any 400/429 | `reason`, the `detail` of an R-CI-024 refusal (`triggering_user_unknown`, `triggering_user_inactive`, `login_provider_gone`), and the CI issuer if one was resolved. Before the signature is verified, only the unverified `iss` and `kid` are logged and no other claims, so forged tokens cannot inject log content. After verification, the claim snapshot is logged. |
+| `ci.exchange.denied` | Any 400/429 | `reason`, the `detail` of an R-CI-024 refusal (`triggering_user_unknown`, `triggering_user_inactive`, `triggering_user_local_administrator`, `login_provider_gone`), and the CI issuer if one was resolved. Before the signature is verified, only the unverified `iss` and `kid` are logged and no other claims, so forged tokens cannot inject log content. After verification, the claim snapshot is logged. |
 | `ci.exchange.replayed`, `ci.exchange.repeated` | R-CI-018 | `jti`, count; for an exchange refused while another exchange of its `jti` ran, the `detail` `exchange_in_progress` in place of the count |
 | `ci.token.revoked` | Any revocation of a CI token, and a mapping's end in tokens that live on with another contribution | the token IDs, at most 1,000 per event (R-OPS-014; a larger revocation writes several events), and the cause (mapping, issuer, availability for an issuer withdrawn from projects (R-CI-035), bulk, single, self through `DELETE /api/v1/tokens/current`; contribution for the tokens a mapping's end did not revoke, R-CI-017); the revocations of the token API (single, self) write `token.revoked` per token as well (Q-CI-38) |
 | `ci.issuer.created`, `ci.issuer.updated`, `ci.issuer.disabled`, `ci.issuer.enabled`, `ci.issuer.deleted` | Create; `PUT` (below); delete | before and after record |
@@ -2692,7 +2692,7 @@ flowchart LR
   subgraph tx["exchange transaction"]
     A["selected contribution"] --> B{"triggering_user?"}
     B -- "user found, active" --> F["freeze user ID"]
-    B -- "inactive, provider gone,<br/>unknown with deny" --> R["system tier: refuse<br/>other tier: drop"]
+    B -- "inactive, local administrator,<br/>provider gone, unknown with deny" --> R["system tier: refuse<br/>other tier: drop"]
     B -- "unknown with mapping_only" --> F
     A --> C["groups_from_claim:<br/>render, allowed, name pattern,<br/>one lookup"] --> G["freeze group IDs (≤ 64)<br/>record ignored (≤ 100 + count)"]
     A --> D["service_accounts"] --> H["freeze IDs and DerivedReadOnly"]
@@ -2765,7 +2765,9 @@ which narrows:
   - The token's effective permission is then the mapping's grant intersected with that user's
     own permissions at use time, so a job can do no more than the person who triggered it.
   - `if_unknown: deny` fails the exchange [`no_matching_mapping`] when no such user exists;
-    `mapping_only` skips the intersection.
+    `mapping_only` skips the intersection. An inactive user and the local administrator fail it under either
+    ([Q-CI-105](#q-ci-105--the-exchange-resolves-the-triggering-user-in-its-transaction-and-refuses-per-tier),
+    [identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-698).
   - The match uses the immutable actor ID, never the login (`user_login`, `actor`).
   - Quader deliberately offers no "act as the user" mode, which would give every job the
     triggering person's full rights.
@@ -6446,8 +6448,9 @@ from the configuration does.
 | (c) Every failure fails the exchange | Simpler | — | A project maintainer's mapping could stop the jobs the system tier admits |
 
 **Choice:** (a). The provider's issuer is read again from `auth.oidc.providers` at the exchange: a provider no longer configured, or
-one whose issuer is no longer the CI issuer's, is `login_provider_gone` whatever `if_unknown` says. The three details are
-`triggering_user_unknown`, `triggering_user_inactive` and `login_provider_gone`; the body never carries them (R-CI-008). The denial
+one whose issuer is no longer the CI issuer's, is `login_provider_gone` whatever `if_unknown` says. The details are
+`triggering_user_unknown`, `triggering_user_inactive`, `login_provider_gone` and, since 2026-12-23,
+`triggering_user_local_administrator` ([identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-698); the body never carries them (R-CI-008). The denial
 audit writes the first denial of an address and reason in a minute and counts the rest (R-CI-021), so a second detail of the same
 address in that minute is only counted.
 **Rationale:** the bound narrows, so every doubt about the user refuses; the tier rule keeps Q-CI-47's order. The development agent

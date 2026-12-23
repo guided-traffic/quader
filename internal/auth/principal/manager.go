@@ -675,8 +675,7 @@ type UserPatch struct {
 	// patch of the address or of the links must leave no pending link of one
 	// without an address (Q-AUTH-667).
 	PublicProviders []string
-	// External, when non-nil, sets the external flag (R-AUTH-044). A value the user has changes nothing; the break-glass account is
-	// never external (409 break_glass_immutable).
+	// External, when non-nil, sets the external flag (R-AUTH-044). A value the user has changes nothing.
 	External *bool
 	// Expected is the revision the caller loaded (If-Match) or errs.AnyRevision
 	// for the deliberate blind write; the zero value matches no revision
@@ -684,7 +683,8 @@ type UserPatch struct {
 	Expected int64
 }
 
-// UpdateUser changes the profile data an administrator may correct (R-AUTH-016).
+// UpdateUser changes the profile data an administrator may correct (R-AUTH-016). The break-glass account cannot be changed here,
+// by no caller: a login identity would sign in whoever holds the subject as the administrator (Q-AUTH-695).
 func (m *Manager) UpdateUser(ctx context.Context, c Caller, name string, p UserPatch) (User, error) {
 	if p.DisplayName != nil {
 		if err := checkDisplayName(*p.DisplayName); err != nil {
@@ -699,6 +699,9 @@ func (m *Manager) UpdateUser(ctx context.Context, c Caller, name string, p UserP
 		}
 		if len(pr) == 0 {
 			return NotFound("The user")
+		}
+		if pr[0].IsBreakGlass {
+			return ErrBreakGlass
 		}
 		id := pr[0].ID
 		if err := checkRevision(ctx, qs, id, p.Expected, "The user"); err != nil {
@@ -819,9 +822,6 @@ func (m *Manager) setExternal(ctx context.Context, tx meta.Tx, qs *q.Queries, c 
 	if len(cur) != 1 {
 		return false, NotFound("The user")
 	}
-	if cur[0].IsBreakGlass {
-		return false, errs.E(errs.Conflict, errs.CodeBreakGlassImmutable, "The local administrator is never external.")
-	}
 	before := cur[0].External
 	if before == *p.External {
 		return false, nil
@@ -935,7 +935,8 @@ func (m *Manager) disableUserTx(ctx context.Context, tx meta.Tx, c Caller, name 
 	})
 }
 
-// EnableUser enables a user (R-AUTH-016). It does not resurrect revoked tokens.
+// EnableUser enables a user (R-AUTH-016). It does not resurrect revoked tokens. The break-glass account, which nothing disables here,
+// cannot be enabled here either.
 func (m *Manager) EnableUser(ctx context.Context, c Caller, name string) error {
 	err := m.db.InTx(ctx, func(tx meta.Tx) error { return m.enableUserTx(ctx, tx, c, name) })
 	return DBErr("principal.EnableUser", err)
@@ -952,6 +953,9 @@ func (m *Manager) enableUserTx(ctx context.Context, tx meta.Tx, c Caller, name s
 	}
 	if len(pr) == 0 {
 		return NotFound("The user")
+	}
+	if pr[0].IsBreakGlass {
+		return ErrBreakGlass
 	}
 	id := pr[0].ID
 	if err := guardSCIMEnable(ctx, qs, c, id); err != nil {
@@ -1050,7 +1054,8 @@ func (m *Manager) DeleteUser(ctx context.Context, c Caller, name string) error {
 
 // memberRef resolves a member reference of R-AUTH-018: a username, or
 // "sa:<name>" for a service account. The built-in principals and unknown names
-// resolve to nothing.
+// resolve to nothing, and the break-glass account is refused: it is
+// administrator by its kind and joins and leaves no group (Q-AUTH-695).
 func memberRef(ctx context.Context, qs *q.Queries, ref string) (id string, kind Kind, err error) {
 	kind, name := KindUser, ref
 	if strings.HasPrefix(ref, "bastion:") {
@@ -1066,6 +1071,9 @@ func memberRef(ctx context.Context, qs *q.Queries, ref string) (id string, kind 
 	if len(rows) == 0 {
 		return "", "", NotFound("The member " + ref)
 	}
+	if rows[0].IsBreakGlass {
+		return "", "", ErrBreakGlass
+	}
 	return rows[0].ID, kind, nil
 }
 
@@ -1079,7 +1087,8 @@ func memberName(kind, name string) string {
 
 // PatchUserGroups adds and removes manual memberships of a user
 // (R-AUTH-016 PATCH /users/{username}/groups). An unknown user or group answers
-// 404 and nothing is applied. The result is the user's memberships afterwards.
+// 404 and nothing is applied; the break-glass account joins and leaves no
+// group. The result is the user's memberships afterwards.
 func (m *Manager) PatchUserGroups(ctx context.Context, c Caller, name string, add, remove []string) ([]Membership, error) {
 	var out []Membership
 	err := m.db.InTx(ctx, func(tx meta.Tx) error {
@@ -1090,6 +1099,9 @@ func (m *Manager) PatchUserGroups(ctx context.Context, c Caller, name string, ad
 		}
 		if len(pr) == 0 {
 			return NotFound("The user")
+		}
+		if pr[0].IsBreakGlass {
+			return ErrBreakGlass
 		}
 		id := pr[0].ID
 		groups, err := resolveGroups(ctx, qs, append(slices.Clone(add), remove...))

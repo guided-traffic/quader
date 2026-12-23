@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os/exec"
 	"path/filepath"
@@ -71,6 +72,26 @@ func TestR_AUTH_014_BreakGlass(t *testing.T) {
 		// R-AUTH-041: a sign-in with the break-glass account is recorded as a warning, never as a success.
 		if len(evs) != 1 || evs[0].Outcome != audit.Warning || evs[0].Actor.Kind != "break_glass" {
 			t.Fatalf("events %+v", evs)
+		}
+	})
+
+	t.Run("R-AUTH-014 no session of the local administrator is written for another method, and none of its method for a user", func(t *testing.T) {
+		e := e.at(t)
+		ctx := context.Background()
+		var bg, user string
+		if err := e.admin.QueryRow(ctx, `SELECT principal_id::text FROM app_user WHERE is_break_glass`).Scan(&bg); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.admin.QueryRow(ctx, `INSERT INTO principal (id, kind, name) VALUES (gen_random_uuid(), 'user', 'nina') RETURNING id::text`).Scan(&user); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.admin.Exec(ctx, `INSERT INTO app_user (principal_id, origin) VALUES ($1::uuid, 'admin')`, user); err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range []session.NewSession{{PrincipalID: bg, ProviderID: "corp"}, {PrincipalID: user, BreakGlass: true}} {
+			if _, err := e.replicas[0].sessions.Create(ctx, n); !errors.Is(err, session.ErrOtherMethod) {
+				t.Errorf("Create(%+v): %v", n, err)
+			}
 		}
 	})
 

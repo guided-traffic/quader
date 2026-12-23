@@ -332,7 +332,9 @@ for `roles:write` in the transaction of the change ([guards.go](../../internal/a
 `Caller.RoleHolders` set by the API in [auth_services.go](../../internal/api/v1/auth_services.go)). Without it,
 `identities:write` would reach every capability: a security administrator joining an administrator group, a token scoped to
 `identities:write` adding its owner, a pending identity link on an administrator claimed at the next login, a rename that lets
-the identity provider's sync fill the group (`TestR_AUTHZ_011_IdentitiesWriteDoesNotReachTheRoles`). Ending sessions and
+the identity provider's sync fill the group (`TestR_AUTHZ_011_IdentitiesWriteDoesNotReachTheRoles`). The local administrator, who
+is administrator without a binding, is changed by no caller at all
+([login-and-sessions.md](login-and-sessions.md#the-local-administrator-and-the-login-providers)). Ending sessions and
 revoking tokens stay with `identities:write` and `tokens:revoke`; they only take access away.
 
 No change is refused because it ends the role `admin` for its last holder ([Q-AUTHZ-360](../spec/authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)): unbinding

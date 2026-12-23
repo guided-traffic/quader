@@ -1503,7 +1503,10 @@ The `auditor` role is MVP (owner, [Q-AUTHZ-172](#q-authz-172--the-auditor-reads-
   - a user or service account that holds any system role, directly or through a group, can be
     read but not changed, disabled, enabled or deleted without `roles:write`; for a user that
     includes its identity links, which the next login would claim. Ending its sessions and
-    revoking its tokens stay with `identities:write` and `tokens:revoke` (Q-AUTHZ-69);
+    revoking its tokens stay with `identities:write` and `tokens:revoke` (Q-AUTHZ-69). The local administrator counts as a
+    holder of `admin` without a binding, and nobody changes it through these operations
+    ([Q-AUTHZ-465](#q-authz-465--the-role-holder-guard-counts-the-local-administrator),
+    [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-014);
   - a token exercises `roles:write` only when its scope holds it (R-AUTHZ-013), so a token of an
     administrator scoped to `identities:write` is refused the same way.
 - `security-admin` also triages vulnerability findings (`vulnerabilities:triage`,
@@ -4997,7 +5000,8 @@ both only take access away. The admin command runs with full rights.
 `repositories:write-config`, which `security-admin` does not). The development agent would revisit the scope when owners of
 service accounts (P1) arrive. The SCIM connector is outside the check by the owner's decision
 ([Q-AUTHZ-380](#q-authz-380--the-identity-provider-reaches-every-user-but-the-local-administrator-through-scim)): it reaches every
-user and every group of origin `scim`, role holders included.
+user and every group of origin `scim`, role holders included. The local administrator holds its role by its kind, so the guard asks
+for that too ([Q-AUTHZ-465](#q-authz-465--the-role-holder-guard-counts-the-local-administrator)).
 
 **Applied in the spec:** R-AUTHZ-011 (the escalation guards); [identity-and-authentication.md](identity-and-authentication.md)
 R-AUTH-039 (the SCIM caller has no `RoleHolders` check).
@@ -9101,6 +9105,21 @@ technical tokens, with the create's `403`. A CI mapping's save counts the reposi
 or an Owner of the mapping's project, in the same way: a mapping's grants are frozen into CI tokens that no person owns, so the
 saver is who could learn from the answer, and a grant on a repository the saver may not read is answered as one on a repository
 that does not exist. **Applied in the spec:** R-AUTHZ-045, `TokenScopeCheck`, H-4174 of [permissions.md](../security/permissions.md).
+
+### Q-AUTHZ-465 · The role-holder guard counts the local administrator
+
+Status: **Decided by the development agent** on 2026-12-23 (SR-001) — selected from the options below; it stands until the owner
+objects. Built: `IdentityHoldsRole` of [identity.sql](../../internal/meta/postgres/queries/identity.sql).
+
+Context: `guardRoleHolder` (Q-AUTHZ-69) asks whether a principal holds a role and read the role bindings alone. The local
+administrator is administrator by its kind (R-AUTHZ-010) and has none, so every change of it passed the guard.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The question answers yes for the local administrator, as a holder of `admin` (chosen) | An operation added later that asks the guard is closed without knowing the account | Second to the refusal of every change ([Q-AUTH-695](identity-and-authentication.md#q-auth-695--no-caller-changes-the-local-administrator-through-the-user-operations)), so today it decides nothing alone |
+| (b) A role binding for the account | The guard stays as it is | Recovery would depend on the state it recovers (R-AUTHZ-010) |
+
+**Choice:** (a). **Applied in the spec:** R-AUTHZ-011, Q-AUTHZ-69.
 
 ## What this does not cover
 

@@ -18030,10 +18030,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-148 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+152 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 148 questions</summary>
+<summary>Q-AUTH: 152 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18185,15 +18185,19 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-691](spec/identity-and-authentication.md#q-auth-691--the-settings-status-carries-the-bastion-tokens-lifetime) | The settings' status carries the Bastion token's lifetime | Decided by the development agent on 2026-12-14 | (a) `status.bastionTokens` (`defaultTTLSeconds`, `maxTTLSeconds`) of `GET /api/v1/settings/auth` | — |
 | [Q-AUTH-692](spec/identity-and-authentication.md#q-auth-692--the-approval-pages-warning-compares-the-network-the-poll-is-bound-to) | The approval page's warning compares the network the poll is bound to | Decided by the development agent on 2026-12-14 (SW-6b) | (a) Judge it as the poll binding judges a poll; mode `off` by its prefixes; an IPv4 and an IPv6 address say nothing | — |
 | [Q-AUTH-693](spec/identity-and-authentication.md#q-auth-693--a-value-without-a-scheme-is-the-token-only-where-the-route-declares-it-and-its-syntax-comes-first) | A value without a scheme is the token only where the route declares it, and its syntax comes first | Decided by the development agent on 2026-12-17 (CARGO-1) | (a) A value with no space is the bare form; the stage asks the route once, for that form or `Token` only; on a declaring route it is the token as presented, through the syntax step, then the lookup; elsewhere `unsupported_scheme` | [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27) |
+| [Q-AUTH-695](spec/identity-and-authentication.md#q-auth-695--no-caller-changes-the-local-administrator-through-the-user-operations) | No caller changes the local administrator through the user operations | Decided by the development agent on 2026-12-23 (SR-001) | (a), 409 `break_glass_immutable`, before the guard asks for `roles:write`. | — |
+| [Q-AUTH-696](spec/identity-and-authentication.md#q-auth-696--a-login-that-resolves-to-the-local-administrator-fails-with-a-reason-of-its-own) | A login that resolves to the local administrator fails with a reason of its own | Decided by the development agent on 2026-12-23 (SR-001) | (a) `local_administrator` | — |
+| [Q-AUTH-697](spec/identity-and-authentication.md#q-auth-697--a-sessions-method-and-its-principal-agree-or-the-session-is-none) | A session's method and its principal agree, or the session is none | Decided by the development agent on 2026-12-23 (SR-001) | (a) The two must agree at every read of the row and when the session is written | — |
+| [Q-AUTH-698](spec/identity-and-authentication.md#q-auth-698--the-local-administrator-bounds-no-ci-job) | The local administrator bounds no CI job | Decided by the development agent on 2026-12-23 (SR-001) | (a) The tier is refused whatever `if_unknown` says, with the detail `triggering_user_local_administrator` | — |
 
 </details>
 
 ### Q-AUTHZ
 
-192 questions on [spec/authorization.md](spec/authorization.md).
+193 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 192 questions</summary>
+<summary>Q-AUTHZ: 193 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18389,6 +18393,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-459](spec/authorization.md#q-authz-459--a-token-scopes-warnings-stand-in-its-form-and-in-the-answer-of-its-create) | A token scope's warnings stand in its form and in the answer of its create | Decided by the development agent on 2026-12-18 | (a) and (b). | — |
 | [Q-AUTHZ-460](spec/authorization.md#q-authz-460--a-path-that-names-nothing-the-repository-holds-matches-every-grant-of-the-repository) | A path that names nothing the repository holds matches every grant of the repository | Decided by the development agent on 2026-12-18 | (a) The grants decide a path the format declares in `catalog.Exposure.RepositoryPaths` as the repository-level coordinate, as an endpoint's rules do | [ADR-726](#adr-726--the-format-contract-gains-the-paths-an-endpoint-decides-on-the-repository) |
 | [Q-AUTHZ-461](spec/authorization.md#q-authz-461--the-warning-of-a-token-scope-or-a-ci-mapping-counts-only-what-its-owner-or-saver-may-read) | The warning of a token scope or a CI mapping counts only what its owner or saver may read | Decided by the planner of the package on 2026-12-18 | (a). | — |
+| [Q-AUTHZ-465](spec/authorization.md#q-authz-465--the-role-holder-guard-counts-the-local-administrator) | The role-holder guard counts the local administrator | Decided by the development agent on 2026-12-23 (SR-001) | (a) The question answers yes for the local administrator, as a holder of `admin` | — |
 
 </details>
 

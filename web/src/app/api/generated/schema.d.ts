@@ -1596,7 +1596,8 @@ export interface paths {
          *     without creating the user again (Q-AUTH-671), and answers `409 identity_already_linked` when the subject is another
          *     user's or the user's identity at that provider is linked to another subject. The patch also sets the user's own
          *     `external` flag (R-AUTH-044): a change of it writes
-         *     `user.external_changed` and answers `409` for the local administrator. A pending link hands the account to the next login
+         *     `user.external_changed`. The local administrator answers `409 break_glass_immutable` to every patch: it holds no login
+         *     identity and is set in the configuration (R-AUTH-014). A pending link hands the account to the next login
          *     that claims it and clearing the flag widens what the user reads, so a session needs recent authentication
          *     (`401 reauthentication_required`, R-API-007). The body is a JSON merge patch; the read-only members of the user
          *     record are accepted and ignored, so a body obtained by `GET` can be sent back. A user of origin `scim` answers `409
@@ -1643,7 +1644,8 @@ export interface paths {
          * @description Enables a disabled user. Tokens revoked by the disable stay revoked (R-AUTH-016). The user's kept tokens and roles act
          *     again, so a session needs recent authentication (`401 reauthentication_required`, R-API-007). A user of origin `scim` that
          *     SCIM or the dormancy disabled answers `409 managed_by_scim`: the identity provider enables it; one an administrator disabled is
-         *     enabled here, since SCIM never lifts that disable (R-AUTH-039, Q-AUTH-663).
+         *     enabled here, since SCIM never lifts that disable (R-AUTH-039, Q-AUTH-663). The local administrator answers `409
+         *     break_glass_immutable`.
          */
         post: operations["enableUser"];
         delete?: never;
@@ -1670,7 +1672,8 @@ export interface paths {
          * @description Changes the `manual` memberships only; a membership with another source (`oidc:<provider>`, `auto`, `scim`)
          *     is not touched (R-AUTH-016, R-AUTH-018). An unknown user or group answers `404` and nothing is applied. The
          *     answer lists the user's memberships afterwards. A group can carry a role or a project membership, so a session needs
-         *     recent authentication (`401 reauthentication_required`, R-API-007).
+         *     recent authentication (`401 reauthentication_required`, R-API-007). The local administrator joins and leaves no group
+         *     (`409 break_glass_immutable`).
          */
         patch: operations["patchUserGroups"];
         trace?: never;
@@ -1713,7 +1716,8 @@ export interface paths {
         /**
          * Create a group
          * @description Creates a group with origin `admin`. Members are usernames and `sa:<name>`; all get a `manual` membership. An
-         *     unknown member answers `404` and nothing is created (R-AUTH-018). Optional `Idempotency-Key`.
+         *     unknown member answers `404`, the local administrator `409 break_glass_immutable`, and nothing is created (R-AUTH-018).
+         *     Optional `Idempotency-Key`.
          */
         post: operations["createGroup"];
         delete?: never;
@@ -1783,7 +1787,8 @@ export interface paths {
          * @description Adds and removes memberships of one source, `manual` by default (`auto` is the other source the API changes).
          *     A removed member that is still a member through another source stays in the group, and the answer shows the
          *     remaining sources (R-AUTH-018). An unknown member answers
-         *     `404` and nothing is applied. A SCIM-owned group answers `409 managed_by_scim`. The answer lists the members
+         *     `404` and nothing is applied, as does the local administrator with `409 break_glass_immutable`. A SCIM-owned group answers
+         *     `409 managed_by_scim`. The answer lists the members
          *     the request named. The group can carry a role or a project membership, so a session needs recent authentication
          *     (`401 reauthentication_required`, R-API-007).
          */

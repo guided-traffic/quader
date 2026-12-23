@@ -21,6 +21,18 @@ func (e *env) bindRole(role, principalID string) {
 	e.exec(`INSERT INTO authz_role_binding (role, principal_id) VALUES ($1, $2::uuid) ON CONFLICT DO NOTHING`, role, principalID)
 }
 
+// securityAdministrator creates the user sec with the role security-admin and a token of it with identities:read and
+// identities:write: a caller that may write identities and not role bindings. A token exercises system capabilities only through its
+// system items (R-AUTHZ-013); the test replica's scope parser knows identities:read only, so the stored scope is set directly.
+func (e *env) securityAdministrator(a *replica) (principal.User, string) {
+	e.t.Helper()
+	sec := a.user("sec")
+	e.bindRole("security-admin", sec.ID)
+	tok := a.pat(sec)
+	e.exec(`UPDATE api_token SET scope = '{"inherit":false,"admin":false,"repositories":[],"system":["identities:read","identities:write"]}'::jsonb WHERE id = $1::uuid`, tok.Record.ID)
+	return sec, tok.Secret
+}
+
 // wantGuard expects the refusal of the role-holder guard: 403 naming roles:write,
 // not the operation's own identities:write.
 func wantGuard(t *testing.T, rp reply) {
@@ -36,14 +48,7 @@ func TestR_AUTHZ_011_IdentitiesWriteDoesNotReachTheRoles(t *testing.T) {
 	a := e.newReplica("a", replicaOpts{valkey: vkDead})
 	fx := e.newFixture(a)
 	ctx := context.Background()
-	sec := a.user("sec")
-	e.bindRole("security-admin", sec.ID)
-	// A token exercises system capabilities only through its system items
-	// (R-AUTHZ-013); the test replica's scope parser knows identities:read only,
-	// so the stored scope is set directly.
-	secTok := a.pat(sec)
-	e.exec(`UPDATE api_token SET scope = '{"inherit":false,"admin":false,"repositories":[],"system":["identities:read","identities:write"]}'::jsonb WHERE id = $1::uuid`, secTok.Record.ID)
-	secPAT := secTok.Secret
+	sec, secPAT := e.securityAdministrator(a)
 	if _, err := a.manager.CreateGroup(ctx, admin, principal.NewGroup{Name: "platform-admins", Members: []string{"root"}}); err != nil {
 		t.Fatal(err)
 	}
