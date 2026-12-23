@@ -463,7 +463,9 @@ func receivedAt(c store.Check) time.Time {
 	return t
 }
 
-// one checks one signature and writes what it ended with. Only an error of the job's own (the database, the context) is returned.
+// one checks one signature and writes what it ended with. Only an error of the job's own (the database, the context) is returned, and ends
+// the run; a write the database refuses for its data is the row's: it says nothing about the signature, so it is a check that could not
+// run, with its attempts and its back-off (Q-SIG-541).
 func (w *work) one(ctx context.Context, c store.Check) error {
 	j := w.j
 	id := c.Signature.ID
@@ -502,7 +504,9 @@ func (w *work) one(ctx context.Context, c store.Check) error {
 			return err
 		}
 		return holdEpoch(ctx, tx, j.o.Store, w.sc.epoch)
-	}); err != nil {
+	}); store.Refused(err) {
+		return w.transient(ctx, c, fmt.Errorf("the database refused what the check found: %w", err))
+	} else if err != nil {
 		return err
 	}
 	j.signal(c.Signature.Subject)

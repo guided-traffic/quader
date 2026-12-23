@@ -5,13 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // The on_missing_claim policies the provisioner applies; deny is the login's and never reaches it (R-AUTH-008).
@@ -88,24 +87,15 @@ func parseSkipped(raw string) *skippedResults {
 }
 
 // skippedOf is the state of a sign-in with these skipped results, nil when there are none. A name is stored as text that
-// PostgreSQL's jsonb accepts and that reads back as it was written: the NUL character and bytes that are no UTF-8 become
-// U+FFFD, so the comparison with the stored state does not depend on what the store did to them.
+// PostgreSQL's jsonb accepts and that reads back as it was written ([storedtext.Cut]), so the comparison with the stored state
+// does not depend on what the store did to them.
 func skippedOf(results []string) *skippedResults {
 	if len(results) == 0 {
 		return nil
 	}
 	names := make([]string, 0, len(results))
 	for _, n := range results {
-		n = strings.Map(func(r rune) rune {
-			if r == 0 {
-				return utf8.RuneError
-			}
-			return r
-		}, strings.ToValidUTF8(n, string(utf8.RuneError)))
-		if r := []rune(n); len(r) > maxSkippedRunes {
-			n = string(r[:maxSkippedRunes])
-		}
-		names = append(names, n)
+		names = append(names, storedtext.Cut(n, maxSkippedRunes))
 	}
 	slices.Sort(names)
 	names = slices.Compact(names)

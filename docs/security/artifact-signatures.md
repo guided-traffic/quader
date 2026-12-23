@@ -56,6 +56,13 @@ control member, each with the format's bounded reader,
 [Q-SIG-510](../spec/signatures.md#q-sig-510--an-rpm-packages-header-signature-is-checked-over-its-header-with-the-payload-held-to-the-headers-digests),
 [Q-SIG-512](../spec/signatures.md#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)).
 
+**One hostile signature reaches its own row and no other.** Its text is read before anything is verified, so the check refuses what the row
+or a later read of it cannot hold, U+0000 or an overlong name, as `malformed`
+([held.go](../../internal/signatures/scheme/all/held.go),
+[Q-SIG-540](../spec/signatures.md#q-sig-540--a-signature-whose-text-the-row-cannot-hold-is-malformed)). A write the database refuses all the
+same costs an attempt of that row, and discovery passes such a file; the run every project shares goes on
+([Q-SIG-541](../spec/signatures.md#q-sig-541--a-verdict-the-database-refuses-is-a-check-that-could-not-run)).
+
 The trust step reads no content at all: it judges the evidence the check stored in `signatures.evidence` (the chain as carried, the
 timestamps that matched, a Sigstore bundle with the digest it was checked against, a keyless scheme's signature; [Q-SIG-109](../spec/signatures.md#q-sig-109--the-trust-step-judges-the-evidence-the-check-stored)),
 so an anchor change, a block or a restore never reads an artifact. That evidence is as trustworthy as the worker that wrote it and the row

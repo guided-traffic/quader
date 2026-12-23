@@ -352,6 +352,8 @@ integrity check and the trust step confirm it; the screens say which (R-SIG-035)
 - `key_ids` holds every identifier a trust anchor or a block can match: the SHA-256 fingerprint of each certificate of the chain, the issuer
   and serial of the leaf (`<issuer DN>|<serial>`), an OpenPGP fingerprint and key ID, an npm `keyid`, the SHA-256 of a raw public key.
 - The read keeps at most the bounds of R-SIG-013; what lies beyond them is cut and the cut is recorded in `signer.cut`.
+- The text is the object's, read before anything is verified. What the row cannot hold is `malformed` (R-SIG-013); bytes that are no UTF-8
+  in a key identifier, the issuer of an old certificate, become U+FFFD and refuse nothing: the certificate's SHA-256 names it exactly.
 - cosign's older layout is read by converting each layer and its annotations into a Sigstore bundle of version 0.1, which allows an
   inclusion promise without a proof, so that one verifier checks both layouts and an identity anchor judges both
   ([Q-SIG-113](#q-sig-113--cosigns-older-layout-is-converted-to-a-bundle-of-version-01)); a log entry of a kind sigstore-go does not parse
@@ -672,6 +674,10 @@ process, no tool binary and no new Deployment. The shape is the malware scanning
   of the object store that breaks off inside a package or an archive (NuGet's signature entry and unsigned bytes, an Ansible collection)
   is such a check: the bounded readers tell a store that failed or ended before the blob's recorded size from a damaged archive, which alone
   is `malformed`.
+- **One row never ends a run** ([Q-SIG-541](#q-sig-541--a-verdict-the-database-refuses-is-a-check-that-could-not-run)). A verdict the
+  database refuses for its data (SQLSTATE classes 22, 23 and 54) is a check that could not run, with its attempts and back-off, and the log
+  names the signature and the SQLSTATE. Discovery logs a file whose record is so refused and passes it, so its cursor moves on. Any other
+  error of the database ends the run, and the next one starts where it stood.
 - **Orphans.** The job removes a signature without attachments and an object without signatures.
 - **Queue.** `signatures` is a queue of its own (`jobs.workers.signatures`, default 1), so that neither the malware scanning nor the
   advisory sync waits behind a backlog of signatures.
@@ -705,6 +711,12 @@ Acceptance criteria:
   leaves the attestation an attachment `unsupported`, and the read of its manifest makes it `valid` provenance. Unit
   (`TestR_SIG_011_TheDecisionsOfOneRow` of `internal/signatures/job`, milliseconds): a check whose object was renamed since its read hands
   the store the scheme it read, and nothing is written beside the verdict the store refuses.
+- Unit (`TestR_SIG_011_ARowTheDatabaseRefusesNeverEndsTheRun` of `internal/signatures/job`,
+  `TestR_SIG_011_DiscoveryPassesAnItemTheDatabaseRefuses` of `internal/formathost`, milliseconds): a refused verdict defers its row, a
+  refused record is passed, and what stands behind it is worked; a lost connection ends the run. Integration in process (area
+  `signatures`, `TestR_SIG_011_ASignatureWithUnusualTextNeverStopsTheOthers`, no replica, about 0.3 s beside its stack, rows of bytes): four
+  such signatures of one repository, one of them refused by the real columns, and the signature of another repository is checked in the
+  same run.
 
 ### R-SIG-012 · Trust recomputed on a change of anchors, blocks or the switch
 Priority: **P1** · Covers: quader-only
@@ -780,6 +792,12 @@ bounds sit outside the libraries ([Q-SIG-45](#q-sig-45--the-bounds-and-their-def
 | RSA keys | 2048 to 8192 bits | `unsupported` (`weak_algorithm`) or `malformed` |
 | `signatures.check_timeout`: one check | 5 s | `failed` after the attempts |
 | `signatures.max_content_size`: content a keyless scheme, NuGet or an RPM package's signature reads | 8 GiB | `unsupported`, `limits_exceeded` |
+| Text the row holds: the predicate type, one key identifier, the signer's JSON | 512 characters, 2 KiB, 48 KiB | `malformed`, `limits_exceeded` (every scheme but the Sigstore ones first drops the signer's lists, `signer.cut`) |
+| Characters the row or a later read of it is refused for: U+0000 in the predicate type, a key identifier, the signer or the evidence; in the last two also half a surrogate pair and a number outside PostgreSQL's `numeric`; a stated time outside the years 1 to 9999 | — | `malformed`, `content_unreadable` |
+
+The last two rows hold for the result of every scheme in one place, `settle` of
+[scheme/all](../../internal/signatures/scheme/all/held.go), which an upload's attestations pass too
+([Q-SIG-540](#q-sig-540--a-signature-whose-text-the-row-cannot-hold-is-malformed)).
 
 - The readers are `internal/formats/untrusted`'s where a format reads (R-ARCH-028) and the scheme packages' own bounded parsers; a panic in a
   library is recovered per check and recorded as `malformed`, `content_unreadable`.
@@ -804,6 +822,9 @@ Acceptance criteria:
   (`internal/signatures/scheme/rawkey/pki`) asserts that the conversion to definite lengths refuses with `malformed` or returns DER in its
   tags and lengths at every level, nested at most 32 deep, at most 64 bytes longer than its input, passing the bounds and a fixed point of a
   second conversion. A memory bound beyond these counts is not asserted (H-1166). Built; two minutes each were run on 2026-11-22.
+- Unit (`TestR_SIG_013_AResultTheRowCannotHoldIsMalformed`, `TestR_SIG_013_AHostileBundleIsMalformedBeforeItsRow` of
+  `internal/signatures/scheme/all`, milliseconds): one result per rule of the last two rows, at the bound and above it, and Sigstore bundles
+  of a few hundred bytes that carry them. The area `signatures` holds the same bounds to the real columns (R-SIG-011).
 
 ### R-SIG-014 · Libraries in process, one version each
 Priority: **P1** · Covers: quader-only
@@ -8851,6 +8872,43 @@ Context: a Hex registry file's `ETag` names the primary key's PEM, read before t
 
 **Choice:** (a). A repository without a primary key is `rows.ErrNoSigningKey`, the format's `500` as before. **Applied in the spec:**
 [formats/hex.md](formats/hex.md) R-HEX-006, R-SIG-044.
+
+### Q-SIG-540 · A signature whose text the row cannot hold is malformed
+
+Status: **Decided by the development agent on 2026-12-23** in building package SRF-TEXT-1; it stands until the owner objects. Built: `held`
+of [scheme/all/held.go](../../internal/signatures/scheme/all/held.go). Tests: `TestR_SIG_013_AResultTheRowCannotHoldIsMalformed`,
+`TestR_SIG_013_AHostileBundleIsMalformedBeforeItsRow`.
+
+Context: a statement's or a certificate's text is whatever the object's writer put there, read before anything is verified. U+0000, a
+predicate type of more than 512 characters or a log entry of a time before the year 1 made the write of the verdict fail, and every run
+ended at that row. A bundle with U+0000 in a member the verifier skips passed the write and failed the statements that read the evidence later, and a time
+after the year 9999 cannot be written as JSON when the API shows the signature.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `malformed`, `content_unreadable`, or `limits_exceeded` above a length (chosen) | No real signer writes it; what is shown is what was signed | — |
+| (b) Cleaned and judged | Shows something | A valid signature would show a text that is not the signed one |
+
+**Choice:** (a), for every scheme in one place. A key identifier in another encoding than UTF-8 is cleaned and refuses nothing, since old
+certificates carry Latin-1 names: a block of `<issuer>|<serial>` then has to be written with U+FFFD, one of the certificate's SHA-256 as
+always. **Applied in the spec:** R-SIG-005, R-SIG-013.
+
+### Q-SIG-541 · A verdict the database refuses is a check that could not run
+
+Status: **Decided by the development agent on 2026-12-23** in building package SRF-TEXT-1; it stands until the owner objects. Built: `one`
+of [job.go](../../internal/signatures/job/job.go), `Discover` of [discover.go](../../internal/formathost/discover.go), `Refused` of
+[store.go](../../internal/signatures/store/store.go). Tests: `TestR_SIG_011_ARowTheDatabaseRefusesNeverEndsTheRun`,
+`TestR_SIG_011_DiscoveryPassesAnItemTheDatabaseRefuses`, `TestR_SIG_011_ASignatureWithUnusualTextNeverStopsTheOthers`.
+
+Context: Q-SIG-540 refuses what is known to fail a write. A case nobody foresaw must not stop the job every project shares either.
+
+| Option | For | Against |
+|---|---|---|
+| (a) As a check that could not run (chosen) | Claims nothing about the signature; the back-off, the gauge and the daily retry apply, and a gate refuses it as not checked | Five attempts before it rests |
+| (b) `malformed` at once | One attempt | Blames the signature for what may be a fault of Quader's |
+
+**Choice:** (a). An error that is not of the data (a lost connection, a statement timeout) ends the run as before: it would fail the next
+row as well. **Applied in the spec:** R-SIG-011.
 
 ## What this does not cover
 

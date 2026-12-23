@@ -1,6 +1,7 @@
 // Package all is the dispatch of the job signature-verify to the verifier of a signature's scheme (signatures.md R-SIG-006, R-SIG-013):
-// the bounds that sit outside the libraries (an object above signatures.max_object_size is not read), the time bound of one check, and
-// the recovery of a panic in a library, recorded as malformed (content_unreadable).
+// the bounds that sit outside the libraries (an object above signatures.max_object_size is not read), the time bound of one check, the
+// recovery of a panic in a library, recorded as malformed (content_unreadable), and the refusal of a result the signature's row cannot
+// hold (held.go).
 package all
 
 import (
@@ -126,7 +127,8 @@ func final(in scheme.Input, state signatures.State, reason string) scheme.Output
 	return scheme.Output{Result: signatures.Result{State: state, Reason: reason, Role: in.Role}}
 }
 
-// settle fills what a verifier left: the role it did not correct, and a state it did not set.
+// settle fills what a verifier left, the role it did not correct and a state it did not set, and holds the result to what the
+// signature's row takes ([held]). Every verdict of every scheme passes it.
 func settle(in scheme.Input, o scheme.Output) scheme.Output {
 	if o.Result.Role == "" || !signatures.RoleValid(o.Result.Role) {
 		o.Result.Role = in.Role
@@ -134,5 +136,5 @@ func settle(in scheme.Input, o scheme.Output) scheme.Output {
 	if !o.Result.State.Valid() || o.Result.State == signatures.StatePending {
 		o.Result.State, o.Result.Reason = signatures.StateMalformed, signatures.ReasonContentUnreadable
 	}
-	return o
+	return held(o)
 }

@@ -3,9 +3,15 @@ package formathost
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"io"
+	"log/slog"
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
@@ -87,6 +93,61 @@ func TestR_SIG_004_ADetectorsBatchSpeaksForTheDetectorsSourcesOnly(t *testing.T)
 	}
 	if len(sources) != 8 {
 		t.Errorf("the batch speaks for %d sources, want the eight a detector names: %v", len(sources), sources)
+	}
+}
+
+// refusingRecorder answers the record of one item with an error of the database.
+type refusingRecorder struct {
+	batchRecorder
+	item int64
+	err  error
+}
+
+func (r *refusingRecorder) Record(ctx context.Context, tx meta.Tx, b signatures.Batch) error {
+	if b.CarrierItem == r.item {
+		return r.err
+	}
+	return r.batchRecorder.Record(ctx, tx, b)
+}
+
+// openRunner runs a transaction function without a database.
+type openRunner struct{}
+
+func (openRunner) InTx(_ context.Context, fn func(meta.Tx) error) error { return fn(nil) }
+
+// TestR_SIG_011_DiscoveryPassesAnItemTheDatabaseRefuses: an item whose record the database refuses for its data is logged with its
+// number and passed, so the pass reaches the items behind it and the cursor moves on; any other error of the database ends the
+// pass before the item. Unit, two items of one byte, milliseconds.
+func TestR_SIG_011_DiscoveryPassesAnItemTheDatabaseRefuses(t *testing.T) {
+	run := func(refusal error) (*refusingRecorder, string, int64, error) {
+		var log bytes.Buffer
+		rec := &refusingRecorder{item: 5, err: refusal}
+		x := &Discoverer{
+			Deps: Deps{
+				Signatures: rec, Log: slog.New(slog.NewTextHandler(&log, nil)),
+				Formats: func(string) (formats.Format, bool) { return testformat.New(), true },
+			},
+			Items: discoveryItems{{ID: 5, Path: "a/a.bin", Format: "generic", Size: 1}, {ID: 9, Path: "a/b.bin", Format: "generic", Size: 1}},
+			DB:    openRunner{},
+		}
+		last, err := x.Discover(context.Background(), 2, 100)
+		return rec, log.String(), last, err
+	}
+
+	rec, log, last, err := run(fmt.Errorf("record: %w", &pgconn.PgError{Code: "22P05", Message: "unsupported Unicode escape sequence"}))
+	if err != nil || last != 9 {
+		t.Fatalf("last %d, error %v; want 9 and none", last, err)
+	}
+	if len(rec.got) != 1 || rec.got[0].CarrierItem != 9 {
+		t.Errorf("recorded %+v, want the second item", rec.got)
+	}
+	if !strings.Contains(log, "item=5") || !strings.Contains(log, "SQLSTATE 22P05") {
+		t.Errorf("the log names neither the item nor the SQLSTATE: %s", log)
+	}
+
+	gone := &pgconn.PgError{Code: "57P01", Message: "terminating connection"}
+	if rec, _, last, err := run(gone); !errors.Is(err, gone) || last != 2 || len(rec.got) != 0 {
+		t.Errorf("last %d, error %v, recorded %+v; want 2, the database's error and none", last, err, rec.got)
 	}
 }
 

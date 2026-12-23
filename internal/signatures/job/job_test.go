@@ -1,6 +1,7 @@
 package job
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -18,10 +19,12 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/guided-traffic/quader/internal/meta"
@@ -78,6 +81,8 @@ type fakeStore struct {
 	// schemes is the scheme each WriteCheck was handed.
 	renamed map[int64]bool
 	schemes map[int64]string
+	// refused are the errors the database answers to a row's verdict.
+	refused map[int64]error
 }
 
 func newFake() *fakeStore {
@@ -111,6 +116,9 @@ func (f *fakeStore) WriteCheck(_ context.Context, _ meta.Tx, id int64, scheme st
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.schemes[id] = scheme
+	if err := f.refused[id]; err != nil {
+		return "", false, err
+	}
 	if f.renamed[id] {
 		return "", false, nil
 	}
@@ -486,6 +494,56 @@ func TestR_SIG_011_TheDecisionsOfOneRow(t *testing.T) {
 		c.Object.FirstSeenAt, c.SubjectCreatedAt = t0, t0.Add(-time.Hour)
 		if got := receivedAt(c); !got.Equal(t0.Add(-time.Hour)) {
 			t.Fatalf("received %s", got)
+		}
+	})
+}
+
+// TestR_SIG_011_ARowTheDatabaseRefusesNeverEndsTheRun: a verdict the database refuses for its data spends an attempt of its row
+// alone, with the back-off, and is failed after the last; the run checks the row behind it and ends without an error, and the log names
+// the signature and the SQLSTATE. Any other error of the database ends the run. Unit, the fake store, milliseconds.
+func TestR_SIG_011_ARowTheDatabaseRefusesNeverEndsTheRun(t *testing.T) {
+	run := func(t *testing.T, refusal error) (*fakeStore, string, int64, error) {
+		t.Helper()
+		f := newFake()
+		f.ordered = true
+		last := due(2, 1, t0)
+		last.Signature.Attempts = 4
+		f.queue = []store.Check{due(1, 1, t0), last, due(3, 1, t0)}
+		f.refused = map[int64]error{1: refusal, 2: refusal}
+		var log bytes.Buffer
+		j := newJob(t, f, Options{Concurrency: 1, MaxAttempts: 5})
+		j.o.Log = slog.New(slog.NewTextHandler(&log, nil))
+		j.check = func(_ context.Context, in scheme.Input, _ time.Duration) (scheme.Output, error) {
+			return scheme.Output{Result: signatures.Result{State: signatures.StateUnsupported, Role: in.Role}}, nil
+		}
+		n, _, err := (&work{j: j, sc: buildScopes(store.TrustMaterial{}, j.o.Log)}).loop(context.Background(), time.Time{})
+		return f, log.String(), n, err
+	}
+
+	t.Run("refused for its data", func(t *testing.T) {
+		f, log, n, err := run(t, fmt.Errorf("write: %w", &pgconn.PgError{Code: "23514", Message: "violates a check constraint"}))
+		if err != nil || n != 3 {
+			t.Fatalf("the run checked %d rows and ended with %v; want 3 and no error", n, err)
+		}
+		want := []store.Deferral{
+			{ID: 1, Spend: 1, NotBefore: t0.Add(time.Minute), Due: true, State: signatures.StatePending},
+			{ID: 2, Spend: 1, State: signatures.StateFailed},
+		}
+		if !slices.Equal(f.defers, want) {
+			t.Errorf("deferred %+v, want %+v", f.defers, want)
+		}
+		if _, ok := f.results[3]; !ok || len(f.results) != 1 {
+			t.Errorf("results %+v, want the third row's alone", f.results)
+		}
+		if !strings.Contains(log, "signature=1 ") || !strings.Contains(log, "SQLSTATE 23514") {
+			t.Errorf("the log names neither the signature nor the SQLSTATE: %s", log)
+		}
+	})
+	t.Run("another error of the database ends the run", func(t *testing.T) {
+		gone := &pgconn.PgError{Code: "57P01", Message: "terminating connection"}
+		f, _, n, err := run(t, gone)
+		if !errors.Is(err, gone) || n != 1 || len(f.defers) != 0 {
+			t.Fatalf("the run checked %d rows, deferred %+v and ended with %v; want 1, none and the database's error", n, f.defers, err)
 		}
 	})
 }

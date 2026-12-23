@@ -220,6 +220,9 @@ func formatAllowed() []string {
 		// The one case fold of text, a leaf: a format folds the words of its search and the question it hands the data port
 		// (ha-and-helm.md R-HA-013, Q-HA-511).
 		"internal/textfold",
+		// The one rule for foreign text the database takes, a leaf: a format cleans what a package or an upstream says before it hands it
+		// to its data port (architecture.md Q-ARCH-1564).
+		"internal/storedtext",
 		// The one builder of an upstream address, a leaf: a format's remote adapter appends its segments through it, as the engine
 		// does (repositories-and-proxy.md R-REPO-025).
 		"internal/upstreamurl",

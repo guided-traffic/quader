@@ -100,6 +100,17 @@ const (
 // apart from the signature (PyPI's provenance `publisher`, npm's version `repository`).
 const MaxPublisher = 4 << 10
 
+// The bounds of what a check may answer for a signature's row (R-SIG-013, Q-SIG-540), each within what the row holds.
+const (
+	// MaxPredicateType is the most characters of a predicate type, the bound of its column.
+	MaxPredicateType = 512
+	// MaxSigner is the most bytes of the signer's JSON: the column's 64 KiB hold it also as PostgreSQL writes it out, with a space behind
+	// each colon and comma.
+	MaxSigner = 48 << 10
+	// MaxKeyID is the most bytes of one key identifier: an entry of the index over them (signatures_keys, GIN) holds about 2,700.
+	MaxKeyID = 2 << 10
+)
+
 // The priorities of a due signature (R-SIG-011): 0 a client's upload, 1 a fill, a pass or a background fetch, 2 a subject that
 // arrived after its signature, 3 discovery and the daily retry of failed.
 const (

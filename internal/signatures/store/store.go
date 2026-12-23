@@ -486,6 +486,10 @@ func (s *Store) SetResult(ctx context.Context, tx meta.Tx, id int64, scheme stri
 	return n > 0, err
 }
 
+// Refused reports whether err is the database's refusal of a write for its data (postgres.IsDataError): the same write fails the same
+// way again, and another row's does not. A run sets such a row aside and goes on (R-SIG-011, Q-SIG-541).
+func Refused(err error) bool { return postgres.IsDataError(err) }
+
 // Deferral is what a check that did not end in a result writes (R-SIG-011): Spend attempts and be due again at NotBefore, or wait (Due
 // false) in State with Reason, as a signature whose subject is not stored waits for it (pending, subject_missing) and one whose
 // attempts ran out is failed. Arrivals is Check.Arrivals of the read the check ran on.

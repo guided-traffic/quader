@@ -16,8 +16,8 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 )
 
-// maxSigner is the bound of signatures.signer (R-SIG-003): a signer whose JSON is longer loses its lists and says so in its cut.
-const maxSigner = 64 << 10
+// maxSigner is the bound of a signer (R-SIG-013): one whose JSON is longer loses its lists and says so in its cut.
+const maxSigner = signatures.MaxSigner
 
 // Refusal is a check that ended in a state other than valid or no_key: the state, its closed reason (R-SIG-006) and a sentence in plain
 // words for signer.detail.

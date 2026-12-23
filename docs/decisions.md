@@ -17563,10 +17563,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-460 questions on [spec/architecture.md](spec/architecture.md).
+461 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 460 questions</summary>
+<summary>Q-ARCH: 461 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18030,6 +18030,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1560](spec/architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib) | A foreign stream decodes with a dictionary or window of at most 64 MiB | Decided by the development agent on 2026-12-23 | (a) 64 MiB for both formats | — |
 | [Q-ARCH-1561](spec/architecture.md#q-arch-1561--the-dictionaries-of-an-xz-streams-blocks-are-bounded-together) | The dictionaries of an xz stream's blocks are bounded together | Decided by the development agent on 2026-12-23 | (a) A dictionary is cut to the uncompressed size its block states, and all of a stream's together stay within 64 MiB and 64 times the bytes decoded so far | — |
 | [Q-ARCH-1563](spec/architecture.md#q-arch-1563--a-number-of-a-formats-settings-is-cast-only-behind-a-test-of-its-text) | A number of a format's settings is cast only behind a test of its text | Decided by the development agent on 2026-12-23 in building package SRF-NUM-1 (SR-048) | (a) The architecture test asks for `CASE WHEN (<value>) ~ '^[0-9]{1,4}$' THEN (<value>)::int END` around every such cast | — |
+| [Q-ARCH-1564](spec/architecture.md#q-arch-1564--foreign-text-is-cleaned-or-refused-before-it-reaches-the-database) | Foreign text is cleaned or refused before it reaches the database | Decided by the development agent on 2026-12-23 | (a) One leaf package: `Clean`, `Cut` and `JSON` put U+FFFD in the place of what is refused, `Storable` answers whether a document passes unchanged; the caller chooses | — |
 
 </details>
 
@@ -22582,10 +22583,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-276 questions on [spec/signatures.md](spec/signatures.md).
+278 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 276 questions</summary>
+<summary>Q-SIG: 278 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22865,6 +22866,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-537](spec/signatures.md#q-sig-537--the-signer-a-data-port-hands-out-holds-the-key-in-a-closure) | The signer a data port hands out holds the key in a closure | Decided by the development agent on 2026-12-21 in building package SIGN-PORT | (a) A struct of the public part and the key's `Sign` as a function value, with `Public` and `Sign` alone | [ADR-910](#adr-910--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key) |
 | [Q-SIG-538](spec/signatures.md#q-sig-538--the-check-refuses-key-types-the-custody-and-a-signer-from-a-port-by-type-and-name) | The check refuses key types, the custody and a signer from a port, by type and name | Decided by the development agent on 2026-12-21 in building package SIGN-PORT | (a) Over the typed tree of `internal/formats`: an import of `internal/repokeys`; any expression, declaration or field whose type is or holds `*rsa.PrivateKey`, `*ecdsa.PrivateKey`, `ed25519.PrivateKey`, `repokeys.SigningKey` or `openpgp.Key`; a field `Secret`, `PrivateKey` or `Seed` of bytes; a method of a port interface that returns a `crypto.Signer`, unless `FormatSignersAllowed` names it with its reason; test doubles (`…test` packages) left out | — |
 | [Q-SIG-539](spec/signatures.md#q-sig-539--hexs-port-signs-only-with-the-key-the-etag-named) | Hex's port signs only with the key the ETag named | Decided by the development agent on 2026-12-21 in building package SIGN-PORT | (a) The format passes the PEM; the port compares the opened key with it and signs nothing for another, `rows.ErrSigningKeyChanged`, which the format answers `503` with `Retry-After` | [ADR-910](#adr-910--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key) |
+| [Q-SIG-540](spec/signatures.md#q-sig-540--a-signature-whose-text-the-row-cannot-hold-is-malformed) | A signature whose text the row cannot hold is malformed | Decided by the development agent on 2026-12-23 in building package SRF-TEXT-1 | (a), for every scheme in one place. | — |
+| [Q-SIG-541](spec/signatures.md#q-sig-541--a-verdict-the-database-refuses-is-a-check-that-could-not-run) | A verdict the database refuses is a check that could not run | Decided by the development agent on 2026-12-23 in building package SRF-TEXT-1 | (a) As a check that could not run | — |
 
 </details>
 

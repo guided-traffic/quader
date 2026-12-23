@@ -23,8 +23,9 @@ type DiscoveryItems interface {
 
 // Discoverer is the discovery of the job signature-verify (signatures.md R-SIG-011): it asks the format of each live file after the
 // cursor what the file carries or points at, exactly as the commit hook does, and records it at the priority of discovery. It finds what
-// was stored before stage 1, what a restore loaded, and a signature row removed since. A detector's error never stops it (Q-SIG-47); a
-// store error does, and the next run starts at the same cursor.
+// was stored before stage 1, what a restore loaded, and a signature row removed since. A detector's error never stops it (Q-SIG-47), and
+// an item whose record the database refuses for its data is logged and passed (Q-SIG-541); any other store error stops it, and the next
+// run starts at the same cursor.
 type Discoverer struct {
 	Deps  Deps
 	Items DiscoveryItems
@@ -47,7 +48,10 @@ func (x *Discoverer) Discover(ctx context.Context, after int64, limit int) (int6
 			ev := discoveryEvent(it, storedContent{ctx: ctx, blobs: x.Blobs, digest: blob.Digest(it.Blob), size: it.Size})
 			if err := x.DB.InTx(ctx, func(tx meta.Tx) error {
 				return x.Deps.recordAt(ctx, tx, f, ev, false, signatures.PriorityDiscovery)
-			}); err != nil {
+			}); sigstore.Refused(err) {
+				x.Deps.log().WarnContext(ctx, "signatures: the database refused what discovery found at a file; the file is passed",
+					"format", it.Format, "repo", ev.Repo.Name.String(), "path", it.Path, "item", it.ID, "err", err)
+			} else if err != nil {
 				return last, fmt.Errorf("item %d: %w", it.ID, err)
 			}
 		}
