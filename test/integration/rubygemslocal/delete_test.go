@@ -52,8 +52,9 @@ func (e *env) fileState(key string, s gemtest.Spec) string {
 // TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove: the delete of one platform's .gem leaves its line out of the gem's info and the
 // versions file, refuses its push naming the trash, and the trash's restore brings the line back as it was; the attestations kept beside
 // a .gem are refused alone and go with it; a delete for good leaves the tombstone, which takes the same bytes again and refuses other
-// bytes; a copy of a version of two platforms serves both .gem files at the target with the same lines and records the source; a move
-// leaves the source each file's tombstone (R-GEMS-010, R-GEMS-013). One installation, about forty requests, gems of 4 KB.
+// bytes; a copy of a version of two platforms serves both .gem files at the target with the same lines and records the source; a copy of a
+// further platform into a version others own is refused as its push is (R-STOR-019); a move leaves the source each file's tombstone
+// (R-GEMS-010, R-GEMS-013). One installation, about fifty requests, gems of 4 KB.
 func TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove(t *testing.T) {
 	e := newEnv(t)
 	pure := gemtest.Spec{Name: "acme-multi", Version: "1.0.0"}
@@ -159,6 +160,33 @@ func TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove(t *testing.T) {
 		if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'package.published' AND repository = $1 AND details->>'copiedFrom' = $2`,
 			project+"/"+release, project+"/"+repo); n != 2 {
 			t.Errorf("%d package.published events of the copy", n)
+		}
+	})
+
+	t.Run("R-STOR-019 a copy adds no platform to a version others own", func(t *testing.T) {
+		e := e.at(t)
+		held := gemtest.Spec{Name: "acme-owned", Version: "1.0.0"}
+		added := gemtest.Spec{Name: "acme-owned", Version: "1.0.0", Platform: "x86_64-linux"}
+		status(t, e.pushTo(release, e.tokA, gemtest.Gem(held)), http.StatusOK, "") // alice owns the gem in the target
+		for _, s := range []gemtest.Spec{held, added} {
+			status(t, e.push(e.tokB, gemtest.Gem(s)), http.StatusOK, "") // bob owns it in the source
+		}
+		status(t, e.pushTo(release, e.tokB, gemtest.Gem(added)), http.StatusForbidden, "package_owned_by_other_owner")
+		op := "/api/v1/projects/" + project + "/repositories/" + repo + "/packages/acme-owned/versions/1.0.0/copy"
+		before := e.infoLines(release, "acme-owned")
+		for _, dry := range []bool{true, false} {
+			a := e.st.Do(e.r, http.MethodPost, op, e.tokB, map[string]any{"target": project + "/" + release, "dryRun": dry})
+			if !bytes.Contains(a.Body, []byte(`"package_owned_by_other_owner"`)) || !bytes.Contains(a.Body, []byte(`"files":0`)) {
+				t.Errorf("bob's copy (dry run %t): %d %s", dry, a.Status, a.Body)
+			}
+			if got := e.infoLines(release, "acme-owned"); got != before || e.fileState(release, added) != "" {
+				t.Fatalf("after bob's copy (dry run %t) the target's info reads %q, before %q; the row %q", dry, got, before, e.fileState(release, added))
+			}
+		}
+		// The owner's copy of the same version brings the platform.
+		a := e.st.Do(e.r, http.MethodPost, op, e.tokA, map[string]any{"target": project + "/" + release})
+		if a.Status != http.StatusOK || !bytes.Contains(a.Body, []byte(`"files":1`)) || e.fileState(release, added) != "live" {
+			t.Fatalf("alice's copy: %d %s, the row %q", a.Status, a.Body, e.fileState(release, added))
 		}
 	})
 

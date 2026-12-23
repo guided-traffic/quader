@@ -5,9 +5,17 @@ import "context"
 // ItemsCopier is the optional hook of a format with package names that takes a copy into its repositories (storage.md R-STOR-019,
 // Q-STOR-741, ADR-480): OnItemsCopied runs in the copy's transaction, once per unit (a version with its closure), after the platform has
 // linked the target items to the source's blobs, and writes the target's rows from the source's rows, deciding as the format's publish
-// decides: its tombstones and immutability, ownership (PackageWriter.Claim) and what only the target writes itself. A refusal is an
-// errs.Error whose code the copy reports for each item of the unit; the platform rolls the unit back. A format with package names and a
-// local class without it declares [Descriptor.NoCopy] and answers a copy into it with 422 copy_not_supported. [CapabilitiesOf] finds it.
+// decides: its tombstones and immutability, ownership (PackageWriter.Claim) and what only the target writes itself.
+//
+// Ownership: a copier claims the version it creates, stating a first one (OwnershipWrite.FirstVersion). Of files that join a version the
+// target holds it need not: when it returns without a Claim of the target package and an item arrived that is not Unchanged, the host
+// asks Claim as a publish of a further file (Q-STOR-861). It therefore takes the package's lock (PackageWriter.EnsureLocked) on every way
+// that returns nil and may leave such an item: the package's row is locked before its claim. A file that belongs to a stored one (a
+// provenance, a zip of the same content hash) and replaced another is refused, where a publish could not replace it (Q-STOR-862).
+//
+// A refusal is an errs.Error whose code the copy reports for each item of the unit; the platform rolls the unit back. A format with
+// package names and a local class without it declares [Descriptor.NoCopy] and answers a copy into it with 422 copy_not_supported.
+// [CapabilitiesOf] finds it.
 type ItemsCopier interface {
 	OnItemsCopied(ctx context.Context, tx Tx, e CopyEvent) error
 }

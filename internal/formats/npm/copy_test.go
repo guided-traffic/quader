@@ -135,3 +135,45 @@ func TestR_NPM_008_ACopyOfAnUndescribedVersionSaysWhatBringsItsRow(t *testing.T)
 		})
 	}
 }
+
+// TestR_STOR_019_ACopyKeepsAHeldVersionsProvenance: a copy of a version the target holds with the same tarball completes it with the
+// provenance bundle it lacked, and is refused with npm_version_exists when an overwrite replaced the bundle the target's version has: a
+// publish cannot exchange it either (Q-STOR-862). Milliseconds, the in-memory host, one tarball and bundles of bytes.
+func TestR_STOR_019_ACopyKeepsAHeldVersionsProvenance(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		replaced []byte
+		code     string
+	}{
+		{"a bundle the version lacked", nil, ""},
+		{"another bundle than the version's", make([]byte, 32), errs.CodeNPMVersionExists},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := newRepo(t)
+			src.publish("lib", "1.0.0")
+			opts := src.opts
+			opts.RepoKey, opts.RepoID, opts.FirstID = "npm-release", 2, 1<<20
+			dst := formattest.NewHost(src.f, opts)
+			if err := copyInto(t, src, dst, "lib", "1.0.0", nil); err != nil {
+				t.Fatalf("the first copy: %v", err)
+			}
+			before := dst.RevSeq("lib")
+			const bundle = "lib/-/lib-1.0.0.sigstore"
+			err := copyInto(t, src, dst, "lib", "1.0.0", nil, func(ev *formats.CopyEvent) {
+				ev.Items[0].Unchanged = true
+				ev.Items = append(ev.Items, formats.CopiedItem{
+					Target: dst.PutItem(bundle, "application/json", []byte("{}")), Version: ev.SourceVersion.ID, Size: 2, Replaced: tc.replaced,
+				})
+			})
+			if tc.code != "" {
+				if e, ok := errs.As(err); !ok || e.Kind != errs.Conflict || e.Code != tc.code {
+					t.Fatalf("the copy answered %v, want 409 %s", err, tc.code)
+				}
+				return
+			}
+			if err != nil || dst.RevSeq("lib") == before {
+				t.Fatalf("the copy that completes the version: %v, revision moved %v", err, dst.RevSeq("lib") != before)
+			}
+		})
+	}
+}

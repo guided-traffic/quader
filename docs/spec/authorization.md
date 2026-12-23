@@ -2119,6 +2119,8 @@ When ownership is checked:
   removed; one refusal refuses the whole delete (Q-AUTHZ-161). The job asks it again for the files
   of each of its batches, in the batch's transaction, on the caller as it stands then; a refusal
   there fails the job and keeps what is left ([storage.md](storage.md) Q-STOR-190).
+- A file that joins a version the package holds (another platform's file, a provenance, a documentation) is a mutating operation on the
+  package, by a request or by a copy ([storage.md](storage.md) Q-STOR-861).
 - Ownership is recorded per ownership domain and normalized package name. In the MVP the domain is
   the repository (`repo:<repositories.id>`); P1 adds shared domains (R-AUTHZ-020), and until then
   `ownershipDomain` is refused with a 422 and the reason `not_for_kind` rather than ignored (Q-AUTHZ-155). Remote
@@ -2302,7 +2304,9 @@ Acceptance criteria:
 - Every format with package names asks the rule with `FirstVersion` exactly when the name held no live version (neither trashed nor
   deleted) before the request, and a format whose local repositories take claims asks `AutoClaim` with a first version's claim and for
   no other: kit check 27 over every change case
-  ([Q-ARCH-1102](architecture.md#q-arch-1102--check-27-holds-the-ownership-calls-of-every-case-to-the-hosts-live-versions)).
+  ([Q-ARCH-1102](architecture.md#q-arch-1102--check-27-holds-the-ownership-calls-of-every-case-to-the-hosts-live-versions)). A case that
+  changes a package without a claim in its commit fails it
+  ([Q-ARCH-1565](architecture.md#q-arch-1565--the-kit-refuses-a-commit-that-changes-a-package-without-its-claim)).
 
 ### R-AUTHZ-019 · Package ownership API
 Priority: **MVP** · Covers: quader-only

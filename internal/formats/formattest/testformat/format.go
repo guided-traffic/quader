@@ -369,6 +369,9 @@ const (
 	// IgnoresAutoClaimError stores a first version when the namespace auto claim fails. Check 27 (R-REPO-023). It implies
 	// ChecksShadowing.
 	IgnoresAutoClaimError Defect = "ignores-auto-claim-error"
+	// JoinsWithoutClaim publishes a further version of a package without asking PackageWriter.Claim: the owners of the name are asked for
+	// its first version alone. Check 27 (authorization.md R-AUTHZ-018).
+	JoinsWithoutClaim Defect = "joins-without-claim"
 	// NamesEveryPathByDocument lets the remote adapter name every path an artifact named by its package's document, the package's
 	// document included: the engine would fill a document to find the address of that same document, and answer it 404. Check 3
 	// (repositories-and-proxy.md Q-REPO-552).
@@ -1175,6 +1178,9 @@ func (f Format) claimPublish(ctx context.Context, c formats.CommitEvent, pkg for
 		return err
 	}
 	first := len(live) == 0
+	if !first && f.has(string(JoinsWithoutClaim)) {
+		return nil
+	}
 	target := formats.Target{Package: pkg.Name, Version: c.Inspection.Version, Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
 	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first || f.has(string(TellsEveryVersionFirst))}); err != nil {
 		return err
@@ -1205,7 +1211,8 @@ func (f Format) fillCommitted(ctx context.Context, c formats.CommitEvent) error 
 
 // OnItemsCopied implements formats.ItemsCopier (storage.md R-STOR-019, Q-STOR-741): the target's rows of a copied version, written from
 // the source's as its publish writes them: the package under the source's display name, the version with its display version and
-// attributes, led by the copy of the source's lead, every other copied item of the version linked to it. A version the target holds
+// attributes, led by the copy of the source's lead, every other copied item of the version linked to it, the package claimed for the
+// copy's caller. A version the target holds
 // already is the same copy again when every item was unchanged, and a refusal (409 already_exists) otherwise, as a publish of other
 // bytes under that version is.
 func (f Format) OnItemsCopied(ctx context.Context, _ formats.Tx, e formats.CopyEvent) error {
@@ -1230,6 +1237,10 @@ func (f Format) OnItemsCopied(ctx context.Context, _ formats.Tx, e formats.CopyE
 			}
 		}
 		return nil
+	}
+	target := formats.Target{Package: e.TargetPackage, Version: e.TargetVersion, Actions: []formats.Action{formats.ActionDeploy}}
+	if err := e.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: len(live) == 0}); err != nil {
+		return err
 	}
 	var lead *formats.ItemRef
 	for i := range e.Items {
@@ -1799,22 +1810,34 @@ func (f Format) tarballDelete(ctx context.Context, rq *formats.Request, w http.R
 	if f.has(string(DeletesWithDeploy)) {
 		action = formats.ActionDeploy
 	}
-	h, ok := rq.Host.(interface {
-		Remove(context.Context, *formats.Request, string, ...string) error
-	})
-	if !ok {
-		return errs.E(errs.Internal, errs.CodeInternal, "The host removes no items.")
+	target := formats.Target{Package: name, Path: rq.Path.Path, Actions: []formats.Action{action}}
+	remove := func() error {
+		if h, ok := rq.Host.(interface {
+			Remove(context.Context, *formats.Request, string, ...string) error
+		}); ok && f.has(string(RemovalNeedsARequest)) {
+			// This removal hands the hook the request's writer, whose claim works here and fails without a request.
+			return h.Remove(ctx, rq, "delete", rq.Path.Path)
+		}
+		return rq.Host.Write(ctx, rq, func(_ formats.Tx, wr formats.PackageWriter) error {
+			if _, _, err := wr.EnsureLocked(ctx, rq.RepoRef(), name, name); err != nil {
+				return err
+			}
+			if err := wr.Claim(ctx, target, formats.OwnershipWrite{}); err != nil {
+				return err
+			}
+			return wr.DeleteItems(ctx, rq.RepoRef(), rq.Path.Path)
+		})
 	}
-	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: rq.Path.Path, Actions: []formats.Action{action}}); err != nil {
+	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		switch {
 		case f.has(string(HidesRefusedDelete)):
 			return errs.NotFoundBecause("the delete was refused")
 		case f.has(string(RemovesDespiteRefusal)):
-			_ = h.Remove(ctx, rq, "delete", rq.Path.Path) // the defect: a file that is gone already is no error of the refusal
+			_ = remove() // the defect: a file that is gone already is no error of the refusal
 		}
 		return err
 	}
-	if err := h.Remove(ctx, rq, "delete", rq.Path.Path); err != nil {
+	if err := remove(); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)

@@ -169,8 +169,9 @@ func (f *Format) handleDocsDelete(ctx context.Context, rq *formats.Request, w ht
 	return nil
 }
 
-// commitDocs runs in the transaction that stored a release's documentation (R-HEX-013): under the package's lock the release must still
-// be served, since a removal takes the same lock first; the file joins the release's version and its row names it.
+// commitDocs runs in the transaction that stored a release's documentation (R-HEX-013): under the package's lock the caller must still be
+// one who may write the package (R-AUTHZ-018) and the release be served, since a removal takes the same lock first; the file joins the
+// release's version and its row names it.
 func (f *Format) commitDocs(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *docsUpload) error {
 	st, err := portOf(c.Data)
 	if err != nil {
@@ -178,6 +179,9 @@ func (f *Format) commitDocs(ctx context.Context, tx formats.Tx, c formats.Commit
 	}
 	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, p.name, p.name)
 	if err != nil {
+		return err
+	}
+	if err := c.Packages.Claim(ctx, docsTarget(p.name, p.version, formats.ActionDeploy), formats.OwnershipWrite{}); err != nil {
 		return err
 	}
 	return joinDocs(ctx, tx, st, c.Packages, pkg, c.Item, p.version)

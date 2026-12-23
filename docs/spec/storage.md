@@ -2906,7 +2906,13 @@ Content-Type: application/json
   ([Q-STOR-754](#q-stor-754--a-copy-goes-on-after-a-refused-unit-and-a-formats-namespace-travels-with-its-version)).
 - The target format's `OnItemsCopied` (`formats.ItemsCopier`) runs in the same transaction and decides each unit as a publish of the
   same bytes in the target: its tombstones, claims, ownership and quota (Q-STOR-741). A format with package names without it answers
-  `422 copy_not_supported`. A move then runs the source format's `OnItemsRemoved` with the reason `move` over what it takes of the
+  `422 copy_not_supported`.
+- **A unit that changes a version the target holds** (another platform's file, a provenance, a documentation) needs the package's
+  ownership as the publish of that file does, else `package_owned_by_other_owner`; one whose files are all `unchanged` asks nothing
+  ([Q-STOR-861](#q-stor-861--the-host-asks-a-copys-package-ownership-where-the-formats-hook-did-not)). A file that belongs to a stored one is
+  added and never exchanged, `overwrite` included, where a publish could not exchange it
+  ([Q-STOR-862](#q-stor-862--a-copy-does-not-exchange-a-file-that-belongs-to-a-stored-one)).
+- A move then runs the source format's `OnItemsRemoved` with the reason `move` over what it takes of the
   source: an item that a version the move leaves still names (OCI's and Ollama's shared layers and manifests, `formats.MoveKeeper`) stays
   there, reported at level `info` as `kept_in_source`, and a removal the source's format refuses refuses that unit, not the operation
   ([Q-STOR-778](#q-stor-778--a-move-leaves-what-a-kept-version-names-and-a-sources-refusal-refuses-its-unit)). Each hook increments the
@@ -14350,7 +14356,11 @@ format with package owners could copy (R-AUTHZ-018). The move's removal check al
 | (b) A synthetic request for the copy | The writer as it is | A request no client sent: headers, route and body made up |
 | (c) Ownership decided in the files layer before the transaction | No writer change | Read outside the transaction: a concurrent publish could claim the package between |
 
-**Choice:** (a). **Applied in the spec:** R-STOR-019; [security/file-transfer.md](../security/file-transfer.md).
+**Choice:** (a). **Applied in the spec:** R-STOR-019; [security/file-transfer.md](../security/file-transfer.md). Extended on 2026-12-23:
+where the hook asked no `Claim`, the host asks it
+([Q-STOR-861](#q-stor-861--the-host-asks-a-copys-package-ownership-where-the-formats-hook-did-not)), as a publish. The uploads of Hex
+documentation and of a Helm provenance file ask the same rule without a publish, so one thing differs: a holder of `manage` who copies such a
+file into a version of a name without owners becomes its owner ([authorization.md](authorization.md) R-AUTHZ-018 rule 3).
 
 ### Q-STOR-763 · A refused unit takes what its hooks registered for the commit with its savepoint
 
@@ -15683,7 +15693,57 @@ PostgreSQL 18.7 with 1,000,000 files, 100,000 of them in the trash can in 5,000 
 
 **Choice:** (a), 12 MB as before. **Applied in the spec:** the schema above.
 
+### Q-STOR-861 · The host asks a copy's package ownership where the format's hook did not
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-OWN-1) — selected from the options below; it stands until the
+owner objects. **Built:** `copied` of [formathost/copy.go](../../internal/formathost/copy.go); unit
+`TestR_STOR_019_TheHostDecidesTheOwnershipACopierDidNot`, integration `TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove`.
+
+Context: the hooks of eight formats claimed the version they created and nothing for a file that joined a version the target held. A
+holder of `deploy` whose push of a further platform's gem into another team's version was refused could copy it there.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A `Claim` in each hook's branch for a held version | Each hook reads like its publish | The same line in each; the next format stays open until somebody finds it |
+| (b) The host asks after the hook, when an item arrived and the hook claimed nothing for the package (chosen) | One place for every format, tested once; a hook that claims a first version keeps its own answer | A refusal comes after the links were written and costs the rollback of one unit |
+| (c) The host asks before the hook | The refusal comes first | The host needs the lock, the name and the live versions each hook reads itself, and asks for a copy that changes nothing |
+
+**Choice:** (b), as a publish that is not the first: a name that has versions and no owner needs `manage` (R-AUTHZ-018 rule 3).
+**Applied in the spec:** R-STOR-019; [authorization.md](authorization.md) R-AUTHZ-018.
+
+### Q-STOR-862 · A copy does not exchange a file that belongs to a stored one
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-OWN-1) — selected from the options below; it stands until the
+owner objects. **Built:** the copiers of npm, PyPI, RubyGems and Go; unit `TestR_STOR_019_ACopyKeepsAHeldVersionsProvenance`,
+`TestR_STOR_019_ACopyKeepsAHeldFilesCompanions`, `TestR_STOR_019_ACopyKeepsAHeldGemsAttestations`,
+`TestR_STOR_019_ACopyKeepsAHeldZipOfTheSameHash`.
+
+Context: a copy with `overwrite` of a version the target held replaced the files the copier did not compare. NuGet and Helm refused it.
+
+| Format | The file | The refusal, `409` |
+|---|---|---|
+| npm | the provenance bundle | `npm_version_exists` |
+| PyPI | a held file's core metadata and provenance | `pypi_file_exists` |
+| RubyGems | a held `.gem`'s attestations | `rubygems_version_exists` |
+| Go | a `.zip` of the same `h1:` hash and other bytes | `go_version_exists` |
+
+| Option | For | Against |
+|---|---|---|
+| (a) Refuse the unit (chosen) | A copy decides as a publish, which cannot exchange these files; what a client verified stays | A corrected file needs the version deleted in the target first |
+| (b) Take the new file and write the format's row anew | A promotion can correct it | A way to change a published version that no publish has |
+
+**Choice:** (a). Hex documentation (Q-HEX-61) and Conan's `metadata/` files (R-CONAN-013) are made to be replaced and stay so.
+**Applied in the spec:** R-STOR-019.
+
 ## What this does not cover
+
+### H-4810 · A file that a copy adds to a held PyPI file or gem is stored and not named
+
+Component: the copiers of PyPI and RubyGems ([pypi/copy.go](../../internal/formats/pypi/copy.go),
+[rubygems/copy.go](../../internal/formats/rubygems/copy.go)). Subject: a reader of the target. Live where the target holds a file and a copy
+brings only what belongs to it: a wheel's core metadata, a provenance, a gem's attestations. The file is stored and served at its path, but
+the row of the held file does not name it: PyPI's page does not announce it, and a later copy of the gem or its removal leaves the
+attestations behind. What would close it: the copier writing the companion into the held file's row.
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
 

@@ -506,7 +506,9 @@ the banner's word is the platform's (Q-UI-2148).
   list's `renames` is false. The target stores it as an upload of the same files: the project's claim for the caller
   (Q-STOR-762), a new version with the source's facts and its yank, or the files a held version lacks with that version's own yank
   ([Q-PYPI-59](#q-pypi-59--a-yank-travels-with-a-new-version-a-held-version-keeps-its-own)); `package.published` with `copiedFrom`. A
-  file name the target holds or held with other bytes refuses the release with `pypi_file_exists`, `overwrite` included (R-PYPI-010).
+  file name the target holds or held with other bytes refuses the release with `pypi_file_exists`, `overwrite` included (R-PYPI-010), and
+  so does another companion of a file it holds ([storage.md](../storage.md) Q-STOR-862). What joins a held version needs the project's
+  ownership, as its upload does (Q-STOR-861).
   The pages follow the rows; nothing else is written. A move leaves the source's tombstones.
 - **Out of a remote** the closure first renews the project's page when it is past its period (the remote's
   `cache.metadataTtlSeconds`, 600 s by default) and fetches the `.metadata` of each wheel the remote has not stored, as background

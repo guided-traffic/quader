@@ -2,6 +2,7 @@ package formathost
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -64,6 +65,82 @@ func TestR_STOR_019_ACopyDecidesPackageOwnershipForItsCaller(t *testing.T) {
 	}
 	if _, err := bare.AutoClaim(t.Context(), "@acme/ui"); errs.KindOf(err) != errs.Internal {
 		t.Errorf("no auto claim bound: %v", err)
+	}
+}
+
+// stubCopier is a copier that claims the packages of its list and returns its error.
+type stubCopier struct {
+	claims []string
+	err    error
+}
+
+func (c stubCopier) OnItemsCopied(ctx context.Context, _ formats.Tx, e formats.CopyEvent) error {
+	for _, name := range c.claims {
+		tg := formats.Target{Package: name, Version: e.TargetVersion, Actions: []formats.Action{formats.ActionDeploy}}
+		if err := e.Packages.Claim(ctx, tg, formats.OwnershipWrite{Publish: true, FirstVersion: true}); err != nil {
+			return err
+		}
+	}
+	return c.err
+}
+
+// TestR_STOR_019_TheHostDecidesTheOwnershipACopierDidNot: a copy that brought or replaced a file of a version asks the ownership of the
+// target's package on the first file that arrived, as a further publish, when the copier claimed nothing for it, and its refusal is the
+// copy's; a package the copier claimed is not asked again; a copy that changed nothing, a unit of no version
+// and a copier that refused ask nothing; a copy bound to no caller fails closed (R-AUTHZ-018, Q-STOR-861). Microseconds, no data.
+func TestR_STOR_019_TheHostDecidesTheOwnershipACopierDidNot(t *testing.T) {
+	held := formats.CopiedItem{Target: formats.ItemRef{ID: 1, Path: "my.pkg/1.0.0/my.pkg.1.0.0.nupkg"}, Unchanged: true}
+	brought := formats.CopiedItem{Target: formats.ItemRef{ID: 2, Path: "my.pkg/1.0.0/my.pkg.1.0.0.snupkg"}}
+	replaced := formats.CopiedItem{Target: formats.ItemRef{ID: 3, Path: "my.pkg/1.0.0/my.pkg.1.0.0.snupkg.p7s"}, Replaced: []byte{1}}
+	refused := errs.E(errs.Conflict, errs.CodeConflict, "no copy")
+	for _, c := range []struct {
+		name    string
+		copier  stubCopier
+		items   []formats.CopiedItem
+		noUnit  bool
+		allow   bool
+		unbound bool
+		asked   int    // the checks the rule saw
+		path    string // of the host's own question, "" where the host asks none
+		fails   bool
+		want    errs.Kind // of the failure
+	}{
+		{name: "a file joins a held version", items: []formats.CopiedItem{held, brought}, asked: 1, path: brought.Target.Path, fails: true, want: errs.Forbidden},
+		{name: "a file of a held version is replaced", items: []formats.CopiedItem{held, replaced}, asked: 1, path: replaced.Target.Path, fails: true, want: errs.Forbidden},
+		{name: "an owner's copy passes", items: []formats.CopiedItem{held, brought}, allow: true, asked: 1, path: brought.Target.Path},
+		{name: "the copier claimed", copier: stubCopier{claims: []string{"my.pkg"}}, items: []formats.CopiedItem{brought}, allow: true, asked: 1},
+		{name: "the copier claimed another package", copier: stubCopier{claims: []string{"other"}}, items: []formats.CopiedItem{brought}, allow: true, asked: 2, path: brought.Target.Path},
+		{name: "the copier's claim is refused", copier: stubCopier{claims: []string{"my.pkg"}}, items: []formats.CopiedItem{brought}, asked: 1, fails: true, want: errs.Forbidden},
+		{name: "the copier refuses", copier: stubCopier{err: refused}, items: []formats.CopiedItem{brought}, fails: true, want: errs.Conflict},
+		{name: "nothing changed", items: []formats.CopiedItem{held}},
+		{name: "a unit of no version", items: []formats.CopiedItem{brought}, noUnit: true},
+		{name: "a copy bound to no caller", items: []formats.CopiedItem{brought}, unbound: true, fails: true, want: errs.Internal},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			own := &fakeOwnership{allow: c.allow}
+			w := &copyWriter{writer: &writer{d: writerDeps{own: own}}}
+			if !c.unbound {
+				w.b = &files.CopyBinding{Target: repository.Repository{ID: "7", Name: qr("release"), Class: repository.Local, Format: "nuget"}}
+			}
+			ev := formats.CopyEvent{Version: "1.0.0", TargetPackage: "my.pkg", TargetVersion: "1.0.0", Items: c.items}
+			if c.noUnit {
+				ev.Version = ""
+			}
+			err := w.copied(t.Context(), nil, c.copier, ev)
+			if (err != nil) != c.fails || err != nil && errs.KindOf(err) != c.want || len(own.got) != c.asked {
+				t.Fatalf("the copy ends with %v after %d checks, want a failure %t (%v) after %d", err, len(own.got), c.fails, c.want, c.asked)
+			}
+			if c.path == "" {
+				return
+			}
+			q := own.got[len(own.got)-1]
+			if co := q.Coordinate; co.Package != "my.pkg" || co.Version != "1.0.0" || co.Path != c.path || !slices.Equal(co.Actions, []authz.Action{authz.Deploy}) {
+				t.Errorf("the host asked for %+v", co)
+			}
+			if !q.Write.Publish || q.Write.FirstVersion {
+				t.Errorf("the host asked for the write %+v, want a further publish", q.Write)
+			}
+		})
 	}
 }
 

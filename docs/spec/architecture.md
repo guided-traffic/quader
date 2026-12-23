@@ -20216,6 +20216,24 @@ statement stopped the checks of every project.
 R-ARCH-003, R-ARCH-028; [signatures.md](signatures.md) R-SIG-013;
 [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-008 uses it for the names it keeps.
 
+### Q-ARCH-1565 · The kit refuses a commit that changes a package without its claim
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-OWN-1) — selected from the options below; it stands until the
+owner objects. Built: `judgeOmittedClaims` of [checks_refusals.go](../../internal/formats/formattest/checks_refusals.go) and the claims it
+asked for.
+
+Context: six commits (PyPI's and RubyGems' further file, Hex documentation, Helm's `api/prov`, Conan's `metadata/`, Hugging Face's
+`delete_repo`) asked the ownership rule before the body or not at all, and never in the transaction, as R-AUTHZ-018 wants it. Kit check 27
+judged only a claim that was asked.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each commit claims, and check 27 refuses a change case that asked `CheckOwnership` for a package, or changed its files, versions or revision, without a `Claim` (chosen) | The unit tier shows the omission; one way in production | A route no case reaches is not seen; check 9 wants a case of every change route |
+| (b) The host claims after `OnCommit` as after a copy's hook ([storage.md](storage.md) Q-STOR-861) | Closes an omission at run time | Exceptions in production for blobs, replays and generated files; hides the omission |
+
+**Choice:** (a). A name without a package row before the request counts by its files and versions only, not by its revision; a blob's
+commit changes no package ([H-662](../security/oci-uploads.md)). **Applied in the spec:** [authorization.md](authorization.md) R-AUTHZ-018.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

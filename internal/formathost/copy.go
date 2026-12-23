@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 
 	"github.com/guided-traffic/quader/internal/authz"
@@ -57,8 +58,9 @@ func (h *Hooks) VersionClosure(ctx context.Context, repo items.RepoRef, v items.
 
 // OnItemsCopied implements [items.CopyHooks]: the target format's copier (formats.ItemsCopier, Q-STOR-741) with a package writer bound
 // to the target, whose versions arrived by a copy (Q-STOR-810), and, through the copy's binding (files.CopyBinding), to the caller, so
-// that ownership and the auto claim are decided as a publish decides them (Q-STOR-762), and with the target's configuration, whose settings a publish applies (Q-NPM-101). A copy without a binding gets the writer bound to no request, whose Claim and AutoClaim fail
-// closed. A target without a copier keeps no rows of its own (generic) or was refused before the copy began. Then each file the copy
+// that ownership and the auto claim are decided as a publish decides them (Q-STOR-762), by the host itself where the copier did not ask
+// (Q-STOR-861), and with the target's configuration, whose settings a publish applies (Q-NPM-101). Without a binding Claim and AutoClaim
+// fail closed. A target without a copier keeps no rows of its own (generic) or was refused before the copy began. Then each file the copy
 // linked, not one the target held with the same bytes, becomes the attestation work a commit of it writes (signatures.md Q-SIG-507).
 func (h *Hooks) OnItemsCopied(ctx context.Context, tx meta.Tx, e items.CopiedEvent) error {
 	f, ok := h.d.lookup(e.Target.Format)
@@ -86,16 +88,17 @@ func (h *Hooks) formatCopied(ctx context.Context, tx meta.Tx, f formats.Format, 
 	if err != nil {
 		return err
 	}
-	w := pw
+	bound, ok := pw.(*writer)
+	if !ok {
+		return errs.E(errs.Internal, errs.CodeInternal, "The writer of a copy's target is not the host's; the copy is refused.")
+	}
+	w := &copyWriter{writer: bound}
 	var config []byte
 	if b, ok := e.Binding.(*files.CopyBinding); ok && b != nil {
-		if bw, ok := pw.(*writer); ok {
-			w = &copyWriter{writer: bw, b: b}
-		}
-		config = b.Target.Config
+		w.b, config = b, b.Target.Config
 	}
 	ev := formats.CopyEvent{
-		Source: refOf(e.Source), Target: refOf(e.Target), Actor: e.Actor, TargetConfig: config, Packages: w, Data: h.d.Bindings.Get(f.Descriptor().ID),
+		Source: refOf(e.Source), Target: refOf(e.Target), Actor: e.Actor, TargetConfig: config, Data: h.d.Bindings.Get(f.Descriptor().ID),
 	}
 	if v := e.Version; v != nil {
 		ev.Package, ev.Version, ev.TargetPackage, ev.TargetVersion = v.Package, v.Version, v.TargetPackage, v.TargetVersion
@@ -115,7 +118,27 @@ func (h *Hooks) formatCopied(ctx context.Context, tx meta.Tx, f formats.Format, 
 			SHA256: it.SHA256, Size: it.Size, Unchanged: it.Unchanged, Replaced: it.Replaced,
 		}
 	}
-	return c.OnItemsCopied(ctx, tx, ev)
+	return w.copied(ctx, tx, c, ev)
+}
+
+// copied runs the target's copier and decides the ownership of a copy whose copier did not (R-AUTHZ-018, Q-STOR-861): a version's unit
+// that brought or replaced a file in the target is a write of the target's package, also where the copier only linked the file to a
+// version the target holds. The question comes after the copier, under the package row's lock the copier took, and its refusal is the
+// unit's: the savepoint takes back what the copy linked. It is a further publish's question: a copier that stores a name's first version
+// claims it itself. A copy that changed nothing asks nothing, as a repeated publish.
+func (w *copyWriter) copied(ctx context.Context, tx formats.Tx, c formats.ItemsCopier, e formats.CopyEvent) error {
+	e.Packages = w
+	if err := c.OnItemsCopied(ctx, tx, e); err != nil {
+		return err
+	}
+	name := w.normalized(e.TargetPackage)
+	i := slices.IndexFunc(e.Items, func(it formats.CopiedItem) bool { return !it.Unchanged })
+	if e.Version == "" || i < 0 || w.claimed[name] {
+		return nil
+	}
+	return w.Claim(ctx, formats.Target{
+		Package: name, Version: e.TargetVersion, Path: e.Items[i].Target.Path, Actions: []formats.Action{formats.ActionDeploy},
+	}, formats.OwnershipWrite{Publish: true})
 }
 
 // CopyFacts implements [files.Copiers]: what the repository's format says about a copy into it and out of it.
@@ -134,41 +157,64 @@ func (s *FilesSeam) CopyFacts(repo repository.Repository) files.CopyFacts {
 
 // copyWriter is the target's writer of a copy, bound to the caller of the copy instead of a request (Q-STOR-762): Claim decides the
 // package ownership of R-AUTHZ-018 on the caller's index and subject, AutoClaim makes the namespace auto claim of R-REPO-023 as the
-// caller, with the membership the copy's shadowing check of the name read. Every other method is the writer's.
+// caller, with the membership the copy's shadowing check of the name read. Every other method is the writer's, and without a binding
+// these two as well, which fail closed.
 type copyWriter struct {
 	*writer
 	b *files.CopyBinding
+	// claimed are the packages a Claim passed for, by normalized name (copied).
+	claimed map[string]bool
+}
+
+// normalized is a package name as the target's format normalizes it, the name itself where the rule refuses it.
+func (w *copyWriter) normalized(name string) string {
+	if w.b == nil {
+		return name
+	}
+	if n, ok := catalog.Default().NormalizeName(w.b.Target.Format, name); ok {
+		return n
+	}
+	return name
 }
 
 // Claim implements [formats.PackageWriter]: the ownership check and claim of a write into the copy's target, as a publish's.
 func (w *copyWriter) Claim(ctx context.Context, t formats.Target, ow formats.OwnershipWrite) error {
+	if w.b == nil {
+		return w.writer.Claim(ctx, t, ow)
+	}
 	if w.d.own == nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "Package ownership is not wired on this replica; the write is refused.")
 	}
 	repo := w.b.Target
-	return w.d.own.EnforceTx(ctx, w.tx, OwnershipCheck{
+	if err := w.d.own.EnforceTx(ctx, w.tx, OwnershipCheck{
 		Index: w.b.Index, Subject: w.b.Subject, Write: ow,
 		Coordinate: authz.Coordinate{
 			Repository: repo.Name, Class: repo.Class, Format: repo.Format, Kind: authz.KindWrite,
 			Path: t.Path, Package: t.Package, Version: t.Version, Actions: t.Actions, Addressed: repo.Name, Part: t.Part,
 		},
-	})
+	}); err != nil {
+		return err
+	}
+	if w.claimed == nil {
+		w.claimed = map[string]bool{}
+	}
+	w.claimed[w.normalized(t.Package)] = true
+	return nil
 }
 
 // AutoClaim implements [formats.PackageWriter]: the auto claim of the copy's target as the caller, confirmed at the commit against the
 // membership the copy's check of the name read (the zero one when the check asked nothing, which the step confirms as a check that
 // read no virtual repository: fail closed).
 func (w *copyWriter) AutoClaim(ctx context.Context, name string) (formats.AutoClaimResult, error) {
+	if w.b == nil {
+		return w.writer.AutoClaim(ctx, name)
+	}
 	if w.d.auto == nil {
 		return formats.AutoClaimResult{}, errs.E(errs.Internal, errs.CodeInternal, "The auto claim is not wired on this replica; the write is refused.")
 	}
 	repo := w.b.Target
-	norm := name
-	if n, ok := catalog.Default().NormalizeName(repo.Format, name); ok {
-		norm = n
-	}
 	by := repository.Caller{Actor: w.b.Actor, Source: w.b.Source, Endpoint: w.b.Subject.Endpoint}
-	return w.d.auto.AutoClaimTx(ctx, w.tx, repo, name, by, w.b.Bases[norm])
+	return w.d.auto.AutoClaimTx(ctx, w.tx, repo, name, by, w.b.Bases[w.normalized(name)])
 }
 
 // CopyShadowCheck implements [files.CopyShadowing]: the shadowing check a publish of the target's format runs (resolver.shadowCheck,

@@ -533,12 +533,15 @@ carries `Location` of the owners view, on which a GET shows the new owner.
 **Deletion.** `OwnershipHook` (`repository.Hooks`) deletes the rows of `repo:<id>` in the transaction that removes the
 repository row; the owners follow by foreign key (Q-AUTHZ-156).
 
-**Who asks.** npm's writers ask through `PackageWriter.Claim` (publish, provenance bundle, dist-tag writes, unpublish), under the
-package row lock of their transaction, on the index the host moved the request to when it decided the write again before the
-transaction (`Host.recheck`, Q-ARCH-225). A delete through `/files/` or the items API asks through the format seam: the generic
-layer hands the files it removes to `files.Formats.CheckRemoval` in the transaction that removes them or queues their job, and
+**Who asks.** Every format's commit asks through `PackageWriter.Claim` for each package it changes (npm: publish, provenance
+bundle, dist-tag writes, unpublish; kit check 27 refuses an omission, Q-ARCH-1565), under the package row lock of its
+transaction, on the index the host moved the request to when it decided the write again before the transaction
+(`Host.recheck`, Q-ARCH-225). A delete through `/files/` or the items API asks through the format seam: the generic layer
+hands the files it removes to `files.Formats.CheckRemoval` in the transaction that removes them or queues their job, and
 `formathost.FilesSeam.CheckRemoval` locks every package of those files in name order and calls `EnforceTx` with `delete` and
-`OwnershipWrite{}` (Q-AUTHZ-161). Both refuse when no ownership rule is bound.
+`OwnershipWrite{}` (Q-AUTHZ-161); a move asks it for its sources the same way. A copy's hook asks for the versions it
+creates, and `copyWriter.copied` of [formathost/copy.go](../../internal/formathost/copy.go) for what the hook left unasked
+(Q-STOR-861). All refuse when no ownership rule is bound.
 
 **Wiring.** [wire_ownership.go](../../internal/app/wire_ownership.go): `ownershipService` builds `authz.NewOwnership` over the
 engine of step 8 and the database (the engine's recorder records the events); `authzServices` hands it to the handlers as

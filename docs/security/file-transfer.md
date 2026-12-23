@@ -283,9 +283,13 @@ Into a format with claims (`catalog.Facts.PinsAndClaims`: every format but gener
   refuses is reported per item with `shadows_remote_package` or `shadow_check_unavailable` (Q-STOR-761).
 - **Ownership and claims.** In the transaction the target's writer is bound to the caller's index and subject: `Claim` decides the package
   ownership of R-AUTHZ-018 and `AutoClaim` claims a first version for the caller, confirmed at the commit against the membership the check
-  read (Q-STOR-762).
+  read (Q-STOR-762). Where the format's hook asked no `Claim` and a file arrived, the host asks it, so a file added to a version others
+  own is refused as its upload is, in every format (Q-STOR-861). A move asks the ownership of the source's packages as a delete does
+  (Q-AUTHZ-161).
 
 A refused unit drops what its hooks registered for the commit (a claim, an audit record, a notification) with its savepoint (Q-STOR-763).
+A file that belongs to a stored one (npm's and Helm's provenance, PyPI's core metadata, RubyGems' attestations, NuGet's symbols) is never
+exchanged by a copy (Q-STOR-862).
 Maven and PyPI refuse a file name the target holds or held with other bytes, `overwrite` included, as their deploy does
 ([formats/maven.md](../spec/formats/maven.md) Q-MVN-6, [formats/pypi.md](../spec/formats/pypi.md) R-PYPI-010): a copy cannot replace a
 file a client may have cached.

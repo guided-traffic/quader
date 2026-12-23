@@ -377,7 +377,8 @@ cm-push` or with `curl`, both against ChartMuseum's API, which Quader serves for
 
 - **`POST <repo>api/charts`** with `multipart/form-data`, the archive in the field `chart` and optionally its provenance file in the field
   `prov`; or the archive as the whole body (`curl --data-binary @<archive>`). A chunked body is read as any other.
-- **`POST <repo>api/prov`** with the field `prov` or the whole body: a provenance file for a version the repository holds.
+- **`POST <repo>api/prov`** with the field `prov` or the whole body: a provenance file for a version the repository holds, by
+  who may publish the chart (R-AUTHZ-018, asked again in the commit).
 - **Checks**, before anything is stored: the caller's `deploy` on the chart's archive path (R-AUTHZ-005, the claims of R-REPO-023); the
   archive by R-HELM-005; the version once (R-HELM-010); a provenance file by R-HELM-023.
 - **Answers**: `201` with `{"saved": true}`; `409`, `400` and `403` with `{"error": "<detail>"}`. `?force` changes nothing (R-HELM-010).
@@ -921,8 +922,8 @@ Status: **Built** (HELM-3: `ParseProvenance` of [provenance.go](../../../interna
 [signatures.go](../../../internal/formats/helm/signatures.go), [bastion.go](../../../internal/formats/helm/bastion.go); unit
 `TestR_HELM_023_*`, the kit, integration `TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified` with the fixture of
 [testdata/](../../../test/integration/helmlocal/testdata/gen.go): an archive of 211 bytes and its `.prov` of 556 bytes). A provenance file
-taken alone (`api/prov`, `PUT …/<archive>.prov`) is joined to its version in `OnCommit`; it goes with its archive whatever the removal's
-reason, into the trash with a trash, and comes back with its restore ([Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)).
+taken alone (`api/prov`, `PUT …/<archive>.prov`) is joined to its version in `OnCommit`, under the chart's
+ownership; it goes with its archive whatever the removal's reason, into the trash with a trash, and comes back with its restore ([Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)).
 
 - **A provenance file** is an OpenPGP cleartext-signed message: the chart's `Chart.yaml`, then `files:` with `<archive>: sha256:<hex>`
   ([V-live] a file `helm package --sign` wrote with an Ed25519 key, which `helm verify` accepted). On upload Quader reads the text within

@@ -44,7 +44,9 @@ const CheckWriteRefusals Check = 27
 //   - a Claim of a publish (Publish) of a package that held no live version before the request says FirstVersion: else a holder of
 //     the action who may claim the name is refused its first publish;
 //   - in a format whose local repositories take claims (pinsAndClaims), a first version's publish asks PackageWriter.AutoClaim for its
-//     name in the same request, and no request asks it for a name that held a live version.
+//     name in the same request, and no request asks it for a name that held a live version;
+//   - on a local repository a request that changes what a package holds asks Claim for that package, a file that joins a version the
+//     repository holds included, and a package a case asked CheckOwnership for is claimed in the case (judgeOmittedClaims).
 
 // writeRefusal is one way check 27 refuses a write once the case's seed is stored.
 type writeRefusal struct {
@@ -271,6 +273,7 @@ func (r *run) writeRefusals() {
 			continue // check 9 reports a case that fails as the fixture states it
 		}
 		r.judgeOwnershipCalls(c, h, before, base.calls)
+		r.judgeOmittedClaims(c, h, base.calls)
 		total.claims += base.asked.claims
 		total.prechecks += base.asked.prechecks
 		total.shadows += base.asked.shadows
@@ -423,22 +426,35 @@ type heldState struct {
 	items    map[string]string
 	packages map[string]formats.RevSeq
 	versions map[string]string
+	// holds is what each package holds: its versions with their state and the items linked to them with their content.
+	holds    map[string]map[string]string
 	notified int
 }
 
 // stateLocked reads the Host's state; the caller holds the lock.
 func (h *Host) stateLocked() heldState {
-	s := heldState{items: map[string]string{}, packages: map[string]formats.RevSeq{}, versions: map[string]string{}, notified: len(h.notified)}
-	for p, rec := range h.items {
-		s.items[p] = fmt.Sprintf("%x version %d removed %t", rec.digests.SHA256, rec.version, rec.removed)
+	s := heldState{
+		items: map[string]string{}, packages: map[string]formats.RevSeq{}, versions: map[string]string{},
+		holds: map[string]map[string]string{}, notified: len(h.notified),
 	}
 	names := map[formats.PackageID]string{}
 	for name, p := range h.pkgs {
 		s.packages[name] = p.rev
+		s.holds[name] = map[string]string{}
 		names[p.id] = name
 	}
 	for _, v := range h.vers {
-		s.versions[names[v.pkg]+"@"+v.version] = fmt.Sprintf("trashed %t deleted %t", v.trashed, v.deleted)
+		state := fmt.Sprintf("trashed %t deleted %t", v.trashed, v.deleted)
+		s.versions[names[v.pkg]+"@"+v.version] = state
+		if holds := s.holds[names[v.pkg]]; holds != nil {
+			holds["the version "+v.version] = state
+		}
+	}
+	for p, rec := range h.items {
+		s.items[p] = fmt.Sprintf("%x version %d removed %t", rec.digests.SHA256, rec.version, rec.removed)
+		if v, ok := h.vers[rec.version]; ok && s.holds[names[v.pkg]] != nil {
+			s.holds[names[v.pkg]]["the item "+p] = s.items[p]
+		}
 	}
 	return s
 }
@@ -530,4 +546,64 @@ func (s heldState) live(name string) bool {
 		}
 	}
 	return false
+}
+
+// judgeOmittedClaims holds a change case of a local repository, run as the fixture states it, to the Claim its writes owe (R-AUTHZ-018):
+// each request claims every package it changed in the same request, and a package a request asked CheckOwnership for is claimed by the
+// time the case ends, since the early check decides nothing. What a case does outside a request (a hook the platform drives: a trash, a
+// purge, a restore) is the platform's to decide. A route whose write changes no package row has no change case and stands in
+// Fixture.NoRevision with its reason, which is the exception of this rule too: a blob of OCI and Ollama (H-662).
+func (r *run) judgeOmittedClaims(c ChangeCase, h *Host, calls []ownershipCall) {
+	if !r.d.PackageNames || h.ref.Class != formats.Local {
+		return
+	}
+	claimed, ever := map[int]map[string]bool{}, map[string]bool{}
+	for _, call := range calls {
+		if call.kind != "claim" {
+			continue
+		}
+		if claimed[call.seq] == nil {
+			claimed[call.seq] = map[string]bool{}
+		}
+		claimed[call.seq][call.t.Package], ever[call.t.Package] = true, true
+	}
+	h.mu.Lock()
+	answers := slices.Clone(h.answered)
+	h.mu.Unlock()
+	named := map[string]bool{}
+	for _, a := range answers {
+		changed := a.before.changedPackages(a.after)
+		for _, name := range slices.Sorted(maps.Keys(changed)) {
+			if !claimed[a.seq][name] {
+				named[name] = true
+				r.failf("change %q: route %q changed %s of the package %q and asked PackageWriter.Claim for it nowhere in the request: whoever changes what a package holds passes the ownership rule in the transaction of the change (R-AUTHZ-018)",
+					c.Name, a.route, changed[name], name)
+			}
+		}
+	}
+	for _, call := range calls {
+		if name := call.t.Package; call.kind == "precheck" && !ever[name] && !named[name] {
+			named[name] = true
+			r.failf("change %q asked Host.CheckOwnership for %q and PackageWriter.Claim nowhere: the early check locks and claims nothing, and the owners may change before the commit (R-AUTHZ-018)",
+				c.Name, name)
+		}
+	}
+}
+
+// changedPackages names each package that differs between the state s and after, with the first difference: a version, an item of one, or
+// the revision alone, which a change of the format's own rows raises. A package row the request made and left without a version is none:
+// the name had no package (a manifest removed under an image name of blobs alone).
+func (s heldState) changedPackages(after heldState) map[string]string {
+	out := map[string]string{}
+	for name, rev := range after.packages {
+		was, is := s.holds[name], after.holds[name]
+		keys := slices.Concat(slices.Collect(maps.Keys(was)), slices.Collect(maps.Keys(is)))
+		slices.Sort(keys)
+		if i := slices.IndexFunc(keys, func(k string) bool { return was[k] != is[k] }); i >= 0 {
+			out[name] = keys[i]
+		} else if before, ok := s.packages[name]; ok && before != rev {
+			out[name] = "rev_seq"
+		}
+	}
+	return out
 }

@@ -84,6 +84,9 @@ func copyWith(t *testing.T, f *Format, src *formattest.Host, ref formats.RepoRef
 			ci.Target, ci.Unchanged = d.Ref, true
 		} else {
 			ci.Target = dst.PutItem(c.Target, "application/octet-stream", b)
+			if ok {
+				ci.Replaced = h[:]
+			}
 		}
 		ev.Items = append(ev.Items, ci)
 	}
@@ -353,4 +356,31 @@ func TestR_PYPI_012_AFileTheSourceHoldsNoLiveRowOfIsNotCopied(t *testing.T) {
 			t.Errorf("%s: %v, want 409 %q", file, err, want)
 		}
 	}
+}
+
+// TestR_STOR_019_ACopyKeepsAHeldFilesCompanions: a copy with overwrite that brings other core metadata of a file the
+// target holds is refused with pypi_file_exists, also when it brings a further file of the version; the same files again pass
+// (Q-STOR-862). Milliseconds; the in-memory twin, files of a few hundred bytes.
+func TestR_STOR_019_ACopyKeepsAHeldFilesCompanions(t *testing.T) {
+	src, dst := copyHosts()
+	for _, h := range []*formattest.Host{src, dst} {
+		if err := wheel("six", "1.17.0")(h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := copyPyPI(t, src, dst, "six", "1.17"); err != nil {
+		t.Fatalf("the same files again: %v", err)
+	}
+	refused := func(name string) {
+		t.Helper()
+		dst.PutItem(MetadataPath("six", sixWheel), "application/octet-stream", []byte("other metadata"))
+		if e, ok := errs.As(copyPyPI(t, src, dst, "six", "1.17")); !ok || e.Kind != errs.Conflict || e.Code != errs.CodePyPIFileExists {
+			t.Errorf("%s: %v, want 409 pypi_file_exists", name, e)
+		}
+	}
+	refused("other core metadata of a held wheel")
+	if err := sdist("six", "1.17.0")(src); err != nil {
+		t.Fatal(err)
+	}
+	refused("the same beside a new sdist")
 }

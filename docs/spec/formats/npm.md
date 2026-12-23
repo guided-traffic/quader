@@ -701,7 +701,8 @@ Priority: **MVP** · Covers: PKG-NPM-016
   | Target holds | Outcome |
   |---|---|
   | the version, same tarball | `unchanged`, nothing written |
-  | the version, other bytes | `npm_version_exists`, also with `overwrite` |
+  | the version without the provenance bundle the source has | gains it, by who may publish the package ([storage.md](../storage.md) Q-STOR-861) |
+  | the version, other bytes of the tarball or the bundle | `npm_version_exists`, also with `overwrite` (Q-STOR-862) |
   | a tombstone of the number | `npm_version_unpublished` |
   | the package, owned by another | `package_owned_by_other_owner` (R-AUTHZ-018) |
   | nothing of the name | the first version, auto-claimed for the caller (R-REPO-023) |

@@ -1041,7 +1041,8 @@ a `manage` holder passed, `shadowCheck: undetermined` (FC-19, FC-46: `RecordPubl
 `DELETE api/repos/delete` with `{"name", "organization", "type"}` removes the model (R-HF-036) and answers 200; an unknown model answers
 404 `RepoNotFound`, which the client with `missing_ok` passes [V-code].
 
-A create needs `deploy` on the model's path, a delete `delete`; a model the caller may not read answers 404 `RepoNotFound` (R-AUTHZ-016).
+A create needs `deploy` on the model's path, a delete `delete`, both the model's ownership (R-AUTHZ-018); a model the
+caller may not read answers 404 `RepoNotFound` (R-AUTHZ-016).
 Both are audited as a publish and a removal are.
 
 Acceptance criteria: unit: the ID's placement, the 409's body, the refusal of `private`; integration (`huggingfacelocal`, within FC-12's

@@ -476,7 +476,8 @@ Status: **Built** (2026-12-21, package HEX-7) for the class local: [docs.go](../
 `TestR_HEX_013_ADocumentationIsPublishedServedReplacedAndDeleted` ([docs_test.go](../../../test/integration/hexlocal/docs_test.go)); a remote's documentation
 is R-HEX-017's (HEX-8). Package HEX-12: **Documentation** on the release's page with its download.
 
-- **`POST <api>/packages/<name>/releases/<version>/docs`** (Q-HEX-17) by a holder of `deploy` on the release: a gzipped tar, stored at
+- **`POST <api>/packages/<name>/releases/<version>/docs`** (Q-HEX-17) by a holder of `deploy` on the release who owns the package
+  (R-AUTHZ-018, asked again in the commit): a gzipped tar, stored at
   `docs/<name>-<version>.tar.gz` as an item of the release's version. `201` with `{"url"}`, the tarball's address, and in `Location` the
   release's page (Q-HEX-63). A release the repository does not serve answers `404` before the body is read.
 - **Untrusted input** (R-ARCH-028): read as the client unpacks it, with `contents.tar.gz`'s rules for paths, links and devices (Q-HEX-54);

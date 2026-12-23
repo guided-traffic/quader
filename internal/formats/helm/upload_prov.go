@@ -231,9 +231,9 @@ func (f *Format) rawDeployProv(ctx context.Context, rq *formats.Request, a archi
 	return formats.Deployed{Path: rq.Path.Path, Created: true}, nil
 }
 
-// commitProv runs in the transaction that wrote a provenance file (R-HELM-023): the package row lock, then the version, which must still
-// be live with the archive the file signs (a removal takes the same lock first), then the file joins the version's items, so that a
-// removal of the version takes it with the archive.
+// commitProv runs in the transaction that wrote a provenance file (R-HELM-023): the package row lock, then the caller's write of the
+// chart as publishProv asked it (R-AUTHZ-018), then the version, which must still be live with the archive the file signs (a removal takes
+// the same lock first), then the file joins the version's items, so that a removal of the version takes it with the archive.
 func (f *Format) commitProv(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *provCommit) error {
 	st, err := portOf(c.Data)
 	if err != nil {
@@ -241,6 +241,10 @@ func (f *Format) commitProv(ctx context.Context, tx formats.Tx, c formats.Commit
 	}
 	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, p.name, p.name)
 	if err != nil {
+		return err
+	}
+	target := formats.Target{Package: p.name, Version: p.version, Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
+	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{}); err != nil {
 		return err
 	}
 	row, found, err := st.Version(ctx, tx, c.Repo.ID, p.name, p.version)

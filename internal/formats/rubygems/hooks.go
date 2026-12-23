@@ -120,15 +120,10 @@ func infoLine(in *incoming, at time.Time) string {
 }
 
 // joinVersion links the .gem to the live version of its string, or creates the version with the .gem as its lead: a version holds one
-// file per platform (R-GEMS-003). For the gem's first version the claim and the namespace auto claim run (R-REPO-023). It returns the
-// version.
+// file per platform (R-GEMS-003). Either is a write of the gem its owners may do (R-AUTHZ-018); for the gem's first version the namespace
+// auto claim runs (R-REPO-023). It returns the version.
 func joinVersion(ctx context.Context, c formats.CommitEvent, p *upload, pkg formats.PackageRef, live []formats.VersionRow) (vid formats.VersionID, claim string, first bool, err error) {
 	in := p.in
-	for _, v := range live {
-		if v.Version == in.version() {
-			return v.ID, "", false, c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
-		}
-	}
 	first = len(live) == 0
 	if first && p.shadowSkipped {
 		// The last version went away between the shadowing check and this commit: R-REPO-048 has not been asked. The client retries.
@@ -138,6 +133,11 @@ func joinVersion(ctx context.Context, c formats.CommitEvent, p *upload, pkg form
 	target := formats.Target{Package: in.name(), Version: in.version(), Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
 	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
 		return 0, "", false, err
+	}
+	for _, v := range live {
+		if v.Version == in.version() {
+			return v.ID, "", false, c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
+		}
 	}
 	if first {
 		res, err := c.Packages.AutoClaim(ctx, in.name())

@@ -223,6 +223,7 @@ func TestR_ARCH_009_AuthorizeCompletesTheCoordinate(t *testing.T) {
 type fakeOwnership struct {
 	got     []OwnershipCheck
 	prechck []OwnershipCheck
+	allow   bool // EnforceTx passes instead of refusing
 }
 
 func (o *fakeOwnership) Precheck(_ context.Context, c OwnershipCheck) error {
@@ -232,6 +233,9 @@ func (o *fakeOwnership) Precheck(_ context.Context, c OwnershipCheck) error {
 
 func (o *fakeOwnership) EnforceTx(_ context.Context, _ meta.Tx, c OwnershipCheck) error {
 	o.got = append(o.got, c)
+	if o.allow {
+		return nil
+	}
 	return errs.E(errs.Forbidden, "package_owned_by_other_owner", "owned")
 }
 

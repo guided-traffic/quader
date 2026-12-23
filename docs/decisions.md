@@ -17563,10 +17563,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-461 questions on [spec/architecture.md](spec/architecture.md).
+462 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 461 questions</summary>
+<summary>Q-ARCH: 462 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18031,6 +18031,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1561](spec/architecture.md#q-arch-1561--the-dictionaries-of-an-xz-streams-blocks-are-bounded-together) | The dictionaries of an xz stream's blocks are bounded together | Decided by the development agent on 2026-12-23 | (a) A dictionary is cut to the uncompressed size its block states, and all of a stream's together stay within 64 MiB and 64 times the bytes decoded so far | — |
 | [Q-ARCH-1563](spec/architecture.md#q-arch-1563--a-number-of-a-formats-settings-is-cast-only-behind-a-test-of-its-text) | A number of a format's settings is cast only behind a test of its text | Decided by the development agent on 2026-12-23 in building package SRF-NUM-1 (SR-048) | (a) The architecture test asks for `CASE WHEN (<value>) ~ '^[0-9]{1,4}$' THEN (<value>)::int END` around every such cast | — |
 | [Q-ARCH-1564](spec/architecture.md#q-arch-1564--foreign-text-is-cleaned-or-refused-before-it-reaches-the-database) | Foreign text is cleaned or refused before it reaches the database | Decided by the development agent on 2026-12-23 | (a) One leaf package: `Clean`, `Cut` and `JSON` put U+FFFD in the place of what is refused, `Storable` answers whether a document passes unchanged; the caller chooses | — |
+| [Q-ARCH-1565](spec/architecture.md#q-arch-1565--the-kit-refuses-a-commit-that-changes-a-package-without-its-claim) | The kit refuses a commit that changes a package without its claim | Decided by the development agent on 2026-12-23 | (a) Each commit claims, and check 27 refuses a change case that asked `CheckOwnership` for a package, or changed its files, versions or revision, without a `Claim` | — |
 
 </details>
 
@@ -22873,10 +22874,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-381 questions on [spec/storage.md](spec/storage.md).
+383 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 381 questions</summary>
+<summary>Q-STOR: 383 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23261,6 +23262,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-858](spec/storage.md#q-stor-858--a-versions-row-goes-with-its-last-file) | A version's row goes with its last file | Decided by the development agent on 2026-12-22 | (a) To trash a trashed version changes nothing, and after a purge's hook the item store deletes the trashed versions of the purged files that no file belongs to | — |
 | [Q-STOR-859](spec/storage.md#q-stor-859--a-deletion-that-cannot-be-purged-waits-and-the-others-go) | A deletion that cannot be purged waits, and the others go | Decided by the development agent on 2026-12-22 | (a) The purge goes on; the deletion keeps its failures, the last reason and the time of the next attempt, which grows from 15 minutes to a day | — |
 | [Q-STOR-860](spec/storage.md#q-stor-860--the-index-of-the-trash-can-begins-with-the-repository-and-the-path) | The index of the trash can begins with the repository and the path | Decided by the development agent on 2026-12-22 | (a), 12 MB as before. | — |
+| [Q-STOR-861](spec/storage.md#q-stor-861--the-host-asks-a-copys-package-ownership-where-the-formats-hook-did-not) | The host asks a copy's package ownership where the format's hook did not | Decided by the development agent on 2026-12-23 | (b), as a publish that is not the first: a name that has versions and no owner needs `manage` (R-AUTHZ-018 rule 3). | — |
+| [Q-STOR-862](spec/storage.md#q-stor-862--a-copy-does-not-exchange-a-file-that-belongs-to-a-stored-one) | A copy does not exchange a file that belongs to a stored one | Decided by the development agent on 2026-12-23 | (a) Refuse the unit | — |
 
 </details>
 

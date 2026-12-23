@@ -14,7 +14,7 @@ import (
 
 // TestR_AUTHZ_018_KitCheck27: a write the ownership rule refuses, or the shadowing check refuses or cannot decide, is answered with that
 // refusal in the format's error shape and stores nothing (authorization.md R-AUTHZ-018, repositories-and-proxy.md R-REPO-048). The test
-// format passes check 27 with and without the shadowing check, each of the ten defects fails it and no other check, and a fixture whose
+// format passes check 27 with and without the shadowing check, each of the eleven defects fails it and no other check, and a fixture whose
 // change cases ask nothing a refusal could stop fails it. The run as the fixture states it holds what a write tells the ownership rule
 // (a publish, a first version) and the namespace auto claim to what the name held before it (R-AUTHZ-018 rules 1 and 3, R-REPO-023). That npm, NuGet, OCI, Debian and Ansible Galaxy pass it, and that generic and
 // the ClamAV definitions skip it, is each format's TestR_ARCH_010_Conformance.
@@ -67,6 +67,10 @@ func TestR_AUTHZ_018_KitCheck27(t *testing.T) {
 			`change "second version of a package (OnCommit)": route "tf.tarball.put" asked PackageWriter.Claim with FirstVersion for "left-pad", which held a live version before the request`,
 		},
 		{
+			"R-AUTHZ-018 a further version stored without a claim", testformat.JoinsWithoutClaim,
+			`change "second version of a package (OnCommit)": route "tf.tarball.put" changed the item left-pad/-/left-pad-1.1.0.tgz of the package "left-pad" and asked PackageWriter.Claim for it nowhere in the request`,
+		},
+		{
 			"R-REPO-023 a first version claimed without the namespace auto claim", testformat.ClaimsWithoutAutoClaim,
 			`change "publish through the route (OnCommit)": route "tf.tarball.put" claimed the first version of "left-pad" without PackageWriter.AutoClaim in the same request`,
 		},
@@ -96,7 +100,8 @@ func TestR_AUTHZ_018_KitCheck27(t *testing.T) {
 		}
 	}
 	t.Run("R-AUTHZ-018 a fixture whose change cases never claim fails check 27", func(t *testing.T) {
-		got := check27(testformat.New(), without("tag change (Admin route)", "publish through the route (OnCommit)", "second version of a package (OnCommit)"))
+		got := check27(testformat.New(), without("tag change (Admin route)", "publish through the route (OnCommit)", "second version of a package (OnCommit)",
+			"delete of a tarball (OnItemsRemoved)"))
 		if !strings.Contains(got, "no change case asked PackageWriter.Claim") {
 			t.Fatalf("check 27 does not say so:\n%s", got)
 		}
@@ -105,6 +110,22 @@ func TestR_AUTHZ_018_KitCheck27(t *testing.T) {
 		got := check27(testformat.With(testformat.ChecksShadowing), without("publish through the route (OnCommit)"))
 		if !strings.Contains(got, "no change case asked Resolver.ShadowCheck") {
 			t.Fatalf("check 27 does not say so:\n%s", got)
+		}
+	})
+	t.Run("R-AUTHZ-018 a case that asks the early check and claims nothing fails check 27", func(t *testing.T) {
+		got := check27(testformat.New(), func(fx *formattest.Fixture) {
+			fx.Changes = append(slices.Clone(fx.Changes), formattest.ChangeCase{
+				Name: "an early check alone", Package: "left-pad", Do: func(ctx context.Context, h *formattest.Host) error {
+					rq, err := h.NewRequest(ctx, http.MethodPut, "left-pad/tags/stable", nil)
+					if err != nil {
+						return err
+					}
+					return h.CheckOwnership(ctx, rq, formats.Target{Package: "left-pad"}, formats.OwnershipWrite{})
+				},
+			})
+		})
+		if want := `change "an early check alone" asked Host.CheckOwnership for "left-pad" and PackageWriter.Claim nowhere`; !strings.Contains(got, want) {
+			t.Fatalf("check 27 does not say %q:\n%s", want, got)
 		}
 	})
 	// A hook a case drives through the Host meets the refusal outside a request: the case's error is the answer a route renders.

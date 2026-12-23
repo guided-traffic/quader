@@ -394,7 +394,8 @@ check 31, integration `TestR_GO_009_ACopiedVersionKeepsItsHashesAndTheTargetRela
 
   | Target holds | Outcome |
   |---|---|
-  | the version, same hashes | `unchanged`, nothing written |
+  | the version, same files | `unchanged`, nothing written |
+  | the version, a `.zip` of the same hash and other bytes | `go_version_exists`, also with `overwrite` ([storage.md](../storage.md) Q-STOR-862) |
   | the version, other files, or its tombstone of other hashes | `go_version_exists`, also with `overwrite` |
   | a module path that differs only by case | `go_path_confused` (Q-GO-2) |
   | the module, owned by another | `package_owned_by_other_owner` (R-AUTHZ-018) |

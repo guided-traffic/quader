@@ -21,9 +21,9 @@ var _ formats.ItemsCopier = (*Format)(nil)
 //   - the name is one a new package may take (R-NPM-002), and the look-alike rule of the target holds (npm_invalid_name);
 //   - a version the target holds with the same tarball is the same copy again and changes nothing; with other bytes it is refused
 //     (npm_version_exists), also when the request held overwrite, and a tombstoned number is refused (npm_version_unpublished,
-//     R-NPM-008);
+//     R-NPM-008); a held version takes a provenance bundle it lacked and never another one;
 //   - the package ownership of R-AUTHZ-018 and, for the first version of the name, the auto claim of R-REPO-023, as the caller of the
-//     copy (Q-STOR-762);
+//     copy (Q-STOR-762); of a bundle that joins a held version the host decides it (Q-STOR-861);
 //   - the dist-tags: latest moves to the version, unless the target's npm.latestGuard keeps it from moving backwards (Q-NPM-98,
 //     Q-NPM-101).
 //
@@ -173,12 +173,17 @@ func copiedLead(e formats.CopyEvent) (*formats.CopiedItem, []formats.CopiedItem)
 }
 
 // linkCopied completes a version the target holds with the same tarball: a provenance bundle the copy brought that the target's
-// version lacked is linked to it, and the package's revision moves so that its documents name it.
+// version lacked is linked to it, and the package's revision moves so that its documents name it. One that
+// replaced another is refused: a version takes its provenance with its publish and never again (Q-STOR-862).
 func linkCopied(ctx context.Context, e formats.CopyEvent, pkg formats.PackageRef, v formats.VersionID, others []formats.CopiedItem) error {
 	linked := false
 	for _, it := range others {
 		if it.Unchanged {
 			continue
+		}
+		if it.Replaced != nil {
+			return errs.E(errs.Conflict, errs.CodeNPMVersionExists, e.TargetPackage+"@"+e.TargetVersion+
+				" is published in the target with another provenance bundle; a published version keeps the one it has.")
 		}
 		if err := e.Packages.LinkItem(ctx, it.Target, v, false); err != nil {
 			return err

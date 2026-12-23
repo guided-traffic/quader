@@ -515,7 +515,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-GEMS-008
 
 Status: **Built** (GEMS-5): [delete.go](../../../internal/formats/rubygems/delete.go),
-[copy.go](../../../internal/formats/rubygems/copy.go); unit `TestR_GEMS_013_TheAttestationsGoWithTheirGem`, the kit's change cases,
+[copy.go](../../../internal/formats/rubygems/copy.go); unit `TestR_GEMS_013_TheAttestationsGoWithTheirGem`,
+`TestR_STOR_019_ACopyKeepsAHeldGemsAttestations`, the kit's change cases,
 integration `TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove`.
 
 A file or a version is deleted, restored from the trash can and copied or moved as every format's (R-STOR-015, R-STOR-019,
@@ -534,7 +535,9 @@ in the transaction that moves the items.
 - **The attestations go with their `.gem`**: deleting, restoring, copying or moving a `.gem` takes its `<full>.gem.attestations.json` along;
   the attestations alone answer `409` "The attestations of <full>.gem go with it; delete the .gem, and they go with it."
 - **A copy or move** takes the version whole, every platform's `.gem` and its attestations, into another local repository and runs
-  R-GEMS-009's checks there: the name's claim, R-GEMS-010's once-only rule against the target's files and tombstones.
+  R-GEMS-009's checks there: the name's claim, R-GEMS-010's once-only rule against the target's files and tombstones. A platform or
+  attestations that join a version the target holds need the gem's ownership, as their push does; other attestations of a held `.gem` are
+  refused with `rubygems_version_exists` ([storage.md](../storage.md) Q-STOR-861, Q-STOR-862).
 
 Acceptance criteria:
 

@@ -17,7 +17,8 @@ import (
 // version's closure (VersionCopier, or the items of the version) linked there on the same bytes with the format's own properties, then
 // OnItemsCopied in the target's transaction, its writer bound to the copy's caller. The target then holds the package with the source's display name, the version with the
 // source's display version and attributes, the lead item at the lead's target path, every copied item of the version linked to it,
-// and a raised revision. A format that declares Descriptor.NoCopy is skipped with that reason, one without package names or without
+// and a raised revision, and the copier claimed the package for the copy's caller as a first version (R-AUTHZ-018). A format that
+// declares Descriptor.NoCopy is skipped with that reason, one without package names or without
 // the class local because generic takes its copies as plain files; one with package names, the class local and neither is check 1's to
 // fail (formats.Validate).
 const CheckCopy Check = 31
@@ -71,6 +72,20 @@ func (r *run) copyCheck() {
 		return
 	}
 	r.judgeCopy(dst, pkg, version, sp, sv, pairs)
+	r.judgeCopyClaim(dst, pkg, version)
+}
+
+// judgeCopyClaim holds the copier to the claim of a name's first version (R-AUTHZ-018, Q-STOR-861): the host asks the ownership of a copy
+// whose copier claimed nothing for the target's package, and not as a first version, so a copier that forgets it, or claims another
+// spelling of the name, would have the first copy of a free name refused.
+func (r *run) judgeCopyClaim(dst *Host, pkg, version string) {
+	first := slices.ContainsFunc(dst.Claims(), func(c ClaimCall) bool {
+		return c.Target.Package == pkg && c.Write.Publish && c.Write.FirstVersion
+	})
+	if !first {
+		r.failf("%s: OnItemsCopied stored the first version %s of %s and asked no PackageWriter.Claim for that package as a publish's first version (R-AUTHZ-018)",
+			CheckCopy, version, pkg)
+	}
 }
 
 // copyFixture is the version check 31 copies: Fixture.Copy's, else the newest version the View fixture seeds.

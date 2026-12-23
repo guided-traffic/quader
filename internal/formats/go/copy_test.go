@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -150,4 +151,20 @@ func TestR_GO_009_ACopyIsDecidedAsAPublishOfTheSameFiles(t *testing.T) {
 func hasCode(err error, code string) bool {
 	e, ok := errs.As(err)
 	return ok && e.Code == code
+}
+
+// TestR_STOR_019_ACopyKeepsAHeldZipOfTheSameHash: a module zip of the same files with other bytes has the same h1: hash; a publish of it
+// is a repeat that keeps the stored zip, and a copy with overwrite that replaced the stored zip is refused with go_version_exists
+// (Q-STOR-862). Milliseconds; module zips of a few hundred bytes.
+func TestR_STOR_019_ACopyKeepsAHeldZipOfTheSameHash(t *testing.T) {
+	const mod, v = "git.example.com/acme/lib", "v1.0.0"
+	src, dst := copyPair()
+	for h, at := range map[*formattest.Host]time.Time{src: {}, dst: time.Date(2024, 5, 1, 12, 0, 0, 0, time.UTC)} {
+		if r, err := put(h, mod, v, zipOfModule(mod, v, "same files", at)); err != nil || r.Code != http.StatusCreated {
+			t.Fatalf("the publish: %v %d", err, r.Code)
+		}
+	}
+	if err := copyModule(t, src, dst, mod, v, false); !hasCode(err, errs.CodeGoVersionExists) {
+		t.Fatalf("a zip of the same files with other bytes: %v, want go_version_exists", err)
+	}
 }

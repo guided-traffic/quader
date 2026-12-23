@@ -17,7 +17,8 @@ var _ formats.ItemsCopier = (*Format)(nil)
 //
 //   - under the module's lock and the lock of its path's fold: the version once by its two h1: hashes (R-GO-007), the same hashes being
 //     the same version again and a tombstone taking back its own files only, and a path that differs from a held module's only by case
-//     (Q-GO-2), by the publish's own check;
+//     (Q-GO-2), by the publish's own check; a .zip or .mod that replaced a held one of the same h1: hash is refused, since a publish of
+//     the version again keeps the stored files (storage.md Q-STOR-862);
 //   - the module's ownership and, for its first version, the auto claim, as the caller of the copy (storage.md Q-STOR-762);
 //   - the version with the zip as its lead and the .mod linked to it, the row of gomod_versions copied from the source's (both h1:
 //     hashes, the facts, the README), and package.published with the source repository.
@@ -63,6 +64,9 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 	switch {
 	case err != nil:
 		return err
+	case repeat && (zip.Replaced != nil || mod.Replaced != nil):
+		// The h1: hash names the files in a zip, not the zip's bytes: an overwrite may bring another zip of the same files.
+		return versionExists(module, ver)
 	case repeat:
 		// The target holds the version with the same h1: hashes: the same copy again changes nothing.
 		return nil

@@ -175,8 +175,9 @@ type copiedDist struct {
 // companions to the source's blobs; the copier decides what an upload decides:
 //
 //   - a file name the target holds or held with other bytes is refused with pypi_file_exists, a holder of overwrite included (R-PYPI-010,
-//     Q-PYPI-5); the same bytes take a deleted name again;
-//   - the package ownership of R-AUTHZ-018 for the caller and, for the project's first version, the auto claim (Q-STOR-762);
+//     Q-PYPI-5); the same bytes take a deleted name again; so is a companion with other bytes of a file the target holds (Q-STOR-862);
+//   - the package ownership of R-AUTHZ-018 for the caller and, for the project's first version, the auto claim (Q-STOR-762); of a copy
+//     that brings only companions of held files the host decides it (Q-STOR-861);
 //   - a new version takes the source's display version, facts and lead, and the source's yank, out of a remote the upstream's
 //     (Q-PYPI-61); a version the target holds takes the files it lacks and keeps its own yank (Q-PYPI-59); the same files again change
 //     nothing;
@@ -207,6 +208,9 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 	}
 	fresh, err := freshDists(ctx, tx, st, e.Target.ID, dists)
 	if err != nil {
+		return err
+	}
+	if err := keptCompanions(e.Items, dists); err != nil {
 		return err
 	}
 	live, err := e.Packages.Versions(ctx, pkg)
@@ -296,6 +300,21 @@ func freshDists(ctx context.Context, tx formats.Tx, st Store, repoID int64, dist
 		out = append(out, d)
 	}
 	return out, nil
+}
+
+// keptCompanions refuses a companion (a wheel's core metadata, a file's provenance) that replaced the one of a file the target held
+// before the copy: pip resolves from it, and an upload cannot exchange it either.
+func keptCompanions(items []formats.CopiedItem, dists []copiedDist) error {
+	held := make(map[string]bool, len(dists))
+	for _, d := range dists {
+		held[d.it.Target.Path] = d.it.Unchanged
+	}
+	for _, it := range items {
+		if file, _, ok := companionOf(it.Target.Path); ok && it.Replaced != nil && held[file] {
+			return fileExists(pathBase(it.Target.Path), rows.StateLive)
+		}
+	}
+	return nil
 }
 
 // insertCopied writes the version of a release the target does not hold, as an upload's first file writes it: the source's display

@@ -65,8 +65,10 @@ type copiedGem struct {
 //
 //   - under the gem's package row and its fold's row: the name's spelling (409), each file once by name, version and platform and its
 //     SHA-256, the same file at the same place being the same copy again, a file in the target's trash and a younger tombstone of other
-//     bytes refusing it, a version written otherwise than an equal one refused;
-//   - the package's ownership and, for its first version, the auto claim (storage.md Q-STOR-762);
+//     bytes refusing it, a version written otherwise than an equal one refused, as are other attestations of a .gem the target holds
+//     (Q-STOR-862);
+//   - the package's ownership and, for its first version, the auto claim (storage.md Q-STOR-762); of files that join a version the target
+//     holds the host decides it (Q-STOR-861);
 //   - the version with the first new .gem as its lead, or the files joined to the version the target holds; the source's rows with their
 //     specification, info line and publish time (Q-GEMS-39); the yank of the source for a new version, the target's for one it holds; the
 //     .gem's properties, the gem's info MD5, package.published with the source repository and what the version declares (R-GEMS-025).
@@ -109,6 +111,11 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 		files = held
 		if !repeat {
 			fresh = append(fresh, g)
+			continue
+		}
+		if replacedAt(e.Items, g.item.Target.Path+attestationsSuffix) {
+			return errs.E(errs.Conflict, errs.CodeRubyGemsVersionExists,
+				"This version of "+name+" ("+k.label()+") is already published with other attestations. Publish a new version.")
 		}
 	}
 	if len(fresh) == 0 {
@@ -124,6 +131,11 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 	}
 	// What the version declares is what its live files declare together, the copied ones with those the target held (R-GEMS-025).
 	return st.PutVersionFacts(ctx, tx, int64(vid), e.Target.ID, fold, e.TargetVersion)
+}
+
+// replacedAt reports whether the copy replaced another content at the target path.
+func replacedAt(items []formats.CopiedItem, path string) bool {
+	return slices.ContainsFunc(items, func(it formats.CopiedItem) bool { return it.Target.Path == path && it.Replaced != nil })
 }
 
 // copiedGems picks the copy's .gem files with the source's live rows of them; a .gem whose bytes are not the row's is refused.

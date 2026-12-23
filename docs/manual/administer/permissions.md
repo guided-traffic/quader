@@ -32,7 +32,8 @@ flowchart TD
 ```
 
 A virtual repository needs `read` on itself; its members decide content and its deployment target a write, so patterns go
-on the members' policies. Only owners and `manage` holders change an owned package name ([Repositories](repositories.md)).
+on the members' policies. Only owners and `manage` holders change an owned package, by copy too
+([Repositories](repositories.md)).
 
 | Refused | Answer |
 |---|---|

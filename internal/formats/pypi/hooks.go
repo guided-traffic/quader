@@ -106,16 +106,11 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 }
 
 // joinVersion links the file to the live version of its canonical form, or creates the version with the file as its lead: a version is
-// open for files (R-PYPI-010). The version's first file names it as the client spelled it (DisplayVersion) and gives it its facts, with
-// the rows of the runtime and the dependencies it declares (R-PYPI-021, R-PYPI-023); for the project's first version the claim and the
-// namespace auto claim run (R-REPO-023).
+// open for files (R-PYPI-010), to who may write the project (R-AUTHZ-018). The version's first file names it as the client spelled it
+// (DisplayVersion) and gives it its facts, with the rows of the runtime and the dependencies it declares (R-PYPI-021, R-PYPI-023); for
+// the project's first version the namespace auto claim runs (R-REPO-023).
 func (f *Format) joinVersion(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *upload, pkg formats.PackageRef, live []formats.VersionRow) (claim string, first bool, err error) {
 	in := p.in
-	for _, v := range live {
-		if v.Version == in.version() {
-			return "", false, c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
-		}
-	}
 	first = len(live) == 0
 	if first && p.shadowSkipped {
 		// The last version went away between the shadowing check and this commit: the upload gives the repository its first version of
@@ -126,6 +121,11 @@ func (f *Format) joinVersion(ctx context.Context, tx formats.Tx, c formats.Commi
 	target := formats.Target{Package: in.project(), Version: in.version(), Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
 	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
 		return "", false, err
+	}
+	for _, v := range live {
+		if v.Version == in.version() {
+			return "", false, c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
+		}
 	}
 	if first {
 		res, err := c.Packages.AutoClaim(ctx, in.project())

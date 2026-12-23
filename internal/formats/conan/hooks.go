@@ -68,7 +68,8 @@ func commitPending(ctx context.Context, tx formats.Tx, st Store, c formats.Commi
 	return st.PutFile(ctx, tx, r.ID, c.Item.ID, l.file)
 }
 
-// commitMetadata records a metadata file of a complete revision and links it to the version.
+// commitMetadata records a metadata file of a complete revision and links it to the version, for who may write the package
+// (R-AUTHZ-018).
 func commitMetadata(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, l location) error {
 	pkg, live, err := lockPackage(ctx, c, l)
 	if err != nil {
@@ -81,6 +82,12 @@ func commitMetadata(ctx context.Context, tx formats.Tx, st Store, c formats.Comm
 	v, found := versionOf(live, l)
 	if !r.Held || !found {
 		return errMoved
+	}
+	target := formats.Target{
+		Package: l.ref.Name, Version: l.ref.VersionText(), Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy},
+	}
+	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true}); err != nil {
+		return err
 	}
 	if err := st.PutFile(ctx, tx, r.ID, c.Item.ID, l.file); err != nil {
 		return err

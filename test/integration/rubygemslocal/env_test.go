@@ -53,15 +53,16 @@ const customersHost = "gems.acme.test"
 
 const customersEndpoint = `{"customers":{"listen":"127.0.0.1:0","base_url":"https://` + customersHost + `","surface":["packages"]}}`
 
-// env is one installation with a private, a public and a release local RubyGems repository and five subjects: alice may read, deploy
-// and delete, carol may only read, dave may read the gems acme-* alone, rita administers the installation (the trash can, the anchors,
-// the endpoints), the service account customer-acme reads the private repository through the endpoint customers.
+// env is one installation with a private, a public and a release local RubyGems repository, the last of which enforces package
+// ownership, and six subjects: alice may read, deploy and delete, bob may read and deploy, carol may only read, dave may read the gems
+// acme-* alone, rita administers the installation (the trash can, the anchors, the endpoints), the service account customer-acme reads
+// the private repository through the endpoint customers.
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
 	r  *testenv.Replica
 
-	tokA, tokC, tokD, admin, acme string
+	tokA, tokB, tokC, tokD, admin, acme string
 }
 
 func newEnv(t *testing.T) *env {
@@ -70,20 +71,22 @@ func newEnv(t *testing.T) *env {
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off", "QUADER_JOBS_POLL_INTERVAL=200ms",
 	}})
 	e := &env{t: t, st: st}
-	alice, carol, dave, rita := st.User("alice"), st.User("carol"), st.User("dave"), st.User("rita")
+	alice, bob, carol, dave, rita := st.User("alice"), st.User("bob"), st.User("carol"), st.User("dave"), st.User("rita")
 	st.Repository(repo, "local", "rubygems", "")
 	st.Repository(public, "local", "rubygems", "")
-	st.Repository(release, "local", "rubygems", "")
+	st.Repository(release, "local", "rubygems", `{"local":{"packageOwnership":"enforce"}}`)
 	st.Exec("UPDATE project SET visibility = 'public' WHERE key = $1", project)
 	st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = $1", public)
 	st.Policy("gems-writers", []string{"read", "deploy", "delete"}, []string{repo, public, release}, alice)
+	st.Policy("gems-publishers", []string{"read", "deploy"}, []string{repo, release}, bob)
 	st.Policy("gems-readers", []string{"read"}, []string{repo, public, release}, carol)
 	st.Policy("gems-acme-readers", []string{"read"}, []string{repo}, dave)
 	acme := st.ServiceAccount("customer-acme")
 	st.Policy("gems-customers", []string{"read"}, []string{repo}, acme)
 	st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern)
 		SELECT id, 'package', 'include', 'acme-*' FROM authz_policy WHERE name = 'gems-acme-readers'`)
-	e.tokA, e.tokC, e.tokD = st.Token(alice, scope.Default()), st.Token(carol, scope.Default()), st.Token(dave, scope.Default())
+	e.tokA, e.tokB = st.Token(alice, scope.Default()), st.Token(bob, scope.Default())
+	e.tokC, e.tokD = st.Token(carol, scope.Default()), st.Token(dave, scope.Default())
 	st.Bind("admin", rita)
 	e.admin = st.Token(rita, scope.Scope{Inherit: true, Admin: true})
 	e.acme = st.Token(acme, scope.Scope{Inherit: true, Endpoints: []string{"customers"}})
@@ -152,7 +155,13 @@ func (e *env) getIn(key, token, p string) testenv.Answer {
 // push sends a .gem as gem push does: the token alone, the .gem as application/octet-stream.
 func (e *env) push(token string, gem []byte) testenv.Answer {
 	e.t.Helper()
-	return e.send(http.MethodPost, base+"api/v1/gems", token, bare, gem, "Content-Type", "application/octet-stream")
+	return e.pushTo(repo, token, gem)
+}
+
+// pushTo is push into another repository of the project.
+func (e *env) pushTo(key, token string, gem []byte) testenv.Answer {
+	e.t.Helper()
+	return e.send(http.MethodPost, "/api/rubygems/"+project+"/"+key+"/api/v1/gems", token, bare, gem, "Content-Type", "application/octet-stream")
 }
 
 // yank sends gem yank's DELETE with its form.

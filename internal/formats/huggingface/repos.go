@@ -156,8 +156,8 @@ const levelPrivate = "private"
 // repoDelete is DELETE api/repos/delete (R-HF-022, R-HF-036, R-HF-045): every file of the package the body's type names goes in one
 // removal, to the trash while it is enabled, its storage hook taking every commit with its version and the names on them, and with the
 // last file the commits that hold no file (emptyCommitsFollow, Q-HF-128); a model and a dataset of one ID are removed apart. A package
-// that holds no file gives the hook nothing: its empty commits are removed here. An unknown package is 404 RepoNotFound, which the
-// client with missing_ok passes.
+// that holds no file gives the hook nothing: its empty commits are removed here. Its owners decide it as every removal of the package
+// (R-AUTHZ-018). An unknown package is 404 RepoNotFound, which the client with missing_ok passes.
 func (f Format) repoDelete(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	if err := refusePullRequest(rq); err != nil {
 		return err
@@ -187,6 +187,9 @@ func (f Format) repoDelete(ctx context.Context, rq *formats.Request, w http.Resp
 	err = rq.Host.Write(ctx, rq, func(tx formats.Tx, pw formats.PackageWriter) error {
 		pkg, _, err := pw.EnsureLocked(ctx, rq.RepoRef(), id, id)
 		if err != nil {
+			return err
+		}
+		if err := pw.Claim(ctx, modelTarget(id, formats.ActionDelete), formats.OwnershipWrite{}); err != nil {
 			return err
 		}
 		if err := pw.DeleteItems(ctx, rq.RepoRef(), packageDir(id)); err != nil {
