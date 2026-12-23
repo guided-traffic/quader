@@ -3,12 +3,12 @@ package remote
 import (
 	"context"
 	"errors"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -74,19 +74,31 @@ func TestR_NUGET_015_AnEntryPastAListsBoundIsNotDecoded(t *testing.T) {
 }
 
 // TestR_NUGET_015_AListOfAMillionBytesOfNothingCostsItsBound (Q-NUGET-263): 1 MB of empty entries costs what the entries up to the bound cost,
-// not what all of them would. Before, a page of leaves cost 48 MB, an index of pages 130 MB and a service index 203 MB.
+// not what all of them would. Before, a page of leaves cost 48 MB, an index of pages 130 MB and a service index 203 MB. The first bound
+// compares two reads of one build, so it holds under the race detector as it does without it; the second is what a read may cost in a
+// production build, with what the race detector adds per entry (race_on_test.go).
 func TestR_NUGET_015_AListOfAMillionBytesOfNothingCostsItsBound(t *testing.T) {
+	const text = 8 << 20 // copies of a text of 1 MB: the types of a resource are cut out of the document before they are counted
 	for name, l := range foreignLists() {
-		doc := listOf(l.head, l.entry, 1<<20/(len(l.entry)+1), l.tail)
-		var before, after runtime.MemStats
-		runtime.ReadMemStats(&before)
-		err := l.read(doc)
-		runtime.ReadMemStats(&after)
-		if _, bounded := errs.BoundOf(err); !bounded {
-			t.Errorf("%s: %v", name, err)
+		cost := func(entries int) uint64 {
+			doc := listOf(l.head, l.entry, entries, l.tail)
+			var err error
+			used := crafted.Allocated(func() { err = l.read(doc) })
+			if _, bounded := errs.BoundOf(err); !bounded {
+				t.Errorf("%s: %d entries: %v", name, entries, err)
+			}
+			return used
 		}
-		if got := after.TotalAlloc - before.TotalAlloc; got > 20<<20 {
-			t.Errorf("%s: %d bytes allocated", name, got)
+		atBound, million := cost(l.bound+1), cost(1<<20/(len(l.entry)+1))
+		if million > atBound+text {
+			t.Errorf("%s: 1 MB of entries allocates %d bytes, the entries up to the bound %d", name, million, atBound)
+		}
+		perEntry := raceObjectBytes
+		if l.entry == `""` {
+			perEntry = raceStringBytes
+		}
+		if limit := uint64(20<<20 + l.bound*perEntry); million > limit {
+			t.Errorf("%s: %d bytes allocated, want at most %d (race detector: %v)", name, million, limit, raceEnabled)
 		}
 	}
 }
