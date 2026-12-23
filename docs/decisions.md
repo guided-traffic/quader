@@ -22509,10 +22509,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-101 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+102 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 101 questions</summary>
+<summary>Q-RPM: 102 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22617,6 +22617,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-204](spec/formats/rpm.md#q-rpm-204--a-virtuals-root-also-records-the-generations-it-merged) | A virtual's root also records the generations it merged | Decided by the development agent on 2026-12-22 | (a) `rpm_roots.inputs` holds 128 bits of the fingerprint and a digest of the local members' generations, which one statement computes for the build and for the restore | — |
 | [Q-RPM-206](spec/formats/rpm.md#q-rpm-206--the-joined-paths-of-a-packages-file-list-have-at-most-64-mib) | The joined paths of a package's file list have at most 64 MiB | Decided by the development agent on 2026-12-23 | (b), refused with `422` `rpm_malformed`. | — |
 | [Q-RPM-207](spec/formats/rpm.md#q-rpm-207--the-reader-of-a-package-charges-its-header-its-lists-and-its-paths-until-the-request-ends) | The reader of a package charges its header, its lists and its paths, until the request ends | Decided by the development agent on 2026-12-23 | (b) As (a), and the lists by the counts of the index before they are read | — |
+| [Q-RPM-208](spec/formats/rpm.md#q-rpm-208--an-uploaded-packages-architecture-is-of-letters-digits-and-underscores) | An uploaded package's architecture is of letters, digits and underscores | Decided by the development agent on 2026-12-23 | (a) Letters, digits and `_`, else `422` `rpm_malformed`. | — |
 
 </details>
 

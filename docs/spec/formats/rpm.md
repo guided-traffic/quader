@@ -250,7 +250,8 @@ Built (RPM-3): `Compare`, `ParseEVR`, `CompareEVR`, `EVR.String` and `ValidName`
   newer than the end (Q-RPM-4). The leaf `internal/formats/rpm/rpmver` holds the comparison; its tests carry rpm's own table of
   comparisons.
 - **The architecture** is a property of the file (`rpm.arch`), not part of the version: `x86_64`, `aarch64`, `noarch`, `src` and every
-  other value the header names. A version's page lists its files per architecture.
+  other value the header names. A version's page lists its files per architecture. A published package's architecture is of letters,
+  digits and `_` ([Q-RPM-208](#q-rpm-208--an-uploaded-packages-architecture-is-of-letters-digits-and-underscores)).
 
 Acceptance criteria:
 
@@ -422,7 +423,8 @@ sequenceDiagram
   the epoch never part of it, as `rpmbuild` names the files it writes. Any other name answers `422` `rpm_file_name` and names the file
   name the package needs, so the path says which package it holds before its body is read.
 - **What is checked**, each a `422` with its code and nothing stored: the file is an RPM (R-RPM-003, `rpm_malformed`; a version,
-  release or architecture with `-` or `/`, starting with `.` or empty is no RPM either), its name is valid (R-RPM-004,
+  release or architecture with `-` or `/`, starting with `.` or empty is no RPM either, nor is an architecture of other characters than
+  R-RPM-004's), its name is valid (R-RPM-004,
   `rpm_name_invalid`), the file name is the header's (`rpm_file_name`), and the path lies at the depth or below (R-RPM-002,
   `rpm_path_depth`); a path below `repodata/` answers `409` `generated_item`.
 - **Source packages** (`.src.rpm`, arch `src`) are taken and indexed as `createrepo_c` indexes them (Q-RPM-17).
@@ -435,7 +437,7 @@ sequenceDiagram
 
 Acceptance criteria:
 
-- Unit (`formats/rpm`): a text file at a package's path answers `422` `rpm_malformed`; a package under another name `422`
+- Unit (`formats/rpm`): a text file at a package's path answers `422` `rpm_malformed`, a package whose architecture holds a dot too; a package under another name `422`
   `rpm_file_name` naming its own; `PUT el10/x86_64/repodata/hello-1.0-1.noarch.rpm` answers `409`.
 - Integration `rpmlocal`: the `PUT` of a package under its own name (the request `curl -T` sends to a URL ending in `/`) answers `201`,
   writes its row with its entries and its properties, and marks its root; a reader without credentials gets `401`, one without
@@ -3130,6 +3132,26 @@ two columns are computed:
 **Choice:** (b). Nothing is given back before the request ends: the package holds copies of what the header held until its answer is
 written. The table of the index is not charged; a real header has about a hundred entries, a million take some 60 MiB while the header is
 read. A signature check has no request, so the bounds alone hold there. **Applied in the spec:** R-RPM-003.
+
+### Q-RPM-208 · An uploaded package's architecture is of letters, digits and underscores
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-HOST-1) — selected from the options below; it stands until the
+owner objects. **Built:** `checkVersion` and `publish` of [upload.go](../../../internal/formats/rpm/upload.go).
+
+Context: `deploy` is decided on the name, version and release the file name says (Q-RPM-42), and the name splits at its last dot, before
+the architecture. With the architecture `noarch.` the file name `hello-1.0-1.noarch..rpm` named no package, so nothing was decided and the
+package was stored; with `no.arch` the name splits elsewhere than the header's fields.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The architecture is of letters, digits and `_` (chosen)** | The file name splits one way only, so the package decided is the package stored | `hppa1.0`, `hppa1.1`, `hppa1.2` and `hppa2.0`, the PA-RISC names, are refused |
+| (b) Refuse a dot at the end alone | PA-RISC's names pass | `hello-1.0-1.hppa1.1.rpm` splits into the release `1.hppa1` and the architecture `1`: another version than the header's is decided |
+| (c) Decide again on the header's fields after the body | Any architecture | The body of a refused upload is read; two decisions on two names |
+
+**Choice:** (a) Letters, digits and `_`, else `422` `rpm_malformed`. Every other architecture of the tables of rpm 4.20.1 and 6.1.0
+(`rpmrc`, 134 and 138 names) fits [V]. A path whose file name names no package is refused with `rpm_file_name` whatever the header says.
+**Applied in the spec:** R-RPM-004, R-RPM-009. What the host refuses behind it:
+[Q-ARCH-1580](../architecture.md#q-arch-1580--a-commit-needs-an-allowed-decision-on-its-path-or-its-package).
 
 ## What this does not cover
 

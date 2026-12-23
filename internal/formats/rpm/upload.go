@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -173,10 +174,11 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request) (*incoming, b
 		return nil, false, err
 	}
 	in.depth = depth
-	if want := fileName(in.pkg.Name, in.pkg.Version, in.pkg.Release, in.pkg.Arch); want != rp.file {
+	if want := fileName(in.pkg.Name, in.pkg.Version, in.pkg.Release, in.pkg.Arch); !named || want != rp.file {
 		return nil, false, fileNameMismatch(rp.file, want)
 	}
-	// The package is the one the path named, and deploy on it was decided above.
+	// The package is the one the path named, and deploy on it was decided above: a path that named none is refused, and the name splits one
+	// way only (checkVersion, Q-RPM-208).
 	target := formats.Target{Package: in.name, Version: in.evr, Path: p, Actions: []formats.Action{formats.ActionDeploy}}
 	repo := rq.RepoRef()
 	if repeat, err := admit(ctx, st, nil, repo.ID, in); err != nil || repeat {
@@ -246,14 +248,20 @@ func (f *Format) read(ctx context.Context, sp formats.Spooled, rp rpmPath, root,
 	return in, nil
 }
 
-// checkVersion refuses a version or release rpm would not build (R-RPM-004): empty, or holding a hyphen, which would make the file name
-// and the <EVR> split at another place than the header's.
+// checkVersion refuses a version, release or architecture that would make the file name split at another place than the header's
+// (R-RPM-004, Q-RPM-208): empty, starting with a dot, or holding a hyphen or a slash, and an architecture of anything but letters, digits
+// and underscores, since the name's last dot is where its architecture begins.
 func checkVersion(pkg *rpmfile.Package) error {
 	for _, f := range []struct{ tag, v string }{{"VERSION", pkg.Version}, {"RELEASE", pkg.Release}, {"ARCH", pkg.Arch}} {
 		if f.v == "" || strings.ContainsAny(f.v, "-/") || strings.HasPrefix(f.v, ".") {
 			return errs.E(errs.Unprocessable, errs.CodeRPMMalformed,
-				"The file is not an RPM package Quader reads: rpm package: header: the "+f.tag+" "+strconv.Quote(f.v)+" is empty or holds a hyphen or a slash.")
+				"The file is not an RPM package Quader reads: rpm package: header: the "+f.tag+" "+strconv.Quote(f.v)+" is empty, starts with a dot or holds a hyphen or a slash.")
 		}
+	}
+	if slices.ContainsFunc([]byte(pkg.Arch), func(b byte) bool { return !alnum(b) && b != '_' }) {
+		return errs.E(errs.Unprocessable, errs.CodeRPMMalformed,
+			"The file is not an RPM package Quader reads: rpm package: header: the ARCH "+strconv.Quote(pkg.Arch)+
+				" holds a character other than a letter, a digit or an underscore.")
 	}
 	return nil
 }
