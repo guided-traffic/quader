@@ -11,14 +11,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/klauspost/compress/zstd"
 
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/syncwrite"
@@ -83,7 +82,7 @@ type ContentLimits struct {
 	MaxLayers int
 	// MaxImageBytes bounds the compressed size of the config and the layers together.
 	MaxImageBytes int64
-	// MaxUncompressedBytes bounds what the layers decompress to, together.
+	// MaxUncompressedBytes bounds what the layers decompress to, together, the holes of their sparse entries included.
 	MaxUncompressedBytes int64
 	// MaxEntries bounds the tar entries of all layers together.
 	MaxEntries int64
@@ -109,7 +108,8 @@ type Contents struct {
 	// JavaArchives says that a layer holds a regular file named *.jar, *.war, *.ear or *.par. The analysis skips them (javaArchives,
 	// H-810), so its list names none of the Java libraries inside them and an absence of findings does not cover them.
 	JavaArchives bool
-	// Uncompressed is what the layers decompress to, together: the room Grype's analysis takes in its working directory (RoomOf).
+	// Uncompressed is what the layers decompress to, together: the room Grype's analysis takes in its working directory (RoomOf). The
+	// holes of a sparse entry are not in it: they are no bytes of the stream.
 	Uncompressed int64
 }
 
@@ -185,10 +185,14 @@ func writeBlob(p string, b []byte) error {
 
 func hexOf(digest string) string { return strings.TrimPrefix(digest, "sha256:") }
 
-// checkManifest returns the compressed size of the config and the layers together.
+// checkManifest returns the compressed size of the config and the layers together: at least what copyBlob writes of them, so the sizes,
+// which are the pusher's claims, are summed without wrapping.
 func checkManifest(m imageManifest, lim ContentLimits) (int64, error) {
 	if !ValidDigest(m.Config.Digest) {
 		return 0, &ScanError{Code: CodeManifestInvalid, Detail: "the manifest names no valid config digest", Terminal: true}
+	}
+	if m.Config.Size < 0 {
+		return 0, &ScanError{Code: CodeManifestInvalid, Detail: "the manifest names a config of negative size", Terminal: true}
 	}
 	if len(m.Layers) > lim.MaxLayers {
 		return 0, &ScanError{Code: CodeTooManyLayers, Detail: fmt.Sprintf("the image has %d layers, the limit is %d", len(m.Layers), lim.MaxLayers), Terminal: true}
@@ -201,7 +205,7 @@ func checkManifest(m imageManifest, lim ContentLimits) (int64, error) {
 		if l.Size < 0 {
 			return 0, &ScanError{Code: CodeManifestInvalid, Detail: "the manifest names a layer of negative size", Terminal: true}
 		}
-		total += l.Size
+		total += min(l.Size, math.MaxInt64-total)
 	}
 	if total > lim.MaxImageBytes {
 		return 0, &ScanError{Code: CodeImageTooLarge, Detail: fmt.Sprintf("the image is %d bytes compressed, the limit is %d", total, lim.MaxImageBytes), Terminal: true}
@@ -274,27 +278,51 @@ type entryBudget struct {
 func checkLayer(ctx context.Context, path string, budget *entryBudget, seen *Contents) error {
 	f, err := os.Open(path) //nolint:gosec // a path under the scan's own scratch directory
 	if err != nil {
-		return err
+		return &syncwrite.WriteError{Op: "open", Err: err}
 	}
 	defer func() { _ = f.Close() }()
-	br := bufio.NewReader(f)
-	stream, closeStream, err := decompressor(br)
+	disk := &diskReader{r: f}
+	counter := &countingReader{left: budget.bytes}
+	if err := walkLayer(ctx, bufio.NewReader(disk), counter, budget, seen); err != nil {
+		return layerError(ctx, err, disk, counter)
+	}
+	seen.Uncompressed += counter.read
+	budget.bytes = counter.left
+	return nil
+}
+
+// layerError is what ended the walk of a layer: the end of the call, a fault of the scanner's own disk, a bound, or a layer that is
+// damaged, which ends the same way on every attempt (R-VULN-036).
+func layerError(ctx context.Context, err error, disk *diskReader, counter *countingReader) error {
+	switch {
+	case errors.As(err, new(*ScanError)):
+		return err
+	case ctx.Err() != nil:
+		return context.Cause(ctx)
+	case disk.err != nil:
+		return &syncwrite.WriteError{Op: "read", Err: disk.err}
+	case counter.exceeded, untrusted.IsTooLarge(err) && !errors.Is(err, untrusted.ErrWindow):
+		return &ScanError{Code: CodeDecompressedSize, Detail: "the layers decompress to more than the limit", Terminal: true}
+	}
+	return &ScanError{Code: CodeLayerFormat, Detail: "a layer cannot be read: " + err.Error(), Terminal: true}
+}
+
+// walkLayer decompresses br through counter and checks every entry of the tar.
+func walkLayer(ctx context.Context, br *bufio.Reader, counter *countingReader, budget *entryBudget, seen *Contents) error {
+	stream, closeStream, err := decompressor(br, budget.bytes)
 	if err != nil {
 		return err
 	}
 	defer closeStream()
-	counter := &countingReader{r: stream, left: budget.bytes}
-	tr := tar.NewReader(contextReader{ctx, counter})
+	counter.r = contextReader{ctx, stream}
+	tr := tar.NewReader(counter)
 	for {
 		h, err := tr.Next()
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
-			if counter.exceeded {
-				return &ScanError{Code: CodeDecompressedSize, Detail: "the layers decompress to more than the limit", Terminal: true}
-			}
-			return &ScanError{Code: CodeLayerFormat, Detail: "a layer is not a tar stream: " + err.Error(), Terminal: true}
+			return err
 		}
 		budget.entries--
 		if budget.entries < 0 {
@@ -308,16 +336,39 @@ func checkLayer(ctx context.Context, path string, budget *entryBudget, seen *Con
 		if !seen.JavaArchives && h.FileInfo().Mode().IsRegular() && javaArchive(h.Name) {
 			seen.JavaArchives = true
 		}
-		if _, err := io.Copy(io.Discard, contextReader{ctx, tr}); err != nil {
-			if counter.exceeded {
-				return &ScanError{Code: CodeDecompressedSize, Detail: "the layers decompress to more than the limit", Terminal: true}
-			}
+		if err := passEntry(ctx, tr, h, counter); err != nil {
 			return err
 		}
 	}
-	seen.Uncompressed += budget.bytes - counter.left
-	budget.bytes = counter.left
+	// The analyser of a unit unpacks the layer whole (RoomOf), so what follows the tar's end counts too.
+	_, err = io.Copy(io.Discard, counter)
+	return err
+}
+
+// passEntry reads past the content of an entry. The reader makes the holes of a sparse entry itself, above the counter, so an entry costs
+// its logical size: one larger than what is left is refused by its header, and what the stream did not hold of it is charged afterwards
+// (Q-VULN-399).
+func passEntry(ctx context.Context, tr *tar.Reader, h *tar.Header, counter *countingReader) error {
+	size := contentSize(h)
+	if size > counter.left {
+		counter.exceeded = true
+		return errUncompressedLimit
+	}
+	before := counter.read
+	if _, err := io.Copy(io.Discard, contextReader{ctx, tr}); err != nil {
+		return err
+	}
+	counter.left -= max(size-(counter.read-before), 0)
 	return nil
+}
+
+// contentSize is what the tar reader hands out of an entry: nothing for the types that carry no content, whatever size their header states.
+func contentSize(h *tar.Header) int64 {
+	switch h.Typeflag {
+	case tar.TypeLink, tar.TypeSymlink, tar.TypeChar, tar.TypeBlock, tar.TypeDir, tar.TypeFifo:
+		return 0
+	}
+	return h.Size
 }
 
 // javaArchive reports whether a tar name is a file the analysis skips by javaArchives: its base name ends in .jar, .war, .ear or .par,
@@ -339,45 +390,68 @@ func traverses(name string) bool {
 	return slices.Contains(strings.Split(strings.ReplaceAll(name, "\\", "/"), "/"), "..")
 }
 
-// decompressor opens a gzip or zstd stream by its magic bytes and passes anything else through as a plain tar.
-func decompressor(br *bufio.Reader) (io.Reader, func(), error) {
+// decompressor opens a gzip or zstd stream by its magic bytes and passes anything else through as a plain tar. A zstd stream decodes with a
+// window of at most 64 MiB (untrusted.MaxWindow, architecture.md R-ARCH-028); left is what the layers may still decompress to, which the
+// caller counts.
+func decompressor(br *bufio.Reader, left int64) (io.Reader, func(), error) {
 	magic, err := br.Peek(4)
 	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, nil, &ScanError{Code: CodeLayerFormat, Detail: "a layer cannot be read", Terminal: true}
+		return nil, nil, err
 	}
 	switch {
 	case len(magic) >= 2 && magic[0] == 0x1f && magic[1] == 0x8b:
 		zr, err := gzip.NewReader(br)
 		if err != nil {
-			return nil, nil, &ScanError{Code: CodeLayerFormat, Detail: "a layer is not valid gzip", Terminal: true}
+			return nil, nil, err
 		}
 		return zr, func() { _ = zr.Close() }, nil
 	case len(magic) >= 4 && magic[0] == 0x28 && magic[1] == 0xb5 && magic[2] == 0x2f && magic[3] == 0xfd:
-		zr, err := zstd.NewReader(br, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(1<<31))
-		if err != nil {
-			return nil, nil, &ScanError{Code: CodeLayerFormat, Detail: "a layer is not valid zstd", Terminal: true}
-		}
-		return zr, zr.Close, nil
+		// Never less than the window: the decoder holds a frame's window to this bound too, and a small layer may declare one of 8 MiB.
+		zr, err := untrusted.NewZstdReaderMax(br, max(left, untrusted.MaxWindow))
+		return zr, func() {}, err
 	}
 	return br, func() {}, nil
 }
 
-// countingReader ends with an error when more than left bytes have been read, the budget of the decompressed size.
+// diskReader remembers why the scanner's own file could not be read, which the readers above it may report as a damaged layer.
+type diskReader struct {
+	r   io.Reader
+	err error
+}
+
+func (d *diskReader) Read(p []byte) (int, error) {
+	n, err := d.r.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		d.err = err
+	}
+	return n, err
+}
+
+var errUncompressedLimit = errors.New("the decompressed size exceeds the limit")
+
+// countingReader ends with an error when the stream holds more than left bytes, the budget of the decompressed size.
 type countingReader struct {
-	r        io.Reader
-	left     int64
-	exceeded bool
+	r io.Reader
+	// left is what is left of the budget, and read the bytes the stream gave.
+	left, read int64
+	exceeded   bool
 }
 
 func (c *countingReader) Read(p []byte) (int, error) {
 	if c.left <= 0 {
+		// A stream may end exactly at the limit: a byte more is what exceeds it.
+		n, err := c.r.Read(make([]byte, 1))
+		if n == 0 {
+			return 0, err
+		}
 		c.exceeded = true
-		return 0, errors.New("the decompressed size exceeds the limit")
+		return 0, errUncompressedLimit
 	}
 	if int64(len(p)) > c.left {
 		p = p[:c.left]
 	}
 	n, err := c.r.Read(p)
 	c.left -= int64(n)
+	c.read += int64(n)
 	return n, err
 }

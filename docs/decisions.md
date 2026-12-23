@@ -21514,10 +21514,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-191 questions on [spec/formats/oci.md](spec/formats/oci.md).
+192 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 191 questions</summary>
+<summary>Q-OCI: 192 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21712,6 +21712,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-361](spec/formats/oci.md#q-oci-361--the-layers-of-a-pull-are-counted-at-a-remote-without-the-probes-download) | The layers of a pull are counted at a remote without the probe's download | Decided by the development agent on 2026-12-22 | (a) The test's remote has `downloadOnProbe` off | — |
 | [Q-OCI-362](spec/formats/oci.md#q-oci-362--the-sweep-writes-the-row-a-stored-manifest-lost) | The sweep writes the row a stored manifest lost | Decided by the development agent on 2026-12-22 | (a) The run hands each manifest without its row to the format, which reads it with the push's parser and writes the row | — |
 | [Q-OCI-364](spec/formats/oci.md#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs) | A manifest that calls itself a model is an image while it holds what a runtime runs | Decided by the development agent on 2026-12-23 | (b) (a), and no layer of a type containerd unpacks as a root filesystem | [ADR-391](#adr-391--a-model-is-a-kind-of-oci-artifact-never-an-image) |
+| [Q-OCI-366](spec/formats/oci.md#q-oci-366--a-manifest-that-names-one-digest-with-two-sizes-is-refused) | A manifest that names one digest with two sizes is refused | Decided by the development agent on 2026-12-23 | (a) The parser refuses it, for a push and for what a remote fetches | — |
 
 </details>
 
@@ -24824,10 +24825,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-257 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+258 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 257 questions</summary>
+<summary>Q-VULN: 258 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25088,6 +25089,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-394](spec/vulnerability-scanning.md#q-vuln-394--the-free-text-search-q-keeps-its-walk-over-the-scope-an-index-for-it-needs-trigram-indexes-and-a-choice-in-go) | The free-text search `q` keeps its walk over the scope; an index for it needs trigram indexes and a choice in Go | Superseded by [Q-VULN-395](spec/vulnerability-scanning.md#q-vuln-395--the-free-text-search-q-reads-the-records-and-then-the-findings-it-matches-through-trigram-indexes) | (a) The walk (chosen, as before) | — |
 | [Q-VULN-395](spec/vulnerability-scanning.md#q-vuln-395--the-free-text-search-q-reads-the-records-and-then-the-findings-it-matches-through-trigram-indexes) | The free-text search `q` reads the records and then the findings it matches, through trigram indexes | Decided by the development agent on 2026-12-20 | Q-VULN-394's (d), with the findings read first as well. | — |
 | [Q-VULN-396](spec/vulnerability-scanning.md#q-vuln-396--the-analysers-version-of-grype-names-its-syft-and-a-new-one-of-either-outdates-an-analysis) | The analyser's version of Grype names its Syft, and a new one of either outdates an analysis | Decided by the development agent on 2026-12-20 | (a) One version that names both, compared whole: `0.124.0+syft.1.58.0` | — |
+| [Q-VULN-399](spec/vulnerability-scanning.md#q-vuln-399--the-holes-of-a-sparse-entry-count-as-what-the-layer-unpacks-to) | The holes of a sparse entry count as what the layer unpacks to | Decided by the development agent on 2026-12-23 | (a) An entry costs the larger of its size and its bytes in the stream; one larger than what is left of `max_uncompressed_size` is refused by its header | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

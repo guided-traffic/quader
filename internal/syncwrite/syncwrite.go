@@ -94,7 +94,7 @@ func (w *Writer) Sync() error {
 // disk). A caller tells it from a failure of its source with errors.As, so that a full disk is reported as the writer's, never as
 // the content's (vulnerability-scanning.md Q-VULN-237).
 type WriteError struct {
-	// Op is "write" or "flush".
+	// Op is what the volume refused: "write" or "flush" here, "create", "open" or "read" from a caller.
 	Op  string
 	Err error
 }

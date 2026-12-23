@@ -405,6 +405,44 @@ func TestReferencesAreDistinct(t *testing.T) {
 	}
 }
 
+// R-OCI-013: a manifest or index that names one digest with two sizes is refused, since the check of the stored sizes and every sum would
+// take one of them and a client the other (SR-035). Unit; microseconds; documents under 1 KiB.
+func TestR_OCI_013_ADigestNamedWithTwoSizesIsRefused(t *testing.T) {
+	sized := func(content string, size int64) string {
+		return fmt.Sprintf(`{"mediaType":"a/b","digest":%q,"size":%d}`, dg(content), size)
+	}
+	image := func(config, layers string) string {
+		return `{"schemaVersion":2,"subject":` + sized("s", 7) + `,"config":` + config + `,"layers":[` + layers + `]}`
+	}
+	index := func(entries string) string { return `{"schemaVersion":2,"manifests":[` + entries + `]}` }
+	manifest := strings.Replace(sized("y", 2), "a/b", tImage, 1)
+	for name, c := range map[string]struct{ doc, contentType string }{
+		"two layers":                  {image(sized("x", 1), sized("y", 1)+","+sized("z", 1)+","+sized("y", 2)), tImage},
+		"the config and a layer":      {image(sized("x", 1), sized("x", 2)), tImage},
+		"two entries of an index":     {index(sized("y", 1) + "," + sized("y", 2)), tIndex},
+		"a blob and a child manifest": {index(sized("y", 1) + "," + manifest), tIndex},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := parse(t, c.doc, c.contentType)
+			wantCode(t, err, errs.Invalid, errs.CodeOCIManifestInvalid)
+			if !strings.Contains(err.Error(), "two sizes") {
+				t.Fatalf("%v", err)
+			}
+		})
+	}
+	for name, c := range map[string]struct{ doc, contentType string }{
+		"the same size again":              {image(sized("x", 1), sized("y", 2)+","+sized("y", 2)+","+sized("x", 1)), tImage},
+		"an index entry again":             {index(sized("y", 2) + "," + manifest), tIndex},
+		"the subject, which holds nothing": {image(sized("s", 1), sized("y", 2)), tImage},
+	} {
+		t.Run(name+" is accepted", func(t *testing.T) {
+			if _, err := parse(t, c.doc, c.contentType); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 // Mechanism of R-OCI-007, not a proof of its criteria: it checks a row, a bound or a query of the data port; the criteria are the
 // digest of the stored bytes, the one object for tag and manifest and the layer shared by two names.
 func TestContentSizeSaturates(t *testing.T) {

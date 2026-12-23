@@ -44,9 +44,10 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
 4. The body is spooled within 4 MiB (`MaxManifestBytes`, 413 `SIZE_INVALID` above it) and parsed by the manifest parser within the bounds of
    R-OCI-020: nesting of 32 levels, 10,000 descriptors, 100,000 JSON values, after `untrusted.CheckJSON`. The parser is strict where a
    second reader could read the document differently (a key twice, a key that differs only in case, a document that is not UTF-8, data
-   after the value, a size that is no plain integer). A crafted document is refused here, before any referenced item is looked up. The
-   parse is charged to the replica's memory guard before it starts, 25 times the body and at most 32 MiB, so pushes at the limits cannot
-   pass the replica's memory together; one that finds no room within 2 s is 503 `UNAVAILABLE` with `Retry-After: 1`
+   after the value, a size that is no plain integer, one digest with two sizes). A crafted document is refused here, before any
+   referenced item is looked up. The parse is charged to the replica's memory guard before it starts, 25 times the body and at most
+   32 MiB, so pushes at the limits cannot pass the replica's memory together; one that finds no room within 2 s is 503 `UNAVAILABLE`
+   with `Retry-After: 1`
    ([Q-ARCH-1080](../spec/architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)).
 5. The digest is the SHA-256 of the received bytes; a push by digest whose digest differs answers `DIGEST_INVALID`.
 6. Every config, layer and index entry must be stored under the same name (`MANIFEST_BLOB_UNKNOWN` otherwise): bytes that another name or
@@ -96,7 +97,7 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
 - [attachment_move_test.go](../../internal/formats/oci/attachment_move_test.go) and [manifest/extends_test.go](../../internal/formats/oci/manifest/extends_test.go):
   the growing attachment tag with `deploy`, every other move with `overwrite`, and the move decided again after a concurrent one (`TestR_OCI_055_…`).
 - [manifest](../../internal/formats/oci/manifest): the parser's refusals and bounds (`TestParseRefusals`, `TestR_OCI_020_CraftedBounds`),
-  an index entry by its media type and a foreign layer refused by media type only (`TestR_OCI_053_…`, `TestR_OCI_056_…`).
+  one digest with two sizes (`TestR_OCI_013_…`), an index entry by its media type and a foreign layer refused by media type only (`TestR_OCI_053_…`, `TestR_OCI_056_…`).
 - [foreign_test.go](../../internal/formats/oci/foreign_test.go): a stored image whose row records a foreign layer is not served, copied
   or restored (`TestR_OCI_056_…`).
 - [test/integration/oci](../../test/integration/oci): an unstored layer or index entry with `urls` refused, a foreign layer refused at the

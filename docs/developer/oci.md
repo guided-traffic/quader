@@ -233,7 +233,7 @@ its version) and raises the revision. The manifest item's hook, after it, checks
 
 **The parser** ([manifest/](../../internal/formats/oci/manifest/manifest.go)). `Parse(data, contentType, limits)` bounds the document, scans it
 (`untrusted.CheckJSON`), reads it with its own tree reader (`tree.go`: duplicate keys, case-folded lookalikes, non-UTF-8 and trailing data are refused),
-checks the shape of the type, every descriptor (digest, size as a plain integer, media type, `urls`, `data`, `platform`) and computes the digest over the exact
+checks the shape of the type, every descriptor (digest, size as a plain integer and the same wherever the digest is named, media type, `urls`, `data`, `platform`) and computes the digest over the exact
 bytes. `References()` lists each target once with its kind and first platform, every one a target the repository must hold: an index entry is a manifest only
 when `IsManifestType` says so, else a blob without a platform (a build cache's layers and config, R-OCI-053). A descriptor whose `Descriptor.Foreign`
 (the media type alone, never `urls`) holds makes `Parse` refuse with `ForeignLayerError` (R-OCI-056); a stored row is checked at the serve, copy and

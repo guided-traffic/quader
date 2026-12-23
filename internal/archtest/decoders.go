@@ -35,7 +35,6 @@ var DecodersAllowed = map[string]string{
 	"internal/malware/modelcheck/compressed.go": "the LZMA container of a joblib file, which untrusted has no reader for, with a dictionary of at most 64 MiB",
 	"internal/backup/restore/source.go":         "a backup's files, read without a bound (SR-159)",
 	"internal/backup/storagekeys.go":            "a backup's storage keys, read without a bound (SR-159)",
-	"internal/vuln/imagescan/layout.go":         "an image's layer, read with the module's bound of 512 MiB (SR-216)",
 }
 
 // CheckDecoders finds every file of the binary outside untrusted that names a function opening a decoder of the packages decoders, called

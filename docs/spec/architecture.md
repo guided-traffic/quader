@@ -20160,7 +20160,8 @@ declare 4 MiB; conda-forge's shard index declares its size, 1.2 MB; Debian stabl
 - xz is read by Quader's own parse of the container, every check verified as in Q-ARCH-1386; the xz module decodes the LZMA2 chunks alone.
   A failure of the source stays the source's error, so a job tries again what the store failed to give.
 - The architecture test names every other file of the binary that opens a decoder of the two modules. `DecodersAllowed` lists the
-  exceptions with their reasons; three of them read without this bound, a backup's two readers and the image layer's.
+  exceptions with their reasons; two of them, a backup's readers, read without this bound. An image's layer is read with it since
+  2026-12-23 (vulnerability-scanning.md R-VULN-036).
 
 **Applied in the spec:** R-ARCH-028, [formats/debian.md](formats/debian.md) R-DEB-034, [formats/rpm.md](formats/rpm.md) R-RPM-016,
 [formats/cran.md](formats/cran.md) R-CRAN-018, [formats/terraform.md](formats/terraform.md) Q-TF-110.

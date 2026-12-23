@@ -132,15 +132,6 @@ func IsForeignMediaType(mt string) bool {
 	return false
 }
 
-// content checks a descriptor whose content a client pulls (the config, a layer, an index entry): one of a foreign media type is the
-// refusal of the manifest (R-OCI-056). The subject is no such descriptor.
-func content(d Descriptor) error {
-	if d.Foreign() {
-		return ForeignLayerError(d.Digest, d.MediaType)
-	}
-	return nil
-}
-
 // IsManifestType reports whether mt is the media type of a manifest the registry accepts. An index entry of such a type is a child
 // manifest; an entry of any other type is a blob the index needs (R-OCI-053, Q-OCI-310), as BuildKit's cache index names its layers
 // and its cache config.
@@ -192,7 +183,7 @@ type Reference struct {
 	// Platform is the platform of the first index entry that names the target as a manifest and has one; "" otherwise (a blob has
 	// none).
 	Platform string
-	// Size is the size the first descriptor that names the target declares.
+	// Size is the size the target's descriptors declare: [Parse] refuses a manifest whose descriptors differ in it.
 	Size int64
 }
 
@@ -445,7 +436,28 @@ func MediaTypeOf(contentType string) (string, error) {
 	return "", invalidf("the media type %s is not a manifest type this registry accepts", quote(mt))
 }
 
-type parser struct{ descriptors int }
+type parser struct {
+	descriptors int
+	// sizes are the sizes of the digests [parser.content] read.
+	sizes map[string]int64
+}
+
+// content checks a descriptor whose content a client pulls (the config, a layer, an index entry): one of a foreign media type is the
+// refusal of the manifest (R-OCI-056), and so is one that names a digest a descriptor before it named with another size, since one reader
+// would take the first and another the last (Q-OCI-366). The subject is no such descriptor.
+func (p *parser) content(d Descriptor) error {
+	if d.Foreign() {
+		return ForeignLayerError(d.Digest, d.MediaType)
+	}
+	if size, ok := p.sizes[d.Digest]; ok && size != d.Size {
+		return invalidf("the manifest names %s with two sizes, %d and %d bytes", d.Digest, size, d.Size)
+	}
+	if p.sizes == nil {
+		p.sizes = map[string]int64{}
+	}
+	p.sizes[d.Digest] = d.Size
+	return nil
+}
 
 // room refuses a manifest whose n more descriptors take it past MaxDescriptors before one of them is read, so that the refusal carries
 // the manifest's whole count: a remote's download names the bound as Quader's and does not retry it (remote-curation.md R-CUR-034).
@@ -532,7 +544,7 @@ func (p *parser) image(root node, m *Manifest) error {
 	if err != nil {
 		return err
 	}
-	if err := content(c); err != nil {
+	if err := p.content(c); err != nil {
 		return err
 	}
 	m.Config = &c
@@ -549,7 +561,7 @@ func (p *parser) image(root node, m *Manifest) error {
 		if err != nil {
 			return err
 		}
-		if err := content(d); err != nil {
+		if err := p.content(d); err != nil {
 			return err
 		}
 		m.Layers = append(m.Layers, d)
@@ -580,7 +592,7 @@ func (p *parser) index(root node, m *Manifest) error {
 		if err != nil {
 			return err
 		}
-		if err := content(d); err != nil {
+		if err := p.content(d); err != nil {
 			return err
 		}
 		m.Manifests = append(m.Manifests, d)

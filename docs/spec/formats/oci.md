@@ -647,7 +647,8 @@ Priority: **P1** · Covers: PKG-DOCKER-020, PKG-DOCKER-021, PKG-DOCKER-026, PKG-
    not a plain integer are `MANIFEST_INVALID`; unknown fields are accepted and ignored (the bytes are stored as they came). The
    `data` of a descriptor must be the standard base64 of exactly the content its size and digest name, `urls` must be absolute
    `http` or `https` URLs, and the `platform` of an index entry names an `os` and an `architecture` in a short plain form. A config,
-   layer or index entry of a foreign media type is `MANIFEST_INVALID` naming it (R-OCI-056).
+   layer or index entry of a foreign media type is `MANIFEST_INVALID` naming it (R-OCI-056), and so is a digest that two of them name
+   with different sizes ([Q-OCI-366](#q-oci-366--a-manifest-that-names-one-digest-with-two-sizes-is-refused)).
 4. **References.** Every config, layer and index entry must be stored under the name (`MANIFEST_BLOB_UNKNOWN` otherwise), whatever
    its `urls`: an index entry of a manifest type as a manifest, one of any other type as a blob (R-OCI-053). The `subject` is the
    exception: it may name a manifest that does not exist (yet). The check runs before anything is stored and again in the commit transaction, on rows held against a removal
@@ -680,7 +681,8 @@ Acceptance criteria:
   is accepted.
 - A manifest whose layer was never uploaded answers 400 `MANIFEST_BLOB_UNKNOWN`; the same manifest with that layer carrying
   `urls` and the media type `application/vnd.docker.image.rootfs.foreign.diff.tar.gzip` answers 400 `MANIFEST_INVALID` (R-OCI-056).
-- A manifest that declares a stored layer at another size than the stored one answers 400 `MANIFEST_INVALID`.
+- A manifest that declares a stored layer at another size than the stored one answers 400 `MANIFEST_INVALID`, and so does one that names
+  the layer twice and is right the first time only (`TestR_OCI_013_ADigestNamedWithTwoSizesIsRefused`).
 - A manifest whose `mediaType` field says `…index.v1+json` sent with `Content-Type: …manifest.v1+json` answers 400
   `MANIFEST_INVALID`.
 - An artifact manifest with `artifactType: application/vnd.example+json` and the empty config descriptor is accepted and pulled
@@ -4035,6 +4037,7 @@ Status: **Decided by the development agent** — selected from the options below
 **Rationale:** the registry's reading of a manifest decides the rows that referrers, deletion and the sweep trust, and clients read the same bytes with other code. Refusing the ambiguous cases costs nothing a producer does. The development agent would revisit it if a supported producer emits a duplicate or a differently cased key.
 
 **Applied in the spec:** [R-OCI-013](#r-oci-013--pushing-manifests-and-tags) step 3, [R-OCI-020](#r-oci-020--limits-for-untrusted-content). Code: `internal/formats/oci/manifest`.
+**Extended on 2026-12-23** by [Q-OCI-366](#q-oci-366--a-manifest-that-names-one-digest-with-two-sizes-is-refused): one digest has one size.
 
 ### Q-OCI-61 · A push is checked before it is stored and again in the commit transaction, on rows held against a removal
 
@@ -6814,6 +6817,25 @@ that names itself by an `artifactType` alone is scanned until its config is list
 the flag of its row until it is deleted and stored again.
 
 **Applied in the spec:** R-OCI-047; [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-059.
+
+### Q-OCI-366 · A manifest that names one digest with two sizes is refused
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-IMG-1) — selected from the options below; it stands until the
+owner objects. Built: `parser.content` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go).
+
+Context: the check of the stored sizes (R-OCI-013 step 4) looks at each digest once, with the size its first descriptor declares. A push
+that named a layer again with another size was stored, and the image scanner summed the false size.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The parser refuses it, for a push and for what a remote fetches (chosen) | One rule on every way in; the principle of Q-OCI-60: a document two readers could read differently is refused | An upstream's manifest of this kind cannot be fetched |
+| (b) The check of the stored sizes compares every descriptor | A push is covered | A remote's fill has no such check |
+| (c) The image scanner alone defends itself | The smallest change | The registry keeps a manifest that contradicts itself |
+
+**Choice:** (a). R-OCI-013 already asks for the stored size of every target, so a push loses nothing it was promised. The same digest twice
+with one size stays valid: images repeat an empty layer. The `subject` is left out, since the manifest does not hold it. The scanner sums
+without wrapping in any case ([R-VULN-036](../vulnerability-scanning.md#r-vuln-036--scanning-untrusted-layers)): a remote's single false size
+passes the parser. Not surveyed: whether any image builder writes such a manifest. **Applied in the spec:** R-OCI-013 step 3, Q-OCI-60.
 
 ## What this does not cover
 

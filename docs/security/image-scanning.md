@@ -37,10 +37,19 @@ and runs it in a pod that holds nothing worth taking.
 
 What the scanner enforces before the analyser sees a byte is the table of
 [R-VULN-036](../spec/vulnerability-scanning.md#r-vuln-036--scanning-untrusted-layers): the compressed size from the manifest, the digest and
-the size of every blob as it is pulled, and one pass over every layer that decompresses it and walks its tar. That pass ends a
-decompression bomb, an image of many millions of entries and a `..` in a tar name, in code this repository owns and tests, not in the
-analyser. The analyser then runs as a process of its own with an empty environment, in a working directory of its own, its process group
-killed with the call; its output is bounded before it is answered.
+the size of every blob as it is pulled, and one pass over every layer that decompresses it and walks its tar, in code this repository owns
+and tests:
+
+| A layer that | Ends the scan with |
+|---|---|
+| unpacks past the limit, by its bytes, by the holes of a sparse entry or by what follows the tar's end | `decompressed_size` |
+| holds more entries than the limit | `too_many_entries` |
+| names a path outside the image's root | `path_traversal` |
+| declares a zstd window above 64 MiB, is cut or is damaged | `layer_format` |
+
+None of them is tried again on the same terms, so a crafted layer takes a scanner's slot once. The analyser then runs as
+a process of its own with an empty environment, in a working directory of its own, its process group killed with the call; its output is
+bounded before it is answered.
 
 ## What the scanner holds, and what a taken-over analyser can do with it
 
@@ -128,7 +137,8 @@ through the scan listener; what of that report can be believed is [scanner-repli
 
 The analyses write in the scanner's spool, the one writable volume of its pod besides `/tmp`, an `emptyDir` with a size limit. An analysis
 holds the compressed size of its image plus 64 MiB of the spool's budget before it writes the first blob, and gives it back on every exit;
-one that does not fit is answered `scanner_busy`, one that cannot fit an empty spool `spool_too_small`, and the worker puts either off without
+the size is the sum of what the manifest declares, which cannot wrap, and a blob larger than its share of it is refused. An analysis
+that does not fit is answered `scanner_busy`, one that cannot fit an empty spool `spool_too_small`, and the worker puts either off without
 an attempt. The chart refuses a scanner spool budget below `slots × (max_image_size + 64 MiB)`
 ([Q-HA-318](../spec/ha-and-helm.md#q-ha-318--the-working-space-moves-with-the-analysis-the-chart-checks-the-scanners-spool-and-the-workers-returns-to-5-gi)).
 
