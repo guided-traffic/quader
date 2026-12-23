@@ -166,7 +166,7 @@ func TestR_ARCH_005_WorkMemoryIsChargedToTheGuard(t *testing.T) {
 		}
 	})
 
-	t.Run("work outside a request, or detached from it, charges nothing", func(t *testing.T) {
+	t.Run("work outside a request, and a flight on a replica without a guard, charges nothing", func(t *testing.T) {
 		var heap atomic.Uint64
 		g := workGuard(&heap, time.Hour)
 		a, releaseA, _ := g.Admit()
@@ -176,11 +176,14 @@ func TestR_ARCH_005_WorkMemoryIsChargedToTheGuard(t *testing.T) {
 			t.Fatal(err)
 		}
 		r()
-		r, err = workmem.Charge(WithoutTicket(workmem.With(t.Context(), a)), 1<<30)
+		var none *MemoryGuard
+		ctx, end := none.Flight(workmem.With(t.Context(), a))
+		r, err = workmem.Charge(ctx, 1<<30)
 		if err != nil || g.used.Load() != 1<<20 {
-			t.Fatalf("a detached context: err %v, %d bytes charged", err, g.used.Load())
+			t.Fatalf("a flight without a guard: err %v, %d bytes charged", err, g.used.Load())
 		}
 		r()
+		end()
 	})
 
 	t.Run("the chain hands the ticket to the handler's work, and a refused charge is the request's 503 counted as shed", func(t *testing.T) {

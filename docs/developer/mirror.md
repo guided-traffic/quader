@@ -449,7 +449,8 @@ behind it. Specified in R-REPO-054, R-REPO-055 and R-REPO-057; the decisions are
 - **Errors**, as `mirror/host.go` says: a rate-limit answer is a `*upstream.RateLimitError` (`discover.AsRateLimited` is true; a
   status of 403, 429 or 503 only, per `upstream.RateLimitOf`); a pre-emption wraps `mirror.ErrPreempted` (a client fetch took the slot, or
   the signal `mirror_yield` arrived); an open circuit is `*mirror.WaitError{circuit_open}` with `After` between 1 s and 5 s, a refused
-  spool admission `*mirror.WaitError{spool_busy}` with `After` 5 s; anything else is a failure of the item. A request that waits for a
+  spool admission `*mirror.WaitError{spool_busy}` and a format's read without room in the replica's memory
+  `*mirror.WaitError{server_busy}` (R-ARCH-005) with `After` 5 s; anything else is a failure of the item. A request that waits for a
   slot (the pass's window is above what the replica can give, or a client waits) is not an error: it blocks until it has one or the
   context ends.
 - **The engine counts what it sees.** The host counts nothing: `quader_mirror_preempted_total` and `quader_mirror_items_total{result=preempted}`

@@ -154,7 +154,7 @@ func (e *Engine) fetch(ctx context.Context, rq Request, st *reqState, fl *flight
 		AttemptLogOf(ctx).Begin() // what it asks is the client's file: its exchange has the role file (R-CUR-035)
 	}
 	f := &fetcher{e: e, rq: rq, st: st, fl: fl}
-	return f.uncut(f.run(ctx))
+	return f.uncut(f.roomless(f.run(ctx)))
 }
 
 func (f *fetcher) run(ctx context.Context) flightResult {

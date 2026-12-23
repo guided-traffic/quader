@@ -656,6 +656,9 @@ func (f *fetcher) finishTail(tee *stream, early earlyTail) bool {
 // and counts the mismatch, as an announced digest's mismatch does (R-REPO-041).
 func (f *fetcher) fillRefused(ctx context.Context, err error, status int, sp *items.Spooled) flightResult {
 	e, rq := f.e, f.rq
+	if isServerBusy(err) {
+		return flightResult{err: err, status: status} // Quader's own refusal, not the format's ([fetcher.roomless])
+	}
 	e.log.Warn("the format refused a fetched artifact", "repo", rq.Remote.Repo.Name, "path", rq.Path, "error", err)
 	if ee, ok := errs.As(err); ok && ee.Code == errs.CodeUpstreamIntegrityMismatch {
 		e.IntegrityMismatch(ctx, rq, sp.SHA256[:])

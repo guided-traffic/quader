@@ -290,14 +290,17 @@ func describe(ctx context.Context, err error) remotecuration.Failure {
 	return f
 }
 
-// describeWait is the failure of an attempt that waited instead of failing: the circuit or the spool, the upstream's rate limit, a
-// client's pre-emption. ok is false for any other error.
+// describeWait is the failure of an attempt that waited instead of failing: the circuit, the spool or the replica's memory, the
+// upstream's rate limit, a client's pre-emption. ok is false for any other error.
 func describeWait(f remotecuration.Failure, err error) (remotecuration.Failure, bool) {
 	var wait *BackgroundWait
 	if errors.As(err, &wait) {
 		f.Class, f.Step, f.Code, f.RetryAfter = remotecuration.ClassCircuitOpen, remotecuration.StepRequest, "circuit_open", int(wait.After/time.Second)
-		if wait.Reason == WaitSpoolBusy {
+		switch wait.Reason {
+		case WaitSpoolBusy:
 			f.Class, f.Step, f.Code = remotecuration.ClassStorage, remotecuration.StepStore, "spool_busy"
+		case WaitServerBusy:
+			f.Class, f.Step, f.Code = remotecuration.ClassInternal, remotecuration.StepParse, errs.CodeServerBusy
 		}
 		f = sided(f)
 		f.Detail = describeDetail(f, "")
@@ -546,14 +549,18 @@ type ClientFailures interface {
 }
 
 // clientFailure records the failure of a client's fetch; a background request's failure is its run's, and a 404 is the negative
-// cache's (R-REPO-028). A fetch that should restore a stored copy Quader could not read says so first: the damaged or missing copy
-// is why the upstream was asked (Q-REPO-701).
+// cache's (R-REPO-028). A replica without room in its memory (server_busy, architecture.md Q-ARCH-1566) and the shutdown, also where it
+// ended a format's read, are Quader's own and no failed download. A fetch that should restore a stored copy Quader could not read says
+// so first: the damaged or missing copy is why the upstream was asked (Q-REPO-701).
 func (f *fetcher) clientFailure(ctx context.Context, err error) {
 	rec := f.e.o.ClientFailures
 	if rec == nil || err == nil || f.rq.background() || f.rq.Remote.ID() == 0 {
 		return
 	}
-	if ee, ok := errs.As(err); ok && (ee.Code == errs.CodeShuttingDown || ee.Kind == errs.NotFound) {
+	if ee, ok := errs.As(err); ok && (ee.Code == errs.CodeShuttingDown || ee.Code == errs.CodeServerBusy || ee.Kind == errs.NotFound) {
+		return
+	}
+	if ctx.Err() != nil && errors.Is(err, context.Canceled) {
 		return
 	}
 	fl := Describe(ctx, err)

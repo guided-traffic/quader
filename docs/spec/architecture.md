@@ -902,7 +902,7 @@ quader/
 │   ├── hopmark/                 # the loop mark of a remote's upstream requests (leaf layer, R-REPO-025)
 │   ├── panics/                  # Go and Contain: every goroutine of the request path, a panic logged and contained (leaf layer, R-ARCH-028)
 │   ├── syncwrite/               # the copy of a large local write, flushed every 32 MiB (leaf layer, vulnerability-scanning.md Q-VULN-225)
-│   ├── workmem/                 # Charge: a request's work memory charged to its ticket of the memory guard (leaf layer, R-ARCH-005, Q-ARCH-1080)
+│   ├── workmem/                 # Charge, Meter: the work memory of a request or a remote's fetch charged to its ticket of the memory guard (leaf layer, R-ARCH-005, Q-ARCH-1080, Q-ARCH-1566)
 │   ├── errs/
 │   ├── observability/
 │   ├── webui/                   # the handler of an embedded build; webui/dist (package dist) embeds the main build
@@ -1224,6 +1224,12 @@ a replica admits is bounded by its memory as well as by `max_in_flight`:
     the header, at most 48 MiB ([api-and-ui.md](api-and-ui.md) R-API-055). A charge that does not
     fit, or meets a closed heap gate, waits up to 2 s for room, then the request is refused as at
     the door and counted with its reason. A request alone always gets its charge.
+  - **A remote's fetch has a ticket of its own** ([Q-ARCH-1566](#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory)).
+    It outlives the request that started it, so what a format reads while it fills the repository is
+    charged to the fetch and given back when it ends. The charge waits up to 30 s for room. One fetch
+    at a time may take more than is free, so that a large index is still read; the replica refuses
+    new requests while it does. A fetch without room is `503 server_busy`, or the stored copy where
+    a stale one may answer, and never a failure of the upstream.
   The charges bound a burst that arrives faster than a GC cycle can show it. An endpoint admits
   the smaller of its `max_in_flight` and what the replica has left.
 - **Heap gate.** Every 50 ms the guard reads the live heap of the last GC cycle plus the goroutine
@@ -12775,11 +12781,11 @@ Context: a code review of Q-ARCH-328 found that every `Settle` after the first a
 | (c) Charge every `Open` with admission and refuse late | A refused `Open` is a 503 | Exact | Measured in Q-ARCH-328 option (b): refusals half way through a handler and more memory held |
 | (d) Keep the peak of the request | Never lower the charge again | Cannot overshoot its own peak | A README view stays at the cost of its largest read for the rest of the request |
 
-**Choice:** (a). `blob.Store.Open` calls the settle function before it asks the object store and hands the undo to the reader: `verifyReader.Close` for a verified download, a wrapper for a ranged or unverified body; a failed open undoes at once. A ranged read costs `blob.RangeCost`: the size class of a buffer of its length, at most `storage.download.buffer_size`, plus its length up to the receive window. A ticket knows when its request has ended, and `Settle` and the undos of an ended request do nothing. `proxy.Options.Detach` (`httpserver.WithoutTicket` in the composition root) strips the ticket from the context of a flight, whose memory belongs to the flight. The charge a request has freed by closing a reader may be taken by another request meanwhile, so a later reader of the first can bring the sum past the budget by at most the admission charge of that request; that is H-539's kind of overshoot and the heap gate's.
+**Choice:** (a). `blob.Store.Open` calls the settle function before it asks the object store and hands the undo to the reader: `verifyReader.Close` for a verified download, a wrapper for a ranged or unverified body; a failed open undoes at once. A ranged read costs `blob.RangeCost`: the size class of a buffer of its length, at most `storage.download.buffer_size`, plus its length up to the receive window. A ticket knows when its request has ended, and `Settle` and the undos of an ended request do nothing. `proxy.Options.Detach` takes the request's ticket out of the context of a flight, whose memory belongs to the flight; `MemoryGuard.Flight` gives the flight one of its own, which settles nothing ([Q-ARCH-1566](#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory)). The charge a request has freed by closing a reader may be taken by another request meanwhile, so a later reader of the first can bring the sum past the budget by at most the admission charge of that request; that is H-539's kind of overshoot and the heap gate's.
 
 **Rationale:** The charge has to track what a request holds, and a request that reads a package one range after another holds one range. The development agent revisits this when a code path opens several large readers of one request at once (the charge then needs admission, option (c)).
 
-**Applied in the spec:** R-ARCH-005 (a download settles). Code: `internal/httpserver/memory.go` (`Ticket.Settle`, `WithoutTicket`), `internal/blob/download.go`, `internal/blob/buffers.go` (`RangeCost`), `internal/proxy/flight.go` (`detached`), `internal/app/wire_proxy_engine.go`. Tests: `TestMemoryChargeSequence`, `TestMemoryCharges`, `TestDownloadVerification`, `TestDownloadBuffers`, `TestNuGetReadmePathMemory`, `TestDetachedContext`.
+**Applied in the spec:** R-ARCH-005 (a download settles). Code: `internal/httpserver/memory.go` (`Ticket.Settle`, `MemoryGuard.Flight`), `internal/blob/download.go`, `internal/blob/buffers.go` (`RangeCost`), `internal/proxy/flight.go` (`detached`), `internal/app/wire_proxy_engine.go`. Tests: `TestMemoryChargeSequence`, `TestMemoryCharges`, `TestDownloadVerification`, `TestDownloadBuffers`, `TestNuGetReadmePathMemory`, `TestDetachedContext`.
 
 ### Q-ARCH-331 · The quiesce of the shutdown is stopped when the server phase ends, or waited for
 
@@ -15742,8 +15748,9 @@ as an avatar waits for a decoding slot) the request is answered `503 server_busy
 counted in `quader_http_requests_shed_total` as `memory_slots` (or `heap` while the gate is closed). A request alone is always charged,
 as at the door. A request's end gives back what its work did not. The ticket rides in the request's context as the `Charger` of the
 leaf `internal/workmem`, which the formats and the avatar processor import: a format may not import the edge (R-ARCH-008), and a
-method of `Host` would change the frozen contract (R-ARCH-025) for a value the context already carries. Work outside a request (a
-fill's flight, a job) carries no ticket and charges nothing; the heap gate bounds it.
+method of `Host` would change the frozen contract (R-ARCH-025) for a value the context already carries. Work outside a request
+(a job) carries no ticket and charges nothing; the heap gate bounds it. A remote's fetch has had a ticket of its own since
+[Q-ARCH-1566](#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory).
 
 | Caller | Charge | Held |
 |---|---|---|
@@ -20233,6 +20240,47 @@ judged only a claim that was asked.
 
 **Choice:** (a). A name without a package row before the request counts by its files and versions only, not by its revision; a blob's
 commit changes no package ([H-662](../security/oci-uploads.md)). **Applied in the spec:** [authorization.md](authorization.md) R-AUTHZ-018.
+
+### Q-ARCH-1566 · What a remote's fetch reads counts against the replica's memory
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-MEM-1) — selected from the options below; it stands until the
+owner objects. Built: `MemoryGuard.Flight` of [memory.go](../../internal/httpserver/memory.go), `proxy.Options.Detach`, `roomless` of
+[background.go](../../internal/proxy/background.go), `Meter` of [workmem.go](../../internal/workmem/workmem.go).
+
+Context: a format charges what it is about to read before it reads it (Q-ARCH-1080). The fetch of a remote outlives the request that
+started it, so its context lost the request's ticket and got none: every charge made while an upstream's index is read (apk, Composer,
+Conan, Helm, Hex, pub, RubyGems, VS Code) counted nothing. Several large indexes read at once could take the replica's memory before
+the heap gate saw it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Leave it to the heap gate | Nothing to build | The gate sees the memory one GC cycle late, and it stops requests, not the reads that already run |
+| (b) A fetch charges under a request's rule | One rule | A charge above the free share passes only while nothing else is held, and the request that waits for the fetch always holds its own: with full caches a 1 GiB replica has about 48 MiB free, so an index above some 2.4 MB, charged 20 times its size, would never be stored |
+| (c) A fetch has a ticket of its own, waits up to 30 s, and one fetch at a time may pass the free share (chosen) | Every index within its format's bound is read, one above the free share after the other | While such a fetch reads, the replica's door refuses every new request with `503 server_busy` |
+
+**Choice:** (c), a constant and no setting. The fetch's ticket holds no admission charge; what its reader forgot is given back when the
+fetch ends. The pass is for the charges alone: a closed heap gate stops a fetch like everyone. 30 s are half of what a client with a
+stored copy waits for a refresh (`cache.metadataRefreshTimeoutSeconds`, 60 s by default) and a quarter of what another replica waits
+for the fetch (`proxy.fetch_wait_timeout_seconds`, 120 s by default). The exchange with the upstream is over by then, so the wait holds
+no connection to it.
+
+A fetch that finds no room is Quader's own refusal: a stored copy answers where the remote's settings allow a stale one, else the
+client reads `503 server_busy` with `Retry-After: 1`; it is recorded as no failed download and no circuit counts it. A mirror's pass or
+a background download waits 5 s and asks again, as for a full spool.
+
+Measured once by hand on 2026-12-23 (a development machine, 4 CPUs, the caches' budgets filled with 648 MiB; the door asked every 5 ms):
+
+| Read | Limit | Took | The door refused for | Before this change |
+|---|---|---|---|---|
+| Helm, Bitnami's index (27.7 MB, 25,686 mapped paths) | 2 GiB (the chart's default) | 0.9 s | never | never |
+| the same | 1.25 GiB | 1.6 s | 1.6 s | 0.7 to 0.8 s, by the heap gate |
+| the same | 1 GiB, the caches at 540 MiB, about the most the chart accepts | 1.8 s | 2.9 s | 2.3 s, by the heap gate |
+| Fedora 43's `primary` (16 MB, 191 MB unpacked, 77,664 packages), read as a stream | 1 GiB | 5 to 10 s | never | never |
+
+A 1 GiB replica with the default cache budgets full stays closed after the Helm read, before this change as after it: its caches alone
+are above the gate's low-water mark, which is why the chart refuses these values (Q-HA-508).
+
+**Applied in the spec:** R-ARCH-005 step 4, Q-ARCH-1080, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-052.
 
 ## What this does not cover
 

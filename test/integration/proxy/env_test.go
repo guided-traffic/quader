@@ -408,7 +408,7 @@ type replicaOpts struct {
 	// runner wraps the transaction runner the engine uses.
 	runner func(meta.Runner) meta.Runner
 	// detach is the engine's Detach hook: it marks the context of a flight's fetch.
-	detach func(context.Context) context.Context
+	detach func(context.Context) (_ context.Context, end func())
 	// negatives wraps the Valkey side of the negative cache.
 	negatives func(kv.NegativeStore) kv.NegativeStore
 	// upstreamLog receives the upstream log.

@@ -37,12 +37,14 @@ func TestMemoryChargeSequence(t *testing.T) {
 			t.Fatalf("%d bytes charged to a released request", g.used.Load())
 		}
 	})
-	t.Run("R-ARCH-005 a context without the ticket settles nothing of the request", func(t *testing.T) {
+	t.Run("R-ARCH-005 a flight settles nothing of the request that started it", func(t *testing.T) {
 		var held int64
 		g := chargeGuard(&held)
 		var during int64
 		h := Chain{Router: newTestRouter("GET /d", func(w http.ResponseWriter, r *http.Request) {
-			SettleMemory(WithoutTicket(r.Context()), 64<<10)()
+			ctx, end := g.Flight(r.Context())
+			defer end()
+			SettleMemory(ctx, 64<<10)()
 			during = g.used.Load()
 		}), Memory: g}.Handler()
 		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/d", nil))

@@ -31,3 +31,49 @@ func Charge(ctx context.Context, n int64) (release func(), err error) {
 	}
 	return func() {}, nil
 }
+
+// Meter charges what a reader builds while it reads, for a reader that does not know beforehand how much that will be: the reader adds
+// what it is about to build, and the meter charges it in steps, so the guard is asked once per step and not once per entry. A meter is
+// for one goroutine.
+type Meter struct {
+	ctx      context.Context
+	step     int64
+	room     int64 // charged and not yet added
+	releases []func()
+	err      error
+}
+
+// NewMeter returns a meter that charges the work memory of ctx (Charge) in steps of step bytes.
+func NewMeter(ctx context.Context, step int64) *Meter { return &Meter{ctx: ctx, step: step} }
+
+// Add says that the reader is about to build n more bytes. It returns the guard's refusal, or the context's error, which it also looks
+// at once per step where nothing is charged. The reader stops there: every later Add returns the same error.
+func (m *Meter) Add(n int64) error {
+	if m.err != nil || n <= 0 {
+		return m.err
+	}
+	if n <= m.room {
+		m.room -= n
+		return nil
+	}
+	charge := max(m.step, n-m.room)
+	if m.err = m.ctx.Err(); m.err != nil {
+		return m.err
+	}
+	release, err := Charge(m.ctx, charge)
+	if err != nil {
+		m.err = err
+		return err
+	}
+	m.releases = append(m.releases, release)
+	m.room += charge - n
+	return nil
+}
+
+// Release gives back all the meter charged, once what the reader built is garbage. A second call gives nothing back.
+func (m *Meter) Release() {
+	for _, release := range m.releases {
+		release()
+	}
+	m.releases, m.room = nil, 0
+}

@@ -350,19 +350,20 @@ func isShuttingDown(err error) bool {
 
 // detached returns a context that outlives the client but ends at Quiesce: the
 // fetch is the flight's, not the request's (R-REPO-026 "detached fetch"). After Quiesce it is cancelled on return, not in the
-// goroutine of context.AfterFunc, so that a flight that starts late runs no check or lock on a live context.
+// goroutine of context.AfterFunc, so that a flight that starts late runs no check or lock on a live context. The returned function also
+// ends what the context carries of the flight's own ([Options.Detach]).
 func (e *Engine) detached(ctx context.Context) (context.Context, context.CancelFunc) {
-	base := context.WithoutCancel(ctx)
+	base, end := context.WithoutCancel(ctx), func() {}
 	if e.o.Detach != nil {
-		base = e.o.Detach(base)
+		base, end = e.o.Detach(base)
 	}
 	c, cancel := context.WithCancel(base)
 	if e.base.Err() != nil {
 		cancel()
-		return c, cancel
+		return c, end
 	}
 	stop := context.AfterFunc(e.base, cancel)
-	return c, func() { stop(); cancel() }
+	return c, func() { stop(); cancel(); end() }
 }
 
 // runFlight is the flight: it runs detached from the request that leads it, on a goroutine of its own. A panic under it, the
@@ -383,7 +384,10 @@ func (e *Engine) runFlight(reqCtx context.Context, f kv.FlightKey, key string, f
 		})
 		defer stop()
 	}
-	defer e.endFlight(key, fl)
+	defer func() {
+		cancel() // the flight's memory is given back before its waiters read what it stored
+		e.endFlight(key, fl)
+	}()
 	fl.res = e.contained(func() flightResult { return e.quiesced(e.lead(ctx, f, rq, st, fl)) })
 	switch {
 	case errors.Is(context.Cause(ctx), errAbandoned) && dctx.Err() == nil:

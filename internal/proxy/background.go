@@ -14,6 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/cluster/kv"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
 )
 
@@ -34,9 +35,12 @@ const (
 	WaitCircuitOpen = "circuit_open"
 	// WaitSpoolBusy: the spool refused admission (R-STOR-004, R-REPO-052): nothing was stored.
 	WaitSpoolBusy = "spool_busy"
+	// WaitServerBusy: the read of the fetched content found no room in the replica's memory (architecture.md Q-ARCH-1566): nothing was
+	// stored.
+	WaitServerBusy = errs.CodeServerBusy
 )
 
-// spoolBusyWait is how long a background request that the spool refused waits (R-REPO-052).
+// spoolBusyWait is how long a background request that the spool, or the replica's memory, refused waits (R-REPO-052).
 const spoolBusyWait = 5 * time.Second
 
 // circuitWaitMax caps the wait for an open circuit: a client's success may close it at any time, so the mirror looks again at
@@ -44,9 +48,10 @@ const spoolBusyWait = 5 * time.Second
 const circuitWaitMax = 5 * time.Second
 
 // BackgroundWait is the error of a background request that was not sent, or whose body the spool refused, and that can be
-// repeated after a wait: the circuit is open (the request reads it and never probes), or the spool refused admission.
+// repeated after a wait: the circuit is open (the request reads it and never probes), the spool refused admission, or the replica's
+// memory had no room.
 type BackgroundWait struct {
-	// Reason is [WaitCircuitOpen] or [WaitSpoolBusy].
+	// Reason is [WaitCircuitOpen], [WaitSpoolBusy] or [WaitServerBusy].
 	Reason string
 	// After is how long to wait before the request is repeated.
 	After time.Duration
@@ -85,6 +90,25 @@ func resultOf(err error) flightResult {
 		return flightResult{own: err}
 	}
 	return flightResult{err: err}
+}
+
+// isServerBusy reports whether err is the memory guard's refusal of a charge: Quader's own, never the upstream's (Q-ARCH-1566).
+func isServerBusy(err error) bool {
+	ee, ok := errs.As(err)
+	return ok && ee.Code == errs.CodeServerBusy
+}
+
+// roomless logs a fetch that ended because its format's read found no room in the replica's memory, and tells a background request to
+// wait and ask again, as when the spool is full; a client's request keeps the 503.
+func (f *fetcher) roomless(res flightResult) flightResult {
+	if !isServerBusy(res.err) {
+		return res
+	}
+	f.e.log.Warn("the replica's memory has no room to read what a remote fetched; it is not stored", "repo", f.rq.Remote.Repo.Name, "path", f.rq.Path)
+	if f.rq.background() {
+		return flightResult{own: &BackgroundWait{Reason: WaitServerBusy, After: spoolBusyWait}}
+	}
+	return res
 }
 
 // background reports whether the request is a mirror's.

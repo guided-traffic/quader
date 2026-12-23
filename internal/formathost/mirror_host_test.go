@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 func TestMapBackground(t *testing.T) {
@@ -27,16 +28,26 @@ func TestMapBackground(t *testing.T) {
 			t.Fatal("a pre-emption is no rate limit")
 		}
 	})
-	t.Run("R-REPO-054 R-REPO-052 an open circuit and a refused spool admission are a *mirror.WaitError with the engine's wait", func(t *testing.T) {
-		for reason, after := range map[string]time.Duration{proxy.WaitCircuitOpen: 3 * time.Second, proxy.WaitSpoolBusy: 5 * time.Second} {
+	t.Run("R-REPO-054 R-REPO-052 an open circuit, a refused spool admission and a full memory are a *mirror.WaitError with the engine's wait", func(t *testing.T) {
+		for reason, after := range map[string]time.Duration{proxy.WaitCircuitOpen: 3 * time.Second, proxy.WaitSpoolBusy: 5 * time.Second, proxy.WaitServerBusy: 5 * time.Second} {
 			var w *mirror.WaitError
 			err := mapBackground(&proxy.BackgroundWait{Reason: reason, After: after})
 			if !errors.As(err, &w) || w.Reason != reason || w.After != after {
 				t.Fatalf("%s: %v", reason, err)
 			}
 		}
-		if mirror.WaitCircuitOpen != proxy.WaitCircuitOpen || mirror.WaitSpoolBusy != proxy.WaitSpoolBusy {
+		if mirror.WaitCircuitOpen != proxy.WaitCircuitOpen || mirror.WaitSpoolBusy != proxy.WaitSpoolBusy || mirror.WaitServerBusy != proxy.WaitServerBusy {
 			t.Fatal("the reasons of the engine and of the seam differ")
+		}
+	})
+	t.Run("R-ARCH-005 the catalogue calls an open circuit the upstream's and a replica without room its own", func(t *testing.T) {
+		for reason, code := range map[string]string{
+			proxy.WaitCircuitOpen: errs.CodeUpstreamAssumedOffline, proxy.WaitSpoolBusy: errs.CodeServerBusy, proxy.WaitServerBusy: errs.CodeServerBusy,
+		} {
+			ee, ok := errs.As(catalogueError(repository.Repository{}, &proxy.BackgroundWait{Reason: reason, After: 5 * time.Second}))
+			if !ok || ee.Code != code || ee.RetryAfter != 5*time.Second {
+				t.Errorf("%s: %+v, want %s after 5 s", reason, ee, code)
+			}
 		}
 	})
 	t.Run("R-REPO-054 a rate-limit answer is left as it is, and any other error is a failure of the item", func(t *testing.T) {

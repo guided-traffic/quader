@@ -40,7 +40,9 @@ gets `503 server_busy` with `Retry-After: 1` and costs nothing more than the ans
 ([memory.go](../../internal/httpserver/memory.go), [chain.go](../../internal/httpserver/chain.go)). A replica under overload
 therefore refuses instead of being OOM-killed, which would cut every transfer it holds. Clients that ask for downloads and stop
 reading are such an overload: before Q-ARCH-500 a thousand of them OOM-killed a 1 GiB replica in a forced reproduction, through the kernel's socket
-buffers, which the heap does not show. What the guard does not stop: one client's
+buffers, which the heap does not show. What a format reads from an upstream while a remote fills counts too, though the fetch outlives
+the request that started it ([Q-ARCH-1566](../spec/architecture.md#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory)):
+one fetch at a time may take more than is free, and the replica refuses new requests while it does. What the guard does not stop: one client's
 slow requests holding every slot ([H-322](../spec/architecture.md#h-322--slow-requests-of-one-client-take-the-memory-slots-of-every-client)),
 retained memory beyond the cache budgets that the chart checks ([H-323](../spec/architecture.md#h-323--a-replica-that-retains-memory-above-the-low-water-mark-refuses-every-request)),
 a cache that grows after a request was admitted ([H-539](../spec/architecture.md#h-539--a-cache-that-grows-after-a-request-was-admitted-is-outside-the-memory-charges)),
@@ -130,6 +132,14 @@ memory charge, while the handler's goroutine runs on until it notices its cancel
 upstream ends within moments; one that computes without looking at its context keeps its CPU and memory unaccounted until it returns.
 Dormant: no handler of `/api/v1/` is known to compute for 30 s without a context check. What makes it real: such a handler, called
 repeatedly.
+
+### H-4815 · A process without client endpoints has no memory guard
+
+Component: `startMemoryGuard` ([memory.go](../../internal/app/memory.go)), which builds the guard for a process with client endpoints
+only. Live on a worker process that has none: in its mirror passes, background downloads and other jobs a format's charge counts
+nothing, and only each reader's own bounds hold (R-ARCH-028). Several large indexes of upstreams read at once can take such a worker to
+its memory limit; it restarts and its jobs run again, and no client request is served there. What makes it real: remotes whose
+upstreams, by size or on purpose, send indexes near their format's bound, mirrored at the same time.
 
 ### H-3624 · A secret that is no Quader token relies on the mark of its property
 

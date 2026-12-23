@@ -261,10 +261,7 @@ type Package struct {
 // the memory guard of the request ctx belongs to, whose refusal it returns (Q-RPM-207). It gives nothing back: the package it returns
 // holds that memory, and the request's end releases the charge. Without a request the bounds alone hold.
 func Read(ctx context.Context, r io.Reader) (*Package, error) {
-	charge := func(n int64) error {
-		_, err := workmem.Charge(ctx, n)
-		return err
-	}
+	charge := workmem.NewMeter(ctx, 1).Add // exact: three charges, each known before its work
 	r = ctxReader{ctx: ctx, r: r}
 	sig, start, err := readSignatureHeader(r)
 	if err != nil {

@@ -123,7 +123,9 @@ func TestR_REPO_053_AFillInTheChecksOfItsFlightAnswersShuttingDownAtQuiesce(t *t
 	br := &blockingRunner{entered: make(chan struct{})}
 	r := e.newReplica("a", replicaOpts{
 		runner: func(m meta.Runner) meta.Runner { br.Runner = m; return br },
-		detach: func(ctx context.Context) context.Context { return context.WithValue(ctx, markKey{}, true) },
+		detach: func(ctx context.Context) (context.Context, func()) {
+			return context.WithValue(ctx, markKey{}, true), func() {}
+		},
 	})
 	errc := make(chan error, 1)
 	go func() {

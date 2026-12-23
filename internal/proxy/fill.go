@@ -21,8 +21,8 @@ type FillOutcome struct {
 // Fill stores one artifact for a mirror's pass: steps 4 to 10 of R-REPO-025 for a background request (rq.Priority is
 // PriorityBackground), without a client to answer. A stored artifact is Present and costs no upstream request. The errors tell
 // the pass what to do with the item (docs/developer/mirror.md): ErrPreempted (a client fetch took the slot), a
-// [*BackgroundWait] (the circuit is open, the spool refused admission), a [*upstream.RateLimitError] (the upstream
-// rate-limited the request); any other error is a failure of the item. Offline, a negative entry, a refused populate check and a
+// [*BackgroundWait] (the circuit is open, the spool refused admission, the replica's memory has no room), a
+// [*upstream.RateLimitError] (the upstream rate-limited the request); any other error is a failure of the item. Offline, a negative entry, a refused populate check and a
 // blocked version of the vulnerability scanning are failures of the item too: every rule of a client's fill applies.
 func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
 	if err := e.fillAdmits(rq); err != nil {

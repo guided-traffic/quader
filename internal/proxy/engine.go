@@ -93,10 +93,10 @@ type Options struct {
 	// HopMark is the installation's loop mark (repositories-and-proxy.md R-REPO-025): a request whose client request carries it
 	// came back from a remote's upstream, and its fetch is refused before it joins a flight; nil refuses none.
 	HopMark *hopmark.Self
-	// Detach strips what belongs to the request from the context of a fetch that
-	// outlives it, such as the request's memory ticket: a flight's memory is the
-	// flight's. Optional.
-	Detach func(context.Context) context.Context
+	// Detach gives the context of a fetch that outlives its request what is the flight's own in place of what belongs to the request:
+	// its ticket of the replica's memory guard, to which the format's reads charge their work (architecture.md Q-ARCH-1566). end is
+	// called when the flight has ended, however it ended. Optional.
+	Detach func(context.Context) (_ context.Context, end func())
 	Runner meta.Runner
 	Items  ItemStore
 	Blobs  BlobStore

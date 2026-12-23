@@ -694,8 +694,8 @@ func (u *passUpstream) Open(ctx context.Context, path string) (discover.StoredAr
 
 // mapBackground turns the outcomes of a background request into the errors the mirror engine reads (mirror.Host): a
 // pre-emption wraps mirror.ErrPreempted, a request the shutdown cancelled wraps mirror.ErrShuttingDown, an open circuit and a
-// refused spool admission are a *mirror.WaitError, and a rate-limit answer is left as it is (discover.AsRateLimited finds it). Any
-// other error is a failure of the item.
+// refused spool admission or a full memory are a *mirror.WaitError, and a rate-limit answer is left as it is (discover.AsRateLimited
+// finds it). Any other error is a failure of the item.
 func mapBackground(err error) error {
 	var w *proxy.BackgroundWait
 	switch {

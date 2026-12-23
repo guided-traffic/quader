@@ -17563,10 +17563,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-462 questions on [spec/architecture.md](spec/architecture.md).
+463 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 462 questions</summary>
+<summary>Q-ARCH: 463 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18032,6 +18032,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1563](spec/architecture.md#q-arch-1563--a-number-of-a-formats-settings-is-cast-only-behind-a-test-of-its-text) | A number of a format's settings is cast only behind a test of its text | Decided by the development agent on 2026-12-23 in building package SRF-NUM-1 (SR-048) | (a) The architecture test asks for `CASE WHEN (<value>) ~ '^[0-9]{1,4}$' THEN (<value>)::int END` around every such cast | — |
 | [Q-ARCH-1564](spec/architecture.md#q-arch-1564--foreign-text-is-cleaned-or-refused-before-it-reaches-the-database) | Foreign text is cleaned or refused before it reaches the database | Decided by the development agent on 2026-12-23 | (a) One leaf package: `Clean`, `Cut` and `JSON` put U+FFFD in the place of what is refused, `Storable` answers whether a document passes unchanged; the caller chooses | — |
 | [Q-ARCH-1565](spec/architecture.md#q-arch-1565--the-kit-refuses-a-commit-that-changes-a-package-without-its-claim) | The kit refuses a commit that changes a package without its claim | Decided by the development agent on 2026-12-23 | (a) Each commit claims, and check 27 refuses a change case that asked `CheckOwnership` for a package, or changed its files, versions or revision, without a `Claim` | — |
+| [Q-ARCH-1566](spec/architecture.md#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory) | What a remote's fetch reads counts against the replica's memory | Decided by the development agent on 2026-12-23 | (c), a constant and no setting. | — |
 
 </details>
 

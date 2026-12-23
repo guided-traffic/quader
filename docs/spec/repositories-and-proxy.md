@@ -5884,7 +5884,8 @@ never bounded by them.
   upstream that is not well known without `maxBytes` is still saved with the warning `mirror_unbounded`; the capacity guard bounds it
   once a capacity is stated (H-506).
 - **Spool.** Background fills spool like every fill (R-STOR-004). A refused spool admission is a wait of the item, not a
-  failure: the pass retries it after 5 s.
+  failure: the pass retries it after 5 s. So is a format's read that finds no room in the replica's memory
+  ([Q-ARCH-1566](architecture.md#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory)).
 
 Acceptance criteria:
 

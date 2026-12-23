@@ -313,8 +313,8 @@ func (c *catalogueUpstream) Artifact(context.Context, string, int64) ([]byte, bo
 }
 
 // catalogueError turns the outcomes of a background request into the catalogue's answers: an open circuit is 503
-// upstream_assumed_offline, a pre-emption by a client's fetch 503 with a short Retry-After, the offline mode 409 offline. A rate limit
-// stays the typed error, which the engine answers 429; anything else stays as it is.
+// upstream_assumed_offline, a replica without room 503 server_busy, a pre-emption by a client's fetch 503 with a short Retry-After, the
+// offline mode 409 offline. A rate limit stays the typed error, which the engine answers 429; anything else stays as it is.
 func catalogueError(repo repository.Repository, err error) error {
 	if err == nil {
 		return nil
@@ -323,13 +323,9 @@ func catalogueError(repo repository.Repository, err error) error {
 	var pw *proxy.BackgroundWait
 	switch {
 	case errors.As(err, &w):
-		return errs.E(errs.Unavailable, errs.CodeUpstreamAssumedOffline,
-			"The upstream of "+repo.Name.String()+" is assumed to be offline after repeated failures; the catalogue sends nothing until the circuit closes.",
-			errs.WithRetryAfter(max(w.After, time.Second)))
+		return catalogueWait(repo, w.Reason, w.After)
 	case errors.As(err, &pw):
-		return errs.E(errs.Unavailable, errs.CodeUpstreamAssumedOffline,
-			"The upstream of "+repo.Name.String()+" is assumed to be offline after repeated failures; the catalogue sends nothing until the circuit closes.",
-			errs.WithRetryAfter(max(pw.After, time.Second)))
+		return catalogueWait(repo, pw.Reason, pw.After)
 	case errors.Is(err, mirror.ErrPreempted), errors.Is(err, proxy.ErrPreempted):
 		return errs.E(errs.Unavailable, errs.CodeUnavailable,
 			"A client's fetch of "+repo.Name.String()+" took the catalogue's place at the upstream; try again.", errs.WithRetryAfter(time.Second))
@@ -339,6 +335,17 @@ func catalogueError(repo repository.Repository, err error) error {
 			repo.Name.String()+" is offline: the catalogue sends no request to its upstream and shows only what the repository has stored.")
 	}
 	return err
+}
+
+// catalogueWait is the catalogue's answer where the engine told its request to wait: an open circuit is the upstream's, a full spool and a
+// full memory are this replica's own (architecture.md Q-ARCH-1566).
+func catalogueWait(repo repository.Repository, reason string, after time.Duration) error {
+	retry := errs.WithRetryAfter(max(after, time.Second))
+	if reason != proxy.WaitCircuitOpen {
+		return errs.E(errs.Unavailable, errs.CodeServerBusy, "This replica has no room to read an answer of the upstream right now; try again.", retry)
+	}
+	return errs.E(errs.Unavailable, errs.CodeUpstreamAssumedOffline,
+		"The upstream of "+repo.Name.String()+" is assumed to be offline after repeated failures; the catalogue sends nothing until the circuit closes.", retry)
 }
 
 func tooLargeForCatalogue(bound int64) error {

@@ -67,9 +67,18 @@ func wantInternal(t *testing.T, err error) {
 func TestR_ARCH_028_APanicUnderARemotesFetchEndsTheFlightNotTheReplica(t *testing.T) {
 	t.Run("R-ARCH-028 runFlight contains the panic, ends the flight with the internal error and releases its key", func(t *testing.T) {
 		e, logs := panicEngine(t)
+		var key string
+		given := 0 // how often the flight gave its memory back while its waiters still waited
+		e.o.Detach = func(ctx context.Context) (context.Context, func()) {
+			return ctx, func() {
+				if e.flights[key] != nil {
+					given++
+				}
+			}
+		}
 		rq := Request{Remote: Remote{id: 1}, Path: "pkg/a", Kind: Metadata, Adapter: panickingAdapter{}}
 		f := kv.NewFlightKey(1, rq.Path, rq.Variant)
-		key := f.String()
+		key = f.String()
 		fl, leader := e.joinOrLead(key, nil)
 		if !leader {
 			t.Fatal("the first request does not lead the flight")
@@ -81,6 +90,9 @@ func TestR_ARCH_028_APanicUnderARemotesFetchEndsTheFlightNotTheReplica(t *testin
 			t.Fatal("the flight did not end")
 		}
 		wantInternal(t, fl.res.err)
+		if given == 0 {
+			t.Error("the flight kept the memory its panicked read had charged (Options.Detach)")
+		}
 		if len(e.flights) != 0 {
 			t.Errorf("the flight's key is still held: %v", e.flights)
 		}
