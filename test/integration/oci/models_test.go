@@ -65,8 +65,9 @@ type modelLayer struct {
 // licence), a ModelPack (ai/smollm2:360m's config, the GGUF under its path) and an ORAS file (the empty config) pushed in process are
 // stored as every artifact; the two models are of the kind model with their packaging, the ORAS file another artifact, and none is an
 // image (oci_manifests.image false): the image scanning's discovery makes no row for any, and each version grades N/A with the word
-// Not an image, as every artifact that is no image (R-VULN-059). The push reads a model's config: its facts stand for whoever may read the
-// config blob (R-OCI-048), and a layer keeps the path it names (R-OCI-049). One replica and one of the role api; three pushes of a few
+// Not an image, as every artifact that is no image (R-VULN-059). An image pushed under a ModelPack's artifactType is the image it holds
+// (Q-OCI-364): of the kind image in the version and in both lists, and the one manifest the discovery queues. The push reads a model's config: its facts stand for whoever may read the
+// config blob (R-OCI-048), and a layer keeps the path it names (R-OCI-049). One replica and one of the role api; four pushes of a few
 // hundred bytes; about 3 s.
 func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
 	p := newProto(t, protoOptions{replicas: 1, setup: func(p *proto) {
@@ -88,8 +89,15 @@ func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
 	want(t, p.pushImage(p.as("admin"), repoLocal, "ai/smollm2", "360m", modelpack), http.StatusCreated, "")
 	want(t, p.pushImage(p.as("admin"), repoLocal, "files/model", "1.0", oras), http.StatusCreated, "")
 
-	if n := p.st.Number(`SELECT count(*) FROM oci_manifests WHERE image`); n != 0 {
+	disguised := modelImage(t, "application/vnd.cncf.model.manifest.v1+json", "application/vnd.oci.image.config.v1+json",
+		[]byte(`{"architecture":"amd64","os":"linux"}`), modelLayer{mediaType: "application/vnd.oci.image.layer.v1.tar+gzip", body: []byte("busybox")})
+	want(t, p.pushImage(p.as("admin"), repoLocal, "acme/app", "1.0", disguised), http.StatusCreated, "")
+
+	if n := p.st.Number(`SELECT count(*) FROM oci_manifests WHERE image AND name <> 'acme/app'`); n != 0 {
 		t.Errorf("%d of the models and artifacts are images", n)
+	}
+	if n := p.st.Number(`SELECT count(*) FROM oci_manifests WHERE image AND name = 'acme/app'`); n != 1 {
+		t.Error("the image under a model's artifactType is recorded as no image")
 	}
 
 	apiRep := p.st.Start(t, testenv.ReplicaOptions{Name: "api-a", Role: "api"})
@@ -114,6 +122,7 @@ func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
 		{"ai/smollm2", "latest", "model", "docker"},
 		{"ai/smollm2", "360m", "model", "modelpack"},
 		{"files/model", "1.0", "other", ""},
+		{"acme/app", "1.0", "image", ""},
 	} {
 		md := version("admin", tc.name, tc.tag)
 		if md["kind"] != tc.kind || (tc.packaging == "" && md["modelPackaging"] != nil) || (tc.packaging != "" && md["modelPackaging"] != tc.packaging) {
@@ -126,6 +135,8 @@ func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
 	for _, it := range list {
 		if pkg := it.(map[string]any); pkg["name"] == "files/model" && pkg["modelPackaging"] != nil {
 			t.Errorf("the package list names a packaging of the ORAS file: %v", pkg)
+		} else if pkg["name"] == "acme/app" && (pkg["kind"] != "image" || pkg["modelPackaging"] != nil) {
+			t.Errorf("the package list names the image under a model's artifactType a model: %v", pkg)
 		}
 	}
 	versions, _ := get("admin", "/api/v1/packages/"+view.ID("oci", "ai/smollm2")+"/versions?include=kind")["items"].([]any)
@@ -159,7 +170,7 @@ func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
 		t.Errorf("the ModelPack's layers: %v", own)
 	}
 
-	// The image scanning's discovery selects by oci_manifests.image: it queues none of them.
+	// The image scanning's discovery selects by oci_manifests.image: it queues the image under a model's artifactType and none of the others.
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	db, err := postgres.Open(ctx, p.st.DatabaseConfig(), "ocimodels", "worker", testenv.Quiet())
@@ -170,17 +181,24 @@ func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
 	if _, err := store.NewImages(db, store.SourceGrype).Discover(ctx, 0, 100); err != nil {
 		t.Fatal(err)
 	}
-	if n := p.st.Number(`SELECT count(*) FROM vuln_image_scan`); n != 0 {
+	if n := p.st.Number(`SELECT count(*) FROM vuln_image_scan WHERE name <> 'acme/app'`); n != 0 {
 		t.Errorf("the discovery queued %d scans of models and artifacts", n)
 	}
-	for _, v := range []struct{ name, tag string }{{"ai/smollm2", "latest"}, {"ai/smollm2", "360m"}, {"files/model", "1.0"}} {
+	if n := p.st.Number(`SELECT count(*) FROM vuln_image_scan WHERE name = 'acme/app'`); n != 1 {
+		t.Errorf("the discovery queued %d scans of the image under a model's artifactType, want 1", n)
+	}
+	for _, v := range []struct {
+		name, tag string
+		image     bool
+	}{{"ai/smollm2", "latest", false}, {"ai/smollm2", "360m", false}, {"files/model", "1.0", false}, {"acme/app", "1.0", true}} {
 		r := get("admin", "/api/v1/packages/"+view.ID("oci", v.name)+"/versions/"+v.tag+"/vulnerabilities")
 		repos, _ := r["repositories"].([]any)
 		if len(repos) != 1 {
 			t.Fatalf("%s:%s: the vulnerability report %v", v.name, v.tag, r)
 		}
-		if g, _ := repos[0].(map[string]any)["grade"].(map[string]any); g["state"] != "not_an_image" || g["grade"] != "N/A" {
-			t.Errorf("%s:%s: the grade %v, want N/A · Not an image", v.name, v.tag, g)
+		g, _ := repos[0].(map[string]any)["grade"].(map[string]any)
+		if (g["state"] == "not_an_image") == v.image || g["grade"] != "N/A" {
+			t.Errorf("%s:%s: the grade %v, want N/A, Not an image %v", v.name, v.tag, g, !v.image)
 		}
 	}
 }

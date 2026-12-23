@@ -197,13 +197,17 @@ the commit (`oci_manifests.image`, [R-VULN-033](../spec/vulnerability-scanning.m
 
 | Manifest | Scanned |
 |---|---|
-| config of an image type, or a layer a runtime unpacks (`application/vnd.oci.image.*`, `application/vnd.docker.*`, Docker Engine's legacy types) | yes, whatever `subject` or `artifactType` it carries |
+| config of an image type, or a layer a runtime unpacks (`application/vnd.oci.image.*`, `application/vnd.docker.*`, Docker Engine's legacy types) | yes, whatever `subject` or `artifactType` it carries, a model's included |
+| a model's config, no layer of a root filesystem's type (`application/vnd.oci.image.layer.*`, `application/vnd.docker.image.rootfs.*`) | no: a model ([R-VULN-059](../spec/vulnerability-scanning.md#r-vuln-059--a-model-and-an-artifact-of-the-empty-config-are-no-image)); with such a layer yes |
+| the empty config (an ORAS artifact), or BuildKit's cache config | no: neither config is an image's |
 | every layer a signature, attestation or SBOM type ([R-SIG-063](../spec/signatures.md#r-sig-063--what-the-gate-judges-the-format-names-it)) | no: no runtime unpacks such a layer |
 | config and layers of other types (a Helm chart, a Flux artifact) | no: no runtime runs it |
 | an index | no: each platform image is scanned and blocked on its own |
 
 A `subject`, a signature's `artifactType` or a `.sig` tag that names a runnable image no longer takes it out of the scanning: before
 2026-11-30 they did, and a pusher could pass such an image unscanned through `onMissingData: block` (the security read before the beta).
+A model's `artifactType` did the same until 2026-12-23
+([Q-OCI-364](../spec/formats/oci.md#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs)).
 
 ## What this does not cover
 

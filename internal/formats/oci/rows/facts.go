@@ -250,10 +250,13 @@ type ManifestFacts struct {
 	ArtifactType string
 	// ConfigMediaType is the media type of an image manifest's config, "" for an index; with ArtifactType it names a model (R-OCI-047).
 	ConfigMediaType string
-	Annotations     json.RawMessage
-	ConfigDigest    *[32]byte
-	Blobs           json.RawMessage
-	ConfigFacts     json.RawMessage
+	// Image is whether the manifest is an image the image scanning scans, as recorded at its commit (oci_manifests.image): such a
+	// manifest is no model, whatever it calls itself (R-OCI-047).
+	Image        bool
+	Annotations  json.RawMessage
+	ConfigDigest *[32]byte
+	Blobs        json.RawMessage
+	ConfigFacts  json.RawMessage
 	// ChartFiles is the JSON of a Helm chart's README and values read once from its content layer (chartarchive.Docs, Q-OCI-348); nil
 	// while they are not read, and when they were not asked for.
 	ChartFiles json.RawMessage

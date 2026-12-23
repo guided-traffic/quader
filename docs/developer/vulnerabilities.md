@@ -918,7 +918,8 @@ a manifest pushed while a run goes is discovered by the next run, which the push
 **What is scanned** (`VulnImageDiscover`, Q-VULN-269): a manifest whose `oci_manifests.image` the format set at the commit
 ([signatures_gate.go](../../internal/formats/oci/signatures_gate.go) `IsImage`): an image manifest that is no attachment (`IsAttachment`:
 every layer a signature, attestation or SBOM type), no build cache (`manifest.BuildCache`, R-OCI-053) and whose config or a layer a runtime
-reads as an image's. `VulnImageDropAttachments`,
+reads as an image's; the empty config, and a model's config without a root filesystem's layer, are none (R-VULN-059, Q-OCI-364).
+`VulnImageDropAttachments`,
 in the discovery's transaction, drops a row a manifest that is no image got before.
 A tag's state is that of its **platform images** (`VulnImageManifests` for the version view, `VulnImageGradeScans` for the grades and the
 list): for an index the children the repository stores that the same column selects, so an attestation and a platform a remote has not

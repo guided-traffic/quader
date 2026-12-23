@@ -287,19 +287,24 @@ const (
 )
 
 // setKind writes the kind of a manifest into a version's metadata (R-OCI-041), and a model's packaging beside it (R-OCI-047).
-func setKind(md map[string]any, mediaType, artifactType, configMediaType string) {
-	md["kind"] = artifactKind(mediaType, artifactType, configMediaType)
-	if p := manifest.PackagingOf(artifactType, configMediaType); p != "" {
-		md[memberModelPackaging] = p
+func setKind(md map[string]any, mediaType, artifactType, configMediaType string, image bool) {
+	kind := artifactKind(mediaType, artifactType, configMediaType, image)
+	md["kind"] = kind
+	if kind == kindModel {
+		md[memberModelPackaging] = manifest.PackagingOf(mediaType, artifactType, configMediaType)
 	}
 }
 
 // artifactKind is the word for what a manifest holds (R-OCI-041, R-OCI-047, R-OCI-053, R-OCI-054): an image, a Helm chart, a model, a
 // build cache, a WebAssembly module, a signature, an SBOM, an attestation, or another artifact. It reads the media type, the artifact
 // type (the manifest's own, else its config's; a build cache's index records its cache config's, manifest.RowArtifactType) and the
-// config's media type ("" for an index and where it is not known): a model is known by either (Q-OCI-300).
-func artifactKind(mediaType, artifactType, configMediaType string) string {
-	if manifest.PackagingOf(artifactType, configMediaType) != "" {
+// config's media type ("" for an index and where it is not known): a model is known by either (Q-OCI-300), unless the row says that the
+// manifest is an image to scan (image, IsImage): then it is the image it holds, whatever it calls itself (Q-OCI-364).
+func artifactKind(mediaType, artifactType, configMediaType string, image bool) string {
+	if manifest.PackagingOf(mediaType, artifactType, configMediaType) != "" {
+		if image {
+			return "image"
+		}
 		return kindModel
 	}
 	switch mediaType {
@@ -342,7 +347,7 @@ func describeFacts(d *formats.ViewData, name string, tf rows.TagFacts, want form
 			if d.Metadata == nil {
 				d.Metadata = map[string]any{}
 			}
-			setKind(d.Metadata, tf.Image.MediaType, tf.Image.ArtifactType, tf.Image.ConfigMediaType)
+			setKind(d.Metadata, tf.Image.MediaType, tf.Image.ArtifactType, tf.Image.ConfigMediaType, tf.Image.Image)
 		}
 		// A Helm chart its Chart.yaml marks deprecated is deprecated, that version only and without a message (R-API-085).
 		if tf.Image.ChartDeprecated {

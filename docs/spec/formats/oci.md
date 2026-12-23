@@ -2125,21 +2125,29 @@ Docker Hub's `ai/smollm2:latest` is a Docker model (a GGUF layer of 270,590,624 
 ### R-OCI-047 · What a model is, and that it is no image
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (OM-1): `ModelPackaging` and `PackagingOf` of [manifest/model.go](../../../internal/formats/oci/manifest/model.go),
+Status: **Built** (OM-1; an image that calls itself a model, SRF-OCI-1): `PackagingOf` of [manifest/model.go](../../../internal/formats/oci/manifest/model.go),
 `IsImage` of [signatures_gate.go](../../../internal/formats/oci/signatures_gate.go), `setKind` of
 [view_facts.go](../../../internal/formats/oci/view_facts.go); unit `TestR_OCI_047_R_VULN_059_AModelIsNoImage`, integration
 `TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage`.
 
 - **A model** is an image manifest (OCI or Docker, no index) that is no attachment ([signatures.md](../signatures.md#r-sig-063--what-the-gate-judges-the-format-names-it)
-  R-SIG-063) and whose config is one of the five model configs of the table above, or whose `artifactType` is one of the three model
-  manifest types; an index whose `artifactType` is KitOps' `application/vnd.kitops.modelkit.index.v1+json` is one too. Its kind
+  R-SIG-063) and no image (below), and whose config is one of the five model configs of the table above, or whose `artifactType` is one
+  of the three model manifest types; an index whose `artifactType` is KitOps' `application/vnd.kitops.modelkit.index.v1+json` is one too. Its kind
   (R-OCI-041) is `model`, the word "Model", and the version's `metadata.modelPackaging` names the packaging: `docker`, `modelpack`
   (both ModelPack spellings) or `kitops`
   ([Q-OCI-300](#q-oci-300--a-model-is-known-by-its-config-or-its-artifacttype-and-the-empty-config-makes-no-image)). A list reads the
-  row's `artifact_type` (the manifest's own, else its config's) and the config's media type its `blobs` keep, so either names a model.
-- **No image.** A model's manifest is never an image: `oci_manifests.image` is false (`IsImage`) whatever its layers' types, so no image
+  row's `artifact_type` (the manifest's own, else its config's) and the config's media type its `blobs` keep, so either names a model,
+  and `oci_manifests.image`, which says that the manifest is none.
+- **What a runtime would run is an image, whatever the manifest calls itself**
+  ([Q-OCI-364](#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs)). Only a model's **config** takes a
+  manifest out of the image scan, and only while no layer is a root filesystem's (`application/vnd.oci.image.layer.*`,
+  `application/vnd.docker.image.rootfs.*`); an `artifactType` never does. So an image under a model's `artifactType`, and a model's config
+  over image layers, are images: scanned, held by `onMissingData: block` until their scan, of the kind `image` and without
+  `metadata.modelPackaging`. A model pushed by hand with ORAS under a model's config keeps ORAS's default layer type
+  `application/vnd.oci.image.layer.v1.tar` and is therefore an image whose scan fails; with the packaging's own layer types it is a model.
+- **A model is no image.** `oci_manifests.image` is false (`IsImage`) for every packaging of the table, so no image
   scanner pulls it ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-059), though Docker's `application/vnd.docker.ai.*`
-  layers begin like Docker's image layers. The same holds for a manifest whose config is the empty descriptor: no runtime runs it, so an
+  layers begin like Docker's image layers. The same holds for a manifest whose config is the empty descriptor, whatever its layers: an
   ORAS artifact, whose file layer is `application/vnd.oci.image.layer.v1.tar`, is no image either; its kind stays what its `artifactType`
   says (`other` unless known). A row stored before keeps the `image` it was given; a push of the manifest again does not change it.
 - **An image stays an image.** A modelcar (KServe), a RamaLama `car` or `raw` image and any image whose layers hold a model carry an image
@@ -2157,9 +2165,11 @@ Acceptance criteria:
   Hub serves them (`testdata/models/`), and the shapes `docker model package` in both formats, `modctl` v0.2.3 and `main`, `kit pack` with
   and without `--use-model-pack` and `oras push` of a file and a folder write (assembled by the test from the tools' sources; each a few
   hundred bytes, a GGUF of 112 bytes, no weights) are `model` with their packaging, or `other`, and none is an image; a modelcar built
-  `FROM busybox` and an image with a `application/vnd.docker.ai.gguf.v3` layer under an image config stay images.
+  `FROM busybox` and an image with a `application/vnd.docker.ai.gguf.v3` layer under an image config stay images. Each `artifactType` that
+  names a model over an image's config, and each model config over an OCI or a Docker image layer, is an image of the kind `image`.
 - Integration (area `oci`, `TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage`, about 3 s, a GGUF of 112 bytes): a Docker model, a
-  ModelPack and an ORAS file pushed in process are `model` or `other`, `oci_manifests.image` is false and no `vuln_image_scan` row is made.
+  ModelPack and an ORAS file pushed in process are `model` or `other`, `oci_manifests.image` is false and no `vuln_image_scan` row is made;
+  an image pushed under a ModelPack's `artifactType` is of the kind `image` in the version and the package list and has its scan row.
 
 ### R-OCI-048 · A model's facts
 Priority: **P2** · Covers: quader-only
@@ -5711,6 +5721,9 @@ the bound format adds is a scope resolution and a credential, both small and tes
 
 Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
 
+Narrowed by [Q-OCI-364](#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs): the name alone no
+longer makes a manifest a model.
+
 Its entry in the decision log: [ADR-391](../../decisions.md#adr-391--a-model-is-a-kind-of-oci-artifact-never-an-image).
 
 Context: `IsImage` counts a manifest as an image when one layer's type begins with `application/vnd.docker.` or
@@ -6772,6 +6785,35 @@ flowchart LR
 **Choice:** (a). It claims no name, publishes no version, changes no file and moves no tag; the row's configuration is read by `oci-describe` and
 the image is scanned as every manifest without a scan is. One in the trash can is written once it is restored. Not in a dry run and not
 while deletions are paused. **Applied in the spec:** R-OCI-019, [ollama.md](ollama.md) R-OLL-020.
+
+### Q-OCI-364 · A manifest that calls itself a model is an image while it holds what a runtime runs
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-OCI-1) — selected from the options below; it stands until the
+owner objects. Narrows Q-OCI-300 and [Q-VULN-366](../vulnerability-scanning.md#q-vuln-366--a-model-and-an-artifact-of-the-empty-config-are-no-image-to-scan)
+for manifests no packager writes.
+
+Context: a model's `artifactType` alone made a manifest a model and so no image to scan. Whoever may push, or a remote's upstream, could add
+that one field to a runnable image: it got no scan, read **Not an image**, and passed `onMissingData: block` (SR-037).
+
+| Manifest | Config | Layers | It is |
+|---|---|---|---|
+| An image under a model's `artifactType` | an image's | any | an image |
+| A model's config over an image's layers | a model's | at least one root filesystem's | an image |
+| A model of Model Runner, ModelPack or KitOps | a model's | the packaging's own | a model |
+| An ORAS artifact, with or without a model's `artifactType` | the empty descriptor | any | no image |
+
+| Option | For | Against |
+|---|---|---|
+| (a) A model's config exempts, an `artifactType` never | The config is what a runtime reads; every real packaging has a model's config | A model's config over image layers stays exempt, and whether a runtime unpacks it depends on the runtime |
+| (b) (a), and no layer of a type containerd unpacks as a root filesystem (chosen) | Holds whatever a runtime does with a config it does not know; Docker's `application/vnd.docker.ai.*` layers are not of those types, so no real model changes | A model pushed with ORAS's default layer type under a model's config is an image whose scan fails |
+| (c) (a), and no layer of the wider families Docker Engine takes (`application/vnd.docker.*`) | One rule for layers | Every Docker model would be scanned and fail, the reason for Q-VULN-366 |
+
+**Choice:** (b). The kind shown follows the recorded `oci_manifests.image`, so the screens never say "Model" of what the scanner treats as an
+image. **Rationale:** an exemption from a gate must rest on what the manifest holds; a word its pusher writes is no evidence. A packaging
+that names itself by an `artifactType` alone is scanned until its config is listed, which is the safe side. A manifest stored before keeps
+the flag of its row until it is deleted and stored again.
+
+**Applied in the spec:** R-OCI-047; [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-059.
 
 ## What this does not cover
 

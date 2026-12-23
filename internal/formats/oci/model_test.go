@@ -145,6 +145,52 @@ func modelFixtures(t *testing.T) []modelFixture {
 	}
 }
 
+// disguisedImages are manifests that name a model and hold what a runtime runs (SR-037): each artifactType that names one over an image's
+// config and layer, and each model config over a layer containerd unpacks as a root filesystem, alone and beside a model's layer. With them
+// the manifests that name a model by the artifactType alone and hold nothing a runtime runs, which stay models.
+func disguisedImages(t *testing.T) []modelFixture {
+	t.Helper()
+	config, layer := []byte(`{"architecture":"amd64","os":"linux"}`), []byte("busybox")
+	modelConfigs := []string{
+		manifest.MediaTypeDockerModelConfigV01, manifest.MediaTypeDockerModelConfigV02, manifest.MediaTypeModelPackConfig,
+		manifest.MediaTypeModelPackConfigFirst, manifest.MediaTypeKitOpsConfig,
+	}
+	var out []modelFixture
+	for _, artifactType := range append([]string{
+		manifest.MediaTypeModelPackManifest, manifest.MediaTypeModelPackManifestFirst, manifest.MediaTypeKitOpsManifest, manifest.MediaTypeKitOpsIndex,
+	}, modelConfigs...) {
+		out = append(out, modelFixture{
+			name: "an image under the artifactType " + artifactType, contentType: ctImage, kind: "image", image: true,
+			body: modelManifest(t, artifactType, descOf(manifest.MediaTypeImageConfig, config), descOf("application/vnd.oci.image.layer.v1.tar+gzip", layer)),
+		})
+	}
+	for _, configType := range modelConfigs {
+		for _, layerType := range []string{"application/vnd.oci.image.layer.v1.tar+gzip", "application/vnd.docker.image.rootfs.diff.tar.gzip"} {
+			out = append(out, modelFixture{
+				name: "a " + layerType + " layer under the config " + configType, contentType: ctImage, kind: "image", image: true,
+				body: modelManifest(t, "", descOf(configType, config), descOf(layerType, layer)),
+			})
+		}
+	}
+	return append(out,
+		modelFixture{
+			name: "an image's layer beside a model's under a model's config and artifactType", contentType: ctImage, kind: "image", image: true,
+			body: modelManifest(t, manifest.MediaTypeModelPackManifest, descOf(manifest.MediaTypeModelPackConfig, config),
+				descOf("application/vnd.cncf.model.weight.v1.raw", []byte("GGUF")), descOf("Application/Vnd.OCI.Image.Layer.v1.tar", layer)),
+		},
+		modelFixture{
+			name: "a model's artifactType over the empty config", contentType: ctImage, kind: kindModel, packaging: manifest.PackagingModelPack,
+			body: modelManifest(t, manifest.MediaTypeModelPackManifest, descOf(mediaTypeEmpty, []byte("{}")),
+				descOf("application/vnd.oci.image.layer.v1.tar", []byte("GGUF"))),
+		},
+		modelFixture{
+			name: "a model's artifactType over a config and layers no runtime reads", contentType: ctImage, kind: kindModel, packaging: manifest.PackagingKitOps,
+			body: modelManifest(t, manifest.MediaTypeKitOpsManifest, descOf("application/vnd.example.config.v1+json", config),
+				descOf("application/vnd.kitops.modelkit.model.v1.tar", []byte("GGUF"))),
+		},
+	)
+}
+
 func repeat(c string) string {
 	out := ""
 	for range 64 {
@@ -155,28 +201,27 @@ func repeat(c string) string {
 
 // TestR_OCI_047_R_VULN_059_AModelIsNoImage: each packaging's manifest is a model with its packaging, an ORAS artifact (the empty config) is
 // another artifact, and neither is an image to scan (R-VULN-059, Q-VULN-366); a modelcar and an image whose layer is a GGUF stay images,
-// and a KitOps index is a model too. Unit, milliseconds, the fixtures of modelFixtures.
+// and a KitOps index is a model too. A manifest that only calls itself a model is the image it holds (Q-OCI-364): an artifactType never
+// takes an image out of the scan, a model's config only while no layer is a root filesystem's. Unit, milliseconds, the fixtures of
+// modelFixtures and disguisedImages, a few hundred bytes each.
 func TestR_OCI_047_R_VULN_059_AModelIsNoImage(t *testing.T) {
-	for _, fx := range modelFixtures(t) {
+	for _, fx := range append(modelFixtures(t), disguisedImages(t)...) {
 		m := parsed(t, fx.body, fx.contentType)
 		if got := IsImage(m); got != fx.image {
 			t.Errorf("%s: an image to scan %v, want %v", fx.name, got, fx.image)
-		}
-		if got := manifest.ModelPackaging(m); got != fx.packaging {
-			t.Errorf("%s: packaging %q, want %q", fx.name, got, fx.packaging)
 		}
 		config := ""
 		if m.Config != nil {
 			config = m.Config.MediaType
 		}
 		md := map[string]any{}
-		setKind(md, m.MediaType, m.EffectiveArtifactType(), config)
+		setKind(md, m.MediaType, m.EffectiveArtifactType(), config, IsImage(m))
 		if md["kind"] != fx.kind || (fx.packaging == "" && md[memberModelPackaging] != nil) || (fx.packaging != "" && md[memberModelPackaging] != fx.packaging) {
 			t.Errorf("%s: metadata %v, want the kind %s and the packaging %q", fx.name, md, fx.kind, fx.packaging)
 		}
 		// A row keeps the manifest's own artifactType, else its config's media type: the kind of a list reads that, with the config's media
 		// type of the blobs where the statement has it.
-		if got := artifactKind(m.MediaType, m.EffectiveArtifactType(), ""); fx.kind == kindModel && got != kindModel {
+		if got := artifactKind(m.MediaType, m.EffectiveArtifactType(), "", IsImage(m)); fx.kind == kindModel && got != kindModel {
 			t.Errorf("%s: without the config's media type the kind is %s", fx.name, got)
 		}
 	}
@@ -185,11 +230,17 @@ func TestR_OCI_047_R_VULN_059_AModelIsNoImage(t *testing.T) {
 		"manifests": []any{map[string]any{"mediaType": ctImage, "digest": seedDigest, "size": len(seedManifest)}},
 	})
 	m := parsed(t, kitIndex, ctIndex)
-	if IsImage(m) || manifest.ModelPackaging(m) != manifest.PackagingKitOps || artifactKind(m.MediaType, m.EffectiveArtifactType(), "") != kindModel {
-		t.Errorf("a KitOps index: image %v, packaging %q", IsImage(m), manifest.ModelPackaging(m))
+	md := map[string]any{}
+	setKind(md, m.MediaType, m.EffectiveArtifactType(), "", IsImage(m))
+	if IsImage(m) || md["kind"] != kindModel || md[memberModelPackaging] != manifest.PackagingKitOps {
+		t.Errorf("a KitOps index: image %v, metadata %v", IsImage(m), md)
+	}
+	// No other packaging has an index: one that names a model's manifest type lists images like any other.
+	if got := artifactKind(ctIndex, manifest.MediaTypeModelPackManifest, "", false); got != "other" {
+		t.Errorf("an index under a ModelPack's artifactType: %s", got)
 	}
 	// An artifact whose own artifactType is not a model's and whose config is: the config names the packaging (Q-OCI-300).
-	if got := artifactKind(ctImage, "application/vnd.example.thing", manifest.MediaTypeDockerModelConfigV01); got != kindModel {
+	if got := artifactKind(ctImage, "application/vnd.example.thing", manifest.MediaTypeDockerModelConfigV01, false); got != kindModel {
 		t.Errorf("a model config under another artifactType: %s", got)
 	}
 }

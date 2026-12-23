@@ -385,7 +385,10 @@ func (t *twin) tagViews(ctx context.Context, versionIDs []int64) ([]rows.TagView
 			if !ok || !row {
 				continue
 			}
-			tv := rows.TagView{VersionID: int64(v.ID), Tag: v.Version, Digest: d, MediaType: m.MediaType, ArtifactType: m.ArtifactType, Size: m.Size, ContentSize: m.ContentSize}
+			tv := rows.TagView{
+				VersionID: int64(v.ID), Tag: v.Version, Digest: d, MediaType: m.MediaType, ArtifactType: m.ArtifactType, Image: m.Image,
+				Size: m.Size, ContentSize: m.ContentSize,
+			}
 			t.mu.Lock()
 			for _, r := range t.refs[mkey{repo, name, d}] {
 				if r.Kind != rows.KindManifest {

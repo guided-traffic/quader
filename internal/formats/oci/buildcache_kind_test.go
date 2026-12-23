@@ -37,7 +37,7 @@ func TestR_OCI_053_BothFormsOfABuildCacheAreKindBuildCache(t *testing.T) {
 		if in.ArtifactType != manifest.MediaTypeBuildCacheConfig {
 			t.Errorf("%s: the row's artifact type is %q", fx.file, in.ArtifactType)
 		}
-		if got := artifactKind(m.MediaType, in.ArtifactType, ""); got != kindBuildCache {
+		if got := artifactKind(m.MediaType, in.ArtifactType, "", in.Image); got != kindBuildCache {
 			t.Errorf("%s: kind %q, want %q", fx.file, got, kindBuildCache)
 		}
 	}

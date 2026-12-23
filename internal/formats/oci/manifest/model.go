@@ -2,9 +2,9 @@ package manifest
 
 import "strings"
 
-// What makes a manifest a model (formats/oci.md R-OCI-047, Q-OCI-300): its config is one of the five model configs, or its artifactType
+// What names a manifest a model (formats/oci.md R-OCI-047, Q-OCI-300): its config is one of the five model configs, or its artifactType
 // is one of the three model manifest types; an index is a model by KitOps' index type. Each packaging names itself in one of the two
-// fields every producer writes, so neither the layers nor an annotation are read.
+// fields every producer writes, so neither the layers nor an annotation are read for the name.
 
 // The packagings of a model, the values of a version's metadata.modelPackaging.
 const (
@@ -57,10 +57,17 @@ func modelArtifactPackaging(artifactType string) string {
 	return ""
 }
 
-// PackagingOf is the packaging of a manifest by its artifactType and its config's media type (the config first: it is what a runtime
-// reads); "" for a manifest that is no model. A row keeps the manifest's own artifactType, else its config's media type, as artifactType,
-// and the config's media type in its blobs: either pair names the packaging.
-func PackagingOf(artifactType, configMediaType string) string {
+// PackagingOf is the packaging a manifest's row names: an image manifest's by its config's media type, else by its artifactType (its own,
+// else its config's media type), an index's by KitOps' index type; "" for one that names no model. The name is the producer's word: a
+// manifest that names a model and holds what a runtime runs is an image (oci.IsImage, R-OCI-047, Q-OCI-364).
+func PackagingOf(mediaType, artifactType, configMediaType string) string {
+	switch mediaType {
+	case MediaTypeImageIndex, MediaTypeDockerList:
+		if baseMediaType(artifactType) == MediaTypeKitOpsIndex {
+			return PackagingKitOps
+		}
+		return ""
+	}
 	if p := ModelConfigPackaging(configMediaType); p != "" {
 		return p
 	}
@@ -68,23 +75,4 @@ func PackagingOf(artifactType, configMediaType string) string {
 		return p
 	}
 	return modelArtifactPackaging(artifactType)
-}
-
-// ModelPackaging is the packaging of a parsed manifest that is a model (R-OCI-047): an image manifest by its config or its artifactType,
-// an index by KitOps' index type; "" for anything else.
-func ModelPackaging(m *Manifest) string {
-	if m == nil {
-		return ""
-	}
-	if m.Type == TypeIndex {
-		if baseMediaType(m.ArtifactType) == MediaTypeKitOpsIndex {
-			return PackagingKitOps
-		}
-		return ""
-	}
-	config := ""
-	if m.Config != nil {
-		config = m.Config.MediaType
-	}
-	return PackagingOf(m.ArtifactType, config)
 }

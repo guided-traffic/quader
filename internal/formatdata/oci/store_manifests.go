@@ -361,7 +361,7 @@ func (s *Store) TagViews(ctx context.Context, versionIDs []int64) ([]rows.TagVie
 		for _, r := range rs {
 			v := rows.TagView{
 				VersionID: r.VersionID, Tag: r.Tag, MediaType: r.MediaType, ArtifactType: r.ArtifactType, ConfigMediaType: r.ConfigMediaType,
-				Size: r.Size, ContentSize: r.ContentSize,
+				Image: r.Image, Size: r.Size, ContentSize: r.ContentSize,
 			}
 			copy(v.Digest[:], r.Digest)
 			at[v.VersionID] = len(out)
@@ -470,7 +470,8 @@ func (s *Store) TagFacts(ctx context.Context, versionIDs []int64, full bool) ([]
 		at := map[int64]int{}
 		for _, r := range rs {
 			f := rows.ManifestFacts{
-				Platform: r.Platform, MediaType: r.MediaType, ArtifactType: r.ArtifactType, ConfigMediaType: r.ConfigMediaType, Annotations: r.Annotations,
+				Platform: r.Platform, MediaType: r.MediaType, ArtifactType: r.ArtifactType, ConfigMediaType: r.ConfigMediaType,
+				Image: r.Image, Annotations: r.Annotations,
 				Blobs:       r.Blobs,
 				ConfigFacts: r.ConfigFacts, ChartFiles: r.ChartFiles, ConfigStored: r.ConfigStored, ChartDeprecated: r.ChartDeprecated,
 			}

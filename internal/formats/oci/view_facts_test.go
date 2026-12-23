@@ -100,7 +100,7 @@ func TestR_OCI_041_KindOfArtifact(t *testing.T) {
 		{"application/vnd.oci.image.manifest.v1+json", "application/vnd.dev.sigstore.bundle.v0.3+json", "attestation"},
 		{"application/vnd.oci.image.manifest.v1+json", "application/vnd.example.thing", "other"},
 	} {
-		if got := artifactKind(tc.mediaType, tc.artifactType, ""); got != tc.want {
+		if got := artifactKind(tc.mediaType, tc.artifactType, "", false); got != tc.want {
 			t.Errorf("%s %s: %s, want %s", tc.mediaType, tc.artifactType, got, tc.want)
 		}
 	}

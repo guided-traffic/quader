@@ -262,7 +262,7 @@ func tagMetadata(tv rows.TagView) map[string]any {
 	if tv.ArtifactType != "" {
 		md["artifactType"] = tv.ArtifactType
 	}
-	setKind(md, tv.MediaType, tv.ArtifactType, tv.ConfigMediaType)
+	setKind(md, tv.MediaType, tv.ArtifactType, tv.ConfigMediaType, tv.Image)
 	if len(tv.Children) == 0 {
 		return md
 	}

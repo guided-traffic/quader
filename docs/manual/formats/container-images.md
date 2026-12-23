@@ -98,20 +98,22 @@ Every manifest and layer is stored only when its digest matches, else `502`.
 
 ## Models
 
-An OCI repository stores models as it stores images: Docker Model Runner's models, ModelPack (`modctl`, `docker model package --format cncf`), KitOps ModelKits and ORAS artifacts. A model is no image: it gets no image scan and grades **N/A · Not an image**; its files are still checked for malware.
+An OCI repository also stores models: Docker Model Runner's, ModelPack (`modctl`, `docker model package --format cncf`), KitOps ModelKits and ORAS artifacts. A model gets no image scan and grades **N/A · Not an image**; its files are checked for malware. An image that only calls itself a model is scanned.
+
+With ORAS under a model's `--config`, name each file's layer type (`model.gguf:application/vnd.cncf.model.weight.v1.raw`): ORAS's default makes it an image whose scan fails.
 
 ![A Docker model's version page: its parameters, quantization, format and architecture beside the size, its files named by their roles](../shots/oci-model-version.light.webp)
 
 | Where | What a model shows |
 |---|---|
 | Lists | the badge **Model** after its name |
-| The facts line of a version | parameters, quantization, format and architecture, as the model's config names them |
-| Details | every other fact: context size, precision, capabilities, name, family, version, vendor, created |
+| The facts line of a version | parameters, quantization, format and architecture |
+| Details | context size, precision, capabilities, name, family, version, vendor, created |
 | Files | each file by the path its layer names, else by its role (**Weights (GGUF)**, **License**); its digest behind the checksums button |
 
-The facts are read from the model's config: a person whose access excludes the blobs (`**/_blobs/**`) sees the kind and the files, not the facts.
+A person whose access excludes the blobs (`**/_blobs/**`) sees the kind and the files, not the facts.
 
-**Set up client** lists four model clients after Docker, Podman and Helm; a version's commands offer only those that read its packaging:
+**Set up client** lists four model clients; a version's commands offer those that read its packaging:
 
 | Client | Sign in | Pull, push (example) | Offered for |
 |---|---|---|---|

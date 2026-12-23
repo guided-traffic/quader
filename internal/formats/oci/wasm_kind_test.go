@@ -24,7 +24,7 @@ func TestR_OCI_054_BothWasmLayoutsAreKindWasm(t *testing.T) {
 		if !manifest.IsWasm(in.ArtifactType) {
 			t.Errorf("%s: the row's artifact type %q", file, in.ArtifactType)
 		}
-		if got := artifactKind(m.MediaType, in.ArtifactType, ""); got != kindWasm {
+		if got := artifactKind(m.MediaType, in.ArtifactType, "", in.Image); got != kindWasm {
 			t.Errorf("%s: kind %q, want %q", file, got, kindWasm)
 		}
 	}

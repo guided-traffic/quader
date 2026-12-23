@@ -11376,7 +11376,9 @@ Docker model (`application/vnd.docker.ai.gguf.v3`) and an ORAS file (`applicatio
 pulled by the image scanner and fail there; the screens name every model "Other artifact".
 
 **Decision.** A manifest whose config is one of the five model configs, or whose `artifactType` is one of the three model manifest types,
-is a model: the kind `model` with its packaging (`docker`, `modelpack`, `kitops`), never an image. A manifest whose config is the empty
+is a model: the kind `model` with its packaging (`docker`, `modelpack`, `kitops`), never an image; since 2026-12-23 only while it holds
+nothing a runtime runs ([Q-OCI-364](spec/formats/oci.md#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs)): an
+`artifactType` over an image's config, or a model's config over a root filesystem's layer, is an image and is scanned. A manifest whose config is the empty
 descriptor is no image either. A model's config is read for its facts as an image's is; its files are named by the path its layers name.
 An image whose layers carry a model (a modelcar) stays an image.
 
@@ -21512,10 +21514,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-190 questions on [spec/formats/oci.md](spec/formats/oci.md).
+191 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 190 questions</summary>
+<summary>Q-OCI: 191 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21709,6 +21711,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-360](spec/formats/oci.md#q-oci-360--the-catalog-names-an-image-only-while-a-manifest-of-it-is-live) | The catalog names an image only while a manifest of it is live | Decided by the development agent on 2026-12-22 | (a) One lookup per name on the index `items_children` of live items | — |
 | [Q-OCI-361](spec/formats/oci.md#q-oci-361--the-layers-of-a-pull-are-counted-at-a-remote-without-the-probes-download) | The layers of a pull are counted at a remote without the probe's download | Decided by the development agent on 2026-12-22 | (a) The test's remote has `downloadOnProbe` off | — |
 | [Q-OCI-362](spec/formats/oci.md#q-oci-362--the-sweep-writes-the-row-a-stored-manifest-lost) | The sweep writes the row a stored manifest lost | Decided by the development agent on 2026-12-22 | (a) The run hands each manifest without its row to the format, which reads it with the push's parser and writes the row | — |
+| [Q-OCI-364](spec/formats/oci.md#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs) | A manifest that calls itself a model is an image while it holds what a runtime runs | Decided by the development agent on 2026-12-23 | (b) (a), and no layer of a type containerd unpacks as a root filesystem | [ADR-391](#adr-391--a-model-is-a-kind-of-oci-artifact-never-an-image) |
 
 </details>
 
