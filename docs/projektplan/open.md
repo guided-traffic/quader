@@ -23,12 +23,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   background download the client took over (R-REPO-078 rule 1); FILL-TWICE fixed the check with chain 80 (item 2).
 - **Chain 80** is released (v0.395.0: JOURNAL-NUGET, POLISH-7, SHARED-LAYER, POLISH-8, SYMBOL-PUSH, FILL-TWICE): every job of its run
   green, `e2e (oci)` included, the publishing run green at its first attempt, the owner's installation checked on it, its packages'
-  worktrees and branches swept. Whether `ollama-sweep` and the image sweep name a lost record there shows only after they ran on it.
+  worktrees and branches swept. The hourly runs of `oci-sweep` and `ollama-sweep` after
+  v0.396.0 warned of no manifest without its row there; a run looks only at names with something to sweep.
 - **Chain 81** is released (v0.395.1: TRASH-TWICE, TAKEOVER, HELD-WAIT, TRASH-REST): its CI run ended with
   one red job, `UI layout checks (screens, part 3 of 6)`: a render's walk opened the folds of a signature's technical details one after
   another without waiting for each to stand still, a fault of the walk and not of the page. Chain 82 mends it at the four places that did
-  so. The installation runs it, checked.
-- **Chain 82** lands with this commit: POLISH-9 and JOURNAL-SIGN (item 4). Left: its release, its run per job, the installation, the sweep.
+  so. The owner's installation was checked on it, its packages' worktrees and branches swept.
+- **Chain 82** is released (v0.396.0: POLISH-9, JOURNAL-SIGN, item 4): every job of its run green, the publishing run
+  green at its first attempt, the owner's installation checked on it, its packages' worktrees and branches swept. Not checked:
+  a restore on a cluster with signed entries.
+  A late render of a ring with retired keys showed that the next step of a rotation did not say which key file can go; it names it now.
   Journal entries written before it carry no signature: a restore reports them and does not replay them, so a restore to a point before the
   rollout misses the revocations of that time; a new backup after the rollout ends that for every later restore. The owner knows.
 - **No builder is at work.** The next packages are the follow-ups of item 7, KEY-LIST first.
