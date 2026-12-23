@@ -2,6 +2,7 @@ package authz
 
 import (
 	"context"
+	"slices"
 
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -37,12 +38,22 @@ func wholeIndexRepos(covered []repoView, reg *catalog.Registry) []repoView {
 	return out
 }
 
-// coveredOn is the repositories of idx that the selectors, read in the context in, cover. A selector that does not parse, such as a
-// template, covers nothing.
+// coveredOn is the repositories of idx that the selectors, read in the context in, cover. The texts come from a caller, so each is
+// parsed once for the whole walk and none is kept: the decision point's cache of selectors holds stored grants alone (Q-AUTHZ-467).
+// A selector that does not parse, such as a template, covers nothing.
 func (e *Engine) coveredOn(idx *Index, in qname.Context, selectors []string) []repoView {
+	parsed := make([]selector, 0, len(selectors))
+	for _, text := range selectors {
+		if s, err := parseSelector(text, in); err == nil {
+			parsed = append(parsed, s)
+		}
+	}
+	if len(parsed) == 0 {
+		return nil
+	}
 	var covered []repoView
 	for _, r := range idx.repos {
-		if e.compile.selectorsMatch(selectors, in, r.repoView) {
+		if slices.ContainsFunc(parsed, func(s selector) bool { return s.matches(r.repoView) }) {
 			covered = append(covered, r.repoView)
 		}
 	}
@@ -51,12 +62,10 @@ func (e *Engine) coveredOn(idx *Index, in qname.Context, selectors []string) []r
 
 // HidesIndexFor reports whether a grant its writer names by selector text, a token scope's element or a CI mapping's inline grant,
 // leaves the clients of a repository it covers without their index (R-AUTHZ-045, Q-AUTHZ-459): hidesIndex over the repositories of
-// the installed index that the selectors, read in the context in, cover, counting only those owner may read (Q-AUTHZ-461), the
-// token's owner or the mapping's saver. The answer would otherwise tell a caller that a Debian, RPM or apk repository it may not read
-// exists; a repository owner may not read is as one the selectors do not cover. The read is the decision point's own, at repository
-// level, without an endpoint's exposure ceiling, since neither the token nor the mapping is bound to the endpoint that asks; one
-// derivation of owner decides every candidate (ReadableOn). actions are the grant's action names; a name that is no action reads
-// nothing.
+// the installed index that the selectors, read in the context in, cover, counting only those owner may read (readableByAny,
+// Q-AUTHZ-461), the token's owner or the mapping's saver. The answer would otherwise tell a caller that a Debian, RPM or apk
+// repository it may not read exists; a repository owner may not read is as one the selectors do not cover. actions are the grant's
+// action names; a name that is no action reads nothing.
 func (e *Engine) HidesIndexFor(ctx context.Context, owner Subject, in qname.Context, selectors []string, packages PatternLists, actions []string) bool {
 	idx := e.Index()
 	if idx == nil {
@@ -66,14 +75,5 @@ func (e *Engine) HidesIndexFor(ctx context.Context, owner Subject, in qname.Cont
 		return false
 	}
 	candidates := wholeIndexRepos(e.coveredOn(idx, in, selectors), e.o.Formats)
-	if len(candidates) == 0 {
-		return false
-	}
-	keys := make([]qname.Repo, len(candidates))
-	for i, r := range candidates {
-		keys[i] = r.Name
-	}
-	owner.Endpoint, owner.CacheFill = "", false
-	readable, err := e.ReadableOn(ctx, idx, owner, keys)
-	return err == nil && len(readable) > 0
+	return len(e.readableByAny(ctx, idx, []Subject{owner}, candidates)) > 0
 }

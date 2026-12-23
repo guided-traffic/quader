@@ -3021,8 +3021,10 @@ own tokens, and absent for anyone else, such as a holder of `tokens:read` alone
 
 **Visibility:**
 
-- Non-administrators see only their own tokens. Their `owner` is forced to `me`; from P1, owned
-  service accounts are added.
+- Non-administrators see only their own tokens. Their `owner` is forced to `me`, also where it names an account that does not
+  exist, so the list does not tell a foreign account from a missing one
+  ([Q-AUTH-699](#q-auth-699--the-owner-filter-answers-a-missing-account-as-a-foreign-one)); an Owner of a project lists the tokens of
+  its accounts besides (R-AUTHZ-026).
 - **The line of a narrowed token.** Through a token whose scope does not inherit the owner's rights
   (`inherit: false`, also with `admin: true`), the own tokens are that token and its line: the
   tokens whose `derived_from` chain leads to it or to one of its rotation predecessors, so a rotated
@@ -8300,6 +8302,22 @@ counts; the exchange froze it all the same.
 | (b) As no user: `if_unknown` decides | No new detail | `mapping_only` would drop the bound, so the job got more than with it |
 
 **Choice:** (a). **Applied in the spec:** R-AUTH-014, [ci-federation.md](ci-federation.md) R-CI-024.
+
+### Q-AUTH-699 · The owner filter answers a missing account as a foreign one
+
+Status: **Decided by the development agent** on 2026-12-23 (SR-213) — selected from the options below; it stands until the owner
+objects. Built: `listOwner` of [tokens_api.go](../../internal/api/v1/tokens_api.go).
+
+Context: `GET /api/v1/tokens?owner=sa:<ref>` of a caller without `tokens:read` answered its own tokens for an account it does not
+administer and an empty page for one that does not exist, so the names of accounts and projects could be probed.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The caller's own tokens for both (chosen) | The documented answer for a foreign account (Q-AUTH-190) stays | An Owner who misspells an account of its project sees its own tokens |
+| (b) An empty page for both | A filter that matches nothing lists nothing | Reverses the forced filter for every caller and every owner it names |
+
+**Choice:** (a). A holder of `tokens:read` still gets an empty page for an account that does not exist. **Applied in the spec:**
+R-AUTH-028.
 
 ## What this does not cover
 

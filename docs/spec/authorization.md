@@ -914,7 +914,9 @@ lower case, pattern and path alike, whenever the pattern was written and whateve
 (Q-AUTHZ-254): `Acme.Secret/**` excludes `acme.secret`. A policy, an exposure rule, a token scope and a CI inline grant
 whose resource set covers a NuGet repository when it is written refuse a path pattern with an upper-case letter, 422
 `invalid_pattern` (422 `invalid_scope` for a token scope) at the pattern, so its writer sees the pattern as it is applied
-(Q-AUTHZ-253).
+(Q-AUTHZ-253). For a token scope and a CI inline grant, these three refusals count only the repositories the caller or the token's
+owner, or the mapping's saver, may read: a pattern that is wrong only for a hidden one is taken and named nowhere
+([Q-AUTHZ-466](#q-authz-466--a-path-pattern-that-is-wrong-only-for-a-hidden-repository-is-taken-and-names-nothing), [Q-AUTHZ-468](#q-authz-468--the-refusal-of-a-tokens-path-pattern-counts-what-its-owner-or-the-caller-reads)).
 
 Preconditions on coordinates:
 
@@ -1623,7 +1625,8 @@ requirement fixes how the evaluator applies a scope:
 - **Roles.** `admin: true` lets the token exercise every capability of `admin`, `content:bypass`
   included, if and only if the subject holds `admin` at use time. Otherwise the token's
   capabilities are the `system` items for which one of the subject's roles grants that
-  capability. `content:bypass` is never a `system` item. `content:metadata-read` is one, and the
+  capability. An operation declared `{role: <role>}` follows the same rule: of an auditor, say, it admits a session and
+  no token (`TestR_AUTHZ_013_ATokenExercisesARoleOnlyOfAnAdministrator`). `content:bypass` is never a `system` item. `content:metadata-read` is one, and the
   reads it allows are content reads, so the repository part admits them as it admits a grant's
   (ceiling, never grant; Q-AUTHZ-172): `{"inherit": true, "system": ["content:metadata-read"]}`
   reads the metadata of every repository, a restricted scope only of the repositories it names.
@@ -6945,7 +6948,7 @@ contents in the documents (H-647, closed by Q-AUTHZ-255, which refuses such a pa
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Refuse an upper-case path pattern where the resource set covers a repository of a format with lower-case paths; warn on every path pattern on a package format (chosen) | `catalog.Facts.LowerCasePaths` (NuGet); the policy validation refuses from the repositories it covers, an exposure rule from its repository, a token scope and a CI inline grant through `Engine.UpperCasePath` on the installed index; `path_patterns_on_package_format` for include and exclude | The writer learns at once | A selector that comes to cover a NuGet repository later, and a CI template whose rendered value has upper-case letters, are not refused (closed by folding, Q-AUTHZ-254) |
+| (a) Refuse an upper-case path pattern where the resource set covers a repository of a format with lower-case paths; warn on every path pattern on a package format (chosen) | `catalog.Facts.LowerCasePaths` (NuGet); the policy validation refuses from the repositories it covers, an exposure rule from its repository, a token scope and a CI inline grant through the decision point on the installed index; `path_patterns_on_package_format` for include and exclude | The writer learns at once | A selector that comes to cover a NuGet repository later, and a CI template whose rendered value has upper-case letters, are not refused (closed by folding, Q-AUTHZ-254) |
 | (b) Fold path patterns on such formats | Compare lower-cased | Also covers later repositories and templates | A different matching rule per format; the future `.symbols/<entry path>` keeps its file names' case (R-NUGET-021, P1): chosen in addition by Q-AUTHZ-254, which folds both sides |
 | (c) Warn only | A warning on upper case | No refusal | An exclude that does nothing is saved |
 
@@ -6962,8 +6965,9 @@ how a stored pattern matches is Q-AUTHZ-254's. The development agent would revis
 (R-NUGET-021, P1) makes mixed-case path patterns useful on NuGet.
 
 **Applied:** R-AUTHZ-005, R-AUTHZ-021, [endpoints.md](endpoints.md) R-EP-012; ADR-169 (the catalog fact); code
-`internal/authz/{validate.go,path_case.go,exposure_service.go}`, `internal/api/v1/{tokens_api.go,project_accounts_api.go,ci_mappings_api.go,ci_project_api.go}`,
-`internal/formats/nuget/format.go`. Tests: `TestR_AUTHZ_005_AnUpperCasePathPatternOnALowerCaseFormatIsRefused`,
+`internal/authz/{validate.go,path_patterns.go,exposure_service.go}`, `internal/api/v1/{tokens_api.go,technical_tokens_api.go,ci_mappings_api.go,ci_project_api.go}`,
+`internal/formats/nuget/format.go`. Since 2026-12-23 a token scope and a CI inline grant are refused over the repositories their writer may
+read ([Q-AUTHZ-466](#q-authz-466--a-path-pattern-that-is-wrong-only-for-a-hidden-repository-is-taken-and-names-nothing)), through `Engine.PathPatternProblems`. Tests: `TestR_AUTHZ_005_AnUpperCasePathPatternOnALowerCaseFormatIsRefused`,
 `TestR_AUTHZ_005_AnInlineGrantsUpperCasePathPatternOnNuGetIsRefused` (integration), the token-scope case of
 `TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths`, and the token API's step `refusePathPatterns` over a real
 decision point with a repository of each kind of format, `TestR_AUTHZ_005_ATokenScopesUpperCasePathPatternOverALowerCaseFormatIsRefused`
@@ -7061,7 +7065,8 @@ delivery rule of kind `version`, [remote-curation.md](remote-curation.md) R-CUR-
 [formats/npm.md](formats/npm.md) Q-NPM-82, Q-NPM-84, Q-NPM-85, [formats/nuget.md](formats/nuget.md) Q-NUGET-120,
 [formats/oci.md](formats/oci.md) Q-AUTHZ-258, [formats/debian.md](formats/debian.md) Q-DEB-47; ADR-174. Code:
 `internal/formats/inpackage.go` (`inPackage`), `internal/authz/path_inpackage.go`, `internal/authz/visible.go`,
-`internal/authz/exposure.go`. Tests: `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage`,
+`internal/authz/exposure.go`. Since 2026-12-23 a token scope and a CI inline grant are refused over the repositories their writer may
+read ([Q-AUTHZ-466](#q-authz-466--a-path-pattern-that-is-wrong-only-for-a-hidden-repository-is-taken-and-names-nothing)), through `Engine.PathPatternProblems`. Tests: `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage`,
 `TestR_AUTHZ_005_APathPatternInsideAPackageIsRefusedAtTheSave`, `TestR_AUTHZ_005_AVersionIsDecidedAsItsPackage`,
 `TestR_EP_018_TheViewDecidesAVersionAsItsPackage`.
 
@@ -8271,7 +8276,9 @@ development agent would revisit (a) of the second table if such grants turn out 
 **Applied:** R-AUTHZ-005, R-AUTHZ-021, Q-AUTHZ-255 (the table's Debian and ClamAV rows), [endpoints.md](endpoints.md) R-EP-012,
 [formats/debian.md](formats/debian.md) (H-720 closed), [formats/clamav.md](formats/clamav.md) R-CLAMAV-008,
 [architecture.md](architecture.md) R-ARCH-010 check 10, ADR-174 (the catalog fact). Code:
-[path_nopackage.go](../../internal/authz/path_nopackage.go), `compileSet` in [pattern.go](../../internal/authz/pattern.go),
+[path_nopackage.go](../../internal/authz/path_nopackage.go), since 2026-12-23
+[path_patterns.go](../../internal/authz/path_patterns.go) for a token scope and a CI inline grant, over the repositories their writer may
+read ([Q-AUTHZ-466](#q-authz-466--a-path-pattern-that-is-wrong-only-for-a-hidden-repository-is-taken-and-names-nothing)), `compileSet` in [pattern.go](../../internal/authz/pattern.go),
 [validate.go](../../internal/authz/validate.go), [exposure_service.go](../../internal/authz/exposure_service.go),
 [tokens_api.go](../../internal/api/v1/tokens_api.go), [ci_mappings_api.go](../../internal/api/v1/ci_mappings_api.go),
 `Facts.NoPackageDocument` in [catalog.go](../../internal/formats/catalog/catalog.go), check 10 in
@@ -9078,7 +9085,8 @@ a repository whole in another element is still warned at the element that narrow
 a command-line login's page shows the warnings of the scope a device asks for, which its approver cannot narrow, only deny.
 Whose reads the warning counts is [Q-AUTHZ-461](#q-authz-461--the-warning-of-a-token-scope-or-a-ci-mapping-counts-only-what-its-owner-or-saver-may-read).
 **Applied in the spec:** R-AUTHZ-045, the API's `TokenWarning`, `TokenScopeValidation` and `CiWarning`, H-4174 of
-[permissions.md](../security/permissions.md).
+[permissions.md](../security/permissions.md). Since 2026-12-23 the check reads the scope by the token service's own rules before the
+decision point sees it ([Q-AUTHZ-467](#q-authz-467--a-selector-that-does-not-parse-is-never-kept-and-a-scope-is-validated-before-it-is-judged)); the answers are the same.
 
 ### Q-AUTHZ-461 · The warning of a token scope or a CI mapping counts only what its owner or saver may read
 
@@ -9105,6 +9113,7 @@ technical tokens, with the create's `403`. A CI mapping's save counts the reposi
 or an Owner of the mapping's project, in the same way: a mapping's grants are frozen into CI tokens that no person owns, so the
 saver is who could learn from the answer, and a grant on a repository the saver may not read is answered as one on a repository
 that does not exist. **Applied in the spec:** R-AUTHZ-045, `TokenScopeCheck`, H-4174 of [permissions.md](../security/permissions.md).
+[Q-AUTHZ-466](#q-authz-466--a-path-pattern-that-is-wrong-only-for-a-hidden-repository-is-taken-and-names-nothing) extends the rule to the refusals of a path pattern.
 
 ### Q-AUTHZ-465 · The role-holder guard counts the local administrator
 
@@ -9120,6 +9129,74 @@ administrator is administrator by its kind (R-AUTHZ-010) and has none, so every 
 | (b) A role binding for the account | The guard stays as it is | Recovery would depend on the state it recovers (R-AUTHZ-010) |
 
 **Choice:** (a). **Applied in the spec:** R-AUTHZ-011, Q-AUTHZ-69.
+
+### Q-AUTHZ-466 · A path pattern that is wrong only for a hidden repository is taken and names nothing
+
+Status: **Decided by the development agent** on 2026-12-23 (SR-008) — selected from the options below; it stands until the owner
+objects. Built: `Engine.PathPatternProblems` of [path_patterns.go](../../internal/authz/path_patterns.go).
+
+Context: a token scope and a CI inline grant are refused where a path pattern cannot work on a repository their selectors cover
+(Q-AUTHZ-253, Q-AUTHZ-255, Q-AUTHZ-343), and the sentence names that repository. The three checks walked every repository, so any
+signed-in caller could send `*/*` with a wrong pattern and read the name of a repository it may not read, of another one with
+every call. What happens to a pattern that is wrong only there?
+
+| Option | For | Against |
+|---|---|---|
+| (a) It is neither refused nor named (chosen) | The rule Q-AUTHZ-461 sets for the warnings: a hidden repository answers as one that does not exist | Such a pattern is stored |
+| (b) It is refused without the name | The pattern is not stored | The refusal still tells that a hidden repository exists, and of which kind |
+| (c) As before | None | Names of repositories and projects for free (R-AUTHZ-016) |
+
+**Choice:** (a). The refusal is feedback, not protection: the decision point folds the case itself (Q-AUTHZ-254), and a path pattern on a
+repository whose packages have no path fails closed (Q-AUTHZ-343). A repository created after the token leaves the same state.
+
+| The selectors cover | Answer |
+|---|---|
+| only repositories the writer may not read | the grant is taken, as if they did not exist |
+| a repository the writer reads beside hidden ones | refused, the readable one named |
+| several readable ones | refused, the first by qualified name, so the same request has the same answer |
+
+The read is the decision point's own at repository level (`ReadableOn`), as for the warnings. A policy and an exposure rule keep
+their refusals: their writers hold the list of repositories. **Applied in the spec:** R-AUTHZ-005, Q-AUTHZ-253, Q-AUTHZ-255, Q-AUTHZ-343,
+Q-AUTHZ-461.
+
+### Q-AUTHZ-467 · A selector that does not parse is never kept, and a scope is validated before it is judged
+
+Status: **Decided by the development agent** on 2026-12-23 (SR-007) — selected from the options below; it stands until the owner
+objects. Built: `patternCache` of [decide.go](../../internal/authz/decide.go), `coveredOn` of
+[index_warning.go](../../internal/authz/index_warning.go), `Service.ParseScope` of [service.go](../../internal/auth/token/service.go).
+
+Context: the decision point keeps the selectors of token scopes and CI grants compiled, 4096 entries at most, and kept those that do not
+parse in a map the bound did not count, the whole text as the key. `validate-token-scope` handed it a scope no one had validated,
+so any signed-in caller could fill a replica's memory, up to the body limit with each request.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Count the rejected texts in the bound and refuse long ones | Two lines | A caller still pushes other people's entries out of the cache with rubbish |
+| (b) Keep no rejected text; compile a caller's selectors once per question (chosen) | Nothing the grammar refuses is ever stored | A rejected text in a stored grant is parsed at every use |
+| (c) The shared cache with a weight in bytes | One bound in bytes | A larger change of a hot path, for a map of short keys |
+
+**Choice:** (b). The questions asked of a grant before it is saved parse each selector once for the whole walk and leave nothing in the
+cache, a valid text neither, so only stored grants fill it. A scope and a grant are validated when saved, so (b)'s cost is left to
+a CI template that renders to no selector: 0.3 µs and three allocations per decision (measured on 2026-12-23). The token service's own
+rules (R-AUTH-024: 16 KiB, 50 grants, the grammar) stand before every question about a scope a request carries: the check answers a scope
+they refuse without warnings, the create with their 422. **Applied in the spec:** Q-AUTHZ-459.
+
+### Q-AUTHZ-468 · The refusal of a token's path pattern counts what its owner or the caller reads
+
+Status: **Decided by the development agent** on 2026-12-23 (SR-008) — selected from the options below; it stands until the owner
+objects. Built: `scopeReaders` of [tokens_api.go](../../internal/api/v1/tokens_api.go).
+
+Context: Q-AUTHZ-466 counts what "the writer" may read. A service account's token has two: who issues it and who owns it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The token's owner | As for the warnings (Q-AUTHZ-461) | A new service account reads nothing yet, so its administrator loses the feedback |
+| (b) The caller | One read | An Owner who issues for an account that reads more gets no feedback |
+| (c) Either of the two (chosen) | The feedback stays in both cases | Two reads |
+
+**Choice:** (c). It shows nothing new: whoever may issue an account's tokens can act as the account. The caller reads through its
+credential's scope, as for the warnings. For a personal token, an Ollama key and a command-line login the two are one; for a CI mapping
+the reader is its saver. Who may issue or save is decided before the pattern is judged. **Applied in the spec:** R-AUTHZ-005.
 
 ## What this does not cover
 

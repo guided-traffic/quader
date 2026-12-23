@@ -88,10 +88,10 @@ func (s *Server) PutProjectCiProvisioning(w http.ResponseWriter, r *http.Request
 		in, err = s.decodeMapping(w, r)
 	}
 	if err == nil {
-		err = s.refuseInlinePaths(in, projectKey)
+		err = s.requireOwner(r, projectKey)
 	}
 	if err == nil {
-		err = s.requireOwner(r, projectKey)
+		err = s.refuseInlinePaths(r.Context(), caller(r), in, projectKey)
 	}
 	var res ci.MappingResult
 	var created bool

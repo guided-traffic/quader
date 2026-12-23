@@ -139,7 +139,7 @@ func (s *Server) CreateProjectCiMapping(w http.ResponseWriter, r *http.Request, 
 		in, body, err = s.decodeMappingBody(w, r)
 	}
 	if err == nil {
-		err = s.refuseInlinePaths(in, key)
+		err = s.refuseInlinePaths(r.Context(), caller(r), in, key)
 	}
 	var rights *claims.Rights
 	if err == nil {
@@ -191,7 +191,7 @@ func (s *Server) ReplaceProjectCiMapping(w http.ResponseWriter, r *http.Request,
 		in, err = s.decodeMapping(w, r)
 	}
 	if err == nil {
-		err = s.refuseInlinePaths(in, key)
+		err = s.refuseInlinePaths(r.Context(), caller(r), in, key)
 	}
 	var rights *claims.Rights
 	if err == nil {

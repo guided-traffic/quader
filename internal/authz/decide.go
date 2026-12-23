@@ -950,7 +950,9 @@ func (e *Engine) requireOn(idx *Index, sub Subject, permission string) Decision 
 			e.log.Warn("authz: an operation declares an unknown role", "role", role)
 			return deny
 		}
-		if idx.rolesOf(sub).has(role) && (sub.Scope == nil || sub.Scope.Admin) {
+		// A token exercises a role as capabilities does: only with admin: true and an owner who holds admin (R-AUTHZ-013).
+		roles := idx.rolesOf(sub)
+		if roles.has(role) && (sub.Scope == nil || sub.Scope.Admin && roles.has(RoleAdmin)) {
 			return Decision{Outcome: Allow, Reason: ReasonAllowRole, Epoch: epoch, Sources: []string{"role:" + string(role)}}
 		}
 		return deny
@@ -1074,11 +1076,11 @@ func (e *Engine) Effective(ctx context.Context, sub Subject) (Me, error) {
 // patternCache compiles the patterns and selectors of token scopes and CI inline
 // grants, which arrive with every request. It is bounded and lives in the engine,
 // never in package state (R-ARCH-032). A selector is cached per context: the same
-// text is a bare key in a project and an error in the instance (Q-AUTHZ-216).
+// text is a bare key in a project and an error in the instance (Q-AUTHZ-216). Only a text that parses is kept: a rejected one has no
+// bound but the request body's, and a caller could displace every other entry with such texts (Q-AUTHZ-467).
 type patternCache struct {
 	mu   sync.RWMutex
 	sels map[selKeyIn]selector
-	bad  map[selKeyIn]bool
 	res  map[string]*globSet
 }
 
@@ -1091,12 +1093,12 @@ type selKeyIn struct {
 const patternCacheMax = 4096
 
 func newPatternCache() *patternCache {
-	return &patternCache{sels: map[selKeyIn]selector{}, bad: map[selKeyIn]bool{}, res: map[string]*globSet{}}
+	return &patternCache{sels: map[selKeyIn]selector{}, res: map[string]*globSet{}}
 }
 
 // reset empties the cache; the caller holds the write lock.
 func (c *patternCache) reset() {
-	c.sels, c.bad, c.res = map[selKeyIn]selector{}, map[selKeyIn]bool{}, map[string]*globSet{}
+	c.sels, c.res = map[selKeyIn]selector{}, map[string]*globSet{}
 }
 
 func (c *patternCache) full() bool { return len(c.sels)+len(c.res) > patternCacheMax }
@@ -1127,28 +1129,23 @@ func (c *patternCache) selectorsCoverProject(texts []string, project string) boo
 }
 
 // selector is the selector text read in the context in, from the cache when seen before; ok is false for a text
-// that does not parse there.
+// that does not parse there, which is parsed again at its next use.
 func (c *patternCache) selector(t string, in qname.Context) (selector, bool) {
 	k := selKeyIn{project: in.Project, text: t}
 	c.mu.RLock()
 	s, ok := c.sels[k]
-	bad := c.bad[k]
 	c.mu.RUnlock()
-	if bad {
-		return selector{}, false
-	}
 	if ok {
 		return s, true
 	}
 	s, err := parseSelector(t, in)
+	if err != nil {
+		return selector{}, false
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.full() {
 		c.reset()
-	}
-	if err != nil {
-		c.bad[k] = true
-		return selector{}, false
 	}
 	c.sels[k] = s
 	return s, true

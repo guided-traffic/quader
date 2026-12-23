@@ -7,7 +7,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
-	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -32,19 +31,25 @@ type pathPattern struct {
 	pattern string
 }
 
-// restrictingPaths lists the patterns of a path dimension that restrict it: every exclude pattern, and every include pattern
-// unless the include list holds "**".
-func restrictingPaths(include, exclude []string) []pathPattern {
-	var out []pathPattern
-	if !slices.ContainsFunc(include, admitsEveryPath) {
-		for i, p := range include {
-			out = append(out, pathPattern{list: "include", index: i, pattern: p})
-		}
+// pathPatterns lists every pattern of a path dimension, the include list first.
+func pathPatterns(include, exclude []string) []pathPattern {
+	out := make([]pathPattern, 0, len(include)+len(exclude))
+	for i, p := range include {
+		out = append(out, pathPattern{list: "include", index: i, pattern: p})
 	}
 	for i, p := range exclude {
 		out = append(out, pathPattern{list: "exclude", index: i, pattern: p})
 	}
 	return out
+}
+
+// restrictingPaths lists the patterns of a path dimension that restrict it: every exclude pattern, and every include pattern
+// unless the include list holds "**".
+func restrictingPaths(include, exclude []string) []pathPattern {
+	if slices.ContainsFunc(include, admitsEveryPath) {
+		include = nil
+	}
+	return pathPatterns(include, exclude)
 }
 
 // noPackagePaths reports why the packages of a format have no path (catalog.Facts.NoPackageDocument), "" for a format whose
@@ -58,44 +63,6 @@ func noPackagePaths(reg *catalog.Registry, format string) string {
 		return ""
 	}
 	return e.NoPackageDocument
-}
-
-// NoPackagePathProblem is a path pattern refused because a repository its writer covers has packages without a path, with the
-// sentence that says why and what narrows instead.
-type NoPackagePathProblem struct {
-	// List is "include" or "exclude", Index the pattern's place in it.
-	List    string
-	Index   int
-	Pattern string
-	Repo    qname.Repo
-	Detail  string
-}
-
-// NoPackagePaths reports the path patterns among include and exclude that restrict while the selectors, read in the context in,
-// cover a repository whose packages have no path on the installed index (Q-AUTHZ-343): a token scope and a CI inline grant, whose
-// writers hold no list of repositories, are refused through this. The first such repository names the refusal. A selector that
-// does not parse covers nothing here; its writer refuses it on its own.
-func (e *Engine) NoPackagePaths(in qname.Context, selectors, include, exclude []string) []NoPackagePathProblem {
-	restricting := restrictingPaths(include, exclude)
-	idx := e.Index()
-	if len(restricting) == 0 || idx == nil || e.o.Formats == nil {
-		return nil
-	}
-	for _, r := range idx.repos {
-		reason := noPackagePaths(e.o.Formats, r.Format)
-		if reason == "" || !e.compile.selectorsMatch(selectors, in, r.repoView) {
-			continue
-		}
-		out := make([]NoPackagePathProblem, len(restricting))
-		for i, p := range restricting {
-			out[i] = NoPackagePathProblem{
-				List: p.list, Index: p.index, Pattern: p.pattern, Repo: r.Name,
-				Detail: noPackagePathDetail(p.pattern, r.Name.String(), reason, true),
-			}
-		}
-		return out
-	}
-	return nil
 }
 
 // noPackagePathFields refuses each restricting path pattern of a policy that covers a repository whose packages have no path,

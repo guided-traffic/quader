@@ -20,5 +20,5 @@ func DefaultScope() Scope { return scope.Default() }
 // ParseScope is [scope.Parse].
 func ParseScope(raw []byte, o ScopeOptions) (Scope, error) { return scope.Parse(raw, o) }
 
-// ParseStoredScope is [scope.ParseStored].
+// ParseStoredScope is [scope.ParseStored]: a scope read from the database, never one a request carries ([Service.ParseScope]).
 func ParseStoredScope(raw []byte) (Scope, error) { return scope.ParseStored(raw) }

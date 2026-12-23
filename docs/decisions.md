@@ -18030,10 +18030,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-152 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+153 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 152 questions</summary>
+<summary>Q-AUTH: 153 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18189,15 +18189,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-696](spec/identity-and-authentication.md#q-auth-696--a-login-that-resolves-to-the-local-administrator-fails-with-a-reason-of-its-own) | A login that resolves to the local administrator fails with a reason of its own | Decided by the development agent on 2026-12-23 (SR-001) | (a) `local_administrator` | — |
 | [Q-AUTH-697](spec/identity-and-authentication.md#q-auth-697--a-sessions-method-and-its-principal-agree-or-the-session-is-none) | A session's method and its principal agree, or the session is none | Decided by the development agent on 2026-12-23 (SR-001) | (a) The two must agree at every read of the row and when the session is written | — |
 | [Q-AUTH-698](spec/identity-and-authentication.md#q-auth-698--the-local-administrator-bounds-no-ci-job) | The local administrator bounds no CI job | Decided by the development agent on 2026-12-23 (SR-001) | (a) The tier is refused whatever `if_unknown` says, with the detail `triggering_user_local_administrator` | — |
+| [Q-AUTH-699](spec/identity-and-authentication.md#q-auth-699--the-owner-filter-answers-a-missing-account-as-a-foreign-one) | The owner filter answers a missing account as a foreign one | Decided by the development agent on 2026-12-23 (SR-213) | (a) The caller's own tokens for both | — |
 
 </details>
 
 ### Q-AUTHZ
 
-193 questions on [spec/authorization.md](spec/authorization.md).
+196 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 193 questions</summary>
+<summary>Q-AUTHZ: 196 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18394,6 +18395,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-460](spec/authorization.md#q-authz-460--a-path-that-names-nothing-the-repository-holds-matches-every-grant-of-the-repository) | A path that names nothing the repository holds matches every grant of the repository | Decided by the development agent on 2026-12-18 | (a) The grants decide a path the format declares in `catalog.Exposure.RepositoryPaths` as the repository-level coordinate, as an endpoint's rules do | [ADR-726](#adr-726--the-format-contract-gains-the-paths-an-endpoint-decides-on-the-repository) |
 | [Q-AUTHZ-461](spec/authorization.md#q-authz-461--the-warning-of-a-token-scope-or-a-ci-mapping-counts-only-what-its-owner-or-saver-may-read) | The warning of a token scope or a CI mapping counts only what its owner or saver may read | Decided by the planner of the package on 2026-12-18 | (a). | — |
 | [Q-AUTHZ-465](spec/authorization.md#q-authz-465--the-role-holder-guard-counts-the-local-administrator) | The role-holder guard counts the local administrator | Decided by the development agent on 2026-12-23 (SR-001) | (a) The question answers yes for the local administrator, as a holder of `admin` | — |
+| [Q-AUTHZ-466](spec/authorization.md#q-authz-466--a-path-pattern-that-is-wrong-only-for-a-hidden-repository-is-taken-and-names-nothing) | A path pattern that is wrong only for a hidden repository is taken and names nothing | Decided by the development agent on 2026-12-23 (SR-008) | (a) It is neither refused nor named | — |
+| [Q-AUTHZ-467](spec/authorization.md#q-authz-467--a-selector-that-does-not-parse-is-never-kept-and-a-scope-is-validated-before-it-is-judged) | A selector that does not parse is never kept, and a scope is validated before it is judged | Decided by the development agent on 2026-12-23 (SR-007) | (b) Keep no rejected text; compile a caller's selectors once per question | — |
+| [Q-AUTHZ-468](spec/authorization.md#q-authz-468--the-refusal-of-a-tokens-path-pattern-counts-what-its-owner-or-the-caller-reads) | The refusal of a token's path pattern counts what its owner or the caller reads | Decided by the development agent on 2026-12-23 (SR-008) | (c) Either of the two | — |
 
 </details>
 

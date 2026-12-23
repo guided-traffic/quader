@@ -14,7 +14,7 @@ import (
 // (catalog.Facts.NoPackageDocument) takes no path pattern that restricts (Q-AUTHZ-343). A policy refuses every exclude pattern and
 // every include pattern of a list without "**" at the pattern, with 422 invalid_pattern, a sentence that names the repository, the
 // format's reason and what narrows instead, and the repository on the problem; an exposure rule does the same for its repository;
-// the decision point answers the question for a token scope and a CI inline grant. No pattern, an include of "**", and every
+// a token scope and a CI inline grant are in TestR_AUTHZ_005_AGrantsPathPatternsAreRefusedOverWhatItsWriterMayRead. No pattern, an include of "**", and every
 // pattern on a format whose packages have a path are taken as before.
 func TestR_AUTHZ_005_APathPatternThatRestrictsIsRefusedWhereThePackagesHaveNoPath(t *testing.T) {
 	repos := fakeRepos{}
@@ -83,32 +83,6 @@ func TestR_AUTHZ_005_APathPatternThatRestrictsIsRefusedWhereThePackagesHaveNoPat
 			t.Fatalf("an include of everything is refused: %+v", ps)
 		}
 	})
-
-	e := newTestEngine(t, newFixture().repo("apt-local", "local", "apt", "").repo("npm-local", "local", "npm", ""), nil)
-	for _, tc := range []struct {
-		name             string
-		selectors        []string
-		include, exclude []string
-		want             int
-	}{
-		{"an exclude on the APT repository", []string{inst("apt-local")}, nil, []string{"secret/**"}, 1},
-		{"a selector by format covers the APT repository, include and exclude", []string{"@any-local:apt"}, []string{"pool/**"}, []string{"x"}, 2},
-		{"a template restricts whatever it renders to", []string{inst("apt-local")}, []string{"{{ project }}/**"}, nil, 1},
-		{"an include of everything", []string{inst("apt-local")}, []string{"**"}, nil, 0},
-		{"the npm repository", []string{inst("npm-local")}, nil, []string{"secret/**"}, 0},
-	} {
-		t.Run("R-AUTHZ-005 the decision point: "+tc.name, func(t *testing.T) {
-			got := e.NoPackagePaths(instanceContext, tc.selectors, tc.include, tc.exclude)
-			if len(got) != tc.want {
-				t.Fatalf("NoPackagePaths = %+v, want %d", got, tc.want)
-			}
-			for _, p := range got {
-				if p.Repo != qr("apt-local") || !strings.Contains(p.Detail, p.Pattern) {
-					t.Fatalf("%+v", p)
-				}
-			}
-		})
-	}
 }
 
 // TestR_AUTHZ_005_AnIncludeOfEveryPathAdmitsAPackageWithoutAPath: "**" admits every path, so a path set whose include holds it

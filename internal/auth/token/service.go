@@ -191,6 +191,11 @@ type CreateRequest struct {
 
 func forbidden(code, detail string) error { return errs.E(errs.Forbidden, code, detail) }
 
+// ParseScope reads a scope a request carries by the rules of a create (R-AUTH-024): the bounds, the grammar and the cross-area checks
+// of the service's configuration, 422 invalid_scope for one a create would refuse. A handler that judges a scope before the token
+// exists reads it through this, so nothing it asks sees a text no token could hold; [ParseStoredScope] is for a stored scope alone.
+func (s *Service) ParseScope(raw []byte) (scope.Scope, error) { return scope.Parse(raw, s.o.Scope) }
+
 // Create creates a PAT or SAT (R-AUTH-027). The creating transaction locks the
 // owner's principal row before it counts the owner's active tokens, so
 // concurrent creates on different replicas cannot exceed the limit.
@@ -294,7 +299,7 @@ func (s *Service) prepareCreate(ctx context.Context, r CreateRequest) (insertSpe
 	if err := checkDescription(r); err != nil {
 		return insertSpec{}, err
 	}
-	sc, err := scope.Parse(r.Scope, s.o.Scope)
+	sc, err := s.ParseScope(r.Scope)
 	if err != nil {
 		return insertSpec{}, err
 	}

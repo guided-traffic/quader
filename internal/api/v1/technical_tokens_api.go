@@ -342,11 +342,11 @@ func (s *Server) technicalIssuer(ctx context.Context, a accountRoute) (technical
 	return out, err
 }
 
-// secretRequest is the creation request of a secret of a technical token for the issuer (R-AUTH-027).
-func (s *Server) secretRequest(r *http.Request, is technicalIssuer, ttl token.TTLRequest, sc *gen.TokenScope, selfRotatable *bool) (token.CreateRequest, error) {
+// secretRequest is the creation request of a secret of a technical token of the account for the issuer (R-AUTH-027).
+func (s *Server) secretRequest(r *http.Request, is technicalIssuer, sa principal.ServiceAccount, ttl token.TTLRequest, sc *gen.TokenScope, selfRotatable *bool) (token.CreateRequest, error) {
 	scope, err := scopeBytes(sc)
 	if err == nil {
-		err = s.refusePathPatterns(scope)
+		err = s.refusePathPatterns(r.Context(), accountTokenOwner(sa), scope)
 	}
 	return token.CreateRequest{
 		Caller: s.caller(r), Scope: scope, TTL: ttl, SelfRotatable: selfRotatable != nil && *selfRotatable,
@@ -382,13 +382,13 @@ func (s *Server) createTechnical(w http.ResponseWriter, r *http.Request, a accou
 	if err == nil {
 		is, err = s.technicalIssuer(ctx, a)
 	}
-	var req token.CreateRequest
-	if err == nil {
-		req, err = s.secretRequest(r, is, ttlOf(in.TtlSeconds, &in), in.Scope, in.SelfRotatable)
-	}
 	var sa principal.ServiceAccount
 	if err == nil {
 		sa, err = s.account(ctx, a)
+	}
+	var req token.CreateRequest
+	if err == nil {
+		req, err = s.secretRequest(r, is, sa, ttlOf(in.TtlSeconds, &in), in.Scope, in.SelfRotatable)
 	}
 	if err != nil {
 		failIdentity(w, r, err)
@@ -417,13 +417,13 @@ func (s *Server) createTechnicalSecret(w http.ResponseWriter, r *http.Request, a
 	if err == nil {
 		is, err = s.technicalIssuer(ctx, a)
 	}
-	var req token.CreateRequest
-	if err == nil {
-		req, err = s.secretRequest(r, is, ttlOf(in.TtlSeconds, &gen.NewTechnicalToken{ExpiresAt: in.ExpiresAt}), in.Scope, in.SelfRotatable)
-	}
 	var sa principal.ServiceAccount
 	if err == nil {
 		sa, err = s.account(ctx, a)
+	}
+	var req token.CreateRequest
+	if err == nil {
+		req, err = s.secretRequest(r, is, sa, ttlOf(in.TtlSeconds, &gen.NewTechnicalToken{ExpiresAt: in.ExpiresAt}), in.Scope, in.SelfRotatable)
 	}
 	if err != nil {
 		failIdentity(w, r, err)

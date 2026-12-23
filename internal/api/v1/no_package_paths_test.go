@@ -12,18 +12,19 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
 // noPathSource is the decision point's snapshot of two repositories of the project it: one of a format whose packages have no
-// path, as Debian's, and one of a format whose packages have one.
+// path, as Debian's, and one of a format whose packages have one; every signed-in user reads both.
 type noPathSource struct{}
 
 func (noPathSource) Snapshot(context.Context) (*authz.Snapshot, error) {
 	repo := func(id int64, key, format string) q.AuthzBuildRepositoriesRow {
 		return q.AuthzBuildRepositoriesRow{
 			ID: id, Key: key, Class: "local", Format: format, ProjectID: "p1", ProjectKey: "it",
-			VisibilityArtifacts: "private", VisibilityWiki: "private",
+			VisibilityArtifacts: "internal", VisibilityWiki: "private",
 		}
 	}
 	return &authz.Snapshot{Started: time.Now(), Repositories: []q.AuthzBuildRepositoriesRow{
@@ -52,7 +53,9 @@ func noPathServer(t *testing.T) *Server {
 	if err := e.Refresh(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	return New(Options{Authz: AuthzServices{Engine: e}})
+	o := Options{Authz: AuthzServices{Engine: e}}
+	withTokenService(t, &o, nil)
+	return New(o)
 }
 
 // identityNames is a name rule that takes every non-empty name as written.
@@ -66,6 +69,7 @@ func (identityNames) Normalize(n string) (string, bool) { return n, n != "" }
 // repository named on the entry. An include of everything and a repository whose packages have a path pass.
 func TestR_AUTHZ_005_ATokenScopeAndACIInlineGrantRefuseAPathPatternWherePackagesHaveNoPath(t *testing.T) {
 	s := noPathServer(t)
+	ctx, mia := httpcaller.WithPrincipal(t.Context(), miaPrincipal), subjectOf(miaPrincipal)
 	for _, tc := range []struct {
 		name, scope string
 		refused     bool
@@ -76,7 +80,7 @@ func TestR_AUTHZ_005_ATokenScopeAndACIInlineGrantRefuseAPathPatternWherePackages
 	} {
 		t.Run("R-AUTH-027 "+tc.name, func(t *testing.T) {
 			raw := []byte(tc.scope)
-			err := s.refusePathPatterns(raw)
+			err := s.refusePathPatterns(ctx, selfOwner(miaPrincipal), raw)
 			if !tc.refused {
 				if err != nil {
 					t.Fatalf("refused: %v", err)
@@ -97,7 +101,7 @@ func TestR_AUTHZ_005_ATokenScopeAndACIInlineGrantRefuseAPathPatternWherePackages
 		}}}
 	}
 	t.Run("R-CI-013 an inline grant is refused at each pattern that restricts", func(t *testing.T) {
-		err := s.refuseInlinePaths(mapping([]string{"@any"}, []string{"pool/**"}, []string{"pool/main/s/**"}), "")
+		err := s.refuseInlinePaths(ctx, mia, mapping([]string{"@any"}, []string{"pool/**"}, []string{"pool/main/s/**"}), "")
 		e, ok := errs.As(err)
 		if !ok || e.Code != errs.CodeInvalidPattern || len(e.Fields) != 2 {
 			t.Fatalf("got %v", err)
@@ -109,7 +113,7 @@ func TestR_AUTHZ_005_ATokenScopeAndACIInlineGrantRefuseAPathPatternWherePackages
 		}
 	})
 	t.Run("R-CI-013 an inline grant with an include of everything passes", func(t *testing.T) {
-		if err := s.refuseInlinePaths(mapping([]string{"it/apt-local"}, []string{"**"}, nil), ""); err != nil {
+		if err := s.refuseInlinePaths(ctx, mia, mapping([]string{"it/apt-local"}, []string{"**"}, nil), ""); err != nil {
 			t.Fatal(err)
 		}
 	})

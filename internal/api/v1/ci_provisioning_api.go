@@ -75,10 +75,10 @@ func (s *Server) PutCiProvisioning(w http.ResponseWriter, r *http.Request, issue
 		in, err = s.decodeMapping(w, r)
 	}
 	if err == nil {
-		err = s.refuseInlinePaths(in, "")
+		err = s.requireCIWrite(r)
 	}
 	if err == nil {
-		err = s.requireCIWrite(r)
+		err = s.refuseInlinePaths(r.Context(), caller(r), in, "")
 	}
 	var res ci.MappingResult
 	var created bool

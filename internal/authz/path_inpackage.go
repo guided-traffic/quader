@@ -6,7 +6,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
-	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -16,7 +15,7 @@ import (
 // file from its download and leave the version listed everywhere. The writers refuse such a pattern where it covers a
 // repository whose format can tell (catalog.Entry.InPackage); a pattern the format cannot place decides on the paths it
 // matches. The policy validation refuses it from the repositories it covers, the exposure rule from its repository; a token
-// scope and a CI inline grant, whose writers hold no list of repositories, are refused through [Engine.InPackagePath].
+// scope and a CI inline grant, whose writers hold no list of repositories, are refused through [Engine.PathPatternProblems].
 
 // inPackageIn is the test of the catalog for one format: the package the pattern names paths inside of, and the path of that
 // package's document ("" for a format without one).
@@ -32,27 +31,6 @@ func inPackageIn(reg *catalog.Registry, format, pattern string) (pkg, doc string
 		doc, _ = e.DocumentPath(pkg)
 	}
 	return pkg, doc, true
-}
-
-// InPackagePath reports the first path pattern among patterns that names only paths inside a package of a repository the
-// selectors, read in the context in, cover on the installed index, with the repository and the sentence that refuses it. A
-// selector that does not parse covers nothing here; its writer refuses it on its own.
-func (e *Engine) InPackagePath(in qname.Context, selectors, patterns []string) (pattern string, repo qname.Repo, detail string, found bool) {
-	idx := e.Index()
-	if idx == nil || e.o.Formats == nil || len(patterns) == 0 {
-		return "", qname.Repo{}, "", false
-	}
-	for _, r := range idx.repos {
-		if !e.compile.selectorsMatch(selectors, in, r.repoView) {
-			continue
-		}
-		for _, p := range patterns {
-			if pkg, doc, inside := inPackageIn(e.o.Formats, r.Format, p); inside {
-				return p, r.Name, inPackageDetail(p, r.Name.String(), pkg, doc), true
-			}
-		}
-	}
-	return "", qname.Repo{}, "", false
 }
 
 // inPackagePathFields refuses each path pattern of a policy that names only paths inside a package of a repository it covers.

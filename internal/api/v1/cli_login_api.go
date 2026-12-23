@@ -324,7 +324,7 @@ func (s *Server) ApproveCliLogin(w http.ResponseWriter, r *http.Request, publicI
 		raw, err = scopeBytes(in.Scope)
 	}
 	if err == nil {
-		err = s.refusePathPatterns(raw)
+		err = s.refusePathPatterns(r.Context(), selfOwner(httpcaller.PrincipalFrom(r.Context())), raw)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

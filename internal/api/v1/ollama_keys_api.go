@@ -66,7 +66,10 @@ func (s *Server) CreateOllamaKey(w http.ResponseWriter, r *http.Request, _ gen.C
 		scope, err = scopeBytes(in.Scope)
 	}
 	if err == nil {
-		err = firstErr(s.refusePathPatterns(scope), refuseBreakGlass(p))
+		err = refuseBreakGlass(p)
+	}
+	if err == nil {
+		err = s.refusePathPatterns(ctx, selfOwner(p), scope)
 	}
 	var parent *token.Info
 	if err == nil {

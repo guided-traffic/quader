@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -262,34 +263,51 @@ func scopeBytes(sc *gen.TokenScope) ([]byte, error) {
 	return json.Marshal(sc)
 }
 
-// refusePathPatterns refuses a token scope with 422 invalid_scope when a path pattern of one of its elements has an
-// upper-case letter and the element's selectors cover a repository whose format stores lower-case paths (Q-AUTHZ-253):
-// the decision point compares it in lower case there (Q-AUTHZ-254), so the refusal is feedback; and when a path pattern
-// names only paths inside a package of a repository the selectors cover: path patterns name packages and folders, never
-// a version or a file of one (R-AUTHZ-005, Q-AUTHZ-255); and when a path pattern restricts while the selectors cover a repository
-// whose packages have no path (Q-AUTHZ-343). A scope that does not parse is left to the token service, which refuses it with its
-// own reason.
-func (s *Server) refusePathPatterns(raw []byte) error {
-	if len(raw) == 0 || s.o.Authz.Engine == nil {
+// refusePathPatterns refuses a token scope with 422 invalid_scope when a path pattern of one of its elements cannot work on a
+// repository the element's selectors cover (authz.Engine.PathPatternProblems: Q-AUTHZ-253, Q-AUTHZ-255, Q-AUTHZ-343), with the
+// first such pattern's sentence. Only the repositories the token's owner or the caller may read count (Q-AUTHZ-466). A scope the
+// token service would refuse is left to it: it names its own reason, and the engine is asked nothing.
+func (s *Server) refusePathPatterns(ctx context.Context, owner token.Owner, raw []byte) error {
+	if len(raw) == 0 || s.o.Authz.Engine == nil || s.o.Auth.Tokens == nil {
 		return nil
 	}
-	sc, err := token.ParseStoredScope(raw)
+	sc, err := s.o.Auth.Tokens.ParseScope(raw)
 	if err != nil {
 		return nil //nolint:nilerr // the token service refuses a scope that does not parse
 	}
+	narrows := func(g scope.Grant) bool { return len(g.Paths.Include)+len(g.Paths.Exclude) > 0 }
+	if !slices.ContainsFunc(sc.Repositories, narrows) {
+		return nil
+	}
+	readers := s.scopeReaders(ctx, owner)
 	for _, g := range sc.Repositories {
-		if bad := s.o.Authz.Engine.NoPackagePaths(qname.Context{}, g.Repositories, g.Paths.Include, g.Paths.Exclude); len(bad) > 0 {
+		if bad := s.o.Authz.Engine.PathPatternProblems(ctx, readers, qname.Context{}, g.Repositories, g.Paths.Include, g.Paths.Exclude); len(bad) > 0 {
 			return errs.E(errs.Unprocessable, errs.CodeInvalidScope, bad[0].Detail)
-		}
-		patterns := append(append([]string(nil), g.Paths.Include...), g.Paths.Exclude...)
-		if p, repo, bad := s.o.Authz.Engine.UpperCasePath(qname.Context{}, g.Repositories, patterns); bad {
-			return errs.E(errs.Unprocessable, errs.CodeInvalidScope, authz.UpperCaseDetail(p, repo))
-		}
-		if _, _, detail, bad := s.o.Authz.Engine.InPackagePath(qname.Context{}, g.Repositories, patterns); bad {
-			return errs.E(errs.Unprocessable, errs.CodeInvalidScope, detail)
 		}
 	}
 	return nil
+}
+
+// scopeReaders are the subjects whose reads the refusal of a token's path pattern counts (Q-AUTHZ-468): the caller and, where
+// another principal owns the token, that owner. A new service account reads nothing yet, and an Owner may issue for an account that
+// reads more than it does; whoever may issue the account's tokens can act as it, so neither learns anything new.
+func (s *Server) scopeReaders(ctx context.Context, o token.Owner) []authz.Subject {
+	caller := SubjectFrom(ctx)
+	readers := []authz.Subject{caller}
+	if owner := s.tokenOwner(ctx, o); owner != nil && owner.ID != caller.ID {
+		readers = append(readers, *owner)
+	}
+	return readers
+}
+
+// selfOwner is the caller as the owner of the token it makes for itself.
+func selfOwner(p httpcaller.Principal) token.Owner {
+	return token.Owner{ID: p.ID, Kind: principal.Kind(p.Kind), Name: p.Name}
+}
+
+// accountTokenOwner is a service account as the owner of its technical tokens.
+func accountTokenOwner(sa principal.ServiceAccount) token.Owner {
+	return token.Owner{ID: sa.ID, Kind: principal.KindServiceAccount, Name: sa.Name}
 }
 
 // indexHiddenDetail is the English sentence of a token's package_patterns_hide_index (R-AUTHZ-045) for a reader of the API.
@@ -344,9 +362,12 @@ func (s *Server) recordWarnings(ctx context.Context, rec token.Record) []gen.Tok
 // ValidateTokenScope implements POST /api/v1/authz/validate-token-scope (Q-AUTHZ-459): the warnings a create with the scope would
 // answer with, asked by the token form before the token exists. Nothing is stored. The owner is the caller, or with `account` the
 // service account whose technical token the form issues; a caller who may not issue that account's tokens gets the 403 of the
-// create, before the account is looked up (technicalIssuer). A scope the token service would refuse is answered without warnings:
-// the create names its problem.
+// create, before the account is looked up (technicalIssuer). A scope the token service would refuse is answered without warnings,
+// and the decision point is not asked of it: the create names its problem.
 func (s *Server) ValidateTokenScope(w http.ResponseWriter, r *http.Request) {
+	if !s.identityReady(w, r) {
+		return
+	}
 	ctx := r.Context()
 	var in gen.TokenScopeCheck
 	err := DecodeJSON(w, r, &in, s.bodyLimit())
@@ -364,7 +385,7 @@ func (s *Server) ValidateTokenScope(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := gen.TokenScopeValidation{Warnings: []gen.TokenWarning{}}
-	if sc, perr := token.ParseStoredScope(raw); perr == nil {
+	if sc, perr := s.o.Auth.Tokens.ParseScope(raw); perr == nil {
 		out.Warnings = s.scopeWarnings(ctx, owner, sc)
 	}
 	writeJSON(w, r, http.StatusOK, out)
@@ -389,7 +410,7 @@ func (s *Server) accountOwner(ctx context.Context, in gen.TokenScopeAccount) (*a
 	if err != nil {
 		return nil, err
 	}
-	return s.tokenOwner(ctx, token.Owner{ID: sa.ID, Kind: principal.KindServiceAccount, Name: sa.Name}), nil
+	return s.tokenOwner(ctx, accountTokenOwner(sa)), nil
 }
 
 // tokenIssued is the answer to a replay of a create whose value was not stored.
@@ -440,10 +461,10 @@ func (s *Server) CreateToken(w http.ResponseWriter, r *http.Request, _ gen.Creat
 		scope, err = scopeBytes(in.Scope)
 	}
 	if err == nil {
-		err = s.refusePathPatterns(scope)
+		err = firstErr(refuseBreakGlass(p), refuseOtherOwner(in.Owner, p))
 	}
 	if err == nil {
-		err = firstErr(refuseBreakGlass(p), refuseOtherOwner(in.Owner, p))
+		err = s.refusePathPatterns(ctx, selfOwner(p), scope)
 	}
 	var parent *token.Info
 	if err == nil {
@@ -547,9 +568,11 @@ func (s *Server) ListTokens(w http.ResponseWriter, r *http.Request, _ gen.ListTo
 }
 
 // listOwner resolves the owner filter of the token list. A caller without
-// tokens:read sees its own tokens and the filter is forced to the caller; one
-// who holds it may name a user or a service account. empty is true for an owner
-// that does not exist.
+// tokens:read sees its own tokens and the filter is forced to the caller, also
+// for a service account that does not exist, so that the answer does not tell a
+// foreign account from a missing one (R-AUTH-028, Q-AUTH-699); one who holds it
+// may name a user or a service account, and empty is true for an owner that does
+// not exist.
 func (s *Server) listOwner(ctx context.Context, p httpcaller.Principal, all bool, owner string) (id string, empty bool, err error) {
 	if owner == "me" || (owner == "" && !all) {
 		return p.ID, false, nil
@@ -560,6 +583,9 @@ func (s *Server) listOwner(ctx context.Context, p httpcaller.Principal, all bool
 	case strings.HasPrefix(owner, "sa:"):
 		sa, err := s.o.Auth.Manager.ServiceAccountByRef(ctx, strings.TrimPrefix(owner, "sa:"))
 		if err != nil {
+			if !all && isNotFound(err) {
+				return p.ID, false, nil
+			}
 			return "", isNotFound(err), ignoreNotFound(err)
 		}
 		if !all {

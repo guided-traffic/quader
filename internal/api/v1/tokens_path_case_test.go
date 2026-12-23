@@ -12,19 +12,20 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
 // pathCaseSource is the decision point's snapshot of two repositories of the project it: one of a format that stores lower-case
-// paths, as NuGet's layout does, and one of a format whose paths keep their case.
+// paths, as NuGet's layout does, and one of a format whose paths keep their case; every signed-in user reads both.
 type pathCaseSource struct{}
 
 func (pathCaseSource) Snapshot(context.Context) (*authz.Snapshot, error) {
 	repo := func(id int64, key, format string) q.AuthzBuildRepositoriesRow {
 		return q.AuthzBuildRepositoriesRow{
 			ID: id, Key: key, Class: "local", Format: format, ProjectID: "p1", ProjectKey: "it",
-			VisibilityArtifacts: "private", VisibilityWiki: "private",
+			VisibilityArtifacts: "internal", VisibilityWiki: "private",
 		}
 	}
 	return &authz.Snapshot{Started: time.Now(), Repositories: []q.AuthzBuildRepositoriesRow{
@@ -66,7 +67,9 @@ func TestR_AUTHZ_005_ATokenScopesUpperCasePathPatternOverALowerCaseFormatIsRefus
 	if err := e.Refresh(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	s := New(Options{Authz: AuthzServices{Engine: e}})
+	o := Options{Authz: AuthzServices{Engine: e}}
+	withTokenService(t, &o, nil)
+	s := New(o)
 	check := func(t *testing.T, scope string) error {
 		t.Helper()
 		var sc gen.TokenScope
@@ -77,7 +80,7 @@ func TestR_AUTHZ_005_ATokenScopesUpperCasePathPatternOverALowerCaseFormatIsRefus
 		if err != nil {
 			t.Fatal(err)
 		}
-		return s.refusePathPatterns(raw)
+		return s.refusePathPatterns(httpcaller.WithPrincipal(t.Context(), miaPrincipal), selfOwner(miaPrincipal), raw)
 	}
 	for _, tc := range []struct {
 		name, scope string

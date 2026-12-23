@@ -50,7 +50,7 @@ func (s *Server) PutCiEveryJob(w http.ResponseWriter, r *http.Request, issuer st
 		in, err = s.decodeMapping(w, r)
 	}
 	if err == nil {
-		err = s.refuseInlinePaths(in, "")
+		err = s.refuseInlinePaths(r.Context(), caller(r), in, "")
 	}
 	var res ci.MappingResult
 	var created bool

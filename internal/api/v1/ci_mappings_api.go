@@ -129,43 +129,27 @@ func mappingInputOf(raw []byte) (ci.MappingInput, error) {
 	return in, nil
 }
 
-// refuseInlinePaths refuses a mapping whose inline grant has a path pattern with an upper-case letter outside a
-// template while its selectors cover a repository whose format stores lower-case paths (Q-AUTHZ-253), with 422
-// invalid_pattern at the pattern, as feedback: the decision point compares it in lower case there (Q-AUTHZ-254); and one
-// whose path pattern names only paths inside a package of a repository its selectors cover: path patterns name packages
-// and folders, never a version or a file of one (R-AUTHZ-005, Q-AUTHZ-255); and every path pattern that restricts while its
-// selectors cover a repository whose packages have no path (Q-AUTHZ-343), a template included: whatever it renders to, it
-// restricts. The selectors are read in the project of a project mapping, else in the instance context. Otherwise a template is
-// known only at the exchange and is not judged here.
-func (s *Server) refuseInlinePaths(in ci.MappingInput, project string) error {
+// refuseInlinePaths refuses a mapping whose inline grant has a path pattern that cannot work on a repository its selectors cover
+// (authz.Engine.PathPatternProblems: Q-AUTHZ-253, Q-AUTHZ-255, Q-AUTHZ-343), with 422 invalid_pattern at each such pattern. Only the
+// repositories the saver may read count (Q-AUTHZ-466). The selectors are read in the project of a project mapping, else in the
+// instance context. A template is known only at the exchange and is not judged here, except where the packages have no path:
+// whatever it renders to, it restricts.
+func (s *Server) refuseInlinePaths(ctx context.Context, saver authz.Subject, in ci.MappingInput, project string) error {
 	if s.o.Authz.Engine == nil {
 		return nil
 	}
-	ctx := qname.Context{Project: project}
 	var fields []errs.FieldError
 	for i, g := range in.Grants.Inline {
 		if g.Paths == nil {
 			continue
 		}
-		if bad := s.o.Authz.Engine.NoPackagePaths(ctx, g.Repositories, g.Paths.Include, g.Paths.Exclude); len(bad) > 0 {
-			for _, b := range bad {
-				fields = append(fields, errs.InvalidValue("/grants/inline/"+strconv.Itoa(i)+"/paths/"+b.List+"/"+strconv.Itoa(b.Index),
-					errs.ReasonPattern, b.Detail).OfRepository(b.Repo.String()))
+		for _, b := range s.o.Authz.Engine.PathPatternProblems(ctx, []authz.Subject{saver}, qname.Context{Project: project},
+			g.Repositories, g.Paths.Include, g.Paths.Exclude) {
+			f := errs.InvalidValue("/grants/inline/"+strconv.Itoa(i)+"/paths/"+b.List+"/"+strconv.Itoa(b.Index), errs.ReasonPattern, b.Detail)
+			if b.NoPackagePath {
+				f = f.OfRepository(b.Repo.String())
 			}
-			continue
-		}
-		for _, l := range []struct {
-			name string
-			list []string
-		}{{"include", g.Paths.Include}, {"exclude", g.Paths.Exclude}} {
-			for j, p := range l.list {
-				ptr := "/grants/inline/" + strconv.Itoa(i) + "/paths/" + l.name + "/" + strconv.Itoa(j)
-				if _, repo, bad := s.o.Authz.Engine.UpperCasePath(ctx, g.Repositories, []string{p}); bad {
-					fields = append(fields, errs.InvalidValue(ptr, errs.ReasonPattern, authz.UpperCaseDetail(p, repo)))
-				} else if _, _, detail, bad := s.o.Authz.Engine.InPackagePath(ctx, g.Repositories, []string{p}); bad {
-					fields = append(fields, errs.InvalidValue(ptr, errs.ReasonPattern, detail))
-				}
-			}
+			fields = append(fields, f)
 		}
 	}
 	if len(fields) == 0 {
@@ -371,7 +355,7 @@ func (s *Server) CreateCiMapping(w http.ResponseWriter, r *http.Request, issuer 
 		in, body, err = s.decodeMappingBody(w, r)
 	}
 	if err == nil {
-		err = s.refuseInlinePaths(in, "")
+		err = s.refuseInlinePaths(r.Context(), caller(r), in, "")
 	}
 	var create func(ctx context.Context, tx meta.Tx, actor ci.Actor) (ci.MappingResult, error)
 	switch {
@@ -488,7 +472,7 @@ func (s *Server) ReplaceCiMapping(w http.ResponseWriter, r *http.Request, issuer
 		in, err = s.decodeMapping(w, r)
 	}
 	if err == nil {
-		err = s.refuseInlinePaths(in, "")
+		err = s.refuseInlinePaths(r.Context(), caller(r), in, "")
 	}
 	var res ci.MappingResult
 	switch {

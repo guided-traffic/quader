@@ -14,8 +14,8 @@ import (
 // TestR_AUTHZ_005_AnUpperCasePathPatternOnALowerCaseFormatIsRefused: NuGet stores lower-case paths (R-NUGET-005), and the
 // decision point compares the path dimension of a NuGet repository in lower case, pattern and path alike, however and
 // whenever the pattern reached it (Q-AUTHZ-254). A policy that covers such a repository refuses an upper-case pattern at
-// the pattern, as feedback; the decision point answers the same question for a token scope and a CI inline grant
-// (Q-AUTHZ-253). Formats whose paths may carry upper-case letters take the pattern and compare it as written, and every
+// the pattern, as feedback; a token scope and a CI inline grant are in
+// TestR_AUTHZ_005_AGrantsPathPatternsAreRefusedOverWhatItsWriterMayRead (Q-AUTHZ-253). Formats whose paths may carry upper-case letters take the pattern and compare it as written, and every
 // path pattern on a package format draws the warning that documents and files are decided on paths of their own.
 func TestR_AUTHZ_005_AnUpperCasePathPatternOnALowerCaseFormatIsRefused(t *testing.T) {
 	repos := fakeRepos{}
@@ -123,25 +123,6 @@ func TestR_AUTHZ_005_AnUpperCasePathPatternOnALowerCaseFormatIsRefused(t *testin
 			t.Error("an unfolded path set folded")
 		}
 	})
-	for _, tc := range []struct {
-		name      string
-		selectors []string
-		patterns  []string
-		want      bool
-	}{
-		{"an upper-case exclude on the NuGet repository", []string{inst("nuget-local")}, []string{"acme.open/**", "Acme.Secret/**"}, true},
-		{"a selector by format covers the NuGet repository", []string{"@any-local:nuget"}, []string{"Acme.Secret/**"}, true},
-		{"lower-case patterns on the NuGet repository", []string{inst("nuget-local")}, []string{"acme.secret/**"}, false},
-		{"an upper-case pattern on an npm repository", []string{inst("npm-local")}, []string{"Acme/**"}, false},
-		{"a template's letters are judged when it is rendered", []string{inst("nuget-local")}, []string{"{{Project}}/**"}, false},
-		{"a literal upper-case letter beside a template", []string{inst("nuget-local")}, []string{"{{project}}/Lib/**"}, true},
-	} {
-		t.Run("R-AUTHZ-005 the decision point: "+tc.name, func(t *testing.T) {
-			if _, _, got := e.UpperCasePath(instanceContext, tc.selectors, tc.patterns); got != tc.want {
-				t.Fatalf("UpperCasePath = %v, want %v", got, tc.want)
-			}
-		})
-	}
 }
 
 // nugetishCanon is the canonical form of a NuGet-like version: lower case, three numeric parts, a zero fourth part dropped

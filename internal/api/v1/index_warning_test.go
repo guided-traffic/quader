@@ -61,7 +61,7 @@ func wholeIndexServer(t *testing.T) *Server {
 		t.Fatal(err)
 	}
 	o := Options{Authz: AuthzServices{Engine: e}}
-	o.API.Config = config.API{MaxRequestBodyBytes: 1 << 16}
+	withTokenService(t, &o, nil)
 	return New(o)
 }
 
@@ -77,8 +77,7 @@ func wholeIndexServer(t *testing.T) *Server {
 func TestR_AUTHZ_045_ATokenAndACIMappingThatHideAWholeIndexAreAnsweredWithTheWarning(t *testing.T) {
 	s := wholeIndexServer(t)
 	read := []string{"read"}
-	mia := httpcaller.Principal{Kind: httpcaller.KindUser, ID: "u-mia", Name: "mia"}
-	miaSubject := authz.Subject{Kind: principal.KindUser, ID: mia.ID, Name: mia.Name}
+	mia, miaSubject := miaPrincipal, subjectOf(miaPrincipal)
 	t.Run("R-AUTH-024 a token scope", func(t *testing.T) {
 		got := s.scopeWarnings(t.Context(), &miaSubject, scope.Scope{Repositories: []scope.Grant{
 			{Repositories: []string{"it/apt-local"}, Actions: read},
@@ -121,6 +120,8 @@ func TestR_AUTHZ_045_ATokenAndACIMappingThatHideAWholeIndexAreAnsweredWithTheWar
 			// Q-AUTHZ-461: a Debian repository the caller may not read answers as a selector that matches nothing.
 			`{"scope":{"repositories":[{"repositories":["it/apt-secret"],"packages":{"include":["acme-*"]},"actions":["read"]}]}}`,
 			`{"scope":{"repositories":[{"repositories":["it/no-such-repository"],"packages":{"include":["acme-*"]},"actions":["read"]}]}}`,
+			// A scope the create would refuse (Q-AUTHZ-467): the decision point is not asked, although one selector covers apt-local.
+			`{"scope":{"repositories":[{"repositories":["it/apt-local","no selector"],"packages":{"include":["acme-*"]},"actions":["read"]}]}}`,
 		} {
 			if got := ask(body).Warnings; len(got) != 0 {
 				t.Fatalf("%s: warnings %+v, want none", body, got)

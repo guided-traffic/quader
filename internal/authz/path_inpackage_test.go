@@ -11,8 +11,8 @@ import (
 
 // TestR_AUTHZ_005_APathPatternInsideAPackageIsRefusedAtTheSave: path patterns name packages and folders, never a version or a
 // file of one (Q-AUTHZ-255). A policy refuses such a pattern at the pattern with 422 invalid_pattern and a sentence that names the
-// package's path, an exposure rule does the same for its repository, and the decision point answers the question for a token scope
-// and a CI inline grant; a pattern that names a package, and every pattern on a format without packages, is taken.
+// package's path, and an exposure rule does the same for its repository; a token scope and a CI inline grant are in
+// TestR_AUTHZ_005_AGrantsPathPatternsAreRefusedOverWhatItsWriterMayRead; a pattern that names a package, and every pattern on a format without packages, is taken.
 func TestR_AUTHZ_005_APathPatternInsideAPackageIsRefusedAtTheSave(t *testing.T) {
 	repos := fakeRepos{}
 	for i, r := range []repository.Repository{
@@ -51,23 +51,4 @@ func TestR_AUTHZ_005_APathPatternInsideAPackageIsRefusedAtTheSave(t *testing.T) 
 			t.Fatalf("%+v", ps)
 		}
 	})
-
-	e := newTestEngine(t, newFixture().repo("npm-local", "local", "npm", "").repo("files", "local", "generic", ""), nil)
-	for _, tc := range []struct {
-		name      string
-		selectors []string
-		patterns  []string
-		want      bool
-	}{
-		{"a tarball on the npm repository", []string{inst("npm-local")}, []string{"open/**", "hidden/-/hidden-2.0.0.tgz"}, true},
-		{"a selector by format covers the npm repository", []string{"@any-local:npm"}, []string{"hidden/-/**"}, true},
-		{"packages on the npm repository", []string{inst("npm-local")}, []string{"hidden", "@acme/**"}, false},
-		{"the same pattern on a format without packages", []string{inst("files")}, []string{"hidden/-/hidden-2.0.0.tgz"}, false},
-	} {
-		t.Run("R-AUTHZ-005 the decision point: "+tc.name, func(t *testing.T) {
-			if _, _, detail, got := e.InPackagePath(instanceContext, tc.selectors, tc.patterns); got != tc.want || got == (detail == "") {
-				t.Fatalf("InPackagePath = %v %q, want %v", got, detail, tc.want)
-			}
-		})
-	}
 }
