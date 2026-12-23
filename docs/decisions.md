@@ -20961,10 +20961,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-139 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+143 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 139 questions</summary>
+<summary>Q-MAL: 143 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21107,6 +21107,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-168](spec/malware-scanning.md#q-mal-168--the-checks-that-hold-much-memory-take-turns) | The checks that hold much memory take turns | Decided by the development agent on 2026-12-23 in building package SR-003-004 | (a) A check takes one of two places of the process before it holds more than about 16 MiB | — |
 | [Q-MAL-169](spec/malware-scanning.md#q-mal-169--a-number-outside-the-file-is-unreadable-at-once-and-a-source-answers-every-range) | A number outside the file is unreadable at once, and a source answers every range | Decided by the development agent on 2026-12-23 in building package SR-003-004 | both ends are closed. | — |
 | [Q-MAL-170](spec/malware-scanning.md#q-mal-170--a-check-that-panicked-ends-its-row-failed-at-once) | A check that panicked ends its row `failed` at once | Decided by the development agent on 2026-12-23 in building package SR-003-004 | (a) The row is `failed` with a reason of its own, `check_panicked`, at once | — |
+| [Q-MAL-172](spec/malware-scanning.md#q-mal-172--the-walk-keeps-no-name-of-a-zips-members) | The walk keeps no name of a zip's members | Decided by the development agent on 2026-12-23 in building package SRF-SCAN-1 (SR-034) | (a) A noted header keeps its name's length and a sum seeded for each zip; the header is read again where a name is needed; a directory's member keeps the part's name, at most 1,024 bytes | — |
+| [Q-MAL-173](spec/malware-scanning.md#q-mal-173--at-most-eight-tars-are-split-inside-one-another) | At most eight tars are split inside one another | Decided by the development agent on 2026-12-23 in building package SRF-SCAN-1 (SR-167) | (a) A count of its own of the tars open inside one another, at most eight; a ninth is `unpack_depth` | — |
+| [Q-MAL-174](spec/malware-scanning.md#q-mal-174--a-range-outside-the-blob-is-scan_failed-and-is-not-asked) | A range outside the blob is `scan_failed` and is not asked | Decided by the development agent on 2026-12-23 in building package SRF-SCAN-1 (SR-062) | (a) The scanner compares each range with the blob's size before it asks; one outside is `scan_failed` | — |
+| [Q-MAL-175](spec/malware-scanning.md#q-mal-175--a-member-that-states-more-bytes-than-the-blob-has-is-read-to-the-blobs-end) | A member that states more bytes than the blob has is read to the blob's end | Decided by the development agent on 2026-12-23 in building package SRF-SCAN-1 (SR-062) | (b) Read to the blob's end; only a member whose first byte lies outside is passed over | — |
 
 </details>
 
