@@ -1586,7 +1586,8 @@ of R-STOR-055.
 - **Response fields:** `Content-Length`; `Content-Type` from the item; `ETag: "<sha256 hex>"`
   (a strong validator: the content address); `Last-Modified` from `modified_at`;
   `Accept-Ranges: bytes`; `Repr-Digest: sha-256=:<base64>:`, plus `sha-512` when the request
-  asks for it with `Want-Repr-Digest` ([RFC 9530](https://www.rfc-editor.org/rfc/rfc9530.html)).
+  asks for it with `Want-Repr-Digest` ([RFC 9530](https://www.rfc-editor.org/rfc/rfc9530.html)), which a Bastion does not
+  forward ([bastion.md](bastion.md) R-BAS-021).
 - **Every blob body has a declared length.** Every response that carries a stored blob's bytes
   (`200`, and `206` with the length of the range) MUST carry `Content-Length` and MUST NOT use the
   chunked transfer coding. The size comes from the blob row, so it is known before the first byte

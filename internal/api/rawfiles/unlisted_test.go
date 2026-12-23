@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -81,6 +82,18 @@ func ask(t *testing.T, d *levelDecider, st files.Items, method, target, accept s
 	rec := httptest.NewRecorder()
 	New(Options{Service: svc, Decider: d}).ServeHTTP(rec, req)
 	return answer{status: rec.Code, header: rec.Header(), body: rec.Body.String()}, charge.Refused()
+}
+
+// TestR_BAS_018_AListingNamesAcceptInItsVary: the listing of a folder is JSON or HTML by the Accept header, and both forms say so, so
+// that a Bastion keeps them apart. Unit, milliseconds, a listing of one folder.
+func TestR_BAS_018_AListingNamesAcceptInItsVary(t *testing.T) {
+	folder := &tree{at: map[string]items.Item{}}
+	for accept, want := range map[string]string{"": "application/json", "text/html": "text/html"} {
+		got, _ := ask(t, &levelDecider{lister: true}, folder, http.MethodGet, "/files/it/generic-local/", accept)
+		if got.status != http.StatusOK || !strings.HasPrefix(got.header.Get("Content-Type"), want) || !slices.Contains(got.header.Values("Vary"), "Accept") {
+			t.Fatalf("Accept %q: %d %q, Vary %q", accept, got.status, got.header.Get("Content-Type"), got.header.Values("Vary"))
+		}
+	}
 }
 
 // TestR_GENERIC_018_AnUnlistedRepositoryAnswersALevelReaderOnlyAFile: a caller who reads an unlisted repository only by its level gets

@@ -28,6 +28,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/hopmark"
 )
 
 // Options configure [New].
@@ -43,6 +44,10 @@ type Options struct {
 	// the rule the main installation resolved, which the marking states in Quader-Bastion-Limits beside the token subject; nil
 	// states none.
 	Limits func(ctx context.Context, p caller.Principal, bastionID string) *iface.SubjectLimits
+	// HopMark is the installation's own loop mark (R-REPO-025). A document answered to a request that carries it is the answer to a
+	// loop, in which no remote is asked anything: its class is pass, so that no Bastion keeps it for the callers without the mark.
+	// Nil recognises none.
+	HopMark *hopmark.Self
 }
 
 // Marker is the Mark stage.
@@ -284,7 +289,20 @@ func (s *state) marking(status int, h http.Header) iface.Marking {
 		// absent stays tied to a full shape on the repository (Q-BAS-243).
 		mk.Class = iface.ClassAbsent
 	}
+	if s.looped(mk.Class) {
+		mk.Class = iface.ClassPass
+	}
 	return mk
+}
+
+// looped reports whether an answer of the class is told apart by the installation's own loop mark on the request: a document and
+// the absence of an item, which a remote that asks its upstream answers otherwise. An artifact is its bytes whoever asks.
+func (s *state) looped(c iface.Class) bool {
+	switch c {
+	case iface.ClassShared, iface.ClassPrivate, iface.ClassAbsent:
+		return s.m.o.HopMark.Refuse(s.ctx) != nil
+	}
+	return false
 }
 
 // source reports whether the answer is the stored file a Bastion asked for as the source of a volatile route's answer (R-BAS-021,

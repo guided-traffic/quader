@@ -232,6 +232,9 @@ func (m *fakeMain) Do(ctx context.Context, f mainclient.Forward) (*mainclient.Re
 		return nil, err
 	}
 	defer done()
+	// The main installation receives what the real client sends of the caller's header (mainclient.ForwardedHeader).
+	f.Request = f.Request.Clone(ctx)
+	f.Request.Header = mainclient.ForwardedHeader(f.Request.Header, f.Body != nil)
 	r := recorded{
 		Kind: f.Kind, Class: f.Class, Method: f.Request.Method, Target: f.Request.URL.RequestURI(), Header: f.Request.Header.Clone(), INM: f.IfNoneMatch, Addr: f.ClientAddress,
 		Offer: f.Offer, RangeFrom: f.RangeFrom, IfRange: f.IfRange, ForHead: f.ForHead, Source: f.Source, SourceRange: f.SourceRange,

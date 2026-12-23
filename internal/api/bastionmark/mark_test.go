@@ -24,6 +24,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/npm"
 	"github.com/guided-traffic/quader/internal/formats/nuget"
+	"github.com/guided-traffic/quader/internal/hopmark"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -173,6 +174,9 @@ const (
 	hCred      = "X-Test-Cred"      // "token", "token-no-expiry", "anon", "session", "bad", "registry", "registry-anon"
 )
 
+// ownMark is the loop mark of the rig's installation.
+var ownMark = hopmark.Of("main")
+
 var expiry = time.Unix(1_900_000_000, 0).UTC()
 
 type rig struct {
@@ -224,7 +228,9 @@ func newRig(t *testing.T, fs ...formats.Format) *rig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	marker := New(Options{Shapes: r.shapes, Metrics: r.metrics, Limits: rigLimits})
+	hop := new(hopmark.Self)
+	hop.Set(ownMark)
+	marker := New(Options{Shapes: r.shapes, Metrics: r.metrics, Limits: rigLimits, HopMark: hop})
 	recognize := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 			switch req.Header.Get(hRecognize) {
@@ -250,7 +256,7 @@ func newRig(t *testing.T, fs ...formats.Format) *rig {
 		})
 	}
 	r.chain = httpserver.Chain{
-		Router: router,
+		Router: router, HopMarks: true,
 		Authenticate: caller.Stage(func(req *http.Request) (caller.Principal, error) {
 			switch req.Header.Get(hCred) {
 			case "token":
@@ -406,6 +412,38 @@ func TestR_BAS_013_ClassOfTheResponse(t *testing.T) {
 			t.Fatalf("asked %v", r.shapes.asked)
 		}
 	})
+}
+
+// TestR_BAS_013_AnAnswerToTheOwnLoopMarkIsPass: a document and a missing item answered to a request that carries the installation's
+// own loop mark are pass, since a remote asks its upstream nothing for it; another installation's mark changes no class, and an
+// artifact stays one. Milliseconds, no data.
+func TestR_BAS_013_AnAnswerToTheOwnLoopMarkIsPass(t *testing.T) {
+	missing := func(ctx context.Context) { bastionmain.NoteMissing(ctx) }
+	own, foreign := hopmark.Join([]hopmark.Mark{hopmark.Of("other"), ownMark}), hopmark.Join([]hopmark.Mark{hopmark.Of("other")})
+	for _, tc := range []struct {
+		name, path, via string
+		status          int
+		read            iface.Read
+		notes           func(context.Context)
+		want            iface.Class
+	}{
+		{"a document with the own mark", "d/left-pad", own, 200, iface.ReadFull, nil, iface.ClassPass},
+		{"a document validated with the own mark", "d/left-pad", own, 304, iface.ReadFull, nil, iface.ClassPass},
+		{"a filtered document with the own mark", "d/left-pad", own, 200, iface.ReadPartial, nil, iface.ClassPass},
+		{"a missing item with the own mark", "d/left-pad", own, 404, iface.ReadFull, missing, iface.ClassPass},
+		{"an artifact with the own mark", "f/x.bin", own, 200, iface.ReadFull, nil, iface.ClassArtifact},
+		{"a document with another installation's mark", "d/left-pad", foreign, 200, iface.ReadFull, nil, iface.ClassShared},
+		{"a missing item with another installation's mark", "d/left-pad", foreign, 404, iface.ReadFull, missing, iface.ClassAbsent},
+	} {
+		t.Run("R-BAS-013 "+tc.name, func(t *testing.T) {
+			r := newRig(t)
+			r.shapes.read, r.status, r.notes = tc.read, tc.status, tc.notes
+			rec := r.do("GET", "/api/mk/web/mk-local/"+tc.path, hRecognize, "forward", hCred, "token", hopmark.Header, tc.via)
+			if mark := markingOf(t, rec); rec.Code != tc.status || mark.Class != tc.want || mark.Read != tc.read {
+				t.Fatalf("%d %+v, want %d %s", rec.Code, mark, tc.status, tc.want)
+			}
+		})
+	}
 }
 
 // TestR_BAS_013_TheSameKeyInTwoProjectsIsMarkedWithItsProject: the marking and the shape question name the qualified

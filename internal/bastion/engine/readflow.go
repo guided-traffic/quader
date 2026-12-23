@@ -76,7 +76,8 @@ func keptFor(q *rq, repo string) bool { return repo == q.repo }
 // request waited for the conditional request of the same caller and key and is to be decided again (firstRead).
 //
 //   - Step 2, allowed: the entry was kept for the request's repository (keptFor), and the caller's shape on the repository is
-//     full, or the entry names a package and the caller's package answer on it is full, or the caller's URL answer allows the key.
+//     full, or the entry names a package and the caller's package answer on it is full, or the caller's URL answer allows the
+//     artifact at the key, or these bytes of a document (answerVal.allows).
 //   - Step 3: allowed, not withdrawn and fresh (or the main installation unreachable): served. Not allowed, the anonymous
 //     caller's fresh copy of the document is served (R-BAS-094).
 //   - Steps 4 to 6: everything else is the conditional request, also for a caller without a usable shape answer: it costs one
@@ -86,7 +87,7 @@ func keptFor(q *rq, repo string) bool { return repo == q.repo }
 func (e *engine) fromEntry(q *rq, ent cache.Entry, shape, url *answerVal) (done, again bool) {
 	unreachable := !e.d.Link.Reachable()
 	pkg := e.packageAnswer(q.ctx(), q, ent.Repository, ent.Package, shape)
-	allowed := keptFor(q, ent.Repository) && (isFull(shape) || isFull(pkg) || (url != nil && url.Allowed && keptFor(q, url.Repository)))
+	allowed := keptFor(q, ent.Repository) && (isFull(shape) || isFull(pkg) || (url.allows(ent.Kind, ent.SHA256) && keptFor(q, url.Repository)))
 	// The grace period of R-BAS-027 extends the validity of an answer, never past a withdrawal: a content entry
 	// of the feed received after validatedAt - 15 s makes the entry unservable while unreachable as well
 	// (Q-BAS-122).
@@ -395,8 +396,14 @@ func (e *engine) isVolatile(key string) bool {
 }
 
 // volatileKeyOf is the mark of the caller for the request's cache key; a cache key starts with "/", a
-// credential key never does, so the two kinds of mark cannot meet.
-func volatileKeyOf(q *rq) string { return q.cred.key + "|" + q.cacheKey }
+// credential key never does, so the two kinds of mark cannot meet. The senders of a loop mark are callers of their own: every
+// anonymous caller has one credential key, and what one of them receives for a mark says nothing about the others' answers.
+func volatileKeyOf(q *rq) string {
+	if q.marked() {
+		return "marked|" + q.cred.key + "|" + q.cacheKey
+	}
+	return q.cred.key + "|" + q.cacheKey
+}
 
 // markVolatile marks the cache key for every caller: what the main installation answered does not depend on
 // who asked.

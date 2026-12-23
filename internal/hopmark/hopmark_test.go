@@ -61,6 +61,9 @@ func TestR_REPO_025_TheLoopMark(t *testing.T) {
 		if !slices.Equal(Parse([]string{Value(Received(ctx), a)}), []Mark{b, a}) {
 			t.Fatal("the value does not read back")
 		}
+		if v := Join(Received(ctx)); v != "1.1 "+string(b) || Join(nil) != "" {
+			t.Fatalf("Join = %q, of no marks %q", v, Join(nil))
+		}
 		if Received(context.Background()) != nil || WithReceived(context.Background(), nil) != context.Background() {
 			t.Fatal("no marks")
 		}

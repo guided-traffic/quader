@@ -62,8 +62,11 @@ type rq struct {
 	facts        iface.HandshakeFormat
 	classified   bool
 	target       string
-	baseKey      string
-	cacheKey     string
+	// baseKey is the target alone; cacheKey is it with the values of the headers the target's Vary names.
+	baseKey  string
+	cacheKey string
+	// sent is what of the caller's header the main installation receives (sentHeader).
+	sent http.Header
 
 	class, result, reason string
 	counted               bool

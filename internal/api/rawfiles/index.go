@@ -50,6 +50,7 @@ func (h *Handler) index(w http.ResponseWriter, r *http.Request, caller files.Cal
 	}
 	cw := httpcaller.ContentWriterFor(w, r, httpserver.ContentIndex, "")
 	cw.Header().Set("Cache-Control", edge.CacheControl(r))
+	cw.Header().Add("Vary", "Accept") // both forms name it: a cache keeps the page apart from the JSON
 	if httpserver.PrefersHTML(r.Header.Get("Accept")) {
 		cw.Header().Set("Content-Type", "text/html; charset=utf-8")
 		cw.WriteHeader(http.StatusOK)

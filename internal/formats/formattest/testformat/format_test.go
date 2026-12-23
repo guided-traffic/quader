@@ -23,7 +23,7 @@ func TestR_ARCH_010_TheTestFormatPassesTheKit(t *testing.T) {
 		formattest.Run(t, testformat.With(testformat.StripHeaders), testformat.Fixture())
 	})
 	t.Run("R-BAS-013 a document that varies by a request header it names in Vary passes check 12", func(t *testing.T) {
-		formattest.Run(t, testformat.With(testformat.VariesByHeader, testformat.Defect(testformat.VaryUserAgent)), testformat.Fixture())
+		formattest.Run(t, testformat.With(testformat.VariesByHeader, testformat.Defect(testformat.VaryNpmSession)), testformat.Fixture())
 	})
 	t.Run("a Volatile search that returns package-derived bytes passes, with or without a handler that deletes the headers", func(t *testing.T) {
 		formattest.Run(t, testformat.With(testformat.SearchReadsPackages), testformat.Fixture())
@@ -202,13 +202,13 @@ func failsAlone(t *testing.T, f formats.Format, fx formattest.Fixture, check for
 	}
 }
 
-// TestR_BAS_058_KitCheck19: each of the six defects of what a format owes a Bastion fails check 19 and no other check, and the
+// TestR_BAS_058_KitCheck19: each of the defects of what a format owes a Bastion fails check 19 and no other check, and the
 // fixture's exemptions (NoBastion) hold only with a reason, for a route a Bastion keeps answers of, that a case served and that
 // needs them (Q-BAS-184). That npm, NuGet, OCI, Debian, Ansible Galaxy, the ClamAV definitions and generic pass it is each
 // format's TestR_ARCH_010_Conformance.
 //
 // A defect runs every check but check 6, whose subject (Inspect against crafted inputs of gigabytes, half a second a run under the
-// race detector) none of the six touches; TestR_ARCH_010_TheTestFormatPassesTheKit runs it on the format they vary. An exemption
+// race detector) none of them touches; TestR_ARCH_010_TheTestFormatPassesTheKit runs it on the format they vary. An exemption
 // runs check 19 alone. The fixture is built once (sharedFixture): its crafted inputs cost most of a second to build under the race detector.
 func TestR_BAS_058_KitCheck19(t *testing.T) {
 	notInspect := slices.DeleteFunc(formattest.Checks(), func(c formattest.Check) bool { return c == formattest.CheckInspect })
@@ -221,6 +221,7 @@ func TestR_BAS_058_KitCheck19(t *testing.T) {
 	}{
 		{"a download whose ETag is no content address", testformat.DownloadWithoutContentAddress, `the ETag "\"1\"", which is no content address`, nil},
 		{"a document with a protocol header it does not declare", testformat.UndeclaredReplayHeader, "carries " + testformat.UndeclaredHeader, nil},
+		{"a document that varies by a request header a Bastion does not forward (R-BAS-021)", testformat.VariesByUnforwarded, "names User-Agent in Vary, which a Bastion does not forward", nil},
 		{"a document that answers its own validator 200", testformat.DocumentIgnoresConditional, "answered 200 to If-None-Match", nil},
 		{"a format whose rate limit is not the status it declares", testformat.RateLimitedStatusDiffers, "WriteError answers a rate limit 429 and catalog.Facts.Bastion says 503", nil},
 		{"a format whose WriteError caps the wait it does not declare (R-BAS-091)", testformat.CapsRetryAfterUndeclared, `wait Retry-After "30" and catalog.Facts.Bastion says 86400`, nil},

@@ -528,7 +528,8 @@ forward of an `Upload`, `Delete` or `Admin` route or a coarse action other than 
 under the key without them ([entries.go](../../internal/bastion/engine/entries.go) `saveEntry`), and a replica that has not learned the
 target's `Vary` reads the names from that entry (`learnVaryFromCache`). The names are learned per replica, so without the second entry a
 replica of the bucket backend would not find a document its peer kept and would ask the main installation again. The plain-key entry is a
-pointer to the names, never served for a request of a target with names. A partial reader's `304` to the validator of the shared entry is
+pointer to the names, never served for a request of a target with names. `saveEntry` is given both keys: a target may hold a mark of its own
+after a NUL (`grantMark`, `xetSourceMark`), so the plain key is never cut out of the full one. A partial reader's `304` to the validator of the shared entry is
 not its answer (`onPrivate`): the request is repeated without a validator.
 
 
@@ -1560,6 +1561,12 @@ the first allowed decision of the service calls `Decided`, so a refused read nev
 `/files/` must call `Observer.Matched` before it decides or reads a body, or the backstop would not stop a forwarded write before it; the
 start-up rule `httpserver.CheckDoors` admits no route below them but the dispatcher's and the file handler's. Kit check 12 gives each caller its own request context and headers
 (`callerHeaders`, except those the first answer names in `Vary`); a route that varies by a header it does not name in `Vary` fails it.
+
+**A route that reads a new request header.** A Bastion forwards the headers of `ForwardedHeaders` in
+[mainclient/client.go](../../internal/bastion/mainclient/client.go) and no other, and keys its cache on the forwarded values
+(`rq.sentHeader`). Add the header there and in `formattest.ForwardedHeaders`
+(`TestR_BAS_021_TheKitKnowsTheHeadersABastionForwards` holds the two equal), and name it in `Vary` when it changes the answer. Kit
+check 19 fails an answer that names an unlisted one; a header read without `Vary` is not found by it.
 
 Adding a lookup that decides a `404` in the core (a new engine, a new host store): call `bastionmain.NoteMissing(ctx)` only when the result is
 independent of the subject and of state that can change without the item changing; otherwise `NoteUnknown`. Both are no-ops outside a Bastion

@@ -484,7 +484,7 @@ func TestR_BAS_025_APrivateResultIsNotCollapsedAcrossCallers(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	if !s.e.isVolatile(credentialKey(parts[0]) + "|" + doc) {
+	if !s.e.isVolatile(credentialKey(parts[0]) + "|" + doc + "\x00accept=") { // the private answer taught its Vary (R-BAS-018)
 		t.Fatal("the key is not marked as not shareable for the partial reader")
 	}
 	before := m.count()

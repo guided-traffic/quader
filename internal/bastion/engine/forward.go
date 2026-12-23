@@ -199,33 +199,10 @@ func (h *mainHold) take() (end func(), ok bool) {
 	return h.cancel, h.ctx.Err() == nil
 }
 
-// stripRequest are the request headers that are never forwarded (R-BAS-021): the cookie, the forwarded-for
-// families the Bastion writes itself, the interface's own headers, the caller's conditionals and range (the
-// Bastion's conditionals are its own), the hop-by-hop headers, and the NuGet API key, which is no read
-// credential (R-BAS-019).
-func stripRequest(h http.Header) {
-	drop := map[string]bool{}
-	for _, v := range h.Values("Connection") {
-		for _, tok := range strings.Split(v, ",") {
-			drop[http.CanonicalHeaderKey(strings.TrimSpace(tok))] = true
-		}
-	}
-	for k := range h {
-		ck := http.CanonicalHeaderKey(k)
-		switch {
-		case ck == "Cookie", ck == "Forwarded", ck == "Range", ck == "X-Nuget-Apikey", ck == "Expect",
-			strings.HasPrefix(ck, "X-Forwarded-"), strings.HasPrefix(ck, "Quader-"), strings.HasPrefix(ck, "If-"),
-			hopByHop(ck), drop[ck]:
-			delete(h, k)
-		}
-	}
-}
-
-// forwardRequest is the caller's request without the headers above and without a body.
+// forwardRequest is the caller's request without a body and with the method the Bastion sends. Which of its headers go is the main
+// client's (mainclient.ForwardedHeader).
 func (e *engine) forwardRequest(q *rq) *http.Request {
 	fr := q.r.Clone(q.ctx())
-	fr.Header = q.r.Header.Clone()
-	stripRequest(fr.Header)
 	fr.Method = q.sentMethod()
 	if q.cred.dropped {
 		// An anonymous registry token is the anonymous caller: the main installation serves the request without a
@@ -266,14 +243,7 @@ func (e *engine) process(q *rq, resp *mainclient.Response, sent time.Time, bl *b
 		e.onPassOnly(q, resp)
 		return
 	}
-	if m.Class == iface.ClassArtifact || m.Class == iface.ClassShared || m.Class == iface.ClassHandover {
-		// The Vary of the response decides the cache key everything below is kept under.
-		e.learnVary(q, resp.Header)
-	}
-	if bl != nil && bl.priv != nil && m.Class != iface.ClassPrivate {
-		// The main installation no longer filters a document for this caller: the copy is stale.
-		e.priv.remove(privKey(q.cred.key, q.cacheKey))
-	}
+	e.settleKey(q, resp, bl)
 	switch m.Class {
 	case iface.ClassHandover:
 		// Never passed to a caller: the answer is consumed, and a value the engine cannot use ends in the forward
@@ -288,7 +258,31 @@ func (e *engine) process(q *rq, resp *mainclient.Response, sent time.Time, bl *b
 	case iface.ClassAbsent:
 		e.onAbsent(q, resp, bl)
 	default:
-		e.onPass(q, resp, sent)
+		e.onPass(q, resp, sent, bl)
+	}
+}
+
+// settleKey removes what the answer makes stale under the request's cache key and then lets a 200 teach the Vary of the target,
+// which decides the key everything after it is kept under. A 304 teaches nothing: it need not name the Vary (RFC 9110 section
+// 15.4.5), and it renews what the request found under the key it had.
+func (e *engine) settleKey(q *rq, resp *mainclient.Response, bl *baseline) {
+	class := resp.Marking.Class
+	private, toMark := class == iface.ClassPrivate, class == iface.ClassPass && q.marked()
+	if bl != nil && bl.priv != nil && !private && !toMark {
+		// The main installation no longer filters a document for this caller: the copy is stale. A pass answer to a loop mark says
+		// nothing about it.
+		e.priv.remove(privKey(q.cred.key, q.cacheKey))
+	}
+	if resp.Status != http.StatusOK {
+		return
+	}
+	if private {
+		// The caller has a rendition of its own: an earlier 304 that named the shared entry as it is over.
+		e.answers.drop(q.ctx(), answers.URL, urlKey(q.cred.key, q.cacheKey))
+	}
+	switch class {
+	case iface.ClassArtifact, iface.ClassShared, iface.ClassHandover, iface.ClassPrivate:
+		e.learnVary(q, class, resp.Header)
 	}
 }
 
@@ -354,9 +348,9 @@ func entryPackage(q *rq, m iface.Marking) string {
 	return m.Package
 }
 
-// putURL keeps the URL answer of this credential and cache key: allowed, or the refusal; none for a credential whose answers are
-// not kept (credential.keeps).
-func (e *engine) putURL(q *rq, sent time.Time, allowed bool, ref *refusal) {
+// putURL keeps the URL answer v of this credential and cache key: allowed, with the bytes a document's answer confirmed, or the
+// refusal; none for a credential whose answers are not kept (credential.keeps).
+func (e *engine) putURL(q *rq, sent time.Time, v answerVal) {
 	if !q.cred.keeps() {
 		return
 	}
@@ -364,7 +358,8 @@ func (e *engine) putURL(q *rq, sent time.Time, allowed bool, ref *refusal) {
 	if q.cred.anonymous {
 		sub = iface.Subject{Kind: iface.SubjectAnonymous}
 	}
-	e.answers.put(q.ctx(), answers.URL, urlKey(q.cred.key, q.cacheKey), &answerVal{Answer: answerBase(answers.URL, sent, sub, q.repo), Allowed: allowed, Refusal: ref})
+	v.Answer = answerBase(answers.URL, sent, sub, q.repo)
+	e.answers.put(q.ctx(), answers.URL, urlKey(q.cred.key, q.cacheKey), &v)
 }
 
 // passThrough replays the main installation's response to the caller: its status, headers and body, without
@@ -437,10 +432,18 @@ func (e *engine) tooSlow(began time.Time, sent int64, paced time.Duration) bool 
 // lifted by an allow, which no feed entry announces, so a kept copy would outlive the allow by up to the answer period
 // (Q-CUR-44). A 404 that is not marked absent is never kept, whether it answers a plain fetch or a conditional request:
 // it may be a missing name or one the caller may not see, and replaying it only for names the Bastion holds would show
-// a narrowed reader which hidden names are cached (R-BAS-024, Q-BAS-42, Q-BAS-124).
-func (e *engine) onPass(q *rq, resp *mainclient.Response, sent time.Time) {
-	if resp.Status >= http.StatusBadRequest {
-		e.markVolatileFor(q) // a refusal is this caller's: the main installation answers another caller otherwise
+// a narrowed reader which hidden names are cached (R-BAS-024, Q-BAS-42, Q-BAS-124). A 304 to the Bastion's own condition is no
+// answer to a caller that sent none: a document answered to the installation's own loop mark is pass, and the request is sent once
+// more without the condition.
+func (e *engine) onPass(q *rq, resp *mainclient.Response, sent time.Time, bl *baseline) {
+	if resp.Status == http.StatusNotModified && bl != nil {
+		_ = resp.Body.Close()
+		q.asGet = false
+		e.forward(q, mainclient.KindForward, "", nil)
+		return
+	}
+	if resp.Status >= http.StatusBadRequest || q.marked() {
+		e.markVolatileFor(q) // a refusal and an answer to a loop mark are this caller's: another caller is answered otherwise
 	} else {
 		e.markVolatile(q.cacheKey) // a search or another answer that is nobody's to share
 	}
@@ -450,7 +453,7 @@ func (e *engine) onPass(q *rq, resp *mainclient.Response, sent time.Time) {
 		if whole {
 			h := replayHeader(resp.Header, q.facts.ReplayHeaders)
 			h.Del("Content-Length")
-			e.putURL(q, sent, false, &refusal{Status: resp.Status, Header: h, Body: body})
+			e.putURL(q, sent, answerVal{Refusal: &refusal{Status: resp.Status, Header: h, Body: body}})
 		}
 		e.passThroughRest(q, resp, body, rest, metrics.ClassPass)
 		return
@@ -532,13 +535,13 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 		// this caller: the caller's rendition is the entry's bytes (R-NPM-013's validators are derived from what the
 		// caller may read). The entry is served as this caller's 200, without renewing it: it is not this caller's
 		// to renew (R-BAS-023). Passing the 304 on would answer a request that carried no condition. For the anonymous caller,
-		// whose answers every anonymous caller shares, the 304 is kept as its URL answer: the entry serves the anonymous callers
-		// while it is fresh, as their kept copy would (R-BAS-094), and not one conditional request per read: since the anonymous
-		// caller never fills a remote repository, its shape on a public remote, and on a virtual repository over one, is partial
-		// (Q-BAS-531).
+		// whose answers every anonymous caller shares, the 304 is kept as its URL answer for these bytes: the entry serves the
+		// anonymous callers while it holds them and is fresh, as their kept copy would (R-BAS-094), and not one conditional
+		// request per read: since the anonymous caller never fills a remote repository, its shape on a public remote, and on a
+		// virtual repository over one, is partial (Q-BAS-531).
 		_ = resp.Body.Close()
 		if q.cred.anonymous {
-			e.putURL(q, sent, true, nil)
+			e.putURL(q, sent, answerVal{Allowed: true, SHA256: bl.ent.SHA256})
 		}
 		if !e.serveEntry(q, *bl.ent, metrics.ResultChecked) {
 			e.forward(q, mainclient.KindForward, "", nil)
@@ -547,8 +550,10 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 	}
 	limit := min(e.docMemory, int64(e.cfg.Cache.PrivateDocumentsMaxBytes))
 	// A copy without a validator is of no use to a caller whose copy is validated on every use; the anonymous caller's is served
-	// for the metadata period without one, and fetched again after it (Q-BAS-437).
-	kept := resp.Header.Get("Etag") != "" || q.cred.anonymous
+	// for the metadata period without one, and fetched again after it (Q-BAS-437). A copy that varies by what the Bastion cannot
+	// key on is not kept.
+	_, keep := varyNames(resp.Header)
+	kept := keep && (resp.Header.Get("Etag") != "" || q.cred.anonymous)
 	if kept && limit > 0 && e.fillForHead(q, resp, limit) {
 		return
 	}
@@ -584,7 +589,7 @@ func (e *engine) onShared(q *rq, resp *mainclient.Response, sent time.Time, bl *
 	if resp.Status == http.StatusNotModified && bl != nil && bl.ent != nil {
 		_ = resp.Body.Close() // the slot is free while the cached bytes are served
 		ent := renewed(*bl.ent, q, resp.Marking, sent)
-		_ = e.saveEntry(q.ctx(), q.cacheKey, ent)
+		_ = e.saveEntry(q.ctx(), q.baseKey, q.cacheKey, ent)
 		if !e.serveEntry(q, ent, metrics.ResultChecked) {
 			e.forward(q, mainclient.KindForward, "", nil)
 		}
@@ -622,9 +627,8 @@ func (e *engine) onShared(q *rq, resp *mainclient.Response, sent time.Time, bl *
 		e.passThroughRest(q, resp, body, rest, metrics.ClassShared)
 		return
 	}
-	key, keep := e.learnVary(q, resp.Header)
-	if keep {
-		e.storeDocument(q, key, resp, body, sent)
+	if _, keep := varyNames(resp.Header); keep {
+		e.storeDocument(q, resp, body, sent)
 	} else {
 		e.markVolatile(q.cacheKey)
 	}
@@ -644,16 +648,16 @@ func (e *engine) spoolable(resp *mainclient.Response) (sha string, size int64) {
 	return contentAddress(resp.Header.Get("Etag")), size
 }
 
-// storeDocument writes a shared document through a cache fill and its entry; a failure of the backend, counted
-// by the cache, only means it is not kept (R-BAS-030).
-func (e *engine) storeDocument(q *rq, key string, resp *mainclient.Response, body []byte, sent time.Time) {
+// storeDocument writes a shared document through a cache fill and its entry under the key its Vary decided (settleKey); a
+// failure of the backend, counted by the cache, only means it is not kept (R-BAS-030).
+func (e *engine) storeDocument(q *rq, resp *mainclient.Response, body []byte, sent time.Time) {
 	ctx := context.WithoutCancel(q.ctx())
 	sha, err := e.keepBytes(ctx, cache.EntryDocument, body)
 	if err != nil {
 		return
 	}
 	h := keepHeader(resp.Header, q.facts.ReplayHeaders)
-	_ = e.saveEntry(ctx, key, cache.Entry{
+	_ = e.saveEntry(ctx, q.baseKey, q.cacheKey, cache.Entry{
 		Kind: cache.EntryDocument, SHA256: sha, Size: int64(len(body)), Header: h, Repository: resp.Marking.Repository,
 		Status: resp.Status, ValidatedAt: sent, Counted: resp.Marking.Counted, Package: entryPackage(q, resp.Marking),
 	})

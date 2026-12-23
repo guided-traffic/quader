@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/answers"
+	"github.com/guided-traffic/quader/internal/bastion/cache"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/metrics"
 	"github.com/guided-traffic/quader/internal/bastion/shared"
@@ -42,6 +43,21 @@ type answerVal struct {
 	// the refusal it gave.
 	Allowed bool     `json:"allowed,omitempty"`
 	Refusal *refusal `json:"refusal,omitempty"`
+	// SHA256 is set for the URL answer of a document: the bytes a 304 confirmed as the caller's rendition. The main installation
+	// said nothing about any other.
+	SHA256 string `json:"sha256,omitempty"`
+}
+
+// allows reports whether a URL answer (nil for none) lets its caller read the bytes sha of the kind: an artifact's answer the
+// artifact at the key, a document's the bytes it confirmed.
+func (v *answerVal) allows(kind cache.EntryKind, sha string) bool {
+	if v == nil || !v.Allowed {
+		return false
+	}
+	if kind == cache.EntryArtifact {
+		return v.SHA256 == "" || v.SHA256 == sha
+	}
+	return v.SHA256 != "" && v.SHA256 == sha
 }
 
 // answerStore keeps the answers: in the replica's memory, least recently used first (R-BAS-020), and with
@@ -174,6 +190,18 @@ func (s *answerStore) put(ctx context.Context, kind answers.Kind, key string, v 
 	}
 	ttl := s.e.cfg.Answers.Period + s.e.cfg.Answers.GracePeriod
 	_ = s.e.d.Shared.Answers.Put(ctx, sharedKind(kind), hashKey(mk), payload, ttl)
+}
+
+// drop removes one answer this replica holds, and its signed record.
+func (s *answerStore) drop(ctx context.Context, kind answers.Kind, key string) {
+	mk := memKey(kind, key)
+	if _, ok := s.mem.get(mk); !ok {
+		return
+	}
+	s.mem.remove(mk)
+	if s.e.sharedEnabled() {
+		_ = s.e.d.Shared.Answers.Delete(ctx, sharedKind(kind), hashKey(mk))
+	}
 }
 
 func (s *answerStore) credential(ctx context.Context, credKey string) *answerVal {

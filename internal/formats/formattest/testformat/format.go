@@ -124,10 +124,13 @@ const (
 	// "your" groups or marks what the caller may publish does: a Metadata route must answer every caller
 	// that may read everything alike, so check 12 fails it (R-BAS-013).
 	VariesByCaller Defect = "varies-by-caller"
-	// VariesByHeader lets the package document name the client's User-Agent, a request header it does not name
+	// VariesByHeader lets the package document name the client's Npm-Session, a request header it does not name
 	// in Vary: a shared copy keyed by what Vary names would serve one client's document to another, so check 12
 	// fails it (R-BAS-013, Q-BAS-86).
 	VariesByHeader Defect = "varies-by-header"
+	// VariesByUnforwarded names User-Agent, a request header a Bastion does not forward, in the Vary of the package document:
+	// check 19 fails it (R-BAS-021).
+	VariesByUnforwarded Defect = "varies-by-unforwarded"
 	// AuthorizesWithoutPath lets the document route and the tag route authorize the package without the path of its
 	// document, so a grant's path patterns could not apply to them: check 13 (R-AUTHZ-005).
 	AuthorizesWithoutPath Defect = "authorizes-without-path"
@@ -405,9 +408,9 @@ const StripHeaders Option = "strip-headers"
 // puts the headers of Metadata on it (Q-ARCH-258), so the variant passes check 7.
 const SearchReadsPackages Option = "search-reads-packages"
 
-// VaryUserAgent names User-Agent in the Vary of the package document. With VariesByHeader the variant passes
-// check 12: a document may vary by a request header it names in Vary.
-const VaryUserAgent Option = "vary-user-agent"
+// VaryNpmSession names Npm-Session in the Vary of the package document. With VariesByHeader the variant passes
+// check 12: a document may vary by a request header it names in Vary and a Bastion forwards.
+const VaryNpmSession Option = "vary-npm-session"
 
 // WithWiki gives the test format wiki content (R-AUTHZ-034): its facts say so and its package document holds the member "readme",
 // which it puts in only for a caller whose Host.WikiReadable says it may read the wiki.
@@ -1545,10 +1548,13 @@ func (f Format) docGet(ctx context.Context, rq *formats.Request, w http.Response
 		doc = append(append([]byte(nil), doc...), []byte("\n// served to "+rq.Subject.Name)...)
 	}
 	if f.has(string(VariesByHeader)) {
-		doc = append(append([]byte(nil), doc...), []byte("\n// rendered for "+rq.UserAgent())...)
+		doc = append(append([]byte(nil), doc...), []byte("\n// rendered for "+rq.Header.Get("Npm-Session"))...)
 	}
 	f.strip(w)
-	if f.has(string(VaryUserAgent)) {
+	if f.has(string(VaryNpmSession)) {
+		w.Header().Set("Vary", "Npm-Session")
+	}
+	if f.has(string(VariesByUnforwarded)) {
 		w.Header().Set("Vary", "User-Agent")
 	}
 	if f.has(string(UndeclaredReplayHeader)) {

@@ -122,7 +122,7 @@ func (e *engine) onHandover(q *rq, resp *mainclient.Response, sent time.Time) {
 		e.fallback(q, h.Connection, err, refused)
 		return
 	}
-	e.putURL(q, sent, true, nil)
+	e.putURL(q, sent, answerVal{Allowed: true})
 	fill, err := e.d.Cache.NewFill(cache.EntryArtifact, h.Size)
 	if err != nil {
 		e.fallback(q, h.Connection, errors.New("the cache cannot start a fill"), false)

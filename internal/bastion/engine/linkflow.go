@@ -168,7 +168,7 @@ func (e *engine) attemptLink(q *rq) (again bool) {
 		q.repo = ent.Repository
 		url := e.answers.url(ctx, q.cred.key, q.cacheKey)
 		switch {
-		case url != nil && url.Allowed && !e.withdrawn(ent) && (unreachable || e.fresh(ent)):
+		case url.allows(ent.Kind, ent.SHA256) && !e.withdrawn(ent) && (unreachable || e.fresh(ent)):
 			if e.serveEntry(q, ent, metrics.ResultHit) {
 				return false
 			}

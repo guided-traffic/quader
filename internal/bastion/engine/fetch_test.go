@@ -53,10 +53,10 @@ func TestR_BAS_021_AMissIsForwardedWithTheCallersCredentialAndTheListedHeaders(t
 	if r.Kind != mainclient.KindForward || r.Method != http.MethodGet || r.Target != tgz+"?x=1" || r.Addr != "203.0.113.7" || r.INM != "" {
 		t.Fatalf("%+v", r)
 	}
-	if r.Header.Get("Authorization") != bearer(s.full) || r.Header.Get("Accept") != "application/octet-stream" || r.Header.Get("User-Agent") != "npm/10" {
+	if r.Header.Get("Authorization") != bearer(s.full) || r.Header.Get("Accept") != "application/octet-stream" {
 		t.Fatalf("end-to-end headers missing: %v", r.Header)
 	}
-	for _, name := range []string{"Cookie", "Range", "If-None-Match", "If-Modified-Since", "Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "Quader-Bastion-Class", "Quader-Anything", "X-Hop", "Connection", "X-Nuget-Apikey", "Te"} {
+	for _, name := range []string{"Cookie", "Range", "If-None-Match", "If-Modified-Since", "Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "Quader-Bastion-Class", "Quader-Anything", "X-Hop", "Connection", "X-Nuget-Apikey", "Te", "User-Agent"} {
 		if r.Header.Get(name) != "" {
 			t.Errorf("the request header %s was forwarded: %q", name, r.Header.Get(name))
 		}

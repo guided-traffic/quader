@@ -24,7 +24,7 @@ func (e *engine) onArtifact(q *rq, resp *mainclient.Response, sent time.Time, bl
 	switch resp.Status {
 	case http.StatusNotModified:
 		_ = resp.Body.Close() // the slot is free while the cached bytes are served
-		e.putURL(q, sent, true, nil)
+		e.putURL(q, sent, answerVal{Allowed: true})
 		if bl != nil && bl.run != nil {
 			q.finish(metrics.ClassArtifact, metrics.ResultChecked)
 			e.serveFill(q, bl.run, metrics.SourceCache, true)
@@ -32,7 +32,7 @@ func (e *engine) onArtifact(q *rq, resp *mainclient.Response, sent time.Time, bl
 		}
 		if bl != nil && bl.ent != nil {
 			ent := renewed(*bl.ent, q, resp.Marking, sent)
-			_ = e.saveEntry(q.ctx(), q.cacheKey, ent)
+			_ = e.saveEntry(q.ctx(), q.baseKey, q.cacheKey, ent)
 			if e.serveEntry(q, ent, metrics.ResultChecked) {
 				return
 			}
@@ -42,7 +42,7 @@ func (e *engine) onArtifact(q *rq, resp *mainclient.Response, sent time.Time, bl
 		}
 		e.passThrough(q, resp, nil, metrics.ClassArtifact, metrics.ResultMiss)
 	case http.StatusOK:
-		e.putURL(q, sent, true, nil)
+		e.putURL(q, sent, answerVal{Allowed: true})
 		e.onArtifactBody(q, resp, sent)
 	default:
 		e.passThrough(q, resp, nil, metrics.ClassArtifact, metrics.ResultMiss)
@@ -89,9 +89,10 @@ type fillRun struct {
 	sha  string
 	size int64
 	// key and ent are the cache key and the entry written after a successful commit; key is empty when the
-	// response must not be kept (it varies by something the Bastion cannot key on).
-	key string
-	ent cache.Entry
+	// response must not be kept (it varies by something the Bastion cannot key on). base is the key without the values of
+	// the Vary headers (saveEntry).
+	base, key string
+	ent       cache.Entry
 	// hdr, etag and lastModified are what a caller served from the spool receives and is answered by: the headers the
 	// main installation's answer replays (no framing), its validator and its date. counted is its marking's
 	// Quader-Bastion-Counted (R-BAS-059).
@@ -256,7 +257,7 @@ func (r *fillRun) run(body io.ReadCloser, end, flightDone func()) {
 	if err == nil && r.key != "" {
 		// A failure of the backend is counted by the cache and the fill is still served: the transfer is not
 		// a failed request (R-BAS-030).
-		_ = e.saveEntry(ctx, r.key, r.ent)
+		_ = e.saveEntry(ctx, r.base, r.key, r.ent)
 	}
 	// The flight ends before the callers receive their withheld tail: a request that comes after a caller's complete answer
 	// is decided on the entry, not on the spool of a fill that is over.
@@ -325,8 +326,8 @@ func (e *engine) newFillRun(q *rq, resp *mainclient.Response, fill *cache.Fill, 
 		hdr: hdr, etag: resp.Header.Get("Etag"), lastModified: resp.Header.Get("Last-Modified"), counted: resp.Marking.Counted,
 		repo: q.repo, pkg: entryPackage(q, resp.Marking), class: string(e.budgetClass(q)),
 	}
-	if key, keep := e.learnVary(q, resp.Header); keep {
-		r.key, r.ent = key, e.spoolEntry(q, resp, sha, size, sent, kind)
+	if _, keep := varyNames(resp.Header); keep {
+		r.base, r.key, r.ent = q.baseKey, q.cacheKey, e.spoolEntry(q, resp, sha, size, sent, kind)
 	}
 	return r
 }
@@ -499,7 +500,7 @@ func (e *engine) followFill(q *rq, r *fillRun) (again bool) {
 		return false
 	}
 	pkg := e.packageAnswer(ctx, q, r.repo, r.pkg, shape)
-	allowed := isFull(shape) || isFull(pkg) || (url != nil && url.Allowed && r.kind == cache.EntryArtifact)
+	allowed := isFull(shape) || isFull(pkg) || url.allows(r.kind, r.sha)
 	class := metrics.ClassArtifact
 	if r.kind == cache.EntryDocument {
 		class = metrics.ClassShared

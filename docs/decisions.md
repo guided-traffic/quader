@@ -18503,10 +18503,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-494 questions on [spec/bastion.md](spec/bastion.md).
+496 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 494 questions</summary>
+<summary>Q-BAS: 496 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19004,6 +19004,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-589](spec/bastion.md#q-bas-589--a-token-without-a-scheme-is-read-on-the-paths-of-the-formats-that-declare-it-keyed-apart) | A token without a scheme is read on the paths of the formats that declare it, keyed apart | Decided by the development agent on 2026-12-17 (CARGO-1) | (a) The Bastion names the format `cargo` and reads such a value on `/api/cargo/…` alone, checks it as any token, keys its answers by the SHA-256 of `Bare <token>` and forwards the header unchanged; a unit test holds the name to the routes that declare `formats.AuthSchemeBare` | [ADR-368](#adr-368--a-quader-token-has-a-second-spelling-the-hugging-face-hubs-read-only-on-the-routes-that-declare-it), [ADR-693](#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27), [ADR-740](#adr-740--the-bare-tokens-method-is-bare_token-and-the-bastion-reads-it-on-the-paths-of-every-format-that-declares-it) |
 | [Q-BAS-590](spec/bastion.md#q-bas-590--the-main-installation-publishes-its-formats-in-the-catalogue-and-the-bastions-table-goes) | The main installation publishes its formats in the catalogue, and the Bastion's table goes | Decided by the development agent on 2026-12-19 (BASTION-CATALOGUE) | (a) A document `formats` of the catalogue, the main installation's formats narrowed to what a visitor's page reads; the Bastion's application reads it as its `FormatCatalog` | — |
 | [Q-BAS-591](spec/bastion.md#q-bas-591--the-language-of-a-bastions-pages-is-set-once-at-the-main-installation) | The language of a Bastion's pages is set once, at the main installation | Decided by the development agent on 2026-12-22 (BASTION-MENU) | (a) `config.ui.default_locale` of the main installation alone, sent with the configuration | — |
+| [Q-BAS-592](spec/bastion.md#q-bas-592--a-bastion-forwards-a-list-of-request-headers-and-nothing-else) | A Bastion forwards a list of request headers and nothing else | Decided by the development agent on 2026-12-23 (SRF-BASTION-1) | (b) A list of what is forwarded, held to the formats by the kit | — |
+| [Q-BAS-593](spec/bastion.md#q-bas-593--a-bastion-passes-loop-marks-on-and-an-answer-to-the-installations-own-mark-is-pass) | A Bastion passes loop marks on, and an answer to the installation's own mark is pass | Decided by the development agent on 2026-12-23 (SRF-BASTION-1) | (c) Forward the marks; the main installation marks the answer to its own mark `pass` | — |
 
 </details>
 

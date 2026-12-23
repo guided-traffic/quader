@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -284,6 +286,65 @@ func TestR_BAS_017_AForwardCarriesOneClientAddressInBothFamilies(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestR_BAS_021_AForwardCarriesTheListedHeadersAlone: of a caller's request a forward carries the headers a read route of the main
+// installation answers by and the loop marks of its Via, and nothing else: no Cache-Control, no unknown header, none its Connection
+// names. Content-Type and Content-Encoding go only with a body. Milliseconds, no data.
+func TestR_BAS_021_AForwardCarriesTheListedHeadersAlone(t *testing.T) {
+	mark := "1.1 quader-0123456789abcdef"
+	listed := map[string]string{
+		"Authorization": "Basic Zm9vOmJhcg==", "Accept": "application/json", "Accept-Encoding": "gzip", "Symbolchecksum": "SHA256:ab",
+		"Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document", "Npm-Command": "install", "Npm-Session": "s1", "X-Nuget-Session-Id": "s2",
+	}
+	sent := []string{
+		"Cache-Control", "only-if-cached", "Pragma", "no-cache", "Want-Repr-Digest", "sha-512=1", "X-Unknown", "1", "X-Nuget-Apikey", "secret",
+		"Cookie", "a=b", "User-Agent", "npm/11", "Te", "trailers", "Connection", "keep-alive, X-Hop", "X-Hop", "1", "Content-Type", "text/plain",
+		"Content-Encoding", "gzip", "Via", "1.1 proxy.example, " + mark + " (comment), 1.1 quader-NOTHEX",
+	}
+	for k, v := range listed {
+		sent = append(sent, k, v)
+	}
+	// What the Bastion's own request carries besides.
+	own := []string{"User-Agent", "Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Forwarded-Port", "Content-Length"}
+	run := func(t *testing.T, f mainclient.Forward, want map[string]string) {
+		t.Helper()
+		r := newRig(t, nil)
+		resp, err := r.c.Do(context.Background(), f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		closeBody(t, resp)
+		h := r.main.Forwards()[0].Header
+		for k, v := range want {
+			if got := h.Values(k); len(got) != 1 || got[0] != v {
+				t.Errorf("%s = %q, want %q", k, got, v)
+			}
+		}
+		for k := range h {
+			if _, ok := want[k]; !ok && !slices.Contains(own, k) && !strings.HasPrefix(k, iface.HeaderPrefix) {
+				t.Errorf("the forward carries %s: %q", k, h.Values(k))
+			}
+		}
+		if got := h.Get("User-Agent"); got != "quader-bastion/1.2.3" {
+			t.Errorf("User-Agent = %q", got)
+		}
+	}
+	want := maps.Clone(listed)
+	want["Via"] = mark
+	t.Run("R-BAS-021 a read without a body", func(t *testing.T) {
+		run(t, forward(http.MethodGet, "/api/npm/web/npm-all/lodash", sent...), want)
+	})
+	t.Run("R-BAS-021 a read with a body", func(t *testing.T) {
+		f := forward(http.MethodPost, "/api/npm/web/npm-all/-/npm/v1/security/audits/quick", sent...)
+		f.Body, f.Request.ContentLength = strings.NewReader("{}"), 2
+		with := maps.Clone(want)
+		with["Content-Type"], with["Content-Encoding"] = "text/plain", "gzip"
+		run(t, f, with)
+	})
+	t.Run("R-BAS-021 a listed header the caller's Connection names is dropped", func(t *testing.T) {
+		run(t, forward(http.MethodGet, "/api/npm/web/npm-all/lodash", "Accept", "text/a", "Connection", "accept, via", "Via", mark), nil)
+	})
 }
 
 // TestR_BAS_021_AForwardedBodyIsStreamedAndTheMarkingIsStripped: a read route that takes a body is forwarded

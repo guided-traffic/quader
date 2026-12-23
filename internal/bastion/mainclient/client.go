@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -19,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/metrics"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/hopmark"
 	"github.com/guided-traffic/quader/internal/outbound"
 )
 
@@ -629,19 +631,41 @@ func (b *slotBody) Close() error {
 	return err
 }
 
-// stripped are the request headers of a caller that never go to the main installation: the Bastion sets its
-// own forwarded-for, interface and conditional headers, the caller's cookies are not its business, a range or a
-// condition would turn the Bastion's fetch into a partial or empty one (R-BAS-021), and the caller's trace
-// context is not continued (R-BAS-042).
-func stripped(name string) bool {
-	switch name {
-	case "Cookie", "Cookie2", "Forwarded", "Range", "Host", "Content-Length", "Expect",
-		"Traceparent", "Tracestate", "Baggage", "Authorization-Info",
-		"Connection", "Keep-Alive", "Proxy-Authenticate", "Proxy-Authorization", "Proxy-Connection", "Te", "Trailer",
-		"Transfer-Encoding", "Upgrade", "User-Agent":
-		return true
+// ForwardedHeaders returns the names, in canonical form, of the request headers of a caller that go to the main installation on a
+// read without a body (R-BAS-021): every header a read route there answers by. The loop marks of the caller's Via go beside them. A
+// header missing here has the same value, none, in every forward, so no caller's value of it decides what the Bastion keeps for the
+// others. A route that starts to read another header is added here and in formattest.ForwardedHeaders.
+func ForwardedHeaders() []string {
+	return []string{
+		"Accept", "Accept-Encoding", "Authorization", "Npm-Command", "Npm-Session", "Sec-Fetch-Dest", "Sec-Fetch-Mode",
+		"Symbolchecksum", "X-Nuget-Session-Id",
 	}
-	return strings.HasPrefix(name, "X-Forwarded-") || strings.HasPrefix(name, "If-") || strings.HasPrefix(name, "Quader-")
+}
+
+// ForwardedHeader returns what of a caller's header h a forward carries (R-BAS-021): the listed headers, those of the body when the
+// forward has one, and of Via the loop marks (R-REPO-025). A header the caller's Connection names is meant for the Bastion alone
+// (RFC 9110 section 7.6.1) and is dropped. The Bastion keys what it keeps on these values, never on what the caller sent.
+func ForwardedHeader(h http.Header, body bool) http.Header {
+	out := http.Header{}
+	dropped := map[string]bool{}
+	for _, v := range h.Values("Connection") {
+		for t := range strings.SplitSeq(v, ",") {
+			dropped[http.CanonicalHeaderKey(strings.TrimSpace(t))] = true
+		}
+	}
+	names := ForwardedHeaders()
+	if body {
+		names = append(names, "Content-Encoding", "Content-Type")
+	}
+	for _, n := range names {
+		if vs := h.Values(n); len(vs) > 0 && !dropped[n] {
+			out[n] = slices.Clone(vs)
+		}
+	}
+	if marks := hopmark.Parse(h.Values(hopmark.Header)); len(marks) > 0 && !dropped[hopmark.Header] {
+		out.Set(hopmark.Header, hopmark.Join(marks))
+	}
+	return out
 }
 
 func (c *HTTPClient) forwardRequest(ctx context.Context, f Forward) (*http.Request, error) {
@@ -658,18 +682,7 @@ func (c *HTTPClient) forwardRequest(ctx context.Context, f Forward) (*http.Reque
 	if body != nil && src.ContentLength > 0 {
 		req.ContentLength = src.ContentLength
 	}
-	connection := map[string]bool{}
-	for _, v := range src.Header.Values("Connection") {
-		for _, t := range strings.Split(v, ",") {
-			connection[http.CanonicalHeaderKey(strings.TrimSpace(t))] = true
-		}
-	}
-	for k, vs := range src.Header {
-		if stripped(k) || connection[k] {
-			continue
-		}
-		req.Header[k] = append([]string(nil), vs...)
-	}
+	req.Header = ForwardedHeader(src.Header, body != nil)
 	c.commonHeaders(req.Header)
 	tok := c.o.Tokens.Token()
 	if tok.Value == "" {
@@ -679,7 +692,7 @@ func (c *HTTPClient) forwardRequest(ctx context.Context, f Forward) (*http.Reque
 	if f.IfNoneMatch != "" {
 		req.Header.Set("If-None-Match", f.IfNoneMatch)
 	}
-	// The Bastion's own headers, after the copy of the caller's, which dropped every Quader-*, Range and If-* header.
+	// The Bastion's own headers, after the caller's listed ones, which hold no Quader-*, Range or If-* header.
 	f.Offer.Set(req.Header)
 	if f.ForHead && req.Method == http.MethodGet {
 		req.Header.Set(iface.HeaderForHead, iface.ForHeadValue)

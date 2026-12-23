@@ -52,6 +52,8 @@ func keptKind(k formats.RouteKind) bool {
 //     header of the core (catalog.RepresentationHeaders), a per-request header of the core (catalog.PerRequestHeaders) or one the
 //     format declares (catalog.Facts.Bastion.ReplayHeaders): a cached answer replays the first and the third and drops every
 //     other, so an undeclared header would be on a miss and missing on a hit;
+//   - every header such an answer names in Vary is one a Bastion forwards (ForwardedHeaders): the main installation never sees
+//     another, so an answer that varies by one is rendered the same for every caller of a Bastion and wrong for some;
 //   - a Download answer carries Content-Length and a strong ETag that is a content address, "<sha256 hex>" or
 //     "sha256:<sha256 hex>", equal to the SHA-256 of its body: the Bastion keeps an artifact under its content address and
 //     verifies it, and passes one without it through on every request;
@@ -125,6 +127,7 @@ func (r *run) bastion() {
 		}
 		judged[rq.Route.Name] = true
 		r.replayHeaders(c, rq.Route, resp, allowed)
+		r.varyForwarded(c, rq.Route, resp)
 		var duty []string
 		if rq.Route.Kind == formats.Download {
 			duty = contentAddressed(method, resp)
@@ -188,6 +191,17 @@ func (r *run) replayHeaders(c ContentCase, rt *formats.Route, resp *Response, al
 		}
 		r.failf("content case %q (route %q, %s): the %d answer carries %s, which is neither a representation nor a per-request header of the core nor declared in catalog.Facts.Bastion.ReplayHeaders, so a Bastion's cached answer drops it: declare it if every reader of the answer may receive it, or leave it out",
 			c.Name, rt.Name, rt.Kind, resp.Code, h)
+	}
+}
+
+// varyForwarded is the Vary duty: a header an answer varies by reaches the main installation through a Bastion.
+func (r *run) varyForwarded(c ContentCase, rt *formats.Route, resp *Response) {
+	named, _ := varyNames(resp.Result().Header)
+	for _, h := range slices.Sorted(maps.Keys(named)) {
+		if !slices.Contains(ForwardedHeaders(), h) {
+			r.failf("content case %q (route %q, %s): the answer names %s in Vary, which a Bastion does not forward, so every caller of a Bastion gets the answer to none: do not read the header, or add it to the list of internal/bastion/mainclient and to ForwardedHeaders",
+				c.Name, rt.Name, rt.Kind, h)
+		}
 	}
 }
 
@@ -293,6 +307,16 @@ func PassedHeaders() []string {
 	return []string{
 		"Content-Length", "Content-Range", "Accept-Ranges", "Retry-After", "Www-Authenticate", "Allow", "Link",
 		"Docker-Distribution-Api-Version", "Location",
+	}
+}
+
+// ForwardedHeaders are the request headers of a caller a Bastion forwards on a read without a body (R-BAS-021), as
+// mainclient.ForwardedHeaders of internal/bastion/mainclient lists them: what a read route may answer by. The engine's
+// TestR_BAS_021_TheKitKnowsTheHeadersABastionForwards holds the two lists equal.
+func ForwardedHeaders() []string {
+	return []string{
+		"Accept", "Accept-Encoding", "Authorization", "Npm-Command", "Npm-Session", "Sec-Fetch-Dest", "Sec-Fetch-Mode",
+		"Symbolchecksum", "X-Nuget-Session-Id",
 	}
 }
 

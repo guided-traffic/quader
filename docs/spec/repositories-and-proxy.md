@@ -3499,7 +3499,8 @@ execute these steps in order:
   R-ARCH-005, stage 3b). A remote whose `url` leads back to a remote of the installation, directly or through other
   installations, so ends at its second hop instead of at the read timeout, which is where the inner request would wait for the
   outer one's flight. No `url` is refused for naming the installation: its host names are not all known to it, and a remote
-  whose upstream is a local repository of the same installation is a valid setup.
+  whose upstream is a local repository of the same installation is a valid setup. A Bastion passes the marks of a request on and adds
+  none; what the installation answers to its own mark is kept by no Bastion for others ([bastion.md](bastion.md) R-BAS-013, R-BAS-021).
 
 ```mermaid
 sequenceDiagram

@@ -4,20 +4,36 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/answers"
 	"github.com/guided-traffic/quader/internal/bastion/cache"
+	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/bastion/mainclient"
+	"github.com/guided-traffic/quader/internal/hopmark"
 )
 
 // computeKey sets the cache key of the request (R-BAS-018): the path and query exactly as received, and the
-// normalized values of the request headers the main installation's Vary named for that target.
+// normalized values, as the main installation receives them, of the request headers its Vary named for that target.
 func (e *engine) computeKey(q *rq) {
 	q.baseKey = q.target
-	q.cacheKey = e.keyFor(q.baseKey, q.r.Header)
+	q.cacheKey = e.keyFor(q.baseKey, q.sentHeader())
 }
+
+// sentHeader is what of the caller's header a forward carries (mainclient.ForwardedHeader). A key holds these values and not the
+// caller's own: a header the forward leaves out had no part in the answer, so it must not choose who is served it.
+func (q *rq) sentHeader() http.Header {
+	if q.sent == nil {
+		q.sent = mainclient.ForwardedHeader(q.r.Header, false)
+	}
+	return q.sent
+}
+
+// marked reports whether the request carries loop marks (R-REPO-025). The main installation answers its own mark with the class
+// pass, and such an answer says nothing about what a caller without the mark receives.
+func (q *rq) marked() bool { return q.sentHeader().Get(hopmark.Header) != "" }
 
 func (e *engine) keyFor(base string, h http.Header) string {
 	names, ok := e.vary.get(base)
@@ -68,20 +84,27 @@ func varyNames(h http.Header) (names []string, keep bool) {
 			}
 		}
 	}
-	sort.Strings(names)
+	slices.Sort(names)
 	return names, true
 }
 
-// learnVary registers the Vary of a response for the request's target and returns the cache key the response
-// is kept under; keep is false for a response that must not be kept.
-func (e *engine) learnVary(q *rq, h http.Header) (key string, keep bool) {
-	names, ok := varyNames(h)
-	if !ok {
-		return "", false
+// learnVary registers the Vary of a 200 for the request's target and sets the cache key the response is kept under. A response of
+// every full reader states the target's names; a document filtered for its caller only adds to them, so one caller's answer never
+// merges what another's told apart. A response that varies by what the Bastion cannot key on teaches nothing and is not kept.
+func (e *engine) learnVary(q *rq, class iface.Class, h http.Header) {
+	names, keep := varyNames(h)
+	if !keep {
+		return
 	}
-	e.vary.put(q.baseKey, names, 0)
-	q.cacheKey = e.keyFor(q.baseKey, q.r.Header)
-	return q.cacheKey, true
+	if class != iface.ClassPrivate {
+		e.vary.put(q.baseKey, names, 0)
+	} else if len(names) > 0 {
+		known, _ := e.vary.get(q.baseKey)
+		names = slices.Concat(names, known)
+		slices.Sort(names)
+		e.vary.put(q.baseKey, slices.Compact(names), 0)
+	}
+	q.cacheKey = e.keyFor(q.baseKey, q.sentHeader())
 }
 
 // loadEntry finds the entry of a cache key through the cache (R-BAS-031, R-BAS-032): the signature is verified
@@ -93,14 +116,17 @@ func (e *engine) loadEntry(ctx context.Context, key string) (cache.Entry, bool) 
 }
 
 // saveEntry writes the signed entry of a cache key; the cache counts a failure. An entry kept under a key that carries
-// the values of the Vary headers is also written under the key without them: the names of a target's Vary are learned
-// per replica, and a replica that has not learned them yet finds the names in the entry at the plain key (see
-// learnVaryFromCache) and then the entry under the full key, so a document one replica kept is a hit on every replica
-// that shares the backend (R-BAS-023, R-BAS-049).
-func (e *engine) saveEntry(ctx context.Context, key string, ent cache.Entry) error {
+// the values of the Vary headers is also written under its base, the key without them (rq.baseKey): the names of a
+// target's Vary are learned per replica, and a replica that has not learned them yet finds the names in the entry at the
+// base (see learnVaryFromCache) and then the entry under the full key, so a document one replica kept is a hit on every
+// replica that shares the backend (R-BAS-023, R-BAS-049).
+//
+// The base is the caller's to give and never read off the key: the target of a grant's read or of a xorb's source holds a mark of
+// its own after a NUL, and its bytes must not land at the plain path, which a client can name.
+func (e *engine) saveEntry(ctx context.Context, base, key string, ent cache.Entry) error {
 	err := e.d.Cache.StoreEntry(ctx, key, ent)
-	if i := strings.IndexByte(key, 0); i > 0 && err == nil {
-		_ = e.d.Cache.StoreEntry(ctx, key[:i], ent)
+	if key != base && err == nil {
+		_ = e.d.Cache.StoreEntry(ctx, base, ent)
 	}
 	return err
 }

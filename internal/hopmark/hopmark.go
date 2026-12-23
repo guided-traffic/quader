@@ -16,6 +16,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -89,13 +90,16 @@ func TooManyError() *errs.Error {
 }
 
 // Value is the Via value of an outbound request: the marks the client request carried and own last.
-func Value(received []Mark, own Mark) string {
-	var b strings.Builder
-	for _, m := range received {
-		b.WriteString(protocol + " " + string(m) + ", ")
+func Value(received []Mark, own Mark) string { return Join(append(slices.Clip(received), own)) }
+
+// Join is the Via value that names marks in their order, "" for none: what a Bastion, which sends no mark of its own, passes on
+// of a caller's Via.
+func Join(marks []Mark) string {
+	entries := make([]string, len(marks))
+	for i, m := range marks {
+		entries[i] = protocol + " " + string(m)
 	}
-	b.WriteString(protocol + " " + string(own))
-	return b.String()
+	return strings.Join(entries, ", ")
 }
 
 // Self holds the installation's own mark once the replica has read its incarnation; the zero value holds none, and a replica

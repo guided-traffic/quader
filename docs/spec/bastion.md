@@ -942,6 +942,10 @@ recognized Bastion request; no format code is involved, because the dispatcher k
   when `Quader-Bastion-Read` is `full` **or** `Quader-Bastion-Package-Read` is `full`; kit check 21 (R-BAS-086) holds that a reader of
   only the response's package receives what a reader of the whole repository receives. `absent` stays tied to a `full` shape on the
   repository.
+- An answer that would be `shared`, `private` or `absent` is `pass` when the request carries the installation's own loop mark
+  (R-REPO-025): a remote asks its upstream nothing for such a request, so the answer may be an older stored copy, and it is its sender's
+  alone. Another installation's mark changes no class, and an `artifact` stays one, since its content address binds its bytes
+  ([Q-BAS-593](#q-bas-593--a-bastion-passes-loop-marks-on-and-an-answer-to-the-installations-own-mark-is-pass)).
 - The headers are added only to Bastion requests and stripped from every other response, so an ordinary caller never learns
   its own shape.
 - Details the table leaves open ([Q-BAS-71](#q-bas-71--the-mark-stage-is-an-edge-package-and-learns-the-caller-from-the-authentication-stage)):
@@ -1314,7 +1318,9 @@ Q-BAS-17). Each request passes these steps in order; the first that answers ends
    miss (R-BAS-022 to R-BAS-025).
 
 - **Cache key**: the path and query exactly as received (percent-encoding kept), and the normalized values of the request
-  headers the main installation's `Vary` named for that path (`Accept`, `Accept-Encoding` for npm documents). The host is
+  headers the main installation's `Vary` named for that path (`Accept`, `Accept-Encoding` for npm documents), as the forward carries
+  them (R-BAS-021): a header the forward leaves out counts as absent. A `200` teaches the names; a `private` one only adds to them, and a
+  `304` teaches nothing. An answer whose `Vary` names `*`, `Authorization`, `Cookie` or `X-NuGet-ApiKey` is not kept. The host is
   constant. A replica learns the names from the responses it receives and, for a target it has not seen, from the entry that a peer
   also stored under the key without the values, so a document one replica kept is a hit on every replica that shares the backend
   (`TestR_BAS_023_AnotherReplicaServesTheDocumentAPeerKeptWithoutKnowingItsVary`). An artifact's answer names no `Vary`, so a
@@ -1395,13 +1401,16 @@ An answer is what the main installation said about a caller (owner,
 |---|---|---|---|
 | Credential | credential key | `kind`, token ID, principal ID, token expiry | the check, or `Quader-Bastion-Subject` of any marked response |
 | Read shape | credential key, repository | `full`, `partial`, `none` with its status | the check, or `Quader-Bastion-Read` |
-| URL | credential key, cache key | allowed, or the stored refusal (status, headers, body) | a forwarded or conditional request for that URL |
+| URL | credential key, cache key | allowed, for a document with the SHA-256 of the bytes the `304` confirmed, or the stored refusal (status, headers, body) | a forwarded or conditional request for that URL |
 | Package (R-BAS-084) | credential key, repository, package | `full` or `partial` | the check's `packages`, or `Quader-Bastion-Package-Read` of a marked response whose `Quader-Bastion-Repository` is the request's repository; recorded only while the caller's shape on the repository is not `full` |
 
 A repository in an answer's key, in a cache entry and in a feed entry is the qualified name `<projectKey>/<repoKey>` of the
 address (R-BAS-018); the key of a read-shape answer is `<credential key>|<projectKey>/<repoKey>`, and its Valkey record is
 `ans:v1:shape:<sha256 of that key>` (R-BAS-034). Two repositories of the same key in two projects never share an answer. The key of a
 package answer is `<credential key>|<projectKey>/<repoKey>|<package>`, and its Valkey record is `ans:v1:package:<sha256 of that key>`.
+
+A document's URL answer allows the entry only while the entry holds the confirmed bytes, and a `200` marked `private` for the key drops
+it: a full reader's fetch that replaces the entry says nothing about what the other caller may read.
 
 - **Validity** ([Q-BAS-32](#q-bas-32--answers-validate-themselves-against-the-feed-and-are-signed-in-valkey)). An answer obtained
   at `o` (the Bastion's clock when it sent the request) is usable while all of these hold:
@@ -1448,9 +1457,23 @@ Priority: **MVP** · Covers: RMT-040, RMT-044
 On a miss the Bastion forwards the caller's request with the caller's own credential; the main installation decides and serves,
 and the Bastion keeps what may be kept (owner, Q-BAS-7):
 
-- **Request.** `GET` or `HEAD` with the path and query as received, the caller's `Authorization` unchanged, every end-to-end
-  request header except `Cookie`, `Forwarded`, `X-Forwarded-*`, `Quader-*`, `Range`, `If-*` and the hop-by-hop headers, and the
-  headers of R-BAS-008 and R-BAS-017. A conditional the Bastion sends is its own (R-BAS-022, R-BAS-023), never the caller's.
+- **Request.** `GET` or `HEAD` with the path and query as received, the caller's headers of the list below, unchanged, and the
+  headers of R-BAS-008 and R-BAS-017. Every other header of the caller is left out, a listed one too when the caller's `Connection`
+  names it. A conditional the Bastion sends is its own (R-BAS-022, R-BAS-023), never the caller's.
+
+  | Header of the caller | Why it is forwarded |
+  |---|---|
+  | `Authorization` | the caller's credential; left out for an anonymous registry token (R-BAS-052) |
+  | `Accept`, `Accept-Encoding`, `SymbolChecksum` | choose the form of an answer, which names them in `Vary` |
+  | `Sec-Fetch-Mode`, `Sec-Fetch-Dest` | choose the challenge of a `401` |
+  | `Npm-Command`, `Npm-Session`, `X-NuGet-Session-Id` | fields of the main installation's request log |
+  | `Via` | its loop marks alone (R-REPO-025), no entry of another intermediary |
+  | `Content-Type`, `Content-Encoding` | only with a body (R-BAS-095) |
+
+  So no `Cache-Control`, `Pragma` or unknown header of one caller chooses what the Bastion keeps for the others
+  ([Q-BAS-592](#q-bas-592--a-bastion-forwards-a-list-of-request-headers-and-nothing-else)). `Want-Repr-Digest` is not forwarded either:
+  through a Bastion `Repr-Digest` names the SHA-256 alone. A `304` marked `pass` to the Bastion's own condition is no answer to a caller
+  that sent none; the request is forwarded once more without the condition.
 - **Response.** The marking decides what is kept: `artifact` (R-BAS-022), `shared` or `private` (R-BAS-023), `absent`
   (R-BAS-024), `pass` (nothing). `Quader-Bastion-Subject`, `Quader-Bastion-Read` and the status give the credential, shape and URL
   answers of R-BAS-020. The caller receives the main installation's status, headers and body, without the `Quader-Bastion-*`
@@ -1621,7 +1644,8 @@ for the metadata period with each caller for whom the main installation confirme
   `shared` renews it and serves it; `200` with `shared` replaces it; `200` with `private` is served to this caller only and kept
   as its private copy; a refusal is replayed. A `304` marked `private` to the Bastion's own condition (the caller is a partial
   reader whose document is the same bytes) is answered with the entry's bytes as the caller's `200`, and the entry is not renewed
-  ([Q-BAS-107](#q-bas-107--a-304-for-a-private-document-is-answered-with-the-shared-entrys-bytes)).
+  ([Q-BAS-107](#q-bas-107--a-304-for-a-private-document-is-answered-with-the-shared-entrys-bytes)); for the anonymous caller it is
+  kept as a URL answer for exactly these bytes (R-BAS-020).
   *Amended on 2026-11-22, built on 2026-11-23 (R-BAS-085, [Q-BAS-244](#q-bas-244--documents-are-shared-per-package)):* a shared document
   is also served without a request to a caller with a usable package answer `full` on the entry's package, under the same freshness rule;
   the main installation marks such a caller's document `shared` (R-BAS-082). Which caller gets a check and which a conditional request is
@@ -1629,7 +1653,7 @@ for the metadata period with each caller for whom the main installation confirme
 - **Private document** (`private`, a document filtered for the caller): never shared. It goes to the main installation per
   caller with a conditional request on every use: the Bastion keeps the caller's last copy in memory only, under (credential
   key, cache key), at most `bastion.cache.private_documents_max_bytes` per replica, and sends its validator; `304` serves the
-  copy. A private copy is never written to the cache backend or to Valkey.
+  copy. The cache key holds the values of the headers the copy's own `Vary` names (R-BAS-018). A private copy is never written to the cache backend or to Valkey.
 - **Search** and every other `pass` answer (`Volatile` routes, `-/whoami`) go to the main installation per caller on every
   request and are never kept ([Q-BAS-41](#q-bas-41--search-results-go-to-the-main-installation-per-caller)).
 - **`HEAD`** (*added on 2026-11-26 by [Q-BAS-475](#q-bas-475--a-head-of-a-document-is-answered-from-what-the-bastion-keeps),
@@ -4235,6 +4259,7 @@ The contract a format keeps so that every Bastion serves it without a decision o
 | A `Metadata` or `Computed` document is the same for every reader of the whole repository, or the route is `Volatile` | a shared document is served to every `full` reader | kit check 12 (built) |
 | A document route answers a conditional request with its own validator `304` | the Bastion revalidates documents with conditional requests; a route that ignores them costs a whole transfer per revalidation | kit check 19 |
 | Every response header of a content route is a representation header of the core, a header of the core's own (a request ID, a rate-limit field), or one of `catalog.Facts.Bastion.ReplayHeaders` | a cached answer replays the representation headers and the declared ones, and drops every other | kit check 19 |
+| Every request header an answer of a content route names in `Vary` is one a Bastion forwards (R-BAS-021); a route that reads a new one adds it to `mainclient.ForwardedHeaders` and to the kit's list | the main installation never sees another, so every caller of a Bastion would get the answer to none | kit check 19 |
 | A header a client of the format needs on any answer the Bastion passes on (a refusal, a `Volatile` answer) is a representation header of the core, one of the fixed list of R-BAS-099 row 5, or one of `catalog.Facts.Bastion.ReplayHeaders` (npm declares `Npm-Notice`, the notice of an audit that left names out; NuGet `X-Nuget-Warning`, the text of a refused download `dotnet` prints, formats/nuget.md Q-SIG-241) | a forwarded answer passes an allowlist: the representation headers, the declared ones and the fixed list (R-BAS-099 row 5, [Q-BAS-425](#q-bas-425--the-headers-of-a-forwarded-answer-pass-an-allowlist-and-a-formats-need-is-a-replay-header)) | the format's author; kit check 19 holds the content routes and the refusals of a download's checks (the malware gate, the vulnerability block) that `WriteError` renders for a forward |
 | `WriteError` renders its error through `errs.ProblemFor` with the request, so that the answer to a recognized forward of a Bastion names no member repository of a remote's failure, carries no request ID of the main installation and, in problem details, has the type `about:blank` | a forward's answer reaches a caller of the Bastion, who learns nothing of the main installation (R-BAS-099 rows 3, 7 and 15, [Q-BAS-428](#q-bas-428--a-forward-is-marked-on-the-requests-context-and-every-writer-of-an-error-renders-through-one-function)) | kit check 19 (through `WriteError`) |
 | A rate limit of the format answers the status `catalog.Facts.Bastion.RateLimitedStatus` (429 unless declared) | the Bastion's own rate-limit refusals of the format's family take that status | kit check 19 (through `WriteError`) |
@@ -4255,7 +4280,7 @@ The contract a format keeps so that every Bastion serves it without a decision o
   the replay header `Npm-Notice` (2026-11-26, R-BAS-099 row 5), NuGet `X-Nuget-Warning` (the day's findings of 2026-11-26, batch B:
   `dotnet` prints it for a refused download, Q-SIG-241, and its text is the forward's since W-35's P8, R-BAS-114).
 - **Kit check 19** (`checks_bastion.go` of the conformance kit): over every content case, the duties above marked "kit check 19"; a
-  `testformat` defect each (`DownloadWithoutContentAddress`, `UndeclaredReplayHeader`, `DocumentIgnoresConditional`,
+  `testformat` defect each (`DownloadWithoutContentAddress`, `UndeclaredReplayHeader`, `VariesByUnforwarded`, `DocumentIgnoresConditional`,
   `RateLimitedStatusDiffers`, `CapsRetryAfterUndeclared`, `DeclaresRetryAfterCap`, `IgnoresTheForward`, `DeclaresAnotherErrorShape`,
   `UndeclaredRefusalHeader`: a header of the refusal of a download's checks a Bastion would not pass on, `downloadRefusals`). A route whose answers cannot meet a duty by design is listed in the fixture with its reason, as for the
   other checks. Runs in every format's `TestR_ARCH_010_Conformance`, without PostgreSQL.
@@ -10760,7 +10785,7 @@ development agent would revisit the number when the vulnerability check is built
 context of its own (a request-log holder naming it, as the chain fills it) and with request headers of its own - `Authorization`,
 `Cookie`, `User-Agent`, `Referer`, `X-Forwarded-For`, `Npm-Session`, `Npm-Command`, `X-NuGet-Session-Id` - except those the first answer
 names in `Vary`, which every caller sends alike (all of them for `Vary: *`). A document that varies by a header it does not name in `Vary`
-fails the check (the defect `varies-by-header` of the testformat; with `Vary: User-Agent` it passes). A format reads no principal from the
+fails the check (the defect `varies-by-header` of the testformat; with the header in `Vary` it passes). A format reads no principal from the
 context, which R-ARCH-008 keeps out of its imports; the context is varied so that a host or contract code that read it would be compared
 as well. npm and NuGet pass unchanged.
 
@@ -19040,6 +19065,46 @@ Context: R-BAS-117. The owner's order ends in "die standard-sprache der Installa
 
 **Choice:** (a). The Bastion's chart refuses the value. **Applied in the spec:** R-BAS-009, R-BAS-093, R-BAS-117, R-BAS-123, R-BAS-128,
 [api-and-ui.md](api-and-ui.md) R-UI-045.
+
+### Q-BAS-592 · A Bastion forwards a list of request headers and nothing else
+
+Status: **Decided by the development agent** on 2026-12-23 (SRF-BASTION-1) — selected from the options below; it stands until the owner
+objects.
+
+Context: R-BAS-021, R-BAS-058. A Bastion forwarded every request header but those of two lists. The main installation read some of the
+others, `Cache-Control` among them, so the first caller's value decided what the Bastion kept for every caller.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Add the headers found to both lists | `Cache-Control`, `Pragma`, `Via` | Two lines | The next header a route learns to read is open again; two lists stay |
+| (b) A list of what is forwarded, held to the formats by the kit (chosen) | `mainclient.ForwardedHeaders`; check 19 fails an answer whose `Vary` names another | Closes the class; the headers of an answer are held the same way (Q-BAS-425) | A format that needs a new request header changes the Bastion's list too |
+| (c) A member of the handshake's format table | Each format declares its headers | The Bastion holds no list | A new interface version for one format's header |
+
+**Choice:** (b). The cache key is computed from the forwarded values as well, not from what the caller sent: a listed header the caller's
+`Connection` names never reaches the main installation, so its value must not choose the entry. Check 19 holds the duty and not check 12,
+because it serves every answer a Bastion keeps already, downloads included. A route that reads a header without naming it in `Vary` is
+found by check 12 only for the headers its callers differ in, which leaves out `Accept`. **Applied in the spec:** R-BAS-018, R-BAS-021,
+R-BAS-058.
+
+### Q-BAS-593 · A Bastion passes loop marks on, and an answer to the installation's own mark is pass
+
+Status: **Decided by the development agent** on 2026-12-23 (SRF-BASTION-1) — selected from the options below; it stands until the owner
+objects.
+
+Context: R-BAS-013, R-REPO-025. A request that carries the installation's own mark makes a remote answer from what it has stored, without
+asking its upstream. The mark is no secret: every upstream receives it. A caller of a Bastion who sent it could have an older document kept
+for everyone for the metadata period.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Drop `Via` | No mark passes a Bastion | One line | A remote whose `url` leads through a Bastion back to its installation ends at the read timeout instead of at its second hop |
+| (b) Forward it and keep nothing of a marked request | The Bastion alone changes | No change of the marking | Another installation's remote marks every request, so it would never fill the cache of a Bastion it reads from |
+| (c) Forward the marks; the main installation marks the answer to its own mark `pass` (chosen) | One option of the marking stage | Loops are found, another installation's mark still fills the cache, a forged own mark changes its sender's answer alone | The marking knows the installation's mark |
+| (d) The Bastion refuses the loop itself | It compares the mark | Ends one hop earlier | It has to be told the mark: a new member of the handshake |
+
+**Choice:** (c). At the Bastion a `pass` answer to a marked request switches collapsing off for the senders of marks alone and leaves the
+callers' kept copy, since it says nothing about either. **Applied in the spec:** R-BAS-013, R-BAS-021,
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-025.
 
 ## What this does not cover
 

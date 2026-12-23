@@ -79,6 +79,7 @@ func (a *App) bastionStages(rt *endpointRuntime) (bastionmain.Stages, error) {
 	if shapes := a.bastionShapes(); shapes != nil {
 		st.Mark = bastionmark.New(bastionmark.Options{
 			Shapes: shapes, Metrics: a.bastionMetrics(), Log: a.log.With("component", "bastion"), Limits: a.bastionSubjectLimits(),
+			HopMark: &a.hop,
 		}).Stage()
 	}
 	// <<< package 3
