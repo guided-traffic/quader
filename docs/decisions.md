@@ -22202,10 +22202,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-374 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+375 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 374 questions</summary>
+<summary>Q-REPO: 375 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22581,6 +22581,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-735](spec/repositories-and-proxy.md#q-repo-735--a-whole-number-of-a-formats-settings-is-stored-as-a-plain-integer) | A whole number of a format's settings is stored as a plain integer | Decided by the development agent on 2026-12-23 in building package SRF-NUM-1 (SR-048) | (a) The plain form is stored, and a statement reads a value that is no short run of digits as "not set" | — |
 | [Q-REPO-738](spec/repositories-and-proxy.md#q-repo-738--the-routing-of-a-virtual-repository-of-any-format-drops-a-remote-that-refuses-a-claimed-name) | The routing of a virtual repository of any format drops a remote that refuses a claimed name | Decided by the development agent on 2026-12-23 (package SRF-FILES-1, SR-206) | (a) The routing drops the member, reason `refused-claimed` | — |
 | [Q-REPO-739](spec/repositories-and-proxy.md#q-repo-739--the-stored-files-of-a-globally-claimed-name-are-served-to-nobody-and-shown-to-who-manages-the-remote) | The stored files of a globally claimed name are served to nobody and shown to who manages the remote | Decided by the development agent on 2026-12-23 (package SRF-FILES-1, SR-206, SR-281) | (b) Served to nobody; the management item API shows them on the remote itself to a holder of `manage` | — |
+| [Q-REPO-741](spec/repositories-and-proxy.md#q-repo-741--the-marker-of-the-stored-password-is-no-new-account-for-another-address) | The marker of the stored password is no new account for another address | Decided by the development agent on 2026-12-24 (package SRF-KEEP-1, SR-257) | (a) The marker is refused when the hosts that receive the account change, by the comparison a missing `account` already gets | — |
 | [Q-REPO-742](spec/repositories-and-proxy.md#q-repo-742--the-smallest-document-limit-applies-and-an-artifacts-stays-the-repositorys) | The smallest document limit applies, and an artifact's stays the repository's | Decided by the development agent on 2026-12-24 | (a) The smallest applies at the fetch; the refusal says which | — |
 | [Q-REPO-743](spec/repositories-and-proxy.md#q-repo-743--what-is-kept-of-an-upstreams-head-is-bounded-in-the-engine) | What is kept of an upstream's head is bounded in the engine | Decided by the development agent on 2026-12-24 | (a), with the bounds of R-REPO-025. | — |
 

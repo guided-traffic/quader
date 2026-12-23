@@ -171,3 +171,52 @@ func TestR_REPO_073_TheRefusalsOfTheAddressNameTheMembersOfTheBody(t *testing.T)
 		t.Fatalf("the account's body: %v", got.Fields[3].Pointer)
 	}
 }
+
+// TestR_REPO_069_AnAddressThatMovesTheAccountsHostsKeepsNoStoredPassword: a write of a well-known repository's address keeps the stored
+// account only while the hosts that receive it stay, whether the body says nothing of the account or sends the marker of the stored
+// password with it (R-REPO-033, Q-REPO-741). Microseconds, a dozen short strings.
+func TestR_REPO_069_AnAddressThatMovesTheAccountsHostsKeepsNoStoredPassword(t *testing.T) {
+	address := func(url string, send ...string) wellknown.Address {
+		a := wellknown.Address{URL: url}
+		for _, p := range send {
+			a.ExtraHosts = append(a.ExtraHosts, catalog.PresetHost{Pattern: p, SendCredentials: true})
+		}
+		return a
+	}
+	home := address("https://registry.example.org/", "auth.example.org")
+	account := func(password string) *UpstreamAccountInput {
+		return &UpstreamAccountInput{AuthMode: AuthBearer, Password: json.RawMessage(password)}
+	}
+	for _, tc := range []struct {
+		name    string
+		want    wellknown.Address
+		stored  bool
+		set     bool
+		account *UpstreamAccountInput
+		refused bool
+	}{
+		{"the marker, another origin", address("https://evil.example.net/", "auth.example.org"), true, true, account(`{"set":true}`), true},
+		{"the marker, a new host that receives it", address("https://registry.example.org/", "auth.example.org", "evil.example.net"), true, true, account(`{"set":true}`), true},
+		{"the marker in another spelling", address("https://evil.example.net/"), true, true, account(` {"value":null, "SET":true}`), true},
+		{"the marker, the same hosts", home, true, true, account(`{"set":true}`), false},
+		{"the marker, another path of the origin", address("https://registry.example.org/v2/", "auth.example.org"), true, true, account(`{"set":true}`), false},
+		{"a new value, another origin", address("https://mirror.example.net/"), true, true, account(`{"value":"n3w"}`), false},
+		{"the account removed, another origin", address("https://mirror.example.net/"), true, true, nil, false},
+		{"no word of the account, another origin", address("https://mirror.example.net/"), true, false, nil, true},
+		{"no word of the account and none stored", address("https://mirror.example.net/"), false, false, nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := keptAccountMoves(home, tc.want, tc.stored, tc.set, tc.account)
+			if (err != nil) != tc.refused {
+				t.Fatalf("answered %v, want a refusal %v", err, tc.refused)
+			}
+			if !tc.refused {
+				return
+			}
+			e, ok := errs.As(err)
+			if !ok || e.Status() != 422 || e.Code != errs.CodeSecretValueRequired || len(e.Fields) != 1 || e.Fields[0].Pointer != "/account/password" || e.Fields[0].Rule() != "value_needed" {
+				t.Fatalf("%v", err)
+			}
+		})
+	}
+}

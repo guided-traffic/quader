@@ -176,7 +176,9 @@ umzugehen"). It is stored and sealed as every remote's credential, in the rows a
   installation's own private registries are not presets for that reason (T-21b).
 - **The account stays with its hosts, for every caller.** The rule that an Owner's write of a project's remote must enter a stored
   credential again when its hosts change binds every caller here, holders of `repositories:write-config` included: an address override
-  that moves the hosts that receive the account carries a new account or removes it (422 `secret_value_required` otherwise). A release
+  that moves the hosts that receive the account carries a new account or removes it (422 `secret_value_required` otherwise, also for an
+  account whose password is the marker of the stored one,
+  [Q-REPO-741](../spec/repositories-and-proxy.md#q-repo-741--the-marker-of-the-stored-password-is-no-new-account-for-another-address)). A release
   that moves the product's hosts removes a stored account in the reconcile of `quader migrate` and records `accountRemoved: true`
   (Q-REPO-377), so a credential never follows the product to a host nobody entered it for.
 - **Every account write** needs recent authentication and is recorded with the secret as a fingerprint (R-API-007, R-OPS-016).

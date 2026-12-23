@@ -274,9 +274,14 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		wantStatus(t, f.do(f.admin, "PUT", items+"/docker-hub/address", map[string]any{"url": "https://mirror.example.com/"}), 428, "precondition_required")
 		wantStatus(t, f.do(f.admin, "PUT", items+"/docker-hub/address", map[string]any{"url": "https://mirror.example.com/"}, "If-Match", `"1"`), 412, "")
 		refused := f.do(f.admin, "PUT", items+"/docker-hub/address", map[string]any{"url": "https://mirror.example.com/"}, "If-Match", tag)
-		wantStatus(t, refused, 422, "value_needed")
-		if !hasField(t, refused, "/account/password", "value_needed") {
-			t.Errorf("errors %s", refused.Body)
+		// The marker of the stored password is no new account (Q-REPO-741).
+		marker := f.do(f.admin, "PUT", items+"/docker-hub/address", map[string]any{
+			"url": "https://mirror.example.com/", "account": map[string]any{"authMode": "basic", "username": "hub", "password": map[string]any{"set": true}},
+		}, "If-Match", tag)
+		for what, r := range map[string]stack.Response{"no account": refused, "the stored password's marker": marker} {
+			if r.Status != 422 || r.Code() != "secret_value_required" || !hasField(t, r, "/account/password", "value_needed") {
+				t.Errorf("%s: %d %s", what, r.Status, r.Body)
+			}
 		}
 		ok := f.do(f.admin, "PUT", items+"/docker-hub/address", map[string]any{"url": "https://mirror.example.com/", "account": nil}, "If-Match", tag)
 		wantStatus(t, ok, 200, "")

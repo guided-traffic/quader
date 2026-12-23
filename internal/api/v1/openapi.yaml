@@ -21781,9 +21781,10 @@ paths:
         from the product's address and `false` when it equals it. A stored account stays only while the hosts that receive it
         stay (R-REPO-033): a change of the origin of `url`, a new `extraHosts` entry with `sendCredentials: true`, or
         `forwardAuthOnRedirect` while an account is stored answers `422 secret_value_required` at `/account/password` unless the
-        body carries `account`, a new one or `null` to remove it. While the configuration declares the account
-        (`repositories.upstream_accounts`, R-REPO-077), a body with `account` and an address that moves the hosts receiving it answer
-        `409 managed_by_config`: only the configuration decides where its account goes (Q-REPO-486). Raises `config_version`, records
+        body carries `account` with a new value, or `null` to remove it; a `password` of `{"set": true}` is the stored one and is
+        refused as well (Q-REPO-741). While the configuration declares the account (`repositories.upstream_accounts`, R-REPO-077), a
+        body with `account` and an address that moves the hosts receiving it answer `409 managed_by_config`: only the configuration
+        decides where its account goes (Q-REPO-486). Raises `config_version`, records
         `repository.updated` (secrets as fingerprints) and invalidates the repository's metadata and negative entries (R-REPO-011).
       x-quader-recent-auth: true
       x-quader-ci: provisioning
@@ -44648,7 +44649,7 @@ components:
       additionalProperties: false
       description: |
         An account for the repository's upstream (R-REPO-033). `basic` needs a username or a password, `bearer` a password. The password
-        is a value (`{"value": …}`, or `{"set": true}` to keep the stored one): a `secretRef` is refused with 422 `secret_value_required`
+        is a value (`{"value": …}`, or `{"set": true}` to keep the stored one, only while the hosts that receive it stay): a `secretRef` is refused with 422 `secret_value_required`
         at `/password/secretRef`, since an account read from files is the configuration's (`repositories.upstream_accounts`, R-REPO-077,
         Q-REPO-487).
       required: [authMode]

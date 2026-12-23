@@ -2419,8 +2419,10 @@ on and off, sets its level, may set its address and an account (owner), and may 
   address and false when it equals it. `resetUpstreamRepositoryAddress` writes the product's address. **A stored account stays only
   while the hosts that receive it stay** (R-REPO-033, Q-REPO-127): a change of the `url`'s origin, a new `extraHosts` entry with
   `sendCredentials: true`, or `forwardAuthOnRedirect` while an account is stored answers 422 `secret_value_required` at
-  `/account/password` unless the body carries `account` (a new one, or `null` to remove it); the rule binds every caller here,
-  holders of `repositories:write-config` included, because the account was entered for the product's hosts.
+  `/account/password` unless the body carries `account` with a new value, or `null` to remove it; the marker of the stored password
+  (`{"set": true}`) is no new value ([Q-REPO-741](#q-repo-741--the-marker-of-the-stored-password-is-no-new-account-for-another-address)).
+  The rule binds every caller here, holders of `repositories:write-config` included, because the account was entered for the product's
+  hosts.
 - **The account**: `authMode`, `username` and `password` of R-REPO-033, the password as a value only: a `secretRef` is refused with 422
   `secret_value_required`, the reason `value_needed` at `/password/secretRef` (`/account/password/secretRef` in the address's body), since an account read from
   files is the configuration's (R-REPO-077, [Q-REPO-487](#q-repo-487--the-account-operation-of-a-well-known-repository-takes-a-value-only)); never returned (`{"set": true}`). While the configuration declares
@@ -2439,7 +2441,7 @@ Acceptance criteria (integration area `upstream`, about 4 s):
 - `DELETE /api/v1/projects/upstream/repositories/npmjs`, `POST …/npmjs/move` with `{"project": "web"}` and `POST
   /api/v1/projects/upstream/repositories` each answer 409 `managed_by_product` and change nothing.
 - With an account stored on `docker-hub`, `setUpstreamRepositoryAddress` with `url: "https://mirror.example.com/"` and no `account`
-  answers 422 `secret_value_required`; with `"account": null` it answers 200, the account is gone, and the item reads `overridden:
+  answers 422 `secret_value_required`, and so does an `account` whose password is `{"set": true}`; with `"account": null` it answers 200, the account is gone, and the item reads `overridden:
   true`; `resetUpstreamRepositoryAddress` brings back `https://registry-1.docker.io/` and `overridden: false`.
 - An Owner of every other project, without `repositories:write-config`, gets 403 on every write of this requirement.
 
@@ -15612,6 +15614,26 @@ Context: the `ETag`, the `Content-Type` and the final address of an answer went 
 **Choice:** (a), with the bounds of R-REPO-025. An `ETag` over its bound is dropped and the file is served: a validator saves bytes, and a
 refusal would cost the user the package. The price is one whole fetch per refresh of such a document. **Applied in the spec:** R-REPO-025,
 R-REPO-042.
+
+### Q-REPO-741 · The marker of the stored password is no new account for another address
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRF-KEEP-1, SR-257) — selected from the options below; it stands until
+the owner objects. Built: `keptAccountMoves` of [upstream_ops.go](../../internal/repository/upstream_ops.go). Tests:
+`TestR_REPO_069_AnAddressThatMovesTheAccountsHostsKeepsNoStoredPassword` (unit, milliseconds), a case of
+`TestR_REPO_073_TheOperationsOfTheWellKnownRepositories` (integration `upstream`).
+
+Context: `setUpstreamRepositoryAddress` took any `account` in its body as a new one, also `{"password": {"set": true}}`, which keeps the
+stored password: it then went to the new hosts.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The marker is refused when the hosts that receive the account change, by the comparison a missing `account` already gets (chosen) | One comparison; the marker still serves a change that moves nothing, such as another username | |
+| (b) The marker is refused in every write of the address | No comparison | A write that moves nothing asks for the password |
+| (c) The rule of every other remote (any change of `url`) | One rule for all remotes | A path on the product's own host asks for the account again, against R-REPO-069 |
+
+**Choice:** (a). `setUpstreamRepositoryAccount` moves nothing and takes the marker. The refusals of the account answer
+`secret_value_required` at the top, as R-REPO-069 and Q-REPO-487 say; until now it was `validation_failed` with the reason `value_needed`.
+**Applied in the spec:** R-REPO-069.
 
 ## What this does not cover
 

@@ -804,8 +804,8 @@ type UpstreamAccountInput struct {
 }
 
 // SetUpstreamAddress overrides the address of a well-known repository (R-REPO-069). A stored account stays only while the hosts that
-// receive it stay: otherwise the body must carry account (422 secret_value_required at /account/password), for every caller. The
-// item reads overridden while the result differs from the product's address.
+// receive it stay: otherwise the body must carry account with a new value, or null (422 secret_value_required at /account/password),
+// for every caller. The item reads overridden while the result differs from the product's address.
 func (s *Service) SetUpstreamAddress(ctx context.Context, c Caller, key string, pre Precondition, in UpstreamAddressInput) (UpstreamItem, error) {
 	var out UpstreamItem
 	err := s.run.InTx(ctx, func(tx meta.Tx) error {
@@ -883,14 +883,12 @@ func (s *Service) writeAddress(ctx context.Context, tx meta.Tx, c Caller, key st
 				return Document{}, err
 			}
 		}
-		if configured && (accountSet || !slices.Equal(wellknown.CredentialHosts(storedAddress(rs, cur)), wellknown.CredentialHosts(want))) {
+		from := storedAddress(rs, cur)
+		if configured && (accountSet || !slices.Equal(wellknown.CredentialHosts(from), wellknown.CredentialHosts(want))) {
 			return Document{}, configuredRefusal(key, declared)
 		}
-		hasAccount := rs.AuthMode != AuthNone || rs.Password != nil
-		if hasAccount && !accountSet && !slices.Equal(wellknown.CredentialHosts(storedAddress(rs, cur)), wellknown.CredentialHosts(want)) {
-			return Document{}, addressInvalid(errs.InvalidValue("/account/password", errs.ReasonValueNeeded,
-				"the stored account goes to "+strings.Join(wellknown.CredentialHosts(storedAddress(rs, cur)), ", ")+
-					" only: enter it again for the new address, or remove it (account null, or removeAccount=true on a reset)"))
+		if err := keptAccountMoves(from, want, rs.AuthMode != AuthNone || rs.Password != nil, accountSet, account); err != nil {
+			return Document{}, err
 		}
 		nd := cur
 		if err := setAddress(&nd, want, false); err != nil {
@@ -924,6 +922,26 @@ func (s *Service) writeAddress(ctx context.Context, tx meta.Tx, c Caller, key st
 		}
 		return nil
 	})
+}
+
+// keptAccountMoves refuses (422 secret_value_required at /account/password) a write of the address that changes the hosts which receive
+// the stored account and keeps it: the body says nothing of the account while one is stored, or its password is the marker of the
+// stored value (R-REPO-069, Q-REPO-741). remoteWriteRules leaves the product's writes to this check.
+func keptAccountMoves(from, want wellknown.Address, stored, accountSet bool, account *UpstreamAccountInput) error {
+	keeps := stored && !accountSet || account != nil && keepsStored(account.Password)
+	goes := wellknown.CredentialHosts(from)
+	if !keeps || slices.Equal(goes, wellknown.CredentialHosts(want)) {
+		return nil
+	}
+	return accountValueNeeded("/account/password", "the stored account goes to "+strings.Join(goes, ", ")+
+		" only: enter it again for the new address, or remove it (account null, or removeAccount=true on a reset)")
+}
+
+// keepsStored reports whether a secret field of a body is the marker of the stored value, {"set": true}, as the document's validation
+// reads it (remoteResolver.credentials). A field that does not read keeps nothing: the validation refuses it.
+func keepsStored(raw json.RawMessage) bool {
+	var f SecretField
+	return len(raw) > 0 && json.Unmarshal(raw, &f) == nil && f.Set && f.Value == nil && f.Ref == nil
 }
 
 // SetUpstreamAccount stores an account for a well-known repository's upstream (R-REPO-033, R-REPO-069). The password is a value: a
@@ -1035,9 +1053,14 @@ func valueOnly(in *UpstreamAccountInput) error {
 	if len(probe.SecretRef) == 0 {
 		return nil
 	}
-	return addressInvalid(errs.InvalidValue("/remote/password/secretRef", errs.ReasonValueNeeded,
-		"the account of a well-known repository is given as a value; an account read from files is declared in "+
-			"secrets.upstreamAccounts of the Helm configuration"))
+	return accountValueNeeded("/remote/password/secretRef", "the account of a well-known repository is given as a value; an account read "+
+		"from files is declared in secrets.upstreamAccounts of the Helm configuration")
+}
+
+// accountValueNeeded is the 422 secret_value_required of an account whose password must be typed.
+func accountValueNeeded(pointer, detail string) error {
+	return errs.E(errs.Invalid, errs.CodeSecretValueRequired, detail,
+		errs.WithFields(errs.InvalidValue(pointer, errs.ReasonValueNeeded, detail).Answering(errs.CodeSecretValueRequired)))
 }
 
 // addressInvalid is the 422 of a body of the address or the account operation.

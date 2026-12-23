@@ -32374,7 +32374,7 @@ type UpstreamRepository struct {
 }
 
 // UpstreamRepositoryAccount An account for the repository's upstream (R-REPO-033). `basic` needs a username or a password, `bearer` a password. The password
-// is a value (`{"value": …}`, or `{"set": true}` to keep the stored one): a `secretRef` is refused with 422 `secret_value_required`
+// is a value (`{"value": …}`, or `{"set": true}` to keep the stored one, only while the hosts that receive it stay): a `secretRef` is refused with 422 `secret_value_required`
 // at `/password/secretRef`, since an account read from files is the configuration's (`repositories.upstream_accounts`, R-REPO-077,
 // Q-REPO-487).
 type UpstreamRepositoryAccount struct {
