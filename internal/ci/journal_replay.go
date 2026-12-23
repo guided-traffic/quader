@@ -267,7 +267,7 @@ func readIssuerState(raw json.RawMessage) issuerJournalState {
 
 // issuerNarrower is the comparator narrows(current, after) of R-CI-020 for an issuer: every field of the table is
 // equal or differs in the direction the table allows; the identifying fields (id, name, issuer, kind) and the source
-// are equal; description and the record's version are ignored.
+// are equal; description, the record's version and the browse provider, which carries no authority (R-CI-038), are ignored.
 type issuerNarrower struct{}
 
 var _ journal.Narrower[issuerJournalState] = issuerNarrower{}
@@ -562,7 +562,7 @@ func readMappingState(raw json.RawMessage) mappingJournalState {
 // mappingNarrower is the comparator narrows(current, after) of R-CI-020 for a mapping: grants a pure removal, the
 // lifetime bound not larger, the options in the restricting direction; enabled, priority and the
 // condition equal, because each decides which mapping is a tier's first match; the identifying fields (id, name, CI
-// issuer, tier) equal; description and the record's version ignored.
+// issuer, tier) equal; description, the record's version and the picker's labels ignored.
 type mappingNarrower struct{}
 
 var _ journal.Narrower[mappingJournalState] = mappingNarrower{}
@@ -580,21 +580,37 @@ func (mappingNarrower) Narrows(current, after mappingJournalState) bool {
 		return false
 	case !ttlNotLarger(c.MaxTTLSeconds, a.MaxTTLSeconds), !optionsNarrow(c.Options, a.Options):
 		return false
+	case a.Grants.Empty() && a.Options.Provisioning == nil: // only a provisioning choice is saved without a grant (Q-CI-151)
+		return false
 	}
 	return grantsNarrow(c.Grants, a.Grants)
 }
 
-// optionsNarrow: options.allow_unprotected_refs may become false.
+// optionsNarrow: options.allow_unprotected_refs may become false, and what a provisioning choice administers may shrink.
 func optionsNarrow(c, a claims.Options) bool {
-	return c.AllowUnprotectedRefs || !a.AllowUnprotectedRefs
+	return (c.AllowUnprotectedRefs || !a.AllowUnprotectedRefs) && provisioningNarrows(c.Provisioning, a.Provisioning)
+}
+
+// provisioningNarrows (Q-CI-150): everything narrows to a non-empty list, a list to a non-empty subset of the same texts. A
+// pattern is never expanded, so team-* to team-a does not narrow; present against absent never does.
+func provisioningNarrows(c, a *claims.Provisioning) bool {
+	switch {
+	case c == nil || a == nil:
+		return c == nil && a == nil
+	case a.All:
+		return c.All
+	case c.All:
+		return len(a.Projects) > 0
+	}
+	return narrowedSet(c.Projects, a.Projects)
 }
 
 // grantsNarrow is the pure removal of R-CI-020: policies, groups and service accounts are subsets; groups_from_claim is
 // unchanged or removed; triggering_user is unchanged (Q-CI-104: adding it ends what the unbound tokens hold, removing it
-// widens); every inline grant of after narrows an inline grant of current; the result is not empty.
+// widens); every inline grant of after narrows an inline grant of current. Whether nothing may be left is the caller's.
 func grantsNarrow(c, a claims.Spec) bool {
 	switch {
-	case a.Empty(), !subset(a.Policies, c.Policies), !subset(a.Groups, c.Groups), !subset(a.ServiceAccounts, c.ServiceAccounts):
+	case !subset(a.Policies, c.Policies), !subset(a.Groups, c.Groups), !subset(a.ServiceAccounts, c.ServiceAccounts):
 		return false
 	case a.GroupsFromClaim != nil && !sameClaimGroups(c.GroupsFromClaim, a.GroupsFromClaim):
 		return false

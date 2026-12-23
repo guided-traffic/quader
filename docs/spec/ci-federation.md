@@ -2367,7 +2367,10 @@ is equal in `current` and `after` or differs in the direction the table allows. 
 difference, including a field the comparator does not know, makes it false. Case 2's test of
 R-HA-054, whether the journaled before-state is contained in the after-state, is
 `narrows(after, before)` under the same rules. `description` and the record's `version` (its ETag,
-which every write moves) are ignored, and replay never changes identifying fields: `name`, `issuer`
+which every write moves) are ignored, and so are two members that carry no authority (R-CI-038): an issuer's `browse_provider`,
+which replay writes with the after-state, and a mapping's `labels`, which it does not write: the restored labels stay. A unit test
+changes every other member of both records and fails for one the comparator does not read
+([Q-CI-150](#q-ci-150--what-a-provisioning-choice-administers-is-compared-as-a-set-of-texts)). Replay never changes identifying fields: `name`, `issuer`
 and `kind` of an issuer; `name`, CI issuer and tier of a mapping. These, the record's `id`, and an
 issuer's `source` and `removedFromConfiguration` must be equal. A journaled record is read only when it
 has exactly the members the producer writes, each of its type; a missing member is a field the
@@ -2390,6 +2393,7 @@ keeps); a record the API would refuse proves nothing, so the update rule suspend
 | Mapping | `grants` | `after` is a pure removal (below) |
 | Mapping | `max_ttl_seconds` | `after` is not larger; `null` counts as unbounded |
 | Mapping | `options.allow_unprotected_refs` | `after` is `false` |
+| Mapping | `options.provisioning` (R-CI-040) | from `"all"` to a non-empty list, or from a list to a non-empty subset of the same texts; a pattern is never expanded, so `team-*` to `team-a` does not count, and present against absent never does |
 | Mapping | `enabled`, `priority`, `match` | none, must be equal |
 
 - **Pure removal of grants.** Nothing was added: `policies`, `groups` and, from P1,
@@ -2397,7 +2401,8 @@ keeps); a record the API would refuse proves nothing, so the update rule suspend
   except that its `repositories`, its `actions` and the `include` list of its `packages` or `paths`
   may be non-empty subsets; `exclude`, `ownership` and every template stay unchanged. From P1,
   `groups_from_claim` is unchanged or removed, and `triggering_user` is unchanged. The result is not
-  empty (R-CI-013 refuses an empty grant). Removing the last include pattern never counts, because
+  empty (R-CI-013 refuses an empty grant), but for a provisioning choice, whose ordinary grants are optional
+  ([Q-CI-151](#q-ci-151--a-provisioning-choice-without-ordinary-grants-narrows-like-any-other)). Removing the last include pattern never counts, because
   an empty include list is unrestricted ([authorization.md](authorization.md) R-AUTHZ-005).
   Removing `triggering_user` widens the grant, because it narrows by intersection (R-CI-024); adding it ends the old grants
   instead of narrowing them, so it counts as not narrowing either
@@ -2459,6 +2464,8 @@ The task `ci-issuance-retention` (R-CI-030) deletes issuance records whose `expi
     `no_matching_mapping`, not a deploy grant.
   - `deploy` is removed from an inline grant of a mapping: replay applies it. A leaf is removed
     from the `all` of that mapping's `match`: the mapping ends `suspended`, that is disabled.
+  - A provisioning choice (R-CI-040) is narrowed from `"all"` to `["web", "team-*"]`: replay applies it, and the choice
+    administers those projects alone.
   - A hand-written journal object for `ci.issuer.updated` whose after-state adds an audience, and
     one whose before-state is forged to make that addition look like a removal, end `skipped` or
     `suspended`, and the issuer accepts no new audience.
@@ -6740,7 +6747,7 @@ owner objects.
 **Choice:** (a). The migration `00229_ci_provisioning` adds the tier and the check that a mapping holds `options.provisioning` if and
 only if it is of the tier. **Rationale:** a choice is a mapping (Q-CI-120); what is its own travels with the mapping's options.
 
-**Applied in the spec:** R-CI-040.
+**Applied in the spec:** R-CI-040; R-CI-020 (a restore's comparator reads the member, Q-CI-150).
 
 ### Q-CI-128 · A provisioning choice owns its token, and its end ends the token
 
@@ -7017,6 +7024,44 @@ is the one the publish will ask. **Applied in the spec:** R-CI-007 (the second e
 Q-VSX-105. Code: `bindPackageIn` in [exchange_scope.go](../../internal/ci/exchange_scope.go), `PublishesPackageIn` in
 [authz/ci_scope.go](../../internal/authz/ci_scope.go); unit `TestR_VSX_027_TheTokenOfAnExchangeBelowARepositoryPublishesThereAlone`,
 `TestR_VSX_027_TheExchangeAsksWhetherTheTokenPublishesToTheRepository`.
+
+### Q-CI-150 · What a provisioning choice administers is compared as a set of texts
+
+Status: **Decided by the development agent on 2026-12-23** (SRF-CI-1, SR-039) — selected from the options below; it stands until the
+owner objects.
+
+Context: the comparator of R-CI-020 did not read `options.provisioning` (Q-CI-127). A restore reported a narrowed choice as `already in
+effect` and left it wide, and it wrote a widened one that was journaled beside a narrowed grant.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Compare the member as sets of texts, and test that no member is forgotten (chosen) | `"all"` narrows to a non-empty list, a list to a non-empty subset; everything else does not narrow | a narrowed choice is restored narrowed; the next new member fails a test | `team-*` to `team-a` suspends the choice |
+| (b) Suspend on any change of the member | | simplest | a routine narrowing switches the pipeline off after every restore |
+| (c) Order patterns by containment | | a few more narrowings pass | a proof of containment inside a comparator that must fail closed |
+
+**Choice:** (a). The test changes every member of the journaled issuer and mapping records, nested ones included; the ignored members
+are a list in it. **Rationale:** `"all"` contains every list and a list contains its subsets, so the direction is certain, the line of
+Q-CI-104. A pattern to a key it covers is the price: it fails closed, and only after a restore.
+
+**Applied in the spec:** R-CI-020. Code: `provisioningNarrows` in [journal_replay.go](../../internal/ci/journal_replay.go); unit
+`TestR_CI_020_TheComparatorOfWhatAProvisioningChoiceAdministers`, `TestR_CI_020_TheComparatorsReadEveryMemberOfTheJournaledRecords`.
+
+### Q-CI-151 · A provisioning choice without ordinary grants narrows like any other
+
+Status: **Decided by the development agent on 2026-12-23** (SRF-CI-1) — selected from the options below; it stands until the owner
+objects.
+
+Context: R-CI-020 counts an after-state without a grant as not narrowing, because R-CI-013 refuses an empty grant. A provisioning
+choice may have none (R-CI-040), so every update of such a choice, a new description included, suspended it at a restore.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An empty grant narrows on a choice, and on no other mapping (chosen) | | Q-CI-150 holds for every choice; no grant is less than any grant | one exception in the comparator |
+| (b) Keep the rule for every mapping | | no exception | a choice without ordinary grants is switched off after a restore by a routine narrowing |
+
+**Choice:** (a). **Rationale:** the rule stands for what the API refuses, and the API saves this.
+
+**Applied in the spec:** R-CI-020. Code: `mappingNarrower` in [journal_replay.go](../../internal/ci/journal_replay.go).
 
 ## What this does not cover
 

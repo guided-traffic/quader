@@ -400,6 +400,8 @@ The repository actions do not change: the bundle holds neither `content:bypass` 
 no repository action, so a provisioning token reads and publishes by its mappings' grants alone. Every event a CI token causes names its job (`actor.ci`,
 [Q-AUTHZ-447](../spec/authorization.md#q-authz-447--a-provisioning-write-names-the-job-as-its-actor)). The choice owns the token, and
 disabling, replacing or deleting it revokes the whole token ([Q-CI-128](../spec/ci-federation.md#q-ci-128--a-provisioning-choice-owns-its-token-and-its-end-ends-the-token)).
+A restore to before a narrowing of the choice narrows it again, or disables it where the two lists cannot be ordered
+([backup-and-restore.md](backup-and-restore.md), CI issuers and mappings).
 
 **What it writes is marked, and the marker is no authorization.** A write of a project, a member, a repository, a policy or a CI
 mapping that carries the Terraform provider's header `Quader-Managed-By: terraform` and a provisioning token stores the choice's

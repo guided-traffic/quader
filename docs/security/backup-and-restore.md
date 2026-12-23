@@ -344,7 +344,12 @@ one that is signed and does not say what the source did: only a holder of the ke
   enabled mapping of its tier, so no job falls through to a mapping that grants more (Q-CI-11): without that step the deletion of a
   read-only mapping placed above a publish mapping would grant merge request pipelines a deploy. An update is applied only when the
   comparator proves a pure narrowing over a record read in full; a change of a condition, a priority, `enabled` or the subject kinds,
-  which decide a tier's first match, is never one. Tested in `TestR_CI_020_TheIssuerComparator`, `TestR_CI_020_TheMappingComparator` and
+  which decide a tier's first match, is never one. What a provisioning choice administers is compared as a set of texts: everything
+  to named projects, or a list to a part of it, is applied; a widening is never written, and any other change disables the choice
+  ([Q-CI-150](../spec/ci-federation.md#q-ci-150--what-a-provisioning-choice-administers-is-compared-as-a-set-of-texts)).
+  `TestR_CI_020_TheComparatorsReadEveryMemberOfTheJournaledRecords` fails for a member of a record that its comparator does not read.
+  Tested in `TestR_CI_020_TheIssuerComparator`, `TestR_CI_020_TheMappingComparator`,
+  `TestR_CI_020_TheComparatorOfWhatAProvisioningChoiceAdministers` and
   `TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase`, which also shows that a merge request pipeline gets
   `no_matching_mapping` after a replayed deletion of the shadowing mapping.
 - **Replicas during a platform restore.** `quader admin post-restore` commits `system_state.post_restore_in_progress` in its first

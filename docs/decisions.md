@@ -19113,10 +19113,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-119 questions on [spec/ci-federation.md](spec/ci-federation.md).
+121 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 119 questions</summary>
+<summary>Q-CI: 121 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19239,6 +19239,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-147](spec/ci-federation.md#q-ci-147--an-issuers-own-ca-bundle-is-named-by-its-reference-where-tls-names-the-trust-store) | An issuer's own CA bundle is named by its reference where TLS names the trust store | Decided by the development agent on 2026-12-17 | (a). | — |
 | [Q-CI-148](spec/ci-federation.md#q-ci-148--a-ci-mappings-propagation-is-checked-per-change-its-p99-in-the-nightly-run) | A CI mapping's propagation is checked per change, its p99 in the nightly run | Decided by the development agent on 2026-12-19 | (a). | — |
 | [Q-CI-149](spec/ci-federation.md#q-ci-149--a-package-binding-may-name-the-repository-the-client-publishes-to) | A package binding may name the repository the client publishes to | Decided by the development agent on 2026-12-21 | (a). | [ADR-909](#adr-909--ovsxs-trusted-publishing-runs-through-the-ci-exchange-npms-port-lifted-into-the-format-contract) |
+| [Q-CI-150](spec/ci-federation.md#q-ci-150--what-a-provisioning-choice-administers-is-compared-as-a-set-of-texts) | What a provisioning choice administers is compared as a set of texts | Decided by the development agent on 2026-12-23 | (a) Compare the member as sets of texts, and test that no member is forgotten | — |
+| [Q-CI-151](spec/ci-federation.md#q-ci-151--a-provisioning-choice-without-ordinary-grants-narrows-like-any-other) | A provisioning choice without ordinary grants narrows like any other | Decided by the development agent on 2026-12-23 | (a) An empty grant narrows on a choice, and on no other mapping | — |
 
 </details>
 

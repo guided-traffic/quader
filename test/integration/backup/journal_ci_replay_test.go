@@ -205,6 +205,17 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 		Name: "g-bound", Priority: 10, Grants: bound,
 		Match: node(t, `{"all": [{"claim": "namespace_id", "equals": "4711"}, {"claim": "ref_protected", "equals": true}]}`),
 	})
+	// A provisioning choice of issuer G (R-CI-040): it administers everything and reads one repository.
+	pinned := node(t, `{"all": [{"claim": "project_id", "equals": "4242"}, {"claim": "ref_protected", "equals": true}]}`)
+	choose := func(svc ciServices, exists bool, p claims.Provisioning, g claims.Spec) {
+		t.Helper()
+		if _, _, err := svc.mappings.PutProvisioning(ctx, ciAdmin, "gitlab-g", "infra", exists, errs.AnyRevision, ci.MappingInput{
+			Priority: 10, Match: pinned, Grants: g, Options: &claims.Options{Provisioning: &p},
+		}); err != nil {
+			t.Fatalf("provisioning choice: %v", err)
+		}
+	}
+	choose(svc, false, claims.Provisioning{All: true}, readGrant("web/npm-internal"))
 	src.close()
 	tw.snapshot() // t
 
@@ -249,6 +260,10 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 		t.Fatal(err)
 	}
 	svc.replaceMapping(t, "gitlab-g", "g-bound", func(in *ci.MappingInput) { in.Grants.Inline[0].Actions = []claims.Action{claims.Read} })
+	// The choice is narrowed to named projects and then loses its ordinary grant.
+	narrowed := claims.Provisioning{Projects: []string{"web", "team-*"}}
+	choose(svc, true, narrowed, readGrant("web/npm-internal"))
+	choose(svc, true, narrowed, claims.Spec{})
 	store := newMemStore()
 	src.ship(store)
 	src.close()
@@ -366,6 +381,18 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 		}
 		if tu := m.Grants.TriggeringUser; !m.Enabled || tu == nil || tu.LoginProvider != "gitlab-sso" || !slices.Equal(m.Grants.Inline[0].Actions, []claims.Action{claims.Read}) {
 			t.Errorf("g-bound = enabled %v, triggering user %+v, actions %v: enabled, still bound, deploy gone", m.Enabled, tu, m.Grants.Inline[0].Actions)
+		}
+	})
+	t.Run("R-CI-020 a provisioning choice narrowed after the restore point administers the named projects alone after the replay", func(t *testing.T) {
+		if o := got["ci.mapping.updated gitlab-g/provisioning:infra"]; !slices.Equal(o, []journal.Outcome{journal.Applied, journal.Applied}) {
+			t.Errorf("infra: %v, want both narrowings applied", o)
+		}
+		m, err := rsvc.mappings.GetProvisioning(ctx, "gitlab-g", "infra")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p := m.Options.Provisioning; !m.Enabled || p == nil || p.All || !slices.Equal(p.Projects, narrowed.Projects) || !m.Grants.Empty() {
+			t.Errorf("infra = enabled %v, administers %+v, grants %+v: enabled, the named projects, no ordinary grant", m.Enabled, p, m.Grants)
 		}
 	})
 	t.Run("R-CI-035 a withdrawal of an issuer's availability is replayed: the restore does not offer it to projects again", func(t *testing.T) {

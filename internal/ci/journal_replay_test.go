@@ -2,6 +2,9 @@ package ci
 
 import (
 	"encoding/json"
+	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -450,5 +453,191 @@ func TestR_CI_024_TheComparatorOfTheDerivedGrantKinds(t *testing.T) {
 	}
 	if st := readMappingState(me.After); !st.Valid || !cmp.Narrows(journaledMapping(base), st) {
 		t.Fatalf("the journaled record with the derived kinds must read strictly and narrow: %s", me.After)
+	}
+}
+
+// What a provisioning choice administers is compared as a set of texts (R-CI-020, Q-CI-150), and its ordinary grants may be
+// empty (Q-CI-151). before is the restored choice and the journaled before-state alike; an equal pair is "already in effect".
+func TestR_CI_020_TheComparatorOfWhatAProvisioningChoiceAdministers(t *testing.T) {
+	cmp := mappingNarrower{}
+	choice := func(p *claims.Provisioning, g claims.Spec) mappingJournalState {
+		m := replayMappingFixture()
+		m.Tier, m.Grants, m.Options.Provisioning = TierProvisioning, g, p
+		return journaledMapping(m)
+	}
+	full := replayMappingFixture().Grants
+	fewer := claims.Spec{Inline: full.Inline}
+	everything := &claims.Provisioning{All: true}
+	list := func(keys ...string) *claims.Provisioning { return &claims.Provisioning{Projects: keys} }
+	const equal = journal.AlreadyInEffect
+	for _, tc := range []struct {
+		name          string
+		before, after mappingJournalState
+		want          journal.Outcome
+	}{
+		{"everything and everything", choice(everything, full), choice(everything, full), equal},
+		{"the same list in another order", choice(list("web", "team-*"), full), choice(list("team-*", "web"), full), equal},
+		{"everything to a list", choice(everything, full), choice(list("web"), full), journal.Applied},
+		{"a list to a part of it", choice(list("web", "team-*"), full), choice(list("web"), full), journal.Applied},
+		{"a list to a part of it beside a removed policy", choice(list("web", "team-*"), full), choice(list("web"), fewer), journal.Applied},
+		{"a list to everything", choice(list("web"), full), choice(everything, full), journal.Skipped},
+		{"a list that gains a key", choice(list("web"), full), choice(list("web", "docs"), full), journal.Skipped},
+		{"a list to another", choice(list("web"), full), choice(list("docs"), full), journal.Suspended},
+		{"a pattern to a key it covers", choice(list("team-*"), full), choice(list("team-a"), full), journal.Suspended},
+		{"everything to an empty list", choice(everything, full), choice(list(), full), journal.Suspended},
+		{"a list to an empty one", choice(list("web"), full), choice(list(), full), journal.Suspended},
+		{"present to absent", choice(everything, full), choice(nil, full), journal.Suspended},
+		{"absent to present", choice(nil, full), choice(list("web"), full), journal.Suspended},
+		{"a list to everything beside a removed policy", choice(list("web"), full), choice(everything, fewer), journal.Suspended},
+		{"everything to a list beside an added policy", choice(everything, fewer), choice(list("web"), full), journal.Suspended},
+		{"no ordinary grant, the same", choice(list("web"), claims.Spec{}), choice(list("web"), claims.Spec{}), equal},
+		{"no ordinary grant, everything to a list", choice(everything, claims.Spec{}), choice(list("web"), claims.Spec{}), journal.Applied},
+		{"the last ordinary grant removed", choice(list("web"), full), choice(list("web"), claims.Spec{}), journal.Applied},
+		{"no ordinary grant, a list to everything", choice(list("web"), claims.Spec{}), choice(everything, claims.Spec{}), journal.Skipped},
+		{"no ordinary grant on a mapping that is no choice", choice(nil, full), choice(nil, claims.Spec{}), journal.Suspended},
+	} {
+		t.Run("R-CI-020 "+tc.name, func(t *testing.T) {
+			got := equal
+			if !cmp.Narrows(tc.before, tc.after) || !cmp.Narrows(tc.after, tc.before) {
+				got = ciOutcome[mappingJournalState](t, cmp, tc.before, tc.before, tc.after)
+			}
+			if got != tc.want {
+				t.Errorf("%s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+// No member of a journaled record is forgotten by its comparator: every member, nested ones included, is changed on its own, and
+// the comparator must not call the two records equal, which the replay reports as already in effect. The members it ignores are
+// listed here and named by R-CI-020; a new one fails until the comparator reads it or the list and the spec name it.
+func TestR_CI_020_TheComparatorsReadEveryMemberOfTheJournaledRecords(t *testing.T) {
+	t.Run("R-CI-020 an issuer", func(t *testing.T) {
+		everyMemberIsRead(t, []string{"description", "version", "browseProvider"}, func(a, b record) bool {
+			return issuerNarrower{}.Narrows(issuerJournalState{Valid: true, Record: a}, issuerJournalState{Valid: true, Record: b})
+		})
+	})
+	t.Run("R-CI-020 a mapping", func(t *testing.T) {
+		everyMemberIsRead(t, []string{"description", "version", "labels"}, func(a, b mappingRecord) bool {
+			return mappingNarrower{}.Narrows(mappingJournalState{Valid: true, Record: a}, mappingJournalState{Valid: true, Record: b})
+		})
+	})
+}
+
+// everyMemberIsRead changes one member of a filled record at a time and fails where narrows answers true both ways, but for the
+// ignored top-level members, for which it must.
+func everyMemberIsRead[R any](t *testing.T, ignored []string, narrows func(a, b R) bool) {
+	t.Helper()
+	var base, changed R
+	fillMembers(t, reflect.ValueOf(&base).Elem(), nil)
+	fillMembers(t, reflect.ValueOf(&changed).Elem(), nil)
+	if !narrows(base, changed) || !narrows(changed, base) {
+		t.Fatalf("a record must equal itself: %+v", base)
+	}
+	seen := map[string]bool{}
+	changeMembers(t, reflect.ValueOf(&changed).Elem(), "", func(path string) {
+		top, _, _ := strings.Cut(strings.TrimPrefix(path, "/"), "/")
+		seen[top] = true
+		equal := narrows(base, changed) && narrows(changed, base)
+		if skip := slices.Contains(ignored, top); equal != skip {
+			t.Errorf("a change of %s: called equal %v, want %v", path, equal, skip)
+		}
+	})
+	if n := reflect.TypeFor[R]().NumField(); len(seen) != n {
+		t.Errorf("%d of the record's %d members were changed", len(seen), n)
+	}
+}
+
+// fillMembers sets every member below v: a text, a number, one element per list and map, every pointer; a flag stays false. A type
+// that holds itself (a condition's node) is filled twice on a path and then left empty.
+func fillMembers(t *testing.T, v reflect.Value, path []reflect.Type) {
+	t.Helper()
+	if raw, ok := v.Addr().Interface().(*json.RawMessage); ok {
+		*raw = json.RawMessage(`"a"`)
+		return
+	}
+	switch v.Kind() {
+	case reflect.Bool:
+	case reflect.String:
+		v.SetString("a")
+	case reflect.Int, reflect.Int64:
+		v.SetInt(1)
+	case reflect.Pointer:
+		if !heldTwice(path, v.Type().Elem()) {
+			v.Set(reflect.New(v.Type().Elem()))
+			fillMembers(t, v.Elem(), path)
+		}
+	case reflect.Slice:
+		if !heldTwice(path, v.Type().Elem()) {
+			v.Set(reflect.MakeSlice(v.Type(), 1, 1))
+			fillMembers(t, v.Index(0), path)
+		}
+	case reflect.Map:
+		v.Set(reflect.ValueOf(map[string]string{"a": "a"}))
+	case reflect.Struct:
+		for i := range v.NumField() {
+			fillMembers(t, v.Field(i), append(slices.Clone(path), v.Type()))
+		}
+	default:
+		t.Fatalf("a member of the kind %s: teach this test to fill and to change it", v.Kind())
+	}
+}
+
+func heldTwice(path []reflect.Type, typ reflect.Type) bool {
+	n := 0
+	for _, p := range path {
+		if p == typ {
+			n++
+		}
+	}
+	return n >= 2
+}
+
+// changeMembers changes every member below v on its own, calls check with its path and puts it back: a value to another one, a
+// pointer, a list or a map also to nil.
+func changeMembers(t *testing.T, v reflect.Value, path string, check func(path string)) {
+	t.Helper()
+	try := func(to reflect.Value) {
+		was := reflect.New(v.Type()).Elem()
+		was.Set(v)
+		v.Set(to)
+		check(path)
+		v.Set(was)
+	}
+	if _, ok := v.Addr().Interface().(*json.RawMessage); ok {
+		try(reflect.ValueOf(json.RawMessage(`"b"`)))
+		return
+	}
+	switch v.Kind() {
+	case reflect.Bool:
+		try(reflect.ValueOf(!v.Bool()).Convert(v.Type()))
+	case reflect.String:
+		try(reflect.ValueOf("b").Convert(v.Type()))
+	case reflect.Int, reflect.Int64:
+		try(reflect.ValueOf(v.Int() + 1).Convert(v.Type()))
+	case reflect.Pointer:
+		if !v.IsNil() {
+			try(reflect.Zero(v.Type()))
+			changeMembers(t, v.Elem(), path, check)
+		}
+	case reflect.Slice:
+		if !v.IsNil() {
+			try(reflect.Zero(v.Type()))
+			changeMembers(t, v.Index(0), path+"/0", check)
+		}
+	case reflect.Map:
+		try(reflect.Zero(v.Type()))
+		try(reflect.ValueOf(map[string]string{"a": "b"}))
+	case reflect.Struct:
+		for i := range v.NumField() {
+			f := v.Type().Field(i)
+			name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+			if name == "" {
+				name = f.Name
+			}
+			changeMembers(t, v.Field(i), path+"/"+name, check)
+		}
+	default:
+		t.Fatalf("%s is of the kind %s: teach this test to change it", path, v.Kind())
 	}
 }

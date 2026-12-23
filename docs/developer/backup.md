@@ -546,7 +546,9 @@ works only together with the restore package's fix-ups.
   binary that replays must register the formats (`internal/formats/all`, which the `quader` binary links); without them every update of
   an exposure rule is suspended, never applied.
 - **Tests.** Unit: `TestR_EP_020_TheComparator`, `TestR_EP_020_JournaledStatesAreReadStrictly`, `TestR_CI_020_TheIssuerComparator`,
-  `TestR_CI_020_TheMappingComparator`, `TestR_CI_020_JournaledRecordsAreReadStrictly`, `TestR_CI_020_ADisabledMappingSuspendsTheLaterMappingsOfItsTier`,
+  `TestR_CI_020_TheMappingComparator`, `TestR_CI_020_TheComparatorOfWhatAProvisioningChoiceAdministers`,
+  `TestR_CI_020_TheComparatorsReadEveryMemberOfTheJournaledRecords` (a new member of a journaled CI record fails it until the comparator
+  reads it or its list of ignored members and R-CI-020 name it), `TestR_CI_020_JournaledRecordsAreReadStrictly`, `TestR_CI_020_ADisabledMappingSuspendsTheLaterMappingsOfItsTier`,
   `TestR_CI_018_TheRestoreCutOff`, `TestR_CI_029_CIStateAcrossARestore`, and the printing of further results in
   `internal/journal` and `internal/journal/replay`. Integration ([journal_exposure_replay_test.go](../../test/integration/backup/journal_exposure_replay_test.go),
   [journal_ci_replay_test.go](../../test/integration/backup/journal_ci_replay_test.go)): a source database changed after *t* through the
