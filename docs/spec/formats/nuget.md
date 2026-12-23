@@ -495,7 +495,11 @@ size, spool, one-pass SHA-256, SHA-1, MD5 and SHA-512, commit). That covers prot
    rejected (400). So is an archive whose entry data overlaps another entry's or runs past the
    central directory, and one that the standard library reads differently from the bounded scan of
    the central directory (Q-NUGET-23): another end-of-central-directory signature after the end
-   record whose comment ends the archive, or an entry whose data the standard library would read
+   record whose comment ends the archive, a central directory that does not end where that record,
+   or the zip64 record in front of it, begins
+   ([Q-ARCH-1573](../architecture.md#q-arch-1573--a-zips-central-directory-ends-where-its-end-record-begins),
+   [Q-ARCH-1574](../architecture.md#q-arch-1574--a-zip64-record-counts-whenever-its-locator-is-there)),
+   or an entry whose data the standard library would read
    from another offset than the one the scan checked (Q-NUGET-89). Every refusal of steps 1 to 4, a bound crossed included,
    answers 400 with the code `nuget_invalid_package`; the reader keeps the rule that fired as the
    cause for the log and the audit event.
@@ -6147,7 +6151,9 @@ Context: the bounded scan of R-NUGET-005 step 1 (Q-NUGET-23) takes the end-of-ce
 
 **Rationale:** the reader's promise is that what was checked is what is served; refusing the ambiguous archive keeps that without following any reader's guess. The price is the refusal of a package whose comment holds the signature where a record fits. The development agent revisits this if a package from a real client is refused for a signature in its comment.
 
-**Applied in the spec:** R-NUGET-005 step 1. Tests: `TestR_NUGET_005_AnEndRecordAfterTheOneTheScanChoseIsRefused`, `TestR_NUGET_005_EveryEntryIsReadFromTheOffsetTheScanChecked`; the seed and the corpus entry `second-end-record` of `FuzzInspect`.
+**One condition more since 2026-12-23** ([Q-ARCH-1573](../architecture.md#q-arch-1573--a-zips-central-directory-ends-where-its-end-record-begins)): the central directory ends where its end record begins. Before, the readers were compared after `archive/zip` had parsed every header it found behind the directory, however many.
+
+**Applied in the spec:** R-NUGET-005 step 1. Tests: `TestR_NUGET_005_AnEndRecordAfterTheOneTheScanChoseIsRefused`, `TestR_NUGET_005_TheDirectoryEndsWhereItsEndRecordBegins`, `TestR_NUGET_005_EveryEntryIsReadFromTheOffsetTheScanChecked`; the seed and the corpus entry `second-end-record` of `FuzzInspect`.
 
 ### Q-NUGET-90 · A forwarded search answer is read within 8 MiB, and a result within the versions Quader reads of one ID
 

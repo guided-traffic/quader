@@ -7752,8 +7752,8 @@ Priority: **MVP** · Covers: quader-only
   and the number of values to the JSON bounds and every declared length to what is left of the
   document, then a cursor; `MsgpackWriter` writes the shortest encodings,
   [formats/conda.md](formats/conda.md) Q-CONDA-29), `NewTarGz` and `NewZip` (entry count, declared and read bytes, ratio, duplicate
-  names, links; for a tar only zeros after its end, held to the ratio of an entry, Q-ARCH-1395; for zip the names of the central
-  directory against those of the local headers;
+  names, links; for a tar only zeros after its end, held to the ratio of an entry, Q-ARCH-1395; for zip one reading of the central
+  directory, below, and its names against those of the local headers;
   a tar compressed with Zstandard or bzip2 instead of gzip is read under the same rules,
   [formats/conda.md](formats/conda.md) R-CONDA-004, and so is one compressed with xz, its checks, index and footer verified
   (Q-ARCH-1386, [formats/conan.md](formats/conan.md) R-CONAN-012); `ZipReader.OpenEntry` streams one entry for
@@ -7762,6 +7762,13 @@ Priority: **MVP** · Covers: quader-only
   Q-VULN-116), `WalkText`, `WalkArray`, `WalkObject` and `SkipValue` (the parts of a document one at a time) and `CountTarGz` (the
   streaming pass). A bound that is crossed answers `413`; a structure the
   helpers refuse answers `422`. A format maps both to the codes of its own protocol.
+- The central directory of a zip that Quader scans and bounds is the one the standard library then reads. An archive is refused from its
+  end, before a central header is read, when
+  - its directory does not end exactly where the end record begins, or, with a zip64 record, where that record begins
+    ([Q-ARCH-1573](#q-arch-1573--a-zips-central-directory-ends-where-its-end-record-begins));
+  - an end-record signature with room for a record follows the end record it is read by;
+  - a zip64 locator stands in front of the end record and names several disks, its record does not end where it begins, or the end record
+    says something else than that record ([Q-ARCH-1574](#q-arch-1574--a-zip64-record-counts-whenever-its-locator-is-there)).
 - A count is compared before anything is allocated per counted thing
   ([Q-ARCH-1555](#q-arch-1555--a-foreign-documents-parts-are-counted-first-and-read-one-at-a-time)): the lines of a text before it is
   taken apart, an entry of a JSON list before it is decoded. `strings.Split` or `bytes.Split` of a whole text at its line feeds in a
@@ -20309,6 +20316,60 @@ registry URL. The check stands behind the stages, so an unknown path keeps its `
 asks `Endpoint.ServesRequest`, the stages' own question, and labels such a request in the log and the metrics as an unknown path. The
 dispatcher's check of the same question went; a path of an unserved family that ServeMux would redirect to its cleaned form answers the
 `404` too. **Applied in the spec:** [endpoints.md](endpoints.md) R-EP-005; Q-ARCH-306 (extended).
+
+### Q-ARCH-1573 · A zip's central directory ends where its end record begins
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-ZIP-1) — selected from the options below; it stands until the
+owner objects. Built: `endRecord` and `scanCentral` of [zip.go](../../internal/formats/untrusted/zip.go) and of NuGet's
+[scan.go](../../internal/formats/nuget/nupkg/scan.go).
+
+Context: Quader scans the central directory within its bounds before `archive/zip` parses it. `archive/zip` ignores the directory's size
+and count and reads headers until something else stands there. Measured on 2026-12-23: an archive of 47 MB with two entries and a million
+further headers behind its directory made it allocate 270 MB before the counts were compared; it is now refused after 74 KB.
+
+```
+ [entries] [central directory] [end record, comment]            the directory ends where the end record begins
+ [entries] [central directory] [zip64 record] [locator] [end record, comment]
+                              ^               ^
+                              nothing may stand here
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) The directory has to touch the record that ends it (chosen) | Decided from the bytes the scan reads anyway, before a header is parsed; no further read of an archive in the object store | Refuses an archive with bytes between the two, for example the format's old "digital signature" record |
+| (b) Compare every entry's data offset afterwards | Accepts such archives | The headers are parsed by then, and every entry costs a read, from the object store for four callers |
+| (c) A directory parser of Quader's own | One reading | Replaces a well-tested reader for one gap |
+
+**Choice:** (a). No packaging tool is known to leave such a gap, and Python's `zipfile` and Java's `ZipFile` do not open an archive that has
+one (run on 2026-12-23 with Python 3.12.13 and Java 21.0.11). The scan ran over 8,873 archives the same day: wheels, `.nupkg`, `.vsix`, JARs,
+`.conda`, Go module zips, Composer dists, Terraform providers, Windows builds of CRAN and OSV's advisory archives. None that the reader
+accepted before is refused.
+
+- The entries of both readings are compared by name, flags, method and sizes afterwards, which costs no read.
+- An archive behind other bytes (a self-extracting archive, a JAR behind a script) is read when its offsets count them and refused when
+  they do not, as before.
+
+**Applied in the spec:** R-ARCH-028, [formats/nuget.md](formats/nuget.md) R-NUGET-005 and Q-NUGET-89.
+
+### Q-ARCH-1574 · A zip64 record counts whenever its locator is there
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-ZIP-1) — selected from the options below; it stands until the
+owner objects. Built: `zip64End` and `zip64Fields` of [zip.go](../../internal/formats/untrusted/zip.go) and of NuGet's
+[scan.go](../../internal/formats/nuget/nupkg/scan.go).
+
+Context: `archive/zip` follows the zip64 locator only when a field of the end record is all ones; Python's `zipfile` follows it whenever it
+is there, and writes it as soon as the directory starts beyond 2 GiB, with the real values still in the end record up to 4 GiB (run with
+Python 3.12.13 on an archive of 2.4 GB). Under Q-ARCH-1573 such a package would be refused if the locator were ignored.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Follow a locator that is there; a field of the end record that is not all ones says what the zip64 record says (chosen) | A wheel between 2 and 4 GiB is read; both rules lead to one directory | Refuses an archive whose two records differ |
+| (b) Follow it only when a field is all ones, as `archive/zip` | The library's rule | Refuses a real package between 2 and 4 GiB |
+| (c) Skip over a record that is not needed | Reads that package | Two records may name two directories, and Python reads the other one |
+
+**Choice:** (a). The locator names one disk, and the record ends where the locator begins by the size it states itself: it may carry an
+extensible data sector. An entry that needs the zip64 extra field and carries it twice is refused, since `archive/zip` reads both.
+**Applied in the spec:** R-ARCH-028, [formats/nuget.md](formats/nuget.md) R-NUGET-005.
 
 ## What this does not cover
 

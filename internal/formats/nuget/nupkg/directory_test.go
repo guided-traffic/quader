@@ -159,3 +159,68 @@ func TestR_NUGET_005_EveryEntryIsReadFromTheOffsetTheScanChecked(t *testing.T) {
 		t.Errorf("entries read from other offsets: %v, want a refusal for %v", err, ErrLocalMismatch)
 	}
 }
+
+// TestR_NUGET_005_TheDirectoryEndsWhereItsEndRecordBegins: archive/zip ignores the size of the central directory and reads headers until
+// something else stands there. An archive with bytes between the directory and the record that ends it is refused from its end, before a
+// header is read (Q-ARCH-1573, Q-NUGET-89), and so is one whose zip64 record says something else than its end record.
+func TestR_NUGET_005_TheDirectoryEndsWhereItsEndRecordBegins(t *testing.T) {
+	header := make([]byte, centralLen, centralLen+1)
+	le.PutUint32(header, sigCentral)
+	le.PutUint16(header[28:], 1)
+	headers := bytes.Repeat(append(header, 'x'), 100)
+	with := func(change func(*build)) []byte {
+		bd := good()
+		change(&bd)
+		return bd.bytes()
+	}
+	for name, data := range map[string][]byte{
+		"more central headers": with(func(bd *build) { bd.afterCentral = headers }),
+		"a few bytes":          with(func(bd *build) { bd.afterCentral = []byte("gap") }),
+		"zip64, more central headers": with(func(bd *build) {
+			bd.zip64, bd.afterCentral = true, headers
+		}),
+		"zip64 beside a filled end record, more central headers": with(func(bd *build) {
+			bd.zip64, bd.filled, bd.afterCentral = true, true, headers
+		}),
+		"zip64, bytes behind the record": with(func(bd *build) { bd.zip64, bd.afterRecord = true, []byte("gap") }),
+		"zip64, another number of entries than the end record": with(func(bd *build) {
+			bd.zip64, bd.filled, bd.records64 = true, true, 1
+		}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			src := &countingReaderAt{r: bytes.NewReader(data)}
+			_, err := Inspect(context.Background(), src, int64(len(data)), Limits{})
+			if !IsRefusal(err) || !errors.Is(err, ErrLocalMismatch) {
+				t.Errorf("error = %v, want a refusal for %v", err, ErrLocalMismatch)
+			}
+			if got, end := src.read.Load(), int64(len(data)+eocd64Len); got > end {
+				t.Errorf("%d bytes read, want the end of the archive and at most the zip64 record (%d)", got, end)
+			}
+		})
+	}
+	for name, data := range map[string][]byte{
+		"zip64 beside a filled end record": with(func(bd *build) { bd.zip64, bd.filled = true, true }),
+		"zip64 with an extensible data sector": with(func(bd *build) {
+			bd.zip64, bd.extension = true, []byte("sector")
+		}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if res, err := inspect(t, data, Limits{}); err != nil || res.Metadata.ID != "Acme.Widgets" {
+				t.Errorf("refused or read otherwise: %v", err)
+			}
+		})
+	}
+}
+
+// TestR_NUGET_005_AnEntryCarriesTheZip64FieldOnce: archive/zip reads every zip64 extra field of an entry, the scan the first; an entry
+// that needs the field and has two is refused (Q-ARCH-1574).
+func TestR_NUGET_005_AnEntryCarriesTheZip64FieldOnce(t *testing.T) {
+	const ones = 0xFFFFFFFF
+	field := func(v uint64) []byte { return le.AppendUint64([]byte{1, 0, 8, 0}, v) }
+	if _, _, off, err := zip64Fields(field(7<<32), false, false, true, 1, 2, ones); err != nil || off != 7<<32 {
+		t.Errorf("one field: %d %v", off, err)
+	}
+	if _, _, _, err := zip64Fields(append(field(ones), field(5)...), false, false, true, 1, 2, ones); !errors.Is(err, ErrNotZip) {
+		t.Errorf("two fields: %v, want a refusal for %v", err, ErrNotZip)
+	}
+}

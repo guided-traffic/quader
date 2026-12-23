@@ -31,9 +31,12 @@ check inside the transaction is the one that protects the repository. A push tha
 and answers what the number now says.
 
 Step 3 checks the archive with a bounded scan of its central directory and then lets `archive/zip` open the `.nuspec`; what the scan checked is
-what is read. An archive with another end-of-central-directory record after the one that ends it, which `archive/zip` would take instead, and an
-entry whose data `archive/zip` would read from another offset than the one the scan checked in its local header are refused like any other
-damaged archive (Q-NUGET-89; `TestR_NUGET_005_AnEndRecordAfterTheOneTheScanChoseIsRefused`). The same reader checks a package a remote caches.
+what is read. Refused like any other damaged archive are one with another end-of-central-directory record after the one that ends it, which
+`archive/zip` would take instead, one with bytes between its central directory and that record, where `archive/zip` would read further
+headers, and an entry whose data `archive/zip` would read from another offset than the one the scan checked in its local header (Q-NUGET-89,
+[Q-ARCH-1573](../spec/architecture.md#q-arch-1573--a-zips-central-directory-ends-where-its-end-record-begins);
+`TestR_NUGET_005_AnEndRecordAfterTheOneTheScanChoseIsRefused`, `TestR_NUGET_005_TheDirectoryEndsWhereItsEndRecordBegins`). The same reader
+checks a package a remote caches.
 
 **A push from the screen** (**Upload package**, R-NUGET-006, Q-NUGET-162) is this push, step for step: the browser's session asks the
 management API for a personal access token of five minutes with `read` and `deploy` on the one repository (`createUploadToken`, a session

@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -46,10 +47,11 @@ type ZipEntry struct {
 
 // ZipReader reads a zip archive within the limits of R-ARCH-028. NewZip has
 // already refused what two readers could resolve differently: a central directory
-// whose entry count or size is out of bounds, names that the central directory
-// and the local headers spell differently, a name used twice, links, encrypted
-// entries and methods other than store and deflate. Nothing is extracted: an entry
-// name is a label, not a file-system path.
+// whose entry count or size is out of bounds or that does not end where the end
+// record begins, names that the central directory and the local headers spell
+// differently, a name used twice, links, encrypted entries and methods other than
+// store and deflate. Nothing is extracted: an entry name is a label, not a
+// file-system path.
 type ZipReader struct {
 	ctx     context.Context
 	l       Limits
@@ -99,8 +101,9 @@ func (s *sourceAt) failure(err error) error {
 }
 
 // NewZip opens the archive in ra, size bytes long. The central directory is read
-// and checked before the standard library parses it, so an archive with millions
-// of entries costs one bounded scan, not their memory.
+// and checked before the standard library parses it, and it is the one the standard
+// library then finds (Q-ARCH-1573), so an archive with millions of entries costs one
+// bounded scan, not their memory.
 func NewZip(ctx context.Context, ra io.ReaderAt, size int64, l Limits) (*ZipReader, error) {
 	return newZip(ctx, ra, size, effective(l))
 }
@@ -141,15 +144,12 @@ func openZip(ctx context.Context, src *sourceAt, size int64, l Limits) (*ZipRead
 	if err != nil {
 		return nil, Refused("the content is not a valid zip archive", errs.WithCause(err))
 	}
-	if len(zr.File) != len(recs) {
+	if !sameDirectory(recs, zr.File) {
 		return nil, Refused("the central directory is read differently by two readers")
 	}
 	z := &ZipReader{ctx: ctx, l: l, zr: zr, src: src}
 	var declared int64
 	for i, f := range zr.File {
-		if f.Name != recs[i].name {
-			return nil, Refused("the central directory is read differently by two readers")
-		}
 		switch {
 		case f.Flags&0x1 != 0:
 			return nil, Refused(fmt.Sprintf("entry %q is encrypted", shorten(f.Name)))
@@ -176,6 +176,14 @@ func openZip(ctx context.Context, src *sourceAt, size int64, l Limits) (*ZipRead
 		z.entries = append(z.entries, e)
 	}
 	return z, nil
+}
+
+// sameDirectory reports whether the standard library's entries are the scan's records. After scanCentral they are; the comparison costs
+// no read and holds should the standard library look for the directory another way one day.
+func sameDirectory(recs []cdRecord, files []*zip.File) bool {
+	return slices.EqualFunc(recs, files, func(r cdRecord, f *zip.File) bool {
+		return r.name == f.Name && r.flags == f.Flags && r.method == f.Method && r.usize == f.UncompressedSize64 && r.csize == f.CompressedSize64
+	})
 }
 
 // Entries lists the entries in the order of the central directory.
@@ -399,31 +407,43 @@ func (w *writeErr) Write(p []byte) (int, error) {
 
 // cdRecord is what the scan of the central directory keeps of one entry.
 type cdRecord struct {
-	name  string
-	local int64
+	name          string
+	flags, method uint16
+	usize, csize  uint64
+	local         int64
 }
+
+// directoryEnd is what the end of an archive says about its central directory: the number of entries, the directory's size and offset,
+// and where the record that says so begins (the end record, or the zip64 record in front of it).
+type directoryEnd struct{ total, size, off, at int64 }
 
 var le = binary.LittleEndian
 
 // scanCentral reads the central directory: at most Limits.Entries records, each
 // within its bounds, with nothing left over.
+//
+// archive/zip ignores the directory's size and reads headers until something else stands there, and it moves every offset by the bytes
+// between the directory and the end record. A directory that ends where its end record begins leaves it nothing more to read and nothing
+// to move (Q-ARCH-1573).
 func scanCentral(ctx context.Context, ra io.ReaderAt, size int64, l Limits) ([]cdRecord, error) {
-	total, cdSize, cdOff, err := endRecord(ra, size)
+	end, err := endRecord(ra, size)
 	if err != nil {
 		return nil, err
 	}
 	switch {
-	case total > int64(l.Entries):
+	case end.total > int64(l.Entries):
 		return nil, TooLarge(fmt.Sprintf("the archive holds more than %d entries", l.Entries))
-	case cdOff > size || cdSize > size || cdOff > size-cdSize:
+	case end.off > size || end.size > size || end.off > size-end.size:
 		return nil, Refused("the central directory lies outside the archive")
-	case cdSize < total*centralLen:
+	case end.size < end.total*centralLen:
 		return nil, Refused("the central directory is smaller than its entries")
+	case end.off+end.size != end.at:
+		return nil, Refused("the central directory does not end where the end record of the archive begins")
 	}
-	br := bufio.NewReaderSize(io.NewSectionReader(ra, cdOff, cdSize), 32<<10)
-	cr := &centralReader{br: br, size: size, names: make(map[string]struct{}, total)}
-	recs := make([]cdRecord, 0, total)
-	for range total {
+	br := bufio.NewReaderSize(io.NewSectionReader(ra, end.off, end.size), 32<<10)
+	cr := &centralReader{br: br, size: size, names: make(map[string]struct{}, end.total)}
+	recs := make([]cdRecord, 0, end.total)
+	for range end.total {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -433,23 +453,25 @@ func scanCentral(ctx context.Context, ra io.ReaderAt, size int64, l Limits) ([]c
 		}
 		recs = append(recs, rec)
 	}
-	if cr.consumed != cdSize {
+	if cr.consumed != end.size {
 		return nil, Refused("the central directory holds data its entries do not account for")
 	}
 	return recs, nil
 }
 
-// endRecord finds the end of central directory record, follows the zip64 locator
-// when the record says to, and returns the number of entries and the size and the
-// offset of the central directory.
-func endRecord(ra io.ReaderAt, size int64) (total, cdSize, cdOff int64, err error) {
+// endRecord finds the end of central directory record and the zip64 record in front of it.
+//
+// The record is the one whose comment ends the archive. archive/zip takes the last signature with room for a record behind it, whatever
+// its comment, so a signature after the chosen one is refused.
+func endRecord(ra io.ReaderAt, size int64) (directoryEnd, error) {
+	notZip := Refused("the content is not a zip archive")
 	if size < eocdLen {
-		return 0, 0, 0, Refused("the content is not a zip archive")
+		return directoryEnd{}, notZip
 	}
-	tail := min(size, maxComment+eocdLen)
+	tail := min(size, locatorLen+eocdLen+maxComment)
 	buf := make([]byte, tail)
 	if _, err := ra.ReadAt(buf, size-tail); err != nil && !errors.Is(err, io.EOF) {
-		return 0, 0, 0, Refused("the content is not a zip archive", errs.WithCause(err))
+		return directoryEnd{}, Refused("the content is not a zip archive", errs.WithCause(err))
 	}
 	at := -1
 	for i := len(buf) - eocdLen; i >= 0; i-- {
@@ -459,40 +481,69 @@ func endRecord(ra io.ReaderAt, size int64) (total, cdSize, cdOff int64, err erro
 		}
 	}
 	if at < 0 {
-		return 0, 0, 0, Refused("the content is not a zip archive")
+		return directoryEnd{}, notZip
 	}
-	eocd := buf[at:]
+	for i := at + 1; i <= len(buf)-eocdLen; i++ {
+		if le.Uint32(buf[i:]) == sigEOCD {
+			return directoryEnd{}, Refused("the archive holds another end record after the one that ends it")
+		}
+	}
+	eocd := buf[at : at+eocdLen]
 	if le.Uint16(eocd[4:]) != 0 || le.Uint16(eocd[6:]) != 0 {
-		return 0, 0, 0, Refused("a zip archive in several parts is not accepted")
+		return directoryEnd{}, errSeveralParts()
 	}
-	total, cdSize, cdOff = int64(le.Uint16(eocd[10:])), int64(le.Uint32(eocd[12:])), int64(le.Uint32(eocd[16:]))
-	if total != 0xFFFF && cdSize != 0xFFFFFFFF && cdOff != 0xFFFFFFFF {
-		return total, cdSize, cdOff, nil
+	end := directoryEnd{
+		total: int64(le.Uint16(eocd[10:])), size: int64(le.Uint32(eocd[12:])), off: int64(le.Uint32(eocd[16:])),
+		at: size - tail + int64(at),
 	}
-	eocdAt := size - tail + int64(at)
-	if eocdAt < locatorLen {
-		return 0, 0, 0, Refused("the content is not a zip archive")
+	if at >= locatorLen && le.Uint32(buf[at-locatorLen:]) == sigLocator {
+		return zip64End(ra, buf[at-locatorLen:at], end)
 	}
-	var loc [locatorLen]byte
-	if _, err := ra.ReadAt(loc[:], eocdAt-locatorLen); err != nil || le.Uint32(loc[:]) != sigLocator {
-		return 0, 0, 0, Refused("the content is not a zip archive")
+	if end.total == math.MaxUint16 || end.size == math.MaxUint32 || end.off == math.MaxUint32 {
+		return directoryEnd{}, notZip
 	}
-	off, ok := fit(le.Uint64(loc[8:]))
-	if !ok || off > size-eocd64Len {
-		return 0, 0, 0, Refused("the content is not a zip archive")
+	return end, nil
+}
+
+func errSeveralParts() error { return Refused("a zip archive in several parts is not accepted") }
+
+// zip64End follows the zip64 locator loc, which stands right in front of the end record plain, to the zip64 record.
+//
+// A locator counts also when no field of the end record is all ones: Python's zipfile writes the zip64 record as soon as the directory
+// starts beyond 2 GiB and reads it whenever it is there, while archive/zip then keeps to the end record. So a field that is not all ones
+// has to say what the zip64 record says. The record has to end where the locator begins, by its own size: it may carry an extensible data
+// sector (Q-ARCH-1574).
+func zip64End(ra io.ReaderAt, loc []byte, plain directoryEnd) (directoryEnd, error) {
+	notZip := Refused("the content is not a zip archive")
+	if le.Uint32(loc[4:]) != 0 || le.Uint32(loc[16:]) != 1 {
+		return directoryEnd{}, errSeveralParts()
+	}
+	locAt := plain.at - locatorLen
+	at, ok := fit(le.Uint64(loc[8:]))
+	if !ok || at > locAt-eocd64Len {
+		return directoryEnd{}, notZip
 	}
 	var rec [eocd64Len]byte
-	if _, err := ra.ReadAt(rec[:], off); err != nil || le.Uint32(rec[:]) != sigEOCD64 {
-		return 0, 0, 0, Refused("the content is not a zip archive")
+	if _, err := ra.ReadAt(rec[:], at); err != nil || le.Uint32(rec[:]) != sigEOCD64 {
+		return directoryEnd{}, notZip
 	}
-	var ok1, ok2, ok3 bool
-	total, ok1 = fit(le.Uint64(rec[32:]))
-	cdSize, ok2 = fit(le.Uint64(rec[40:]))
-	cdOff, ok3 = fit(le.Uint64(rec[48:]))
+	if le.Uint32(rec[16:]) != 0 || le.Uint32(rec[20:]) != 0 {
+		return directoryEnd{}, errSeveralParts()
+	}
+	if n, ok := fit(le.Uint64(rec[4:])); !ok || n != locAt-at-12 { // the size leaves out the signature and itself
+		return directoryEnd{}, Refused("the zip64 record of the archive does not end where its locator begins")
+	}
+	total, ok1 := fit(le.Uint64(rec[32:]))
+	size, ok2 := fit(le.Uint64(rec[40:]))
+	off, ok3 := fit(le.Uint64(rec[48:]))
 	if !ok1 || !ok2 || !ok3 {
-		return 0, 0, 0, Refused("the central directory lies outside the archive")
+		return directoryEnd{}, Refused("the central directory lies outside the archive")
 	}
-	return total, cdSize, cdOff, nil
+	if (plain.total != math.MaxUint16 && plain.total != total) || (plain.size != math.MaxUint32 && plain.size != size) ||
+		(plain.off != math.MaxUint32 && plain.off != off) {
+		return directoryEnd{}, Refused("the two end records of the archive name different central directories")
+	}
+	return directoryEnd{total: total, size: size, off: off, at: at}, nil
 }
 
 // centralReader reads the records of the central directory one by one.
@@ -525,18 +576,12 @@ func (c *centralReader) next() (cdRecord, error) {
 		return cdRecord{}, damaged
 	}
 	c.consumed += int64(centralLen + nameLen + extraLen + commentLen)
-	local := int64(le.Uint32(h[42:]))
-	if local == 0xFFFFFFFF {
-		v, err := zip64Offset(extra, le.Uint32(h[24:]) == 0xFFFFFFFF, le.Uint32(h[20:]) == 0xFFFFFFFF)
-		if err != nil {
-			return cdRecord{}, err
-		}
-		var ok bool
-		if local, ok = fit(v); !ok {
-			return cdRecord{}, Refused("an entry starts outside the archive")
-		}
+	usize, csize, off, err := zip64Fields(extra, uint64(le.Uint32(h[24:])), uint64(le.Uint32(h[20:])), uint64(le.Uint32(h[42:])))
+	if err != nil {
+		return cdRecord{}, err
 	}
-	if local >= c.size {
+	local, ok := fit(off)
+	if !ok || local >= c.size {
 		return cdRecord{}, Refused("an entry starts outside the archive")
 	}
 	key := path.Clean(strings.TrimSuffix(string(name), "/"))
@@ -547,7 +592,7 @@ func (c *centralReader) next() (cdRecord, error) {
 		return cdRecord{}, TooLarge("the entry names are larger than " + fmt.Sprint(maxNameTotal) + " bytes")
 	}
 	c.names[key] = struct{}{}
-	return cdRecord{name: string(name), local: local}, nil
+	return cdRecord{name: string(name), flags: le.Uint16(h[8:]), method: le.Uint16(h[10:]), usize: usize, csize: csize, local: local}, nil
 }
 
 // fit converts a 64-bit field to the int64 offsets and sizes the readers use; a
@@ -559,33 +604,44 @@ func fit(u uint64) (int64, bool) {
 	return int64(u), true
 }
 
-// zip64Offset reads the local header offset out of a zip64 extended information
-// extra field. The fields are present, in this order, for the 32-bit fields that
-// are all ones: uncompressed size, compressed size, offset.
-func zip64Offset(extra []byte, usize, csize bool) (uint64, error) {
+// zip64Fields resolves the sizes and the local header offset of a central header: a field that is all ones stands in the zip64 extended
+// information extra field, in the order uncompressed size, compressed size, offset. As archive/zip does, it takes an uncompressed size
+// that is all ones as it stands when the entry has no such extra field and the other two need none.
+//
+// An entry that needs the extra field and carries it twice is refused: archive/zip reads every one of them, others the first.
+func zip64Fields(extra []byte, usize, csize, off uint64) (u, c, o uint64, err error) {
+	damaged := Refused("the central directory is damaged")
+	if usize != math.MaxUint32 && csize != math.MaxUint32 && off != math.MaxUint32 {
+		return usize, csize, off, nil
+	}
+	var body []byte
+	found := false
 	for len(extra) >= 4 {
 		id, n := le.Uint16(extra), int(le.Uint16(extra[2:]))
 		if 4+n > len(extra) {
 			break
 		}
-		body := extra[4 : 4+n]
+		if id == 0x0001 {
+			if found {
+				return 0, 0, 0, damaged
+			}
+			body, found = extra[4:4+n], true
+		}
 		extra = extra[4+n:]
-		if id != 0x0001 {
+	}
+	if !found && csize != math.MaxUint32 && off != math.MaxUint32 {
+		return usize, csize, off, nil
+	}
+	for _, v := range []*uint64{&usize, &csize, &off} {
+		if *v != math.MaxUint32 {
 			continue
 		}
-		skip := 0
-		if usize {
-			skip += 8
+		if len(body) < 8 {
+			return 0, 0, 0, damaged
 		}
-		if csize {
-			skip += 8
-		}
-		if len(body) < skip+8 {
-			break
-		}
-		return le.Uint64(body[skip:]), nil
+		*v, body = le.Uint64(body), body[8:]
 	}
-	return 0, Refused("the central directory is damaged")
+	return usize, csize, off, nil
 }
 
 // checkLocal compares the name of every local header with the name of its central

@@ -31,6 +31,11 @@ type build struct {
 	comment string
 	disk    uint16 // number of this disk in the end record
 	zip64   bool   // write a zip64 end record and locator
+	filled  bool   // with zip64: the end record keeps the real values, as Python's zipfile writes it from 2 GiB
+	// bytes between the central directory and the record that ends it, and between the zip64 record and its locator
+	afterCentral, afterRecord []byte
+	extension                 []byte // the extensible data sector of the zip64 record
+	records64                 uint64 // added to the number of entries in the zip64 record
 }
 
 func deflate(b []byte) []byte {
@@ -126,23 +131,28 @@ func (bd build) bytes() []byte {
 	out.Write(cd.Bytes())
 	n := uint16(len(bd.ents))
 	cdLen, cdOff := uint32(cd.Len()), uint32(cdAt)
+	out.Write(bd.afterCentral)
 	if bd.zip64 {
 		rec64 := int64(out.Len())
 		put32(&out, sigEOCD64)
-		put64(&out, 44)
+		put64(&out, uint64(44+len(bd.extension)))
 		put16(&out, 45)
 		put16(&out, 45)
 		put32(&out, 0)
 		put32(&out, 0)
-		put64(&out, uint64(len(bd.ents)))
-		put64(&out, uint64(len(bd.ents)))
+		put64(&out, uint64(len(bd.ents))+bd.records64)
+		put64(&out, uint64(len(bd.ents))+bd.records64)
 		put64(&out, uint64(cd.Len()))
 		put64(&out, uint64(cdAt))
+		out.Write(bd.extension)
+		out.Write(bd.afterRecord)
 		put32(&out, sigLocator)
 		put32(&out, 0)
 		put64(&out, uint64(rec64))
 		put32(&out, 1)
-		n, cdLen, cdOff = 0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF
+		if !bd.filled {
+			n, cdLen, cdOff = 0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF
+		}
 	}
 	put32(&out, sigEOCD)
 	put16(&out, bd.disk)

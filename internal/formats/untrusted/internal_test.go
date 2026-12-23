@@ -1,7 +1,10 @@
 package untrusted
 
 import (
-	"encoding/binary"
+	"archive/zip"
+	"bytes"
+	"math"
+	"slices"
 	"testing"
 	"time"
 )
@@ -25,11 +28,10 @@ func TestR_ARCH_028_DefaultBoundsAndTheirTightening(t *testing.T) {
 	}
 }
 
-// TestR_ARCH_028_Zip64Offset: the local header offset of an entry that starts
-// beyond 4 GiB comes out of the zip64 extra field, after the sizes that are also
-// stored there.
-func TestR_ARCH_028_Zip64Offset(t *testing.T) {
-	le := binary.LittleEndian
+// TestR_ARCH_028_Zip64Fields: a size or a local header offset that is all ones stands in the zip64 extra field, in the order the format
+// fixes, and is resolved as archive/zip resolves it; an entry that needs the field and carries it twice is refused.
+func TestR_ARCH_028_Zip64Fields(t *testing.T) {
+	const ones = math.MaxUint32
 	extra := func(fields ...uint64) []byte {
 		b := le.AppendUint16(nil, 0x0001)
 		b = le.AppendUint16(b, uint16(8*len(fields)))
@@ -40,25 +42,65 @@ func TestR_ARCH_028_Zip64Offset(t *testing.T) {
 	}
 	other := le.AppendUint16(le.AppendUint16(nil, 0x5455), 5)
 	other = append(other, 1, 2, 3, 4, 5)
+	type fields struct{ usize, csize, off uint64 }
 	cases := []struct {
-		name         string
-		extra        []byte
-		usize, csize bool
-		want         uint64
-		ok           bool
+		name  string
+		extra []byte
+		in    fields
+		want  fields
+		ok    bool
 	}{
-		{"offset alone", extra(7 << 32), false, false, 7 << 32, true},
-		{"after the uncompressed size", extra(1, 7<<32), true, false, 7 << 32, true},
-		{"after both sizes", extra(1, 2, 7<<32), true, true, 7 << 32, true},
-		{"after another field", append(append([]byte(nil), other...), extra(7<<32)...), false, false, 7 << 32, true},
-		{"too short", extra(1), true, false, 0, false},
-		{"no zip64 field", other, false, false, 0, false},
-		{"cut field", extra(1)[:6], false, false, 0, false},
+		{"nothing needs the field", extra(9), fields{1, 2, 3}, fields{1, 2, 3}, true},
+		{"offset alone", extra(7 << 32), fields{1, 2, ones}, fields{1, 2, 7 << 32}, true},
+		{"after the uncompressed size", extra(1, 7<<32), fields{ones, 2, ones}, fields{1, 2, 7 << 32}, true},
+		{"after both sizes", extra(1, 2, 7<<32), fields{ones, ones, ones}, fields{1, 2, 7 << 32}, true},
+		{"after another field", slices.Concat(other, extra(7<<32)), fields{1, 2, ones}, fields{1, 2, 7 << 32}, true},
+		{"an uncompressed size of all ones without the field", other, fields{ones, 2, 3}, fields{ones, 2, 3}, true},
+		{"too short", extra(1), fields{ones, 2, ones}, fields{}, false},
+		{"empty", extra(), fields{ones, 2, 3}, fields{}, false},
+		{"no zip64 field", other, fields{1, 2, ones}, fields{}, false},
+		{"cut field", extra(1)[:6], fields{1, 2, ones}, fields{}, false},
+		{"twice", slices.Concat(extra(ones), extra(5)), fields{1, 2, ones}, fields{}, false},
 	}
 	for _, c := range cases {
-		got, err := zip64Offset(c.extra, c.usize, c.csize)
+		var got fields
+		var err error
+		got.usize, got.csize, got.off, err = zip64Fields(c.extra, c.in.usize, c.in.csize, c.in.off)
 		if (err == nil) != c.ok || got != c.want {
-			t.Errorf("%s: %d %v", c.name, got, err)
+			t.Errorf("%s: %+v %v", c.name, got, err)
+		}
+	}
+}
+
+// TestR_ARCH_028_TheScanAndTheStandardLibraryListTheSameEntries: the comparison behind the scan sees every field that decides what is
+// read from an entry.
+func TestR_ARCH_028_TheScanAndTheStandardLibraryListTheSameEntries(t *testing.T) {
+	data := smallZip(t)
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	recs, err := scanCentral(t.Context(), bytes.NewReader(data), int64(len(data)), DefaultLimits())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !sameDirectory(recs, zr.File) {
+		t.Fatal("one directory, read twice, differs")
+	}
+	if sameDirectory(recs[:1], zr.File) {
+		t.Error("a record less is taken for the same directory")
+	}
+	for name, change := range map[string]func(*cdRecord){
+		"name":            func(r *cdRecord) { r.name = "c.txt" },
+		"flags":           func(r *cdRecord) { r.flags ^= 1 },
+		"method":          func(r *cdRecord) { r.method ^= 8 },
+		"size":            func(r *cdRecord) { r.usize++ },
+		"compressed size": func(r *cdRecord) { r.csize++ },
+	} {
+		other := slices.Clone(recs)
+		change(&other[1])
+		if sameDirectory(other, zr.File) {
+			t.Errorf("another %s is taken for the same directory", name)
 		}
 	}
 }
