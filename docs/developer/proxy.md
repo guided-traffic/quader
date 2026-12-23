@@ -62,7 +62,8 @@ read by the format host, the composition root, the API or the upstream client's 
 | `formats.ProbeStager` | the upstream test's own stages of a format after Format and Signature (`Entry.Stages`, `Entry.Stage`, run by `own` and `fetch` of [proxy/upstream/probe_own.go](../../internal/proxy/upstream/probe_own.go), architecture.md Q-ARCH-1462) |
 
 The URL map (`remote_url_map`) addresses a metadata path as it does an artifact (the non-inlined page of a listing), under the same foreign-host rule.
-`Request.MaxBytes` (a format's `MaxDocumentBytes`) bounds a metadata document only.
+`Request.MaxBytes` (a format's `MaxDocumentBytes`, required of every remote format) bounds a metadata document only; the smallest of it, the
+repository's and the installation's limit applies (`sizeLimit` in [limit.go](../../internal/proxy/limit.go), Q-REPO-742).
 `RemoteFetcher.Query` passes a `Volatile` request (a package search) through and keeps its answer for the period the format asks
 (`Engine.Query` in [query.go](../../internal/proxy/query.go), R-ARCH-013 step 6, Q-ARCH-270). The format's `RemoteAdapter.UpstreamQuery` builds the upstream
 request and `AcceptResponse` checks the response; the engine owns everything else. Unlike `Exchange` it takes a fetch slot of the repository's query
@@ -463,6 +464,8 @@ flowchart TD
 | [fetch.go](../../internal/proxy/fetch.go), [classify.go](../../internal/proxy/classify.go) | one fetch: slots, circuit, request, the retry, classification of the outcome (R-REPO-029 table). `fetcher.exchanged` returns the repository's share when the upstream exchange ends (the body spooled in `artifact` and `metadata`, the start of `notModified` and `notFound`); `defer hold.release()` in `run` returns the rest after the commit. A fetch under a background slot calls `exchanged` on the slot's hold only for the item the slot was taken for. `fetcher.slotWait` is the `slot_wait_ms` of the upstream record (Q-REPO-235, Q-REPO-236) |
 | [authenticator.go](../../internal/proxy/authenticator.go), [revalidate.go](../../internal/proxy/revalidate.go) | the token handshake of a format (`Authenticator`, `Engine.token`, `Engine.authenticate`, the registered cache `proxy_upstream_tokens`, the shared request per token) and the revalidation by the format's own request (`Revalidator`, `fetcher.revalidate`): see "The token handshake and the revalidation request" below |
 | [append.go](../../internal/proxy/append.go) | the tail refresh of a document the upstream only appends to (`AppendOnly`, `fetcher.appendTail`, `tailDecision`, `appendTo`, `announcedSHA256`): see the row of `formats.AppendOnlyDocuments` above |
+| [head.go](../../internal/proxy/head.go) | `keepHead`, `keptAddress`: the one place that cuts what is kept of an answer's head, right after the exchange. Code that sends a request of its own calls it before it reads a header (Q-REPO-743) |
+| [limit.go](../../internal/proxy/limit.go) | `sizeLimit`: the limit of an item and whose it is; the refusal that names both (R-REPO-040) |
 | [exchange.go](../../internal/proxy/exchange.go) | `Exchange`: one request of a format outside the cache, through the repository's client, without slot or circuit (Q-NPM-62) |
 | [query.go](../../internal/proxy/query.go) | `Query`: the pass-through of a `Volatile` request under slot, circuit and egress rules, the registered cache `proxy_query_results`, the in-process collapse of identical queries (Q-ARCH-270) |
 | [querycircuit.go](../../internal/proxy/querycircuit.go) | the circuit of a remote's pass-through queries, per replica in memory: distinct URLs, at most 100 keys, a probe after the period; the repository's circuit is only read (Q-REPO-498) |

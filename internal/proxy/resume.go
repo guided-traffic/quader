@@ -154,7 +154,7 @@ func (f *fetcher) ranged(ctx context.Context, resp *http.Response) (again bool) 
 	st := f.res.stage
 	switch s := resp.StatusCode; {
 	case s == http.StatusPartialContent:
-		if !sameFile(st.Facts, resp.Header) {
+		if !f.sameFile(st.Facts, resp.Header) {
 			f.dropStage(ctx, RestartChanged)
 			return true
 		}
@@ -168,7 +168,7 @@ func (f *fetcher) ranged(ctx context.Context, resp *http.Response) (again bool) 
 		resp.Header.Del("Content-Range")
 	case s >= 200 && s < 300:
 		reason := RestartRangeIgnored
-		if !sameFile(st.Facts, resp.Header) || (resp.ContentLength >= 0 && resp.ContentLength != st.Facts.Length) {
+		if !f.sameFile(st.Facts, resp.Header) || (resp.ContentLength >= 0 && resp.ContentLength != st.Facts.Length) {
 			reason = RestartChanged
 		}
 		f.dropStage(ctx, reason)
@@ -272,7 +272,7 @@ func (f *fetcher) stopsStaging() bool {
 
 // stageFacts are what a later fill checks before it continues this one, nil when the answer gives nothing to check a continuation by
 // (Q-STOR-854): the length must be announced, the bytes sent as they are, and the file fixed by a strong ETag, by a Last-Modified that is
-// a strong validator (RFC 9110 section 8.8.2.2: a second or more before the answer's Date) of an answer without an ETag, or by its own
+// a strong validator (RFC 9110 section 8.8.2.2: a second or more before the answer's Date) of an answer that sent no ETag, or by its own
 // digest of SHA-256 or stronger that the format knows and the remote's policy holds the bytes to.
 func (f *fetcher) stageFacts(resp *http.Response) *uploads.StageFacts {
 	h := resp.Header
@@ -284,7 +284,7 @@ func (f *fetcher) stageFacts(resp *http.Response) *uploads.StageFacts {
 		Source: sourceKey(f.rq.Remote.Settings, f.plain.URL), ETag: h.Get("ETag"), Length: resp.ContentLength, Digest: boundDigest(f.rq),
 		MediaType: h.Get("Content-Type"), URL: f.finalAddress(resp),
 	}
-	if lm := lastModified(h); !lm.IsZero() && strongDate(h, lm) {
+	if lm := lastModified(h); !f.tagDropped && !lm.IsZero() && strongDate(h, lm) {
 		facts.LastModified = h.Get("Last-Modified")
 	}
 	if ifRange(*facts) == "" && facts.Digest == "" {
@@ -311,8 +311,12 @@ func ifRange(facts uploads.StageFacts) string {
 	return facts.ETag
 }
 
-// sameFile says that an answer's validators are those of the staged bytes; one the answer leaves out says nothing.
-func sameFile(facts uploads.StageFacts, h http.Header) bool {
+// sameFile says that an answer's validators are those of the staged bytes; one the answer leaves out says nothing. An entity tag that was
+// dropped ([keepHead]) is another tag than the one kept.
+func (f *fetcher) sameFile(facts uploads.StageFacts, h http.Header) bool {
+	if f.tagDropped && facts.ETag != "" {
+		return false
+	}
 	etag, lm := h.Get("ETag"), h.Get("Last-Modified")
 	return (etag == "" || facts.ETag == "" || etag == facts.ETag) && (lm == "" || facts.LastModified == "" || lm == facts.LastModified)
 }

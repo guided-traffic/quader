@@ -153,7 +153,7 @@ func TestR_OPS_049_TheEngineReportsEachArtifactBody(t *testing.T) {
 				flightResult{err: errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "x")},
 				DownloadFailed, remotecuration.ClassIntegrity, errs.CodeUpstreamIntegrityMismatch,
 			},
-			{"too large", context.Background(), flightResult{err: tooLarge(rem)}, DownloadFailed, remotecuration.ClassBound, errs.CodeUpstreamItemTooLarge},
+			{"too large", context.Background(), flightResult{err: sizeLimit{bytes: 1 << 20, of: limitRepository}.refusal(rem, true, -1)}, DownloadFailed, remotecuration.ClassBound, errs.CodeUpstreamItemTooLarge},
 			{
 				"the spool refused it", context.Background(),
 				flightResult{own: &BackgroundWait{Reason: WaitSpoolBusy}},

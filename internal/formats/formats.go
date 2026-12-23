@@ -264,8 +264,9 @@ type Descriptor struct {
 	// version's properties, which are its lead file's, leave them out in the UI
 	// (storage.md R-STOR-020, api-and-ui.md Q-UI-2065).
 	FileProperties []string
-	// MaxDocumentBytes bounds a document held in memory; the smaller of it and
-	// proxy.max_metadata_bytes applies (R-ARCH-028).
+	// MaxDocumentBytes bounds a document of a remote's upstream, which the replica holds in memory; the smallest of it, the
+	// repository's limits.maxMetadataBytes and proxy.max_metadata_bytes applies (R-ARCH-028, R-REPO-040). Required of a format with
+	// the class remote; Register refuses one without it.
 	MaxDocumentBytes int64
 	// VerifyAnnouncedDigests says that the format's protocol addresses artifacts by
 	// the digests its metadata announces, so a remote fill compares them whatever
@@ -941,6 +942,9 @@ func Validate(f Format) error {
 	}
 	if err := checkAdapter(id, "Remote", d.Supports(Remote), f.Remote() != nil); err != nil {
 		return err
+	}
+	if d.Supports(Remote) && d.MaxDocumentBytes <= 0 {
+		return fmt.Errorf("%q has the class remote and no MaxDocumentBytes, the most of an upstream's document it reads into memory (R-ARCH-028)", id)
 	}
 	if err := checkAdapter(id, "Virtual", d.Supports(Virtual), f.Virtual() != nil); err != nil {
 		return err

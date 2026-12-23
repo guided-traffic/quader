@@ -18,4 +18,15 @@ func TestR_CUR_034_QuadersSentenceNamesTheBoundByItsKey(t *testing.T) {
 	if got, want := f.Sentence("", ""), "Quader does not take this: 12,000 where a bound of its own takes 10,000. Another attempt ends the same."; got != want {
 		t.Errorf("R-CUR-034 the sentence of an unknown key is %q, want %q", got, want)
 	}
+	for key, raise := range map[errs.BoundKey]string{
+		errs.BoundRepositoryDocumentBytes:   "A Maintainer or Owner raises the repository's limits.maxMetadataBytes. ",
+		errs.BoundInstallationDocumentBytes: "An operator raises the installation's proxy.max_metadata_bytes. ",
+		errs.BoundUpstreamDocumentBytes:     "",
+	} {
+		f.Bound.Key = key.String()
+		want := "Quader does not take this: 12,000 " + key.Words() + ", more than the 10,000 it reads. " + raise + "Another attempt ends the same."
+		if got := f.Sentence("", ""); got != want {
+			t.Errorf("R-CUR-034 the sentence of %s is %q, want %q", key, got, want)
+		}
+	}
 }

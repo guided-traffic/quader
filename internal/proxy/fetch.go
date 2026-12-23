@@ -4,13 +4,11 @@ import (
 	"context"
 	"errors"
 	"io"
-	"mime"
 	"net/http"
 	"net/http/httptrace"
 	"net/url"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -108,6 +106,8 @@ type fetcher struct {
 	// staged.
 	res  resumption
 	kept int64
+	// tagDropped: the last answer's entity tag was above what is kept ([keepHead]), so the answer names no validator and none it lacks.
+	tagDropped bool
 	// transfer is the progress of a background fetch's artifact (takeover.go); nil before the answer and for every other fetch.
 	transfer *transfer
 }
@@ -544,6 +544,7 @@ func (f *fetcher) sendOnce(ctx context.Context, req *http.Request) (resp *http.R
 		resp, err = f.cl.HTTP().Do(req.Clone(rctx))
 		if err == nil {
 			f.e.m.request(rem.Repo.Name.String(), resp.StatusCode)
+			f.tagDropped = keepHead(resp)
 			resp.Body = recordAnswer(ctx, req.Method, req.URL, resp, start) // the attempt's record of what it saw (R-CUR-034)
 			resp.Body = newIdleBody(resp.Body, time.Duration(rem.Settings.ReadTimeoutMs)*time.Millisecond, rcancel, idle, func() {
 				f.e.m.upstreamDur.WithLabelValues(rem.Repo.Name.String()).Observe(time.Since(start).Seconds())
@@ -717,6 +718,7 @@ func (f *fetcher) pastOrigin(ctx context.Context, stopped *http.Response) *http.
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return stopped
 	}
+	keepHead(resp)
 	resp.Body = http.NoBody
 	return resp
 }
@@ -789,11 +791,7 @@ func (f *fetcher) contentTypeBlocked(resp *http.Response) bool {
 	if !rem.Settings.Integrity.BlockUnexpectedContentTypes {
 		return false
 	}
-	mt, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
-	if err != nil {
-		return false
-	}
-	mt = strings.ToLower(mt)
+	mt := mediaType(resp.Header.Get("Content-Type"))
 	if !slices.Contains(f.e.o.Config.BlockedContentTypes, mt) {
 		return false
 	}
@@ -804,28 +802,6 @@ func (f *fetcher) contentTypeBlocked(resp *http.Response) bool {
 		return false
 	}
 	return true
-}
-
-// limit is the effective size limit of the item (R-REPO-040): the repository's, else
-// the system's, and a format's bound below both.
-func (f *fetcher) limit() int64 {
-	rem := f.rq.Remote
-	var lim int64
-	if f.rq.Kind == Artifact {
-		lim = int64(f.e.o.Config.MaxArtifactBytes)
-		if v := rem.Settings.Limits.MaxArtifactBytes; v != nil {
-			lim = *v
-		}
-	} else {
-		lim = int64(f.e.o.Config.MaxMetadataBytes)
-		if v := rem.Settings.Limits.MaxMetadataBytes; v != nil {
-			lim = *v
-		}
-	}
-	if f.rq.Kind == Metadata && f.rq.MaxBytes > 0 && (lim <= 0 || f.rq.MaxBytes < lim) {
-		lim = f.rq.MaxBytes
-	}
-	return lim
 }
 
 // admitBody applies the checks that precede the first byte: the adapter's, the
@@ -844,7 +820,7 @@ func (f *fetcher) admitBody(ctx context.Context, resp *http.Response) (flightRes
 			"The upstream of "+rem.Repo.Name.String()+" answered with a media type that is not expected for the item.")}), false
 	}
 	if lim := f.limit(); lim > 0 && resp.ContentLength > lim {
-		return flightResult{err: tooLarge(rem), status: resp.StatusCode}, false
+		return flightResult{err: f.tooLarge(resp.ContentLength), status: resp.StatusCode}, false
 	}
 	if f.stages(resp.ContentLength) {
 		return flightResult{}, true // the spool holds one part of it at a time (R-STOR-118)
@@ -856,11 +832,6 @@ func (f *fetcher) admitBody(ctx context.Context, resp *http.Response) (flightRes
 		return flightResult{err: beyondSpool(err), status: resp.StatusCode}, false
 	}
 	return flightResult{}, true
-}
-
-func tooLarge(rem Remote) error {
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
-		"The upstream item is larger than the limit of "+rem.Repo.Name.String()+".")
 }
 
 // beyondSpool is the answer to an item the replica's spool can never hold (storage.md R-STOR-114, Q-STOR-701): 502

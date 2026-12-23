@@ -1466,7 +1466,7 @@ exceptions. This requirement fixes what an npm remote fetches and how it is chec
   R-ARCH-033), within a replica through its single-flight while Valkey is unavailable.
 - A received document MUST pass these checks before it replaces the stored one, otherwise 502
   `npm_invalid_upstream_document` and the previous entry stays: valid JSON within
-  `maxMetadataBytes` (R-REPO-040); `name` equals the requested name; every `versions[v].version`
+  the document limit (R-REPO-040); `name` equals the requested name; every `versions[v].version`
   equals `v` and every `versions[v].name` equals the name; every `dist.tarball` is an absolute
   `http` or `https` URL; every `dist.integrity` parses as SRI; one `versions` member with at most 50,000 versions, a bound of Quader's
   own that a failed download names as `upstream_list_entries` ([remote-curation.md](../remote-curation.md) R-CUR-034, [Q-NPM-139](#q-npm-139--what-npm-reads-of-a-foreign-document-is-counted)).

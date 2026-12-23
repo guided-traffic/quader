@@ -51,7 +51,14 @@ var (
 	ErrInsecureRedirect = errors.New("redirect from https to http refused")
 	// ErrForeignRedirect is a redirect to another host of a request marked by [WithSameHostRedirects].
 	ErrForeignRedirect = errors.New("redirect to another host refused")
+	// ErrResponseHeadTooLarge is an answer whose status line and headers are larger than [MaxResponseHeadBytes] (R-ARCH-028).
+	ErrResponseHeadTooLarge = errors.New("the head of the answer is larger than Quader reads")
 )
+
+// MaxResponseHeadBytes is the most of an answer's status line and headers a client reads, whatever it calls (R-ARCH-028, Q-ARCH-1594):
+// a registry's head is a few KiB, the longest parts of it a Link header or a redirect to a presigned address. Go's own default is
+// 10 MiB.
+const MaxResponseHeadBytes = 256 << 10
 
 // Option configures a Factory.
 type Option func(*Factory)
@@ -454,6 +461,8 @@ func (f *Factory) transport(purpose string, s clientSettings, roots *x509.CertPo
 		ExpectContinueTimeout: time.Second,
 		ForceAttemptHTTP2:     true,
 		DisableCompression:    true,
+
+		MaxResponseHeaderBytes: MaxResponseHeadBytes,
 		TLSClientConfig: &tls.Config{
 			RootCAs:      roots,
 			MinVersion:   f.minVersion,

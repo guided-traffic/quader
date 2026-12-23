@@ -328,7 +328,7 @@ proxy:
   negative_l1_entries: 100000        # default; 1 to 10000000, per replica (R-REPO-028)
   max_redirects: 5                   # default; 0 to 20 (R-REPO-039)
   max_artifact_bytes: 10GiB          # default; at least 1KiB (R-REPO-040)
-  max_metadata_bytes: 256MiB         # default; at least 1KiB (R-REPO-040)
+  max_metadata_bytes: 256MiB         # default; at least 1KiB; a repository only lowers it (R-REPO-040)
   max_concurrent_fetches: 256        # default; 1 to 100000, per replica (R-REPO-040)
   queue_timeout_seconds: 10          # default; 0 to 600, 0 refuses at once (R-REPO-040)
   global_offline: false              # default (R-REPO-031)

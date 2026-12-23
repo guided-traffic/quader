@@ -4389,7 +4389,7 @@
         },
         "max_artifact_bytes": {
           "default": "10GiB",
-          "description": "System value of limits.maxArtifactBytes: a larger upstream artifact is refused with 502 upstream_item_too_large (R-REPO-040).",
+          "description": "System value of limits.maxArtifactBytes, which applies where a repository sets none: a larger upstream artifact is refused with 502 upstream_item_too_large (R-REPO-040).",
           "type": [
             "string",
             "integer"
@@ -4408,7 +4408,7 @@
         },
         "max_metadata_bytes": {
           "default": "256MiB",
-          "description": "System value of limits.maxMetadataBytes (R-REPO-040).",
+          "description": "The most of a metadata document of an upstream a remote takes: a repository's limits.maxMetadataBytes and the format's own bound apply where they are smaller, never above it; a larger document is refused with 502 upstream_item_too_large (R-REPO-040).",
           "type": [
             "string",
             "integer"

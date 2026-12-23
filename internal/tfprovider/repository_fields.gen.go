@@ -960,7 +960,7 @@ func repositoryFields() []field {
 							name:        "max_metadata_bytes",
 							json:        "maxMetadataBytes",
 							kind:        kindInt,
-							description: "`null` is the system value `proxy.max_metadata_bytes`.",
+							description: "The largest metadata document the remote takes. The smallest of this value, the system value `proxy.max_metadata_bytes` and the format's own bound applies, so a number above the system value has no effect; `null` is the system value.",
 							min:         bound(1),
 						},
 					},

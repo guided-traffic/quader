@@ -165,6 +165,13 @@ func (e *Engine) classifyTransport(rem Remote, target *url.URL, err error, idle 
 			return failure{err: ee}
 		}
 	}
+	if errors.Is(err, outbound.ErrResponseHeadTooLarge) {
+		// A bound of Quader's own refused the answer (Q-ARCH-1594): the upstream did not fail, and the circuit does not count it.
+		const limit = outbound.MaxResponseHeadBytes
+		return failure{err: errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
+			"The answer of the upstream of "+rem.Repo.Name.String()+" has a head larger than "+strconv.Itoa(limit)+" bytes, the most Quader reads of one.",
+			errs.WithBound(errs.BoundUpstreamHeadBytes, limit, limit+1), errs.WithCause(err))}
+	}
 	if errors.Is(err, io.ErrUnexpectedEOF) {
 		// The answer ended before the bytes its Content-Length announced (R-CUR-034): the connection broke, not the upstream's answer.
 		return failure{count: true, err: errs.E(errs.UpstreamFailed, errs.CodeUpstreamBodyShort,
@@ -205,6 +212,9 @@ func (e *Engine) classifyTransport(rem Remote, target *url.URL, err error, idle 
 // timeout is not (Q-REPO-499): TCP retransmitted its SYN within connectTimeoutMs
 // already, and a second attempt would only double the stall.
 func retryable(err error) bool {
+	if errors.Is(err, outbound.ErrResponseHeadTooLarge) {
+		return false // the same head comes again
+	}
 	switch upstream.Classify(err) {
 	case upstream.CodeDNSError, upstream.CodeConnectionRefused, upstream.CodeTimeout, upstream.CodeRequestFailed:
 		return !errors.Is(err, context.Canceled) && !errors.Is(err, outbound.ErrSourceNetworkUnavailable)

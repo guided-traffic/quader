@@ -43,6 +43,11 @@ var (
 	BoundUpstreamDocumentLines  = BoundKey{"upstream_document_lines", "lines of a document of the upstream"}
 	BoundUpstreamDocumentValues = BoundKey{"upstream_document_values", "values of a JSON document of the upstream"}
 	BoundUpstreamListEntries    = BoundKey{"upstream_list_entries", "entries of a list of the upstream"}
+	// Of every format (repositories-and-proxy.md R-REPO-040, architecture.md Q-ARCH-1594): the head of an answer, and a document above the
+	// limit of the repository or of the installation, each of which someone can raise.
+	BoundUpstreamHeadBytes         = BoundKey{"upstream_head_bytes", "bytes of the head of an upstream's answer"}
+	BoundRepositoryDocumentBytes   = BoundKey{"repository_document_bytes", "bytes of a document the repository limits"}
+	BoundInstallationDocumentBytes = BoundKey{"installation_document_bytes", "bytes of a document this installation limits"}
 	// Generic.
 	BoundPathNameBytes = BoundKey{"path_name_bytes", "bytes of the upstream's name of a path"}
 	BoundPathRedirects = BoundKey{"path_redirects", "paths of the upstream one path is redirected through"}
@@ -111,6 +116,7 @@ func BoundKeys() []BoundKey {
 		BoundGoModBytes, BoundModuleZipBytes,
 		BoundProvenanceBytes,
 		BoundUpstreamDocumentLines, BoundUpstreamDocumentValues, BoundUpstreamListEntries,
+		BoundUpstreamHeadBytes, BoundRepositoryDocumentBytes, BoundInstallationDocumentBytes,
 		BoundPathNameBytes, BoundPathRedirects,
 		BoundRoleDocumentBytes,
 		BoundSumsLines, BoundSumsSignatureBytes,

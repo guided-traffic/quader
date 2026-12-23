@@ -17604,10 +17604,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-479 questions on [spec/architecture.md](spec/architecture.md).
+480 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 479 questions</summary>
+<summary>Q-ARCH: 480 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18090,6 +18090,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1589](spec/architecture.md#q-arch-1589--a-packages-parsed-version-list-is-not-kept-between-requests) | A package's parsed version list is not kept between requests | Decided by the development agent on 2026-12-23 | (a) Read it at each request | — |
 | [Q-ARCH-1590](spec/architecture.md#q-arch-1590--a-cargo-remote-reads-an-index-file-of-up-to-64-mib) | A Cargo remote reads an index file of up to 64 MiB | Decided by the development agent on 2026-12-23 | (a) 64 MiB, as a RubyGems remote | — |
 | [Q-ARCH-1593](spec/architecture.md#q-arch-1593--a-foreign-json-value-quader-passes-on-is-refused-where-two-parsers-read-it-differently) | A foreign JSON value Quader passes on is refused where two parsers read it differently | Decided by the development agent on 2026-12-23 | (a) A second reader refuses the three at every level and names the place | — |
+| [Q-ARCH-1594](spec/architecture.md#q-arch-1594--the-head-of-an-answer-is-read-up-to-256-kib) | The head of an answer is read up to 256 KiB | Decided by the development agent on 2026-12-24 | (a) A constant of 256 KiB in the one place that builds transports | — |
 
 </details>
 
@@ -22170,10 +22171,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-372 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+374 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 372 questions</summary>
+<summary>Q-REPO: 374 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22549,6 +22550,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-735](spec/repositories-and-proxy.md#q-repo-735--a-whole-number-of-a-formats-settings-is-stored-as-a-plain-integer) | A whole number of a format's settings is stored as a plain integer | Decided by the development agent on 2026-12-23 in building package SRF-NUM-1 (SR-048) | (a) The plain form is stored, and a statement reads a value that is no short run of digits as "not set" | — |
 | [Q-REPO-738](spec/repositories-and-proxy.md#q-repo-738--the-routing-of-a-virtual-repository-of-any-format-drops-a-remote-that-refuses-a-claimed-name) | The routing of a virtual repository of any format drops a remote that refuses a claimed name | Decided by the development agent on 2026-12-23 (package SRF-FILES-1, SR-206) | (a) The routing drops the member, reason `refused-claimed` | — |
 | [Q-REPO-739](spec/repositories-and-proxy.md#q-repo-739--the-stored-files-of-a-globally-claimed-name-are-served-to-nobody-and-shown-to-who-manages-the-remote) | The stored files of a globally claimed name are served to nobody and shown to who manages the remote | Decided by the development agent on 2026-12-23 (package SRF-FILES-1, SR-206, SR-281) | (b) Served to nobody; the management item API shows them on the remote itself to a holder of `manage` | — |
+| [Q-REPO-742](spec/repositories-and-proxy.md#q-repo-742--the-smallest-document-limit-applies-and-an-artifacts-stays-the-repositorys) | The smallest document limit applies, and an artifact's stays the repository's | Decided by the development agent on 2026-12-24 | (a) The smallest applies at the fetch; the refusal says which | — |
+| [Q-REPO-743](spec/repositories-and-proxy.md#q-repo-743--what-is-kept-of-an-upstreams-head-is-bounded-in-the-engine) | What is kept of an upstream's head is bounded in the engine | Decided by the development agent on 2026-12-24 | (a), with the bounds of R-REPO-025. | — |
 
 </details>
 

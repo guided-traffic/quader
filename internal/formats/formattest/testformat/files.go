@@ -35,9 +35,10 @@ func (Files) Descriptor() formats.Descriptor {
 			Layout: string(FilesID), ProtocolBasePath: catalog.FilesBasePath, PatternSubject: formats.SubjectPath,
 			Bastion: catalog.BastionFacts{ErrorShape: catalog.ShapeProblem},
 		},
-		ContractVersion: formats.ContractVersion,
-		NoProbe:         "a fixture format of the platform's tests",
-		DownloadUnit:    formats.DownloadUnitFile,
+		ContractVersion:  formats.ContractVersion,
+		NoProbe:          "a fixture format of the platform's tests",
+		DownloadUnit:     formats.DownloadUnitFile,
+		MaxDocumentBytes: 1 << 20,
 	}
 }
 

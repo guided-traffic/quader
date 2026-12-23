@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"mime"
 	"net/http"
 	"net/url"
 	"sync/atomic"
@@ -506,13 +505,27 @@ func (s *storedStream) Read(p []byte) (int, error) {
 
 func (s *storedStream) Close() error { return s.rc.Close() }
 
-// keepBytes puts a document into the bytes cache; one above an eighth of the budget
-// is not kept.
+// keepsBytes says that the bytes cache takes a document of size bytes: one above an eighth of the budget is not kept.
+func (e *Engine) keepsBytes(size int64) bool {
+	return e.mdBytes != nil && size <= int64(e.o.Config.MetadataCacheBytes)/8
+}
+
+// keepBytes puts a document into the bytes cache where it takes one of that size.
 func (e *Engine) keepBytes(d [32]byte, b []byte) {
-	if e.mdBytes == nil || int64(len(b)) > int64(e.o.Config.MetadataCacheBytes)/8 {
+	if e.keepsBytes(int64(len(b))) {
+		e.mdBytes.Set(d, b)
+	}
+}
+
+// keepSpooled is [Engine.keepBytes] of a document of size bytes that open reads: one the cache would not take is not read into memory
+// for it.
+func (e *Engine) keepSpooled(d [32]byte, size int64, open func() io.ReadSeeker) {
+	if !e.keepsBytes(size) {
 		return
 	}
-	e.mdBytes.Set(d, b)
+	if b, err := io.ReadAll(open()); err == nil {
+		e.keepBytes(d, b)
+	}
 }
 
 // notModified handles a 304: only the freshness moves, no body is transferred
@@ -636,8 +649,8 @@ func (f *fetcher) fillDocument(ctx context.Context, resp *http.Response, sp *ite
 		e.noteUnrepaired(rq)
 		return flightResult{err: unrepairedError(ctx, unrepairedBackoff), status: resp.StatusCode, unrepaired: true}
 	}
-	if b, rerr := io.ReadAll(sp.Reader()); rerr == nil && en.Digest == [32]byte(sp.SHA256) {
-		e.keepBytes(en.Digest, b)
+	if en.Digest == [32]byte(sp.SHA256) {
+		e.keepSpooled(en.Digest, size, sp.Reader)
 	}
 	cs := CacheStatus{Forwarded: "uri-miss", FwdStatus: resp.StatusCode, Stored: true}
 	if out.hadEntry {
@@ -676,7 +689,7 @@ func (f *fetcher) bodyFailure(ctx context.Context, err error, idle *atomic.Bool)
 	case f.cutOff():
 		return flightResult{err: f.cutAnswer()} // the switch ended the transfer (Q-REPO-606)
 	case errors.Is(err, errTooLargeBody):
-		return flightResult{err: tooLarge(rem)}
+		return flightResult{err: f.tooLarge(-1)}
 	case errors.Is(err, blob.ErrBeyondSpool):
 		return flightResult{err: beyondSpool(err)}
 	case f.rq.background() && errors.Is(err, blob.ErrSpoolFull):
@@ -800,11 +813,13 @@ func (f *fetcher) fillLink(resp *http.Response, sp *items.Spooled, prepared Prep
 // finalAddress is the address the response came from, after redirects, in the one form of R-OPS-013 rule 7: the upstream_url of
 // the entry and the item, the artifact.cached event and every answer and statement that shows it. A redirect's target (a signed
 // address of a CDN or an object store) keeps the names of its query and none of its values.
+// [keptAddress] bounds it.
 func (f *fetcher) finalAddress(resp *http.Response) string {
 	if resp.Request != nil && resp.Request.URL != nil {
-		return observability.ScrubRequestURL(resp.Request)
+		return keptAddress(observability.ScrubRequestURL(resp.Request), resp.Request.URL)
 	}
-	return observability.ScrubURL(f.target0())
+	u := f.target0()
+	return keptAddress(observability.ScrubURL(u), u)
 }
 
 func lastModified(h http.Header) time.Time {
@@ -813,15 +828,6 @@ func lastModified(h http.Header) time.Time {
 		return time.Time{}
 	}
 	return t.UTC()
-}
-
-// mediaType is the media type of a Content-Type value without its parameters, "" when the value is none.
-func mediaType(ct string) string {
-	mt, _, err := mime.ParseMediaType(ct)
-	if err != nil {
-		return ""
-	}
-	return mt
 }
 
 // enterAliases enters the fetched document under the further paths the format named (Prepared.Aliases): an item of the repository for

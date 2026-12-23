@@ -1710,7 +1710,7 @@ type Descriptor struct {
 	// SettingsSchema ([]byte, JSON Schema 2020-12 of the settings member named after the format) is a catalog fact: catalog.Facts, Q-ARCH-229
 	PropertyPrefix   string          // reserved property namespace, e.g. "npm." (FMT-008)
 	FileProperties   []string        // its keys that describe one file of a version, not the version; a version's block leaves them out (api-and-ui.md Q-UI-2065)
-	MaxDocumentBytes int64           // bound for documents held in memory (R-ARCH-028)
+	MaxDocumentBytes int64           // bound for documents held in memory (R-ARCH-028); Register refuses a remote format without one
 	Limits           Limits          // tightenings of the defaults of R-ARCH-028
 	// NotifyAreas are the signal areas the format may name in PackageWriter.Notify (catalog.FormatAreas); the writer raises the
 	// signal of a changed package itself (Q-ARCH-259). Register refuses any other area.
@@ -6991,6 +6991,8 @@ one of R-ARCH-035. The object store's CA trust follows Q-STOR-14 until it is sup
     rebinding cannot get around it;
   - timeouts, with a remote's socket timeout (RMT-015) mapped to its connect and response-header
     timeouts;
+  - the bound of an answer's head: 256 KiB, for every purpose and for the links between the installation's own pods
+    ([Q-ARCH-1594](#q-arch-1594--the-head-of-an-answer-is-read-up-to-256-kib));
   - the upstream request log.
 
   Settings and defaults are in [repositories-and-proxy.md](repositories-and-proxy.md)
@@ -7817,8 +7819,9 @@ Priority: **MVP** · Covers: quader-only
   client could write to the same place under another spelling refuses the archive: another letter case, a backslash, an Info-ZIP
   Unicode Path field ([Q-ARCH-1586](#q-arch-1586--a-member-a-format-reads-by-name-has-one-spelling-in-its-archive)). Built for zip archives
   (`ZipReader.CheckNames`) and used by `.vsix` files.
-- A document held in memory is capped by the smaller of the format's `MaxDocumentBytes` and the
-  proxy's metadata size limit ([repositories-and-proxy.md](repositories-and-proxy.md)). A stored remote document a format reads as a
+- A document held in memory is capped by the smallest of the format's `MaxDocumentBytes`, `proxy.max_metadata_bytes` and the
+  repository's `limits.maxMetadataBytes` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040). `Register` refuses a remote
+  format that declares no `MaxDocumentBytes`. A stored remote document a format reads as a
   stream (`RemoteDocument.Open`) is never held whole and is bounded by the metadata size limit its fill held it to.
 - JSON, XML and MessagePack decoders run with depth limits. XML document type declarations are rejected, and no
   entity is expanded. An XML document is read as UTF-8; one declared US-ASCII is read only where every byte is ASCII, so it reads
@@ -20686,6 +20689,27 @@ refuse the whole document or take the other of two members (SR-022, SR-194).
 
 **Choice:** (a). `UnmarshalJSON` says in its comment what it does not promise and who must not use it.
 **Applied in the spec:** R-ARCH-028; [formats/conda.md](formats/conda.md) R-CONDA-004, R-CONDA-005, R-CONDA-007.
+
+### Q-ARCH-1594 · The head of an answer is read up to 256 KiB
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-PROXY-1, SR-029) — selected from the options below; it stands until
+the owner objects. Built: `MaxResponseHeadBytes` of [factory.go](../../internal/outbound/factory.go), `ErrResponseHeadTooLarge` of
+[roundtripper.go](../../internal/outbound/roundtripper.go). Tests: `TestR_ARCH_028_TheHeadOfAnAnswerIsBounded`,
+`TestR_ARCH_038_TheHeadOfALinksAnswerIsBounded`, `TestR_REPO_029_AHeadAboveTheBoundIsQuadersRefusal` (unit, milliseconds).
+
+Context: Go's transport reads up to 10 MiB of a head into memory for each request.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A constant of 256 KiB in the one place that builds transports (chosen) | Far above a presigned address or a `Link` list of a few KiB; nothing to configure | A server that sends more is refused; none is known, and not every registry was measured |
+| (b) A setting | An operator could raise it | A setting nobody can choose a value for |
+| (c) Go's 10 MiB | Nothing to build | 256 fetches at once may hold 2.5 GiB of heads |
+
+**Choice:** (a). The refusal is Quader's own: `502 upstream_item_too_large` with the bound `upstream_head_bytes`, not retried, not counted
+toward the circuit. Over HTTP/1.1 the transport always names the cause. Over HTTP/2 it does so only when a field in the last frame of the
+head crosses the bound; a longer head, or one value above it, ends as a broken connection (`upstream_unreachable`, retried and counted),
+since it cannot be told from a real one. **Applied in the spec:** R-ARCH-022, [repositories-and-proxy.md](repositories-and-proxy.md)
+R-REPO-029, [remote-curation.md](remote-curation.md) R-CUR-034.
 
 ## What this does not cover
 

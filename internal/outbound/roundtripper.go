@@ -3,11 +3,13 @@ package outbound
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/netip"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -89,6 +91,7 @@ func (rt *roundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	resp, err := base.RoundTrip(out)
 	rec := &record{rt: rt, req: req, start: start, endSpan: endSpan, call: callFrom(ctx)}
 	if err != nil {
+		err = headTooLarge(err)
 		rec.finish(0, 0, err)
 		return nil, err
 	}
@@ -97,6 +100,19 @@ func (rt *roundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	resp.Body = &trackedBody{ReadCloser: resp.Body, rec: rec, status: resp.StatusCode}
 	return resp, nil
+}
+
+// headTooLarge marks the transport's refusal of an answer's head past [MaxResponseHeadBytes] with [ErrResponseHeadTooLarge]; any other
+// error stays. The transport exports neither error, so its words are read, here alone: the first are HTTP/1.1's, the second HTTP/2's.
+// HTTP/2 says them only when the field that crosses the bound stands in the head's last frame; a head that goes on after it, or one
+// value longer than the bound, ends as a protocol error of the connection, which is not told from a real one.
+func headTooLarge(err error) error {
+	for _, words := range []string{"server response headers exceeded", "response header list larger than advertised limit"} {
+		if strings.Contains(err.Error(), words) {
+			return fmt.Errorf("%w: %w", ErrResponseHeadTooLarge, err)
+		}
+	}
+	return err
 }
 
 // record is the completion of one outbound request: log, metrics, span.

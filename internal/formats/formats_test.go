@@ -75,6 +75,8 @@ func valid(id string) Descriptor {
 		ContractVersion: ContractVersion,
 		NoProbe:         "a format of the contract's tests",
 		NoCopy:          "a format of the contract's tests",
+		// Read of a format with the class remote alone.
+		MaxDocumentBytes: 1 << 20,
 	}
 }
 
@@ -218,6 +220,25 @@ func TestR_SIG_022_RegisterRefusesAFormatThatDoesNotDeclareItsSignatures(t *test
 	}
 	if err := Validate(fake{d: valid("sig-kind"), sigs: bad(kind)}); err != nil {
 		t.Fatalf("a format with a complete kind: %v", err)
+	}
+}
+
+// TestR_ARCH_028_RegisterRefusesARemoteFormatWithoutADocumentBound: a format with the class remote names the most of an upstream's
+// document it reads into memory; one without the class needs none. Microseconds.
+func TestR_ARCH_028_RegisterRefusesARemoteFormatWithoutADocumentBound(t *testing.T) {
+	d := valid("doc-bound")
+	d.MaxDocumentBytes = 0
+	if err := Validate(fake{d: d}); err != nil {
+		t.Fatalf("a format without the class remote: %v", err)
+	}
+	d.Classes, d.Catalogue, d.VersionCanon, d.DownloadUnit = []Class{Local, Remote}, testCatalogue, anyCanon{}, DownloadUnitFile
+	d.PackageNames, d.Names = true, identity{}
+	if err := Validate(fake{d: d, remote: stubRemote{}}); err == nil || !strings.Contains(err.Error(), "no MaxDocumentBytes") {
+		t.Fatalf("a remote format without the bound: %v", err)
+	}
+	d.MaxDocumentBytes = 1 << 20
+	if err := Validate(fake{d: d, remote: stubRemote{}}); err != nil {
+		t.Fatalf("a remote format with the bound: %v", err)
 	}
 }
 

@@ -2870,7 +2870,7 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
 | `availability.failureThreshold` | Consecutive failures that open the circuit | `5` | 1–100 | RMT-029 | R-REPO-029 |
 | `availability.circuitOpenSeconds` | Assumed-offline period, `0` = never | `300` | 0–86400 | RMT-029 | R-REPO-029 |
 | `limits.maxArtifactBytes` | Per-artifact limit, `null` = system default | the format's default where it declares one (`defaultMaxArtifactBytes`, [Q-HF-11](formats/huggingface.md#q-hf-11--a-remotes-artifact-limit-is-50-gb-the-clients-own-limit-as-a-value-in-the-field)), else `null`; an explicit `null` is kept | ≥ 1 | — | R-REPO-040 |
-| `limits.maxMetadataBytes` | Per-document limit, `null` = system default | `null` | | — | R-REPO-040 |
+| `limits.maxMetadataBytes` | Per-document limit below the system's; `null` = no limit of its own | `null` | ≥ 1; a value above `proxy.max_metadata_bytes` is stored and does not apply | — | R-REPO-040 |
 | `limits.maxConcurrentFetches` | Upstream fetches of this repository in flight across all replicas, shared out per replica (Q-REPO-8) | `64` | 1–4096 | — | R-REPO-040 |
 | `mode` | `pullThrough` or `mirror` | `pullThrough` | | API-082 | R-REPO-050 |
 | `mirror.paused` | No pass starts; a running one stops before its next package | `false` | | API-082 | R-REPO-050, R-REPO-053 |
@@ -3493,6 +3493,14 @@ execute these steps in order:
 - `Range` requests are served from a stored artifact ([storage.md](storage.md)). For an uncached
   artifact the whole artifact is fetched first (one flight), then the range is served.
 - Client query parameters are not forwarded unless the format plug-in maps them (search queries).
+- **What is kept of an answer's head** is bounded once, right after the exchange and before any check or write reads it
+  ([Q-REPO-743](#q-repo-743--what-is-kept-of-an-upstreams-head-is-bounded-in-the-engine)). No value of a head fails a fill:
+
+  | Value | Kept as sent | Otherwise |
+  |---|---|---|
+  | `ETag` | up to 1 KiB of printable ASCII | dropped; the next refresh fetches the document whole, a cut download starts again |
+  | `Content-Type` | up to 255 bytes of printable ASCII | its type without parameters; none where that does not fit either |
+  | the address the answer came from | up to 8 KiB | its scheme and host |
 - The upstream request URL MUST be built from `url` and the canonical path by percent-encoding
   every path segment again ([RFC 3986, section 3.3](https://www.rfc-editor.org/rfc/rfc3986#section-3.3):
   `%` becomes `%25`; separators inside a name, such as npm's scoped-name `/`, follow the format
@@ -3572,7 +3580,8 @@ sequenceDiagram
   read from `remote_cache_entries`; the key is the content address, so this cache can never make
   one replica answer differently from another (INV-18, R-REPO-049). It is never shared through
   Valkey ([architecture.md](architecture.md) R-ARCH-030). Its size is `proxy.metadata_cache_bytes`
-  (128 MiB by default); a document above an eighth of it is not kept. A document a format reads as a stream comes from this cache
+  (128 MiB by default); a document above an eighth of it is not kept, and a fill reads none back from the spool that it would not keep.
+  A document a format reads as a stream comes from this cache
   when it holds it and is never put into it (Q-REPO-649).
 - A `Volatile` request of a format (a package search) is passed through to the upstream and not stored: the engine keeps the
   upstream's answer, as received, in the registered per-replica cache `proxy_query_results` for the period the format asks, at most
@@ -3970,6 +3979,7 @@ Outcome classification:
 | connection, DNS or TLS handshake failure (not certificate verification) | yes | stale if stored, else 502 `upstream_unreachable` | 502 `upstream_unreachable` |
 | connect or read timeout | yes | stale if stored, else 504 `upstream_timeout` | 504 `upstream_timeout` |
 | certificate verification, egress refusal, redirect violation, other 4xx, size limit, integrity failure | no | stale if stored, else 502 with the specific code | 502 with the specific code |
+| a head above 256 KiB, where the transport names it ([Q-ARCH-1594](architecture.md#q-arch-1594--the-head-of-an-answer-is-read-up-to-256-kib)) | no | stale if stored, else 502 `upstream_item_too_large`, the bound `upstream_head_bytes`, never retried | 502, the same |
 | unexpected content type (R-REPO-042) | yes | stale if stored, else 502 | 502 |
 
 - Stale serving is bounded by `cache.maxStaleSeconds` when that is not `0`; beyond it the failure is
@@ -4782,7 +4792,7 @@ Priority: **MVP** · Covers: RMT-012
   those hosts. The first request to a host that is neither the upstream origin nor a `sendCredentials`
   host never carries credentials, also with `forwardAuthOnRedirect`, which widens redirect hops only
   (Q-ARCH-199).
-- The entry is stored under the original request key; the final URL is recorded as `upstream_url`.
+- The entry is stored under the original request key; the final URL is recorded as `upstream_url`, within the bound of R-REPO-025.
   Redirect responses themselves are not cached.
 
 Configuration:
@@ -4802,12 +4812,18 @@ Acceptance criteria:
 ### R-REPO-040 · Size and concurrency limits
 Priority: **MVP** · Covers: quader-only
 
-- An artifact larger than the effective `maxArtifactBytes`, or a metadata document larger than
-  `maxMetadataBytes`, MUST be refused: at once when `Content-Length` announces it, otherwise by
-  aborting when the limit is crossed. Nothing is stored; the client gets 502
+- An artifact or a metadata document larger than its effective limit MUST be refused: at once when
+  `Content-Length` announces it, otherwise by aborting when the limit is crossed. Nothing is stored; the client gets 502
   `upstream_item_too_large`; nothing is negatively cached, so raising the limit takes effect at once.
-  The repository value applies when set, else the system value. A format may declare a default (`DefaultMaxArtifactBytes`), which a
-  document that omits the member stores as its value; an explicit `null` keeps the system value (Q-HF-11).
+  The effective limit ([Q-REPO-742](#q-repo-742--the-smallest-document-limit-applies-and-an-artifacts-stays-the-repositorys)):
+
+  | Item | Limit |
+  |---|---|
+  | artifact | the repository's `limits.maxArtifactBytes` when set, else `proxy.max_artifact_bytes` |
+  | metadata document | the smallest of the repository's `limits.maxMetadataBytes`, `proxy.max_metadata_bytes` and the format's `MaxDocumentBytes`, which every remote format declares ([architecture.md](architecture.md) R-ARCH-028) |
+
+  The refusal names the limit that applied, its value and who raises it. For `maxArtifactBytes` a format
+  may declare a default (`DefaultMaxArtifactBytes`), which a document that omits the member stores as its value; an explicit `null` keeps the system value (Q-HF-11).
 - **Fetch slots.** Two limits apply to every upstream fetch, shadowing-check probes included
   (R-REPO-048):
   - `proxy.max_concurrent_fetches` protects the replica itself and counts per replica. A fetch counts from the moment
@@ -5112,7 +5128,8 @@ Priority: **MVP** · Covers: RMT-023
 - With `integrity.blockUnexpectedContentTypes: true`, a response whose media type is in
   `proxy.blocked_content_types` MUST be refused with 502 `upstream_content_type_blocked` and not stored,
   unless the format plug-in declares that type expected for the request (HTML index pages of the PyPI
-  simple API, for example) or the repository lists it in `integrity.allowedContentTypes`.
+  simple API, for example) or the repository lists it in `integrity.allowedContentTypes`. A parameter that does not parse does not
+  hide the type: `text/html; charset` is `text/html`.
 - The refusal counts toward the circuit (R-REPO-029): an HTML page in place of a package is nearly
   always a captive portal, a login page or an intermediary's error page, which is an availability
   problem.
@@ -5129,7 +5146,7 @@ proxy:
 Acceptance criteria:
 
 - The stub answers a tarball request with 200 and `Content-Type: text/html`: the client receives 502
-  `upstream_content_type_blocked`, no item is stored, and the failure counter increments.
+  `upstream_content_type_blocked`, no item is stored, and the failure counter increments. `text/html; charset` ends the same.
 
 ### R-REPO-043 · Metadata URL rewriting
 Priority: **MVP** · Covers: quader-only
@@ -15547,6 +15564,51 @@ A folder of no package above such files, or above files an examination stored (R
 where none of them is, the folder is hidden. A folder with a shown file only after the first 200 is hidden too, while the file still
 answers at its own path; showing a folder nothing was found in would say that something is kept there. **Applied in the spec:** R-REPO-023,
 R-REPO-005.
+
+### Q-REPO-742 · The smallest document limit applies, and an artifact's stays the repository's
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-PROXY-1, SR-028) — selected from the options below; it stands
+until the owner objects. Built: `sizeLimit` and `refusal` of [limit.go](../../internal/proxy/limit.go). Tests:
+`TestR_REPO_040_TheSmallestLimitOfADocumentAppliesAndIsNamed`, `TestR_REPO_025_ADocumentAboveTheCachesShareIsNotReadForIt`,
+`TestR_ARCH_028_RegisterRefusesARemoteFormatWithoutADocumentBound` (unit, milliseconds).
+
+Context: a repository's `limits.maxMetadataBytes` replaced the installation's value, so an Owner could undo what an operator had lowered.
+A replica reads a document into its memory; an artifact streams through the spool.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The smallest applies at the fetch; the refusal says which (chosen) | Holds also after the operator lowers the setting; no stored repository becomes invalid | A repository can show a higher number than applies |
+| (b) 422 at the write | Visible at once | The ceiling is configuration: after a change, the next unrelated save of that remote is refused |
+| (c) No limit of the repository's own | One setting less | A remote that wants a lower limit loses it |
+
+**Choice:** (a). The refusal names the limit, its value and who raises it. A download's failure carries it as a key of its own, so that
+the screen words it: `repository_document_bytes`, `installation_document_bytes`, and `upstream_document_bytes` for the format's, which no
+setting raises.
+
+`limits.maxArtifactBytes` keeps its meaning, also above `proxy.max_artifact_bytes`: OCI, Hugging Face and Ollama store 150 GiB as the value
+in the field, above the 10 GiB of the installation. What bounds a remote's storage is the capacity guard, not this limit
+([remote-repositories.md](../security/remote-repositories.md#what-is-stored-and-what-it-must-pass-first)). **Applied in the spec:**
+R-REPO-025, R-REPO-040, [architecture.md](architecture.md) R-ARCH-028, [remote-curation.md](remote-curation.md) R-CUR-034.
+
+### Q-REPO-743 · What is kept of an upstream's head is bounded in the engine
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-PROXY-1, SR-029, SR-277) — selected from the options below; it
+stands until the owner objects. Built: `keepHead` and `keptAddress` of [head.go](../../internal/proxy/head.go). Tests:
+`TestR_REPO_025_WhatIsKeptOfAnUpstreamsHeadIsBounded`, `TestR_REPO_042_AMalformedParameterDoesNotHideTheMediaType`,
+`TestR_STOR_118_AStageIsNotContinuedPastATagThatWasDropped`, `TestR_GENERIC_013_TheAnswerPastAnotherOriginIsBoundedAsAnyOther` (unit,
+milliseconds), `TestR_REPO_025_AnUpstreamsHeadNeverFailsAFill` (integration `proxy`).
+
+Context: the `ETag`, the `Content-Type` and the final address of an answer went to the database as sent. A media type above the column's
+255 characters, or a byte that is no UTF-8, failed the fill on every attempt; a long `ETag` or address was stored whole and sent back.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One function of the engine, right after the exchange (chosen) | A bad value is dropped and the file is served; every writer reads the cleaned head | A later writer that reads a head another way is not caught |
+| (b) In addition a CHECK on the columns | Fails closed | A CHECK that fires is the fault itself: the fill fails on every attempt |
+
+**Choice:** (a), with the bounds of R-REPO-025. An `ETag` over its bound is dropped and the file is served: a validator saves bytes, and a
+refusal would cost the user the package. The price is one whole fetch per refresh of such a document. **Applied in the spec:** R-REPO-025,
+R-REPO-042.
 
 ## What this does not cover
 

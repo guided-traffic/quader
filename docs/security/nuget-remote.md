@@ -42,7 +42,7 @@ Quader sends no request for them while they are only stored.
 
 | Document | Bound | What is checked | Where |
 |---|---|---|---|
-| Any metadata document | the repository's `limits.maxMetadataBytes` (else `proxy.max_metadata_bytes`) while it is received, then `MaxDocumentBytes` (128 MiB) for what is read into memory | the document is the document its path promises, before anything is stored; the previous entry stays on a failure | `PrepareFill` |
+| Any metadata document | the smallest of the repository's `limits.maxMetadataBytes`, `proxy.max_metadata_bytes` and `MaxDocumentBytes` (128 MiB), while it is received | the document is the document its path promises, before anything is stored; the previous entry stays on a failure | `PrepareFill` |
 | A gzip-coded hive | the inflated size is bounded by `MaxDocumentBytes` whatever the stored size is | the stream starts with the gzip magic and inflates within the bound | `remote.Decode` |
 | The service index | 1,024 resources, and 1,024 types over all of them ([Q-NUGET-264](../spec/formats/nuget.md#q-nuget-264--a-service-index-lists-at-most-1024-resources)) | the steps above | `remote.ParseDiscovery` |
 | The version list | 32,768 versions, for a fill, a client's request, a merge and a mirror's plan (Q-NUGET-107) | `{"versions": [...]}`; a string that is no version is left out of the rendering | `remote.VersionListBounded` |
@@ -147,8 +147,8 @@ for which they are sensitive sets `forwardSearch: false` on the remote.
 Nothing is sent either with `forwardSearch: false`, on the cache view `<key>~cache`, on an endpoint with `cache_fill: false`, for an offline remote, and for a
 caller who may not fill the remote while no answer to the same query is cached on the replica (the populate check of R-AUTHZ-008, Q-NUGET-79).
 
-**What comes back.** The answer is bounded like a metadata document while it is received (the repository's `limits.maxMetadataBytes`, else
-`proxy.max_metadata_bytes`) and read within 8 MiB inflated, a gzip coding the upstream applies anyway included; a larger answer is no answer and the
+**What comes back.** The answer is bounded like a metadata document while it is received (the smaller of the repository's
+`limits.maxMetadataBytes` and `proxy.max_metadata_bytes`) and read within 8 MiB inflated, a gzip coding the upstream applies anyway included; a larger answer is no answer and the
 cache-only search answers, counted as a failure. A result that lists more than 32,768 versions is removed, versions are deduplicated in linear time, and a
 request that ends stops the filter (Q-NUGET-90). The answer is kept as received in the replica's memory only (`proxy_query_results`, for
 `nuget.search.remote_result_ttl`; never in Valkey or PostgreSQL). It is filtered on every use, so a claim or a grant change applies to a cached answer as soon as the replica has applied it:

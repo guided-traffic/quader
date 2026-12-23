@@ -7227,68 +7227,71 @@ func (e RemoteDownloadState) Valid() bool {
 
 // Defines values for RemoteDownloadBoundKey.
 const (
-	ApkDecodedBytes          RemoteDownloadBoundKey = "apk_decoded_bytes"
-	ChecksumOrKeyBytes       RemoteDownloadBoundKey = "checksum_or_key_bytes"
-	CranDocumentBytes        RemoteDownloadBoundKey = "cran_document_bytes"
-	CranIndexCells           RemoteDownloadBoundKey = "cran_index_cells"
-	CranIndexEntries         RemoteDownloadBoundKey = "cran_index_entries"
-	CranIndexFieldNames      RemoteDownloadBoundKey = "cran_index_field_names"
-	CranIndexInflatedBytes   RemoteDownloadBoundKey = "cran_index_inflated_bytes"
-	ExtensionPageItems       RemoteDownloadBoundKey = "extension_page_items"
-	GomodBytes               RemoteDownloadBoundKey = "gomod_bytes"
-	HelmIndexBytes           RemoteDownloadBoundKey = "helm_index_bytes"
-	HelmIndexVersions        RemoteDownloadBoundKey = "helm_index_versions"
-	HexContentsBytes         RemoteDownloadBoundKey = "hex_contents_bytes"
-	HexContentsEntries       RemoteDownloadBoundKey = "hex_contents_entries"
-	HexContentsNameBytes     RemoteDownloadBoundKey = "hex_contents_name_bytes"
-	HexContentsRatio         RemoteDownloadBoundKey = "hex_contents_ratio"
-	HexDocsBytes             RemoteDownloadBoundKey = "hex_docs_bytes"
-	HexDocsEntries           RemoteDownloadBoundKey = "hex_docs_entries"
-	HexDocsNameBytes         RemoteDownloadBoundKey = "hex_docs_name_bytes"
-	HexDocsRatio             RemoteDownloadBoundKey = "hex_docs_ratio"
-	HexDocsUnpackedBytes     RemoteDownloadBoundKey = "hex_docs_unpacked_bytes"
-	HexKeyListBytes          RemoteDownloadBoundKey = "hex_key_list_bytes"
-	HexMetadataLevels        RemoteDownloadBoundKey = "hex_metadata_levels"
-	HexRegistryBytes         RemoteDownloadBoundKey = "hex_registry_bytes"
-	HexTarballBytes          RemoteDownloadBoundKey = "hex_tarball_bytes"
-	HexTarballDeclaredBytes  RemoteDownloadBoundKey = "hex_tarball_declared_bytes"
-	HexTarballMemberBytes    RemoteDownloadBoundKey = "hex_tarball_member_bytes"
-	HexTermBytes             RemoteDownloadBoundKey = "hex_term_bytes"
-	HexUnknownBytes          RemoteDownloadBoundKey = "hex_unknown_bytes"
-	HexUpstreamBytes         RemoteDownloadBoundKey = "hex_upstream_bytes"
-	HexUpstreamFields        RemoteDownloadBoundKey = "hex_upstream_fields"
-	ImageManifestBytes       RemoteDownloadBoundKey = "image_manifest_bytes"
-	ImageManifestDescriptors RemoteDownloadBoundKey = "image_manifest_descriptors"
-	JsonDocumentBytes        RemoteDownloadBoundKey = "json_document_bytes"
-	MirrorIndexManifests     RemoteDownloadBoundKey = "mirror_index_manifests"
-	ModelLayers              RemoteDownloadBoundKey = "model_layers"
-	ModelListChildren        RemoteDownloadBoundKey = "model_list_children"
-	ModelManifestBytes       RemoteDownloadBoundKey = "model_manifest_bytes"
-	ModuleZipBytes           RemoteDownloadBoundKey = "module_zip_bytes"
-	PathNameBytes            RemoteDownloadBoundKey = "path_name_bytes"
-	PathRedirects            RemoteDownloadBoundKey = "path_redirects"
-	ProvenanceBytes          RemoteDownloadBoundKey = "provenance_bytes"
-	RdsArchiveFiles          RemoteDownloadBoundKey = "rds_archive_files"
-	RdsArchiveTextBytes      RemoteDownloadBoundKey = "rds_archive_text_bytes"
-	RdsInflatedBytes         RemoteDownloadBoundKey = "rds_inflated_bytes"
-	RdsItems                 RemoteDownloadBoundKey = "rds_items"
-	RdsLevels                RemoteDownloadBoundKey = "rds_levels"
-	ReleaseDocumentBytes     RemoteDownloadBoundKey = "release_document_bytes"
-	RoleDocumentBytes        RemoteDownloadBoundKey = "role_document_bytes"
-	Sha256sumsLines          RemoteDownloadBoundKey = "sha256sums_lines"
-	Sha256sumsSignatureBytes RemoteDownloadBoundKey = "sha256sums_signature_bytes"
-	SigzipMemberBytes        RemoteDownloadBoundKey = "sigzip_member_bytes"
-	TagListEntries           RemoteDownloadBoundKey = "tag_list_entries"
-	TestedFileBytes          RemoteDownloadBoundKey = "tested_file_bytes"
-	TokenBytes               RemoteDownloadBoundKey = "token_bytes"
-	UpstreamDocumentBytes    RemoteDownloadBoundKey = "upstream_document_bytes"
-	UpstreamDocumentLines    RemoteDownloadBoundKey = "upstream_document_lines"
-	UpstreamDocumentValues   RemoteDownloadBoundKey = "upstream_document_values"
-	UpstreamListEntries      RemoteDownloadBoundKey = "upstream_list_entries"
-	VsixBytes                RemoteDownloadBoundKey = "vsix_bytes"
-	VsixEngineBytes          RemoteDownloadBoundKey = "vsix_engine_bytes"
-	VsixMemberBytes          RemoteDownloadBoundKey = "vsix_member_bytes"
-	VsixReferences           RemoteDownloadBoundKey = "vsix_references"
+	ApkDecodedBytes           RemoteDownloadBoundKey = "apk_decoded_bytes"
+	ChecksumOrKeyBytes        RemoteDownloadBoundKey = "checksum_or_key_bytes"
+	CranDocumentBytes         RemoteDownloadBoundKey = "cran_document_bytes"
+	CranIndexCells            RemoteDownloadBoundKey = "cran_index_cells"
+	CranIndexEntries          RemoteDownloadBoundKey = "cran_index_entries"
+	CranIndexFieldNames       RemoteDownloadBoundKey = "cran_index_field_names"
+	CranIndexInflatedBytes    RemoteDownloadBoundKey = "cran_index_inflated_bytes"
+	ExtensionPageItems        RemoteDownloadBoundKey = "extension_page_items"
+	GomodBytes                RemoteDownloadBoundKey = "gomod_bytes"
+	HelmIndexBytes            RemoteDownloadBoundKey = "helm_index_bytes"
+	HelmIndexVersions         RemoteDownloadBoundKey = "helm_index_versions"
+	HexContentsBytes          RemoteDownloadBoundKey = "hex_contents_bytes"
+	HexContentsEntries        RemoteDownloadBoundKey = "hex_contents_entries"
+	HexContentsNameBytes      RemoteDownloadBoundKey = "hex_contents_name_bytes"
+	HexContentsRatio          RemoteDownloadBoundKey = "hex_contents_ratio"
+	HexDocsBytes              RemoteDownloadBoundKey = "hex_docs_bytes"
+	HexDocsEntries            RemoteDownloadBoundKey = "hex_docs_entries"
+	HexDocsNameBytes          RemoteDownloadBoundKey = "hex_docs_name_bytes"
+	HexDocsRatio              RemoteDownloadBoundKey = "hex_docs_ratio"
+	HexDocsUnpackedBytes      RemoteDownloadBoundKey = "hex_docs_unpacked_bytes"
+	HexKeyListBytes           RemoteDownloadBoundKey = "hex_key_list_bytes"
+	HexMetadataLevels         RemoteDownloadBoundKey = "hex_metadata_levels"
+	HexRegistryBytes          RemoteDownloadBoundKey = "hex_registry_bytes"
+	HexTarballBytes           RemoteDownloadBoundKey = "hex_tarball_bytes"
+	HexTarballDeclaredBytes   RemoteDownloadBoundKey = "hex_tarball_declared_bytes"
+	HexTarballMemberBytes     RemoteDownloadBoundKey = "hex_tarball_member_bytes"
+	HexTermBytes              RemoteDownloadBoundKey = "hex_term_bytes"
+	HexUnknownBytes           RemoteDownloadBoundKey = "hex_unknown_bytes"
+	HexUpstreamBytes          RemoteDownloadBoundKey = "hex_upstream_bytes"
+	HexUpstreamFields         RemoteDownloadBoundKey = "hex_upstream_fields"
+	ImageManifestBytes        RemoteDownloadBoundKey = "image_manifest_bytes"
+	ImageManifestDescriptors  RemoteDownloadBoundKey = "image_manifest_descriptors"
+	InstallationDocumentBytes RemoteDownloadBoundKey = "installation_document_bytes"
+	JsonDocumentBytes         RemoteDownloadBoundKey = "json_document_bytes"
+	MirrorIndexManifests      RemoteDownloadBoundKey = "mirror_index_manifests"
+	ModelLayers               RemoteDownloadBoundKey = "model_layers"
+	ModelListChildren         RemoteDownloadBoundKey = "model_list_children"
+	ModelManifestBytes        RemoteDownloadBoundKey = "model_manifest_bytes"
+	ModuleZipBytes            RemoteDownloadBoundKey = "module_zip_bytes"
+	PathNameBytes             RemoteDownloadBoundKey = "path_name_bytes"
+	PathRedirects             RemoteDownloadBoundKey = "path_redirects"
+	ProvenanceBytes           RemoteDownloadBoundKey = "provenance_bytes"
+	RdsArchiveFiles           RemoteDownloadBoundKey = "rds_archive_files"
+	RdsArchiveTextBytes       RemoteDownloadBoundKey = "rds_archive_text_bytes"
+	RdsInflatedBytes          RemoteDownloadBoundKey = "rds_inflated_bytes"
+	RdsItems                  RemoteDownloadBoundKey = "rds_items"
+	RdsLevels                 RemoteDownloadBoundKey = "rds_levels"
+	ReleaseDocumentBytes      RemoteDownloadBoundKey = "release_document_bytes"
+	RepositoryDocumentBytes   RemoteDownloadBoundKey = "repository_document_bytes"
+	RoleDocumentBytes         RemoteDownloadBoundKey = "role_document_bytes"
+	Sha256sumsLines           RemoteDownloadBoundKey = "sha256sums_lines"
+	Sha256sumsSignatureBytes  RemoteDownloadBoundKey = "sha256sums_signature_bytes"
+	SigzipMemberBytes         RemoteDownloadBoundKey = "sigzip_member_bytes"
+	TagListEntries            RemoteDownloadBoundKey = "tag_list_entries"
+	TestedFileBytes           RemoteDownloadBoundKey = "tested_file_bytes"
+	TokenBytes                RemoteDownloadBoundKey = "token_bytes"
+	UpstreamDocumentBytes     RemoteDownloadBoundKey = "upstream_document_bytes"
+	UpstreamDocumentLines     RemoteDownloadBoundKey = "upstream_document_lines"
+	UpstreamDocumentValues    RemoteDownloadBoundKey = "upstream_document_values"
+	UpstreamHeadBytes         RemoteDownloadBoundKey = "upstream_head_bytes"
+	UpstreamListEntries       RemoteDownloadBoundKey = "upstream_list_entries"
+	VsixBytes                 RemoteDownloadBoundKey = "vsix_bytes"
+	VsixEngineBytes           RemoteDownloadBoundKey = "vsix_engine_bytes"
+	VsixMemberBytes           RemoteDownloadBoundKey = "vsix_member_bytes"
+	VsixReferences            RemoteDownloadBoundKey = "vsix_references"
 )
 
 // Valid indicates whether the value is a known member of the RemoteDownloadBoundKey enum.
@@ -7358,6 +7361,8 @@ func (e RemoteDownloadBoundKey) Valid() bool {
 		return true
 	case ImageManifestDescriptors:
 		return true
+	case InstallationDocumentBytes:
+		return true
 	case JsonDocumentBytes:
 		return true
 	case MirrorIndexManifests:
@@ -7388,6 +7393,8 @@ func (e RemoteDownloadBoundKey) Valid() bool {
 		return true
 	case ReleaseDocumentBytes:
 		return true
+	case RepositoryDocumentBytes:
+		return true
 	case RoleDocumentBytes:
 		return true
 	case Sha256sumsLines:
@@ -7407,6 +7414,8 @@ func (e RemoteDownloadBoundKey) Valid() bool {
 	case UpstreamDocumentLines:
 		return true
 	case UpstreamDocumentValues:
+		return true
+	case UpstreamHeadBytes:
 		return true
 	case UpstreamListEntries:
 		return true
@@ -27012,7 +27021,9 @@ type RemoteSettings struct {
 		MaxArtifactBytes     *int64 `json:"maxArtifactBytes,omitempty"`
 		MaxConcurrentFetches *int   `json:"maxConcurrentFetches,omitempty"`
 
-		// MaxMetadataBytes `null` is the system value `proxy.max_metadata_bytes`.
+		// MaxMetadataBytes The largest metadata document the remote takes. The smallest of this value, the system value
+		// `proxy.max_metadata_bytes` and the format's own bound applies, so a number above the system value has no
+		// effect; `null` is the system value.
 		MaxMetadataBytes *int64 `json:"maxMetadataBytes,omitempty"`
 	} `json:"limits,omitempty"`
 

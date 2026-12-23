@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -51,7 +52,7 @@ func TestR_STOR_114_AFillIsBoundedByItsRemotesLimitAndTheSpool(t *testing.T) {
 	lim := int64(fifty)
 	rem.Settings.Limits.MaxArtifactBytes = &lim
 	fetcherOn := func(sp *blob.Spool, it ItemStore) *fetcher {
-		return &fetcher{e: &Engine{o: Options{Config: hsProxyConfig(t), Spool: sp, Items: it}}, rq: Request{Kind: Artifact, Remote: rem, Adapter: acceptingAdapter{}}}
+		return &fetcher{target: &url.URL{Scheme: "https", Host: "registry.example.com", Path: "/x"}, e: &Engine{o: Options{Config: hsProxyConfig(t), Spool: sp, Items: it}}, rq: Request{Kind: Artifact, Remote: rem, Adapter: acceptingAdapter{}}}
 	}
 	admit := func(f *fetcher, length int64) error {
 		res, ok := f.admitBody(context.Background(), &http.Response{StatusCode: http.StatusOK, ContentLength: length, Header: http.Header{}})

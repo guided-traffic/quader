@@ -184,9 +184,9 @@ type Request struct {
 	// Facts.ChecksumFormatChecked, Go's h1: hashes from its checksum database): require is the format's to enforce, so the
 	// artifact is not refused for want of an announced SHA-256.
 	FormatChecked bool
-	// MaxBytes bounds a metadata document below the repository's and the system's
-	// limits (a format's MaxDocumentBytes); 0 keeps them. An artifact is bounded by
-	// the repository's and the system's limits alone.
+	// MaxBytes is the format's bound of a metadata document (its MaxDocumentBytes), which
+	// the smallest of it, the repository's and the system's limit applies with; 0 is none. An
+	// artifact is bounded by the repository's or the system's limit alone (R-REPO-040).
 	MaxBytes int64
 	Adapter  Adapter
 	Caller   CallerFacts

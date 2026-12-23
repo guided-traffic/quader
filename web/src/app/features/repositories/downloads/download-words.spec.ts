@@ -272,6 +272,20 @@ describe('The sentence of a download failure', () => {
         "Quader refused what the upstream sent: 12,000 layers of a model's manifest, more than Quader's limit of 10,000.",
       );
     }
+    // Q-REPO-742: a document above a limit someone can raise names whose it is and who raises it; the head's bound is the code's own.
+    const document = { limit: 1_048_576, value: 2_000_000 };
+    const tooLarge = { class: 'bound', code: 'upstream_item_too_large', status: 200 } as const;
+    expect(says({ ...tooLarge, bound: { key: 'repository_document_bytes', ...document } })).toBe(
+      'Quader refused a document of the upstream: its size in bytes is 2,000,000, more than the 1,048,576 the repository allows. A Maintainer or Owner can raise it through the API, as limits.maxMetadataBytes of the repository.',
+    );
+    expect(says({ ...tooLarge, bound: { key: 'installation_document_bytes', ...document } })).toContain(
+      'An operator can raise it as proxy.max_metadata_bytes',
+    );
+    expect(
+      says({ ...tooLarge, status: null, bound: { key: 'upstream_head_bytes', limit: 262_144, value: 262_145 } }),
+    ).toBe(
+      "Quader refused what the upstream sent: 262,145 bytes of the head of an upstream's answer, more than Quader's limit of 262,144.",
+    );
     // Q-CUR-330: the server sends a key of a closed list; a key this build does not know reads without a name, never as the key.
     expect(says({ class: 'bound', code: 'upstream_failed', bound: { key: 'a_bound_of_tomorrow' as never, limit: 10, value: 12 } })).toBe(
       "Quader refused what the upstream sent: 12, more than Quader's limit of 10.",
@@ -758,7 +772,7 @@ describe('The sentence of a download failure', () => {
     const translations = Object.fromEntries(
       [...german.matchAll(unit)].map((m) => [m[1]!, xml(ph(m[2]!))]),
     );
-    expect(Object.keys(translations)).toHaveLength(75 + BOUND_KEYS.length);
+    expect(Object.keys(translations)).toHaveLength(77 + BOUND_KEYS.length);
     const english = BOUND_KEYS.map((k) => boundWords(k));
     loadTranslations(translations);
     try {

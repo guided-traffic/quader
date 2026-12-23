@@ -307,6 +307,9 @@ const boundWordsTable = (): Readonly<Record<RemoteDownloadBoundKey, string>> => 
   upstream_document_lines: $localize`:@@downloads.bound.upstream-document-lines:lines of a document of the upstream`,
   upstream_document_values: $localize`:@@downloads.bound.upstream-document-values:values of a JSON document of the upstream`,
   upstream_list_entries: $localize`:@@downloads.bound.upstream-list-entries:entries of a list of the upstream`,
+  upstream_head_bytes: $localize`:@@downloads.bound.upstream-head-bytes:bytes of the head of an upstream's answer`,
+  repository_document_bytes: $localize`:@@downloads.bound.repository-document-bytes:bytes of a document the repository limits`,
+  installation_document_bytes: $localize`:@@downloads.bound.installation-document-bytes:bytes of a document this installation limits`,
   path_name_bytes: $localize`:@@downloads.bound.path-name-bytes:bytes of the upstream's name of a path`,
   path_redirects: $localize`:@@downloads.bound.path-redirects:paths of the upstream one path is redirected through`,
   role_document_bytes: $localize`:@@downloads.bound.role-document-bytes:bytes of a role document held for the rewrite`,
@@ -366,11 +369,19 @@ export const BOUND_KEYS = Object.keys(boundWordsTable()) as readonly RemoteDownl
 /**
  * Quader's own bound refused what the upstream sent (R-CUR-034): never the upstream's failure. "Quader refused what the upstream sent:
  * 10,001 layers of a model's manifest, more than Quader's limit of 10,000." A key the screen has no words for says the numbers without
- * the bound's name.
+ * the bound's name. A document above a limit someone can raise names whose limit it is and who raises it (R-REPO-040, Q-REPO-742).
  */
 export function boundSentence(b: RemoteDownloadBound): ValueText {
   const value = formatCount(b.value);
   const limit = formatCount(b.limit);
+  if (b.key === 'repository_document_bytes')
+    return plain(
+      $localize`:@@downloads.why.bound-repository-document:Quader refused a document of the upstream: its size in bytes is ${value}:value:, more than the ${limit}:limit: the repository allows. A Maintainer or Owner can raise it through the API, as limits.maxMetadataBytes of the repository.`,
+    );
+  if (b.key === 'installation_document_bytes')
+    return plain(
+      $localize`:@@downloads.why.bound-installation-document:Quader refused a document of the upstream: its size in bytes is ${value}:value:, more than the ${limit}:limit: this installation allows. An operator can raise it as proxy.max_metadata_bytes; the repository's own limit cannot go above it.`,
+    );
   const name = boundWords(b.key);
   return plain(
     name === null

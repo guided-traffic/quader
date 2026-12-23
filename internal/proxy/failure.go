@@ -6,7 +6,6 @@ import (
 	"crypto/x509"
 	"errors"
 	"io"
-	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -76,11 +75,10 @@ func binaryMedia(contentType string) bool {
 	if contentType == "" {
 		return false
 	}
-	mt, _, err := mime.ParseMediaType(contentType)
-	if err != nil {
-		return false
-	}
+	mt := mediaType(contentType)
 	switch {
+	case mt == "": // names no type: nothing says that it is binary
+		return false
 	case strings.HasPrefix(mt, "text/"), strings.HasSuffix(mt, "+json"), strings.HasSuffix(mt, "+xml"):
 		return false
 	case mt == "application/json", mt == "application/xml", mt == "application/problem+json", mt == "application/javascript":
@@ -246,9 +244,16 @@ func describe(ctx context.Context, err error) remotecuration.Failure {
 	case bounded:
 		// Quader's own bound refused what the upstream sent, whatever code a format's wrapper gave it (R-CUR-034): the wrapper's words
 		// are the client's and are not repeated.
-		f.Class, f.Step, f.Bound = remotecuration.ClassBound, remotecuration.StepBody, &remotecuration.FailureBound{Key: b.Key.String(), Limit: b.Limit, Value: b.Value}
-		if seen && last.Success() {
-			f.Step = remotecuration.StepParse // counted in a document the format read
+		f.Class, f.Bound = remotecuration.ClassBound, &remotecuration.FailureBound{Key: b.Key.String(), Limit: b.Limit, Value: b.Value}
+		switch {
+		case b.Key == errs.BoundUpstreamHeadBytes:
+			f.Step = remotecuration.StepRequest // the request got no answer: one seen before is another request's
+		case !seen || !last.Success():
+			f.Step = remotecuration.StepBody
+		default:
+			if !exchanged {
+				f.Step = remotecuration.StepParse // counted in a document the format read
+			}
 			answerFacts(&f, last)
 		}
 	case !ok:

@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 )
 
 // DiscoveryDocumentMaxBytes bounds the body of a discovery request that names no bound of its own (Q-REPO-152): the largest page
@@ -211,6 +212,7 @@ func (e *Engine) get(ctx context.Context, g Get, cl *upstream.Client, viaMirror 
 		}
 	}
 	idle := new(atomic.Bool)
+	keepHead(resp)
 	resp.Body = recordAnswer(ctx, method, g.URL, resp, start) // the attempt's record of what it saw (R-CUR-034)
 	body := newIdleBody(resp.Body, time.Duration(rem.Settings.ReadTimeoutMs)*time.Millisecond, rcancel, idle, func() {
 		e.m.upstreamDur.WithLabelValues(rem.Repo.Name.String()).Observe(time.Since(start).Seconds())
@@ -223,7 +225,8 @@ func (e *Engine) get(ctx context.Context, g Get, cl *upstream.Client, viaMirror 
 	data, err := io.ReadAll(&limitReader{r: body, max: limit})
 	switch {
 	case errors.Is(err, errTooLargeBody):
-		return nil, tooLarge(rem)
+		return nil, withExchange(sizeLimit{bytes: limit, of: limitFormat}.refusal(rem, false, -1),
+			Exchange{Step: remotecuration.StepBody, Address: addressOf(g.URL), Status: resp.StatusCode})
 	case err != nil:
 		return nil, f.transportFailure(ctx, err, idle.Load()).err
 	case f.cutOff():

@@ -77,7 +77,7 @@ func (f Failure) classSentence(where string) string {
 	case ClassBound:
 		if b := f.Bound; b != nil {
 			if k, ok := errs.BoundKeyOf(b.Key); ok {
-				return "Quader does not take this: " + thousands(b.Value) + " " + k.Words() + ", more than the " + thousands(b.Limit) + " it reads."
+				return "Quader does not take this: " + thousands(b.Value) + " " + k.Words() + ", more than the " + thousands(b.Limit) + " it reads." + raises(k)
 			}
 			return "Quader does not take this: " + thousands(b.Value) + " where a bound of its own takes " + thousands(b.Limit) + "."
 		}
@@ -86,6 +86,17 @@ func (f Failure) classSentence(where string) string {
 		return "Quader could not store the file."
 	}
 	return "The download failed inside Quader at the step " + string(f.Step) + "."
+}
+
+// raises says who can raise a bound that is a setting (repositories-and-proxy.md R-REPO-040, Q-REPO-742), "" for one of the code.
+func raises(k errs.BoundKey) string {
+	switch k {
+	case errs.BoundRepositoryDocumentBytes:
+		return " A Maintainer or Owner raises the repository's limits.maxMetadataBytes."
+	case errs.BoundInstallationDocumentBytes:
+		return " An operator raises the installation's proxy.max_metadata_bytes."
+	}
+	return ""
 }
 
 // bytesOf is " (100 of 300 bytes)", " (300 bytes)" or "" for a failure that counted none.

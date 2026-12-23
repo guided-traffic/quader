@@ -42,7 +42,10 @@ func LinkClient(o LinkOptions) *http.Client {
 		}
 		return conn, err
 	}
-	t := &http.Transport{DialContext: counted, DisableKeepAlives: !o.KeepAlive, DisableCompression: true, MaxIdleConnsPerHost: 2}
+	t := &http.Transport{
+		DialContext: counted, DisableKeepAlives: !o.KeepAlive, DisableCompression: true, MaxIdleConnsPerHost: 2,
+		MaxResponseHeaderBytes: MaxResponseHeadBytes,
+	}
 	if o.TLS != nil {
 		t.DialTLSContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
 			raw, err := counted(ctx, network, addr)

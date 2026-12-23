@@ -1150,6 +1150,8 @@ and writes its row there.
    the unit a person asked for, never one of its files) and into `TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs` in
    [all_test.go](../../internal/formats/all/all_test.go) ([upstream-downloads.md](upstream-downloads.md)). A format whose files name no
    version also needs the version of a client's unit resolved, as the OCI data port's `DownloadVersions` does.
+   It also declares `Descriptor.MaxDocumentBytes`, the largest document it reads (`Register` refuses a remote format without it): the engine
+   stops a larger one while its bytes arrive, so `PrepareFill` needs no size check of its own (R-ARCH-028, R-REPO-040).
    A format's own bound on what an upstream sends (bytes of a document, descriptors, entries, lines) is marked with `errs.WithBound`
    (what was counted, the bound, the count: exact where known, else where the reader stopped), and a wrapper of its fill keeps the cause
    (`%w` or `errs.WithCause`): the download queue then says that Quader refused it and does not retry

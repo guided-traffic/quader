@@ -150,7 +150,9 @@ func (Format) Descriptor() formats.Descriptor {
 			{ID: ClientTerraform, DisplayName: "Terraform"},
 			{ID: ClientTofu, DisplayName: "OpenTofu"},
 		},
-		PropertyPrefix: "terraform.",
+		// The discovery document, a list of versions, a download answer, SHA256SUMS with its signature and the provider documentation.
+		MaxDocumentBytes: maxUpstreamDocument,
+		PropertyPrefix:   "terraform.",
 		// A provider zip's platform and h1: hash, and the subdirectory of a remote's module archive, are the file's own; the version shows
 		// kind, namespace and type (Q-UI-2065, Q-TF-99).
 		FileProperties: []string{"terraform.arch", "terraform.h1", "terraform.os", rows.PropertySubdirectory},

@@ -337,14 +337,14 @@ func (f *fetcher) queryBody(ctx context.Context, rq QueryRequest, resp *http.Res
 	}
 	lim := f.limit()
 	if lim > 0 && resp.ContentLength > lim {
-		return nil, tooLarge(rem)
+		return nil, f.tooLarge(resp.ContentLength)
 	}
 	counted := f.charge.Reader(ctx, &limitReader{r: resp.Body, max: lim})
 	body, err := io.ReadAll(counted)
 	counted.Done()
 	switch {
 	case errors.Is(err, errTooLargeBody):
-		return nil, tooLarge(rem)
+		return nil, f.tooLarge(-1)
 	case err != nil:
 		return nil, f.transportFailure(ctx, err, idle.Load()).err
 	}

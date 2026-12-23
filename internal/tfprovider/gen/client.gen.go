@@ -3447,7 +3447,9 @@ type RemoteSettings struct {
 		MaxArtifactBytes     *int64 `json:"maxArtifactBytes,omitempty"`
 		MaxConcurrentFetches *int   `json:"maxConcurrentFetches,omitempty"`
 
-		// MaxMetadataBytes `null` is the system value `proxy.max_metadata_bytes`.
+		// MaxMetadataBytes The largest metadata document the remote takes. The smallest of this value, the system value
+		// `proxy.max_metadata_bytes` and the format's own bound applies, so a number above the system value has no
+		// effect; `null` is the system value.
 		MaxMetadataBytes *int64 `json:"maxMetadataBytes,omitempty"`
 	} `json:"limits,omitempty"`
 
