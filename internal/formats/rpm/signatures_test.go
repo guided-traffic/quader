@@ -137,7 +137,7 @@ func TestR_RPM_030_APackageOfFormat4NamesItsOneSignature(t *testing.T) {
 	if fps := rpmFingerprints(t, "quader-hello-1.0-1.noarch.rpm"); r.State != signatures.StateValid || len(fps) != 1 || signer(r) != fps[0] {
 		t.Fatalf("with the test key: %s %s, signer %s, rpm's %v", r.State, r.Reason, r.Signer, fps)
 	}
-	if p, err := rpmfile.Read(bytes.NewReader(body)); err != nil || propertiesOf(p)["rpm.signatureKey"] != signer(r) {
+	if p, err := rpmfile.Read(t.Context(), bytes.NewReader(body)); err != nil || propertiesOf(p)["rpm.signatureKey"] != signer(r) {
 		t.Fatalf("rpm.signatureKey: %v %v, want %s", err, p, signer(r))
 	}
 	if _, ok := propertiesOf(&rpmfile.Package{})["rpm.signatureKey"]; ok {
@@ -182,7 +182,7 @@ func TestR_RPM_030_AHeaderSignatureWithoutAFingerprintIsNamedByItsKeyID(t *testi
 		if r := check(t, got[0], body, key); r.State != signatures.StateValid || signer(r) != fp {
 			t.Errorf("%s with the key: %s %s, signer %s, want %s", name, r.State, r.Reason, signer(r), fp)
 		}
-		if p, err := rpmfile.Read(bytes.NewReader(body)); err != nil || propertiesOf(p)["rpm.signatureKey"] != fp[24:] {
+		if p, err := rpmfile.Read(t.Context(), bytes.NewReader(body)); err != nil || propertiesOf(p)["rpm.signatureKey"] != fp[24:] {
 			t.Errorf("%s: rpm.signatureKey %v %v, want %s", name, err, p, fp[24:])
 		}
 	}
@@ -194,7 +194,7 @@ func TestR_RPM_030_AHeaderSignatureWithoutAFingerprintIsNamedByItsKeyID(t *testi
 func TestR_RPM_030_APackageOfFormat6NamesEachOfItsSignatures(t *testing.T) {
 	const six = "quader-six-1.0-1.noarch.rpm"
 	body := signedFile(six)
-	p, err := rpmfile.Read(bytes.NewReader(body))
+	p, err := rpmfile.Read(t.Context(), bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}

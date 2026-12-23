@@ -19,7 +19,7 @@ import (
 func row(t *testing.T, id int64, path, href, nevra, state string) q.RpmRerootRowsRow {
 	t.Helper()
 	data := rpmtest.Build(rpmtest.Spec{Name: "hello", Version: "1.0", Release: "1", Arch: "noarch", Summary: "s"})
-	p, err := rpmfile.Read(bytes.NewReader(data))
+	p, err := rpmfile.Read(t.Context(), bytes.NewReader(data))
 	if err != nil {
 		t.Fatal(err)
 	}

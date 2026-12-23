@@ -3,6 +3,7 @@ package rpmfile_test
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 var fixtures = []string{"quader-hello-1.0-1.noarch.rpm", "quader-hello-1.0-1.src.rpm"}
@@ -55,7 +57,7 @@ func query(t *testing.T, name string) (map[string]string, map[string][]string) {
 func TestR_RPM_003_FixturesReadAsRpmReadsThem(t *testing.T) {
 	for _, name := range fixtures {
 		t.Run(name, func(t *testing.T) {
-			p, err := rpmfile.Read(bytes.NewReader(fixture(t, name)))
+			p, err := rpmfile.Read(t.Context(), bytes.NewReader(fixture(t, name)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -122,7 +124,7 @@ func TestR_RPM_003_HeaderRange(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range fixtures {
-		p, err := rpmfile.Read(bytes.NewReader(fixture(t, name)))
+		p, err := rpmfile.Read(t.Context(), bytes.NewReader(fixture(t, name)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -149,7 +151,7 @@ func (c *countingReader) Read(p []byte) (int, error) {
 
 func wantMalformed(t *testing.T, label string, data []byte) {
 	t.Helper()
-	_, err := rpmfile.Read(bytes.NewReader(data))
+	_, err := rpmfile.Read(t.Context(), bytes.NewReader(data))
 	var e *rpmfile.Error
 	if !errors.Is(err, rpmfile.ErrMalformed) || !errors.As(err, &e) {
 		t.Errorf("%s: err = %v, want ErrMalformed", label, err)
@@ -158,14 +160,14 @@ func wantMalformed(t *testing.T, label string, data []byte) {
 
 func TestR_RPM_003_TruncatedFilesAreRefused(t *testing.T) {
 	data := fixture(t, fixtures[0])
-	p, err := rpmfile.Read(bytes.NewReader(data))
+	p, err := rpmfile.Read(t.Context(), bytes.NewReader(data))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, n := range []int64{0, 4, 95, 96, 100, 111, 112, 500, p.HeaderStart - 1, p.HeaderStart, p.HeaderStart + 16, p.HeaderEnd - 1} {
 		wantMalformed(t, fmt.Sprintf("cut at %d", n), data[:n])
 	}
-	if _, err := rpmfile.Read(bytes.NewReader(data[:p.HeaderEnd])); err != nil {
+	if _, err := rpmfile.Read(t.Context(), bytes.NewReader(data[:p.HeaderEnd])); err != nil {
 		t.Errorf("the file cut after its header: %v", err)
 	}
 }
@@ -180,7 +182,7 @@ func setUint32(data []byte, off int, v uint32) []byte {
 func tiny(t *testing.T) ([]byte, *rpmfile.Package) {
 	t.Helper()
 	data := rpmtest.Build(rpmtest.Spec{Requires: []rpmtest.Dependency{{Name: "bash", Flags: rpmfile.SenseGreater | rpmfile.SenseEqual, Version: "4"}}})
-	p, err := rpmfile.Read(bytes.NewReader(data))
+	p, err := rpmfile.Read(t.Context(), bytes.NewReader(data))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,12 +212,12 @@ func TestR_RPM_003_StructureOutsideTheBoundsIsRefused(t *testing.T) {
 	// A signature header that declares more than its bound is refused after its 16 bytes.
 	big := setUint32(data, 96+12, 1<<20)
 	c := &countingReader{r: bytes.NewReader(big)}
-	if _, err := rpmfile.Read(c); !errors.Is(err, rpmfile.ErrMalformed) || c.n > 96+16+4096 {
+	if _, err := rpmfile.Read(t.Context(), c); !errors.Is(err, rpmfile.ErrMalformed) || c.n > 96+16+4096 {
 		t.Errorf("a large signature header: err %v after %d bytes", err, c.n)
 	}
 	// A header of 33 MiB is refused without reading past its intro.
 	c = &countingReader{r: io.MultiReader(bytes.NewReader(cases["a header of 33 MiB"]), zeros{})}
-	if _, err := rpmfile.Read(c); !errors.Is(err, rpmfile.ErrMalformed) || c.n > int64(h)+16+4096 {
+	if _, err := rpmfile.Read(t.Context(), c); !errors.Is(err, rpmfile.ErrMalformed) || c.n > int64(h)+16+4096 {
 		t.Errorf("a header of 33 MiB: err %v after %d bytes", err, c.n)
 	}
 }
@@ -263,7 +265,7 @@ func TestR_RPM_003_TagsAreReadAsRpmtagDeclaresThem(t *testing.T) {
 	}
 	// A misaligned INT32: rpmtest aligns, so the offset is moved by hand.
 	data := header(append(identity(), rpmtest.Int32(1006, 7))...)
-	p, err := rpmfile.Read(bytes.NewReader(data))
+	p, err := rpmfile.Read(t.Context(), bytes.NewReader(data))
 	if err != nil || p.BuildTime != 7 {
 		t.Fatalf("the aligned build time: %v, %v", p, err)
 	}
@@ -279,13 +281,111 @@ func TestR_RPM_003_TagsAreReadAsRpmtagDeclaresThem(t *testing.T) {
 	wantMalformed(t, "a tag twice", rpmtest.FileOf(rpmtest.Lead("x", false), rpmtest.Signature(dup, nil), dup, nil))
 }
 
+// oneString is a package file whose header names one string of size bytes by n entries of a tag each.
+func oneString(n, size int) []byte {
+	hdr := rpmtest.Header(0, []rpmtest.Entry{rpmtest.String(5000, strings.Repeat("a", size))})
+	intro, index, store := bytes.Clone(hdr[:16]), hdr[16:32], hdr[32:]
+	binary.BigEndian.PutUint32(intro[8:], uint32(n))
+	out := intro
+	for i := range n {
+		out = append(out, setUint32(index, 0, uint32(5000+i))...)
+	}
+	out = append(out, store...)
+	return rpmtest.FileOf(rpmtest.Lead("x", false), rpmtest.Signature(out, nil), out, nil)
+}
+
+// oneDirectory is a package file of n files with names of one byte in one directory whose name has dir bytes.
+func oneDirectory(n, dir int) []byte {
+	return header(append(identity(),
+		rpmtest.Entry{Tag: 1117, Type: rpmtest.TypeStringArray, Data: bytes.Repeat([]byte("a\x00"), n), Count: uint32(n)},
+		rpmtest.Strings(1118, "/"+strings.Repeat("d", dir-1)), rpmtest.Int32(1116, make([]uint32, n)...),
+		rpmtest.Int16(1030, make([]uint16, n)...), rpmtest.Int32(1037, make([]uint32, n)...))...)
+}
+
+// charger records what a read charges and how many bytes of the file it had read by then; it refuses with err from the charge after on.
+type charger struct {
+	in      *countingReader
+	charged []int64
+	readAt  []int64
+	after   int
+	err     error
+}
+
+func (c *charger) ChargeWork(_ context.Context, n int64) (func(), error) {
+	c.charged, c.readAt = append(c.charged, n), append(c.readAt, c.in.n)
+	if c.err != nil && len(c.charged) > c.after {
+		return nil, c.err
+	}
+	return func() {}, nil
+}
+
+// SR-015: the joined paths of a file list have a bound of their own, held before the first path is joined: a directory of 64 KiB and
+// 1,100 names make 69 MiB of paths out of a header of 80 KiB. A list exactly at the bound reads, and the paths are charged before they
+// are joined.
+func TestR_RPM_003_TheFileListIsBoundedBeforeItIsJoined(t *testing.T) {
+	read := func(data []byte, after int, refusal error) (*rpmfile.Package, *charger, error) {
+		c := &charger{in: &countingReader{r: bytes.NewReader(data)}, after: after, err: refusal}
+		p, err := rpmfile.Read(workmem.With(t.Context(), c), c.in)
+		return p, c, err
+	}
+	big := oneDirectory(1100, rpmfile.MaxStringBytes)
+	if _, c, err := read(big, 0, nil); !errors.Is(err, rpmfile.ErrMalformed) || len(c.charged) != 2 || len(big) > 90<<10 {
+		t.Errorf("%d bytes of paths out of %d bytes: err %v, charged %v", 1100*(rpmfile.MaxStringBytes+1), len(big), err, c.charged)
+	}
+	// 1,024 paths of 64 KiB are 64 MiB.
+	full := oneDirectory(1024, rpmfile.MaxStringBytes-1)
+	p, c, err := read(full, 0, nil)
+	if err != nil || len(p.Files) != 1024 || len(p.Files[1023].Path) != rpmfile.MaxStringBytes {
+		t.Fatalf("a file list at the bound: %v", err)
+	}
+	if len(c.charged) != 3 || c.charged[2] != rpmfile.MaxFileListBytes {
+		t.Errorf("charged %v, want the header, its lists and %d", c.charged, rpmfile.MaxFileListBytes)
+	}
+	busy := errors.New("no room")
+	if p, _, err := read(full, 2, busy); p != nil || !errors.Is(err, busy) {
+		t.Errorf("the guard refused the paths: %v", err)
+	}
+}
+
+// R-RPM-003, Q-RPM-207: the declared size of the header is charged before a byte behind its intro is read, and the lists by their count
+// before they are read; the guard's refusal and the end of the context pass through.
+func TestR_RPM_003_TheHeaderIsChargedBeforeItIsRead(t *testing.T) {
+	data, p := tiny(t)
+	c := &charger{in: &countingReader{r: bytes.NewReader(data)}}
+	if _, err := rpmfile.Read(workmem.With(t.Context(), c), c.in); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.charged) != 2 || c.charged[0] != p.HeaderEnd-p.HeaderStart || c.readAt[0] != p.HeaderStart+16 {
+		t.Errorf("charged %v after %v bytes, want %d after %d", c.charged, c.readAt, p.HeaderEnd-p.HeaderStart, p.HeaderStart+16)
+	}
+	busy := errors.New("no room")
+	c = &charger{in: &countingReader{r: bytes.NewReader(data)}, err: busy}
+	if _, err := rpmfile.Read(workmem.With(t.Context(), c), c.in); !errors.Is(err, busy) || c.in.n != p.HeaderStart+16 {
+		t.Errorf("the guard refused the header: %v after %d bytes", err, c.in.n)
+	}
+	// 1,000 dependencies without a name are 6 KB of header and 80 KB of lists.
+	empty := bytes.Repeat([]byte{0}, 1000)
+	c = &charger{in: &countingReader{r: bytes.NewReader(header(append(identity(), rpmtest.Int32(1112, make([]uint32, 1000)...),
+		rpmtest.Entry{Tag: 1047, Type: rpmtest.TypeStringArray, Data: empty, Count: 1000},
+		rpmtest.Entry{Tag: 1113, Type: rpmtest.TypeStringArray, Data: empty, Count: 1000})...))}, after: 1, err: busy}
+	if _, err := rpmfile.Read(workmem.With(t.Context(), c), c.in); !errors.Is(err, busy) || len(c.charged) != 2 || c.charged[1] != 80*1000 {
+		t.Errorf("the guard refused the lists: %v, charged %v", err, c.charged)
+	}
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+	in := &countingReader{r: bytes.NewReader(data)}
+	if _, err := rpmfile.Read(ended, in); !errors.Is(err, context.Canceled) || in.n != 0 {
+		t.Errorf("an ended context: %v after %d bytes", err, in.n)
+	}
+}
+
 func TestR_RPM_003_TheTestWriterReadsBack(t *testing.T) {
 	data := rpmtest.Build(rpmtest.Spec{
 		Name: "quader-tiny", HasEpoch: true, Epoch: 3, Arch: "x86_64", Summary: "tiny",
 		Provides: []rpmtest.Dependency{{Name: "quader-tiny", Flags: rpmfile.SenseEqual, Version: "3:1.0-1"}},
 		Files:    []rpmtest.File{{Path: "/usr/bin/tiny", Mode: 0o100755}, {Path: "/var/log/tiny", Mode: 0o100644, Flags: rpmfile.FileGhost}},
 	})
-	p, err := rpmfile.Read(bytes.NewReader(data))
+	p, err := rpmfile.Read(t.Context(), bytes.NewReader(data))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +394,7 @@ func TestR_RPM_003_TheTestWriterReadsBack(t *testing.T) {
 		p.HeaderEnd != int64(len(data)-len("payload")) {
 		t.Errorf("read back: %+v", p)
 	}
-	src, err := rpmfile.Read(bytes.NewReader(rpmtest.Build(rpmtest.Spec{Source: true, Arch: "x86_64"})))
+	src, err := rpmfile.Read(t.Context(), bytes.NewReader(rpmtest.Build(rpmtest.Spec{Source: true, Arch: "x86_64"})))
 	if err != nil || !src.Source || src.Arch != "src" {
 		t.Errorf("a source package: %+v, %v", src, err)
 	}
@@ -318,6 +418,8 @@ func FuzzR_RPM_003_Read(f *testing.F) {
 	f.Add(small)
 	f.Add(small[:120])
 	f.Add([]byte{0xed, 0xab, 0xee, 0xdb, 3})
+	f.Add(oneString(1000, 1<<10))
+	f.Add(oneDirectory(1100, rpmfile.MaxStringBytes))
 	limit := int64(rpmfile.LeadBytes + rpmfile.MaxSignatureBytes + 7 + rpmfile.MaxHeaderBytes)
 	f.Fuzz(func(t *testing.T, data []byte) {
 		if s, err := rpmfile.ReadSignatures(bytes.NewReader(data)); err == nil {
@@ -326,7 +428,7 @@ func FuzzR_RPM_003_Read(f *testing.F) {
 			t.Fatalf("ReadSignatures: an error that is not ErrMalformed: %v", err)
 		}
 		c := &countingReader{r: bytes.NewReader(data)}
-		p, err := rpmfile.Read(c)
+		p, err := rpmfile.Read(t.Context(), c)
 		if c.n > limit {
 			t.Fatalf("read %d bytes", c.n)
 		}
@@ -355,7 +457,7 @@ func TestR_RPM_030_ThePayloadDigestsAreRead(t *testing.T) {
 		return rpmtest.FileOf(rpmtest.Lead("x-1-1", false), rpmtest.Signature(hdr, payload), hdr, payload)
 	}
 	read := func(b []byte) ([]rpmfile.PayloadDigest, error) {
-		p, err := rpmfile.Read(bytes.NewReader(b))
+		p, err := rpmfile.Read(t.Context(), bytes.NewReader(b))
 		if err != nil {
 			return nil, err
 		}

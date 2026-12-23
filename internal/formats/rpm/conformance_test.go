@@ -278,7 +278,7 @@ func evrParts(v string) [3]string {
 // package whose name rpm would refuse.
 func inspectRPM(path string) []formattest.InspectCase {
 	good := rpmtest.Build(rpmtest.Spec{})
-	p, err := rpmfile.Read(bytes.NewReader(good))
+	p, err := rpmfile.Read(context.Background(), bytes.NewReader(good))
 	if err != nil {
 		panic(err)
 	}

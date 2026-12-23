@@ -202,7 +202,8 @@ Priority: **P2** · Covers: quader-only
 
 Built (RPM-3): `Read` of [rpmfile.go](../../../internal/formats/rpm/rpmfile/rpmfile.go) and [header.go](../../../internal/formats/rpm/rpmfile/header.go),
 the writer of test packages [rpmtest.go](../../../internal/formats/rpm/rpmtest/rpmtest.go); unit `TestR_RPM_003_*` and
-`FuzzR_RPM_003_Read`. The `422` of an upload is the format's (RPM-4), which maps the reader's `rpmfile.ErrMalformed`.
+`FuzzR_RPM_003_Read`. The `422` of an upload is the format's (RPM-4), which maps the reader's `rpmfile.ErrMalformed`. The bound of the
+file list, the bound of the walk and the charge: package SRF-RPMHDR-1.
 
 - Quader reads an RPM file with its own bounded reader (`internal/formats/rpm/rpmfile`, Q-RPM-3): the lead (96 bytes, magic
   `ed ab ee db`, major version 3 or 4), the signature header and the header, both in the header structure of rpm (magic `8e ad e8`,
@@ -210,10 +211,15 @@ the writer of test packages [rpmtest.go](../../../internal/formats/rpm/rpmtest/r
   the header.
 - **Bounds**, declared and refused with `422` `rpm_malformed` when exceeded: the signature header at most 64 KiB, the header at most
   32 MiB and 1,000,000 index entries (a kernel's debug package lists about 60,000 files [I]), a string at most 64 KiB, an array at
-  most 1,000,000 values; offsets inside the data store and aligned for their type; types and counts as `rpmtag.h` declares them. A
+  most 1,000,000 values, the joined paths of the file list at most 64 MiB (Q-RPM-206); offsets inside the data store and aligned for their type; types and counts as `rpmtag.h` declares them. A
   header two readers could read differently is refused too: a tag twice, the data of two tags overlapping, the arrays of one list of
   different lengths, a file in a directory the list lacks, the file list of rpm before 4.0.4 (Q-RPM-36). A size is checked before
   anything is allocated from it, and a header is read into memory as its bytes arrive. A fuzz target holds the reader to the bounds.
+- **Time and memory follow the header's size.** Entries that do not overlap hold no more bytes than the data store has, so the reader
+  refuses the header as overlapping at the entry that takes their sum past the store: it walks at most twice the store, whatever the
+  index names. The length of the joined paths is summed before the first is joined. Beside the bounds the reader charges what it is about
+  to hold to the memory guard of the upload's request (Q-RPM-207), and it reads within the deadline of an inspection
+  ([architecture.md](../architecture.md) R-ARCH-028).
 - **What is read:** name, epoch, version, release, arch, the source RPM (`SOURCERPM`; a package with `SOURCEPACKAGE` set or without
   `SOURCERPM` is a source package, whose arch is then `src`, Q-RPM-37), summary, description, URL, license, vendor, group, packager, build host, build time, the sizes (`LONGSIZE` or `SIZE`; the archive's
   `PAYLOADSIZEALT`, `LONGARCHIVESIZE` or `ARCHIVESIZE`, a tag of the header before the signature header's, as `createrepo_c` takes them), the dependencies (`PROVIDES`, `REQUIRES` with their flags and pre-requirement bit, `CONFLICTS`, `OBSOLETES`,
@@ -226,7 +232,9 @@ Acceptance criteria:
 
 - Unit (`rpm/rpmfile`): the fixture packages of `testdata/` (built by `rpmbuild`, a few KB each) read to the values `rpm -qp
   --queryformat` printed for them; a truncated file, an offset outside the store, a count over a bound and a header of 33 MiB of
-  declared size are refused without reading past the bound; the fuzz target runs its seed corpus.
+  declared size are refused without reading past the bound; 1,000 index entries that name the same bytes are refused after at most
+  twice the store was walked; 1,100 files in one directory name of 64 KiB are refused before a path is joined, a file list of exactly
+  64 MiB reads; the charges come before what they charge; the fuzz target runs its seed corpus.
 
 ### R-RPM-004 · Names, versions and architectures
 Priority: **P2** · Covers: quader-only
@@ -3079,6 +3087,49 @@ each member's generation already.
 merged: a root too many is withheld, never one too few. They do not decide whether a build publishes; the fingerprint alone does.
 **Applied in the spec:** R-RPM-012.
 
+### Q-RPM-206 · The joined paths of a package's file list have at most 64 MiB
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-RPMHDR-1) — selected from the options below; it stands until the
+owner objects. **Built:** `MaxFileListBytes` and `pathBytes` of [rpmfile.go](../../../internal/formats/rpm/rpmfile/rpmfile.go).
+
+Context: a header names each directory once and each file by its directory's number, and the metadata need whole paths. One directory
+name of 64 KiB and a million names made some 64 GiB of paths out of a header of 12 MiB.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 32 MiB, the header's own bound | No new number | A header at its bound holds some 290,000 files (about 110 bytes each of names, digests, modes and times); at 110 bytes a path that is 32 MiB, too close for a debug package |
+| (b) 64 MiB (chosen) | Twice the largest package the header's bound lets in at usual path lengths | One constant more |
+| (c) No bound, the charge of Q-RPM-207 alone | No number | The signature check runs in a job without a request, where nothing is charged |
+
+**Choice:** (b), refused with `422` `rpm_malformed`. **Applied in the spec:** R-RPM-003. What the metadata's rendering makes of paths at
+the bound: [H-4795](#h-4795--rendering-a-packages-metadata-holds-its-paths-several-times).
+
+### Q-RPM-207 · The reader of a package charges its header, its lists and its paths, until the request ends
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-RPMHDR-1) — selected from the options below; it stands until the
+owner objects. **Built:** `Read` of [rpmfile.go](../../../internal/formats/rpm/rpmfile/rpmfile.go), `listCost` of
+[header.go](../../../internal/formats/rpm/rpmfile/header.go), over
+[Q-ARCH-1080](../architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts).
+
+Context: the bounds hold one package; uploads at the same time add up unseen. A string takes 16 bytes in a list beside its own, so a
+header of short values reads into many times its size. Measured once (2026-12-23, `darwin/arm64`, Go 1.27.5, the GC off) [V]; the last
+two columns are computed:
+
+| Header | Size | Allocated | Kept in the package | Charged by (a) | Charged by (b) |
+|---|---|---|---|---|---|
+| A debug package of 60,000 files | 6.2 MiB | 26.5 MiB | 6.9 MiB | 11 MiB | 20 MiB |
+| Five dependency lists of 1,000,000 empty names | 28.6 MiB | 446 MiB | 191 MiB | 29 MiB | 410 MiB |
+
+| Option | For | Against |
+|---|---|---|
+| (a) The declared size before the header is read, the joined paths before they are made | Two charges | A header of short values holds seven times its charge |
+| (b) As (a), and the lists by the counts of the index before they are read (chosen) | The guard sees what a dense header holds | A list Quader does not read is charged too |
+| (c) A fixed multiple of the declared size | One charge | 15 times covers the dense header and overcharges every real one |
+
+**Choice:** (b). Nothing is given back before the request ends: the package holds copies of what the header held until its answer is
+written. The table of the index is not charged; a real header has about a hundred entries, a million take some 60 MiB while the header is
+read. A signature check has no request, so the bounds alone hold there. **Applied in the spec:** R-RPM-003.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -3188,6 +3239,16 @@ Component: the build (R-RPM-012). Subject: a root of many packages. A build read
 them to the publication port in memory: about 15 MB for 10,000 packages and 150 MB for 100,000 [I], beside the replica's other work.
 Live since RPM-5. Not measured. What makes it real: a root of 100,000 packages on a replica with a tight memory limit; roots by release
 and architecture keep each small (H-4008).
+
+### H-4795 · Rendering a package's metadata holds its paths several times
+
+Component: the renderer (R-RPM-005), `Render` of [render.go](../../../internal/formats/rpm/repodata/render.go). Subject: an upload whose
+file list is near its bound of 64 MiB (Q-RPM-206). The entries of `primary` and `filelists` are built whole before they are compressed,
+and `&` takes five bytes in each: 62 MiB of such paths below a `bin/` directory, out of an upload of about 80 KB, make two entries of 309
+MiB and allocate 2 GiB on the way [V, measured once]; ordinary letters make 62 MiB each. Not charged to the memory guard, and a charge
+would not stop an upload that is alone. Live since RPM-4; before the bound it had no limit. A real package of 60,000 files allocates 19
+MiB. What makes it real: a caller with deploy on a local repository who means harm. What would end it: the entries written straight into
+their Zstandard frames, so that no entry is held uncompressed.
 
 ### H-4018 · A remote's refused metadata are recorded but shown nowhere
 

@@ -170,7 +170,7 @@ func publishedWith(root string, at time.Time, attached []build.Attached, hrefs [
 		for i, s := range specs {
 			s.Arch, s.Summary = "noarch", "a test package"
 			data := rpmtest.Build(s)
-			p, err := rpmfile.Read(bytes.NewReader(data))
+			p, err := rpmfile.Read(context.Background(), bytes.NewReader(data))
 			if err != nil {
 				return err
 			}

@@ -98,7 +98,7 @@ func exposeFrames(t *testing.T, specs ...rpmtest.Spec) []build.Frames {
 	for _, s := range specs {
 		s.Arch, s.Summary = "noarch", "s"
 		data := rpmtest.Build(s)
-		p, err := rpmfile.Read(bytes.NewReader(data))
+		p, err := rpmfile.Read(t.Context(), bytes.NewReader(data))
 		if err != nil {
 			t.Fatal(err)
 		}

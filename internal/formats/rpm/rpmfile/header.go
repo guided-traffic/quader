@@ -37,11 +37,14 @@ type header struct {
 	part    string
 	entries map[uint32]entry
 	store   []byte
+	// walked is the sum of the checked entries' data, in bytes: what readIndex has walked of the store.
+	walked uint64
 }
 
 // readHeader reads one header structure from r: the 16 bytes of its intro, the index and the data store, refusing a header whose
-// declared size passes maxBytes before it reads or allocates anything of it. It returns the header and the bytes it took.
-func readHeader(r io.Reader, part string, maxBytes int64) (*header, int64, error) {
+// declared size passes maxBytes before it reads or allocates anything of it. charge, when set, takes the declared size before that. It
+// returns the header and the bytes it took.
+func readHeader(r io.Reader, part string, maxBytes int64, charge func(n int64) error) (*header, int64, error) {
 	var intro [16]byte
 	if err := readFull(r, intro[:], part); err != nil {
 		return nil, 0, err
@@ -61,29 +64,42 @@ func readHeader(r io.Reader, part string, maxBytes int64) (*header, int64, error
 	if total > uint64(maxBytes) { //nolint:gosec // G115: maxBytes is one of the package's positive constants
 		return nil, 0, malformed(part, fmt.Sprintf("the header declares %d bytes, more than %d", total, maxBytes))
 	}
+	if charge != nil {
+		if err := charge(int64(total)); err != nil { //nolint:gosec // G115: total is at most maxBytes
+			return nil, 0, err
+		}
+	}
 	buf, err := readN(r, int64(total-16), part) //nolint:gosec // G115: total is at most maxBytes
 	if err != nil {
 		return nil, 0, err
 	}
 	h := &header{part: part, entries: make(map[uint32]entry, nindex), store: buf[16*nindex:]}
-	for i := uint64(0); i < nindex; i++ {
-		raw := buf[16*i : 16*i+16]
-		tag := binary.BigEndian.Uint32(raw[0:4])
-		e := entry{typ: binary.BigEndian.Uint32(raw[4:8]), offset: binary.BigEndian.Uint32(raw[8:12]), count: binary.BigEndian.Uint32(raw[12:16])}
-		if _, dup := h.entries[tag]; dup {
-			return nil, 0, malformed(part, fmt.Sprintf("the tag %d is in the index twice", tag))
-		}
-		end, err := h.check(e)
-		if err != nil {
-			return nil, 0, malformed(part, fmt.Sprintf("the tag %d: %s", tag, err))
-		}
-		e.end = end
-		h.entries[tag] = e
-	}
-	if err := h.checkOverlap(); err != nil {
+	if err := h.readIndex(buf[:16*nindex]); err != nil {
 		return nil, 0, err
 	}
 	return h, int64(total), nil //nolint:gosec // G115: total is at most maxBytes
+}
+
+// readIndex checks the entries of index and keeps them by tag. Entries that do not overlap can never hold more data than the store has,
+// so it refuses the entry that takes their sum past it: it walks less than twice the store, whatever the index names.
+func (h *header) readIndex(index []byte) error {
+	for raw := range slices.Chunk(index, 16) {
+		tag := binary.BigEndian.Uint32(raw[0:4])
+		e := entry{typ: binary.BigEndian.Uint32(raw[4:8]), offset: binary.BigEndian.Uint32(raw[8:12]), count: binary.BigEndian.Uint32(raw[12:16])}
+		if _, dup := h.entries[tag]; dup {
+			return malformed(h.part, fmt.Sprintf("the tag %d is in the index twice", tag))
+		}
+		end, err := h.check(e)
+		if err != nil {
+			return malformed(h.part, fmt.Sprintf("the tag %d: %s", tag, err))
+		}
+		e.end = end
+		if h.walked += uint64(end - e.offset); h.walked > uint64(len(h.store)) {
+			return h.overlap()
+		}
+		h.entries[tag] = e
+	}
+	return h.checkOverlap()
 }
 
 // check holds one entry to its type: a known type, a count of at least one, an offset aligned as rpm aligns the type and data that
@@ -160,10 +176,27 @@ func (h *header) checkOverlap() error {
 	slices.SortFunc(spans, func(a, b [2]uint32) int { return cmp.Compare(a[0], b[0]) })
 	for i := 1; i < len(spans); i++ {
 		if spans[i][0] < spans[i-1][1] {
-			return malformed(h.part, "the data of two tags overlap")
+			return h.overlap()
 		}
 	}
 	return nil
+}
+
+func (h *header) overlap() error { return malformed(h.part, "the data of two tags overlap") }
+
+// listCost is what the values of the header take once read beside their bytes: a string's slot in the list it is read into and in the
+// dependency or file made of it, a number's as well. A header of 28 MiB that is all empty strings reads into 400 MiB (Q-RPM-207).
+func (h *header) listCost() int64 {
+	var n int64
+	for _, e := range h.entries {
+		switch e.typ {
+		case typeStringArray:
+			n += 2 * 16 * int64(e.count)
+		case typeInt16, typeInt32, typeInt64:
+			n += 2 * 8 * int64(e.count)
+		}
+	}
+	return n
 }
 
 // has reports whether the header holds tag.

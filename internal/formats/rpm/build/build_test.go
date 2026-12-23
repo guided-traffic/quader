@@ -50,7 +50,7 @@ func frames(t *testing.T, names ...string) []build.Frames {
 	var out []build.Frames
 	for _, n := range names {
 		data := rpmtest.Build(rpmtest.Spec{Name: n, Version: "1.0", Release: "1", Arch: "noarch", Summary: "s"})
-		p, err := rpmfile.Read(bytes.NewReader(data))
+		p, err := rpmfile.Read(t.Context(), bytes.NewReader(data))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
-	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmver"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // incoming is a package read, checked and rendered: what an upload declares (R-RPM-003, R-RPM-004) and where its root lists it
@@ -92,7 +92,7 @@ func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats
 		return nil, err
 	}
 	defer func() { _ = rc.Close() }()
-	pkg, err := rpmfile.Read(readerCtx{ctx: ctx, r: rc})
+	pkg, err := rpmfile.Read(ctx, rc)
 	if err != nil {
 		return nil, refusal(err)
 	}
@@ -100,19 +100,6 @@ func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats
 		return nil, nameInvalid(pkg.Name)
 	}
 	return &formats.Inspection{Package: pkg.Name, Version: evrOf(pkg), Properties: propertiesOf(pkg)}, nil
-}
-
-// readerCtx ends a read when the context of the bounds ends.
-type readerCtx struct {
-	ctx context.Context
-	r   io.Reader
-}
-
-func (r readerCtx) Read(b []byte) (int, error) {
-	if err := r.ctx.Err(); err != nil {
-		return 0, err
-	}
-	return r.r.Read(b)
 }
 
 // upload travels from the publish through the item store to OnCommit as the payload of the commit.
@@ -181,7 +168,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request) (*incoming, b
 	if err != nil {
 		return nil, false, refusal(err)
 	}
-	in, err := read(sp, rp, root, href, time.Now().Unix())
+	in, err := f.read(ctx, sp, rp, root, href, time.Now().Unix())
 	if err != nil {
 		return nil, false, err
 	}
@@ -228,14 +215,17 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request) (*incoming, b
 }
 
 // read reads the spooled package's header and renders its entries (R-RPM-003, R-RPM-005): what the metadata of its root will list of
-// it, rendered once, here, and stored with its row. fileTime is the upload's time, the file time of the entries.
-func read(sp formats.Spooled, rp rpmPath, root, href string, fileTime int64) (*incoming, error) {
+// it, rendered once, here, and stored with its row. The header is read within the deadline of the limits. fileTime is the upload's time,
+// the file time of the entries.
+func (f *Format) read(ctx context.Context, sp formats.Spooled, rp rpmPath, root, href string, fileTime int64) (*incoming, error) {
+	ctx, cancel := untrusted.DefaultLimits().Tighten(f.Descriptor().Limits).Context(ctx)
+	defer cancel()
 	rc, err := sp.Open()
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = rc.Close() }()
-	pkg, err := rpmfile.Read(rc)
+	pkg, err := rpmfile.Read(ctx, rc)
 	if err != nil {
 		return nil, refusal(err)
 	}

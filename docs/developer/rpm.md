@@ -361,11 +361,11 @@ every entry lives at most an hour.
 Four leaves under `internal/formats/rpm/` (RPM-3) read an RPM package as rpm reads it, order versions as rpm orders them, write a
 repository's metadata as createrepo_c 1.2.6 writes it and read and merge an upstream's metadata within bounds, so that the format, its data
 port and its jobs read a package one way. They declare themselves leaves in [layers.go](../../internal/archtest/layers.go); of Quader's
-packages, `repodata` imports `rpmfile`, `rpmver` and `formats/untrusted`, the other three none.
+packages, `repodata` imports `rpmfile`, `rpmver` and `formats/untrusted`, `rpmfile` the leaf `workmem`, the other two none.
 
 ```mermaid
 flowchart LR
-  P["package bytes<br/>(an upload, a fill)"] --> R["rpmfile.Read: lead, signature header,<br/>header; every count and offset<br/>checked before it is used"]
+  P["package bytes<br/>(an upload, a fill)"] --> R["rpmfile.Read: lead, signature header,<br/>header; every count and offset<br/>checked before it is used, what it<br/>will hold charged before it is held"]
   R --> E["repodata.Render: the three entries<br/>of the package, createrepo_c's rules"]
   E --> F["Entries.Compress: one zstd frame<br/>per entry"]
   F --> W["repodata.Writer: head frame, the<br/>package frames, tail frame"]
@@ -376,8 +376,8 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [rpmfile/rpmfile.go](../../internal/formats/rpm/rpmfile/rpmfile.go) | `Read`: the lead, the signature header and its padding, the header; the `Package` of the tags the metadata needs (identity, text, sizes, the six dependency kinds and the four weak ones, files, the newest ten changelog entries, the payload digests, the signature tags), the header's byte range; `ReadSignatures` (the lead and the signature header only) and `HeaderSignatures` (each signature packet once); the bounds of R-RPM-003 as constants (R-RPM-003, R-RPM-030, Q-RPM-36, Q-RPM-37) |
-| [rpmfile/header.go](../../internal/formats/rpm/rpmfile/header.go) | One header structure: the magic, the index read before the store, the store read as its bytes arrive, each entry's type, count, alignment and end, strings ended by NUL, a tag once, no two entries over the same bytes; the typed accessors |
+| [rpmfile/rpmfile.go](../../internal/formats/rpm/rpmfile/rpmfile.go) | `Read(ctx, r)`: the lead, the signature header and its padding, the header, each read ended by the context; the `Package` of the tags the metadata needs (identity, text, sizes, the six dependency kinds and the four weak ones, files, the newest ten changelog entries, the payload digests, the signature tags), the header's byte range; `ReadSignatures` (the lead and the signature header only) and `HeaderSignatures` (each signature packet once); the bounds of R-RPM-003 as constants; `pathBytes`, the file list's bound before a path is joined; the charges to `workmem` (R-RPM-003, R-RPM-030, Q-RPM-36, Q-RPM-37, Q-RPM-206, Q-RPM-207) |
+| [rpmfile/header.go](../../internal/formats/rpm/rpmfile/header.go) | One header structure: the magic, the index read before the store, the store read as its bytes arrive, each entry's type, count, alignment and end, strings ended by NUL, a tag once, no two entries over the same bytes, the sum of the data walked at most the store (`readIndex`); `listCost`; the typed accessors |
 | [rpmver/rpmver.go](../../internal/formats/rpm/rpmver/rpmver.go) | `Compare` (rpmvercmp with `~` and `^`), `EVR`, `ParseEVR`, `CompareEVR`, `EVR.String` (the epoch only when not zero), `ValidName` (R-RPM-004) |
 | [repodata/render.go](../../internal/formats/rpm/repodata/render.go), [deps.go](../../internal/formats/rpm/repodata/deps.go) | `Render`: a package's `<package>` element of `primary.xml`, `filelists.xml` and `other.xml`, byte for byte as createrepo_c writes it; the dependency filters, the changelog rules, the text cleaning and the escaping (R-RPM-005) |
 | [repodata/files.go](../../internal/formats/rpm/repodata/files.go) | `Frame`, `Writer` (a metadata file from its frames, its checksum and size), `Attached` (a group, module or advisory file), `RepoMD` (R-RPM-005) |
@@ -390,13 +390,13 @@ flowchart LR
 **What is rpm's and createrepo_c's and what is Quader's.** The header layout, the tag numbers and types, rpmvercmp and the name grammar
 are rpm 6.1's. Which dependencies enter `primary.xml`, the `pre` mark, the `libc.so.6` entry, the epoch split, the primary files, the ten
 changelog entries and the cleaning of text are createrepo_c 1.2.6's, read from its source and pinned by the goldens. Quader's own: the
-bounds (64 KiB signature header, 32 MiB header, 1,000,000 entries and array items, 64 KiB strings), the refusal of a header two readers
+bounds (64 KiB signature header, 32 MiB header, 1,000,000 entries and array items, 64 KiB strings, 64 MiB of joined paths), the refusal of a header two readers
 could read differently (Q-RPM-36), MD5 refused in an upstream's `repomd.xml`, the bounds of an upstream's XML (Q-RPM-38), and the merge
 keys of comps and modules (Q-RPM-39, Q-RPM-40).
 
-**Errors.** `rpmfile.Read` returns an `*Error` (`errors.Is(err, ErrMalformed)`) naming the part (lead, signature, header) and the rule;
-the readers of `repodata` return an `*Error` under `ErrInvalid` naming the file and the rule. A failure of the source passes through. The
-format answers `ErrMalformed` with `422 rpm_malformed`.
+**Errors.** `rpmfile.Read` returns an `*Error` (`errors.Is(err, ErrMalformed)`) naming the part (lead, signature, header) and the rule,
+which the format answers with `422 rpm_malformed`; the readers of `repodata` return an `*Error` under `ErrInvalid` naming the file and the
+rule. A failure of the source, the end of the context and the memory guard's refusal (`503 server_busy`) pass through.
 
 ## Package signatures
 
@@ -424,7 +424,7 @@ makes them with new keys in the same image and keeps no private key.
 
 | Tier | Package: what | Data | Package seconds (measured 2026-12-17) |
 |---|---|---|---|
-| Unit | `rpmfile`: the fixtures read as `rpm -qp` reads them, the header range against createrepo_c's, truncation, the bounds refused before the bytes are read (a counting reader), every tag rule, the test writer read back (`TestR_RPM_003_*`); `FuzzR_RPM_003_Read` with the fixtures and test packages as seeds | the two fixtures (9.4 and 11.1 KB), packages of a few hundred bytes | 0.19 |
+| Unit | `rpmfile`: the fixtures read as `rpm -qp` reads them, the header range against createrepo_c's, truncation, the bounds refused before the bytes are read (a counting reader), an index that names the same bytes again and again, the file list at and past its bound, the charges before what they charge, every tag rule, the test writer read back (`TestR_RPM_003_*`); `FuzzR_RPM_003_Read` with the fixtures and test packages as seeds | the two fixtures (9.4 and 11.1 KB), packages of a few hundred bytes | 0.19 |
 | Unit | `rpmver`: rpm's own `tests/rpmvercmp.at` table (91 rows), the EVR order and string, the name grammar (`TestR_RPM_004_*`) | strings | 0.17 |
 | Unit | `repodata`: the entries of both fixtures equal to createrepo_c's byte for byte, the frames read as one document, the dependency and text rules, `repomd.xml` (`TestR_RPM_005_*`); the upstream readers and their 14 hostile cases (`TestR_RPM_016_*`), `FuzzR_RPM_016_ReadPrimary`; the merges (`TestR_RPM_019_*`, `TestR_RPM_020_*`) | the fixtures and goldens (12.6 KB), documents of a few hundred bytes | 0.21 |
 | Unit and kit | `formats/rpm`: the kit over the local class (`TestR_RPM_001_Conformance`), the paths and roots (`TestR_RPM_002_*`), the sort key (`TestR_RPM_004_TheSortKeyOrdersAsRpm`), the upload, its refusals and the file name (`TestR_RPM_009_*`), once (`TestR_RPM_010_*`), delete and restore (`TestR_RPM_013_*`), the key files (`TestR_RPM_006_*`), the errors and the `401` (`TestR_RPM_014_*`); an in-memory twin of the data port (`mem_test.go`) | packages of a few hundred bytes written by `rpmtest` | 0.37 |

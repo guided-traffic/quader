@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"maps"
 	"net/http"
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -256,4 +259,36 @@ func TestR_RPM_014_ErrorsAreOneLineAndA401OffersBasic(t *testing.T) {
 	}
 	// zypper's media.1/media is a file of a remote's tree (Q-RPM-34); a local repository holds none.
 	mustServe(t, formattest.NewHost(New(), hostOptions()), http.MethodGet, "media.1/media", nil, http.StatusNotFound, errs.CodeRPMNotFound)
+}
+
+// slowSpool is a spooled package whose file answers its first read after wait.
+type slowSpool struct {
+	formats.Spooled
+	data []byte
+	wait time.Duration
+}
+
+func (s slowSpool) Digests() formats.Digests { return formats.Digests{} }
+func (s slowSpool) Size() int64              { return int64(len(s.data)) }
+
+func (s slowSpool) Open() (io.ReadCloser, error) {
+	return io.NopCloser(io.MultiReader(sleeper(s.wait), bytes.NewReader(s.data))), nil
+}
+
+type sleeper time.Duration
+
+func (s sleeper) Read([]byte) (int, error) {
+	time.Sleep(time.Duration(s))
+	return 0, io.EOF
+}
+
+// The publish reads a package's header within the deadline of the limits (R-RPM-003, R-ARCH-028): a file that does not come in time
+// ends the read with a failure to retry. The clock is the test's.
+func TestR_RPM_003_ThePublishReadsWithinTheDeadline(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, err := New().read(t.Context(), slowSpool{data: rpmtest.Build(rpmtest.Spec{}), wait: time.Minute}, rpmPath{}, "", "x.rpm", 0)
+		if e, ok := errs.As(err); !ok || e.Code != errs.CodeUnavailable {
+			t.Errorf("err = %v, want %s", err, errs.CodeUnavailable)
+		}
+	})
 }

@@ -7,12 +7,15 @@ package rpmfile
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
 	"slices"
 	"strings"
+
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The bounds of R-RPM-003.
@@ -23,6 +26,8 @@ const (
 	MaxSignatureBytes = 64 << 10
 	// MaxHeaderBytes bounds the header: its intro, index and data store.
 	MaxHeaderBytes = 32 << 20
+	// MaxFileListBytes bounds the paths of the file list, each directory joined with its base name (Q-RPM-206).
+	MaxFileListBytes = 64 << 20
 	// MaxIndexEntries bounds the index entries of a header.
 	MaxIndexEntries = 1_000_000
 	// MaxStringBytes bounds one string of a header.
@@ -250,19 +255,32 @@ type Package struct {
 
 // Read reads the package file r up to the end of its header and returns what it holds. It reads at most LeadBytes,
 // MaxSignatureBytes, 7 bytes of padding and MaxHeaderBytes, and never the payload. A file that breaks a rule or a bound is an *Error
-// (ErrMalformed); a failure of r passes through.
-func Read(r io.Reader) (*Package, error) {
+// (ErrMalformed); a failure of r passes through, and so does the end of ctx.
+//
+// Before it allocates them, Read charges the header's declared size, the lists it reads out of it and the joined paths of the files to
+// the memory guard of the request ctx belongs to, whose refusal it returns (Q-RPM-207). It gives nothing back: the package it returns
+// holds that memory, and the request's end releases the charge. Without a request the bounds alone hold.
+func Read(ctx context.Context, r io.Reader) (*Package, error) {
+	charge := func(n int64) error {
+		_, err := workmem.Charge(ctx, n)
+		return err
+	}
+	r = ctxReader{ctx: ctx, r: r}
 	sig, start, err := readSignatureHeader(r)
 	if err != nil {
 		return nil, err
 	}
-	hdr, hdrBytes, err := readHeader(r, "header", MaxHeaderBytes)
+	hdr, hdrBytes, err := readHeader(r, "header", MaxHeaderBytes, charge)
 	if err != nil {
+		return nil, err
+	}
+	if err := charge(hdr.listCost()); err != nil {
 		return nil, err
 	}
 	p := &Package{HeaderStart: start, HeaderEnd: start + hdrBytes}
 	for _, step := range []func(*Package, *header, *header) error{
-		readIdentity, readText, readSizes, readDependencies, readFiles,
+		readIdentity, readText, readSizes, readDependencies,
+		func(p *Package, h, _ *header) error { return readFiles(p, h, charge) },
 		readChangelog, readPayloadDigests, readSignatures,
 	} {
 		if err := step(p, hdr, sig); err != nil {
@@ -270,6 +288,19 @@ func Read(r io.Reader) (*Package, error) {
 		}
 	}
 	return p, nil
+}
+
+// ctxReader ends a read when its context ends.
+type ctxReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (c ctxReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(p)
 }
 
 // ReadSignatures reads the lead and the signature header of the package file r and returns its digests and signatures (R-RPM-030). It
@@ -299,7 +330,7 @@ func readSignatureHeader(r io.Reader) (*header, int64, error) {
 	if sigType := uint16(lead[78])<<8 | uint16(lead[79]); sigType != 5 {
 		return nil, 0, malformed("lead", "the signature type is not that of a signature header")
 	}
-	sig, sigBytes, err := readHeader(r, "signature header", MaxSignatureBytes)
+	sig, sigBytes, err := readHeader(r, "signature header", MaxSignatureBytes, nil)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -448,7 +479,7 @@ func readDependencies(p *Package, h, _ *header) error {
 	return nil
 }
 
-func readFiles(p *Package, h, _ *header) error {
+func readFiles(p *Package, h *header, charge func(n int64) error) error {
 	base, err := h.strArray(tagBaseNames)
 	if err != nil {
 		return err
@@ -479,14 +510,33 @@ func readFiles(p *Package, h, _ *header) error {
 		return malformed("header", fmt.Sprintf("the file list has %d names, %d directory indexes, %d modes and %d flags", len(base),
 			len(idx), len(modes), len(flags)))
 	}
+	joined, err := pathBytes(dirs, base, idx)
+	if err != nil {
+		return err
+	}
+	if err := charge(joined); err != nil {
+		return err
+	}
 	p.Files = make([]File, len(base))
 	for i := range base {
-		if idx[i] >= uint64(len(dirs)) {
-			return malformed("header", "a file names a directory the list does not hold")
-		}
 		p.Files[i] = File{Path: dirs[idx[i]] + base[i], Mode: uint16(modes[i]), Flags: uint32(flags[i])} //nolint:gosec // G115: typed tags
 	}
 	return nil
+}
+
+// pathBytes returns the length of all paths of the file list, dirs[idx[i]] + base[i], before one is joined: many names in one long
+// directory make far more bytes of paths than the header holds. A list past MaxFileListBytes and an index outside dirs are malformed.
+func pathBytes(dirs, base []string, idx []uint64) (int64, error) {
+	var n int64
+	for i := range base {
+		if idx[i] >= uint64(len(dirs)) {
+			return 0, malformed("header", "a file names a directory the list does not hold")
+		}
+		if n += int64(len(dirs[idx[i]]) + len(base[i])); n > MaxFileListBytes {
+			return 0, malformed("header", fmt.Sprintf("the paths of the file list have more than %d bytes", MaxFileListBytes))
+		}
+	}
+	return n, nil
 }
 
 func readChangelog(p *Package, h, _ *header) error {

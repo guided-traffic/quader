@@ -40,7 +40,7 @@ func rpmHeader(ctx context.Context, in scheme.Input, w io.Writer) error {
 	if err != nil {
 		return pki.Transient(err)
 	}
-	pkg, err := rpmfile.Read(&ctxReader{ctx: ctx, r: io.NewSectionReader(ra, 0, size)})
+	pkg, err := rpmfile.Read(ctx, io.NewSectionReader(ra, 0, size))
 	switch {
 	case errors.Is(err, rpmfile.ErrMalformed):
 		return pki.Malformed("the content is no RPM package: %v", err)

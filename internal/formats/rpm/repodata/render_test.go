@@ -40,7 +40,7 @@ func frames(t *testing.T) []repodata.Frames {
 	var out []repodata.Frames
 	for _, name := range fixtures {
 		data := testdata(t, name)
-		p, err := rpmfile.Read(bytes.NewReader(data))
+		p, err := rpmfile.Read(t.Context(), bytes.NewReader(data))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -147,7 +147,7 @@ func TestR_RPM_005_EntriesEqualCreaterepoC(t *testing.T) {
 func TestR_RPM_005_FramesConcatenateToOneDocument(t *testing.T) {
 	fs := frames(t)
 	tiny := rpmtest.Build(rpmtest.Spec{Name: "quader-tiny"})
-	p, err := rpmfile.Read(bytes.NewReader(tiny))
+	p, err := rpmfile.Read(t.Context(), bytes.NewReader(tiny))
 	if err != nil {
 		t.Fatal(err)
 	}

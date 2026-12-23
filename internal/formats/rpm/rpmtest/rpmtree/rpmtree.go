@@ -5,6 +5,7 @@ package rpmtree
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"time"
@@ -40,7 +41,7 @@ func Build(pkgs []Package, attached []build.Attached, at time.Time, sign func(re
 				body = b
 			}
 		}
-		parsed, err := rpmfile.Read(bytes.NewReader(body))
+		parsed, err := rpmfile.Read(context.Background(), bytes.NewReader(body))
 		if err != nil {
 			return Root{}, err
 		}

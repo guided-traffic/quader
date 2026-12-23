@@ -22463,10 +22463,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-99 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+101 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 99 questions</summary>
+<summary>Q-RPM: 101 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22569,6 +22569,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-202](spec/formats/rpm.md#q-rpm-202--an-offline-remotes-miss-is-no-answer-of-its-upstream) | An offline remote's miss is no answer of its upstream | Decided by the development agent on 2026-12-21 (package OFFLINE-NAMES) | (a) Only an upstream's own `404` or `410` records a root as absent; an offline miss records nothing | — |
 | [Q-RPM-203](spec/formats/rpm.md#q-rpm-203--metadata-withheld-after-a-restore-answer-503-which-every-client-names-and-none-installs-from) | Metadata withheld after a restore answer 503, which every client names and none installs from | Decided by the development agent on 2026-12-22 | (a) `503` for every file of `repodata/` but the key | — |
 | [Q-RPM-204](spec/formats/rpm.md#q-rpm-204--a-virtuals-root-also-records-the-generations-it-merged) | A virtual's root also records the generations it merged | Decided by the development agent on 2026-12-22 | (a) `rpm_roots.inputs` holds 128 bits of the fingerprint and a digest of the local members' generations, which one statement computes for the build and for the restore | — |
+| [Q-RPM-206](spec/formats/rpm.md#q-rpm-206--the-joined-paths-of-a-packages-file-list-have-at-most-64-mib) | The joined paths of a package's file list have at most 64 MiB | Decided by the development agent on 2026-12-23 | (b), refused with `422` `rpm_malformed`. | — |
+| [Q-RPM-207](spec/formats/rpm.md#q-rpm-207--the-reader-of-a-package-charges-its-header-its-lists-and-its-paths-until-the-request-ends) | The reader of a package charges its header, its lists and its paths, until the request ends | Decided by the development agent on 2026-12-23 | (b) As (a), and the lists by the counts of the index before they are read | — |
 
 </details>
 

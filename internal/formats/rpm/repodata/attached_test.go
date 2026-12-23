@@ -46,7 +46,7 @@ func TestR_RPM_011_CheckAttached(t *testing.T) {
 // of the folder depth moves a stored entry without its file (Q-RPM-45). One test package of a few hundred bytes. Milliseconds.
 func TestR_RPM_002_RelocatePrimary(t *testing.T) {
 	data := rpmtest.Build(rpmtest.Spec{Name: "a&b", Version: "1.0", Release: "1", Arch: "noarch", Summary: "s"})
-	p, err := rpmfile.Read(bytes.NewReader(data))
+	p, err := rpmfile.Read(t.Context(), bytes.NewReader(data))
 	if err != nil {
 		t.Fatal(err)
 	}
